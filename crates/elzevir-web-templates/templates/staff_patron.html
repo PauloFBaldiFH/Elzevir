@@ -59,6 +59,7 @@
   <input type="text" id="checkout-barcode" name="barcode" maxlength="64" autocomplete="off"{% if exception.is_none() || !exception_focus %} autofocus{% endif %} data-scan placeholder="{{ t.get("checkout-placeholder") }}">
   {% for desk in desks %}{% if desk.selected %}<input type="hidden" name="desk" value="{{ desk.id }}"><span class="desk-branch">{{ t.get("circulation-desk") }} {{ desk.name }}</span>{% endif %}{% endfor %}
   {% if let Some(ticked) = on_site %}<label class="checkout-on-site"><input type="checkbox" name="on_site" value="1"{% if *ticked %} checked{% endif %}> {{ t.get("checkout-on-site") }}</label>{% endif %}
+  {% match automatic_renewal %}{% when AutomaticRenewalBox::Hidden %}{% when AutomaticRenewalBox::TurnedOff %}<label class="checkout-on-site muted"><input type="checkbox" disabled> {{ t.get("checkout-automatic-renewal-off") }}</label>{% when AutomaticRenewalBox::Offered(ticked) %}<label class="checkout-on-site"><input type="checkbox" name="automatic_renewal" value="1"{% if *ticked %} checked{% endif %}> {{ t.get("checkout-automatic-renewal") }}</label>{% endmatch %}
   <button type="submit" name="op" value="lend">{{ t.get("checkout-lend") }}</button>
 </fieldset>
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}

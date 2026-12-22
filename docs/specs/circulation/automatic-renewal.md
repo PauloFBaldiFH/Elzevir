@@ -8,7 +8,7 @@ A loan the rules mark for automatic renewal is renewed by the library's daily ru
 
 ### The flags
 
-1. **The loan.** A checkout takes the flag "automatic renewal" from the circulation rule `auto_renew` in effect for the checkout (branch, patron category and Item policy, as the loan period). A value Perl reads as true marks it; empty, absent or `0` does not (Koha: `C4::Circulation::AddIssue`). The loan keeps the flag for its whole life: a later change of the rule does not change loans already made.
+1. **The loan.** A checkout takes the flag "automatic renewal" from the circulation rule `auto_renew` in effect for the checkout (branch, patron category and Item policy, as the loan period). A value Perl reads as true marks it; empty, absent or `0` does not (Koha: `C4::Circulation::AddIssue`). The loan keeps the flag for its whole life: a later change of the rule does not change loans already made. With the choice `circulation.loans.staff_set_automatic_renewal` on (Koha: `AllowSetAutomaticRenewal`, on by default; [policy choices](../operations/policy-choices.md), item 54), the checkout form of the patron record has the box "Renew automatically", which marks that loan whatever the rule says. It cannot take off the mark the rule gives, as in Koha. The box is ticked for one checkout, kept while that checkout waits for a confirmation or an exception, and empty again for the next. For a patron who turned automatic renewal off (item 2) the box is disabled and says so. With the choice off there is no box, and the server ignores a request for the mark.
 2. **The patron.** Each patron has "renew my loans automatically", on by default (Koha: `borrowers.autorenew_checkouts`, default 1). With it off, none of the patron's loans is renewed automatically, and their flags stay as they are.
 
 ### The daily run
@@ -94,5 +94,4 @@ A loan the rules mark for automatic renewal is renewed by the library's daily ru
 ## 6. Out of this version
 
 - `--digest-per-branch` and the parallel loops of the cron.
-- The staff checkbox that marks a loan at checkout regardless of the rule (Koha: `auto_renew` on the checkout form).
 - Koha's phone transport for the result notice, as for the other notices; the mobile transport is in [message preferences](message-preferences.md), item 19.

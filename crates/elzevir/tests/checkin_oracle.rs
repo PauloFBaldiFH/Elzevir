@@ -207,6 +207,7 @@ fn checkout(
             confirmed: false,
             exception: None,
             keep_loan_period: false,
+            automatic_renewal: false,
             at: zoned(at),
         }),
     )
@@ -241,6 +242,9 @@ fn renewal_error(refusal: &RenewRefusal) -> &'static str {
         RenewRefusal::Refused(RenewalRefusal::OnSite) => "onsite_checkout",
         RenewRefusal::Refused(RenewalRefusal::TooMuchOwing { .. }) => "too_much_owing",
         RenewRefusal::Refused(RenewalRefusal::OnHold) => "on_reserve",
+        RenewRefusal::Refused(RenewalRefusal::AutomaticExpired { .. }) => "auto_account_expired",
+        RenewRefusal::Refused(RenewalRefusal::AutomaticTooLate { .. }) => "auto_too_late",
+        RenewRefusal::Refused(RenewalRefusal::AutomaticDebt { .. }) => "auto_too_much_owing",
         RenewRefusal::Refused(RenewalRefusal::Restricted { .. }) | RenewRefusal::Restricted => {
             "restriction"
         }

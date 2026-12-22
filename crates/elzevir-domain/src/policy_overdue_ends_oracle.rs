@@ -134,6 +134,7 @@ fn the_automatic_renewal_refuses_a_debt_where_koha_refuses_it() {
         });
         let facts = RenewalFacts {
             expired: false,
+            automatic: None,
             rules: &rules,
             at,
             due: moment(if early == "1" {

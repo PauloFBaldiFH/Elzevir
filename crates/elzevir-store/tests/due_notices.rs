@@ -211,6 +211,7 @@ impl Library {
                 confirmed: false,
                 exception: None,
                 keep_loan_period: false,
+                automatic_renewal: false,
                 at: at(day),
             })),
         );

@@ -31,6 +31,7 @@ use elzevir_domain::patron::{Cpf, Enrolment, PatronCategoryId, PatronId};
 use jiff::civil::date;
 use store_access::{open, submit};
 
+mod automatic_renewal_box;
 mod charge_reduction_page;
 mod circulation_reports;
 #[path = "../../elzevir-web/tests/contract/mod.rs"]
@@ -1844,6 +1845,7 @@ fn the_patron_reads_the_account_and_renews_a_loan_through_the_api() {
             confirmed: true,
             exception: None,
             keep_loan_period: false,
+            automatic_renewal: false,
             at: jiff::Zoned::now()
                 .with_time_zone(jiff::tz::TimeZone::get("America/Sao_Paulo").unwrap()),
         })),

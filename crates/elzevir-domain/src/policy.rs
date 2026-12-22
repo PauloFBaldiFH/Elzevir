@@ -228,6 +228,8 @@ pub struct CirculationRow {
     /// `circulation.debt.credits_lower_renewal_debt` (Koha:
     /// `FineNoRenewalsIncludeCredits`).
     pub credits_lower_renewal_debt: Option<bool>,
+    /// `circulation.loans.staff_set_automatic_renewal` (Koha: `AllowSetAutomaticRenewal`).
+    pub staff_set_automatic_renewal: Option<bool>,
     /// `circulation.desk_blocks.block_withdrawing_when` (Koha:
     /// `PreventWithdrawingItemsStatus`).
     pub block_withdrawing_when: Option<WithdrawalBlocks>,
@@ -348,6 +350,7 @@ impl CirculationRow {
         later_day_blocks_renewal: None,
         expired_patron_may_not: None,
         credits_lower_renewal_debt: None,
+        staff_set_automatic_renewal: None,
         block_withdrawing_when: None,
         overdue_restriction_end: None,
         auto_use_credits: None,
@@ -470,6 +473,7 @@ pub struct CirculationPolicy {
     later_day_blocks_renewal: Resolved<bool>,
     expired_patron_may_not: Resolved<ExpiredPatronBlocks>,
     credits_lower_renewal_debt: Resolved<bool>,
+    staff_set_automatic_renewal: Resolved<bool>,
     block_withdrawing_when: Resolved<WithdrawalBlocks>,
     overdue_restriction_end: Resolved<OverdueRestrictionEnd>,
     overdues_block_checkout: Resolved<OverduesBlockCheckout>,
@@ -1007,6 +1011,10 @@ impl CirculationPolicy {
             credits_lower_renewal_debt: saved_or_koha(
                 row.saved(row.credits_lower_renewal_debt),
                 koha_boolean(ChoiceKey::CreditsLowerRenewalDebt),
+            ),
+            staff_set_automatic_renewal: saved_or_koha(
+                row.saved(row.staff_set_automatic_renewal),
+                koha_boolean(ChoiceKey::StaffSetAutomaticRenewal),
             ),
             allow_held_item_checkout: saved_or_koha(
                 row.saved(row.allow_held_item_checkout),
@@ -1569,6 +1577,13 @@ impl CirculationPolicy {
         self.credits_lower_renewal_debt
     }
 
+    /// Whether the desk may mark one loan to renew itself (Koha:
+    /// `AllowSetAutomaticRenewal`, on).
+    #[must_use]
+    pub const fn staff_set_automatic_renewal(&self) -> Resolved<bool> {
+        self.staff_set_automatic_renewal
+    }
+
     /// What keeps an Item from being withdrawn (Koha: `PreventWithdrawingItemsStatus`,
     /// nothing).
     #[must_use]
@@ -1651,9 +1666,12 @@ impl CirculationPolicy {
             precision: NoRenewalBeforePrecision::ExactTime,
             fine_limit: amount(self.renewal_debt_limit),
             restriction: self.restriction_blocks_renewing,
-            debt_first_when_automatic: self.debt_blocks_automatic_renewal.value,
+            debt_first_when_automatic: self.debt_blocks_automatic_renewal,
             credits_lower_debt: self.credits_lower_renewal_debt.value,
-            expired_stops_automatic: self.expired_patron_may_not.value.contains(OwnAction::Renew),
+            expired_stops_automatic: Resolved {
+                value: self.expired_patron_may_not.value.contains(OwnAction::Renew),
+                source: self.expired_patron_may_not.source,
+            },
         }
     }
 
@@ -2130,6 +2148,10 @@ mod suspensions_oracle;
 #[cfg(test)]
 #[path = "policy_notices_oracle.rs"]
 mod notices_oracle;
+
+#[cfg(test)]
+#[path = "policy_automatic_by_hand_oracle.rs"]
+mod automatic_by_hand_oracle;
 
 #[cfg(test)]
 #[path = "policy_expired_patron_oracle.rs"]

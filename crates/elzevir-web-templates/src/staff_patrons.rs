@@ -200,6 +200,20 @@ pub struct StaffPatron<'a> {
     /// The on-site box and whether it is ticked; `None` when the library does not lend on
     /// site (docs/specs/circulation/checkout.md, item 19).
     pub on_site: Option<bool>,
+    /// The box that marks the loan to renew itself.
+    pub automatic_renewal: AutomaticRenewalBox,
+}
+
+/// The box that marks a loan to renew itself, on the checkout form
+/// (docs/specs/circulation/automatic-renewal.md, item 1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AutomaticRenewalBox {
+    /// The library does not let the desk choose.
+    Hidden,
+    /// The patron turned automatic renewal off, so the mark would do nothing.
+    TurnedOff,
+    /// The desk may tick it; whether it is ticked.
+    Offered(bool),
 }
 
 /// The top of the patron's card: who they are and how they stand (interface §24.2).

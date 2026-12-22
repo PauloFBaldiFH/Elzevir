@@ -242,6 +242,7 @@ fn checkout(
                 note: "confirmed on the day recorded from Koha".to_owned(),
             }),
             keep_loan_period: false,
+            automatic_renewal: false,
             at,
         }),
     )?;

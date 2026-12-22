@@ -75,7 +75,9 @@ fn names_a_rule(refusal: &CirculationRefusal) -> bool {
         ) => true,
         CirculationRefusal::Renew(RenewRefusal::Refused(reason)) => matches!(
             reason,
-            RenewalRefusal::TooMany { rule: Some(_), .. } | RenewalRefusal::TooSoon { .. }
+            RenewalRefusal::TooMany { rule: Some(_), .. }
+                | RenewalRefusal::TooSoon { .. }
+                | RenewalRefusal::AutomaticTooLate { .. }
         ),
         _ => false,
     }
@@ -290,6 +292,9 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
 /// The parts of a refused renewal.
 pub(crate) fn renewal(t: &I18n, reason: &RenewalRefusal, sources: &Sources<'_>) -> Explained {
     match reason {
+        RenewalRefusal::AutomaticExpired { .. }
+        | RenewalRefusal::AutomaticTooLate { .. }
+        | RenewalRefusal::AutomaticDebt { .. } => automatic(t, reason, sources),
         RenewalRefusal::OnSite => line(
             t.get("renew-error-on-site"),
             t.get("loan-source-on-site"),
@@ -351,6 +356,33 @@ pub(crate) fn renewal(t: &I18n, reason: &RenewalRefusal, sources: &Sources<'_>) 
                 t.get_with("loan-next-renew-from", "date", &date),
             )
         }
+    }
+}
+
+/// The parts of a refused renewal of a loan that renews itself (renewal.md, item 2c).
+fn automatic(t: &I18n, reason: &RenewalRefusal, sources: &Sources<'_>) -> Explained {
+    match reason {
+        RenewalRefusal::AutomaticTooLate { rule } => line(
+            t.get("renew-error-automatic-too-late"),
+            rule_source(t, rule.kind, &rule.value, &rule.scope, sources),
+            next_for_rule(t, "loan-next-return-and-lend", sources),
+        ),
+        RenewalRefusal::AutomaticDebt {
+            owed,
+            limit,
+            origin,
+        } => line(
+            amounts(t, "renew-why-automatic-debt", *owed, *limit),
+            setting_source(t, "FineNoRenewalsBlockAutoRenew", *origin),
+            next_for_setting(t, "loan-next-pay", Some(*origin), sources),
+        ),
+        RenewalRefusal::AutomaticExpired { origin } => line(
+            t.get("renew-error-automatic-expired"),
+            setting_source(t, "BlockExpiredPatronOpacActions", *origin),
+            next_for_setting(t, "loan-next-renew-enrolment", Some(*origin), sources),
+        ),
+        // The others are `renewal`'s.
+        other => renewal(t, other, sources),
     }
 }
 

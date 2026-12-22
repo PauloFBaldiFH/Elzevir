@@ -104,6 +104,7 @@ fn a_suspension_stops_a_renewal_as_in_koha() {
         };
         let facts = RenewalFacts {
             expired: false,
+            automatic: None,
             rules: &rules,
             at: RuleScopeKey::default(),
             due: now.checked_add(jiff::Span::new().days(5)).unwrap(),

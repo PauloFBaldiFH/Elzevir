@@ -47,6 +47,11 @@ pub struct CheckoutRequest {
     /// OPAC never send it (docs/specs/circulation/high-holds.md, item 13).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub keep_loan_period: bool,
+    /// The desk marks this loan to renew itself, whatever the rule says (Koha: `auto_renew`
+    /// of the checkout form); taken only where the library lets the desk choose. SIP2 and the
+    /// OPAC never send it (docs/specs/circulation/automatic-renewal.md, item 1).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub automatic_renewal: bool,
     /// When, in the library's time zone.
     pub at: Zoned,
 }
@@ -339,6 +344,13 @@ impl RenewRefusal {
             Self::Refused(RenewalRefusal::TooSoon { .. }) => "renew-error-too-soon",
             Self::Refused(RenewalRefusal::TooMuchOwing { .. }) => "renew-error-too-much-owing",
             Self::Refused(RenewalRefusal::OnHold) => "renew-error-on-hold",
+            Self::Refused(RenewalRefusal::AutomaticExpired { .. }) => {
+                "renew-error-automatic-expired"
+            }
+            Self::Refused(RenewalRefusal::AutomaticTooLate { .. }) => {
+                "renew-error-automatic-too-late"
+            }
+            Self::Refused(RenewalRefusal::AutomaticDebt { .. }) => "renew-error-automatic-debt",
             Self::NoDueDate => "checkout-error-no-due-date",
             Self::Restricted => "renew-error-restricted",
             Self::Expired { .. } => "renew-error-expired",

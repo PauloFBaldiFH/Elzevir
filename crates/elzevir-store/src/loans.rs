@@ -515,7 +515,8 @@ pub(crate) fn checkout(
     }
     .map_err(|_| refused(CheckoutRefusal::NoDueDate))?;
     let due = shorten(due, shortened, request, &mut check.alerts);
-    let auto_renew = elzevir_domain::auto_renewal::marks_loan(&rules, &scope);
+    let auto_renew = (request.automatic_renewal && policy.staff_set_automatic_renewal().value)
+        || elzevir_domain::auto_renewal::marks_loan(&rules, &scope);
     let loan = record_loan(
         connection,
         (item.id, item.holding_branch),

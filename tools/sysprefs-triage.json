@@ -238,9 +238,8 @@
       "nota": "Any branch takes a return, as in Koha by default (check-in.md, section 2). Restricting it matters only between branches with separate collections."
     },
     "AllowSetAutomaticRenewal": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Staff cannot mark a single loan for automatic renewal; the circulation rule and the patron decide (automatic-renewal.md, section 6). Marking it at the desk becomes a choice of the group \"Loan and due date\"."
+      "destino": "escolha",
+      "nota": "`circulation.loans.staff_set_automatic_renewal` of data/elzevir/policy-choices.json (docs/specs/circulation/automatic-renewal.md, item 1), set under Administration."
     },
     "AllowStaffToSetCheckoutsVisibilityForGuarantor": {
       "destino": "fixo",

@@ -50,6 +50,8 @@ pub(crate) fn zoned(text: &str, column: usize) -> rusqlite::Result<Zoned> {
 struct Loan {
     id: i64,
     issued_at: Zoned,
+    /// Whether it renews itself: marked for it, by a patron who has automatic renewal on.
+    automatic: bool,
     patron: PatronId,
     due: Zoned,
     renewals: u32,
@@ -84,8 +86,10 @@ fn loan_of_item(connection: &Connection, item: i64) -> rusqlite::Result<Option<L
     connection
         .query_row(
             "SELECT l.id, l.patron_id, l.due, l.renewals, l.on_site, i.holding_branch, i.policy_id,
-                    i.id, i.home_branch, i.instance_id, l.issued_at
-             FROM loans l JOIN items i ON i.id = l.item_id WHERE l.item_id = ?1",
+                    i.id, i.home_branch, i.instance_id, l.issued_at,
+                    l.auto_renew = 1 AND p.auto_renew = 1
+             FROM loans l JOIN items i ON i.id = l.item_id
+                          JOIN patrons p ON p.id = l.patron_id WHERE l.item_id = ?1",
             [item],
             |row| {
                 Ok(Loan {
@@ -100,6 +104,7 @@ fn loan_of_item(connection: &Connection, item: i64) -> rusqlite::Result<Option<L
                     home: BranchId(row.get(8)?),
                     instance: row.get(9)?,
                     issued_at: zoned(&row.get::<_, String>(10)?, 10)?,
+                    automatic: row.get(11)?,
                 })
             },
         )
@@ -209,6 +214,7 @@ fn facts<'a>(
         restricted: restricted(connection, loan.patron, now.date())?.is_some(),
         other_overdue: other_overdue(connection, loan, now)?,
         expired: expired(connection, loan.patron, now.date())?,
+        automatic: loan.automatic.then(|| loan.issued_at.clone()),
         balance: policy.renewal().debt(
             balance(connection, loan.patron)?,
             owed(connection, loan.patron)?,

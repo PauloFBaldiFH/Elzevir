@@ -191,6 +191,7 @@ fn lend(
             // A terminal never opens a desk exception (desk-exceptions.md, item 3).
             exception: None,
             keep_loan_period: false,
+            automatic_renewal: false,
             at: now.clone(),
         })
     };
@@ -620,6 +621,9 @@ fn renewal_message(refusal: &CirculationRefusal) -> String {
             RenewalRefusal::Restricted { .. } => "restriction",
             RenewalRefusal::Overdue { .. } => "overdue",
             RenewalRefusal::OnSite => "onsite_checkout",
+            RenewalRefusal::AutomaticExpired { .. } => "auto_account_expired",
+            RenewalRefusal::AutomaticTooLate { .. } => "auto_too_late",
+            RenewalRefusal::AutomaticDebt { .. } => "auto_too_much_owing",
             RenewalRefusal::TooMuchOwing { .. } => "too_much_owing",
         },
         CirculationRefusal::Renew(RenewRefusal::Restricted) => "restriction",

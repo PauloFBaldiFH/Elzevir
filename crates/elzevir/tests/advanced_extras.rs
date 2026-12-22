@@ -165,6 +165,7 @@ fn lend(store: &ElzevirStore) {
                 confirmed: true,
                 exception: None,
                 keep_loan_period: false,
+                automatic_renewal: false,
                 at: "2026-11-30T10:00:00-03:00[America/Sao_Paulo]"
                     .parse()
                     .unwrap(),

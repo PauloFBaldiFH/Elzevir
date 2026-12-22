@@ -1,3 +1,5 @@
+-- Undo migration 276 (marking one loan to renew itself).
+ALTER TABLE circulation_settings DROP COLUMN staff_set_automatic_renewal;
 -- Undo migration 275 (the ended enrolment and the credits in the renewal debt).
 ALTER TABLE circulation_settings DROP COLUMN expired_patron_may_not;
 ALTER TABLE circulation_settings DROP COLUMN credits_lower_renewal_debt;

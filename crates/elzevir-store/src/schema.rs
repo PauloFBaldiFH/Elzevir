@@ -1206,6 +1206,9 @@ const MIGRATIONS: &[&str] = &[
     // 275: the enrolment that ended and the credits in the renewal debt (policy-choices.md,
     // item 53), added by `circulation_settings::add_expired_patron_columns`.
     "",
+    // 276: whether the desk marks one loan to renew itself (policy-choices.md, item 54), added
+    // by `circulation_settings::add_staff_set_automatic_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1372,6 +1375,8 @@ const LATER_HOLDS_VERSION: i64 = 274;
 
 /// The migration that adds the choices about an ended enrolment and unused credits.
 const EXPIRED_PATRON_VERSION: i64 = 275;
+/// The migration that adds the choice of marking one loan to renew itself.
+const STAFF_SET_AUTOMATIC_VERSION: i64 = 276;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1660,6 +1665,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         LATER_HOLDS_VERSION => crate::circulation_settings::add_later_hold_columns(connection)?,
         EXPIRED_PATRON_VERSION => {
             crate::circulation_settings::add_expired_patron_columns(connection)?;
+        }
+        STAFF_SET_AUTOMATIC_VERSION => {
+            crate::circulation_settings::add_staff_set_automatic_column(connection)?;
         }
         _ => {}
     }

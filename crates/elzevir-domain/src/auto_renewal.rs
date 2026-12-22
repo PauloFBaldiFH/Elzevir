@@ -9,7 +9,7 @@ use elzevir_data::RuleKind;
 use jiff::civil::Date;
 use jiff::{Span, Zoned};
 
-use crate::catalog::ItemId;
+use crate::catalog::{ItemId, Money};
 use crate::checkout::perl_whole;
 use crate::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
 use crate::due_notice::DueNotice;
@@ -179,15 +179,14 @@ pub fn marks_loan(rules: &[CirculationRule], at: &RuleScopeKey) -> bool {
 }
 
 /// The automatic-renewal limits of the rules, read where the loan's rules are.
-fn too_late(facts: &RenewalFacts<'_>, made: &Zoned) -> bool {
-    let value = |kind| {
-        effective_rule(facts.rules, kind, &facts.at)
-            .map(|rule| rule.value.as_str())
-            .filter(|value| !value.is_empty())
-    };
-    let hours = value(RuleKind::Lengthunit) == Some("hours");
-    if let Some(after) = value(RuleKind::NoAutoRenewalAfter) {
-        let after = i64::from(perl_whole(after));
+///
+/// The rule that ended the automatic renewal of the loan made at `made`, if one did.
+fn too_late<'a>(facts: &RenewalFacts<'a>, made: &Zoned) -> Option<&'a CirculationRule> {
+    let rule =
+        |kind| effective_rule(facts.rules, kind, &facts.at).filter(|rule| !rule.value.is_empty());
+    let hours = rule(RuleKind::Lengthunit).is_some_and(|rule| rule.value == "hours");
+    if let Some(ended) = rule(RuleKind::NoAutoRenewalAfter) {
+        let after = i64::from(perl_whole(&ended.value));
         let span = if hours {
             Span::new().try_hours(after)
         } else {
@@ -197,13 +196,57 @@ fn too_late(facts: &RenewalFacts<'_>, made: &Zoned) -> bool {
         if let Some(latest) = span.ok().and_then(|span| made.checked_add(span).ok())
             && facts.now >= latest
         {
-            return true;
+            return Some(ended);
         }
     }
-    value(RuleKind::NoAutoRenewalAfterHardLimit)
-        .and_then(|day| day.get(..10)?.parse::<Date>().ok())
-        .and_then(|day| day.to_zoned(facts.now.time_zone().clone()).ok())
-        .is_some_and(|limit| facts.now >= limit)
+    rule(RuleKind::NoAutoRenewalAfterHardLimit).filter(|ended| {
+        ended
+            .value
+            .get(..10)
+            .and_then(|day| day.parse::<Date>().ok())
+            .and_then(|day| day.to_zoned(facts.now.time_zone().clone()).ok())
+            .is_some_and(|limit| facts.now >= limit)
+    })
+}
+
+/// What stops a loan that renews itself, made at `made`, whoever renews it: the ended
+/// enrolment, the rule that ends automatic renewals and the debt looked at first. With
+/// `FineNoRenewalsBlockAutoRenew` on and no limit, any debt refuses, as Perl compares it
+/// with an empty string.
+///
+/// # Errors
+///
+/// [`RenewalRefusal::AutomaticExpired`], [`RenewalRefusal::AutomaticTooLate`] or
+/// [`RenewalRefusal::AutomaticDebt`], in Koha's order.
+///
+/// Koha: `C4::Circulation::_CanBookBeAutoRenewed`.
+pub(crate) fn ends_automatic(
+    facts: &RenewalFacts<'_>,
+    settings: &RenewalSettings,
+    made: &Zoned,
+) -> Result<(), RenewalRefusal> {
+    if facts.expired && settings.expired_stops_automatic.value {
+        return Err(RenewalRefusal::AutomaticExpired {
+            origin: settings.expired_stops_automatic.source,
+        });
+    }
+    if let Some(rule) = too_late(facts, made) {
+        return Err(RenewalRefusal::AutomaticTooLate {
+            rule: Box::new(rule.clone()),
+        });
+    }
+    let limit = settings
+        .fine_limit
+        .value
+        .map_or(Money(0), |limit| Money(limit.0.max(0)));
+    if settings.debt_first_when_automatic.value && facts.balance > limit {
+        return Err(RenewalRefusal::AutomaticDebt {
+            owed: facts.balance,
+            limit,
+            origin: settings.debt_first_when_automatic.source,
+        });
+    }
+    Ok(())
 }
 
 /// The soonest moment of an automatic renewal: by `noautorenewalbefore`, or the due date.
@@ -224,9 +267,7 @@ fn soonest_automatic(facts: &RenewalFacts<'_>, settings: RenewalSettings) -> Opt
 /// What the run does with the loan in `facts`, made at `made`.
 ///
 /// Koha: `C4::Circulation::CanBookBeRenewed` with `$cron`, `_CanBookBeAutoRenewed` and
-/// `GetSoonestRenewDate` with `$is_auto`. With
-/// `FineNoRenewalsBlockAutoRenew` on and no limit, any debt refuses, as Perl compares it
-/// with an empty string.
+/// `GetSoonestRenewDate` with `$is_auto`.
 #[must_use]
 pub fn auto_renewal(
     facts: &RenewalFacts<'_>,
@@ -237,15 +278,12 @@ pub fn auto_renewal(
     if facts.on_site {
         return AutoRenewal::Refused(Why::OnSite);
     }
-    if facts.expired && settings.expired_stops_automatic {
-        return AutoRenewal::Refused(Why::Expired);
-    }
-    if too_late(facts, made) {
-        return AutoRenewal::Refused(Why::TooLate);
-    }
-    let limit = settings.fine_limit.value.map_or(0, |limit| limit.0.max(0));
-    if settings.debt_first_when_automatic && facts.balance.0 > limit {
-        return AutoRenewal::Refused(Why::DebtFirst);
+    if let Err(refusal) = ends_automatic(facts, settings, made) {
+        return AutoRenewal::Refused(match refusal {
+            RenewalRefusal::AutomaticExpired { .. } => Why::Expired,
+            RenewalRefusal::AutomaticTooLate { .. } => Why::TooLate,
+            _ => Why::DebtFirst,
+        });
     }
     if soonest_automatic(facts, *settings).is_some_and(|soonest| soonest > facts.now) {
         return AutoRenewal::Refused(Why::TooSoon);
@@ -386,6 +424,7 @@ mod tests {
     ) -> AutoRenewal {
         let mut facts = RenewalFacts {
             expired: false,
+            automatic: None,
             rules,
             at: AT,
             due: jiff::civil::date(2026, 11, 15)

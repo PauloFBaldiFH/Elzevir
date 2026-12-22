@@ -394,11 +394,15 @@ pub(crate) const fn refusal_code(refusal: &RenewRefusal) -> &'static str {
         RenewRefusal::Refused(RenewalRefusal::OnSite) => "on_site",
         RenewRefusal::Refused(RenewalRefusal::TooMany { .. }) => "too_many",
         RenewRefusal::Refused(RenewalRefusal::Overdue { .. }) => "overdue",
-        RenewRefusal::Refused(RenewalRefusal::TooMuchOwing { .. }) => "owing",
+        RenewRefusal::Refused(
+            RenewalRefusal::TooMuchOwing { .. } | RenewalRefusal::AutomaticDebt { .. },
+        ) => "owing",
+        RenewRefusal::Refused(RenewalRefusal::AutomaticTooLate { .. }) => "too_late",
         RenewRefusal::Refused(RenewalRefusal::OnHold) => "on_hold",
         RenewRefusal::Refused(RenewalRefusal::TooSoon { .. }) => "too_soon",
         RenewRefusal::NoDueDate => "no_due_date",
-        RenewRefusal::Expired { .. } => "expired",
+        RenewRefusal::Expired { .. }
+        | RenewRefusal::Refused(RenewalRefusal::AutomaticExpired { .. }) => "expired",
         // The OPAC never sends an override or an exception (desk-exceptions.md, item 3),
         // so the last two do not come; if they did, the patron is sent to the desk.
         RenewRefusal::Refused(RenewalRefusal::Restricted { .. })
@@ -417,6 +421,7 @@ fn refusal_key(code: &str) -> Option<&'static str> {
         "owing" => "opac-renew-owing",
         "on_hold" => "opac-renew-on-hold",
         "too_soon" => "opac-renew-too-soon",
+        "too_late" => "opac-renew-too-late",
         "no_due_date" => "opac-renew-no-due-date",
         "expired" => "opac-renew-expired",
         "restricted" => "opac-renew-restricted",

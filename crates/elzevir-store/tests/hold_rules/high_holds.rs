@@ -69,6 +69,7 @@ impl Library {
                 confirmed: asked.confirmed,
                 exception: None,
                 keep_loan_period: asked.keep_loan_period,
+                automatic_renewal: false,
                 at: AT.parse().unwrap(),
             })),
         ) {

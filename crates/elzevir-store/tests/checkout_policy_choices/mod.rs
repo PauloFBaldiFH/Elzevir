@@ -16,6 +16,7 @@ use elzevir_domain::policy::Source;
 use super::*;
 
 mod auto_return;
+mod automatic_by_hand;
 mod barcode_filter;
 mod checkin_blocks;
 mod closed_days;

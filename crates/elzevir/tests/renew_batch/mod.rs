@@ -64,6 +64,7 @@ fn five_loans(data: &Path, patron: i64) -> i64 {
                 confirmed: true,
                 exception: None,
                 keep_loan_period: false,
+                automatic_renewal: false,
                 at: at.clone(),
             }),
         );

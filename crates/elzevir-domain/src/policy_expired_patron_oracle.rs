@@ -89,6 +89,7 @@ fn facts(rules: &[CirculationRule], expired: bool, balance: Money) -> RenewalFac
         on_site: false,
         restricted: false,
         expired,
+        automatic: None,
         other_overdue: false,
         balance,
         on_hold: false,

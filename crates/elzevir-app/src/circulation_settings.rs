@@ -664,6 +664,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
             )
         }
         ChoiceKey::CreditsLowerRenewalDebt => boolean(policy.credits_lower_renewal_debt()),
+        ChoiceKey::StaffSetAutomaticRenewal => boolean(policy.staff_set_automatic_renewal()),
         ChoiceKey::BlockWithdrawingWhen => {
             let resolved = policy.block_withdrawing_when();
             set_of(

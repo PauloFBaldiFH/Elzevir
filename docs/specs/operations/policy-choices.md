@@ -682,6 +682,13 @@
     Their effect is in [patron account](../opac/patron-account.md), item 23a,
     [renewal](../circulation/renewal.md), item 2, and
     [automatic renewal](../circulation/automatic-renewal.md), item 5.
+54. **Marking one loan to renew itself, in the group "Loans and due dates"**
+    (evolution roadmap item `W2-28`, twenty-eighth group). Migration 276 adds
+    `circulation.loans.staff_set_automatic_renewal` (Koha:
+    `AllowSetAutomaticRenewal`, on), empty at first: whether the desk may mark
+    one loan for automatic renewal when the rule does not. It has no key in the
+    file and is saved by the switch from Koha. Its effect is in
+    [automatic renewal](../circulation/automatic-renewal.md), item 1.
 
 ## 2. Koha origins
 

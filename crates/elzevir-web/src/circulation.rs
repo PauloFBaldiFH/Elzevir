@@ -30,7 +30,8 @@ use elzevir_domain::patron::PatronId;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_web_templates::{
-    AsideForm, DeskOption, I18n, Notice, PatronSection, ReturnWhen, StaffCheckin, StaffPatron,
+    AsideForm, AutomaticRenewalBox, DeskOption, I18n, Notice, PatronSection, ReturnWhen,
+    StaffCheckin, StaffPatron,
 };
 use jiff::Zoned;
 use serde::Deserialize;
@@ -66,6 +67,8 @@ pub(crate) struct Outcome {
     pub(crate) exception_focus: bool,
     /// The on-site box stays ticked while a checkout waits for confirmation.
     pub(crate) on_site: bool,
+    /// Whether the box that marks the loan to renew itself stays ticked.
+    pub(crate) automatic_renewal: bool,
     pub(crate) desk: Option<BranchId>,
     /// The barcode just lent, whose cord is drawn.
     pub(crate) lent: Option<String>,
@@ -745,6 +748,13 @@ pub(crate) async fn page(
         Err(status) => return status.into_response(),
     };
     let on_site = policy.on_site_checkouts().value;
+    let automatic_renewal = if !policy.staff_set_automatic_renewal().value {
+        AutomaticRenewalBox::Hidden
+    } else if patron.auto_renew {
+        AutomaticRenewalBox::Offered(outcome.automatic_renewal)
+    } else {
+        AutomaticRenewalBox::TurnedOff
+    };
     let (zoom, sections, section) = sections(headers, outcome.section, |section| match section {
         PatronSection::Loans => !current.is_empty(),
         PatronSection::Holds => may_hold || !holds.is_empty(),
@@ -785,6 +795,7 @@ pub(crate) async fn page(
         exception_op: outcome.exception_op,
         exception_focus: outcome.exception_focus,
         on_site: on_site.then_some(outcome.on_site),
+        automatic_renewal,
         credits_wait: crate::patron_account::credits_wait(&account),
         may_discount: session.identity.can(Permission::Discount),
         may_refund: session.identity.can(Permission::Refund),
@@ -870,6 +881,10 @@ pub(crate) struct CirculationForm {
     /// The on-site box (checkout.md, item 19), honoured only when the library lends on site.
     #[serde(default)]
     on_site: Option<String>,
+    /// The box that marks the loan to renew itself (automatic-renewal.md, item 1), honoured
+    /// only where the library lets the desk choose.
+    #[serde(default)]
+    automatic_renewal: Option<String>,
     /// The exception's reason as `{id}|{name}`, empty when none was picked.
     #[serde(default)]
     exception_reason: String,
@@ -927,6 +942,7 @@ fn desk_command(
             confirmed: false,
             exception: None,
             keep_loan_period: false,
+            automatic_renewal: form.automatic_renewal.is_some(),
             at,
         }),
         // The confirmation carries the refused code, so the field is free for the next
@@ -939,6 +955,7 @@ fn desk_command(
             confirmed: true,
             exception: None,
             keep_loan_period: form.keep_loan_period.is_some(),
+            automatic_renewal: form.automatic_renewal.is_some(),
             at,
         }),
         // The exception confirms too: it is asked only of what needs confirming.
@@ -950,6 +967,7 @@ fn desk_command(
             confirmed: true,
             exception: Some(form.exception()),
             keep_loan_period: form.keep_loan_period.is_some(),
+            automatic_renewal: form.automatic_renewal.is_some(),
             at,
         }),
         // The exception passes the overdue row only (desk-exceptions.md, item 17).
@@ -1073,6 +1091,7 @@ pub(crate) async fn circulate(
             if let Some(pending) = pending(&refusal) {
                 outcome.barcode = form.code().trim().to_owned();
                 outcome.on_site = on_site;
+                outcome.automatic_renewal = form.automatic_renewal.is_some();
                 outcome.keep_offer = asks_shorter_loan(&refusal);
                 match pending {
                     Pending::Confirm => outcome.confirm = true,

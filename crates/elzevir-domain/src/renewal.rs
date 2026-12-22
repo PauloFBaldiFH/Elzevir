@@ -90,12 +90,12 @@ pub struct RenewalSettings {
     pub restriction: Resolved<bool>,
     /// `FineNoRenewalsBlockAutoRenew` (Koha: off): the automatic renewal looks at the debt
     /// before anything else, and with no limit any debt refuses it.
-    pub debt_first_when_automatic: bool,
+    pub debt_first_when_automatic: Resolved<bool>,
     /// `FineNoRenewalsIncludeCredits` (Koha: on): unused credits lower the debt.
     pub credits_lower_debt: bool,
     /// `BlockExpiredPatronOpacActions` with `renew` (Koha: without): no loan of a patron
     /// whose enrolment ended is renewed by itself.
-    pub expired_stops_automatic: bool,
+    pub expired_stops_automatic: Resolved<bool>,
 }
 
 impl RenewalSettings {
@@ -143,6 +143,9 @@ pub struct RenewalFacts<'a> {
     pub other_overdue: bool,
     /// Whether the patron's enrolment ended before today.
     pub expired: bool,
+    /// When the loan was made, while it renews itself: marked for it, by a patron who has
+    /// automatic renewal on.
+    pub automatic: Option<Zoned>,
     /// The debt that may stop the renewal ([`RenewalSettings::debt`]).
     pub balance: Money,
     /// Whether a hold waits for this Item, on it or on its record (Koha: `on_reserve`).
@@ -189,6 +192,30 @@ pub enum RenewalRefusal {
         /// Where the limit comes from.
         origin: Source,
     },
+    /// The loan renews itself, and the library leaves such loans of a patron whose enrolment
+    /// ended to the desk (Koha: `auto_account_expired`).
+    #[error("the enrolment has ended and the loan renews itself")]
+    AutomaticExpired {
+        /// Where `BlockExpiredPatronOpacActions`, which blocked, comes from.
+        origin: Source,
+    },
+    /// The loan renews itself, and its rule ended that (Koha: `auto_too_late`).
+    #[error("too late for the loan to renew itself")]
+    AutomaticTooLate {
+        /// The `no_auto_renewal_after` or `no_auto_renewal_after_hard_limit` rule that ended
+        /// it, with its scope; boxed like `TooMany`'s.
+        rule: Box<CirculationRule>,
+    },
+    /// The loan renews itself, and the debt is looked at first (Koha: `auto_too_much_owing`).
+    #[error("the patron owes {owed:?} and the loan renews itself")]
+    AutomaticDebt {
+        /// The debt.
+        owed: Money,
+        /// The limit it passed: zero when the library has none, as Koha compares it then.
+        limit: Money,
+        /// Where `FineNoRenewalsBlockAutoRenew`, which blocked, comes from.
+        origin: Source,
+    },
     /// Someone else is waiting for the Item (Koha: `on_reserve`); not overridden.
     #[error("the item is on hold")]
     OnHold,
@@ -221,7 +248,7 @@ pub fn renewals_allowed(rules: &[CirculationRule], at: &RuleScopeKey) -> u64 {
 /// [`RenewalRefusal`] with the first reason, in Koha's order.
 ///
 /// Koha: `C4::Circulation::CanBookBeRenewed`, `C4::Circulation::GetSoonestRenewDate`,
-/// without recalls, bookings, unseen renewals and automatic renewals.
+/// without recalls, bookings and unseen renewals.
 pub fn can_renew(
     facts: &RenewalFacts<'_>,
     settings: &RenewalSettings,
@@ -231,6 +258,9 @@ pub fn can_renew(
         return Err(RenewalRefusal::OnSite);
     }
     if !override_limit {
+        if let Some(made) = &facts.automatic {
+            crate::auto_renewal::ends_automatic(facts, settings, made)?;
+        }
         limits(facts, settings)?;
     }
     if facts.on_hold {
@@ -371,6 +401,7 @@ mod tests {
     fn facts(rules: &[CirculationRule]) -> RenewalFacts<'_> {
         RenewalFacts {
             expired: false,
+            automatic: None,
             rules,
             at: AT,
             due: on(26, 23),

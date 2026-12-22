@@ -1943,6 +1943,7 @@
               "owing",
               "on_hold",
               "too_soon",
+              "too_late",
               "no_due_date",
               "restricted",
               "expired",

@@ -146,6 +146,8 @@ pub enum ChoiceKey {
     RecordLocalUse,
     /// `circulation.loans.renewal_base`.
     RenewalBase,
+    /// `circulation.loans.staff_set_automatic_renewal`.
+    StaffSetAutomaticRenewal,
     /// `opac.account.approve_details`.
     ApproveDetails,
     /// `opac.account.password_change`.
@@ -1519,6 +1521,24 @@ const RENEWAL_BASE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
 };
 
+/// `circulation.loans.staff_set_automatic_renewal`.
+const STAFF_SET_AUTOMATIC_RENEWAL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.loans.staff_set_automatic_renewal",
+    domain: ChoiceDomain::Circulation,
+    column: "staff_set_automatic_renewal",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowSetAutomaticRenewal"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-loans-and-due-dates",
+    question: "choice-staff-set-automatic-renewal",
+    search_words: "choice-staff-set-automatic-renewal-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `opac.account.approve_details`.
 const APPROVE_DETAILS: ChoiceInfo = ChoiceInfo {
     key: "opac.account.approve_details",
@@ -1651,7 +1671,7 @@ const WRONG_PASSWORDS_BEFORE_WAIT: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 74] = [
+    pub const ALL: [Self; 75] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::ExpireHoldsOnClosedDays,
@@ -1719,6 +1739,7 @@ impl ChoiceKey {
         Self::PatronsControlAutomaticRenewal,
         Self::RecordLocalUse,
         Self::RenewalBase,
+        Self::StaffSetAutomaticRenewal,
         Self::ApproveDetails,
         Self::PasswordChange,
         Self::PatronDetails,
@@ -1799,6 +1820,7 @@ impl ChoiceKey {
             Self::PatronsControlAutomaticRenewal => &PATRONS_CONTROL_AUTOMATIC_RENEWAL,
             Self::RecordLocalUse => &RECORD_LOCAL_USE,
             Self::RenewalBase => &RENEWAL_BASE,
+            Self::StaffSetAutomaticRenewal => &STAFF_SET_AUTOMATIC_RENEWAL,
             Self::ApproveDetails => &APPROVE_DETAILS,
             Self::PasswordChange => &PASSWORD_CHANGE,
             Self::PatronDetails => &PATRON_DETAILS,

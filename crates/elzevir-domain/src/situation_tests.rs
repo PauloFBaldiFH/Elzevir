@@ -399,6 +399,7 @@ proptest! {
             let other_overdue = overdue.iter().enumerate().any(|(other, late)| other != index && *late);
             let decided = can_renew(
                 &RenewalFacts {
+                    automatic: None,
 expired: false,
                     rules: &rules,
                     at: RuleScopeKey { branch: Some(BranchId(1)), category: Some(CATEGORY), policy: Some(PolicyId(1)) },

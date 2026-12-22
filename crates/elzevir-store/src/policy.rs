@@ -155,7 +155,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     default_end, default_end_after, default_end_unit,
                     later_day, patrons_choose_later_day, required_days,
                     count_days_ahead, later_day_blocks_renewal,
-                    expired_patron_may_not, credits_lower_renewal_debt
+                    expired_patron_may_not, credits_lower_renewal_debt,
+                    staff_set_automatic_renewal
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -239,6 +240,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .as_deref()
                         .map(ExpiredPatronBlocks::from_koha),
                     credits_lower_renewal_debt: flag(row, 67)?,
+                    staff_set_automatic_renewal: flag(row, 68)?,
                 })
             },
         )

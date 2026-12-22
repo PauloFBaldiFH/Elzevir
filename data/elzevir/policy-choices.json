@@ -80,6 +80,21 @@
       "consumers": ["opac"]
     },
     {
+      "key": "circulation.loans.staff_set_automatic_renewal",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["AllowSetAutomaticRenewal"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-loans-and-due-dates",
+      "question": "choice-staff-set-automatic-renewal",
+      "search_words": "choice-staff-set-automatic-renewal-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.loans.on_site_checkouts",
       "type": "boolean",
       "koha_default": false,
