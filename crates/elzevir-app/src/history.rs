@@ -98,7 +98,7 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         // Everything that went for good, and the records its Items had (record-bin.md, item
         // 46).
         CatalogOutput::Purged(purged) => with_records(&purged.blocks, &purged.records),
-        // Every block that went back, and the records of the Items (undo.md, item 16).
+        // Every block that went back, and the records of the Items (undo.md, item 23).
         CatalogOutput::Undone(undone) => with_records(&undone.blocks, &undone.records),
         // Everything that went, and the block above that stayed (record-bin.md, item 31).
         CatalogOutput::BlockDeleted(deleted) => deleted
@@ -266,7 +266,7 @@ pub enum Change {
     /// These Items of it, by barcode, else accession number, else number, went for good from
     /// the bin (docs/specs/catalog/record-bin.md, item 46).
     ItemsPurged(Vec<String>),
-    /// The change another entry of the log made was undone (undo.md, item 16).
+    /// The change another entry of the log made was undone (undo.md, item 23).
     Undone,
     /// It moved an Item from one Instance to another (docs/specs/catalog/moving.md).
     ItemMoved,

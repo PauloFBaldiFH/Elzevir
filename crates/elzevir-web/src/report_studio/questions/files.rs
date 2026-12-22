@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use elzevir_app::reports::compiler::Given;
+use elzevir_app::reports::compiler::{Filled, Given};
 use elzevir_app::reports::definition::Checked;
 use elzevir_app::reports::file::{FileError, FileFormat, ReportFile};
 use elzevir_app::reports::run::RunError;
@@ -213,8 +213,13 @@ impl Job {
             }
         };
         let (reader, operator) = &self.opened;
+        let filled = Filled {
+            report: &self.report,
+            answers: &self.answers,
+            today: crate::patrons::today(&self.state),
+        };
         reader
-            .visit_report(*operator, &self.report, &self.answers, &mut visit)
+            .visit_report(*operator, filled, &mut visit)
             .map_err(Failed::Run)?;
         if let Some(stopped) = stopped {
             return Err(stopped);

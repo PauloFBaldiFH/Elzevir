@@ -289,6 +289,7 @@ fn words(t: &I18n, input: &FormInput) -> String {
             let named: Vec<_> = values.iter().map(|value| name_of(options, value)).collect();
             named.join(", ")
         }
+        FormInput::Texts { values, .. } => values.join(", "),
         FormInput::Check { .. } => t.get("defaults-yes"),
         FormInput::Group { cells } => of_cells(cells),
         FormInput::Rows { rows, .. } => {

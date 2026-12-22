@@ -192,7 +192,7 @@ pub(crate) fn is_filled(field: &FormField) -> bool {
         | FormInput::LongText { value }
         | FormInput::Select { value, .. } => !value.is_empty(),
         FormInput::Rows { rows, .. } => !rows.is_empty(),
-        FormInput::Values { values, .. } => !values.is_empty(),
+        FormInput::Values { values, .. } | FormInput::Texts { values, .. } => !values.is_empty(),
         FormInput::Group { cells } => cells.iter().any(|cell| !cell.value.is_empty()),
         FormInput::Check { checked } => *checked,
     }

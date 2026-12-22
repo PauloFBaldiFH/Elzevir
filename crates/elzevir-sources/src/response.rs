@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Reading a searchRetrieve response: the total, the MARC21 records and the diagnostics
-//! (spec items 13 and 14). Names are matched by local name, so SRU 1.2 and 2.0 read alike;
-//! only a MARC record must carry the MARC21 namespace.
+//! Reading a searchRetrieve response: the total, the MARC records and the diagnostics
+//! (spec items 13 to 14b). Names are matched by local name, so SRU 1.2 and 2.0 read alike;
+//! only a MARC record must carry a namespace of its layout, or none at all.
 
 use elzevir_app::drafts::DRAFTS_PER_PAGE;
-use elzevir_marc::{MarcXmlReader, Record, XmlLimits};
+use elzevir_marc::{MARC21_SLIM, MARCXCHANGE, MarcXmlReader, Record, XmlLimits};
 use quick_xml::events::Event;
 use quick_xml::name::ResolveResult;
 use quick_xml::reader::NsReader;
@@ -13,7 +13,6 @@ use quick_xml::reader::NsReader;
 pub const MAX_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
 /// Most characters of a diagnostic kept.
 const MAX_DIAGNOSTIC_CHARS: usize = 300;
-const MARC21: &[u8] = b"http://www.loc.gov/MARC21/slim";
 
 /// What a response says.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,9 +21,9 @@ pub enum ParsedResponse {
     Records {
         /// `numberOfRecords`.
         total: u64,
-        /// Readable MARC21 records, at most one page.
+        /// Readable MARC21 or UNIMARC records, at most one page.
         records: Vec<Record>,
-        /// Records that were not valid MARC21, or beyond one page.
+        /// Records that were not valid MARC, or beyond one page.
         skipped: u32,
     },
     /// The server's diagnostic message.
@@ -74,8 +73,7 @@ pub fn parse(body: &[u8]) -> Result<ParsedResponse, ResponseError> {
         match event {
             Event::Start(element) => {
                 let local = element.local_name().as_ref().to_vec();
-                let marc = matches!(namespace, ResolveResult::Bound(ns) if ns.as_ref() == MARC21);
-                if marc && local == b"record" && path.iter().any(|name| name == b"recordData") {
+                if local == b"record" && is_marc(&namespace, &path) {
                     reader
                         .read_to_end(element.name())
                         .map_err(|_| ResponseError::Unreadable)?;
@@ -133,6 +131,19 @@ pub fn parse(body: &[u8]) -> Result<ParsedResponse, ResponseError> {
     })
 }
 
+/// Whether a `record` under `path` holds MARC: by its namespace, or, as Sudoc sends it,
+/// with none and directly in `recordData`.
+fn is_marc(namespace: &ResolveResult<'_>, path: &[Vec<u8>]) -> bool {
+    match namespace {
+        ResolveResult::Bound(ns) => {
+            (ns.as_ref() == MARC21_SLIM || MARCXCHANGE.contains(&ns.as_ref()))
+                && path.iter().any(|name| name == b"recordData")
+        }
+        ResolveResult::Unbound => path.last().is_some_and(|name| name == b"recordData"),
+        ResolveResult::Unknown(_) => false,
+    }
+}
+
 fn position(reader: &NsReader<&[u8]>) -> usize {
     usize::try_from(reader.buffer_position()).unwrap_or(usize::MAX)
 }
@@ -153,8 +164,8 @@ impl Reading {
     }
 
     /// One MARC record, cut out of the envelope and read by the MARCXML reader with its
-    /// limits. The namespace may have been declared on an ancestor, so it is declared again
-    /// around the record.
+    /// limits. The namespace may have been declared on an ancestor, so the prefix is declared
+    /// again around the record, as MARCXML whichever the layout's namespace was.
     fn record(&mut self, slice: &[u8], prefix: Option<&[u8]>) {
         if self.records.len() >= usize::try_from(DRAFTS_PER_PAGE).unwrap_or(usize::MAX) {
             self.skipped = self.skipped.saturating_add(1);
@@ -175,6 +186,7 @@ impl Reading {
             // Authority servers answer with authority records; a bibliographic search
             // leaves them out when no summary can be made of them.
             authorities: true,
+            marcxchange: true,
             ..XmlLimits::default()
         };
         match MarcXmlReader::new(xml.as_slice(), limits).next() {
