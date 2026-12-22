@@ -4,8 +4,8 @@
 -- take the kind `MEMBERSHIP_EXPIRY`, so the four are rebuilt; the notice keeps the last day
 -- of the enrolment it was queued with. The rebuild also takes the kinds the next items of
 -- the roadmap queue, so that the tables are rebuilt once: the reminder and the cancellation
--- of a hold (W2-22, W2-25), the welcome, password and payment notices (W2-25), and a
--- message the staff write to one patron (W2-24), which has no text of its own to change.
+-- of a hold (W2-22, W2-25), the welcome, password, payment and write-off notices (W2-25),
+-- and a message the staff write to one patron (W2-24), which has no text of its own to change.
 -- It runs with foreign keys off (schema.rs, `NOTICE_REBUILDS`): the notices' Items,
 -- suggestions and serial issues point at `notices`.
 CREATE TABLE notices_new (
@@ -17,7 +17,7 @@ CREATE TABLE notices_new (
                                'SUGGESTION_ORDERED', 'SUGGESTION_AVAILABLE',
                                'SERIAL_ALERT', 'MEMBERSHIP_EXPIRY', 'HOLD_REMINDER',
                                'HOLD_CANCELLATION', 'WELCOME', 'PASSWORD_CHANGE',
-                               'ACCOUNT_PAYMENT', 'PATRON_MESSAGE')),
+                               'ACCOUNT_PAYMENT', 'ACCOUNT_WRITEOFF', 'PATRON_MESSAGE')),
     level      INTEGER CHECK (level BETWEEN 1 AND 3),
     branch_id  INTEGER NOT NULL REFERENCES branches (id),
     transport  TEXT NOT NULL CHECK (transport IN ('email', 'print', 'mobile')),
@@ -52,7 +52,7 @@ CREATE TABLE notice_texts_new (
                             'SUGGESTION_AVAILABLE', 'CLAIM', 'SERIAL_ALERT', 'ORDER',
                             'ORDER_CLAIM', 'MEMBERSHIP_EXPIRY', 'HOLD_REMINDER',
                             'HOLD_CANCELLATION', 'WELCOME', 'PASSWORD_CHANGE',
-                            'ACCOUNT_PAYMENT')),
+                            'ACCOUNT_PAYMENT', 'ACCOUNT_WRITEOFF')),
     subject TEXT NOT NULL,
     body    TEXT NOT NULL
 );
@@ -66,7 +66,7 @@ CREATE TABLE notice_short_texts_new (
                          'SUGGESTION_REJECTED', 'SUGGESTION_ORDERED',
                          'SUGGESTION_AVAILABLE', 'SERIAL_ALERT', 'MEMBERSHIP_EXPIRY',
                          'HOLD_REMINDER', 'HOLD_CANCELLATION', 'WELCOME',
-                         'PASSWORD_CHANGE', 'ACCOUNT_PAYMENT')),
+                         'PASSWORD_CHANGE', 'ACCOUNT_PAYMENT', 'ACCOUNT_WRITEOFF')),
     body TEXT NOT NULL
 );
 INSERT INTO notice_short_texts_new SELECT * FROM notice_short_texts;

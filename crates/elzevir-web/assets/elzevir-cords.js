@@ -4,6 +4,9 @@
 // one Bezier curve from each parent block to each child block, with the label the server
 // wrote in Fluent. A block may have several parents: `data-parent` lists them separated by
 // spaces and `data-cord-label` lists their labels, in the same order, separated by `|`.
+// The staff canvas also says in `data-cord-missing` which parents have no role given, and
+// there each authority's cord carries its own role (docs/specs/catalog/cord-list.md, items
+// 15 and 16); the OPAC keeps one label for the authorities of a Work.
 // A cord never runs behind a block: between neighbouring columns it stays in the gap, and
 // when it skips a column (an authority straight to its Work, past the Hub) it crosses that
 // column through a free lane above, between or below the blocks there.
@@ -20,8 +23,11 @@ export function element(name, attributes) {
   return node;
 }
 
-function cordClass(parent) {
-  if (parent.classList.contains("card-auth")) return "cord-path dashed";
+function cordClass(parent, missing) {
+  if (parent.classList.contains("card-auth")) {
+    if (missing) return "cord-path dashed missing";
+    return parent.dataset.block?.startsWith("assunto-") ? "cord-path dashed dotted" : "cord-path dashed";
+  }
   if (parent.classList.contains("card-hub") || parent.classList.contains("card-work")) {
     return "cord-path primary";
   }
@@ -64,6 +70,7 @@ export function measure(family) {
   for (const child of family.querySelectorAll("[data-parent]")) {
     const parents = child.dataset.parent.split(" ").filter(Boolean);
     const labels = (child.dataset.cordLabel || "").split("|");
+    const missing = child.dataset.cordMissing?.split(" ");
     const to = child.getBoundingClientRect();
     const childId = nodeId(child);
     parents.forEach((id, index) => {
@@ -83,11 +90,14 @@ export function measure(family) {
         y1,
         x2: to.left - box.left,
         y2: to.top + to.height / 2 - box.top,
-        kind: cordClass(parent),
+        kind: cordClass(parent, missing?.includes(id)),
         label,
         // Authorities meet at a Work on one trunk: one label per Work there, naming every
-        // kind of link on it ("written by · about"), not one per authority.
-        labelKey: parent.classList.contains("card-auth") ? `${childId}|authorities` : `${id}|${label}`,
+        // kind of link on it ("written by · about"), not one per authority, unless each
+        // says its role.
+        labelKey: !parent.classList.contains("card-auth") ? `${id}|${label}` : missing ? `${id}|${childId}` : `${childId}|authorities`,
+        // A role is worth reading in part: it is cut to the space between the blocks.
+        cut: Boolean(missing) && parent.classList.contains("card-auth"),
         from: id,
         to: childId,
       };
@@ -134,6 +144,16 @@ function labelWidth(text, font) {
   return Math.ceil(measureContext.measureText(text).width) + 14;
 }
 
+// `text` cut to `width` with an ellipsis; empty when not even three letters fit.
+function cutLabel(text, font, width) {
+  if (labelWidth(text, font) <= width) return text;
+  for (let length = text.length - 1; length >= 3; length -= 1) {
+    const shorter = `${text.slice(0, length).trimEnd()}…`;
+    if (labelWidth(shorter, font) <= width) return shorter;
+  }
+  return "";
+}
+
 export function draw(family, { width, height, links, ports, blocked, font }) {
   let svg = family.querySelector(":scope > svg.cords");
   if (!svg) {
@@ -156,7 +176,7 @@ export function draw(family, { width, height, links, ports, blocked, font }) {
     shared.set(labelKey, entry);
   }
   for (const link of links) {
-    const { x1, y1, x2, y2, kind, label, labelKey, lane: crossing, from, to } = link;
+    const { x1, y1, x2, y2, kind, label, labelKey, cut, lane: crossing, from, to } = link;
     const d = crossing
       ? `M ${x1} ${y1} ${curve(x1, y1, crossing.xa, crossing.y)} L ${crossing.xb} ${crossing.y} ${curve(crossing.xb, crossing.y, x2, y2)}`
       : `M ${x1} ${y1} ${curve(x1, y1, x2, y2)}`;
@@ -166,7 +186,8 @@ export function draw(family, { width, height, links, ports, blocked, font }) {
     // A label goes where it covers no block and no other label; with no such place along
     // its cord it is left out, since the same label is on the cord beside it.
     const { texts, froms } = shared.get(labelKey) ?? { texts: [label], froms: [from] };
-    const text = texts.join(" · ");
+    const text = cut ? cutLabel(texts.join(" · "), font, (crossing ? crossing.xb - crossing.xa : x2 - x1) - 8) : texts.join(" · ");
+    if (!text) continue;
     const w = labelWidth(text, font);
     const spot = labelSpots(link)
       .map(({ x, y }) => ({ left: x - w / 2, right: x + w / 2, top: y - 9, bottom: y + 9, x, y }))
