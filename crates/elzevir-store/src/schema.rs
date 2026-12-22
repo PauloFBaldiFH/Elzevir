@@ -1129,7 +1129,7 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 250: the AI Center (assistant.md, item 2.10).
     include_str!("ai_center.sql"),
-    // 252: the rules that hide copies from the public, and the views that decide
+    // 251: the rules that hide copies from the public, and the views that decide
     // (docs/specs/catalog/opac-visibility.md, items 8 to 17).
     include_str!("opac_rules.sql"),
 ];

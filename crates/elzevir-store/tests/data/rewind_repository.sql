@@ -1,4 +1,4 @@
--- Undo migration 252 (the rules that hide copies from the public).
+-- Undo migration 251 (the rules that hide copies from the public).
 DROP TRIGGER IF EXISTS opac_rules_item_changed;
 DROP TRIGGER IF EXISTS opac_rules_item_added;
 DROP TRIGGER IF EXISTS opac_rules_item_moved;
