@@ -1386,8 +1386,7 @@ mod tests {
         let toml = table(&config.toml);
         assert_eq!(
             toml["circulation"]["long_overdue"],
-            table("days = 30\nlost_status = 2\ncharge = true\nskip_lost_statuses = [3, 4]")
-                .into()
+            table("days = 30\nlost_status = 2\ncharge = true\nskip_lost_statuses = [3, 4]").into()
         );
         assert_eq!(toml["privacy"]["anonymize_expired_days"], 365.into());
         assert_eq!(toml["search"]["complete_words"], false.into());

@@ -1391,12 +1391,12 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Rule,
     },
     KohaSyspref {
         name: "DefaultLongOverdueSkipLostStatuses",
         default: "",
-        field: None,
+        field: Some("[circulation.long_overdue] skip_lost_statuses"),
         secret: false,
         destination: SysprefDestination::Config,
     },
@@ -1405,7 +1405,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Rule,
     },
     KohaSyspref {
         name: "DefaultPatronSearchFields",

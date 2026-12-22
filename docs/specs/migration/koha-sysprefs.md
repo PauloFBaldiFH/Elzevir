@@ -299,9 +299,9 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `DefaultLongOverdueChargeValue` | (empty) | **`[circulation.long_overdue] charge`**. Enabled when it equals DefaultLongOverdueLostValue. See docs/specs/circulation/account.md, item 22. |
 | `DefaultLongOverdueDays` | (empty) | **`[circulation.long_overdue] days`**. See docs/specs/circulation/account.md, item 20. |
 | `DefaultLongOverdueLostValue` | (empty) | **`[circulation.long_overdue] lost_status`**. See docs/specs/circulation/account.md, item 20. |
-| `DefaultLongOverduePatronCategories` | (empty) | Planned choice (`W2-28`): Long overdue items of every category are marked lost (account.md, section 5). Sparing some categories, such as teachers, becomes a choice beside the other long overdue ones. |
-| `DefaultLongOverdueSkipLostStatuses` | (empty) | Planned choice (`W2-28`): Long overdue items of every category are marked lost (account.md, section 5). Sparing some categories, such as teachers, becomes a choice beside the other long overdue ones. |
-| `DefaultLongOverdueSkipPatronCategories` | (empty) | Planned choice (`W2-28`): Long overdue items of every category are marked lost (account.md, section 5). Sparing some categories, such as teachers, becomes a choice beside the other long overdue ones. |
+| `DefaultLongOverduePatronCategories` | (empty) | Library data: Each patron category says whether the long overdue run leaves its patrons alone (account.md, item 25a). The switch reads the two lists to mark the categories. |
+| `DefaultLongOverdueSkipLostStatuses` | (empty) | **`[circulation.long_overdue] skip_lost_statuses`**. See docs/specs/circulation/account.md, item 20. |
+| `DefaultLongOverdueSkipPatronCategories` | (empty) | Library data: Each patron category says whether the long overdue run leaves its patrons alone (account.md, item 25a). The switch reads the two lists to mark the categories. |
 | `DisplayAddHoldGroups` | `0` | Deferred: Holds that cancel each other when the first is met. `W4-13` covers the most common case, any edition of the same Work. Resumes when a library in use asks for one hold to be met by any of several titles. |
 | `DisplayClearScreenButton` | `no` | Planned choice (`W2-05`): The card brings the button and the key that end the service and leave the screen clean for the next patron. |
 | `DisplayMultiItemHolds` | `0` | Planned choice (`W2-28`): One hold at a time, on the chosen copy or on any. Several copies at once, for a class, becomes a choice of the group "Holds". |

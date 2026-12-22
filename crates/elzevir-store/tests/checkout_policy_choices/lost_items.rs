@@ -220,10 +220,8 @@ fn the_long_overdue_run_spares_a_category_and_a_lost_status() {
     };
     let category = PatronCategoryId(library.read("SELECT category_id FROM patrons LIMIT 1"));
     let spare = |spared| {
-        let change = PatronCommand::ChangeCategory(CategoryChange::SetLongOverdue {
-            category,
-            spared,
-        });
+        let change =
+            PatronCommand::ChangeCategory(CategoryChange::SetLongOverdue { category, spared });
         submit(&library.store, WriteCommand::Patrons(change)).unwrap();
     };
     spare(true);
