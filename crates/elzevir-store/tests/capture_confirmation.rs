@@ -280,7 +280,7 @@ fn assistance_uses_the_institution_audit_without_recording_evidence_or_creating_
         serde_json::json!({
             "operation": {"photos": {"images": 2, "bytes": 123_456}},
             "profile": {
-                "model_sha256": "a9a0ff859b9a00b1df63bbcfe120c1335569fa71b8b43e41e0d7da9f2208bec3",
+                "model_sha256": "a9a0ff859b9a00b1df63bbcfe120c1335569fa71b8b43f41e0d7da9f2208bec3",
                 "provider_sha256": "843a6cf4c75b38926d6c2cfe7679218d11722fd5ff58e68c3cf77677dad6032b"
             }
         })

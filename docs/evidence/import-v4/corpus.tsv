@@ -14,7 +14,7 @@ arquivo	bytes	sha256	formato_observado	medida	perfil
 04-openbiblio/biblio_subfield.sql	197086	0e6147917d7be6ce8d89e85160acc32e4b70629c478c964c6869ba7c0651fddb	SQL textual	197086 bytes; DDL 0; tabelas com VALUES/COPY 1; outros INSERT 0	openbiblio
 05-biblivre/sql/biblivre4.sql	2942816	06112846b472ccf540c3a1a2fefaaeda5bed2cbf2dab389cbd4ce5218ca7576f	SQL textual	2942816 bytes; DDL 61; tabelas com VALUES/COPY 25; outros INSERT 0	biblivre-seed
 06-pmb/tables/en/minimum.sql	302361	804414b270d13efd1977c2e7cb130882fcb6abe25a0a8cd41a243b7091bb5adb	SQL textual	302361 bytes; DDL 0; tabelas com VALUES/COPY 23; outros INSERT 0	pmb
-09-sintetica/sqlite-1k.sql.gz	46141	f7f43e63268e0b2968e107f3baa1aeba7f158d56021d0c83abc24f30f8e91fbf	gzip/SQL	169970 bytes; DDL 30; tabelas com VALUES/COPY 30; outros INSERT 0	sqlite-sim
+09-sintetica/sqlite-1k.sql.gz	46141	f7f43f63268e0b2968e107f3baa1aeba7f158d56021d0c83abc24f30f8e91fbf	gzip/SQL	169970 bytes; DDL 30; tabelas com VALUES/COPY 30; outros INSERT 0	sqlite-sim
 Authorities(different varieties)-Sample.txt	6657	8431cce0f52d3f98ce7f23518aa26bc5799528fceb94a3c0f2bd22414465454a	MARC em texto etiquetado	000=12, 001=12, 035=12, 100=1, 110=1, 130=3, 150=3, 151=2, 155=1, 180=1, 199=1, 400=2, 450=8, 451=7, 550=3, 555=7, 670=22	autoridades-txt
 BKP_BIBLIOTECA (2).backup	2182455	e074b023e3fe235fffac184758dc365fe76ef7661514f03dbef47569e4147324	SQL textual	2182455 bytes; DDL 2; tabelas com VALUES/COPY 2; outros INSERT 0	pg10
 MARCXML-sample.sql	100771	709323b49c456d40359fed6d39c8a79a7c575a9f1b3b8c30dd48b1d5087e75e1	relatório híbrido	30 linhas; {'record': 30, '952': 0, 'suffix': 30}	relatorio-xml
