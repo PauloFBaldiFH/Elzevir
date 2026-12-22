@@ -188,6 +188,17 @@ fn rules(kinds: &[&str]) -> WriteCommand {
     }))
 }
 
+/// Refused as an end without its beginning, once the permission is there.
+fn assistant_command() -> WriteCommand {
+    let end = TurnEvent::Finished {
+        authorization: 0,
+        outcome: TurnOutcome::Answered,
+        tools: Vec::new(),
+        usage: None,
+    };
+    WriteCommand::AssistantTurn([0; 16], Box::new(end))
+}
+
 /// A command that needs `permission`, and nothing in the store to succeed or fail on.
 fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
     let at: jiff::Zoned = "2026-12-04T10:00:00-03:00[America/Sao_Paulo]"
@@ -195,16 +206,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         .unwrap();
     match permission {
         Permission::StaffInterface => note(Audience::Staff, author),
-        // Refused as an end without its beginning, once the permission is there.
-        Permission::Assistant => WriteCommand::AssistantTurn(
-            [0; 16],
-            Box::new(TurnEvent::Finished {
-                authorization: 0,
-                outcome: TurnOutcome::Answered,
-                tools: Vec::new(),
-                usage: None,
-            }),
-        ),
+        Permission::Assistant => assistant_command(),
         Permission::OpacAppearance => note(Audience::Public, author),
         Permission::CatalogPolicy => WriteCommand::CatalogSettings(CatalogSettingsCommand::Save {
             auto_barcode: AutoBarcode::Off,
