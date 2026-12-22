@@ -62,7 +62,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             crate::loans::checkout(connection, (request, tx.actor()), &policy)
         }
         CirculationCommand::UndoCheckout(request) => undo(connection, (request, tx.actor())),
-        CirculationCommand::Checkin(request) => checkin(connection, request, &policy),
+        CirculationCommand::Checkin(request) => {
+            crate::returns::checkin(connection, request, &policy)
+        }
         CirculationCommand::Renew(request) => {
             crate::renewals::renew(connection, (request, tx.actor()), &policy)
         }
