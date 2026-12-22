@@ -1137,6 +1137,8 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 253: the last save of each block, to undo it (undo.md).
     include_str!("last_saves.sql"),
+    // 254: the search-only terms of authorities (authorities.md, items 56 to 64).
+    include_str!("authority_search_terms.sql"),
 ];
 
 /// The migration that creates `match_keys`.

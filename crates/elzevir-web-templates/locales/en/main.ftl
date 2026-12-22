@@ -1014,6 +1014,7 @@ staff-badge-hub = Hub
 staff-badge-agent = Agent
 staff-badge-subject = Subject
 staff-field-authorized-name = Authorized name
+staff-field-search-terms = Also find it by (search only)
 authority-reach = Saving changes { $works ->
     [one] one Work
    *[other] { $works } Works
@@ -1189,6 +1190,8 @@ staff-relation-work = Work { $id }
 edit-error-title-empty = The title cannot be empty.
 edit-error-title-order = The title changed, and it has no word there. Choose the word again after saving the title.
 edit-error-heading-empty = The authorized name cannot be empty.
+edit-error-search-terms = Write at most 50 terms of up to 200 characters each. Remove or shorten some of them.
+edit-error-search-term-name = “{ $term }” is already a name of this authority ({ $name }), and the search finds it by that name. Remove it from the list.
 edit-error-heading-taken = Another agent already has this name; joining the two is a merge.
 edit-error-subject-taken = Another subject of this kind and thesaurus already has this heading; joining the two is a merge.
 edit-error-subdivisions = Keep as many subdivisions (parts after --) as the subject has; change them in the Work's form.
@@ -4399,6 +4402,8 @@ trail-yes = yes
 trail-no = no
 trail-heading-set = Heading set to { $became }
 trail-heading-changed = Heading changed: { $was } → { $became }
+trail-search-terms = Search-only terms: { $terms }
+trail-search-terms-none = Search-only terms removed
 trail-agent-about = Name authority { $name }
 trail-agent-gone = Name authority number { $number }, deleted or merged into another
 trail-subject-about = Subject authority { $name }

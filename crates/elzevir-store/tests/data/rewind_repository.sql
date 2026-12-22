@@ -1,3 +1,6 @@
+-- Undo migration 254 (the search-only terms of authorities).
+DROP TABLE agent_search_terms;
+DROP TABLE subject_search_terms;
 -- Undo migration 253 (the last save of each block).
 DROP TRIGGER last_saves_hub_deleted;
 DROP TRIGGER last_saves_work_deleted;
