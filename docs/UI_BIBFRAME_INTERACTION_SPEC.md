@@ -780,7 +780,7 @@ Paulo's proposal, 2026-11-20. Loans appear as cards to the left of the patron re
    - enrollment expiry.
 
    Following one of these links switches to full and scrolls to the section. The suspension shows the "Lift" button as it does today.
-5. **Full.** Compact plus three data columns (one column on narrow screens):
+5. **Full.** Compact plus three data columns (one column on narrow screens, where the tools of the record wrap and a table wider than the screen scrolls inside its own box, so the page never scrolls sideways):
    - **Contact:** email, mobile number, address, and birth date;
    - **Library use:** enrolled on, valid until, and reading history (kept or not by patron choice);
    - **Identification:** card, masked CPF (`***.482.917-**`), and staff note. "Show ID number" reveals the full CPF on explicit action and logs the access in `audit_log` (§18.4).
