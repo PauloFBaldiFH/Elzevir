@@ -5,6 +5,17 @@ use askama::Template;
 
 use crate::I18n;
 
+/// What the AI button of the bar opens.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub enum AiButton {
+    /// The help kept on this server.
+    #[default]
+    LocalHelp,
+    /// The conversation with the assistant, with the screen it may go with: its route in
+    /// the registry, which has nothing of what is open, and its name.
+    Conversation(Option<(&'static str, String)>),
+}
+
 /// The staff header, drawn into every staff screen (interface §22 item 15).
 #[derive(Template)]
 #[template(path = "staff_bar.html")]
@@ -32,6 +43,8 @@ pub struct StaffBar<'a> {
     pub focused: bool,
     /// Whether this operator keeps the library's lists, and so gets the Lists button.
     pub lists: bool,
+    /// What the AI button opens.
+    pub ai_button: AiButton,
     /// The way back to the service in progress, when the session has one: the same address
     /// whoever the patron is (interface §24.4, item 5).
     pub service: Option<&'static str>,

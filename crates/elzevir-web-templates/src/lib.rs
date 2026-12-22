@@ -21,6 +21,11 @@ pub use staff_repository::{
     StaffDeposit, StaffDepositCard, StaffDepositFile,
 };
 mod ai_settings;
+mod assistant;
+pub use assistant::{
+    AssistantHolding, AssistantLive, AssistantLog, AssistantPanel, AssistantPiece, AssistantPlace,
+    AssistantRead, AssistantRecord, AssistantSearch, AssistantTurn,
+};
 mod appearance;
 mod board;
 mod catalog_settings;
@@ -202,8 +207,8 @@ pub use staff_authority_unrecorded::{UnrecordedHeadingView, UnrecordedHeadingsPa
 pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{
-    BarBranch, BarKey, BarLink, BarScope, BarSearch, HubLink, HubSection, MapHub, ReadingLine,
-    ReturnMode, ReturnWhen, ScopeKind, StaffBar, StaffBarLine, StaffHub, StaffMap,
+    AiButton, BarBranch, BarKey, BarLink, BarScope, BarSearch, HubLink, HubSection, MapHub,
+    ReadingLine, ReturnMode, ReturnWhen, ScopeKind, StaffBar, StaffBarLine, StaffHub, StaffMap,
 };
 pub use staff_basket_groups::{
     BasketGroupForm, BasketGroupRow, GroupActions, GroupBasketLink, StaffBasketGroup,
