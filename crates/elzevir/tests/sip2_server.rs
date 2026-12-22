@@ -22,7 +22,7 @@ use elzevir_app::calendar::{CalendarAction, CalendarChange, HolidayText};
 use elzevir_app::catalog::ItemStatus;
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange};
 use elzevir_app::circulation_settings::{
-    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand,
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore as _,
 };
 use elzevir_app::commands::WriteOutput;
 use elzevir_app::commands::{StaffCommand, WriteCommand};
@@ -31,7 +31,6 @@ use elzevir_app::loans::{CheckinRequest, CheckoutRequest, LoanDesk as _};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
-use elzevir_app::policy::CirculationPolicies as _;
 use elzevir_app::staff::{Permission, hash_password, with_split_out};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::catalog::Money;
