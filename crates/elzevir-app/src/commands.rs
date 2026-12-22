@@ -664,6 +664,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::SetRelationships(_) => "patrons.set_relationships",
         PatronCommand::SetGuarantorView { .. } => "patrons.set_guarantor_view",
         PatronCommand::Anonymize(_) => "patrons.anonymize",
+        PatronCommand::Delete(_) => "patrons.delete",
         PatronCommand::Export(_) => "patrons.export",
         PatronCommand::ApplyRetention { .. } => "patrons.apply_retention",
         PatronCommand::MigrateKoha(_) => "patrons.migrate_koha",
@@ -712,6 +713,7 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::DeleteBlock(_) => "catalog.delete_block",
         CatalogCommand::Restore(_) => "catalog.restore",
         CatalogCommand::RestoreDeletion(_) => "catalog.restore_deletion",
+        CatalogCommand::PurgeDeletion(_) => "catalog.purge_deletion",
         CatalogCommand::ChangeSavedList(_) => "catalog.change_saved_list",
         CatalogCommand::ChangeSavedSearch(_) => "catalog.change_saved_search",
         CatalogCommand::NameCodes(_) => "catalog.name_codes",
@@ -1434,9 +1436,9 @@ const fn patron_permission(command: &PatronCommand) -> Permission {
             Permission::MergePatrons
         }
         // Koha: `borrowers.delete_borrowers` and `tools.delete_anonymize_patrons`.
-        PatronCommand::Anonymize(_) | PatronCommand::ApplyRetention { .. } => {
-            Permission::AnonymizePatrons
-        }
+        PatronCommand::Anonymize(_)
+        | PatronCommand::Delete(_)
+        | PatronCommand::ApplyRetention { .. } => Permission::AnonymizePatrons,
         // Koha: `borrowers.view_checkout_history`, the data the export carries.
         PatronCommand::Export(_) => Permission::PatronPrivacy,
         // Koha: `borrowers.edit_borrowers`.
@@ -1453,6 +1455,7 @@ const fn catalog_permission(command: &CatalogCommand) -> Permission {
         CatalogCommand::DeleteBlock(_) => Permission::DeleteRecords,
         CatalogCommand::Restore(restore) => restore.permission(),
         CatalogCommand::RestoreDeletion(restore) => restore.permission(),
+        CatalogCommand::PurgeDeletion(_) => Permission::PurgeBin,
         _ => Permission::Cataloguing,
     }
 }
