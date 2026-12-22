@@ -50,6 +50,8 @@ pub enum ChoiceKey {
     AllowFineOverride,
     /// `circulation.desk_blocks.allow_not_for_loan_override`.
     AllowNotForLoanOverride,
+    /// `circulation.desk_blocks.allow_several_copies`.
+    AllowSeveralCopies,
     /// `circulation.desk_blocks.allow_too_many_override`.
     AllowTooManyOverride,
     /// `circulation.desk_blocks.auto_return_checked_out`.
@@ -484,6 +486,24 @@ const ALLOW_NOT_FOR_LOAN_OVERRIDE: ChoiceInfo = ChoiceInfo {
     group: "choice-group-desk-blocks",
     question: "choice-allow-not-for-loan-override",
     search_words: "choice-allow-not-for-loan-override-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.desk_blocks.allow_several_copies`.
+const ALLOW_SEVERAL_COPIES: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.allow_several_copies",
+    domain: ChoiceDomain::Circulation,
+    column: "allow_several_copies",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowMultipleIssuesOnABiblio"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-allow-several-copies",
+    search_words: "choice-allow-several-copies-search",
     permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[Channel::Desk, Channel::Sip2],
@@ -1060,7 +1080,7 @@ const PATRON_DETAILS: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 47] = [
+    pub const ALL: [Self; 48] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::FinesCalendar,
@@ -1080,6 +1100,7 @@ impl ChoiceKey {
         Self::AllFinesNeedOverride,
         Self::AllowFineOverride,
         Self::AllowNotForLoanOverride,
+        Self::AllowSeveralCopies,
         Self::AllowTooManyOverride,
         Self::AutoReturnCheckedOut,
         Self::BlockLostReturns,
@@ -1133,6 +1154,7 @@ impl ChoiceKey {
             Self::AllFinesNeedOverride => &ALL_FINES_NEED_OVERRIDE,
             Self::AllowFineOverride => &ALLOW_FINE_OVERRIDE,
             Self::AllowNotForLoanOverride => &ALLOW_NOT_FOR_LOAN_OVERRIDE,
+            Self::AllowSeveralCopies => &ALLOW_SEVERAL_COPIES,
             Self::AllowTooManyOverride => &ALLOW_TOO_MANY_OVERRIDE,
             Self::AutoReturnCheckedOut => &AUTO_RETURN_CHECKED_OUT,
             Self::BlockLostReturns => &BLOCK_LOST_RETURNS,
@@ -1195,6 +1217,7 @@ impl ChoiceKey {
             "circulation.desk_blocks.allow_not_for_loan_override" => {
                 Some(Self::AllowNotForLoanOverride)
             }
+            "circulation.desk_blocks.allow_several_copies" => Some(Self::AllowSeveralCopies),
             "circulation.desk_blocks.allow_too_many_override" => Some(Self::AllowTooManyOverride),
             "circulation.desk_blocks.auto_return_checked_out" => Some(Self::AutoReturnCheckedOut),
             "circulation.desk_blocks.block_lost_returns" => Some(Self::BlockLostReturns),
