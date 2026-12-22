@@ -1,18 +1,18 @@
 -- Undo migration 241 (the rules that hide copies from the public).
-DROP TRIGGER opac_rules_item_changed;
-DROP TRIGGER opac_rules_item_added;
-DROP TRIGGER opac_rules_item_moved;
-DROP TRIGGER opac_rules_item_removed;
-DROP TRIGGER opac_rules_deposit_changed;
-DROP TRIGGER opac_rules_branch_removed;
-DROP TRIGGER opac_rules_sublocation_removed;
-DROP TRIGGER opac_rules_collection_removed;
-DROP TRIGGER opac_rules_policy_removed;
-DROP VIEW opac_hidden_instances;
-DROP VIEW opac_hidden_items;
-DROP TABLE opac_copy_changes;
-DROP TABLE opac_settings;
-DROP TABLE opac_item_rules;
+DROP TRIGGER IF EXISTS opac_rules_item_changed;
+DROP TRIGGER IF EXISTS opac_rules_item_added;
+DROP TRIGGER IF EXISTS opac_rules_item_moved;
+DROP TRIGGER IF EXISTS opac_rules_item_removed;
+DROP TRIGGER IF EXISTS opac_rules_deposit_changed;
+DROP TRIGGER IF EXISTS opac_rules_branch_removed;
+DROP TRIGGER IF EXISTS opac_rules_sublocation_removed;
+DROP TRIGGER IF EXISTS opac_rules_collection_removed;
+DROP TRIGGER IF EXISTS opac_rules_policy_removed;
+DROP VIEW IF EXISTS opac_hidden_instances;
+DROP VIEW IF EXISTS opac_hidden_items;
+DROP TABLE IF EXISTS opac_copy_changes;
+DROP TABLE IF EXISTS opac_settings;
+DROP TABLE IF EXISTS opac_item_rules;
 -- Migration 240 (the linking entries) has nothing to undo: run again, it adds only what is missing.
 -- Undo migration 239 (data only: `appearance` is dropped below).
 -- Undo migration 238 (the split of the administration permission): the broad permission
