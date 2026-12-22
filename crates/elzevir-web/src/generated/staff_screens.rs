@@ -8,7 +8,7 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 206] = [
+pub(crate) static SCREENS: &[Screen] = &[
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -709,6 +709,15 @@ pub(crate) static SCREENS: [Screen; 206] = [
         allowed: crate::bin_pages::opens_bin,
     },
     Screen {
+        route: "/equipe/acervo/lixeira/descricao/{block}",
+        name_key: "bin-described-title",
+        hub: "catalog",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::bin_pages::opens_bin,
+    },
+    Screen {
         route: "/equipe/acervo/lixeira/fora-do-prazo",
         name_key: "bin-past-title",
         hub: "catalog",
@@ -1184,6 +1193,15 @@ pub(crate) static SCREENS: [Screen; 206] = [
         from: None,
         words: &[],
         allowed: crate::report_studio::guides_reports,
+    },
+    Screen {
+        route: "/equipe/relatorios/estudio/{id}/rodar",
+        name_key: "studio-run-report",
+        hub: "reports",
+        kind: "operation",
+        from: Some("/equipe/relatorios/estudio"),
+        words: &[],
+        allowed: crate::report_studio::uses_studio,
     },
     Screen {
         route: "/equipe/relatorios/estudio/{id}/historico",
@@ -2007,7 +2025,7 @@ pub(crate) static SCREENS: [Screen; 206] = [
 ];
 
 /// The search scopes, in the order of the home-v11 draft.
-pub(crate) const SCOPES: [ScopeEntry; 10] = [
+pub(crate) const SCOPES: &[ScopeEntry] = &[
     ScopeEntry {
         key: "assinaturas",
         label_key: "bar-scope-subscriptions",
@@ -2131,7 +2149,7 @@ pub(crate) const SCOPES: [ScopeEntry; 10] = [
 ];
 
 /// The "New" menu, in the draft's order.
-pub(crate) const NEW_ENTRIES: [LinkEntry; 9] = [
+pub(crate) const NEW_ENTRIES: &[LinkEntry] = &[
     LinkEntry {
         label_key: "bar-new-record",
         icon: "bar-catalog",
@@ -2207,7 +2225,7 @@ pub(crate) const NEW_ENTRIES: [LinkEntry; 9] = [
 ];
 
 /// The ten hubs of the home and the menu, in the order of §22 item 18.
-pub(crate) const MODULES: [LinkEntry; 10] = [
+pub(crate) const MODULES: &[LinkEntry] = &[
     LinkEntry {
         label_key: "hub-circulation",
         icon: "bar-circulation",
@@ -2291,7 +2309,7 @@ pub(crate) const MODULES: [LinkEntry; 10] = [
 ];
 
 /// The header's own keys, for the keyboard help (§22 item 6).
-pub(crate) const KEYS: [KeyEntry; 7] = [
+pub(crate) const KEYS: &[KeyEntry] = &[
     KeyEntry {
         keys: "/",
         label_key: "keys-focus-bar",
@@ -2330,7 +2348,7 @@ pub(crate) const KEYS: [KeyEntry; 7] = [
 ];
 
 /// The hubs and their pages, in the order of §22 item 18.
-pub(crate) const HUBS: [HubEntry; 10] = [
+pub(crate) const HUBS: &[HubEntry] = &[
     HubEntry {
         key: "circulation",
         route: "/equipe/modulo/circulacao",
@@ -2404,7 +2422,7 @@ pub(crate) const HUBS: [HubEntry; 10] = [
 ];
 
 /// The keys of single screens, for the keyboard help of each (§13, §22 item 6).
-pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 25] = [
+pub(crate) const SCREEN_KEYS: &[ScreenKeyEntry] = &[
     ScreenKeyEntry {
         screen: "/equipe/acervo",
         keys: "↑ ↓",
@@ -2555,10 +2573,16 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 25] = [
         label_key: "keys-zoom",
         allowed: crate::staff_bar::circulates,
     },
+    ScreenKeyEntry {
+        screen: "/equipe/leitores/{id}",
+        keys: "Esc Esc",
+        label_key: "service-end",
+        allowed: crate::staff_bar::circulates,
+    },
 ];
 
 /// The lines of the hub pages' "Pending" sections (§22 item 19).
-pub(crate) const PENDING: [PendingEntry; 17] = [
+pub(crate) const PENDING: &[PendingEntry] = &[
     PendingEntry {
         route: "/equipe/circulacao/separar",
         text_key: "hub-pending-holds-to-pull",
@@ -2682,7 +2706,7 @@ pub(crate) const PENDING: [PendingEntry; 17] = [
 
 /// The staff routes whose answers may show a patron's name, card number or ID
 /// number (lgpd.md, item 28): screens, then support routes.
-pub(crate) const PATRON_DATA_ROUTES: [&str; 24] = [
+pub(crate) const PATRON_DATA_ROUTES: &[&str] = &[
     "/equipe/circulacao/devolucao",
     "/equipe/circulacao/separar",
     "/equipe/circulacao/aguardando",
@@ -2704,6 +2728,7 @@ pub(crate) const PATRON_DATA_ROUTES: [&str; 24] = [
     "/equipe/periodicos/assinaturas/{id}/circulacao",
     "/equipe/importar/leitores/{id}",
     "/equipe/periodicos/assinaturas/{id}/circulacao/guia",
+    "/equipe/atendimento/emprestar",
     "/equipe/circulacao/reservas/{hold}/papeleta",
     "/equipe/leitores/{id}/recibo",
     "/equipe/leitores/{id}/conta/{line}/recibo",
