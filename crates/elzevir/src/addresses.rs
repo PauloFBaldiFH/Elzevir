@@ -167,6 +167,20 @@ fn eligible(ip: IpAddr) -> bool {
         }
 }
 
+/// How early an address is offered: networks of homes and small libraries first, and the
+/// range that virtual machines and containers use last among the private ones.
+fn common(ip: IpAddr) -> u8 {
+    match ip {
+        IpAddr::V4(ip) => match ip.octets() {
+            [192, 168, ..] => 0,
+            [10, ..] => 1,
+            [172, 16..=31, ..] => 3,
+            _ => 2,
+        },
+        IpAddr::V6(_) => 4,
+    }
+}
+
 fn lan(address: SocketAddr, host: Option<&str>, path: &str, ips: &[IpAddr]) -> Vec<String> {
     if address.ip().is_loopback() || host.is_some() {
         return Vec::new();
@@ -180,7 +194,7 @@ fn lan(address: SocketAddr, host: Option<&str>, path: &str, ips: &[IpAddr]) -> V
                 && (address.ip().is_unspecified() || address.ip() == *ip)
         })
         .collect::<Vec<_>>();
-    ips.sort();
+    ips.sort_by_key(|ip| (common(*ip), *ip));
     ips.dedup();
     ips.into_iter()
         .take(8)
@@ -307,6 +321,19 @@ mod tests {
         let unavailable = context.observe(&status, &ObservationRequest::Poll);
         assert!(unavailable.catalog.is_none() && unavailable.staff.is_none());
         assert_eq!(unavailable.catalog_test, CheckResult::NotRun);
+    }
+
+    #[test]
+    fn the_address_of_a_common_network_comes_before_the_one_of_a_container() {
+        let ips = ["172.17.0.1", "10.1.0.2", "192.168.0.10"].map(|s| s.parse().unwrap());
+        assert_eq!(
+            lan("0.0.0.0:8080".parse().unwrap(), None, "/", &ips),
+            [
+                "http://192.168.0.10:8080/",
+                "http://10.1.0.2:8080/",
+                "http://172.17.0.1:8080/"
+            ]
+        );
     }
 
     #[test]
