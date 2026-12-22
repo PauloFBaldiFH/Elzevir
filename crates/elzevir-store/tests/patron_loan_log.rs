@@ -200,6 +200,7 @@ impl Library {
             on_site: false,
             confirmed: true,
             exception: None,
+            chosen_due: None,
             keep_loan_period: false,
             at: day(on),
         }));

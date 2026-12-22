@@ -63,7 +63,7 @@
 20. An on-site loan is due at 23:59 of the checkout day in the library time zone. No loan rule, hard due date, calendar, or patron expiry changes that date (Koha: `circ/circulation.pl` passes `today_due_date_and_time` to `AddIssue`, which then skips `CalcDateDue`).
 21. Limits count on-site loans against `maxonsiteissueqty` (item 2). Every other check in item 8 applies as for a regular checkout.
 22. An on-site loan is never renewed (Koha: `CanBookBeRenewed` returns `onsite_checkout`), and the patron record marks it "On site" in place of the renewals left.
-23. Out of scope: `OnSiteCheckoutsForce` (on-site checkout for a blocked patron), `OnSiteCheckoutAutoCheck`, `SwitchOnSiteCheckouts` (turning overdue on-site loans into regular loans), and `SpecifyDueDate`.
+23. Out of scope: `OnSiteCheckoutsForce` (on-site checkout for a blocked patron), `OnSiteCheckoutAutoCheck`, and `SwitchOnSiteCheckouts` (turning overdue on-site loans into regular loans).
 
 ### Explained refusals (item `W1-14`)
 
@@ -84,6 +84,7 @@
 | Loan limit (refused or to confirm) | Count of limit | The rule's scope, or no rule | Return a loan, change the rule (item 28), or open a desk exception while `AllowTooManyOverride` allows it |
 | Category may borrow none | The limit is 0 | The rule's scope, or no rule | As above |
 | Any debt (to confirm) | Owes the amount | The choice of confirming any debt, from its source (item 26) | Confirm, or receive a payment |
+| Chosen date after the loan period (exception) | The date chosen, and when the period ends | The loan period and the calendar of the policy | Open a desk exception, or who can; or an earlier date |
 | Not for loan, withdrawn, restricted | The Item's status | The Item's record | Change the Item's status in the catalog |
 | Lost (to confirm) | The Item is lost | The choice of the lost Item at checkout, from its source (item 26) | Confirm: lending marks it found |
 | On loan to another patron, already with this patron, held for another patron | The fact | The loan or the hold | Check it in first; for this patron, renew instead; for a hold, confirm |
@@ -92,14 +93,22 @@
 
 30. **Before any reading**, the patron record shows beside the checkout field the due date a checkout would give now: "(policy): due (date)". The policy is the one of most of the latest 200 loans of the library or, before the first loan, of most of its first 200 Items; the rules and the calendar are those of the desk's branch, and the patron's category and expiry count as in the checkout. It is information and refuses nothing. With "on site" ticked it is not shown, since that loan ends today (item 20).
 31. **An Item that waits for confirmation or a desk exception** shows its own due date beside its barcode, by its own policy and the branch that holds it (item 13), so the staff confirm knowing the date. When what it asks to confirm is a shorter loan, that line already says both dates ([high holds](high-holds.md)) and this one is left out. Neither is it shown for an Item on loan, which is renewed or returned first.
-32. The date told and the date given come from the same functions (item 10, [due date](due-date.md)). Nothing is shown when the period gives no date, or when there is no Item yet. Koha shows the date only after the checkout, or before it when the staff typed one (`SpecifyDueDate`); choosing the date comes in the item's next pull request.
+32. The date told and the date given come from the same functions (item 10, [due date](due-date.md)). Nothing is shown when the period gives no date, or when there is no Item yet. Koha shows the date only after the checkout, or before it when the staff typed one (`SpecifyDueDate`, items 33 to 37).
+
+### The due date chosen at the desk (item `W2-16`)
+
+33. **Another date for the loan.** An account with the "Choose the due date" permission ([staff profiles](../operations/staff-profiles.md), item 41) has "Return by another date" under the checkout field, opened with `F7` (`F6` is the return date of the Check-in scope, on every screen): a day, and "Keep for this service". The loan is then due at 23:59 of that day, as a loan period in days is, whatever the calendar, the loan period, the hard due date, and the end of the enrolment say, which is what Koha does with the date it is given (`duedatespec`; the recording lends until a Sunday, a holiday, and a day after the enrolment ends). Only the desk has the field: SIP2, the OPAC, and the checkout from the catalog and the header lend for the loan period.
+34. **A day before the checkout** asks to be confirmed (Koha: `INVALID_DATE`), because the loan starts overdue; it serves a loan written on paper before. Any account that may choose the date confirms it. Today asks nothing.
+35. **How long it lasts.** The date serves the next reading, and the field is empty again after it. An Item just lent and read again ([barcode scan](../catalog/barcode-scan.md), item 30) empties it too, since nothing is left to lend. With "Keep for this service" it stays for every reading until the field is emptied or closed, or the service ends (interface §24.4, item 5): the next patron, "End service", and the time without activity all drop it. While a date is in force the field is a colored strip that says so, and the due date of item 30 is not shown. A refusal and a confirmation leave the date in its field. It serves every code of a list ([barcode scan](../catalog/barcode-scan.md), item 23) and, while codes of the list are still not lent, stays with them. An Item offered by the search of the catalog ([desk search](desk-search.md), item 5) is lent until it too. The server lends by the date in the form that was sent, which is the one on the screen, and never by one it remembers.
+36. **The server checks it.** From an account without the permission the server refuses any date, sooner ones too, and lends nothing. What is not a date is refused, not taken as an empty field.
+37. **The ceiling is the due date of the loan period**, as item 10 calculates it, with the enrolment's end when the library turned that on. Up to it nothing is asked. After it the checkout needs a [desk exception](desk-exceptions.md) with its reason, from an account with that permission; Koha asks nothing. When many patrons wait for the record ([high holds](high-holds.md)), a date up to the shorter due date asks nothing, and a later one asks for the shorter loan: confirming lends for the shorter period, and "Keep the loan period" lends until the chosen date, still under the ceiling. An on-site loan ends today, and the field is not shown while "on site" is ticked (item 20). The patron's and the Item's History say which date the desk asked for.
 
 ## 2. Origin in Koha
 
 - `C4::Circulation::CanBookBeIssued` (order of rejections, preferences).
 - `C4::Circulation::TooMany` and `_check_max_qty`.
 - `C4::Circulation::GetBranchBorrowerCircRule` (`patron_maxissueqty`).
-- `circ/circulation.pl` (`today_due_date_and_time` for on-site checkout).
+- `circ/circulation.pl` (`today_due_date_and_time` for on-site checkout; `duedatespec` and `stickyduedate` for the date typed at the desk, items 33 to 35).
 - `C4::Circulation::AddIssue`, `GetLoanLength`, `GetHardDueDate`, `_GetCircControlBranch`; `Koha::CirculationRules::get_effective_daysmode`.
 - Tests: `t/db_dependent/Circulation/TooMany.t`.
 
@@ -109,6 +118,8 @@
 
 On-site checkout (items 19 to 22): `crates/elzevir-store/tests/in_library.rs` and `crates/elzevir/tests/holds_to_pull.rs`, and a [desk day](../migration/desk-day.md) on a copy of the oracle (2026-12-03) with an on-site checkout, its refused renewal, a regular checkout and its renewal gave 6 of 6 steps the same as Koha.
 
+Chosen due date (items 33 to 37): `tools/koha-parity/chosen_due_dates.pl` recorded 17 cases on the oracle (`crates/elzevir-store/tests/data/koha-chosen-due-dates-oracle.tsv`), and `crates/elzevir-store/tests/checkout_policy_choices/chosen_due.rs` replays the 15 the field can send, all with Koha's due date. The other 2 give a time, or none, which the field does not send.
+
 ## 4. Edge cases
 
 1. Rule text `"4 books"` means 4. Text `"many"` means 0, and nothing can be checked out.
@@ -117,4 +128,4 @@ On-site checkout (items 19 to 22): `crates/elzevir-store/tests/in_library.rs` an
 
 ## 5. Deviations
 
-None.
+DEV-0016 in [known deviations](../../known-deviations.md): a chosen due date after the loan period needs a desk exception.

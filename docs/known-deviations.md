@@ -229,6 +229,19 @@ date: 2026-12-19
 
 With `RecordLocalUseOnReturn` on, Koha counts an in-house use for every reading of an Item that is not on loan, so a book read twice by mistake after its return counts as used in the library. At the staff's desk Elzevir answers that the Item had already been returned and counts nothing when its last loan ended there in the last 5 minutes (item `W2-07` of the evolution roadmap, approved on that date: "a repeated checkout or check-in answers already done"; [operating by code](specs/catalog/barcode-scan.md), item 21). SIP2 terminals keep Koha's count.
 
+## DEV-0016: A chosen due date after the loan period needs a desk exception
+
+```deviation
+id: DEV-0016
+area: circulacao
+koha: circ/circulation.pl, C4::Circulation::CanBookBeIssued, C4::Circulation::AddIssue
+scenarios: crates/elzevir-store/tests/checkout_policy_choices/chosen_due.rs
+decided_by: Paulo (roadmap card W2-16 and decision S-CIR-01 of Pass 3, document 70, approved on 2026-12-19)
+date: 2026-12-22
+```
+
+With `SpecifyDueDate` on, any Koha desk account may type any due date, and a date years after the loan period is accepted without a question. Elzevir takes the same date as Koha in every recorded case (`crates/elzevir-store/tests/data/koha-chosen-due-dates-oracle.tsv`), a day before the checkout included, which both ask to confirm, but after the loan period it asks for a desk exception with its reason. Choosing a date is also a permission of its own ([checkout](specs/circulation/checkout.md), items 33 to 37).
+
 ## DEV-0016: A discount on a fine still growing does not start a second fine
 
 ```deviation

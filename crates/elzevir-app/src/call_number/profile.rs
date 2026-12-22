@@ -5,8 +5,8 @@ use super::biography::Life;
 use super::filing::{TitleRule, typed};
 use super::reason::{EntryIssue, Reasons, TitleUsed, filed_title};
 use super::{
-    Adjustment, AuthorTable, BiographyRule, CompiledRule, Corporate, CriticismRule, LanguageMark,
-    MainEntry, NewRecord, Personal, TranslationIssue, TranslatorMark,
+    Adjustment, AuthorTable, BiographyRule, CompiledRule, Corporate, CriticismRule, EventRule,
+    EventUsed, LanguageMark, MainEntry, NewRecord, Personal, TranslationIssue, TranslatorMark,
 };
 use elzevir_domain::call_number::{NotationError, name_key};
 use elzevir_domain::shelf_order::ShelfScheme;
@@ -112,6 +112,9 @@ pub struct Profile {
     /// Where a collection stands when its main entry only organized it.
     #[serde(default, skip_serializing_if = "CompiledRule::is_default")]
     pub compiled: CompiledRule,
+    /// What tells apart the papers of the editions of one event.
+    #[serde(default, skip_serializing_if = "EventRule::is_default")]
+    pub event: EventRule,
     /// Comparison area for the shelf warning.
     #[serde(default)]
     pub shelf: super::ShelfArea,
@@ -149,6 +152,7 @@ impl Default for Profile {
             biography: BiographyRule::Writer,
             criticism: CriticismRule::Critic,
             compiled: CompiledRule::Organizer,
+            event: EventRule::Usual,
             shelf: super::ShelfArea::Branch,
             scope: String::new(),
             table_name: String::new(),
@@ -447,15 +451,20 @@ impl Profile {
         } else {
             String::new()
         };
-        let year = record
+        let event = filed.reasons.as_ref().and_then(|why| why.event.as_ref());
+        let event = event.and_then(|used| match used {
+            EventUsed::Year(year) => Some(year.clone()),
+            EventUsed::NoYear => None,
+        });
+        let published = record
             .instance
             .date
             .as_deref()
             .map(str::trim)
             .filter(|y| y.len() == 4 && y.bytes().all(|c| c.is_ascii_digit()))
-            .unwrap_or_default()
-            .to_owned();
-        Ok(Prepared {
+            .unwrap_or_default();
+        let dated = event.is_some();
+        let mut prepared = Prepared {
             profile: self,
             parts,
             class,
@@ -466,8 +475,22 @@ impl Profile {
             filing: filed.filing,
             reasons: filed.reasons,
             edition,
-            year,
-        })
+            year: event.unwrap_or_else(|| published.to_owned()),
+        };
+        if dated {
+            prepared.show_year();
+        }
+        Ok(prepared)
+    }
+
+    /// The mark when nobody asks for another in the preview: none for an autobiography, nor
+    /// for an event its year tells apart.
+    pub(super) fn usual_mark(&self, life: &Life<'_>, event: Option<&EventUsed>) -> Mark {
+        if life.unmarked() || matches!(event, Some(EventUsed::Year(_))) {
+            Mark::None
+        } else {
+            self.mark
+        }
     }
 
     /// The first `count` letters of the title, or of a biography's writer.
@@ -514,11 +537,8 @@ impl Profile {
         };
         // The mark of a biography is its writer's, and the title's when nobody is.
         let marked = life.marked();
-        let usual = if life.unmarked() {
-            Mark::None
-        } else {
-            self.mark
-        };
+        let event = self.event_used(record, adjustment, source);
+        let usual = self.usual_mark(&life, event.as_ref());
         let mark = adjustment.mark.unwrap_or(usual);
         let count = match (entry, mark) {
             (MainEntry::Title, _) | (_, Mark::None) => 0,
@@ -545,6 +565,7 @@ impl Profile {
             translator: None,
             biography,
             criticism,
+            event,
         });
         if self.method == Method::Letters {
             let letters: String = name_key(name)

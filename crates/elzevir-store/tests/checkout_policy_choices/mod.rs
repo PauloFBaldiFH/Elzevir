@@ -17,6 +17,7 @@ use super::*;
 
 mod auto_return;
 mod checkin_blocks;
+mod chosen_due;
 mod closed_days;
 mod debt;
 mod debt_limits;
