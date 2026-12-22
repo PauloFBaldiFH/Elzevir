@@ -133,7 +133,7 @@ fn saved(
         panic!("a saved batch");
     };
     let grid = store.grid_items(instance).unwrap();
-    let kept = grid.iter().find(|row| row.id == items[0]).unwrap();
+    let kept = grid.iter().find(|row| items == [row.id]).unwrap();
     kept.fields.location
 }
 
