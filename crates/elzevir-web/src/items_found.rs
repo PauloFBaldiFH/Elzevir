@@ -40,7 +40,7 @@ const COLUMNS: [(&str, Option<ItemOrder>); 8] = [
 
 /// The page.
 pub(crate) fn routes() -> Router<AppState> {
-    Router::new().route(STAFF_ITEMS, get(list))
+    Router::new().route("/equipe/acervo/exemplares", get(list))
 }
 
 /// Whether the operator sees the list of Items (item 2).

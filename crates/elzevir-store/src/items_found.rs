@@ -119,34 +119,32 @@ fn status(name: &str) -> Option<String> {
 /// number.
 fn order_by(order: ItemOrder, descending: bool) -> String {
     let way = if descending { "DESC" } else { "ASC" };
-    let by = |empty: &str, keys: &[&str]| {
-        let keys: Vec<String> = keys.iter().map(|key| format!("{key} {way}")).collect();
-        format!("ORDER BY {empty}, {}, items.id", keys.join(", "))
+    // Of an accession number, the whole numbers go first, by their value.
+    let keys: &[&str] = match order {
+        ItemOrder::Barcode | ItemOrder::Shelf => &["items.barcode"],
+        ItemOrder::Accession => &[
+            "nullif(trim(items.inventory_number), '')",
+            "trim(items.inventory_number) GLOB '*[^0-9]*'",
+            "CASE WHEN trim(items.inventory_number) NOT GLOB '*[^0-9]*'
+                  THEN CAST(trim(items.inventory_number) AS INTEGER) END",
+        ],
+        ItemOrder::Title => &["(SELECT works.sort_key
+              FROM instances JOIN works ON works.id = instances.work_id
+              WHERE instances.id = items.instance_id)"],
+        ItemOrder::Acquired => &[
+            "CASE WHEN date(trim(items.acquired_on)) = trim(items.acquired_on)
+                  THEN trim(items.acquired_on) END",
+        ],
+        ItemOrder::Price => &["items.price_cents"],
     };
-    match order {
-        ItemOrder::Barcode | ItemOrder::Shelf => by("items.barcode IS NULL", &["items.barcode"]),
-        ItemOrder::Accession => by(
-            "coalesce(trim(items.inventory_number), '') = ''",
-            &[
-                "trim(items.inventory_number) GLOB '*[^0-9]*'",
-                "CASE WHEN trim(items.inventory_number) NOT GLOB '*[^0-9]*'
-                      THEN CAST(items.inventory_number AS INTEGER) END",
-                "trim(items.inventory_number)",
-            ],
-        ),
-        ItemOrder::Title => by(
-            "items.instance_id IS NULL",
-            &[
-                "(SELECT works.sort_key FROM instances JOIN works ON works.id = instances.work_id
-                WHERE instances.id = items.instance_id)",
-            ],
-        ),
-        ItemOrder::Acquired => by(
-            "coalesce(date(trim(items.acquired_on)) = trim(items.acquired_on), 0) = 0",
-            &["trim(items.acquired_on)"],
-        ),
-        ItemOrder::Price => by("items.price_cents IS NULL", &["items.price_cents"]),
-    }
+    let Some((value, finer)) = keys.split_first() else {
+        return String::new();
+    };
+    let mut terms = vec![format!("{value} IS NULL")];
+    terms.extend(finer.iter().map(|key| format!("{key} {way}")));
+    terms.push(format!("{value} {way}"));
+    terms.push("items.id".to_owned());
+    format!("ORDER BY {}", terms.join(", "))
 }
 
 fn whole(number: usize) -> i64 {
