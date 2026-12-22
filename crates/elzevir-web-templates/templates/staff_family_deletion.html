@@ -1,0 +1,17 @@
+<form method="dialog" class="move-form delete-form" data-endpoint="/equipe/acervo/lote/exclusao" data-families="{{ families }}" data-gone="{{ gone }}" data-failed="{{ t.get("delete-block-failed") }}" data-busy="{{ t.get("delete-selection-busy") }}">
+  <h2 id="move-title">{{ t.get("delete-selection-title") }}</h2>
+  <p class="move-problem" role="alert"></p>
+  {% if let Some(gone_text) = gone_text %}<p>{{ gone_text }}</p>{% endif %}
+  {% if let Some(confirm) = confirm %}
+  <section class="delete-going" aria-labelledby="delete-going-title">
+    <h3 id="delete-going-title">{{ t.get("delete-block-going") }}</h3>
+    <ul>{% for line in going %}<li>{{ line }}</li>{% endfor %}</ul>
+    {% for line in also %}<p>{{ line }}</p>{% endfor %}
+  </section>
+  {% endif %}
+  {% include "staff_families_kept.html" %}
+  <div class="move-actions">
+    <button type="submit" class="quiet" value="cancel" formnovalidate autofocus>{{ t.get("move-cancel") }}</button>
+    {% if let Some(confirm) = confirm %}<button type="button" class="move-confirm">{{ confirm }}</button>{% endif %}
+  </div>
+</form>

@@ -366,10 +366,9 @@ fn the_home_draws_the_carousel_from_the_server_and_the_sources_turned_on() {
     let (store, index) = (Arc::new(store), Arc::new(index));
     let page = home(&store, &index, vec![LinkSource::Google, LinkSource::Amazon]);
     assert!(
-        page.contains("data-carousel data-model=\"strip\" data-pause"),
+        page.contains("data-carousel data-model=\"coverflow\" data-moves data-pause"),
         "{page}"
     );
-    assert!(!page.contains("data-moves"), "{page}");
     assert!(page.contains("aria-roledescription=\"carousel\""), "{page}");
     assert!(page.contains(">New on the shelves</h2>"), "{page}");
     assert!(!page.contains("recent-strip"), "{page}");
@@ -435,7 +434,7 @@ fn the_home_carousel_follows_the_model_source_and_motion_the_library_set() {
     .unwrap();
     let row_version = AppearanceSettings::appearance(&store).unwrap().row_version;
     let carousel = HomeCarousel {
-        model: CarouselModel::Coverflow,
+        model: CarouselModel::Spotlight,
         settings: CarouselSettings {
             source: CarouselSource::List(ListId(1)),
             count: CarouselCount::new(4).unwrap(),
@@ -454,7 +453,7 @@ fn the_home_carousel_follows_the_model_source_and_motion_the_library_set() {
     let (store, index) = (Arc::new(store), Arc::new(index));
     let page = home(&store, &index, vec![LinkSource::Google, LinkSource::Amazon]);
     assert!(
-        page.contains("data-carousel data-model=\"coverflow\" data-moves data-pause=\"Pause\" data-play=\"Play\""),
+        page.contains("data-carousel data-model=\"spotlight\" data-moves data-pause=\"Pause\" data-play=\"Play\""),
         "{page}"
     );
     assert!(page.contains(">Leituras de verão</h2>"), "{page}");

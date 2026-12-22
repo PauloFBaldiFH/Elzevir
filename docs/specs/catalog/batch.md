@@ -27,6 +27,10 @@
 13. The version of each changed Instance increases and the Instance is queued for reindexing, as in the grid. The command is recorded in `audit_log` with the person who ran it, and each Instance's history shows "Items changed in batch."
 14. `POST /equipe/acervo/lote/exemplares` receives `{"heads": [...], "set": {...}}` in JSON with a session, cataloging permission, and CSRF token, as with other edits ([editing](editing.md), item 17). It returns `{"instances": n, "items": m}` or 422 with the rejections. After applying changes, the page reloads and the selection remains.
 
+### Delete records
+
+The selection bar deletes the selected families, after a preview: [record bin](record-bin.md), items 32 to 34.
+
 ### Named lists (part c)
 
 15. A named list stores families to revisit later: "2026 donations," "To review." Lists belong to staff. Everyone on staff can see all lists, and catalogers can create, add to, remove from, and delete lists.

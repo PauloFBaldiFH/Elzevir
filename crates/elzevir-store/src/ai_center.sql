@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 239: the AI Center (docs/specs/interface/assistant.md, item 2.10), one row for the
+-- 241: the AI Center (docs/specs/interface/assistant.md, item 2.10), one row for the
 -- institution and one column per value. The access key is never here: it stays in a file
 -- of the server.
 CREATE TABLE IF NOT EXISTS ai_center (
