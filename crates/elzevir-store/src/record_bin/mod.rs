@@ -3,6 +3,7 @@
 //! here first, and `catalog.restore` brings it back (docs/specs/catalog/record-bin.md;
 //! ADR 0026).
 
+mod described;
 mod fitting;
 mod image;
 mod listing;
@@ -14,6 +15,7 @@ use elzevir_domain::catalog::{HubId, InstanceId, ItemId, WorkId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use rusqlite::{Connection, params};
 
+pub(crate) use described::described;
 pub(crate) use listing::{deletion, deletions, past_deletions};
 pub(crate) use purge::purge_deletion;
 pub(crate) use restore::{restore, restore_deletion};

@@ -709,6 +709,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::bin_pages::opens_bin,
     },
     Screen {
+        route: "/equipe/acervo/lixeira/descricao/{block}",
+        name_key: "bin-described-title",
+        hub: "catalog",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::bin_pages::opens_bin,
+    },
+    Screen {
         route: "/equipe/acervo/lixeira/fora-do-prazo",
         name_key: "bin-past-title",
         hub: "catalog",
