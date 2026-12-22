@@ -55,10 +55,13 @@ pub(crate) fn apply(
         return Ok(PatronOutput::RetentionApplied(applied));
     }
     applied.ran = true;
-    if let Some(cutoff) = retention
+    let kept_from = retention
         .reading_history_days
-        .and_then(|days| before(today, days))
-    {
+        .and_then(|days| before(today, days));
+    // Items 35 to 38: the log, whether or not the library set a period.
+    applied.log_lines = crate::patron_loan_log::apply(connection, kept_from.as_deref())?;
+    crate::patron_loan_log::count_switched(connection)?;
+    if let Some(cutoff) = kept_from {
         // Item 13: the stored moments start with the library's day, so the first ten
         // characters compare as dates.
         for sql in [

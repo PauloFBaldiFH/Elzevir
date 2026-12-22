@@ -10,7 +10,6 @@ use super::fields::{data_field, first_index, insert_in_tag_order, set_008, set_s
 use super::heading_subfields;
 use crate::authority_export::{Original, StoredAuthority};
 use crate::catalog::{AuthorityLink, NewSubject};
-use crate::import::authority::ControlKey;
 use crate::marc_mapping::authority::HEADING_TAGS;
 use crate::marc_mapping::authority_import;
 use crate::marc_mapping::work::name_codes;
@@ -34,8 +33,12 @@ pub fn authority_to_marc(authority: &StoredAuthority, today: Date) -> Record {
     }
     set_control(&mut out, *b"001", &authority.key.number);
     set_control(&mut out, *b"003", &authority.key.agency);
-    if let Some(first) = &authority.first_key {
-        let number = qualified(first);
+    if let Some(first) = authority
+        .source_key
+        .as_ref()
+        .filter(|k| **k != authority.key)
+    {
+        let number = first.qualified();
         let held = out.fields.iter().any(|field| {
             field.tag().as_bytes() == b"035" && has_value(field, b'a', number.as_bytes())
         });
@@ -47,11 +50,6 @@ pub fn authority_to_marc(authority: &StoredAuthority, today: Date) -> Record {
         }
     }
     out
-}
-
-/// `(agency)number`, as a `$0` names a record.
-fn qualified(key: &ControlKey) -> String {
-    format!("({}){}", key.agency, key.number)
 }
 
 fn has_value(field: &Field, code: u8, value: &[u8]) -> bool {
@@ -166,7 +164,7 @@ fn rewrite_links(out: &mut Record, authority: &StoredAuthority) {
             replace_heading(field, &link.form);
         }
         if let Field::Data { subfields, .. } = field {
-            let number = qualified(&link.target).into_bytes();
+            let number = link.target.qualified().into_bytes();
             let known = subfields
                 .iter()
                 .any(|s| s.code == b'0' && s.value.trim_ascii() == number);
@@ -195,7 +193,7 @@ fn rewrite_links(out: &mut Record, authority: &StoredAuthority) {
             })
             .map(|key| Subfield {
                 code: b'0',
-                value: qualified(key).into_bytes(),
+                value: key.qualified().into_bytes(),
             })
             .collect();
         subfields.retain(|s| s.code != b'9');
@@ -301,7 +299,7 @@ fn from_model(authority: &StoredAuthority, today: Date) -> Record {
         if let Field::Data { subfields, .. } = &mut field {
             subfields.push(Subfield {
                 code: b'0',
-                value: qualified(&link.target).into_bytes(),
+                value: link.target.qualified().into_bytes(),
             });
         }
         fields.push(field);
