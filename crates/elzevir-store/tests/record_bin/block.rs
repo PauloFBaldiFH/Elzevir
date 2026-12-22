@@ -18,18 +18,18 @@ use elzevir_store::CommandFailed;
 use crate::library::{Answer, Library, at, plain_record};
 
 /// The numbers of the family: a Hub with an original of two editions and its translation.
-struct Family {
-    hub: EntityRef,
-    original: EntityRef,
-    translation: EntityRef,
-    first: EntityRef,
-    second: EntityRef,
-    translated: EntityRef,
+pub(crate) struct Family {
+    pub(crate) hub: EntityRef,
+    pub(crate) original: EntityRef,
+    pub(crate) translation: EntityRef,
+    pub(crate) first: EntityRef,
+    pub(crate) second: EntityRef,
+    pub(crate) translated: EntityRef,
 }
 
 /// A family whose translation relates to its original, and which nothing outside names. The
 /// second edition has no Item.
-fn family(library: &Library) -> Family {
+pub(crate) fn family(library: &Library) -> Family {
     for (number, title, barcode) in [
         ("9670001", "Original", "FICT-O1"),
         ("9670002", "Original, segunda edição", "FICT-O2"),
@@ -38,7 +38,8 @@ fn family(library: &Library) -> Family {
         library.import(&plain_record(number, title, barcode));
     }
     library.write(
-        "INSERT INTO hubs (id, title) VALUES (90, 'Família fictícia');
+        "INSERT INTO hubs (id, title, sort_key)
+             VALUES (90, 'Família fictícia', 'familia ficticia');
          UPDATE works SET hub_id = 90 WHERE title IN ('Original', 'Tradução');
          UPDATE instances SET work_id = (SELECT id FROM works WHERE title = 'Original')
              WHERE title = 'Original, segunda edição';
@@ -82,11 +83,11 @@ fn command(preview: &DeletionPreview, emptied: Option<EmptiedAbove>) -> CatalogC
 }
 
 /// Reads the preview of `block` and deletes it.
-fn delete(library: &Library, block: EntityRef, emptied: Option<EmptiedAbove>) -> Answer {
+pub(crate) fn delete(library: &Library, block: EntityRef, emptied: Option<EmptiedAbove>) -> Answer {
     library.run(command(&preview(library, block), emptied))
 }
 
-fn deleted(answer: Answer) -> DeletedBlock {
+pub(crate) fn deleted(answer: Answer) -> DeletedBlock {
     match answer {
         Ok(CatalogOutput::BlockDeleted(deleted)) => deleted,
         other => panic!("expected the deletion, got {other:?}"),
@@ -415,7 +416,7 @@ fn the_history_says_what_was_deleted_with_what() {
         Some(&Change::BlockDeleted(family.first))
     );
     let restored = library.restore(family.first);
-    assert_eq!(restored.instance, Some(InstanceId(family.first.id)));
+    assert_eq!(restored.instances, [InstanceId(family.first.id)]);
     assert_eq!(restored.items.len(), 1);
     let history = changes(family.first);
     assert_eq!(
