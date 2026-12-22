@@ -6,7 +6,7 @@
 -- it had changed.
 CREATE TABLE IF NOT EXISTS operation_batches (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    domain      TEXT NOT NULL CHECK (domain IN ('patrons')),
+    domain      TEXT NOT NULL CHECK (domain IN ('patrons', 'records', 'items', 'imports')),
     change      TEXT NOT NULL CHECK (json_valid(change)),
     author_id   INTEGER REFERENCES staff_accounts (id) ON DELETE SET NULL,
     started_at  INTEGER NOT NULL,
