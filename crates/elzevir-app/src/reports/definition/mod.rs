@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 
 pub use check::{Answer, Asked, Checked, Flaw, Part, ReadError};
 
-use super::model::{EntityId, Field, Relation};
+use super::model::{EntityId, Field, Many, Relation};
 
 /// Characters of a definition, the size of one revision in the library.
 pub const MAX_TEXT: usize = 8192;
@@ -51,11 +51,15 @@ impl From<Version2> for u8 {
 
 /// A report: one row per entity, or per entity that passes the filter.
 ///
-/// `F` is how a field is named: a [`Path`] as written, or a [`Reach`] once checked.
+/// `F` is how a field is named: a [`Path`] as written, or a [`Reach`] once checked. `M` is
+/// the same for the links to many rows, found as a [`ReachMany`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-// Without the bound, `default` would ask `F` to have a default of its own.
-#[serde(deny_unknown_fields, bound(deserialize = "F: Deserialize<'de>"))]
-pub struct Definition<F = Path> {
+// Without the bound, `default` would ask `F` and `M` to have a default of their own.
+#[serde(
+    deny_unknown_fields,
+    bound(deserialize = "F: Deserialize<'de>, M: Deserialize<'de>")
+)]
+pub struct Definition<F = Path, M = Path> {
     /// The format.
     pub version: Version2,
     /// What one row is.
@@ -67,7 +71,7 @@ pub struct Definition<F = Path> {
     pub columns: Vec<Column<F>>,
     /// Which rows are shown. Absent for all.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub filter: Option<Filter<F>>,
+    pub filter: Option<Filter<F, M>>,
     /// What rows are sorted by. Rows that tie, or all of them, follow the entity's key.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub order: Vec<Order<F>>,
@@ -99,6 +103,15 @@ impl Reach {
     }
 }
 
+/// A link to many rows found in the model.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReachMany {
+    /// The relations to follow first, from the entity of the filter.
+    pub steps: Vec<&'static Relation>,
+    /// The link to follow from there.
+    pub many: &'static Many,
+}
+
 /// Something asked when the report runs. What kind of answer it takes comes from the fields
 /// it is compared with, never from the author.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -125,7 +138,7 @@ pub struct Column<F = Path> {
 /// Which rows a report shows. Each part is either true or false for a row, never unknown.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Filter<F = Path> {
+pub enum Filter<F = Path, M = Path> {
     /// Every part is true.
     All(Vec<Self>),
     /// At least one part is true.
@@ -134,6 +147,23 @@ pub enum Filter<F = Path> {
     Not(Box<Self>),
     /// A test of one field.
     Where(Condition<F>),
+    /// Of the rows a link leads to, at least one passes.
+    Some(Related<F, M>),
+}
+
+/// Rows of another entity, such as the contributions of a Work, and which of them count.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    deny_unknown_fields,
+    bound(deserialize = "F: Deserialize<'de>, M: Deserialize<'de>")
+)]
+pub struct Related<F = Path, M = Path> {
+    /// The link that leads to them, after any relations that lead to it.
+    pub of: M,
+    /// What one of those rows must be, all in the same row. Absent when any row will do.
+    /// Its fields are named from the entity the link leads to.
+    #[serde(default, rename = "where", skip_serializing_if = "Option::is_none")]
+    pub filter: Option<Box<Filter<F, M>>>,
 }
 
 /// A field and what it must be.

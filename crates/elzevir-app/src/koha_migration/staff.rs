@@ -69,6 +69,9 @@ pub struct KohaStaffMigrated {
     pub logins_taken: usize,
     /// Report branches granted from Koha's home library (item 39).
     pub report_branches: usize,
+    /// The profiles the accounts follow that hold a permission given knowingly
+    /// ([`Permission::GIVEN_KNOWINGLY`]), with those permissions (item 48).
+    pub to_confirm: Vec<(String, BTreeSet<Permission>)>,
 }
 
 // Koha's module bits (`userflags`).
@@ -106,14 +109,26 @@ pub fn koha_permissions(
         .into_iter()
         .filter(|permission| match permission {
             Permission::StaffInterface => module(CATALOGUE),
-            // The parts of the administration permission come as it came, until the last
-            // part of W2-06 (staff-profiles.md, item 43d).
-            Permission::System
-            | Permission::CirculationPolicy
-            | Permission::MoneyPolicy
-            | Permission::NoticesPolicy
-            | Permission::CatalogPolicy
-            | Permission::OpacAppearance => sub(PARAMETERS, "manage_circ_rules"),
+            // The parts of the four permissions W2-06 split read the sub-permissions of
+            // Koha's own pages (staff-profiles.md, item 48). A permission that covers the
+            // work of more than one page needs what each of them asks, so that the switch
+            // never lets an account do what Koha refused it.
+            Permission::System => sub(PARAMETERS, "parameters_remaining_permissions"),
+            Permission::CirculationPolicy => {
+                sub(PARAMETERS, "manage_circ_rules")
+                    && sub(PARAMETERS, "manage_transfers")
+                    && sub(TOOLS, "edit_calendar")
+            }
+            Permission::MoneyPolicy => {
+                sub(PARAMETERS, "manage_circ_rules") && sub(PARAMETERS, "manage_sysprefs")
+            }
+            Permission::NoticesPolicy => {
+                sub(TOOLS, "edit_notices") && sub(TOOLS, "edit_notice_status_triggers")
+            }
+            Permission::CatalogPolicy => {
+                sub(PARAMETERS, "manage_sysprefs") && sub(PARAMETERS, "manage_classifications")
+            }
+            Permission::OpacAppearance => sub(PARAMETERS, "manage_sysprefs"),
             Permission::StaffAccounts => module(PERMISSIONS) && module(STAFF_ACCESS),
             Permission::NewsAndPages => sub(TOOLS, "edit_additional_contents"),
             Permission::PurchaseSuggestions => sub(SUGGESTIONS, "suggestions_manage"),
@@ -141,14 +156,10 @@ pub fn koha_permissions(
             Permission::Cataloguing | Permission::DeleteRecords => {
                 sub(EDIT_CATALOGUE, "edit_catalogue")
             }
-            // The parts of the circulation, fines and patrons permissions (staff-profiles.md,
-            // item 43) come as the broad permission came; reading the sub-permissions of
-            // item 41 is the last part of W2-06.
-            Permission::OperateDesk
-            | Permission::ManageRestrictions
-            | Permission::CirculationBackOffice => {
+            Permission::OperateDesk | Permission::CirculationBackOffice => {
                 sub(CIRCULATE, "circulate_remaining_permissions")
             }
+            Permission::ManageRestrictions => sub(CIRCULATE, "manage_restrictions"),
             // In Koha, circulation confirms what the block matrix now sends to an exception;
             // the two permissions of its own go past a suspension and a renewal limit
             // (docs/specs/circulation/desk-exceptions.md, item 2).
@@ -163,14 +174,23 @@ pub fn koha_permissions(
                 chooses_due_date && sub(CIRCULATE, "circulate_remaining_permissions")
             }
             Permission::Holds => sub(RESERVE_FOR_OTHERS, "place_holds"),
-            Permission::ReceivePayments | Permission::WriteOff => {
+            Permission::ReceivePayments => {
                 sub(UPDATE_CHARGES, "remaining_permissions") && sub(BORROWERS, "edit_borrowers")
             }
-            Permission::SeePatrons
-            | Permission::EditPatrons
-            | Permission::MergePatrons
-            | Permission::AnonymizePatrons
-            | Permission::PatronPrivacy => sub(BORROWERS, "edit_borrowers"),
+            Permission::WriteOff => {
+                sub(UPDATE_CHARGES, "writeoff") && sub(BORROWERS, "edit_borrowers")
+            }
+            Permission::SeePatrons => {
+                sub(BORROWERS, "list_borrowers") || sub(BORROWERS, "edit_borrowers")
+            }
+            Permission::EditPatrons => sub(BORROWERS, "edit_borrowers"),
+            Permission::MergePatrons => sub(BORROWERS, "merge_borrowers"),
+            Permission::AnonymizePatrons => {
+                sub(BORROWERS, "delete_borrowers") && sub(TOOLS, "delete_anonymize_patrons")
+            }
+            Permission::PatronPrivacy => {
+                sub(BORROWERS, "view_checkout_history") && sub(BORROWERS, "view_holds_history")
+            }
             Permission::ReportStudio | Permission::ReportSql => sub(REPORTS, "create_reports"),
             Permission::ReportExport => sub(REPORTS, "execute_reports"),
             // Koha: `serials => 1` on `serials/subscription-frequencies.pl`.
@@ -303,7 +323,6 @@ mod tests {
                 Permission::SeePatrons,
                 Permission::EditPatrons,
                 Permission::MergePatrons,
-                Permission::AnonymizePatrons,
                 Permission::PatronPrivacy,
                 Permission::ReceivePayments,
                 Permission::WriteOff,
@@ -327,7 +346,6 @@ mod tests {
             [
                 Permission::StaffInterface,
                 Permission::OperateDesk,
-                Permission::ManageRestrictions,
                 Permission::CirculationBackOffice,
                 Permission::DeskException,
                 Permission::Holds,
@@ -335,6 +353,37 @@ mod tests {
             ]
             .into()
         );
+    }
+
+    /// Item 48: a permission over the work of several Koha pages needs each of them, and the
+    /// irreversible ones never come with the everyday ones.
+    #[test]
+    fn a_permission_over_several_pages_needs_each_of_them() {
+        let holds = |codes: &[(u32, &str)], permission: Permission| {
+            koha_permissions(4, &granted(codes), false).contains(&permission)
+        };
+        let edit = (BORROWERS, "edit_borrowers");
+        for irreversible in [Permission::MergePatrons, Permission::AnonymizePatrons] {
+            assert!(!holds(&[edit], irreversible));
+        }
+        let deletes = (BORROWERS, "delete_borrowers");
+        let cleans = (TOOLS, "delete_anonymize_patrons");
+        assert!(!holds(&[deletes], Permission::AnonymizePatrons));
+        assert!(!holds(&[cleans], Permission::AnonymizePatrons));
+        assert!(holds(&[deletes, cleans], Permission::AnonymizePatrons));
+        // Receiving a payment does not allow a write-off, nor the other way round.
+        let receives = (UPDATE_CHARGES, "remaining_permissions");
+        assert!(holds(&[edit, receives], Permission::ReceivePayments));
+        assert!(!holds(&[edit, receives], Permission::WriteOff));
+        // Listing patrons is enough to see them, and not to edit them.
+        let lists = (BORROWERS, "list_borrowers");
+        assert!(holds(&[lists], Permission::SeePatrons));
+        assert!(!holds(&[lists], Permission::EditPatrons));
+        // The circulation rules alone do not open the calendar and the transfer limits.
+        assert!(!holds(
+            &[(PARAMETERS, "manage_circ_rules")],
+            Permission::CirculationPolicy
+        ));
     }
 
     /// Koha's circulation confirmed what the block matrix sends to an exception, and its

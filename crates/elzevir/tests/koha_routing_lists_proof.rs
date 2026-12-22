@@ -276,6 +276,7 @@ fn a_routing_list_changes_prints_and_places_holds_as_in_koha() {
     std::fs::write(&dump, format!("{RECORDING}{PREFERENCES}")).unwrap();
     let switch = elzevir(&[
         "switch-from-koha",
+        "--rehearsal",
         "--data-dir",
         data.to_str().unwrap(),
         dump.to_str().unwrap(),
