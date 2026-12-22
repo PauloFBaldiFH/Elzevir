@@ -20,6 +20,7 @@ impl DraftSource for PartialSource {
                 origin: "sru:Exemplo".to_owned(),
                 summary: DraftSummary::of(&record).unwrap(),
                 record,
+                original: None,
             });
         }
         results
