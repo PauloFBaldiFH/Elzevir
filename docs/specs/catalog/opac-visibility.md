@@ -25,7 +25,7 @@
 14. **OAI-PMH.** A record that a rule hides goes out as deleted, and one shown again goes out whole. The datestamp moves when a rule or an Item's change may have hidden or shown the record, so that a harvester that asks only for what changed learns of it.
 15. **Holds.** The public cannot place a hold on a hidden Item, or on a record through one. **A hold placed before the rule stays**: it keeps its place in the queue, is filled and picked up as any other, and is still listed in the patron's account, without a link when the record is hidden. The rule says what the public is shown, not what the library owes a patron who already asked. The staff may still place a hold on a hidden Item.
 16. **Changing the rules** replaces the whole set at once, with the version the person read (a set changed meanwhile is refused), needs the catalog policy permission, and is logged in the history of the OPAC settings. A rule must name a branch, place, collection or policy that exists. Deleting one of them deletes the rules that name it, so that a number used again never inherits a rule. At most 500 rules are kept: shelving places and collections belong to a branch, so one kind of collection is one rule for each branch that has it.
-17. **The bin.** A record or copy in the bin is not in the catalog, so it is never public, with or without a rule.
+17. **The bin.** A record or copy in the bin is not in the catalog, so it is never public, with or without a rule. The address of a record that a rule hid when it was deleted answers as while it was hidden, and not that it was withdrawn ([record bin](record-bin.md), item 58).
 
 ## 2. Source in Koha
 

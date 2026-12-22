@@ -57,7 +57,7 @@
 19. **Slice 2** is section 5: deleting a block, with the preview of what stands in the way and of what goes along (ADR 0026, decision 5). Its second part, items 32 to 34, deletes a selection of families.
 20. **Slice 3** is section 6: the "Bin" screen in the Catalog hub, restoring from it one block or a whole deletion; its second part is section 7, deleting for good. Its third part is section 8, how long the bin keeps, a choice of the library; the purge of what is past the period, by a person or, when the library asks for it, by itself, comes after it.
 21. **The fourth part of slice 3** restores the records of item 10: an Instance from its MARCXML, an Item from the columns of `deleted_items`, saying what was not kept. Until then the screen lists them and says that only the description was kept.
-22. **Slice 4:** the public addresses of ADR 0026, decision 7 (410, OAI-PMH `deleted`, SRU and Z39.50). Until then a deleted record answers 404, as today.
+22. **Slice 4** is section 9: the public addresses of ADR 0026, decision 7, and what the protocols say of a deleted record.
 
 ## 5. Deleting a block
 
@@ -114,7 +114,14 @@
 55. **By itself, when the library asks.** `catalog.bin.bin_auto_purge` in the choice registry, off unless the library turns it on (ADR 0026, choice 1), kept in `catalog_settings.bin_auto_purge`. It is on the page of item 48, for the same permission, with the count of what is past now, the warning that nobody can bring it back, its last change and its undo. It waits a whole day after the last change of either choice, so that a period typed wrong can be undone before anything goes, and does nothing while the bin keeps for ever. With it on, the bin says "Kept in the bin, then deleted for good by itself: 90 days".
 56. **The daily run.** The server tries ten minutes after it starts and then every hour, and runs once a day (UTC, as the bin counts): item 53 without the limit of a request, and without an account in the audit log. The log of the server says how many went and how many stayed (`catalog.bin_purged`); a failure (`catalog.bin_purge_failed`) keeps what already went and is tried again the next hour. When the server closes, it stops between two deletions.
 
-## 9. Source in Koha
+## 9. Public addresses and protocols
+
+57. **A withdrawn record.** The OPAC's addresses of a record that was public and is deleted (`/record/{id}`, its export and its serial issues) answer **410** with a page that says the record was withdrawn from the catalog, and `GET /api/v1/instances/{id}` answers 410 with `gone` ([API](../opac/api.md), items 3 and 7). Nothing says its title, who deleted it or why (ADR 0026, decision 7). The answer asks caches to check again each time, because the record may come back; back from the bin, the same address shows it. Deleting it for good changes nothing here: the line stays (item 42).
+58. **What stays 404.** A record that was hidden from the OPAC when it was deleted, by its own flag or by a rule that hid every copy it had ([OPAC visibility](opac-visibility.md), items 8 to 10), as while it was hidden, so that nothing tells it was ever there; a number no record had; and the addresses of the old Koha (`/cgi-bin/koha/opac-detail.pl`), whose number leaves the catalog with the record. Koha answers 404 for all of them. In the staff interface the listing does not find it, as before ([item batches](item-batches.md), item 33), and the bin does.
+59. **OAI-PMH.** A deleted record stays in the harvest as `deleted`, with the date of the deletion, for ever: the repository declares `persistent` ([OAI-PMH](../opac/oai-pmh.md), item 8a). Restored, it goes out whole, with the date of its return (item 15).
+60. **SRU and Z39.50.** It is absent from the totals and from the records once the index follows the deletion, and between the two it is sent as a diagnostic with nothing of it ([SRU](../opac/sru.md), item 15; [Z39.50](../opac/z3950.md), item 16).
+
+## 10. Source in Koha
 
 - `Koha::Old::Biblio::restore` and `Koha::Old::Item::restore` (26.05): the rows go back from the deleted tables to the live ones under the same number, all the Items, some or none, skipping those of a library the person may not edit; the record is indexed again and the action logged. An Item whose record is not there is refused.
 - The record page (`cat-toolbar.inc`, `confirm_deletion` in `catalog.js`) refuses to delete a record with Items or subscriptions, and asks for confirmation with the count of its orders or holds. `Koha::BackgroundJob::BatchDeleteBiblio` deletes Items and record together, whole or nothing for each record: it refuses when an Item is on loan, and cancels every hold and order line. Here the Items go with the record as in the batch, but a hold an Item could still fill keeps the record, as `Koha::Item::safe_to_delete` does for the last Item, and so does an order line still waiting ([item batches](item-batches.md), item 31).
@@ -122,14 +129,14 @@
 - `C4::Biblio::DelBiblio` and `Koha::Item::move_to_deleted` are the deletion; `cleanup_database.pl --deleted-catalog DAYS` the purge: it deletes the rows of the deleted tables older than so many days, each table on its own, so an Item can outlast its record there, and what named them loses the title.
 - Koha restores the MARC, the Items' columns and nothing else: lists, covers (`cover_images` go with the record) and orders are lost. Skipping the Items of branches a person may not edit comes with the reach of [staff profiles](../operations/staff-profiles.md), item 42.
 
-## 10. Parity
+## 11. Parity
 
 `livre`: not a parity area. The cancellation of holds is unchanged and stays as recorded on the oracle ([item batches](item-batches.md), item 39).
 
-## 11. Out of scope
+## 12. Out of scope
 
 - The bins of authorities, patrons and acquisitions.
 - The rows of Koha's `deletedbiblio` and `deleteditems`: they are the history of another system and do not come in the switch; the report for the library counts them (`W3-01`).
 - Undoing the last change of a block (`W3-03`) and merging (`W3-04`), which use the same image.
 
-Tests: `crates/elzevir-store/tests/record_bin/`, `crates/elzevir-app/src/entity_image.rs`, `crates/elzevir-web/tests/staff_catalog/deleting_blocks.rs`, `crates/elzevir-web/src/block_deletion.rs`, `crates/elzevir-domain/src/bin_period.rs`, `crates/elzevir/tests/item_history/bin_period.rs`, `crates/elzevir/tests/item_history/bin_past.rs`, `crates/elzevir-app/src/bin_purge.rs`, `crates/elzevir/src/bin_purge_run.rs`, `e2e/catalog-delete-block.mjs`.
+Tests: `crates/elzevir-store/tests/record_bin/`, `crates/elzevir-app/src/entity_image.rs`, `crates/elzevir-web/tests/staff_catalog/deleting_blocks.rs`, `crates/elzevir-web/src/block_deletion.rs`, `crates/elzevir-domain/src/bin_period.rs`, `crates/elzevir/tests/item_history/bin_period.rs`, `crates/elzevir/tests/item_history/bin_past.rs`, `crates/elzevir/tests/item_history/withdrawn.rs`, `crates/elzevir/tests/oai.rs`, `crates/elzevir/tests/sru.rs`, `crates/elzevir/tests/z3950_server.rs`, `crates/elzevir-app/src/bin_purge.rs`, `crates/elzevir/src/bin_purge_run.rs`, `e2e/catalog-delete-block.mjs`.

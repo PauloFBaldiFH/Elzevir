@@ -274,6 +274,10 @@ const FATES: &[(&str, Fate)] = &[
         Elsewhere("records waiting for the index, emptied by it"),
     ),
     (
+        "opac_record_changes",
+        Elsewhere("records losing an Item in the command, emptied when it ends"),
+    ),
+    (
         "authority_nodes",
         Elsewhere("its subject is an authority, not an entity"),
     ),

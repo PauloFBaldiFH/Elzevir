@@ -9,6 +9,7 @@
 
 use std::collections::BTreeSet;
 
+use elzevir_app::block_deletion::{BlockDeletion, EmptiedAbove};
 use elzevir_app::catalog::{
     CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemNotes, ItemStatus, NewInstance,
     NewItem, NewRecord, RecordItems,
@@ -32,7 +33,7 @@ use elzevir_app::search::OpacVisibility;
 use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, ItemId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::patron::{Enrolment, PatronId};
-use elzevir_domain::statement::{Description, Resource, Statement, Value};
+use elzevir_domain::statement::{Description, EntityKind, EntityRef, Resource, Statement, Value};
 use elzevir_marc::Limits;
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
@@ -511,7 +512,7 @@ fn harvesters_learn_of_a_record_a_rule_hides_or_shows() {
             .as_str()
             > "2001"
     };
-    let hidden = |instance| library.store.header(instance).unwrap().unwrap().hidden;
+    let hidden = |instance| library.store.header(instance).unwrap().unwrap().deleted;
     age();
     library.save(&[ANY_LOST], None).unwrap();
     assert!(hidden(emptied) && moved(emptied));
@@ -526,6 +527,55 @@ fn harvesters_learn_of_a_record_a_rule_hides_or_shows() {
     library.save(&[], None).unwrap();
     assert!(!hidden(emptied) && moved(emptied));
     assert!(!moved(other));
+}
+
+/// Deletes `instance` with its copies.
+fn delete(library: &Library, instance: InstanceId) {
+    let block = EntityRef {
+        entity: EntityKind::Instance,
+        id: instance.0,
+    };
+    let preview = library.store.deletion_preview(block).unwrap().unwrap();
+    assert!(preview.obstacles.is_empty(), "{:?}", preview.obstacles);
+    library.run(WriteCommand::Catalog(CatalogCommand::DeleteBlock(
+        BlockDeletion {
+            block,
+            read: preview.read,
+            with_items: preview.items > 0,
+            emptied: (!preview.emptied.is_empty()).then_some(EmptiedAbove::Stay),
+        },
+    )));
+}
+
+/// The bin asks what the public saw before the record lost its first copy (record-bin.md,
+/// item 58).
+#[test]
+fn a_record_a_rule_hid_is_not_announced_as_withdrawn() {
+    let library = Library::new();
+    let hidden = library.record(
+        "Cartas do cais",
+        &[
+            ("E1", |item| item.status.lost = 1),
+            ("E2", |item| item.status.lost = 1),
+        ],
+    );
+    let shown = library.record(
+        "Outro livro",
+        &[("O1", |_| ()), ("O2", |item| item.status.lost = 1)],
+    );
+    library.save(&[ANY_LOST], None).unwrap();
+    delete(&library, hidden);
+    delete(&library, shown);
+    assert!(!library.store.withdrawn(hidden).unwrap());
+    assert!(library.store.withdrawn(shown).unwrap());
+    // Harvesters are told of both.
+    for instance in [hidden, shown] {
+        assert!(library.store.header(instance).unwrap().unwrap().deleted);
+    }
+    assert_eq!(
+        library.number("SELECT count(*) FROM opac_record_changes"),
+        0
+    );
 }
 
 #[test]
