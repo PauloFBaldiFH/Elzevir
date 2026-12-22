@@ -150,6 +150,13 @@ fn enrol(site: &assistant_site::Site<Simulated>) -> PatronId {
     )
     .unwrap();
     db.execute(
+        "INSERT INTO patron_restrictions (patron_id, kind, created_at, type_name, reason, patron_text)
+         VALUES (?1, 'MANUAL', '2026-12-01T10:00:00-03:00[America/Bahia]', 'Tipo Quimera',
+                 'Discutiu no balcão', 'Procure a coordenação')",
+        [patron.0],
+    )
+    .unwrap();
+    db.execute(
         "INSERT INTO patron_former_cards (patron_id, cardnumber, replaced_on)
          VALUES (?1, 'ANTIGA-20518', '2021-05-04')",
         [patron.0],
@@ -280,6 +287,7 @@ async fn only_numbers_and_dates_of_a_patron_leave_the_library() {
         assert_eq!(given[name], count, "{name} in {given}");
     }
     assert_eq!(given["patron"], "p1");
+    assert!(given["stops_checkout"].as_u64().unwrap() > 0, "{given}");
     assert_eq!(given["enrolment_ends"], "2099-12-31");
     assert!(given["earliest_due"].as_str().unwrap() < given["next_due"].as_str().unwrap());
     // Every other value is a count or a date: the shape has no place for anything else.
@@ -291,7 +299,13 @@ async fn only_numbers_and_dates_of_a_patron_leave_the_library() {
     assert!(given["today"].as_str().unwrap() <= today.tomorrow().unwrap().to_string().as_str());
 
     let personal = library.personal();
-    for known in ["Zuleica", "CARTEIRA-77341", "ANTIGA-20518", "1951-04-23"] {
+    for known in [
+        "Zuleica",
+        "CARTEIRA-77341",
+        "ANTIGA-20518",
+        "1951-04-23",
+        "Discutiu no balcão",
+    ] {
         assert!(personal.contains(known), "{known} in {personal:?}");
     }
     let sent = site.provider.requests();
@@ -332,6 +346,8 @@ async fn the_card_says_who_and_why_and_the_consultation_is_on_record() {
             "2 loans, 1 overdue",
             "1 hold",
             "18.47",
+            "Tipo Quimera",
+            "Discutiu no balcão",
             &format!("href=\"/equipe/leitores/{}\"", library.patron.0),
         ],
     );

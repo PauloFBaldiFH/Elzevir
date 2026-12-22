@@ -7,7 +7,6 @@ use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::hold::Found;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::situation::{CheckoutLine, SituationLine};
-use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
 use jiff::Zoned;
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -17,6 +16,7 @@ use super::tools::{Outcome, Refused, Stopped, Toolbox};
 use super::{References, Shown};
 use crate::loans::{LoanDesk, LoanUrgency, PatronLoan};
 use crate::patrons::{PatronCommand, PatronDesk, PatronDeskError, PatronRefusal};
+use crate::restrictions::HeldRestriction;
 use crate::staff::StaffId;
 
 pub(super) const DESCRIPTION: &str = "Reads how the patron chosen by the person stands now: how \
@@ -77,7 +77,7 @@ pub struct PatronShown {
     /// What stops or conditions serving the patron.
     pub situation: Vec<SituationLine>,
     /// The restrictions in force.
-    pub restrictions: Vec<(RestrictionKind, SuspensionEnd)>,
+    pub restrictions: Vec<HeldRestriction>,
     /// When it was read.
     pub read_at: Zoned,
 }
