@@ -180,6 +180,49 @@ async function refusedAsListed(page, code, where) {
   assert.deepEqual(await debtLine(page, where), line, `${where}: the Situation stays`);
 }
 
+/** The sections of the third zone: by address, by keyboard from the barcode field, by Back. */
+async function sections(name, page, base) {
+  const shown = () =>
+    page.locator(".patron-panel").evaluateAll((panels) =>
+      panels.filter((panel) => panel.offsetParent !== null).map((panel) => panel.dataset.section),
+    );
+  const is = (section, how) => until(page, async () => (await shown()).join() === section, `only the section ${section} (${how})`);
+  const record = `${base}/equipe/leitores/1`;
+
+  // By address: the server opens it, in the full view, and scripts are not needed.
+  await page.goto(`${record}?secao=historico`);
+  await is("historico", "by address");
+  await ready(page, `${name}: a section by address leaves the focus in the checkout field`);
+
+  // By keyboard, without leaving the field that takes the readings.
+  await page.keyboard.press("Control+ArrowRight");
+  await is("cadastro", "Ctrl+Right");
+  assert.equal(page.url(), `${record}?secao=cadastro`, `${name}: the section has its address`);
+  await page.keyboard.press("Control+ArrowRight");
+  await is("reservas", "Ctrl+Right, from the last to the first");
+  await page.keyboard.press("Control+ArrowLeft");
+  await is("cadastro", "Ctrl+Left");
+  await ready(page, `${name}: the keys leave the focus in the checkout field`);
+  // With text in the field the keys belong to the text.
+  await page.keyboard.type("12 34");
+  await page.keyboard.press("Control+ArrowLeft");
+  await is("cadastro", "Ctrl+Left with text in the field");
+  await page.fill("#checkout-barcode", "");
+
+  // Back returns to the section before; the view does not leave the record.
+  await page.goBack();
+  await is("reservas", "Back");
+
+  // From the compact view, a section opens the full one.
+  await page.keyboard.press("Alt+KeyZ");
+  await is("", "the compact view");
+  await page.keyboard.press("Control+ArrowRight");
+  await is("reservas", "the section that was open, from the compact view");
+  await page.locator(".patron-sections a", { hasText: "Account" }).click();
+  await is("conta", "a click");
+  await page.locator("#checkout-barcode").focus();
+}
+
 async function check(name, browser, base, dir) {
   const [first, second, third] = ITEMS;
 
@@ -211,10 +254,15 @@ async function check(name, browser, base, dir) {
   await ready(page, `${name}: after the exception`);
   await debtLine(page, `${name}: the debt still stands`);
 
-  // Step 4, by the Situation's own action: the payment clears the line.
+  await sections(name, page, base);
+
+  // Step 4. The Situation's own action and F9 both lead to the payment, which clears the line.
   await page.locator(".situation-action", { hasText: "Receive a payment" }).first().click();
-  await page.locator("#account-amount").waitFor({ state: "visible" });
-  await page.fill("#account-amount", "6.00");
+  await until(page, async () => (await focus(page)).id === "account-amount", "the amount, from the Situation");
+  await page.locator("#checkout-barcode").focus();
+  await page.keyboard.press("F9");
+  await until(page, async () => (await focus(page)).id === "account-amount", "the amount, by F9");
+  await page.keyboard.type("6.00");
   await page.locator(".patron-account button[value=pay]").click();
   await until(page, async () => (await page.locator(".patron-zone-who .situation-clear").count()) === 1, "the Situation clear");
   assert.deepEqual(await situation(page), [], `${name}: no line is left`);
