@@ -15,7 +15,9 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::advanced_search::RowField;
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
-use elzevir_web_templates::{BarKey, BarLink, BarScope, BarSearch, I18n, ScopeKind, StaffBar};
+use elzevir_web_templates::{
+    AiButton, BarKey, BarLink, BarScope, BarSearch, I18n, ScopeKind, StaffBar,
+};
 use jiff::Zoned;
 
 use crate::catalog::CatalogParams;
@@ -124,8 +126,15 @@ pub(crate) fn sets_rules(state: &AppState, session: &ActiveSession) -> bool {
     state.rules.is_some() && sets_policy(session)
 }
 
+/// The permissions that open the page of the choices: each choice needs its own.
+pub(crate) const CHOICES: [Permission; 3] = [
+    Permission::CirculationPolicy,
+    Permission::MoneyPolicy,
+    Permission::PrivacyPolicy,
+];
+
 /// Whether the operator may change the circulation policy or the one of money and patron
-/// blocks, which share the pages of the rules and of the choices.
+/// blocks, which share the pages of the rules.
 pub(crate) fn sets_policy(session: &ActiveSession) -> bool {
     POLICIES.iter().any(|policy| session.identity.can(*policy))
 }
@@ -260,6 +269,14 @@ fn closest_screen(path: &str) -> Option<&'static Screen> {
         .iter()
         .filter(|screen| covers(screen.route, path))
         .max_by_key(|screen| closeness(screen.route))
+}
+
+/// The declared screen at `route`, unless it is the home, which says nothing of where the
+/// person is.
+pub(crate) fn declared(route: &str) -> Option<&'static Screen> {
+    SCREENS
+        .iter()
+        .find(|screen| screen.route == route && screen.route != "/equipe")
 }
 
 /// How closely `route` fits a path it covers: its segments, then those that are not a
@@ -429,6 +446,7 @@ fn header_of<'a>(
         .map_or_else(Vec::new, |page| screen_help(page, state, session));
     let (new_here, new_entries) = new_entries(hub, state, session);
     StaffBar {
+        code_limit: elzevir_app::code_list::LIMIT,
         t: &state.inner.i18n,
         login: &session.identity.login,
         csrf: &session.csrf,
@@ -443,6 +461,16 @@ fn header_of<'a>(
         },
         focused: last(pairs, "foco") == "1",
         lists: crate::library_lists::keeps_library_lists(state, session),
+        ai_button: if crate::assistant::offered(state, session) {
+            let screen = page.path.and_then(closest_screen);
+            AiButton::Conversation(
+                screen
+                    .and_then(|screen| declared(screen.route))
+                    .map(|screen| (screen.route, state.inner.i18n.get(screen.name_key))),
+            )
+        } else {
+            AiButton::LocalHelp
+        },
         service: serving.then_some(crate::service::PATH),
         keys,
         screen_keys,

@@ -11,6 +11,7 @@ use elzevir_app::serials::{FrequencyId, PatternId, SerialCommand, SerialRow};
 use std::collections::BTreeSet;
 
 use elzevir_app::accounts::{AccountLineId, PaymentRequest, VoidRequest};
+use elzevir_app::assistant::audit::{TurnEvent, TurnOutcome};
 use elzevir_app::basket_groups::{GroupCommand, GroupId};
 use elzevir_app::baskets::{BasketCommand, BasketDeletion, BasketId};
 use elzevir_app::board::{Audience, BoardCommand, NoteContent, NoteKind, NoteText};
@@ -18,6 +19,7 @@ use elzevir_app::budgets::BudgetCommand;
 use elzevir_app::catalog::CatalogCommand;
 use elzevir_app::catalog_settings::CatalogSettingsCommand;
 use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
+use elzevir_app::circulation_settings::{Choice, ChoiceKey, CirculationSettingsCommand};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::contents::{ContentCommand, ContentId};
 use elzevir_app::currencies::CurrencyCommand;
@@ -196,6 +198,26 @@ fn rules(kinds: &[&str]) -> WriteCommand {
     }))
 }
 
+/// Refused as an end without its beginning, once the permission is there.
+fn assistant_command() -> WriteCommand {
+    let end = TurnEvent::Finished {
+        authorization: 0,
+        outcome: TurnOutcome::Answered,
+        tools: Vec::new(),
+        usage: None,
+    };
+    WriteCommand::AssistantTurn([0; 16], Box::new(end))
+}
+
+/// The first choice of the privacy policy, back to its default.
+fn privacy_choice() -> WriteCommand {
+    WriteCommand::CirculationSettings(CirculationSettingsCommand::Reset {
+        choice: Choice(ChoiceKey::ServiceIdle),
+        row_version: 1,
+        reason: None,
+    })
+}
+
 /// A command that needs `permission`, and nothing in the store to succeed or fail on.
 fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
     let at: jiff::Zoned = "2026-12-04T10:00:00-03:00[America/Sao_Paulo]"
@@ -203,6 +225,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         .unwrap();
     match permission {
         Permission::StaffInterface => note(Audience::Staff, author),
+        Permission::Assistant => assistant_command(),
         Permission::OpacAppearance => note(Audience::Public, author),
         Permission::CatalogPolicy => WriteCommand::CatalogSettings(CatalogSettingsCommand::Save {
             auto_barcode: AutoBarcode::Off,
@@ -211,6 +234,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         Permission::System => WriteCommand::KohaSwitchReported(Box::default()),
         Permission::CirculationPolicy => rules(&["issuelength"]),
         Permission::MoneyPolicy => rules(&["fine"]),
+        Permission::PrivacyPolicy => privacy_choice(),
         Permission::NoticesPolicy => {
             WriteCommand::Circulation(CirculationCommand::SetShortNoticeText {
                 kind: NoticeTextKind::Hold,
@@ -528,9 +552,11 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
     let store = open(&dir);
     let commanded = [
         Permission::StaffInterface,
+        Permission::Assistant,
         Permission::System,
         Permission::CirculationPolicy,
         Permission::MoneyPolicy,
+        Permission::PrivacyPolicy,
         Permission::NoticesPolicy,
         Permission::CatalogPolicy,
         Permission::OpacAppearance,
