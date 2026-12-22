@@ -479,6 +479,7 @@ fn ai_line(entry: &TrailEntry) -> Option<What> {
                 barcode: None,
                 patron: None,
                 exception: None,
+                chosen_due: None,
             });
         }
         _ => return None,
@@ -496,8 +497,8 @@ fn minute(at: &jiff::Zoned) -> i64 {
 }
 
 /// The line of a command this build cannot read: its kind, and the Item, the desk
-/// exception and the chosen due date of a circulation command, which stay when an ended loan or hold loses its
-/// patron (docs/specs/circulation/lgpd.md, item 36).
+/// exception and the chosen due date of a circulation command, which stay when an ended
+/// loan or hold loses its patron (docs/specs/circulation/lgpd.md, item 36).
 fn without_patron(entry: &TrailEntry) -> What {
     let command = serde_json::from_str::<Value>(&entry.command).unwrap_or_default();
     let request = command
