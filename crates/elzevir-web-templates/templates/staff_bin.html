@@ -5,6 +5,7 @@
 <div class="registries bin-page">
 <h1>{{ t.get("bin-title") }}</h1>
 <p class="form-hint">{{ t.get("bin-intro") }}</p>
+{% if let Some(period) = period %}<p class="form-hint">{{ period.kept }}{% if let Some((href, text)) = period.past %} <a href="{{ href }}">{{ text }}</a>{% endif %}{% if let Some(href) = period.change %} <a href="{{ href }}">{{ t.get("bin-period-change") }}</a>{% endif %}</p>{% endif %}
 <form method="get" action="/equipe/acervo/lixeira" class="bin-filter" role="search">
   <label><span>{{ t.get("bin-search") }}</span><input type="search" name="q" value="{{ query }}" maxlength="200" autofocus></label>
   <label><span>{{ t.get("bin-from") }}</span><input type="date" name="de" value="{{ from }}"></label>
