@@ -1,10 +1,28 @@
--- Undo migration 253 (`koha_external_id_type`; its audit entries are data only).
+-- Undo migration 254 (`koha_external_id_type`; its audit entries are data only).
 DROP TABLE koha_external_id_type;
 DROP INDEX patrons_by_external_id;
 ALTER TABLE patrons DROP COLUMN external_id;
--- Undo migration 252 (`opening_hours`).
+-- Undo migration 253 (`opening_hours`).
 DROP TABLE opening_hours;
--- Undo migration 251 (its columns go with `circulation_settings` below).
+-- Undo migration 252 (its columns go with `circulation_settings` below).
+-- Undo migration 251 (the rules that hide copies from the public).
+DROP TRIGGER IF EXISTS opac_rules_item_changed;
+DROP TRIGGER IF EXISTS opac_rules_item_added;
+DROP TRIGGER IF EXISTS opac_rules_item_moved;
+DROP TRIGGER IF EXISTS opac_rules_item_removed;
+DROP TRIGGER IF EXISTS opac_rules_item_removing;
+DROP TRIGGER IF EXISTS opac_rules_deposit_changed;
+DROP TRIGGER IF EXISTS opac_rules_branch_removed;
+DROP TRIGGER IF EXISTS opac_rules_sublocation_removed;
+DROP TRIGGER IF EXISTS opac_rules_collection_removed;
+DROP TRIGGER IF EXISTS opac_rules_policy_removed;
+DROP VIEW IF EXISTS opac_hidden_instances;
+DROP VIEW IF EXISTS opac_hidden_items;
+DROP TABLE IF EXISTS opac_copy_changes;
+DROP TABLE IF EXISTS opac_record_changes;
+DROP TABLE IF EXISTS opac_settings;
+DROP TABLE IF EXISTS opac_exempt_categories;
+DROP TABLE IF EXISTS opac_item_rules;
 -- Undo migration 250 (the AI Center).
 DROP TABLE ai_center;
 -- Undo migration 249 (the name of the form a payment came from).

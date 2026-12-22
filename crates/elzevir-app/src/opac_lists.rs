@@ -12,7 +12,7 @@ use elzevir_marc::Limits;
 
 use crate::catalog::CatalogReader;
 use crate::citation::{CitationFormat, cite, cite_all};
-use crate::export::{RecordExportError, RecordSource, marc_record};
+use crate::export::{RecordExportError, RecordSource, public_marc_record};
 use crate::opac::{OpacError, ResultRow, with_availability};
 use crate::patron_lists::{ListSharee, PatronListLine, PatronLists, PatronListsError};
 use crate::record_lists::{LibraryLists, LibraryListsError, ListEntry, ListId};
@@ -221,7 +221,7 @@ pub fn list_file<S: RecordSource + ?Sized>(
     )?;
     let mut cited = Vec::with_capacity(found.hits.len());
     for hit in found.hits {
-        match marc_record(records, hit.instance, limits) {
+        match public_marc_record(records, hit.instance, limits) {
             Ok(Some(record)) => cited.push(cite(
                 &record,
                 hit.instance,
