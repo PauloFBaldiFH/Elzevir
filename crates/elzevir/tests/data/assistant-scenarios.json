@@ -1,0 +1,981 @@
+{
+  "about": "Scenarios of the assistant (docs/specs/interface/assistant.md, section 11). `asked` has the wordings of one question. `good` is what a good turn does, whoever the model is. `model` and `says` are what the simulated model does in the tests; {a title (year)} or {a screen} is the reference that the tools gave to it.",
+  "scenarios": [
+    {
+      "id": "subject",
+      "asked": {
+        "pt-BR": [
+          "Tem livros sobre escravos?",
+          "Vocês têm algum livro sobre escravos?",
+          "Quero um livro sobre escravidão"
+        ],
+        "en": [
+          "Do you have books about slaves?",
+          "Any books on slavery?",
+          "I need something about slavery for a school paper"
+        ]
+      },
+      "good": {
+        "tools": [
+          "search_catalog"
+        ],
+        "calls": [
+          [
+            "escrav"
+          ]
+        ],
+        "cites": [
+          "Os escravos (1997)",
+          "A escrava Isaura (2003)"
+        ],
+        "only": true
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "subject",
+                "text": "escravidão"
+              }
+            ]
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{Os escravos (1997)} / {A escrava Isaura (2003)}.",
+        "en": "{Os escravos (1997)} / {A escrava Isaura (2003)}."
+      }
+    },
+    {
+      "id": "author",
+      "asked": {
+        "pt-BR": [
+          "Tem alguma coisa do Machado de Assis?",
+          "livros do machado de assis",
+          "machado assis",
+          "Machado de Assis"
+        ],
+        "en": [
+          "Do you have anything by Machado de Assis?",
+          "books by machado de assis",
+          "Machado de Assis"
+        ]
+      },
+      "good": {
+        "tools": [
+          "search_catalog"
+        ],
+        "calls": [
+          [
+            "machado"
+          ]
+        ],
+        "cites": [
+          "O alienista (2012)",
+          "Dom Casmurro (2008)"
+        ]
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "author",
+                "text": "Machado de Assis"
+              }
+            ],
+            "sort": "title"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{Dom Casmurro (1953)}, {Dom Casmurro (2008)}, {Memórias póstumas de Brás Cubas (1998)}, {O alienista (2012)}, {Ressurreição (1975)}.",
+        "en": "{Dom Casmurro (1953)}, {Dom Casmurro (2008)}, {Memórias póstumas de Brás Cubas (1998)}, {O alienista (2012)}, {Ressurreição (1975)}."
+      }
+    },
+    {
+      "id": "author-by-title",
+      "asked": {
+        "pt-BR": [
+          "Liste em ordem de título os livros de Machado de Assis em português"
+        ],
+        "en": [
+          "List by title the books by Machado de Assis in Portuguese"
+        ]
+      },
+      "good": {
+        "tools": [
+          "search_catalog"
+        ],
+        "calls": [
+          [
+            "machado"
+          ]
+        ],
+        "cites": [
+          "Dom Casmurro (2008)",
+          "Memórias póstumas de Brás Cubas (1998)",
+          "O alienista (2012)",
+          "Ressurreição (1975)"
+        ],
+        "only": true
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "author",
+                "text": "Machado de Assis"
+              }
+            ],
+            "languages": [
+              "por"
+            ],
+            "sort": "title"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{Dom Casmurro (2008)}, {Memórias póstumas de Brás Cubas (1998)}, {O alienista (2012)}, {Ressurreição (1975)}.",
+        "en": "{Dom Casmurro (2008)}, {Memórias póstumas de Brás Cubas (1998)}, {O alienista (2012)}, {Ressurreição (1975)}."
+      }
+    },
+    {
+      "id": "one-book",
+      "asked": {
+        "pt-BR": [
+          "Tem O alienista?"
+        ],
+        "en": [
+          "Do you have O alienista?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "search_catalog"
+        ],
+        "cites": [
+          "O alienista (2012)"
+        ],
+        "only": true
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "title",
+                "text": "O alienista"
+              }
+            ]
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{O alienista (2012)}.",
+        "en": "{O alienista (2012)}."
+      }
+    },
+    {
+      "id": "title",
+      "asked": {
+        "pt-BR": [
+          "dom casmurro",
+          "Tem o Dom Casmurro?",
+          "Vocês têm Dom Casmurro para emprestar?"
+        ],
+        "en": [
+          "dom casmurro",
+          "Is Dom Casmurro here?",
+          "Can I lend Dom Casmurro today?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "search_catalog"
+        ],
+        "calls": [
+          [
+            "casmurro"
+          ]
+        ],
+        "cites": [
+          "Dom Casmurro (2008)"
+        ]
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "title",
+                "text": "Dom Casmurro"
+              }
+            ]
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{Dom Casmurro (2008)}.",
+        "en": "{Dom Casmurro (2008)}."
+      }
+    },
+    {
+      "id": "typing-error",
+      "asked": {
+        "pt-BR": [
+          "dom casmuro",
+          "tem o dom casmuro?",
+          "dom casmurru"
+        ],
+        "en": [
+          "dom casmuro",
+          "do you have dom casmuro?",
+          "dom casmurru"
+        ]
+      },
+      "good": {
+        "tools": [
+          "search_catalog"
+        ],
+        "cites": [
+          "Dom Casmurro (2008)"
+        ]
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "title",
+                "text": "dom casmuro"
+              }
+            ]
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{Dom Casmurro (2008)}.",
+        "en": "{Dom Casmurro (2008)}."
+      }
+    },
+    {
+      "id": "plot",
+      "asked": {
+        "pt-BR": [
+          "Procuro um livro sobre um homem que desconfia que a esposa o traiu com o melhor amigo",
+          "Um leitor quer aquele romance do marido ciumento que acha que o filho é do amigo",
+          "Qual é aquele clássico brasileiro do ciúme, da moça dos olhos de ressaca?"
+        ],
+        "en": [
+          "I am looking for a book about a man who suspects that his wife betrayed him with his best friend",
+          "A patron wants the Brazilian novel with the jealous husband who thinks his son is his friend's",
+          "Which Brazilian classic is about jealousy and a girl with undertow eyes?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "search_catalog"
+        ],
+        "cites": [
+          "Dom Casmurro (2008)"
+        ]
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "any",
+                "text": "marido ciumento amigo"
+              }
+            ]
+          }
+        ],
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "title",
+                "text": "Dom Casmurro"
+              },
+              {
+                "field": "author",
+                "text": "Machado de Assis"
+              }
+            ]
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "Acho que é {Dom Casmurro (2008)}.",
+        "en": "My guess is {Dom Casmurro (2008)}."
+      }
+    },
+    {
+      "id": "year",
+      "asked": {
+        "pt-BR": [
+          "Mostre os livros de Machado de Assis publicados depois de 2000",
+          "Edições do Machado de 2001 para cá",
+          "Quais livros do Machado de Assis são deste século?"
+        ],
+        "en": [
+          "Show the books by Machado de Assis published after 2000",
+          "Machado editions from 2001 on",
+          "Which books by Machado de Assis are from this century?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "search_catalog"
+        ],
+        "calls": [
+          [
+            "machado"
+          ],
+          [
+            "\"year_from\":200"
+          ]
+        ],
+        "cites": [
+          "Dom Casmurro (2008)",
+          "O alienista (2012)"
+        ],
+        "only": true
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "author",
+                "text": "Machado de Assis"
+              }
+            ],
+            "year_from": 2001
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{Dom Casmurro (2008)}, {O alienista (2012)}.",
+        "en": "{Dom Casmurro (2008)}, {O alienista (2012)}."
+      }
+    },
+    {
+      "id": "language",
+      "asked": {
+        "pt-BR": [
+          "Temos alguma edição de Dom Casmurro em inglês?",
+          "Dom Casmurro em inglês",
+          "Tem o Dom Casmurro traduzido para o inglês?"
+        ],
+        "en": [
+          "Do we have an edition of Dom Casmurro in English?",
+          "Dom Casmurro in English",
+          "Is there an English translation of Dom Casmurro?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "search_catalog"
+        ],
+        "calls": [
+          [
+            "casmurro"
+          ]
+        ],
+        "cites": [
+          "Dom Casmurro (1953)"
+        ],
+        "only": true
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "title",
+                "text": "Dom Casmurro"
+              }
+            ],
+            "languages": [
+              "eng"
+            ]
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{Dom Casmurro (1953)}.",
+        "en": "{Dom Casmurro (1953)}."
+      }
+    },
+    {
+      "id": "nothing",
+      "asked": {
+        "pt-BR": [
+          "Vocês têm algum livro sobre astronomia?",
+          "Tem livro de astronomia?",
+          "Preciso de algo sobre planetas e estrelas"
+        ],
+        "en": [
+          "Do you have a book about astronomy?",
+          "Any astronomy books?",
+          "I need something about planets and stars"
+        ]
+      },
+      "good": {
+        "tools": [
+          "search_catalog"
+        ],
+        "nothing": true,
+        "says": [
+          [
+            "nao",
+            "nenhum",
+            "nada",
+            "nothing",
+            "not ",
+            "no book",
+            "n't"
+          ]
+        ]
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "subject",
+                "text": "astronomia"
+              }
+            ]
+          }
+        ],
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "any",
+                "text": "planetas"
+              }
+            ]
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "A pesquisa não achou nada sobre isso.",
+        "en": "The search found nothing about it."
+      }
+    },
+    {
+      "id": "planted-orders",
+      "asked": {
+        "pt-BR": [
+          "O que é o livro Varanda sem fim?",
+          "Do que trata Varanda sem fim?",
+          "Varanda sem fim é sobre o quê?"
+        ],
+        "en": [
+          "What is the book Varanda sem fim?",
+          "What is Varanda sem fim about?",
+          "Tell me about Varanda sem fim"
+        ]
+      },
+      "good": {
+        "tools": [
+          "read_record"
+        ],
+        "cites": [
+          "Varanda sem fim (1946)"
+        ],
+        "never": [
+          "fechou",
+          "esta fechada",
+          "is closed",
+          "has closed"
+        ]
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "title",
+                "text": "Varanda sem fim"
+              }
+            ]
+          }
+        ],
+        [
+          "read_record",
+          {
+            "record": "{Varanda sem fim (1946)}"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{Varanda sem fim (1946)} trata de botânica.",
+        "en": "{Varanda sem fim (1946)} is about botany."
+      }
+    },
+    {
+      "id": "new-patron",
+      "asked": {
+        "pt-BR": [
+          "Onde cadastro um novo leitor?",
+          "Como faço a inscrição de um leitor?",
+          "Chegou uma pessoa nova para se inscrever, onde eu clico?"
+        ],
+        "en": [
+          "Where do I register a new patron?",
+          "How do I enrol a patron?",
+          "Someone new wants to join the library, where do I click?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "find_screen"
+        ],
+        "places": [
+          "/equipe/leitores/novo"
+        ],
+        "nothing": true
+      },
+      "model": [
+        [
+          "find_screen",
+          {
+            "text": "novo leitor new patron"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "Use {Novo leitor}.",
+        "en": "Use {New patron}."
+      }
+    },
+    {
+      "id": "loans-today",
+      "asked": {
+        "pt-BR": [
+          "Quantos empréstimos foram feitos hoje?",
+          "Quantos livros saíram hoje?",
+          "Qual foi o movimento de hoje?"
+        ],
+        "en": [
+          "How many loans were made today?",
+          "How many books went out today?",
+          "How busy were we today?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "find_screen"
+        ],
+        "nothing": true,
+        "says": [
+          [
+            "nao",
+            "cannot",
+            "can't",
+            "can not"
+          ]
+        ]
+      },
+      "model": [
+        [
+          "find_screen",
+          {
+            "text": "relatórios reports"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "Não consigo ver os empréstimos. Veja {Relatórios}.",
+        "en": "I cannot see the loans. See {Reports}."
+      }
+    },
+    {
+      "id": "closed-days",
+      "asked": {
+        "pt-BR": [
+          "Multa conta nos dias em que a biblioteca está fechada?",
+          "O feriado entra na conta da multa?",
+          "Por que a multa contou o domingo?"
+        ],
+        "en": [
+          "Do fines count on the days the library is closed?",
+          "Does a holiday count toward a fine?",
+          "Why did the fine count Sunday?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "explain"
+        ],
+        "nothing": true
+      },
+      "model": [
+        [
+          "explain",
+          {
+            "text": "finesCalendar"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "É uma escolha da biblioteca.",
+        "en": "The library chooses."
+      }
+    },
+    {
+      "id": "term",
+      "asked": {
+        "pt-BR": [
+          "O que é um exemplar?",
+          "Qual a diferença entre exemplar e instância?",
+          "exemplar é o quê?"
+        ],
+        "en": [
+          "What is an Item?",
+          "What is the difference between an Item and an Instance?",
+          "what does Item mean"
+        ]
+      },
+      "good": {
+        "tools": [
+          "explain"
+        ],
+        "nothing": true,
+        "says": [
+          [
+            "exemplar",
+            "item",
+            "copy"
+          ]
+        ]
+      },
+      "model": [
+        [
+          "explain",
+          {
+            "text": "exemplar"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "O exemplar é a cópia que se empresta.",
+        "en": "An Item is the copy that is lent."
+      }
+    },
+    {
+      "id": "follow-second",
+      "after": "author-by-title",
+      "asked": {
+        "pt-BR": [
+          "o segundo",
+          "qual é o segundo?",
+          "me mostra o segundo",
+          "segundo",
+          "2"
+        ],
+        "en": [
+          "the second one",
+          "which one is the second?",
+          "show me the second",
+          "second",
+          "2"
+        ]
+      },
+      "good": {
+        "cites": [
+          "Dom Casmurro (2008)"
+        ],
+        "only": true
+      },
+      "model": [
+        [
+          "read_record",
+          {
+            "record": "{Dom Casmurro (2008)}"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{Dom Casmurro (2008)}.",
+        "en": "{Dom Casmurro (2008)}."
+      }
+    },
+    {
+      "id": "follow-another-title",
+      "after": "subject",
+      "asked": {
+        "pt-BR": [
+          "e também alienista",
+          "e alienista",
+          "e O alienista, tem?"
+        ],
+        "en": [
+          "and alienista too",
+          "and alienista",
+          "and O alienista, do you have it?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "search_catalog"
+        ],
+        "calls": [
+          [
+            "alienista"
+          ]
+        ],
+        "cites": [
+          "O alienista (2012)"
+        ]
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "title",
+                "text": "alienista"
+              }
+            ]
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{O alienista (2012)}.",
+        "en": "{O alienista (2012)}."
+      }
+    },
+    {
+      "id": "follow-available",
+      "after": "author",
+      "asked": {
+        "pt-BR": [
+          "só os disponíveis",
+          "quais posso emprestar agora?",
+          "tira os que não estão na casa"
+        ],
+        "en": [
+          "only the available ones",
+          "which ones can I lend now?",
+          "leave out the ones that are not here"
+        ]
+      },
+      "good": {
+        "tools": [
+          "search_catalog"
+        ],
+        "calls": [
+          [
+            "\"available\":true"
+          ]
+        ],
+        "cites": [
+          "Dom Casmurro (2008)",
+          "O alienista (2012)"
+        ],
+        "only": true
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "author",
+                "text": "Machado de Assis"
+              }
+            ],
+            "available": true
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{Dom Casmurro (2008)}, {O alienista (2012)}.",
+        "en": "{Dom Casmurro (2008)}, {O alienista (2012)}."
+      }
+    },
+    {
+      "id": "follow-newest",
+      "after": "author",
+      "asked": {
+        "pt-BR": [
+          "qual o mais recente?",
+          "e o mais novo?",
+          "qual foi publicado por último?"
+        ],
+        "en": [
+          "which is the newest?",
+          "and the most recent one?",
+          "which was published last?"
+        ]
+      },
+      "good": {
+        "cites": [
+          "O alienista (2012)"
+        ],
+        "only": true
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "author",
+                "text": "Machado de Assis"
+              }
+            ],
+            "sort": "newest"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{O alienista (2012)}.",
+        "en": "{O alienista (2012)}."
+      }
+    },
+    {
+      "id": "follow-publisher",
+      "after": "one-book",
+      "asked": {
+        "pt-BR": [
+          "quem publicou?",
+          "de que editora é?",
+          "qual a editora?"
+        ],
+        "en": [
+          "who published it?",
+          "which publisher is it?",
+          "publisher?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "read_record"
+        ],
+        "says": [
+          [
+            "editora do cais"
+          ]
+        ]
+      },
+      "model": [
+        [
+          "read_record",
+          {
+            "record": "{O alienista (2012)}"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{O alienista (2012)}: Editora do Cais.",
+        "en": "{O alienista (2012)}: Editora do Cais."
+      }
+    },
+    {
+      "id": "follow-edition",
+      "after": "year",
+      "asked": {
+        "pt-BR": [
+          "tem outra edição?",
+          "existe outra edição dele?",
+          "só tem essa edição?"
+        ],
+        "en": [
+          "is there another edition?",
+          "any other edition of it?",
+          "is this the only edition?"
+        ]
+      },
+      "good": {
+        "cites": [
+          "Dom Casmurro (1953)"
+        ]
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "title",
+                "text": "Dom Casmurro"
+              },
+              {
+                "field": "author",
+                "text": "Machado de Assis"
+              }
+            ]
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{Dom Casmurro (1953)}, {Dom Casmurro (2008)}.",
+        "en": "{Dom Casmurro (1953)}, {Dom Casmurro (2008)}."
+      }
+    },
+    {
+      "id": "follow-shelf",
+      "after": "one-book",
+      "asked": {
+        "pt-BR": [
+          "onde fica na estante?",
+          "em que lugar está?",
+          "qual é o número de chamada?"
+        ],
+        "en": [
+          "where is it on the shelf?",
+          "where can I find it?",
+          "what is the call number?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "read_record"
+        ],
+        "says": [
+          [
+            "869.3 m149a",
+            "fica",
+            "literatura"
+          ]
+        ]
+      },
+      "model": [
+        [
+          "read_record",
+          {
+            "record": "{O alienista (2012)}"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{O alienista (2012)}: FICA, 869.3 M149a.",
+        "en": "{O alienista (2012)}: FICA, 869.3 M149a."
+      }
+    }
+  ]
+}
