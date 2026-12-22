@@ -1,4 +1,4 @@
--- Undo migration 264 (what may be held).
+-- Undo migration 267 (what may be held).
 ALTER TABLE circulation_settings DROP COLUMN holds_on_damaged_items;
 ALTER TABLE circulation_settings DROP COLUMN holds_on_own_loans;
 -- Undo migration 266 (holds filled at check-in).

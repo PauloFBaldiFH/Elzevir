@@ -544,7 +544,7 @@
     has no key in the file, and the switch from Koha saves it. Its effect is
     in [holds](../circulation/holds.md), item 14a.
 41. **What may be held** (evolution roadmap item `W2-28`, twelfth group).
-    Migration 264 adds two columns, empty at first:
+    Migration 267 adds two columns, empty at first:
     `circulation.holds.holds_on_damaged_items` (Koha:
     `AllowHoldsOnDamagedItems`, yes) and
     `circulation.holds.holds_on_own_loans` (Koha:

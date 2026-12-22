@@ -1173,7 +1173,7 @@ const MIGRATIONS: &[&str] = &[
     // 266: holds filled at check-in (docs/specs/circulation/holds.md, item 14a), a column
     // added by `circulation_settings::add_fill_holds_column`.
     "",
-    // 264: what may be held (docs/specs/circulation/holds.md, item 6a), columns added by
+    // 267: what may be held (docs/specs/circulation/holds.md, item 6a), columns added by
     // `circulation_settings::add_hold_subject_columns`.
     "",
 ];
@@ -1324,7 +1324,7 @@ const SEVERAL_COPIES_VERSION: i64 = 265;
 /// The migration that adds the choice of holds filled at check-in (W2-28).
 const FILL_HOLDS_VERSION: i64 = 266;
 /// The migration that adds the choices of what may be held (W2-28).
-const HOLD_SUBJECTS_VERSION: i64 = 264;
+const HOLD_SUBJECTS_VERSION: i64 = 267;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.

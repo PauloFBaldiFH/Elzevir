@@ -442,7 +442,7 @@ pub(crate) fn add_fill_holds_column(connection: &Connection) -> rusqlite::Result
     add_missing(connection, &FILL_HOLDS_COLUMN)
 }
 
-/// What may be held (migration 264; policy-choices.md, item 41), empty at first.
+/// What may be held (migration 267; policy-choices.md, item 41), empty at first.
 const HOLD_SUBJECT_COLUMNS: [(&str, &str); 2] = [
     (
         "holds_on_damaged_items",
@@ -456,7 +456,7 @@ const HOLD_SUBJECT_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 264: adds the columns of what may be held.
+/// Migration 267: adds the columns of what may be held.
 pub(crate) fn add_hold_subject_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &HOLD_SUBJECT_COLUMNS)
 }
