@@ -100,8 +100,8 @@ fn koha_and_this_library_export_the_same_authorities_but_for_the_declared_differ
     assert_eq!(different(KOHA_ISO2709, &ours), [1, 6, 11]);
 }
 
-#[test]
-fn a_renamed_authority_is_written_as_koha_writes_it_and_the_links_to_it_follow() {
+/// Corrects "Agricultura urbana", as the Koha recording did, and keeps or drops the old form.
+fn renamed(drop_old_form: bool) -> Vec<u8> {
     let library = switched();
     let subject = library.id("subjects", "Agricultura urbana");
     library
@@ -111,11 +111,21 @@ fn a_renamed_authority_is_written_as_koha_writes_it_and_the_links_to_it_follow()
                 row_version: library.number(&format!(
                     "SELECT row_version FROM subjects WHERE id={subject}"
                 )),
-                changes: vec![AgentChange::Heading("Agricultura nas cidades".into())],
+                changes: vec![
+                    AgentChange::Heading("Agricultura nas cidades".into()),
+                    AgentChange::DropOldForm(drop_old_form),
+                ],
+                works: None,
             }),
         )))
         .unwrap();
-    let (ours, _) = library.export(AuthorityFormat::Iso2709);
+    library.export(AuthorityFormat::Iso2709).0
+}
+
+#[test]
+fn a_renamed_authority_is_written_as_koha_writes_it_and_the_links_to_it_follow() {
+    // Koha keeps no old form, so the same act here is the correction that drops it.
+    let ours = renamed(true);
     assert_eq!(different(KOHA_RENAMED, &ours), [1, 6, 11]);
     // Koha leaves the old heading in the record that links to it (DEV-0013).
     let gardens = |file: &[u8]| super::lines(file)[6].clone();
@@ -128,6 +138,26 @@ fn a_renamed_authority_is_written_as_koha_writes_it_and_the_links_to_it_follow()
                 "Agricultura nas cidades $0 (XX-Ficticia)12"
             )
             .replace(" $9 999999", "")
+    );
+}
+
+#[test]
+fn a_correction_adds_the_old_form_to_the_record_koha_writes_and_nothing_else() {
+    // DEV-0014: the old form is kept unless the cataloger drops it.
+    let (kept, dropped) = (renamed(false), renamed(true));
+    let changed = different(&dropped, &kept);
+    assert_eq!(changed.len(), 1, "{changed:?}");
+    let record = |file: &[u8]| super::lines(file)[changed[0]].clone();
+    assert!(record(&dropped).contains("150 $a Agricultura nas cidades"));
+    let added: Vec<String> = record(&kept)
+        .lines()
+        .filter(|line| !record(&dropped).lines().any(|other| other == *line))
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(added, ["450 $a Agricultura urbana"]);
+    assert_eq!(
+        record(&kept).lines().count(),
+        record(&dropped).lines().count() + 1
     );
 }
 
