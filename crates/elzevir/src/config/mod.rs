@@ -12,7 +12,9 @@ use elzevir_app::drafts::DraftField;
 use elzevir_domain::call_number::{AuthorTable, MAX_TABLE_LINES, TableReport};
 use elzevir_domain::long_overdue::{DEFAULT_MAX_DAYS, LongOverdueSettings};
 use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults};
-use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow};
+use elzevir_domain::policy::CirculationFile;
+#[cfg(test)]
+use elzevir_domain::policy::{CirculationPolicy, CirculationRow};
 use elzevir_domain::serial::history::{IssueCount, IssueCounts};
 use elzevir_sources::{
     DEFAULT_TIMEOUT, DEFAULT_Z3950_PORT, DraftServer, MAX_NAME_CHARS, RecordCharset, SruServer,
