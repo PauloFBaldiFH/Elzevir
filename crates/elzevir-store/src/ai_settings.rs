@@ -73,7 +73,7 @@ fn each(
                 json_type(command,'$.operation.photos') IS NOT NULL, NULL, NULL
          FROM bounds CROSS JOIN audit_log
          WHERE kind IN ('catalog.capture_authorized','assistant.turn_authorized')
-           AND at>=start AND at<end
+           AND at>=start AND at<end AND json_extract(command,'$.own_key') IS NOT 1
          UNION ALL
          SELECT a.actor, a.kind='assistant.turn_authorized',
                 json_type(a.command,'$.operation.photos') IS NOT NULL,
@@ -84,7 +84,8 @@ fn each(
            AND f.at>=start
            AND a.kind IN ('catalog.capture_authorized','assistant.turn_authorized')
            AND a.at>=start AND a.at<end
-           AND a.actor=f.actor AND a.seq<f.seq",
+           AND a.actor=f.actor AND a.seq<f.seq
+           AND json_extract(a.command,'$.own_key') IS NOT 1",
     )?;
     let mut rows = query.query([period.from.to_string(), period.until.to_string()])?;
     while let Some(row) = rows.next()? {

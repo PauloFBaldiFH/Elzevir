@@ -25,6 +25,14 @@ pub const MAX_XML_INPUT_BYTES: usize = 512 * 1024 * 1024;
 /// Maximum records of a MARCXML input.
 pub const MAX_XML_RECORDS: usize = 100_000;
 
+/// The MARCXML namespace.
+pub const MARC21_SLIM: &[u8] = b"http://www.loc.gov/MARC21/slim";
+/// The `MarcXchange` namespaces (ISO 25577), versions 1 and 2.
+pub const MARCXCHANGE: [&[u8]; 2] = [
+    b"info:lc/xmlns/marcxchange-v1",
+    b"info:lc/xmlns/marcxchange-v2",
+];
+
 /// XML limits checked while reading, before buffering an unbounded event.
 #[derive(Debug, Clone, Copy)]
 pub struct XmlLimits {
@@ -43,6 +51,9 @@ pub struct XmlLimits {
     /// Whether authority records (leader 06 `z`) are read; the catalogue import refuses
     /// them, the authority sources take them (docs/specs/catalog/authority-sources.md).
     pub authorities: bool,
+    /// Whether the `MarcXchange` namespaces (ISO 25577), the same layout under another name,
+    /// are read too; the draft sources take them (docs/specs/catalog/draft-sources.md).
+    pub marcxchange: bool,
 }
 
 impl Default for XmlLimits {
@@ -55,6 +66,7 @@ impl Default for XmlLimits {
             max_input_bytes: MAX_XML_INPUT_BYTES,
             max_records: MAX_XML_RECORDS,
             authorities: false,
+            marcxchange: false,
         }
     }
 }
@@ -186,7 +198,9 @@ impl<R: BufRead> MarcXmlReader<R> {
                 .reader
                 .read_resolved_event_into(&mut self.buffer)
                 .map_err(|error| fail(xml_error(error, bound.1)))?;
-            let valid_namespace = matches!(namespace, ResolveResult::Bound(ns) if ns.as_ref() == b"http://www.loc.gov/MARC21/slim");
+            let valid_namespace = matches!(namespace, ResolveResult::Bound(ns)
+                if ns.as_ref() == MARC21_SLIM
+                    || (self.limits.marcxchange && MARCXCHANGE.contains(&ns.as_ref())));
             let end = self.reader.buffer_position();
             if offset == 0 && self.bom_bytes == 0 {
                 // quick-xml counts positions after the BOM; the capture saw physical bytes.

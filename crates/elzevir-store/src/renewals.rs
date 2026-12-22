@@ -23,6 +23,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::accounts::close_overdue;
 use crate::calendar::read_calendar;
 use crate::circulation_rules::read_rules;
+use crate::desk_notices::{DeskItem, DeskNotice, queue_desk_notice};
 use crate::holds::hold_for_checkout;
 use crate::loans::{USE_DAYS_MODE, find_patron};
 use crate::notices::first_run_today;
@@ -349,6 +350,8 @@ pub(crate) fn renew(
     )
     .map_err(storage)?
     .ok_or_else(|| refused(RenewRefusal::NoDueDate))?;
+    let from = request.desk.unwrap_or(loan.branch);
+    tell(connection, (&loan, from), &applied.due, &request.at, policy).map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::Renewed(
         Renewed {
             patron: loan.patron,
@@ -357,6 +360,35 @@ pub(crate) fn renew(
             fine: applied.fine,
         },
     )))
+}
+
+/// Queues the notice of a renewal, from the branch it was made at, when the library sends it
+/// (docs/specs/circulation/renewal-and-hold-placed-notices.md, item 2).
+///
+/// Koha: `C4::Circulation::AddRenewal` with `RenewalSendNotice`.
+fn tell(
+    connection: &Connection,
+    (loan, from): (&Loan, BranchId),
+    due: &Zoned,
+    at: &Zoned,
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<()> {
+    if !policy.renewal_notice().value {
+        return Ok(());
+    }
+    let due = due.to_string();
+    let renewed = DeskItem {
+        item: loan.item.0,
+        due: Some(&due),
+    };
+    queue_desk_notice(
+        connection,
+        DeskNotice::Renewal,
+        loan.patron,
+        from,
+        &renewed,
+        at,
+    )
 }
 
 /// What a renewal gave the loan.
@@ -550,8 +582,8 @@ fn auto_renew_loan(
     let facts = facts(connection, rules, &loan, at, now)?;
     let decided = auto_renewal(&facts, &policy.renewal(), &loan.issued_at);
     // Rules that give no due date leave the loan as it is, as the desk refuses it.
-    if let AutoRenewal::Renewed { .. } = decided
-        && apply(
+    if let AutoRenewal::Renewed { .. } = decided {
+        let Some(applied) = apply(
             connection,
             rules,
             &loan,
@@ -559,9 +591,10 @@ fn auto_renew_loan(
             now,
             (policy.automatic_renewal_base().value, policy),
         )?
-        .is_none()
-    {
-        return Ok(None);
+        else {
+            return Ok(None);
+        };
+        tell(connection, (&loan, loan.branch), &applied.due, now, policy)?;
     }
     let previous: Option<String> = connection.query_row(
         "SELECT auto_renew_result FROM loans WHERE id = ?1",

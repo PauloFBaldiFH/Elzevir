@@ -5,7 +5,7 @@ expression: "screen(&panel, \"pt-BR\")"
   ELZEVIR    Biblioteca de teste                                                                                                   * No ar
      1 Início             2 Saúde            3 Acesso             4 Backup            5 Versões           6 Serviço           7 Ajustes
                Central de backups                                 Histórico                                      Nuvem
-  Nuvem
+  Outros serviços, com o rclone
 
 
               Conexões                            Planos                           Na nuvem                          Histórico
@@ -28,7 +28,7 @@ expression: "screen(&panel, \"pt-BR\")"
 
 
 
-                              Agendamentos                                                      Voltar à central
+                              Agendamentos                                                       Voltar à Nuvem
 
 
   Tab, Enter · Esc volta · Ctrl+P seções · Q sai

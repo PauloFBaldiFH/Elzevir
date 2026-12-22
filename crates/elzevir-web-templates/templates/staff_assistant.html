@@ -7,6 +7,8 @@
 <div class="assistant-log" role="region" aria-label="{{ t.get("assistant-log") }}" tabindex="0">{{ log|safe }}</div>
 <p class="visually-hidden" role="status" data-ready="{{ t.get("assistant-ready") }}" data-waits="{{ t.get("assistant-waiting") }}"></p>
 <form class="assistant-form" action="/equipe/ia/assistente" method="post" autocomplete="off" data-lost="{{ t.get("assistant-lost") }}">
+  <input type="hidden" name="destino" value="{{ destination }}">
+  <p class="assistant-key" data-key="{% if own_key %}own{% else %}library{% endif %}">{% if own_key %}{{ t.get("assistant-key-own") }}{% else %}{{ t.get("assistant-key-library") }}{% endif %}{% if own_key || own_offered %} <a href="/equipe/ia/minha-chave">{% if own_key %}{{ t.get("own-key-title") }}{% else %}{{ t.get("assistant-key-use-own") }}{% endif %}</a>{% endif %}</p>
   <p class="assistant-open" data-record-label="{{ t.get("assistant-open-record") }}" data-screen-label="{{ t.get("assistant-open-screen") }}" hidden><span></span> <bdi></bdi> <button type="button" class="tool-btn" data-assistant="leave" aria-label="{{ t.get("assistant-open-leave") }}">×</button></p>
   <label for="assistant-input">{{ t.get("assistant-ask") }}</label>
   <textarea id="assistant-input" name="pergunta" rows="2" required aria-describedby="assistant-privacy assistant-refused"></textarea>
