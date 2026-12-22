@@ -392,6 +392,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::print_notices::print_notices).post(crate::print_notices::mark_printed),
         )
         .route(
+            crate::notice_center::PATH,
+            get(crate::notice_center::center).post(crate::notice_center::resend),
+        )
+        .route(
             "/equipe/circulacao/devolucao/reserva",
             post(crate::patron_holds::set_aside),
         )
@@ -562,13 +566,26 @@ fn sections(
     (zoom, present, open.unwrap_or(PatronSection::Registration))
 }
 
-/// The status of the record after an action. Only a refusal comes first; an action that went
-/// through may still ask for attention.
-fn status(notices: &[Notice]) -> StatusCode {
+/// The status the record answers with, from what is said above it. Only a refusal comes
+/// first; an action that went through may still ask for attention.
+fn status_of(notices: &[Notice]) -> StatusCode {
     if notices.first().is_some_and(|notice| notice.refused) {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
         StatusCode::OK
+    }
+}
+
+/// The record as answered: with the status its notices ask for, and kept by no cache when it
+/// shows the whole CPF.
+fn answered(mut response: Response, status: StatusCode, reveal_cpf: bool) -> Response {
+    if response.status() == StatusCode::OK {
+        *response.status_mut() = status;
+    }
+    if reveal_cpf {
+        crate::patron_login::no_store(response)
+    } else {
+        response
     }
 }
 
@@ -611,6 +628,7 @@ pub(crate) async fn page(
     };
     let serial_alerts = crate::serials::staff_alerts::patron_rows(state, session, id).await;
     let routing_lists = crate::serials::routing_patron::patron_rows(state, session, id).await;
+    let sent_notices = crate::notice_center::patron_rows(state, id).await;
     let may_hold = session.identity.can(Permission::Holds);
     let (zoom, sections, section) = sections(
         headers,
@@ -618,16 +636,18 @@ pub(crate) async fn page(
         (
             may_hold || !holds.is_empty(),
             !account.is_empty(),
-            !(serial_alerts.is_empty() && routing_lists.is_empty()),
+            !(sent_notices.is_empty() && serial_alerts.is_empty() && routing_lists.is_empty()),
         ),
     );
     let t = &state.inner.i18n;
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
-    let status = status(&outcome.notices);
-    let last_day = patron.fields.expires;
-    let expired = last_day.is_some_and(|last| is_expired(last, day));
+    let status = status_of(&outcome.notices);
+    let expired = patron
+        .fields
+        .expires
+        .is_some_and(|expires| is_expired(expires, day));
     let [edit_url, suggest_url, card_batch_url, card_print_url] = record_links(state, session, id);
-    let mut response = render(&StaffPatron {
+    let response = render(&StaffPatron {
         t,
         name: full_name(&patron.fields.surname, patron.fields.first_name.as_deref()),
         header: header(t, &patron, &current, &moment, (owed, expired, reveal_cpf)),
@@ -664,20 +684,14 @@ pub(crate) async fn page(
         holds: crate::patron_holds::hold_rows(t, &holds),
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold,
+        sent_notices,
         may_pay: session.identity.can(Permission::ReceivePayments),
         may_write_off: session.identity.can(Permission::WriteOff),
         may_merge: session.identity.can(Permission::MergePatrons),
         serial_alerts,
         routing_lists,
     });
-    if response.status() == StatusCode::OK {
-        *response.status_mut() = status;
-    }
-    if reveal_cpf {
-        crate::patron_login::no_store(response)
-    } else {
-        response
-    }
+    answered(response, status, reveal_cpf)
 }
 
 /// Fields of the "Show CPF" button, which submits the record's form.

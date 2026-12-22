@@ -111,7 +111,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'patron_categories', 'patron_origins', 'circulation_rules',
                             'calendar_weekly', 'calendar_annual', 'calendar_dates',
                             'loans', 'returned_loans', 'local_uses', 'movement_receipts', 'transfers', 'transfer_limits',
-                            'patron_restrictions', 'account_lines', 'account_offsets',
+                            'patron_restrictions', 'patron_messages', 'account_lines', 'account_offsets',
                             'holds', 'ended_holds', 'overdue_notice_rules',
                             'notices', 'notice_items', 'notice_suggestions', 'notice_serial_issues', 'daily_runs',
                             'hold_notice_preferences', 'due_notice_preferences', 'notice_texts', 'notice_short_texts',
