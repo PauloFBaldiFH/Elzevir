@@ -11,6 +11,7 @@
 mod fictional_catalog;
 
 use elzevir_app::advanced_search::Mode;
+use elzevir_app::assistant::guide::{Opening, Place, ScreenEntry, SystemGuide, Topic, TopicKind};
 use elzevir_app::assistant::tools::{Tool, Toolbox};
 use elzevir_app::assistant::{Call, References, SearchShown, Shown};
 use elzevir_app::catalog::{CatalogCommand, CatalogReader as _, NewInstance, NewInstanceOfWork};
@@ -20,6 +21,58 @@ use elzevir_search::TantivyIndex;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use fictional_catalog::{INJECTED, stock, submit};
 use serde_json::{Value, json};
+
+/// Two screens and two things to explain.
+struct Registries;
+
+impl SystemGuide for Registries {
+    fn screens(&self) -> Vec<ScreenEntry> {
+        let screen = |name: &str, word: &str, opening| ScreenEntry {
+            name: name.to_owned(),
+            area: "Administration".to_owned(),
+            words: vec![word.to_owned()],
+            keys: vec![("Alt+Q".to_owned(), "Opens it".to_owned())],
+            opening,
+        };
+        vec![
+            screen("Calendário", "feriado", Opening::Open(calendar())),
+            screen(
+                "Contas da equipe",
+                "feriado",
+                Opening::Closed(vec!["Contas".to_owned()]),
+            ),
+            screen("Etiquetas", "imprimir", Opening::Closed(Vec::new())),
+        ]
+    }
+
+    fn topics(&self) -> Vec<Topic> {
+        let topic = |kind, name: &str, now: Option<&str>, opening| Topic {
+            kind,
+            name: name.to_owned(),
+            words: vec!["empréstimo".to_owned()],
+            text: format!("O que é {name}."),
+            now: now.map(str::to_owned),
+            opening,
+        };
+        vec![
+            topic(TopicKind::Term, "devolução", None, None),
+            topic(
+                TopicKind::Choice,
+                "Cobrar na devolução?",
+                Some("Sim"),
+                Some(Opening::Open(calendar())),
+            ),
+        ]
+    }
+}
+
+fn calendar() -> Place {
+    Place {
+        name: "Calendário".to_owned(),
+        area: "Administration".to_owned(),
+        href: "/equipe/admin/calendario".to_owned(),
+    }
+}
 
 struct Library {
     _dir: tempfile::TempDir,
@@ -55,6 +108,7 @@ impl Library {
             index: &self.index,
             catalog: &self.store,
             listing: &self.store,
+            guide: &Registries,
         };
         let call = Call {
             id: "call-1".to_owned(),
@@ -267,4 +321,70 @@ fn the_other_editions_get_references_too() {
     );
     assert!(!refused);
     assert_eq!(read["date"], "2010");
+}
+
+#[test]
+fn a_screen_is_found_by_any_of_its_words_and_named_without_its_address() {
+    let library = library();
+    let mut references = References::default();
+    let (refused, read, shown) = library.call(
+        &mut references,
+        Tool::FindScreen,
+        &json!({ "text": "Feriados" }),
+    );
+    assert!(!refused && shown.is_none());
+    let keys = json!({ "Alt+Q": "Opens it" });
+    assert_eq!(
+        read,
+        json!({ "screens": [
+            { "name": "Calendário", "area": "Administration", "keys": keys, "reference": "s1" },
+            { "name": "Contas da equipe", "area": "Administration", "keys": keys,
+              "needs_permission": ["Contas"] },
+        ] })
+    );
+    assert_eq!(references.place("s1"), Some(&calendar()));
+
+    let every = json!({ "Administration": ["Calendário", "Contas da equipe", "Etiquetas"] });
+    for asked in [json!({}), json!({ "text": "acquisitions" })] {
+        let (_, read, _) = library.call(&mut references, Tool::FindScreen, &asked);
+        assert_eq!(read, json!({ "screens": [], "every_name": every }));
+    }
+    let (_, read, _) = library.call(
+        &mut references,
+        Tool::FindScreen,
+        &json!({ "text": "etiqueta" }),
+    );
+    assert_eq!(read["screens"][0]["open"], false);
+    for wrong in [
+        json!({ "text": "a".repeat(101) }),
+        json!({ "text": "a", "screen": 1 }),
+    ] {
+        let (refused, _, _) = library.call(&mut references, Tool::FindScreen, &wrong);
+        assert!(refused, "{wrong}");
+    }
+}
+
+#[test]
+fn an_explanation_has_the_choice_before_the_term() {
+    let library = library();
+    let mut references = References::default();
+    let (refused, read, _) = library.call(
+        &mut references,
+        Tool::Explain,
+        &json!({ "text": "devoluções" }),
+    );
+    assert!(!refused);
+    assert_eq!(
+        read,
+        json!({ "found": [
+            { "what": "choice of the library", "name": "Cobrar na devolução?",
+              "text": "O que é Cobrar na devolução?.", "in_force": "Sim", "reference": "s1" },
+            { "what": "term", "name": "devolução", "text": "O que é devolução." },
+        ] })
+    );
+    let (_, read, _) = library.call(&mut references, Tool::Explain, &json!({ "text": "xyz" }));
+    assert_eq!(
+        read["every_name"],
+        json!({ "choice of the library": ["Cobrar na devolução?"], "term": ["devolução"] })
+    );
 }

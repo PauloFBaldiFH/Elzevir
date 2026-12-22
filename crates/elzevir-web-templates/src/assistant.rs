@@ -22,6 +22,17 @@ pub struct AssistantRecord {
     pub read: Option<AssistantRead>,
 }
 
+/// A place of the system under an answer.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct AssistantPlace {
+    /// Its address.
+    pub href: String,
+    /// Its name.
+    pub name: String,
+    /// The area it belongs to.
+    pub area: String,
+}
+
 /// A record that was read in full.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct AssistantRead {
@@ -77,7 +88,7 @@ pub struct AssistantTurn {
     pub number: u64,
     /// The question, as asked.
     pub question: String,
-    /// The title of the record that was open and went with it.
+    /// The title of the record, or the name of the screen, that was open and went with it.
     pub about: Option<String>,
     /// How far its answer is, until there is one.
     pub live: Option<AssistantLive>,
@@ -89,6 +100,8 @@ pub struct AssistantTurn {
     pub stopped: bool,
     /// The records it names.
     pub records: Vec<AssistantRecord>,
+    /// The places it names.
+    pub places: Vec<AssistantPlace>,
     /// The searches it made.
     pub searches: Vec<AssistantSearch>,
 }

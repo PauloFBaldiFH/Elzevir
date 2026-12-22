@@ -6,8 +6,8 @@
 > the AI Center (section 2) and, of the conversation, the panel, the
 > service and the tools of the catalog (sections 3, 4, 5.1 to 5.3 and 10.1),
 > with the answer shown as it is written, its Stop button and the tag of the
-> open record. Still to come in stage E4: the help about the system, with
-> the screen as context and the card of a screen. The [staff guide](../../ai-assistant.md) says
+> open record or screen, and the help about the system (sections 5.4 and
+> 5.5). The [staff guide](../../ai-assistant.md) says
 > what staff can use today.
 
 The assistant is one panel in the staff interface where a person asks in
@@ -279,12 +279,15 @@ same text the privacy policy carries.
    - A question that went with a record says so above it, with the title
      as the server read it. A record deleted meanwhile is left out: the
      question goes without it and does not say that it went with it.
-   - The screen as context arrives with the help about the system, the
-     tools that can use it.
+   - With no record open, the tag has the name of the screen, as the
+     registry of staff screens gives it. The home of the staff has no tag.
+     Only the name of the screen goes with the question: never its address,
+     which on a patron's record has the patron's number, and never anything
+     that the screen shows.
 3. **The answer arrives as it is written**, with a Stop button. Stop ends
    the wait and keeps the text typed.
    - Until there is text, the panel says what it waits for: a place in the
-     queue, the model, or the catalog.
+     queue, the model, or Elzevir.
    - "Stop" stands beside "Send" while an answer is made. The question
      stays, with the text written until then and what the tools found, and
      a line says that the person stopped it. What is being typed in the
@@ -374,7 +377,12 @@ same text the privacy policy carries.
 15. **The open record** (section 3, item 2) reaches the model as a
    reference of the conversation, in a line that Elzevir adds after the
    question. The line has no text of the record. The model reads the
-   record with the tool when the question is about it.
+   record with the tool when the question is about it. An open screen
+   reaches it in the same line, by its name in the registry.
+16. **Places.** A screen, or a choice on its screen, is known to the model
+   as `s1`, `s2`, and is marked and drawn like a record (items 7 and 10).
+   Its card has the name, the area and the link. Only a place that the
+   operator may open has a reference.
 
 ## 5. Tools
 
@@ -465,12 +473,49 @@ before the code.
 5. The projection of the record began in pull request 1514, by Codex
    (decision D4 of ADR 0028).
 
+### 5.4 Find a screen (`find_screen`)
+
+1. Argument, optional: `text`, up to 100 characters.
+2. It looks in the screens of the
+   [system map](../../UI_BIBFRAME_INTERACTION_SPEC.md), by the name and the
+   search words of the registry, whatever the case and the accents. Words
+   that start alike match, so a plural finds its singular, and words of one
+   or two letters do not count. A screen with that very name or word comes
+   first, then those with the most words found, up to eight. One with less than
+   half the words of the best stays out.
+3. To the model, for each: its reference, name, area and keys. A screen
+   that the operator may not open comes without a reference, with the
+   permissions that open it, so the answer can say whom to ask.
+4. When nothing matches, or without `text`, the names of every screen come
+   by area. The model chooses by meaning, so no
+   list of phrases is needed.
+5. To the screen: the places that the answer marks.
+
+### 5.5 Explain (`explain`)
+
+1. Argument: `text`, up to 100 characters.
+2. It looks, in the same way, in:
+   - the [choices of the library](../operations/policy-choices.md): the
+     question, its search words and the Koha preferences it comes from;
+   - the [glossary](glossary.md): the term in both languages and its
+     definition;
+   - the [procedures](contextual-help.md) that the operator may read.
+3. To the model, up to six: what it is, its name and its text. For a
+   choice also what it applies to and, for who may open the page of the
+   choices, the value in force and where it comes from, with a reference
+   to that choice. For the others, the permission that opens the page.
+4. When nothing matches, the names of everything it knows, so the model
+   can ask again by name.
+5. The model may only say how Elzevir works from what these two tools
+   return. When they have nothing, the answer says that the help has
+   nothing about it.
+
 ## 6. Privacy classes
 
 | Class | Examples | Returns to the model |
 | --- | --- | --- |
 | Bibliographic | Titles, contributors, subjects, editions, Items and their availability | Yes, reduced |
-| System | Screens, choices, glossary terms, help topics | Yes |
+| System | Screens, choices and their values, glossary terms, help topics | Yes |
 | Patron | Anything of a person: name, ID number, address, telephone, contact, loans, holds, fines, reading history | No. A reference, counts and dates only |
 | Report result | Rows of a report, with or without personal fields | No. The name of the report and its fields only |
 

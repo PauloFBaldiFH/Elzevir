@@ -2,7 +2,8 @@
 // The assistant's panel beside the staff screens (docs/specs/interface/assistant.md,
 // section 3). The server draws the conversation; this script opens the panel, sends the
 // question and shows what comes back. Of what is on the screen it reads only which record
-// is open and its title, and only the record's number goes with the question.
+// is open and its title, or which screen of the registry this is. Only the record's number,
+// or the screen's route without what is open in it, goes with the question.
 (() => {
   "use strict";
   const ADDRESS = "/equipe/ia/assistente";
@@ -11,7 +12,7 @@
   const OPEN = "elzevir-assistant";
   let origin = null;
   let waiting = null;
-  // The record that the person took off the question, until another one opens.
+  // The record or the screen that the person took off the question, until another one opens.
   let left = null;
 
   const panel = () => document.getElementById("assistant");
@@ -79,17 +80,23 @@
       || (card?.dataset.level === "work" && family.querySelector(`.card-instance[data-parent~="${card.dataset.node}"]`))
       || family.querySelector(".card-instance");
     const title = edition?.querySelector(".title-main")?.textContent.trim();
-    return title ? { id: edition.dataset.node.slice(1), title } : null;
+    return title ? { field: "registro", value: edition.dataset.node.slice(1), title } : null;
+  };
+  const openScreen = () => {
+    const { screen, screenName } = button()?.dataset ?? {};
+    return screen ? { field: "tela", value: screen, title: screenName } : null;
   };
   const tag = () => {
     const line = panel()?.querySelector(".assistant-open");
     if (!line) return;
-    const record = openRecord();
-    if (record?.id !== left) left = null;
-    line.hidden = !record || left !== null;
-    line.dataset.record = line.hidden ? "" : record.id;
-    line.querySelector("span").textContent = line.dataset.label;
-    line.querySelector("bdi").textContent = line.hidden ? "" : record.title;
+    const open = openRecord() ?? openScreen();
+    if (open?.value !== left) left = null;
+    line.hidden = !open || left !== null;
+    line.dataset.field = line.hidden ? "" : open.field;
+    line.dataset.value = line.hidden ? "" : open.value;
+    const { recordLabel, screenLabel } = line.dataset;
+    line.querySelector("span").textContent = open?.field === "tela" ? screenLabel : recordLabel;
+    line.querySelector("bdi").textContent = line.hidden ? "" : open.title;
   };
   let looking = 0;
   const lookAgain = () => {
@@ -164,8 +171,8 @@
     busy(true);
     const mine = waiting = {};
     const body = new URLSearchParams({ pergunta: question });
-    const record = panel().querySelector(".assistant-open").dataset.record;
-    if (record) body.set("registro", record);
+    const { field: kind, value } = panel().querySelector(".assistant-open").dataset;
+    if (kind) body.set(kind, value);
     try {
       const reply = await request(ADDRESS, { method: "POST", body });
       if (reply.status === 202) {
@@ -278,7 +285,7 @@
     if (action === "new") startAgain();
     if (action === "stop") stop();
     if (action === "leave") {
-      left = panel().querySelector(".assistant-open").dataset.record;
+      left = panel().querySelector(".assistant-open").dataset.value;
       tag();
       input().focus();
     }

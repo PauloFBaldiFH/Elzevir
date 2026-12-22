@@ -251,6 +251,14 @@ fn closest_screen(path: &str) -> Option<&'static Screen> {
         .max_by_key(|screen| closeness(screen.route))
 }
 
+/// The declared screen at `route`, unless it is the home, which says nothing of where the
+/// person is.
+pub(crate) fn declared(route: &str) -> Option<&'static Screen> {
+    SCREENS
+        .iter()
+        .find(|screen| screen.route == route && screen.route != "/equipe")
+}
+
 /// How closely `route` fits a path it covers: its segments, then those that are not a
 /// `{…}` placeholder.
 fn closeness(route: &str) -> (usize, usize) {
@@ -402,7 +410,12 @@ fn header_of<'a>(
         focused: last(pairs, "foco") == "1",
         lists: crate::library_lists::keeps_library_lists(state, session),
         ai_button: if crate::assistant::offered(state, session) {
-            AiButton::Conversation
+            let screen = page.path.and_then(closest_screen);
+            AiButton::Conversation(
+                screen
+                    .and_then(|screen| declared(screen.route))
+                    .map(|screen| (screen.route, state.inner.i18n.get(screen.name_key))),
+            )
         } else {
             AiButton::LocalHelp
         },

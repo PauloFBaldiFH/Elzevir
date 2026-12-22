@@ -25,20 +25,22 @@ use crate::staff::{SESSION_COOKIE, cookie, current_session};
 use crate::{AppState, render};
 
 mod answering;
+mod guide;
 mod station;
 mod talk;
 
 pub use station::AssistantStation;
 pub(crate) use talk::Talk;
 
-use answering::{Asker, Question};
+use answering::{Asker, Open, Question};
 use talk::NotStarted;
 
 /// How long one request waits for the answer. A tunnel or a proxy may drop a longer one,
 /// so the page asks again.
 const WAIT: Duration = Duration::from_secs(25);
-/// The question in a form, where a character takes up to twelve bytes, and the record.
-const BODY: usize = MAX_QUESTION * 12 + 128;
+/// The question in a form, where a character takes up to twelve bytes, and the record or
+/// the screen.
+const BODY: usize = MAX_QUESTION * 12 + 512;
 
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
@@ -170,6 +172,8 @@ struct Asked {
     pergunta: String,
     /// The record open on the screen, unless the person took it off.
     registro: Option<i64>,
+    /// Otherwise the screen, by its route in the registry.
+    tela: Option<String>,
 }
 
 /// `POST /equipe/ia/assistente`: takes a question. The answer comes from [`answered`].
@@ -211,6 +215,7 @@ async fn start(
         Arc::clone(&talk),
         question.to_owned(),
         asked.registro.map(InstanceId),
+        asked.tela.clone(),
     ));
     match begun.await {
         Ok(Ok(())) => {}
@@ -231,13 +236,14 @@ async fn begin(
     talk: Arc<Talk>,
     text: String,
     record: Option<InstanceId>,
+    screen: Option<String>,
 ) -> Result<(), NotStarted> {
-    let open = match record {
-        Some(id) => still_there(&state, id).await,
-        None => None,
+    let open = match (record, screen) {
+        (Some(id), _) => still_there(&state, id).await,
+        (None, Some(route)) => guide::named(&state, &route).map(Open::Screen),
+        (None, None) => None,
     };
-    let (record, title) = open.unzip();
-    let begun = talk.begin(&text, title.clone())?;
+    let begun = talk.begin(&text, open.as_ref().map(Open::name))?;
     let host = Arc::clone(talk.host());
     let actor = asker.identity.id;
     // Committed before anything leaves this server.
@@ -258,8 +264,7 @@ async fn begin(
         .with_talk(&asker.session, &asker.identity, |held| *held = Some(kept));
     let question = Question {
         text,
-        record,
-        about: title,
+        open,
         authorization,
     };
     tokio::spawn(answering::run(state, asker, talk, begun, question));
@@ -268,11 +273,11 @@ async fn begin(
 
 /// The open record and its title. One that is gone, or cannot be read now, does not go
 /// with the question.
-async fn still_there(state: &AppState, id: InstanceId) -> Option<(InstanceId, String)> {
+async fn still_there(state: &AppState, id: InstanceId) -> Option<Open> {
     let state = state.clone();
     tokio::task::spawn_blocking(move || {
         let view = state.inner.opac.catalog.instance(id).ok()??;
-        Some((view.id, view.title))
+        Some(Open::Record(view.id, view.title))
     })
     .await
     .ok()?

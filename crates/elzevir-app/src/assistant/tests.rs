@@ -306,20 +306,38 @@ fn the_marks_leave_the_text_and_name_the_records() {
         ),
         ("Os dois [r1, r2]", "Os dois", vec![70, 8]),
         ("Um que não existe [r9].", "Um que não existe.", vec![]),
-        (
-            "[Ética] fica [sic] e [r1",
-            "[Ética] fica [sic] e",
-            vec![],
-        ),
+        ("[Ética] fica [sic] e [r1", "[Ética] fica [sic] e", vec![]),
         ("aninhado [[r1]]", "aninhado []", vec![70]),
         ("[r1]", "", vec![70]),
         ("sem nada", "sem nada", vec![]),
     ] {
-        let (text, records) = cited(written, &references);
-        assert_eq!(text, plain);
-        let records: Vec<i64> = records.into_iter().map(|id| id.0).collect();
+        let cited = cited(written, &references);
+        assert_eq!(cited.text, plain);
+        let records: Vec<i64> = cited.records.into_iter().map(|id| id.0).collect();
         assert_eq!(records, named, "{written}");
     }
+}
+
+#[test]
+fn a_place_is_marked_like_a_record_and_never_taken_for_one() {
+    let place = |name: &str| Place {
+        name: name.to_owned(),
+        area: "Patrons".to_owned(),
+        href: format!("/equipe/{name}"),
+    };
+    let mut references = References::default();
+    references.of(InstanceId(70));
+    assert_eq!(references.of_place(place("a")), "s1");
+    assert_eq!(references.of_place(place("b")), "s2");
+    assert_eq!(references.of_place(place("a")), "s1");
+    let cited = cited(
+        "Em B [s2], com o livro [r1, s1]. De novo B [s2] [s9",
+        &references,
+    );
+    assert_eq!(cited.text, "Em B, com o livro. De novo B");
+    assert_eq!(cited.records, [InstanceId(70)]);
+    assert_eq!(cited.places, [place("b"), place("a")]);
+    assert!(references.record("s1").is_none() && references.place("r1").is_none());
 }
 
 #[test]

@@ -2,8 +2,8 @@
 // The assistant's panel by keyboard (docs/specs/interface/assistant.md, section 3). Opens it
 // with Alt+I, asks, reads the answer, goes to another page with a question half written,
 // goes back to the panel, starts again and closes it. The answer shows as it is written and
-// can be stopped, and the record open on the catalog screen goes with the question unless
-// it is taken off. Then what is refused: a provider that
+// can be stopped, and the record open on the catalog screen, or the name of the screen,
+// goes with the question unless it is taken off. Then what is refused: a provider that
 // does not answer and an AI that was turned off. The panel fits a phone and leaves room for
 // the page on a wide screen, in both languages.
 //
@@ -140,13 +140,14 @@ const turn = (inside) =>
   `<ol class="assistant-turns" data-waiting><li class="assistant-turn"><p class="assistant-question">who wrote it</p>${inside}</li></ol>`;
 const live = (seen, text) => `<div class="assistant-live" data-seen="${seen}"><p>${text}</p></div>`;
 
-/** The record open on the catalog screen goes with the question, by its number only. */
+/** The record open on the catalog screen goes with the question, by its number only, and
+    without one the screen, by its route in the registry. */
 async function withRecord(page, name, base) {
   const tag = "#assistant .assistant-open";
   const field = "#assistant-input";
   await page.goto(`${base}/equipe/acervo`);
   await page.waitForSelector("#assistant:not([hidden])");
-  assert.equal(await page.isVisible(tag), false, `${name}: nothing is open`);
+  assert.equal(await page.innerText(tag), "Open screen: Catalog ×");
   const summaries = page.locator(".family-focus > summary");
   await summaries.nth(0).press("Enter");
   await page.waitForSelector(tag);
@@ -167,6 +168,13 @@ async function withRecord(page, name, base) {
     await page.waitForFunction(() => document.getElementById("assistant-refused").textContent === "Only a test.");
     return bodies.pop();
   };
+  const inScreen = async (path, route, screen) => {
+    await page.goto(base + path);
+    await page.waitForSelector("#assistant:not([hidden])");
+    if (screen) assert.equal(await page.innerText(tag), `Open screen: ${screen} ×`);
+    else assert.equal(await page.isVisible(tag), false, `${name}: the home is no place`);
+    assert.equal((await ask("what is this")).get("tela"), route);
+  };
   const id = await page.getAttribute(".family-focus[open] .card-instance", "data-node");
   const sent = await ask("who wrote it");
   assert.deepEqual([...sent.keys()], ["pergunta", "registro"]);
@@ -180,6 +188,8 @@ async function withRecord(page, name, base) {
   await summaries.nth(1).press("Enter");
   await page.waitForSelector(tag);
   assert.notEqual(await page.innerText(`${tag} bdi`), title);
+  await inScreen("/equipe/admin/ia", "/equipe/admin/ia", "AI Center");
+  await inScreen("/equipe", null);
   await page.unrouteAll();
   await page.fill(field, "");
 }
@@ -272,7 +282,8 @@ async function check(name, browser, base, dir) {
   assert.equal(await focused(page), "assistant-input");
   assert.equal(await page.isVisible('[data-assistant="stop"]'), false, `${name}: nothing to stop any more`);
   assert.equal(await page.inputValue(field), "and then", `${name}: what was typed meanwhile stays`);
-  assert.match(await status(), /Answer ready\. It is by Iolanda Prado\./);
+  assert.match(await status(), /Answer ready\. Open Catalog\./);
+  assert.equal(await page.getAttribute(".assistant-turn:last-child .assistant-records a", "href"), "/equipe/acervo");
   await page.locator(".assistant-searches summary").press("Enter");
   await look(page, name, "answer");
   await page.unrouteAll();
@@ -369,7 +380,7 @@ for (const name of browsers) {
         await exited;
       }
     }
-    console.log(`${name}: the assistant opens, answers as it writes, stops, knows the open record, follows the person across pages and closes by keyboard`);
+    console.log(`${name}: the assistant opens, answers as it writes, stops, knows the open record and screen, follows the person across pages and closes by keyboard`);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

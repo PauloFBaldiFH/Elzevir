@@ -4,7 +4,8 @@
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use super::{Call, Output, Ran, References, Shown, ToolsFailure, record, search};
+use super::guide::SystemGuide;
+use super::{Call, Output, Ran, References, Shown, ToolsFailure, guide, record, search};
 use crate::catalog::CatalogReader;
 use crate::listing::CatalogListing;
 use crate::search::SearchIndex;
@@ -18,6 +19,10 @@ pub enum Tool {
     SearchCatalog,
     /// Reads one record of the conversation.
     ReadRecord,
+    /// Finds screens of the staff area.
+    FindScreen,
+    /// Explains choices, terms and procedures.
+    Explain,
 }
 
 /// What of a tool's outcome may return to the model (section 6 of the specification).
@@ -25,6 +30,8 @@ pub enum Tool {
 pub enum Privacy {
     /// Titles, names of contributors, subjects, editions, Items and their availability.
     Bibliographic,
+    /// Screens, choices and their values, terms, procedures.
+    System,
 }
 
 /// How a tool is offered to the model.
@@ -39,7 +46,12 @@ pub struct ToolOffer {
 
 impl Tool {
     /// Every tool.
-    pub const ALL: [Self; 2] = [Self::SearchCatalog, Self::ReadRecord];
+    pub const ALL: [Self; 4] = [
+        Self::SearchCatalog,
+        Self::ReadRecord,
+        Self::FindScreen,
+        Self::Explain,
+    ];
 
     /// The name the model uses.
     #[must_use]
@@ -47,6 +59,8 @@ impl Tool {
         match self {
             Self::SearchCatalog => "search_catalog",
             Self::ReadRecord => "read_record",
+            Self::FindScreen => "find_screen",
+            Self::Explain => "explain",
         }
     }
 
@@ -54,8 +68,11 @@ impl Tool {
     #[must_use]
     pub const fn permission(self) -> Permission {
         match self {
-            // The staff catalog opens to every account of the staff interface.
-            Self::SearchCatalog | Self::ReadRecord => Permission::StaffInterface,
+            // The staff catalog opens to every account of the staff interface, and the
+            // guide has only what the account may see.
+            Self::SearchCatalog | Self::ReadRecord | Self::FindScreen | Self::Explain => {
+                Permission::StaffInterface
+            }
         }
     }
 
@@ -64,6 +81,7 @@ impl Tool {
     pub const fn privacy(self) -> Privacy {
         match self {
             Self::SearchCatalog | Self::ReadRecord => Privacy::Bibliographic,
+            Self::FindScreen | Self::Explain => Privacy::System,
         }
     }
 
@@ -73,6 +91,8 @@ impl Tool {
         let (description, schema) = match self {
             Self::SearchCatalog => (search::DESCRIPTION, search::schema()),
             Self::ReadRecord => (record::DESCRIPTION, record::schema()),
+            Self::FindScreen => (guide::FIND_SCREEN, guide::find_schema()),
+            Self::Explain => (guide::EXPLAIN, guide::explain_schema()),
         };
         ToolOffer {
             name: self.name(),
@@ -113,6 +133,8 @@ pub struct Toolbox<'a> {
     pub catalog: &'a dyn CatalogReader,
     /// The families of the staff listing.
     pub listing: &'a dyn CatalogListing,
+    /// What the system knows of itself, for the operator who asks.
+    pub guide: &'a dyn SystemGuide,
 }
 
 impl Toolbox<'_> {
@@ -145,6 +167,12 @@ impl Toolbox<'_> {
             }
             Tool::ReadRecord => {
                 decoded(arguments).and_then(|asked| record::run(self, references, &asked))
+            }
+            Tool::FindScreen => {
+                decoded(arguments).and_then(|asked| guide::find(self, references, &asked))
+            }
+            Tool::Explain => {
+                decoded(arguments).and_then(|asked| guide::explain(self, references, &asked))
             }
         };
         let (content, refused, shown) = match outcome {

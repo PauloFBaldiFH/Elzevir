@@ -13,8 +13,7 @@ use fluent_syntax::{ast, parser};
 use serde_json::Value;
 
 use super::read;
-
-const GLOSSARY: &str = "data/elzevir/glossary.json";
+use crate::glossary::JSON as GLOSSARY;
 
 /// The language packs checked, by glossary language.
 const PACKS: [(&str, &[&str]); 2] = [

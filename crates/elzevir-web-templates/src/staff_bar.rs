@@ -6,13 +6,14 @@ use askama::Template;
 use crate::I18n;
 
 /// What the AI button of the bar opens.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub enum AiButton {
     /// The help kept on this server.
     #[default]
     LocalHelp,
-    /// The conversation with the assistant.
-    Conversation,
+    /// The conversation with the assistant, with the screen it may go with: its route in
+    /// the registry, which has nothing of what is open, and its name.
+    Conversation(Option<(&'static str, String)>),
 }
 
 /// The staff header, drawn into every staff screen (interface §22 item 15).

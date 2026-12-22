@@ -6,22 +6,26 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use elzevir_app::ai_control::{AiCause, Waiting};
+use elzevir_app::assistant::guide::Place;
 use elzevir_app::assistant::tools::{Tool, Toolbox};
 use elzevir_app::assistant::{
-    Call, NoAnswer, Progress, Ran, RecordLine, RecordShown, References, RunTools, SearchShown,
-    Shown, TURNS_SENT, ToolsFailure, Turn, about, answer, cited,
+    Call, NoAnswer, OnScreen, Progress, Ran, RecordLine, RecordShown, References, RunTools,
+    SearchShown, Shown, TURNS_SENT, ToolsFailure, Turn, about, answer, cited,
 };
 use elzevir_app::catalog::CodeLists;
 use elzevir_app::staff::{Permission, StaffIdentity};
 use elzevir_domain::catalog::InstanceId;
 use elzevir_web_templates::{
-    AssistantHolding, AssistantRead, AssistantRecord, AssistantSearch, AssistantTurn, I18n,
+    AssistantHolding, AssistantPlace, AssistantRead, AssistantRecord, AssistantSearch,
+    AssistantTurn, I18n,
 };
 use tokio::task::spawn_blocking;
 
+use super::guide::Guide;
 use super::talk::{Begun, Talk, paragraphs};
 use crate::catalog::count_key;
 use crate::patrons::shown as shown_day;
+use crate::session::ActiveSession;
 use crate::{AppState, facets};
 
 /// The ceiling of time of a turn (item 3).
@@ -39,11 +43,26 @@ pub(super) struct Asker {
 /// A question that was authorized.
 pub(super) struct Question {
     pub(super) text: String,
-    /// The record open on the screen, which was there a moment ago.
-    pub(super) record: Option<InstanceId>,
-    /// Its title.
-    pub(super) about: Option<String>,
+    pub(super) open: Option<Open>,
     pub(super) authorization: i64,
+}
+
+/// What was open on the screen and goes with the question.
+#[derive(Clone)]
+pub(super) enum Open {
+    /// A record, which was there a moment ago, and its title.
+    Record(InstanceId, String),
+    /// A screen, by its name.
+    Screen(String),
+}
+
+impl Open {
+    /// What the person calls it.
+    pub(super) fn name(&self) -> String {
+        match self {
+            Self::Record(_, name) | Self::Screen(name) => name.clone(),
+        }
+    }
 }
 
 fn lock(references: &Mutex<References>) -> MutexGuard<'_, References> {
@@ -67,14 +86,22 @@ impl RunTools for Tools {
             let references = Arc::clone(&self.references);
             spawn_blocking(move || {
                 let _slot = slot;
-                if !allowed(&state, &asker, &calls)? {
-                    return Err(ToolsFailure::NotPermitted);
-                }
+                let identity = allowed(&state, &asker, &calls)?;
+                let session = ActiveSession {
+                    identity,
+                    // No access test reads these.
+                    csrf: String::new(),
+                    branch: None,
+                };
                 let mut references = lock(&references);
                 Toolbox {
                     index: &*state.inner.opac.index,
                     catalog: &*state.inner.opac.catalog,
                     listing: &*state.inner.staff_ports.listing,
+                    guide: &Guide {
+                        state: &state,
+                        session: &session,
+                    },
                 }
                 .run(&mut references, calls)
             })
@@ -84,30 +111,31 @@ impl RunTools for Tools {
     }
 }
 
-/// Whether the session is still open and the stored account still may run these tools.
-fn allowed(state: &AppState, asker: &Asker, calls: &[Call]) -> Result<bool, ToolsFailure> {
+/// Who asks, as the session has them now, when it is still open and the stored account
+/// still may run these tools.
+fn allowed(state: &AppState, asker: &Asker, calls: &[Call]) -> Result<StaffIdentity, ToolsFailure> {
     let needed: Vec<Permission> = Tool::ALL
         .into_iter()
         .filter(|tool| calls.iter().any(|call| call.name == tool.name()))
         .map(Tool::permission)
         .chain([Permission::Assistant])
         .collect();
-    let Some(identity) = state.inner.sessions.peek(&asker.session) else {
-        return Ok(false);
-    };
-    if identity.id != asker.identity.id || needed.iter().any(|one| !identity.can(*one)) {
-        return Ok(false);
-    }
+    let identity = state.inner.sessions.peek(&asker.session);
+    let identity = identity
+        .filter(|identity| identity.id == asker.identity.id)
+        .filter(|identity| needed.iter().all(|one| identity.can(*one)))
+        .ok_or(ToolsFailure::NotPermitted)?;
     let account = state
         .inner
         .staff
         .by_login(&identity.login)
         .map_err(|_| ToolsFailure::Unavailable)?;
-    Ok(account.is_some_and(|account| {
+    let still = account.is_some_and(|account| {
         account.active
             && account.id == identity.id
             && needed.iter().all(|one| account.permissions.contains(one))
-    }))
+    });
+    still.then_some(identity).ok_or(ToolsFailure::NotPermitted)
 }
 
 /// Puts something in the place of the question if the turn breaks.
@@ -140,7 +168,7 @@ pub(super) async fn run(
     let blank = AssistantTurn {
         number,
         question: question.text.clone(),
-        about: question.about,
+        about: question.open.as_ref().map(Open::name),
         ..AssistantTurn::default()
     };
     let mut broken = Broken {
@@ -155,11 +183,12 @@ pub(super) async fn run(
         asker: asker.clone(),
         references: Arc::clone(&model.references),
     };
-    let text = match question.record {
-        Some(record) => {
-            let mut references = lock(&model.references);
-            about(&question.text, &references.of(record))
+    let text = match &question.open {
+        Some(Open::Record(record, _)) => {
+            let reference = lock(&model.references).of(*record);
+            about(&question.text, OnScreen::Record(&reference))
         }
+        Some(Open::Screen(name)) => about(&question.text, OnScreen::Screen(name)),
         None => question.text,
     };
     let mut turn = Turn::default();
@@ -204,15 +233,12 @@ fn draw(
     blank: AssistantTurn,
 ) -> AssistantTurn {
     let t = &state.inner.i18n;
-    let (text, named, problem) = match &turn.answer {
-        Ok(text) => {
-            let (text, named) = cited(text, references);
-            (text, named, None)
-        }
-        Err(why) => {
-            let (text, named) = cited(&turn.written, references);
-            (text, named, problem(why).map(|key| t.get(key)))
-        }
+    let (cited, problem) = match &turn.answer {
+        Ok(text) => (cited(text, references), None),
+        Err(why) => (
+            cited(&turn.written, references),
+            problem(why).map(|key| t.get(key)),
+        ),
     };
     let lines = turn.shown.iter().flat_map(|shown| match shown {
         Shown::Search(search) => search.records.clone(),
@@ -222,8 +248,9 @@ fn draw(
             lines
         }
     });
-    let mut records = talk.remember(lines, &named);
-    if records.is_empty() {
+    let mut records = talk.remember(lines, &cited.records);
+    // An answer about the system is not about what a search found on the way.
+    if records.is_empty() && cited.places.is_empty() {
         records = turn.shown.iter().rev().find_map(found).unwrap_or_default();
     }
     // Without the names a filter shows its number, so better no list of filters at all.
@@ -233,15 +260,24 @@ fn draw(
         Shown::Record(_) => None,
     });
     AssistantTurn {
-        paragraphs: paragraphs(&text),
+        paragraphs: paragraphs(&cited.text),
         problem,
         stopped: turn.answer == Err(NoAnswer::Stopped),
         records: records
             .iter()
             .map(|line| record(line, read(turn, line), t))
             .collect(),
+        places: cited.places.into_iter().map(place).collect(),
         searches: searches.collect(),
         ..blank
+    }
+}
+
+fn place(place: Place) -> AssistantPlace {
+    AssistantPlace {
+        href: place.href,
+        name: place.name,
+        area: place.area,
     }
 }
 

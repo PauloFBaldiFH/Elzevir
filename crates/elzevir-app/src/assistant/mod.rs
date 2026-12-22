@@ -15,6 +15,7 @@ use crate::ai_control::{AiCause, AiFailure, Waiting};
 use crate::capture_usage::ReportedUsage;
 
 pub mod audit;
+pub mod guide;
 pub mod host;
 mod record;
 mod search;
@@ -27,6 +28,7 @@ pub use record::{Holding, RecordShown};
 pub use search::{RecordLine, SearchShown};
 
 use audit::TurnOutcome;
+use guide::Place;
 use tools::Tool;
 
 /// Rounds of tool calls in one turn.
@@ -130,30 +132,54 @@ pub trait ModelDialogue: Send {
     fn close_turn(&mut self, keep: usize);
 }
 
-/// The records a conversation has named, as the model knows them: `r1`, `r2`.
+/// What a conversation has named, as the model knows it: the records `r1`, `r2`, and the
+/// places `s1`, `s2`.
 #[derive(Clone, Debug, Default)]
-pub struct References(Vec<InstanceId>);
+pub struct References {
+    records: Vec<InstanceId>,
+    places: Vec<Place>,
+}
+
+/// The reference of `one` in `known`, where it goes if it is new.
+fn reference<T: PartialEq>(known: &mut Vec<T>, kind: char, one: T) -> String {
+    let place = known.iter().position(|other| *other == one);
+    let place = place.unwrap_or_else(|| {
+        known.push(one);
+        known.len() - 1
+    });
+    format!("{kind}{}", place + 1)
+}
+
+/// What `reference` names in `known`.
+fn named<'a, T>(known: &'a [T], kind: char, reference: &str) -> Option<&'a T> {
+    let digits = reference.strip_prefix(kind)?;
+    if digits.starts_with('0') || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    known.get(digits.parse::<usize>().ok()?.checked_sub(1)?)
+}
 
 impl References {
     /// The reference of a record, new or not.
     pub fn of(&mut self, instance: InstanceId) -> String {
-        let place = self.0.iter().position(|known| *known == instance);
-        let place = place.unwrap_or_else(|| {
-            self.0.push(instance);
-            self.0.len() - 1
-        });
-        format!("r{}", place + 1)
+        reference(&mut self.records, 'r', instance)
+    }
+
+    /// The reference of a place, new or not.
+    pub fn of_place(&mut self, place: Place) -> String {
+        reference(&mut self.places, 's', place)
     }
 
     /// The record of a reference this conversation gave.
     #[must_use]
     pub fn record(&self, reference: &str) -> Option<InstanceId> {
-        let digits = reference.strip_prefix('r')?;
-        if digits.starts_with('0') || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
-            return None;
-        }
-        let place = digits.parse::<usize>().ok()?.checked_sub(1)?;
-        self.0.get(place).copied()
+        named(&self.records, 'r', reference).copied()
+    }
+
+    /// The place of a reference this conversation gave.
+    #[must_use]
+    pub fn place(&self, reference: &str) -> Option<&Place> {
+        named(&self.places, 's', reference)
     }
 }
 
@@ -348,13 +374,24 @@ pub async fn answer(
     }
 }
 
-/// The text of an answer without its marks, and the records they name, once each and in
-/// order. A mark this conversation did not give names nothing (section 4, item 10), and one
+/// The text of an answer, and what it names.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Cited {
+    /// The text without its marks.
+    pub text: String,
+    /// The records it names, once each and in order.
+    pub records: Vec<InstanceId>,
+    /// The places it names, in the same way.
+    pub places: Vec<Place>,
+}
+
+/// Reads the marks of an answer. A mark this conversation did not give names nothing (section 4, item 10), and one
 /// that the text stops in the middle of does not show.
 #[must_use]
-pub fn cited(text: &str, references: &References) -> (String, Vec<InstanceId>) {
+pub fn cited(text: &str, references: &References) -> Cited {
     let mut plain = String::with_capacity(text.len());
-    let mut named = Vec::new();
+    let mut records = Vec::new();
+    let mut places: Vec<Place> = Vec::new();
     let mut seen = BTreeSet::new();
     let mut rest = text;
     while let Some(open) = rest.find('[') {
@@ -363,7 +400,7 @@ pub fn cited(text: &str, references: &References) -> (String, Vec<InstanceId>) {
         let Some((mark, after)) = from.get(1..).and_then(|inside| inside.split_once(']')) else {
             let unfinished = from
                 .bytes()
-                .all(|byte| b"[r, ".contains(&byte) || byte.is_ascii_digit());
+                .all(|byte| b"[rs, ".contains(&byte) || byte.is_ascii_digit());
             rest = if unfinished { "" } else { from };
             break;
         };
@@ -380,32 +417,58 @@ pub fn cited(text: &str, references: &References) -> (String, Vec<InstanceId>) {
         if plain.ends_with(' ') {
             plain.pop();
         }
-        for id in marks.into_iter().filter_map(|one| references.record(one)) {
-            if seen.insert(id.0) {
-                named.push(id);
+        for mark in marks {
+            if let Some(id) = references.record(mark)
+                && seen.insert(id.0)
+            {
+                records.push(id);
+            }
+            if let Some(place) = references.place(mark)
+                && !places.contains(place)
+            {
+                places.push(place.clone());
             }
         }
         rest = after;
     }
     plain.push_str(rest);
-    (plain.trim().to_owned(), named)
+    Cited {
+        text: plain.trim().to_owned(),
+        records,
+        places,
+    }
 }
 
 /// The text written so far, without its marks.
 #[must_use]
 pub fn so_far(written: &str) -> String {
-    cited(written, &References::default()).0
+    cited(written, &References::default()).text
 }
 
-/// The question with the record open on the person's screen, by its reference only
-/// (section 4, item 15).
+/// What the person has in front of them, as it goes with a question.
+#[derive(Clone, Copy, Debug)]
+pub enum OnScreen<'a> {
+    /// A record, by its reference only.
+    Record(&'a str),
+    /// A screen, by its name in the registry only.
+    Screen(&'a str),
+}
+
+/// The question with what is open on the person's screen (section 4, item 15).
 #[must_use]
-pub fn about(question: &str, reference: &str) -> String {
-    format!("{question}\n\n(Elzevir: the record open on the screen is {reference}.)")
+pub fn about(question: &str, open: OnScreen<'_>) -> String {
+    match open {
+        OnScreen::Record(reference) => {
+            format!("{question}\n\n(Elzevir: the record open on the screen is {reference}.)")
+        }
+        OnScreen::Screen(name) => {
+            format!("{question}\n\n(Elzevir: the person is on the screen \"{name}\".)")
+        }
+    }
 }
 
 fn is_mark(text: &str) -> bool {
-    text.strip_prefix('r').is_some_and(|digits| {
+    text.strip_prefix(['r', 's']).is_some_and(|digits| {
         (1..=6).contains(&digits.len()) && digits.bytes().all(|byte| byte.is_ascii_digit())
     })
 }

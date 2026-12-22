@@ -15,9 +15,9 @@ for manual entry.
 | Request missing values | Only with a text model. The service receives the chosen ISBN and names of missing fields. |
 | Compare, choose values or prepare a preview | Local review. No automatic submission to a model. |
 | Open the panel of the **AI assistant** | The current staff session on the library server. No provider call. |
-| **Send** a question to the assistant | The provider receives the question, the last six turns of the conversation, what was found in the catalog and, when the question is about it, the record open on the screen. No patron data that Elzevir holds. |
+| **Send** a question to the assistant | The provider receives the question, the last six turns of the conversation, what was found in the catalog and in the help and, unless the person takes it off, the open record or the name of the open screen. No patron data that Elzevir holds. |
 
-## Ask the assistant about the catalog
+## Ask the assistant about the catalog or about Elzevir
 
 Whoever has the permission **Assistant** opens it with the **AI**
 button of the bar, or `Alt+I`, on any screen.
@@ -25,8 +25,9 @@ button of the bar, or `Alt+I`, on any screen.
 1. Write what you want to know in your own words, such as "which novels can
    be lent now?", and press Enter. Shift+Enter breaks the line.
    With a record open in the catalog, its title shows above the question
-   box, and you can ask "where is this book?". The **×** beside the title
-   leaves the record out.
+   box, and you can ask "where is this book?". On any other screen its name
+   shows there, and you can ask "what is this screen for?". The **×** beside
+   it leaves it out of the question.
 2. The answer appears as it is written. **Stop** interrupts it and keeps
    what was already written and found. A finished answer brings the records
    it names, with a link to each one, and **The search that was made**,
@@ -38,8 +39,16 @@ button of the bar, or `Alt+I`, on any screen.
    conversation**, when you sign out, or after 30 minutes without a
    question, and it is not saved.
 
-The assistant only reads the catalog. It does not see patrons, loans or
-holds, and it changes nothing. Do not write names or data of patrons in a
+Ask also how to use the system: "where do I register a holiday?", "what is
+an Instance?", "do fines count on the days the library is closed?". The
+assistant looks in the names of the screens, in the choices of the library,
+in the terms of Elzevir and in the procedures of the local help, and links the
+screen. It says so when a screen needs a permission that you do not have, and
+names the permission. The value of a choice shows only to who may open the
+page of the choices.
+
+The assistant only reads the catalog and this help. It does not see patrons,
+loans or holds, and it changes nothing. Do not write names or data of patrons in a
 question, because everything written goes to the provider. **Local help**, in
 the same panel, explains the screen without any provider, and it is what the
 button opens while the assistant is off.

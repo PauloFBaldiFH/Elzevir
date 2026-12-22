@@ -80,6 +80,16 @@ impl Simulated {
     fn requests(&self) -> Vec<String> {
         self.read.lock().unwrap().clone()
     }
+
+    /// What the last tool gave the model.
+    fn given(&self) -> String {
+        let request: Value = serde_json::from_str(self.requests().last().unwrap()).unwrap();
+        let messages = request.pointer("/messages").and_then(Value::as_array);
+        let last = messages.and_then(|all| all.last()).unwrap();
+        assert_eq!(last.pointer("/role").unwrap(), "tool");
+        let content = last.pointer("/content").and_then(Value::as_str);
+        content.unwrap().to_owned()
+    }
 }
 
 fn says(text: &str) -> Value {
@@ -213,7 +223,9 @@ fn open() -> Site {
         I18n::english().unwrap(),
         WebConfig::default(),
     )
-    .with_staff_profiles(Arc::clone(&store) as _);
+    .with_staff_profiles(Arc::clone(&store) as _)
+    .with_calendar(Arc::clone(&store) as _)
+    .with_circulation_settings(Arc::clone(&store) as _);
     let provider = Simulated::default();
     let quota = Quota {
         file: None,
@@ -354,6 +366,23 @@ impl Site {
         self.send(PANEL, &who.cookie, &who.csrf, Some(&form)).await
     }
 
+    async fn ask_at(&self, who: &Person, question: &str, screen: &str) -> Answer {
+        let screen = screen.replace('{', "%7B").replace('}', "%7D");
+        let form = format!("pergunta={}&tela={screen}", question.replace(' ', "+"));
+        self.send(PANEL, &who.cookie, &who.csrf, Some(&form)).await
+    }
+
+    /// Gives an account one more permission, for its next session.
+    fn grant(&self, login: &str, permission: Permission) {
+        let sql = "INSERT INTO staff_permissions (staff_id, permission)
+                   SELECT id, ?2 FROM staff_accounts WHERE login = ?1";
+        let given = self
+            .database()
+            .execute(sql, [login, permission.as_str()])
+            .unwrap();
+        assert_eq!(given, 1);
+    }
+
     /// The piece of the answer after `seen`, still being made.
     async fn piece(&self, who: &Person, seen: u64) -> (u64, String) {
         let path = format!("{PANEL}/resposta?visto={seen}");
@@ -473,16 +502,22 @@ async fn a_question_searches_the_catalog_and_shows_what_it_found() {
     holds(
         &page,
         &[
-            "About the open record: <bdi>Varanda sem fim</bdi>",
+            "About: <bdi>Varanda sem fim</bdi>",
             "Editora Igarapé",
             "Biblioteca Fictícia",
             "2 available",
             "1 not for loan",
         ],
     );
+    // An answer about the system links its screens.
+    site.provider.will([
+        Reply::Calls("find_screen", json!({ "text": "Catalog" })),
+        Reply::Says("Open Catalog [s1]."),
+    ]);
+    let page = site.talk(&desk, "where is the whole list of books").await;
     drawn(&page);
     let requests = site.provider.requests();
-    assert_eq!(requests.len(), 4);
+    assert_eq!(requests.len(), 6);
     holds(&requests[1], &["Varanda sem fim", "search_catalog"]);
     holds(
         &requests[2],
@@ -511,6 +546,8 @@ async fn a_question_searches_the_catalog_and_shows_what_it_found() {
             "assistant.turn_finished",
             "assistant.turn_authorized",
             "assistant.turn_finished",
+            "assistant.turn_authorized",
+            "assistant.turn_finished",
         ]
     );
     let kept = serde_json::to_string(&trail).unwrap();
@@ -519,6 +556,11 @@ async fn a_question_searches_the_catalog_and_shows_what_it_found() {
         assert!(!kept.contains(word), "{word} in {kept}");
     }
 
+    starts_again(&site, &desk).await;
+}
+
+/// A new conversation knows nothing of the one before.
+async fn starts_again(site: &Site, desk: &Person) {
     let again = site
         .send(&format!("{PANEL}/nova"), &desk.cookie, &desk.csrf, Some(""))
         .await;
@@ -526,7 +568,7 @@ async fn a_question_searches_the_catalog_and_shows_what_it_found() {
     holds(&again.body, &["data-example"]);
     assert!(!again.body.contains("Varanda"));
     site.provider.will([Reply::Says("Hello.")]);
-    site.talk(&desk, "hello").await;
+    site.talk(desk, "hello").await;
     let requests = site.provider.requests();
     assert!(!requests.last().unwrap().contains("Varanda"));
 }
@@ -637,9 +679,114 @@ async fn an_open_record_that_is_gone_stays_out_of_the_question() {
     assert_eq!(asked.status, StatusCode::ACCEPTED);
     let page = site.answer(&desk).await;
     holds(&page, &["Which book?"]);
-    assert!(!page.contains("About the open record"));
+    assert!(!page.contains("About:"));
     let requests = site.provider.requests();
     assert!(!requests[0].contains("record open on the screen is r"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn help_names_a_screen_and_links_only_what_the_person_may_open() {
+    let site = site();
+    let holiday = || Reply::Calls("find_screen", json!({ "text": "feriados" }));
+    let desk = site.sign_in("fictional-desk").await;
+    site.provider.will([
+        holiday(),
+        Reply::Says("It is in Calendar [s1], and needs a permission."),
+    ]);
+    let page = site.talk(&desk, "where do I register a holiday").await;
+    holds(
+        &page,
+        &["<p>It is in Calendar, and needs a permission.</p>"],
+    );
+    assert!(!page.contains("/equipe/admin/calendario"));
+    let read = site.provider.given();
+    holds(
+        &read,
+        &["Library calendar", "needs_permission", "Circulation policy"],
+    );
+    assert!(!read.contains("/equipe/"), "no address goes: {read}");
+
+    site.grant("fictional-desk", Permission::CirculationPolicy);
+    let desk = site.sign_in("fictional-desk").await;
+    site.provider
+        .will([holiday(), Reply::Says("Open Calendar [s1].")]);
+    let page = site.talk(&desk, "where do I register a holiday").await;
+    holds(
+        &page,
+        &[
+            "<a href=\"/equipe/admin/calendario\">Library calendar</a> <small>Administration</small>",
+        ],
+    );
+    let read = site.provider.given();
+    assert!(!read.contains("needs_permission") && !read.contains("/equipe/"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn help_explains_a_choice_and_shows_its_value_only_to_who_may_see_it() {
+    let site = site();
+    let closed_days = || Reply::Calls("explain", json!({ "text": "finesCalendar" }));
+    let question = "Do the days the library is closed count toward an overdue fine?";
+    let desk = site.sign_in("fictional-desk").await;
+    site.provider
+        .will([closed_days(), Reply::Says("The library chooses.")]);
+    site.talk(&desk, "do fines count on holidays").await;
+    let read = site.provider.given();
+    holds(&read, &[question, "needs_permission"]);
+    assert!(!read.contains("in_force"));
+
+    site.grant("fictional-desk", Permission::CirculationPolicy);
+    let desk = site.sign_in("fictional-desk").await;
+    site.provider
+        .will([closed_days(), Reply::Says("It is a choice [s1].")]);
+    let page = site.talk(&desk, "do fines count on holidays").await;
+    holds(
+        &page,
+        &["<a href=\"/equipe/admin/escolhas#circulation-", question],
+    );
+    let read = site.provider.given();
+    holds(&read, &["in_force", "Koha"]);
+    assert!(!read.contains("/equipe/"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_open_screen_goes_by_its_name_and_never_by_its_address() {
+    let site = site();
+    let desk = site.sign_in("fictional-desk").await;
+    // The bar gives the page the route as declared, without the number of who is open.
+    let url = "http://library.example.org/equipe/leitores/4321";
+    let request = Request::get("/equipe/barra")
+        .header(header::HOST, "library.example.org")
+        .header(header::COOKIE, &desk.cookie)
+        .header("hx-current-url", url)
+        .body(Body::empty())
+        .unwrap();
+    let bar = site.app.clone().oneshot(request).await.unwrap();
+    let bar = bar.into_body().collect().await.unwrap().to_bytes();
+    let bar = String::from_utf8_lossy(&bar);
+    let (_, screen) = bar.split_once("data-screen=\"").expect("a screen");
+    let (route, rest) = screen.split_once('"').unwrap();
+    assert_eq!(route, "/equipe/leitores/{id}");
+    let (_, name) = rest.split_once("data-screen-name=\"").unwrap();
+    let (name, _) = name.split_once('"').unwrap();
+
+    site.provider.will([Reply::Says("Here.")]);
+    let asked = site.ask_at(&desk, "what is this screen", route).await;
+    assert_eq!(asked.status, StatusCode::ACCEPTED, "{}", asked.body);
+    let page = site.answer(&desk).await;
+    holds(&page, &[&format!("About: <bdi>{name}</bdi>")]);
+    let read = site.provider.requests().pop().unwrap();
+    holds(&read, &["the person is on the screen", name]);
+    assert!(!read.contains("/equipe/") && !read.contains("4321"));
+
+    // What is not a route of the registry says nothing, and the home neither.
+    for other in ["/equipe/leitores/4321", "/equipe"] {
+        site.provider.will([Reply::Says("Where?")]);
+        let asked = site.ask_at(&desk, "and now", other).await;
+        assert_eq!(asked.status, StatusCode::ACCEPTED);
+        site.answer(&desk).await;
+        let read = site.provider.requests().pop().unwrap();
+        assert_eq!(read.matches("(Elzevir: the person").count(), 1, "{other}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
