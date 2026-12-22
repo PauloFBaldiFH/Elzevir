@@ -251,6 +251,7 @@ impl Library {
                 desk: self.branch,
                 at: zoned(NOW),
                 returned,
+                at_desk: false,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => Ok(done),

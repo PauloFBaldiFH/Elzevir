@@ -372,6 +372,7 @@ fn the_item_status_filter_follows_circulation() {
                 .parse()
                 .unwrap(),
             returned: None,
+            at_desk: false,
         })),
     );
     index_pending(&store, &store, &index, &options).unwrap();

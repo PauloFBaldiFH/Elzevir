@@ -6,7 +6,7 @@
 use std::net::SocketAddr;
 
 use super::super::store_access::{lend_first_item, open};
-use super::super::{assert_status, csrf, library, request, sign_in, start, stock};
+use super::super::{assert_status, csrf, library, request, send, sign_in, start, stock};
 
 /// The page under its header.
 fn in_main(page: &str) -> &str {
@@ -71,13 +71,16 @@ fn the_first_reading_returns_the_item_at_the_active_branch() {
             && !back.contains("Send it to")
             && back.contains(r#"value="" autofocus data-scan"#)
             && !in_main(&back).contains("Silva")
-            && back.contains(r#"name="volta" value="/equipe""#),
+            && back.contains(r#"name="volta" value="/equipe/circulacao/devolucao""#),
         "{back}"
     );
-    // An Item that is not on loan says so, on the same desk, as Koha's check-in does.
+    // Read again at once, the desk says that it was already returned.
     let again = bar(address, &cir, &token, "devolucao", "0001");
     assert_status(&again, 200);
-    assert!(again.contains("0001 was not on loan."), "{again}");
+    assert!(
+        again.contains("0001 had already been returned at "),
+        "{again}"
+    );
 
     // Moved to Ana's branch, the same reading sends the Item home to the annex.
     let moved = request(
@@ -99,7 +102,7 @@ fn the_first_reading_returns_the_item_at_the_active_branch() {
     assert_status(&sent, 200);
     assert!(sent.contains("Send it to Anexo."), "{sent}");
     drop(server);
-    // Each check-in, the one that found no loan included, is recorded at the branch the
+    // Each check-in, the repeated one included, is recorded at the branch the
     // session was at.
     assert_eq!(checkin_desks(data.path()), [2, 2, 1]);
 }
@@ -144,7 +147,13 @@ fn the_bar_form_is_checked_like_any_other() {
         "{search}"
     );
     // An empty reading opens the desk; an unknown scope is a bad request.
-    let empty = bar(address, &cir, &token, "devolucao", "");
+    let empty = send(
+        address,
+        "POST",
+        "/equipe/busca",
+        &format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n"),
+        &format!("csrf={token}&escopo=devolucao&q="),
+    );
     assert!(
         empty.contains("location: /equipe/circulacao/devolucao"),
         "{empty}"

@@ -78,6 +78,7 @@ mod staff_card_summary;
 mod staff_catalog;
 mod staff_circulation_rules;
 mod staff_cords;
+mod staff_cover_receiving;
 mod staff_currencies;
 mod staff_detail_lines;
 mod staff_duplicates;
@@ -259,6 +260,10 @@ pub use staff_circulation_rules::{
 };
 pub use staff_cords::{
     CordLineView, CordListView, CordNotice, CordRoleForm, CordTarget, StaffCords, StaffCordsDialog,
+};
+pub use staff_cover_receiving::{
+    CoverAnswer, CoverAnswerPart, CoverChoice, CoverLine, CoverOption, CoverOutcome,
+    StaffCoverReceiving,
 };
 pub use staff_currencies::{CurrencyChoice, CurrencyForm, CurrencyRow, StaffCurrencies};
 pub use staff_detail_lines::{
