@@ -296,11 +296,11 @@ fn every_line_is_reached_by_pages_and_a_column_sorts_the_whole_report() {
     assert!(odd.contains("Page 1 of 6.") && !odd.contains("aria-sort"));
 
     // A summary is sorted by its measure, and by its group where lines tie.
-    let mut lost = west.clone();
-    lost["show"] = json!({"summary": {
+    let mut copied = west.clone();
+    copied["show"] = json!({"summary": {
         "groups": [{"field": "barcode"}], "measures": [{"of": {"count": "id"}, "title": "Copies"}]
     }});
-    assert_status(&import(addr, &sender, "Copies by code", &lost), 303);
+    assert_status(&import(addr, &sender, "Copies by code", &copied), 303);
     let copies = |view: &str| {
         let path = format!("{STUDIO}/2/rodar");
         run(addr, &sender, &path, &format!("q.branch=72&{view}"))
