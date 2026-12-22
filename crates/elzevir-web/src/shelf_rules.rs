@@ -189,7 +189,13 @@ pub(crate) fn part(
             |branch, place| items_value(branch, PlaceHad::At(place)),
         ),
         to: groups(names, to, |_| Vec::new(), |_, place| place.0.to_string()),
-        nowhere: to == NOWHERE,
+        anywhere: [(OWN, "shelf-rule-own"), (NOWHERE, "shelf-rule-no-location")]
+            .map(|(value, name)| ContentChoice {
+                value: value.to_owned(),
+                label: t.get(name),
+                selected: to == value,
+            })
+            .into(),
         passing: typed.is_some_and(|form| form.passagem.is_some()),
         refused: typed.is_some(),
         locked: crate::staff_bar::locked(t, session, Permission::CirculationPolicy),
