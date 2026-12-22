@@ -86,7 +86,6 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     cardnumber_shortest, cardnumber_longest, dependent_prefill_fields,
                     update_expiry_date_on_category_change,
                     update_messaging_prefs_on_category_change,
-                    
                     restrict_failed_notices, patron_changes_pickup, patron_loan_notes
                FROM circulation_settings WHERE id = 1",
             [],
