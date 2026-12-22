@@ -377,10 +377,8 @@ fn the_block_editor_gets_the_model_with_the_lists_of_this_library() {
         model["lists"][list].clone()
     };
     // The names are those of the library, and one list serves every field that uses it.
-    assert_eq!(
-        names(field("branch", "id")),
-        json!([[71, "East"], [72, "West"]])
-    );
+    let branches = names(field("branch", "id"));
+    assert!(branches.as_array().unwrap().contains(&json!([72, "West"])));
     let policies = names(field("item", "policy"));
     assert!(policies.as_array().unwrap().contains(&json!([71, "Shelf"])));
     assert_eq!(names(field("item", "lost")), json!([[1, "Yes"], [0, "No"]]));

@@ -163,10 +163,9 @@ fn drawn() -> impl Iterator<Item = (String, Value)> {
         })
         .take(60)
         .collect();
-        (
-            format!("drawn {at}"),
-            any_report::draw(&choices, false).body,
-        )
+        let any_report::Drawn { body, answers } = any_report::draw(&choices, false);
+        assert_eq!(body["questions"].as_array().unwrap().len(), answers.len());
+        (format!("drawn {at}"), body)
     })
 }
 
