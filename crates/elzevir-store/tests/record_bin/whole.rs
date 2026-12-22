@@ -270,6 +270,14 @@ const FATES: &[(&str, Fate)] = &[
         Elsewhere("records waiting for the index, emptied by it"),
     ),
     (
+        "opac_copy_changes",
+        Elsewhere("records waiting for the index, emptied by it"),
+    ),
+    (
+        "opac_record_changes",
+        Elsewhere("records losing an Item in the command, emptied when it ends"),
+    ),
+    (
         "authority_nodes",
         Elsewhere("its subject is an authority, not an entity"),
     ),
@@ -280,6 +288,10 @@ const FATES: &[(&str, Fate)] = &[
     ("deleted_instances", Elsewhere("the bin itself")),
     ("deleted_items", Elsewhere("the bin itself")),
     ("deleted_instance_files", Elsewhere("the bin itself")),
+    (
+        "last_saves",
+        Elsewhere("the last save, which a deleted block no longer has (undo.md, item 4)"),
+    ),
 ];
 
 /// The columns that do not come back equal, and why.

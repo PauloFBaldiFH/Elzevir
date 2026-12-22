@@ -16,6 +16,7 @@ use elzevir_domain::guarantor::{GuaranteeRule, Guarantor, MAX_GUARANTORS};
 use elzevir_domain::patron::{
     Enrolment, PatronCategoryId, PatronFieldId, PatronFieldOptionId, PatronId,
 };
+use elzevir_domain::patron_form::FormField;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -44,6 +45,7 @@ fn line_refusal(failed: Failed) -> Result<LineRefusal, Failed> {
             LineRefusal::Cardnumber
         }
         PatronRefusal::BadField(field) => LineRefusal::Field(*field),
+        PatronRefusal::RequiredField(field) => LineRefusal::Required(*field),
         PatronRefusal::CpfTaken => LineRefusal::Field(PatronField::Cpf),
         PatronRefusal::UnknownBranch => LineRefusal::Branch,
         PatronRefusal::UnknownCategory => LineRefusal::Category,
@@ -366,7 +368,9 @@ fn add(
         (enrolment, fields.enrolled, today),
         None,
     );
-    match crate::patrons::add(connection, &fields) {
+    match crate::patrons::check_form(connection, &fields, &FormField::ALL)
+        .and_then(|()| crate::patrons::add(connection, &fields))
+    {
         Ok(PatronOutput::Added(id)) => {
             set_password(connection, id.0, line)?;
             Ok(Ok((id.0, LineOutcome::Imported)))
@@ -430,7 +434,9 @@ fn overwrite(
         row_version: patron.row_version,
         fields: patron.fields,
     };
-    match crate::patrons::update_patron(connection, &update) {
+    match crate::patrons::check_form(connection, &update.fields, &FormField::ALL)
+        .and_then(|()| crate::patrons::update_patron(connection, &update))
+    {
         Ok(_) => {
             if options.overwrite_passwords {
                 set_password(connection, id, line)?;
