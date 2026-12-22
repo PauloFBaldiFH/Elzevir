@@ -208,6 +208,23 @@ pub enum CirculationCommand {
 }
 
 impl CirculationCommand {
+    /// The branch of the desk that sends the command: where a loan, a return, a renewal, a
+    /// payment, a hold set aside or a transfer happens. `None` for work of no desk, and for
+    /// a renewal the patron makes.
+    #[must_use]
+    pub const fn desk(&self) -> Option<BranchId> {
+        match self {
+            Self::Checkout(request) => Some(request.desk),
+            Self::Checkin(request) => Some(request.desk),
+            Self::Renew(request) => request.desk,
+            Self::Pay(request) => Some(request.desk),
+            Self::VoidCredit(request) => Some(request.desk),
+            Self::SetHoldAside(aside) => Some(aside.desk),
+            Self::Transfer(request) => Some(request.from),
+            _ => None,
+        }
+    }
+
     /// The command that writes `rules` in a new library.
     #[must_use]
     pub fn starting(rules: &StartingRules) -> Self {
