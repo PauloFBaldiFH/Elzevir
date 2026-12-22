@@ -1,6 +1,19 @@
--- Undo migration 260 (the permission to choose the due date).
+-- Undo migration 262 (the permission to choose the due date).
 DELETE FROM staff_permissions WHERE permission = 'choose_due_date';
 DELETE FROM staff_profile_permissions WHERE permission = 'choose_due_date';
+-- Undo migration 261 (the words staff find a patron by).
+DROP TRIGGER IF EXISTS patron_names_added;
+DROP TRIGGER IF EXISTS patron_names_changed;
+DROP TRIGGER IF EXISTS patron_names_removed;
+DROP TRIGGER IF EXISTS patron_names_value_added;
+DROP TRIGGER IF EXISTS patron_names_value_removed;
+DROP TRIGGER IF EXISTS patron_names_value_changed;
+DROP TRIGGER IF EXISTS patron_names_option_renamed;
+DROP TRIGGER IF EXISTS patron_names_field_changed;
+DROP VIEW IF EXISTS patron_name_words;
+DROP TABLE IF EXISTS patron_names;
+-- Undo migration 260 (its columns go with `circulation_settings` below).
+DROP TABLE notice_placed_holds;
 -- Undo migration 259 (`koha_external_id_type`; its audit entries are data only).
 DROP TABLE koha_external_id_type;
 DROP INDEX patrons_by_external_id;
