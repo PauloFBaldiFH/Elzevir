@@ -127,8 +127,9 @@ The first-use wizard now ends with a review and an explicit service decision. Th
 
 This section supersedes the historical milestone proposals above. Keep operational
 tasks in the single Rust binary and library work in the web interface. The
-panel tests local HTTP and can publish with the server's own HTTPS. The operator controls DNS,
-the router, the firewall and any reverse proxy.
+panel tests local HTTP and can publish with the server's own HTTPS or through the library's own
+tunnel. The operator controls DNS, the router, the firewall, any reverse proxy and the account
+at Cloudflare.
 
 ### Order of the deliveries (2026-12-21)
 
@@ -146,8 +147,8 @@ sentence that kept tunnels out of scope.
 | 4 | Files and folders | One picker on every screen, the Windows file type, measured compression levels |
 | 5 | [S3 connection](specs/operations/cloud.md#remote-folder-webdav-or-an-s3-bucket) | A short wizard for S3-compatible storage |
 | 6 | [Direct publishing](specs/operations/publishing.md) | Built-in HTTPS, explained router steps, nothing opened without consent |
-| 7 | The library's own tunnel | In the library's own account, never in the project's |
-| 8 | Updates | Readable notes, return to the previous version, fewer questions |
+| 7 | [The library's own tunnel](specs/operations/tunnel.md) | In the library's own account, never in the project's |
+| 8 | [Updates from GitHub](specs/operations/distribution.md#personal-installation-update) | Install from the panel in every installation, each step in view, return to the previous version when the new one fails |
 | 9 | Google Drive | Without requiring `rclone` |
 | 10 | Names under `elzevir.app` | Only after Paulo decides |
 | 11 | Final audit | Both systems, SSH, sizes and people |
