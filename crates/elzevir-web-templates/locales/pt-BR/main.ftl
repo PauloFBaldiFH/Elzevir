@@ -2708,6 +2708,7 @@ trail-patrons-create-category = Categoria cadastrada: { $name }
 trail-patrons-update-category = Categoria salva: { $name }
 trail-patrons-delete-category = Categoria apagada
 trail-patrons-set-category-guarantee = Regras de fiadores alteradas
+trail-patrons-set-category-expiry-notice = Mudou se todos são avisados de que a inscrição está perto do fim
 trail-circ-set-due-notices = Avisos de vencimento alterados
 trail-catalog-settings-profile = Perfil de número de chamada alterado
 trail-catalog-settings-save = Configurações do catálogo salvas
