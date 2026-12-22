@@ -1749,6 +1749,12 @@ main:has(.patron-page), main:has(.patron-list-page) { max-width: 90rem; }
 .checkout-box input { flex: 1; min-width: 10rem; height: 42px; padding: 0 14px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 10px; }
 .checkout-box select { height: 42px; padding: 0 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 10px; background: var(--elzevir-color-surface); color: inherit; font: inherit; }
 .checkout-box button { height: 42px; border-radius: 10px; font-weight: 700; }
+.profile-form { flex-wrap: wrap; align-items: center; }
+.profile-form h2 { flex-basis: 100%; margin: 0; }
+.permission-list { flex-basis: 100%; min-width: 0; margin: 0; padding: 0; border: 0; }
+.permission-list label { display: flex; gap: 8px; align-items: baseline; margin-top: 10px; }
+.checkout-box .permission-list input { flex: none; min-width: 0; height: auto; }
+.permission-list .form-hint { margin: 2px 0 0 24px; }
 .wall-patron .codes-alert { margin: 12px 0 0; }
 .patron-sections { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 14px; color: var(--elzevir-color-muted); }
 .patron-sections a { padding: 6px 12px; border-bottom: 3px solid transparent; border-radius: 8px 8px 0 0; color: inherit; font-weight: 600; text-decoration: none; }
@@ -1802,6 +1808,13 @@ main:has(.patron-page), main:has(.patron-list-page) { max-width: 90rem; }
 .patron-list-page .patron-toolbar p { margin: 0; }
 .patron-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .patron-pages { display: flex; gap: 16px; margin-top: .75rem; }
+.registration-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.registration-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 10px 14px; border: 1.5px solid var(--elzevir-color-border); border-radius: 10px; background: var(--elzevir-color-surface); }
+.registration-list li > div { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.registration-list li a { font-weight: 700; }
+.registration-list small { display: block; }
+.registration-list form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.registration-list select { min-height: 44px; max-width: 14rem; }
 .patron-line, .patron-list-head { display: grid; grid-template-columns: 34px minmax(10rem, 2fr) 6.5rem minmax(5rem, 1fr) minmax(5rem, 1fr) 6.5rem 5.5rem 6rem minmax(7rem, 1.4fr) 6.5rem; align-items: center; gap: 12px; padding: 7px 14px; }
 .patron-line { border: 1.5px solid var(--elzevir-color-border); border-radius: 10px; background: var(--elzevir-color-surface); font-size: 14px; }
 .patron-line > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3489,6 +3502,8 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 .browse-pages a[rel="next"] { margin-left: auto; }
 
 /* "Did you mean …?" under a search that found nothing (advanced-search.md, item 60). */
+.see-reference { margin: 0 0 .5rem; overflow-wrap: break-word; }
+.see-reference a { font-weight: 600; }
 .did-you-mean { margin: .5rem 0 var(--elzevir-space); }
 .did-you-mean a { font-weight: 600; }
 /* A subscription's issues (docs/specs/serials/receiving.md, items 27 and 28). */

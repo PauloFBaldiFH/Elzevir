@@ -594,6 +594,10 @@ pub enum PatronRefusal {
     /// (docs/specs/opac/patron-account.md, item 51).
     #[error("no request to change details waits")]
     NoDetailRequest,
+    /// The patron is no longer in the category new patrons wait in
+    /// (docs/specs/opac/patron-account.md, item 40c).
+    #[error("the registration no longer waits")]
+    RegistrationNotWaiting,
 }
 
 impl PatronRefusal {
@@ -644,6 +648,7 @@ impl PatronRefusal {
             Self::NoCardholder => "patron-error-no-cardholder",
             Self::MergeWithItself => "patron-error-merge-itself",
             Self::NoDetailRequest => "patron-error-no-detail-request",
+            Self::RegistrationNotWaiting => "patron-error-registration-not-waiting",
         }
     }
 }
