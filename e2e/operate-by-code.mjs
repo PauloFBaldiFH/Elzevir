@@ -193,6 +193,11 @@ async function check(name, browser, base, dir) {
     await until(page, async () => (await notices(page)).some((text) => text.includes(code)), `${code} lent`);
     await ready(page, "checkout-barcode", `${name}: after lending ${code}`);
   }
+  // Reloading opens the record again and lends nothing (W2-07; barcode-scan.md, item 31):
+  // the audit log at the end has each checkout once.
+  await page.reload();
+  assert.ok(!(await notices(page)).some((text) => text.includes(second)), `${name}: a reload says nothing again`);
+  await ready(page, "checkout-barcode", `${name}: after a reload`);
   await scan(page, third);
   const pending = page.locator(".pending-code");
   await until(page, async () => (await pending.locator(".pending-barcode").textContent()) === third, `${third} waiting for confirmation`);
@@ -472,7 +477,7 @@ async function returnDates(name, browser, base, dir) {
   await scan(page, boxed);
   await until(page, async () => /^\s*000\d+\s+Synthetic desk copy\s+Returned: 000\d+, on \S+ \S+ \(read on \S+\)\./.test(await newest()), `${boxed} returned on the box's date`);
   await scan(page, boxed);
-  await until(page, async () => (await newest()).includes("was not on loan"), `${boxed} read again`);
+  await until(page, async () => (await newest()).includes(`${boxed} had already been returned at`), `${boxed} read again`);
   assert.equal(await band(bar), true, `${name}: the band stays while the mode is on`);
 
   // F6 again: a date given. The focus is in the date; Enter goes back to the barcode
@@ -623,7 +628,9 @@ async function lists(name, browser, base, dir) {
   await still.click(".code-list > summary");
   await still.fill("#code-list", `${codes[0]}\n\n${codes[1]}`);
   await still.click("[data-lend-list]");
-  await still.waitForURL(/circulacao/);
+  // Done, it answers with the record's own address (item 31).
+  await still.locator(".code-lines").waitFor();
+  assert.equal(still.url(), record, `${name}: without scripts, back on the record`);
   assert.deepEqual(await still.locator(".code-lines .strip-code").allTextContents(), codes.slice(0, 2), `${name}: without scripts`);
   assert.equal(count("loans"), 2, name);
   // Free the Items for the next browser.
