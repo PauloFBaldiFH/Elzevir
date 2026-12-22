@@ -31,8 +31,9 @@ pub use marc_text_reader::{
 };
 pub use marcxml::{MARCXML_COLLECTION_FOOTER, MARCXML_COLLECTION_HEADER};
 pub use marcxml_reader::{
-    MAX_XML_DEPTH, MAX_XML_ELEMENT_BYTES, MAX_XML_ELEMENTS_PER_RECORD, MAX_XML_INPUT_BYTES,
-    MAX_XML_RECORD_BYTES, MAX_XML_RECORDS, MarcXmlError, MarcXmlReader, XmlLimits, XmlProblem,
+    MARC21_SLIM, MARCXCHANGE, MAX_XML_DEPTH, MAX_XML_ELEMENT_BYTES, MAX_XML_ELEMENTS_PER_RECORD,
+    MAX_XML_INPUT_BYTES, MAX_XML_RECORD_BYTES, MAX_XML_RECORDS, MarcXmlError, MarcXmlReader,
+    XmlLimits, XmlProblem,
 };
 pub use owned::{Field, Record, Subfield};
 pub use publish::publish_atomically;

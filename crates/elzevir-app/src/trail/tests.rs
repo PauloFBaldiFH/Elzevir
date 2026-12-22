@@ -13,6 +13,7 @@ fn fields() -> PatronFields {
         cardnumber: "000123".to_owned(),
         surname: "Silva".to_owned(),
         first_name: Some("Ana".to_owned()),
+        external_id: None,
         cpf: None,
         date_of_birth: None,
         email: None,
@@ -57,6 +58,7 @@ fn a_change_of_the_record_says_each_part_from_what_to_what() {
     changed.email = Some("ana@example.org".to_owned());
     changed.branch = BranchId(2);
     changed.cpf = Some(elzevir_domain::patron::Cpf::parse("52998224725").unwrap());
+    changed.external_id = Some("MAT-7".to_owned());
     let what = describe(&entry(2, &update(changed)), Some(&added));
     assert_eq!(
         what,
@@ -64,6 +66,10 @@ fn a_change_of_the_record_says_each_part_from_what_to_what() {
             PartChange {
                 part: Part::Patron(PatronPart::IdNumber),
                 values: None
+            },
+            PartChange {
+                part: Part::Patron(PatronPart::ExternalId),
+                values: Some((String::new(), "MAT-7".to_owned()))
             },
             PartChange {
                 part: Part::Patron(PatronPart::Email),

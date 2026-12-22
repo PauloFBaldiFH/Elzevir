@@ -285,6 +285,7 @@ fn patrons(store: &ElzevirStore, branch: elzevir_domain::catalog::BranchId) -> V
                     cardnumber: format!("W{n:04}"),
                     surname: format!("Leitor {n:02}"),
                     first_name: Some("Fictício".to_owned()),
+                    external_id: None,
                     cpf: None,
                     date_of_birth: None,
                     email: None,

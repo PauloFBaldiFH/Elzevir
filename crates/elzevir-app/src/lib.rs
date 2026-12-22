@@ -170,6 +170,7 @@ pub mod printing;
 pub mod profiles;
 pub mod purchase_suggestions;
 pub mod rdf;
+mod received_record;
 pub mod record_bin;
 pub mod record_lists;
 pub mod record_use;

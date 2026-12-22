@@ -830,6 +830,8 @@ impl WriteCommand {
             Self::Patrons(PatronCommand::MigrateKohaCirculation(batch)) => {
                 Some(batch.loans.len() + batch.holds.len() + batch.transfers.len())
             }
+            // The values say something about their patrons (lgpd.md, item 5).
+            Self::Patrons(PatronCommand::MigrateKohaAttributes(batch)) => Some(batch.values.len()),
             Self::Patrons(PatronCommand::MigrateKohaHistory(batch)) => {
                 Some(batch.returned.len() + batch.ended_holds.len())
             }
