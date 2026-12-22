@@ -248,7 +248,7 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
         Confirm::Lost { origin, .. } => line(
             t.get("checkout-confirm-lost"),
             setting_source(t, Setting::Choice(ChoiceKey::LostItemCheckout), *origin),
-            t.get("loan-next-confirm-found"),
+            next_for_choice(t, "loan-next-confirm-found", sources),
         ),
         Confirm::HighHolds { shortened, origin } => line(
             crate::circulation::shortened_text(t, "checkout-confirm-high-holds", shortened),
