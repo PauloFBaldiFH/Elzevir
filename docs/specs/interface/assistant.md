@@ -290,7 +290,9 @@ without both knowing it.
    **My AI key**, `/equipe/ia/minha-chave`: provider and key, then model
    and test, and removal. The provider and the model may differ from the
    library's. A key of one's own serves once its model has called a tool
-   in the test (item 2.5).
+   in the test (item 2.5). It is a screen of the home, like "My
+   navigation", so the permission of the assistant alone does not bring
+   Administration to anyone's bar.
 4. A person whose own key serves asks with it. Anyone else asks with the
    library's, when the library offers the conversation. With neither, the
    panel says what is missing and links to the page.
