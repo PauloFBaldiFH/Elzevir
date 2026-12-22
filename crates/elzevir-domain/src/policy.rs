@@ -203,6 +203,9 @@ pub struct CirculationRow {
     /// `circulation.printed_notices.email_overdues_no_email` (Koha:
     /// `EmailOverduesNoEmail`).
     pub email_overdues_no_email: Option<bool>,
+    /// `circulation.desk_search.item_barcode_fallback_search` (Koha:
+    /// `itemBarcodeFallbackSearch`).
+    pub item_barcode_fallback_search: Option<bool>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -242,6 +245,7 @@ impl CirculationRow {
         hold_placed_library_email: None,
         print_notices_max_lines: None,
         email_overdues_no_email: None,
+        item_barcode_fallback_search: None,
         row_version: 0,
     };
 
@@ -323,6 +327,7 @@ pub struct CirculationPolicy {
     event_notices: EventNoticeChoices,
     print_notices_max_lines: Resolved<u32>,
     email_overdues_no_email: Resolved<bool>,
+    item_barcode_fallback_search: Resolved<bool>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -671,6 +676,10 @@ impl CirculationPolicy {
                 row.saved(row.email_overdues_no_email),
                 koha_boolean(ChoiceKey::EmailOverduesNoEmail),
             ),
+            item_barcode_fallback_search: saved_or_koha(
+                row.saved(row.item_barcode_fallback_search),
+                koha_boolean(ChoiceKey::ItemBarcodeFallbackSearch),
+            ),
             renewal_base: resolve(
                 file.renewal_base,
                 "[circulation] renewal_base",
@@ -938,6 +947,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn email_overdues_no_email(&self) -> Resolved<bool> {
         self.email_overdues_no_email
+    }
+
+    /// Whether a code no Item has is looked for in the catalog at the checkout (Koha:
+    /// `itemBarcodeFallbackSearch`, no).
+    #[must_use]
+    pub const fn item_barcode_fallback_search(&self) -> Resolved<bool> {
+        self.item_barcode_fallback_search
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).

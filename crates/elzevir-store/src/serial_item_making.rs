@@ -20,7 +20,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::automatic_barcodes::AutomaticRun;
 use crate::catalog::{Places, insert_item};
 use crate::items::check_places;
-use crate::registries::barcode_prefix;
+use crate::registries::{barcode_prefix, with_first_place};
 use crate::{CommandFailed, StoreError, WriteTx};
 
 type Failed = CommandFailed<WriteRefusal>;
@@ -229,13 +229,17 @@ fn make_copy(
     barcode: Option<String>,
 ) -> Result<ItemId, Failed> {
     let fields = &block.fields;
-    let places = Places {
-        home: fields.home_branch.0,
-        holding: fields.holding_branch.0,
-        policy: fields.policy.0,
-        location: fields.location.map(|id| id.0),
-        collection: fields.collection.map(|id| id.0),
-    };
+    let places = with_first_place(
+        connection,
+        Places {
+            home: fields.home_branch.0,
+            holding: fields.holding_branch.0,
+            policy: fields.policy.0,
+            location: fields.location.map(|id| id.0),
+            collection: fields.collection.map(|id| id.0),
+        },
+    )
+    .map_err(storage)?;
     let item = ItemData {
         // Koha's `enumchron`, which `952$h` carries, is the statement of the Item's
         // enumeration and chronology (receiving.md, items 22.2 and 25).
