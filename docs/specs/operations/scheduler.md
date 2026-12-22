@@ -9,16 +9,35 @@ lock and the database. Closing the UI leaves the work running.
 
 `operations.toml` is a typed file limited to 64 KiB and written atomically.
 By default it schedules nothing. Local policy sets retention from 1 to 365
-copies and a daily time in an explicit IANA time zone (UTC by default).
+copies and a daily time in an explicit IANA time zone (UTC when the file
+names none; the panel's form starts with the library's zone).
 Due-time calculation takes the clock and time zone as inputs. There is one
 run per calendar date, including after a restart. Daylight saving changes
-do not duplicate a run. A missed run for today occurs at startup after its
-scheduled time. Earlier days are not replayed. The UI lists the policy,
-jobs, artifacts, and results of the same server.
+do not duplicate a run. The UI lists the policy, jobs, artifacts, and
+results of the same server.
 
-Schedules shows the next eligible local time in the configured zone. If
-today is already due but unclaimed, the panel says it is waiting for the
-worker. A recorded date counts even after failure, interruption, restart or
+**Days of the week.** `days` in `[daily]` names the days of the run, from
+`monday` to `sunday`, in any order. Without it the schedule runs every day,
+and the file is then written without the key, so an earlier version still
+reads it. An empty list, a repeated day and an unknown word are refused and
+the previous file stays. Pausing is the absence of `[daily]`, never a list
+without days. Cloud plans have the same field.
+
+**Missed runs.** Small libraries turn the computer off when they close, often
+before the time of the backup. The latest scheduled date without a claim is
+therefore due as soon as the server runs again, even on a later day. Only one
+run is made, however many were missed, and it takes the date of the latest
+one. The run of the current day keeps its own time. A new, changed or resumed
+schedule starts on the current day and makes up for nothing earlier. A
+schedule written by hand, or by a version without this rule, records its start
+the first time the worker reads it. Cloud plans follow the same rule.
+
+There is no hourly schedule. The retention limit counts copies, so a schedule
+with fewer days keeps a longer period with the same number.
+
+Schedules shows the chosen days and the next eligible local time in the
+configured zone, and Home shows that next time. If a run is due but unclaimed,
+the panel says it is overdue and starts now. A recorded date counts even after failure, interruption, restart or
 a clock reversal. A skipped wall time becomes eligible at the first valid
 minute after the gap. The estimate does not promise an exact start time.
 Missing or inconsistent evidence suppresses the estimate.
@@ -48,6 +67,11 @@ folder without this option authorizes manual copies only. A due local schedule
 records a separate upload request for the exact archive and destination. The
 worker rechecks authorization and uses the manual OpenDAL size limit and digest
 receipt. A failed upload leaves the local backup result intact.
+
+In the form each day is a mark. It answers to a click and to the keys 1
+(Monday) to 7 (Sunday), and the last marked day cannot be cleared. On the
+command line, `operations policy` and `cloud plan` accept
+`--days monday,wednesday,friday`.
 
 Schedules lets an operator enable or pause the daily WebDAV copy for an
 already authorized folder. Confirmation shows the account and folder. Changes

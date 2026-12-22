@@ -36,7 +36,7 @@ def exercise(binary, root, folder, baseline):
         wait_for(lambda: (data / "elzevir-runtime.json").is_file(), "isolated server started")
         term = Terminal(binary, ["panel", "--config", config, "--lang", "pt-BR"], env)
         term.size(160, 45)
-        term.wait_for("Em execução")
+        term.wait_for("No ar")
         term.send(b"3")
         if baseline:
             term.wait_for("Q compartilhar")
@@ -54,26 +54,26 @@ def exercise(binary, root, folder, baseline):
         assert addresses["tested_at"] is None
         assert addresses["dns"] == addresses["internet"] == "not_tested"
         term.wait_for("Testar acessos locais")
-        term.wait_for("Teste HTTP do catálogo: Não executado")
-        term.wait_for("Teste HTTP do formulário de login: Não executado")
+        term.wait_for("Ainda não verificado")
+        term.wait_for("Ainda não feita")
         point = term.point("Testar acessos locais")
         term.mouse(0, point)
         term.size(80, 24)
         term.mouse(0, point, release=True)
-        assert term.contains("Teste HTTP do catálogo: Não executado")
+        assert term.contains("Ainda não verificado")
         for key in [b"t", b"Q", b"m"]:
             term.send(key)
             assert term.contains("Testar acessos locais")
-            assert not term.contains("Operação com confirmação")
+            assert not term.contains("Cancelar")
         term.click("Testar acessos locais")
-        catalog_ok = "Teste HTTP do catálogo: OK"
-        staff_ok = "Teste HTTP do formulário de login: OK"
+        catalog_ok = "Catálogo local          Responde"
+        staff_ok = "Equipe local            Responde"
         term.wait_for(catalog_ok)
         term.wait_for(staff_ok)
         for width, height in [(80, 24), (100, 30), (120, 30), (160, 45), (180, 50), (200, 60)]:
             term.size(width, height)
             for label in (catalog_ok, staff_ok, addresses["catalog"], addresses["staff"],
-                          "DNS, TLS e acesso remoto não foram testados.", "Testar acessos locais"):
+                          "A biblioteca abre só neste computador", "Testar acessos locais"):
                 assert term.contains(label), (width, height, label)
             assert not any(term.contains(label) for label in
                            ("Domínio próprio", "Endereço gratuito", "Autorizar Cloudflare"))
@@ -85,9 +85,9 @@ def exercise(binary, root, folder, baseline):
         term = None
         term = Terminal(binary, ["panel", "--config", config, "--lang", "pt-BR", "--ascii"], env)
         term.size(80, 24)
-        term.wait_for("Em execução")
+        term.wait_for("No ar")
         term.send(b"3")
-        term.wait_for("Teste HTTP do catálogo: Não executado")
+        term.wait_for("Ainda não verificado")
         term.send(b"v")
         term.wait_for(catalog_ok)
         term.wait_for(staff_ok)
