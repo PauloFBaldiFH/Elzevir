@@ -297,6 +297,9 @@ pub struct OpacAccount<'a> {
     /// The additional fields shown on the OPAC: name and value
     /// (docs/specs/circulation/patron-attributes.md, item 13).
     pub extra: Vec<(String, String)>,
+    /// The warning that the enrolment ended or is about to end
+    /// (docs/specs/circulation/expiry-notices.md, item 13).
+    pub enrolment: Option<String>,
     /// The library's messages to the patron that they have not read, the latest first
     /// (docs/specs/circulation/patron-messages.md, item 4).
     pub messages: Vec<crate::OpacMessageRow>,

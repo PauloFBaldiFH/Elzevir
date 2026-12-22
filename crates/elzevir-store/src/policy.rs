@@ -8,9 +8,12 @@
 use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_domain::catalog::Money;
+use elzevir_domain::category_move::OnCategoryChange;
 use elzevir_domain::fine::FinesCalendar;
+use elzevir_domain::guarantor::SharedFields;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
 use elzevir_domain::hold_pickup::MovableStatuses;
+use elzevir_domain::patron::CardLength;
 use elzevir_domain::patron_form::{FormFields, PatronForm};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::policy_consent::PolicyConsent;
@@ -31,6 +34,11 @@ pub(crate) fn circulation_policy(
         file,
         &circulation_row(connection)?,
     ))
+}
+
+/// The length of the library's card numbers, read with the writer's connection.
+pub(crate) fn card_length(connection: &Connection) -> Result<CardLength, crate::StoreError> {
+    Ok(circulation_policy(connection, &CirculationFile::default())?.card_length())
 }
 
 /// The library's patron form (docs/specs/circulation/patron-form.md), which only the
@@ -63,13 +71,17 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     overdue_notice_calendar, decrease_loan_high_holds,
                     decrease_loan_high_holds_control, decrease_loan_high_holds_value,
                     decrease_loan_high_holds_duration, decrease_loan_high_holds_ignore_statuses,
-                    membership_expiry_days_notice, hold_reminder_days,
-                    welcome_email, password_change_email, payment_receipt_email,
-                    patron_required_fields,
-                    patron_hidden_fields,
-                    service_idle,
-                    renewal_notice, hold_placed_patron_email, hold_placed_library_email,
+                    membership_expiry_days_notice, hold_reminder_days, welcome_email,
+                    password_change_email, payment_receipt_email, patron_required_fields,
+                    patron_hidden_fields, service_idle, renewal_notice,
+                    hold_placed_patron_email, hold_placed_library_email,
                     print_notices_max_lines, email_overdues_no_email,
+                    notify_borrower_departure,
+                    cardnumber_shortest,
+                    cardnumber_longest,
+                    dependent_prefill_fields,
+                    update_expiry_date_on_category_change,
+                    update_messaging_prefs_on_category_change,
                     item_barcode_fallback_search,
                     restrict_failed_notices, patron_changes_pickup, patron_loan_notes,
                     policy_consent, unsubscribe_reflection_days, change_staff_password
@@ -119,14 +131,17 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     welcome_email: row.get(22)?,
                     password_change_email: row.get(23)?,
                     payment_receipt_email: row.get(24)?,
-                    patron_required_fields: row
-                        .get::<_, Option<String>>(25)?
+                    patron_required_fields: form_fields(row, 25)?,
+                    patron_hidden_fields: form_fields(row, 26)?,
+                    notify_borrower_departure: whole(row, 33)?,
+                    cardnumber_shortest: whole(row, 34)?,
+                    cardnumber_longest: whole(row, 35)?,
+                    dependent_prefill_fields: row
+                        .get::<_, Option<String>>(36)?
                         .as_deref()
-                        .map(FormFields::from_names),
-                    patron_hidden_fields: row
-                        .get::<_, Option<String>>(26)?
-                        .as_deref()
-                        .map(FormFields::from_names),
+                        .map(SharedFields::from_names),
+                    update_expiry_date_on_category_change: on_change(row, 37)?,
+                    update_messaging_prefs_on_category_change: on_change(row, 38)?,
                     service_idle: row
                         .get::<_, Option<String>>(27)?
                         .as_deref()
@@ -136,15 +151,15 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     hold_placed_library_email: row.get(30)?,
                     print_notices_max_lines: whole(row, 31)?,
                     email_overdues_no_email: row.get(32)?,
-                    item_barcode_fallback_search: row.get(33)?,
-                    restrict_failed_notices: row.get(34)?,
-                    patron_changes_pickup: text(row, 35)?
+                    item_barcode_fallback_search: row.get(39)?,
+                    restrict_failed_notices: row.get(40)?,
+                    patron_changes_pickup: text(row, 41)?
                         .as_deref()
                         .map(MovableStatuses::from_koha),
-                    patron_loan_notes: row.get(36)?,
-                    policy_consent: text(row, 37)?.as_deref().and_then(PolicyConsent::from_name),
-                    unsubscribe_reflection_days: whole(row, 38)?,
-                    change_staff_password: row.get(39)?,
+                    patron_loan_notes: row.get(42)?,
+                    policy_consent: text(row, 43)?.as_deref().and_then(PolicyConsent::from_name),
+                    unsubscribe_reflection_days: whole(row, 44)?,
+                    change_staff_password: row.get(45)?,
                 })
             },
         )

@@ -14,7 +14,7 @@ use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::account::DebitType;
 use elzevir_domain::catalog::Money;
-use elzevir_domain::policy::{CirculationPolicy, CirculationRow, MoneyLimit};
+use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use rusqlite::{Connection, params};
 
@@ -309,6 +309,66 @@ pub(crate) fn add_event_notice_columns(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &PRINTED_NOTICE_COLUMNS)
 }
 
+/// The days before the end of an enrolment its warning starts (expiry-notices.md, item 11)
+/// and the length of the card numbers (patrons.md, item 53); empty means Koha's default.
+const DEPARTURE_COLUMNS: [(&str, &str); 3] = [
+    (
+        "notify_borrower_departure",
+        "ALTER TABLE circulation_settings ADD COLUMN notify_borrower_departure INTEGER
+             CHECK (notify_borrower_departure BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "cardnumber_shortest",
+        "ALTER TABLE circulation_settings ADD COLUMN cardnumber_shortest INTEGER
+             CHECK (cardnumber_shortest BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "cardnumber_longest",
+        "ALTER TABLE circulation_settings ADD COLUMN cardnumber_longest INTEGER
+             CHECK (cardnumber_longest BETWEEN 0 AND 4294967295)",
+    ),
+];
+
+/// Migration 265: adds each column of the warning and of the card numbers that the row
+/// lacks.
+pub(crate) fn add_departure_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &DEPARTURE_COLUMNS)
+}
+
+/// The guarantor's fields copied into a dependent's form (guarantors.md, item 17): their
+/// names joined by commas, empty for none; `NULL` means Koha's default.
+const DEPENDENT_COLUMNS: [(&str, &str); 1] = [(
+    "dependent_prefill_fields",
+    "ALTER TABLE circulation_settings ADD COLUMN dependent_prefill_fields TEXT
+         CHECK (length(dependent_prefill_fields) <= 40)",
+)];
+
+/// Migration 266: adds the column of the dependents' form when the row lacks it.
+pub(crate) fn add_dependent_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &DEPENDENT_COLUMNS)
+}
+
+/// What a patron who changes category takes from the new one (patrons.md, item 58):
+/// Koha's names; `NULL` means Koha's default.
+const CATEGORY_MOVE_COLUMNS: [(&str, &str); 2] = [
+    (
+        "update_expiry_date_on_category_change",
+        "ALTER TABLE circulation_settings ADD COLUMN update_expiry_date_on_category_change TEXT
+             CHECK (update_expiry_date_on_category_change IN ('yes', 'softyes', 'softno', 'no'))",
+    ),
+    (
+        "update_messaging_prefs_on_category_change",
+        "ALTER TABLE circulation_settings
+             ADD COLUMN update_messaging_prefs_on_category_change TEXT
+             CHECK (update_messaging_prefs_on_category_change IN ('yes', 'softyes', 'softno', 'no'))",
+    ),
+];
+
+/// Migration 267: adds each column of a change of category that the row lacks.
+pub(crate) fn add_category_move_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &CATEGORY_MOVE_COLUMNS)
+}
+
 /// What the library lets its patrons do, and what a failed notice does to them; empty means
 /// Koha's value.
 const PATRON_CHOICE_COLUMNS: [(&str, &str); 3] = [
@@ -447,6 +507,9 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::WelcomeEmail => "welcome_email",
         ChoiceKey::PasswordChangeEmail => "password_change_email",
         ChoiceKey::PaymentReceiptEmail => "payment_receipt_email",
+        ChoiceKey::NotifyBorrowerDeparture => "notify_borrower_departure",
+        ChoiceKey::CardnumberShortest => "cardnumber_shortest",
+        ChoiceKey::CardnumberLongest => "cardnumber_longest",
         ChoiceKey::PatronRequiredFields => "patron_required_fields",
         ChoiceKey::PatronHiddenFields => "patron_hidden_fields",
         ChoiceKey::ServiceIdle => "service_idle",
@@ -455,6 +518,11 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::HoldPlacedLibraryEmail => "hold_placed_library_email",
         ChoiceKey::PrintNoticesMaxLines => "print_notices_max_lines",
         ChoiceKey::EmailOverduesNoEmail => "email_overdues_no_email",
+        ChoiceKey::DependentPrefillFields => "dependent_prefill_fields",
+        ChoiceKey::UpdateExpiryDateOnCategoryChange => "update_expiry_date_on_category_change",
+        ChoiceKey::UpdateMessagingPrefsOnCategoryChange => {
+            "update_messaging_prefs_on_category_change"
+        }
         ChoiceKey::RestrictFailedNotices => "restrict_failed_notices",
         ChoiceKey::PatronChangesPickup => "patron_changes_pickup",
         ChoiceKey::PatronLoanNotes => "patron_loan_notes",
@@ -674,6 +742,22 @@ fn notice_impact(
     }
 }
 
+/// How many enrolments the desk marks as about to end, with the days in force and with `days`.
+fn departure_impact(
+    connection: &Connection,
+    file: &CirculationFile,
+    today: jiff::civil::Date,
+    days: u32,
+) -> rusqlite::Result<Impact> {
+    let now = crate::policy::circulation_policy(connection, file)?
+        .notify_borrower_departure()
+        .value;
+    Ok(Impact::EnrolmentsEnding {
+        now: crate::expiry_notices::ending_soon(connection, today, now)?,
+        after: crate::expiry_notices::ending_soon(connection, today, days)?,
+    })
+}
+
 impl ElzevirStore {
     /// The previews that need the policy in force and the moment, and those of the notices.
     fn other_impact(
@@ -688,6 +772,9 @@ impl ElzevirStore {
                 let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
                 let in_force = policy.patron_changes_pickup().value;
                 crate::hold_pickup::impact(connection, in_force, statuses).map(Some)
+            }
+            (ChoiceKey::NotifyBorrowerDeparture, ChoiceValue::WholeNumber(days)) => {
+                departure_impact(connection, &self.circulation, at.date(), days).map(Some)
             }
             (ChoiceKey::UnsubscribeReflectionDays, ChoiceValue::WholeNumber(days)) => {
                 let policy = crate::policy::circulation_policy(connection, &self.circulation)?;

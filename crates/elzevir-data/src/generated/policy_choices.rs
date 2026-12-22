@@ -493,6 +493,46 @@ const RETURN_BEFORE_EXPIRY: ChoiceInfo = ChoiceInfo {
     ],
 };
 
+/// `circulation.enrolment.cardnumber_longest`.
+const CARDNUMBER_LONGEST: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.cardnumber_longest",
+    domain: ChoiceDomain::Circulation,
+    column: "cardnumber_longest",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CardnumberLength"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-cardnumber-longest",
+    search_words: "choice-cardnumber-longest-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `circulation.enrolment.cardnumber_shortest`.
+const CARDNUMBER_SHORTEST: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.cardnumber_shortest",
+    domain: ChoiceDomain::Circulation,
+    column: "cardnumber_shortest",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CardnumberLength"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-cardnumber-shortest",
+    search_words: "choice-cardnumber-shortest-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
 /// `circulation.enrolment.change_staff_password`.
 const CHANGE_STAFF_PASSWORD: ChoiceInfo = ChoiceInfo {
     key: "circulation.enrolment.change_staff_password",
@@ -515,6 +555,29 @@ const CHANGE_STAFF_PASSWORD: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::Api],
 };
 
+/// `circulation.enrolment.dependent_prefill_fields`.
+const DEPENDENT_PREFILL_FIELDS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.dependent_prefill_fields",
+    domain: ChoiceDomain::Circulation,
+    column: "dependent_prefill_fields",
+    value: ChoiceType::OptionSet {
+        values: &["surname", "email", "phone", "address"],
+        koha_default: &["phone", "email", "address"],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PrefillGuaranteeField"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-dependent-prefill-fields",
+    search_words: "choice-dependent-prefill-fields-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.enrolment.membership_expiry_days_notice`.
 const MEMBERSHIP_EXPIRY_DAYS_NOTICE: ChoiceInfo = ChoiceInfo {
     key: "circulation.enrolment.membership_expiry_days_notice",
@@ -533,6 +596,26 @@ const MEMBERSHIP_EXPIRY_DAYS_NOTICE: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::PeriodicRun],
+};
+
+/// `circulation.enrolment.notify_borrower_departure`.
+const NOTIFY_BORROWER_DEPARTURE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.notify_borrower_departure",
+    domain: ChoiceDomain::Circulation,
+    column: "notify_borrower_departure",
+    value: ChoiceType::WholeNumber { koha_default: 30 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["NotifyBorrowerDeparture"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-notify-borrower-departure",
+    search_words: "choice-notify-borrower-departure-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Sip2],
 };
 
 /// `circulation.enrolment.patron_hidden_fields`.
@@ -597,6 +680,52 @@ const PATRON_REQUIRED_FIELDS: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `circulation.enrolment.update_expiry_date_on_category_change`.
+const UPDATE_EXPIRY_DATE_ON_CATEGORY_CHANGE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.update_expiry_date_on_category_change",
+    domain: ChoiceDomain::Circulation,
+    column: "update_expiry_date_on_category_change",
+    value: ChoiceType::Options {
+        values: &["yes", "softyes", "softno", "no"],
+        koha_default: "softyes",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UpdateExpiryDateOnCategoryChange"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-update-expiry-date-on-category-change",
+    search_words: "choice-update-expiry-date-on-category-change-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.enrolment.update_messaging_prefs_on_category_change`.
+const UPDATE_MESSAGING_PREFS_ON_CATEGORY_CHANGE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.update_messaging_prefs_on_category_change",
+    domain: ChoiceDomain::Circulation,
+    column: "update_messaging_prefs_on_category_change",
+    value: ChoiceType::Options {
+        values: &["yes", "softyes", "softno", "no"],
+        koha_default: "softyes",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UpdateMessagingPrefsOnCategoryChange"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-update-messaging-prefs-on-category-change",
+    search_words: "choice-update-messaging-prefs-on-category-change-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
 };
 
 /// `circulation.high_holds.decrease_loan_high_holds`.
@@ -997,14 +1126,26 @@ pub enum ChoiceKey {
     ItemBarcodeFallbackSearch,
     /// `circulation.due_date.return_before_expiry`.
     ReturnBeforeExpiry,
+    /// `circulation.enrolment.cardnumber_longest`.
+    CardnumberLongest,
+    /// `circulation.enrolment.cardnumber_shortest`.
+    CardnumberShortest,
     /// `circulation.enrolment.change_staff_password`.
     ChangeStaffPassword,
+    /// `circulation.enrolment.dependent_prefill_fields`.
+    DependentPrefillFields,
     /// `circulation.enrolment.membership_expiry_days_notice`.
     MembershipExpiryDaysNotice,
+    /// `circulation.enrolment.notify_borrower_departure`.
+    NotifyBorrowerDeparture,
     /// `circulation.enrolment.patron_hidden_fields`.
     PatronHiddenFields,
     /// `circulation.enrolment.patron_required_fields`.
     PatronRequiredFields,
+    /// `circulation.enrolment.update_expiry_date_on_category_change`.
+    UpdateExpiryDateOnCategoryChange,
+    /// `circulation.enrolment.update_messaging_prefs_on_category_change`.
+    UpdateMessagingPrefsOnCategoryChange,
     /// `circulation.high_holds.decrease_loan_high_holds`.
     DecreaseLoanHighHolds,
     /// `circulation.high_holds.decrease_loan_high_holds_control`.
@@ -1041,7 +1182,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 39] = [
+    pub const ALL: [Self; 45] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -1061,10 +1202,16 @@ impl ChoiceKey {
         Self::RestrictFailedNotices,
         Self::ItemBarcodeFallbackSearch,
         Self::ReturnBeforeExpiry,
+        Self::CardnumberLongest,
+        Self::CardnumberShortest,
         Self::ChangeStaffPassword,
+        Self::DependentPrefillFields,
         Self::MembershipExpiryDaysNotice,
+        Self::NotifyBorrowerDeparture,
         Self::PatronHiddenFields,
         Self::PatronRequiredFields,
+        Self::UpdateExpiryDateOnCategoryChange,
+        Self::UpdateMessagingPrefsOnCategoryChange,
         Self::DecreaseLoanHighHolds,
         Self::DecreaseLoanHighHoldsControl,
         Self::DecreaseLoanHighHoldsDuration,
@@ -1106,10 +1253,18 @@ impl ChoiceKey {
             Self::RestrictFailedNotices => &RESTRICT_FAILED_NOTICES,
             Self::ItemBarcodeFallbackSearch => &ITEM_BARCODE_FALLBACK_SEARCH,
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
+            Self::CardnumberLongest => &CARDNUMBER_LONGEST,
+            Self::CardnumberShortest => &CARDNUMBER_SHORTEST,
             Self::ChangeStaffPassword => &CHANGE_STAFF_PASSWORD,
+            Self::DependentPrefillFields => &DEPENDENT_PREFILL_FIELDS,
             Self::MembershipExpiryDaysNotice => &MEMBERSHIP_EXPIRY_DAYS_NOTICE,
+            Self::NotifyBorrowerDeparture => &NOTIFY_BORROWER_DEPARTURE,
             Self::PatronHiddenFields => &PATRON_HIDDEN_FIELDS,
             Self::PatronRequiredFields => &PATRON_REQUIRED_FIELDS,
+            Self::UpdateExpiryDateOnCategoryChange => &UPDATE_EXPIRY_DATE_ON_CATEGORY_CHANGE,
+            Self::UpdateMessagingPrefsOnCategoryChange => {
+                &UPDATE_MESSAGING_PREFS_ON_CATEGORY_CHANGE
+            }
             Self::DecreaseLoanHighHolds => &DECREASE_LOAN_HIGH_HOLDS,
             Self::DecreaseLoanHighHoldsControl => &DECREASE_LOAN_HIGH_HOLDS_CONTROL,
             Self::DecreaseLoanHighHoldsDuration => &DECREASE_LOAN_HIGH_HOLDS_DURATION,
@@ -1160,12 +1315,24 @@ impl ChoiceKey {
                 Some(Self::ItemBarcodeFallbackSearch)
             }
             "circulation.due_date.return_before_expiry" => Some(Self::ReturnBeforeExpiry),
+            "circulation.enrolment.cardnumber_longest" => Some(Self::CardnumberLongest),
+            "circulation.enrolment.cardnumber_shortest" => Some(Self::CardnumberShortest),
             "circulation.enrolment.change_staff_password" => Some(Self::ChangeStaffPassword),
+            "circulation.enrolment.dependent_prefill_fields" => Some(Self::DependentPrefillFields),
             "circulation.enrolment.membership_expiry_days_notice" => {
                 Some(Self::MembershipExpiryDaysNotice)
             }
+            "circulation.enrolment.notify_borrower_departure" => {
+                Some(Self::NotifyBorrowerDeparture)
+            }
             "circulation.enrolment.patron_hidden_fields" => Some(Self::PatronHiddenFields),
             "circulation.enrolment.patron_required_fields" => Some(Self::PatronRequiredFields),
+            "circulation.enrolment.update_expiry_date_on_category_change" => {
+                Some(Self::UpdateExpiryDateOnCategoryChange)
+            }
+            "circulation.enrolment.update_messaging_prefs_on_category_change" => {
+                Some(Self::UpdateMessagingPrefsOnCategoryChange)
+            }
             "circulation.high_holds.decrease_loan_high_holds" => Some(Self::DecreaseLoanHighHolds),
             "circulation.high_holds.decrease_loan_high_holds_control" => {
                 Some(Self::DecreaseLoanHighHoldsControl)
