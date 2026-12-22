@@ -158,7 +158,10 @@ impl Journal {
             return Err("update backup exceeds limit".to_owned());
         }
         let source_hash = crate::release::hash(source)?;
-        let safety = crate::restore_journal::create_safety(&self.directory)?;
+        let safety = crate::restore_journal::create_safety(
+            &self.directory,
+            crate::restore_access::Keeper::Operator,
+        )?;
         let id = safety
             .file_name()
             .and_then(|value| value.to_str())

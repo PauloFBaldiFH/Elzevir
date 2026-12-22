@@ -790,6 +790,7 @@ restore-personal = Em Serviço, pare o servidor. Depois, valide a cópia novamen
 restore-offline = A cópia atual será preservada. O serviço continuará parado.
 restore-confirm-help = Clique na opção e em Confirmar escolha · Esc para cancelar
 restore-offline-done = Concluída. Revise os ajustes, inicie em Serviço e confira o catálogo.
+restore-administrator = Nada foi restaurado. Feche o Elzevir e reabra como administrador.
 restore-stale = Confira a instalação e valide a cópia novamente.
 restore-previous-copy = Cópia anterior: { $path }, guardada até { $date }.
 restore-previous-copies-expired = Fora do prazo: { $count }. Apague com elzevir backup remove-previous-copy --expired.
