@@ -55,11 +55,6 @@ impl FieldSql {
         self.when(self.guard.as_ref().unwrap_or(&self.present), &self.value)
     }
 
-    /// Whether it is shown by a name that is not its value.
-    pub(super) const fn is_named(&self) -> bool {
-        self.name.is_some()
-    }
-
     /// The cell of a column.
     pub(super) fn shown(&self) -> String {
         self.when(&self.present, self.name.as_ref().unwrap_or(&self.value))

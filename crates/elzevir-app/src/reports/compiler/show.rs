@@ -88,14 +88,19 @@ impl Builder<'_> {
             shown.push(self.measured(from, &measure.of));
         }
         let keys: Vec<_> = groups.iter().map(FieldSql::held).collect();
-        let mut order: Vec<_> = (1..=groups.len()).map(|place| place.to_string()).collect();
-        // Two values of a list can have the same name.
-        order.extend(
-            groups
-                .iter()
-                .filter(|group| group.is_named())
-                .map(FieldSql::held),
-        );
+        let mut order = Vec::new();
+        let mut ties = Vec::new();
+        for (at, group) in groups.iter().enumerate() {
+            let sorted = group.sorted();
+            if sorted == group.shown() {
+                order.push((at + 1).to_string());
+            } else {
+                // Two texts, or two names of a list, can stand in the same place.
+                order.push(sorted);
+                ties.push(group.held());
+            }
+        }
+        order.extend(ties);
         let rows = self.passing(from, report);
         let order = if order.is_empty() {
             String::new()

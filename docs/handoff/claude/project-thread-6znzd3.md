@@ -1,7 +1,7 @@
-# RS1-06, the result: pages, sorting, and files
+# RS1-07, first part: texts as the library reads them
 
-- **Goal:** exact, paged, sortable, and exported whole in five formats; 300,000 rows with flat memory.
-- **Done:** pages and sorting on `/equipe/relatorios/estudio/{id}/rodar` ("Report result" in the specification); `Checked::sorted`; `report_studio/lines.rs::View`. The files ("Report files"): `reports/file.rs`, `ReportReader::visit_report`, `report_studio/questions/files.rs`.
-- **Next:** open the two pull requests, after `RS1-05`.
-- **Decisions:** the page and order travel in the form, not in the address, because the answers cannot be there. A report with a limit or a summary has no sorting headings.
-- **How to check:** `cargo test -p elzevir --test patrons report_questions`.
+- **Goal:** "starts with" and "contains" without accents, texts and call numbers in their order, ranges by that order, the year of a publication. Part 2: a field in the absence of another, dates relative to today.
+- **Done:** compiler (`compiler/text.rs`), model (`Kind::CallNumber`, `Source::Year`), definition (`starts_with`, `contains`), store (`lend`), specification, ADR 0027 "Portability".
+- **Next:** open after RS1-06 is on `main`; full checks; remove this file.
+- **Decisions:** equality stays exact; the functions live in the app and the store lends them to the connection.
+- **How to check:** `cargo test -p elzevir-app --lib reports` and `cargo test -p elzevir-store --lib reports`.
