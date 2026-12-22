@@ -181,6 +181,10 @@ pub struct SubjectUpdate {
     /// What changes, in order; a later change of the same part wins. A subject's parts
     /// are an agent's, so [`AgentChange`] names them.
     pub changes: Vec<AgentChange>,
+    /// How many Works the editor was told the edit changes; a save that would change
+    /// another number is refused (authorities.md, item 47). `None` does not ask.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub works: Option<usize>,
 }
 
 /// An authority linked to a Work in one role.
@@ -241,6 +245,10 @@ pub struct AgentUpdate {
     pub row_version: i64,
     /// What changes, in order; a later change of the same part wins.
     pub changes: Vec<AgentChange>,
+    /// How many Works the editor was told the edit changes; a save that would change
+    /// another number is refused (authorities.md, item 47). `None` does not ask.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub works: Option<usize>,
 }
 
 /// One part of an agent that an edit replaces.
@@ -248,6 +256,9 @@ pub struct AgentUpdate {
 pub enum AgentChange {
     /// The authorized heading, such as `Assis, Machado de, 1839-1908`.
     Heading(String),
+    /// Whether the heading replaced is forgotten. It becomes a variant form otherwise, so
+    /// a search for it still finds the records (authorities.md, item 46).
+    DropOldForm(bool),
 }
 
 /// The statements of some properties of one entity, each property replaced whole.
@@ -1440,6 +1451,15 @@ pub enum CatalogRefusal {
     /// subject keeps; they are changed in the Work's form.
     #[error("the heading `{0}` does not keep the subject's subdivisions")]
     SubdivisionsChanged(String),
+    /// The edit of an authority would change another number of Works than the editor was
+    /// told.
+    #[error("the edit was to change {read} Works and would change {current}")]
+    ReachChanged {
+        /// The Works the editor was told.
+        read: usize,
+        /// The Works the edit would change now.
+        current: usize,
+    },
     /// The Work does not name the authority being unlinked.
     #[error("work {} does not name this authority", .0.0)]
     NotLinked(WorkId),
