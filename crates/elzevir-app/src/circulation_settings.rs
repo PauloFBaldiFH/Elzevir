@@ -10,6 +10,7 @@ use elzevir_domain::high_holds::IgnoredStatus;
 use elzevir_domain::opac_policy::{OpacPolicy, OpacRow};
 pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, CirculationRow, Resolved, Source};
+use elzevir_domain::staff_policy::{StaffPolicy, StaffRow};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::staff::Permission;
@@ -208,6 +209,7 @@ pub const fn choice_permission(choice: ChoiceKey) -> Permission {
     match choice.info().permission {
         ChoicePermission::CirculationPolicy => Permission::CirculationPolicy,
         ChoicePermission::MoneyPolicy => Permission::MoneyPolicy,
+        ChoicePermission::System => Permission::System,
     }
 }
 
@@ -536,6 +538,8 @@ pub struct PolicyRows {
     pub circulation: CirculationRow,
     /// `opac_settings`.
     pub opac: OpacRow,
+    /// `staff_settings`.
+    pub staff: StaffRow,
 }
 
 impl PolicyRows {
@@ -543,6 +547,7 @@ impl PolicyRows {
     pub const EMPTY: Self = Self {
         circulation: CirculationRow::EMPTY,
         opac: OpacRow::EMPTY,
+        staff: StaffRow::EMPTY,
     };
 
     /// The version of the row that keeps `choice`, which a change of it compares.
@@ -551,6 +556,7 @@ impl PolicyRows {
         match domain(choice) {
             ChoiceDomain::Circulation => self.circulation.row_version,
             ChoiceDomain::Opac => self.opac.row_version,
+            ChoiceDomain::Staff => self.staff.row_version,
         }
     }
 }
@@ -562,6 +568,8 @@ pub struct Policies {
     pub circulation: CirculationPolicy,
     /// The patron's account in the OPAC.
     pub opac: OpacPolicy,
+    /// The staff accounts.
+    pub staff: StaffPolicy,
 }
 
 impl Policies {
@@ -571,6 +579,7 @@ impl Policies {
         Self {
             circulation: CirculationPolicy::koha_defaults(),
             opac: OpacPolicy::koha_defaults(),
+            staff: StaffPolicy::koha_defaults(),
         }
     }
 }
@@ -584,6 +593,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::PatronDetails => boolean(policies.opac.patron_details()),
         ChoiceKey::ApproveDetails => boolean(policies.opac.approve_details()),
         ChoiceKey::PasswordChange => boolean(policies.opac.password_change()),
+        ChoiceKey::ProtectSystemAccounts => boolean(policies.staff.protect_system_accounts()),
+        ChoiceKey::RecordSignIns => boolean(policies.staff.record_sign_ins()),
         ChoiceKey::ReturnBeforeExpiry => boolean(policy.return_before_expiry()),
         ChoiceKey::RequirePaymentMethod => boolean(policy.require_payment_method()),
         ChoiceKey::AllowFineOverride => boolean(policy.allow_fine_override()),

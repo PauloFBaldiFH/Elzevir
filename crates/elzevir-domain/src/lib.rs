@@ -43,6 +43,7 @@ pub mod record_list;
 pub mod renewal;
 pub mod serial;
 pub mod situation;
+pub mod staff_policy;
 pub mod statement;
 pub mod suggestion;
 pub mod suspension;

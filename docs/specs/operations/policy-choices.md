@@ -32,7 +32,7 @@
    | `effect` | `decides`, `annotation`, `{"stored_without_effect": item}` or `{"hidden": item}`, where `item` is the roadmap card that gives the value an effect or brings its module. |
    | `moment` | When a saved value applies. Today only `next_operations`: the next operations, while what was recorded does not change. |
    | `group`, `question`, `search_words` | Fluent IDs of the screen's group, the question the choice answers and the words of the task search, in both languages. |
-   | `permission` | The staff permission that changes it: `circulation_policy` or `money_policy` ([staff profiles](staff-profiles.md), item 43d). |
+   | `permission` | The staff permission that changes it: `circulation_policy`, `money_policy` or `system` ([staff profiles](staff-profiles.md), item 43d). |
    | `sensitivity` | `ordinary`, `money` or `patron_block`; the last two require a reason and an impact preview when the value changes. |
    | `consumers` | The channels whose operations it decides: `desk`, `opac`, `api`, `sip2`, `periodic_run`. |
 
@@ -525,6 +525,20 @@
     [holds](../circulation/holds.md), item 6a, proved by
     `tools/koha-parity/hold_subjects.pl`, recorded on Koha 26.05.06 on
     2026-12-22, and `crates/elzevir-domain/src/policy_hold_subjects_oracle.rs`.
+42. **Staff and access, a third row** (evolution roadmap item `W2-28`,
+    thirteenth group). The domain `staff` has its own row, `staff_settings`
+    (migration 259), as item 36 gave the domain `opac` one, with two columns,
+    empty at first:
+    - `staff.accounts.protect_system_accounts` (Koha:
+      `ProtectSuperlibrarianPrivileges`, yes);
+    - `staff.accounts.record_sign_ins` (Koha: `AuthSuccessLog`, no).
+
+    They have no key in the file, and the switch from Koha saves them. The
+    permission is **system**, a third one a choice may name, so an account
+    that has only it also opens the choices page. Their effect is in
+    [staff profiles](staff-profiles.md), items 25a and 48a. They decide in
+    the staff interface alone: the OPAC, the API and SIP2 change no staff
+    account and sign no staff member in by password.
 
 ## 2. Koha origins
 

@@ -39,6 +39,8 @@ pub enum ChoiceDomain {
     Circulation,
     /// The OPAC and the patron's account in it: the row `opac_settings`.
     Opac,
+    /// The staff accounts: the row `staff_settings`.
+    Staff,
 }
 
 /// The type of a choice's value, with the value Koha installs.
@@ -142,6 +144,8 @@ pub enum ChoicePermission {
     CirculationPolicy,
     /// The policy of money and patron blocks.
     MoneyPolicy,
+    /// The administration of the system, for what guards the accounts that hold it.
+    System,
 }
 
 /// A channel through which an operation reaches the library's policy (ADR 0021, item 1).

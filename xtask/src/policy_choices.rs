@@ -16,7 +16,11 @@ use serde_json::Value;
 pub(crate) const JSON: &str = "data/elzevir/policy-choices.json";
 
 /// The domains that have a settings row (ADR 0021, item 4). Later groups add theirs.
-const DOMAINS: [(&str, &str); 2] = [("circulation", "Circulation"), ("opac", "Opac")];
+const DOMAINS: [(&str, &str); 3] = [
+    ("circulation", "Circulation"),
+    ("opac", "Opac"),
+    ("staff", "Staff"),
+];
 
 /// Moments of application, by their registry name.
 const MOMENTS: [(&str, &str); 1] = [("next_operations", "NextOperations")];
@@ -29,9 +33,10 @@ const SENSITIVITIES: [(&str, &str); 3] = [
 ];
 
 /// The staff permissions that may change a choice, by their registry name.
-const PERMISSIONS: [(&str, &str); 2] = [
+const PERMISSIONS: [(&str, &str); 3] = [
     ("circulation_policy", "CirculationPolicy"),
     ("money_policy", "MoneyPolicy"),
+    ("system", "System"),
 ];
 
 /// Channels, by their registry name, in the order the generated lists keep.

@@ -406,9 +406,8 @@
       "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
     },
     "AuthSuccessLog": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A sign-in that works is not recorded today; a refused one is (staff-profiles.md, item 25). Who entered and when is personal data of staff, so keeping it is a choice of the group \"Staff and access\"."
+      "destino": "escolha",
+      "nota": "`staff.accounts.record_sign_ins` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 25a), set under Administration > Policy choices; the switch saves the value Koha had. It covers staff sign-ins; a patron's sign-in in the OPAC is not recorded."
     },
     "AutoApprovePatronProfileSettings": {
       "destino": "escolha",
@@ -2896,9 +2895,8 @@
       "nota": "The processing fee is charged with its type and the title (lost-items.md, item 4), with no text of the library's. The text becomes a choice among those about money."
     },
     "ProtectSuperlibrarianPrivileges": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "An account that manages staff accounts may give any permission today, administration included (staff-profiles.md). Reserving it to those who already have it becomes a choice of the group \"Staff and access\"."
+      "destino": "escolha",
+      "nota": "`staff.accounts.protect_system_accounts` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 48a), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "Pseudonymization": {
       "destino": "interface",

@@ -1151,6 +1151,7 @@ const MIGRATIONS: &[&str] = &[
     // 258: what may be held (docs/specs/circulation/holds.md, item 6a), columns added by
     // `circulation_settings::add_hold_subject_columns`.
     "",
+    include_str!("staff_settings.sql"),
 ];
 
 /// The migration that creates `match_keys`.

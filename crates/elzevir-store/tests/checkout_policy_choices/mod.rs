@@ -32,6 +32,7 @@ mod overdue_renewals;
 mod patron_blocks;
 mod several_copies;
 mod situation;
+mod staff_access;
 
 /// When the choices screen is opened, after every loan of these tests is due.
 fn previewed() -> Zoned {
@@ -96,11 +97,13 @@ fn every_choice_has_a_column_in_its_row_that_starts_empty() {
             .unwrap()
     };
     let (circulation, opac) = (columns("circulation_settings"), columns("opac_settings"));
+    let staff = columns("staff_settings");
     for choice in ChoiceKey::ALL {
         let info = choice.info();
         let kept = match info.domain {
             ChoiceDomain::Circulation => &circulation,
             ChoiceDomain::Opac => &opac,
+            ChoiceDomain::Staff => &staff,
         };
         assert!(kept.iter().any(|c| c == info.column), "{}", info.key);
     }

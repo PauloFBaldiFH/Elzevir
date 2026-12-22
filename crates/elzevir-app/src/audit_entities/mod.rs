@@ -402,6 +402,7 @@ fn staff(command: &StaffCommand, output: &WriteOutput) -> Touched {
         StaffCommand::SignInRefused(refused) => Touches::default()
             .maybe(E::StaffAccount, refused.staff.map(|staff| staff.0))
             .or(Untouched::Run),
+        StaffCommand::SignedIn(signed_in) => one(E::StaffAccount, signed_in.staff.0),
         // The account's own change, kept on the account and on the branch it went to.
         StaffCommand::ActiveBranch(change) => Touches::default()
             .id(E::StaffAccount, change.staff.0)

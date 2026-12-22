@@ -452,3 +452,81 @@ fn each_permission_explains_itself_and_the_page_asks_for_a_choice() {
     assert_status(&page, 200);
     assert!(!page.contains(asks), "{page}");
 }
+
+/// Items 25a and 48a: the choices of "Staff and access", from the page that saves them to
+/// the profiles page that obeys them and the History that shows each sign-in.
+#[test]
+fn who_administers_the_system_is_guarded_and_sign_ins_are_kept_by_choice() {
+    const CHOICES: &str = "/equipe/admin/escolhas";
+    let dir = tempfile::tempdir().unwrap();
+    accounts(dir.path());
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    submit(
+        &store,
+        WriteCommand::Staff(StaffCommand::Create {
+            login: "sistema".to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: [
+                Permission::StaffInterface,
+                Permission::StaffAccounts,
+                Permission::System,
+            ]
+            .into(),
+        }),
+    );
+    store.shutdown().unwrap();
+    let (_server, address) = start(dir.path());
+    let system = sign_in(address, "sistema");
+    let admin = sign_in(address, "admin");
+    let page = request(address, "GET", "/equipe/admin/perfis", &admin, "");
+    let (guarded, own) = (staff_id(&page, "sistema"), staff_id(&page, "admin"));
+    let password = format!("action=password&staff={guarded}&password=another-password");
+    let refused = post(address, &admin, &password);
+    assert_status(&refused, 409);
+    assert!(
+        refused.contains("this account or profile has the &#34;System&#34; permission")
+            || refused.contains("this account or profile has the \"System\" permission"),
+        "{refused}"
+    );
+    let raised = post(
+        address,
+        &admin,
+        "action=save&profile=&name=Tudo&permission=staff_interface&permission=system",
+    );
+    assert_status(&raised, 409);
+
+    // Only who has the permission changes the group's choices.
+    let choose = |cookie: &str, version: &str, choice: &str, value: &str| {
+        let page = request(address, "GET", CHOICES, cookie, "");
+        let headers = format!("{cookie}Content-Type: application/x-www-form-urlencoded\r\n");
+        let body = format!(
+            "csrf={}&row_version={version}&choice={choice}&action=save&value={value}",
+            csrf(&page)
+        );
+        request(address, "POST", CHOICES, &headers, &body)
+    };
+    assert_status(&request(address, "GET", CHOICES, &admin, ""), 403);
+    let history = format!("/equipe/admin/perfis/contas/{own}/historico");
+    let before = request(address, "GET", &history, &system, "");
+    assert_status(&before, 200);
+    assert!(!before.contains("Signed in"), "{before}");
+    let recorded = choose(&system, "1", "staff.accounts.record_sign_ins", "yes");
+    assert_status(&recorded, 303);
+    let off = choose(
+        &system,
+        "2",
+        "staff.accounts.protect_system_accounts",
+        "no",
+    );
+    assert_status(&off, 303);
+    sign_in(address, "admin");
+    let after = request(address, "GET", &history, &system, "");
+    assert!(after.contains("Signed in"), "{after}");
+    // The library chose otherwise, and the same form works.
+    assert_status(&post(address, &admin, &password), 303);
+}

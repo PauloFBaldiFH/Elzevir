@@ -19,6 +19,7 @@ use elzevir_domain::catalog::Money;
 use elzevir_domain::opac_policy::OpacPolicy;
 use elzevir_domain::policy::{CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
+use elzevir_domain::staff_policy::StaffPolicy;
 use rusqlite::{Connection, params};
 
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
@@ -483,6 +484,7 @@ const fn table(domain: ChoiceDomain) -> &'static str {
     match domain {
         ChoiceDomain::Circulation => "circulation_settings",
         ChoiceDomain::Opac => "opac_settings",
+        ChoiceDomain::Staff => "staff_settings",
     }
 }
 
@@ -513,6 +515,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PatronDetails => "patron_details",
         ChoiceKey::ApproveDetails => "approve_details",
         ChoiceKey::PasswordChange => "password_change",
+        ChoiceKey::ProtectSystemAccounts => "protect_system_accounts",
+        ChoiceKey::RecordSignIns => "record_sign_ins",
         ChoiceKey::OverduesBlockCheckout => "overdues_block_checkout",
         ChoiceKey::RestrictionBlocksRenewing => "restriction_blocks_renewing",
         ChoiceKey::BlockWithdrawnReturns => "block_withdrawn_returns",
@@ -749,6 +753,7 @@ impl CirculationSettingsStore for ElzevirStore {
                 Ok(PolicyRows {
                     circulation: crate::policy::circulation_row(connection)?,
                     opac: crate::policy::opac_row(connection)?,
+                    staff: crate::policy::staff_row(connection)?,
                 })
             })
             .map_err(|e| unavailable(&e))
@@ -762,6 +767,7 @@ impl CirculationSettingsStore for ElzevirStore {
         Policies {
             circulation: CirculationPolicy::resolve(&self.circulation, &rows.circulation),
             opac: OpacPolicy::resolve(&self.opac, &rows.opac),
+            staff: StaffPolicy::resolve(&rows.staff),
         }
     }
 

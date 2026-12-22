@@ -207,8 +207,8 @@ fn dispatch(
             crate::koha_staff::apply(tx.connection(), batch)
         }
         // The audit row the writer has just written is the whole effect.
-        WriteCommand::Staff(StaffCommand::SignInRefused(_)) => {
-            Ok(WriteOutput::SignInRefusalRecorded)
+        WriteCommand::Staff(StaffCommand::SignInRefused(_) | StaffCommand::SignedIn(_)) => {
+            Ok(WriteOutput::SignInRecorded)
         }
         WriteCommand::Staff(StaffCommand::ActiveBranch(change)) => active_branch(tx, change.to),
         WriteCommand::Catalog(command) => crate::catalog::apply(tx, command),
@@ -450,6 +450,32 @@ impl elzevir_app::staff::SignInJournal for ElzevirStore {
         // No actor: nobody is signed in. The row is the audit log's own.
         let pending = self
             .submit(WriteCommand::Staff(StaffCommand::SignInRefused(refusal)))
+            .map_err(|error| StaffDirectoryError(error.to_string()))?;
+        pending
+            .wait()
+            .map(|_recorded| ())
+            .map_err(|failure| StaffDirectoryError(failure.to_string()))
+    }
+
+    fn accepted(
+        &self,
+        signed_in: elzevir_app::staff::SignedIn,
+    ) -> Result<(), StaffDirectoryError> {
+        let recorded = self
+            .policies_in_force()
+            .map_err(|error| StaffDirectoryError(error.to_string()))?
+            .staff
+            .record_sign_ins()
+            .value;
+        if !recorded {
+            return Ok(());
+        }
+        // The account is the actor of its own sign-in.
+        let pending = self
+            .submit_as(
+                signed_in.staff.0,
+                WriteCommand::Staff(StaffCommand::SignedIn(signed_in)),
+            )
             .map_err(|error| StaffDirectoryError(error.to_string()))?;
         pending
             .wait()

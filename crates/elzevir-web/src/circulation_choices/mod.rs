@@ -34,11 +34,19 @@ pub(crate) use from_file::bring;
 
 const PAGE: &str = "/equipe/admin/escolhas";
 
+/// The permissions that change some choice, any of which opens the page.
+const CHOOSERS: [Permission; 3] = [
+    Permission::CirculationPolicy,
+    Permission::MoneyPolicy,
+    Permission::System,
+];
+
 /// Whether the staff bar offers the page: whoever may change some of the choices sees
 /// them all, each with the permission that changes it
 /// (docs/specs/operations/staff-profiles.md, item 43d).
 pub(crate) fn offered(state: &AppState, session: &ActiveSession) -> bool {
-    state.circulation_settings.is_some() && crate::staff_bar::sets_policy(session)
+    state.circulation_settings.is_some()
+        && CHOOSERS.iter().any(|needed| session.identity.can(*needed))
 }
 
 /// Whether the operator keeps the reasons for a desk exception, which go with the block
@@ -53,7 +61,7 @@ pub(crate) fn open(
     state: &AppState,
     headers: &HeaderMap,
 ) -> Result<(ActiveSession, Arc<dyn CirculationSettingsStore>), Box<Response>> {
-    open_for(state, headers, &crate::staff_bar::POLICIES)
+    open_for(state, headers, &CHOOSERS)
 }
 
 /// The signed-in operator and the choices, for who has any of `needed`, or the answer that
@@ -368,6 +376,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::PatronDetails => rows.opac.patron_details.is_some(),
         ChoiceKey::ApproveDetails => rows.opac.approve_details.is_some(),
         ChoiceKey::PasswordChange => rows.opac.password_change.is_some(),
+        ChoiceKey::ProtectSystemAccounts => rows.staff.protect_system_accounts.is_some(),
+        ChoiceKey::RecordSignIns => rows.staff.record_sign_ins.is_some(),
         ChoiceKey::ReturnBeforeExpiry => row.return_before_expiry.is_some(),
         ChoiceKey::CheckoutDebtLimit => row.checkout_debt_limit.is_some(),
         ChoiceKey::RenewalDebtLimit => row.renewal_debt_limit.is_some(),

@@ -216,6 +216,9 @@ pub enum StaffCommand {
     /// Records a refused sign-in; it changes nothing else
     /// (docs/specs/operations/staff-profiles.md, item 25).
     SignInRefused(crate::staff::SignInRefused),
+    /// Records a sign-in that worked; it changes nothing else
+    /// (docs/specs/operations/staff-profiles.md, item 25a).
+    SignedIn(crate::staff::SignedIn),
     /// Records a change of a session's active branch; it changes nothing else
     /// (docs/specs/operations/staff-profiles.md, item 52).
     ActiveBranch(crate::staff::ActiveBranchChanged),
@@ -373,7 +376,7 @@ pub enum WriteOutput {
     /// A report branch assignment was applied.
     ReportBranchUpdated,
     /// A refused staff sign-in is in the audit log.
-    SignInRefusalRecorded,
+    SignInRecorded,
     /// A change of a session's active branch is in the audit log.
     ActiveBranchRecorded,
     /// The switch report is in the audit log.
@@ -664,6 +667,7 @@ const fn staff_kind(command: &StaffCommand) -> &'static str {
         StaffCommand::Create { .. } => "staff.create",
         StaffCommand::MigrateKoha(_) => "staff.migrate_koha",
         StaffCommand::SignInRefused(_) => "staff.sign_in_refused",
+        StaffCommand::SignedIn(_) => "staff.signed_in",
         StaffCommand::ActiveBranch(_) => "staff.active_branch",
         StaffCommand::Profile(command) => command.kind(),
     }
@@ -1058,7 +1062,9 @@ impl WriteCommand {
             Self::PurchaseSuggestions(_) => Permission::PurchaseSuggestions,
             // Koha: any staff member changes the library of their own session
             // (`changelibrary`); the account sends it for itself.
-            Self::Staff(StaffCommand::ActiveBranch(_)) => Permission::StaffInterface,
+            Self::Staff(StaffCommand::ActiveBranch(_) | StaffCommand::SignedIn(_)) => {
+                Permission::StaffInterface
+            }
             // Koha: `permissions` and `staffaccess`.
             Self::Staff(_) => Permission::StaffAccounts,
             // Koha: `manage_sysprefs` and `manage_classifications` for the settings of
