@@ -83,7 +83,7 @@
 
 ## 5. Configuration
 
-Elzevir has no `finesMode`. A fine is charged when its rule has a fine value. A library that charges no fines leaves `fine` blank. Other preferences follow Koha defaults until they come to `elzevir.toml`.
+Elzevir has no `finesMode`. A fine is charged when its rule has a fine value. A library that charges no fines leaves `fine` blank. The switch does that for a Koha library whose `finesMode` is not `production`: its `fine` values stay out of the rules, and the report lists them ([cutover](../migration/koha-cutover.md), item 7c). Other preferences follow Koha defaults until they come to `elzevir.toml`.
 
 Long overdue:
 

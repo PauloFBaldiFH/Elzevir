@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Composition of local shelf marks, separate from bibliographic classification.
 
+use super::reason::{Reasons, filed_title};
 use super::{Adjustment, AuthorTable, Corporate, MainEntry, NewRecord, Personal};
 use elzevir_domain::call_number::name_key;
 use serde::{Deserialize, Serialize};
@@ -171,8 +172,19 @@ pub struct Prepared<'a> {
     pub entry: String,
     /// Filing text used for this preview.
     pub filing: String,
+    /// Why that text was used; absent when the layout has no author portion.
+    pub reasons: Option<Reasons>,
     edition: String,
     year: String,
+}
+
+/// The author portion of one preview, empty when the layout has none.
+#[derive(Default)]
+struct Filed {
+    notation: String,
+    entry: String,
+    filing: String,
+    reasons: Option<Reasons>,
 }
 
 fn clean(value: &str, max: usize) -> bool {
@@ -263,6 +275,7 @@ impl Profile {
             notation,
             entry: String::new(),
             filing: String::new(),
+            reasons: None,
             edition: String::new(),
             year: "2026".into(),
         };
@@ -351,12 +364,11 @@ impl Profile {
         } else {
             String::new()
         };
-        let (notation, entry, filing) =
-            if parts.iter().any(|p| p.key == "notation") && self.method != Method::None {
-                self.notation(record, section, adjustment)?
-            } else {
-                (String::new(), String::new(), String::new())
-            };
+        let filed = if parts.iter().any(|p| p.key == "notation") && self.method != Method::None {
+            self.notation(record, section, adjustment)?
+        } else {
+            Filed::default()
+        };
         let statement = record
             .instance
             .edition
@@ -384,9 +396,10 @@ impl Profile {
             profile: self,
             parts,
             class,
-            notation,
-            entry,
-            filing,
+            notation: filed.notation,
+            entry: filed.entry,
+            filing: filed.filing,
+            reasons: filed.reasons,
             edition,
             year,
         })
@@ -397,12 +410,12 @@ impl Profile {
         record: &NewRecord,
         section: Option<&AuthorTable>,
         adjustment: &Adjustment,
-    ) -> Result<(String, String, String), Issue> {
-        let title = filed_title(
+    ) -> Result<Filed, Issue> {
+        let (title, article) = filed_title(
             &record.instance.title,
             record.languages.first().map(String::as_str),
         );
-        let entry = self.filing(record, adjustment)?;
+        let (entry, source, form) = self.filing(record, adjustment)?;
         let name = match entry {
             MainEntry::Title => title,
             MainEntry::Person(n) | MainEntry::Corporate(n) | MainEntry::Filing(n) => n,
@@ -429,6 +442,13 @@ impl Profile {
         if count > 0 && (mark.is_empty() || key.starts_with(|c: char| c.is_ascii_digit())) {
             return Err(Issue::Entry);
         }
+        // The title's first word matters only when the title supplied a letter.
+        let titled = count > 0 || matches!(entry, MainEntry::Title);
+        let reasons = Some(Reasons {
+            source,
+            form,
+            article: article.filter(|_| titled),
+        });
         if self.method == Method::Letters {
             let letters: String = name_key(name)
                 .chars()
@@ -438,11 +458,12 @@ impl Profile {
             if letters.is_empty() {
                 return Err(Issue::Entry);
             }
-            return Ok((
-                format!("{}{mark}", letters.to_ascii_uppercase()),
-                String::new(),
-                name.to_owned(),
-            ));
+            return Ok(Filed {
+                notation: format!("{}{mark}", letters.to_ascii_uppercase()),
+                entry: String::new(),
+                filing: name.to_owned(),
+                reasons,
+            });
         }
         let n = section
             .ok_or(Issue::Table)?
@@ -462,38 +483,13 @@ impl Profile {
         } else {
             n.notation.replacen(&n.number, digits, 1)
         };
-        Ok((notation, n.entry, filing.to_owned()))
+        Ok(Filed {
+            notation,
+            entry: n.entry,
+            filing: filing.to_owned(),
+            reasons,
+        })
     }
-}
-
-fn filed_title<'a>(title: &'a str, language: Option<&str>) -> &'a str {
-    let title = title.trim_start_matches(|c: char| c.is_whitespace() || "“‘«\"".contains(c));
-    if matches!(language, Some("fra" | "fre" | "fr"))
-        && let Some((start, rest)) = title.split_once(['\'', '’'])
-        && start.eq_ignore_ascii_case("l")
-    {
-        return rest.trim_start();
-    }
-    let Some((first, rest)) = title.split_once(char::is_whitespace) else {
-        return title;
-    };
-    let article = first.to_lowercase();
-    let word = article.as_str();
-    let skip = match language {
-        Some("por" | "pt" | "pt-BR") => matches!(
-            word,
-            "o" | "a" | "os" | "as" | "um" | "uma" | "uns" | "umas"
-        ),
-        Some("eng" | "en") => matches!(word, "a" | "an" | "the"),
-        Some("fra" | "fre" | "fr") => matches!(word, "le" | "la" | "les" | "un" | "une" | "des"),
-        Some("spa" | "es") => matches!(
-            word,
-            "el" | "la" | "los" | "las" | "un" | "una" | "unos" | "unas"
-        ),
-        Some("deu" | "ger" | "de") => matches!(word, "der" | "die" | "das" | "ein" | "eine"),
-        _ => false,
-    };
-    if skip { rest.trim_start() } else { title }
 }
 
 fn display(rule: Frequency, value: &str) -> bool {
