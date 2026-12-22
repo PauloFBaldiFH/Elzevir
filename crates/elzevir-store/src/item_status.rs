@@ -354,6 +354,14 @@ impl ItemStatusDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn shelf_rules(
+        &self,
+    ) -> Result<Vec<elzevir_app::shelf_rules::ShelfRule>, CirculationDeskError> {
+        self.readers()
+            .read(crate::shelf_rules::read)
+            .map_err(|error| unavailable(&error))
+    }
+
     fn statuses_without_holds(&self) -> Result<Vec<i64>, CirculationDeskError> {
         self.readers()
             .read(crate::desk_statuses::without_holds)

@@ -54,6 +54,7 @@ pub mod renewal;
 pub mod repeated_reading;
 pub mod serial;
 pub mod shelf_order;
+pub mod shelf_rule;
 pub mod situation;
 pub mod staff_policy;
 pub mod starting_rules;

@@ -313,6 +313,16 @@ pub trait ItemStatusDesk: Send + Sync {
         &self,
     ) -> Result<Vec<i64>, crate::circulation_rules::CirculationDeskError>;
 
+    /// The rules of where an Item is kept once it passes the desk
+    /// (docs/specs/circulation/lost-items.md, item 2b), by branch.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn shelf_rules(
+        &self,
+    ) -> Result<Vec<crate::shelf_rules::ShelfRule>, crate::circulation_rules::CirculationDeskError>;
+
     /// The Item with this barcode, if any.
     ///
     /// # Errors

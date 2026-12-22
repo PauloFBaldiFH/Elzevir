@@ -1243,6 +1243,8 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 289: the statuses whose Items fill no hold (holds.md, item 13).
     include_str!("statuses_without_holds.sql"),
+    // 290: where an Item is kept once it passes the desk (lost-items.md, item 2b).
+    include_str!("shelf_rules.sql"),
 ];
 
 /// The migration that creates `match_keys`.

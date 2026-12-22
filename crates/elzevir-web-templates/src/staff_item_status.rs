@@ -5,7 +5,7 @@
 
 use askama::Template;
 
-use crate::{Choice, I18n, Notice};
+use crate::{Choice, ChoiceGroup, I18n, Notice};
 
 /// The page of an Item's statuses.
 #[derive(Template)]
@@ -71,6 +71,47 @@ pub struct StaffStatusNames<'a> {
     pub kinds: Vec<StatusKindNames>,
     /// The status an Item gets when it passes the desk.
     pub desk: DeskStatusPart,
+    /// Where an Item is kept once it passes the desk.
+    pub shelves: ShelfRulePart,
+}
+
+/// The rules of where an Item is kept once it passes the desk
+/// (docs/specs/circulation/lost-items.md, item 2b).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShelfRulePart {
+    /// The rules, by branch.
+    pub lines: Vec<ShelfRuleLine>,
+    /// Whether the form starts with the checkout, and not the check-in.
+    pub lending: bool,
+    /// The Items, by branch.
+    pub from: Vec<ChoiceGroup>,
+    /// The locations, by branch.
+    pub to: Vec<ChoiceGroup>,
+    /// Whether the form starts with no location.
+    pub nowhere: bool,
+    /// Whether the form starts with the Items only passing through.
+    pub passing: bool,
+    /// Whether what was typed was refused, so the first field takes the focus.
+    pub refused: bool,
+    /// Why the account cannot change them.
+    pub locked: Option<String>,
+}
+
+/// One rule of where an Item is kept.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShelfRuleLine {
+    /// The moment, as the form sends it.
+    pub moment: &'static str,
+    /// The moment, by name.
+    pub moment_name: String,
+    /// The branch, by name.
+    pub branch_name: String,
+    /// The Items, as the form sends them.
+    pub items: String,
+    /// The location they are in, by name.
+    pub items_name: String,
+    /// Where they go, by name.
+    pub to_name: String,
 }
 
 /// The rules of the status an Item gets when it passes the desk

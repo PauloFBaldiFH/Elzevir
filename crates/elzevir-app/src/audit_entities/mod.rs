@@ -730,6 +730,10 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::SetTransferLimits(change) => one(E::CirculationPolicy, change.policy.0),
         CirculationCommand::SetLossCharge(change) => rules_of(Some(change.policy)),
         CirculationCommand::ChangeDeskStatus(change) => rules_of(change.policy()),
+        CirculationCommand::ChangeShelfRule(change) => Touches::default()
+            .id(E::CirculationRules, RULES)
+            .id(E::Branch, change.branch().0)
+            .or(Untouched::Run),
         CirculationCommand::PlaceHold(request) => {
             let hold =
                 as_variant!(output, CirculationOutput::HoldPlaced).map(|placed| placed.hold.0);

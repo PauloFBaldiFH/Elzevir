@@ -290,6 +290,7 @@ fn record_loan(
         crate::lost_found::found(connection, &rules, item, place, (&request.at, policy))?;
     }
     crate::desk_statuses::pass(connection, DeskMoment::CheckOut, item)?;
+    crate::shelf_rules::pass(connection, DeskMoment::CheckOut, item)?;
     Ok(loan)
 }
 

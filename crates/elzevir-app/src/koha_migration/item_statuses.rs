@@ -52,13 +52,21 @@ pub struct KohaStatusDates {
     pub withdrawn_on: Option<String>,
 }
 
-/// One write: the names (on the first) and a share of the dates.
+/// One write: the names and the rules (on the first) and a share of the dates and of the
+/// items in passing.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KohaStatusesBatch {
     /// The names.
     pub names: Vec<KohaStatusName>,
     /// The dates.
     pub dates: Vec<KohaStatusDates>,
+    /// Where an item is kept once it passes the desk (item 2b). They come after the
+    /// catalog, which makes the locations of each branch.
+    #[serde(default)]
+    pub shelf_rules: Vec<super::KohaShelfRule>,
+    /// The items in a location they only pass through (item 2b).
+    #[serde(default)]
+    pub in_passing: Vec<super::KohaItemPassing>,
 }
 
 /// What a write of statuses did.
@@ -76,6 +84,10 @@ pub struct KohaStatusesMigrated {
     pub dates: usize,
     /// Items with dates that did not come, or that the Elzevir has more than once.
     pub items_left: usize,
+    /// Rules of where an item is kept, one for each branch that has the locations.
+    pub shelf_rules: usize,
+    /// Items in a location they only pass through.
+    pub in_passing: usize,
 }
 
 impl KohaStatusesMigrated {
@@ -87,6 +99,8 @@ impl KohaStatusesMigrated {
         self.names_taken += other.names_taken;
         self.dates += other.dates;
         self.items_left += other.items_left;
+        self.shelf_rules += other.shelf_rules;
+        self.in_passing += other.in_passing;
     }
 }
 
@@ -162,23 +176,36 @@ impl KohaPlan {
     /// first carries the names, and there is none when there is nothing to write.
     #[must_use]
     pub fn status_batches(&self) -> Vec<KohaStatusesBatch> {
+        let first = KohaStatusesBatch {
+            names: self.status_names.clone(),
+            shelf_rules: self.shelf_rules.clone(),
+            ..KohaStatusesBatch::default()
+        };
         let mut batches: Vec<KohaStatusesBatch> = self
             .status_dates
             .chunks(STATUS_DATES_PER_COMMAND)
             .map(|dates| KohaStatusesBatch {
-                names: Vec::new(),
                 dates: dates.to_vec(),
+                ..KohaStatusesBatch::default()
             })
             .collect();
-        if self.status_names.is_empty() {
+        batches.extend(
+            self.items_in_passing
+                .chunks(STATUS_DATES_PER_COMMAND)
+                .map(|items| KohaStatusesBatch {
+                    in_passing: items.to_vec(),
+                    ..KohaStatusesBatch::default()
+                }),
+        );
+        if first == KohaStatusesBatch::default() {
             return batches;
         }
         match batches.first_mut() {
-            Some(first) => first.names.clone_from(&self.status_names),
-            None => batches.push(KohaStatusesBatch {
-                names: self.status_names.clone(),
-                dates: Vec::new(),
-            }),
+            Some(batch) => {
+                batch.names = first.names;
+                batch.shelf_rules = first.shelf_rules;
+            }
+            None => batches.push(first),
         }
         batches
     }

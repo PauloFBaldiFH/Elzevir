@@ -229,6 +229,9 @@ pub struct CheckedIn {
     /// What the check-in did to the "not for loan" status
     /// (docs/specs/circulation/lost-items.md, item 2a).
     pub status: Option<crate::desk_statuses::StatusMove>,
+    /// What it did to the location (docs/specs/circulation/lost-items.md, item 2b).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<crate::shelf_rules::ShelfMove>,
 }
 
 /// Why a checkin did not happen.

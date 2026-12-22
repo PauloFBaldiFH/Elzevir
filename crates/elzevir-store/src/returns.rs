@@ -426,6 +426,8 @@ pub(crate) fn checkin_with(
     let cancelled_on_request =
         crate::hold_cancellation_requests::cancel_at_checkin(connection, item.id, &request.at)
             .map_err(storage)?;
+    let place =
+        crate::shelf_rules::pass(connection, DeskMoment::CheckIn, item.id).map_err(storage)?;
     // Koha changes the status before it looks for the hold, which the Item may now fill.
     let status =
         crate::desk_statuses::pass(connection, DeskMoment::CheckIn, item.id).map_err(storage)?;
@@ -514,6 +516,7 @@ pub(crate) fn checkin_with(
             local_use,
             repeats: repeats.map(|done| done.datetime()),
             status,
+            place,
         },
     )))
 }

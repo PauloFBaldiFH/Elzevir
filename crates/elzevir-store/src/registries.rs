@@ -54,7 +54,10 @@ const SUBLOCATIONS: Table = Table {
     taken: "SELECT 1 FROM sublocations WHERE name = ?1 AND id <> ?2
              AND branch_id = coalesce(?3, (SELECT branch_id FROM sublocations WHERE id = ?2))",
     rename: "UPDATE sublocations SET name = ?2, row_version = row_version + 1 WHERE id = ?1",
-    users: "SELECT count(*) FROM items WHERE sublocation_id = ?1",
+    users: "SELECT (SELECT count(*) FROM items WHERE sublocation_id = ?1)
+                 + (SELECT count(*) FROM items_in_passing p JOIN items i
+                        ON i.id = p.item_id AND i.sublocation_id = p.at_sublocation
+                    WHERE p.own_sublocation = ?1)",
     delete: "DELETE FROM sublocations WHERE id = ?1",
 };
 

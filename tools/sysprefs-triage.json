@@ -3890,14 +3890,12 @@
       "nota": "Moving a patron to another category keeps the expiry date, which staff change in the same form (patrons.md, item 16). Asking, or recalculating, comes with the enrolment cycle."
     },
     "UpdateItemLocationOnCheckin": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Moving an item from \"processing\" or \"new books\" to its shelf when it passes the desk is done by hand today. The rule becomes a choice of the desk, written with the library's own locations."
+      "destino": "regra",
+      "nota": "The library writes, on the page of the status names, where the items of each branch go when returned (lost-items.md, item 2b), also in passing, as Koha's cart. The switch brings the rules and what is on the cart or in processing."
     },
     "UpdateItemLocationOnCheckout": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Moving an item from \"processing\" or \"new books\" to its shelf when it passes the desk is done by hand today. The rule becomes a choice of the desk, written with the library's own locations."
+      "destino": "regra",
+      "nota": "The same rules, for an item that is lent (lost-items.md, item 2b). A lent item always leaves a location it only passes through."
     },
     "UpdateItemLostStatusWhenPaid": {
       "destino": "planejada",

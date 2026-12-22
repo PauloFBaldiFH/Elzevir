@@ -247,6 +247,7 @@ mod serials;
 mod service;
 mod session;
 mod shelf_place;
+mod shelf_rules;
 mod shipments;
 mod short_notices;
 mod sru;

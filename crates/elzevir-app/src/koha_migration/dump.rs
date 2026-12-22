@@ -813,6 +813,8 @@ impl Table {
                 "withdrawn_on",
                 "localuse",
                 "cn_source",
+                "location",
+                "permanent_location",
             ],
             Self::Issues => &[
                 "issue_id",

@@ -143,6 +143,11 @@ const PAST: &[(&str, E, Found)] = &[
         Id("$.Circulation.SetLossCharge.policy"),
     ),
     (
+        "circ.change_shelf_rule",
+        E::Branch,
+        Id("$.Circulation.ChangeShelfRule.Set.branch"),
+    ),
+    (
         "circ.change_desk_status",
         E::CirculationPolicy,
         Id("$.Circulation.ChangeDeskStatus.Set.policy"),

@@ -48,6 +48,7 @@ mod several_copies;
 mod shelf_pickup;
 mod situation;
 mod staff_access;
+mod shelf_rules;
 mod statuses_without_holds;
 mod withdrawal;
 

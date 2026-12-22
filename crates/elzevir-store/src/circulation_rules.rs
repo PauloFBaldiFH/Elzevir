@@ -92,6 +92,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::ChangeDeskStatus(change) => {
             crate::desk_statuses::change(connection, change)
         }
+        CirculationCommand::ChangeShelfRule(change) => {
+            crate::shelf_rules::change(connection, change)
+        }
         CirculationCommand::PlaceHold(request) => holds::place_hold(connection, request, &policy),
         CirculationCommand::CancelHold(request) => holds::cancel_hold(connection, request),
         CirculationCommand::RequestHoldCancellation(request) => {

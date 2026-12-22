@@ -59,6 +59,7 @@ mod rules;
 mod search_filters;
 mod serials;
 mod shelf_pickup;
+mod shelf_rules;
 mod staff;
 mod suggestions;
 mod transfer_limits;
@@ -176,6 +177,7 @@ pub use serials::{
     FrequencyTarget, KohaFrequency, KohaFrequencyRow, KohaPattern, KohaPatternRow,
     KohaSerialsBatch, KohaSerialsMigrated, NamedRow, PatternTarget, SerialsRead,
 };
+pub use shelf_rules::{KohaItemPassing, KohaPlaceGiven, KohaPlaceHad, KohaShelfRule};
 pub use staff::{KohaStaff, KohaStaffBatch, KohaStaffMigrated, StaffLeftover, koha_permissions};
 pub use suggestions::{
     KohaMark, KohaSuggestion, KohaSuggestionCost, KohaSuggestionRow, KohaSuggestionsBatch,
@@ -611,6 +613,12 @@ pub struct KohaPlan {
     pub loss_charges: Vec<KohaLossCharge>,
     /// The status an item gets at the desk (lost-items.md, item 2a).
     pub desk_statuses: Vec<KohaDeskStatus>,
+    /// Where an item is kept once it passes the desk (lost-items.md, item 2b).
+    pub shelf_rules: Vec<KohaShelfRule>,
+    /// Lines of those rules that could not be read or that move nothing.
+    pub shelf_rules_left: usize,
+    /// The items in a location they only pass through.
+    pub items_in_passing: Vec<KohaItemPassing>,
     /// The statuses below zero whose items fill no hold (holds.md, item 13).
     pub statuses_without_holds: Vec<i64>,
     /// Lines of those rules that could not be read or that change nothing.
@@ -828,6 +836,7 @@ pub fn plan_with(
     transfer_limits::read(&tables.rows, &mut plan);
     loss_charges::read(&tables.rows, &mut plan);
     desk_statuses::read(&tables.rows, &mut plan);
+    shelf_rules::read(&tables.rows, &mut plan);
     staff::read(&tables.rows, &mut plan);
     contents::read(&tables.rows, &mut plan);
     covers::read(&tables.rows, &mut plan);

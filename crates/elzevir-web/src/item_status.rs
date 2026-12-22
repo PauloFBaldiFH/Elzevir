@@ -283,34 +283,45 @@ pub(crate) async fn change_status(
     page(&state, &session, statuses, &barcode, notices).await
 }
 
+/// What a refused change of the names page had typed, for its form to show again.
+pub(crate) enum Typed {
+    /// Nothing to show again.
+    Nothing,
+    /// A rule of the status.
+    Desk(crate::desk_statuses::RuleForm),
+    /// A rule of the location.
+    Shelf(crate::shelf_rules::ShelfForm),
+}
+
 /// The names page, with the notices of the last change.
 pub(crate) async fn names_page(
     state: &AppState,
     session: &ActiveSession,
     statuses: Arc<dyn ItemStatusDesk>,
-    (notices, typed): (Vec<Notice>, Option<crate::desk_statuses::RuleForm>),
+    (notices, typed): (Vec<Notice>, Typed),
 ) -> Response {
     let read = move || {
         Ok::<_, CirculationDeskError>((
             statuses.status_names()?,
             statuses.desk_statuses()?,
             statuses.statuses_without_holds()?,
+            statuses.shelf_rules()?,
         ))
     };
-    let Ok(Ok((names, rules, left_out))) = tokio::task::spawn_blocking(read).await else {
+    let Ok(Ok((names, rules, left_out, shelves))) = tokio::task::spawn_blocking(read).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let Some(scopes) = crate::circulation_rules::names(state).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
-    let desk = crate::desk_statuses::part(
-        t,
-        session,
-        (&names, &scopes),
-        (&rules, &left_out),
-        typed.as_ref(),
-    );
+    let (desk, shelf) = match &typed {
+        Typed::Nothing => (None, None),
+        Typed::Desk(form) => (Some(form), None),
+        Typed::Shelf(form) => (None, Some(form)),
+    };
+    let shelves = crate::shelf_rules::part(t, session, &scopes, &shelves, shelf);
+    let desk = crate::desk_statuses::part(t, session, (&names, &scopes), (&rules, &left_out), desk);
     let refusal = notices.iter().any(|notice| notice.refused);
     let kinds = StatusKind::ALL
         .into_iter()
@@ -330,6 +341,7 @@ pub(crate) async fn names_page(
         notices,
         kinds,
         desk,
+        shelves,
     });
     if refusal && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -341,7 +353,7 @@ pub(crate) async fn names_page(
 pub(crate) async fn status_names(State(state): State<AppState>, headers: HeaderMap) -> Response {
     match open(&state, &headers) {
         Ok((session, _, statuses)) => {
-            names_page(&state, &session, statuses, (Vec::new(), None)).await
+            names_page(&state, &session, statuses, (Vec::new(), Typed::Nothing)).await
         }
         Err(response) => *response,
     }
@@ -401,5 +413,5 @@ pub(crate) async fn change_name(
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
     };
-    names_page(&state, &session, statuses, (notices, None)).await
+    names_page(&state, &session, statuses, (notices, Typed::Nothing)).await
 }

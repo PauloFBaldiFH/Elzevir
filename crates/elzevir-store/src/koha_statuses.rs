@@ -30,6 +30,18 @@ pub(crate) fn apply(
             Err(_) => done.items_left += 1,
         }
     }
+    for rule in &batch.shelf_rules {
+        done.shelf_rules += crate::shelf_rules::write_koha(connection, rule)?;
+    }
+    for passing in &batch.in_passing {
+        match crate::koha_circulation::item(connection, &passing.item)? {
+            Ok(item) => {
+                done.in_passing +=
+                    crate::shelf_rules::pass_through(connection, item, passing.own.as_deref())?;
+            }
+            Err(_) => done.items_left += 1,
+        }
+    }
     Ok(PatronOutput::KohaStatusesMigrated(done))
 }
 

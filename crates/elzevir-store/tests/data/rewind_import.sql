@@ -1,3 +1,6 @@
+-- Undo migration 290 (where an Item is kept once it passes the desk).
+DROP TABLE items_in_passing;
+DROP TABLE shelf_rules;
 -- Undo migration 289 (the statuses whose Items fill no hold).
 DROP TABLE statuses_without_holds;
 -- Undo migration 288 (the note of a hold).
