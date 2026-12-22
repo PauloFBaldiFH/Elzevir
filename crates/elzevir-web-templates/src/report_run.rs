@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::I18n;
+use crate::{CsvOptions, I18n};
 
 /// A saved report, ready to run or just run.
 #[derive(Template)]
@@ -26,6 +26,8 @@ pub struct ReportRun<'a> {
     pub refusal: Option<String>,
     /// A page of its lines, once it ran.
     pub result: Option<ReportRunLines>,
+    /// How a CSV file starts out, for an account that may download the report.
+    pub csv: Option<CsvOptions>,
 }
 
 /// One question with what was answered so far.

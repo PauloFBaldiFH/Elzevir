@@ -6,6 +6,7 @@ use super::{
     Question, Reach, ReachMany, Related, Rows, Show, Summary, Test,
 };
 use crate::reports::model::{BRANCHES, CodeList, EntityId, Field, FixedList, Kind, Relation};
+use crate::reports::search_text;
 
 const MAX_COLUMNS: usize = 64;
 const MAX_QUESTIONS: usize = 16;
@@ -16,6 +17,10 @@ const MAX_FILTER_PARTS: usize = 96;
 const MAX_FILTER_DEPTH: usize = 12;
 /// The longest way through the model is three; a relation can lead back to its own entity.
 const MAX_STEPS: usize = 6;
+/// Fields one column or test can fall back through, the first included.
+const MAX_FIELDS: usize = 4;
+/// How far from the run a relative day can be: 100 years.
+const MAX_YEARS: u32 = 100;
 const MAX_TITLE: usize = 100;
 const MAX_QUESTION_NAME: usize = 40;
 
@@ -85,10 +90,19 @@ pub enum Flaw {
         /// What it can be compared with.
         expected: Answer,
     },
-    /// Text has no "less" and "more" yet: the order of the shelf comes with `RS1-07`.
-    #[error("{0} can only be equal or different")]
-    NoRange(String),
-    /// "Missing" or "present" on a field that always has a value.
+    /// "Starts with" or "contains" on a field that is not text.
+    #[error("{0} is not a text to look into")]
+    NotText(String),
+    /// A text to look for that has no letter, digit, or sign.
+    #[error("nothing to look for in {0}")]
+    NothingToFind(String),
+    /// A field to read instead of one of another type.
+    #[error("{0} are not of the same type")]
+    Unalike(String),
+    /// A day more than 100 years from the run.
+    #[error("a day too far from the run for {0}")]
+    TooFar(String),
+    /// "Missing" or "present", or a field to read instead, on a field that always has a value.
     #[error("{0} always has a value")]
     NeverMissing(String),
     /// A sum, a mean, or an extreme of what has none.
@@ -112,6 +126,8 @@ pub enum Part {
     Conditions,
     /// Groups inside groups.
     Depth,
+    /// Fields read one instead of another.
+    Fields,
 }
 
 /// What a field can be compared with.
@@ -132,7 +148,7 @@ impl Kind {
     #[must_use]
     pub const fn answer(self) -> Answer {
         match self {
-            Self::Text => Answer::Text,
+            Self::Text | Self::CallNumber => Answer::Text,
             Self::Date => Answer::Day,
             Self::Money => Answer::Amount,
             Self::Identifier | Self::Number | Self::YesNo | Self::Coded(_) | Self::Fixed(_) => {
@@ -173,7 +189,7 @@ impl Asked {
     fn of(entity: EntityId, reach: &Reach, several: bool) -> Self {
         let field = reach.field;
         let through = reach.steps.last().copied();
-        let entity = through.map_or(entity, |step| step.target);
+        let entity = reach.leads(entity);
         Self {
             answer: field.kind.answer(),
             several,
@@ -184,7 +200,12 @@ impl Asked {
                 Kind::Fixed(list) => Some(Choice::Fixed(list)),
                 Kind::YesNo => Some(Choice::YesNo),
                 Kind::Identifier if entity == EntityId::Branch => Some(Choice::Named(BRANCHES)),
-                Kind::Identifier | Kind::Number | Kind::Text | Kind::Date | Kind::Money => None,
+                Kind::Identifier
+                | Kind::Number
+                | Kind::Text
+                | Kind::CallNumber
+                | Kind::Date
+                | Kind::Money => None,
             },
         }
     }
@@ -445,19 +466,21 @@ impl Check {
         reach: &Reach,
         test: &Test,
     ) -> Result<(), Flaw> {
-        let expected = reach.field.kind.answer();
         let one = Asked::of(entity, reach, false);
         match test {
-            Test::Equal(operand) | Test::NotEqual(operand) => self.operand(path, one, operand),
-            Test::Less(operand)
+            Test::Equal(operand)
+            | Test::NotEqual(operand)
+            | Test::Less(operand)
             | Test::AtMost(operand)
             | Test::More(operand)
-            | Test::AtLeast(operand) => {
-                if expected == Answer::Text {
-                    return Err(Flaw::NoRange(path.0));
+            | Test::AtLeast(operand) => self.operand(path, one, operand),
+            Test::StartsWith(operand) | Test::Contains(operand) => match operand {
+                _ if one.answer != Answer::Text => Err(Flaw::NotText(path.0)),
+                Operand::Text(sought) if search_text(sought).is_empty() => {
+                    Err(Flaw::NothingToFind(path.0))
                 }
-                self.operand(path, one, operand)
-            }
+                _ => self.operand(path, one, operand),
+            },
             Test::OneOf(operands) => {
                 if operands.is_empty() {
                     return Err(Flaw::EmptyGroup);
@@ -477,12 +500,21 @@ impl Check {
     /// `asked` is what a question would take here.
     fn operand(&mut self, path: Path, asked: Asked, operand: &Operand) -> Result<(), Flaw> {
         let expected = asked.answer;
+        let day = |years| {
+            if years > MAX_YEARS {
+                return Err(Flaw::TooFar(path.0.clone()));
+            }
+            Ok(Answer::Day)
+        };
         let given = match operand {
             Operand::Question(name) => return self.ask(name, asked),
             Operand::Text(_) => Answer::Text,
             Operand::Number(_) => Answer::Number,
             Operand::Day(_) => Answer::Day,
             Operand::Amount(_) => Answer::Amount,
+            Operand::Today(away) => day(away.unsigned_abs() / 366)?,
+            Operand::Month(away) => day(away.unsigned_abs() / 12)?,
+            Operand::Year(away) => day(away.unsigned_abs())?,
         };
         if given == expected {
             Ok(())
@@ -512,9 +544,47 @@ impl Check {
 }
 
 fn reach(entity: EntityId, path: &Path) -> Result<Reach, Flaw> {
-    follow(entity, &path.0, |entity, name| entity.entity().field(name))
-        .map(|(steps, field)| Reach { steps, field })
-        .ok_or_else(|| Flaw::UnknownField(path.0.clone()))
+    let mut fields = Vec::new();
+    for name in path.0.split('|') {
+        within(Part::Fields, fields.len() + 1, MAX_FIELDS)?;
+        let field = follow(entity, name, |entity, name| entity.entity().field(name))
+            .map(|(steps, field)| Reach {
+                steps,
+                field,
+                fallback: None,
+            })
+            .ok_or_else(|| Flaw::UnknownField(name.to_owned()))?;
+        if fields.contains(&field) {
+            return Err(Flaw::Repeated(name.to_owned()));
+        }
+        fields.push(field);
+    }
+    let alike = |one: &Reach, other: &Reach| {
+        // The identifiers of two entities do not name the same thing.
+        one.field.kind == other.field.kind
+            && (one.field.kind != Kind::Identifier || one.leads(entity) == other.leads(entity))
+    };
+    let mut fields = fields.into_iter().rev();
+    let last = fields
+        .next()
+        .ok_or_else(|| Flaw::UnknownField(path.0.clone()))?;
+    fields.try_fold(last, |next, mut field| {
+        if !alike(&field, &next) {
+            return Err(Flaw::Unalike(path.0.clone()));
+        }
+        if !field.optional() {
+            return Err(Flaw::NeverMissing(path.0.clone()));
+        }
+        field.fallback = Some(Box::new(next));
+        Ok(field)
+    })
+}
+
+impl Reach {
+    /// The entity this field is of, in a report of `entity`.
+    fn leads(&self, entity: EntityId) -> EntityId {
+        self.steps.last().map_or(entity, |step| step.target)
+    }
 }
 
 /// What a path leads to, following declared relations only: all its names but the last are

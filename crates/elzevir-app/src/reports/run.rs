@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use super::compiler::{CompileError, Given};
+use super::compiler::{CompileError, Filled};
 use super::definition::Checked;
 use super::studio::Cell;
 
@@ -12,16 +12,17 @@ use super::studio::Cell;
 /// report but the history of all loans of a very large library well under it.
 pub const DEADLINE: Duration = Duration::from_secs(5);
 
+/// How long the whole of a report may be read for a file.
+pub const EXPORT_DEADLINE: Duration = Duration::from_mins(1);
+
 /// Lines of one page at most, whatever is asked.
 pub const MAX_PAGE: u64 = 200;
 
-/// Which page of which report, and what was answered to its questions.
+/// Which page of which report.
 #[derive(Debug, Clone, Copy)]
 pub struct Asked<'a> {
-    /// The report.
-    pub report: &'a Checked,
-    /// One list of values for each question, in their order.
-    pub answers: &'a [Vec<Given>],
+    /// The report, with its answers.
+    pub filled: Filled<'a>,
     /// Lines before the page.
     pub skip: u64,
     /// Lines of the page, up to [`MAX_PAGE`].

@@ -11,7 +11,8 @@ mod links;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use charset::{declare_utf8, decode, recognizes};
+pub use charset::UnimarcCharset;
+pub(crate) use charset::{declare_utf8, decode, decode_as, recognizes};
 use elzevir_marc::{Field, Limits, Record, RecordRef};
 
 /// Control fields both families share: the record number and the last change.
