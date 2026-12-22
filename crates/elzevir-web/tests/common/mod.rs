@@ -753,6 +753,12 @@ fn heading_taken(
     use elzevir_app::editing::Edit;
     let heading = "Taken".to_owned();
     match edit {
+        Edit::Agent(update) if update.changes.iter().any(is_term_taken) => {
+            Some(CatalogRefusal::SearchTermIsAName {
+                term: "taken".to_owned(),
+                name: heading,
+            })
+        }
         Edit::Agent(update) if renamed_to_taken(&update.changes) => {
             Some(CatalogRefusal::AgentHeadingTaken {
                 heading,
@@ -771,6 +777,12 @@ fn heading_taken(
             .map(|read| CatalogRefusal::ReachChanged { read, current: 3 }),
         _ => None,
     }
+}
+
+/// Whether a change adds the search-only term `taken`, a name of the authority.
+fn is_term_taken(change: &elzevir_app::catalog::AgentChange) -> bool {
+    matches!(change, elzevir_app::catalog::AgentChange::SearchTerms(terms)
+        if terms.iter().any(|term| term == "taken"))
 }
 
 /// Whether an authority edit renames it to `Taken`, the heading of another one.
@@ -797,6 +809,7 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
             works: 1,
             instances: 1,
             identifiers: Vec::new(),
+            search_terms: Vec::new(),
         };
         match id.0 {
             2 => {
@@ -820,6 +833,7 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
             version: 1,
             works: 3,
             instances: 4,
+            search_terms: vec!["Machadinho".to_owned()],
             identifiers: vec![
                 elzevir_app::catalog::AuthorityLink {
                     kind: elzevir_domain::catalog::AuthorityLinkKind::RealWorldObject,
@@ -846,6 +860,7 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
             works: 2,
             instances: 2,
             identifiers: Vec::new(),
+            search_terms: Vec::new(),
         }))
     }
 

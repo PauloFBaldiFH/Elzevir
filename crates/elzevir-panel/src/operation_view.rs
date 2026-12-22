@@ -434,6 +434,7 @@ fn form_buttons(
         | crate::Operation::Restart { .. } => ("desk-restart", Variant::Primary),
         crate::Operation::Reboot => ("desk-restart", Variant::Danger),
         crate::Operation::Settings { .. }
+        | crate::Operation::Network { .. }
         | crate::Operation::Policy { .. }
         | crate::Operation::Cloud(crate::CloudOperation::Plan { .. }) => {
             ("op-save", Variant::Primary)
@@ -721,6 +722,12 @@ fn form_header(
     }
     if let crate::Operation::Publication(action) = &form.operation {
         crate::publication::form_header(panel, form, action, messages, &mut header);
+    }
+    if let Some(warning) = crate::network_view::warning(form) {
+        header.push(Line::styled(
+            messages.get(warning),
+            Style::new().fg(theme::WARNING),
+        ));
     }
     if matches!(form.operation, crate::Operation::Restore { .. }) {
         source_header(form, messages, &mut header);

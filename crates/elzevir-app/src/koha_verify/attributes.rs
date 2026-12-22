@@ -5,8 +5,23 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{Cause, Footprint, Table, TableCheck, Unexplained, extras, sorted};
-use crate::koha_migration::{KohaPlan, ValueLeftover};
+use crate::koha_migration::{KohaFieldType, KohaPlan, ValueLeftover};
 use crate::patron_fields::{FieldKind, MAX_TEXT_VALUE, MAX_VALUES_PER_FIELD};
+use crate::patrons::checked_external_id;
+
+/// Whether the value is one the field's kind takes.
+fn fits(field_type: &KohaFieldType, value: &str) -> bool {
+    match field_type.spec.kind {
+        FieldKind::List(_) => field_type
+            .option_codes
+            .iter()
+            .any(|(option, _)| option == value),
+        FieldKind::Date => value
+            .get(..10)
+            .is_some_and(|day| day.parse::<jiff::civil::Date>().is_ok()),
+        FieldKind::Text => value.chars().count() <= MAX_TEXT_VALUE,
+    }
+}
 
 /// Compares the types by `code`, and the number of values of each.
 pub(super) fn attributes(plan: &KohaPlan, found: &Footprint) -> TableCheck {
@@ -21,7 +36,12 @@ pub(super) fn attributes(plan: &KohaPlan, found: &Footprint) -> TableCheck {
         let code = field_type.code.as_str();
         check.in_dump += 1;
         seen.insert(code);
-        let Some(stored) = found.attributes.get(code) else {
+        let external_id = found
+            .external_id
+            .as_ref()
+            .filter(|(chosen, _)| chosen == code)
+            .map(|(_, held)| held);
+        let Some(stored) = external_id.or_else(|| found.attributes.get(code)) else {
             check.differ(code, Unexplained::Missing);
             continue;
         };
@@ -39,32 +59,25 @@ pub(super) fn attributes(plan: &KohaPlan, found: &Footprint) -> TableCheck {
             if given.contains(&(value.borrowernumber, value.value.as_str())) {
                 continue;
             }
-            let option = field_type
-                .option_codes
-                .iter()
-                .find(|(option, _)| *option == value.value)
-                .map(|(_, index)| index);
             let why = if !patrons.contains(&value.borrowernumber) {
                 Some(ValueLeftover::Patron)
-            } else if match field_type.spec.kind {
-                FieldKind::List(_) => option.is_none(),
-                FieldKind::Date => value
-                    .value
-                    .get(..10)
-                    .and_then(|day| day.parse::<jiff::civil::Date>().ok())
-                    .is_none(),
-                FieldKind::Text => value.value.chars().count() > MAX_TEXT_VALUE,
+            } else if if external_id.is_some() {
+                checked_external_id(Some(&value.value)).is_err()
+            } else {
+                !fits(field_type, &value.value)
             } {
                 Some(ValueLeftover::Invalid)
             } else if held.get(&value.borrowernumber).copied().unwrap_or(0)
-                >= if field_type.spec.repeatable {
+                >= if field_type.spec.repeatable && external_id.is_none() {
                     MAX_VALUES_PER_FIELD
                 } else {
                     1
                 }
             {
                 Some(ValueLeftover::Repeated)
-            } else if field_type.spec.unique && !taken.insert(value.value.as_str()) {
+            } else if (field_type.spec.unique || external_id.is_some())
+                && !taken.insert(value.value.as_str())
+            {
                 Some(ValueLeftover::Taken)
             } else {
                 None
