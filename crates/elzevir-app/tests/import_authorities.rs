@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Independent authority transport, reconciliation and privacy.
 use elzevir_app::import::authority::{Transport, read};
-use elzevir_domain::catalog::SubjectKind;
+use elzevir_domain::catalog::{AuthorityLinkKind, SubjectKind};
 
 const XML: &[u8] = include_bytes!("../../elzevir-store/tests/data/import-v4/authorities.xml");
 
@@ -152,4 +152,82 @@ fn unimarc_authorities_preserve_their_original_and_reconcile_to_native_semantic_
     assert!(!first.unprojected.is_empty());
     assert_eq!(doc.original(), xml.as_bytes());
     assert!(document(XML.to_vec(), plan(XML)).is_err());
+}
+
+#[test]
+fn the_024_and_035_of_a_record_identify_its_authority() {
+    let field = |tag: &str, ind1: &str, subfields: &[(&str, &str)]| {
+        let inside: Vec<String> = subfields
+            .iter()
+            .map(|(code, value)| format!("<subfield code=\"{code}\">{value}</subfield>"))
+            .collect();
+        let inside = inside.concat();
+        format!("<datafield tag=\"{tag}\" ind1=\"{ind1}\" ind2=\" \">{inside}</datafield>")
+    };
+    let fields = [
+        field("024", "7", &[("a", "49225309"), ("2", "viaf")]),
+        field(
+            "024",
+            "7",
+            &[
+                ("a", "https://www.viaf.org/viaf/49225309/"),
+                ("1", "x"),
+                ("2", "uri"),
+            ],
+        ),
+        field(
+            "024",
+            "7",
+            &[
+                ("a", "http://id.example.org/names/7"),
+                ("0", "x"),
+                ("2", "uri"),
+            ],
+        ),
+        field("035", " ", &[("a", "(DLC)n 79021164")]),
+        // The record's own key says nothing new.
+        field("035", " ", &[("a", "(example)A1")]),
+        // From here on, each stays in the original only.
+        field("024", "7", &[("a", "0000 0001 2103 2684"), ("2", "isni")]),
+        field("024", "7", &[("a", "77"), ("2", "unknown")]),
+        field("024", "8", &[("a", "77")]),
+        field(
+            "024",
+            "7",
+            &[("a", "1"), ("2", "viaf"), ("q", "of the works")],
+        ),
+        field("035", " ", &[("a", "79021164")]),
+        field("035", " ", &[("a", "(DLC)1"), ("z", "(DLC)2")]),
+        field("100", "1", &[("a", "Nome de teste")]),
+    ];
+    let xml = format!(
+        "<collection xmlns=\"http://www.loc.gov/MARC21/slim\"><record>\
+         <leader>00000nz  a2200000n  4500</leader>\
+         <controlfield tag=\"001\">A1</controlfield><controlfield tag=\"003\">example</controlfield>\
+         {}</record></collection>",
+        fields.concat()
+    );
+    let batch = read(xml.as_bytes(), Transport::Xml).unwrap();
+    let unit = &batch.units[0];
+    let links: Vec<(AuthorityLinkKind, &str)> = unit
+        .further_identifiers()
+        .into_iter()
+        .map(|link| (link.kind, link.value.as_str()))
+        .collect();
+    assert_eq!(
+        links,
+        [
+            (
+                AuthorityLinkKind::RealWorldObject,
+                "http://viaf.org/viaf/49225309"
+            ),
+            (
+                AuthorityLinkKind::AuthorityRecord,
+                "http://id.example.org/names/7"
+            ),
+            (AuthorityLinkKind::AuthorityRecord, "(DLC)n 79021164"),
+        ]
+    );
+    assert_eq!(unit.unprojected, [8, 9, 10, 11, 12, 13]);
+    assert!(unit.authorized.identifiers.is_empty());
 }
