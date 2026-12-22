@@ -7,7 +7,7 @@ use elzevir_data::policy_choice::ChoiceKey;
 
 use crate::policy::{Resolved, Source, koha_boolean, saved_or_file};
 
-/// The institution row of the domain, `opac_settings`: a column per choice, `None` where the
+/// The institution row of the domain, `opac_account_settings`: a column per choice, `None` where the
 /// library saved nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OpacRow {
