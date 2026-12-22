@@ -28,6 +28,7 @@ bar-advanced = Pesquisa avançada
 bar-strip = O que as leituras fizeram
 bar-strip-count = Nesta sequência: { $done } feitas, { $refused } recusadas.
 bar-strip-failed = { $code }: o servidor não respondeu; leia de novo.
+bar-strip-over = A lista tem { $count } códigos e o limite é de { $limit } por vez, então nada foi enviado. Cole a lista em partes.
 bar-strip-clear = Esc com o campo vazio limpa estas linhas.
 keys-title = Atalhos de teclado
 keys-focus-bar = Ir para a barra de busca
@@ -81,20 +82,6 @@ help-advanced = Escolha um campo por linha. Use E para exigir os dois termos ou 
 help-photos = Selecione de uma a três fotos JPEG de até 2 MiB cada e 4 MiB no total. Evite incluir dados pessoais na imagem. Confira a transcrição e o ISBN no livro antes de aprovar os campos.
 help-daily = Um limite diário de pedidos à IA foi atingido. Você ainda pode consultar o catálogo, revisar resultados existentes ou catalogar manualmente. Novos pedidos voltam à meia-noite.
 help-settings = Na Central de IA você escolhe o provedor e digita a chave, testa os modelos e liga ou desliga cada função. As mudanças entram em vigor na hora, a não ser que o arquivo do servidor já tenha decidido.
-guided-chat-open = Conversar sobre livros
-guided-chat-back = Voltar à busca guiada
-guided-chat-hint = Experimente “Tem livros sobre inverno?” ou digite algumas palavras. A conversa é local e mostra até três obras entre os primeiros 12 resultados públicos. Evite dados pessoais. Ela é apagada após cinco minutos sem atividade.
-guided-chat-send = Enviar
-guided-chat-clear = Nova conversa
-guided-chat-label = Mensagem
-guided-chat-you = Você
-guided-chat-active = Pistas atuais
-guided-chat-narrow = Acrescente uma pista como “e vento” ou comece uma nova conversa.
-guided-chat-choose = Qual deles? Responda “o segundo” ou acrescente uma pista como “e vento”.
-guided-chat-add = e
-guided-chat-invalid = Use até seis pistas no total. Comece com palavras de uma obra. Para continuar, digite “e” seguido de novas palavras ou escolha uma posição da lista.
-guided-chat-changed = Os resultados públicos mudaram. Inicie uma nova conversa para conferir a lista.
-guided-chat-expired = A conversa foi apagada após cinco minutos sem atividade.
 guided-label = Descreva uma nova busca no catálogo público
 guided-example = Buscar obras de “Silva” sobre “botânica” entre 1990 e 2005
 guided-title-example = Buscar obras com título exato “O jardim” da editora “Luar” desde 1998
@@ -729,6 +716,8 @@ loans-more = { $count ->
 }
 loan-due-ok = Dev. { $date }
 checkout-placeholder = Bipe ou digite o código de barras para emprestar…
+checkout-due-preview = { $policy }: vence em { $date }
+checkout-due-awaiting = Vence em { $date }
 zoom-label = Zoom
 zoom-show-full = Mostrar completo (Alt+Z)
 zoom-show-compact = Mostrar compacto (Alt+Z)
@@ -2699,6 +2688,16 @@ checkout-lend = Emprestar
 checkout-on-site = No local, devolve hoje
 loan-on-site = No local: devolve hoje, sem renovação
 checkout-confirm = Confirmar e emprestar
+code-list-title = Emprestar uma lista
+code-list-label = Códigos de barras, um por linha
+code-list-lend = Emprestar a lista
+code-list-hint = Até { $limit } códigos por vez. Uma lista de várias linhas colada no campo do código de barras também vem para cá. O que não for emprestado fica na lista.
+code-list-lines = O que houve com cada código da lista
+code-list-done = Emprestados da lista: { $lent } de { $total }.
+code-list-exception = Abrir uma exceção
+code-list-empty = A lista não tem nenhum código. Escreva ou cole um código de barras por linha.
+code-list-too-many = A lista tem { $count } códigos e o limite é de { $limit } por vez, então nada foi emprestado. Tire os códigos que passam do limite, empreste a lista e depois envie os outros.
+code-list-unread = Não lido: o sistema parou de responder antes deste código. Ele fica na lista; envie a lista de novo.
 checkout-keep-loan-period = Manter o prazo
 desk-exception-title = Abrir exceção no balcão
 desk-exception-reason = Motivo
@@ -2744,7 +2743,7 @@ checkout-impossible-not-for-loan = O exemplar não é emprestável.
 checkout-impossible-withdrawn = O exemplar foi retirado do acervo.
 checkout-impossible-restricted = O exemplar é restrito.
 checkout-confirm-renew = O leitor já está com este exemplar.
-checkout-confirm-issued-to-another = Outro leitor está com este exemplar; ele será devolvido antes.
+checkout-confirm-issued-to-another = Outro leitor está com este exemplar.
 checkout-confirm-cannot-borrow = As regras não deixam este leitor emprestar esta política de circulação: o limite é 0.
 checkout-confirm-debt = O leitor deve { $amount }.
 checkout-confirm-debt-over = O leitor deve { $amount }, acima do limite de { $limit }.
@@ -2796,7 +2795,7 @@ loan-next-change-choice = A escolha é alterada em Administração › Escolhas 
 loan-next-ask-choice = Só uma conta com a permissão Dinheiro e bloqueios de leitores altera esta escolha.
 loan-next-item-status = Próximo passo: mudar a situação do exemplar no catálogo.
 loan-next-renew-instead = Próximo passo: renovar o empréstimo.
-loan-next-confirm-or-check-in = Próximo passo: confirmar para devolvê-lo e emprestar aqui, ou fazer a devolução antes.
+loan-next-check-in-first = Próximo passo: fazer a devolução antes e depois emprestar aqui.
 loan-next-confirm-or-pay = Próximo passo: confirmar para emprestar mesmo assim, ou receber um pagamento antes.
 loan-next-open-exception-or-pay = Próximo passo: abrir uma exceção no balcão, com o seu motivo, para emprestar mesmo assim, ou receber um pagamento antes.
 loan-next-ask-exception-or-pay = Próximo passo: receber um pagamento antes, ou pedir a quem tem a permissão Exceções no balcão que abra uma exceção.
@@ -5140,11 +5139,12 @@ studio-run-full = Todas as linhas encontradas
 studio-run-report = Executar relatório
 studio-run-result = Resultado
 studio-run-none = Nenhuma linha passa pelo filtro deste relatório com estas respostas.
-studio-run-all-lines = { $total ->
-    [one] 1 linha, o relatório inteiro.
-   *[other] { $total } linhas, o relatório inteiro.
-}
-studio-run-first-lines = As primeiras { $shown } de { $total } linhas.
+studio-run-lines = { $total ->
+    [one] 1 linha
+   *[other] { $total } linhas
+} no relatório inteiro. Página { $page } de { $pages }.
+studio-lines-per-page = Linhas por página
+studio-lines-show = Mostrar
 studio-run-busy = Já há dois relatórios em execução. Espere um deles terminar e execute este de novo.
 studio-run-too-long = As respostas são longas demais para enviar de uma vez. Encurte a lista colada ou execute o relatório para uma parte dela por vez.
 studio-run-not-allowed = Sua conta não pode mais abrir o estúdio de relatórios, por isso o relatório não foi executado. Fale com quem cuida das contas da equipe.
@@ -6273,6 +6273,13 @@ items-batch-title = Para o lote inteiro
 items-batch-above = como a linha de cima
 items-row = Linha
 items-refused = Nada foi gravado. Cada célula recusada, com o motivo:
+items-pasted = Linhas preenchidas: {"{rows}"}, das quais {"{added}"} novas. Nada foi salvo ainda: confira e tecle Ctrl+Enter.
+items-pasted-refused = As células foram coladas e nada foi salvo ainda. Corrija estas antes de salvar:
+items-paste-wide = Nada foi colado: o bloco tem {"{columns}"} colunas, e a grade tem {"{room}"} a partir desta célula. Comece de uma célula mais à esquerda ou copie menos colunas.
+items-paste-long = Nada foi colado: {"{rows}"} linhas ficariam para salvar, e cada gravação leva no máximo {"{most}"}. Salve as que estão prontas ou cole em partes.
+items-paste-unknown = “{"{name}"}” não é um nome que esta coluna tenha para esta linha. Tecle F2 para escolher um da lista.
+items-paste-twice = Mais de uma opção se chama “{"{name}"}”. Tecle F2 para escolher qual.
+items-paste-text = O texto passa dos {"{most}"} caracteres que uma célula aceita. Tecle F2 para encurtar.
 items-column-status = Situação
 items-column-barcode = Código de barras
 items-column-inventory = Número de tombo
@@ -6304,6 +6311,7 @@ alternative-keep-generated = Manter o número gerado
 alternative-established = O número que este autor já tem na estante
 alternative-whole-number = O número inteiro da tabela de autor, que este perfil abrevia
 alternative-extra-digit = Mais um dígito no número do autor
+alternative-translator = A inicial do tradutor depois do idioma
 alternative-longer-mark = Mais letras do título
 alternative-year = Com o ano de publicação
 neighbors-heading = Lugar na estante · { $area }
@@ -6356,6 +6364,12 @@ call-translation-joined = Depois da marca do título (S544sP)
 call-translation-point = Depois de um ponto (S544s.P)
 call-translation-colon = Depois de dois-pontos (S544s:P)
 call-translation-help = Mantém a tradução ao lado do original, com uma letra para o idioma em que ela está. Entra quando o registro tem o idioma original ou uma relação “tradução de”. Use com o título preferido, para que os dois tenham a mesma marca do título.
+call-translator = Inicial do tradutor
+call-translator-never = Só quando sugerida para um número repetido
+call-translator-always = Em toda tradução (S544s.Pl)
+call-translator-help = Separa traduções da mesma obra para o mesmo idioma. Vem depois da letra do idioma e precisa de um colaborador com a função de tradutor.
+call-why-translator = As letras { $letters } indicam o tradutor, { $name }.
+call-why-translator-missing = O registro não tem tradutor com nome em letras de A a Z, e por isso o número ficou sem a inicial do tradutor.
 call-language-letters = Letras dos idiomas
 call-language-letters-help = O código de cada idioma, um espaço e as letras, separados por ponto e vírgula. Troque pelas letras que a sua biblioteca usa.
 call-language-letters-start = por P; eng I; spa E; fre F; ger A; ita It; lat L; jpn J; rus R; chi C; gre G
@@ -6447,7 +6461,7 @@ items-column-collection = Coleção
 items-column-policy = Política de circulação
 items-column-copy = Exemplar
 items-column-price = Preço
-items-keys-hint = As setas movem o foco, Enter edita e desce, F2 edita, Ctrl+D copia a célula acima e Esc cancela. Ler um código de barras na última linha adiciona uma linha.
+items-keys-hint = As setas movem o foco, Enter edita e desce, F2 edita, Ctrl+D copia a célula acima e Esc cancela. Ler um código de barras na última linha adiciona uma linha. Ctrl+V cola um bloco de células copiado de uma planilha.
 items-error-price = Digite o preço como 12,50 ou 12.50.
 items-error-branch = Nenhuma unidade tem esse ID.
 items-error-not-in-branch = Essa localização ou coleção não existe na unidade de origem.
@@ -6950,6 +6964,7 @@ staff-profile-in-use = Contas ainda seguem este perfil: { $count }. Dê outro pe
 staff-profile-gone = Esse perfil ou essa conta não existe mais.
 staff-profile-last-administrator = Nenhuma conta ficaria com a permissão de perfis e contas da equipe e acesso à interface da equipe.
 staff-permission-staff_interface = Interface da equipe
+staff-permission-assistant = Assistente: perguntar sobre o acervo com as suas palavras
 staff-permission-system = Sistema: relatório da troca do Koha, cópias anteriores e a Central de IA
 staff-permission-circulation_policy = Política de circulação: regras de empréstimo, renovação e reserva, calendário e limites de transferência
 staff-permission-money_policy = Dinheiro e bloqueios de leitores: multas, tarifas, suspensões, limites de débito e motivos de exceção
@@ -7009,6 +7024,7 @@ staff-permission-receive = Pedidos atrasados, reclamações e recebimento
 staff-permission-delete_baskets = Apagar as cestas que gerencia, cancelando suas linhas
 staff-permission-basket_groups = Grupos de cestas: agrupar cestas fechadas, imprimir, reabrir e apagar os grupos
 staff-permission-about-staff_interface = Entrar e ver o catálogo, os relatórios de toda a instituição e o mural interno. Toda conta que trabalha precisa dela.
+staff-permission-about-assistant = Abre a conversa ao lado das telas, depois que a biblioteca a liga na Central de IA. O que a pessoa escreve e o que se acha no acervo vão para o provedor de IA da biblioteca, e cada pergunta conta nos limites do dia. Não mostra nada que a conta já não pudesse ver, nem leitores.
 staff-permission-about-system = Abre o relatório da troca a partir do Koha e o relatório de memória. Não muda nenhuma regra e não mostra leitores.
 staff-permission-about-circulation_policy = Abre Regras de circulação, Escolhas de política, Calendário da biblioteca e Limites de transferência. Risco: uma mudança vale para todo empréstimo feito dali em diante.
 staff-permission-about-money_policy = Em Regras de circulação e Escolhas de política, muda o que é cobrado e o que impede um leitor; também a matriz de impedimentos e os motivos de exceção. Risco: um valor errado cobra ou bloqueia leitores.
@@ -7820,6 +7836,73 @@ edit-error-authority-link = O número de controle do registro de autoridade apro
 suggest-sources = Buscar “{ $name }” nas fontes de autoridade
 authority-sources-close = Fechar as fontes de autoridade
 
+# O assistente (docs/specs/interface/assistant.md)
+assistant-title = Assistente de IA
+assistant-new = Nova conversa
+assistant-help = Ajuda local
+assistant-log = Conversa
+assistant-you = Você perguntou
+assistant-ask = Pergunte sobre o acervo ou sobre o Elzevir
+assistant-send = Enviar
+assistant-privacy = O que você escreve, o nome da tela aberta e o que se acha no acervo e na ajuda vão para { $provider } ({ $model }). Não escreva nomes nem dados de leitores. A conversa não fica guardada.
+assistant-start = Pergunte com as suas palavras. O assistente pesquisa no acervo da biblioteca e na ajuda do Elzevir, e mostra os registros e as telas que achou. Ele não altera nada.
+assistant-example-available = Quais romances podem ser emprestados agora?
+assistant-example-subject = O que temos sobre jardinagem em espanhol?
+assistant-example-clue = Um leitor quer um livro sobre uma baleia e um capitão. Temos?
+assistant-example-screen = Onde cadastro um feriado?
+assistant-waiting = Procurando a resposta…
+assistant-queued = Outras perguntas da biblioteca estão sendo respondidas. A sua está na fila…
+assistant-searching = Procurando no Elzevir…
+assistant-stop = Parar
+assistant-stopped = Você parou esta resposta. O que foi escrito e achado até então continua aqui.
+assistant-about = Sobre:
+assistant-open-record = Registro aberto:
+assistant-open-screen = Tela aberta:
+assistant-open-leave = Tirar da pergunta
+assistant-due = próxima devolução em { $date }
+assistant-more-holdings = { $count ->
+    [one] e mais 1 lugar
+   *[other] e mais { $count } lugares
+}
+assistant-ready = Resposta pronta.
+assistant-ended = A conversa anterior terminou. Esta começa do início.
+assistant-items = { $items ->
+    [one] 1 exemplar
+   *[other] { $items } exemplares
+}, { $available ->
+    [0] nenhum disponível
+    [one] 1 disponível
+   *[other] { $available } disponíveis
+}
+assistant-no-items = Sem exemplares
+assistant-searches = { $count ->
+    [one] A pesquisa que foi feita
+   *[other] As { $count } pesquisas que foram feitas
+}
+assistant-found = { $count ->
+    [0] Nenhum registro encontrado.
+    [one] 1 registro encontrado.
+   *[other] { $count } registros encontrados.
+}
+assistant-approximate = Só foram achadas palavras de grafia parecida.
+assistant-open-search = Abrir na pesquisa
+assistant-empty = Escreva uma pergunta.
+assistant-too-long = A pergunta está longa demais. Ela pode ter até { $limit } caracteres.
+assistant-busy = A pergunta anterior ainda está sendo respondida. Espere terminar.
+assistant-lost = O servidor não respondeu. A sua pergunta continua no campo. Tente de novo.
+assistant-signed-out = A sua sessão terminou. Entre de novo para continuar.
+assistant-closed = O assistente está desligado. A ajuda local continua funcionando.
+assistant-limit-institution = A biblioteca chegou ao limite diário de pedidos à IA ({ $limit }), definido na Central de IA, em Administração. Novas perguntas voltam depois da meia-noite. A pesquisa do acervo funciona como sempre.
+assistant-limit-operator = Você chegou ao seu limite diário de pedidos à IA ({ $limit }), definido para cada pessoa na Central de IA, em Administração. Você pode perguntar de novo depois da meia-noite. A pesquisa do acervo funciona como sempre.
+assistant-failed-ceiling = A resposta demorou demais e foi interrompida. Se algo foi achado, está abaixo. Tente uma pergunta mais simples.
+assistant-failed-permission = A sua conta não tem a permissão de usar o assistente. Quem cuida dos perfis da equipe pode dar essa permissão.
+assistant-failed-catalog = Não foi possível ler o acervo. Tente de novo daqui a pouco.
+assistant-failed-network = O provedor de IA não respondeu. Tente de novo em alguns minutos. A pesquisa do acervo funciona como sempre.
+assistant-failed-credit = A conta da biblioteca no provedor de IA está sem crédito ou chegou ao limite. Avise quem cuida da Central de IA.
+assistant-failed-settings = O provedor de IA recusou a chave ou o modelo da biblioteca. Avise quem cuida da Central de IA.
+assistant-failed-provider = O provedor de IA mandou uma resposta que não pôde ser usada. Tente de novo ou pergunte de outro jeito.
+assistant-failed-server = Este servidor não conseguiu começar a conversa. Tente de novo e, se continuar, avise quem cuida do servidor.
+
 ## As configurações do catálogo (docs/specs/catalog/automatic-barcodes.md, item 17).
 ai-usage-today = Uso de hoje
 ai-usage-used = Autorizações
@@ -7827,6 +7910,7 @@ ai-usage-limit = Limite diário
 ai-usage-left = Restantes
 ai-usage-unlimited = Sem limite diário
 ai-usage-details = Ver solicitações e tokens
+ai-usage-questions = Perguntas ao assistente
 ai-usage-photos = Lotes de fotografias
 ai-usage-failed = Falhas
 ai-usage-open = Sem resultado registrado
@@ -7894,9 +7978,16 @@ ai-center-functions-heading = 3. O que a IA faz
 ai-center-functions-later = Disponível depois de escolher um modelo.
 ai-center-functions-start = Salvar e ligar a IA
 ai-center-functions-save = Salvar funções
-ai-center-never-sent = Nenhum dado de leitor é enviado ao provedor.
+ai-center-never-sent = O Elzevir nunca envia dados de leitores ao provedor.
 ai-center-needs-model = Escolha um modelo no passo 2.
 ai-center-needs-test = O modelo precisa passar no teste de imagem do passo 2.
+ai-center-needs-tool-test = O modelo precisa pedir dados ao Elzevir no teste do passo 2.
+ai-center-conversation-users = { $count ->
+    [0] Nenhuma conta tem ainda a permissão para usar. Ela é dada em um perfil da equipe.
+    [one] Uma conta pode usar.
+   *[other] { $count } contas podem usar.
+ }
+ai-center-conversation-profiles = Perfis da equipe
 ai-center-provider-saved = Provedor salvo.
 ai-center-models-saved = Modelos salvos.
 ai-center-tested = Teste concluído. O resultado está no passo 2.
@@ -7907,9 +7998,13 @@ ai-center-key-removed = Chave apagada. A IA está desligada.
 ai-use-conversation = Conversa
 ai-use-photos = Leitura de fotografias
 ai-use-suggestions = Sugestões de catalogação
+ai-sends-conversation = Envia o que a pessoa da equipe perguntar e as fichas do acervo encontradas para a pergunta. A conversa não fica guardada.
 ai-sends-photos = Envia as imagens das páginas que o catalogador escolher.
 ai-sends-suggestions = Envia o ISBN e os nomes dos campos que faltam, quando o catalogador pede durante a revisão de uma fotografia.
 ai-proof-no-model = Sem modelo, este uso fica desligado.
+ai-proof-tool-untested = Precisa de um modelo que saiba pedir dados ao Elzevir. Este ainda não foi testado.
+ai-proof-tool = Este modelo pediu dados ao Elzevir no teste.
+ai-proof-tool-failed = Este modelo não pediu dados ao Elzevir no teste. Escolha outro.
 ai-proof-text = Serve qualquer modelo que responda a perguntas.
 ai-proof-image-untested = Precisa de um modelo que leia imagens. Este ainda não foi testado.
 ai-proof-image = Este modelo leu a imagem de teste.
@@ -7940,8 +8035,8 @@ ai-refused-no-model = { $function }: escolha um modelo no passo 2.
 ai-refused-not-proven = { $function }: o modelo { $model } não passou no teste. Teste-o no passo 2 ou escolha outro.
 ai-refused-need-photos = As sugestões de catalogação são pedidas durante a revisão de uma fotografia. Ligue também a leitura de fotografias.
 ai-first-heading = Antes de começar
-ai-first-what = A IA lê fotografias de um livro e sugere como preencher a ficha. Quem cataloga confere tudo antes de salvar.
-ai-first-sends = Para isso, as páginas fotografadas, o ISBN e os nomes dos campos que faltam vão para uma empresa fora da biblioteca, pela internet.
+ai-first-what = A IA responde a perguntas da equipe sobre o acervo, lê fotografias de um livro e sugere como preencher a ficha. Ela não altera nada: quem cataloga confere tudo antes de salvar.
+ai-first-sends = Para isso, as perguntas, as fichas encontradas, as páginas fotografadas, o ISBN e os nomes dos campos que faltam vão para uma empresa fora da biblioteca, pela internet.
 ai-first-never = Nenhum dado de leitor vai junto. A chave de acesso fica neste servidor.
 ai-first-cost = A empresa cobra pelo uso, na conta que você abre com ela. Aqui você pode definir um limite de pedidos por dia.
 ai-center-step-done = Feito
@@ -7958,6 +8053,7 @@ ai-diagnosis-address = Endereço
 ai-diagnosis-format = Formato
 ai-diagnosis-dialect = Nomes dos parâmetros
 ai-diagnosis-key = Chave
+ai-diagnosis-conversation = Conversa
 ai-diagnosis-photos = Leitura de fotografias
 ai-diagnosis-suggestions = Sugestões de catalogação
 ai-diagnosis-limit = Limite diário da biblioteca
