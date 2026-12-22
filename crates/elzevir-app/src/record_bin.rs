@@ -120,9 +120,10 @@ pub enum RestoreRefusal {
     /// This deletion took records, and the command was for one of Items only.
     #[error("deletion {0} took records")]
     DeletionOfRecords(i64),
-    /// It was deleted before images were kept, so only its description is (item 10).
-    #[error("{:?} {} has no image", .0.entity, .0.id)]
-    DescriptionOnly(EntityRef),
+    /// It was deleted before images were kept, and the MARC kept of it cannot be read (item
+    /// 62).
+    #[error("the record kept of {:?} {} cannot be read", .0.entity, .0.id)]
+    Unreadable(EntityRef),
     /// A newer version of the program wrote its image.
     #[error("the image of {:?} {} has the newer format {format}", .entity.entity, .entity.id)]
     NewerImage {
@@ -187,6 +188,9 @@ pub enum Unfit {
     },
     /// The authority was deleted; one with the same heading is linked.
     AuthorityDeleted(String),
+    /// It was deleted before images were kept, and came back from its description: what is
+    /// not in it did not come (item 65).
+    FromDescription(EntityRef),
     /// The Work's Hub is gone for good.
     HubMissing(HubId),
     /// A Work it related to is gone.

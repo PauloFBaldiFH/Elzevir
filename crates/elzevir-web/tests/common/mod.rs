@@ -173,6 +173,13 @@ impl CatalogReader for Catalog {
         Ok(None)
     }
 
+    fn described(
+        &self,
+        _: elzevir_domain::statement::EntityRef,
+    ) -> Result<Option<elzevir_app::bin_listing::DescribedBlock>, CatalogReadError> {
+        Ok(None)
+    }
+
     fn series_hub(
         &self,
         id: elzevir_domain::catalog::HubId,
