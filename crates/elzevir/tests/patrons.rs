@@ -7,6 +7,8 @@
     reason = "integration helpers fail the test on error"
 )]
 
+mod after_post;
+
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
@@ -90,7 +92,19 @@ fn start(data: &Path) -> (Server, SocketAddr) {
     }
 }
 
+/// Sends the request and reads the answer, going on to the page of an operation done.
 fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
+    let response = send(address, method, path, headers, body);
+    if method != "POST" {
+        return response;
+    }
+    after_post::shown(path, response, |page| {
+        send(address, "GET", page, headers, "")
+    })
+}
+
+/// Sends one request and reads its answer.
+fn send(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
     let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
     stream
         .set_read_timeout(Some(Duration::from_secs(10)))
@@ -147,6 +161,7 @@ fn library(data: &Path) -> i64 {
             cardnumber: "000123".to_owned(),
             surname: "Silva".to_owned(),
             first_name: Some("Ana".to_owned()),
+            external_id: None,
             cpf: Some(Cpf::parse("529.982.247-25").unwrap()),
             date_of_birth: None,
             email: Some("ana@example.org".to_owned()),
@@ -748,7 +763,8 @@ fn an_item_is_lent_renewed_and_returned_from_the_patrons_side_of_the_wall() {
     assert_status(&renewed, 422);
     assert!(renewed.contains("renewed 0 times; the rule allows 0. Source: no circulation rule"));
     let again = post("lend", "0001");
-    assert_status(&again, 422);
+    assert_status(&again, 200);
+    assert!(again.contains("had already been lent to this patron at "));
     // The Item belongs at the annex, so the desk sends it there.
     let back = post("return%3A0001", "");
     assert_status(&back, 200);
@@ -900,6 +916,7 @@ fn late_return(data: &Path, ana: i64) {
             desk: BranchId(1),
             at: at("2026-11-19T10:00:00-03:00"),
             returned: None,
+            at_desk: false,
         })),
     );
     store.shutdown().unwrap();

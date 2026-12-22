@@ -181,6 +181,7 @@ impl Library {
                 cardnumber: format!("FICT{number:04}"),
                 surname: "Ficticio".to_owned(),
                 first_name: None,
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: None,
@@ -250,6 +251,7 @@ impl Library {
                 desk: self.branch,
                 at: zoned(NOW),
                 returned,
+                at_desk: false,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => Ok(done),

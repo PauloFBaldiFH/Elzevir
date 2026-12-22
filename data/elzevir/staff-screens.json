@@ -91,6 +91,7 @@
     { "route": "/equipe/acervo/autoridades/ligar", "hub": "authorities", "kind": "worklist", "access": "staff_bar::catalogues", "name": "tool-authority-linking" },
     { "route": "/equipe/acervo/autoridades/exportar", "hub": "authorities", "kind": "operation", "access": "authority_exporting::exports", "name": "authority-export-title", "words": ["marc", "marcxml", "rdf", "mads", "download", "baixar"] },
     { "route": "/equipe/periodicos/assinaturas", "hub": "serials", "kind": "worklist", "access": "serials::subscriptions::sees_subscriptions", "name": "tool-subscriptions" },
+    { "route": "/equipe/periodicos/receber", "hub": "serials", "kind": "operation", "access": "serials::receive::receives_issues", "name": "cover-receive-title", "words": ["issn", "cover", "arrived", "capa", "chegou", "revista"] },
     { "route": "/equipe/periodicos/assinaturas/nova", "hub": "serials", "kind": "operation", "access": "staff_bar::creates_subscriptions", "name": "bar-new-subscription" },
     { "route": "/equipe/periodicos/reclamacoes", "hub": "serials", "kind": "worklist", "access": "serials::claims::claims_issues", "name": "tool-serial-claims" },
     { "route": "/equipe/periodicos/vencimentos", "hub": "serials", "kind": "worklist", "access": "serials::expiry::checks_expiry", "name": "tool-serial-expiry" },
@@ -123,6 +124,8 @@
     { "route": "/equipe/conteudo/nova", "hub": "portal", "kind": "operation", "access": "staff_bar::writes_contents", "name": "contents-title", "from": "/equipe/conteudo" },
     { "route": "/equipe/conteudo/{id}", "hub": "portal", "kind": "operation", "access": "staff_bar::writes_contents", "name": "contents-title" },
     { "route": "/equipe/mural/nova", "hub": "home", "kind": "operation", "access": "board::keeps_notes", "name": "board-new-title", "words": ["note", "board", "recado", "mural"] },
+    { "route": "/equipe/navegacao", "hub": "home", "kind": "operation", "access": "personal_nav::offered", "name": "nav-title", "words": ["customize", "pin", "shortcut", "personalizar", "fixar", "atalho", "favoritos"] },
+    { "route": "/equipe/ia/minha-chave", "hub": "home", "kind": "operation", "access": "own_key::offered", "name": "own-key-title", "words": ["intelligence", "provider", "personal", "inteligência", "provedor", "pessoal"] },
     { "route": "/equipe/mapa", "hub": "home", "kind": "worklist", "access": "staff_bar::any_staff", "name": "map-title", "words": ["map", "all", "screens", "mapa", "todas", "telas"] },
     { "route": "/equipe/mural/{id}", "hub": "home", "kind": "operation", "access": "board::keeps_notes", "name": "board-edit-title" },
     { "route": "/equipe/noticia/{id}", "hub": "home", "kind": "record", "access": "staff_bar::any_staff", "name": "contents-news" },
@@ -197,7 +200,7 @@
     { "route": "/equipe/admin/ia/uso", "hub": "administration", "kind": "policy", "access": "ai_settings::offered", "name": "ai-use-title", "words": ["intelligence", "tokens", "limit", "spending", "inteligência", "limite", "gasto"] },
     { "route": "/equipe/admin/ia", "hub": "administration", "kind": "policy", "access": "ai_settings::offered", "name": "ai-center-title", "words": ["intelligence", "provider", "key", "model", "inteligência", "provedor", "chave", "modelo"] },
     { "route": "/equipe/admin/catalogo", "hub": "administration", "kind": "policy", "access": "catalog_settings::offered", "name": "tool-catalog-settings" },
-    { "route": "/equipe/admin/escolhas", "hub": "administration", "kind": "policy", "access": "circulation_choices::offered", "name": "choices-title", "words": ["choice", "setting", "preference", "fine", "debt", "escolha", "configuração", "preferência", "multa", "dívida"] },
+    { "route": "/equipe/admin/escolhas", "hub": "administration", "kind": "policy", "access": "circulation_choices::offered", "name": "choices-title", "words": ["choice", "setting", "preference", "fine", "debt", "privacy", "escolha", "configuração", "preferência", "multa", "dívida", "privacidade"] },
     { "route": "/equipe/admin/lixeira", "hub": "administration", "kind": "policy", "access": "catalog_settings::offered", "name": "bin-period-title", "words": ["bin", "trash", "deleted", "retention", "days", "period", "lixeira", "apagados", "prazo", "dias", "guarda"] },
     { "route": "/equipe/admin/escolhas/matriz", "hub": "administration", "kind": "policy", "access": "circulation_choices::offered", "name": "block-matrix-title", "words": ["block", "matrix", "exception", "override", "confirm", "impedimento", "matriz", "exceção", "confirmar"] },
     { "route": "/equipe/admin/escolhas/motivos", "hub": "administration", "kind": "register", "access": "circulation_choices::keeps_reasons", "name": "exception-reasons-title" },
@@ -371,6 +374,7 @@
     { "screen": "/equipe/leitores/{id}", "keys": "Alt+Z", "label": "keys-zoom", "access": "staff_bar::circulates" },
     { "screen": "/equipe/leitores/{id}", "keys": "Esc Esc", "label": "service-end", "access": "staff_bar::circulates" }
   ],
+  "personal_shortcuts": "gjoqwxy",
   "scopes": [
     { "key": "assinaturas", "hub": "serials", "screen": "/equipe/periodicos/assinaturas", "parameter": "busca", "label": "bar-scope-subscriptions", "hint": "bar-hint-subscriptions", "icon": "mod-serials", "tone": "catalog" },
     { "key": "pedidos", "hub": "acquisitions", "screen": "/equipe/aquisicao/linhas", "parameter": "titulo", "label": "bar-scope-orders", "hint": "bar-hint-orders", "icon": "mod-acquisitions", "tone": "admin" },
