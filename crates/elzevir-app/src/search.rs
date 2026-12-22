@@ -1494,6 +1494,10 @@ mod tests {
             }))
         }
 
+        fn withdrawn(&self, _: InstanceId) -> Result<bool, CatalogReadError> {
+            Ok(false)
+        }
+
         fn items(&self, _: InstanceId) -> Result<Vec<ItemView>, CatalogReadError> {
             Ok(Vec::new())
         }
@@ -1567,6 +1571,13 @@ mod tests {
             &self,
             _: i64,
         ) -> Result<Option<crate::bin_listing::BinDeletion>, CatalogReadError> {
+            Ok(None)
+        }
+
+        fn described(
+            &self,
+            _: elzevir_domain::statement::EntityRef,
+        ) -> Result<Option<crate::bin_listing::DescribedBlock>, CatalogReadError> {
             Ok(None)
         }
 
