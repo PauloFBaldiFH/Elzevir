@@ -1,13 +1,13 @@
 # Elzevir: Koha system preference triage
 
-> Status: v0 on 2026-11-12 (task 0.11); under review entry by entry by evolution item `T-E10`, approved with the v7.5 roadmap on 2026-12-19. Based on Koha 26.05.06.
+> Status: v0 on 2026-11-12 (task 0.11); reviewed entry by entry by evolution item `T-E10`, approved with the v7.5 roadmap on 2026-12-19: every preference has its destination and its reason. Based on Koha 26.05.06.
 
 Koha 26.05.06 has **916 system preferences**. Elzevir gives each one a **destination** and the **reason** for it. The aim is not to have few options: it is that each institutional choice a library makes in Koha has a place in Elzevir, and that each one Elzevir does not offer says why.
 
 - Inventory extracted from Koha: [`data/koha-26.05/sysprefs.json`](../../data/koha-26.05/sysprefs.json) (name, default value, tab, and section of the preferences screen).
 - Destination of each preference: [`tools/sysprefs-triage.json`](../../tools/sysprefs-triage.json).
 - The same, as a page for people who administer a Koha: [`koha-sysprefs.md`](../specs/migration/koha-sysprefs.md), written by `cargo xtask codegen`.
-- `cargo xtask check-sysprefs` (in CI) fails if a preference has no destination, for example when a new Koha version adds preferences, or if the fields of an entry do not fit it.
+- `cargo xtask check-sysprefs` (in CI) fails if a preference has no destination or is still to be decided, for example when a new Koha version adds preferences, or if the fields of an entry do not fit it.
 - `cargo xtask sysprefs-rate` prints the counts and what each roadmap card creates. They are not copied here, because they change with every item.
 
 ## Destinations
@@ -22,7 +22,7 @@ Koha 26.05.06 has **916 system preferences**. Elzevir gives each one a **destina
 | `fixo` | One declared behavior, with no option |
 | `fora-v1` | Deferred with its module, until the condition in `retomada` |
 | `plataforma` | Out by architecture: Koha needs it for something Elzevir does not have (Perl templates, Zebra, MARC frameworks) or that the platform does itself |
-| `revisar` | Still to be decided |
+| `revisar` | Still to be decided. Used only while an entry is being studied: `check-sysprefs` refuses it |
 
 ## Fields of an entry
 
@@ -33,7 +33,7 @@ Koha 26.05.06 has **916 system preferences**. Elzevir gives each one a **destina
 | `campo` | `config` | The `elzevir.toml` key that `import-koha-prefs` fills |
 | `chave` | `config` | An `elzevir.toml` key that exists and that the import does not fill, so the library sets it by hand |
 | `item` | `planejada` (required), `regra` | The roadmap card ([doc 03](03-reconstruction-strategy.md#evolution-roadmap-v75-audit)) that creates the choice, or that gives the data its effect |
-| `retomada` | `fora-v1` | What makes the module resume, completing "resumes when …" |
+| `retomada` | `fora-v1` (required) | What makes the module resume, completing "resumes when …" |
 | `segredo` | any | A password or a key, never copied |
 
 ## How to decide
