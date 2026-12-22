@@ -5,7 +5,7 @@
 pub(crate) mod capture;
 
 use std::collections::HashMap;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use std::collections::BTreeSet;
@@ -14,6 +14,7 @@ use elzevir_app::staff::{Permission, StaffId, StaffIdentity};
 use elzevir_domain::patron::PatronId;
 
 use crate::after_post::Kept;
+use crate::assistant::Talk;
 use crate::security::random_token;
 
 /// How long a service in progress lasts without any request of its session (interface
@@ -71,6 +72,8 @@ struct Session<T> {
     author_review: PendingReview,
     capture_generation: u64,
     reading: Option<capture::Reading>,
+    /// The conversation with the assistant, which is never stored.
+    talk: Option<Arc<Talk>>,
 }
 
 /// A live session as seen by a request.
@@ -130,6 +133,7 @@ impl<T: Clone> SessionStore<T> {
                 author_review: None,
                 reading: None,
                 capture_generation: 0,
+                talk: None,
             },
         );
         Ok(id)
@@ -158,6 +162,14 @@ impl<T: Clone> SessionStore<T> {
             branch: session.branch,
             serving: session.serving,
         })
+    }
+
+    /// Who the open session `id` belongs to, without refreshing its idle timer.
+    pub(crate) fn peek(&self, id: &str) -> Option<T> {
+        self.lock()
+            .get(id)
+            .filter(|session| session.last_seen.elapsed() < self.idle)
+            .map(|session| session.identity.clone())
     }
 
     /// Ends a session.
@@ -309,6 +321,25 @@ impl Sessions {
         Some(action(&mut session.author_review))
     }
 
+    /// Reaches the conversation of the session under the same lock as logout, while its
+    /// operator may use the assistant.
+    pub(crate) fn with_talk<T>(
+        &self,
+        id: &str,
+        operator: &StaffIdentity,
+        action: impl FnOnce(&mut Option<Arc<Talk>>) -> T,
+    ) -> Option<T> {
+        let mut active = self.lock();
+        let session = active.get_mut(id)?;
+        if session.last_seen.elapsed() >= self.idle
+            || session.identity != *operator
+            || !operator.can(Permission::Assistant)
+        {
+            return None;
+        }
+        Some(action(&mut session.talk))
+    }
+
     /// Ends every open session of the `accounts` (docs/specs/operations/staff-profiles.md,
     /// items 14 and 15).
     pub(crate) fn end_accounts(&self, accounts: &[StaffId]) {
@@ -340,6 +371,9 @@ impl Sessions {
             }
             if !permissions.contains(&Permission::CatalogPolicy) {
                 session.author_review = None;
+            }
+            if !permissions.contains(&Permission::Assistant) {
+                session.talk = None;
             }
             if !permissions.contains(&Permission::OperateDesk) {
                 session.serving = None;
@@ -374,6 +408,7 @@ mod operational_tests {
                 correction: None,
                 author_review: None,
                 reading: None,
+                talk: None,
                 capture_generation: 0,
             },
         );

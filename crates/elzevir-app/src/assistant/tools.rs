@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The closed list of tools, and the one place that runs them.
+
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
+
+use super::guide::SystemGuide;
+use super::{Call, Output, Ran, References, Shown, ToolsFailure, guide, record, search};
+use crate::catalog::CatalogReader;
+use crate::listing::CatalogListing;
+use crate::search::SearchIndex;
+use crate::staff::Permission;
+
+/// A tool the model may ask for. None of them writes or reaches the network.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Tool {
+    /// Searches the staff catalog.
+    SearchCatalog,
+    /// Reads one record of the conversation.
+    ReadRecord,
+    /// Finds screens of the staff area.
+    FindScreen,
+    /// Explains choices, terms and procedures.
+    Explain,
+}
+
+/// What of a tool's outcome may return to the model (section 6 of the specification).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Privacy {
+    /// Titles, names of contributors, subjects, editions, Items and their availability.
+    Bibliographic,
+    /// Screens, choices and their values, terms, procedures.
+    System,
+}
+
+/// How a tool is offered to the model.
+pub struct ToolOffer {
+    /// Its name.
+    pub name: &'static str,
+    /// What it does and when to use it.
+    pub description: &'static str,
+    /// The JSON schema of its arguments. It guides the model and proves nothing.
+    pub schema: Value,
+}
+
+impl Tool {
+    /// Every tool.
+    pub const ALL: [Self; 4] = [
+        Self::SearchCatalog,
+        Self::ReadRecord,
+        Self::FindScreen,
+        Self::Explain,
+    ];
+
+    /// The name the model uses.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::SearchCatalog => "search_catalog",
+            Self::ReadRecord => "read_record",
+            Self::FindScreen => "find_screen",
+            Self::Explain => "explain",
+        }
+    }
+
+    /// What the account needs, besides the use of the assistant.
+    #[must_use]
+    pub const fn permission(self) -> Permission {
+        match self {
+            // The staff catalog opens to every account of the staff interface, and the
+            // guide has only what the account may see.
+            Self::SearchCatalog | Self::ReadRecord | Self::FindScreen | Self::Explain => {
+                Permission::StaffInterface
+            }
+        }
+    }
+
+    /// Its privacy class.
+    #[must_use]
+    pub const fn privacy(self) -> Privacy {
+        match self {
+            Self::SearchCatalog | Self::ReadRecord => Privacy::Bibliographic,
+            Self::FindScreen | Self::Explain => Privacy::System,
+        }
+    }
+
+    /// The tool as the model sees it.
+    #[must_use]
+    pub fn offer(self) -> ToolOffer {
+        let (description, schema) = match self {
+            Self::SearchCatalog => (search::DESCRIPTION, search::schema()),
+            Self::ReadRecord => (record::DESCRIPTION, record::schema()),
+            Self::FindScreen => (guide::FIND_SCREEN, guide::find_schema()),
+            Self::Explain => (guide::EXPLAIN, guide::explain_schema()),
+        };
+        ToolOffer {
+            name: self.name(),
+            description,
+            schema,
+        }
+    }
+}
+
+/// Why a call was refused. The model reads it and may correct the call.
+pub(super) struct Refused(pub Value);
+
+impl Refused {
+    pub(super) fn because(reason: &str) -> Self {
+        Self(json!({ "error": reason }))
+    }
+}
+
+pub(super) enum Stopped {
+    Refused(Refused),
+    Unavailable,
+}
+
+impl From<Refused> for Stopped {
+    fn from(refused: Refused) -> Self {
+        Self::Refused(refused)
+    }
+}
+
+pub(super) type Outcome = Result<(Value, Option<Shown>), Stopped>;
+
+/// The readers the tools use, all of the same institution.
+#[derive(Clone, Copy)]
+pub struct Toolbox<'a> {
+    /// The search index.
+    pub index: &'a dyn SearchIndex,
+    /// The catalog.
+    pub catalog: &'a dyn CatalogReader,
+    /// The families of the staff listing.
+    pub listing: &'a dyn CatalogListing,
+    /// What the system knows of itself, for the operator who asks.
+    pub guide: &'a dyn SystemGuide,
+}
+
+impl Toolbox<'_> {
+    /// Runs the calls in order, from a blocking context. The caller has just checked
+    /// [`Tool::permission`] of each one.
+    ///
+    /// # Errors
+    /// When the index or the database cannot be read.
+    pub fn run(
+        &self,
+        references: &mut References,
+        calls: Vec<Call>,
+    ) -> Result<Vec<Ran>, ToolsFailure> {
+        calls
+            .into_iter()
+            .map(|call| self.one(references, call))
+            .collect()
+    }
+
+    fn one(&self, references: &mut References, call: Call) -> Result<Ran, ToolsFailure> {
+        // The dialogue already refused a name outside the list.
+        let tool = Tool::ALL
+            .into_iter()
+            .find(|tool| tool.name() == call.name)
+            .ok_or(ToolsFailure::Unavailable)?;
+        let arguments = Value::Object(call.arguments);
+        let outcome = match tool {
+            Tool::SearchCatalog => {
+                decoded(arguments).and_then(|asked| search::run(self, references, &asked))
+            }
+            Tool::ReadRecord => {
+                decoded(arguments).and_then(|asked| record::run(self, references, &asked))
+            }
+            Tool::FindScreen => {
+                decoded(arguments).and_then(|asked| guide::find(self, references, &asked))
+            }
+            Tool::Explain => {
+                decoded(arguments).and_then(|asked| guide::explain(self, references, &asked))
+            }
+        };
+        let (content, refused, shown) = match outcome {
+            Ok((content, shown)) => (content, false, shown),
+            Err(Stopped::Refused(Refused(reason))) => (reason, true, None),
+            Err(Stopped::Unavailable) => return Err(ToolsFailure::Unavailable),
+        };
+        Ok(Ran {
+            tool,
+            output: Output {
+                call: call.id,
+                content: content.to_string(),
+                refused,
+            },
+            shown,
+        })
+    }
+}
+
+fn decoded<T: DeserializeOwned>(arguments: Value) -> Result<T, Stopped> {
+    // The reason names a field of the schema and never reaches a log.
+    serde_json::from_value(arguments)
+        .map_err(|error| Refused(json!({ "error": "arguments", "detail": error.to_string() })))
+        .map_err(Stopped::from)
+}

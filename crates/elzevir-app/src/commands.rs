@@ -24,6 +24,7 @@ use crate::circulation_settings::{CirculationSettingsCommand, CirculationSetting
 use crate::contents::{ContentCommand, ContentOutput, ContentRefusal};
 use crate::covers::{CoverCommand, CoverOutput, CoverRefusal};
 use crate::invoices::InvoiceCommand;
+use crate::opac_rules::{OpacRulesCommand, OpacRulesRefusal};
 use crate::patron_messages::MessageCommand;
 use crate::patrons::{CategoryChange, PatronCommand, PatronOutput, PatronRefusal};
 use crate::purchase_suggestions::{SuggestionCommand, SuggestionOutput, SuggestionRefusal};
@@ -45,6 +46,9 @@ pub enum WriteCommand {
     /// Audit an institution's authorized assistance, accepted only in process.
     #[serde(skip)]
     CaptureUsage([u8; 16], Box<crate::capture_usage::Event>),
+    /// Audit one phase of a turn of the assistant, accepted only in process.
+    #[serde(skip)]
+    AssistantTurn([u8; 16], Box<crate::assistant::audit::TurnEvent>),
     /// Reviewed staff capture, accepted only in process.
     #[serde(skip)]
     ConfirmCapture(Box<crate::capture_confirmation::Confirmation>),
@@ -138,6 +142,9 @@ pub enum WriteCommand {
     Appearance(AppearanceCommand),
     /// Changes the catalog settings (docs/specs/catalog/automatic-barcodes.md, item 17).
     CatalogSettings(CatalogSettingsCommand),
+    /// Changes the rules that hide copies from the public
+    /// (docs/specs/catalog/opac-visibility.md, item 16).
+    OpacRules(OpacRulesCommand),
     /// Internal version selection. Serialize only metadata and fingerprints for audit.
     #[serde(skip_deserializing)]
     AuthorTable(Box<crate::call_number::versions::Command>),
@@ -238,6 +245,7 @@ pub enum StaffCommand {
 #[serde(untagged)]
 enum AuditPayload<'a> {
     CaptureUsage(&'a crate::capture_usage::Event),
+    AssistantTurn(&'a crate::assistant::audit::TurnEvent),
     Capture {
         #[serde(flatten)]
         origins: &'a serde_json::Value,
@@ -350,7 +358,7 @@ pub enum WriteOutput {
     CaptureSettings,
     /// The settings of the AI Center after a change.
     AiCenter(Box<crate::ai_center::AiSettings>),
-    /// Sequence of the committed capture audit event.
+    /// Sequence of the committed audit event of a use of AI.
     CaptureUsage(i64),
     /// Native family created by staff capture.
     Capture(crate::capture_confirmation::CreatedFamily),
@@ -430,6 +438,8 @@ pub enum WriteOutput {
     Appearance(AppearanceOutput),
     /// A catalog settings command succeeded.
     CatalogSettings,
+    /// The rules that hide copies from the public were saved.
+    OpacRules,
     /// New section revision, including rollbacks.
     AuthorTable(i64),
     /// A circulation choices command succeeded.
@@ -562,6 +572,9 @@ pub enum WriteRefusal {
     /// A catalog settings command was refused.
     #[error(transparent)]
     CatalogSettings(#[from] CatalogSettingsRefusal),
+    /// A change to the rules that hide copies was refused.
+    #[error(transparent)]
+    OpacRules(#[from] OpacRulesRefusal),
     /// A section change failed validation or lost a race.
     #[error(transparent)]
     AuthorTable(#[from] crate::call_number::versions::Refusal),
@@ -914,6 +927,7 @@ impl WriteCommand {
                 }
             }
             Self::CaptureUsage(_, event) => AuditPayload::CaptureUsage(event),
+            Self::AssistantTurn(_, event) => AuditPayload::AssistantTurn(event),
             Self::ConfirmCapture(c) => AuditPayload::Capture {
                 origins: c.origins(),
                 assistance: c.assistance(),
@@ -996,6 +1010,7 @@ impl WriteCommand {
             Self::SelectCapture(_) => "ai.select_capture",
             Self::AiCenter(command) => command.change.kind(),
             Self::CaptureUsage(_, event) => event.kind(),
+            Self::AssistantTurn(_, event) => event.kind(),
             Self::ConfirmCapture(_) => "catalog.confirm_capture",
             Self::Repository(cmd) => cmd.kind(),
             Self::Staff(command) => staff_kind(command),
@@ -1006,6 +1021,7 @@ impl WriteCommand {
             Self::Content(command) => command.kind(),
             Self::Appearance(command) => command.kind(),
             Self::CatalogSettings(command) => command.kind(),
+            Self::OpacRules(command) => command.kind(),
             Self::AuthorTable(command) => command.kind(),
             Self::CirculationSettings(command) => command.kind(),
             Self::Cover(command) => command.kind(),
@@ -1115,10 +1131,13 @@ impl WriteCommand {
             Self::Staff(_) => Permission::StaffAccounts,
             // Koha: `manage_sysprefs` and `manage_classifications` for the settings of
             // cataloguing work (staff-profiles.md, item 43d).
-            Self::AuthorTable(_) | Self::CatalogSettings(_) => Permission::CatalogPolicy,
+            Self::AuthorTable(_) | Self::CatalogSettings(_) | Self::OpacRules(_) => {
+                Permission::CatalogPolicy
+            }
             // Koha: `manage_sysprefs` for how the portal looks.
             Self::Board(_) | Self::Appearance(_) => Permission::OpacAppearance,
             Self::CirculationSettings(command) => command.permission(),
+            Self::AssistantTurn(_, _) => Permission::Assistant,
             // Koha: `parameters_remaining_permissions`. The installation's own work comes
             // with no staff member.
             Self::KohaSwitchReported(_)
