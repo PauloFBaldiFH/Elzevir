@@ -508,6 +508,19 @@ pub fn source_opac_hidden(source: &[u8]) -> bool {
     })
 }
 
+/// A record the export wrote as `MARCXML`, read back without Items, for the Instances
+/// deleted before the store kept images (docs/specs/catalog/record-bin.md, item 62), with
+/// what it says of where its titles start. `None` when it is not MARC the model can hold.
+#[must_use]
+pub fn exported_record(marcxml: &str) -> Option<(NewRecord, SourceTitles)> {
+    let record = MarcXmlReader::new(marcxml.as_bytes(), XmlLimits::default())
+        .next()?
+        .ok()?;
+    let mut read = marc_to_bibframe(&record, None).ok()?;
+    read.items = Vec::new().into();
+    Some((read, SourceTitles::of_record(&Marc(&record))))
+}
+
 /// Whether a record kept as `MARCXML` hides its Instance from the OPAC (`942 $n`), for the
 /// Instances deleted before the store kept it (docs/specs/catalog/record-bin.md, item 6).
 #[must_use]

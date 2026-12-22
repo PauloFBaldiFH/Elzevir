@@ -20,6 +20,9 @@ from urllib.request import urlopen
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
+LABEL = "/elzevir-copy-v1."
+
+
 class Destination(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -38,6 +41,15 @@ class Destination(BaseHTTPRequestHandler):
         if not self.authenticated():
             return
         content = self.rfile.read(int(self.headers["Content-Length"]))
+        if self.path.startswith(LABEL):
+            # What tells another computer which backup this is. It is not part of the data.
+            assert self.path not in self.server.labels, "a label was sent twice"
+            assert self.headers.get("If-None-Match") == "*"
+            self.server.labels[self.path] = content
+            self.send_response(201)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if self.server.race:
             self.racing_put(content)
             return
@@ -88,11 +100,11 @@ class Destination(BaseHTTPRequestHandler):
         if self.server.deny_method == self.command:
             self.send_error(403)
             return
-        obj = self.server.objects.get(self.path)
-        if not obj or not obj.exists():
+        obj, label = self.server.objects.get(self.path), self.server.labels.get(self.path)
+        if not label and (not obj or not obj.exists()):
             self.send_error(404)
             return
-        length = obj.stat().st_size
+        length = len(label) if label else obj.stat().st_size
         body = (f'<multistatus xmlns="DAV:"><response><href>{self.path}</href>'
                 f'<propstat><prop><getlastmodified>Sun, 01 May 2022 06:39:47 GMT</getlastmodified><resourcetype/><getcontentlength>{length}</getcontentlength></prop>'
                 '<status>HTTP/1.1 200 OK</status></propstat></response></multistatus>')
@@ -104,6 +116,12 @@ class Destination(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if not self.authenticated():
+            return
+        if label := self.server.labels.get(self.path):
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(label)))
+            self.end_headers()
+            self.wfile.write(label)
             return
         if self.server.deny_method == self.command:
             self.send_error(403)
@@ -318,8 +336,12 @@ def exercise(binary, root, server, env, multipart):
                 wait_job(info, start_job(info, send), "completed")
                 assert set(server.reads[reads:]) == set(server.expected)
                 assert server.puts == list(server.expected)
-                assert json.loads(receipt.read_bytes()) == {
-                    "format": "zstandard", "binding": binding, "sha256": hashlib.sha256(original).hexdigest()}
+                kept, digest = json.loads(receipt.read_bytes()), hashlib.sha256(original).hexdigest()
+                assert kept.pop("made").startswith("20")
+                assert kept == {"format": "zstandard", "binding": binding, "sha256": digest,
+                                "labelled": True}
+                [label] = server.labels
+                assert f".{backup}.zst.{digest}." in label
                 recover = {"type": "configure_cloud", "action": {"action": "recover_object",
                            "id": backup, "binding": binding, "folder": str(data / "backups")}}
                 failure = wait_job(info, start_job(info, recover), "failed")
@@ -493,7 +515,7 @@ def main(binary, multipart):
             server.move_destination = None
             server.race = None
             server.lock = threading.Lock()
-            server.puts = []
+            server.puts, server.labels = [], {}
             server.reads = []
             threading.Thread(target=server.serve_forever, daemon=True).start()
             try:
