@@ -164,6 +164,7 @@ mod order_line_search;
 mod order_line_subscription;
 mod order_line_transfer;
 mod order_receipt_form;
+mod overdue_loans;
 mod own_list_adding;
 mod own_list_invitation;
 mod own_lists;
