@@ -74,7 +74,7 @@ pub(crate) fn rows(
         }) {
             rows.push(Line::from(format!(
                 "{} {} {}",
-                text(&job.at),
+                messages.time(&job.at),
                 messages.get(job.action),
                 messages.get(job.state)
             )));
@@ -206,7 +206,11 @@ fn connection_rows(
             })
         )));
         rows.push(Line::from(text(&c.id)));
-        rows.push(row(m, "cloud-tested", c.tested_at.as_deref().map(text)));
+        rows.push(row(
+            m,
+            "cloud-tested",
+            c.tested_at.as_deref().map(|at| m.time(at)),
+        ));
     }
     if let Some(q) = &view.question {
         rows.push(row(m, "cloud-question", Some(text(&q.name))));
@@ -696,7 +700,7 @@ fn form_header(
         header.push(Line::from(format!(
             "{}   {}",
             text(&review.id),
-            text(&review.created)
+            messages.time(&review.created)
         )));
         header.push(row(
             messages,

@@ -1,0 +1,35 @@
+---
+source: crates/elzevir-panel/tests/live.rs
+assertion_line: 737
+expression: shown
+---
+  ELZEVIR    Biblioteca de teste                                                                                                 * Running
+      1 Home             2 Health            3 Access             4 Backup            5 Updates           6 Service          7 Settings
+  Biblioteca de teste · Running
+
+   Server                                                              Computer
+   Installation            Personal, controlled by this panel          Restarting the computer closes all of its programs, not only
+   On for                  2 min                                       Elzevir. Tell anyone who is using it.
+   Staff sessions          No information
+   Memory in use           No information
+   Local catalog           http://127.0.0.1:8080/
+
+   Stopping or restarting ends open staff sessions. The data is
+   kept.
+
+
+
+
+
+
+
+
+
+
+
+
+
+               - Start                           Stop [p]                         Restart [t]                Restart the computer [m]
+
+
+  Click an action   ·   Tab to focus   ·   Esc to close   ·   Q to quit

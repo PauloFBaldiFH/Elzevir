@@ -76,7 +76,10 @@ pub fn run_live_at(
     source: impl FnMut(ObservationRequest) -> Snapshot + Send + 'static,
     stopping: impl Fn() -> bool,
 ) -> Result<(), PanelError> {
-    let messages = prepare(language)?;
+    let mut messages = prepare(language)?;
+    if let Some(zone) = institution.time_zone.clone() {
+        messages = messages.in_zone(zone);
+    }
     let worker = Worker::start(source)?;
     let mut panel = Panel::live(institution);
     if matches!(page, InitialPage::Restore) && !panel.managed() {
@@ -427,7 +430,10 @@ fn control_input(
             }
             match key.code {
                 event::KeyCode::PageUp | event::KeyCode::PageDown
-                    if panel.live_addresses() && panel.form.is_none() =>
+                    if panel.measured_scroll()
+                        && panel.form.is_none()
+                        && !panel.palette
+                        && !scene.gallery =>
                 {
                     crate::ui::Action::Scroll(key.code == event::KeyCode::PageDown)
                         .apply(panel, drawn, scene, access);
@@ -507,13 +513,8 @@ fn mouse_action(
                 );
                 return None;
             }
-            let limit = if panel.measured_scroll() {
-                scene.scroll_limit
-            } else {
-                500
-            };
             panel.scroll = if mouse.kind == MouseEventKind::ScrollDown {
-                panel.scroll.saturating_add(3).min(limit)
+                panel.scroll.saturating_add(3).min(scene.scroll_limit)
             } else {
                 panel.scroll.saturating_sub(3)
             };
@@ -712,7 +713,7 @@ mod interaction_tests {
         let mut terminal = Terminal::new(TestBackend::new(80, 18)).unwrap();
         let messages = Messages::new("en").unwrap();
         let area = Rect::new(0, 0, 80, 18);
-        let menu = crate::view::menu_area(area, &panel);
+        let menu = crate::view::palette_area(area);
         let x = menu.x + 9;
         let y = menu.y + 1;
         let mut actions = Actions::default();

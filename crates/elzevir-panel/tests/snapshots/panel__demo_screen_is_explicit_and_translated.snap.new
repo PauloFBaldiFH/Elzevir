@@ -1,0 +1,29 @@
+---
+source: crates/elzevir-panel/tests/panel.rs
+assertion_line: 107
+expression: "screen(&panel, \"en\", 120, 24)"
+---
+  ▣ ELZEVIR  Demonstration library                                                            ● Fictitious institution
+     1 Home          2 Health          3 Access         4 Backup         5 Updates        6 Service        7 Settings
+  DEMONSTRATION - simulated data
+
+   Home                                                      Selected institution
+   Service status, addresses and health will appear here     Demonstration library
+   when connected.                                           Server status: not read
+                                                             | Demo animation
+   Demo only. No operation is available and no system
+   changes are made.
+
+
+
+
+
+
+
+
+
+
+                                                     Control gallery
+
+
+  Demo only. No operation is available and no system changes are made.

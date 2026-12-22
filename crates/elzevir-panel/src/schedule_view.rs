@@ -20,7 +20,7 @@ pub(super) fn policy(panel: &Panel) -> Option<Operation> {
     let keep = ops.keep?;
     let (time, zone) = match ops.daily.as_deref() {
         Some(daily) => daily.split_once(' ')?,
-        None => ("", "UTC"),
+        None => ("", panel.zone()),
     };
     Some(Operation::Policy {
         keep: keep.to_string(),
@@ -46,7 +46,9 @@ pub(super) fn edit(panel: &mut Panel, id: u128, pause: bool) {
     else {
         return;
     };
-    let Some(policy) = plan.policy() else { return };
+    let Some(policy) = plan.policy(panel.zone()) else {
+        return;
+    };
     let mut form = Form::new(Operation::Cloud(policy));
     if pause
         && let Some(time) = form
@@ -98,7 +100,7 @@ pub(super) fn obsolete(panel: &Panel, op: &Operation) -> Option<&'static str> {
                 .filter(|s| online(s))
                 .and_then(|s| s.operations.cloud.as_ref())
                 .and_then(|c| c.plans.iter().find(|p| p.id == *id))
-                .and_then(CloudPlan::policy);
+                .and_then(|p| p.policy(panel.zone()));
             (current.as_ref() != Some(cloud)).then_some("schedule-plan-changed")
         }
         Operation::Cloud(CloudOperation::Plan { connection, .. }) if !connection.is_empty() => {
@@ -180,7 +182,7 @@ pub(super) fn draw(ui: &mut Controls<'_, '_>, area: Rect, panel: &Panel, ops: Op
                     row(inner(activity), 1 + u16::try_from(i).unwrap_or(0), 1),
                     format!(
                         "{}  ·  {}  ·  {}",
-                        text(&j.at),
+                        m.time(&j.at),
                         m.get(j.action),
                         m.get(j.state)
                     ),
@@ -229,10 +231,7 @@ fn local_schedule(ui: &mut Controls<'_, '_>, local: Rect, ops: Option<&Operation
     let mut y = 2;
     if ops.daily.is_some() {
         let next = match ops.next_daily {
-            Some(crate::DailyRun::At(at)) => m.values(
-                "schedule-next",
-                &[("value", at.strftime("%F %R").to_string())],
-            ),
+            Some(crate::DailyRun::At(at)) => m.values("schedule-next", &[("value", m.wall(at))]),
             Some(crate::DailyRun::Due) => m.get("schedule-due"),
             None => m.get("schedule-next-unknown"),
         };
@@ -468,7 +467,7 @@ pub(super) fn attempt_details(
     };
     (
         status,
-        Some(m.values(scope, &[("value", text(&attempt.at))])),
+        Some(m.values(scope, &[("value", m.time(&attempt.at))])),
     )
 }
 
@@ -550,7 +549,7 @@ mod tests {
         });
         panel.backups.page = crate::BackupPage::PlanConnection;
         crate::cloud_view::choose_connection(&mut panel, 1);
-        let op = CloudOperation::new_plan(format!("{:032x}", 1));
+        let op = CloudOperation::new_plan(format!("{:032x}", 1), "UTC");
         assert_eq!(panel.form.as_ref().unwrap().operation, Operation::Cloud(op));
         let cloud = live(&mut panel)
             .unwrap()

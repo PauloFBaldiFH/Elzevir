@@ -48,6 +48,12 @@ fn institution(settings: &crate::server_config::Settings, config: Option<&Path>)
         configured_listen: config.map(|_| settings.listen),
         configured_access: config.map(|_| crate::addresses::presentation(&settings.staff)),
         language: Some(settings.lang.clone()),
+        // A configuration that cannot be read is reported elsewhere; the clock of this
+        // computer still shows times the operator recognizes.
+        time_zone: Some(
+            crate::config::load(&settings.data_dir)
+                .map_or_else(|_| jiff::tz::TimeZone::system(), |loaded| loaded.time_zone),
+        ),
         managed: managed(),
     }
 }

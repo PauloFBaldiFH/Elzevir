@@ -1,0 +1,35 @@
+---
+source: crates/elzevir-panel/tests/live.rs
+assertion_line: 926
+expression: "screen(&panel, lang)"
+---
+  ELZEVIR    Biblioteca de teste                                                                                                   * No ar
+     1 Início             2 Saúde            3 Acesso             4 Backup            5 Versões           6 Serviço           7 Ajustes
+               Central de backups                                 Histórico                                      Nuvem
+  Central de backups
+
+   Cópia local                  +Operação com confirmação--------------------------------------------------+
+   Sem informação               | Revisar restauração da instituição                                       |
+                                | Instituição de destino · Biblioteca de teste                             |
+                                | Serviço · No ar   Sessões · Sem informação   Disco livre · 100.0 MiB     |
+   Cópias locais recentes       | biblioteca.age                                                           |
+   Situação do backup local indi| 00112233445566778899aabbccddeeff   20/11/2026 22:30                      |para consultar o arquivo.
+                                | Esquema do banco 1                                                       |
+                                | Instituição de origem desconhecida                                       |
+                                | Somente banco. A configuração e as credenciais atuais serão mantidas.    |
+                                | O serviço ficará fora do ar durante a troca e a reindexação.             |
+                                |                                                                          |er: Sem informação
+                                | Escolha com as setas e confirme com Enter                                |MiB
+                                |              (*) Voltar                         ( ) Restaurar            |
+                                | Clique na opção e em Confirmar escolha · Esc para cancelar               |
+                                |                                                                          |
+                                |                                                                          |
+                                |           Confirmar escolha                       Cancelar               |
+                                |                                                                          |
+                                +--------------------------------------------------------------------------+er detalhes
+
+
+           + Criar backup                     Restaurar dados                    Agendamentos                    - Exportar chave
+
+
+  Clique para agir   ·   Tab para focar   ·   Esc para fechar   ·   Q para sair

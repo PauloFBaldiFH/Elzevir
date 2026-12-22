@@ -1,68 +1,102 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Local listeners and explicit HTTP observations, including on compact SSH terminals.
-use crate::{
-    Messages, Mode, Panel, ServerStatus,
-    backup_center::{Controls, key, row, sample},
-    dashboard::row as value,
-    ui::{self, Scene, Variant},
-};
-use ratatui::{Frame, widgets::Paragraph};
+//! Access: the addresses that open the library here, who else can reach them and the local test.
 
-pub(crate) fn draw(f: &mut Frame, panel: &Panel, m: &Messages, scene: &mut Scene, ascii: bool) {
-    let area = f.area();
-    ui::header(f, row(area, 0, 1), panel, m, ascii);
-    let Mode::Live(live) = &panel.mode else {
-        return;
-    };
+use crate::sections::{Body, Card, Command, Content, Side, fact, note, state, tint};
+use crate::{
+    CheckResult, LiveState, Messages, Panel, ServerStatus,
+    backup_center::sample,
+    ui::{Variant, page::ready, theme},
+};
+use ratatui::text::Line;
+
+const fn answer(result: CheckResult) -> (&'static str, Option<bool>) {
+    match result {
+        CheckResult::Ok => ("access-answers", Some(true)),
+        CheckResult::Failed => ("access-no-answer", Some(false)),
+        CheckResult::NotRun => ("health-not-run", None),
+        CheckResult::Unknown => ("health-unknown", None),
+    }
+}
+
+pub(crate) fn content(panel: &Panel, live: &LiveState, m: &Messages, ascii: bool) -> Content {
     let observed = sample(panel);
     let bound = observed.and_then(|s| match &s.status {
         ServerStatus::Running(d) | ServerStatus::Degraded(d) => d.listen,
         _ => None,
     });
-    let bind = [
-        value(
-            m,
-            "home-bind",
-            live.institution.configured_listen.map(|s| s.to_string()),
-        ),
-        value(m, "home-observed", bound.map(|s| s.to_string())),
-    ];
-    f.render_widget(Paragraph::new(bind.to_vec()), row(area, 3, 2));
-    crate::overview::address_table(f, scene, m, row(area, 6, 2), observed, ascii);
+    let configured = live.institution.configured_listen;
+    let heading = match bound {
+        None => (m.get("access-offline"), theme::MUTED),
+        Some(address) if address.ip().is_loopback() => (m.get("access-only-here"), theme::TEXT),
+        Some(_) => (m.get("access-network"), theme::TEXT),
+    };
     let book = observed.map(|s| &s.addresses);
-    let checks = vec![
-        value(
-            m,
-            "panel-access-catalog-test",
-            book.map(|b| crate::address_view::check(m, b.catalog_test)),
-        ),
-        value(
-            m,
-            "panel-access-staff-test",
-            book.map(|b| crate::address_view::check(m, b.staff_test)),
-        ),
-        value(
-            m,
-            "panel-access-tested-at",
-            book.and_then(|b| b.tested_at.clone()),
-        ),
-        m.get("panel-access-local-scope").into(),
+    let test = |key, result: Option<CheckResult>| {
+        let (word, ok) = result.map_or(("panel-unknown", None), answer);
+        state(m, key, (m.get(word), tint(ok)), ascii)
+    };
+    let mut reach = vec![
+        fact(m, "access-in-use", bound.map(|a| a.to_string())),
+        fact(m, "access-configured", configured.map(|a| a.to_string())),
     ];
-    f.render_widget(Paragraph::new(checks), row(area, 9, 4));
-    let mut ui = Controls { f, scene, m };
-    ui.buttons(
-        row(area, 14, 2),
-        &[(
+    if let (Some(bound), Some(configured)) = (bound, configured)
+        && configured.port() != 0
+        && bound != configured
+    {
+        reach.push(crate::sections::emphasis(
+            m.get("access-restart-to-apply"),
+            theme::WARNING,
+        ));
+    }
+    reach.push(Line::default());
+    reach.push(note(
+        m,
+        match bound.or(configured) {
+            Some(address) if address.ip().is_loopback() => "access-loopback-help",
+            _ => "access-network-help",
+        },
+    ));
+    Content {
+        heading,
+        cards: vec![
+            Card {
+                title: "access-here",
+                side: Side::Full,
+                body: Body::Addresses(vec![note(
+                    m,
+                    if panel.access_help == Some("address-desktop") {
+                        "access-open-help"
+                    } else {
+                        "desk-no-desktop"
+                    },
+                )]),
+            },
+            Card::new(
+                "access-test",
+                Side::Left,
+                vec![
+                    test("desk-local-catalog", book.map(|b| b.catalog_test)),
+                    test("desk-local-staff", book.map(|b| b.staff_test)),
+                    Line::default(),
+                    fact(
+                        m,
+                        "health-checked-at",
+                        book.map(|b| {
+                            b.tested_at
+                                .as_deref()
+                                .map_or_else(|| m.get("health-never"), |at| m.time(at))
+                        }),
+                    ),
+                    note(m, "access-test-help"),
+                ],
+            ),
+            Card::new("access-reach", Side::Right, reach),
+        ],
+        commands: vec![Command::new(
             "desk-test-local",
-            key('v'),
+            'v',
             Variant::Primary,
-            observed.is_some() && !panel.diagnostics.pending,
+            ready(observed.is_some(), panel.diagnostics.pending),
         )],
-    );
-    if panel.diagnostics.pending {
-        f.render_widget(
-            Paragraph::new(m.get("panel-access-pending")),
-            row(area, 16, 1),
-        );
     }
 }
