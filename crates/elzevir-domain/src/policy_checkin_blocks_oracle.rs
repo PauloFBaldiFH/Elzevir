@@ -5,10 +5,10 @@
 //! preference saved in the institution row, end as they end in Koha.
 
 use super::*;
+use crate::catalog::BranchId;
 use crate::checkin::{
     CheckinFacts, CheckinRefusal, LoanOutcome, LostOutcome, ReturnPolicy, checkin,
 };
-use crate::ids::BranchId;
 
 /// The recording.
 const ORACLE: &str = include_str!("../tests/data/koha-checkin-blocks-oracle.tsv");
