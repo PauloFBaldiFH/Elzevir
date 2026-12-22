@@ -30,6 +30,7 @@ pub(crate) async fn home(State(state): State<AppState>, headers: HeaderMap) -> R
     let shown = crate::contents_shown::staff_home(&state, editor).await;
     let notes = crate::board::staff_cards(&state, &session, shown.news.len()).await;
     let mut pending = pending_chips(&state, &session).await;
+    pending.extend(crate::waiting_registrations::home_chips(&state, &session).await);
     pending.extend(crate::serials::expiry::home_chip(&state, &session).await);
     render(&StaffHome {
         t: &state.inner.i18n,
@@ -89,8 +90,8 @@ pub(crate) async fn memory(State(state): State<AppState>, headers: HeaderMap) ->
     let Some(session) = current_session(&state, &headers) else {
         return Redirect::to("/equipe/login").into_response();
     };
-    if !session.identity.can(Permission::Administration) {
-        return crate::refusal::lacks(&[Permission::Administration]);
+    if !session.identity.can(Permission::System) {
+        return crate::refusal::lacks(&[Permission::System]);
     }
     axum::Json(state.inner.memory.report()).into_response()
 }

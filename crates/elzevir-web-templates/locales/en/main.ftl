@@ -48,6 +48,9 @@ keys-block-reorder = Move the chip or the row up or down
 keys-zoom = Compact or full view
 keys-block-escape = Close what is open, then return to the list; an edit is never dropped in silence
 keys-record-section = Previous or next section of the record, from an empty field
+keys-record-loan = Choose the next or previous loan, from any field
+keys-record-mark = Mark or unmark the chosen loan
+keys-record-renew = Renew the marked loans; without marks, the chosen one, or all
 keys-record-pay = Go to the payment in the Account section
 keys-record-slip = Open the checkout slip
 keys-choose-merge = Merge: choose the authority to keep with the arrows, then Enter. Esc cancels.
@@ -209,6 +212,10 @@ hub-pending-authority-imports = { $count ->
 hub-pending-patron-imports = { $count ->
     [one] 1 patron registration batch to review
    *[other] { $count } patron registration batches to review
+}
+hub-pending-self-registrations = { $count ->
+    [one] 1 registration from the public catalog
+   *[other] { $count } registrations from the public catalog
 }
 hub-pending-detail-requests = { $count ->
     [one] 1 request to change details
@@ -790,6 +797,16 @@ browse-pages = Pages of headings
 browse-previous = Previous
 browse-next = Next
 did-you-mean = Did you mean:
+see-reference = You searched for “{ $typed }”; see
+see-reference-adopted = “{ $typed }” is also a heading of its own:
+see-reference-agent = ({ $count ->
+    [one] author, 1 title
+   *[other] author, { $count } titles
+})
+see-reference-subject = ({ $count ->
+    [one] subject, 1 title
+   *[other] subject, { $count } titles
+})
 search-op-and = and
 search-op-or = or
 search-op-not = not
@@ -1692,6 +1709,26 @@ opac-details-cleared = (cleared)
 opac-details-sent = Your changes went to the library, which checks them before they show.
 opac-details-saved = Your details were saved.
 opac-details-unchanged = You changed nothing.
+patron-entries-title = Entries waiting for staff
+registrations-title = Registrations from the public catalog
+registrations-hint = Check who the person is, choose the category and confirm. The enrolment then follows that category, from the day of the registration.
+registrations-none = No registration waits.
+registrations-found = { $count ->
+    [one] 1 registration waits.
+   *[other] { $count } registrations wait.
+}
+registrations-found-page = Registrations { $first } to { $last } of { $total }, the oldest first.
+registrations-pages = Pages of registrations
+registrations-registered = Registered on { $date }
+registrations-choose = Choose a category
+registrations-category-of = Category of { $name }
+registrations-accept = Confirm registration
+registrations-accept-name = Confirm registration of { $name }
+registrations-no-category = There is no other patron category yet. Create one to confirm registrations.
+registrations-link = { $count ->
+    [one] One registration from the public catalog waits.
+   *[other] { $count } registrations from the public catalog wait.
+}
 detail-requests-title = Requests to change details
 detail-requests-none = No patron asked to change their details.
 detail-requests-field = Field
@@ -1823,6 +1860,7 @@ patron-error-same-cardnumber = The patron already has this card number.
 patron-error-no-cardholder = No patron has or had this card number.
 patron-error-merge-itself = This is the card number of this record.
 patron-error-no-detail-request = This patron has no request waiting.
+patron-error-registration-not-waiting = This registration no longer waits: someone has already confirmed it.
 patron-error-cpf-taken = Another patron already has this ID number.
 patron-error-unknown-category = That category no longer exists.
 patron-error-unknown-branch = That branch no longer exists.
@@ -1897,6 +1935,7 @@ rules-not-scoped-branch = Not set per branch.
 rules-not-scoped-category = Not set per patron category.
 rules-not-scoped-policy = Not set per circulation policy.
 rules-save = Save the rules
+policy-locked = Only an account with the “{ $permission }” permission changes this.
 rules-saved = Saved.
 rules-group-loans = Loans
 rules-group-renewals = Renewals
@@ -2551,6 +2590,28 @@ loans-renewals = { $count ->
 }
 loans-renew = Renew
 loans-return = Return
+loans-column-mark = Mark
+loans-column-title = Title and barcode
+loans-column-due = Due
+loans-column-renewals = Renewals
+loans-column-actions = Actions
+loans-mark = Mark { $title }, { $barcode }
+loans-marked = marked
+loans-unmarked = not marked
+loans-renew-marked = Renew marked
+loans-renew-all = Renew all
+loans-keys-hint = Ctrl+↑ and Ctrl+↓ choose a loan and Ctrl+Space marks it, from the barcode field. F4 renews the marked loans; without marks, the chosen one; without either, all.
+loans-batch-renewed = { $count ->
+    [one] One loan renewed until { $date }.
+   *[other] { $count } loans renewed until { $date }.
+}
+loans-batch-not-renewed = Not renewed: { $loans }. { $why }
+loans-batch-gone = Not renewed: { $barcode } is no longer on loan to this patron.
+loans-batch-left = { $count ->
+    [one] The system is busy and one loan was not tried. Renew again.
+   *[other] The system is busy and { $count } loans were not tried. Renew again.
+}
+loans-batch-none = Mark at least one loan to renew, or renew all.
 slip-title = Checkout slip
 slip-quick-title = Quick slip
 patron-cards-print = Print these patrons' cards (PDF)
@@ -3316,9 +3377,9 @@ loan-next-pay = Next: receive a payment in the patron's account.
 loan-next-return-loan = Next: return a loan first.
 loan-next-confirm-limit = Next: confirm to lend past the limit, or return a loan first.
 loan-next-change-rule = The rule is changed under Administration › Circulation rules.
-loan-next-ask-rule = Only an account with the Administration permission changes this rule.
+loan-next-ask-rule = Only an account with the Circulation policy permission changes this rule.
 loan-next-change-choice = The choice is changed under Administration › Policy choices.
-loan-next-ask-choice = Only an account with the Administration permission changes this choice.
+loan-next-ask-choice = Only an account with the Money and patron blocks permission changes this choice.
 loan-next-item-status = Next: change the item's status in the catalog.
 loan-next-renew-instead = Next: renew the loan instead.
 loan-next-confirm-or-check-in = Next: confirm to return it and lend it here, or check it in first.
@@ -3581,6 +3642,7 @@ trail-patrons-set-guarantor-view = What guarantors see changed
 trail-patrons-set-guarantors = Guarantors changed
 trail-patrons-self-register = Registered on the OPAC
 trail-patrons-confirm-registration = Registration on the OPAC confirmed
+trail-patrons-accept-registration = Registration on the OPAC accepted by staff
 trail-patrons-start-password-recovery = Password recovery started
 trail-patrons-recover-password = Password chosen through recovery
 trail-patrons-withdraw-password-recovery = Password recovery withdrawn
@@ -5847,6 +5909,8 @@ staff-profiles-own = Own permissions
 staff-profiles-give = Give profile
 staff-profiles-followers = Accounts that follow it: { $count }
 staff-profiles-none = None
+staff-profiles-undecided-title = Check who may do what cannot be undone
+staff-profiles-undecided-hint = These profiles got the permissions below in the update or in the switch from Koha, so that nobody lost anything they could do. No person has chosen them yet. Open each profile, leave ticked only what the work needs, and save: the profile then leaves this list, with or without the box.
 staff-profiles-saved = Profile saved.
 staff-profiles-removed = Profile deleted.
 staff-profiles-given = Profile given.
@@ -5857,7 +5921,12 @@ staff-profile-in-use = Accounts still follow this profile: { $count }. Give them
 staff-profile-gone = That profile or account no longer exists.
 staff-profile-last-administrator = No account would keep the staff profiles and accounts permission with access to the staff interface.
 staff-permission-staff_interface = Staff interface
-staff-permission-administration = Administration
+staff-permission-system = System: Koha switch report and previous copies
+staff-permission-circulation_policy = Circulation policy: loan, renewal and hold rules, calendar and transfer limits
+staff-permission-money_policy = Money and patron blocks: fines, fees, suspensions, debt limits and exception reasons
+staff-permission-notices_policy = Notices: their texts and when they go out
+staff-permission-catalog_policy = Catalog policy: automatic barcodes, call number profiles and author tables
+staff-permission-opac_appearance = Portal and appearance: how the portal looks, public notes and the capture station
 staff-permission-cataloguing = Cataloging
 staff-permission-public_lists = Library lists in the OPAC
 staff-permission-operate_desk = Operate the desk: lend, take back and renew
@@ -5905,6 +5974,60 @@ staff-permission-delete_invoices = Delete invoices
 staff-permission-receive = Late orders, claims and receiving
 staff-permission-delete_baskets = Delete baskets they manage, cancelling their lines
 staff-permission-basket_groups = Basket groups: group closed baskets, print, reopen and delete the groups
+staff-permission-about-staff_interface = Sign in and see the catalog, the reports of the whole institution and the internal noticeboard. Every account that works needs it.
+staff-permission-about-system = Opens the report of the switch from Koha and the memory report. Changes no rule and shows no patron.
+staff-permission-about-circulation_policy = Opens Circulation rules, Policy choices, Library calendar and Transfer limits. Risk: a change holds for every loan made from then on.
+staff-permission-about-money_policy = In Circulation rules and Policy choices, changes what is charged and what stops a patron; also the block matrix and the reasons for an exception. Risk: a wrong value charges or blocks patrons.
+staff-permission-about-notices_policy = Opens Notices, under Administration. Risk: the texts go to patrons as they are written there.
+staff-permission-about-catalog_policy = Opens Catalog settings. The barcodes and call numbers of new Items follow them.
+staff-permission-about-opac_appearance = Opens Appearance and AI for cataloging, and writes public notes. Whoever visits the portal sees the change at once.
+staff-permission-about-cataloguing = Add, edit and import records, Items and authorities; the inventory; branches and policies; label batches. Deleting Items is a permission of its own.
+staff-permission-about-public_lists = Opens Library lists: create, fill, publish and delete them. The portal shows the published ones to everyone.
+staff-permission-about-operate_desk = Opens Return, Renewal, Printed notices and the patron's record at the desk, where it can show the full ID number. Each opening of a record is logged. Holds and payments are permissions of their own.
+staff-permission-about-manage_restrictions = On the patron's record, lifts a suspension before its end. Goes together with the desk.
+staff-permission-about-circulation_back_office = Opens Holds to pull, Transfers, Item status and the reasons for cancelling a hold. It lends nothing.
+staff-permission-about-desk_exception = At checkout and renewal, goes ahead where the rules would refuse. Each exception is logged with its reason. Risk: it goes past the library's limits.
+staff-permission-about-see_patrons = Opens Patrons and Card batches and shows personal data. Changes nothing.
+staff-permission-about-edit_patrons = New patron, the edit form, Patron categories, Additional patron fields, the spreadsheet import, enrolment renewal and the requests waiting for staff. Shows and changes personal data.
+staff-permission-about-merge_patrons = On the patron's record, joins two records of the same person into one. Risk: it cannot be undone.
+staff-permission-about-anonymize_patrons = On the patron's edit form, erases who the person is and keeps only numbers for statistics. Risk: the data cannot be recovered.
+staff-permission-about-patron_privacy = On the patron's edit form, downloads everything the library keeps about the person. Risk: the file leaves the system with personal data.
+staff-permission-about-report_studio = Opens Report Studio and its templates, over the whole institution's inventory.
+staff-permission-about-report_sql = In Report Studio, writes the query of a report in SQL. It only reads. Goes together with the studio.
+staff-permission-about-report_export = In Report Studio, downloads the rows of a report as a file. Goes together with the studio.
+staff-permission-about-holds = Opens Holds waiting for pickup, and places, cancels and suspends holds on the patron's record.
+staff-permission-about-receive_payments = On the patron's account, records a payment, or settles a debt by replacement or compensation. It does not forgive debts.
+staff-permission-about-write_off = On the patron's account, forgives a debt or voids a credit. Risk: the library gives up money it was owed.
+staff-permission-about-staff_accounts = Opens Staff profiles: accounts, passwords and what each person may do. Risk: whoever has it can give any other permission.
+staff-permission-about-news_and_pages = Opens News and pages: writes, publishes and deletes what the portal and the staff interface show.
+staff-permission-about-serial_settings = Opens Serial frequencies and Serial numbering patterns, which every subscription uses.
+staff-permission-about-create_subscriptions = Opens New subscription.
+staff-permission-about-edit_subscriptions = On a subscription's page, changes its data, closes it and opens it again.
+staff-permission-about-delete_subscriptions = On a subscription's page, deletes it. Risk: the subscription cannot be recovered.
+staff-permission-about-receive_issues = On a subscription's page, marks the issues that arrived, and adds, changes or deletes them.
+staff-permission-about-claim_issues = Opens Serial claims and writes to the vendor about late and missing issues.
+staff-permission-about-renew_subscriptions = Renews one subscription on its page, or several from the list.
+staff-permission-about-check_expiry = Opens Expiring subscriptions. Changes nothing.
+staff-permission-about-routing_lists = On a subscription's page, keeps and prints the list of who reads each issue. Shows patrons' names.
+staff-permission-about-purchase_suggestions = Opens Purchase suggestions: accepts, refuses and answers them, suggests for a patron, and keeps the reasons.
+staff-permission-about-currencies = Opens Currencies: the exchange rates that new orders use, and the library's own currency.
+staff-permission-about-vendors = Opens Vendors and Payment methods: adds, changes and deletes vendors and their contacts.
+staff-permission-about-contracts = On a vendor's page, adds, changes and deletes the contracts.
+staff-permission-about-labels_and_cards = Opens the sheets, printer adjustments, designs and images of labels and cards. Printing Item labels needs cataloging.
+staff-permission-about-delete_items = Deletes an Item in the catalog, or many in Item batches. Goes together with cataloging. Deleted Items go to the bin, from which this permission also restores them.
+staff-permission-about-delete_records = Deletes a whole record from the catalog, with its Items, and restores from the bin what was deleted. Goes together with cataloging.
+staff-permission-about-budgets = Opens Budgets: adds, changes, locks and deletes them, and closes the year.
+staff-permission-about-funds = On a budget's page, adds, changes and deletes the funds that name this person or nobody.
+staff-permission-about-all_funds = On a budget's page, uses and changes every fund, also those that name someone else.
+staff-permission-about-orders = Opens Baskets and orders: creates baskets, and changes the ones this person created or manages. Risk: an order commits money of a fund.
+staff-permission-about-all_orders = Opens Baskets and orders and changes every basket, also other people's. Risk: an order commits money of a fund.
+staff-permission-about-invoices = Opens Invoices: creates, changes and closes them, with their adjustments.
+staff-permission-about-reopen_invoices = On an invoice's page, opens a closed invoice again. Goes together with invoices. Risk: it changes accounts already closed.
+staff-permission-about-merge_invoices = Opens Merge invoices and joins invoices of the same vendor into one. Risk: it cannot be undone.
+staff-permission-about-delete_invoices = On an invoice's page, deletes it. Risk: the invoice cannot be recovered.
+staff-permission-about-receive = Opens Late orders, claims them from the vendor, and receives what arrived.
+staff-permission-about-delete_baskets = On the page of a basket this person manages, deletes it and cancels its lines. Goes together with baskets. Risk: it cannot be undone.
+staff-permission-about-basket_groups = On a vendor's basket groups, joins closed baskets into one order to send. Goes together with baskets.
 staff-login-disabled = This account is disabled. Ask whoever manages staff accounts.
 staff-refusal-title = You may not open this screen
 staff-refusal-fact = The account { $login } does not have the permission this screen asks for.
@@ -6122,6 +6245,34 @@ delete-block-holds-cancelled = { $count ->
    *[other] { $count } holds cancelled
 }
 delete-block-above = { $block } stayed in the catalog.
+delete-selection-title = Delete the selected families
+delete-selection-confirm = { $count ->
+    [one] Delete 1 family
+   *[other] Delete { $count } families
+}
+delete-selection-kept = { $count ->
+    [one] 1 family stays
+   *[other] { $count } families stay
+}
+delete-selection-gone = { $count ->
+    [one] 1 selected family is no longer in the catalog.
+   *[other] { $count } selected families are no longer in the catalog.
+}
+delete-selection-changed = It changed since you selected it. Reload the page before you delete it.
+delete-selection-busy = Deleting…
+delete-selection-done = { $count ->
+    [0] No family was deleted
+    [one] 1 family sent to the bin
+   *[other] { $count } families sent to the bin
+}
+delete-selection-stayed = { $count ->
+    [one] 1 family stayed, and is still selected
+   *[other] { $count } families stayed, and are still selected
+}
+delete-selection-left = { $count ->
+    [one] The catalog stopped answering: 1 family was not tried, and is still selected.
+   *[other] The catalog stopped answering: { $count } families were not tried, and are still selected.
+}
 history-block-deleted = Deleted: { $block }
 
 ## Unlinking an authority from Works (docs/specs/catalog/authorities.md, items 17 to 27)

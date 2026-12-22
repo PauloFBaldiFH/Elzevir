@@ -136,7 +136,7 @@ fn sign_in(address: SocketAddr, login: &str) -> String {
     format!("Cookie: {}\r\n", session_cookie(&signed, "elzevir_session"))
 }
 
-/// Two Items of "Dom Casmurro", `0001` and `0002`, at Central.
+/// Five Items of "Dom Casmurro", `0001` to `0005`, at Central.
 fn stock(store: &ElzevirStore) {
     for (table, code, name) in [
         (CodeTable::Branch, "B1", "Central"),
@@ -175,7 +175,7 @@ fn stock(store: &ElzevirStore) {
     ) else {
         panic!("no record");
     };
-    for barcode in ["0001", "0002"] {
+    for barcode in ["0001", "0002", "0003", "0004", "0005"] {
         submit(
             store,
             WriteCommand::Catalog(CatalogCommand::AddItem(Box::new(NewItem {
@@ -202,7 +202,7 @@ fn library(data: &Path) -> i64 {
         ("cir", vec![Permission::OperateDesk]),
         (
             "adm",
-            vec![Permission::OperateDesk, Permission::Administration],
+            vec![Permission::OperateDesk, Permission::CirculationPolicy],
         ),
     ] {
         submit(
@@ -315,8 +315,8 @@ fn the_desk_refusal_names_the_value_the_rule_and_the_next_step() {
         over.contains(
             "The loan limit is reached: 1 of 1. Source: the circulation rule “Current \
              checkouts allowed”, 1, set for Central · Estudante · any. Next: confirm to lend \
-             past the limit, or return a loan first. Only an account with the Administration \
-             permission changes this rule."
+             past the limit, or return a loan first. Only an account with the Circulation \
+             policy permission changes this rule."
         ),
         "{over}"
     );
@@ -344,6 +344,7 @@ fn the_desk_refusal_names_the_value_the_rule_and_the_next_step() {
 }
 
 mod desk_exception_page;
+mod renew_batch;
 
 /// Opens the stopped library's store, sets `values` at the default scope and closes it.
 fn set_rules(data: &Path, values: &[(&str, Option<&str>)]) {
