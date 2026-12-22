@@ -13,6 +13,11 @@ use crate::editing::FieldError;
 /// Most characters of an agent's heading.
 pub const MAX_HEADING: usize = 2000;
 
+/// Most characters of a search-only term, and most terms of an authority.
+pub const MAX_SEARCH_TERM: usize = 200;
+/// Most search-only terms one edit gives an authority.
+pub const MAX_SEARCH_TERMS: usize = 50;
+
 /// Most identifiers an authority's block shows.
 pub const MAX_IDENTIFIERS: usize = 50;
 
@@ -34,6 +39,8 @@ pub struct AgentView {
     /// Its identifiers in other datasets (LC, VIAF, Wikidata), each once, as the Works
     /// that name it carry them.
     pub identifiers: Vec<AuthorityLink>,
+    /// Its search-only terms, in order.
+    pub search_terms: Vec<String>,
 }
 
 /// A subject as its focused block shows it.
@@ -56,6 +63,8 @@ pub struct SubjectView {
     /// Its identifiers in other datasets (LC, VIAF, Wikidata), each once, as the Works
     /// that name it carry them.
     pub identifiers: Vec<AuthorityLink>,
+    /// Its search-only terms, in order.
+    pub search_terms: Vec<String>,
 }
 
 /// Port: reads the authorities records share. The store implements it.
@@ -225,6 +234,29 @@ pub fn validate_agent_changes(changes: &mut [AgentChange]) -> Result<(), Vec<Fie
                 *heading = trimmed.to_owned();
             }
             AgentChange::DropOldForm(_) => {}
+            AgentChange::SearchTerms(terms) => {
+                let mut seen = Vec::with_capacity(terms.len());
+                *terms = std::mem::take(terms)
+                    .iter()
+                    .map(|term| term.split_whitespace().collect::<Vec<_>>().join(" "))
+                    .filter(|term| {
+                        let key = crate::authority_duplicates::folded(term);
+                        let new = !key.is_empty() && !seen.contains(&key);
+                        seen.push(key);
+                        new
+                    })
+                    .collect();
+                if terms.len() > MAX_SEARCH_TERMS
+                    || terms
+                        .iter()
+                        .any(|term| term.chars().count() > MAX_SEARCH_TERM)
+                {
+                    errors.push(FieldError {
+                        field: "search-terms",
+                        message_key: "edit-error-search-terms",
+                    });
+                }
+            }
         }
     }
     if errors.is_empty() {

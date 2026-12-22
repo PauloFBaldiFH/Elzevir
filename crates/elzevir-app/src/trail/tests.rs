@@ -13,6 +13,7 @@ fn fields() -> PatronFields {
         cardnumber: "000123".to_owned(),
         surname: "Silva".to_owned(),
         first_name: Some("Ana".to_owned()),
+        external_id: None,
         cpf: None,
         date_of_birth: None,
         email: None,
@@ -57,6 +58,7 @@ fn a_change_of_the_record_says_each_part_from_what_to_what() {
     changed.email = Some("ana@example.org".to_owned());
     changed.branch = BranchId(2);
     changed.cpf = Some(elzevir_domain::patron::Cpf::parse("52998224725").unwrap());
+    changed.external_id = Some("MAT-7".to_owned());
     let what = describe(&entry(2, &update(changed)), Some(&added));
     assert_eq!(
         what,
@@ -64,6 +66,10 @@ fn a_change_of_the_record_says_each_part_from_what_to_what() {
             PartChange {
                 part: Part::Patron(PatronPart::IdNumber),
                 values: None
+            },
+            PartChange {
+                part: Part::Patron(PatronPart::ExternalId),
+                values: Some((String::new(), "MAT-7".to_owned()))
             },
             PartChange {
                 part: Part::Patron(PatronPart::Email),
@@ -360,6 +366,7 @@ fn an_authority_edit_names_the_heading_it_got_and_the_one_an_earlier_edit_left()
         What::Renamed {
             was: Some("Assis, Machado".to_owned()),
             became: "Assis, Machado de, 1839-1908".to_owned(),
+            terms: None,
         }
     );
     assert_eq!(
@@ -367,6 +374,33 @@ fn an_authority_edit_names_the_heading_it_got_and_the_one_an_earlier_edit_left()
         What::Renamed {
             was: None,
             became: "Assis, Machado".to_owned(),
+            terms: None,
+        }
+    );
+    // Search-only terms alone are not a rename, and the next edit still finds no heading.
+    let terms = entry(
+        3,
+        &WriteCommand::Catalog(crate::catalog::CatalogCommand::UpdateAgent(Box::new(
+            crate::catalog::AgentUpdate {
+                agent: elzevir_domain::catalog::AgentId(8),
+                row_version: 2,
+                changes: vec![crate::catalog::AgentChange::SearchTerms(vec![
+                    "Machadinho".to_owned(),
+                ])],
+                works: None,
+            },
+        ))),
+    );
+    assert_eq!(
+        describe(&terms, Some(&second)),
+        What::SearchTerms(vec!["Machadinho".to_owned()])
+    );
+    assert_eq!(
+        describe(&second, Some(&terms)),
+        What::Renamed {
+            was: None,
+            became: "Assis, Machado de, 1839-1908".to_owned(),
+            terms: None,
         }
     );
 }

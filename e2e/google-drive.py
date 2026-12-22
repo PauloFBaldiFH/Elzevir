@@ -454,6 +454,7 @@ def panel(binary, folder, env, output):
 def new_computer(binary, folder, env, output):
     """The computer of the library was lost. Another one starts empty, with the same account."""
     from capture_dashboard import Terminal as Screen, capture
+    from capture_restore import pick
 
     lost = folder / "panel" / "elzevir"
     archive, = (lost / "backups").glob("*.elzevir.zst")
@@ -506,19 +507,16 @@ def new_computer(binary, folder, env, output):
         found = downloads / archive.name
         wait_for(lambda: term.read(0.1) or found.exists(), "backup recovered")
         assert found.read_bytes() == archive.read_bytes()
-        term.wait_for("Validar arquivo recuperado")
+        term.wait_for("Conferir backup recuperado")
         capture(term, output, "novo-recuperado-120x36")
         subprocess.run([binary, "stop", "--data-dir", data], env=env, check=True, timeout=20)
         server.wait(timeout=20)
         term.wait_for("Fora do ar")
-        term.click("Escolher cópia")
-        term.send(b"\x1b[200~" + os.fsencode(found) + b"\x1b[201~")
-        term.wait_for("Arquivo regular legível")
-        term.click("Validar cópia", last=True)
+        pick(term, found)
         term.wait_for("O serviço continuará parado.")
         term.click("Restaurar", last=True)
         term.click("Confirmar escolha", last=True)
-        term.wait_for("Revise os ajustes, inicie em Serviço e confira o catálogo.")
+        term.wait_for("Restaurado.")
         assert "Biblioteca Horizonte" in config.read_text()
         capture(term, output, "novo-restaurado-120x36")
         print("New computer: an empty folder explained, the backup of the lost computer found, "
