@@ -726,7 +726,9 @@ pub(crate) fn read(json: &Value) -> Result<Registry, String> {
     })
 }
 
-/// The generated files: the module index and `staff_screens.rs`.
+/// The generated files: the module index and `staff_screens.rs`. The lists are slices, not
+/// arrays: a written length would be wrong whenever two branches that each add a screen
+/// merge without a conflict.
 pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String, String)>, String> {
     let error = |e: std::fmt::Error| e.to_string();
     let mut index = header.to_owned();
@@ -740,8 +742,7 @@ pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String,
         "//! The registry of staff screens (interface §22, item 5), from `{JSON}`.\n\n\
          use crate::screens::{{Count, HubEntry, KeyEntry, LinkEntry, PendingEntry, ScopeEntry, Screen, ScreenKeyEntry}};\n\n\
          /// Every declared staff screen, in registry order.\n\
-         pub(crate) static SCREENS: [Screen; {}] = [\n",
-        registry.screens.len()
+         pub(crate) static SCREENS: &[Screen] = &[\n"
     )
     .map_err(error)?;
     for screen in &registry.screens {
@@ -755,8 +756,7 @@ pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String,
     write!(
         out,
         "];\n\n/// The search scopes, in the order of the home-v11 draft.\n\
-         pub(crate) const SCOPES: [ScopeEntry; {}] = [\n",
-        registry.scopes.len()
+         pub(crate) const SCOPES: &[ScopeEntry] = &[\n"
     )
     .map_err(error)?;
     for scope in &registry.scopes {
@@ -781,8 +781,7 @@ pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String,
     write!(
         out,
         "\n/// The \"New\" menu, in the draft's order.\n\
-         pub(crate) const NEW_ENTRIES: [LinkEntry; {}] = [\n",
-        registry.new.len()
+         pub(crate) const NEW_ENTRIES: &[LinkEntry] = &[\n"
     )
     .map_err(error)?;
     for entry in &registry.new {
@@ -830,8 +829,7 @@ fn write_patron_data(out: &mut String, registry: &Registry) -> std::fmt::Result 
         out,
         "\n/// The staff routes whose answers may show a patron's name, card number or ID\n\
          /// number (lgpd.md, item 28): screens, then support routes.\n\
-         pub(crate) const PATRON_DATA_ROUTES: [&str; {}] = {routes:?};\n",
-        routes.len()
+         pub(crate) const PATRON_DATA_ROUTES: &[&str] = &{routes:?};\n"
     )
 }
 
@@ -842,8 +840,7 @@ fn write_modules(out: &mut String, hubs: &[Hub]) -> std::fmt::Result {
     write!(
         out,
         "\n/// The ten hubs of the home and the menu, in the order of §22 item 18.\n\
-         pub(crate) const MODULES: [LinkEntry; {}] = [\n",
-        hubs.len()
+         pub(crate) const MODULES: &[LinkEntry] = &[\n"
     )?;
     for hub in hubs {
         writeln!(
@@ -861,8 +858,7 @@ fn write_hubs(out: &mut String, hubs: &[Hub]) -> std::fmt::Result {
     write!(
         out,
         "\n/// The hubs and their pages, in the order of §22 item 18.\n\
-         pub(crate) const HUBS: [HubEntry; {}] = [\n",
-        hubs.len()
+         pub(crate) const HUBS: &[HubEntry] = &[\n"
     )?;
     for hub in hubs {
         writeln!(
@@ -880,8 +876,7 @@ fn write_pending(out: &mut String, registry: &Registry) -> std::fmt::Result {
     write!(
         out,
         "\n/// The lines of the hub pages' \"Pending\" sections (§22 item 19).\n\
-         pub(crate) const PENDING: [PendingEntry; {}] = [\n",
-        registry.pending.len()
+         pub(crate) const PENDING: &[PendingEntry] = &[\n"
     )?;
     for line in &registry.pending {
         let Some(screen) = registry.screens.get(line.screen) else {
@@ -902,8 +897,7 @@ fn write_keys(out: &mut String, keys: &[Key]) -> std::fmt::Result {
     write!(
         out,
         "\n/// The header's own keys, for the keyboard help (§22 item 6).\n\
-         pub(crate) const KEYS: [KeyEntry; {}] = [\n",
-        keys.len()
+         pub(crate) const KEYS: &[KeyEntry] = &[\n"
     )?;
     for key in keys {
         writeln!(
@@ -921,8 +915,7 @@ fn write_screen_keys(out: &mut String, keys: &[ScreenKey]) -> std::fmt::Result {
     write!(
         out,
         "\n/// The keys of single screens, for the keyboard help of each (§13, §22 item 6).\n\
-         pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; {}] = [\n",
-        keys.len()
+         pub(crate) const SCREEN_KEYS: &[ScreenKeyEntry] = &[\n"
     )?;
     for key in keys {
         writeln!(
