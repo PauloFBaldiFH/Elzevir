@@ -48,7 +48,7 @@ use crate::icons::{
 };
 use crate::staff::current_session;
 use crate::{AppState, render};
-use crate::{facets, saved_searches};
+use crate::{concepts, facets, saved_searches};
 
 /// What the staff listing reads.
 #[derive(Clone)]
@@ -985,8 +985,9 @@ struct CordRole {
 }
 
 /// The relator terms of a contributor, as one label; `None` when none was given.
-fn joined(roles: &[String]) -> Option<String> {
-    (!roles.is_empty()).then(|| roles.join(", "))
+fn joined(t: &I18n, roles: &[String]) -> Option<String> {
+    let names = roles.iter().map(|role| concepts::relator(t, role));
+    (!roles.is_empty()).then(|| names.collect::<Vec<_>>().join(", "))
 }
 
 /// The cords from a Work's authorities: its main entry, other contributors and subjects,
@@ -1032,7 +1033,7 @@ fn authority_cords(work: &WorkRow, column: &mut Vec<AuthorityLine>, t: &I18n) ->
             } else {
                 "staff-cord-contributor"
             },
-            role: joined(&work.main_roles),
+            role: joined(t, &work.main_roles),
             contribution: !work.main_entry,
         };
         add(fields, agent_line(name, *kind), says);
@@ -1044,7 +1045,7 @@ fn authority_cords(work: &WorkRow, column: &mut Vec<AuthorityLine>, t: &I18n) ->
             agent_line(&agent.heading, agent.kind),
             CordRole {
                 label_key: "staff-cord-contributor",
-                role: joined(&agent.roles),
+                role: joined(t, &agent.roles),
                 contribution: true,
             },
         );
