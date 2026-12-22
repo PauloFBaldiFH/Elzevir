@@ -12,7 +12,7 @@ use std::time::Duration;
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::notices::{
-    NoticeFailure, NoticeOutcome, NoticeQueue, PhoneChannel, PhoneTest, PhoneTestError,
+    NoticeFailure, NoticeOutcome, NoticeQueue, PhoneChannel, PhoneReach, PhoneTest, PhoneTestError,
 };
 use elzevir_domain::mobile_number::MobileNumber;
 use elzevir_store::ElzevirStore;
@@ -96,6 +96,17 @@ impl Channel {
             Self::WhatsApp { .. } => PhoneChannel::WhatsApp,
             Self::Sms { .. } => PhoneChannel::Sms,
             Self::Telegram { .. } => PhoneChannel::Telegram,
+        }
+    }
+
+    /// Which channel this is and how much of a text it takes: only SMS cuts one.
+    const fn reach(&self) -> PhoneReach {
+        PhoneReach {
+            channel: self.name(),
+            max_chars: match self {
+                Self::Sms { max_chars, .. } => *max_chars,
+                Self::WhatsApp { .. } | Self::Telegram { .. } => 0,
+            },
         }
     }
 
@@ -239,6 +250,10 @@ impl PhoneTest for Phone {
             .map_err(|_| PhoneTestError::Unreachable)?;
         // A typed number has no chat, so Telegram passes it on (item 25).
         first_taker(&agent, &self.0, (number.as_str(), None), text)
+    }
+
+    fn channels(&self) -> Vec<PhoneReach> {
+        self.0.iter().map(Channel::reach).collect()
     }
 }
 

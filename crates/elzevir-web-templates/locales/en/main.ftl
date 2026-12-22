@@ -48,6 +48,9 @@ keys-block-reorder = Move the chip or the row up or down
 keys-zoom = Compact or full view
 keys-block-escape = Close what is open, then return to the list; an edit is never dropped in silence
 keys-record-section = Previous or next section of the record, from an empty field
+keys-record-loan = Choose the next or previous loan, from any field
+keys-record-mark = Mark or unmark the chosen loan
+keys-record-renew = Renew the marked loans; without marks, the chosen one, or all
 keys-record-pay = Go to the payment in the Account section
 keys-record-slip = Open the checkout slip
 keys-choose-merge = Merge: choose the authority to keep with the arrows, then Enter. Esc cancels.
@@ -210,6 +213,10 @@ hub-pending-authority-imports = { $count ->
 hub-pending-patron-imports = { $count ->
     [one] 1 patron registration batch to review
    *[other] { $count } patron registration batches to review
+}
+hub-pending-self-registrations = { $count ->
+    [one] 1 registration from the public catalog
+   *[other] { $count } registrations from the public catalog
 }
 hub-pending-detail-requests = { $count ->
     [one] 1 request to change details
@@ -791,6 +798,16 @@ browse-pages = Pages of headings
 browse-previous = Previous
 browse-next = Next
 did-you-mean = Did you mean:
+see-reference = You searched for “{ $typed }”; see
+see-reference-adopted = “{ $typed }” is also a heading of its own:
+see-reference-agent = ({ $count ->
+    [one] author, 1 title
+   *[other] author, { $count } titles
+})
+see-reference-subject = ({ $count ->
+    [one] subject, 1 title
+   *[other] subject, { $count } titles
+})
 search-op-and = and
 search-op-or = or
 search-op-not = not
@@ -1693,6 +1710,26 @@ opac-details-cleared = (cleared)
 opac-details-sent = Your changes went to the library, which checks them before they show.
 opac-details-saved = Your details were saved.
 opac-details-unchanged = You changed nothing.
+patron-entries-title = Entries waiting for staff
+registrations-title = Registrations from the public catalog
+registrations-hint = Check who the person is, choose the category and confirm. The enrolment then follows that category, from the day of the registration.
+registrations-none = No registration waits.
+registrations-found = { $count ->
+    [one] 1 registration waits.
+   *[other] { $count } registrations wait.
+}
+registrations-found-page = Registrations { $first } to { $last } of { $total }, the oldest first.
+registrations-pages = Pages of registrations
+registrations-registered = Registered on { $date }
+registrations-choose = Choose a category
+registrations-category-of = Category of { $name }
+registrations-accept = Confirm registration
+registrations-accept-name = Confirm registration of { $name }
+registrations-no-category = There is no other patron category yet. Create one to confirm registrations.
+registrations-link = { $count ->
+    [one] One registration from the public catalog waits.
+   *[other] { $count } registrations from the public catalog wait.
+}
 detail-requests-title = Requests to change details
 detail-requests-none = No patron asked to change their details.
 detail-requests-field = Field
@@ -1824,6 +1861,7 @@ patron-error-same-cardnumber = The patron already has this card number.
 patron-error-no-cardholder = No patron has or had this card number.
 patron-error-merge-itself = This is the card number of this record.
 patron-error-no-detail-request = This patron has no request waiting.
+patron-error-registration-not-waiting = This registration no longer waits: someone has already confirmed it.
 patron-error-cpf-taken = Another patron already has this ID number.
 patron-error-unknown-category = That category no longer exists.
 patron-error-unknown-branch = That branch no longer exists.
@@ -1984,6 +2022,213 @@ koha-switch-left-unknown-branch = Not brought: Elzevir has no branch with this c
 koha-switch-left-unknown-category = Not brought: Elzevir has no patron category with this code.
 koha-switch-left-unknown-item-type = Not brought: Elzevir has no circulation policy with this item type.
 koha-switch-left-fines-off = Not brought: Koha was not charging fines (finesMode is not production). To charge them, write the value in the circulation rules.
+koha-before-title = What does not come from Koha, and what comes differently
+koha-before-intro = Read this with whoever answers for the library before the switch. It has only counts and the names of settings, no patron's data.
+koha-before-made = Made on { $when }, about the copy { $copy } of the Koha database.
+koha-before-copy = About the copy { $copy } of the Koha database.
+koha-before-group = { $group } ({ $count })
+koha-before-more = and { $count } more
+koha-before-see-all = See all { $count }
+koha-before-empty = Nothing in: { $groups }.
+koha-before-line = { $name }: { $reason }
+koha-before-valued = { $name } = { $value }: { $reason }
+koha-before-overdue-rule = Rule { $id }
+koha-before-annex = Every line of each group
+koha-before-back = Back to the report
+koha-before-link = Report read before the switch
+koha-before-gaps = Points raised by the rehearsal of the switch
+koha-before-gap-point = Point
+koha-before-gap-state = Where it stands
+koha-before-gap-resolved = Resolved
+koha-before-gap-accepted = Accepted
+koha-before-gap-pending = Pending
+koha-before-gap-6-note = The news, the pages and the library's name come. The library's own CSS, scripts and logo do not: set them again under Administration > Appearance.
+koha-before-gap-11-note = It was measured with made-up volume. The measure with the library's own data is still to be made.
+koha-before-how = To see, before the switch, what will not come from Koha, stop the server and run: elzevir report-koha-switch --data-dir DIR DUMP
+koha-before-accept-title = Acceptance
+koha-before-waiting = Not accepted yet. The switch only starts after the acceptance of this report, with this same copy.
+koha-before-accept-text = I read this report with whoever answers for the library, and the library goes on with the switch knowing what does not come.
+koha-before-accept = Accept the report
+koha-before-accepted = Accepted on { $when } by { $who }.
+koha-before-never-accepted = This report was not accepted: the switch was made as a rehearsal.
+koha-before-after = What the switch did
+koha-before-recorded = Next: start the server, read this report in Administration > Switch from Koha and accept it there. Then stop the server and run elzevir switch-from-koha with this same dump.
+koha-before-next = Next: stop the server and run elzevir switch-from-koha with this same copy.
+koha-before-account-gone = an account that is no longer there
+koha-before-refused-other = The acceptance was not recorded. It was about the copy { $read }, and a newer report, about the copy { $latest }, was made meanwhile. The newer one is below: read it, then accept it.
+koha-before-refused-none = The acceptance was not recorded: no report was made in this library.
+koha-before-refused-switched = The acceptance was not recorded: the switch was already made in this library.
+koha-before-busy = The acceptance was not recorded, because the system is busy. Try again.
+koha-switch-started-accepted = It started with the report about the copy { $copy }, accepted on { $when } by { $who }.
+koha-switch-started-rehearsal = It was a rehearsal, made without the acceptance of the report: do not use this library for real work.
+koha-before-gap-1 = Patron attributes
+koha-before-gap-2 = Lost and damaged items at the desk
+koha-before-gap-3 = List of holds to pull from the shelf
+koha-before-gap-4 = Notice before the due date
+koha-before-gap-5 = Staff profiles
+koha-before-gap-6 = News and appearance of the OPAC
+koha-before-gap-7 = Book covers
+koha-before-gap-8 = Local subjects and index terms
+koha-before-gap-9 = Currency at the self-check terminals
+koha-before-gap-10 = Import speed
+koha-before-gap-11 = Desk speed at the library's real volume
+koha-left-group-finish-first = To finish in Koha before the switch
+koha-left-group-finish-first-do = What is still waiting is not brought: finish it in Koha, then make this report again.
+koha-left-group-set-up-again = To set up again in Elzevir
+koha-left-group-set-up-again-do = Elzevir has them, but the switch does not bring them: write them down and make them again.
+koha-left-group-not-in-version = Not in this version of Elzevir
+koha-left-group-not-in-version-do = Consult them in the Koha copy the library keeps.
+koha-left-group-sql-reports = Saved SQL reports
+koha-left-group-sql-reports-do = None is brought; the last to run come first. See whether Elzevir's reports answer the ones in use, and keep the results you need.
+koha-left-group-notices = Notice texts of Koha
+koha-left-group-notices-do = None of these is brought: write again the ones the library changed.
+koha-left-group-value-lists = Lists of authorized values no step reads
+koha-left-group-value-lists-do = They stay only in Koha: write down the ones still in use.
+koha-left-group-additional-fields = Additional fields of orders, subscriptions and other records
+koha-left-group-additional-fields-do = Neither the fields nor their values are brought: consult them in the Koha copy the library keeps.
+koha-left-group-attachments = Files kept inside the Koha database
+koha-left-group-attachments-do = None is brought: save the ones the library needs.
+koha-left-group-cataloguing = Cataloging frameworks and rules over MARC fields
+koha-left-group-cataloguing-do = Nothing to do: Elzevir has one form with every field.
+koha-left-group-plugins = Plugins
+koha-left-group-plugins-do = Koha plugins do not run in Elzevir: look for the same function before the switch.
+koha-left-group-other-tables = Tables Koha 26.05 does not create
+koha-left-group-other-tables-do = Made by a plugin or by hand: ask who made them whether something in them is needed.
+koha-left-group-history = History that stays in Koha
+koha-left-group-history-do = Consult it in the Koha copy the library keeps.
+koha-before-group-rules-not-brought = Circulation rules that do not come
+koha-before-group-rules-not-brought-do = Check each one against the circulation rules after the switch, and make again the ones still wanted.
+koha-before-group-rules-without-effect = Circulation rules kept without effect
+koha-before-group-rules-without-effect-do = They come with their value, but Elzevir does not follow them yet: agree with the desk on what to do meanwhile.
+koha-before-group-overdue-rules = Overdue notice rules that do not come
+koha-before-group-overdue-rules-do = Check who gets overdue notices under Administration > Notices after the switch.
+koha-before-group-preferences-unknown = Preferences Koha 26.05 does not have
+koha-before-group-preferences-unknown-do = Elzevir does not know them: they come from a plugin, from another version of Koha or were made by hand. Ask who made them what they do.
+koha-before-group-preferences-without-effect = Preferences kept without effect
+koha-before-group-preferences-without-effect-do = They stay written in the configuration file, and Elzevir does not follow them yet.
+koha-before-group-preferences-not-brought = Preferences that do not come
+koha-before-group-preferences-not-brought-do = Elzevir works another way in these points: read the reasons, and tell the staff what changes.
+koha-before-overdue-incomplete = Not brought: the row has no number.
+koha-before-overdue-no-category = Not brought: it names no patron category, so Koha does not send it either.
+koha-before-overdue-unknown-branch = Not brought: Koha has no branch with its code.
+koha-before-overdue-unknown-category = Not brought: Koha has no patron category with its code.
+koha-before-overdue-category-without-notices = Not brought: its patron category has overdue notices turned off in Koha.
+koha-before-overdue-no-first-delay = Not brought: it has no days for the first notice, so Koha skips it too.
+koha-before-overdue-no-level = Not brought: no notice of it has days and a text, so Koha sends none.
+koha-before-overdue-days = Not brought: its days are zero or do not rise from one notice to the next.
+koha-before-overdue-already-there = Not brought: its branch and category already have a rule.
+koha-left-count-texts =
+    { $count ->
+        [one] { $count } text
+       *[other] { $count } texts
+    }
+koha-left-count-values =
+    { $count ->
+        [one] { $count } value
+       *[other] { $count } values
+    }
+koha-left-count-records =
+    { $count ->
+        [one] { $count } record
+       *[other] { $count } records
+    }
+koha-left-count-rows =
+    { $count ->
+        [one] { $count } row
+       *[other] { $count } rows
+    }
+koha-left-counted = { $subject }: { $count }
+koha-left-report-run = "{ $name }": last run on { $day }
+koha-left-report-never = "{ $name }": never run
+koha-left-notice-editable = { $module } { $code }: { koha-left-count-texts }; write it in Administration > Notices
+koha-left-notice-written = { $module } { $code }: { koha-left-count-texts }; Elzevir writes this text itself
+koha-left-notice-none = { $module } { $code }: { koha-left-count-texts }; Elzevir has no such notice
+koha-left-value-list = { $category }: { koha-left-count-values }
+koha-left-field = { $table } "{ $name }": filled in { koha-left-count-records }
+koha-left-framework-default = the default framework
+koha-left-framework = { $framework }: requires { $fields }
+koha-left-framework-free = { $framework }: requires no field
+koha-left-table = { $table }: { koha-left-count-rows }
+koha-left-topic-offline-operations = offline operations not processed
+koha-left-topic-patron-changes = patron changes and registrations waiting for approval
+koha-left-topic-unsent-notices = notices written and not sent
+koha-left-topic-open-return-claims = open claims that an item was returned
+koha-left-topic-record-servers = Z39.50 and SRU servers to search records in
+koha-left-topic-mail-servers = mail servers
+koha-left-topic-sip-accounts = SIP2 terminal accounts
+koha-left-topic-interlibrary-loans = interlibrary loan requests
+koha-left-topic-course-reserves = courses with reserves
+koha-left-topic-recalls = recalls
+koha-left-topic-bookings = item bookings
+koha-left-topic-article-requests = article requests
+koha-left-topic-clubs = patron clubs
+koha-left-topic-curbside-pickups = curbside pickups
+koha-left-topic-housebound = housebound patrons
+koha-left-topic-electronic-resources = agreements, licenses, packages and usage of e-resources
+koha-left-topic-preservation = preservation trains and processings
+koha-left-topic-stock-rotation = stock rotation plans
+koha-left-topic-rotating-collections = rotating collections
+koha-left-topic-cash-registers = cash registers
+koha-left-topic-charge-types = kinds of charge and credit the library made
+koha-left-topic-patron-lists = lists of patrons
+koha-left-topic-patron-messages = messages left on patron records
+koha-left-topic-tags = tags given by patrons
+koha-left-topic-comments = comments on titles
+koha-left-topic-ratings = star ratings
+koha-left-topic-catalog-concerns = catalog concerns
+koha-left-topic-problem-reports = problems reported in the OPAC
+koha-left-topic-item-groups = item groups
+koha-left-topic-item-bundles = item bundles
+koha-left-topic-hold-groups = hold groups
+koha-left-topic-vendor-exchange = EDIFACT and file exchange accounts of vendors
+koha-left-topic-vendor-sites = sites and accounts of vendors
+koha-left-topic-vendor-issues = issues noted about vendors
+koha-left-topic-order-watchers = people told when an order line arrives
+koha-left-topic-desks = desks
+koha-left-topic-branch-groups = branch groups
+koha-left-topic-opening-hours = opening hours
+koha-left-topic-branch-limits = values, circulation policies and categories limited to branches
+koha-left-topic-transfer-costs = float limits and transfer costs
+koha-left-topic-silenced-messages = checkouts and returns that send no message
+koha-left-topic-cities = cities offered for addresses
+koha-left-topic-quotes = quotes of the day
+koha-left-topic-translations = translations of the library's own descriptions
+koha-left-topic-table-settings = columns and order set for Koha's tables
+koha-left-topic-item-search-fields = fields added to the item search
+koha-left-topic-oai-sets = OAI-PMH sets
+koha-left-topic-oai-harvest = OAI-PMH repositories harvested
+koha-left-topic-service-accounts = keys and accounts of other services
+koha-left-topic-report-definitions = definitions of the guided reports
+koha-left-topic-patron-files = files attached to patrons
+koha-left-topic-record-files = files attached to invoices, baskets and other records
+koha-left-topic-patron-photos = patron photographs
+koha-left-topic-marc-templates = MARC modification templates
+koha-left-topic-editor-macros = advanced editor macros
+koha-left-topic-item-templates = item form templates
+koha-left-topic-matching-rules = record matching rules
+koha-left-topic-overlay-rules = record overlay rules
+koha-left-topic-import-profiles = import profiles
+koha-left-topic-export-profiles = CSV export profiles
+koha-left-topic-record-sources = record sources the library made
+koha-left-topic-deleted-records = deleted bibliographic records
+koha-left-topic-deleted-items = deleted items
+koha-left-topic-deleted-authorities = deleted authorities
+koha-left-topic-deleted-patrons = deleted patrons
+koha-left-topic-resolved-return-claims = resolved claims that an item was returned
+koha-left-topic-action-log = log entries of what the staff did
+koha-left-topic-sent-notices = notices sent, failed or deleted
+koha-left-topic-statistics = statistics events other than local use
+koha-left-topic-renewals = renewals, one by one
+koha-left-topic-ended-transfers = transfers received or canceled
+koha-left-topic-import-batches = import batches
+koha-left-topic-report-results = stored results of reports
+koha-left-topic-search-history = searches made
+koha-left-topic-last-borrowers = last borrowers of items
+koha-left-topic-pseudonymized-circulation = pseudonymized circulation events
+koha-left-topic-patron-consents = patron consents
+koha-left-topic-discharges = patron discharges
+koha-left-topic-vendor-messages = EDIFACT messages
+koha-left-topic-link-clicks = clicks on OPAC links
 rules-error-unknown-branch = That branch no longer exists.
 rules-error-unknown-category = That patron category no longer exists.
 rules-error-unknown-policy = That circulation policy no longer exists.
@@ -2335,6 +2580,28 @@ notices-text-body = Text
 notices-text-placeholders = Placeholders: { $list }
 notices-text-default = Go back to the built-in text
 notices-short-text = Text for the phone, one line
+notices-preview = Preview
+notices-preview-title = Preview for a fictional patron
+notices-preview-hint = This is the text of the form as it would go out. Nothing was saved or sent.
+notices-preview-missing = When something has no value:
+notices-preview-missing-said = { $placeholder }: the notice says “{ $text }”.
+notices-preview-missing-empty = { $placeholder }: its place stays empty.
+notices-preview-email = E-mail
+notices-preview-email-print = E-mail and paper
+notices-preview-whatsapp = WhatsApp
+notices-preview-sms = SMS
+notices-preview-telegram = Telegram
+notices-preview-length = { $count } characters
+notices-preview-cut = Cut: the text has { $count } characters and this channel takes { $most }.
+notices-sample-title-1 = The Lighthouse Letters
+notices-sample-title-2 = Rivers of the Interior
+notices-sample-author = Clara Imaginária
+notices-sample-reason = Out of print
+notices-sample-periodical = Fictional Journal of Reading
+notices-sample-issue = v. 3, no. 2
+notices-sample-vendor = Example Bookshop
+notices-sample-contact = Caio Exemplo
+notices-sample-basket = Autumn order
 notices-test = Test message to the phone
 notices-test-hint = Sends one message by the library's channels, in their order. Nothing is recorded.
 notices-test-send = Send test
@@ -2417,6 +2684,16 @@ waiting-pages = Pages of the list
 waiting-previous = Previous page
 waiting-next = Next page
 waiting-to-pull = Holds to pull
+hold-slip-title = Hold slip
+hold-slip-back = Back to the holds waiting for pickup
+hold-slip-waiting = Hold for pickup at { $branch }
+hold-slip-transit = Send to { $branch }
+hold-slip-call-number = Call number
+hold-slip-printed = Printed on { $moment }
+hold-slip-none = This hold has no Item set aside: it was picked up, cancelled or went back to the queue. Look for it on the list of holds waiting for pickup.
+hold-slip-link = Slip
+hold-slip-link-row = Hold slip of { $title }
+hold-slip-print = Print the hold slip
 # Actions on the holds ticked on the list (docs/specs/circulation/holds.md, items 32 to 35).
 waiting-collect = Collect past holds by barcode
 waiting-collect-button = Collect
@@ -2700,6 +2977,28 @@ loans-renewals = { $count ->
 }
 loans-renew = Renew
 loans-return = Return
+loans-column-mark = Mark
+loans-column-title = Title and barcode
+loans-column-due = Due
+loans-column-renewals = Renewals
+loans-column-actions = Actions
+loans-mark = Mark { $title }, { $barcode }
+loans-marked = marked
+loans-unmarked = not marked
+loans-renew-marked = Renew marked
+loans-renew-all = Renew all
+loans-keys-hint = Ctrl+↑ and Ctrl+↓ choose a loan and Ctrl+Space marks it, from the barcode field. F4 renews the marked loans; without marks, the chosen one; without either, all.
+loans-batch-renewed = { $count ->
+    [one] One loan renewed until { $date }.
+   *[other] { $count } loans renewed until { $date }.
+}
+loans-batch-not-renewed = Not renewed: { $loans }. { $why }
+loans-batch-gone = Not renewed: { $barcode } is no longer on loan to this patron.
+loans-batch-left = { $count ->
+    [one] The system is busy and one loan was not tried. Renew again.
+   *[other] The system is busy and { $count } loans were not tried. Renew again.
+}
+loans-batch-none = Mark at least one loan to renew, or renew all.
 slip-title = Checkout slip
 slip-quick-title = Quick slip
 patron-cards-print = Print these patrons' cards (PDF)
@@ -3846,6 +4145,7 @@ trail-patrons-set-guarantor-view = What guarantors see changed
 trail-patrons-set-guarantors = Guarantors changed
 trail-patrons-self-register = Registered on the OPAC
 trail-patrons-confirm-registration = Registration on the OPAC confirmed
+trail-patrons-accept-registration = Registration on the OPAC accepted by staff
 trail-patrons-start-password-recovery = Password recovery started
 trail-patrons-recover-password = Password chosen through recovery
 trail-patrons-withdraw-password-recovery = Password recovery withdrawn
@@ -4232,11 +4532,11 @@ notice-checkin-body =
     { $items }
 
     Thank you.
+
+    { $library }
 notice-claim-issue = { $title } (ISSN { $issn }): { $number }, expected on { $date }
 notice-claim-issue-no-issn = { $title }: { $number }, expected on { $date }
 notice-claim-no-date = no date
-
-    { $library }
 notice-renewal-renewed = - { $title } ({ $barcode }), renewed until { $date }
 notice-renewal-last = - { $title } ({ $barcode }), renewed until { $date }. This was the last automatic renewal.
 notice-renewal-refused = - { $title } ({ $barcode }), due { $date }, not renewed: { $reason }
@@ -6508,6 +6808,34 @@ delete-block-holds-cancelled = { $count ->
    *[other] { $count } holds cancelled
 }
 delete-block-above = { $block } stayed in the catalog.
+delete-selection-title = Delete the selected families
+delete-selection-confirm = { $count ->
+    [one] Delete 1 family
+   *[other] Delete { $count } families
+}
+delete-selection-kept = { $count ->
+    [one] 1 family stays
+   *[other] { $count } families stay
+}
+delete-selection-gone = { $count ->
+    [one] 1 selected family is no longer in the catalog.
+   *[other] { $count } selected families are no longer in the catalog.
+}
+delete-selection-changed = It changed since you selected it. Reload the page before you delete it.
+delete-selection-busy = Deleting…
+delete-selection-done = { $count ->
+    [0] No family was deleted
+    [one] 1 family sent to the bin
+   *[other] { $count } families sent to the bin
+}
+delete-selection-stayed = { $count ->
+    [one] 1 family stayed, and is still selected
+   *[other] { $count } families stayed, and are still selected
+}
+delete-selection-left = { $count ->
+    [one] The catalog stopped answering: 1 family was not tried, and is still selected.
+   *[other] The catalog stopped answering: { $count } families were not tried, and are still selected.
+}
 history-block-deleted = Deleted: { $block }
 
 ## Unlinking an authority from Works (docs/specs/catalog/authorities.md, items 17 to 27)
