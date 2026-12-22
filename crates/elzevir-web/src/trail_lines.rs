@@ -13,6 +13,7 @@ use elzevir_app::trail::{
     Part, PartChange, PatronPart, TrailEntry, TrailReader, VendorPart, What, describe,
 };
 use elzevir_domain::account::PaymentKind;
+use elzevir_domain::catalog::Money;
 use elzevir_web_templates::{I18n, TrailChange, TrailLine};
 
 /// The names of the branches where the page's operations were made, and of those its holds
@@ -175,18 +176,7 @@ impl<'a> Words<'a> {
                 said(&[("state", if on { "on" } else { "off" })]),
                 Vec::new(),
             ),
-            What::Paid { kind, amount } => {
-                let kind = match kind {
-                    PaymentKind::Payment => "trail-paid-payment",
-                    PaymentKind::Writeoff => "trail-paid-writeoff",
-                    PaymentKind::Replacement => "trail-paid-replacement",
-                    PaymentKind::Compensation => "trail-paid-compensation",
-                };
-                (
-                    t.get_with(kind, "amount", &crate::circulation::money(t, amount)),
-                    Vec::new(),
-                )
-            }
+            What::Paid { kind, amount } => (paid_text(t, kind, amount), Vec::new()),
             What::Status { status, from, to } => {
                 let label = |number| crate::item_status::label(t, &self.statuses, status, number);
                 (
@@ -212,6 +202,13 @@ impl<'a> Words<'a> {
                     None => (said(&[]), Vec::new()),
                 }
             }
+            What::HidFromPublic {
+                rules,
+                hides_emptied_records,
+            } => (
+                crate::opac_rules::said(t, rules, hides_emptied_records),
+                Vec::new(),
+            ),
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
             what @ (What::Reports { .. }
             | What::ActiveBranch { .. }
@@ -380,6 +377,17 @@ fn patron_part_label(part: PatronPart) -> &'static str {
         PatronPart::ReadingHistory => "patron-reading-history",
         PatronPart::AdditionalFields => "trail-additional-fields",
     }
+}
+
+/// What the patron's account received, with the amount.
+fn paid_text(t: &I18n, kind: PaymentKind, amount: Money) -> String {
+    let kind = match kind {
+        PaymentKind::Payment => "trail-paid-payment",
+        PaymentKind::Writeoff => "trail-paid-writeoff",
+        PaymentKind::Replacement => "trail-paid-replacement",
+        PaymentKind::Compensation => "trail-paid-compensation",
+    };
+    t.get_with(kind, "amount", &crate::circulation::money(t, amount))
 }
 
 /// The words a line that went through a desk exception ends with (desk-exceptions.md,

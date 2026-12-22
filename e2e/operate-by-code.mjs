@@ -14,6 +14,9 @@
 // that says the mode, and the ways it ends.
 // Then lists of codes (items 21 to 28; W2-18): 30 codes pasted into the record's field and
 // into the header, each with its own line, in the order of the list.
+// Last, words typed in the barcode box, with the library's choice on
+// (docs/specs/circulation/desk-search.md; W2-10): the Items found are lent from the list,
+// and the next reading is not lost.
 //
 // Usage: node operate-by-code.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -91,6 +94,7 @@ function library() {
     INSERT INTO patrons (id, cardnumber, surname, first_name, branch_id, category_id, enrolled, expires)
       VALUES (901, '900901', 'Fictícia', 'Turma A', 1, 2, '2026-01-31', '2099-01-31'),
              (902, '900902', 'Fictícia', 'Turma B', 1, 2, '2026-01-31', '2099-01-31');
+    UPDATE circulation_settings SET item_barcode_fallback_search = 1;
   `);
   db.close();
   return dir;
@@ -640,6 +644,37 @@ async function lists(name, browser, base, dir) {
   await bare.close();
 }
 
+/** Words in the barcode box: the refusal, the Items found, and one lent from the list. */
+async function words(name, browser, base, dir) {
+  const context = await browser.newContext({ locale: "en-US" });
+  const page = await context.newPage();
+  const code = name === "chromium" ? "000401" : "000402";
+  await page.goto(`${base}/equipe/login`);
+  await page.fill("#login", "admin");
+  await page.fill("#password", password);
+  await page.click("form.login button[type=submit]");
+  await page.waitForURL(`${base}/equipe`);
+  await page.goto(`${base}/equipe/leitores/901`);
+  await ready(page, "checkout-barcode", `${name}: the record`);
+  await scan(page, "synthetic copy");
+  const lend = page.getByRole("button", { name: `Lend ${code}, Synthetic desk copy` });
+  await until(page, () => lend.isVisible(), "the Items found");
+  assert.ok((await notices(page)).some((text) => text.includes("No item has this barcode")), `${name}: the refusal stays`);
+  await ready(page, "checkout-barcode", `${name}: after the words`);
+  await page.setViewportSize({ width: 390, height: 840 });
+  assert.ok(await lend.evaluate((button) => button.getBoundingClientRect().right <= innerWidth), `${name}: the list on a phone`);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await lend.click();
+  await until(page, async () => (await notices(page)).some((text) => text.includes(code) && text.includes("Lent until")), `${code} lent from the list`);
+  assert.equal(await page.locator(".desk-found").count(), 0, `${name}: the list goes once an Item is lent`);
+  await ready(page, "checkout-barcode", `${name}: after lending from the list`);
+  await context.close();
+  // Free the Item for the next browser.
+  const db = new DatabaseSync(join(dir, "elzevir.db"));
+  db.prepare("DELETE FROM loans WHERE patron_id = 901").run();
+  db.close();
+}
+
 const dir = library();
 const { server, base } = await serve(dir);
 try {
@@ -650,6 +685,7 @@ try {
       await plain(name, browser, base, dir);
       await returnDates(name, browser, base, dir);
       await lists(name, browser, base, dir);
+      await words(name, browser, base, dir);
     } finally {
       await browser.close();
     }

@@ -21,7 +21,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::automatic_barcodes::AutomaticRun;
 use crate::catalog::{Places, insert_item, record_changed};
 use crate::items::check_places;
-use crate::registries::barcode_prefix;
+use crate::registries::{barcode_prefix, with_first_place};
 use crate::{CommandFailed, StoreError, WriteTx};
 
 mod file_copies;
@@ -200,13 +200,17 @@ fn make_copy(
     status: i64,
 ) -> Checked<ItemId> {
     let fields = &copies.fields;
-    let places = Places {
-        home: fields.home_branch.0,
-        holding: fields.holding_branch.0,
-        policy: fields.policy.0,
-        location: fields.location.map(|id| id.0),
-        collection: fields.collection.map(|id| id.0),
-    };
+    let places = with_first_place(
+        connection,
+        Places {
+            home: fields.home_branch.0,
+            holding: fields.holding_branch.0,
+            policy: fields.policy.0,
+            location: fields.location.map(|id| id.0),
+            collection: fields.collection.map(|id| id.0),
+        },
+    )
+    .map_err(storage)?;
     let item = item_data(OnOrder {
         barcode,
         inventory_number: fields.inventory_number.clone(),
@@ -360,6 +364,7 @@ pub(crate) fn copy_unnumbered(
         .map_err(storage)?;
     let mut copied: u16 = 0;
     for (places, copy) in sources {
+        let places = with_first_place(connection, places).map_err(storage)?;
         let item = insert_item(connection, instance, &item_data(copy), &places)?;
         link(connection, item, to)?;
         copied = copied.saturating_add(1);
