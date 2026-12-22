@@ -35,6 +35,8 @@ pub struct StaffCalendar<'a> {
     pub annual: Vec<EntryLine>,
     /// Dated entries from the first day of the month on.
     pub dated: Vec<EntryLine>,
+    /// The opening hours of the seven weekdays, Sunday first.
+    pub hours: Vec<HoursLine>,
     /// Months to choose from, `1` January first.
     pub months: Vec<String>,
     /// Whether the last change was stored.
@@ -58,6 +60,19 @@ pub struct DayCell {
     pub today: bool,
     /// Title of the entry that decides the day, if any.
     pub title: String,
+}
+
+/// The opening hours of one weekday in their form.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HoursLine {
+    /// The weekday, as shown.
+    pub weekday: String,
+    /// `HH:MM`, empty when none.
+    pub opens: String,
+    /// `HH:MM`, empty when none.
+    pub closes: String,
+    /// Whether the branch is closed every week on this day.
+    pub closed: bool,
 }
 
 /// One stored entry as listed.
