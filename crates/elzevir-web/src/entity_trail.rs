@@ -22,7 +22,7 @@ use elzevir_web_templates::StaffEntityTrail;
 use crate::patron_trail::TrailQuery;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
-use crate::trail_lines::Words;
+use crate::trail_lines::{Words, desks};
 use crate::{AppState, render};
 
 /// What sets one entity's History apart.
@@ -560,7 +560,7 @@ async fn history(
             .zip(&earlier)
             .map(|(entry, earlier)| describe(entry, earlier.as_ref()))
             .collect();
-        let mut branches = BTreeMap::new();
+        let mut branches = desks(trail.as_ref(), &read.entries)?;
         for what in &whats {
             let named: &[i64] = match what {
                 What::Reports { branch, .. } | What::ActiveBranch { branch } => {
