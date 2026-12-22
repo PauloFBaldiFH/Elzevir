@@ -815,12 +815,23 @@ Paulo's proposal, 2026-11-20. Loans appear as cards to the left of the patron re
 3. **Compact.** One-line title (the rest becomes "…", with the full title in a tooltip), inventory number, and due date. "Renew" and "Check in" are icon-only buttons with tooltips.
 4. **Full.** Also shows call number, item branch, and remaining renewals, with "Renew" and "Check in" text buttons.
 5. **Connecting lines.** A curve connects each card to the record port at header height:
-   - orange for on-time or due-soon loans, red for overdue;
+   - the line shows the loan's state, which the card always says in words too: a color alone informs nobody (roadmap item `W2-04`):
+
+     | State | Line | On the card |
+     |---|---|---|
+     | On time | continuous, circulation orange | due date |
+     | Due soon | continuous, amber | "Due today", "Due tomorrow" or "Due soon", with the date |
+     | Overdue | continuous, red, thicker | "Overdue" with the date, and the whole days overdue |
+     | Held for another patron | dashed | "Held for another patron: not renewed" (never who) |
+     | Renewed automatically | with a knot in the middle | the automatic renewal, and why the last one failed |
+     | On-site loan | dotted | "On site: due today, not renewed" |
+
+     A held or on-site line keeps the color of its due date. Whether a loan is held is what the renewal itself would answer ([renewal](specs/circulation/renewal.md), item 2);
    - dots at the ends in the label's color;
    - decorative (`aria-hidden`), with text status on the card.
 
    The script draws the lines as in the catalog (§2) and redraws on mode change, screen resize, or addition/removal of a loan. A new loan animates its line (§18.3 item 3).
-6. **Many loans.** The column shows up to 12 cards and a "+N loans" card with a single line. It opens the rest in the same column with scrolling.
+6. **Many loans.** The column shows the 12 most urgent loans as cards, and the one just lent wherever it falls, and then one "N more loans" card with a single line. It opens the Loans section (§24.2, item 8), which lists them all.
 7. **Phone** (width below 720 px): stack cards below the record without connecting lines.
 
 ### 24.4 Crossing to the catalog
