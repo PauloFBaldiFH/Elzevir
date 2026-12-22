@@ -444,6 +444,15 @@ pub enum Impact {
         /// How many of them have no address.
         without: u64,
     },
+    /// The limit of lines of a printed overdue notice: the ones waiting to be printed, and
+    /// how many of them list more Items than that
+    /// (docs/specs/circulation/notices.md, item 33c).
+    PrintsShortened {
+        /// How many wait to be printed.
+        waiting: u64,
+        /// How many of them would be cut.
+        shortened: u64,
+    },
     /// Overdue loans and renewals: the open loans whose renewal the overdues refuse now and
     /// with the value previewed, at the time of the preview.
     LoansNotRenewing {
@@ -564,6 +573,7 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         ChoiceKey::RenewalNotice => boolean(policy.renewal_notice()),
         ChoiceKey::HoldPlacedPatronEmail => boolean(policy.hold_placed_patron_email()),
         ChoiceKey::HoldPlacedLibraryEmail => boolean(policy.hold_placed_library_email()),
+        ChoiceKey::PrintNoticesMaxLines => whole(policy.print_notices_max_lines()),
         ChoiceKey::DecreaseLoanHighHoldsDuration => {
             whole(policy.decrease_loan_high_holds_duration())
         }

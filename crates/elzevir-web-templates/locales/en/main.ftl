@@ -2480,6 +2480,13 @@ choice-preview-branches-without-email = { $without ->
     [0] Every branch has an e-mail address to receive it.
    *[other] { $without } of { $branches } branches have no e-mail address, so they would receive nothing. The address is in the registry of branches.
 }
+choice-group-printed-notices = Printed notices
+choice-print-notices-max-lines = How many items does a printed overdue notice list at most? Zero lists them all.
+choice-print-notices-max-lines-search = printed notice, overdue, paper, form, lines, items, limit, PrintNoticesMaxLines
+choice-preview-prints-shortened = { $waiting ->
+    [0] No overdue notice waits to be printed now.
+   *[other] Of { $waiting } overdue notices waiting to be printed now, { $shortened } would list part of their items.
+}
 choice-group-account-messages = Messages about the account
 choice-welcome-email = Does a new patron get a welcome e-mail?
 choice-welcome-email-search = welcome, new patron, registration, e-mail, message, AutoEmailNewUser
@@ -4575,6 +4582,10 @@ notice-hold-body =
 
     { $library }
 notice-hold-item = - { $title } ({ $barcode })
+notice-items-left-out = { $count ->
+    [one] - and 1 more item that does not fit on this form. Ask the library for the full list.
+   *[other] - and { $count } more items that do not fit on this form. Ask the library for the full list.
+}
 notice-hold-placed-subject = Your hold at { $library } is confirmed
 notice-hold-placed-body =
     Dear { $name },

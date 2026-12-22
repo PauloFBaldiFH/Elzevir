@@ -72,12 +72,11 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
             &[("title", &item.title), ("barcode", &item.barcode)],
         ),
     };
-    let items = notice
-        .items
-        .iter()
-        .map(item_line)
-        .collect::<Vec<_>>()
-        .join("\n");
+    let mut lines = notice.items.iter().map(item_line).collect::<Vec<_>>();
+    if notice.left_out > 0 {
+        lines.push(t.get_numbers("notice-items-left-out", &[("count", notice.left_out)]));
+    }
+    let items = lines.join("\n");
     let text = notice
         .text
         .clone()

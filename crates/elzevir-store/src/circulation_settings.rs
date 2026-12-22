@@ -245,6 +245,19 @@ pub(crate) fn add_event_notice_columns(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &EVENT_NOTICE_COLUMNS)
 }
 
+/// The most Items a printed overdue notice lists (migration 250; notices.md,
+/// item 33a); empty means Koha's value.
+const PRINTED_NOTICE_COLUMNS: [(&str, &str); 1] = [(
+    "print_notices_max_lines",
+    "ALTER TABLE circulation_settings ADD COLUMN print_notices_max_lines INTEGER
+         CHECK (print_notices_max_lines BETWEEN 0 AND 4294967295)",
+)];
+
+/// Migration 250: adds the column of the printed notices' limit when the row lacks it.
+pub(crate) fn add_printed_notice_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PRINTED_NOTICE_COLUMNS)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -319,6 +332,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::RenewalNotice => "renewal_notice",
         ChoiceKey::HoldPlacedPatronEmail => "hold_placed_patron_email",
         ChoiceKey::HoldPlacedLibraryEmail => "hold_placed_library_email",
+        ChoiceKey::PrintNoticesMaxLines => "print_notices_max_lines",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             "decrease_loan_high_holds_ignore_statuses"
         }
@@ -496,6 +510,31 @@ fn patrons_at_fine_cap(connection: &Connection, cap: MoneyLimit) -> rusqlite::Re
         .map(|n| u64::try_from(n).unwrap_or(0))
 }
 
+/// The preview of a choice about notices; `None` for a choice without one, and for a value
+/// of another type, which `check` refuses before any write.
+fn notice_impact(
+    connection: &Connection,
+    choice: ChoiceKey,
+    value: ChoiceValue,
+    today: jiff::civil::Date,
+) -> rusqlite::Result<Option<Impact>> {
+    match (choice, value) {
+        (ChoiceKey::MembershipExpiryDaysNotice, ChoiceValue::WholeNumber(days)) => {
+            crate::expiry_notices::impact(connection, today, days)
+        }
+        (ChoiceKey::HoldReminderDays, ChoiceValue::WholeNumber(days)) => {
+            crate::hold_reminders::impact(connection, today, days)
+        }
+        (ChoiceKey::HoldPlacedLibraryEmail, ChoiceValue::Boolean(true)) => {
+            crate::hold_placed_notices::impact(connection).map(Some)
+        }
+        (ChoiceKey::PrintNoticesMaxLines, ChoiceValue::WholeNumber(most)) => {
+            crate::notices::prints_shortened(connection, most).map(Some)
+        }
+        (_, _) => Ok(None),
+    }
+}
+
 impl CirculationSettingsStore for ElzevirStore {
     fn circulation_row(&self) -> Result<CirculationRow, CirculationSettingsError> {
         self.readers()
@@ -515,7 +554,6 @@ impl CirculationSettingsStore for ElzevirStore {
         value: ChoiceValue,
         at: &jiff::Zoned,
     ) -> Result<Option<Impact>, CirculationSettingsError> {
-        // Each choice says what it previews, so a new one does not compile without it.
         match (choice, value) {
             (ChoiceKey::ReturnBeforeExpiry, ChoiceValue::Boolean(on)) => self
                 .readers()
@@ -598,21 +636,10 @@ impl CirculationSettingsStore for ElzevirStore {
                     .map(Some)
                     .map_err(|e| unavailable(&e))
             }
-            (ChoiceKey::MembershipExpiryDaysNotice, ChoiceValue::WholeNumber(days)) => self
+            _ => self
                 .readers()
-                .read(|connection| crate::expiry_notices::impact(connection, at.date(), days))
+                .read(|connection| notice_impact(connection, choice, value, at.date()))
                 .map_err(|e| unavailable(&e)),
-            (ChoiceKey::HoldReminderDays, ChoiceValue::WholeNumber(days)) => self
-                .readers()
-                .read(|connection| crate::hold_reminders::impact(connection, at.date(), days))
-                .map_err(|e| unavailable(&e)),
-            (ChoiceKey::HoldPlacedLibraryEmail, ChoiceValue::Boolean(true)) => self
-                .readers()
-                .read(crate::hold_placed_notices::impact)
-                .map(Some)
-                .map_err(|e| unavailable(&e)),
-            // A value of another type: `check` refuses it before any write.
-            (_, _) => Ok(None),
         }
     }
 

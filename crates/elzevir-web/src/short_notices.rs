@@ -140,6 +140,7 @@ mod tests {
             reply_to: None,
             about,
             items,
+            left_out: 0,
             chat: None,
             text: None,
         }

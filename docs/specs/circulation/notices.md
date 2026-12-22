@@ -60,6 +60,9 @@
 31. The "Printed notices" screen (`/equipe/circulacao/avisos`, with circulation permission) shows up to 200 pending print notices, oldest first. Each shows patron name and address, and the subject and text from item 20, the same as email, in the server language.
 32. When the browser prints the page, it removes header and buttons and puts one notice on each sheet.
 33. "Mark as sent" marks only the notices the page displayed as sent (`circ.mark_notice`, which now requires circulation permission). A notice that arrived later stays pending. Koha: `gather_print_notices.pl` gathers pending print notices in a file and marks them sent.
+33a. **A limit of lines, for a preprinted form.** The choice "How many items does a printed overdue notice list at most?" (`circulation.printed_notices.print_notices_max_lines`, Koha: `PrintNoticesMaxLines`) cuts the list of a printed overdue notice to that many items, the longest overdue first. Zero, the default as in Koha, lists them all. It counts when the notice is printed, so it also holds for notices queued before the choice, and the queue keeps every item: raising the limit brings them back until the notice is marked as sent.
+33b. **The rest is said, not dropped.** Under the last item, a line says how many more there are and to ask the library for the full list. It is part of `{items}`, so it shows with the library's own text too. Koha adds a sentence at the end of the letter, and only when the patron has no e-mail address: with an e-mail address and a level that also prints, it cuts the printed letter without saying so. E-mail and the other printed notices are never cut.
+33c. **Before saving,** the choice says how many overdue notices wait to be printed now, and how many of them would be cut.
 
 ### Notice text
 
@@ -129,6 +132,8 @@
 
 9. Preview of a decision on a suggestion whose text has `{author}`: shown with an author, and again with "not given". Without `{author}` and `{reason}` in the text, shown once.
 10. Preview of an overdue text with `{date}`: refused as the save refuses it, and the form keeps the text.
+11. Three items overdue and a limit of two: the printed notice lists the two due first and says "1 more item"; the same level by e-mail lists the three.
+12. As many items as the limit: all listed, and no line about more.
 
 ## 5. Configuration
 

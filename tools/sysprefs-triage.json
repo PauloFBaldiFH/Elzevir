@@ -3058,9 +3058,8 @@
       "nota": "They are styles for notices written in HTML. A notice is plain text that the library edits (notices.md, item 35), which every mail program and telephone shows, and no message loads a file from outside."
     },
     "PrintNoticesMaxLines": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "A printed overdue notice lists every item. A limit of lines, for a preprinted form, comes with the texts of the notices."
+      "destino": "escolha",
+      "nota": "`circulation.printed_notices.print_notices_max_lines` of data/elzevir/policy-choices.json, in the group \"Printed notices\" (docs/specs/circulation/notices.md, item 33a), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "PrintNoticeStylesheet": {
       "destino": "plataforma",

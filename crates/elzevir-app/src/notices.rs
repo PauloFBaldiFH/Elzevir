@@ -186,6 +186,9 @@ pub struct PendingNotice {
     pub about: NoticeAbout,
     /// The Items, the first due first.
     pub items: Vec<NoticeItem>,
+    /// How many Items the library's limit of printed lines left out of `items`
+    /// (docs/specs/circulation/notices.md, item 33a).
+    pub left_out: u64,
     /// The patron's Telegram chat for a notice to the phone, linked for its number
     /// (message-preferences.md, item 25).
     pub chat: Option<i64>,

@@ -219,6 +219,12 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
                 &[("branches", branches), ("without", without)],
             );
         }
+        Impact::PrintsShortened { waiting, shortened } => {
+            return t.get_numbers(
+                "choice-preview-prints-shortened",
+                &[("waiting", waiting), ("shortened", shortened)],
+            );
+        }
         Impact::PatronsOverLimit { now, after } => {
             return counts(
                 t,
@@ -404,6 +410,7 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::RenewalNotice => row.renewal_notice.is_some(),
         ChoiceKey::HoldPlacedPatronEmail => row.hold_placed_patron_email.is_some(),
         ChoiceKey::HoldPlacedLibraryEmail => row.hold_placed_library_email.is_some(),
+        ChoiceKey::PrintNoticesMaxLines => row.print_notices_max_lines.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             row.decrease_loan_high_holds_ignore_statuses.is_some()
         }

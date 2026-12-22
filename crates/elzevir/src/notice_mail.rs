@@ -482,6 +482,7 @@ mod tests {
                 ),
                 renewal: None,
             }],
+            left_out: 0,
             chat: None,
             text: None,
         }
@@ -586,6 +587,33 @@ mod tests {
         assert_eq!(subject, "Renovação automática na Central");
         assert!(
             body.contains("renovado até 16/11/2026. Esta foi a última renovação automática."),
+            "{body}"
+        );
+    }
+
+    /// notices.md, item 33b: what the limit of printed lines leaves out is said under the
+    /// last Item, in the library's own text too.
+    #[test]
+    fn a_shortened_list_says_how_many_items_it_leaves_out() {
+        let zone = TimeZone::get("America/Sao_Paulo").unwrap();
+        let mut cut = notice();
+        cut.left_out = 1;
+        let (_, body) = notice_text(&I18n::english().unwrap(), &cut, &zone);
+        assert!(
+            body.contains("2026-11-16\n- and 1 more item that does not fit on this form."),
+            "{body}"
+        );
+        cut.left_out = 12;
+        cut.text = Some(NoticeText {
+            subject: "Atraso".to_owned(),
+            body: "Devolva:\n{items}\nObrigado.".to_owned(),
+        });
+        let (_, body) = notice_text(&I18n::portuguese().unwrap(), &cut, &zone);
+        assert!(
+            body.contains(
+                "\n- e mais 12 exemplares que não cabem neste formulário. \
+                 Peça a lista completa à biblioteca.\nObrigado."
+            ),
             "{body}"
         );
     }

@@ -189,6 +189,9 @@ pub struct CirculationRow {
     /// `circulation.hold_notices.hold_placed_library_email` (Koha:
     /// `emailLibrarianWhenHoldIsPlaced`).
     pub hold_placed_library_email: Option<bool>,
+    /// `circulation.printed_notices.print_notices_max_lines` (Koha:
+    /// `PrintNoticesMaxLines`).
+    pub print_notices_max_lines: Option<u32>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -223,6 +226,7 @@ impl CirculationRow {
         renewal_notice: None,
         hold_placed_patron_email: None,
         hold_placed_library_email: None,
+        print_notices_max_lines: None,
         row_version: 0,
     };
 
@@ -299,6 +303,7 @@ pub struct CirculationPolicy {
     hold_reminder_days: Resolved<u32>,
     account_messages: AccountMessageChoices,
     event_notices: EventNoticeChoices,
+    print_notices_max_lines: Resolved<u32>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -615,6 +620,10 @@ impl CirculationPolicy {
             ),
             account_messages: AccountMessageChoices::resolve(row),
             event_notices: EventNoticeChoices::resolve(row),
+            print_notices_max_lines: saved_or_koha(
+                row.saved(row.print_notices_max_lines),
+                koha_whole_number(ChoiceKey::PrintNoticesMaxLines),
+            ),
             renewal_base: resolve(
                 file.renewal_base,
                 "[circulation] renewal_base",
@@ -839,6 +848,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn hold_placed_library_email(&self) -> Resolved<bool> {
         self.event_notices.hold_placed_library
+    }
+
+    /// The most Items a printed overdue notice lists; zero lists them all (Koha:
+    /// `PrintNoticesMaxLines`, 0).
+    #[must_use]
+    pub const fn print_notices_max_lines(&self) -> Resolved<u32> {
+        self.print_notices_max_lines
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).

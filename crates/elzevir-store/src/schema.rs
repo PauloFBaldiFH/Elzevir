@@ -1127,6 +1127,9 @@ const MIGRATIONS: &[&str] = &[
     // 249: the notices of a renewal and of a hold placed (renewal-and-hold-placed-notices.md),
     // with the columns `circulation_settings::add_event_notice_columns` adds when missing.
     include_str!("hold_placed_notices.sql"),
+    // 250: the limit of lines of a printed overdue notice (notices.md, item 33a): only
+    // the column `circulation_settings::add_printed_notice_columns` adds when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1250,6 +1253,8 @@ const HOLD_REMINDER_VERSION: i64 = 247;
 const ACCOUNT_MESSAGES_VERSION: i64 = 248;
 /// The migration of the notices of a renewal and of a hold placed (W2-25).
 const EVENT_NOTICES_VERSION: i64 = 249;
+/// The migration of the limit of lines of a printed overdue notice (W2-25).
+const PRINTED_NOTICES_VERSION: i64 = 250;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1485,6 +1490,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         EVENT_NOTICES_VERSION => {
             crate::circulation_settings::add_event_notice_columns(connection)?;
+        }
+        PRINTED_NOTICES_VERSION => {
+            crate::circulation_settings::add_printed_notice_columns(connection)?;
         }
         _ => {}
     }

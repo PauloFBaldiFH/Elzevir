@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use elzevir_app::account_messages::PaymentAbout;
 use elzevir_app::circulation_rules::{CirculationOutput, NoticeRules, OverdueNoticeRule};
+use elzevir_app::circulation_settings::Impact;
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::notice_center::{DailyRun, NoticeAsk, NoticesPage};
 use elzevir_app::notices::{
@@ -583,6 +584,7 @@ fn pending(
                     .filter(|email| !email.trim().is_empty()),
                 about,
                 items: Vec::new(),
+                left_out: 0,
                 chat: row.get(13)?,
                 // A notice to the phone carries the library's short text in the body.
                 text: if row.get(12)? {
@@ -696,6 +698,38 @@ fn about(
     }
 }
 
+/// Cuts a printed overdue notice to `most` Items, the longest overdue staying, and says how
+/// many were left out; zero keeps them all, and other notices are not cut
+/// (docs/specs/circulation/notices.md, items 33a and 33b).
+///
+/// Koha: `misc/cronjobs/overdue_notices.pl`, `PrintNoticesMaxLines`.
+fn shorten(notice: &mut PendingNotice, most: u32) {
+    let most = usize::try_from(most).unwrap_or(usize::MAX);
+    if most == 0 || !matches!(notice.about, NoticeAbout::Overdue(_)) {
+        return;
+    }
+    let left_out = notice.items.len().saturating_sub(most);
+    notice.items.truncate(most);
+    notice.left_out = u64::try_from(left_out).unwrap_or(u64::MAX);
+}
+
+/// The printed overdue notices still pending, and how many list more than `most` Items.
+pub(crate) fn prints_shortened(connection: &Connection, most: u32) -> rusqlite::Result<Impact> {
+    connection.query_row(
+        "SELECT count(*), count(*) FILTER (WHERE ?1 > 0 AND items > ?1)
+           FROM (SELECT (SELECT count(*) FROM notice_items x WHERE x.notice_id = n.id) AS items
+                   FROM notices n
+                  WHERE n.status = 'pending' AND n.transport = 'print' AND n.kind = 'OVERDUE')",
+        [most],
+        |row| {
+            Ok(Impact::PrintsShortened {
+                waiting: row.get::<_, u32>(0)?.into(),
+                shortened: row.get::<_, u32>(1)?.into(),
+            })
+        },
+    )
+}
+
 /// The Items of a notice; of a hold reminder, those whose hold still waits as it tells.
 fn notice_items(connection: &Connection, notice: NoticeId) -> rusqlite::Result<Vec<NoticeItem>> {
     let mut statement = connection.prepare_cached(&format!(
@@ -748,7 +782,16 @@ impl NoticeQueue for ElzevirStore {
 
     fn pending_prints(&self, limit: usize) -> Result<Vec<PendingNotice>, NoticeQueueError> {
         self.readers()
-            .read(|c| pending(c, Transport::Print, limit))
+            .read(|c| {
+                let most = crate::policy::circulation_policy(c, &self.circulation)?
+                    .print_notices_max_lines()
+                    .value;
+                let mut notices = pending(c, Transport::Print, limit)?;
+                for notice in &mut notices {
+                    shorten(notice, most);
+                }
+                Ok::<_, rusqlite::Error>(notices)
+            })
             .map_err(|error| NoticeQueueError(error.to_string()))
     }
 

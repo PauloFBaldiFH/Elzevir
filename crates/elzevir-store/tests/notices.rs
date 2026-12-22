@@ -16,7 +16,7 @@ use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationOutput, CirculationRefusal, OverdueNoticeRule, RuleChange,
 };
 use elzevir_app::circulation_settings::{
-    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore,
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore, Impact,
 };
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
@@ -691,4 +691,72 @@ fn the_notice_calendar_saved_skips_the_closed_day_and_its_count() {
     .unwrap();
     assert_eq!(library.run("2026-11-22"), 0);
     assert_eq!(library.run("2026-11-23"), 1);
+}
+
+/// The library's limit cuts the printed notice when it is printed, says how many Items it
+/// left out, and leaves the e-mail whole (notices.md, items 33a to 33c; Koha:
+/// `PrintNoticesMaxLines`).
+#[test]
+fn a_printed_overdue_notice_lists_as_many_items_as_the_library_says() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let ana = library.patron("1", library.adults, Some("ana@example.org"));
+    for barcode in ["0001", "0002", "0003"] {
+        library.lend(barcode, ana, library.central, "2026-11-02");
+    }
+    library
+        .rule(
+            None,
+            library.adults,
+            vec![level(NoticeLevel::First, 3, BOTH)],
+        )
+        .unwrap();
+    assert_eq!(library.run("2026-11-19"), 2);
+
+    let limit = |most: u32| {
+        submit(
+            &library.store,
+            WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
+                choice: Choice(ChoiceKey::PrintNoticesMaxLines),
+                value: ChoiceValue::WholeNumber(most),
+                row_version: library.store.circulation_row().unwrap().row_version,
+                reason: Some("preprinted form".to_owned()),
+            }),
+        )
+        .unwrap();
+    };
+    let printed = || {
+        let notices = library.store.pending_prints(10).unwrap();
+        assert_eq!(notices.len(), 1);
+        (notices[0].items.len(), notices[0].left_out)
+    };
+    let impact = |most: u32| {
+        library
+            .store
+            .impact(
+                ChoiceKey::PrintNoticesMaxLines,
+                ChoiceValue::WholeNumber(most),
+                &at("2026-11-19"),
+            )
+            .unwrap()
+    };
+    assert_eq!(printed(), (3, 0), "Koha's default lists them all");
+    for (most, shortened) in [(0, 0), (2, 1), (3, 0)] {
+        assert_eq!(
+            impact(most),
+            Some(Impact::PrintsShortened {
+                waiting: 1,
+                shortened
+            }),
+            "{most}"
+        );
+    }
+    limit(2);
+    assert_eq!(printed(), (2, 1));
+    let sent = library.store.pending_emails(10).unwrap();
+    assert_eq!((sent[0].items.len(), sent[0].left_out), (3, 0));
+    limit(3);
+    assert_eq!(printed(), (3, 0), "as many as the limit are all listed");
+    limit(0);
+    assert_eq!(printed(), (3, 0));
 }
