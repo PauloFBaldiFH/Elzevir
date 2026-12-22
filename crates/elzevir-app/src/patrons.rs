@@ -3,6 +3,7 @@
 
 use elzevir_domain::catalog::{BranchId, InstanceId, Money};
 use elzevir_domain::patron::{Cpf, Enrolment, MAX_ENROLMENT_MONTHS, PatronCategoryId, PatronId};
+use elzevir_domain::patron_form::{FormField, PatronForm};
 use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -508,12 +509,73 @@ pub enum PatronField {
     StaffNote,
 }
 
+impl PatronField {
+    /// The field of the record that `field` of the library's form is.
+    #[must_use]
+    pub const fn of_form(field: FormField) -> Self {
+        match field {
+            FormField::FirstName => Self::FirstName,
+            FormField::Cpf => Self::Cpf,
+            FormField::DateOfBirth => Self::DateOfBirth,
+            FormField::Email => Self::Email,
+            FormField::Phone => Self::Phone,
+            FormField::Address => Self::Address,
+            FormField::StaffNote => Self::StaffNote,
+        }
+    }
+}
+
+/// The fields the portal asks a person who registers (docs/specs/opac/patron-account.md,
+/// item 36): a required field that is not one of them waits for the desk.
+pub const PORTAL_FIELDS: [FormField; 5] = [
+    FormField::FirstName,
+    FormField::DateOfBirth,
+    FormField::Email,
+    FormField::Phone,
+    FormField::Address,
+];
+
+/// Refuses a record without a field the library requires, among those `asked`
+/// (docs/specs/circulation/patron-form.md, items 3 to 7).
+///
+/// Koha: `BorrowerMandatoryField` in `members/memberentry.pl`, which only the browser checks.
+///
+/// # Errors
+///
+/// [`PatronRefusal::RequiredField`] naming the first one, in the order of the form.
+pub fn check_form(
+    fields: &PatronFields,
+    form: PatronForm,
+    asked: &[FormField],
+) -> Result<(), PatronRefusal> {
+    let text = |value: Option<&str>| value.is_some_and(|value| !value.trim().is_empty());
+    let filled = |field| {
+        !asked.contains(&field)
+            || match field {
+                FormField::FirstName => text(fields.first_name.as_deref()),
+                FormField::Cpf => fields.cpf.is_some(),
+                FormField::DateOfBirth => fields.date_of_birth.is_some(),
+                FormField::Email => text(fields.email.as_deref()),
+                FormField::Phone => text(fields.phone.as_deref()),
+                FormField::Address => text(fields.address.as_deref()),
+                FormField::StaffNote => text(fields.staff_note.as_deref()),
+            }
+    };
+    match form.missing(filled) {
+        Some(field) => Err(PatronRefusal::RequiredField(PatronField::of_form(field))),
+        None => Ok(()),
+    }
+}
+
 /// Why a patron command was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
 pub enum PatronRefusal {
     /// A field is empty when required, too long or malformed.
     #[error("the field {0:?} is not valid")]
     BadField(PatronField),
+    /// A field the library requires is empty (docs/specs/circulation/patron-form.md).
+    #[error("the library requires the field {0:?}")]
+    RequiredField(PatronField),
     /// The category name is empty or too long, or its period out of range.
     #[error("the category is not valid")]
     BadCategory,
@@ -657,6 +719,15 @@ impl PatronRefusal {
             Self::BadField(PatronField::Address) => "patron-error-address",
             Self::BadField(PatronField::Expires) => "patron-error-expires",
             Self::BadField(PatronField::StaffNote) => "patron-error-staff-note",
+            Self::RequiredField(PatronField::FirstName) => "patron-required-first-name",
+            Self::RequiredField(PatronField::Cpf) => "patron-required-cpf",
+            Self::RequiredField(PatronField::DateOfBirth) => "patron-required-date-of-birth",
+            Self::RequiredField(PatronField::Email) => "patron-required-email",
+            Self::RequiredField(PatronField::Phone) => "patron-required-phone",
+            Self::RequiredField(PatronField::Address) => "patron-required-address",
+            Self::RequiredField(PatronField::StaffNote) => "patron-required-staff-note",
+            // The rest is not for the library to require, so no check names it.
+            Self::RequiredField(_) => "patron-required-other",
             Self::BadCategory => "patron-error-category",
             Self::CategoryNameTaken => "patron-error-category-taken",
             Self::CategoryInUse => "patron-error-category-in-use",
