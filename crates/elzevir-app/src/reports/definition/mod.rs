@@ -17,7 +17,7 @@ use elzevir_domain::catalog::Money;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
-pub use check::{Answer, Asked, Checked, Flaw, Part, ReadError};
+pub use check::{Answer, Asked, Checked, Choice, Flaw, Part, ReadError};
 pub use version_1::{OpenError, Unconverted, convert, open};
 
 use super::model::{EntityId, Field, Many, Relation};

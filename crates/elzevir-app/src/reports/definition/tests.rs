@@ -2,6 +2,7 @@
 use serde_json::{Value, json};
 
 use super::*;
+use crate::reports::model::{BRANCHES, Kind};
 use crate::reports::studio;
 
 /// Corpus entries C-07 and C-14 in one report: withdrawn Items, or Items not seen since a
@@ -271,6 +272,46 @@ fn a_value_must_fit_the_field_it_is_compared_with() {
     for group in ["all", "any"] {
         assert_eq!(filter_flaw(&json!({group: []})), Flaw::EmptyGroup);
     }
+}
+
+#[test]
+fn a_question_offers_the_list_of_its_fields() {
+    let asks =
+        |field: &str| json!({"where": {"field": field, "is": {"equal": {"question": "it"}}}});
+    let asked = |parts: Vec<Value>| {
+        let body = json!({
+            "version": 2, "entity": "item", "questions": [{"name": "it"}],
+            "show": {"rows": {"columns": [{"field": "id"}]}},
+            "filter": {"any": parts}
+        });
+        let checked = Definition::read(&body.to_string()).unwrap();
+        let (_, asked) = checked.questions().next().unwrap();
+        (asked.field.name, asked.choice)
+    };
+    let list = |entity: EntityId, field: &str| match entity.entity().field(field).unwrap().kind {
+        Kind::Coded(list) => Choice::Named(list),
+        Kind::Fixed(list) => Choice::Fixed(list),
+        other => panic!("{other:?} is no list"),
+    };
+
+    let location = list(EntityId::Item, "location");
+    assert_eq!(asked(vec![asks("location")]), ("location", Some(location)));
+    assert_eq!(asked(vec![asks("lost")]), ("lost", Some(Choice::YesNo)));
+    assert_eq!(asked(vec![asks("barcode")]), ("barcode", None));
+    assert_eq!(asked(vec![asks("instance.id")]), ("id", None));
+    // Both branches of an Item are of one list; a location and a collection are not.
+    assert_eq!(
+        asked(vec![asks("home_branch.id"), asks("holding_branch.id")]),
+        ("id", Some(Choice::Named(BRANCHES)))
+    );
+    assert_eq!(
+        asked(vec![asks("location"), asks("collection"), asks("location")]),
+        ("location", None)
+    );
+    // In a list, the fields are of the entity the list leads to.
+    let role = json!({"some": {"of": "instance.work.contributions", "where": asks("role")}});
+    let relator = list(EntityId::Contribution, "role");
+    assert_eq!(asked(vec![role]), ("role", Some(relator)));
 }
 
 #[test]

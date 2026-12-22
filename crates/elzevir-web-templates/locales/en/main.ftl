@@ -51,6 +51,7 @@ keys-block-new = New family
 keys-block-save = Save the block, or the grid's batch
 keys-grid-copy = In the item grid, copy the cell above
 keys-block-reorder = Move the chip or the row up or down
+keys-queue-move = Move the hold chosen up or down in the queue
 keys-form-groups = In a form, go to the previous or next group of fields
 keys-form-find = In a form, go to a field by its name
 keys-zoom = Compact or full view
@@ -219,6 +220,10 @@ hub-pending-late-order-lines = { $count ->
     [one] 1 late order line
    *[other] { $count } late order lines
 }
+hub-pending-shared-identifiers = { $count ->
+    [one] 1 group of authorities with the same identifier
+   *[other] { $count } groups of authorities with the same identifier
+}
 hub-pending-unused-authorities = { $count ->
     [one] 1 authority no Work names
    *[other] { $count } authorities no Work names
@@ -250,6 +255,7 @@ hub-pending-detail-requests = { $count ->
 tool-import = Import records
 tool-holds-to-pull = Holds to pull
 tool-holds-waiting = Holds waiting for pickup
+tool-hold-queues = Hold queues by title
 tool-printed-notices = Printed notices
 tool-notice-center = Notice center
 tool-registries = Branches and policies
@@ -1338,6 +1344,13 @@ shelf-agent = Another Work shares a primary agent. Review the title mark.
 shelf-work = Another Work. Review the classification and authorized entry.
 shelf-instance = Another Instance of this Work. Review edition, year and volume.
 shelf-count = Matching Instances
+alternatives-heading = Another book has this number. Choose another one, or keep it:
+alternatives-none = Another book has this number, and Elzevir found no other one to suggest. Check the edition, year and volume, or keep the number and edit it in the grid.
+alternative-keep = Keep the shared number
+alternative-whole-number = The whole number of the author table, which this profile shortens
+alternative-extra-digit = One more digit in the author number
+alternative-longer-mark = More letters of the title
+alternative-year = With the year of publication
 neighbors-heading = Place on the shelf · { $area }
 neighbors-here = This number
 neighbors-first = Nothing before: it would be the first one
@@ -2721,6 +2734,8 @@ hold-slip-printed = Printed on { $moment }
 hold-slip-none = This hold has no Item set aside: it was picked up, cancelled or went back to the queue. Look for it on the list of holds waiting for pickup.
 hold-slip-link = Slip
 hold-slip-link-row = Hold slip of { $title }
+holds-queue-link = See the queue
+holds-queue-link-row = See the hold queue of { $title }
 hold-slip-print = Print the hold slip
 # The loans overdue at the active branch (docs/specs/circulation/overdue-list.md).
 overdue-title = Loans overdue
@@ -2788,6 +2803,74 @@ waiting-error-no-day = Choose the new last day before changing it.
 waiting-error-no-action = Choose what to do with the ticked holds.
 waiting-error-none-ticked = Tick at least one hold first.
 waiting-error-too-many = At most { $most } holds at once. Next: act on one page at a time.
+queues-title = Hold queues by title
+queues-intro = Titles with holds that still wait for an Item. Open one to see who is in which position.
+queues-summary = { $count ->
+    [0] No title has holds in its queue.
+    [one] One title has holds in its queue.
+   *[other] { $count } titles have holds in their queue.
+}
+queues-range = Titles { $first } to { $last } of { $total }.
+queues-order = Order by
+queues-order-longest = longest queue
+queues-order-per-copy = most holds for each Item
+queues-order-oldest = oldest hold
+queues-holds = Holds in the queue
+queues-copies = Items in circulation
+queues-oldest = Oldest hold
+queue-title = Hold queue of “{ $title }”
+queue-back = Hold queues by title
+queue-summary = { $holds ->
+    [0] No hold in the queue
+    [one] One hold in the queue
+   *[other] { $holds } holds in the queue
+} for { $copies ->
+    [0] no Item in circulation.
+    [one] one Item in circulation.
+   *[other] { $copies } Items in circulation.
+}
+queue-copies = Items of the title
+queue-branch = Branch
+queue-on-shelf = On the shelf
+queue-out = On loan, set aside or on order
+queue-out-of-circulation = Lost, withdrawn or not for loan
+queue-set-aside = Already set aside ({ $count })
+queue-set-aside-hint = These holds have their Item and left the queue, so they have no position to change.
+queue-line = Queue
+queue-empty = No hold in the queue here.
+queue-range = Holds { $first } to { $last } of { $total }.
+queue-read-only = You can read this queue. Moving a hold needs the permission “{ $permission }”, given on the staff profiles page.
+queue-choose = Choose
+queue-choose-row = Position { $position }, { $patron }: choose this hold to move
+queue-position = Position
+queue-since = Placed on
+queue-wants = Asks for
+queue-any-item = Any Item
+queue-one-item = Only { $barcode }
+queue-one-item-unmarked = One Item, without a barcode
+queue-state = Status
+queue-queued = In the queue
+queue-suspended = Suspended
+queue-suspended-until = Suspended until { $date }
+queue-waiting = Waiting for pickup
+queue-in-transit = On its way to the pickup branch
+queue-history = History
+queue-history-row = History of the hold of { $patron }
+queue-move = Move the hold chosen
+queue-new-position = New position
+queue-reason = Reason
+queue-move-button = Move the hold
+queue-move-hint = Alt+↑ and Alt+↓ move the hold chosen in the list; write the reason and confirm. The reason stays in the History of the holds: do not write private details of the patron.
+queue-move-pending = Position { "{position}" }, not saved yet. Write the reason and confirm.
+queue-moved = The hold went from position { $from } to position { $to }. The holds between them shifted by one.
+queue-error-none-chosen = Choose the hold to move first.
+queue-error-bad-position = Type the new position as a whole number, such as 1.
+queue-error-not-in-queue = This hold is no longer in the queue, so nothing changed: it was set aside, picked up or cancelled in the meantime. Next: check the queue below.
+queue-error-elsewhere = The queue changed since this page was opened, and the hold is now in position { $value }, so nothing changed. Next: check the queue below and confirm again.
+queue-error-same-position = The hold already is in position { $value }, so nothing changed. Next: type another position.
+queue-error-no-position = The queue ends at position { $value }, so nothing changed. Next: type a position from 1 to { $value }.
+queue-error-no-reason = Moving a hold needs a reason, so nothing changed. Next: write why.
+queue-error-long-reason = The reason has more than { $value } characters, so nothing changed. Next: shorten it.
 notice-center-title = Notice center
 notice-center-intro = What went out to patrons, by which channel, and what still waits. Notices on paper are printed at:
 notice-center-of-patron = Notices to { $patron } only.
@@ -4150,6 +4233,8 @@ trail-circ-void = Credit voided
 trail-circ-place-hold = Hold placed on { $barcode }
 trail-circ-cancel-hold = Hold cancelled
 trail-circ-suspend-hold = Hold suspended or resumed
+trail-circ-move-hold = The hold went from position { $from } to position { $to } of the queue. Reason: { $reason }
+trail-circ-move-hold-other = Another hold of the title went from position { $from } to position { $to } and passed this one. Reason: { $reason }
 trail-circ-lift-restriction = Restriction lifted
 trail-circ-mark-notice = A notice failed to go out
 trail-circ-resend-notice = A notice put to go out again
@@ -4194,6 +4279,7 @@ trail-subject-about = Subject authority { $name }
 trail-subject-gone = Subject authority number { $number }, deleted or merged into another
 trail-catalog-back = Back to the catalog
 trail-catalog-unlink-authority = Unlinked from records
+trail-catalog-name-in-work = Name corrected in one Work only
 trail-catalog-merge-authorities = Merged with another authority
 trail-catalog-mark-distinct-authorities = Marked as not a duplicate
 trail-catalog-delete-authorities = Deleted
@@ -6473,6 +6559,7 @@ staff-permission-report_studio = Report studio
 staff-permission-report_sql = Report SQL
 staff-permission-report_export = Report export
 staff-permission-holds = Holds for patrons
+staff-permission-reorder_holds = Reorder a hold queue
 staff-permission-receive_payments = Receive payments and settle debts
 staff-permission-write_off = Write off debts and void credits
 staff-permission-staff_accounts = Staff profiles and accounts
@@ -6528,7 +6615,8 @@ staff-permission-about-patron_privacy = On the patron's edit form, downloads eve
 staff-permission-about-report_studio = Opens Report Studio and its templates, over the whole institution's inventory.
 staff-permission-about-report_sql = In Report Studio, writes the query of a report in SQL. It only reads. Goes together with the studio.
 staff-permission-about-report_export = In Report Studio, downloads the rows of a report as a file. Goes together with the studio.
-staff-permission-about-holds = Opens Holds waiting for pickup, and places, cancels and suspends holds on the patron's record.
+staff-permission-about-holds = Opens Holds waiting for pickup and Hold queues by title, and places, cancels and suspends holds on the patron's record.
+staff-permission-about-reorder_holds = On the hold queue of a title, moves a hold to another position, with a reason that stays in the History. Goes together with Holds for patrons, which opens the queue.
 staff-permission-about-receive_payments = On the patron's account, records a payment, or settles a debt by replacement or compensation. It does not forgive debts.
 staff-permission-about-write_off = On the patron's account, forgives a debt or voids a credit. Risk: the library gives up money it was owed.
 staff-permission-about-staff_accounts = Opens Staff profiles: accounts, passwords and what each person may do. Risk: whoever has it can give any other permission.
@@ -6985,6 +7073,17 @@ unlink-stale = Someone else changed one of these Works. Reload the page and try 
 unlink-failed = The authority could not be unlinked. Try again.
 unlink-error-not-linked = A Work no longer names this authority. Reload the page.
 unlink-error-nothing = Choose a Work.
+in-work-button = Correct in one Work only…
+in-work-title = Correct the name in one Work only
+in-work-which = In which Work is the name wrong?
+in-work-name = Name in this Work
+in-work-stays = This Work goes to the authority with this name, which is created if there is none. The current authority and the other Works that name it do not change.
+in-work-identifiers = The identifiers this Work has for the current name (VIAF, LC and others) are removed, because they say who the other person or subject is.
+in-work-confirm = Correct only this Work
+in-work-stale = Someone else changed this Work. Reload the page and try again.
+in-work-failed = The name could not be corrected. Try again.
+in-work-error-same = This is already the authority's name. Type the name this Work should have; if two people share a name, add what tells them apart, such as their dates.
+in-work-error-several = More than one authority has this name, so nothing was changed. Open the Work and choose the right one from the suggestions of its contributions or subjects.
 
 ## Merging two authorities (docs/specs/catalog/authority-merge.md)
 merge-label = Merge this authority into another one
@@ -6995,6 +7094,12 @@ merge-choose = Choose the authority to keep below.
 merge-none-chosen = None chosen yet
 merge-find-label = Authority to keep
 merge-placeholder = Heading or variant
+merge-likely = { $count ->
+    [one] 1 likely duplicate of this authority:
+   *[other] { $count } likely duplicates of this authority:
+}
+merge-likely-more = { $count } likely duplicates of this authority. The { $shown } most used:
+merge-likely-none = No likely duplicate of this authority. Search for the one to keep.
 merge-works = { $count ->
     [one] 1 Work
    *[other] { $count } Works
@@ -7034,6 +7139,9 @@ merge-with-it = Merge with it…
 tool-authority-duplicates = Duplicate authorities
 authority-duplicates-title = Likely duplicate authorities
 authority-duplicates-hint = Authorities of one class whose headings match once case, accents and final punctuation are ignored, or that carry the same identifier. Merge them into the most used one, or mark the ones that are not the same.
+authority-duplicates-views = Which duplicates
+authority-duplicates-view-all = All
+authority-duplicates-view-identifier = Same identifier
 authority-duplicates-none = No likely duplicates.
 authority-duplicates-total = { $count ->
     [one] { $count } group

@@ -132,6 +132,14 @@ fn circulation_command(permission: Permission, at: jiff::Zoned) -> WriteCommand 
                 reason: None,
             }))
         }
+        Permission::ReorderHolds => WriteCommand::Circulation(CirculationCommand::MoveHold(
+            elzevir_app::hold_queue::HoldMove {
+                hold: HoldId(1),
+                from: 2,
+                to: 1,
+                reason: "Prova amanhã".to_owned(),
+            },
+        )),
         Permission::ReceivePayments => {
             WriteCommand::Circulation(CirculationCommand::Pay(PaymentRequest {
                 patron: PatronId(1),
@@ -238,6 +246,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::CirculationBackOffice
         | Permission::ManageRestrictions
         | Permission::Holds
+        | Permission::ReorderHolds
         | Permission::ReceivePayments
         | Permission::WriteOff => circulation_command(permission, at),
         Permission::EditPatrons

@@ -169,6 +169,7 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
                     || sub(CIRCULATE, "override_renewals")
             }
             Permission::Holds => sub(RESERVE_FOR_OTHERS, "place_holds"),
+            Permission::ReorderHolds => sub(RESERVE_FOR_OTHERS, "modify_holds_priority"),
             Permission::ReceivePayments => {
                 sub(UPDATE_CHARGES, "remaining_permissions") && sub(BORROWERS, "edit_borrowers")
             }

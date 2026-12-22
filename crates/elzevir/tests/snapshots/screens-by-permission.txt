@@ -52,6 +52,7 @@
 /equipe/circulacao/central-de-avisos: operate_desk
 /equipe/circulacao/devolucao: operate_desk
 /equipe/circulacao/exemplar: circulation_back_office
+/equipe/circulacao/filas: holds
 /equipe/circulacao/limites: circulation_policy
 /equipe/circulacao/motivos: circulation_back_office
 /equipe/circulacao/renovacao: operate_desk
