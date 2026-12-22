@@ -739,6 +739,18 @@ pub(crate) fn add_hold_note_columns(connection: &Connection) -> rusqlite::Result
     add_hold_column(connection, "note", "ALTER TABLE holds ADD COLUMN note TEXT")
 }
 
+/// Whether a hold filled at a terminal waits for the staff (migration 291; policy-choices.md, item 58), empty at first.
+const TERMINAL_HOLDS_COLUMNS: [(&str, &str); 1] = [(
+    "terminal_holds_wait",
+    "ALTER TABLE circulation_settings ADD COLUMN terminal_holds_wait INTEGER
+         CHECK (terminal_holds_wait IN (0, 1))",
+)];
+
+/// Migration 291: adds the column of the choice above.
+pub(crate) fn add_terminal_holds_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &TERMINAL_HOLDS_COLUMNS)
+}
+
 /// Adds the column `name` to the holds with `statement`, unless it is already there.
 fn add_hold_column(connection: &Connection, name: &str, statement: &str) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -854,6 +866,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::DefaultEndUnit => "default_end_unit",
         ChoiceKey::LaterDay => "later_day",
         ChoiceKey::PatronNotes => "patron_notes",
+        ChoiceKey::TerminalHoldsWait => "terminal_holds_wait",
         ChoiceKey::PatronsChooseLaterDay => "patrons_choose_later_day",
         ChoiceKey::RequiredDays => "required_days",
         ChoiceKey::CountDaysAhead => "count_days_ahead",

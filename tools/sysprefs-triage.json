@@ -1502,9 +1502,8 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "HoldsNeedProcessingSIP": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A return at a SIP2 terminal sets the item aside for the hold at once (sip2.md, item 27), which tells the patron to come before staff take the item to the shelf. Waiting for staff becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.terminal_holds_wait` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 14b), set under Administration."
     },
     "HoldsQueueParallelLoopsCount": {
       "destino": "plataforma",

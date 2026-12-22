@@ -330,3 +330,15 @@ decided_by: PENDING
 ```
 
 Koha has two locations an Item only passes through, `CART` (the shelving cart) and `PROC` (processing). A loan takes the Item out of the cart, back to its own location, but leaves it in `PROC` until a rule moves it, though the Item is with the patron. In Elzevir the library says which locations are of passage, and a loan takes the Item out of any of them. This is 13 of the 156 recorded cases; the other 143 are the same as Koha's ([Item status](specs/circulation/lost-items.md), item 2b).
+
+## DEV-0024: A hold filled at a terminal stays in the queue until the staff read the Item in
+
+```deviation
+id: DEV-0024
+area: sip2
+koha: C4::Reserves::ModReserveAffect
+scenarios: crates/elzevir/tests/data/koha-terminal-hold-oracle.tsv
+decided_by: PENDING
+```
+
+With `HoldsNeedProcessingSIP`, Koha ties the hold to the Item returned at the terminal and calls it "in processing" until the staff confirm it. Elzevir leaves the hold in its place in the queue: it is in the list of holds to pull, the Item is lent to nobody else without a warning, and the staff's check-in offers the hold and tells the patron, as in Koha. Two things differ meanwhile: the hold does not say that a copy was found, and the terminal's item information gives the status of an available Item with one hold (`03`) where Koha gives `08`, on the hold shelf. If the Item answers another hold when the staff read it in, that one is offered ([holds](specs/circulation/holds.md), item 14b).

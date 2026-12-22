@@ -743,6 +743,11 @@
     Its effect, in the OPAC and the API, is in
     [holds](../circulation/holds.md), item 7a; the staff write notes whatever
     it says.
+58. **A hold filled at a terminal, in the group "Holds"** (evolution roadmap item
+    `W2-28`, thirty-fourth group). Migration 291 adds
+    `circulation.holds.terminal_holds_wait` (Koha: `HoldsNeedProcessingSIP`,
+    off), empty at first. It has no key in the file, and the switch from Koha
+    saves it. Its effect is in [holds](../circulation/holds.md), item 14b.
 
 ## 2. Koha origins
 

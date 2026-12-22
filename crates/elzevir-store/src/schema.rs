@@ -1245,6 +1245,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("statuses_without_holds.sql"),
     // 290: where an Item is kept once it passes the desk (lost-items.md, item 2b).
     include_str!("shelf_rules.sql"),
+    // 291: whether a hold filled at a terminal waits for the staff (policy-choices.md, item 58),
+    // added by `circulation_settings::add_terminal_holds_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1427,6 +1430,8 @@ const RENEW_WHEN_PAID_VERSION: i64 = 286;
 const SHELF_PICKUP_VERSION: i64 = 287;
 /// The migration that adds the note of a hold.
 const HOLD_NOTES_VERSION: i64 = 288;
+/// The migration that adds whether a hold filled at a terminal waits for the staff.
+const TERMINAL_HOLDS_VERSION: i64 = 291;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1732,6 +1737,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         SHELF_PICKUP_VERSION => crate::shelf_pickup::add_columns(connection)?,
         HOLD_NOTES_VERSION => crate::circulation_settings::add_hold_note_columns(connection)?,
+        TERMINAL_HOLDS_VERSION => {
+            crate::circulation_settings::add_terminal_holds_column(connection)?
+        }
         _ => {}
     }
     Ok(())

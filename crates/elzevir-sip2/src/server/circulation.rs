@@ -464,7 +464,19 @@ fn take_back(
     }
     if let Some(hold) = &done.hold {
         response.alert_type = Some(if hold.pickup == unit { "01" } else { "02" }.to_owned());
-        if let HoldMatch::Reserved(id) = hold.found {
+        // Koha: `C4::Reserves::ModReserveAffect`, which leaves a hold picked up here in
+        // processing for the staff; here it stays in the queue until they read the Item in.
+        let waits = hold.pickup == unit
+            && session
+                .desk
+                .policy
+                .circulation_policy()
+                .map_err(|_| Unavailable)?
+                .terminal_holds_wait()
+                .value;
+        if let HoldMatch::Reserved(id) = hold.found
+            && !waits
+        {
             let aside = CirculationCommand::SetHoldAside(HoldAside {
                 hold: id,
                 barcode: item.barcode.clone(),
