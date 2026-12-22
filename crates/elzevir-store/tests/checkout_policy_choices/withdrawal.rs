@@ -94,17 +94,21 @@ fn a_batch_withdraws_the_others_and_leaves_the_item_on_loan_whole() {
     let item = |barcode: &str| {
         ItemId(library.read(&format!("SELECT id FROM items WHERE barcode = '{barcode}'")))
     };
+    let at = AT
+        .parse::<jiff::Timestamp>()
+        .unwrap()
+        .in_tz("America/Sao_Paulo")
+        .unwrap();
+    let change = ItemListChange::with_loans(
+        vec![item("0001"), item("0002")],
+        vec![ListSet::Withdrawn(1), ListSet::Damaged(1)],
+        ListLoans::MarkedReturned,
+        at,
+    )
+    .unwrap();
     let output = submit(
         &library.store,
-        WriteCommand::Catalog(CatalogCommand::ChangeItemList(ItemListChange::with_loans(
-            vec![item("0001"), item("0002")],
-            vec![ListSet::Withdrawn(1), ListSet::Damaged(1)],
-            ListLoans::MarkedReturned,
-            AT.parse::<jiff::Timestamp>()
-                .unwrap()
-                .in_tz("America/Sao_Paulo")
-                .unwrap(),
-        ))),
+        WriteCommand::Catalog(CatalogCommand::ChangeItemList(Box::new(change))),
     );
     let Ok(WriteOutput::Catalog(CatalogOutput::ItemListChanged(outcomes))) = output else {
         panic!("{output:?}");
