@@ -32,7 +32,7 @@ The library publishes news (dated announcements, such as a holiday closing or a 
 
 ### Calendar closure suggestion (IA10a)
 
-On the News tab, staff with both news and calendar administration access
+On the News tab, staff with both the news and pages and the circulation policy permissions
 can choose a branch, a first day and an optional last day. The existing
 new-news GET accepts `closure_branch`, `closed_from` and `closed_through`.
 It requires an active session and current grants, and only reads data.
