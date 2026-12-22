@@ -1,0 +1,19 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The box that finds a field or a value in the block editor of reports
+   (docs/specs/operations/reports.md, "Blocks of a report", item 5). */
+.report-choice-box {
+  display: grid; gap: 6px; width: min(26rem, 80vw); padding: 8px; box-sizing: border-box;
+  background: var(--card-bg); color: var(--text-main); font: 0.9rem/1.35 var(--elzevir-font); border-radius: 4px;
+}
+.report-choice-search {
+  width: 100%; box-sizing: border-box; padding: 6px 8px; font: inherit; color: inherit;
+  background: var(--card-bg); border: 1px solid var(--elzevir-color-border-strong); border-radius: 6px;
+}
+.report-choice-count { margin: 0; color: var(--text-muted); font-size: 0.8rem; }
+/* One height, so that the box stays beside its block while the list gets shorter. */
+.report-choice-list { height: 15rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.report-choice { padding: 5px 8px; border-radius: 4px; cursor: pointer; overflow-wrap: anywhere; }
+.report-choice[aria-selected="true"] { font-weight: 700; }
+.report-choice:hover { background: var(--elzevir-color-bg); }
+.report-choice.active { outline: 2px solid currentColor; outline-offset: -2px; }
+.report-day { min-width: 9.5rem; }

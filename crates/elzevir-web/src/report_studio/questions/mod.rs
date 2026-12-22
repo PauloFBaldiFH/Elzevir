@@ -149,7 +149,7 @@ async fn open(
         .map(|(_, asked)| match asked.choice? {
             Choice::Named(_) => lists.next(),
             Choice::Fixed(list) => Some(lines::fixed(t, list)),
-            Choice::YesNo => Some(vec![(1, t.get("choice-yes")), (0, t.get("choice-no"))]),
+            Choice::YesNo => Some(lines::yes_or_no(t)),
         })
         .collect();
     Ok(Opened {

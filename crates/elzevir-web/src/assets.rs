@@ -245,6 +245,29 @@ pub(crate) async fn report_blocks_script() -> impl IntoResponse {
     )
 }
 
+/// The blocks of a report and their way to a definition and back
+/// (docs/specs/operations/reports.md, "Blocks of a report").
+pub(crate) async fn report_editor_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-report-editor.js"),
+    )
+}
+
+/// The style of the lists that script opens.
+pub(crate) async fn report_editor_style() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/css; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-report-editor.css"),
+    )
+}
+
 /// The canvas cords, shared by the staff listing and the OPAC record
 /// (docs/specs/opac/search-and-record.md, item 21).
 pub(crate) async fn cords_script() -> impl IntoResponse {
