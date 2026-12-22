@@ -149,6 +149,17 @@ active-branch-beyond-reach = This account does not work at { $branch }.
 active-branch-stays = This session stays at { $branch }.
 active-branch-choose-again = Choose another branch in the header, or go back to the screen you were on.
 active-branch-back = Back to the screen you were on
+service-back = Back to the service
+service-lend = Lend to the patron being served
+service-lend-ask = Lend to { $name }, card { $card }?
+service-lend-cancel = Cancel
+service-end = End service
+service-end-again = Press Esc again to end the service.
+service-end-typed = Something typed here is not saved. Save it or clear it before ending the service.
+service-ended = Service ended. Read the next card.
+service-same-card = This is the card of the patron being served.
+service-changed = Previous service ended.
+service-none = No service in progress: it ended, or 15 minutes went by without activity. Read the patron's card again.
 opac-product = Online catalog · OPAC
 module-patrons = Patrons
 module-cataloguing = Catalog
@@ -1308,7 +1319,7 @@ items-describe = Full description of the item
 items-close = Close
 items-delete = Delete Item
 items-delete-question = Delete the Item in this row?
-items-delete-hint = It is checked as in a batch: an Item on loan, set aside or asked for by a hold, linked from another description, the last one of a record with holds, or in transit is kept. A deleted Item does not come back; its history keeps its number.
+items-delete-hint = It is checked as in a batch: an Item on loan, set aside or asked for by a hold, linked from another description, the last one of a record with holds, or in transit is kept. A deleted Item goes to the bin and can be brought back from it.
 items-delete-confirm = Delete
 items-delete-cancel = Cancel
 items-delete-not-saved = This row is not saved yet, so there is no Item to delete.
@@ -1397,6 +1408,27 @@ filing-title-preferred = Preferred title of the Work
 filing-title-typed = Type how the title is read
 filing-title-text = Title as it is read
 filing-title-help = Used for a title entry and for the title mark. The preferred title is the uniform title of the Work's Hub or, without one, the Work's own title. It keeps the translations of a Work together.
+call-translation = Language letter of a translation
+call-translation-none = No letter
+call-translation-joined = After the title mark (S544sP)
+call-translation-point = After a point (S544s.P)
+call-translation-colon = After a colon (S544s:P)
+call-translation-help = Keeps a translation next to its original, with a letter for the language it is in. It is added when the record has the language of the original or a “translation of” relation. Use it with the preferred title, so that both get the same title mark.
+call-language-letters = Letters of the languages
+call-language-letters-help = The code of each language, a space and its letters, separated by semicolons. Change them to the ones your library uses.
+call-language-letters-start = por P; eng E; spa S; fre F; ger G; ita I; lat L; jpn J; rus R; chi C; gre Gr
+call-language-letters-invalid = Check the letters of the languages. Write a three-letter language code, a space and one to four letters without accents, such as “por P; eng E”, each language once.
+call-language-leave-out = Leave out
+call-language-type = Type the letters
+call-language-text = Letters
+call-why-language = The letters { $letters } stand for the language of the translation, { $language }.
+call-why-language-typed = The language letters { $letters } were typed for this preview.
+call-why-language-left-out = The language letters were left out for this preview.
+call-why-language-unsaid = The book has a uniform title, but the record does not say whether it is a translation, so it got no language letter. If it is one, record the language of the original in the Work, or type the letters.
+call-language-missing = The record says the book is a translation, but the Work has no language. Record the language, or type its letters under “Adjust entry and title mark”.
+call-language-several = The translation is in more than one language: { $languages }. Type the letters to use under “Adjust entry and title mark”, or leave them out.
+call-language-no-letters = The profile has no letters for this language: { $language }. Ask an administrator to add them to the profile, or type them under “Adjust entry and title mark”.
+call-language-typed = Type one to four letters without accents for the language.
 filing-local = Enter a local heading
 filing-used = Filing entry
 call-mark = Title mark
@@ -4244,6 +4276,7 @@ trail-patrons-add = Enrolled
 trail-patrons-update = Record changed:
 trail-patrons-update-whole = Record changed (no earlier record in the History to compare with)
 trail-patrons-view = Record opened
+trail-patrons-end-service = Service ended
 trail-patrons-view-notices = Seen in the notice center
 trail-patrons-reveal-cpf = ID number shown
 trail-patrons-anonymize = Anonymized
@@ -6122,6 +6155,39 @@ studio-run-preview = Preview
 studio-run-page = Live page
 studio-run-count = Full count
 studio-run-full = All matching rows
+studio-run-report = Run report
+studio-run-result = Result
+studio-run-none = No line passes the filter of this report with these answers.
+studio-run-all-lines = { $total ->
+    [one] 1 line, the whole report.
+   *[other] { $total } lines, the whole report.
+}
+studio-run-first-lines = The first { $shown } of { $total } lines.
+studio-run-busy = Two reports are already running. Wait for one of them to end and run this one again.
+studio-run-too-long = The answers are too long to be sent at once. Shorten the pasted list, or run the report for one part of it at a time.
+studio-run-not-allowed = Your account may no longer open the Report Studio, so the report did not run. Ask whoever keeps the staff accounts.
+studio-run-forbidden = This report reads the field { $field }, which needs the permission “{ $permission }”. Ask whoever keeps the staff accounts for it, or remove the field from the report.
+studio-run-changed = This report changed after the page opened. Open it again to see what it asks now.
+studio-run-slow = The report was stopped because it took more than { $seconds } seconds. Ask for fewer rows, such as a shorter period or one branch.
+studio-run-slow-no-filter = The report was stopped because it took more than { $seconds } seconds. It has no filter, so it reads every row there is. Add a filter to it.
+studio-run-failed = The report could not be read now. Try again; if it happens again, tell whoever runs the server.
+studio-ask-choose = Choose one
+studio-ask-list = One on each line. Blank lines do not count.
+studio-ask-list-days = One date on each line, as year, month and day: 2026-12-31. Blank lines do not count.
+studio-ask-missing = This question needs an answer.
+studio-ask-number = This is not a whole number. Write only its digits, such as 42.
+studio-ask-day = This is not a date of the calendar. Write year, month and day, such as 2026-12-31.
+studio-ask-amount = This is not an amount. Write it with up to two decimal places, such as 12.50.
+studio-ask-line = Line { $line }: { $why }
+studio-ask-not-offered = This value is not in the list, or is no longer. Choose again.
+studio-ask-several = This question takes one answer only.
+studio-ask-too-many = The list has { $given } values. The most is { $most }.
+studio-measure-count = { $field }: how many
+studio-measure-distinct = { $field }: how many different
+studio-measure-sum = { $field }: sum
+studio-measure-mean = { $field }: mean
+studio-measure-least = { $field }: least
+studio-measure-greatest = { $field }: greatest
 studio-mine = My reports
 studio-save-refused = Save refused. Check the title, SQL or definition limits. If another revision was saved, reopen it before editing.
 studio-to-sql = Replace SQL draft with these blocks
@@ -6249,7 +6315,8 @@ studio-template-branch-summary-hint = Each branch counts all Items, including wi
 studio-template-owning = Items by owning branch
 studio-template-withdrawn = Withdrawn items
 studio-open-draft = Open as draft
-studio-import-invalid = Choose a valid version 1 report definition, up to 32 KiB.
+studio-import-invalid = Choose a valid report definition, up to 32 KiB.
+studio-import-not-saved = This definition was not saved. A report with the same title may already be in your library, or the library may be full (100 reports). Change the title in the file and import it again.
 import-mixed-review = Review source dependencies
 import-mixed-plan = Mixed SQL mapping (JSON)
 import-mixed-catalog = Catalog
@@ -7103,10 +7170,20 @@ bin-items-back = { $count ->
     [one] 1 Item is back.
    *[other] { $count } Items are back.
 }
+bin-described-title = Deleted before the bin kept everything
+bin-described-intro = Only its description was kept. It returns from that description, under the same number and the same address.
+bin-described-lost-instance = Not kept, and does not return: its covers, its places in lists, the file and the numbers it came with, the purchase suggestion it answered, and what MARC does not say of the description.
+bin-described-lost-item = Not kept, and does not return: the serial issue it was and its numbering, its order line, its label batches, and its numbers in other systems.
+bin-described-items = Items of this record in the bin. Choose which return with it.
+bin-described-record-first = The Item belongs to { $block }, which is not in the catalog. Restore the Instance first.
+bin-described-record-gone = The Item belonged to { $block }, which was deleted for good. The Item has no record to return to.
+bin-described-record = See the Instance in the bin
+bin-unfit-described-instance = { $block } returned from its description. Its covers, lists, source file and what MARC does not say were not kept. Check the record.
+bin-unfit-described-item = { $block } returned from its description. Its serial issue, order line and label batches were not kept. Check the Item.
 bin-unfit = What could not return as it was
 bin-rest = See what is still in the bin
 bin-refused-gone = { $block } is no longer in the bin. Nothing was restored.
-bin-refused-description = Only the description of { $block } was kept. Nothing was restored.
+bin-refused-unreadable = The record kept of { $block } cannot be read. Nothing was restored. Its title and number are still in the bin, for you to catalog it again.
 bin-refused-newer = A newer version of Elzevir deleted { $block }. Update this one to restore it. Nothing was restored.
 bin-refused-record = The Item belongs to { $block }, which is not in the catalog. Restore the Instance first.
 bin-refused-work = { $block }, of this Instance, is not in the catalog nor in the bin. Nothing was restored.
@@ -10142,14 +10219,14 @@ item-batches-refused = Refused
 item-batches-gone = Not found
 item-batches-gone-detail = The Item was deleted after the list was read.
 item-batches-delete = Delete these Items
-item-batches-delete-hint = Each Item is checked on its own, as in Koha. An Item on loan, set aside for a hold, asked for by a hold, linked from another description, the last Item of a record with holds, or in transit is kept, and the result says why. A deleted Item cannot be brought back; its history keeps its number.
+item-batches-delete-hint = Each Item is checked on its own, as in Koha. An Item on loan, set aside for a hold, asked for by a hold, linked from another description, the last Item of a record with holds, or in transit is kept, and the result says why. A deleted Item goes to the bin and can be brought back from it.
 item-batches-delete-ask = { $count ->
     [one] Delete 1 Item…
    *[other] Delete { $count } Items…
 }
 item-batches-delete-question = { $count ->
-    [one] Delete 1 Item? This cannot be undone.
-   *[other] Delete { $count } Items? This cannot be undone.
+    [one] Delete 1 Item? It goes to the bin.
+   *[other] Delete { $count } Items? They go to the bin.
 }
 item-batches-delete-confirm = { $count ->
     [one] Yes, delete 1 Item
