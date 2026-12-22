@@ -264,7 +264,7 @@ pub use staff_cords::{
     CordLineView, CordListView, CordNotice, CordRoleForm, CordTarget, StaffCords, StaffCordsDialog,
 };
 pub use staff_cover_receiving::{
-    CoverAnswer, CoverAnswerPart, CoverChoice, CoverLine, CoverOption, CoverOutcome,
+    CoverAnswer, CoverAnswerPart, CoverChoice, CoverLine, CoverOption, CoverOther, CoverOutcome,
     StaffCoverReceiving,
 };
 pub use staff_currencies::{CurrencyChoice, CurrencyForm, CurrencyRow, StaffCurrencies};
@@ -346,13 +346,13 @@ pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, ChosenDueField, CodeList, DeleteSection,
     DeskFound, DeskFoundItem, DeskOption, DuplicateRow, DuplicatesView, ExtraInput, FieldRule,
-    FirstCategoryView, GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, ListedCode,
-    LoanLine, Notice, PasswordSection, PatronFieldForm, PatronFormRules, PatronFormValues,
-    PatronHeader, PatronLine, RestrictionLift, RestrictionRow, RestrictionTyped, SheetChoices,
-    SheetLineView, SheetResult, SituationAction, SituationRow, SlipLine, SlipSection, StaffCheckin,
-    StaffCheckoutSlip, StaffHoldHistory, StaffPatron, StaffPatronCategories, StaffPatronFields,
-    StaffPatronForm, StaffPatronGuarantors, StaffPatronRestrictions, StaffPatronSheet,
-    StaffPatrons, StaffRenewal, StaffRestrictionTypes, StatusChip,
+    FirstCategoryView, GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow,
+    ListedCode, LoanLine, Notice, PasswordSection, PatronFieldForm, PatronFormRules,
+    PatronFormValues, PatronHeader, PatronLine, RestrictionLift, RestrictionRow, RestrictionTyped,
+    SheetChoices, SheetLineView, SheetResult, SituationAction, SituationRow, SlipLine, SlipSection,
+    StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffPatron, StaffPatronCategories,
+    StaffPatronFields, StaffPatronForm, StaffPatronGuarantors, StaffPatronRestrictions,
+    StaffPatronSheet, StaffPatrons, StaffRenewal, StaffRestrictionTypes, StatusChip,
 };
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
 pub use staff_print_settings::{

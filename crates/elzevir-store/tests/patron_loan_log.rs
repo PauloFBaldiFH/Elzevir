@@ -15,6 +15,7 @@ use elzevir_app::catalog::{
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::holds::{
     HoldAside, HoldCancellation, HoldCancellationRequest, HoldId, HoldLevel, HoldRequest,
 };
@@ -25,6 +26,7 @@ use elzevir_app::patrons::{
     Retention, RetentionApplied,
 };
 use elzevir_app::trail::{TrailReader, What, describe};
+use elzevir_app::undo_checkout::UndoCheckout;
 use elzevir_app::waiting_holds::CollectWaitingHold;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::circulation_rules::RuleScopeKey;
@@ -193,6 +195,10 @@ impl Library {
     }
 
     fn lend(&self, patron: PatronId, barcode: &str, on: u8) {
+        self.lent(patron, barcode, on);
+    }
+
+    fn lent(&self, patron: PatronId, barcode: &str, on: u8) -> CirculationOutput {
         self.circulate(CirculationCommand::Checkout(CheckoutRequest {
             patron,
             barcode: barcode.to_owned(),
@@ -203,7 +209,7 @@ impl Library {
             chosen_due: None,
             keep_loan_period: false,
             at: day(on),
-        }));
+        }))
     }
 
     fn renew(&self, barcode: &str, by_patron: Option<PatronId>, on: u8) {
@@ -326,6 +332,7 @@ impl Library {
             .query_row(
                 "SELECT count(*) FROM audit_log WHERE coalesce(
                      json_extract(command, '$.Circulation.Checkout.patron'),
+                     json_extract(command, '$.Circulation.UndoCheckout.patron'),
                      json_extract(command, '$.Circulation.Renew.by_patron'),
                      json_extract(command, '$.Circulation.PlaceHold.patron'),
                      json_extract(command, '$.Circulation.CancelHold.patron'),
@@ -396,6 +403,43 @@ fn the_next_day_ended_loans_and_holds_lose_the_patron_who_keeps_no_history() {
     assert_eq!(
         library.kinds(library.ana),
         ["patrons.add", "circ.place_hold", "patrons.view"]
+    );
+}
+
+/// A checkout undone the same minute is a loan that ended: neither line keeps the patron,
+/// and the Item's History keeps both, with the reason of the undo.
+#[test]
+fn an_undone_checkout_loses_the_patron_with_its_undo() {
+    let library = library();
+    let CirculationOutput::CheckedOut(lent) = library.lent(library.ana, "0001", 2) else {
+        panic!("not lent");
+    };
+    library.circulate(CirculationCommand::UndoCheckout(Box::new(UndoCheckout {
+        patron: library.ana,
+        desk: DESK,
+        barcode: "0001".to_owned(),
+        loan: lent.loan,
+        before: lent.before,
+        reason: DeskException {
+            reason: None,
+            note: "Wrong book".to_owned(),
+        },
+        at: day(2),
+    })));
+    assert_eq!(library.naming(), 2);
+    assert_eq!(library.retain(date(2026, 3, 3), None).log_lines, 2);
+    assert_eq!(library.naming(), 0);
+    assert_eq!(library.kinds(library.ana), ["patrons.add"]);
+    let item: i64 = library
+        .database()
+        .query_row("SELECT id FROM items WHERE barcode = '0001'", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    let line = |kind: &str| (kind.to_owned(), Some("0001".to_owned()), None);
+    assert_eq!(
+        library.said(AuditEntity::Item, item)[1..],
+        [line("circ.checkout"), line("circ.undo_checkout")]
     );
 }
 

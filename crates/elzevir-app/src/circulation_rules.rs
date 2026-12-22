@@ -31,6 +31,7 @@ use crate::loans::{
 };
 use crate::notices::{NoticeId, NoticeOutcome};
 use crate::staff::{Permission, StaffId};
+use crate::undo_checkout::{CheckoutUndone, UndoCheckout, UndoRefusal};
 
 /// Most rules one change may set.
 pub const MAX_RULES_PER_CHANGE: usize = RuleKind::ALL.len();
@@ -51,6 +52,9 @@ pub enum CirculationCommand {
     ChangeCalendar(CalendarChange),
     /// Lends an Item to a patron (docs/specs/circulation/checkout.md).
     Checkout(CheckoutRequest),
+    /// Undoes a checkout made by mistake (docs/specs/circulation/checkout.md, items 38 to
+    /// 43).
+    UndoCheckout(Box<UndoCheckout>),
     /// Takes an Item back (docs/specs/circulation/check-in.md).
     Checkin(CheckinRequest),
     /// Renews a loan (docs/specs/circulation/renewal.md).
@@ -248,6 +252,7 @@ impl CirculationCommand {
     pub const fn desk(&self) -> Option<BranchId> {
         match self {
             Self::Checkout(request) => Some(request.desk),
+            Self::UndoCheckout(undo) => Some(undo.desk),
             Self::Checkin(request) => Some(request.desk),
             Self::Renew(request) => request.desk,
             Self::Pay(request) => Some(request.desk),
@@ -277,6 +282,7 @@ impl CirculationCommand {
             Self::SetStartingRules { .. } => "circ.set_starting_rules",
             Self::ChangeCalendar(_) => "circ.change_calendar",
             Self::Checkout(_) => "circ.checkout",
+            Self::UndoCheckout(_) => "circ.undo_checkout",
             Self::Checkin(_) => "circ.checkin",
             Self::Renew(_) => "circ.renew",
             Self::Pay(_) => "circ.pay",
@@ -443,6 +449,8 @@ pub enum CirculationOutput {
     },
     /// An Item was lent.
     CheckedOut(CheckedOut),
+    /// A checkout was undone.
+    CheckoutUndone(CheckoutUndone),
     /// An Item was checked in.
     CheckedIn(CheckedIn),
     /// A loan was renewed.
@@ -632,6 +640,9 @@ pub enum CirculationRefusal {
     /// A checkout was refused.
     #[error(transparent)]
     Checkout(#[from] CheckoutRefusal),
+    /// A checkout was not undone.
+    #[error(transparent)]
+    UndoCheckout(#[from] UndoRefusal),
     /// A checkin was refused.
     #[error(transparent)]
     Checkin(#[from] CheckinRefusal),
@@ -703,6 +714,7 @@ impl CirculationRefusal {
             Self::BadHours { .. } => "calendar-error-hours",
             Self::BadWeekday | Self::BadDates => "calendar-error-dates",
             Self::Checkout(refusal) => refusal.message_key(),
+            Self::UndoCheckout(refusal) => refusal.message_key(),
             Self::Checkin(refusal) => refusal.message_key(),
             Self::Renew(refusal) => refusal.message_key(),
             Self::Pay(refusal) => refusal.message_key(),

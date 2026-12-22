@@ -21,7 +21,7 @@
 ### Patrons
 
 8. **Active patrons.** For each home branch and category, count non-anonymized patrons and, within that group, active patrons who checked out an item on or after the given date.
-9. Each patron stores the date of their last checkout (`patrons.last_issued_on`, migration 68, as a checkout marks Koha's `borrowers.lastseen`). Each checkout updates it, including desk, self-checkout, and Koha migration. Migration fills the date from checkouts that still had a patron. "Active since a date" means the last checkout occurred on or after that date, so the count is exact without retaining history.
+9. Each patron stores the date of their last checkout (`patrons.last_issued_on`, migration 68, as a checkout marks Koha's `borrowers.lastseen`). Each checkout updates it, including desk, self-checkout, and Koha migration. Migration fills the date from checkouts that still had a patron. "Active since a date" means the last checkout occurred on or after that date, so the count is exact without retaining history. A checkout that was undone ([checkout](../circulation/checkout.md), items 38 to 43) counts nowhere, and gives the date back.
 
 ### Screen
 
@@ -410,7 +410,7 @@ sources, inventory operations, handwritten SQL and SQL conversion.
 
 ## Report model
 
-> Status: `RS1-01` and `RS1-02` ([doc 03](../../architecture/03-reconstruction-strategy.md), "Report Studio: phases R1 to R4"). Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 2. No screen reads the model yet: the Studio keeps the sources described in the next section until `RS1-08`.
+> Status: `RS1-01`, `RS1-02`, and `RS1-08` ([doc 03](../../architecture/03-reconstruction-strategy.md), "Report Studio: phases R1 to R4"). Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 2. No screen reads the model yet: the Studio keeps the sources described in the next section until `RS1-08`.
 
 The report model is one declaration, in `elzevir_app::reports::model`, of what a report can read. The compiler of block reports (`RS1-03`) takes every identifier of a query from it, so no text written by an operator can become part of a statement.
 
@@ -424,10 +424,13 @@ The report model is one declaration, in `elzevir_app::reports::model`, of what a
    - A day is written `YYYY-MM-DD`. An imported acquisition date may hold another text; it is shown as written and is no day, as in the catalog search ([advanced search](../catalog/advanced-search.md), item 47).
    - Yes or no is no for zero and yes for any other number, as `inventory_v1` does with the withdrawal code.
    - A coded value is a number the library names in a list of its own: a circulation policy, a shelving location, a collection, a classification scheme, a thesaurus, or an Item status. An Item status of zero is no status, so the value is missing.
-   - A fixed list is one the product defines, whose names are interface text in both languages: the class of an Agent and of a Subject, and the type of an identifier and of a relationship between Works. These last two are also offered by their BIBFRAME class and property.
+   - A fixed list is one the product defines, whose names are interface text in both languages: the class of an Agent and of a Subject, the type of an identifier and of a relationship between Works, and the content and the carrier of an Instance. The types of an identifier and of a relationship are also offered by their BIBFRAME class and property.
+   - The content and the carrier are what the catalog shows beside a title (text, audio; print, disc), by the same rule, from the classes and the RDA statements of the Work and the Instance. A record that says neither has none.
+   - The ISBN and the ISSN of an Instance are the first of each in the record. The others are rows of the Identifier entity.
+   - The notes of an Item are the two its form has ([item batches](../catalog/item-batches.md), item 19). A note of any other type is neither.
    - A number or a yes or no can be computed from the rows that belong to this one: how many Items a Work has, whether an Agent is credited anywhere. Each row counts once, whatever the way to it. Withdrawn Items are counted, and also apart.
    - "First on the record" is yes for the entry with the lowest position in the list, whatever the filter leaves out.
-4. **Who may see a field.** Whoever may open the entity; or only an account with one more permission; or, for personal data of a patron, only an account with a permission that sees patrons. The declaration has no way to mark a field as personal without naming the permission it needs. No field of the catalog is personal.
+4. **Who may see a field.** Whoever may open the entity; or only an account with one more permission; or, for personal data of a patron, only an account with a permission that sees patrons. The declaration has no way to mark a field as personal without naming the permission it needs. No field of the catalog is personal. The staff note of an Item needs the cataloguing permission, as the form that writes it does.
 5. **Relation.** A link to at most one row of another entity: an Item's Instance, home branch, and current branch; an Instance's Work; a Work's Hub and main entry. It never multiplies rows, so columns, filters, and groups may follow it freely.
    - The main entry is the Agent of the Work's first contribution marked as primary, in the order of the record. A Work without a primary contribution has none: no other contributor takes its place ([authorities](../catalog/authorities.md), item 21).
 6. **Link to many rows.** A Hub's Works; a Work's Instances, contributions, subjects, languages, and relationships; an Instance's Items and identifiers; the contributions of an Agent; the Works with a subject. No column, sorting, or test of one field can follow it. A filter asks whether some of its rows pass, and a computed field counts them. The author's own measures over them come with `RS2-02`.
@@ -435,8 +438,8 @@ The report model is one declaration, in `elzevir_app::reports::model`, of what a
 
    | Entity | Fields |
    |---|---|
-   | Item | identifier, barcode, inventory number, call number, copy number, circulation policy, shelving location, collection, acquisition date, day last seen, price, replacement price; lost, damaged, withdrawn, and not for loan, each as yes or no and as the library's own status, the first three with their day; restricted |
-   | Instance | identifier, title, edition, place, publisher, publication date as written, publication year, extent, series statement, hidden from the OPAC, number of Items, withdrawn Items, has Items |
+   | Item | identifier, barcode, inventory number, call number, copy number, circulation policy, shelving location, collection, acquisition date, day last seen, price, replacement price; lost, damaged, withdrawn, and not for loan, each as yes or no and as the library's own status, the first three with their day; restricted; public note, staff note |
+   | Instance | identifier, title, edition, place, publisher, publication date as written, publication year, extent, series statement, ISBN, ISSN, content, carrier, hidden from the OPAC, number of Items, withdrawn Items, has Items |
    | Work | identifier, preferred title, classification and its scheme, summary, audience as written, number of Instances, number of Items, withdrawn Items, has Items |
    | Hub | identifier, title, number of Works, of Instances, and of Items, withdrawn Items, has Works, has Items |
    | Agent | identifier, heading, class, credited on a Work |
@@ -449,7 +452,7 @@ The report model is one declaration, in `elzevir_app::reports::model`, of what a
    | Branch | identifier, name, address, phone, e-mail, web page |
 
 8. **What holds the model together.** Tests compare it with the migrated schema: every table, column, and link exists with the declared type, and a value is optional exactly when the column can be empty. A column of these tables that no field or relation offers must have its reason written in the test, so a column added to the catalog is not forgotten by reports in silence. Another test compares the fields with the declaration of personal data (`data/elzevir/personal-data.json`): a personal column that is not marked as personal fails, and so does a mark on a column that is not personal. A third finds every label in both languages, and no two alike in one entity.
-9. **Not here yet.** Values kept outside the row (notes of an Item, content and carrier, the one ISBN shown beside a title) enter with the cards that use them.
+9. **What it can already answer.** The eight reports of the [acceptance corpus](report-acceptance-corpus.md) that phase R1 delivers are written as definitions in a test, which runs each over a small fictional library and compares every line.
 
 ## Report definition
 
@@ -517,13 +520,13 @@ A definition is what the author of a block report wrote. Format version 2, read 
 4. **Relations.** Each relation is joined once, however many fields use it. A relation that may lead nowhere never removes a row: the Item of a Work without a Hub stays, with the Hub's fields empty.
 5. **What a cell holds.** Text, or nothing when the text is empty; a day as it is written, even when it is not a day of the calendar; the name of a coded value, or its number when the library has not named it; for a value of a fixed list, its number, which the screen names. A count of a row that is not there is nothing, not zero.
 6. **What passes a test.** What item 4 of the [report definition](#report-definition) says. A day compares only when it is a day of the calendar: "2023" is present and is neither before nor after any day.
-7. **Same rows as before.** A test runs the filters version 1 offers on each of its fifteen catalog sources, plain and denied, on today's engine and on this one over the same fictional catalog, and compares every row.
+7. **Same rows as before.** A test runs the filters version 1 offers on each of its fifteen catalog sources, plain and denied, on today's engine and on this one over the same fictional catalog, and compares every row. Another asks the questions of the old population tests of a catalog of more than 1,000 rows of each kind, more than the old sample held, and compares lines and totals with statements written by hand.
 8. **Order.** By what the author asked for, then by the identifier of the entity. Rows with no value come first, and last when the order is turned. A coded value is sorted by the name shown. A summary follows its groups. A text or a name is sorted as the lists of the catalog sort a title, without regard to accents, capitals, or punctuation; a call number, as the inventory lists the shelf. Two different texts in the same place stay apart, in a summary too.
 9. **Limit and pages.** The limit is the end of the last page, and the total never passes it. The total joins only what the filter and the groups need.
 10. **Summaries.** Rows fall into the same line when they have the same value, not the same name: two values the library named alike stay apart. A measure counts a row once, because no relation multiplies rows. Measures by size, and the sum and the mean, leave out a day that is not one of the calendar.
 11. **Branches.** A row of an entity that belongs to a branch is read only when the account has that branch granted for reports. This holds wherever the entity is: the rows of the report, the end of a relation, a list in a filter, and what a count adds up. A row in reach that points to one out of reach stays, and shows nothing of it. An account with no branch granted gets no row of such an entity. No entity of the catalog belongs to a branch, by its owner's declaration, so the tests declare it for six of them and look at every table of any report drawn; loans will be the first real one (`RS4-01`).
 12. **Permissions.** A report that uses a field the account may not see is refused, naming the field and the permission, also when the field is only in the filter, the order, or a measure.
-13. **Rules lent to the database.** Looking for a text, its order, the order of the shelf, and the year of a publication are rules of Elzevir, written once and used by its other screens. The store lends each to the connection of the run as a function of one text, so a report never has a second version of them. They read no clock and no table: the day a relative day counts from is given to the compiler, and is a value of the statement like any other.
+13. **Rules lent to the database.** Looking for a text, its order, the order of the shelf, the year of a publication, and the content and carrier of a record are rules of Elzevir, written once and used by its other screens. The store lends each to the connection of the run as a function of the texts it is given, so a report never has a second version of them. They read no clock and no table: the day a relative day counts from is given to the compiler, and is a value of the statement like any other.
 14. **What they cost.** An index cannot answer them, so such a test reads the rows the rest of the report leaves. A test reads the plan of each: it adds no second pass over a table, and a filter an index answers still uses it. The deadline of the run holds for them too.
 
 ## Report run

@@ -6,6 +6,8 @@
 // whose link opens the heading's titles by keyboard. The same holds without scripts.
 // Then a cataloguer types a search-only term in the author's block, by keyboard: the term
 // brings the same titles and shows no line (docs/specs/catalog/authorities.md, items 56 to 64).
+// Last, from the list of headings without a record, the cataloguer merges two spellings of a
+// name by keyboard (docs/specs/catalog/authority-merge.md, item 52).
 //
 // Usage: node see-references.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -25,6 +27,8 @@ const password = "synthetic-admin-password";
 const HEADING = "Serrana, Alba";
 const FORMS = ["Montanhesa, Dalva", "Peixoto, Zulmira"];
 const TITLES = ["Cartas do rio", "Contos da serra", "Diario da lagoa"];
+/** Two spellings of one name, a pair for each browser: the first is merged into the second. */
+const spellings = (name) => [`Limeira, Theodoro ${name}`, `Limeira, Teodoro ${name}`];
 
 /** A MARC21 record from `[tag, data]` fields, data fields with indicators and subfields. */
 function marcRecord(fields) {
@@ -47,6 +51,7 @@ function library() {
   const dir = mkdtempSync(join(tmpdir(), "elzevir-see-references-"));
   writeFileSync(join(dir, "elzevir.lock"), "");
   const records = [...TITLES.map((title) => [title, HEADING]), ["Notas soltas", "Lima, Teodoro"]];
+  for (const name of browsers) records.push(...spellings(name).map((author, position) => [`Versos ${name} ${position}`, author]));
   writeFileSync(
     join(dir, "records.mrc"),
     Buffer.concat(
@@ -142,8 +147,8 @@ async function check(browser, base, javaScriptEnabled) {
   await context.close();
 }
 
-/** A cataloguer adds `term` to the author's block, and a reader finds the titles by it. */
-async function searchOnlyTerm(browser, base, term) {
+/** A page of the staff area with the cataloguer signed in, in a context of its own. */
+async function cataloguer(browser, base) {
   const context = await browser.newContext({ locale: "en-US", viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
   await page.goto(`${base}/equipe/login`);
@@ -151,6 +156,30 @@ async function searchOnlyTerm(browser, base, term) {
   await page.fill("#password", password);
   await page.press("#password", "Enter");
   await page.waitForURL((url) => !url.pathname.endsWith("/login"));
+  return page;
+}
+
+/** Merges one spelling into the other from the list of headings without a record. */
+async function mergeUnrecorded(browser, base, [removed, kept]) {
+  const page = await cataloguer(browser, base);
+  await page.goto(`${base}/equipe/acervo/autoridades/sem-registro`);
+  const row = (heading) => page.locator(".unused-authority").filter({ has: page.getByText(heading, { exact: true }) });
+  assert.equal(await row(kept).count(), 1);
+  await row(removed).locator('[data-action="merge-authority"]').press("Enter");
+  await page.locator("#move-query").fill(kept);
+  await page.locator("#move-query").press("Enter");
+  await page.locator(".move-choice").filter({ hasText: kept }).first().press("Enter");
+  const answer = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/fundir"));
+  await page.locator(".merge-form[data-to] .move-confirm").press("Enter");
+  assert.equal((await answer).status(), 200, "the merge is accepted from this page");
+  await row(removed).waitFor({ state: "detached" });
+  assert.equal(await row(kept).count(), 1);
+  await page.context().close();
+}
+
+/** A cataloguer adds `term` to the author's block, and a reader finds the titles by it. */
+async function searchOnlyTerm(browser, base, term) {
+  const page = await cataloguer(browser, base);
   await page.goto(`${base}/equipe/acervo?q=${encodeURIComponent(TITLES[0])}`);
   await page.locator(".family-row").first().focus();
   await page.keyboard.press("ArrowRight");
@@ -175,7 +204,7 @@ async function searchOnlyTerm(browser, base, term) {
     await page.waitForTimeout(250);
   }
   assert.equal(await page.locator(".see-reference").count(), 0, "a search-only term is no reference");
-  await context.close();
+  await page.context().close();
 }
 
 const dir = library();
@@ -186,8 +215,9 @@ try {
     await check(browser, base, true);
     await check(browser, base, false);
     await searchOnlyTerm(browser, base, `alcunha${name}`);
+    await mergeUnrecorded(browser, base, spellings(name));
     await browser.close();
-    console.log(`${name}: the three forms bring the same titles, and the two variant forms name the heading; a term typed for the search finds them too`);
+    console.log(`${name}: the three forms bring the same titles, and the two variant forms name the heading; a term typed for the search finds them too; two spellings merge from the list of headings without a record`);
   }
 } finally {
   server.kill();

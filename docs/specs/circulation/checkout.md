@@ -103,6 +103,24 @@
 36. **The server checks it.** From an account without the permission the server refuses any date, sooner ones too, and lends nothing. What is not a date is refused, not taken as an empty field.
 37. **The ceiling is the due date of the loan period**, as item 10 calculates it, with the enrolment's end when the library turned that on. Up to it nothing is asked. After it the checkout needs a [desk exception](desk-exceptions.md) with its reason, from an account with that permission; Koha asks nothing. When many patrons wait for the record ([high holds](high-holds.md)), a date up to the shorter due date asks nothing, and a later one asks for the shorter loan: confirming lends for the shorter period, and "Keep the loan period" lends until the chosen date, still under the ceiling. An on-site loan ends today, and the field is not shown while "on site" is ticked (item 20). The patron's and the Item's History say which date the desk asked for.
 
+### Undoing a checkout (item `W2-34`)
+
+38. **A checkout made by mistake is undone at the desk**, and only there ([ADR 0024](../../adr/0024-undoing-a-checkout.md)): SIP2, the OPAC, the API and the automatic runs never undo. It is offered within the service in progress in which the Item was lent (interface §24.4). After that the way back is a check-in. Undoing is not a check-in: it asks nothing of the return rules and starts no transfer.
+39. **Who, and why.** The account that made the checkout undoes it; another account needs the desk exception permission ([desk exceptions](desk-exceptions.md)). The writer checks it by the account of the checkout in the audit log, whatever the page showed. A reason is always required, from the register of reasons of the desk exceptions, or written while the register offers none.
+40. **What goes back.** In one transaction:
+    - the loan leaves the open loans and does not enter the returned ones, so neither the reading history nor the circulation report sees it;
+    - the Item is again in the branch that held it, and lost again, with its date, if the checkout found it so (item 16);
+    - the borrower's hold that the checkout filled is as it was: waiting for pickup with its last day, or at its place in the queue, suspended if it was, with the queue renumbered ([holds](holds.md), item 17). It keeps its number, unless a hold placed in between took it. A hold of another patron over which the Item was lent never changed;
+    - the Item leaves the patron's checkout notice that has not gone out, and an empty notice is not sent. A notice already sent stays, and does not stop the undo;
+    - the day of the patron's latest checkout goes back, unless another checkout has it.
+
+    The checkout answers with what it found, and the service keeps it; nothing of it is stored with the loan, so an ended service leaves nothing behind.
+41. **When it is refused**, with nothing written: the loan is not open (returned, or undone already, so an undo sent twice does nothing the second time); it was renewed, or the automatic renewal tried; the account has a charge for it; a notice of its due date exists; any other operation touched the Item (a hold placed on it, a transfer, a change of status or of its record); or the checkout found a lost Item and gave money back or charged for it ([lost items](lost-items.md), items 9 to 15), which an undo would have to charge again. Each of these leaves the check-in as the way back, and the refusal says so.
+42. **The History keeps both.** `audit_log` keeps the checkout as it was written and the undo, with its account, reason and instant. The patron's, the Item's and the hold's History show “Lent” and “Checkout undone”, with the reason.
+43. The checkout and the undo touch the loan, so the availability in the OPAC and in the index follows both.
+44. **“Lent in this service”.** While something is lent in the service in progress, the patron record lists it below the results of the checkout, the latest first: title, barcode, due date, and “Undo checkout”. It has what was lent from the record, read alone or in a list ([barcode scan](../catalog/barcode-scan.md), item 23), and what was lent from the catalog to the patron being served (interface §24.4). An Item returned, undone, or lent again elsewhere leaves the list. One that was renewed, or that settled the charges of a loss, stays without the button and says to return it. The list belongs to the staff session: another browser, another patron's record opened in between, “End service” and the time without activity all empty it, and what the session kept goes with it.
+45. **Undoing asks why first.** The button shows the reason form in the place of the desk exception's, with the focus in it: the library's reasons and a note, or a required text while there are none. Only the second button undoes. The answer says that the checkout is undone and, when it is so, that the hold is back, and the focus returns to the barcode field. A missing reason keeps the form with the note already written, as in the desk exception's; any other refusal says to return the Item.
+
 ## 2. Origin in Koha
 
 - `C4::Circulation::CanBookBeIssued` (order of rejections, preferences).
@@ -120,6 +138,8 @@ On-site checkout (items 19 to 22): `crates/elzevir-store/tests/in_library.rs` an
 
 Chosen due date (items 33 to 37): `tools/koha-parity/chosen_due_dates.pl` recorded 17 cases on the oracle (`crates/elzevir-store/tests/data/koha-chosen-due-dates-oracle.tsv`), and `crates/elzevir-store/tests/checkout_policy_choices/chosen_due.rs` replays the 15 the field can send, all with Koha's due date. The other 2 give a time, or none, which the field does not send.
 
+Undoing (items 38 to 45) has no Koha scenario, because Koha has no such operation. `crates/elzevir-store/tests/checkout_policy_choices/undo.rs` compares every row of every table before the checkout and after the undo, for a suspended hold in the middle of the queue, a hold waiting for pickup, a lost Item, and an Item held for another patron, and covers each refusal of item 41 and each account of item 39. `crates/elzevir/tests/service_in_progress.rs` covers the list and the form over HTTP (items 44 and 45).
+
 ## 4. Edge cases
 
 1. Rule text `"4 books"` means 4. Text `"many"` means 0, and nothing can be checked out.
@@ -128,4 +148,4 @@ Chosen due date (items 33 to 37): `tools/koha-parity/chosen_due_dates.pl` record
 
 ## 5. Deviations
 
-DEV-0016 in [known deviations](../../known-deviations.md): a chosen due date after the loan period needs a desk exception.
+DEV-0016 in [known deviations](../../known-deviations.md): a chosen due date after the loan period needs a desk exception. DEV-0017: a checkout made by mistake can be undone (items 38 to 43).

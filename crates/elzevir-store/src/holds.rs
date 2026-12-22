@@ -8,6 +8,7 @@ use elzevir_app::holds::{
     HoldRequest, PatronHold, SetAside, Suspension,
 };
 use elzevir_app::loans::checked_barcode;
+use elzevir_app::undo_checkout::FilledHold;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money, PolicyId};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::high_holds::RecordItem;
@@ -753,7 +754,8 @@ pub(crate) fn high_holds_record(
 
 /// After a checkout, fills the patron's own hold the Item answers, or else the patron's
 /// first hold on the Instance (of the record, or of this Item) when the rule
-/// `fill_other_biblio_holds_policy` (default on) lets it. The hold ends as `FILLED`.
+/// `fill_other_biblio_holds_policy` (default on) lets it. The hold ends as `FILLED`, and is
+/// returned as it was, for the checkout to be undone.
 ///
 /// Koha: `C4::Reserves::MoveReserve` (without `cancelreserve`) and `Koha::Hold::fill`.
 pub(crate) fn fill_at_checkout(
@@ -763,7 +765,7 @@ pub(crate) fn fill_at_checkout(
     patron: PatronId,
     answered: Option<ItemHold>,
     at: &str,
-) -> rusqlite::Result<()> {
+) -> rusqlite::Result<Option<Box<FilledHold>>> {
     let own = match answered {
         Some(found) if found.patron == patron => Some(found.found.hold()),
         _ => connection
@@ -777,7 +779,7 @@ pub(crate) fn fill_at_checkout(
             .optional()?,
     };
     let Some(hold) = own else {
-        return Ok(());
+        return Ok(None);
     };
     let asked: Option<i64> =
         connection.query_row("SELECT item_id FROM holds WHERE id = ?1", [hold.0], |row| {
@@ -801,9 +803,10 @@ pub(crate) fn fill_at_checkout(
         )
         .is_none_or(|rule| rule.value != "0" && !rule.value.is_empty());
         if !fill {
-            return Ok(());
+            return Ok(None);
         }
     }
+    let mut filled = crate::undo_checkout::whole_hold(connection, hold)?;
     connection.execute(
         "INSERT INTO ended_holds (patron_id, instance_id, item_id, pickup_id, placed_on,
                                   ended_at, outcome)
@@ -813,8 +816,10 @@ pub(crate) fn fill_at_checkout(
          WHERE h.id = ?1",
         params![hold.0, item.id.0, at],
     )?;
+    filled.ended = connection.last_insert_rowid();
     connection.execute("DELETE FROM holds WHERE id = ?1", [hold.0])?;
-    fix_priority(connection, instance)
+    fix_priority(connection, instance)?;
+    Ok(Some(Box::new(filled)))
 }
 
 /// Applies `circ.expire_holds`: every hold waiting past its last day to pick up is

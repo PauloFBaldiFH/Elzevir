@@ -108,15 +108,20 @@
 {% if confirm %}<p class="codes-alert codes-refused pending-code"><span class="pending-barcode">{{ barcode }}</span>{% if let Some(due) = due_awaiting %} <span class="due-awaiting">{{ due }}</span>{% endif %}{% if keep_offer %} <label><input type="checkbox" name="keep_loan_period" value="1"> {{ t.get("checkout-keep-loan-period") }}</label>{% endif %} <button type="submit" name="op" value="confirm:{{ barcode }}">{{ t.get("checkout-confirm") }}</button></p>{% endif %}
 {# A debt over its limit passes only through an exception with its reason (desk-exceptions.md, item 10). #}
 {% if let Some(reasons) = exception %}<fieldset class="codes-alert codes-refused pending-code desk-exception">
-  <legend>{{ t.get("desk-exception-title") }}</legend>
+  <legend>{% if exception_op == "undo" %}{{ t.get("undo-checkout-why") }}{% else %}{{ t.get("desk-exception-title") }}{% endif %}</legend>
   <span class="pending-barcode">{{ barcode }}</span>{% if let Some(due) = due_awaiting %} <span class="due-awaiting">{{ due }}</span>{% endif %}
   {% if !reasons.is_empty() %}<label for="exception-reason">{{ t.get("desk-exception-reason") }}</label>
   <select id="exception-reason" name="exception_reason" autofocus><option value="">{{ t.get("desk-exception-pick") }}</option>{% for (reason, name) in reasons %}<option value="{{ reason }}|{{ name }}">{{ name }}</option>{% endfor %}</select>{% endif %}
   <label for="exception-note">{% if reasons.is_empty() %}{{ t.get("desk-exception-note-required") }}{% else %}{{ t.get("desk-exception-note") }}{% endif %}</label>
-  <textarea id="exception-note" name="exception_note" maxlength="500" rows="2"{% if reasons.is_empty() %} autofocus{% endif %}></textarea>
+  <textarea id="exception-note" name="exception_note" maxlength="500" rows="2"{% if reasons.is_empty() %} autofocus{% endif %}>{{ exception_note }}</textarea>
   {% if keep_offer %}<label><input type="checkbox" name="keep_loan_period" value="1"> {{ t.get("checkout-keep-loan-period") }}</label>{% endif %}
-  <button type="submit" name="op" value="{{ exception_op }}:{{ barcode }}">{% if exception_op == "renew-except" %}{{ t.get("desk-exception-renew") }}{% else %}{{ t.get("desk-exception-open") }}{% endif %}</button>
+  <button type="submit"{% if exception_op == "undo" %} formaction="/equipe/leitores/{{ id }}/desfazer"{% endif %} name="op" value="{{ exception_op }}:{{ barcode }}">{% if exception_op == "undo" %}{{ t.get("undo-checkout") }}{% else if exception_op == "renew-except" %}{{ t.get("desk-exception-renew") }}{% else %}{{ t.get("desk-exception-open") }}{% endif %}</button>
 </fieldset>{% endif %}
+{# What this service lent, to undo a mistake while the patron is still here (checkout.md, items 38 to 45). #}
+{% if !lent_now.is_empty() %}<section class="lent-now" aria-labelledby="lent-now-title">
+  <h2 id="lent-now-title">{{ t.get_numbers("lent-now-title", [("count", lent_now.len() as u64)]) }}</h2>
+  <ul>{% for lent in lent_now %}<li><span class="lent-now-title">{{ lent.title }}</span> <code>{{ lent.barcode }}</code> <span>{{ t.get_with("lent-now-due", "date", lent.due) }}</span> {% if lent.undo %}<button type="submit" formaction="/equipe/leitores/{{ id }}/desfazer" name="op" value="ask:{{ lent.barcode }}" aria-label="{{ t.get_with("undo-checkout-of", "barcode", lent.barcode) }}">{{ t.get("undo-checkout") }}</button>{% else %}<span class="form-hint">{{ t.get("lent-now-return") }}</span>{% endif %}</li>{% endfor %}</ul>
+</section>{% endif %}
 </div>
 <div class="patron-zone patron-zone-all">
 <nav class="patron-sections" aria-label="{{ t.get("patron-sections") }}">

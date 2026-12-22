@@ -265,6 +265,7 @@ mod system_map;
 mod trail_lines;
 mod transfer_limits;
 mod transfers;
+mod undo_checkout;
 mod undoing;
 mod vendor_contracts;
 mod vendor_purchasing;
