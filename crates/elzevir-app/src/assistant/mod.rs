@@ -15,6 +15,7 @@ use crate::ai_control::{AiFailure, Waiting};
 use crate::capture_usage::ReportedUsage;
 
 pub mod audit;
+pub mod host;
 mod record;
 mod search;
 pub mod tools;
@@ -202,8 +203,9 @@ pub struct Turn {
     pub outcome: TurnOutcome,
 }
 
-impl Turn {
-    fn new() -> Self {
+impl Default for Turn {
+    /// A turn nothing has answered: what is left when its ceiling of time comes.
+    fn default() -> Self {
         Self {
             answer: Err(NoAnswer::Ceiling),
             shown: Vec::new(),
@@ -212,15 +214,16 @@ impl Turn {
             outcome: TurnOutcome::Cut,
         }
     }
+}
 
-    fn failed(mut self, failed: StepFailure, sent: bool) -> Self {
+impl Turn {
+    fn fail(&mut self, failed: StepFailure, sent: bool) {
         self.outcome = if failed.nothing_sent && !sent {
             TurnOutcome::NotSent
         } else {
             TurnOutcome::Failed
         };
         self.answer = Err(NoAnswer::Model(failed.failure));
-        self
     }
 
     fn spend(&mut self, usage: Option<ReportedUsage>) {
@@ -252,40 +255,41 @@ impl Turn {
     }
 }
 
-/// Answers one question: up to [`MAX_ROUNDS`] rounds of tools, and then the text. The
-/// caller sets the ceiling of time and closes the turn of the dialogue afterwards.
+/// Answers one question in `turn`: up to [`MAX_ROUNDS`] rounds of tools, and then the
+/// text. The caller sets the ceiling of time, which leaves in `turn` what was found until
+/// then, and closes the turn of the dialogue afterwards.
 pub async fn answer(
     dialogue: &mut dyn ModelDialogue,
     tools: &dyn RunTools,
     question: &str,
-) -> Turn {
-    let mut turn = Turn::new();
+    turn: &mut Turn,
+) {
     if let Err(failed) = dialogue.ask(question) {
-        return turn.failed(failed, false);
+        return turn.fail(failed, false);
     }
     for round in 0..=MAX_ROUNDS {
         let stepped = match dialogue.step().await {
             Ok(stepped) => stepped,
-            Err(failed) => return turn.failed(failed, round > 0),
+            Err(failed) => return turn.fail(failed, round > 0),
         };
         turn.spend(stepped.usage);
         let calls = match stepped.step {
             Step::Answer(text) => {
                 turn.answer = Ok(text);
                 turn.outcome = TurnOutcome::Answered;
-                return turn;
+                return;
             }
             Step::Calls(calls) => calls,
         };
         if round == MAX_ROUNDS || turn.spent() >= TURN_TOKENS {
-            return turn;
+            return;
         }
         let ran = match tools.run(calls).await {
             Ok(ran) => ran,
             Err(failed) => {
                 turn.answer = Err(NoAnswer::Tools(failed));
                 turn.outcome = TurnOutcome::Failed;
-                return turn;
+                return;
             }
         };
         let mut outputs = Vec::with_capacity(ran.len());
@@ -295,10 +299,9 @@ pub async fn answer(
             outputs.push(one.output);
         }
         if let Err(failed) = dialogue.give(outputs) {
-            return turn.failed(failed, true);
+            return turn.fail(failed, true);
         }
     }
-    turn
 }
 
 /// The text of an answer without its marks, and the records they name, once each and in

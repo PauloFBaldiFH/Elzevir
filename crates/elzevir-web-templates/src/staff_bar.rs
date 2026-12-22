@@ -29,6 +29,8 @@ pub struct StaffBar<'a> {
     pub focused: bool,
     /// Whether this operator keeps the library's lists, and so gets the Lists button.
     pub lists: bool,
+    /// Whether the AI button opens the conversation. Otherwise it opens the local help.
+    pub assistant: bool,
     /// The keyboard help: the keys this operator may use, scopes first (§22 item 6).
     pub keys: Vec<BarKey>,
     /// The keys of the screen the header is drawn on, under the header's own (§13).

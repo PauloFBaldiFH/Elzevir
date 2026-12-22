@@ -65,6 +65,8 @@ pub struct RecordShown {
     pub publisher: Option<String>,
     /// Its Items, grouped.
     pub holdings: Vec<Holding>,
+    /// The other editions the model was told of, which it may name in its answer.
+    pub editions: Vec<RecordLine>,
 }
 
 pub(super) fn run(tools: &Toolbox<'_>, references: &mut References, asked: &Asked) -> Outcome {
@@ -103,6 +105,18 @@ pub(super) fn run(tools: &Toolbox<'_>, references: &mut References, asked: &Aske
         line: line(&view, &items),
         publisher: view.publisher.clone(),
         holdings,
+        editions: editions
+            .iter()
+            .take(MAX_EDITIONS)
+            .map(|one| RecordLine {
+                instance: one.id,
+                title: one.title.clone(),
+                contributor: None,
+                date: one.date.clone(),
+                items: one.items.len(),
+                available: lendable(&one.items),
+            })
+            .collect(),
     };
     Ok((content, Some(Shown::Record(Box::new(shown)))))
 }

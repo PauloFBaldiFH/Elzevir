@@ -20,6 +20,10 @@ pub use staff_repository::{
     StaffDeposit, StaffDepositCard, StaffDepositFile,
 };
 mod ai_settings;
+mod assistant;
+pub use assistant::{
+    AssistantLog, AssistantPanel, AssistantRecord, AssistantSearch, AssistantTurn,
+};
 mod appearance;
 mod board;
 mod catalog_settings;

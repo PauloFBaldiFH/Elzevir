@@ -345,6 +345,35 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 #staff-help .guided-search button { justify-self: start; background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); }
 .guided-search ul { margin: 0; padding-inline-start: 1.25rem; }
 .advanced-head .help-sheet { display: none; }
+/* The assistant's panel (docs/specs/interface/assistant.md, section 3): beside the page on
+   a wide window, over it on a narrow one. */
+.assistant { position: fixed; z-index: 45; inset: 0 0 0 auto; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; width: min(25rem, 100vw); padding: 14px 16px; border-left: 1px solid var(--elzevir-color-border); background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font-size: 0.9rem; line-height: 1.5; overflow-wrap: anywhere; box-shadow: var(--elzevir-shadow-pop); }
+.assistant[hidden] { display: none; }
+.assistant-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.assistant-head h2 { flex: 1 0 100%; margin: 0; font-size: 1.05rem; }
+.assistant-log { flex: 1; min-height: 6rem; overflow-y: auto; overscroll-behavior: contain; }
+.assistant-log p { margin: 0 0 0.5rem; }
+.assistant-start ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.assistant-start button { width: 100%; height: auto; padding: 8px 10px; text-align: start; }
+.assistant-turns { display: grid; gap: 1.1rem; margin: 0; padding: 0; list-style: none; }
+.assistant-log .assistant-question { width: fit-content; max-width: 90%; margin-inline-start: auto; padding: 6px 10px; border-radius: 10px; background: var(--elzevir-color-soft); white-space: pre-wrap; }
+.assistant-waiting, .assistant-note, .assistant small { color: var(--elzevir-color-muted); }
+.assistant-problem { color: var(--elzevir-color-out-text); }
+.assistant-records { display: grid; gap: 6px; margin: 0 0 0.6rem; padding: 0; list-style: none; }
+.assistant-records li { padding: 7px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; }
+.assistant-records small { display: block; }
+.assistant-searches { font-size: 0.82rem; }
+.assistant-searches ul { display: grid; gap: 8px; margin: 6px 0 0; padding: 0; list-style: none; }
+.assistant-condition { display: inline-block; margin: 0 4px 4px 0; padding: 1px 7px; border-radius: 7px; background: var(--elzevir-color-soft); }
+.assistant-form { display: grid; gap: 6px; }
+.assistant-form label { font-weight: 650; }
+.assistant-form textarea { box-sizing: border-box; width: 100%; min-width: 0; max-height: 40vh; resize: vertical; font: inherit; }
+.assistant-form p { margin: 0; }
+.assistant-send { justify-self: start; }
+.assistant [aria-disabled="true"] { cursor: progress; opacity: 0.55; }
+@media (min-width: 72rem) { .with-assistant body { padding-inline-end: 25rem; } }
+@media (max-width: 46rem) { .assistant { width: 100vw; border-left: 0; } }
+@media print { .assistant { display: none; } .with-assistant body { padding-inline-end: 0; } }
 .staff-bar .ai-btn { border-color: var(--elzevir-tone-catalog-border); background: var(--elzevir-tone-catalog-soft); color: var(--elzevir-tone-catalog); }
 .icon-btn:disabled, .tool-btn:disabled, .search-filter:disabled { cursor: not-allowed; opacity: 0.55; }
 a.tool-btn { text-decoration: none; }

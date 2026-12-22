@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The two moments when the AI Center calls the provider: the list of models and the
-//! connection test (docs/specs/interface/assistant.md, item 2.5). Neither sends data of
-//! the library.
+//! What calls the provider: the list of models and the connection test
+//! (docs/specs/interface/assistant.md, item 2.5), which send no data of the library, and
+//! the conversation (section 4).
 
 use std::{collections::BTreeSet, sync::Arc};
 
 use elzevir_ai::provider::{
     ChatDialect, ProviderError,
+    dialogue::{Dialogue, Step},
     transport::{Check, HttpsProvider, ModelList, Probe, TransportError},
 };
 use elzevir_app::{
@@ -27,6 +28,12 @@ pub trait Provider: Send + Sync {
     fn models(&self, client: HttpsProvider) -> Waiting<'_, Result<ModelList, TransportError>>;
     /// The test of one model.
     fn probe(&self, client: HttpsProvider, model: String) -> Waiting<'_, Probe>;
+    /// The next step of a conversation.
+    fn converse<'a>(
+        &'a self,
+        client: &'a HttpsProvider,
+        dialogue: &'a mut Dialogue,
+    ) -> Waiting<'a, Result<Step, TransportError>>;
 }
 
 /// The provider itself, over the network.
@@ -39,6 +46,14 @@ impl Provider for Internet {
 
     fn probe(&self, client: HttpsProvider, model: String) -> Waiting<'_, Probe> {
         Box::pin(async move { client.probe(&model).await })
+    }
+
+    fn converse<'a>(
+        &'a self,
+        client: &'a HttpsProvider,
+        dialogue: &'a mut Dialogue,
+    ) -> Waiting<'a, Result<Step, TransportError>> {
+        Box::pin(client.converse(dialogue, |_| {}))
     }
 }
 
@@ -177,7 +192,7 @@ fn check(check: Check) -> AiCheck {
     }
 }
 
-fn failure(error: TransportError) -> AiFailure {
+pub(crate) fn failure(error: TransportError) -> AiFailure {
     AiFailure {
         cause: match error {
             TransportError::Protocol(ProviderError::Unauthorized) => AiCause::Key,

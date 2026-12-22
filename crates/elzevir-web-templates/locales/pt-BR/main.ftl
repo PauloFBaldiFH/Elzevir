@@ -6599,6 +6599,59 @@ edit-error-authority-link = O número de controle do registro de autoridade apro
 suggest-sources = Buscar “{ $name }” nas fontes de autoridade
 authority-sources-close = Fechar as fontes de autoridade
 
+# O assistente (docs/specs/interface/assistant.md)
+assistant-title = Assistente de IA
+assistant-new = Nova conversa
+assistant-help = Ajuda local
+assistant-log = Conversa
+assistant-you = Você perguntou
+assistant-ask = Pergunte sobre o acervo
+assistant-send = Enviar
+assistant-privacy = O que você escreve e o que se acha no acervo vão para { $provider } ({ $model }). Não escreva nomes nem dados de leitores. A conversa não fica guardada.
+assistant-start = Pergunte com as suas palavras. O assistente pesquisa no acervo da biblioteca e mostra os registros que achou. Ele não altera nada.
+assistant-example-available = Quais romances podem ser emprestados agora?
+assistant-example-subject = O que temos sobre jardinagem em espanhol?
+assistant-example-clue = Um leitor quer um livro sobre uma baleia e um capitão. Temos?
+assistant-waiting = Procurando a resposta…
+assistant-ready = Resposta pronta.
+assistant-ended = A conversa anterior terminou. Esta começa do início.
+assistant-items = { $items ->
+    [one] 1 exemplar
+   *[other] { $items } exemplares
+}, { $available ->
+    [0] nenhum disponível
+    [one] 1 disponível
+   *[other] { $available } disponíveis
+}
+assistant-no-items = Sem exemplares
+assistant-searches = { $count ->
+    [one] A pesquisa que foi feita
+   *[other] As { $count } pesquisas que foram feitas
+}
+assistant-found = { $count ->
+    [0] Nenhum registro encontrado.
+    [one] 1 registro encontrado.
+   *[other] { $count } registros encontrados.
+}
+assistant-approximate = Só foram achadas palavras de grafia parecida.
+assistant-open-search = Abrir na pesquisa
+assistant-empty = Escreva uma pergunta.
+assistant-too-long = A pergunta está longa demais. Ela pode ter até { $limit } caracteres.
+assistant-busy = A pergunta anterior ainda está sendo respondida. Espere terminar.
+assistant-lost = O servidor não respondeu. A sua pergunta continua no campo. Tente de novo.
+assistant-signed-out = A sua sessão terminou. Entre de novo para continuar.
+assistant-closed = O assistente está desligado. A ajuda local continua funcionando.
+assistant-limit-institution = A biblioteca chegou ao limite diário de pedidos à IA ({ $limit }), definido na Central de IA, em Administração. Novas perguntas voltam depois da meia-noite. A pesquisa do acervo funciona como sempre.
+assistant-limit-operator = Você chegou ao seu limite diário de pedidos à IA ({ $limit }), definido para cada pessoa na Central de IA, em Administração. Você pode perguntar de novo depois da meia-noite. A pesquisa do acervo funciona como sempre.
+assistant-failed-ceiling = A resposta demorou demais e foi interrompida. Se algo foi achado, está abaixo. Tente uma pergunta mais simples.
+assistant-failed-permission = A sua conta não tem a permissão de usar o assistente. Quem cuida dos perfis da equipe pode dar essa permissão.
+assistant-failed-catalog = Não foi possível ler o acervo. Tente de novo daqui a pouco.
+assistant-failed-network = O provedor de IA não respondeu. Tente de novo em alguns minutos. A pesquisa do acervo funciona como sempre.
+assistant-failed-credit = A conta da biblioteca no provedor de IA está sem crédito ou chegou ao limite. Avise quem cuida da Central de IA.
+assistant-failed-settings = O provedor de IA recusou a chave ou o modelo da biblioteca. Avise quem cuida da Central de IA.
+assistant-failed-provider = O provedor de IA mandou uma resposta que não pôde ser usada. Tente de novo ou pergunte de outro jeito.
+assistant-failed-server = Este servidor não conseguiu começar a conversa. Tente de novo e, se continuar, avise quem cuida do servidor.
+
 ## As configurações do catálogo (docs/specs/catalog/automatic-barcodes.md, item 17).
 ai-usage-today = Uso de hoje
 ai-usage-used = Autorizações

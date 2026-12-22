@@ -6605,6 +6605,59 @@ edit-error-authority-link = The control number of an approved authority record i
 suggest-sources = Search “{ $name }” in the authority sources
 authority-sources-close = Close the authority sources
 
+# The assistant (docs/specs/interface/assistant.md)
+assistant-title = AI assistant
+assistant-new = New conversation
+assistant-help = Local help
+assistant-log = Conversation
+assistant-you = You asked
+assistant-ask = Ask about the catalog
+assistant-send = Send
+assistant-privacy = What you write and what is found in the catalog go to { $provider } ({ $model }). Do not write names or data of patrons. The conversation is not saved.
+assistant-start = Ask in your own words. The assistant searches the library's catalog and shows the records it found. It does not change anything.
+assistant-example-available = Which novels can be lent now?
+assistant-example-subject = What do we have about gardening in Spanish?
+assistant-example-clue = A patron wants a book about a whale and a captain. Do we have it?
+assistant-waiting = Looking for the answer…
+assistant-ready = Answer ready.
+assistant-ended = The previous conversation ended. This one starts from the beginning.
+assistant-items = { $items ->
+    [one] 1 Item
+   *[other] { $items } Items
+}, { $available ->
+    [0] none available
+    [one] 1 available
+   *[other] { $available } available
+}
+assistant-no-items = No Items
+assistant-searches = { $count ->
+    [one] The search that was made
+   *[other] The { $count } searches that were made
+}
+assistant-found = { $count ->
+    [0] No records found.
+    [one] 1 record found.
+   *[other] { $count } records found.
+}
+assistant-approximate = Only words with a similar spelling were found.
+assistant-open-search = Open in search
+assistant-empty = Write a question.
+assistant-too-long = The question is too long. It can have up to { $limit } characters.
+assistant-busy = The previous question is still being answered. Wait for it to finish.
+assistant-lost = The server did not answer. Your question is still in the field. Try again.
+assistant-signed-out = Your session ended. Sign in again to continue.
+assistant-closed = The assistant is turned off. The local help still works.
+assistant-limit-institution = The library reached its daily limit of AI requests ({ $limit }), set in the AI Center under Administration. New questions can be asked after midnight. The catalog search works as always.
+assistant-limit-operator = You reached your daily limit of AI requests ({ $limit }), set for each person in the AI Center under Administration. You can ask again after midnight. The catalog search works as always.
+assistant-failed-ceiling = The answer took too long and was interrupted. If something was found, it is below. Try a simpler question.
+assistant-failed-permission = Your account does not have the permission to use the assistant. Whoever manages the staff profiles can give it.
+assistant-failed-catalog = The catalog could not be read. Try again in a moment.
+assistant-failed-network = The AI provider did not answer. Try again in a few minutes. The catalog search works as always.
+assistant-failed-credit = The library's account with the AI provider has no credit or reached its limit. Tell whoever looks after the AI Center.
+assistant-failed-settings = The AI provider refused the library's key or model. Tell whoever looks after the AI Center.
+assistant-failed-provider = The AI provider sent an answer that could not be used. Try again or ask in another way.
+assistant-failed-server = This server could not start the conversation. Try again, and if it continues, tell whoever looks after the server.
+
 ## The catalog settings (docs/specs/catalog/automatic-barcodes.md, item 17).
 ai-usage-today = Today's usage
 ai-usage-used = Authorizations

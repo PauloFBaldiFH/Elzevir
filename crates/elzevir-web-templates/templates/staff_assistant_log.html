@@ -1,0 +1,25 @@
+{% if ended %}<p class="assistant-note">{{ t.get("assistant-ended") }}</p>{% endif %}
+{% if turns.is_empty() %}<div class="assistant-start">
+  <p>{{ t.get("assistant-start") }}</p>
+  <ul>{% for key in ["assistant-example-available", "assistant-example-subject", "assistant-example-clue"] %}<li><button type="button" class="tool-btn" data-example>{{ t.get(key) }}</button></li>{% endfor %}</ul>
+</div>{% else %}<ol class="assistant-turns"{% if self.waits() %} data-waiting{% endif %}>{% for turn in turns %}
+  <li class="assistant-turn">
+    <p class="assistant-question"><span class="visually-hidden">{{ t.get("assistant-you") }}: </span>{{ turn.question }}</p>
+    {% if turn.waiting %}<p class="assistant-waiting">{{ t.get("assistant-waiting") }}</p>{% else %}<div class="assistant-answer">
+      {% if let Some(problem) = turn.problem %}<p class="assistant-problem">{{ problem }}</p>{% endif %}
+      {% for paragraph in turn.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
+    </div>
+    {% if !turn.records.is_empty() %}<ul class="assistant-records">{% for record in turn.records %}
+      <li><a href="{{ record.href }}"><bdi>{{ record.title }}</bdi></a>
+        <small>{% if let Some(name) = record.contributor %}<bdi>{{ name }}</bdi> · {% endif %}{% if let Some(date) = record.date %}<bdi>{{ date }}</bdi> · {% endif %}{{ record.items }}</small></li>{% endfor %}
+    </ul>{% endif %}
+    {% if !turn.searches.is_empty() %}<details class="assistant-searches">
+      <summary>{{ self.count("assistant-searches", turn.searches.len()) }}</summary>
+      <ul>{% for search in turn.searches %}
+        <li>{% for (label, value) in search.understood %}<span class="assistant-condition">{{ label }}: <bdi>{{ value }}</bdi></span> {% endfor %}
+          <span>{{ self.count("assistant-found", *search.total) }}{% if search.approximate %} {{ t.get("assistant-approximate") }}{% endif %}</span>
+          <a href="{{ search.href }}">{{ t.get("assistant-open-search") }}</a></li>{% endfor %}
+      </ul>
+    </details>{% endif %}{% endif %}
+  </li>{% endfor %}
+</ol>{% endif %}

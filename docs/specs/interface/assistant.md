@@ -299,8 +299,10 @@ same text the privacy policy carries.
 2. The context sent to the model is the last six turns, with each tool
    result already reduced (for a record: reference, title, first
    contributor and year).
-3. A turn has a ceiling of tokens and of time. The time ceiling is the
-   two minutes the transport already has.
+3. A turn has a ceiling of time, two minutes, and of tokens: after
+   100,000 tokens reported by the provider it asks for nothing more. Each
+   reply has at most 4,096 tokens, which also count the reasoning of the
+   model. What was found before the ceiling still shows.
 4. A few exchanges run at once for an institution; the next ones wait in
    a short queue and the panel says so. A full queue refuses with an
    explanation.
@@ -315,7 +317,8 @@ same text the privacy policy carries.
    patron as `p1`. References are drawn for each conversation and are
    valid only in it. A reference from another conversation is refused.
 8. One question is answered at a time in a session. A second one, from
-   another tab, is refused with the reason. An answer does not depend on
+   another tab, is refused with the reason, and so is a new conversation
+   before the answer is ready. An answer does not depend on
    the page that asked: whoever goes to another screen finds it in the
    panel when it is ready.
 9. The panel keeps the last 20 turns on the screen. The model receives
@@ -327,8 +330,9 @@ same text the privacy policy carries.
    search shows.
 11. Requests to the assistant routes carry the staff cookie and the bar
    token like every other staff request, including the request that
-   transmits the answer. The routes have a frequency limit per operator
-   and per institution. The page policy does not change.
+   transmits the answer. How often a person or the institution asks is
+   limited by items 4 and 8 and by the limits of the day (section 10.1).
+   The page policy does not change.
 
 ## 5. Tools
 
@@ -340,8 +344,10 @@ same text the privacy policy carries.
    the active account again on every call.
 3. A tool's outcome has two parts: what returns to the model, and what
    the screen draws. They are different types.
-4. No tool writes. No tool reaches the network. An unknown tool name, or
-   arguments that do not fit, end the turn with a typed error.
+4. No tool writes. No tool reaches the network. An unknown tool name ends
+   the turn with a typed error. Arguments that do not fit return to the
+   model as a typed refusal, which it may correct within the four steps;
+   nothing is read for them.
 5. A tool result is data. Text inside a record, such as a note, a summary
    or an imported title, never becomes an instruction.
 

@@ -410,6 +410,8 @@
       deny();
     }
   };
+  // The assistant falls back on this help when its conversation cannot open.
+  document.addEventListener("elzevir:help", openHelp);
   const query = () => document.getElementById("bar-query");
   const typing = (element) =>
     element instanceof HTMLElement &&
@@ -478,7 +480,10 @@
       const letter = event.code.slice(3).toLowerCase();
       if (letter === "i" && document.getElementById("staff-help")) {
         event.preventDefault();
-        openHelp();
+        // The AI button opens the conversation for whoever may use it.
+        const talk = document.querySelector('.ai-btn[aria-controls="assistant"]');
+        if (talk) talk.click();
+        else openHelp();
         return;
       }
       if (letter === "k") {

@@ -125,6 +125,12 @@ impl RunTools for Tools {
     }
 }
 
+fn asked(model: &mut Script, tools: &Tools, question: &str) -> Turn {
+    let mut turn = Turn::default();
+    done(answer(model, tools, question, &mut turn));
+    turn
+}
+
 #[test]
 fn the_tools_of_a_step_run_together_and_the_costs_add_up() {
     let mut model = Script::new([
@@ -133,7 +139,7 @@ fn the_tools_of_a_step_run_together_and_the_costs_add_up() {
         says("Temos dois [r1]."),
     ]);
     let tools = Tools::default();
-    let turn = done(answer(&mut model, &tools, "tem Dom Casmurro?"));
+    let turn = asked(&mut model, &tools, "tem Dom Casmurro?");
     assert_eq!(turn.answer.as_deref(), Ok("Temos dois [r1]."));
     assert_eq!(turn.outcome, TurnOutcome::Answered);
     assert_eq!(turn.tools.len(), 3);
@@ -146,7 +152,7 @@ fn the_tools_of_a_step_run_together_and_the_costs_add_up() {
 fn a_model_that_never_answers_is_cut_after_four_rounds() {
     let mut model = Script::new((0..=MAX_ROUNDS).map(|_| wants(&["a"], usage(10, 1))));
     let tools = Tools::default();
-    let turn = done(answer(&mut model, &tools, "?"));
+    let turn = asked(&mut model, &tools, "?");
     assert_eq!(turn.answer, Err(NoAnswer::Ceiling));
     assert_eq!(turn.outcome, TurnOutcome::Cut);
     assert_eq!(*tools.ran.lock().unwrap(), MAX_ROUNDS);
@@ -157,7 +163,7 @@ fn a_model_that_never_answers_is_cut_after_four_rounds() {
 fn a_turn_that_spends_too_much_stops_before_the_next_step() {
     let mut model = Script::new([wants(&["a"], usage(TURN_TOKENS, 0))]);
     let tools = Tools::default();
-    let turn = done(answer(&mut model, &tools, "?"));
+    let turn = asked(&mut model, &tools, "?");
     assert_eq!(turn.answer, Err(NoAnswer::Ceiling));
     assert_eq!(*tools.ran.lock().unwrap(), 0);
 }
@@ -172,7 +178,7 @@ fn only_a_first_request_that_never_left_gives_its_place_back() {
             TurnOutcome::Failed,
         ),
     ] {
-        let turn = done(answer(&mut Script::new(steps), &Tools::default(), "?"));
+        let turn = asked(&mut Script::new(steps), &Tools::default(), "?");
         assert_eq!(turn.outcome, outcome);
         assert_eq!(turn.answer, Err(NoAnswer::Model(fails(true).failure)));
     }
@@ -185,7 +191,7 @@ fn tools_that_may_not_run_end_the_turn() {
         fails: Some(ToolsFailure::NotPermitted),
         ..Tools::default()
     };
-    let turn = done(answer(&mut model, &tools, "?"));
+    let turn = asked(&mut model, &tools, "?");
     assert_eq!(
         turn.answer,
         Err(NoAnswer::Tools(ToolsFailure::NotPermitted))
