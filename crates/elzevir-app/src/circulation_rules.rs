@@ -219,6 +219,7 @@ impl CirculationCommand {
     pub const fn desk(&self) -> Option<BranchId> {
         match self {
             Self::Checkout(request) => Some(request.desk),
+            Self::UndoCheckout(undo) => Some(undo.desk),
             Self::Checkin(request) => Some(request.desk),
             Self::Renew(request) => request.desk,
             Self::Pay(request) => Some(request.desk),

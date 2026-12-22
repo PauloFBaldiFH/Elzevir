@@ -117,6 +117,7 @@ fn undo_as(
     let command =
         WriteCommand::Circulation(CirculationCommand::UndoCheckout(Box::new(UndoCheckout {
             patron,
+            desk: library.annex,
             barcode: barcode.to_owned(),
             loan: lent.loan,
             before: lent.before.clone(),

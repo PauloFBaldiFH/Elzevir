@@ -70,6 +70,8 @@ pub struct FilledHold {
 pub struct UndoCheckout {
     /// Who borrowed.
     pub patron: PatronId,
+    /// The branch of the desk that undoes, which the account must reach.
+    pub desk: BranchId,
     /// The Item's barcode.
     pub barcode: String,
     /// The loan the checkout made.
