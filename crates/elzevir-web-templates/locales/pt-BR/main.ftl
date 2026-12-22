@@ -4937,6 +4937,39 @@ studio-run-preview = Prévia
 studio-run-page = Página ao vivo
 studio-run-count = Contagem completa
 studio-run-full = Todas as linhas encontradas
+studio-run-report = Executar relatório
+studio-run-result = Resultado
+studio-run-none = Nenhuma linha passa pelo filtro deste relatório com estas respostas.
+studio-run-all-lines = { $total ->
+    [one] 1 linha, o relatório inteiro.
+   *[other] { $total } linhas, o relatório inteiro.
+}
+studio-run-first-lines = As primeiras { $shown } de { $total } linhas.
+studio-run-busy = Já há dois relatórios em execução. Espere um deles terminar e execute este de novo.
+studio-run-too-long = As respostas são longas demais para enviar de uma vez. Encurte a lista colada ou execute o relatório para uma parte dela por vez.
+studio-run-not-allowed = Sua conta não pode mais abrir o estúdio de relatórios, por isso o relatório não foi executado. Fale com quem cuida das contas da equipe.
+studio-run-forbidden = Este relatório lê o campo { $field }, que exige a permissão “{ $permission }”. Peça a permissão a quem cuida das contas da equipe ou retire o campo do relatório.
+studio-run-changed = Este relatório mudou depois que a página foi aberta. Abra de novo para ver o que ele pergunta agora.
+studio-run-slow = O relatório foi interrompido porque passou de { $seconds } segundos. Peça menos linhas, como um período menor ou uma só unidade.
+studio-run-slow-no-filter = O relatório foi interrompido porque passou de { $seconds } segundos. Ele não tem filtro e por isso lê todas as linhas que existem. Acrescente um filtro.
+studio-run-failed = Não foi possível ler o relatório agora. Tente de novo; se acontecer outra vez, avise quem cuida do servidor.
+studio-ask-choose = Escolha
+studio-ask-list = Um valor em cada linha. Linhas em branco não contam.
+studio-ask-list-days = Uma data em cada linha, com ano, mês e dia: 2026-12-31. Linhas em branco não contam.
+studio-ask-missing = Esta pergunta precisa de uma resposta.
+studio-ask-number = Isto não é um número inteiro. Escreva só os algarismos, como 42.
+studio-ask-day = Esta data não existe no calendário. Escreva ano, mês e dia, como 2026-12-31.
+studio-ask-amount = Isto não é um valor em dinheiro. Escreva com até duas casas decimais, como 12,50.
+studio-ask-line = Linha { $line }: { $why }
+studio-ask-not-offered = Este valor não está na lista, ou não está mais. Escolha de novo.
+studio-ask-several = Esta pergunta aceita uma resposta só.
+studio-ask-too-many = A lista tem { $given } valores. O máximo é { $most }.
+studio-measure-count = { $field }: quantos
+studio-measure-distinct = { $field }: quantos diferentes
+studio-measure-sum = { $field }: soma
+studio-measure-mean = { $field }: média
+studio-measure-least = { $field }: menor
+studio-measure-greatest = { $field }: maior
 studio-mine = Meus relatórios
 studio-save-refused = Não foi possível salvar. Confira o título, o SQL e os limites da definição. Se outra revisão foi salva, reabra o relatório antes de editar.
 studio-to-sql = Substituir rascunho SQL por estes blocos
@@ -5064,7 +5097,8 @@ studio-template-branch-summary-hint = Cada unidade conta todos os exemplares, in
 studio-template-owning = Exemplares por unidade de origem
 studio-template-withdrawn = Exemplares baixados
 studio-open-draft = Abrir como rascunho
-studio-import-invalid = Escolha uma definição de relatório válida na versão 1, de até 32 KiB.
+studio-import-invalid = Escolha uma definição de relatório válida, de até 32 KiB.
+studio-import-not-saved = Esta definição não foi salva. Talvez já exista um relatório com o mesmo título em Meus relatórios, ou já haja 100 relatórios ali. Mude o título no arquivo e importe de novo.
 
 opac-results-count = { $count ->
     [one] 1 resultado
