@@ -322,6 +322,12 @@ impl Journal {
     pub(crate) fn finish(&self) -> Result<(), String> {
         std::fs::remove_file(path(&self.executable)?)
             .map_err(|_| "cannot finalize update recovery journal")?;
+        // An interruption while a record was being written leaves its unpublished copy.
+        for record in [path(&self.executable)?, replaced_path(&self.executable)?] {
+            if let Err(error) = installation::forget_staged(&record) {
+                tracing::warn!(event = "update.leftover_kept", error);
+            }
+        }
         if self.personal
             && let Err(error) = self.tidy()
         {
@@ -483,5 +489,38 @@ mod tests {
         assert!(recovered.backup().unwrap().is_file());
         recovered.finish().unwrap();
         assert!(!pending(&executable).unwrap());
+    }
+
+    #[test]
+    fn a_record_cut_short_while_written_goes_with_the_end_of_the_update() {
+        let root = tempfile::tempdir().unwrap();
+        let folder = root.path().canonicalize().unwrap();
+        let directory = folder.join("library");
+        std::fs::create_dir(&directory).unwrap();
+        let config = folder.join("server.toml");
+        let executable = folder.join("elzevir");
+        std::fs::write(&config, b"fictional config").unwrap();
+        std::fs::write(&executable, b"old executable").unwrap();
+        installation::claim(&executable, &directory, &config, "elzevir").unwrap();
+        let journal = Journal::begin(
+            &executable,
+            &directory,
+            &config,
+            Host::Service("elzevir"),
+            &kept(&executable, "previous", &"a".repeat(32)),
+            "v1.0.0",
+            "b".repeat(64),
+        )
+        .unwrap();
+        let record = path(&executable).unwrap();
+        let (_, cut) = installation::stage_private(&record, &folder, b"half a rec")
+            .unwrap()
+            .keep()
+            .unwrap();
+        let other = folder.join(".tmpAnother");
+        std::fs::write(&other, b"of another program").unwrap();
+        journal.finish().unwrap();
+        assert!(!cut.exists());
+        assert!(other.exists());
     }
 }

@@ -98,6 +98,7 @@ async function connect(page, base, dir) {
   await page.fill("#ai-name", "Fictional provider");
   await page.fill("#ai-address", "https://provider.invalid/v1/chat/completions");
   await page.fill("#ai-key", "fictional-key-0123456789-wxyz");
+  await page.check('input[name="whose"][value="library"]');
   await arrives("provedor", "#ai-key");
   await page.fill("#ai-model-conversation", "fictional-talker");
   await arrives("testado", 'button[value="test"]');
@@ -178,14 +179,14 @@ async function withRecord(page, name, base) {
   };
   const id = await page.getAttribute(".family-focus[open] .card-instance", "data-node");
   const sent = await ask("who wrote it");
-  assert.deepEqual([...sent.keys()], ["pergunta", "registro"]);
+  assert.deepEqual([...sent.keys()], ["pergunta", "destino", "registro"]);
   assert.equal(sent.get("registro"), id.slice(1));
 
   // Taken off, it stays off until another record opens.
   await page.locator('[data-assistant="leave"]').press("Enter");
   assert.equal(await page.isVisible(tag), false);
   assert.equal(await focused(page), "assistant-input");
-  assert.deepEqual([...(await ask("and that one")).keys()], ["pergunta"]);
+  assert.deepEqual([...(await ask("and that one")).keys()], ["pergunta", "destino"]);
   await summaries.nth(1).press("Enter");
   await page.waitForSelector(tag);
   assert.notEqual(await page.innerText(`${tag} bdi`), title);
@@ -209,6 +210,7 @@ async function check(name, browser, base, dir) {
   await page.waitForSelector("#assistant:not([hidden])");
   assert.equal(await focused(page), "assistant-input", `${name}: the field is ready`);
   assert.equal(await page.getAttribute(".ai-btn", "aria-expanded"), "true");
+  assert.match(await page.innerText(".assistant-key"), /library's key/);
   assert.match(await page.innerText("#assistant-privacy"), /Fictional provider \(fictional-talker\)/);
   await look(page, name, "start");
 

@@ -404,6 +404,12 @@ pub(crate) fn adopt(
     Ok((text, name))
 }
 
+/// The name of the library in a server configuration, when it has one.
+pub(crate) fn library_name(source: &str) -> Option<String> {
+    let config: FileConfig = toml::from_str(source).ok()?;
+    config.institution.map(|institution| institution.name)
+}
+
 /// Changes only the listen port, as chosen in the port-conflict dialog.
 pub(crate) fn with_port(source: &str, port: u16) -> Result<String, String> {
     let mut config: FileConfig =
