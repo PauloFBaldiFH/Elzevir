@@ -1,5 +1,6 @@
 /equipe: everyone
 /equipe/acervo: everyone
+/equipe/acervo/a-catalogar: cataloguing
 /equipe/acervo/autoridades: everyone
 /equipe/acervo/autoridades/duplicadas: cataloguing
 /equipe/acervo/autoridades/exportar: cataloguing
