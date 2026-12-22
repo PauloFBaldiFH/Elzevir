@@ -132,9 +132,6 @@ fn confirm_reasons() -> Vec<Confirm> {
 fn renewal_reasons() -> Vec<RenewalRefusal> {
     vec![
         RenewalRefusal::OnSite,
-        RenewalRefusal::LeftOut {
-            by: NoRenewal::Collection(Some(CollectionId(4))),
-        },
         RenewalRefusal::TooMany {
             renewals: 1,
             rule: Some(Box::new(CirculationRule {
@@ -166,6 +163,9 @@ fn renewal_reasons() -> Vec<RenewalRefusal> {
                 scope: RuleScopeKey::default(),
                 value: "3".to_owned(),
             }),
+        },
+        RenewalRefusal::LeftOut {
+            by: NoRenewal::Collection(Some(CollectionId(4))),
         },
     ]
 }
@@ -527,8 +527,9 @@ fn the_source_is_the_one_the_operation_was_given() {
     .concat();
     assert!(
         lost.contains(
-            "Origem: o tratamento de exemplar perdido no empréstimo, com o valor que a \
-             biblioteca salvou (versão 4 das escolhas)."
+            "Origem: a escolha de política “O que o balcão faz ao emprestar um exemplar \
+             marcado como perdido?”, com o valor que a biblioteca salvou (versão 4 das \
+             escolhas)."
         ) && !lost.contains("Administração"),
         "{lost}"
     );
