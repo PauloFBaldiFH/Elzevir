@@ -1164,7 +1164,10 @@ const MIGRATIONS: &[&str] = &[
     include_str!("branch_new_item_places.sql"),
     // 264: the permission to choose the due date of a loan (staff-profiles.md, item 41).
     include_str!("choose_due_date.sql"),
-    // 265: the list of servers records are copied from (copy-cataloging.md, section 1).
+    // 265: the identifiers a library gives or takes from an authority (authorities.md,
+    // items 65 to 73).
+    include_str!("authority_own_identifiers.sql"),
+    // 266: the list of servers records are copied from (copy-cataloging.md, section 1).
     include_str!("source_servers.sql"),
 ];
 

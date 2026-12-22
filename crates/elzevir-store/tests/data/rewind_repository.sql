@@ -1,10 +1,14 @@
--- Undo migration 265 (the list of servers records are copied from).
+-- Undo migration 266 (the list of servers records are copied from).
 DROP TABLE source_server_entry;
 DROP TABLE source_server_marks;
 DROP TABLE source_server_fields;
 DROP TABLE source_servers;
 DELETE FROM staff_permissions WHERE permission = 'catalog_servers';
 DELETE FROM staff_profile_permissions WHERE permission = 'catalog_servers';
+-- Undo migration 265 (the identifiers a library gives to an authority or takes from it).
+DROP TABLE authority_withdrawn_identifiers;
+DROP TABLE agent_own_identifiers;
+DROP TABLE subject_own_identifiers;
 -- Undo migration 264 (the permission to choose the due date).
 DELETE FROM staff_permissions WHERE permission = 'choose_due_date';
 DELETE FROM staff_profile_permissions WHERE permission = 'choose_due_date';

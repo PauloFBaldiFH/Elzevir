@@ -227,7 +227,7 @@ Shows source → destination, **what will move** (counts: "3 Instances, 12 items
 - Quarantine is the **bin** of [ADR 0026](adr/0026-undoing-catalog-changes-and-merging-records.md) and of the [record bin](specs/catalog/record-bin.md). A block that is deleted, or absorbed by a merge, leaves the live tables. Its whole image goes to the deleted tables, so no listing, search, export or protocol can show it by mistake. It appears under "Deleted", in the Catalog hub.
 - From the bin: **restore** (the same number, the same place in the family, with its Items and authorities; what no longer fits is listed), **delete permanently**, or **merge** again.
 - The bin's period is a choice of the library. A block past it is listed for review. It is never purged by itself unless the library turns that on (Paulo, 2026-12-21).
-- **Undo**: "Undo" is available in the notice bar until the next action, and afterward in the block's History, to whoever may do what is undone. It is a new command: the History shows the change and its undoing (roadmap items `W3-03` and `W3-04`).
+- **Undo**: "Undo" is available in the notice bar until the next action, and afterward in the block's History, to whoever may do what is undone. It is a new command: the History shows the change and its undoing (roadmap items `W3-03`, [undo](specs/catalog/undo.md), and `W3-04`).
 
 ## 8. Search and listing share one screen
 

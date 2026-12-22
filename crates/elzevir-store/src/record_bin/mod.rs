@@ -6,6 +6,7 @@
 mod described;
 mod fitting;
 mod image;
+mod kept_saves;
 mod listing;
 mod purge;
 mod renaming;
@@ -18,6 +19,7 @@ use elzevir_domain::statement::{EntityKind, EntityRef};
 use rusqlite::{Connection, params};
 
 pub(crate) use described::described;
+pub(crate) use kept_saves::{kept_save, last_save};
 pub(crate) use listing::{deletion, deletions, past_deletions};
 pub(crate) use purge::purge_deletion;
 pub(crate) use restore::{restore, restore_deletion};

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Receiving serial issues by their covers, through the running server
-//! (docs/specs/serials/receiving.md, items 35 to 42; evolution roadmap item W3-20).
+//! (docs/specs/serials/receiving.md, items 35 to 42; evolution roadmap item W3-20). The
+//! readings in a row, with a simulated barcode reader, are in `e2e/receive-by-cover.mjs`.
 
 use elzevir_app::catalog::{InstanceChange, NewIdentifier};
 use elzevir_domain::catalog::IdentifierKind;
