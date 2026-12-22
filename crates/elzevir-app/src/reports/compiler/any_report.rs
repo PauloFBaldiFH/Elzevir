@@ -152,7 +152,7 @@ impl Draw<'_> {
         let mut measures = Vec::<Value>::new();
         for _ in 0..=self.below(4) {
             let (path, field, _) = self.field(entity);
-            let measure = json!({"of": self.measure(path, field), "title": self.heading()});
+            let measure = json!({"of": self.measure(&path, field), "title": self.heading()});
             if !measures.contains(&measure) {
                 measures.push(measure);
             }
@@ -168,7 +168,7 @@ impl Draw<'_> {
         json!({"summary": {"groups": groups, "measures": measures, "order": order}})
     }
 
-    fn measure(&mut self, path: String, field: &Field) -> Value {
+    fn measure(&mut self, path: &str, field: &Field) -> Value {
         let of: &[&str] = match field.kind {
             Kind::Number | Kind::Money => {
                 &["count", "distinct", "sum", "average", "least", "greatest"]
@@ -194,7 +194,7 @@ impl Draw<'_> {
         let read = if joined && self.below(2) == 1 {
             json!({ "joined": path })
         } else {
-            json!({"measure": self.measure(path, field)})
+            json!({"measure": self.measure(&path, field)})
         };
         let mut list = json!({"of": many.name});
         if self.below(2) == 1 {
