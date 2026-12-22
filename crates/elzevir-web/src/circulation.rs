@@ -41,6 +41,7 @@ use crate::patron_card::{ZoomScreen, header, loan_lines, zoom};
 use crate::patrons::{failed, full_name, shown, today};
 use crate::return_when::{Resolved, ReturnChoice, refused_date, returned_line};
 use crate::security::tokens_match;
+use crate::service::CardRead;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
 
@@ -476,6 +477,9 @@ pub(crate) fn open_for(
 pub(crate) struct RecordParams {
     /// `1` right after the patron was registered (patrons.md, item 18a).
     novo: Option<String>,
+    /// `trocado` when reading this patron's card ended the service before (interface §24.4,
+    /// item 5).
+    atendimento: Option<String>,
     /// The page of the ended messages (patron-messages.md, item 5).
     mensagens: Option<String>,
     /// The section to open, by its name in the address (interface §24.2, item 8).
@@ -510,6 +514,11 @@ pub(crate) async fn record(
                 outcome
                     .notices
                     .push(ok(state.inner.i18n.get("patron-registered")));
+            }
+            if params.atendimento.as_deref() == Some("trocado") {
+                outcome
+                    .notices
+                    .push(ok(state.inner.i18n.get("service-changed")));
             }
             page(
                 &state,
@@ -716,6 +725,8 @@ pub(crate) async fn page(
             Ok(None) => return StatusCode::NOT_FOUND.into_response(),
             Err(error) => return failed(&error),
         };
+    // The record is open: this patron is the service in progress (interface §24.4, item 5).
+    crate::service::serve(state, session, headers, Some(id));
     // The patron's own branch stands in only without branches to read.
     let desks = match desks(state, at.or(Some(patron.fields.branch))).await {
         Ok(desks) => desks,
@@ -989,6 +1000,14 @@ fn checkout_notices(t: &I18n, barcode: &str, lent: &CheckedOut) -> Vec<Notice> {
     std::iter::once(done).chain(alerts).collect()
 }
 
+/// Whether nothing in the collection has the code read, so it may be a patron's card.
+const fn is_unknown_code(refusal: &CirculationRefusal) -> bool {
+    matches!(
+        refusal,
+        CirculationRefusal::Checkout(CheckoutRefusal::UnknownBarcode)
+    )
+}
+
 /// `POST /equipe/leitores/{id}/circulacao`: lends, confirms, renews or returns, and shows
 /// the record again with what happened. A button of a section names it in the address, so
 /// the answer stays there.
@@ -1055,7 +1074,7 @@ pub(crate) async fn circulate(
         Ok(Ok(_)) => {}
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
             let asked = (&form, patron, on_site);
-            match refused_checkout(&state, &session, &loans, asked, &refusal).await {
+            match refused_checkout(&state, &session, (&patrons, &loans), asked, &refusal).await {
                 Ok(found) => {
                     outcome = Outcome {
                         desk: outcome.desk,
@@ -1136,11 +1155,12 @@ pub(crate) fn shortened_text(t: &I18n, key: &str, shortened: &HighHolds) -> Stri
 }
 
 /// What the record says of a refusal: the loan made moments ago that this reading repeats,
-/// or the reasons with their sources and what the operator can still do.
+/// the patron's own card read once more, or the reasons with their sources and what the
+/// operator can still do. Another patron's card leads to their record instead.
 async fn refused_checkout(
     state: &AppState,
     session: &ActiveSession,
-    loans: &Arc<dyn LoanDesk>,
+    (patrons, loans): (&Arc<dyn PatronDesk>, &Arc<dyn LoanDesk>),
     (form, patron, on_site): (&CirculationForm, PatronId, bool),
     refusal: &CirculationRefusal,
 ) -> Result<Outcome, Response> {
@@ -1152,6 +1172,20 @@ async fn refused_checkout(
             notices: vec![notice],
             ..Outcome::default()
         });
+    }
+    if form.op == "lend" && is_unknown_code(refusal) {
+        let actor = session.identity.id;
+        match crate::service::read_card(patrons, actor, (patron, &form.barcode)).await {
+            Ok(CardRead::Unknown) => {}
+            Ok(CardRead::Served) => {
+                return Ok(Outcome {
+                    notices: vec![ok(state.inner.i18n.get("service-same-card"))],
+                    ..Outcome::default()
+                });
+            }
+            Ok(CardRead::Next(next)) => return Err(next),
+            Err(response) => return Err(*response),
+        }
     }
     let mut outcome = Outcome {
         notices: crate::loan_refusals::explained(state, session, refusal).await,

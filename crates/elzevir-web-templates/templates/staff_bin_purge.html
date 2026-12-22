@@ -17,7 +17,7 @@
 <p role="alert">{{ needed_total }}</p>
 <ul class="bin-needed">
   {% for needed in needed %}
-  <li>{{ needed.text }}{% if let Some(href) = needed.href %} <a href="{{ href }}">{{ t.get("bin-purge-needed-open") }}</a>{% endif %}</li>
+  <li>{{ needed.text }} <a href="{{ needed.href }}">{{ t.get("bin-purge-needed-open") }}</a></li>
   {% endfor %}
   {% if let Some(more) = more %}<li class="muted">{{ more }}</li>{% endif %}
 </ul>
