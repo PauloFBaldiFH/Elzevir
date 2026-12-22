@@ -10,6 +10,8 @@ use std::{
 #[derive(Clone, Copy)]
 pub(super) enum Scope {
     Operator,
+    /// The ordinary account that made the path, which cannot give it away.
+    Owner,
     SharedTools,
 }
 
@@ -38,8 +40,15 @@ pub(super) fn protect(
     if matches!(scope, Scope::SharedTools) {
         args.push("*S-1-5-6:(OI)(CI)RX".into());
     }
+    if matches!(scope, Scope::Owner) {
+        // OWNER RIGHTS: whoever owns the path, and each file made inside it.
+        args.push(format!("*S-1-3-4:{rights}").into());
+    }
     // icacls uses separate command forms for DACL changes and changing the owner.
     apply(program, runner, args, "cannot set restricted Windows DACL")?;
+    if matches!(scope, Scope::Owner) {
+        return Ok(());
+    }
     apply(
         program,
         runner,
@@ -92,6 +101,29 @@ pub(super) fn save(
         ],
         "cannot read the permissions of the file being replaced",
     )
+}
+
+/// Whether a DACL written by [`save`] grants a service account: a service's own account
+/// (`S-1-5-80-…`), SERVICE, LOCAL SERVICE or NETWORK SERVICE. The file is UTF-16: the
+/// name of the path, then its DACL in SDDL.
+pub(super) fn names_a_service(saved: &[u8]) -> Result<bool, String> {
+    let units: Vec<u16> = saved
+        .chunks_exact(2)
+        .filter_map(|pair| <[u8; 2]>::try_from(pair).ok())
+        .map(u16::from_le_bytes)
+        .collect();
+    let text = String::from_utf16_lossy(&units);
+    let dacl = text
+        .lines()
+        .rev()
+        .find(|line| line.starts_with("D:"))
+        .ok_or("cannot read the folder's permissions")?;
+    // Each entry is `(type;flags;rights;object;inherited object;account)`.
+    Ok(dacl
+        .split('(')
+        .skip(1)
+        .filter_map(|entry| entry.split(')').next()?.split(';').nth(5))
+        .any(|account| account.starts_with("S-1-5-80-") || matches!(account, "SU" | "LS" | "NS")))
 }
 
 /// Applies a DACL saved by [`save`] to the file of the same name in `folder`.
@@ -184,6 +216,55 @@ mod tests {
                 assert_eq!(calls.first().unwrap().get(1).unwrap(), "/reset");
             }
         }
+    }
+    #[test]
+    fn an_ordinary_account_closes_its_folder_and_does_not_give_it_away() {
+        for (directory, rights) in [(false, "F"), (true, "(OI)(CI)F")] {
+            let runner = Icacls::default();
+            protect(
+                Path::new("private path"),
+                directory,
+                Scope::Owner,
+                Path::new("icacls.exe"),
+                &runner,
+            )
+            .unwrap();
+            let calls = runner.calls.borrow();
+            assert_eq!(calls.len(), 2);
+            assert_eq!(calls[0], ["private path", "/reset"]);
+            let expected = [
+                "private path".to_owned(),
+                "/inheritance:r".to_owned(),
+                "/grant:r".to_owned(),
+                format!("*S-1-5-18:{rights}"),
+                format!("*S-1-5-32-544:{rights}"),
+                format!("*S-1-3-4:{rights}"),
+            ];
+            assert_eq!(calls[1], expected.map(OsString::from));
+        }
+    }
+    #[test]
+    fn the_saved_permissions_tell_a_service_folder_from_a_personal_one() {
+        let saved = |dacl: &str| -> Vec<u8> {
+            format!("biblioteca\r\n{dacl}\r\n")
+                .encode_utf16()
+                .flat_map(u16::to_le_bytes)
+                .collect()
+        };
+        let personal = "D:(A;OICIID;FA;;;SY)(A;OICIID;FA;;;BA)\
+                        (A;OICIID;FA;;;S-1-5-21-1-2-3-1001)";
+        assert_eq!(names_a_service(&saved(personal)), Ok(false));
+        for account in ["S-1-5-80-1-2-3-4-5", "SU", "LS", "NS"] {
+            let managed = format!("{personal}(A;OICI;0x1301bf;;;{account})");
+            assert_eq!(names_a_service(&saved(&managed)), Ok(true), "{account}");
+        }
+        // The folder's name is not a grant, and an unreadable answer is not "personal".
+        let named: Vec<u8> = format!("(A;;;;;SU)\r\n{personal}\r\n")
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        assert_eq!(names_a_service(&named), Ok(false));
+        assert!(names_a_service(b"").is_err());
     }
     #[test]
     fn published_files_inherit_their_folder_and_replaced_grants_are_carried_over() {
@@ -356,6 +437,41 @@ $rules = @($acl.GetAccessRules($true,$true,$sid) | ForEach-Object {
             assert!(acl.rules.iter().any(|rule| rule.sid == "S-1-5-32-544"));
             assert_eq!(acl.rules.iter().any(|rule| rule.sid == "S-1-5-6"), shared);
         }
+    }
+    #[test]
+    fn native_owner_folders_stay_open_to_the_account_that_made_them_only() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("owner directory");
+        std::fs::create_dir(&path).unwrap();
+        let made_by = security(&path).owner;
+        crate::file_owner::private_to(
+            &path.canonicalize().unwrap(),
+            crate::restore_access::Keeper::Owner,
+        )
+        .unwrap();
+        std::fs::write(path.join("inside"), "fixture").unwrap();
+        for place in [path.clone(), path.join("inside")] {
+            let acl = security(&place);
+            assert_eq!(acl.owner, made_by);
+            let mut accounts: Vec<_> = acl.rules.iter().map(|rule| rule.sid.as_str()).collect();
+            accounts.sort_unstable();
+            accounts.dedup();
+            assert_eq!(accounts, ["S-1-3-4", "S-1-5-18", "S-1-5-32-544"]);
+            for rule in &acl.rules {
+                assert_eq!(rule.kind, "Allow");
+                assert_eq!(rule.rights & 0x1f_01ff, 0x1f_01ff);
+            }
+        }
+        assert!(security(&path).protected);
+    }
+    #[test]
+    fn native_service_grants_are_recognized_in_the_data_folder() {
+        let root = tempfile::tempdir().unwrap();
+        let data = root.path().join("data");
+        std::fs::create_dir(&data).unwrap();
+        assert_eq!(crate::file_owner::grants_a_service(&data), Ok(false));
+        grant(&data, "*S-1-5-6:(OI)(CI)M");
+        assert_eq!(crate::file_owner::grants_a_service(&data), Ok(true));
     }
     fn grant(path: &Path, grant: &str) {
         let program = PathBuf::from(std::env::var_os("SystemRoot").unwrap())
