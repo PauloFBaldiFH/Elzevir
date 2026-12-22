@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The export beside Koha's own of the same authorities, recorded on the oracle by
 //! `tools/authority-merge-recorder/record_export.pl` (docs/specs/catalog/authority-export.md,
-//! §4). Koha is the oracle: every difference is one of DEV-0010 to DEV-0012.
+//! §4). Koha is the oracle: every difference is one of DEV-0011 to DEV-0013.
 
 use elzevir_app::authority_export::AuthorityFormat;
 use elzevir_app::catalog::{AgentChange, CatalogCommand, SubjectUpdate};
@@ -55,7 +55,7 @@ fn with_differences(koha: &str) -> String {
         assert_eq!(expected.matches(from).count(), 1, "{from}");
         expected = expected.replace(from, to);
     };
-    // DEV-0010: the `authid` of one Koha becomes the number with its agency, and a number no
+    // DEV-0011: the `authid` of one Koha becomes the number with its agency, and a number no
     // authority has goes away.
     change(
         &link("Agricultura urbana", "12"),
@@ -71,7 +71,7 @@ fn with_differences(koha: &str) -> String {
         "    <subfield code=\"d\">1961-</subfield>\n    \
          <subfield code=\"0\">(XX-Ficticia)7</subfield>\n",
     );
-    // DEV-0011: an empty `003` gets the agency the library gave the switch.
+    // DEV-0012: an empty `003` gets the agency the library gave the switch.
     change(
         "  <controlfield tag=\"003\"></controlfield>\n",
         "  <controlfield tag=\"003\">XX-Lib</controlfield>\n",
@@ -117,7 +117,7 @@ fn a_renamed_authority_is_written_as_koha_writes_it_and_the_links_to_it_follow()
         .unwrap();
     let (ours, _) = library.export(AuthorityFormat::Iso2709);
     assert_eq!(different(KOHA_RENAMED, &ours), [1, 6, 11]);
-    // Koha leaves the old heading in the record that links to it (DEV-0012).
+    // Koha leaves the old heading in the record that links to it (DEV-0013).
     let gardens = |file: &[u8]| super::lines(file)[6].clone();
     assert!(gardens(KOHA_RENAMED).contains("550 $a Agricultura urbana $9 12"));
     assert_eq!(
