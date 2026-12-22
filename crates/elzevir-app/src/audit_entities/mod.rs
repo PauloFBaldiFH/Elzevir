@@ -449,20 +449,9 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
             };
             records.ids(E::Item, saved)
         }
-        // Each Item that went, whose History starts again if it is restored (record-bin.md,
-        // item 18).
-        CatalogCommand::DeleteItems(_) => {
-            let deleted = as_variant!(output, CatalogOutput::ItemsDeleted)
-                .into_iter()
-                .flat_map(|deleted| &deleted.items)
-                .filter(|outcome| {
-                    matches!(outcome.result, crate::item_deletion::DeletedResult::Deleted)
-                })
-                .map(|outcome| outcome.item.0);
-            records.ids(E::Item, deleted.collect::<Vec<_>>())
+        CatalogCommand::DeleteItems(_) | CatalogCommand::ChangeItemList(_) => {
+            records.ids(E::Item, items_changed(output))
         }
-        // Each Item of the list that changed; a refused or unchanged one did not.
-        CatalogCommand::ChangeItemList(_) => records.ids(E::Item, items_changed(output)),
         CatalogCommand::AddItem(_) => records.maybe(
             E::Item,
             as_variant!(output, CatalogOutput::Item).map(|i| i.0),
@@ -508,14 +497,21 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
     touches.or(Untouched::Run)
 }
 
-/// The Items a change to a list changed.
+/// The Items a list of them deleted or changed; a refused or unchanged one was not. The
+/// History of one that went starts again if it is restored (record-bin.md, item 18).
 fn items_changed(output: &CatalogOutput) -> Vec<i64> {
-    as_variant!(output, CatalogOutput::ItemListChanged)
+    use crate::{item_deletion::DeletedResult, item_list::ItemResult};
+    let deleted = as_variant!(output, CatalogOutput::ItemsDeleted)
+        .into_iter()
+        .flat_map(|deleted| &deleted.items)
+        .filter(|outcome| matches!(outcome.result, DeletedResult::Deleted))
+        .map(|outcome| outcome.item.0);
+    let changed = as_variant!(output, CatalogOutput::ItemListChanged)
         .into_iter()
         .flatten()
-        .filter(|outcome| matches!(outcome.result, crate::item_list::ItemResult::Changed { .. }))
-        .map(|outcome| outcome.item.0)
-        .collect()
+        .filter(|outcome| matches!(outcome.result, ItemResult::Changed { .. }))
+        .map(|outcome| outcome.item.0);
+    deleted.chain(changed).collect()
 }
 
 fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
