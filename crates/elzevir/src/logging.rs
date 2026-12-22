@@ -122,7 +122,7 @@ pub(crate) enum Event {
     /// addresses (docs/specs/acquisitions/orders.md, item 8).
     OrderMailFailed,
     /// One draft source answered the capture station (estacao-de-captura.md, item 15):
-    /// its position in `elzevir.toml`, never its name or the query.
+    /// its position among the draft sources in use, never its name or the query.
     DraftSourceAnswered {
         position: u64,
         outcome: &'static str,

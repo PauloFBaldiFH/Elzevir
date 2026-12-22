@@ -48,6 +48,7 @@ fn changed(data: &Path, ana: i64) {
         WriteCommand::Patrons(PatronCommand::Update(Box::new(PatronUpdate {
             patron: PatronId(ana),
             row_version: patron.row_version,
+            category_notices: false,
             fields,
         }))),
     );

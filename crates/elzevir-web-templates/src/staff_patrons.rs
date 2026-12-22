@@ -125,6 +125,10 @@ pub struct StaffPatron<'a> {
     /// each line with its reason and its action (docs/specs/circulation/patrons.md, items
     /// 37 to 46); empty when the patron is in good standing.
     pub situation: Vec<SituationRow>,
+    /// The warning that the enrolment is about to end.
+    pub ending: Option<EnrolmentEnding>,
+    /// The length of the library's card numbers, said beside the new card's field.
+    pub card_length: Option<String>,
     /// The messages about and to the patron (docs/specs/circulation/patron-messages.md);
     /// `None` without a store for them.
     pub messages: Option<crate::MessagesPanel>,
@@ -152,6 +156,8 @@ pub struct StaffPatron<'a> {
     /// Whether the merge box shows: only to whom may merge patrons
     /// (docs/specs/operations/staff-profiles.md, item 43b).
     pub may_merge: bool,
+    /// Whether the operator restricts patrons (docs/specs/circulation/suspension.md, item 23).
+    pub may_restrict: bool,
     /// The patron's alert requests, for staff with the patrons permission
     /// (docs/specs/serials/history-and-alerts.md, item 22).
     pub serial_alerts: Vec<crate::PatronAlertRow>,
@@ -172,6 +178,8 @@ pub struct StaffPatron<'a> {
     pub due_preview: Option<String>,
     /// The due date of the Item that waits for confirmation (checkout.md, item 31).
     pub due_awaiting: Option<String>,
+    /// The "Return by" field, for who may choose the due date (checkout.md, item 33).
+    pub chosen_due: Option<ChosenDueField>,
     /// The barcode to keep in the box, when a checkout asks for confirmation.
     pub barcode: String,
     /// What the last circulation action did.
@@ -335,6 +343,8 @@ pub struct PatronHeader {
     pub guarantees: Vec<GuarantorRow>,
     /// Whether the category requires a guarantor and there is none (item 5).
     pub guarantor_missing: bool,
+    /// Whether a new patron may be registered with this one as guarantor.
+    pub may_have_dependents: bool,
 }
 
 /// One guarantor or guarantee on the patron's page.
@@ -430,6 +440,16 @@ pub struct SituationRow {
     pub action: SituationAction,
 }
 
+/// The warning that the enrolment is about to end
+/// (docs/specs/circulation/expiry-notices.md, item 12).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EnrolmentEnding {
+    /// The last day, and what it does to new loans.
+    pub text: String,
+    /// Whether the operator may renew the enrolment.
+    pub renew: bool,
+}
+
 /// The action a line of the situation offers on the record.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SituationAction {
@@ -443,13 +463,91 @@ pub enum SituationAction {
     Pay,
 }
 
-/// One restriction of the patron, with its lift button.
+/// The due date chosen at the desk, in its field.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ChosenDueField {
+    /// The date in force, as the field posts it; empty for the loan period.
+    pub day: String,
+    /// Whether it stays for the next readings of the service.
+    pub keep: bool,
+}
+
+/// One restriction of the patron, with the way to lift it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RestrictionRow {
-    /// The kind as posted by the lift button.
-    pub kind: &'static str,
-    /// What it says.
+    /// How it is lifted.
+    pub lift: RestrictionLift,
+    /// Until when it holds.
     pub text: String,
+    /// The type, the reason, who placed it and when, of one the staff placed.
+    pub detail: Option<String>,
+}
+
+/// How a restriction is lifted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RestrictionLift {
+    /// One a rule made: at once, by its kind (docs/specs/circulation/suspension.md, item 12).
+    Kind(&'static str),
+    /// One the staff placed: with a reason, on the page of the restrictions (item 22).
+    Placed(i64),
+}
+
+/// The restrictions of a patron: the ones that hold, and the form that places one
+/// (docs/specs/circulation/suspension.md, item 22).
+#[derive(Template)]
+#[template(path = "staff_patron_restrictions.html")]
+pub struct StaffPatronRestrictions<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The patron's id.
+    pub id: i64,
+    /// The patron's name.
+    pub name: String,
+    /// What the last change did.
+    pub notices: Vec<Notice>,
+    /// The restrictions that hold today.
+    pub restrictions: Vec<RestrictionRow>,
+    /// The restriction whose lifting was refused, with the reason typed for it.
+    pub lifting: Option<(i64, String)>,
+    /// The library's types: id and name.
+    pub types: Vec<(i64, String)>,
+    /// Whether the operator keeps the register of types.
+    pub keeps_types: bool,
+    /// What was typed in a form that was refused.
+    pub typed: RestrictionTyped,
+    /// The first day a restriction may end: tomorrow.
+    pub first_end: String,
+}
+
+/// The form of a new restriction, as typed.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RestrictionTyped {
+    /// The chosen type.
+    pub kind: Option<i64>,
+    /// The reason, for the staff.
+    pub reason: String,
+    /// The day it ends, as the browser sends it.
+    pub until: String,
+    /// The text for the patron.
+    pub patron_text: String,
+}
+
+/// The register of restriction types (docs/specs/circulation/suspension.md, item 24).
+#[derive(Template)]
+#[template(path = "staff_restriction_types.html")]
+pub struct StaffRestrictionTypes<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// What the last change did.
+    pub notices: Vec<Notice>,
+    /// How many types there are, in words.
+    pub total: String,
+    /// The types: id and name.
+    pub types: Vec<(i64, String)>,
 }
 
 /// One of the patron's holds.
@@ -671,6 +769,8 @@ pub struct StaffPatronForm<'a> {
     pub values: PatronFormValues,
     /// The fields the library requires and leaves out.
     pub rules: PatronFormRules,
+    /// The length of the library's card numbers, said beside the field when it chose one.
+    pub card_length: Option<String>,
     /// Branches to choose from: id and name.
     pub branches: Vec<(i64, String)>,
     /// Categories to choose from: id and name.
@@ -695,6 +795,36 @@ pub struct StaffPatronForm<'a> {
     pub first_category: Option<FirstCategoryView>,
     /// The patrons on file who may be the person typed (patrons.md, item 18c).
     pub duplicates: Option<DuplicatesView>,
+    /// The guarantor the new patron comes with (guarantors.md, items 16 to 18).
+    pub dependent: Option<DependentView>,
+    /// What a change of category asks before saving (patrons.md, item 59).
+    pub category_move: Option<CategoryMoveView>,
+}
+
+/// The questions a change of category leaves.
+pub struct CategoryMoveView {
+    /// The new category, which the answer names.
+    pub category: i64,
+    /// Its name.
+    pub name: String,
+    /// Whether the box of the end of the enrolment is ticked, and its text with the date.
+    pub expiry: Option<(bool, String)>,
+    /// Whether the box of the notices is ticked.
+    pub notices: Option<bool>,
+}
+
+/// Who answers for the new patron of the form.
+pub struct DependentView {
+    /// The guarantor.
+    pub guarantor: i64,
+    /// First name and surname.
+    pub name: String,
+    /// Where their name leads.
+    pub url: String,
+    /// The library's relationships; none hides the choice.
+    pub relationships: Vec<String>,
+    /// The one chosen.
+    pub relationship: String,
 }
 
 /// How the library's patron form takes a field (docs/specs/circulation/patron-form.md).

@@ -69,6 +69,11 @@ pub(crate) fn backs_circulation(state: &AppState, session: &ActiveSession) -> bo
         && session.identity.can(Permission::CirculationBackOffice)
 }
 
+/// Whether the operator restricts patrons, at the desk (suspension.md, item 22).
+pub(crate) fn restricts(state: &AppState, session: &ActiveSession) -> bool {
+    circulates(state, session) && session.identity.can(Permission::ManageRestrictions)
+}
+
 pub(crate) fn waits_holds(state: &AppState, session: &ActiveSession) -> bool {
     state.patrons.is_some()
         && state.loans.is_some()
@@ -182,6 +187,10 @@ pub(crate) fn sets_serials(state: &AppState, session: &ActiveSession) -> bool {
 
 pub(crate) fn receives_payments(state: &AppState, session: &ActiveSession) -> bool {
     circulates(state, session) && session.identity.can(Permission::ReceivePayments)
+}
+
+pub(crate) fn chooses_due_date(state: &AppState, session: &ActiveSession) -> bool {
+    circulates(state, session) && session.identity.can(Permission::ChooseDueDate)
 }
 
 pub(crate) fn manages_patrons(state: &AppState, session: &ActiveSession) -> bool {

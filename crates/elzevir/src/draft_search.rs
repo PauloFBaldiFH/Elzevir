@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `elzevir draft-search`: asks the configured draft sources from the command line, so a
+//! `elzevir draft-search`: asks the servers in use from the command line, so a
 //! library can check its servers before cataloguing (docs/specs/catalog/draft-sources.md,
 //! item 23), and the HTTP transport and TCP connections the sources talk through.
 
 use std::io::{self, Read, Write};
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
-use std::path::PathBuf;
-use std::sync::mpsc;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
 use clap::Args;
 use elzevir_app::authority_sources::{AuthorityDraft, AuthorityQuery, AuthoritySource};
 use elzevir_app::drafts::{DraftQuery, DraftSource, SourceOutcome, SourceResult, TypedQuery};
+use elzevir_app::source_servers::{ServerRecords, ServerState};
 use elzevir_domain::catalog::SubjectKind;
 use elzevir_sources::{
     Dialer, DraftServer, DraftSources, HttpAnswer, MAX_RESPONSE_BYTES, MAX_TIMEOUT, Transport,
@@ -21,11 +22,12 @@ use elzevir_sources::{
 use crate::config;
 use crate::http_client::agent;
 use crate::logging::{self, Event};
+use crate::source_directory::{self, Directory};
 
 /// `elzevir draft-search`.
 #[derive(Args)]
 pub(crate) struct DraftSearchArgs {
-    /// Institution data directory, whose `elzevir.toml` lists the servers.
+    /// Institution data directory, whose list of servers is asked.
     #[arg(long)]
     data_dir: PathBuf,
     /// ISBN.
@@ -48,6 +50,31 @@ pub(crate) struct DraftSearchArgs {
     page: u32,
 }
 
+/// The servers in use of the library's list that answer with `records`: from the
+/// database, or from `elzevir.toml` until its servers enter the list (item 23).
+fn listed(data_dir: &Path, records: ServerRecords) -> Result<Vec<DraftServer>, String> {
+    let list = elzevir_store::source_servers_at(&data_dir.join("elzevir.db"))
+        .map_err(|e| e.to_string())?;
+    let servers = if let Some(servers) = list {
+        source_directory::asked(&servers, records)
+    } else {
+        config::load(data_dir)?
+            .draft_sources
+            .iter()
+            .filter(|entry| entry.records == records && entry.state == ServerState::InUse)
+            .map(DraftServer::from)
+            .collect()
+    };
+    if servers.is_empty() {
+        let kind = match records {
+            ServerRecords::Bibliographic => "draft",
+            ServerRecords::Authority => "authority",
+        };
+        return Err(format!("no {kind} source is in use in the library's list"));
+    }
+    Ok(servers)
+}
+
 /// Asks every enabled server and prints what each one answered.
 pub(crate) fn run(args: &DraftSearchArgs) -> Result<(), String> {
     let query = DraftQuery::new(&TypedQuery {
@@ -58,10 +85,7 @@ pub(crate) fn run(args: &DraftSearchArgs) -> Result<(), String> {
         any: &args.any,
     })
     .map_err(|e| e.to_string())?;
-    let servers = config::load(&args.data_dir)?.draft_sources;
-    if servers.is_empty() {
-        return Err("no draft source is configured in elzevir.toml".to_owned());
-    }
+    let servers = listed(&args.data_dir, ServerRecords::Bibliographic)?;
     let sources = DraftSources::new(servers, HttpTransport::new()?, TcpDialer);
     for result in sources.search(&query, args.page) {
         match result.outcome {
@@ -110,7 +134,7 @@ pub(crate) fn run(args: &DraftSearchArgs) -> Result<(), String> {
 /// `elzevir authority-search` (fontes-de-autoridade.md, item 15).
 #[derive(Args)]
 pub(crate) struct AuthoritySearchArgs {
-    /// Institution data directory, whose `elzevir.toml` lists the servers.
+    /// Institution data directory, whose list of servers is asked.
     #[arg(long)]
     data_dir: PathBuf,
     /// The name or heading searched.
@@ -145,10 +169,7 @@ pub(crate) fn run_authorities(args: &AuthoritySearchArgs) -> Result<(), String> 
         .map(|(_, kind)| *kind)
         .ok_or_else(|| format!("unknown class {}", args.class))?;
     let query = AuthorityQuery::new(&args.name, kind).map_err(|e| e.to_string())?;
-    let servers = config::load(&args.data_dir)?.authority_sources;
-    if servers.is_empty() {
-        return Err("no authority source is configured in elzevir.toml".to_owned());
-    }
+    let servers = listed(&args.data_dir, ServerRecords::Authority)?;
     let sources = DraftSources::new(servers, HttpTransport::new()?, TcpDialer);
     for result in sources.search_authorities(&query, args.page) {
         match result.outcome {
@@ -306,43 +327,31 @@ impl Write for DeadlineStream {
 /// outcome and time, never the query (docs/specs/catalog/capture-station.md, item 15,
 /// and fontes-de-autoridade.md, item 24).
 pub(crate) struct LoggedSources {
-    sources: DraftSources<HttpTransport, TcpDialer>,
+    list: Arc<Directory>,
+    records: ServerRecords,
+    transport: HttpTransport,
     instance: String,
 }
 
-/// The screen's sources: the bibliographic ones of the capture station and the authority
-/// ones of the "+ Authority" form, each `None` without servers, so the screen offers no
-/// search (fontes-de-rascunho.md, item 18; fontes-de-autoridade.md, item 16).
-pub(crate) struct ScreenSources {
-    pub(crate) drafts: Option<LoggedSources>,
-    pub(crate) authorities: Option<LoggedSources>,
-}
-
-impl ScreenSources {
-    /// The sources of `drafts` and `authorities`, logged under the server's `instance`.
+impl LoggedSources {
+    /// The servers in use of `list` that answer with `records`, logged under the server's
+    /// `instance`.
     pub(crate) fn new(
-        drafts: Vec<DraftServer>,
-        authorities: Vec<DraftServer>,
+        list: Arc<Directory>,
+        records: ServerRecords,
         instance: &str,
     ) -> Result<Self, String> {
         Ok(Self {
-            drafts: LoggedSources::new(drafts, instance)?,
-            authorities: LoggedSources::new(authorities, instance)?,
+            list,
+            records,
+            transport: HttpTransport::new()?,
+            instance: instance.to_owned(),
         })
     }
-}
 
-impl LoggedSources {
-    /// The sources of `servers`, logged under the server's `instance`; `None` without
-    /// servers.
-    pub(crate) fn new(servers: Vec<DraftServer>, instance: &str) -> Result<Option<Self>, String> {
-        if servers.is_empty() {
-            return Ok(None);
-        }
-        Ok(Some(Self {
-            sources: DraftSources::new(servers, HttpTransport::new()?, TcpDialer),
-            instance: instance.to_owned(),
-        }))
+    /// The servers in use now.
+    fn now(&self) -> DraftSources<&HttpTransport, TcpDialer> {
+        DraftSources::new(self.list.asked(self.records), &self.transport, TcpDialer)
     }
 
     /// Logs the answer of source `index`, asked at `started`, as `event`.
@@ -366,16 +375,16 @@ impl LoggedSources {
 
 impl DraftSource for LoggedSources {
     fn search(&self, query: &DraftQuery, page: u32) -> Vec<SourceResult> {
-        self.sources.search(query, page)
+        self.now().search(query, page)
     }
 
     fn sources(&self) -> Vec<String> {
-        self.sources.sources()
+        self.now().sources()
     }
 
     fn search_one(&self, index: usize, query: &DraftQuery, page: u32) -> Option<SourceResult> {
         let started = Instant::now();
-        let result = self.sources.search_one(index, query, page)?;
+        let result = self.now().search_one(index, query, page)?;
         self.log(
             index,
             &result.outcome,
@@ -396,11 +405,11 @@ impl AuthoritySource for LoggedSources {
         query: &AuthorityQuery,
         page: u32,
     ) -> Vec<SourceResult<AuthorityDraft>> {
-        self.sources.search_authorities(query, page)
+        self.now().search_authorities(query, page)
     }
 
     fn authority_sources(&self) -> Vec<String> {
-        self.sources.authority_sources()
+        self.now().authority_sources()
     }
 
     fn search_one_authority(
@@ -410,7 +419,7 @@ impl AuthoritySource for LoggedSources {
         page: u32,
     ) -> Option<SourceResult<AuthorityDraft>> {
         let started = Instant::now();
-        let result = self.sources.search_one_authority(index, query, page)?;
+        let result = self.now().search_one_authority(index, query, page)?;
         self.log(
             index,
             &result.outcome,

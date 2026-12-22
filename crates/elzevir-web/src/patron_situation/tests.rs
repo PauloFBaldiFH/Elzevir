@@ -7,6 +7,7 @@ use elzevir_domain::catalog::Money;
 use elzevir_domain::checkout::{Owed, Passed};
 use elzevir_domain::policy::Source;
 use elzevir_domain::renewal::RenewalRefusal;
+use elzevir_domain::suspension::SuspensionEnd;
 use jiff::civil::date;
 
 use super::*;
@@ -56,7 +57,10 @@ fn every_kind() -> Vec<SituationLine> {
 fn suspension(t: &I18n) -> Vec<RestrictionRow> {
     restriction_rows(
         t,
-        &[(RestrictionKind::Suspension, SuspensionEnd::WhenLifted)],
+        &[HeldRestriction {
+            cause: RestrictionCause::Rule(RestrictionKind::Suspension),
+            end: SuspensionEnd::WhenLifted,
+        }],
     )
 }
 

@@ -827,6 +827,7 @@ fn long_backup_names_keep_their_end_through_selection_and_review() {
         created: "2026-12-14".into(),
         scope: BackupScope::Full,
         library: Some("Biblioteca Horizonte".into()),
+        cloud: true,
         managed: false,
     };
     if let Mode::Live(state) = &mut panel.mode {
@@ -887,6 +888,7 @@ fn assisted_restore_review_defaults_to_back_and_requires_a_choice() {
         created: "2026-11-20T22:30:00Z".into(),
         scope: BackupScope::Database,
         library: Some("Biblioteca Horizonte".into()),
+        cloud: true,
         managed: false,
     };
     for format in [
@@ -1334,6 +1336,7 @@ fn restore_source_offers_both_pickers_and_personal_review_cannot_launch_a_swap()
         created: "2026-01-01".into(),
         scope: BackupScope::Full,
         library: Some("Biblioteca Horizonte".into()),
+        cloud: true,
         managed: true,
     };
     panel.form = Some(Form::new(Operation::ApplyRestore(review)));
@@ -1369,6 +1372,7 @@ fn stopped_personal_restore_requires_a_fresh_matching_review_and_explicit_choice
         created: "2026-12-14".into(),
         scope: BackupScope::Full,
         library: Some("Biblioteca Horizonte".into()),
+        cloud: true,
         managed: false,
     };
     let form = || Form::new(Operation::ApplyRestore(review.clone()));
@@ -1439,16 +1443,33 @@ fn restore_page_says_where_the_previous_copy_is_and_how_many_are_past_retention(
         operations.previous_copy = Some((folder.into(), "2027-01-19".into()));
         operations.expired_previous_copies = 2;
     }
-    for (language, kept, past) in [
-        ("en", "Previous copy:", "Past retention: 2."),
-        ("pt-BR", "Cópia anterior:", "Fora do prazo: 2."),
+    for (language, kept, past, delete) in [
+        (
+            "en",
+            "Previous copy, kept until 2027-01-19: ",
+            "Copies kept beyond their time: 2.",
+            "Delete old copies",
+        ),
+        (
+            "pt-BR",
+            "Cópia anterior, guardada até 2027-01-19: ",
+            "Cópias guardadas além do prazo: 2.",
+            "Apagar cópias antigas",
+        ),
     ] {
         let view = sized_screen(&panel, language, 140, 30);
         assert!(view.contains(kept) && view.contains(folder), "{view}");
         assert!(view.contains("2027-01-19"), "{view}");
         assert!(view.contains(past), "{view}");
-        assert!(view.contains("remove-previous-copy --expired"), "{view}");
+        assert!(view.contains(delete), "{view}");
+        assert!(!view.contains("remove-previous-copy"), "{view}");
     }
+    // In a small window the folder is shortened and the day stays.
+    let small = sized_screen(&panel, "en", 80, 24);
+    assert!(
+        small.contains("kept until 2027-01-19: ") && small.contains("..."),
+        "{small}"
+    );
     // Without copies, neither line is drawn.
     if let Mode::Live(state) = &mut panel.mode {
         let operations = &mut state.snapshot.as_mut().unwrap().operations;
@@ -1456,7 +1477,7 @@ fn restore_page_says_where_the_previous_copy_is_and_how_many_are_past_retention(
         operations.expired_previous_copies = 0;
     }
     let view = sized_screen(&panel, "en", 140, 30);
-    assert!(!view.contains("Previous copy:") && !view.contains("Past retention"));
+    assert!(!view.contains("Previous copy") && !view.contains("beyond their time"));
 }
 
 #[test]
@@ -2263,6 +2284,7 @@ fn first_use_confirms_the_checked_backup_and_does_not_leave_while_it_restores() 
         created: "2026-12-20T12:00:00Z".into(),
         scope,
         library: Some("Biblioteca Horizonte".into()),
+        cloud: true,
         managed: false,
         file: "library.elzevir.zst".into(),
     };
