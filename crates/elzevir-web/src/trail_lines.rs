@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 
 use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::item_status::StatusName;
+use elzevir_app::loans::ReturnDate;
 use elzevir_app::trail::{Part, PartChange, PatronPart, TrailEntry, VendorPart, What};
 use elzevir_domain::account::PaymentKind;
 use elzevir_web_templates::{I18n, TrailChange, TrailLine};
@@ -132,6 +133,10 @@ impl<'a> Words<'a> {
                 };
                 let exception = exception.map(|given| exception_text(t, reason, given));
                 (done_text(t, sentence, chosen_due, exception), Vec::new())
+            }
+            What::Returned { barcode, date } => {
+                let line = said(&[("barcode", &barcode)]);
+                (line + " " + &return_date_text(t, &date), Vec::new())
             }
             What::Turned { on, .. } => (
                 said(&[("state", if on { "on" } else { "off" })]),
@@ -330,4 +335,16 @@ fn exception_text(t: &I18n, key: &str, exception: DeskException) -> String {
             &[("reason", &reason), ("note", &exception.note)],
         )
     }
+}
+
+/// The words the line of a check-in with a return date ends with: who gave the date, and
+/// the date (check-in.md, item 26).
+fn return_date_text(t: &I18n, date: &ReturnDate) -> String {
+    let key = match date {
+        ReturnDate::ReturnBox(_) => "trail-return-date-box",
+        ReturnDate::Terminal(_) => "trail-return-date-terminal",
+        ReturnDate::Given(_) => "trail-return-date-given",
+    };
+    let at = date.moment().datetime();
+    t.get_with(key, "date", &crate::return_when::moment(t, at))
 }

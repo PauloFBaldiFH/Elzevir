@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The service in progress (interface §24.4, item 5; docs/specs/circulation/lgpd.md, items
-//! 35 to 37; evolution roadmap item W2-05): the way back to the patron being served, over
+//! 40 to 42; evolution roadmap item W2-05): the way back to the patron being served, over
 //! HTTP, and the privacy conditions it was approved under. The time without activity is
 //! tested with the clock in `session/mod.rs`.
 #![expect(

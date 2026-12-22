@@ -27,7 +27,8 @@ const BROAD: [&str; 6] = [
     "administration",
 ];
 
-/// The schema version before the split's first migration (232; the patrons part is 233).
+/// The schema version before the split's first migration (232; the parts of
+/// patrons and of administration are 233 and 234).
 /// Later migrations run again from here, as every migration may.
 const BEFORE_THE_SPLIT: i64 = 231;
 

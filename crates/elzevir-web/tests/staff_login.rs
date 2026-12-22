@@ -56,7 +56,7 @@ fn state() -> AppState {
             password_hash: hash_password("s3cret").unwrap(),
             permissions: [
                 Permission::StaffInterface,
-                Permission::Administration,
+                Permission::System,
                 Permission::Cataloguing,
             ]
             .into(),
@@ -159,7 +159,7 @@ async fn opac_home_renders_in_english_with_security_headers() {
     );
     assert_eq!(headers[header::X_FRAME_OPTIONS], "DENY");
     let html = body(response).await;
-    assert!(html.contains(r#"<html lang="en" data-accent="teal">"#));
+    assert!(html.contains(r#"<html lang="en" data-accent="teal" data-backdrop="dots">"#));
     assert!(html.contains("Library catalog"));
 }
 

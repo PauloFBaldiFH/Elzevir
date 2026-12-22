@@ -49,6 +49,7 @@ const BOTH: DueNotices = DueNotices {
     checkin: Some(DueNotice::email(false)),
     suggestion: None,
     serial: None,
+    expiry: None,
 };
 
 struct Library {
@@ -400,7 +401,7 @@ fn migration_132_keeps_the_notices_and_their_items() {
              DROP TABLE koha_currencies; DROP TABLE currencies;
              DROP TABLE subscription_history; DROP TABLE serial_issues; DROP TABLE subscription_irregular;
              DROP TABLE subscriptions;
-             DROP TABLE import_catalog_cursors; DROP TABLE content_versions; PRAGMA user_version = 131;",
+             DROP TABLE import_catalog_cursors; DROP TABLE content_versions; ALTER TABLE notices DROP COLUMN expires; PRAGMA user_version = 131;",
         )
         .unwrap();
     drop(connection);
@@ -699,7 +700,10 @@ fn migration_177_keeps_the_notices_and_their_items() {
     drop(store);
     let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
     connection
-        .execute_batch("DROP TABLE notice_serial_issues; PRAGMA user_version = 176;")
+        .execute_batch(
+            "DROP TABLE notice_serial_issues; ALTER TABLE notices DROP COLUMN expires;
+             PRAGMA user_version = 176;",
+        )
         .unwrap();
     drop(connection);
     let store = ElzevirStore::open(

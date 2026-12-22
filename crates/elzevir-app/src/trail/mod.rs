@@ -231,6 +231,14 @@ pub enum What {
         /// item 37).
         chosen_due: Option<jiff::civil::Date>,
     },
+    /// An Item was checked in with another return date than the reading's
+    /// (docs/specs/circulation/check-in.md, items 21 to 26).
+    Returned {
+        /// The barcode the command names.
+        barcode: String,
+        /// The date, and whether the return box, the operator or a terminal gave it.
+        date: crate::loans::ReturnDate,
+    },
     /// Money was taken or credited on account lines.
     Paid {
         /// A payment, a write-off, a replacement or a compensation.
@@ -306,6 +314,7 @@ pub enum What {
 /// The line of `entry`. `earlier` is the previous command of [`record_kinds`] in the same
 /// trail, for a change of the record; a command this build cannot read is described by its kind alone,
 /// so a later or damaged entry still shows ("Other change" when the kind has no sentence).
+/// A loan or a hold whose patron left the log is said without one.
 #[must_use]
 pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
     let named = |barcode: Option<&String>, patron: Option<i64>| What::Done {
@@ -317,7 +326,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
     };
     let done = |barcode: Option<&String>| named(barcode, None);
     let Ok(command) = serde_json::from_str::<WriteCommand>(&entry.command) else {
-        return done(None);
+        return without_patron(entry);
     };
     match &command {
         WriteCommand::Circulation(circulation) => circulation_line(entry, circulation),
@@ -385,6 +394,37 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
     }
 }
 
+/// A moment to the minute, as a line shows it: a terminal sends its own clock's time with
+/// every check-in, which is another return date only when it differs by more than that.
+fn minute(at: &jiff::Zoned) -> i64 {
+    at.timestamp().as_second().div_euclid(60)
+}
+
+/// The line of a command this build cannot read: its kind, and the Item, the desk
+/// exception and the chosen due date of a circulation command, which stay when an ended loan or hold loses its
+/// patron (docs/specs/circulation/lgpd.md, item 36).
+fn without_patron(entry: &TrailEntry) -> What {
+    let command = serde_json::from_str::<Value>(&entry.command).unwrap_or_default();
+    let request = command
+        .get("Circulation")
+        .and_then(Value::as_object)
+        .and_then(|circulation| circulation.values().next());
+    let field = |name| request.and_then(|request| request.get(name));
+    What::Done {
+        kind: entry.kind.clone(),
+        barcode: field("barcode").and_then(Value::as_str).map(str::to_owned),
+        patron: None,
+        // One that cannot be read is left out, as any other part of such a command.
+        exception: field("exception")
+            .or_else(|| field("reason"))
+            .and_then(|exception| serde_json::from_value(exception.clone()).ok()),
+        // An on-site loan ends today whatever the field said.
+        chosen_due: field("chosen_due")
+            .filter(|_| field("on_site").and_then(Value::as_bool) != Some(true))
+            .and_then(|day| serde_json::from_value(day.clone()).ok()),
+    }
+}
+
 /// The line of a circulation command: who borrowed, renewed or held which Item, a payment, or
 /// a change of Item status. Kept apart from [`describe`] so each stays one screen long.
 fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> What {
@@ -412,7 +452,13 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             exception: Some(request.reason.clone()),
             chosen_due: None,
         },
-        CirculationCommand::Checkin(request) => done(Some(&request.barcode)),
+        CirculationCommand::Checkin(request) => match &request.returned {
+            Some(date) if minute(date.moment()) != minute(&request.at) => What::Returned {
+                barcode: request.barcode.clone(),
+                date: date.clone(),
+            },
+            _ => done(Some(&request.barcode)),
+        },
         CirculationCommand::Renew(request) => What::Done {
             kind: entry.kind.clone(),
             barcode: Some(request.barcode.clone()),

@@ -16,6 +16,7 @@ use elzevir_app::staff_profiles::{
 };
 use elzevir_web_templates::{
     DeskOption, I18n, MemberView, Notice, PermissionBox, ProfileView, StaffProfilesPage,
+    UndecidedView,
 };
 use serde::Deserialize;
 
@@ -58,6 +59,7 @@ fn boxes(t: &I18n, ticked: &BTreeSet<Permission>) -> Vec<PermissionBox> {
         .map(|permission| PermissionBox {
             value: permission.as_str(),
             label: t.get(&format!("staff-permission-{}", permission.as_str())),
+            about: t.get(&format!("staff-permission-about-{}", permission.as_str())),
             checked: ticked.contains(permission),
         })
         .collect()
@@ -100,9 +102,16 @@ async fn page(
     notices: Vec<Notice>,
     status: StatusCode,
 ) -> Response {
-    let read =
-        tokio::task::spawn_blocking(move || Ok((profiles.profiles()?, profiles.members()?))).await;
-    let Ok(Ok((stored, members))) = read.map(|read: Result<_, ProfileError>| read) else {
+    let read = tokio::task::spawn_blocking(move || {
+        Ok((
+            profiles.profiles()?,
+            profiles.members()?,
+            profiles.undecided()?,
+        ))
+    })
+    .await;
+    let Ok(Ok((stored, members, undecided))) = read.map(|read: Result<_, ProfileError>| read)
+    else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
@@ -120,6 +129,14 @@ async fn page(
                     "count",
                     &profile.accounts.to_string(),
                 ),
+            })
+            .collect(),
+        undecided: undecided
+            .into_iter()
+            .map(|grants| UndecidedView {
+                id: grants.profile.0,
+                permissions: shown(t, &grants.permissions),
+                name: grants.name,
             })
             .collect(),
         blank: boxes(t, &BTreeSet::new()),

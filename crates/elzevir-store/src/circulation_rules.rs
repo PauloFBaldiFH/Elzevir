@@ -13,9 +13,11 @@ use elzevir_domain::patron::PatronCategoryId;
 use rusqlite::{Connection, params};
 
 use crate::catalog::exists;
-use crate::returns::checkin;
 use crate::undo_checkout::undo;
-use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
+use crate::{
+    CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, notices, transfers,
+    waiting_holds,
+};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
 
@@ -38,15 +40,22 @@ fn lift_restriction(
     }
 }
 
+/// Saves the rules the staff sent, refusing the hidden kinds.
+///
+/// Only the command refuses them: the Koha migration calls `set_rules` directly and keeps
+/// their values (docs/specs/circulation/rules.md, item 19).
+fn set_rules_by_staff(connection: &Connection, change: &RuleChange) -> Applied {
+    elzevir_app::circulation_rules::refuse_hidden(change).map_err(refused)?;
+    set_rules(connection, change)
+}
+
 /// Applies one circulation command inside the writer's transaction.
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
     let (connection, policy) = (tx.connection(), tx.circulation_policy()?);
     match command {
-        CirculationCommand::SetRules(change) => {
-            // Only the command refuses hidden kinds: the Koha migration calls `set_rules`
-            // directly and keeps their values (docs/specs/circulation/rules.md, item 19).
-            elzevir_app::circulation_rules::refuse_hidden(change).map_err(refused)?;
-            set_rules(connection, change)
+        CirculationCommand::SetRules(change) => set_rules_by_staff(connection, change),
+        CirculationCommand::SetStartingRules { values } => {
+            crate::starting_rules::set(connection, values)
         }
         CirculationCommand::ChangeCalendar(change) => crate::calendar::change(connection, change),
         CirculationCommand::Checkout(request) => {
@@ -65,31 +74,24 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::ChangeStatusName(change) => {
             crate::item_status::change_name(connection, change)
         }
-        CirculationCommand::Transfer(request) => {
-            crate::transfers::transfer(connection, request, &policy)
-        }
-        CirculationCommand::CancelTransfer(transfer) => {
-            crate::transfers::cancel(connection, *transfer)
-        }
-        CirculationCommand::SetTransferLimits(change) => {
-            crate::transfers::set_limits(connection, change)
-        }
+        CirculationCommand::Transfer(request) => transfers::transfer(connection, request, &policy),
+        CirculationCommand::CancelTransfer(transfer) => transfers::cancel(connection, *transfer),
+        CirculationCommand::SetTransferLimits(change) => transfers::set_limits(connection, change),
         CirculationCommand::PlaceHold(request) => {
             crate::holds::place_hold(connection, request, &policy)
         }
         CirculationCommand::CancelHold(request) => crate::holds::cancel_hold(connection, request),
+        CirculationCommand::RequestHoldCancellation(request) => {
+            crate::hold_cancellation_requests::request(connection, request)
+        }
         CirculationCommand::ChangeCancellationReason(change) => {
             crate::hold_reasons::change(connection, change)
         }
         CirculationCommand::SetHoldAside(request) => {
             crate::holds::set_hold_aside(connection, request)
         }
-        CirculationCommand::ActOnWaitingHolds(change) => {
-            crate::waiting_holds::act(connection, change)
-        }
-        CirculationCommand::CollectWaitingHold(request) => {
-            crate::waiting_holds::collect(connection, request)
-        }
+        CirculationCommand::ActOnWaitingHolds(change) => waiting_holds::act(connection, change),
+        CirculationCommand::CollectWaitingHold(read) => waiting_holds::collect(connection, read),
         CirculationCommand::ChargeOverdues { at } => {
             crate::overdue_fines::charge_overdues(connection, at, &policy)
         }
@@ -103,14 +105,12 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::MarkLongOverdue { at, settings } => {
             crate::long_overdue::mark_long_overdue(connection, at, settings)
         }
-        CirculationCommand::SetOverdueNoticeRule(rule) => {
-            crate::notices::set_rule(connection, rule)
-        }
+        CirculationCommand::SetOverdueNoticeRule(rule) => notices::set_rule(connection, rule),
         CirculationCommand::SetNoticeText { kind, text } => {
-            crate::notices::set_text(connection, *kind, text.clone())
+            notices::set_text(connection, *kind, text.clone())
         }
         CirculationCommand::MigrateKohaNoticeTexts(texts) => {
-            crate::notices::migrate_koha_texts(connection, texts)
+            notices::migrate_koha_texts(connection, texts)
         }
         CirculationCommand::ReadTelegram {
             changes,
@@ -118,24 +118,30 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             at,
         } => crate::telegram::read_telegram(connection, changes, *next_update, at),
         CirculationCommand::SetShortNoticeText { kind, text } => {
-            crate::notices::set_short_text(connection, *kind, text.as_deref())
+            notices::set_short_text(connection, *kind, text.as_deref())
         }
         CirculationCommand::MarkNotice {
             notice,
             outcome,
             at,
-        } => crate::notices::mark(connection, *notice, *outcome, at),
+        } => notices::mark(connection, *notice, *outcome, at),
+        CirculationCommand::ResendNotice { notice } => {
+            crate::notice_center::resend(connection, *notice)
+        }
         CirculationCommand::LiftRestriction { patron, kind } => {
             lift_restriction(connection, *patron, *kind)
         }
         CirculationCommand::QueueOverdueNotices { at } => {
-            crate::notices::queue_overdue_notices(connection, at, &policy)
+            notices::queue_overdue_notices(connection, at, &policy)
         }
         CirculationCommand::SetDueNotices { category, notices } => {
             crate::due_notices::set_category(connection, *category, *notices)
         }
         CirculationCommand::QueueDueNotices { at } => {
             crate::due_notices::queue_due_notices(connection, at)
+        }
+        CirculationCommand::QueueExpiryNotices { at, phone } => {
+            crate::expiry_notices::queue_expiry_notices(connection, at, (&policy, *phone))
         }
         CirculationCommand::AutoRenew { at } => {
             crate::renewals::auto_renew(connection, at, &policy)
@@ -259,7 +265,7 @@ impl RuleBook for ElzevirStore {
 
     fn notice_rules(&self) -> Result<NoticeRules, CirculationDeskError> {
         self.readers()
-            .read(crate::notices::notice_rules)
+            .read(notices::notice_rules)
             .map_err(|error| CirculationDeskError::Unavailable(error.to_string()))
     }
 

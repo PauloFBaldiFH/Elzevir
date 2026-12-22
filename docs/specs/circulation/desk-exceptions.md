@@ -46,7 +46,8 @@ becomes data.
    `POST` adds a reason, renames one or retires one. A name has 1 to 100
    characters, with spaces at the ends trimmed, and is unique among the
    reasons the desk offers, without regard to case. The page needs
-   administration, as the matrix does; it is reached from the choices page
+   money and patron blocks ([staff profiles](../operations/staff-profiles.md),
+   item 43d); it is reached from the choices page
    (`/equipe/admin/escolhas`) and returns to it.
 5. **Retiring a reason.** A retired reason is no longer offered at the desk,
    but stays in the register, so that every exception that gave it keeps its
@@ -107,7 +108,8 @@ becomes data.
 14. **History.** The exception goes into the audit entry of the checkout,
     with the account and the time. The patron's and the Item's History show
     the checkout line followed by "through a desk exception:" and the reason,
-    with the note when there is one.
+    with the note when there is one. When the loan's line loses the patron
+    ([LGPD](lgpd.md), item 36), the Item's History keeps the exception.
 15. **Proof against the oracle.** `tools/koha-parity/debt_matrix.pl` runs
     Koha's `CanBookBeIssued` with both preferences at each value (through
     `OVERRIDE_SYSPREF_<name>`, so nothing is written), `noissuescharge` at
@@ -153,8 +155,7 @@ becomes data.
     value and `can_renew`: every answer is Koha's (24 of 24). Exit class: N3
     for the row, N2 for the exception at renewal.
 19. **The matrix screen.** Administration › Policy choices › Block matrix
-    (`/equipe/admin/escolhas/matriz`, the Administration permission, like the
-    choices) shows one row per situation of this wave: a debt over the
+    (`/equipe/admin/escolhas/matriz`, with either permission of the choices) shows one row per situation of this wave: a debt over the
     checkout limit, a debt within it, and a renewal while the patron has
     overdue loans. Each row names the answer in force (Blocks, Needs an
     exception, Asks to confirm, Only warns, or Allows; for the overdue row,

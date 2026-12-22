@@ -18,17 +18,20 @@ use std::process::{Child, Command};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use elzevir_app::calendar::{CalendarAction, CalendarChange, HolidayText};
 use elzevir_app::catalog::ItemStatus;
-use elzevir_app::circulation_rules::CirculationCommand;
+use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
 use elzevir_app::commands::WriteOutput;
 use elzevir_app::commands::{StaffCommand, WriteCommand};
 use elzevir_app::holds::{HoldLevel, HoldRequest};
+use elzevir_app::loans::CheckoutRequest;
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
 use elzevir_app::staff::{Permission, hash_password, with_split_out};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::catalog::Money;
+use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::guarantor::{GuaranteeLimits, GuaranteeRule, Guarantor};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_sip2::{Desk, Encoding, SipEvent, Terminal, Terminator, serve};
@@ -96,18 +99,14 @@ fn library(dir: &tempfile::TempDir) -> Setup {
     )
     .unwrap();
     library.set_rules(&rules).unwrap();
-    library.add_item(
-        "1001",
-        ("Central", "Central"),
-        "Livros",
-        ItemStatus::default(),
-    );
-    library.add_item(
-        "1002",
-        ("Central", "Central"),
-        "Livros",
-        ItemStatus::default(),
-    );
+    for barcode in 1001..=1008 {
+        library.add_item(
+            &barcode.to_string(),
+            ("Central", "Central"),
+            "Livros",
+            ItemStatus::default(),
+        );
+    }
     submit(
         &library.store,
         WriteCommand::Staff(StaffCommand::Create {
@@ -170,6 +169,17 @@ fn library(dir: &tempfile::TempDir) -> Setup {
 
 /// Runs one connection that sends `messages`; the answers, one per line, and the log.
 fn converse(setup: &Setup, messages: &[&str]) -> (Vec<String>, Vec<SipEvent>) {
+    converse_at(setup, "2026-11-26T14:30:05", messages)
+}
+
+/// The moment `at`, in the library's time zone.
+fn zoned(at: &str) -> Zoned {
+    format!("{at}-03:00[America/Sao_Paulo]").parse().unwrap()
+}
+
+/// Runs one connection at the moment `now`.
+fn converse_at(setup: &Setup, now: &str, messages: &[&str]) -> (Vec<String>, Vec<SipEvent>) {
+    let now = zoned(now);
     let log = Arc::new(Mutex::new(Vec::new()));
     let store = &setup.store;
     let desk = Desk {
@@ -190,11 +200,7 @@ fn converse(setup: &Setup, messages: &[&str]) -> (Vec<String>, Vec<SipEvent>) {
                 encoding: Encoding::Utf8,
             })
             .collect(),
-        clock: Arc::new(|| {
-            "2026-11-26T14:30:05-03:00[America/Sao_Paulo]"
-                .parse::<Zoned>()
-                .unwrap()
-        }),
+        clock: Arc::new(move || now.clone()),
         log: {
             let log = Arc::clone(&log);
             Arc::new(move |event| log.lock().unwrap().push(event))
@@ -263,6 +269,130 @@ fn a_terminal_signs_in_lends_renews_and_takes_back() {
             .all(|event| event.terminal.as_deref() == Some("term1"))
     );
     assert!(events.iter().all(|event| event.outcome == "answered"));
+}
+
+/// The oracle's branch and rule: closed on Sundays, 1.00 a day, and loans of eleven open
+/// days, which fall due on 2026-12-14 when lent on 2026-12-01.
+fn oracle_rule(setup: &Setup) {
+    let closed = CirculationCommand::ChangeCalendar(CalendarChange {
+        branch: setup.unit,
+        action: CalendarAction::CloseWeekday {
+            weekday: 0,
+            text: HolidayText {
+                title: "Domingo".to_owned(),
+                description: None,
+            },
+        },
+    });
+    let values = [
+        ("maxissueqty", "50"),
+        ("issuelength", "11"),
+        ("fine", "1.00"),
+        ("chargeperiod", "1"),
+        ("firstremind", "0"),
+    ]
+    .iter()
+    .map(|(rule, value)| ((*rule).to_owned(), Some((*value).to_owned())))
+    .collect();
+    let rule = CirculationCommand::SetRules(RuleChange {
+        scope: RuleScopeKey::default(),
+        values,
+    });
+    for command in [closed, rule] {
+        submit(&setup.store, WriteCommand::Circulation(command)).unwrap();
+    }
+}
+
+/// The return date of message `09`, against the cases recorded on the Koha oracle by
+/// `tools/koha-parity/sip_return_date.pl` (sip2.md, item 27).
+#[test]
+fn a_terminals_return_date_ends_the_loan_as_koha_does() {
+    let dir = tempfile::tempdir().unwrap();
+    let setup = library(&dir);
+    oracle_rule(&setup);
+    let cases: Vec<Vec<&str>> = include_str!("data/koha-sip2-return-date-oracle.tsv")
+        .lines()
+        .filter(|line| !line.starts_with('#'))
+        .map(|line| line.split('\t').collect())
+        .collect();
+    let barcode = |number: usize| (1001 + number).to_string();
+    for number in 0..cases.len() {
+        submit(
+            &setup.store,
+            WriteCommand::Circulation(CirculationCommand::Checkout(CheckoutRequest {
+                patron: setup.patron,
+                barcode: barcode(number),
+                desk: setup.unit,
+                on_site: false,
+                confirmed: true,
+                exception: None,
+                chosen_due: None,
+                keep_loan_period: false,
+                at: zoned("2026-12-01T10:00:00"),
+            })),
+        )
+        .unwrap();
+    }
+    let mut compared = 0;
+    for (number, case) in cases.iter().enumerate() {
+        let [name, sent, taken, koha_fine, koha_returned] = case[..] else {
+            panic!("{case:?}");
+        };
+        let sent = sent.trim_matches(['[', ']']);
+        // Koha fails on what is no date, closes a loan before it began, and charges up to a
+        // date to come; Elzevir takes the check-in's own time in all four (DEV-0009).
+        let (fine, returned) = match name {
+            "no_date" | "no_such_day" => {
+                assert_eq!(taken, "0", "{name}");
+                ("6.00", "now")
+            }
+            "before_checkout" | "future" => ("6.00", "now"),
+            _ => {
+                compared += 1;
+                (koha_fine, koha_returned)
+            }
+        };
+        let barcode = barcode(number);
+        let (answers, _) = converse_at(
+            &setup,
+            "2026-12-21T19:16:00",
+            &[
+                "9300CNterm1|COterminal-secret|",
+                &format!("09N20261221    191600{sent:18}APCentral|AOCentral|AB{barcode}|"),
+            ],
+        );
+        assert!(answers[1].starts_with("101YNN"), "{name}: {answers:?}");
+        let (charged, ended) = setup
+            .store
+            .readers()
+            .read(|c| {
+                c.query_row(
+                    "SELECT (SELECT SUM(amount) FROM account_lines l WHERE l.item_id = r.item_id),
+                            r.returned_at
+                     FROM returned_loans r JOIN items i ON i.id = r.item_id
+                     WHERE i.barcode = ?1",
+                    [&barcode],
+                    |row| Ok((row.get::<_, Option<i64>>(0)?, row.get::<_, String>(1)?)),
+                )
+            })
+            .unwrap();
+        let charged = charged.map_or_else(
+            || "-".to_owned(),
+            |cents| format!("{}.{:02}", cents / 100, cents % 100),
+        );
+        assert_eq!(charged, fine, "{name}");
+        let returned = if returned == "now" {
+            "2026-12-21 19:16"
+        } else {
+            returned
+        };
+        assert_eq!(
+            ended.get(..16).unwrap().replace('T', " "),
+            returned,
+            "{name}"
+        );
+    }
+    assert_eq!(compared, 4, "the cases where both do the same");
 }
 
 #[test]

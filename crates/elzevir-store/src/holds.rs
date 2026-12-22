@@ -25,6 +25,7 @@ use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::circulation_rules::read_rules;
+use crate::hold_cancellation_requests::giving_up;
 use crate::notices::{WaitingHold, queue_hold_notice};
 use crate::restrictions::restricted;
 use crate::{CommandFailed, StoreError};
@@ -358,26 +359,30 @@ pub(crate) fn patron_holds(
     connection: &Connection,
     patron: PatronId,
 ) -> rusqlite::Result<Vec<PatronHold>> {
+    let rules = read_rules(connection)?;
     let mut statement = connection.prepare_cached(
-        "SELECT h.id, n.title, i.barcode, b.name, h.placed_on, h.priority, h.found,
-                h.expires_on, h.suspended, h.suspended_until
+        "SELECT h.id, n.title, i.barcode, b.name, h.placed_on, h.priority,
+                h.expires_on, h.suspended, h.suspended_until,
+                h.found, r.hold_id IS NOT NULL, p.branch_id, p.category_id, i.policy_id
          FROM holds h
+         JOIN patrons p ON p.id = h.patron_id
          JOIN instances n ON n.id = h.instance_id
          JOIN branches b ON b.id = h.pickup_id
          LEFT JOIN items i ON i.id = h.item_id
+         LEFT JOIN hold_cancellation_requests r ON r.hold_id = h.id
          WHERE h.patron_id = ?1
          ORDER BY h.created_at, h.id",
     )?;
     statement
         .query_map([patron.0], |row| {
             let placed_on: String = row.get(4)?;
-            let found: Option<String> = row.get(6)?;
-            let expires_on: Option<String> = row.get(7)?;
-            let until: Option<String> = row.get(9)?;
-            let suspended = match (row.get::<_, bool>(8)?, until) {
+            let found: Option<String> = row.get(9)?;
+            let expires_on: Option<String> = row.get(6)?;
+            let until: Option<String> = row.get(8)?;
+            let suspended = match (row.get::<_, bool>(7)?, until) {
                 (false, _) => None,
                 (true, None) => Some(Suspension::Indefinite),
-                (true, Some(day)) => Some(Suspension::Until(date(&day, 9)?)),
+                (true, Some(day)) => Some(Suspension::Until(date(&day, 8)?)),
             };
             Ok(PatronHold {
                 id: HoldId(row.get(0)?),
@@ -387,8 +392,9 @@ pub(crate) fn patron_holds(
                 placed_on: date(&placed_on, 4)?,
                 priority: row.get(5)?,
                 found: found.as_deref().and_then(Found::from_code),
-                expires_on: expires_on.map(|day| date(&day, 7)).transpose()?,
+                expires_on: expires_on.map(|day| date(&day, 6)).transpose()?,
                 suspended,
+                giving_up: giving_up(row, &rules, 9)?,
             })
         })?
         .collect()
