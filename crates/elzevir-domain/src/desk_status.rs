@@ -55,7 +55,8 @@ pub fn at_the_desk(
             .iter()
             .filter(move |rule| rule.moment == moment && rule.policy == wanted)
     };
-    let scope = Some(policy).filter(|_| of(Some(policy)).next().is_some());
+    let own = of(Some(policy)).next().is_some();
+    let scope = own.then_some(policy);
     of(scope)
         .find(|rule| rule.from == current)
         .map(|rule| StatusMove {

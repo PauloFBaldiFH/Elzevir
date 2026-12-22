@@ -685,14 +685,8 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .barcode(&request.barcode)
             .or(Untouched::Run),
         CirculationCommand::SetTransferLimits(change) => one(E::CirculationPolicy, change.policy.0),
-        CirculationCommand::SetLossCharge(change) => Touches::default()
-            .id(E::CirculationRules, RULES)
-            .id(E::CirculationPolicy, change.policy.0)
-            .or(Untouched::Run),
-        CirculationCommand::ChangeDeskStatus(change) => Touches::default()
-            .id(E::CirculationRules, RULES)
-            .maybe(E::CirculationPolicy, change.policy().map(|policy| policy.0))
-            .or(Untouched::Run),
+        CirculationCommand::SetLossCharge(change) => rules_of(Some(change.policy)),
+        CirculationCommand::ChangeDeskStatus(change) => rules_of(change.policy()),
         CirculationCommand::PlaceHold(request) => {
             let hold =
                 as_variant!(output, CirculationOutput::HoldPlaced).map(|placed| placed.hold.0);
@@ -747,6 +741,17 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         | CirculationCommand::MigrateKohaNoticeTexts(_)
         | CirculationCommand::SetShortNoticeText { .. } => Touched::Nothing(Untouched::NoHistory),
     }
+}
+
+/// The circulation rules, and the item policy a rule is about.
+fn rules_of(policy: Option<PolicyId>) -> Touched {
+    Touches::default()
+        .id(AuditEntity::CirculationRules, RULES)
+        .maybe(
+            AuditEntity::CirculationPolicy,
+            policy.map(|policy| policy.0),
+        )
+        .or(Untouched::Run)
 }
 
 /// A restriction placed or lifted is the patron's; the register of types has no History.
