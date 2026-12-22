@@ -4,12 +4,14 @@
 //! the same external identifier, in one class and kind; pairs a cataloger marked as not the
 //! same stay apart.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
+use crate::authority_identity::canonical;
 use crate::authority_unlink::LinkedAuthority;
 
 /// Groups shown on one page of the list (item 18).
@@ -40,8 +42,8 @@ pub struct AuthorityRow {
 pub struct DuplicateInput {
     /// Every agent and subject.
     pub rows: Vec<AuthorityRow>,
-    /// External identifiers (`$0`, `$1`, an authority record's) and the authorities that
-    /// carry each.
+    /// External identifiers (`$0`, `$1`, an authority record's own and its key) and the
+    /// authorities that carry each.
     pub identifiers: Vec<(String, LinkedAuthority)>,
     /// Pairs marked "Not the same".
     pub distinct: Vec<(LinkedAuthority, LinkedAuthority)>,
@@ -144,68 +146,127 @@ impl Sets {
     }
 }
 
-/// The groups of likely duplicates, most used first (items 17 and 18).
-#[must_use]
-pub fn groups(input: &DuplicateInput) -> Vec<DuplicateGroup> {
-    let position: BTreeMap<(bool, i64), usize> = input
-        .rows
-        .iter()
-        .enumerate()
-        .map(|(at, row)| (key(row.authority), at))
-        .collect();
-    let distinct: BTreeSet<_> = input.distinct.iter().map(|(a, b)| pair(*a, *b)).collect();
-    let mut sets = Sets((0..input.rows.len()).collect());
-    let mut reasons: BTreeMap<(usize, usize), BTreeSet<GroupReason>> = BTreeMap::new();
-    let mut link = |sets: &mut Sets, one: usize, other: usize, reason: GroupReason| {
-        let (Some(a), Some(b)) = (input.rows.get(one), input.rows.get(other)) else {
+/// The pairs that are likely one, as they are found.
+struct Pairs<'a> {
+    input: &'a DuplicateInput,
+    distinct: BTreeSet<((bool, i64), (bool, i64))>,
+    sets: Sets,
+    reasons: BTreeMap<(usize, usize), BTreeSet<GroupReason>>,
+}
+
+impl<'a> Pairs<'a> {
+    fn new(input: &'a DuplicateInput) -> Self {
+        Self {
+            input,
+            distinct: input.distinct.iter().map(|(a, b)| pair(*a, *b)).collect(),
+            sets: Sets((0..input.rows.len()).collect()),
+            reasons: BTreeMap::new(),
+        }
+    }
+
+    fn link(&mut self, one: usize, other: usize, reason: &GroupReason) {
+        let (Some(a), Some(b)) = (self.input.rows.get(one), self.input.rows.get(other)) else {
             return;
         };
         if a.kind != b.kind
             || agent(a.authority) != agent(b.authority)
-            || distinct.contains(&pair(a.authority, b.authority))
+            || self.distinct.contains(&pair(a.authority, b.authority))
         {
             return;
         }
-        sets.join(one, other);
-        reasons
+        self.sets.join(one, other);
+        self.reasons
             .entry((one.min(other), one.max(other)))
             .or_default()
-            .insert(reason);
-    };
-    let mut by_heading: BTreeMap<(bool, u8, String), Vec<usize>> = BTreeMap::new();
-    for (at, row) in input.rows.iter().enumerate() {
-        let bucket = (agent(row.authority), row.kind, folded(&row.heading));
-        by_heading.entry(bucket).or_default().push(at);
+            .insert(reason.clone());
     }
-    for members in by_heading.values() {
+
+    /// Links every two of `members`.
+    fn link_all(&mut self, members: &[usize], reason: &GroupReason) {
         for (index, one) in members.iter().enumerate() {
             for other in members.iter().skip(index + 1) {
-                link(&mut sets, *one, *other, GroupReason::SameHeading);
+                self.link(*one, *other, reason);
             }
         }
     }
-    let mut by_identifier: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
-    for (value, authority) in &input.identifiers {
-        if let Some(at) = position.get(&key(*authority)) {
-            let carriers = by_identifier.entry(value.as_str()).or_default();
-            if !carriers.contains(at) {
-                carriers.push(*at);
-            }
+
+    fn by_heading(&mut self) {
+        let mut by_heading: BTreeMap<(bool, u8, String), Vec<usize>> = BTreeMap::new();
+        for (at, row) in self.input.rows.iter().enumerate() {
+            let bucket = (agent(row.authority), row.kind, folded(&row.heading));
+            by_heading.entry(bucket).or_default().push(at);
+        }
+        for members in by_heading.values() {
+            self.link_all(members, &GroupReason::SameHeading);
         }
     }
-    for (value, carriers) in &by_identifier {
-        for (index, one) in carriers.iter().enumerate() {
-            for other in carriers.iter().skip(index + 1) {
-                link(
-                    &mut sets,
-                    *one,
-                    *other,
-                    GroupReason::SameIdentifier((*value).to_owned()),
-                );
-            }
+
+    fn by_identifier(&mut self) {
+        let position: BTreeMap<(bool, i64), usize> = self
+            .input
+            .rows
+            .iter()
+            .enumerate()
+            .map(|(at, row)| (key(row.authority), at))
+            .collect();
+        for (value, carriers) in shared(&self.input.identifiers) {
+            let carriers: Vec<usize> = carriers
+                .iter()
+                .filter_map(|authority| position.get(&key(*authority)).copied())
+                .collect();
+            self.link_all(&carriers, &GroupReason::SameIdentifier(value.into_owned()));
         }
     }
-    collect(input, &mut sets, &reasons)
+
+    fn groups(mut self) -> Vec<DuplicateGroup> {
+        collect(self.input, &mut self.sets, &self.reasons)
+    }
+}
+
+/// The identifiers more than one authority carries, in their one spelling
+/// ([`canonical`]), with the authorities, each once.
+#[must_use]
+pub fn shared(
+    identifiers: &[(String, LinkedAuthority)],
+) -> BTreeMap<Cow<'_, str>, Vec<LinkedAuthority>> {
+    let mut carriers: BTreeMap<Cow<'_, str>, Vec<LinkedAuthority>> = BTreeMap::new();
+    for (value, authority) in identifiers {
+        let found = carriers.entry(canonical(value)).or_default();
+        if !found.contains(authority) {
+            found.push(*authority);
+        }
+    }
+    carriers.retain(|_, found| found.len() > 1);
+    carriers
+}
+
+/// The groups of likely duplicates, most used first (items 17 and 18).
+#[must_use]
+pub fn groups(input: &DuplicateInput) -> Vec<DuplicateGroup> {
+    let mut pairs = Pairs::new(input);
+    pairs.by_heading();
+    pairs.by_identifier();
+    pairs.groups()
+}
+
+/// The groups that carry one identifier, whatever their headings (item 47).
+#[must_use]
+pub fn identifier_groups(input: &DuplicateInput) -> Vec<DuplicateGroup> {
+    let mut pairs = Pairs::new(input);
+    pairs.by_identifier();
+    pairs.groups()
+}
+
+/// The others of the group `authority` is in, most used first; empty when it is in none
+/// (item 49).
+#[must_use]
+pub fn likely(groups: Vec<DuplicateGroup>, authority: LinkedAuthority) -> Vec<AuthorityRow> {
+    let group = groups
+        .into_iter()
+        .find(|group| group.members.iter().any(|row| row.authority == authority));
+    let mut others = group.map(|group| group.members).unwrap_or_default();
+    others.retain(|row| row.authority != authority);
+    others
 }
 
 fn collect(
@@ -217,15 +278,16 @@ fn collect(
     for at in 0..input.rows.len() {
         members.entry(sets.root(at)).or_default().push(at);
     }
+    let mut why: BTreeMap<usize, BTreeSet<GroupReason>> = BTreeMap::new();
+    for ((one, _), found) in reasons {
+        let group = why.entry(sets.root(*one)).or_default();
+        group.extend(found.iter().cloned());
+    }
     let mut groups: Vec<DuplicateGroup> = members
-        .into_values()
-        .filter(|positions| positions.len() > 1)
-        .map(|positions| {
-            let why: BTreeSet<GroupReason> = reasons
-                .iter()
-                .filter(|((one, _), _)| positions.contains(one))
-                .flat_map(|(_, found)| found.iter().cloned())
-                .collect();
+        .into_iter()
+        .filter(|(_, positions)| positions.len() > 1)
+        .map(|(root, positions)| {
+            let why = why.remove(&root).unwrap_or_default();
             let mut rows: Vec<AuthorityRow> = positions
                 .iter()
                 .filter_map(|at| input.rows.get(*at).cloned())

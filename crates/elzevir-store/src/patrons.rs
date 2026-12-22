@@ -64,6 +64,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         | PatronCommand::Export(patron) => opening(tx.connection(), command, *patron)?,
         // The list was read before the page left; the entry only records who saw it.
         PatronCommand::ViewWaitingHolds { .. } => PatronOutput::WaitingHoldsViewed,
+        PatronCommand::ViewHoldQueue { .. } => PatronOutput::HoldQueueViewed,
         PatronCommand::ViewNotices { .. } => PatronOutput::NoticesViewed,
         PatronCommand::SetPassword {
             patron,
@@ -137,6 +138,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::Message(command) => {
             crate::patron_messages::apply(tx.connection(), tx.actor(), command)?
         }
+        PatronCommand::Erasure(command) => crate::patron_erasure::apply(tx.connection(), command)?,
     };
     Ok(WriteOutput::Patrons(output))
 }

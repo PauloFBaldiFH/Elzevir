@@ -34,6 +34,7 @@ mod publication;
 pub use port::{MIN_PORT, PortForm, PortStep, Refusal, choose_port};
 pub use publication::{
     Publication, PublicationAction, PublicationDraft, PublicationPhase, PublicationProblem,
+    PublicationRoute, TunnelCode,
 };
 mod entry_labels;
 mod inspection;
@@ -67,7 +68,8 @@ pub use live::{
 pub use messages::Messages;
 pub use operations::{
     BackupArtifact, BackupFormat, DailyRun, FailedBackup, Form, Job, LocalBackup, Operation,
-    Operations, PlanAttempt, RestoreReview, ServerAction, WebdavAttempt, WebdavRecovery,
+    Operations, PlanAttempt, ProgramState, RestoreReview, ServerAction, UpdateStep, WebdavAttempt,
+    WebdavRecovery,
 };
 pub use runtime::{RestoreSource, inspect_installation, run, run_live, run_live_until};
 pub use view::draw;
@@ -442,6 +444,11 @@ impl Panel {
     }
 
     fn service_unavailable(&self, operation: &Operation) -> bool {
+        // The update stops and starts the server by itself.
+        if operation.interrupts() && matches!(update_view::program(self), ProgramState::Updating(_))
+        {
+            return true;
+        }
         let applicable = match operation {
             Operation::Server(action) => {
                 !self.managed() && action.applies_to(backup_center::sample(self).map(|s| &s.status))
@@ -781,23 +788,28 @@ impl Panel {
                 None => return false,
             },
             (Section::Updates, 'c') => Operation::CheckUpdates,
-            (Section::Updates, 'r') => Operation::RecoverUpdate {
-                executable: String::new(),
-            },
+            (Section::Updates, 'a') if update_view::program(self) == ProgramState::Replaced => {
+                // Nothing changes in the library, so there is nothing to confirm.
+                self.diagnostics.requested = Some(ObservationRequest::Operate(Operation::Reopen));
+                self.diagnostics.pending = true;
+                return true;
+            }
+            (Section::Updates, 'r') if update_view::program(self) == ProgramState::Unfinished => {
+                Operation::RecoverUpdate
+            }
             (Section::Updates, 'l') => Operation::InstallRclone,
-            (Section::Updates, 'i') => Operation::Update {
-                version: "latest".to_owned(),
-                name: "elzevir".to_owned(),
+            (Section::Updates, 't') if publication::uses_tunnel(self) => {
+                Operation::Publication(PublicationAction::UpdateConnector)
+            }
+            (Section::Updates, 'i') if update_view::can_install(self) => Operation::Update {
+                version: backup_center::sample(self)
+                    .and_then(|sample| sample.operations.latest.clone())
+                    .unwrap_or_else(|| "latest".to_owned()),
             },
             _ => return false,
         };
         if !self.service_unavailable(&operation) {
-            // A personal installation has no service whose name could matter.
-            let settled =
-                usize::from(!self.managed() && matches!(operation, Operation::Update { .. }));
-            let mut form = Form::new(operation);
-            form.settled = settled;
-            self.form = Some(form);
+            self.form = Some(Form::new(operation));
         }
         true
     }
@@ -894,6 +906,7 @@ impl Panel {
 
     /// Goes from the publication form to its review and back; nothing is sent by either step.
     fn review_publication(&mut self) -> bool {
+        let code_kept = publication::code_kept(self);
         let Some(form) = &mut self.form else {
             return false;
         };
@@ -901,14 +914,16 @@ impl Panel {
             return false;
         };
         let next = match action {
-            PublicationAction::Edit(draft) => match publication::review(draft, &form.values) {
-                Ok(draft) => PublicationAction::Publish(draft),
-                Err((field, notice)) => {
-                    form.field = field;
-                    form.notice = Some(notice);
-                    return true;
+            PublicationAction::Edit(draft) => {
+                match publication::review(draft, &form.values, code_kept) {
+                    Ok(draft) => PublicationAction::Publish(draft),
+                    Err((field, notice)) => {
+                        form.field = field;
+                        form.notice = Some(notice);
+                        return true;
+                    }
                 }
-            },
+            }
             PublicationAction::Publish(draft)
                 if form.values.first().is_none_or(|value| value != "publish") =>
             {

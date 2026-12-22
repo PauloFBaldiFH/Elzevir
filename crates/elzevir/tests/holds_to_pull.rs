@@ -263,7 +263,8 @@ fn library(data: &Path) -> i64 {
             branch: central,
             category,
             enrolled: date(2026, 1, 31),
-            expires: None,
+            // Never past, whatever the day the test runs on.
+            expires: Some(date(2099, 12, 31)),
             staff_note: None,
             reading_history: ReadingHistory::NotKept,
             extra: Vec::new(),
