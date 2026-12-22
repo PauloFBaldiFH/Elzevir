@@ -14,5 +14,6 @@ mod fits;
 mod library;
 mod linking;
 mod migration;
+mod purge;
 mod refusals;
 mod whole;

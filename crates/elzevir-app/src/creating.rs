@@ -2,9 +2,10 @@
 //! Creating records from the staff screen (docs/specs/catalog/record-creation.md, items 5 to 12):
 //! the screen sends the same changes as an edit, applied to an empty Work and Instance.
 
-use crate::catalog::{InstanceChange, NewInstance, NewRecord, WorkChange};
+use crate::catalog::{InstanceChange, NewInstance, NewRecord, TitleCounts, TitleStart, WorkChange};
 use crate::editing::{FieldError, validate_instance_changes, validate_work_changes};
 use crate::host_editing::NewPart;
+use elzevir_domain::initial_articles::is_start;
 use elzevir_domain::statement::{Description, Statement};
 
 /// Builds a new family (a Work and its first Instance) from the screen's changes. The
@@ -39,8 +40,18 @@ pub fn new_record(
     let (Some(work_title), true) = (work_title, errors.is_empty()) else {
         return Err(errors);
     };
+    // A copy of a record whose title was typed again may have no word there.
+    let said = record_parts
+        .title_start
+        .filter(|count| is_start(&work_title, *count));
+    let title = instance_title.unwrap_or_else(|| work_title.clone());
     let instance = NewInstance {
-        title: instance_title.unwrap_or_else(|| work_title.clone()),
+        nonsort: TitleCounts {
+            work: said,
+            instance: said.filter(|_| title == work_title),
+            hub: None,
+        },
+        title,
         ..new_instance
     };
     let mut work_description = Description {
@@ -131,6 +142,8 @@ pub fn new_instance(mut changes: Vec<InstanceChange>) -> Result<NewInstance, Vec
 /// The Work's parts other than its title, as a new record holds them.
 #[derive(Default)]
 struct RecordParts {
+    /// The characters before the word the title is put in order by, when chosen.
+    title_start: Option<u8>,
     classes: Vec<String>,
     classification: Option<String>,
     classification_scheme: Option<String>,
@@ -163,6 +176,8 @@ impl RecordParts {
                 property,
                 statements,
             } => self.statements.push((property, statements)),
+            WorkChange::TitleOrder(TitleStart::Automatic) => self.title_start = None,
+            WorkChange::TitleOrder(TitleStart::After(count)) => self.title_start = Some(count),
             // The title is read by the caller before the rest.
             WorkChange::Title(_) => {}
         }
@@ -272,6 +287,26 @@ mod tests {
         .unwrap();
         assert_eq!(record.work_description.classes, ["Text", "Serial"]);
         assert_eq!(record.instance.description.classes, ["Electronic"]);
+    }
+
+    #[test]
+    fn a_copy_takes_the_word_its_title_is_put_in_order_by() {
+        let counts = |title: &str, order: &str| {
+            let order = serde_json::from_value(serde_json::json!({ "TitleOrder": order })).unwrap();
+            let work = vec![WorkChange::Title(title.to_owned()), order];
+            new_record(work, Vec::new()).unwrap().instance.nonsort
+        };
+        let said = |count| TitleCounts {
+            work: Some(count),
+            hub: None,
+            instance: Some(count),
+        };
+        assert_eq!(counts("Los Angeles", "0"), said(0));
+        assert_eq!(counts("O cortiço", "2"), said(2));
+        assert_eq!(counts("O cortiço", "auto"), TitleCounts::default());
+        // The title was typed again: no word starts there.
+        assert_eq!(counts("Pomar", "2"), TitleCounts::default());
+        assert!(serde_json::from_str::<TitleStart>("\"300\"").is_err());
     }
 
     #[test]

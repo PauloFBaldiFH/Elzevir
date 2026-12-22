@@ -18,6 +18,8 @@
 {% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
 {% if let Some(done) = done %}<p class="codes-alert codes-saved" role="status">{{ done }}</p>{% endif %}
 {% include "staff_expiry_warning.html" %}
+{% if let Some(successor) = successor %}<p class="codes-alert subscription-successor">{{ t.get("subscription-continued") }} {% if let Some(href) = successor.href %}<a href="{{ href }}">{{ successor.title }}</a>{% else %}<strong>{{ successor.title }}</strong>{% endif %}{% if let Some((href, name)) = successor.subscription %} · <a href="{{ href }}">{{ name }}</a>{% endif %}</p>{% endif %}
+{% if !title_history.is_empty() %}<div class="subscription-title-history">{{ title_history|safe }}</div>{% endif %}
 <section class="subscription-expected" aria-labelledby="subscription-expected-title">
   <h2 id="subscription-expected-title">{{ t.get("subscription-page-expected") }}</h2>
   {% if let Some((number, day)) = expected %}<p class="subscription-expected-number">{{ number }}</p><p class="muted">{{ day }}</p>{% else %}<p class="muted">{{ t.get("subscription-page-none-expected") }}</p>{% endif %}
