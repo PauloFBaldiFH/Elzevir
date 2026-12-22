@@ -15,7 +15,7 @@ use elzevir_app::circulation_rules::{
 use elzevir_app::desk_exceptions::{DeskException, ExceptionReasonId, GivenReason};
 use elzevir_app::item_status::LostFound;
 use elzevir_app::loans::{
-    CheckedIn, CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanDesk,
+    CheckedIn, CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, DuePreview, LoanDesk,
     RenewRefusal, RenewRequest,
 };
 use elzevir_app::patrons::{PatronCommand, PatronDesk, ReadingHistory};
@@ -71,6 +71,9 @@ pub(crate) struct Outcome {
     /// The section of the third zone the answer opens: the one asked for by address, or
     /// the one the action belongs to (interface §24.2, item 8).
     pub(crate) section: Option<PatronSection>,
+    /// The Item that waits for confirmation and whose due date is told first
+    /// (checkout.md, item 31).
+    pub(crate) awaiting: Option<String>,
 }
 
 impl Outcome {
@@ -508,6 +511,7 @@ type RecordRead = (
     (
         Vec<(elzevir_domain::suspension::RestrictionKind, SuspensionEnd)>,
         Vec<elzevir_domain::situation::SituationLine>,
+        [Option<DuePreview>; 2],
     ),
     (
         Money,
@@ -523,6 +527,7 @@ fn read_record(
     (patrons, loans): (&dyn PatronDesk, &dyn LoanDesk),
     (actor, id, reveal_cpf): (StaffId, PatronId, bool),
     (day, at, instant): (jiff::civil::Date, Option<BranchId>, &Zoned),
+    awaiting: Option<&str>,
 ) -> Result<Option<RecordRead>, elzevir_app::patrons::PatronDeskError> {
     // The opening is logged before the data leaves the server.
     patrons.apply(actor, PatronCommand::View(id))?;
@@ -549,10 +554,19 @@ fn read_record(
         .situation(id, branch, instant)
         .map_err(unavailable)?
         .unwrap_or_default();
+    let due = |barcode| {
+        loans
+            .due_preview(id, branch, barcode, instant)
+            .map_err(unavailable)
+    };
+    let dues = [
+        due(None)?,
+        awaiting.map_or(Ok(None), |code| due(Some(code)))?,
+    ];
     Ok(Some((
         patron,
         (current, held),
-        (suspended, situation),
+        (suspended, situation, dues),
         (owed, account, holds, reasons),
     )))
 }
@@ -585,6 +599,21 @@ fn status_of(notices: &[Notice]) -> StatusCode {
     }
 }
 
+/// The due date before any reading, and the one of the Item that waits for confirmation
+/// (checkout.md, items 30 and 31).
+fn due_told(t: &I18n, [usual, awaited]: [Option<DuePreview>; 2]) -> [Option<String>; 2] {
+    [
+        usual.map(|usual| {
+            let due = due_text(t, &usual.due);
+            t.get_texts(
+                "checkout-due-preview",
+                &[("policy", usual.policy.as_str()), ("date", &due)],
+            )
+        }),
+        awaited.map(|item| t.get_with("checkout-due-awaiting", "date", &due_text(t, &item.due))),
+    ]
+}
+
 pub(crate) async fn page(
     state: &AppState,
     session: &ActiveSession,
@@ -593,21 +622,21 @@ pub(crate) async fn page(
     id: PatronId,
     outcome: Outcome,
 ) -> Response {
-    let actor = session.identity.id;
+    let (actor, reveal_cpf) = (session.identity.id, outcome.reveal_cpf);
     let day = today(state);
-    let reveal_cpf = outcome.reveal_cpf;
     let at = desk_at(state, session, outcome.desk).await;
     let moment = now(state);
-    let instant = moment.clone();
+    let (instant, awaiting) = (moment.clone(), outcome.awaiting);
     let read = tokio::task::spawn_blocking(move || {
         read_record(
             (&*patrons, &*loans),
             (actor, id, reveal_cpf),
             (day, at, &instant),
+            awaiting.as_deref(),
         )
     })
     .await;
-    let (patron, (current, held), (suspended, situation), (owed, account, holds, reasons)) =
+    let (patron, (current, held), (suspended, situation, dues), (owed, account, holds, reasons)) =
         match read {
             Ok(Ok(Some(read))) => read,
             Ok(Ok(None)) => return StatusCode::NOT_FOUND.into_response(),
@@ -634,6 +663,7 @@ pub(crate) async fn page(
     let t = &state.inner.i18n;
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
     let status = status_of(&outcome.notices);
+    let [due_preview, due_awaiting] = due_told(t, dues);
     let expired = patron
         .fields
         .expires
@@ -660,6 +690,8 @@ pub(crate) async fn page(
             .map(|loan| loan_line(t, loan, &moment, (outcome.lent.as_deref(), &held)))
             .collect(),
         desks,
+        due_preview,
+        due_awaiting,
         barcode: outcome.barcode,
         notices: outcome.notices,
         confirm: outcome.confirm,
@@ -898,6 +930,9 @@ async fn refused_at_the_desk(
     form.code().trim().clone_into(&mut outcome.barcode);
     outcome.on_site = on_site;
     outcome.keep_offer = asks_shorter_loan(refusal);
+    // A shorter loan says its own dates, and an on-site loan ends today.
+    let regular = !(on_site || outcome.keep_offer);
+    outcome.awaiting = (regular && lends_once_confirmed(refusal)).then(|| outcome.barcode.clone());
     match pending {
         Pending::Confirm => outcome.confirm = true,
         Pending::Exception(op) if session.identity.can(Permission::DeskException) => {
@@ -1024,6 +1059,22 @@ fn asks_shorter_loan(refusal: &CirculationRefusal) -> bool {
         CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(confirms))
             if confirms.iter().any(|reason| matches!(reason, Confirm::HighHolds { .. }))
     )
+}
+
+/// Whether confirming can lend the Item, so its due date can be told: a renewal is not a
+/// checkout, and an Item on loan is returned first.
+fn lends_once_confirmed(refusal: &CirculationRefusal) -> bool {
+    match refusal {
+        CirculationRefusal::Checkout(
+            CheckoutRefusal::NeedsConfirmation(confirms)
+            | CheckoutRefusal::NeedsException(confirms)
+            | CheckoutRefusal::ExceptionNotPermitted(confirms),
+        ) => !confirms
+            .iter()
+            .any(|reason| matches!(reason, Confirm::Renew | Confirm::IssuedToAnother)),
+        CirculationRefusal::Checkout(_) => true,
+        _ => false,
+    }
 }
 
 /// A line about a loan the waiting holds shorten, or would have shortened.

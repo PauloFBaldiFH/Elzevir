@@ -77,6 +77,7 @@ mod desk_day;
 mod desk_notices;
 mod digest;
 mod due_notices;
+mod due_preview;
 mod editing;
 mod editor;
 mod effects;

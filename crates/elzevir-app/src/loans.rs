@@ -369,6 +369,15 @@ impl PatronLoan {
     }
 }
 
+/// The due date a checkout would give.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DuePreview {
+    /// The name of the circulation policy it is for.
+    pub policy: String,
+    /// The due date.
+    pub due: Zoned,
+}
+
 /// The circulation desk: the patron's loans and suspension, and the circulation commands
 /// (interface §18.3).
 pub trait LoanDesk: Send + Sync {
@@ -429,6 +438,22 @@ pub trait LoanDesk: Send + Sync {
         branch: BranchId,
         now: &Zoned,
     ) -> Result<Option<Vec<elzevir_domain::situation::SituationLine>>, CirculationDeskError>;
+
+    /// The due date a checkout to `patron` at `now` would give, before it happens
+    /// (docs/specs/circulation/checkout.md, item 30): of the Item with `barcode`, or of the
+    /// policy lent most lately, at the desk's `branch`. `None` when there is nothing to say:
+    /// an unknown patron or barcode, no Item yet, or a period that gives no date.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn due_preview(
+        &self,
+        patron: PatronId,
+        branch: BranchId,
+        barcode: Option<&str>,
+        now: &Zoned,
+    ) -> Result<Option<DuePreview>, CirculationDeskError>;
 
     /// The patron's account, newest line first.
     ///
