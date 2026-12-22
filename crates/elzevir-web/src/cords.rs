@@ -25,14 +25,14 @@ use elzevir_web_templates::{
 use serde::Deserialize;
 
 use crate::catalog::signal;
-use crate::editing::{family_page, hub_page};
+use crate::editing::family_page;
 use crate::icons::{agent_icon, signal_icon, subject_icon};
 use crate::record_fields::relation_key;
 use crate::record_form::subject_names;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
-use crate::{AppState, I18n, render};
+use crate::{AppState, I18n, concepts, render};
 
 /// What the address asks for besides the block.
 #[derive(Debug, Default, Deserialize)]
@@ -433,7 +433,7 @@ fn line(t: &I18n, cord: &Cord) -> CordLineView {
     if cord.relation == Relation::WrittenBy {
         detail.push(t.get("unlink-main-entry"));
     }
-    detail.extend(cord.roles.iter().cloned());
+    detail.extend(cord.roles.iter().map(|role| concepts::relator(t, role)));
     let icon = match &cord.to {
         CordEnd::Agent(_, kind, _) => Some(agent_icon(*kind)),
         CordEnd::Subject(_, kind, _) => {
@@ -497,11 +497,7 @@ fn target(cord: &Cord) -> Option<CordTarget> {
 
 /// The listing page that starts at `family`, with it open and the focus on `block`.
 fn address(family: &CordFamily, block: Block) -> String {
-    let page = match family.head {
-        FamilyHead::Hub(hub) => hub_page(&family.title, hub),
-        FamilyHead::Work(work) => family_page(&family.title, work),
-    };
-    format!("{page}/{}", block.name())
+    format!("{}/{}", family_page(family.head), block.name())
 }
 
 /// The fragment of a block of the canvas: its family, then its name.

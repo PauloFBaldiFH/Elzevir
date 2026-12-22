@@ -256,6 +256,7 @@ mod subscription_renewal;
 mod subscriptions;
 mod suggestions;
 mod summary_holdings_import;
+mod title_order;
 mod trail;
 mod transfers;
 mod vendor_contracts;
