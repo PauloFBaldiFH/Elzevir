@@ -53,6 +53,7 @@ mod staff_authority_works;
 mod staff_bar;
 mod staff_basket_groups;
 mod staff_baskets;
+mod staff_block_deletion;
 mod staff_budget_copy;
 mod staff_budget_funds;
 mod staff_budget_move;
@@ -141,10 +142,10 @@ pub use contents::{
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
 pub use markdown::{markdown_excerpt, markdown_html};
 pub use opac_account::{
-    HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm, OpacHoldRow,
-    OpacLoan, OpacLogin, OpacNotice, OpacPasswordAsk, OpacPasswordChange, OpacPasswordNew,
-    OpacPrivacy, OpacRegistration, OpacRelative, OwnPasswordStep, PatronPanel, PickupChoice,
-    PrivacyMonth, RegistrationStep, RegistrationValues,
+    HoldGivingUp, HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm,
+    OpacHoldRow, OpacLoan, OpacLogin, OpacNotice, OpacPasswordAsk, OpacPasswordChange,
+    OpacPasswordNew, OpacPrivacy, OpacRegistration, OpacRelative, OwnPasswordStep, PatronPanel,
+    PickupChoice, PrivacyMonth, RegistrationStep, RegistrationValues,
 };
 pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
@@ -190,6 +191,9 @@ pub use staff_baskets::{
     BasketUsersForm, OrderVendorRow, StaffBasket, StaffCancelReasons, StaffOrderVendors,
     StaffVendorBaskets,
 };
+pub use staff_block_deletion::{
+    BlockDeletedDialog, BlockDeletionDialog, EmptiedAnswer, EmptiedQuestion, ObstacleLine,
+};
 pub use staff_budget_copy::{BudgetCopyForm, StaffBudgetCopy};
 pub use staff_budget_funds::{
     BudgetHead, FundChoice, FundForm, FundRow, FundUseLine, FundUseRow, FundUseSums,
@@ -209,9 +213,9 @@ pub use staff_card_dialog::{CardDialog, CardView};
 pub use staff_card_print::StaffCardPrint;
 pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
-    ActiveFilter, AuthorityLine, BatchChoices, CompactMeta, Cord, DepositSegment, DigitalFiles,
-    FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine, ListAdding,
-    PillInstance, PillLine, SavedListLink, SavedSearchLink, ScanLine, SignalCountLine,
+    ActiveFilter, AuthorityLine, BatchChoices, BlockDeleting, CompactMeta, Cord, DepositSegment,
+    DigitalFiles, FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine,
+    ListAdding, PillInstance, PillLine, SavedListLink, SavedSearchLink, ScanLine, SignalCountLine,
     StaffCatalog, StaffItemPill, WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{

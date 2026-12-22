@@ -181,6 +181,72 @@ fn the_same_code_in_two_branches_is_two_places_and_names_stay_unique() {
     assert_eq!(count(&store, OUT_OF_STEP), 0);
 }
 
+/// `catalog.name_koha_places` (docs/specs/migration/koha-cutover.md, item 8a).
+#[test]
+fn the_switch_names_only_the_places_that_still_have_their_code() {
+    use elzevir_app::catalog::CatalogOutput;
+    use elzevir_app::codes::NamingCount;
+    let dir = tempfile::tempdir().unwrap();
+    let store = imported(&dir);
+    let named = |table, code: &str, name: &str| NamedCode {
+        table,
+        code: code.to_owned(),
+        name: name.to_owned(),
+    };
+    run(
+        &store,
+        CatalogCommand::NameCodes(vec![
+            named(CodeTable::Branch, "FILIAL", "Filial"),
+            named(CodeTable::ItemType, "T1", "Tipo"),
+        ]),
+    )
+    .unwrap();
+    for (barcode, location) in [("f-1", "FIC1"), ("f-2", "FIC2"), ("f-3", "FIC3")] {
+        run(
+            &store,
+            CatalogCommand::AddItem(Box::new(item("FILIAL", barcode, location))),
+        )
+        .unwrap();
+    }
+    // The library already gave the first one a name of its own.
+    run(
+        &store,
+        CatalogCommand::NameCodes(vec![named(CodeTable::Location, "FIC1", "Sala azul")]),
+    )
+    .unwrap();
+    let from_koha = vec![
+        named(CodeTable::Location, "FIC1", "Infantil"),
+        named(CodeTable::Location, "FIC2", "Infantil"),
+        named(CodeTable::Location, "FIC4", "Sem exemplar"),
+        named(CodeTable::Collection, "FIC2", "Outra lista"),
+    ];
+    let name = || match run(&store, CatalogCommand::NameKohaPlaces(from_koha.clone())).unwrap() {
+        CatalogOutput::CodesNamed([_, _, locations, collections]) => (locations, collections),
+        other => panic!("{other:?}"),
+    };
+    let count_of = |renamed, unchanged, unused| NamingCount {
+        created: 0,
+        renamed,
+        unchanged,
+        unused,
+    };
+    assert_eq!(name(), (count_of(1, 1, 1), count_of(0, 0, 1)));
+    assert_eq!(name(), (count_of(0, 2, 1), count_of(0, 0, 1)));
+    let stored: Vec<String> = store
+        .readers()
+        .read(|c| {
+            c.prepare(
+                "SELECT s.name FROM sublocations s
+                 JOIN koha_codes b ON b.kind = 1 AND b.local_id = s.branch_id
+                 WHERE b.code = 'FILIAL' ORDER BY s.id",
+            )?
+            .query_map([], |row| row.get(0))?
+            .collect()
+        })
+        .unwrap();
+    assert_eq!(stored, ["Sala azul", "Infantil", "FIC3"]);
+}
+
 #[test]
 fn migration_14_fills_the_places_of_older_databases() {
     let dir = tempfile::tempdir().unwrap();

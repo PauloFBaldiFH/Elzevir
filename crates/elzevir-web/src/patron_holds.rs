@@ -12,8 +12,8 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
 use elzevir_app::hold_reasons::CancellationReasonId;
 use elzevir_app::holds::{
-    HoldAside, HoldCancellation, HoldId, HoldLevel, HoldRequest, HoldSuspensionRequest, PatronHold,
-    Suspension, SuspensionChange,
+    GivingUp, HoldAside, HoldCancellation, HoldId, HoldLevel, HoldRequest, HoldSuspensionRequest,
+    PatronHold, Suspension, SuspensionChange,
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
@@ -39,7 +39,11 @@ pub(crate) fn hold_rows(t: &I18n, holds: &[PatronHold]) -> Vec<HoldRow> {
             barcode: hold.barcode.clone(),
             pickup: hold.pickup.clone(),
             day: shown(t, hold.placed_on),
-            status: status(t, hold),
+            status: if hold.giving_up == GivingUp::Asked {
+                format!("{} · {}", status(t, hold), t.get("holds-asked-to-cancel"))
+            } else {
+                status(t, hold)
+            },
             suspension: match (hold.found, hold.suspended) {
                 (Some(_), _) => HoldSuspensionAction::None,
                 (None, Some(_)) => HoldSuspensionAction::Resume,

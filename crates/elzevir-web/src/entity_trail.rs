@@ -209,7 +209,7 @@ const CATEGORY: Kept = Kept {
 /// The institution's circulation rules, one entity.
 const RULES: Kept = Kept {
     entity: AuditEntity::CirculationRules,
-    access: crate::staff_bar::administers,
+    access: crate::staff_bar::sets_rules,
     scope: "",
     page: |_| "/equipe/admin/regras".to_owned(),
     address: |_| "/equipe/admin/regras/historico".to_owned(),
