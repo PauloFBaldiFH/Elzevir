@@ -356,6 +356,7 @@ fn patron_part_label(part: PatronPart) -> &'static str {
         PatronPart::Surname => "patron-surname",
         PatronPart::FirstName => "patron-first-name",
         PatronPart::IdNumber => "patron-cpf",
+        PatronPart::ExternalId => "patron-external-id",
         PatronPart::DateOfBirth => "patron-date-of-birth",
         PatronPart::Email => "patron-email",
         PatronPart::Phone => "patron-phone",
