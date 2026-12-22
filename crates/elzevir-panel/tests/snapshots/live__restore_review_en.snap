@@ -8,15 +8,15 @@ expression: "screen(&panel, lang)"
   Backup center
 
    Local copy                                    Cloud                                        Schedules
-   No information               + Review institution restore ----------------------------------------------+
+   No information               + Restore a backup --------------------------------------------------------+
                                 | Target institution · Biblioteca de teste                                 |
                                 | Service · Running   Sessions · No information   Free disk · 100.0 MiB    |
-   Recent local copies          | biblioteca.age                                                           |
-   Local backup status unavailab| 00112233445566778899aabbccddeeff   2026-11-20 22:30                      |pect the archive.
-                                | Database schema 1                                                        |
-                                | Source institution unknown                                               |
-                                | Database only. Current configuration and credentials will be retained.   |
-                                | Service will be offline during replacement and reindexing.               |
+   Recent local copies          | Library: Biblioteca Horizonte                                            |
+   Local backup status unavailab| Backup made on: 2026-11-20 22:30                                         |pect the archive.
+                                | biblioteca.age                                                           |
+                                | Not in this library's list of backups. Check the name and the date.      |
+                                | Only the data comes back. The settings of today stay.                    |
+                                | The library is offline during the restore.                               |
                                 |                                                                          |in: No information
                                 | Choose with the arrows and confirm with Enter                            |
                                 |               (*) Back                           ( ) Restore             |
