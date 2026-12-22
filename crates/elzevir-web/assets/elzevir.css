@@ -2003,7 +2003,11 @@ a.module-card:hover, a.module-card:focus-visible { transform: translateY(-2px); 
 .login-placeholder button { min-height: 42px; border-radius: 9px; font-weight: 700; }
 .login-placeholder :disabled { cursor: not-allowed; opacity: 0.6; }
 /* Patron sign-in and account (docs/specs/opac/patron-account.md). */
-.patron-login-form { display: grid; gap: 12px; margin-top: 16px; }
+/* The panel sets the width: a text field asks for about 20 letters, wider than the panel of
+   the home in most windows. */
+.patron-login-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 16px; }
+.patron-login-form > input { width: 100%; }
+.patron-login-form label > input { max-width: 100%; }
 .patron-login-form input { min-height: 42px; border-color: var(--elzevir-color-border-strong); border-radius: 9px; }
 .patron-login-form select { min-height: 42px; padding: 0.5rem 0.75rem; font: inherit; color: inherit; background: var(--elzevir-color-surface); border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; }
 .patron-login-form button { min-height: 42px; border-radius: 9px; font-weight: 700; justify-self: stretch; }
