@@ -7,60 +7,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::opac_rules::{
-    ItemRule, MAX_RULES, OpacRules, OpacRulesCommand, OpacRulesError, OpacRulesRefusal,
-    OpacRulesStore, RuleStatus,
+    HiddenCount, ItemRule, MAX_RULES, OpacRules, OpacRulesCommand, OpacRulesError,
+    OpacRulesRefusal, OpacRulesStore,
 };
 use elzevir_app::staff::StaffId;
-use elzevir_domain::catalog::{BranchId, CollectionId, PolicyId, SublocationId};
 use rusqlite::types::Type;
 use rusqlite::{Connection, params};
 
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
-
-const fn status_name(status: RuleStatus) -> &'static str {
-    match status {
-        RuleStatus::Lost => "lost",
-        RuleStatus::Damaged => "damaged",
-        RuleStatus::Withdrawn => "withdrawn",
-        RuleStatus::NotForLoan => "not_for_loan",
-        RuleStatus::Restricted => "restricted",
-    }
-}
-
-/// The two columns of `rule` in `opac_item_rules`.
-const fn columns(rule: ItemRule) -> (&'static str, Option<i64>) {
-    match rule {
-        ItemRule::Status { status, number } => (status_name(status), number),
-        ItemRule::HomeBranch(id) => ("home_branch", Some(id.0)),
-        ItemRule::HoldingBranch(id) => ("holding_branch", Some(id.0)),
-        ItemRule::Sublocation(id) => ("sublocation", Some(id.0)),
-        ItemRule::Collection(id) => ("collection", Some(id.0)),
-        ItemRule::Policy(id) => ("policy", Some(id.0)),
-    }
-}
-
-/// The rule of a stored row; `None` for a criterion of a newer build.
-fn rule(criterion: &str, value: Option<i64>) -> Option<ItemRule> {
-    let status = |status| {
-        Some(ItemRule::Status {
-            status,
-            number: value,
-        })
-    };
-    match criterion {
-        "lost" => status(RuleStatus::Lost),
-        "damaged" => status(RuleStatus::Damaged),
-        "withdrawn" => status(RuleStatus::Withdrawn),
-        "not_for_loan" => status(RuleStatus::NotForLoan),
-        "restricted" => status(RuleStatus::Restricted),
-        "home_branch" => value.map(|id| ItemRule::HomeBranch(BranchId(id))),
-        "holding_branch" => value.map(|id| ItemRule::HoldingBranch(BranchId(id))),
-        "sublocation" => value.map(|id| ItemRule::Sublocation(SublocationId(id))),
-        "collection" => value.map(|id| ItemRule::Collection(CollectionId(id))),
-        "policy" => value.map(|id| ItemRule::Policy(PolicyId(id))),
-        _ => None,
-    }
-}
 
 /// The registry a rule names a row of, if any.
 const fn registry(rule: ItemRule) -> Option<(&'static str, i64)> {
@@ -156,7 +110,7 @@ fn replace(connection: &Connection, rules: &[ItemRule]) -> rusqlite::Result<()> 
     let mut insert =
         connection.prepare("INSERT INTO opac_item_rules (criterion, value) VALUES (?1, ?2)")?;
     for rule in rules.iter().collect::<BTreeSet<_>>() {
-        let (criterion, value) = columns(*rule);
+        let (criterion, value) = rule.parts();
         insert.execute(params![criterion, value])?;
     }
     Ok(())
@@ -211,7 +165,7 @@ fn read(connection: &Connection) -> rusqlite::Result<OpacRules> {
         .prepare_cached("SELECT criterion, value FROM opac_item_rules")?
         .query_map([], |row| {
             let criterion: String = row.get(0)?;
-            rule(&criterion, row.get(1)?).ok_or_else(|| {
+            ItemRule::from_parts(&criterion, row.get(1)?).ok_or_else(|| {
                 rusqlite::Error::InvalidColumnType(0, "criterion".to_owned(), Type::Text)
             })
         })?
@@ -230,9 +184,127 @@ fn read(connection: &Connection) -> rusqlite::Result<OpacRules> {
     )
 }
 
+/// A `count(*)`, never negative.
+fn counted(count: i64) -> u64 {
+    u64::try_from(count).unwrap_or(0)
+}
+
+/// The query of a view, as the database holds it.
+fn view(connection: &Connection, name: &str) -> rusqlite::Result<String> {
+    let sql: String = connection.query_row(
+        "SELECT sql FROM sqlite_schema WHERE type = 'view' AND name = ?1",
+        [name],
+        |row| row.get(0),
+    )?;
+    sql.split_once(" AS\n")
+        .map(|(_, query)| query.to_owned())
+        .ok_or_else(|| rusqlite::Error::InvalidColumnName(name.to_owned()))
+}
+
+/// What `rules` would hide (item 18). The queries of the two views read these rules in
+/// place of the saved ones, since a name of the `WITH` hides the table or view of the same
+/// name: the preview cannot say other than what saving does. The rules are parameters;
+/// the text comes from this program's own schema.
+fn hidden_by(
+    connection: &Connection,
+    rules: &[ItemRule],
+    hide_emptied_records: Option<bool>,
+) -> rusqlite::Result<HiddenCount> {
+    let rules: Vec<_> = rules.iter().map(|rule| rule.parts()).collect();
+    let rules = serde_json::to_string(&rules)
+        .map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)))?;
+    let items = view(connection, "opac_hidden_items")?;
+    let instances = view(connection, "opac_hidden_instances")?;
+    connection.query_row(
+        &format!(
+            "WITH opac_item_rules (criterion, value) AS MATERIALIZED (
+                 SELECT value ->> 0, value ->> 1 FROM json_each(?1)),
+             opac_settings (hide_emptied_records) AS (SELECT ?2),
+             opac_hidden_items (id, instance_id) AS MATERIALIZED ({items}),
+             opac_hidden_instances (id) AS ({instances})
+             SELECT (SELECT count(*) FROM opac_hidden_items),
+                    (SELECT count(*) FROM opac_hidden_instances h
+                     JOIN instances i ON i.id = h.id WHERE i.opac_hidden = 0)"
+        ),
+        params![rules, hide_emptied_records],
+        |row| {
+            Ok(HiddenCount {
+                copies: counted(row.get(0)?),
+                records: counted(row.get(1)?),
+            })
+        },
+    )
+}
+
+/// How many Items have each status number, branch, place, collection and policy.
+fn copies_by_rule(connection: &Connection) -> rusqlite::Result<BTreeMap<ItemRule, u64>> {
+    let mut found = BTreeMap::new();
+    let mut statement = connection.prepare_cached(
+        "SELECT 'lost', lost, count(*) FROM items WHERE lost <> 0 GROUP BY lost
+         UNION ALL
+         SELECT 'damaged', damaged, count(*) FROM items WHERE damaged <> 0 GROUP BY damaged
+         UNION ALL
+         SELECT 'withdrawn', withdrawn, count(*) FROM items
+             WHERE withdrawn <> 0 GROUP BY withdrawn
+         UNION ALL
+         SELECT 'not_for_loan', not_for_loan, count(*) FROM items
+             WHERE not_for_loan <> 0 GROUP BY not_for_loan
+         UNION ALL
+         SELECT 'restricted', restricted, count(*) FROM items
+             WHERE restricted <> 0 GROUP BY restricted
+         UNION ALL
+         SELECT 'home_branch', home_branch, count(*) FROM items GROUP BY home_branch
+         UNION ALL
+         SELECT 'holding_branch', holding_branch, count(*) FROM items GROUP BY holding_branch
+         UNION ALL
+         SELECT 'sublocation', sublocation_id, count(*) FROM items GROUP BY sublocation_id
+         UNION ALL
+         SELECT 'collection', collection_id, count(*) FROM items GROUP BY collection_id
+         UNION ALL
+         SELECT 'policy', policy_id, count(*) FROM items GROUP BY policy_id",
+    )?;
+    let mut rows = statement.query([])?;
+    while let Some(row) = rows.next()? {
+        let (criterion, value): (String, Option<i64>) = (row.get(0)?, row.get(1)?);
+        let count = counted(row.get(2)?);
+        // Items without a place or a collection match no rule.
+        if value.is_none() {
+            continue;
+        }
+        let Some(rule) = ItemRule::from_parts(&criterion, value) else {
+            continue;
+        };
+        found.insert(rule, count);
+        if let ItemRule::Status { status, .. } = rule {
+            let any = ItemRule::Status {
+                status,
+                number: None,
+            };
+            *found.entry(any).or_default() += count;
+        }
+    }
+    Ok(found)
+}
+
 impl OpacRulesStore for ElzevirStore {
     fn opac_rules(&self) -> Result<OpacRules, OpacRulesError> {
         self.readers().read(read).map_err(|e| unavailable(&e))
+    }
+
+    fn hidden_by(
+        &self,
+        rules: &[ItemRule],
+        hide_emptied_records: Option<bool>,
+    ) -> Result<HiddenCount, OpacRulesError> {
+        self.readers()
+            .read(|c| hidden_by(c, rules, hide_emptied_records))
+            .map_err(|e| unavailable(&e))
+    }
+
+    fn copies_by_rule(&self) -> Result<BTreeMap<ItemRule, u64>, OpacRulesError> {
+        self.readers()
+            .read(copies_by_rule)
+            .map_err(|e| unavailable(&e))
     }
 
     fn change_opac_rules(

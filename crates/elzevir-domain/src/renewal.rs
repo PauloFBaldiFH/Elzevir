@@ -356,16 +356,47 @@ pub(crate) fn soonest(
     settings: RenewalSettings,
     before: Option<&str>,
 ) -> Option<Zoned> {
+    soonest_before(
+        (facts.rules, &facts.at),
+        &facts.due,
+        settings.precision,
+        before,
+    )
+}
+
+/// The soonest a loan due at `due` may be renewed by the `norenewalbefore` rule at `at`;
+/// `None` when no rule sets a moment. It is the moment [`can_renew`] refuses before, so a
+/// screen that tells it never disagrees with the refusal
+/// (docs/specs/circulation/renewal.md, item 20).
+///
+/// Koha: `C4::Circulation::GetSoonestRenewDate`.
+#[must_use]
+pub fn renewable_from(
+    rules: &[CirculationRule],
+    at: &RuleScopeKey,
+    due: &Zoned,
+    precision: NoRenewalBeforePrecision,
+) -> Option<Zoned> {
+    let rule = effective_rule(rules, RuleKind::Norenewalbefore, at)?;
+    soonest_before((rules, at), due, precision, Some(rule.value.as_str()))
+}
+
+fn soonest_before(
+    (rules, at): (&[CirculationRule], &RuleScopeKey),
+    due: &Zoned,
+    precision: NoRenewalBeforePrecision,
+    before: Option<&str>,
+) -> Option<Zoned> {
     let before = i64::from(perl_whole(before.filter(|value| !value.is_empty())?));
-    let hours = effective_rule(facts.rules, RuleKind::Lengthunit, &facts.at)
-        .is_some_and(|rule| rule.value == "hours");
+    let hours =
+        effective_rule(rules, RuleKind::Lengthunit, at).is_some_and(|rule| rule.value == "hours");
     let span = if hours {
         Span::new().try_hours(before).ok()?
     } else {
         Span::new().try_days(before).ok()?
     };
-    let soonest = facts.due.checked_sub(span).ok()?;
-    if settings.precision == NoRenewalBeforePrecision::Date && !hours {
+    let soonest = due.checked_sub(span).ok()?;
+    if precision == NoRenewalBeforePrecision::Date && !hours {
         return soonest.start_of_day().ok();
     }
     Some(soonest)
@@ -499,6 +530,55 @@ mod tests {
         );
     }
 
+    /// The moment a loan line tells is the moment the renewal is refused before
+    /// (docs/specs/circulation/renewal.md, item 20).
+    #[test]
+    fn the_moment_told_is_the_moment_the_renewal_opens() {
+        let rules = [
+            rule(RuleKind::Renewalsallowed, "2"),
+            rule(RuleKind::Norenewalbefore, "3"),
+        ];
+        let asked = facts(&rules);
+        for precision in [
+            NoRenewalBeforePrecision::ExactTime,
+            NoRenewalBeforePrecision::Date,
+        ] {
+            let settings = RenewalSettings {
+                precision,
+                ..RenewalSettings::default()
+            };
+            let told = renewable_from(&rules, &asked.at, &asked.due, precision).unwrap();
+            let at = |now: Zoned| {
+                can_renew(
+                    &RenewalFacts {
+                        now,
+                        ..asked.clone()
+                    },
+                    &settings,
+                    false,
+                )
+            };
+            assert_eq!(at(told.clone()), Ok(()));
+            assert!(matches!(
+                at(told.checked_sub(Span::new().seconds(1)).unwrap()),
+                Err(RenewalRefusal::TooSoon { soonest, .. }) if soonest == told
+            ));
+        }
+        for none in [
+            &[rule(RuleKind::Norenewalbefore, "")][..],
+            &[rule(RuleKind::Renewalsallowed, "2")][..],
+        ] {
+            assert_eq!(
+                renewable_from(
+                    none,
+                    &asked.at,
+                    &asked.due,
+                    NoRenewalBeforePrecision::ExactTime
+                ),
+                None
+            );
+        }
+    }
     #[test]
     fn a_renewal_may_wait_for_its_earliest_date() {
         let rules = [
