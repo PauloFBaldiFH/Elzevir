@@ -770,7 +770,7 @@ pub(crate) fn other_copies_fill_queue(
     connection: &Connection,
     rules: &[CirculationRule],
     (item, instance): (ItemId, i64),
-    (now, policy): (&Zoned, &CirculationPolicy),
+    (now, policy): (&jiff::Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<bool> {
     let mut others = instance_items(connection, instance, policy)?;
     others.retain(|other| other.item.id != item);
