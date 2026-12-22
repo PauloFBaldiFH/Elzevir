@@ -581,6 +581,7 @@ pub(crate) async fn catalog(
             BlockDeleting::Hidden
         },
         can_circulate,
+        lend_served: crate::service::lend_served(&session).filter(|_| can_circulate),
         can_subscribe: state.subscriptions.is_some()
             && session.identity.can(Permission::CreateSubscriptions),
         list_adding: if crate::library_lists::keeps_library_lists(&state, &session) {

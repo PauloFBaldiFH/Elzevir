@@ -92,6 +92,8 @@ impl RunTools for Tools {
                     // No access test reads these.
                     csrf: String::new(),
                     branch: None,
+                    // The patron being served is never known here (assistant.md, section 6).
+                    serving: None,
                 };
                 let mut references = lock(&references);
                 Toolbox {
