@@ -244,16 +244,18 @@ impl Transport for TenAtATime {
         if start >= self.silent_from {
             return Err(TransportError::NoResponse);
         }
-        let mut records = String::new();
-        for number in start..start + count.min(10) {
-            records.push_str(&format!(
-                "<record><recordData><record xmlns=\"http://www.loc.gov/MARC21/slim\">\
-                 <leader>00000nam a2200000 a 4500</leader>\
-                 <datafield tag=\"245\" ind1=\"0\" ind2=\"0\">\
-                 <subfield code=\"a\">Livro {number}</subfield></datafield>\
-                 </record></recordData></record>"
-            ));
-        }
+        let records: Vec<String> = (start..start + count.min(10))
+            .map(|number| {
+                format!(
+                    "<record><recordData><record xmlns=\"http://www.loc.gov/MARC21/slim\">\
+                     <leader>00000nam a2200000 a 4500</leader>\
+                     <datafield tag=\"245\" ind1=\"0\" ind2=\"0\">\
+                     <subfield code=\"a\">Livro {number}</subfield></datafield>\
+                     </record></recordData></record>"
+                )
+            })
+            .collect();
+        let records = records.concat();
         ok(format!(
             "<searchRetrieveResponse><numberOfRecords>25</numberOfRecords>\
              <records>{records}</records></searchRetrieveResponse>"
