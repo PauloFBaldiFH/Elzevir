@@ -1319,7 +1319,7 @@ items-describe = Full description of the item
 items-close = Close
 items-delete = Delete Item
 items-delete-question = Delete the Item in this row?
-items-delete-hint = It is checked as in a batch: an Item on loan, set aside or asked for by a hold, linked from another description, the last one of a record with holds, or in transit is kept. A deleted Item does not come back; its history keeps its number.
+items-delete-hint = It is checked as in a batch: an Item on loan, set aside or asked for by a hold, linked from another description, the last one of a record with holds, or in transit is kept. A deleted Item goes to the bin and can be brought back from it.
 items-delete-confirm = Delete
 items-delete-cancel = Cancel
 items-delete-not-saved = This row is not saved yet, so there is no Item to delete.
@@ -7131,10 +7131,20 @@ bin-items-back = { $count ->
     [one] 1 Item is back.
    *[other] { $count } Items are back.
 }
+bin-described-title = Deleted before the bin kept everything
+bin-described-intro = Only its description was kept. It returns from that description, under the same number and the same address.
+bin-described-lost-instance = Not kept, and does not return: its covers, its places in lists, the file and the numbers it came with, the purchase suggestion it answered, and what MARC does not say of the description.
+bin-described-lost-item = Not kept, and does not return: the serial issue it was and its numbering, its order line, its label batches, and its numbers in other systems.
+bin-described-items = Items of this record in the bin. Choose which return with it.
+bin-described-record-first = The Item belongs to { $block }, which is not in the catalog. Restore the Instance first.
+bin-described-record-gone = The Item belonged to { $block }, which was deleted for good. The Item has no record to return to.
+bin-described-record = See the Instance in the bin
+bin-unfit-described-instance = { $block } returned from its description. Its covers, lists, source file and what MARC does not say were not kept. Check the record.
+bin-unfit-described-item = { $block } returned from its description. Its serial issue, order line and label batches were not kept. Check the Item.
 bin-unfit = What could not return as it was
 bin-rest = See what is still in the bin
 bin-refused-gone = { $block } is no longer in the bin. Nothing was restored.
-bin-refused-description = Only the description of { $block } was kept. Nothing was restored.
+bin-refused-unreadable = The record kept of { $block } cannot be read. Nothing was restored. Its title and number are still in the bin, for you to catalog it again.
 bin-refused-newer = A newer version of Elzevir deleted { $block }. Update this one to restore it. Nothing was restored.
 bin-refused-record = The Item belongs to { $block }, which is not in the catalog. Restore the Instance first.
 bin-refused-work = { $block }, of this Instance, is not in the catalog nor in the bin. Nothing was restored.
@@ -10120,14 +10130,14 @@ item-batches-refused = Refused
 item-batches-gone = Not found
 item-batches-gone-detail = The Item was deleted after the list was read.
 item-batches-delete = Delete these Items
-item-batches-delete-hint = Each Item is checked on its own, as in Koha. An Item on loan, set aside for a hold, asked for by a hold, linked from another description, the last Item of a record with holds, or in transit is kept, and the result says why. A deleted Item cannot be brought back; its history keeps its number.
+item-batches-delete-hint = Each Item is checked on its own, as in Koha. An Item on loan, set aside for a hold, asked for by a hold, linked from another description, the last Item of a record with holds, or in transit is kept, and the result says why. A deleted Item goes to the bin and can be brought back from it.
 item-batches-delete-ask = { $count ->
     [one] Delete 1 Item…
    *[other] Delete { $count } Items…
 }
 item-batches-delete-question = { $count ->
-    [one] Delete 1 Item? This cannot be undone.
-   *[other] Delete { $count } Items? This cannot be undone.
+    [one] Delete 1 Item? It goes to the bin.
+   *[other] Delete { $count } Items? They go to the bin.
 }
 item-batches-delete-confirm = { $count ->
     [one] Yes, delete 1 Item
