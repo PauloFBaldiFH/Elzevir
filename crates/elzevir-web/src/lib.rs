@@ -185,6 +185,7 @@ mod order_line_subscription;
 mod order_line_transfer;
 mod order_receipt_form;
 mod overdue_loans;
+mod own_key;
 mod own_list_adding;
 mod own_list_invitation;
 mod own_lists;
@@ -2458,6 +2459,7 @@ fn admin_routes() -> Router<AppState> {
                 .layer(axum::extract::DefaultBodyLimit::max(1024)),
         )
         .merge(ai_center::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
+        .merge(own_key::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
         .merge(serial_routes())
         .merge(serials::cover::routes())
         .route("/equipe/admin", get(hub_pages::administration))
@@ -2467,6 +2469,10 @@ fn admin_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/calendario",
             get(calendar::calendar).post(calendar::change_calendar),
+        )
+        .route(
+            "/equipe/admin/calendario/horario",
+            post(calendar::set_hours),
         )
         .route(
             "/equipe/admin/regras",

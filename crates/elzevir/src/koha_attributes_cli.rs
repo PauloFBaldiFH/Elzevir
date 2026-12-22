@@ -8,6 +8,25 @@ use elzevir_app::koha_migration::{KohaAttributesMigrated, KohaPlan, ValueLeftove
 use elzevir_app::patrons::{PatronCommand, PatronOutput};
 use elzevir_store::ElzevirStore;
 
+/// Names the type of the external identifiers in the plan, before anything is written
+/// (item 17a).
+pub(crate) fn choose_external_id(plan: &mut KohaPlan, code: Option<&str>) -> Result<(), String> {
+    let Some(code) = code else {
+        return Ok(());
+    };
+    plan.choose_external_id(code).map_err(|codes| {
+        let known = if codes.is_empty() {
+            "none".to_owned()
+        } else {
+            codes.join(", ")
+        };
+        format!(
+            "--external-id-attribute {code}: the dump has no patron attribute type with this \
+             code (it has: {known})"
+        )
+    })
+}
+
 /// The types and values, in batches, after the patrons.
 pub(crate) fn migrate(
     store: &ElzevirStore,
@@ -57,6 +76,18 @@ pub(crate) fn report(plan: &KohaPlan, done: &KohaAttributesMigrated) -> String {
             done.values, done.already
         ),
     ];
+    // The type a run named; a later run without the option keeps it (item 17a).
+    if done.external_id_is_field {
+        lines.push(
+            "external identifiers: the attribute type named is already an additional field and stays one"
+                .to_owned(),
+        );
+    } else if let Some(code) = &plan.external_id_type {
+        lines.push(format!(
+            "external identifiers: {} given from attribute type {code}",
+            done.external_ids
+        ));
+    }
     for code in &done.names_taken {
         lines.push(format!(
             "  type {code}: its name and code are taken by other fields"
