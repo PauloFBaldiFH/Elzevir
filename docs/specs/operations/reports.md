@@ -440,6 +440,43 @@ The report model is one declaration, in `elzevir_app::reports::model`, of what a
 7. **What holds the model together.** Tests compare it with the migrated schema: every table, column, and link exists with the declared type, and a value is optional exactly when the column can be empty. A column of these tables that no field or relation offers must have its reason written in the test, so a column added to the catalog is not forgotten by reports in silence. Another test compares the fields with the declaration of personal data (`data/elzevir/personal-data.json`): a personal column that is not marked as personal fails, and so does a mark on a column that is not personal. A third finds every label in both languages, and no two alike in one entity.
 8. **Not here yet.** Values kept outside the row (notes of an Item, identifiers such as the ISBN, content and carrier, languages) enter with the cards that use them, and so do the entities whose rows are links, such as the contributions of a Work.
 
+## Report definition
+
+> Status: `RS1-02`. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 3. Nothing writes this format yet: the Studio saves version 1 until its editor changes, and version 1 stays readable forever.
+
+A definition is what the author of a block report wrote. Format version 2, read by `elzevir_app::reports::definition`, names what one row is and then says what to show, which rows, in which order, and how many. This is the whole of it for a report of rows; groups and measures enter with the conversion of the saved summaries.
+
+```json
+{
+  "version": 2,
+  "entity": "item",
+  "questions": [{"name": "since", "title": "Not seen since"}],
+  "columns": [
+    {"field": "barcode"},
+    {"field": "instance.work.title", "title": "Title"}
+  ],
+  "filter": {"any": [
+    {"where": {"field": "last_seen", "is": "missing"}},
+    {"where": {"field": "last_seen", "is": {"less": {"question": "since"}}}}
+  ]},
+  "order": [{"by": "call_number"}],
+  "limit": 200
+}
+```
+
+1. **Telling the formats apart.** `version` is the format and nothing else. In version 1 the same number chose the source, and 2 meant Items with their Work and Hub, so the number alone does not tell. A definition with an `entity` is of this format; one without it is of version 1. Neither reader accepts the other's text.
+2. **Field.** The relations that lead to it from the entity of the report, then its name, with dots between them. Every part is a name of the report model; anything else is refused where it is written. After the check a field is its declaration in the model, not a text, and the compiler accepts nothing else.
+3. **Column.** A field and, if the author wants, a heading of up to 100 characters. The same field cannot be a column twice.
+4. **Filter.** Groups where all the parts, or any part, must be true, the denial of a part, and tests of one field. Each part is true or false for a row, never unknown: a row with no value fails every test except "missing". So "the location is not the reading room" does not show an Item without a location, and the denial of "the location is the reading room" does. Version 1 left the second row out as well; its conversion keeps that result.
+5. **Tests.** Equal, different, less, at most, more, at least, one of several values, missing, present, yes, no.
+   - Text is compared with text, a day with a day, and an amount with an amount in cents. Identifiers, coded values, and values of a fixed list are compared by number, and so is a yes or no, where yes is 1 and no is 0, because version 1 compared them with its one number.
+   - Text is only equal, different, or one of several until `RS1-07` brings the order of the shelf and the comparisons without accents.
+   - "Missing" and "present" are refused on a field that always has a value, and "yes" and "no" on a field that is neither.
+6. **Question.** Something asked each time the report runs. The author gives a name and, if wanted, the words shown. The kind of answer, and whether there can be several, come from the fields the question is compared with. A question that would need two kinds of answer, that no filter uses, or that a filter uses without asking, is refused. How each kind is asked is `RS1-05`.
+7. **Order and limit.** Up to 8 levels, each on a field that may or may not be a column, smallest or earliest first unless the author says otherwise. Rows that tie follow the identifier of the entity, so two runs over the same data give the same order. The limit is the number of rows to keep, from 1 up; without it the report has every row.
+8. **Limits.** A definition has at most 8,192 characters, the size of a revision in the library; 64 columns; 16 questions; and a filter of 64 parts, 12 levels deep, enough for the largest filter of version 1 after its conversion. A longer list of values is an answer to a question, not part of the definition.
+9. **Refusal.** The check stops at the first mistake and says what it is and which field, question, or title has it. The text the operator reads comes with the screen that uses it.
+
 ## Reporting Studio • first analytical surface
 
 The v1 inventory dictionary is the shared catalog for the block palette,

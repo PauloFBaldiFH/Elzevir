@@ -48,6 +48,9 @@ keys-block-reorder = Move the chip or the row up or down
 keys-zoom = Compact or full view
 keys-block-escape = Close what is open, then return to the list; an edit is never dropped in silence
 keys-record-section = Previous or next section of the record, from an empty field
+keys-record-loan = Choose the next or previous loan, from any field
+keys-record-mark = Mark or unmark the chosen loan
+keys-record-renew = Renew the marked loans; without marks, the chosen one, or all
 keys-record-pay = Go to the payment in the Account section
 keys-record-slip = Open the checkout slip
 keys-choose-merge = Merge: choose the authority to keep with the arrows, then Enter. Esc cancels.
@@ -2311,6 +2314,16 @@ waiting-pages = Pages of the list
 waiting-previous = Previous page
 waiting-next = Next page
 waiting-to-pull = Holds to pull
+hold-slip-title = Hold slip
+hold-slip-back = Back to the holds waiting for pickup
+hold-slip-waiting = Hold for pickup at { $branch }
+hold-slip-transit = Send to { $branch }
+hold-slip-call-number = Call number
+hold-slip-printed = Printed on { $moment }
+hold-slip-none = This hold has no Item set aside: it was picked up, cancelled or went back to the queue. Look for it on the list of holds waiting for pickup.
+hold-slip-link = Slip
+hold-slip-link-row = Hold slip of { $title }
+hold-slip-print = Print the hold slip
 # The loans overdue at the active branch (docs/specs/circulation/overdue-list.md).
 overdue-title = Loans overdue
 overdue-intro = Loans past their due time. Lost Items are not here, and no patron is named.
@@ -2604,6 +2617,28 @@ loans-renewals = { $count ->
 }
 loans-renew = Renew
 loans-return = Return
+loans-column-mark = Mark
+loans-column-title = Title and barcode
+loans-column-due = Due
+loans-column-renewals = Renewals
+loans-column-actions = Actions
+loans-mark = Mark { $title }, { $barcode }
+loans-marked = marked
+loans-unmarked = not marked
+loans-renew-marked = Renew marked
+loans-renew-all = Renew all
+loans-keys-hint = Ctrl+↑ and Ctrl+↓ choose a loan and Ctrl+Space marks it, from the barcode field. F4 renews the marked loans; without marks, the chosen one; without either, all.
+loans-batch-renewed = { $count ->
+    [one] One loan renewed until { $date }.
+   *[other] { $count } loans renewed until { $date }.
+}
+loans-batch-not-renewed = Not renewed: { $loans }. { $why }
+loans-batch-gone = Not renewed: { $barcode } is no longer on loan to this patron.
+loans-batch-left = { $count ->
+    [one] The system is busy and one loan was not tried. Renew again.
+   *[other] The system is busy and { $count } loans were not tried. Renew again.
+}
+loans-batch-none = Mark at least one loan to renew, or renew all.
 slip-title = Checkout slip
 slip-quick-title = Quick slip
 patron-cards-print = Print these patrons' cards (PDF)

@@ -41,6 +41,9 @@ keys-block-reorder = Subir ou descer o valor escolhido ou a linha
 keys-zoom = Visão compacta ou completa
 keys-block-escape = Fechar o que está aberto e voltar à lista; uma edição nunca é descartada em silêncio
 keys-record-section = Seção anterior ou seguinte do cadastro, a partir de um campo vazio
+keys-record-loan = Escolher o empréstimo seguinte ou anterior, a partir de qualquer campo
+keys-record-mark = Marcar ou desmarcar o empréstimo escolhido
+keys-record-renew = Renovar os empréstimos marcados; sem marcas, o escolhido, ou todos
 keys-record-pay = Ir ao pagamento na seção Conta
 keys-record-slip = Abrir o recibo de empréstimo
 keys-choose-merge = Fundir: escolha com as setas a autoridade que fica, depois Enter. Esc cancela.
@@ -1173,6 +1176,16 @@ waiting-pages = Páginas da lista
 waiting-previous = Página anterior
 waiting-next = Próxima página
 waiting-to-pull = Reservas a separar
+hold-slip-title = Papeleta da reserva
+hold-slip-back = Voltar às reservas aguardando retirada
+hold-slip-waiting = Guardar para retirada em { $branch }
+hold-slip-transit = Enviar para { $branch }
+hold-slip-call-number = Número de chamada
+hold-slip-printed = Impressa em { $moment }
+hold-slip-none = Esta reserva não tem exemplar separado: ele já foi retirado, ou a reserva foi cancelada ou voltou à fila. Procure-a na lista de reservas aguardando retirada.
+hold-slip-link = Papeleta
+hold-slip-link-row = Papeleta da reserva de { $title }
+hold-slip-print = Imprimir a papeleta da reserva
 # The loans overdue at the active branch (docs/specs/circulation/overdue-list.md).
 overdue-title = Empréstimos atrasados
 overdue-intro = Empréstimos com o prazo vencido. Exemplares perdidos não aparecem aqui, e nenhum leitor é nomeado.
@@ -1466,6 +1479,28 @@ loans-renewals = { $count ->
 }
 loans-renew = Renovar
 loans-return = Devolver
+loans-column-mark = Marcar
+loans-column-title = Título e código de barras
+loans-column-due = Devolução
+loans-column-renewals = Renovações
+loans-column-actions = Ações
+loans-mark = Marcar { $title }, { $barcode }
+loans-marked = marcado
+loans-unmarked = não marcado
+loans-renew-marked = Renovar marcados
+loans-renew-all = Renovar todos
+loans-keys-hint = Do campo de código de barras, Ctrl+↑ e Ctrl+↓ escolhem um empréstimo e Ctrl+Espaço marca. F4 renova os marcados; sem marcas, o escolhido; sem nenhum dos dois, todos.
+loans-batch-renewed = { $count ->
+    [one] Um empréstimo renovado até { $date }.
+   *[other] { $count } empréstimos renovados até { $date }.
+}
+loans-batch-not-renewed = Não renovado: { $loans }. { $why }
+loans-batch-gone = Não renovado: { $barcode } não está mais emprestado a este leitor.
+loans-batch-left = { $count ->
+    [one] O sistema está ocupado e um empréstimo não foi tentado. Renove de novo.
+   *[other] O sistema está ocupado e { $count } empréstimos não foram tentados. Renove de novo.
+}
+loans-batch-none = Marque ao menos um empréstimo para renovar, ou renove todos.
 slip-title = Recibo de empréstimo
 slip-quick-title = Recibo rápido
 patron-cards-print = Imprimir as carteirinhas destes leitores (PDF)
