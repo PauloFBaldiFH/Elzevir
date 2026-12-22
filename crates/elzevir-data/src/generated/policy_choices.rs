@@ -633,6 +633,7 @@ const ALLOW_HOLD_POLICY_OVERRIDE: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["AllowHoldPolicyOverride"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-desk-blocks",
@@ -1484,6 +1485,28 @@ const LATER_DAY_BLOCKS_RENEWAL: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
 };
 
+/// `circulation.holds.pass_expired_hold_on`.
+const PASS_EXPIRED_HOLD_ON: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.pass_expired_hold_on",
+    domain: ChoiceDomain::Circulation,
+    column: "pass_expired_hold_on",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ExpireReservesAutoFill"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-pass-expired-hold-on",
+    search_words: "choice-pass-expired-hold-on-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::PeriodicRun],
+};
+
 /// `circulation.holds.patron_notes`.
 const PATRON_NOTES: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.patron_notes",
@@ -1495,6 +1518,7 @@ const PATRON_NOTES: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["OpacHoldNotes"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds",
@@ -1556,6 +1580,7 @@ const PICKUP_WHERE_ON_SHELF: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["OPACHoldsIfAvailableAtPickup"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds",
@@ -1628,6 +1653,7 @@ const TERMINAL_HOLDS_WAIT: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["HoldsNeedProcessingSIP"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds",
@@ -1804,6 +1830,7 @@ const RENEW_WHEN_FINE_IS_PAID: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["RenewAccruingItemWhenPaid"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-loans-and-due-dates",
@@ -2229,6 +2256,8 @@ pub enum ChoiceKey {
     LaterDay,
     /// `circulation.holds.later_day_blocks_renewal`.
     LaterDayBlocksRenewal,
+    /// `circulation.holds.pass_expired_hold_on`.
+    PassExpiredHoldOn,
     /// `circulation.holds.patron_notes`.
     PatronNotes,
     /// `circulation.holds.patrons_choose_later_day`.
@@ -2289,7 +2318,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 84] = [
+    pub const ALL: [Self; 93] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -2354,6 +2383,7 @@ impl ChoiceKey {
         Self::HoldsOnOwnLoans,
         Self::LaterDay,
         Self::LaterDayBlocksRenewal,
+        Self::PassExpiredHoldOn,
         Self::PatronNotes,
         Self::PatronsChooseLaterDay,
         Self::PatronsSuspendHolds,
@@ -2452,6 +2482,7 @@ impl ChoiceKey {
             Self::HoldsOnOwnLoans => &HOLDS_ON_OWN_LOANS,
             Self::LaterDay => &LATER_DAY,
             Self::LaterDayBlocksRenewal => &LATER_DAY_BLOCKS_RENEWAL,
+            Self::PassExpiredHoldOn => &PASS_EXPIRED_HOLD_ON,
             Self::PatronNotes => &PATRON_NOTES,
             Self::PatronsChooseLaterDay => &PATRONS_CHOOSE_LATER_DAY,
             Self::PatronsSuspendHolds => &PATRONS_SUSPEND_HOLDS,

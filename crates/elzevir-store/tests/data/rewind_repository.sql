@@ -1,3 +1,6 @@
+-- Undo migration 303 (the Item of an expired hold passed on).
+ALTER TABLE circulation_settings DROP COLUMN pass_expired_hold_on;
+ALTER TABLE holds DROP COLUMN passed_on;
 -- Undo migration 302 (whether the staff may place a hold against the rules).
 ALTER TABLE circulation_settings DROP COLUMN allow_hold_policy_override;
 -- Undo migration 301 (what an Item has when its loan is not renewed).

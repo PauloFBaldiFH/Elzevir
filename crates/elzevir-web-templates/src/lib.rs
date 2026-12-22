@@ -399,7 +399,7 @@ pub use staff_vendors::{
     StaffPaymentMethods, StaffVendor, StaffVendorContracts, StaffVendors, VendorContracts,
     VendorCurrency, VendorForm, VendorRow, VendorSubscriptions,
 };
-pub use staff_waiting_holds::{StaffWaitingHolds, WaitingGroupView, WaitingRowView};
+pub use staff_waiting_holds::{PassedOnView, StaffWaitingHolds, WaitingGroupView, WaitingRowView};
 
 use std::sync::RwLock;
 use std::sync::atomic::{AtomicBool, Ordering};

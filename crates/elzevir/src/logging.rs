@@ -37,8 +37,10 @@ pub(crate) enum Event {
         charged: u64,
     },
     LongOverdueFailed,
+    /// `passed_on`: the Items that went at once to the next hold (holds.md, item 18b).
     HoldsExpired {
         cancelled: u64,
+        passed_on: u64,
     },
     HoldsExpiryFailed,
     /// Suspended holds came back to the queue (docs/specs/circulation/holds.md, item 19).
@@ -389,8 +391,11 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::LongOverdueFailed => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "long_overdue.failed", "long overdue run failed; retried next hour");
         }
-        Event::HoldsExpired { cancelled } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "holds.expired", cancelled, "waiting holds past their pickup day cancelled");
+        Event::HoldsExpired {
+            cancelled,
+            passed_on,
+        } => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "holds.expired", cancelled, passed_on, "holds past their last day cancelled");
         }
         Event::HoldsExpiryFailed => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "holds.expiry_failed", "expired holds run failed; retried next hour");

@@ -1265,9 +1265,8 @@
       "nota": "The panel opens with its rows, filters and order in one place, by `Alt+K` (advanced-search.md, item 14)."
     },
     "ExpireReservesAutoFill": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "When a hold expires, the next one is found when staff check the item in (holds.md, item 18). Passing it on at once becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.pass_expired_hold_on` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 18b), set under Administration."
     },
     "ExpireReservesAutoFillEmail": {
       "destino": "planejada",

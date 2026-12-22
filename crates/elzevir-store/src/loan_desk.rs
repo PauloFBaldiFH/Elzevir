@@ -310,6 +310,15 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn passed_on_holds(
+        &self,
+        branch: Option<BranchId>,
+    ) -> Result<Vec<elzevir_app::waiting_holds::PassedOnHold>, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::waiting_holds::passed_on_holds(c, branch))
+            .map_err(|error| unavailable(&error))
+    }
+
     fn queued_titles(
         &self,
     ) -> Result<Vec<elzevir_app::hold_queue::QueuedTitle>, CirculationDeskError> {

@@ -26,6 +26,7 @@ mod desk_blocks;
 mod desk_statuses;
 mod due_preview;
 mod exception_reasons;
+mod expired_hold_next;
 mod expired_patron;
 mod file_values;
 mod held_items;

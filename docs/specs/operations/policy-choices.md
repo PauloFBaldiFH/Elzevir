@@ -803,6 +803,12 @@
     file, a change needs its reason, and the switch from Koha saves it. Its
     effect and its proof are in
     [desk exceptions](../circulation/desk-exceptions.md), items 37 and 38.
+60. **The Item of an expired hold, in the group "Holds"** (evolution roadmap item
+    `W2-28`, thirty-seventh group). Migration 303 adds
+    `circulation.holds.pass_expired_hold_on` (Koha: `ExpireReservesAutoFill`,
+    off), empty at first, and to each hold the day it was passed on. It has no
+    key in the file, and the switch from Koha saves it. Its effect is in
+    [holds](../circulation/holds.md), item 18b.
 
 ## 2. Koha origins
 

@@ -8,8 +8,9 @@ use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::holds::HoldRefused;
 use elzevir_app::loans::checked_barcode;
 use elzevir_app::waiting_holds::{
-    CollectWaitingHold, CollectedDestination, MOST_HOLDS_AT_ONCE, WaitingAction, WaitingGroup,
-    WaitingHold, WaitingHoldCollected, WaitingHoldsActed, WaitingHoldsChange, WaitingRefusal,
+    CollectWaitingHold, CollectedDestination, MOST_HOLDS_AT_ONCE, PassedOnHold, WaitingAction,
+    WaitingGroup, WaitingHold, WaitingHoldCollected, WaitingHoldsActed, WaitingHoldsChange,
+    WaitingRefusal,
 };
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::hold::HoldId;
@@ -68,6 +69,46 @@ pub(crate) fn waiting_holds(
                 waiting_since: since.map(|day| date(&day, 8)).transpose()?,
                 last_day: last.map(|day| date(&day, 9)).transpose()?,
                 asked_to_cancel: row.get(10)?,
+            })
+        })?
+        .collect()
+}
+
+/// The holds that took the Item of an expired one by themselves, by the branch whose hold
+/// shelf has the Item: the pickup branch, or the one it is to be sent from.
+pub(crate) fn passed_on_holds(
+    connection: &Connection,
+    branch: Option<BranchId>,
+) -> rusqlite::Result<Vec<PassedOnHold>> {
+    connection
+        .prepare_cached(
+            "SELECT h.id, h.patron_id, p.surname, p.first_name, n.title, i.barcode, a.name,
+                    CASE WHEN h.found = 'T' THEN b.name END, h.passed_on
+             FROM holds h
+             JOIN patrons p ON p.id = h.patron_id
+             JOIN instances n ON n.id = h.instance_id
+             JOIN items i ON i.id = h.item_id
+             JOIN branches b ON b.id = h.pickup_id
+             LEFT JOIN transfers t ON h.found = 'T' AND t.item_id = h.item_id
+                                  AND t.arrived_at IS NULL
+             JOIN branches a ON a.id = coalesce(t.from_branch, h.pickup_id)
+             WHERE h.passed_on IS NOT NULL AND h.found IN ('W', 'T')
+               AND (?1 IS NULL OR a.id = ?1)
+             ORDER BY h.passed_on, h.id",
+        )?
+        .query_map([branch.map(|branch| branch.0)], |row| {
+            Ok(PassedOnHold {
+                hold: HoldId(row.get(0)?),
+                patron: PatronId(row.get(1)?),
+                surname: row.get(2)?,
+                first_name: row.get(3)?,
+                title: row.get(4)?,
+                barcode: row
+                    .get::<_, Option<String>>(5)?
+                    .filter(|barcode| !barcode.is_empty()),
+                at: row.get(6)?,
+                send_to: row.get(7)?,
+                since: date(&row.get::<_, String>(8)?, 8)?,
             })
         })?
         .collect()

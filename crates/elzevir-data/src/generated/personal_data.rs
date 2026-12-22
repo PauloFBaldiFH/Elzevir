@@ -90,6 +90,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
             "suspended_until",
             "wanted_until",
             "starts_on",
+            "passed_on",
         ],
         export: &["holds"],
         anonymized: Anonymized::Refused,

@@ -187,8 +187,12 @@ async fn queue_notices(store: &Arc<ElzevirStore>, at: &jiff::Zoned, phone: bool,
 /// (docs/specs/circulation/holds.md, item 18).
 async fn expire_holds(store: &Arc<ElzevirStore>, at: &jiff::Zoned, instance: &str) {
     let event = match submit(store, CirculationCommand::ExpireHolds { at: at.clone() }).await {
-        Some(CirculationOutput::HoldsExpired { cancelled }) => Event::HoldsExpired {
+        Some(CirculationOutput::HoldsExpired {
+            cancelled,
+            passed_on,
+        }) => Event::HoldsExpired {
             cancelled: count(cancelled),
+            passed_on: count(passed_on.len()),
         },
         _ => Event::HoldsExpiryFailed,
     };

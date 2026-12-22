@@ -20,6 +20,26 @@
 </form>
 <p class="form-hint" id="collect-hint">{{ t.get("waiting-collect-hint") }}</p>
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if !passed_on.is_empty() %}<section aria-labelledby="waiting-passed-on">
+<h2 id="waiting-passed-on">{{ passed_on_heading }}</h2>
+<p class="form-hint">{{ t.get("waiting-passed-on-hint") }}</p>
+<table class="waiting-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("waiting-barcode") }}</th>
+    <th scope="col">{{ t.get("waiting-hold-title") }}</th>
+    <th scope="col">{{ t.get("waiting-passed-on-to") }}</th>
+    <th scope="col">{{ t.get("waiting-passed-on-at") }}</th>
+    <th scope="col">{{ t.get("waiting-passed-on-next") }}</th>
+    <th scope="col">{{ t.get("waiting-passed-on-since") }}</th>
+    <th scope="col">{{ t.get("hold-slip-link") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in passed_on %}
+    <tr><td>{{ row.barcode }}</td><td>{{ row.title }}</td><td><a href="{{ row.patron_url }}">{{ row.patron }}</a></td><td>{{ row.at }}</td><td>{{ row.next }}</td><td>{{ row.since }}</td><td>{% if let Some(url) = row.slip_url %}<a href="{{ url }}" target="_blank" rel="noopener" aria-label="{{ t.get_with("hold-slip-link-row", "title", row.title) }}">{{ t.get("hold-slip-link") }}</a>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</section>{% endif %}
 <p class="muted" role="status">{{ counts }}</p>
 {% if groups.is_empty() %}<p class="form-hint">{{ t.get("waiting-empty") }}</p>{% else %}
 {% if let Some(range) = range %}<p class="muted">{{ range }}</p>{% endif %}

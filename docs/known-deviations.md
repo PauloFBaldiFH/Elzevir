@@ -342,3 +342,15 @@ decided_by: PENDING
 ```
 
 With `HoldsNeedProcessingSIP`, Koha ties the hold to the Item returned at the terminal and calls it "in processing" until the staff confirm it. Elzevir leaves the hold in its place in the queue: it is in the list of holds to pull, the Item is lent to nobody else without a warning, and the staff's check-in offers the hold and tells the patron, as in Koha. Two things differ meanwhile: the hold does not say that a copy was found, and the terminal's item information gives the status of an available Item with one hold (`03`) where Koha gives `08`, on the hold shelf. If the Item answers another hold when the staff read it in, that one is offered ([holds](specs/circulation/holds.md), item 14b).
+
+## DEV-0025: The Item of an expired hold is passed on only when the next patron can have it
+
+```deviation
+id: DEV-0025
+area: reservas
+koha: Koha::Hold::cancel, C4::Reserves::CancelExpiredReserves
+scenarios: crates/elzevir-store/tests/data/koha-expired-hold-next-oracle.tsv
+decided_by: PENDING
+```
+
+With `ExpireReservesAutoFill`, Koha gives the Item of an expired hold to the next hold in the queue even when the Item is marked lost or withdrawn, and tells the patron it is ready. It also cancels the holds one by one, so an Item can go to a hold that is past its own day too: its patron is told to come, and the same run cancels the hold a moment later. In Elzevir a lost or withdrawn Item stays as it is, and the run ends every hold past its day before passing any Item on. These are 3 of the 26 recorded cases; the other 23 are the same as Koha's ([holds](specs/circulation/holds.md), item 18b).

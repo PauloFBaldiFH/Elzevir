@@ -2,7 +2,7 @@
 //! Placing and cancelling holds at the desk (docs/specs/circulation/holds.md).
 
 use crate::desk_exceptions::{DeskException, DeskExceptionRefusal};
-use elzevir_domain::catalog::{BranchId, InstanceId};
+use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::hold::{Found, HoldMatch, HoldRefusal};
 use elzevir_domain::hold_days::HoldDaysRefusal;
 use elzevir_domain::hold_note::HoldNoteRefusal;
@@ -221,6 +221,17 @@ pub struct CheckinHold {
     pub pickup: BranchId,
     /// Its note, when it has one (holds.md, item 7a).
     pub note: Option<String>,
+}
+
+/// A hold that took the Item of an expired one by itself (holds.md, item 18b).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PassedOn {
+    /// The hold.
+    pub hold: HoldId,
+    /// Its patron.
+    pub patron: PatronId,
+    /// The Item it took.
+    pub item: ItemId,
 }
 
 /// An Item set aside at the desk for a hold the checkin found.

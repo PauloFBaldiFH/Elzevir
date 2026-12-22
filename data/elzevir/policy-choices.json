@@ -947,6 +947,21 @@
       "consumers": ["opac", "api"]
     },
     {
+      "key": "circulation.holds.pass_expired_hold_on",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["ExpireReservesAutoFill"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-pass-expired-hold-on",
+      "search_words": "choice-pass-expired-hold-on-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["periodic_run"]
+    },
+    {
       "key": "circulation.holds.terminal_holds_wait",
       "type": "boolean",
       "koha_default": false,
