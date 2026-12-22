@@ -14,7 +14,10 @@ use elzevir_app::capture_lookup::CaptureCatalog;
 use elzevir_app::staff::StaffId;
 use elzevir_domain::capture::{CaptureFields, GapRequest};
 use futures_util::future::BoxFuture;
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::{Arc, PoisonError, RwLock},
+    time::Duration,
+};
 use tokio::sync::Semaphore;
 
 mod edition;
@@ -39,16 +42,53 @@ pub(crate) struct Photos {
     suggest: Option<Box<Suggest>>,
 }
 
+/// The photographic reader in service. Replacing it takes effect on the next request,
+/// without a restart; a reading in progress ends with the reader it started with.
+#[derive(Clone, Default)]
+pub struct PhotoStation(Arc<RwLock<Option<Arc<Photos>>>>);
+
+impl PhotoStation {
+    pub(crate) fn reader(&self) -> Option<Arc<Photos>> {
+        // Only a whole value is ever stored, so a poisoned lock still holds a good one.
+        self.0
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    fn put(&self, photos: Option<Photos>) {
+        *self.0.write().unwrap_or_else(PoisonError::into_inner) = photos.map(Arc::new);
+    }
+
+    /// Whether a reader is in service.
+    #[must_use]
+    pub fn is_open(&self) -> bool {
+        self.reader().is_some()
+    }
+
+    /// Closes the station. Cataloging by hand is not affected.
+    pub fn close(&self) {
+        self.put(None);
+    }
+}
+
 impl AppState {
+    /// The station of this institution, to open or close it while the server runs.
+    #[must_use]
+    pub fn photo_station(&self) -> PhotoStation {
+        self.photos.clone()
+    }
+
     /// Enable photographic capture with this institution's authorized reader.
     /// The reader decodes and sanitizes images and returns validated fields only.
     #[must_use]
-    pub fn with_capture_photos<F, R>(mut self, institution: [u8; 16], reader: F) -> Self
+    pub fn with_capture_photos<F, R>(self, institution: [u8; 16], reader: F) -> Self
     where
         F: Fn(StaffId, Vec<Vec<u8>>) -> R + Send + Sync + 'static,
         R: Future<Output = ResultFields> + Send + 'static,
     {
-        self.photos = Some(Arc::new(Photos::new(institution, None, reader)));
+        self.photos
+            .put(Some(Photos::new(institution, None, reader)));
         self
     }
 
@@ -56,7 +96,7 @@ impl AppState {
     /// The reader has the same validation duties as in [`Self::with_capture_photos`].
     #[must_use]
     pub fn with_capture_photo_lookup<F, R>(
-        mut self,
+        self,
         institution: [u8; 16],
         catalog: Arc<dyn CaptureCatalog + Send + Sync>,
         reader: F,
@@ -65,7 +105,8 @@ impl AppState {
         F: Fn(StaffId, Vec<Vec<u8>>) -> R + Send + Sync + 'static,
         R: Future<Output = ResultFields> + Send + 'static,
     {
-        self.photos = Some(Arc::new(Photos::new(institution, Some(catalog), reader)));
+        self.photos
+            .put(Some(Photos::new(institution, Some(catalog), reader)));
         self
     }
 }
@@ -145,11 +186,11 @@ async fn batch(mut form: Multipart) -> Result<Vec<Vec<u8>>, StatusCode> {
     Ok(images)
 }
 
-fn access<'a>(
-    state: &'a AppState,
+fn access(
+    state: &AppState,
     headers: &HeaderMap,
-) -> Result<(&'a Photos, String, crate::session::ActiveSession), StatusCode> {
-    let photos = state.photos.as_deref().ok_or(StatusCode::NOT_FOUND)?;
+) -> Result<(Arc<Photos>, String, crate::session::ActiveSession), StatusCode> {
+    let photos = state.photos.reader().ok_or(StatusCode::NOT_FOUND)?;
     let active = crate::editing::authorize(state, headers)?;
     let session = cookie(headers, SESSION_COOKIE).ok_or(StatusCode::UNAUTHORIZED)?;
     Ok((photos, session, active))
@@ -241,7 +282,7 @@ fn display(
         "title": fields.work_title,
         "authors": contributors(t, &fields),
         "isbns": fields.isbns,
-        "lookup": state.photos.as_ref().is_some_and(|p| p.catalog.is_some()),
+        "lookup": state.photos.reader().is_some_and(|p| p.catalog.is_some()),
     }))
     .into_response()
 }

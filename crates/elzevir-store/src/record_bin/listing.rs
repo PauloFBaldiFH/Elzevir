@@ -180,7 +180,10 @@ fn gather(
     Ok(())
 }
 
-fn login(connection: &Connection, staff: Option<i64>) -> rusqlite::Result<Option<String>> {
+pub(super) fn login(
+    connection: &Connection,
+    staff: Option<i64>,
+) -> rusqlite::Result<Option<String>> {
     let Some(staff) = staff else { return Ok(None) };
     connection
         .prepare_cached("SELECT login FROM staff_accounts WHERE id = ?1")?

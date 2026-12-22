@@ -8,6 +8,8 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+#[path = "common/bin.rs"]
+mod bin;
 mod common;
 
 use std::collections::BTreeSet;
@@ -317,6 +319,78 @@ fn a_harvest_in_pages_gets_every_record_and_a_hidden_one_as_deleted() {
     assert!(!record.contains("<metadata>"));
 }
 
+/// A deleted record goes out as deleted, with the date of its deletion, and whole again with
+/// the date of its return (oai-pmh.md, item 8a; record-bin.md, item 59).
+#[test]
+fn a_deleted_record_stays_in_the_harvest_as_deleted_until_it_is_restored() {
+    let (dir, store) = imported();
+    let store = Arc::new(store);
+    let (app, _) = app(&store, 1000);
+    let instance = bin::delete_one(&store);
+    let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    connection
+        .execute(
+            "UPDATE deleted_instances SET deleted_at = '2031-05-06T07:08:09Z'",
+            [],
+        )
+        .unwrap();
+    let identifier = format!("biblioteca.example:{}", instance.0);
+    let header = format!(
+        "<header status=\"deleted\"><identifier>{identifier}</identifier>\
+         <datestamp>2031-05-06T07:08:09Z</datestamp></header>"
+    );
+    let one = [
+        ("verb", "GetRecord"),
+        ("identifier", identifier.as_str()),
+        ("metadataPrefix", "oai_dc"),
+    ];
+    let record = get(&app, &one);
+    assert!(record.contains(&header), "{record}");
+    assert!(!record.contains("<metadata>"));
+
+    // In its place in the list, and the only one that changed since.
+    let list = [("verb", "ListRecords"), ("metadataPrefix", "oai_dc")];
+    let all = get(&app, &list);
+    assert_eq!(between(&all, "<record>", "</record>").len(), 200);
+    assert_eq!(all.matches("status=\"deleted\"").count(), 1);
+    let numbers: Vec<i64> = between(&all, "<identifier>", "</identifier>")
+        .iter()
+        .map(|found| found.rsplit(':').next().unwrap().parse().unwrap())
+        .collect();
+    assert!(numbers.is_sorted());
+    let since = get(&app, &[list[0], list[1], ("from", "2031-05-06")]);
+    assert_eq!(between(&since, "<record>", "</record>").len(), 1);
+    assert!(since.contains(&header));
+
+    // For ever: what nothing can bring back is still told.
+    let kept: (Option<String>, String) = connection
+        .query_row("SELECT image, marcxml FROM deleted_instances", [], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })
+        .unwrap();
+    connection
+        .execute(
+            "UPDATE deleted_instances SET image = NULL, marcxml = '', purged_at = deleted_at",
+            [],
+        )
+        .unwrap();
+    assert!(get(&app, &one).contains(&header));
+    connection
+        .execute(
+            "UPDATE deleted_instances SET image = ?1, marcxml = ?2, purged_at = NULL",
+            rusqlite::params![kept.0, kept.1],
+        )
+        .unwrap();
+
+    bin::restore_all(&store);
+    let back = get(&app, &one);
+    assert!(back.contains("<metadata>"), "{back}");
+    assert!(!back.contains("2031-05-06"));
+    let all = get(&app, &list);
+    assert_eq!(between(&all, "<record>", "</record>").len(), 200);
+    assert!(!all.contains("status=\"deleted\""));
+}
+
 #[test]
 fn identifiers_follow_the_dates_asked_for() {
     let (_dir, store) = imported();
@@ -432,10 +506,10 @@ fn a_change_moves_the_datestamp() {
     let (_dir, store) = imported();
     let instance = first_instance(&store);
     let before = store.header(instance).unwrap().unwrap();
-    assert!(!before.hidden);
+    assert!(!before.deleted);
     hide(&store, instance);
     let after = store.header(instance).unwrap().unwrap();
-    assert!(after.hidden);
+    assert!(after.deleted);
     assert!(after.datestamp >= before.datestamp);
     assert_eq!(store.earliest().unwrap().unwrap().as_str().len(), 20);
 }

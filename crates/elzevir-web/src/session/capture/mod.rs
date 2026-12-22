@@ -38,9 +38,9 @@ pub enum CaptureApprovalError {
     /// No usable transcription was returned for the uploaded images.
     #[error("unreadable catalog photographs")]
     Unreadable,
-    /// This institution cannot authorize another request today.
+    /// A daily limit leaves no room for another request today.
     #[error("daily capture limit reached")]
-    DailyLimit,
+    DailyLimit(elzevir_app::capture_usage::DailyLimit),
     /// Ticket issuance or the institution catalog is temporarily unavailable.
     #[error("capture ticket unavailable")]
     Unavailable,

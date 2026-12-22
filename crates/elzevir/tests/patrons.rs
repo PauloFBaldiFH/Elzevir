@@ -60,6 +60,7 @@ mod payment_sent_again;
 mod refusal_pages;
 mod renewals_on_the_opac;
 mod report_favorites;
+mod report_questions;
 mod shelf_pickup;
 mod store_access;
 mod title_history;
@@ -771,7 +772,8 @@ fn an_item_is_lent_renewed_and_returned_from_the_patrons_side_of_the_wall() {
     assert_status(&renewed, 422);
     assert!(renewed.contains("renewed 0 times; the rule allows 0. Source: no circulation rule"));
     let again = post("lend", "0001");
-    assert_status(&again, 422);
+    assert_status(&again, 200);
+    assert!(again.contains("had already been lent to this patron at "));
     // The Item belongs at the annex, so the desk sends it there.
     let back = post("return%3A0001", "");
     assert_status(&back, 200);
