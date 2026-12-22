@@ -794,7 +794,7 @@ fn the_item_grid_can_offer_new_items_to_a_label_batch() {
     let cataloguer = request(address, "GET", grid, &sign_in(address, "cataloguer"), "");
     assert_status(&cataloguer, 200);
     assert!(
-        cataloguer.contains("<p class=\"grid-label-batch\" hidden><a href=\"/equipe/etiquetas/lotes/adicionar\">Add the new Items to a label batch</a></p>"),
+        cataloguer.contains("<p class=\"grid-label-batch\" hidden><a href=\"/equipe/etiquetas/impressao\" data-labels=\"/equipe/etiquetas/impressao\">Print the labels of the new Items</a> <a href=\"/equipe/etiquetas/lotes/adicionar\" data-labels=\"/equipe/etiquetas/lotes/adicionar\">Add the new Items to a label batch</a></p>"),
         "{cataloguer}"
     );
 }
