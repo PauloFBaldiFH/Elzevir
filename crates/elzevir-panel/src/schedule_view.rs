@@ -67,9 +67,7 @@ pub(super) fn edit(panel: &mut Panel, id: u128, pause: bool) {
 fn daily_action(panel: &Panel) -> Option<Operation> {
     let ops = &sample(panel).filter(|s| online(s))?.operations;
     ops.keep?;
-    let Some((destination, binding)) = ops.object_destination.clone() else {
-        return Some(Operation::Cloud(CloudOperation::configure("google", None)));
-    };
+    let (destination, binding) = ops.object_destination.clone()?;
     Some(Operation::Cloud(CloudOperation::DailyWebdav {
         destination,
         binding,
@@ -84,6 +82,29 @@ pub(super) fn review_daily(panel: &mut Panel) {
         panel.form = Some(Form::new(action));
         panel.access_notice = None;
     }
+}
+
+/// Opens the schedule of a library that has none, with a time already suggested. A computer
+/// that was off then makes the backup when it comes back.
+pub(super) fn first(panel: &mut Panel) {
+    let Some(policy) = policy(panel).filter(|_| !panel.diagnostics.pending) else {
+        return;
+    };
+    panel.select(crate::Section::Backup);
+    panel.backups.page = crate::BackupPage::Schedules;
+    panel.backups.offset = 0;
+    panel.access_notice = None;
+    let mut form = Form::new(policy);
+    if let Some(time) = form
+        .labels
+        .iter()
+        .position(|label| *label == "op-time")
+        .and_then(|i| form.values.get_mut(i))
+        && time.is_empty()
+    {
+        "18:00".clone_into(time);
+    }
+    panel.form = Some(form);
 }
 
 /// Asks for another remote folder in the place of the one in use.
@@ -617,6 +638,43 @@ mod tests {
     }
 
     #[test]
+    fn the_first_schedule_suggests_a_time_and_saves_nothing_by_itself() {
+        let mut panel = observed(CloudView::default());
+        let time = |panel: &Panel| {
+            let form = panel.form.as_ref().unwrap();
+            let at = form.labels.iter().position(|l| *l == "op-time").unwrap();
+            form.values[at].clone()
+        };
+        let operations = |panel: &mut Panel, daily: Option<&str>| {
+            let sample = live(panel).unwrap().snapshot.as_mut().unwrap();
+            sample.operations.keep = Some(7);
+            sample.operations.daily = daily.map(str::to_owned);
+        };
+        operations(&mut panel, None);
+        panel.section = crate::Section::Dashboard;
+        crate::backup_center::apply(
+            Command::FirstSchedule,
+            &mut panel,
+            &mut Actions::default(),
+            0,
+        );
+        assert_eq!(panel.section, crate::Section::Backup);
+        assert_eq!(panel.backups.page, crate::BackupPage::Schedules);
+        assert_eq!(time(&panel), "18:00");
+        assert!(panel.diagnostics.requested.is_none());
+        panel.submit_form();
+        assert!(
+            panel.diagnostics.requested.is_some(),
+            "the suggestion is ready to save"
+        );
+        panel.diagnostics.requested = None;
+        panel.diagnostics.pending = false;
+        operations(&mut panel, Some("07:30 UTC"));
+        first(&mut panel);
+        assert_eq!(time(&panel), "07:30", "a time already set stays");
+    }
+
+    #[test]
     fn initial_webdav_setup_requires_https_and_expires_when_an_account_appears() {
         let mut panel = observed(CloudView::default());
         live(&mut panel)
@@ -626,8 +684,7 @@ mod tests {
             .unwrap()
             .operations
             .keep = Some(7);
-        review_daily(&mut panel);
-        panel.form.as_mut().unwrap().choose(0, "webdav");
+        crate::cloud_folder::connect(&mut panel, "webdav");
         panel.form.as_mut().unwrap().values = vec![
             "webdav".into(),
             "http://example.org/files".into(),
@@ -677,6 +734,8 @@ mod tests {
             panel.submit_form();
         };
         review_daily(&mut panel);
+        assert!(panel.form.is_none(), "there is no folder to send to");
+        crate::cloud_folder::connect(&mut panel, "google");
         with_code(&mut panel);
         assert_eq!(
             asked(&mut panel),
