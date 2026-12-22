@@ -1098,6 +1098,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("hold_cancellation_requests.sql"),
     // 238: the split of the administration permission (staff-profiles.md, item 43d).
     include_str!("administration_permissions.sql"),
+    // 239: the default of the home carousel (cover-carousel.md, item 16).
+    include_str!("appearance_carousel_default.sql"),
 ];
 
 /// The migration that creates `match_keys`.
