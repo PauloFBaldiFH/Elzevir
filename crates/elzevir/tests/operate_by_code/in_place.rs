@@ -71,7 +71,7 @@ fn the_first_reading_returns_the_item_at_the_active_branch() {
             && !back.contains("Send it to")
             && back.contains(r#"value="" autofocus data-scan"#)
             && !in_main(&back).contains("Silva")
-            && back.contains(r#"name="volta" value="/equipe""#),
+            && back.contains(r#"name="volta" value="/equipe/circulacao/devolucao""#),
         "{back}"
     );
     // Read again at once, the desk says that it was already returned.
