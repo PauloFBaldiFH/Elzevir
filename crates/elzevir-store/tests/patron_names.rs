@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The index of the words staff find a patron by, through the real store
-//! (docs/specs/circulation/patrons.md, item 47; evolution roadmap item W2-08), with
+//! (docs/specs/circulation/patrons.md, item 52; evolution roadmap item W2-08), with
 //! fictional patrons.
 #![expect(
     clippy::unwrap_used,
@@ -97,6 +97,7 @@ impl Library {
             enrolled: date(2026, 1, 5),
             expires: None,
             staff_note: None,
+            external_id: None,
             reading_history: ReadingHistory::NotKept,
             extra: Vec::new(),
         }
@@ -326,7 +327,7 @@ fn a_database_from_before_the_index_has_its_patrons_indexed_when_it_opens() {
 #[test]
 fn a_name_is_found_by_the_beginning_of_its_words_whatever_the_accents() {
     let library = Library::open();
-    // Two near namesakes: the desk must see both to choose (item 47).
+    // Two near namesakes: the desk must see both to choose (item 52).
     library.add(library.fields("1", "Modelo", "João Pedro"));
     library.add(library.fields("2", "Modelo da Silva", "Joao"));
     library.add(library.fields("3", "Araújo", "Conceição"));

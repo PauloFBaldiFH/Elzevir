@@ -906,13 +906,15 @@ fn serials(values: &mut Values) -> Vec<(&'static str, Setting)> {
     serials
 }
 
-/// `[notices]`: where answers and returned mail go (notices.md, items 18a and 18b). An
+/// `[notices]`: where answers and returned mail go (notices.md, items 18a and 18b), and the
+/// report of overdue notices on paper (item 33e). An
 /// address that does not read as one stays in `[koha_legacy]`.
 fn notices(values: &mut Values) -> Option<Section> {
     let mut settings = Vec::new();
     for (name, key) in [
         ("ReplytoDefault", "email_reply_to"),
         ("ReturnpathDefault", "email_return_path"),
+        ("AddressForFailedOverdueNotices", "overdue_report_to"),
     ] {
         let address = values.get(name).trim();
         if elzevir_domain::acquisitions::vendor::Contact::accepts_email(address) {
@@ -1076,6 +1078,36 @@ fn policy_choices(
         .collect()
 }
 
+/// Koha's columns, joined by bars, as fields of the patron form
+/// (docs/specs/circulation/patron-form.md, item 9). Each field comes from one or more
+/// columns, and `takes` says from which of them the preference names whether it is one: any
+/// for a required field, every one for a field left out, so a field the library still uses
+/// never disappears. A column with no field in Elzevir, such as `sex`, brings nothing, and
+/// the surname and the card number are always required.
+fn form_fields(
+    text: &str,
+    takes: impl Fn(&[(&str, bool)]) -> bool,
+) -> Option<crate::circulation_settings::ChoiceValue> {
+    use crate::circulation_settings::{ChoiceValue, OptionSet};
+    use elzevir_domain::patron_form::FormField;
+    let named: Vec<&str> = text.split('|').map(str::trim).collect();
+    let chosen = FormField::ALL.into_iter().filter(|field| {
+        let columns: &[&str] = match field {
+            FormField::FirstName => &["firstname"],
+            // Koha has no column for them: they are additional fields there.
+            FormField::Cpf | FormField::ExternalId => return false,
+            FormField::DateOfBirth => &["dateofbirth"],
+            FormField::Email => &["email", "emailpro"],
+            FormField::Phone => &["phone", "mobile", "phonepro"],
+            FormField::Address => crate::patron_sheet::ADDRESS,
+            FormField::StaffNote => &["borrowernotes"],
+        };
+        let fed: Vec<(&str, bool)> = columns.iter().map(|c| (*c, named.contains(c))).collect();
+        takes(&fed)
+    });
+    OptionSet::of(chosen.map(FormField::name)).map(ChoiceValue::OptionSet)
+}
+
 /// The value Koha applies for `choice` when its preference holds `text`, or `None` when
 /// the type cannot take it, such as a negative amount: the report then says it was not
 /// brought (policy-choices.md, items 22 and 23).
@@ -1087,7 +1119,12 @@ fn koha_choice_value(
     text: &str,
 ) -> Option<crate::circulation_settings::ChoiceValue> {
     use crate::circulation_settings::{ChoiceValue, MoneyLimit};
-    use elzevir_data::policy_choice::{ChoiceType, koha_amount};
+    use elzevir_data::policy_choice::{ChoiceKey, ChoiceType, koha_amount};
+    match choice {
+        ChoiceKey::PatronRequiredFields => return form_fields(text, |fed| fed.iter().any(|c| c.1)),
+        ChoiceKey::PatronHiddenFields => return form_fields(text, |fed| fed.iter().all(|c| c.1)),
+        _ => {}
+    }
     match choice.info().value {
         ChoiceType::Boolean { .. } => Some(ChoiceValue::Boolean(koha_yes(text))),
         ChoiceType::MoneyLimit { .. } => koha_amount(text)
@@ -1408,6 +1445,7 @@ mod tests {
             ("AcquisitionsDefaultReplyTo", "aquisicao@example.org"),
             ("ReplytoDefault", " atendimento@example.org"),
             ("ReturnpathDefault", "devolvidos@example.org"),
+            ("AddressForFailedOverdueNotices", "avisos@example.org"),
         ]));
         let toml = table(&config.toml);
         assert_eq!(
@@ -1442,7 +1480,8 @@ mod tests {
             toml["notices"],
             table(
                 "email_reply_to = \"atendimento@example.org\"\n\
-                 email_return_path = \"devolvidos@example.org\""
+                 email_return_path = \"devolvidos@example.org\"\n\
+                 overdue_report_to = \"avisos@example.org\""
             )
             .into()
         );
@@ -1651,6 +1690,42 @@ mod tests {
         let default = prefs_config(&preferences(&[("maxoutstanding", "5")]));
         assert!(default.report.lines.is_empty());
         assert_eq!(default.report.at_default, 1);
+    }
+
+    /// patron-form.md, item 9: any column of a field makes it required; only every one of
+    /// them leaves it out; the rest has no field here.
+    #[test]
+    fn the_columns_of_the_patron_form_become_its_fields() {
+        use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue};
+        let read = |name: &str, columns: &str| {
+            let config = prefs_config(&preferences(&[(name, columns)]));
+            match config.report.policy_choices.as_slice() {
+                [(Choice(choice), ChoiceValue::OptionSet(set))] => (*choice, set.names()),
+                other => panic!("not one set: {other:?}"),
+            }
+        };
+        let (required, hidden) = (
+            ChoiceKey::PatronRequiredFields,
+            ChoiceKey::PatronHiddenFields,
+        );
+        assert_eq!(
+            read(
+                "BorrowerMandatoryField",
+                "surname|cardnumber|sex|mobile|dateofbirth|city"
+            ),
+            (required, vec!["date_of_birth", "phone", "address"])
+        );
+        assert_eq!(
+            read("BorrowerMandatoryField", "surname|cardnumber"),
+            (required, vec![])
+        );
+        assert_eq!(
+            read(
+                "BorrowerUnwantedField",
+                "email|emailpro|phonepro|borrowernotes|altcontactphone"
+            ),
+            (hidden, vec!["email", "staff_note"])
+        );
     }
 
     /// high-holds.md, part b: a whole number reads empty as 0 and takes only digits; a set

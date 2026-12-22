@@ -105,17 +105,28 @@ impl AiTested {
     /// limit proves nothing, for or against, and then nothing is kept.
     #[must_use]
     pub fn proof(&self) -> Option<(bool, bool)> {
-        let sure = |check: &AiCheck| match check {
-            AiCheck::Passed => Some(true),
-            AiCheck::NotShown => Some(false),
-            AiCheck::Failed(failure) => {
+        self.calls_tools().zip(self.image.sure())
+    }
+
+    /// What the test proved of calling a tool, by the same rule.
+    #[must_use]
+    pub fn calls_tools(&self) -> Option<bool> {
+        (self.answer == AiCheck::Passed)
+            .then(|| self.tool.sure())
+            .flatten()
+    }
+}
+
+impl AiCheck {
+    fn sure(&self) -> Option<bool> {
+        match self {
+            Self::Passed => Some(true),
+            Self::NotShown => Some(false),
+            Self::Failed(failure) => {
                 matches!(failure.cause, AiCause::Provider | AiCause::NotFound).then_some(false)
             }
-            AiCheck::Skipped => None,
-        };
-        (self.answer == AiCheck::Passed)
-            .then(|| sure(&self.tool).zip(sure(&self.image)))
-            .flatten()
+            Self::Skipped => None,
+        }
     }
 }
 
@@ -188,7 +199,7 @@ pub type Waiting<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// The AI Center of the running server. The methods that return at once read files and
 /// wait for the writer, so they run on a blocking thread.
-pub trait AiControl: Send + Sync {
+pub trait AiControl: crate::own_ai_key::OwnAiKeys {
     /// Everything the screen shows.
     ///
     /// # Errors

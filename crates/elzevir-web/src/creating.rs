@@ -96,6 +96,7 @@ pub(crate) async fn create_family(
         };
         record.source = source.source;
         record.instance.origin = source.instance.origin;
+        record.instance.original = source.instance.original;
     }
     if !confirmed
         && let Some(duplicates) =

@@ -50,31 +50,36 @@ pub(crate) struct Boxes {
     pub(crate) expiry: bool,
     /// The reminder of a hold waiting for pickup.
     pub(crate) hold_reminder: bool,
+    /// Whether the checkout message tells of renewals too.
+    pub(crate) renewal: bool,
 }
 
 impl Boxes {
     /// The boxes this library shows now.
     pub(crate) async fn of(state: &AppState) -> Self {
-        let (expiry, hold_reminder) = days_chosen(state).await;
+        let (expiry, hold_reminder, renewal) = messages_chosen(state).await;
         Self {
             mobile: state.phone.is_some(),
             suggestion: state.suggestion_settings.is_some(),
             serial: state.serial_alerts.is_some(),
             expiry,
             hold_reminder,
+            renewal,
         }
     }
 }
 
-/// Whether the library tells patrons that their enrolment is about to end, and whether it
-/// reminds them of a hold waiting; choices that cannot be read show no box.
-pub(crate) async fn days_chosen(state: &AppState) -> (bool, bool) {
+/// Whether the library tells patrons that their enrolment is about to end, whether it
+/// reminds them of a hold waiting, and whether it tells them of a renewal; choices that
+/// cannot be read count as not chosen.
+pub(crate) async fn messages_chosen(state: &AppState) -> (bool, bool, bool) {
     crate::policy_in_force::read(state)
         .await
-        .map_or((false, false), |policy| {
+        .map_or((false, false, false), |policy| {
             (
                 policy.membership_expiry_days_notice().value > 0,
                 policy.hold_reminder_days().value > 0,
+                policy.renewal_notice().value,
             )
         })
 }
@@ -98,6 +103,7 @@ pub(crate) fn form_of(notices: DueNotices, suffix: String, boxes: Boxes) -> DueN
         serials: boxes.serial,
         expiries: boxes.expiry,
         hold_reminders: boxes.hold_reminder,
+        renewals: boxes.renewal,
         advance: DueNoticeChoice {
             chosen: notices.advance.is_some_and(|advance| advance.by.email),
             digest: notices.advance.is_some_and(|advance| advance.digest),
@@ -410,6 +416,7 @@ mod tests {
         serial: false,
         expiry: false,
         hold_reminder: false,
+        renewal: false,
     };
 
     fn fields(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
