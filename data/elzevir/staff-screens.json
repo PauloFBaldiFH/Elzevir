@@ -344,6 +344,7 @@
     { "keys": "?", "label": "keys-title", "access": "staff_bar::any_staff" }
   ],
   "screen_keys": [
+    { "screen": "/equipe/periodicos/receber", "keys": "F7", "label": "cover-supplement-key", "access": "serials::receive::receives_issues" },
     { "screen": "/equipe/acervo", "keys": "↑ ↓", "label": "keys-block-rows", "access": "staff_bar::any_staff" },
     { "screen": "/equipe/acervo", "keys": "→", "label": "keys-block-enter", "access": "staff_bar::any_staff" },
     { "screen": "/equipe/acervo", "keys": "← →", "label": "keys-block-columns", "access": "staff_bar::any_staff" },
