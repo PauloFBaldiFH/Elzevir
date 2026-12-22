@@ -126,8 +126,9 @@ The first-use wizard now ends with a review and an explicit service decision. Th
 ## Current acceptance scope
 
 This section supersedes the historical milestone proposals above. Keep operational
-tasks in the single Rust binary and library work in the web interface. Today the
-panel checks local HTTP only, and the operator controls reverse proxies, TLS and DNS.
+tasks in the single Rust binary and library work in the web interface. The
+panel tests local HTTP and can publish with the server's own HTTPS. The operator controls DNS,
+the router, the firewall and any reverse proxy.
 
 ### Order of the deliveries (2026-12-21)
 
@@ -144,7 +145,7 @@ sentence that kept tunnels out of scope.
 | 3 | [Restore on a new installation](specs/operations/backup.md) | Start from "I already have a backup", with no empty library first |
 | 4 | Files and folders | One picker on every screen, the Windows file type, measured compression levels |
 | 5 | [S3 connection](specs/operations/cloud.md#remote-folder-webdav-or-an-s3-bucket) | A short wizard for S3-compatible storage |
-| 6 | Direct publishing | Built-in HTTPS, explained router steps, nothing opened without consent |
+| 6 | [Direct publishing](specs/operations/publishing.md) | Built-in HTTPS, explained router steps, nothing opened without consent |
 | 7 | The library's own tunnel | In the library's own account, never in the project's |
 | 8 | Updates | Readable notes, return to the previous version, fewer questions |
 | 9 | Google Drive | Without requiring `rclone` |
