@@ -2897,6 +2897,15 @@ queue-branch = Branch
 queue-on-shelf = On the shelf
 queue-out = On loan, set aside or on order
 queue-out-of-circulation = Lost, withdrawn or not for loan
+queue-long = { $copies ->
+    [0] No Item of the title is in circulation.
+   *[other] The queue has more than { $limit } holds for each Item in circulation.
+} { $more ->
+    [one] One more Item would
+   *[other] { $more } more Items would
+} bring it down to { $limit } for each.
+queue-suggest = Suggest a purchase for this title
+queue-suggested = Purchase already suggested on { $date }: { $status }
 queue-set-aside = Already set aside ({ $count })
 queue-set-aside-hint = These holds have their Item and left the queue, so they have no position to change.
 queue-line = Queue
@@ -8815,6 +8824,14 @@ staff-suggestion-card = Patron's card number
 staff-suggestion-card-hint = Empty: the library suggests it.
 staff-suggestion-duplicate = The catalog already has this title. Look at it before saving the suggestion:
 staff-suggestion-save = Save suggestion
+staff-suggestion-queue-note = Hold queue on { $date }: { $holds ->
+    [one] one hold
+   *[other] { $holds } holds
+} for { $copies ->
+    [0] no Item in circulation.
+    [one] one Item in circulation.
+   *[other] { $copies } Items in circulation.
+}
 staff-suggestion-saved = Suggestion saved.
 opac-account-suggestions = Purchase suggestions
 suggestion-field-title = Title

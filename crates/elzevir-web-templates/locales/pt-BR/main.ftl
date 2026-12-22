@@ -1651,6 +1651,15 @@ queue-branch = Biblioteca
 queue-on-shelf = Na estante
 queue-out = Emprestados, separados ou encomendados
 queue-out-of-circulation = Perdidos, baixados ou que não circulam
+queue-long = { $copies ->
+    [0] Nenhum exemplar do título está em circulação.
+   *[other] A fila tem mais de { $limit } reservas para cada exemplar em circulação.
+} { $more ->
+    [one] Mais um exemplar a deixaria
+   *[other] Mais { $more } exemplares a deixariam
+} com até { $limit } para cada um.
+queue-suggest = Sugerir a compra deste título
+queue-suggested = Compra já sugerida em { $date }: { $status }
 queue-set-aside = Já separadas ({ $count })
 queue-set-aside-hint = Estas reservas já têm o exemplar e saíram da fila, por isso não têm posição para mudar.
 queue-line = Fila
@@ -8809,6 +8818,15 @@ staff-suggestion-card = Carteirinha do leitor
 staff-suggestion-card-hint = Vazio: a sugestão é da biblioteca.
 staff-suggestion-duplicate = O acervo já tem este título. Veja antes de salvar a sugestão:
 staff-suggestion-save = Salvar sugestão
+staff-suggestion-queue-note = Fila de reservas em { $date }: { $holds ->
+    [0] nenhuma reserva
+    [one] uma reserva
+   *[other] { $holds } reservas
+} para { $copies ->
+    [0] nenhum exemplar em circulação.
+    [one] um exemplar em circulação.
+   *[other] { $copies } exemplares em circulação.
+}
 staff-suggestion-saved = Sugestão salva.
 opac-account-suggestions = Sugestões de aquisição
 suggestion-field-title = Título
