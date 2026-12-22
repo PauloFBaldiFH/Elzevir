@@ -1104,7 +1104,11 @@ const MIGRATIONS: &[&str] = &[
     // (docs/specs/catalog/linking-entries.md, item 11); data only, filled by
     // `linking_entries::backfill`.
     "SELECT 1;",
-    // 241: the AI Center (assistant.md, item 2.10).
+    // 241: what the notice of a cancelled hold says until it goes (holds.md, item 24).
+    include_str!("hold_cancellation_notice.sql"),
+    // 242: the messages about and to a patron (patron-messages.md).
+    include_str!("patron_messages.sql"),
+    // 243: the AI Center (assistant.md, item 2.10).
     include_str!("ai_center.sql"),
 ];
 
