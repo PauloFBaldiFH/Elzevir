@@ -12,7 +12,7 @@
 <p class="history-empty">{{ t.get("history-empty") }}</p>
 {% else %}
 <ol class="history-list trail-list">
-  {% for line in lines %}<li>{% if line.at.is_empty() %}<span class="history-when">{{ line.when }}</span>{% else %}<time class="history-when" datetime="{{ line.at }}">{{ line.when }}</time>{% endif %} <span class="history-who">{{ line.who }}</span>{% if let Some(desk) = line.desk %} <span class="history-desk">· {{ desk }}</span>{% endif %} <span class="history-what">{{ line.what }}</span>{% if !line.changes.is_empty() %}
+  {% for line in lines %}<li>{% if line.at.is_empty() %}<span class="history-when">{{ line.when }}</span>{% else %}<time class="history-when" datetime="{{ line.at }}">{{ line.when }}</time>{% endif %} <span class="history-who">{{ line.who }}</span>{% if let Some(desk) = line.desk %} <span class="history-desk">· {{ desk }}</span>{% endif %} <span class="history-what">{{ line.what }}</span>{% if let Some(undo) = line.undo %} <a class="history-undo" href="{{ undo }}">{{ t.get("undo-link") }}</a>{% endif %}{% if !line.changes.is_empty() %}
     <ul class="trail-changes">{% for change in line.changes %}<li>{% if let Some((was, became)) = change.values %}{{ t.get_texts("trail-change", [("part", change.part.as_str()), ("was", was.as_str()), ("became", became.as_str())]) }}{% else %}{{ t.get_with("trail-change-unshown", "part", change.part) }}{% endif %}</li>{% endfor %}</ul>{% endif %}</li>
   {% endfor %}</ol>
 {% endif %}
