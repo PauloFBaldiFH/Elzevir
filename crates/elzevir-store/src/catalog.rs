@@ -28,6 +28,7 @@ use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
 
 use crate::authority_matching::{self, Usage};
 use crate::cached::CachedStatements;
+use crate::codes::Which;
 use crate::places::{self, Coded};
 use crate::statements::store_description;
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
@@ -94,7 +95,10 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::ChangeSavedSearch(change) => {
             crate::saved_searches::change_saved_search(tx, change)?
         }
-        CatalogCommand::NameCodes(codes) => crate::codes::name_codes(tx, codes)?,
+        CatalogCommand::NameCodes(codes) => crate::codes::name_codes(tx, codes, Which::Every)?,
+        CatalogCommand::NameKohaPlaces(codes) => {
+            crate::codes::name_codes(tx, codes, Which::Unnamed)?
+        }
         CatalogCommand::ChangeRegistry(change) => crate::registries::change_registry(tx, change)?,
         CatalogCommand::SetTypeTranslations(translations) => {
             crate::koha_types::set(tx, translations)?

@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The entities of the catalog, one line per field
+//! The entities of the catalog and the branches, one line per field
 //! (docs/specs/operations/reports.md, "Report model").
 
 use super::super::projections::Owner;
-use super::{CodeList, Entity, EntityId, Field, Kind, Relation, Scope};
+use super::{CodeList, Entity, EntityId, Field, FirstOf, FixedList, Kind, Link, Relation, Scope};
 
 const POLICIES: Kind = named_rows("circulation_policies");
 const LOCATIONS: Kind = named_rows("sublocations");
 const COLLECTIONS: Kind = named_rows("collections");
 
-const CLASSIFICATION_SCHEMES: Kind = Kind::Coded(CodeList {
+/// Codes of a cataloging vocabulary, such as a classification scheme or a thesaurus.
+const TERMS: Kind = Kind::Coded(CodeList {
     table: "terms",
     key: "id",
     label: "label",
@@ -108,13 +109,29 @@ pub(super) static ITEM: Entity = Entity {
         .optional(),
         Field::new("restricted", "item-batches-field-restricted", Kind::YesNo),
     ],
-    relations: &[Relation {
-        name: "instance",
-        label: "staff-fields-instance",
-        column: "instance_id",
-        target: EntityId::Instance,
-        optional: false,
-    }],
+    relations: &[
+        Relation {
+            name: "instance",
+            label: "staff-fields-instance",
+            link: Link::Column("instance_id"),
+            target: EntityId::Instance,
+            optional: false,
+        },
+        Relation {
+            name: "home_branch",
+            label: "item-batches-field-home_branch",
+            link: Link::Column("home_branch"),
+            target: EntityId::Branch,
+            optional: false,
+        },
+        Relation {
+            name: "holding_branch",
+            label: "item-batches-field-holding_branch",
+            link: Link::Column("holding_branch"),
+            target: EntityId::Branch,
+            optional: false,
+        },
+    ],
 };
 
 pub(super) static INSTANCE: Entity = Entity {
@@ -141,7 +158,7 @@ pub(super) static INSTANCE: Entity = Entity {
     relations: &[Relation {
         name: "work",
         label: "staff-fields-work",
-        column: "work_id",
+        link: Link::Column("work_id"),
         target: EntityId::Work,
         optional: false,
     }],
@@ -161,11 +178,106 @@ pub(super) static WORK: Entity = Entity {
         Field::new(
             "classification_scheme",
             "studio-field-classification-scheme",
-            CLASSIFICATION_SCHEMES,
+            TERMS,
         )
         .optional(),
         Field::new("summary", "staff-fields-summary", Kind::Text).optional(),
         Field::new("audience", "staff-fields-audience", Kind::Text).optional(),
+    ],
+    relations: &[
+        Relation {
+            name: "hub",
+            label: "studio-entity-hub",
+            link: Link::Column("hub_id"),
+            target: EntityId::Hub,
+            optional: true,
+        },
+        // `bf:PrimaryContribution`: the main entry, which a Work can lack.
+        Relation {
+            name: "primary_agent",
+            label: "studio-relation-primary-agent",
+            link: Link::First(FirstOf {
+                table: "contributions",
+                from: "work_id",
+                to: "agent_id",
+                flag: "is_primary",
+                order: "position",
+            }),
+            target: EntityId::Agent,
+            optional: true,
+        },
+    ],
+};
+
+pub(super) static HUB: Entity = Entity {
+    name: "hub",
+    label: "studio-entity-hub",
+    owner: Owner::Catalog,
+    scope: Scope::Institution,
+    table: "hubs",
+    key: "id",
+    fields: &[
+        Field::new("id", "studio-hub-id", Kind::Identifier),
+        Field::new("title", "staff-fields-title", Kind::Text),
+    ],
+    relations: &[],
+};
+
+pub(super) static AGENT: Entity = Entity {
+    name: "agent",
+    label: "studio-entity-agent",
+    owner: Owner::Catalog,
+    scope: Scope::Institution,
+    table: "agents",
+    key: "id",
+    fields: &[
+        Field::new("id", "studio-agent-id", Kind::Identifier),
+        Field::new("heading", "edit-column-heading", Kind::Text),
+        Field::new(
+            "kind",
+            "studio-field-agent-kind",
+            Kind::Fixed(FixedList::AgentKind),
+        ),
+    ],
+    relations: &[],
+};
+
+pub(super) static SUBJECT: Entity = Entity {
+    name: "subject",
+    label: "studio-entity-subject",
+    owner: Owner::Catalog,
+    scope: Scope::Institution,
+    table: "subjects",
+    key: "id",
+    fields: &[
+        Field::new("id", "studio-subject-id", Kind::Identifier),
+        // As the library writes it, its subdivisions after ` -- `.
+        Field::new("heading", "edit-column-heading", Kind::Text),
+        Field::new(
+            "kind",
+            "studio-field-subject-kind",
+            Kind::Fixed(FixedList::SubjectKind),
+        ),
+        Field::new("thesaurus", "edit-column-thesaurus", TERMS).optional(),
+        Field::new("uncontrolled", "edit-column-uncontrolled", Kind::YesNo),
+    ],
+    relations: &[],
+};
+
+pub(super) static BRANCH: Entity = Entity {
+    name: "branch",
+    label: "studio-entity-branch",
+    owner: Owner::Institution,
+    scope: Scope::Institution,
+    table: "branches",
+    key: "id",
+    fields: &[
+        Field::new("id", "studio-field-branch-id", Kind::Identifier),
+        Field::new("name", "registries-name", Kind::Text),
+        Field::new("address", "registries-address", Kind::Text).optional(),
+        Field::new("phone", "registries-phone", Kind::Text).optional(),
+        Field::new("email", "registries-email", Kind::Text).optional(),
+        Field::new("url", "registries-url", Kind::Text).optional(),
     ],
     relations: &[],
 };
