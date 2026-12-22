@@ -1,0 +1,30 @@
+{% extends "staff_base.html" %}
+{% block scope %}acervo{% endblock %}
+{% block title %}{{ t.get("bin-described-title") }}{% endblock %}
+{% block content %}
+<div class="registries bin-page">
+<p><a href="/equipe/acervo/lixeira">{{ t.get("bin-back") }}</a></p>
+<h1>{{ t.get("bin-described-title") }}</h1>
+<p><strong>{{ title }}</strong> <span class="muted">· {{ number }}{% if !detail.is_empty() %} · {{ detail }}{% endif %}</span></p>
+<p>{{ about }}</p>
+<p>{{ t.get("bin-described-intro") }}</p>
+<p>{{ lost }}</p>
+{% if let Some(refused) = refused %}<p class="form-error" role="alert">{{ refused }}</p>{% endif %}
+{% if let Some(withheld) = withheld %}<p class="form-hint">{{ withheld }}</p>{% endif %}
+{% if let Some((text, href)) = waits %}<p class="form-hint">{{ text }}{% if let Some(href) = href %} <a href="{{ href }}">{{ t.get("bin-described-record") }}</a>{% endif %}</p>{% endif %}
+{% if offers %}
+<form method="post" action="{{ endpoint }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if !items.is_empty() %}
+  <fieldset class="bin-items">
+    <legend>{{ t.get("bin-described-items") }}</legend>
+    {% for item in items %}
+    <label><input type="checkbox" name="item" value="{{ item.id }}"{% if item.chosen %} checked{% endif %}> {{ item.title }} <span class="muted">{% if !item.detail.is_empty() %}· {{ item.detail }} {% endif %}· {{ item.when }}</span></label>
+    {% endfor %}
+  </fieldset>
+  {% endif %}
+  <div class="form-actions"><button type="submit" name="what" value="{{ key }}">{{ t.get("bin-restore-one") }}</button></div>
+</form>
+{% endif %}
+</div>
+{% endblock %}

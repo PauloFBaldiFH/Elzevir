@@ -296,6 +296,7 @@ fn return_first(
         desk: request.desk,
         at: request.at.clone(),
         returned: None,
+        at_desk: false,
     };
     let settings = policy.checkin().at_checkout();
     match crate::returns::checkin_with(connection, &checkin, (policy, settings))? {

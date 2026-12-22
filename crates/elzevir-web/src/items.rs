@@ -377,7 +377,54 @@ fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reas
         };
         said.push(t.get_with(key, "title", &shortened(title)));
     }
+    if let Some(used) = &reasons.language {
+        said.push(about_language(t, used));
+    }
     said.join(" ")
+}
+
+/// What the person reads about the language letters of a translation (CN-09).
+fn about_language(
+    t: &elzevir_web_templates::I18n,
+    used: &elzevir_app::call_number::LanguageUsed,
+) -> String {
+    use elzevir_app::call_number::LanguageUsed;
+    match used {
+        LanguageUsed::Marked { code, letters } => {
+            let language = crate::concepts::language(t, code);
+            t.get_texts(
+                "call-why-language",
+                &[("letters", letters), ("language", &language)],
+            )
+        }
+        LanguageUsed::Typed(letters) => t.get_with("call-why-language-typed", "letters", letters),
+        LanguageUsed::LeftOut => t.get("call-why-language-left-out"),
+        LanguageUsed::Unsaid => t.get("call-why-language-unsaid"),
+    }
+}
+
+/// The refusal of the language letters: the fact, the language, and what to do next.
+fn no_language(
+    t: &elzevir_web_templates::I18n,
+    issue: &elzevir_app::call_number::TranslationIssue,
+) -> String {
+    use elzevir_app::call_number::TranslationIssue;
+    match issue {
+        TranslationIssue::NoLanguage => t.get("call-language-missing"),
+        TranslationIssue::Several(codes) => {
+            let names: Vec<String> = codes
+                .iter()
+                .map(|code| crate::concepts::language(t, code))
+                .collect();
+            t.get_with("call-language-several", "languages", &names.join(", "))
+        }
+        TranslationIssue::NoLetters(code) => t.get_with(
+            "call-language-no-letters",
+            "language",
+            &crate::concepts::name_and_code(t, "languages", code),
+        ),
+        TranslationIssue::Typed => t.get("call-language-typed"),
+    }
 }
 
 /// A catalogued text as a message quotes it: a long one would push the next step out of
@@ -579,6 +626,10 @@ pub(crate) async fn preview(
             let message = no_entry(&state.inner.i18n, &issue);
             return Json(json!({"message":message})).into_response();
         }
+        Ok(Ok(Err(Issue::Translation(issue)))) => {
+            let message = no_language(&state.inner.i18n, &issue);
+            return Json(json!({"message":message})).into_response();
+        }
         Ok(Ok(Err(Issue::Value))) => "call-no-value",
         Ok(Ok(Err(Issue::Layout))) => "call-profile-stale",
         Ok(Ok(Err(Issue::Unverified))) => "call-table-unverified",
@@ -739,6 +790,7 @@ mod tests {
                     form,
                     article,
                     title: None,
+                    language: None,
                 };
                 super::why(&t, &reasons)
             };
@@ -784,12 +836,48 @@ mod tests {
                         form: None,
                         article,
                         title: Some(title),
+                        language: None,
                     },
                 );
                 assert!(text.contains("“Título um”"), "{text}");
                 assert!(seen.insert(text));
             }
             assert!(!seen.iter().any(|text| text.contains("call-why")));
+        }
+    }
+
+    #[test]
+    fn what_is_said_about_a_translation_reads_in_both_languages() {
+        use elzevir_app::call_number::{LanguageUsed, TranslationIssue};
+        for (t, french) in [
+            (I18n::english().unwrap(), "French"),
+            (I18n::portuguese().unwrap(), "francês"),
+        ] {
+            let marked = LanguageUsed::Marked {
+                code: "fre".into(),
+                letters: "Fr".into(),
+            };
+            let several = TranslationIssue::Several(vec!["fre".into(), "eng".into()]);
+            let said = [
+                super::about_language(&t, &marked),
+                super::no_language(&t, &several),
+                super::no_language(&t, &TranslationIssue::NoLetters("fre".into())),
+                super::about_language(&t, &LanguageUsed::Typed("Fr".into())),
+                super::about_language(&t, &LanguageUsed::LeftOut),
+                super::about_language(&t, &LanguageUsed::Unsaid),
+                super::no_language(&t, &TranslationIssue::NoLanguage),
+                super::no_language(&t, &TranslationIssue::Typed),
+            ];
+            for text in &said[..3] {
+                assert!(
+                    text.to_lowercase().contains(&french.to_lowercase()),
+                    "{text}"
+                );
+            }
+            assert!(said[0].contains("Fr ") && said[3].contains("Fr"));
+            let distinct: std::collections::BTreeSet<&String> = said.iter().collect();
+            assert_eq!(distinct.len(), said.len());
+            assert!(!said.iter().any(|text| text.contains("call-")), "{said:?}");
         }
     }
 
