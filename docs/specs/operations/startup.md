@@ -69,16 +69,13 @@ With the local service running, Settings offers Create administrator. The operat
 ## A personal backup on first use
 
 Only a new default personal destination offers recovery from the overview
-and the Backup tab. The guide explains that setup creates an empty library
-and an administrator first. A successful restore replaces their data and
-accounts with those of the backup. Opening the guide or cancelling the
-wizard writes nothing. The operator reviews and creates the destination
-with the normal initializer. The panel inspects it again and opens the
-existing restore page with the service stopped, even when launched by
-`start`. The operator must still choose and validate a trusted backup and
-confirm replacement separately. Leaving before replacement keeps the new
-library. Ordinary setup, managed service control and incomplete installations
-retain their existing paths.
+and the Backup tab. The operator chooses the file, sees what it holds and
+confirms, and the backup itself becomes the library. No empty library, name
+or administrator is created first. Opening the page, choosing a file,
+checking it or leaving writes nothing in the destination. The steps and what
+each refusal leaves behind are in [backup.md](backup.md), "Restore on a new
+installation". Ordinary setup, managed service control and incomplete
+installations retain their existing paths.
 
 If validation fails, tell the operator that nothing was restored and to
 check or replace the backup. Reserve key guidance for specific legacy key

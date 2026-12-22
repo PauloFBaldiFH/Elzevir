@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Private, source-independent authority candidates and reconciliation evidence.
-use crate::catalog::NewSubject;
+use crate::catalog::{AuthorityLink, NewSubject};
 use crate::marc_mapping::authority_import;
+use elzevir_domain::catalog::AuthorityLinkKind;
 use elzevir_marc::Record;
 use serde::Serialize;
 mod document;
@@ -47,6 +48,15 @@ pub struct Reference {
     pub needs_review: bool,
 }
 
+/// An identifier a record gives its authority in a field of its own (`024`, `035`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Identified {
+    /// One-based field position in the preserved record.
+    pub field: usize,
+    /// The identifier.
+    pub link: AuthorityLink,
+}
+
 /// An authority candidate with its native semantic forms and a private original.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Unit {
@@ -62,6 +72,9 @@ pub struct Unit {
     pub relations: Vec<Reference>,
     /// Source citations in order, private during review.
     pub sources: Vec<String>,
+    /// The identifiers of its `024` and `035` fields, in source order
+    /// (docs/specs/catalog/authority-export.md, items 31 to 35).
+    pub identifiers: Vec<Identified>,
     /// One-based positions with additional unprojected information.
     pub unprojected: Vec<usize>,
     /// Original byte position.
@@ -70,6 +83,24 @@ pub struct Unit {
     pub original: Vec<u8>,
     /// Encoding selected by the reader.
     pub decoded: String,
+}
+
+impl Unit {
+    /// The identifiers its fields add to those of its authorized form, each once and
+    /// without the key that already names the record.
+    #[must_use]
+    pub fn further_identifiers(&self) -> Vec<&AuthorityLink> {
+        let own = self.key.as_ref().map(ControlKey::qualified);
+        let mut further: Vec<&AuthorityLink> = Vec::new();
+        for Identified { link, .. } in &self.identifiers {
+            let key = link.kind == AuthorityLinkKind::AuthorityRecord
+                && own.as_deref() == Some(link.value.as_str());
+            if !key && !self.authorized.identifiers.contains(link) && !further.contains(&link) {
+                further.push(link);
+            }
+        }
+        further
+    }
 }
 
 impl Reference {

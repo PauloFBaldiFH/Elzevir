@@ -203,6 +203,7 @@ fn project(
         compound: !authorized.subdivisions.is_empty(),
         authorized,
         variants,
+        identifiers: Vec::new(),
         unprojected: with_unfollowed(unprojected, &relations),
         relations,
         sources,

@@ -24,6 +24,7 @@ mod file_values;
 mod high_holds;
 mod holds;
 mod overdue_renewals;
+mod renewal_fines;
 mod situation;
 
 /// When the choices screen is opened, after every loan of these tests is due.
