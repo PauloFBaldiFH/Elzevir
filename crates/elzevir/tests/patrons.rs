@@ -1331,8 +1331,14 @@ fn a_returned_item_is_set_aside_for_its_hold_at_the_checkin_desk() {
         aside.contains("Put it on the hold shelf; it waits until"),
         "{aside}"
     );
+    // The slip is one click away, here and on the record (holds.md, item 50).
+    let slip = format!("href=\"/equipe/circulacao/reservas/{hold}/papeleta\"");
+    assert!(aside.contains(&slip) && !scanned.contains(&slip), "{aside}");
     let shown = request(address, "GET", &record, &cir, "");
-    assert!(shown.contains("Waiting until"), "{shown}");
+    assert!(
+        shown.contains("Waiting until") && shown.contains(&slip),
+        "{shown}"
+    );
     // The patron borrows it: the hold is filled and leaves the record.
     let lent = request(
         address,

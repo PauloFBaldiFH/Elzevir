@@ -72,6 +72,37 @@ pub struct HoldCancellationRequest {
     pub at: Zoned,
 }
 
+/// What the slip put in the Item set aside for a hold says (holds.md, item 47).
+///
+/// Koha: `C4::Reserves::ReserveSlip`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HoldSlip {
+    /// Whose hold.
+    pub patron: PatronId,
+    /// The patron's surname.
+    pub surname: String,
+    /// The patron's first name.
+    pub first_name: Option<String>,
+    /// The patron's card number.
+    pub cardnumber: String,
+    /// Whether the Item waits at the pickup branch or is on its way there.
+    pub found: Found,
+    /// The pickup branch's name.
+    pub pickup: String,
+    /// The Instance's title.
+    pub title: String,
+    /// The Work's main contributor.
+    pub author: Option<String>,
+    /// The Item's barcode.
+    pub barcode: Option<String>,
+    /// The Item's call number.
+    pub call_number: Option<String>,
+    /// The day it started waiting.
+    pub waiting_since: Option<Date>,
+    /// The last day to pick it up.
+    pub last_day: Option<Date>,
+}
+
 /// What a patron may do to give a hold up (holds.md, items 41 to 43).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GivingUp {
