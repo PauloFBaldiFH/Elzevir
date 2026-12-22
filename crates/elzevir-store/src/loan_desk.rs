@@ -278,6 +278,26 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn queued_titles(
+        &self,
+    ) -> Result<Vec<elzevir_app::hold_queue::QueuedTitle>, CirculationDeskError> {
+        self.readers()
+            .read(crate::hold_queue::queued_titles)
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn title_queue(
+        &self,
+        instance: InstanceId,
+    ) -> Result<Option<elzevir_app::hold_queue::TitleQueue>, CirculationDeskError> {
+        self.readers()
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::hold_queue::title_queue(c, instance, &policy)
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
     fn hold_slip(
         &self,
         hold: elzevir_app::holds::HoldId,

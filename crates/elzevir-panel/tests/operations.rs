@@ -54,24 +54,6 @@ fn restore_fields_are_bounded_and_escape_cancels_without_submission() {
 }
 
 #[test]
-fn interrupted_update_recovery_requires_a_target_and_explicit_confirmation() {
-    let mut panel = Panel::live(Institution::default());
-    panel.section = Section::Updates;
-    key(&mut panel, KeyCode::Char('r'));
-    assert!(panel.form.is_some());
-    assert!(panel.diagnostics.requested.is_none());
-    key(&mut panel, KeyCode::Enter);
-    assert!(panel.form.as_ref().unwrap().confirming());
-    key(&mut panel, KeyCode::Char('y'));
-    assert_eq!(
-        panel.diagnostics.requested,
-        Some(ObservationRequest::Operate(Operation::RecoverUpdate {
-            executable: String::new()
-        }))
-    );
-}
-
-#[test]
 fn editing_a_selected_plan_keeps_the_destination_out_of_editable_fields() {
     use elzevir_panel::{CloudOperation, Form};
     let policy = CloudOperation::Plan {

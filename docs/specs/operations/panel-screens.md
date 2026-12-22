@@ -60,14 +60,24 @@ section to Home. It never sends, confirms or stops anything. `Q` leaves the pane
 | Health | Is something wrong, and what do I send to who helps me? | Check now, save the support file |
 | Access | On which address does it open, and for whom? | Test local access, copy and open each address, publish, change, try again, unpublish |
 | Backup | Which copies exist and when is the next one? | See [operations-panel.md](operations-panel.md) |
-| Updates | Is there a newer version? | Search, install, recover an interrupted installation, get rclone |
+| Updates | Is there a newer version? | Search, install, reopen the panel in the version just installed, recover an installation that stopped halfway, get rclone, update the tunnel's program when it is in use |
 | Service | Is the server running, and who starts it? | Start, stop, restart, restart the computer |
 | Settings | What is this library's name, address and language? | Edit, create another administrator |
+
+The Updates section shows only what the moment allows. The panel asks GitHub once when it opens, and again when the
+operator searches. Install asks for one confirmation, with the number of the version. During the installation the
+heading names the step (downloading, backup, change, start, or return to the previous version), and no other command
+stops or starts the server. Closing the panel does not interrupt it. Afterwards the panel still belongs to the previous
+version, so the only command is Reopen, which opens the new one in the same terminal. A failed installation says why:
+GitHub was out of reach, the version did not work and the previous one came back, it stopped halfway, or it needs an
+administrator. An Elzevir installed by the desktop window or by a package manager explains that it is updated there and
+offers no installation ([distribution.md](distribution.md#personal-installation-update)).
 
 The Access section says who can open the current address: only this computer, or also the local network. The
 test runs on this computer and does not prove access from another one.
 
-Its Internet card holds the publication ([publishing.md](publishing.md)). It comes first while the library is, or
+Its Internet card holds the publication ([publishing.md](publishing.md), [tunnel.md](tunnel.md)). The form asks first how
+the visits arrive, and only shows the fields of that way. It comes first while the library is, or
 tries to be, on the internet, and the section's title line says which. The card shows the address with Copy and Open,
 what is open to everyone, until when the certificate is valid and, after a failure, what happened, what to do, the
 numbers to type in the router and when the server tries again. Publishing takes a form and then a review, which opens

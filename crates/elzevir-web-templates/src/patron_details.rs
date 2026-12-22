@@ -90,6 +90,25 @@ pub struct RegistrationsView {
     pub next_url: Option<String>,
 }
 
+/// A request to erase the patron's data in the staff list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ErasureRequestView {
+    /// The patron.
+    pub id: i64,
+    /// Their name.
+    pub name: String,
+    /// Their card number.
+    pub cardnumber: String,
+    /// The day they asked, as shown.
+    pub asked: String,
+    /// Open loans; none may be left.
+    pub loans: u64,
+    /// Active holds; none may be left.
+    pub holds: u64,
+    /// The balance that stays on the account, when they owe.
+    pub owed: Option<String>,
+}
+
 /// `GET /equipe/leitores/alteracoes`: what patrons sent and that waits for the staff.
 #[derive(Template)]
 #[template(path = "staff_detail_requests.html")]
@@ -100,8 +119,10 @@ pub struct StaffDetailRequests<'a> {
     pub csrf: &'a str,
     /// The registrations made on the OPAC; `None` while the library does not take them.
     pub registrations: Option<RegistrationsView>,
-    /// The requests to change details.
-    pub requests: Vec<DetailRequestView>,
+    /// The requests to erase data, oldest first; `None` for who does not answer them.
+    pub erasures: Option<Vec<ErasureRequestView>>,
+    /// The requests to change details; `None` for who does not answer them.
+    pub requests: Option<Vec<DetailRequestView>>,
     /// What the last answer did.
     pub notices: Vec<Notice>,
 }
