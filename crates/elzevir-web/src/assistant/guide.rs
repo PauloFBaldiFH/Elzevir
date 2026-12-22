@@ -5,10 +5,9 @@
 
 use elzevir_app::assistant::guide::{Opening, Place, ScreenEntry, SystemGuide, Topic, TopicKind};
 use elzevir_app::catalog_settings::{CatalogChoice, CatalogChoiceKey, CatalogSettings};
-use elzevir_app::circulation_settings::choice_permission;
+use elzevir_app::circulation_settings::{Policies, choice_permission};
 use elzevir_app::staff::Permission;
 use elzevir_data::policy_choice::{ChoiceInfo, ChoiceKey, ChoiceType};
-use elzevir_domain::policy::CirculationPolicy;
 
 use crate::generated::staff_screens::{HUBS, SCREEN_KEYS};
 use crate::screens::Screen;
@@ -67,8 +66,8 @@ impl Guide<'_> {
         }
     }
 
-    /// A choice, with its value when `policy` has it and the operator sees the page.
-    fn choice(&self, choice: ChoiceKey, policy: Option<&CirculationPolicy>) -> Topic {
+    /// A choice, with its value when `policies` has it and the operator sees the page.
+    fn choice(&self, choice: ChoiceKey, policies: Option<&Policies>) -> Topic {
         let info = choice.info();
         let t = &self.state.inner.i18n;
         let mut text = circulation_choices::applies_text(t, info);
@@ -80,7 +79,7 @@ impl Guide<'_> {
                 text.push_str(&t.get(&format!("{}-{name}", info.question)));
             }
         }
-        let opening = if policy.is_some() {
+        let opening = if policies.is_some() {
             Opening::Open(Place {
                 name: t.get(info.question),
                 area: t.get(info.group),
@@ -92,7 +91,7 @@ impl Guide<'_> {
                 .then(|| self.permission(choice_permission(choice)));
             Opening::Closed(needed.into_iter().collect())
         };
-        let now = policy.map(|policy| circulation_choices::in_force_text(t, choice, policy));
+        let now = policies.map(|policies| circulation_choices::in_force_text(t, choice, policies));
         self.explained(info, text, now, opening)
     }
 
@@ -180,15 +179,15 @@ impl SystemGuide for Guide<'_> {
 
     fn topics(&self) -> Vec<Topic> {
         // Without the values the choices are still explained.
-        let policy = self
+        let policies = self
             .state
             .circulation_settings
             .as_ref()
             .filter(|_| circulation_choices::offered(self.state, self.session))
-            .and_then(|store| store.policy_in_force().ok());
+            .and_then(|store| store.policies_in_force().ok());
         let choices = ChoiceKey::ALL
             .iter()
-            .map(|choice| self.choice(*choice, policy.as_ref()));
+            .map(|choice| self.choice(*choice, policies.as_ref()));
         let settings = self
             .state
             .catalog_settings
