@@ -100,7 +100,7 @@
 {% if sections.contains(&PatronSection::Loans) %}<div class="patron-panel z-full" data-section="emprestimos"{% if section != PatronSection::Loans %} hidden{% endif %}>
 <section aria-labelledby="loans-list-title">
   <h2 id="loans-list-title">{{ t.get_numbers("loans-title", [("count", loans.len() as u64)]) }}</h2>
-  <table class="account-lines loan-rows">
+  <div class="table-scroll"><table class="account-lines loan-rows">
     <thead><tr>
       <th scope="col"><span class="visually-hidden">{{ t.get("loans-column-mark") }}</span></th>
       <th scope="col">{{ t.get("loans-column-title") }}</th>
@@ -115,7 +115,7 @@
       <td>{% if loan.held %}{{ t.get("loan-held") }} · {% endif %}{{ loan.renewals_left }}{% if let Some(renewals) = loan.renewals %} · {{ renewals }}{% endif %}{% if let Some(auto) = loan.auto_renewal %} · {{ auto }}{% endif %}</td>
       <td><span class="loan-actions"><button type="submit" formaction="/equipe/leitores/{{ id }}/circulacao?secao=emprestimos" name="op" value="renew:{{ loan.barcode }}">{{ t.get("loans-renew") }}</button> <button type="submit" formaction="/equipe/leitores/{{ id }}/circulacao?secao=emprestimos" name="op" value="return:{{ loan.barcode }}">{{ t.get("loans-return") }}</button></span></td>
     </tr>{% endfor %}</tbody>
-  </table>
+  </table></div>
   <p class="loan-batch">
     <button form="patron-loans-form" type="submit" name="op" value="renew-marked" data-renew-marked aria-keyshortcuts="F4">{{ t.get("loans-renew-marked") }}</button>
     <button form="patron-loans-form" type="submit" name="op" value="renew-all" data-renew-all>{{ t.get("loans-renew-all") }}</button>
@@ -173,14 +173,14 @@
 {% if !account.is_empty() %}
 <section class="patron-account" aria-labelledby="account-title">
   <h2 id="account-title">{{ t.get("account-title") }}</h2>
-  <table class="account-lines">
+  <div class="table-scroll"><table class="account-lines">
     <thead><tr><th scope="col"><span class="visually-hidden">{{ t.get("account-choose") }}</span></th><th scope="col">{{ t.get("account-day") }}</th><th scope="col">{{ t.get("account-description") }}</th><th scope="col">{{ t.get("account-amount") }}</th><th scope="col">{{ t.get("account-outstanding") }}</th><th scope="col"><span class="visually-hidden">{{ t.get("account-void-action") }}</span></th></tr></thead>
     <tbody>
     {% for line in account %}
       <tr><td>{% if (may_pay || may_write_off) && line.payable %}<input form="patron-account-form" type="checkbox" name="line" value="{{ line.id }}" aria-label="{{ t.get("account-choose") }}">{% endif %}</td><td>{{ line.day }}</td><td>{{ line.description }}</td><td class="account-money">{{ line.amount }}</td><td class="account-money">{{ line.outstanding }}</td><td>{% if may_write_off && line.voidable %}<button form="patron-account-form" type="submit" name="void" value="{{ line.id }}" class="account-void">{{ t.get("account-void-action") }}</button>{% endif %}{% if line.receipt %} <a href="/equipe/leitores/{{ id }}/conta/{{ line.id }}/recibo" target="_blank" class="account-receipt">{{ t.get("account-receipt-action") }}</a>{% endif %} <a href="/equipe/leitores/{{ id }}/conta/{{ line.id }}/historico" class="account-history">{{ t.get("trail-item-link") }}</a></td></tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   {% if (may_pay || may_write_off) && owed.is_some() %}
   <p class="account-pay">
     <label for="account-amount">{{ t.get("account-amount-to-pay") }}</label>
@@ -203,7 +203,7 @@
 {% if !sent_notices.is_empty() %}
 <section class="patron-notices" id="avisos-enviados" aria-labelledby="sent-notices-title">
   <h2 id="sent-notices-title">{{ t.get("patron-notices-title") }}</h2>
-  <table class="account-lines">
+  <div class="table-scroll"><table class="account-lines">
     <thead><tr>
       <th scope="col">{{ t.get("notice-center-day") }}</th>
       <th scope="col">{{ t.get("notice-center-what") }}</th>
@@ -216,14 +216,14 @@
       <td>{{ row.channel }}</td>
       <td>{{ row.state }}{% if let Some(because) = row.because %}<br><span class="notice-because">{{ because }}</span>{% endif %}</td>
     </tr>{% endfor %}</tbody>
-  </table>
+  </table></div>
   <p><a href="/equipe/circulacao/central-de-avisos?leitor={{ id }}">{{ t.get("patron-notices-all") }}</a></p>
 </section>
 {% endif %}
 {% if !serial_alerts.is_empty() %}
 <section class="patron-serial-alerts" id="avisos-de-fasciculos" aria-labelledby="serial-alerts-title">
   <h2 id="serial-alerts-title">{{ t.get_numbers("patron-serial-alerts-title", [("count", serial_alerts.len() as u64)]) }}</h2>
-  <table class="account-lines serial-alert-lines">
+  <div class="table-scroll"><table class="account-lines serial-alert-lines">
     <thead><tr>
       <th scope="col">{{ t.get("opac-serial-alerts-record") }}</th>
       <th scope="col">{{ t.get("subscription-page-branch") }}</th>
@@ -236,13 +236,13 @@
       <td class="subscription-day">{{ alert.asked_on }}</td>
       <td><button form="patron-alerts-form" type="submit" name="assinatura" value="{{ alert.subscription }}">{{ t.get("patron-serial-alerts-remove") }}</button></td>
     </tr>{% endfor %}</tbody>
-  </table>
+  </table></div>
 </section>
 {% endif %}
 {% if !routing_lists.is_empty() %}
 <section class="patron-routing-lists" id="listas-de-circulacao" aria-labelledby="routing-lists-title">
   <h2 id="routing-lists-title">{{ t.get_numbers("patron-routing-lists-title", [("count", routing_lists.len() as u64)]) }}</h2>
-  <table class="account-lines">
+  <div class="table-scroll"><table class="account-lines">
     <thead><tr>
       <th scope="col">{{ t.get("opac-routing-lists-record") }}</th>
       <th scope="col">{{ t.get("subscription-page-branch") }}</th>
@@ -253,7 +253,7 @@
       <td>{{ list.library }}</td>
       <td>{{ list.position }}</td>
     </tr>{% endfor %}</tbody>
-  </table>
+  </table></div>
 </section>
 {% endif %}
 </div>{% endif %}
