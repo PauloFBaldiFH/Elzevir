@@ -1088,6 +1088,9 @@ function dirtyForm(scope) {
 function askDiscard(form) {
   const prompt = form.querySelector(".form-discard");
   if (!prompt) return;
+  // The question is of no use inside a closed family: the family opens to ask it.
+  const family = form.closest(".family-focus");
+  if (family) family.open = true;
   prompt.hidden = false;
   form.closest(".card")?.scrollIntoView({ block: "nearest" });
   prompt.querySelector('[data-action="keep"], [data-grid="keep"]')?.focus();
@@ -1732,7 +1735,9 @@ document.addEventListener("click", (event) => {
   const summary = target.closest("summary.family-row");
   if (!summary) return;
   const pending = dirtyForm(document);
-  if (pending) {
+  // Going back to the family that has the edit loses nothing, so it just opens.
+  const family = summary.closest(".family-focus");
+  if (pending && (family.open || !family.contains(pending))) {
     event.preventDefault();
     askDiscard(pending);
   }
