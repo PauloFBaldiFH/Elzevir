@@ -13,7 +13,7 @@ use elzevir_app::koha_migration::{
 use elzevir_app::patron_fields::{
     FieldChange, FieldKind, MAX_TEXT_VALUE, MAX_VALUES_PER_FIELD, PatronFieldSpec,
 };
-use elzevir_app::patrons::PatronOutput;
+use elzevir_app::patrons::{PatronOutput, checked_external_id};
 use elzevir_domain::patron::PatronCategoryId;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -38,11 +38,23 @@ struct Field {
 /// Applies one write: the types (on the first), then the values.
 pub(crate) fn apply(connection: &Connection, batch: &KohaAttributesBatch) -> Applied {
     let mut done = KohaAttributesMigrated::default();
+    let external_id = external_id_type(connection, batch, &mut done)?;
+    let is_external_id = |code: &str| external_id.as_deref() == Some(code);
     for field_type in &batch.types {
-        save_type(connection, field_type, &mut done)?;
+        if !is_external_id(&field_type.code) {
+            save_type(connection, field_type, &mut done)?;
+        }
     }
     let mut fields: BTreeMap<&str, Option<Field>> = BTreeMap::new();
     for value in &batch.values {
+        if is_external_id(&value.code) {
+            match give_external_id(connection, value)? {
+                Given::Yes => done.external_ids += 1,
+                Given::Already => done.already += 1,
+                Given::No(why) => *done.left.entry((value.code.clone(), why)).or_default() += 1,
+            }
+            continue;
+        }
         if !fields.contains_key(value.code.as_str()) {
             fields.insert(&value.code, field(connection, &value.code)?);
         }
@@ -60,6 +72,85 @@ pub(crate) fn apply(connection: &Connection, batch: &KohaAttributesBatch) -> App
         }
     }
     Ok(PatronOutput::KohaAttributesMigrated(done))
+}
+
+/// The type whose values are the external identifiers: the one the library named, kept for
+/// `verify-koha` and for the next run, else the one a former run kept (spec, item 17a). A
+/// type that is already a field stays one.
+fn external_id_type(
+    connection: &Connection,
+    batch: &KohaAttributesBatch,
+    done: &mut KohaAttributesMigrated,
+) -> Result<Option<String>, StoreError> {
+    let Some(code) = &batch.external_id else {
+        return kept_external_id_type(connection);
+    };
+    if key(connection, Keyed::AttributeType, code)?.is_some() {
+        done.external_id_is_field = true;
+        return Ok(None);
+    }
+    connection.execute(
+        "INSERT OR REPLACE INTO koha_external_id_type (id, code) VALUES (1, ?1)",
+        [code],
+    )?;
+    Ok(Some(code.clone()))
+}
+
+/// The `code` of the type a run made the external identifiers.
+pub(crate) fn kept_external_id_type(connection: &Connection) -> Result<Option<String>, StoreError> {
+    Ok(connection
+        .query_row("SELECT code FROM koha_external_id_type", [], |row| {
+            row.get(0)
+        })
+        .optional()?)
+}
+
+/// Gives the patron the external identifier, by the rules of patrons.md, item 47.
+fn give_external_id(
+    connection: &Connection,
+    value: &KohaAttributeValue,
+) -> Result<Given, StoreError> {
+    let Some(patron) = migrated_patron(connection, value.borrowernumber)? else {
+        return Ok(Given::No(ValueLeftover::Patron));
+    };
+    let Ok(Some(external_id)) = checked_external_id(Some(&value.value)) else {
+        return Ok(Given::No(ValueLeftover::Invalid));
+    };
+    let held: Option<String> = connection.query_row(
+        "SELECT external_id FROM patrons WHERE id = ?1",
+        [patron],
+        |row| row.get(0),
+    )?;
+    match held {
+        Some(held) if held == external_id => return Ok(Given::Already),
+        Some(_) => return Ok(Given::No(ValueLeftover::Repeated)),
+        None => {}
+    }
+    let given = connection.execute(
+        "UPDATE patrons SET external_id = ?2
+         WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM patrons WHERE external_id = ?2)",
+        params![patron, external_id],
+    )?;
+    Ok(if given == 0 {
+        Given::No(ValueLeftover::Taken)
+    } else {
+        Given::Yes
+    })
+}
+
+/// The patron a `borrowernumber` became, unless anonymized since.
+fn migrated_patron(
+    connection: &Connection,
+    borrowernumber: u64,
+) -> Result<Option<i64>, StoreError> {
+    Ok(connection
+        .query_row(
+            "SELECT p.id FROM koha_keys k JOIN patrons p ON p.id = k.local_id
+             WHERE k.kind = ?1 AND k.koha_key = ?2 AND p.anonymized_at IS NULL",
+            params![Keyed::Patron as i64, borrowernumber.to_string()],
+            |row| row.get(0),
+        )
+        .optional()?)
 }
 
 /// Makes the type a field, unless a former run did; its options get their keys.
@@ -157,15 +248,7 @@ fn give(
     field: &Field,
     value: &KohaAttributeValue,
 ) -> Result<Given, StoreError> {
-    let patron: Option<i64> = connection
-        .query_row(
-            "SELECT p.id FROM koha_keys k JOIN patrons p ON p.id = k.local_id
-             WHERE k.kind = ?1 AND k.koha_key = ?2 AND p.anonymized_at IS NULL",
-            params![Keyed::Patron as i64, value.borrowernumber.to_string()],
-            |row| row.get(0),
-        )
-        .optional()?;
-    let Some(patron) = patron else {
+    let Some(patron) = migrated_patron(connection, value.borrowernumber)? else {
         return Ok(Given::No(ValueLeftover::Patron));
     };
     let (option, text): (Option<i64>, Option<String>) = match field.kind {

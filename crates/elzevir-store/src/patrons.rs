@@ -8,6 +8,7 @@ use elzevir_app::patrons::{
     PatronUpdate, ReadingHistory, checked_category, checked_patron,
 };
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
+use elzevir_domain::patron_form::FormField;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -43,26 +44,27 @@ fn opening(
 
 /// Applies one patron command inside the writer's transaction.
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
+    let connection = tx.connection();
     let output = match command {
-        PatronCommand::ChangeCategory(change) => change_category(tx.connection(), change)?,
-        PatronCommand::ChangeField(change) => {
-            crate::patron_fields::change(tx.connection(), change)?
-        }
+        PatronCommand::ChangeCategory(change) => change_category(connection, change)?,
+        PatronCommand::ChangeField(change) => crate::patron_fields::change(connection, change)?,
         PatronCommand::Add(fields) => {
-            crate::patron_fields::check_required(tx.connection(), fields)?;
-            add(tx.connection(), fields)?
+            check_form(connection, fields, &FormField::ALL)?;
+            crate::patron_fields::check_required(connection, fields)?;
+            add(connection, fields)?
         }
         PatronCommand::Update(update) => {
-            crate::patron_fields::check_required(tx.connection(), &update.fields)?;
-            update_patron(tx.connection(), update)?
+            check_form(connection, &update.fields, &FormField::ALL)?;
+            crate::patron_fields::check_required(connection, &update.fields)?;
+            update_patron(connection, update)?
         }
         PatronCommand::SetGuarantors { .. } | PatronCommand::SetRelationships(_) => {
-            crate::guarantors::apply(tx.connection(), command)?
+            crate::guarantors::apply(connection, command)?
         }
         PatronCommand::View(patron)
         | PatronCommand::EndService(patron)
         | PatronCommand::RevealCpf(patron)
-        | PatronCommand::Export(patron) => opening(tx.connection(), command, *patron)?,
+        | PatronCommand::Export(patron) => opening(connection, command, *patron)?,
         // The list was read before the page left; the entry only records who saw it.
         PatronCommand::ViewWaitingHolds { .. } => PatronOutput::WaitingHoldsViewed,
         PatronCommand::ViewHoldQueue { .. } => PatronOutput::HoldQueueViewed,
@@ -70,78 +72,82 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::SetPassword {
             patron,
             password_hash,
-        } => set_password(tx.connection(), *patron, password_hash.as_deref())?,
+        } => set_password(connection, *patron, password_hash.as_deref())?,
         PatronCommand::ChangeOwnPassword {
             patron,
             password_hash,
             replaces,
-        } => change_own_password(tx.connection(), *patron, password_hash, replaces)?,
+        } => change_own_password(connection, *patron, password_hash, replaces)?,
         PatronCommand::ApplyRetention { today, retention } => {
-            crate::patron_retention::apply(tx.connection(), *today, *retention)?
+            crate::patron_retention::apply(connection, *today, *retention)?
         }
-        PatronCommand::Anonymize(patron) => {
-            crate::patron_privacy::anonymize(tx.connection(), *patron)?
-        }
-        PatronCommand::Delete(patron) => crate::patron_deletion::delete(tx.connection(), *patron)?,
+        PatronCommand::Anonymize(patron) => crate::patron_privacy::anonymize(connection, *patron)?,
+        PatronCommand::Delete(patron) => crate::patron_deletion::delete(connection, *patron)?,
         PatronCommand::SetReadingHistory {
             patron,
             reading_history,
-        } => set_reading_history(tx.connection(), *patron, *reading_history)?,
+        } => set_reading_history(connection, *patron, *reading_history)?,
         PatronCommand::ForgetOwnHistory { patron, part } => {
-            crate::patron_reading_history::forget(tx.connection(), *patron, *part)?
+            crate::patron_reading_history::forget(connection, *patron, *part)?
         }
         PatronCommand::SetDueNotices { patron, notices } => {
-            crate::due_notices::set_patron(tx.connection(), *patron, *notices)?
+            crate::due_notices::set_patron(connection, *patron, *notices)?
         }
         PatronCommand::SetGuarantorView { patron, view } => {
-            crate::guarantors::set_view(tx.connection(), *patron, *view)?
+            crate::guarantors::set_view(connection, *patron, *view)?
         }
         PatronCommand::SetAutoRenew { patron, on } => {
-            crate::renewals::set_auto_renew(tx.connection(), *patron, *on)?
+            crate::renewals::set_auto_renew(connection, *patron, *on)?
         }
-        PatronCommand::MigrateKoha(batch) => crate::koha_migration::apply(tx.connection(), batch)?,
+        PatronCommand::MigrateKoha(batch) => crate::koha_migration::apply(connection, batch)?,
         PatronCommand::MigrateKohaCirculation(batch) => {
-            crate::koha_circulation::apply(tx.connection(), batch)?
+            crate::koha_circulation::apply(connection, batch)?
         }
         PatronCommand::MigrateKohaAccounts(batch) => {
-            crate::koha_accounts::apply(tx.connection(), batch)?
+            crate::koha_accounts::apply(connection, batch)?
         }
-        PatronCommand::MigrateKohaHistory(batch) => {
-            crate::koha_history::apply(tx.connection(), batch)?
-        }
-        PatronCommand::MigrateKohaRules(batch) => crate::koha_rules::apply(tx.connection(), batch)?,
+        PatronCommand::MigrateKohaHistory(batch) => crate::koha_history::apply(connection, batch)?,
+        PatronCommand::MigrateKohaRules(batch) => crate::koha_rules::apply(connection, batch)?,
         PatronCommand::MigrateKohaAttributes(batch) => {
-            crate::koha_attributes::apply(tx.connection(), batch)?
+            crate::koha_attributes::apply(connection, batch)?
         }
         PatronCommand::MigrateKohaStatuses(batch) => {
-            crate::koha_statuses::apply(tx.connection(), batch)?
+            crate::koha_statuses::apply(connection, batch)?
         }
         PatronCommand::MigrateKohaCalendar(batch) => {
-            crate::koha_calendar::apply(tx.connection(), batch)?
+            crate::koha_calendar::apply(connection, batch)?
         }
         PatronCommand::MigrateKohaGuarantors(batch) => {
-            crate::koha_guarantors::apply(tx.connection(), batch)?
+            crate::koha_guarantors::apply(connection, batch)?
         }
-        PatronCommand::ImportSheet(import) => crate::patron_sheet::apply(tx.connection(), import)?,
-        PatronCommand::Recovery(command) => {
-            crate::password_recovery::apply(tx.connection(), command)?
-        }
+        PatronCommand::ImportSheet(import) => crate::patron_sheet::apply(connection, import)?,
+        PatronCommand::Recovery(command) => crate::password_recovery::apply(connection, command)?,
         PatronCommand::SelfRegister(registration) => {
-            crate::self_registration::apply(tx.connection(), registration)?
+            crate::self_registration::check_form(connection, registration)?;
+            crate::self_registration::apply(connection, registration)?
         }
         PatronCommand::RegistrationRequest(request) => {
-            crate::self_registration::apply_request(tx.connection(), request)?
+            crate::self_registration::apply_request(connection, request)?
         }
-        PatronCommand::Enrolment(command) => {
-            crate::patron_enrolment::apply(tx.connection(), command)?
-        }
-        PatronCommand::Details(command) => crate::patron_details::apply(tx.connection(), command)?,
+        PatronCommand::Enrolment(command) => crate::patron_enrolment::apply(connection, command)?,
+        PatronCommand::Details(command) => crate::patron_details::apply(connection, command)?,
         PatronCommand::Message(command) => {
-            crate::patron_messages::apply(tx.connection(), tx.actor(), command)?
+            crate::patron_messages::apply(connection, tx.actor(), command)?
         }
-        PatronCommand::Erasure(command) => crate::patron_erasure::apply(tx.connection(), command)?,
+        PatronCommand::Erasure(command) => crate::patron_erasure::apply(connection, command)?,
     };
     Ok(WriteOutput::Patrons(output))
+}
+
+/// Refuses a record without a field the library requires, among those `asked`
+/// (docs/specs/circulation/patron-form.md).
+pub(crate) fn check_form(
+    connection: &Connection,
+    fields: &PatronFields,
+    asked: &[FormField],
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let form = crate::policy::patron_form(connection)?;
+    elzevir_app::patrons::check_form(fields, form, asked).map_err(refused)
 }
 
 fn set_reading_history(
@@ -404,15 +410,39 @@ pub(crate) fn ready(
     {
         return Err(refused(PatronRefusal::CpfTaken));
     }
+    if let Some(external_id) = &fields.external_id
+        && found(
+            "SELECT 1 FROM patrons WHERE external_id = ?1 AND id <> ?2",
+            external_id,
+        )?
+    {
+        return Err(refused(PatronRefusal::ExternalIdTaken));
+    }
     Ok((fields, expires))
+}
+
+/// Migration of patrons.md, item 47: the column when missing, and its unique index.
+pub(crate) fn add_external_id(connection: &Connection) -> rusqlite::Result<()> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('patrons') WHERE name = 'external_id')",
+        [],
+        |row| row.get(0),
+    )?;
+    if !present {
+        connection.execute_batch("ALTER TABLE patrons ADD COLUMN external_id TEXT;")?;
+    }
+    connection.execute_batch(
+        "CREATE UNIQUE INDEX IF NOT EXISTS patrons_by_external_id ON patrons (external_id)
+             WHERE external_id IS NOT NULL;",
+    )
 }
 
 /// The columns of `patrons` after `id`, in the order [`values`] gives them.
 const COLUMNS: &str = "cardnumber, surname, first_name, cpf, date_of_birth, email, phone, \
                        address, branch_id, category_id, enrolled, expires, staff_note, \
-                       reading_history, mobile_number";
+                       reading_history, mobile_number, external_id";
 
-fn values(fields: &PatronFields, expires: Date) -> [Box<dyn rusqlite::ToSql + '_>; 15] {
+fn values(fields: &PatronFields, expires: Date) -> [Box<dyn rusqlite::ToSql + '_>; 16] {
     [
         Box::new(&fields.cardnumber),
         Box::new(&fields.surname),
@@ -437,6 +467,7 @@ fn values(fields: &PatronFields, expires: Date) -> [Box<dyn rusqlite::ToSql + '_
                 .as_ref()
                 .map(|number| number.as_str().to_owned()),
         ),
+        Box::new(&fields.external_id),
     ]
 }
 
@@ -465,7 +496,7 @@ pub(crate) fn add(
         .execute(
             &format!(
                 "INSERT INTO patrons (id, {COLUMNS})
-                 VALUES ({patron}, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)"
+                 VALUES ({patron}, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)"
             ),
             rusqlite::params_from_iter(values.iter()),
         )
@@ -510,7 +541,7 @@ pub(crate) fn update_patron(
         .execute(
             &format!(
                 "UPDATE patrons SET {assignments}, row_version = row_version + 1
-                 WHERE id = ?16"
+                 WHERE id = ?17"
             ),
             rusqlite::params_from_iter(values.iter()),
         )
