@@ -20,15 +20,17 @@ fn without_asking(library: &Library, on: bool) {
     .unwrap();
 }
 
-/// How many loans are open and closed for `patron`.
-fn loans_of(library: &Library, patron: PatronId) -> (i64, i64) {
-    let count = |table: &str| {
-        library.read::<i64>(&format!(
-            "SELECT count(*) FROM {table} WHERE patron_id = {}",
-            patron.0
-        ))
-    };
-    (count("loans"), count("returned_loans"))
+/// How many loans `patron` has.
+fn loans_of(library: &Library, patron: PatronId) -> i64 {
+    library.read(&format!(
+        "SELECT count(*) FROM loans WHERE patron_id = {}",
+        patron.0
+    ))
+}
+
+/// How many loans ended, whoever they were of: these patrons keep no reading history.
+fn returned(library: &Library) -> i64 {
+    library.read("SELECT count(*) FROM returned_loans")
 }
 
 #[test]
@@ -44,11 +46,11 @@ fn a_confirmed_checkout_returns_the_item_and_lends_it() {
             Confirm::IssuedToAnother
         ]))
     );
-    assert_eq!(loans_of(&library, other), (1, 0));
+    assert_eq!((loans_of(&library, other), returned(&library)), (1, 0));
     let done = library.lend("0001", AT, true).unwrap();
     assert_eq!(done.returned_from, Some(other));
-    assert_eq!(loans_of(&library, other), (0, 1));
-    assert_eq!(loans_of(&library, library.patron), (1, 0));
+    assert_eq!((loans_of(&library, other), returned(&library)), (0, 1));
+    assert_eq!(loans_of(&library, library.patron), 1);
     // The Item left the desk with the patron: nothing sent it away in between.
     assert_eq!(library.read::<i64>("SELECT count(*) FROM transfers"), 0);
 }
@@ -63,7 +65,7 @@ fn the_library_may_have_it_returned_without_asking() {
     let done = library.lend("0001", AT, false).unwrap();
     assert_eq!(done.returned_from, Some(other));
     assert_eq!(done.alerts, [Alert::ReturnedFromAnother]);
-    assert_eq!(loans_of(&library, other), (0, 1));
+    assert_eq!((loans_of(&library, other), returned(&library)), (0, 1));
     // The patron's own Item still asks to renew, and is not returned and lent again.
     assert_eq!(
         library.lend("0001", AT, false),
@@ -102,5 +104,5 @@ fn a_checkout_refused_for_another_reason_returns_nothing() {
     without_asking(&library, true);
     library.rules(&[("maxissueqty", "0")]);
     library.lend("0001", AT, true).unwrap_err();
-    assert_eq!(loans_of(&library, other), (1, 0));
+    assert_eq!((loans_of(&library, other), returned(&library)), (1, 0));
 }
