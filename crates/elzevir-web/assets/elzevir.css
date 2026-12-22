@@ -2348,7 +2348,8 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 .report-questions > div, .report-questions > fieldset {margin-block:1rem}
 .report-questions > div > label {display:block; margin-block-end:.35rem}
 .report-questions select {font:inherit; padding:.6rem; border:1px solid var(--elzevir-color-border); border-radius:.4rem}
-#report-lines {overflow-x:auto}
+#report-lines .report-table {overflow-x:auto}
+#report-lines th button {font:inherit; font-weight:inherit; color:inherit; background:none; border:0; padding:0; text-align:start; text-decoration:underline; text-underline-offset:.2em; cursor:pointer}
 #report-lines :is(th, td) {padding:.4rem .75rem; text-align:start; border-block-end:1px solid var(--elzevir-color-border)}
 .report-questions .report-choices {display:grid; gap:.35rem; max-height:16rem; overflow:auto}
 .studio-comparison-tools {

@@ -6152,11 +6152,12 @@ studio-run-full = All matching rows
 studio-run-report = Run report
 studio-run-result = Result
 studio-run-none = No line passes the filter of this report with these answers.
-studio-run-all-lines = { $total ->
-    [one] 1 line, the whole report.
-   *[other] { $total } lines, the whole report.
-}
-studio-run-first-lines = The first { $shown } of { $total } lines.
+studio-run-lines = { $total ->
+    [one] 1 line
+   *[other] { $total } lines
+} in the whole report. Page { $page } of { $pages }.
+studio-lines-per-page = Lines per page
+studio-lines-show = Show
 studio-run-busy = Two reports are already running. Wait for one of them to end and run this one again.
 studio-run-too-long = The answers are too long to be sent at once. Shorten the pasted list, or run the report for one part of it at a time.
 studio-run-not-allowed = Your account may no longer open the Report Studio, so the report did not run. Ask whoever keeps the staff accounts.
