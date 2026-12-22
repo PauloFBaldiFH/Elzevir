@@ -1,6 +1,8 @@
--- Undo migration 263 (the permission to choose the due date).
+-- Undo migration 264 (the permission to choose the due date).
 DELETE FROM staff_permissions WHERE permission = 'choose_due_date';
 DELETE FROM staff_profile_permissions WHERE permission = 'choose_due_date';
+-- Undo migration 263 (where the new Items of a branch start).
+DROP TABLE IF EXISTS branch_new_item_places;
 -- Undo migration 262 (its column goes with `circulation_settings` below).
 -- Undo migration 261 (the words staff find a patron by).
 DROP TRIGGER IF EXISTS patron_names_added;
