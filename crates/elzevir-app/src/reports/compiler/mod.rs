@@ -6,6 +6,7 @@
 //! definition. Everything a person wrote or answered is a bound value, so no text of theirs
 //! can become part of it. It is pure: the store runs what this makes.
 
+mod described;
 mod field;
 mod filter;
 mod joins;
@@ -23,6 +24,7 @@ use jiff::civil::Date;
 use super::definition::{Answer, Asked, Checked};
 use super::model::{Entity, Exposure, Field, Scope};
 use crate::staff::Permission;
+pub use described::{RESOURCE, WordRule};
 pub use field::names;
 use joins::Builder;
 pub use text::{FUNCTIONS, Rule, YEAR};

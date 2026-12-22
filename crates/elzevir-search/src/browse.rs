@@ -12,7 +12,8 @@ use tantivy::schema::IndexRecordOption;
 use tantivy::{Searcher, Term};
 
 use crate::fields::{BROWSE_SEPARATOR, start_key};
-use crate::{Seen, TantivyIndex, error};
+use crate::visibility::Seen;
+use crate::{TantivyIndex, error};
 
 /// Keys read from the terms at a time: more than a page, since a heading that only
 /// deleted or hidden Instances carry is skipped.

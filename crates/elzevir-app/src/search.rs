@@ -15,6 +15,7 @@ use elzevir_domain::catalog::{AgentKind, HubId, IdentifierKind, InstanceId, Work
 use crate::catalog::{CatalogReadError, CatalogReader, InstanceView, ItemView};
 use crate::field_search::FieldQuery;
 use crate::material::Material;
+use crate::opac_rules::OpacSight;
 use crate::parallelism::Parallelism;
 use crate::repository::{DepositState, DiscoveryReader, PublishedDeposit};
 
@@ -82,6 +83,9 @@ pub enum Finders {
     Everyone,
     /// The staff alone: the public does not see the Instance, or has its own document.
     Staff,
+    /// The staff, and the patrons the rules do not hold for: a rule hides the Instance
+    /// from the public, or the public has its own document (item 27).
+    StaffAndExempt,
     /// The public alone: the staff has a fuller document of the same Instance, with the
     /// Items the public does not see.
     Public,
@@ -259,10 +263,13 @@ pub const CODED_AUDIENCE: &str = "maudience:";
 
 /// Who searches: the public catalogue leaves out hidden Instances, the staff finds them
 /// all (docs/specs/catalog/opac-visibility.md).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SearchScope {
     /// The OPAC.
     Public,
+    /// The OPAC for a patron the rules do not hold for (item 26): the records and Items
+    /// that rules hide are found, a record hidden by its own flag is not.
+    Exempt,
     /// The staff screens.
     Staff,
 }
@@ -278,12 +285,13 @@ pub trait OpacVisibility: Send + Sync {
     /// `cursor`, whose index document may still say they are public, and those that had an
     /// Item hidden, whose document may still name it. With a long backlog (a new or
     /// rebuilt index), every Instance hidden from the OPAC or with a hidden Item, which is
-    /// cheaper to read than the backlog.
+    /// cheaper to read than the backlog. For [`OpacSight::Exempt`], only those hidden by
+    /// their own flag.
     ///
     /// # Errors
     ///
     /// When the database cannot be read.
-    fn hidden_after(&self, cursor: i64) -> Result<Vec<InstanceId>, SearchError>;
+    fn hidden_after(&self, cursor: i64, sight: OpacSight) -> Result<Vec<InstanceId>, SearchError>;
 }
 
 /// Builds the documents of one Instance (docs/specs/catalog/opac-visibility.md, item 12):
@@ -295,7 +303,7 @@ pub fn documents_of(instance: &InstanceView, items: &[ItemView]) -> Vec<SearchDo
     if !instance.is_public() || !items.iter().any(|item| item.opac_hidden) {
         return vec![whole];
     }
-    whole.finders = Finders::Staff;
+    whole.finders = Finders::StaffAndExempt;
     let visible: Vec<ItemView> = items
         .iter()
         .filter(|item| !item.opac_hidden)
@@ -403,7 +411,11 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
                 .filter_map(|item| item.collection.map(|id| id.0)),
         ),
         year: instance.date.as_deref().and_then(year_of),
-        finders: Finders::of(!instance.is_public()),
+        finders: if instance.hidden_by_rule {
+            Finders::StaffAndExempt
+        } else {
+            Finders::of(instance.opac_hidden)
+        },
         cover: instance.cover,
         // A copy on loan, on hold or in transit still counts: a reader can place a hold.
         usable: items
@@ -1567,6 +1579,7 @@ mod tests {
         fn item_statuses(
             &self,
             _: &[InstanceId],
+            _: OpacSight,
         ) -> Result<Vec<(InstanceId, crate::catalog::ItemState)>, CatalogReadError> {
             Ok(Vec::new())
         }

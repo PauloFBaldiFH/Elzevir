@@ -4,6 +4,7 @@
 use super::biography::Life;
 use super::filing::{TitleRule, typed};
 use super::reason::{EntryIssue, Reasons, TitleUsed, filed_title};
+use super::volume::says_what_it_numbers;
 use super::{
     Adjustment, AuthorTable, BiographyRule, CompiledRule, Corporate, CriticismRule, EventRule,
     EventUsed, LanguageMark, MainEntry, NewRecord, Personal, TranslationIssue, TranslatorMark,
@@ -190,6 +191,9 @@ pub enum Issue {
     /// The language letters of a translation need a decision.
     #[error("check the language of the translation: {0}")]
     Translation(#[from] TranslationIssue),
+    /// One volume for each row was asked for, and the first one is not a number.
+    #[error("the first volume is not a number to count from")]
+    Volume,
     /// No safe result.
     #[error("empty or invalid call number")]
     Value,
@@ -624,6 +628,12 @@ fn display(rule: Frequency, value: &str) -> bool {
 }
 
 impl Prepared<'_> {
+    /// Whether the layout has a place for the volume.
+    #[must_use]
+    pub fn shows_volume(&self) -> bool {
+        self.parts.iter().any(|part| part.key == "volume")
+    }
+
     /// Adds the year after what identifies the book, or `false` when there is no year to
     /// add or the layout already shows it.
     pub(super) fn show_year(&mut self) -> bool {
@@ -662,7 +672,12 @@ impl Prepared<'_> {
             }
             .trim();
             if !value.is_empty() {
-                pieces.push(format!("{}{value}{}", p.before, p.after));
+                // `v. 2` typed or recorded whole does not become `v. v. 2`.
+                if p.key == "volume" && says_what_it_numbers(value) {
+                    pieces.push(value.to_owned());
+                } else {
+                    pieces.push(format!("{}{value}{}", p.before, p.after));
+                }
             }
         }
         let value = pieces.join(&self.profile.separator);
