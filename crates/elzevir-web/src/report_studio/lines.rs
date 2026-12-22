@@ -60,6 +60,17 @@ pub(super) fn heading(t: &I18n, through: Option<&Relation>, field: &Field) -> St
     }
 }
 
+/// The name of a field, with each one read instead of it.
+fn named(t: &I18n, field: &Reach) -> String {
+    field
+        .each()
+        .map(|field| heading(t, field.steps.last().copied(), field.field))
+        .reduce(|first, second| {
+            t.get_texts("studio-field-or", &[("first", &first), ("second", &second)])
+        })
+        .unwrap_or_default()
+}
+
 /// What a column holds, which decides how its cells are written.
 enum Holds {
     AsIs,
@@ -205,8 +216,7 @@ pub(super) fn shown(
 fn field(t: &I18n, column: &Column<Reach>) -> Heading {
     let Column { field, title } = column;
     Heading {
-        text: (title.clone())
-            .unwrap_or_else(|| heading(t, field.steps.last().copied(), field.field)),
+        text: (title.clone()).unwrap_or_else(|| named(t, field)),
         holds: holds(t, field.field.kind),
     }
 }
@@ -214,7 +224,9 @@ fn field(t: &I18n, column: &Column<Reach>) -> Heading {
 fn holds(t: &I18n, kind: Kind) -> Holds {
     match kind {
         // The query wrote the name of a coded value.
-        Kind::Identifier | Kind::Number | Kind::Text | Kind::Coded(_) => Holds::AsIs,
+        Kind::Identifier | Kind::Number | Kind::Text | Kind::CallNumber | Kind::Coded(_) => {
+            Holds::AsIs
+        }
         Kind::Money => Holds::Money,
         Kind::Date => Holds::Day,
         Kind::YesNo => Holds::YesNo,
@@ -235,7 +247,7 @@ fn measure(t: &I18n, measure: &Measure<Reach>) -> Heading {
         Measurement::Greatest(_) => ("studio-measure-greatest", holds(t, kind)),
     };
     let text = measure.title.clone().unwrap_or_else(|| {
-        let field = heading(t, of.steps.last().copied(), of.field);
+        let field = named(t, of);
         t.get_with(key, "field", &field)
     });
     Heading { text, holds }

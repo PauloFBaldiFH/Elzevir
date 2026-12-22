@@ -5,6 +5,7 @@
 use elzevir_domain::catalog::SubjectKind;
 use serde::{Deserialize, Serialize};
 
+use super::criticism::{CriticismUsed, is_criticism};
 use super::{Adjustment, Method, NewRecord, Profile};
 use crate::catalog::{NewContribution, NewSubject};
 
@@ -60,6 +61,10 @@ pub(super) enum Life<'a> {
     Of(&'a NewSubject, Option<&'a NewContribution>),
     /// Under its writer, who is also its subject.
     Own,
+    /// Criticism, under the author it is about, with a `Z`.
+    Critic(&'a NewSubject, Option<&'a NewContribution>),
+    /// Criticism whose author is not clear, as any other book.
+    Unclear(CriticismUsed),
 }
 
 /// The name of a subject, without its subdivisions.
@@ -106,56 +111,112 @@ fn writer(record: &NewRecord) -> Option<&NewContribution> {
     primary.next().filter(|_| primary.next().is_none())
 }
 
+/// The people a book is about, when its form, or a subdivision of a person, `says` what
+/// kind of book it is. A subdivision also tells the person among others.
+fn told(record: &NewRecord, says: fn(&str) -> bool) -> Option<Vec<&NewSubject>> {
+    // `Einstein, Albert -- Biografia` says both the form and the person.
+    let named: Vec<&str> = record
+        .subjects
+        .iter()
+        .filter(|subject| {
+            let mut divisions = subject.heading.split(SUBDIVISION).skip(1);
+            subject.kind == SubjectKind::Person && divisions.any(says)
+        })
+        .map(name)
+        .collect();
+    let mut people = people(record);
+    if named.is_empty() {
+        return is_form(record, says).then_some(people);
+    }
+    people.retain(|subject| named.contains(&name(subject)));
+    Some(people)
+}
+
+/// Whether a form of the Work, from the official list or the library's own, `says` so.
+fn is_form(record: &NewRecord, says: fn(&str) -> bool) -> bool {
+    let genres = crate::description::genres(&record.work_description);
+    let mut own = record.subjects.iter();
+    genres.iter().any(|term| says(term))
+        || own.any(|subject| subject.kind == SubjectKind::GenreForm && says(&subject.heading))
+}
+
+fn names(people: &[&NewSubject]) -> Vec<String> {
+    let names = people.iter().map(|subject| name(subject).to_owned());
+    names.collect()
+}
+
 impl Profile {
-    /// How `record` is filed: by the choice made for this preview, else by the profile.
+    /// How `record` is filed: by the choice made for this preview, else by the profile. A
+    /// biography that is also criticism follows the rule of biographies.
     pub(super) fn life<'a>(&self, record: &'a NewRecord, adjustment: &Adjustment) -> Life<'a> {
-        if let Some(chosen) = adjustment.source.strip_prefix("subject:") {
-            return people(record)
-                .into_iter()
-                .find(|subject| name(subject) == chosen)
-                .map_or(Life::Usual(None), |of| Life::Of(of, writer(record)));
-        }
-        if self.biography.is_default()
-            || self.method == Method::Title
-            || !adjustment.source.is_empty()
-        {
+        let chosen = adjustment.source.strip_prefix("subject:");
+        if chosen.is_none() && (self.method == Method::Title || !adjustment.source.is_empty()) {
             return Life::Usual(None);
         }
-        let mut terms = crate::description::genres(&record.work_description);
-        let forms = record.subjects.iter();
-        terms.extend(
-            forms
-                .filter(|subject| subject.kind == SubjectKind::GenreForm)
-                .map(|subject| subject.heading.clone()),
-        );
-        // `Einstein, Albert -- Biografia` says both the form and the person.
-        let mut people = people(record);
-        let told: Vec<&str> = record
-            .subjects
-            .iter()
-            .filter(|subject| {
-                let mut divisions = subject.heading.split(SUBDIVISION).skip(1);
-                subject.kind == SubjectKind::Person && divisions.any(is_biography)
-            })
-            .map(name)
-            .collect();
-        if terms.iter().any(|term| is_autobiography(term)) {
+        let life = !self.biography.is_default();
+        let own = life && is_form(record, is_autobiography);
+        let biography = life.then(|| told(record, is_biography)).flatten();
+        let criticism = if self.criticism.is_default() || own || biography.is_some() {
+            None
+        } else {
+            told(record, is_criticism)
+        };
+        if let Some(chosen) = chosen {
+            let mut people = people(record).into_iter();
+            return match people.find(|subject| name(subject) == chosen) {
+                Some(of) if criticism.is_some() => Life::Critic(of, writer(record)),
+                Some(of) => Life::Of(of, writer(record)),
+                None => Life::Usual(None),
+            };
+        }
+        if own {
             // Without a main entry the title files, as in any other book.
             return writer(record).map_or(Life::Usual(None), |_| Life::Own);
         }
-        if told.is_empty() && !terms.iter().any(|term| is_biography(term)) {
-            return Life::Usual(None);
+        match (biography.as_deref(), criticism.as_deref()) {
+            (Some([one]), _) => Life::Of(one, writer(record)),
+            (Some([]), _) => Life::Usual(Some(BiographyUsed::NoPerson)),
+            (Some(several), _) => Life::Usual(Some(BiographyUsed::Several(names(several)))),
+            (None, Some([one])) => Life::Critic(one, writer(record)),
+            (None, Some([])) => Life::Unclear(CriticismUsed::NoPerson),
+            (None, Some(several)) => Life::Unclear(CriticismUsed::Several(names(several))),
+            (None, None) => Life::Usual(None),
         }
-        if !told.is_empty() {
-            people.retain(|subject| told.contains(&name(subject)));
+    }
+}
+
+impl<'a> Life<'a> {
+    /// The heading the mark comes from, when it is not the title.
+    pub(super) fn marked(&self) -> Option<&'a str> {
+        match self {
+            Self::Of(_, Some(writer)) | Self::Critic(_, Some(writer)) => Some(&writer.heading),
+            _ => None,
         }
-        match people.as_slice() {
-            [] => Life::Usual(Some(BiographyUsed::NoPerson)),
-            [one] => Life::Of(one, writer(record)),
-            several => {
-                let names = several.iter().map(|subject| name(subject).to_owned());
-                Life::Usual(Some(BiographyUsed::Several(names.collect())))
+    }
+
+    /// Whether the book has no letters of the title or of the writer unless a person asks.
+    pub(super) fn unmarked(&self) -> bool {
+        matches!(self, Self::Own | Self::Critic(..))
+    }
+
+    /// What the preview says, when the letters of the mark come from `writer`.
+    pub(super) fn said(
+        self,
+        writer: Option<String>,
+    ) -> (Option<BiographyUsed>, Option<CriticismUsed>) {
+        match self {
+            Self::Usual(used) => (used, None),
+            Self::Own => (Some(BiographyUsed::Own), None),
+            Self::Of(subject, _) => {
+                let person = name(subject).to_owned();
+                (Some(BiographyUsed::Subject { person, writer }), None)
             }
+            Self::Critic(subject, _) => {
+                let person = name(subject).to_owned();
+                let critic = writer;
+                (None, Some(CriticismUsed::Author { person, critic }))
+            }
+            Self::Unclear(used) => (None, Some(used)),
         }
     }
 }
@@ -168,7 +229,7 @@ pub fn subject_people(record: &NewRecord) -> Vec<String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use elzevir_domain::catalog::AgentKind;
     use elzevir_domain::statement::{Statement, Value};
 
@@ -176,7 +237,7 @@ mod tests {
     use super::super::{EntryIssue, EntrySource, Issue, Mark, Personal, Reasons};
     use super::*;
 
-    fn subject(kind: SubjectKind, heading: &str) -> NewSubject {
+    pub(in super::super) fn subject(kind: SubjectKind, heading: &str) -> NewSubject {
         NewSubject {
             kind,
             heading: heading.into(),
