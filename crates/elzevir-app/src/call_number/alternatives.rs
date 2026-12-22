@@ -24,6 +24,8 @@ pub enum Way {
     WholeNumber,
     /// One more digit in the author number.
     ExtraDigit,
+    /// The translator's initial, or more letters of the name, after the language.
+    Translator,
     /// More letters of the title.
     LongerMark,
     /// The year of publication.
@@ -72,8 +74,9 @@ impl Profile {
     /// generated one, so that the author stays together.
     ///
     /// The closest relation among the books that share the number decides the rest: another
-    /// edition of the Work takes the year, another Work of the same author takes more
-    /// letters of the title, and another author takes the number first and then the title.
+    /// edition of the Work takes the year, another Work of the same author takes the
+    /// translator's initial, when both are translations into one language, or more letters of
+    /// the title, and another author takes the number first and then the title.
     ///
     /// # Errors
     /// As [`Self::resolved`].
@@ -122,6 +125,9 @@ impl Profile {
                 }
             }
             Some(ShelfKind::Agent) => {
+                for base in self.translators(request) {
+                    add(Way::Translator, None, &base);
+                }
                 for base in self.longer_marks(request) {
                     add(Way::LongerMark, None, &base);
                 }
@@ -146,6 +152,22 @@ impl Profile {
             }
         }
         Ok(found)
+    }
+
+    /// The same call number with more letters of the translator's name, one more at a time.
+    /// A number without a language, or a record without a translator, stays the same.
+    fn translators(&self, request: &Request<'_>) -> Vec<Prepared<'_>> {
+        let shown = usize::from(self.translator == super::TranslatorMark::Always);
+        (shown + 1..=3)
+            .filter_map(|letters| {
+                let adjustment = Adjustment {
+                    translator: Some(letters),
+                    ..request.adjustment.clone()
+                };
+                self.resolved(request.record, request.tables, request.choice, &adjustment)
+                    .ok()
+            })
+            .collect()
     }
 
     /// The same call number with more letters of the title, one more at a time.
@@ -356,6 +378,58 @@ mod tests {
             ..Adjustment::default()
         };
         assert!(numbers(&letters, Work, &whole).is_empty());
+    }
+
+    #[test]
+    fn another_translation_by_the_same_author_takes_the_translator_first() {
+        use super::super::{LanguageChoice, TranslatorMark};
+        let translated = Adjustment {
+            language: Some(LanguageChoice::Typed("P".into())),
+            ..Adjustment::default()
+        };
+        let ways = |profile: &Profile, closest, adjustment: &Adjustment| {
+            let (table, _) = AuthorTable::parse("Assi 848\n").unwrap();
+            let mut translator = agent(AgentKind::Person, "Lemos, Rui", false);
+            translator.role = Some("trl".into());
+            let main = agent(AgentKind::Person, "Assis, Ana", true);
+            let book = record(vec![main, translator], None);
+            let request = Request {
+                record: &book,
+                tables: &Tables::file(Some(Arc::new(table))),
+                choice: "",
+                adjustment,
+                row: ["", "", ""],
+            };
+            let found = profile.alternatives(&request, Some(closest), &[]).unwrap();
+            let shown = |other: Alternative| format!("{:?} {}", other.way, other.number);
+            found.into_iter().map(shown).collect::<Vec<_>>()
+        };
+        assert_eq!(
+            ways(&profile(), Agent, &translated),
+            [
+                "Translator 869.3 A848d.Pl",
+                "Translator 869.3 A848d.Ple",
+                "Translator 869.3 A848d.Plem",
+                "LongerMark 869.3 A848do.P",
+                "LongerMark 869.3 A848dom.P",
+            ]
+        );
+        // A profile that already writes the initial goes on from it.
+        let always = Profile {
+            translator: TranslatorMark::Always,
+            ..profile()
+        };
+        let found = ways(&always, Agent, &translated);
+        assert_eq!(found[0], "Translator 869.3 A848d.Ple");
+        assert_eq!(found[2], "LongerMark 869.3 A848do.Pl");
+        // Another edition has the same translator, and an original has none.
+        for (closest, adjustment) in [(Instance, &translated), (Agent, &Adjustment::default())] {
+            let found = ways(&profile(), closest, adjustment);
+            assert!(
+                !found.iter().any(|way| way.starts_with("Translator")),
+                "{found:?}"
+            );
+        }
     }
 
     #[test]

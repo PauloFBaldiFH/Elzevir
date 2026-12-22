@@ -29,6 +29,7 @@ mod currencies;
 mod deviations;
 mod entries;
 mod file_size;
+mod glossary;
 mod i18n;
 mod layers;
 mod ledger;

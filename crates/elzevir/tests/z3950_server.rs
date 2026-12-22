@@ -24,6 +24,7 @@ use elzevir_app::bin_listing::BinQuery;
 use elzevir_app::catalog::{CatalogCommand, CatalogReader, InstanceChange, InstanceUpdate};
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::drafts::{DraftQuery, DraftSource, SourceOutcome, TypedQuery};
+use elzevir_app::opac_rules::{ItemRule, OpacRulesCommand};
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::search::{IndexOptions, SearchIndex, SearchQuery, SearchScope, index_pending};
 use elzevir_domain::catalog::InstanceId;
@@ -461,6 +462,34 @@ impl Drop for Process {
         drop(self.0.kill());
         drop(self.0.wait());
     }
+}
+
+#[test]
+fn a_copy_a_rule_hides_is_left_out_of_the_record_sent() {
+    let catalog = Catalog::new();
+    let perfil = catalog.first("anuario estatistico");
+    let policy = catalog.store.items(perfil).unwrap()[0].policy;
+    let (address, _) = catalog.listen(100);
+    let mut client = Client::new(address);
+    assert_eq!(total(&client.search("biblios", 1028, "1511")), 1);
+    let (_, bytes) = client.ask(&present_request(1, 1, &USMARC, "F"));
+    assert!(contains(&bytes, b"1511"));
+    // The record stays, without its copies (docs/specs/catalog/opac-visibility.md,
+    // items 10 and 11).
+    catalog
+        .store
+        .submit(WriteCommand::OpacRules(OpacRulesCommand::Save {
+            rules: vec![ItemRule::Policy(policy)],
+            hide_emptied_records: Some(false),
+            row_version: 1,
+        }))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let (_, bytes) = client.ask(&present_request(1, 1, &USMARC, "F"));
+    assert!(contains(&bytes, b"Anu") && !contains(&bytes, b"1511"));
+    catalog.reindex();
+    assert_eq!(total(&client.search("biblios", 1028, "1511")), 0);
 }
 
 #[test]
