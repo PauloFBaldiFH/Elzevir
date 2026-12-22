@@ -87,7 +87,23 @@ fn the_item_history_names_a_patron_only_where_the_screen_may() {
         drop(server);
         page
     };
-    // Ana keeps no reading history: no one sees her name.
+    let keeps_history = |kept: bool| {
+        let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+        db.execute("UPDATE patrons SET reading_history = ?1", [kept])
+            .unwrap();
+    };
+    // While Ana keeps a reading history, staff who may see patrons read her name.
+    keeps_history(true);
+    let named = read(data.path(), "cir");
+    assert!(named.contains("Lent to Silva, Ana"), "{named}");
+    // The cataloguer sees the Item and not the patron: the line has no name.
+    let catalogued = read(data.path(), "cat");
+    assert_status(&catalogued, 200);
+    assert!(catalogued.contains("Lent to a patron"), "{catalogued}");
+    assert!(!catalogued.contains("Silva, Ana"), "{catalogued}");
+    // Once she keeps none, no one sees her name, whether or not the daily run has taken it
+    // off the log already (lgpd.md, item 37).
+    keeps_history(false);
     let unnamed = read(data.path(), "cir");
     assert_status(&unnamed, 200);
     assert!(
@@ -105,18 +121,6 @@ fn the_item_history_names_a_patron_only_where_the_screen_may() {
         assert!(unnamed.contains(said), "{said}: {unnamed}");
     }
     assert!(!unnamed.contains("Silva, Ana"), "{unnamed}");
-    {
-        let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
-        db.execute("UPDATE patrons SET reading_history = 1", [])
-            .unwrap();
-    }
-    let named = read(data.path(), "cir");
-    assert!(named.contains("Lent to Silva, Ana"), "{named}");
-    // The cataloguer sees the Item and not the patron: the line has no name.
-    let catalogued = read(data.path(), "cat");
-    assert_status(&catalogued, 200);
-    assert!(catalogued.contains("Lent to a patron"), "{catalogued}");
-    assert!(!catalogued.contains("Silva, Ana"), "{catalogued}");
     // The patrons-only account may not see the Item.
     assert_status(&read(data.path(), "lei"), 403);
 }
