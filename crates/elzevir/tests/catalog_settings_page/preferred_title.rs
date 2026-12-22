@@ -102,6 +102,19 @@ fn the_uniform_title_marks_a_translation_when_the_profile_asks() {
         preview(translation, "Original", Some("instance"))[0],
         "SILb"
     );
+    // A typed title replaces every recorded one, and an empty one is refused.
+    let typed = |text: &str| {
+        let body = json!({"name":"Original","choice":"","volume":"",
+            "adjustment":{"source":"","local":"","mark":null,"title":null,"typed_title":text},
+            "rows":[{"copy":"","inventory":""}]});
+        let headers =
+            format!("{chief}Content-Type: application/json\r\nX-Elzevir-Csrf: {token}\r\n");
+        let path = format!("/equipe/acervo/instancia/{translation}/exemplares/chamada");
+        request(address, "POST", &path, &headers, &body.to_string())
+    };
+    assert!(typed("Mil barcos").contains("\"SILm\""));
+    let refused = typed("");
+    assert!(refused.contains("The typed title is empty"), "{refused}");
     // Without a uniform title the Work's own title is used, and the preview says so.
     let [value, why] = preview(plain, "Original", None);
     assert_eq!(value, "SOUc");
@@ -109,4 +122,42 @@ fn the_uniform_title_marks_a_translation_when_the_profile_asks() {
         why.contains("because the Work has no uniform title"),
         "{why}"
     );
+}
+
+#[test]
+fn a_new_profile_starts_with_the_name_of_the_institution_and_a_saved_one_keeps_its_rule() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let chief = sign_in(address, "chief");
+    let page = request(address, "GET", PAGE, &chief, "");
+    let rules = |page: &str| -> Vec<String> {
+        page.split("<select name=\"corporate\">")
+            .skip(1)
+            .map(|rest| {
+                let (before, _) = rest.split_once(" selected>").unwrap();
+                before.rsplit('"').nth(1).unwrap().to_owned()
+            })
+            .collect()
+    };
+    assert_eq!(rules(&page), ["base"]);
+    // A profile without the rule, as every profile from before it.
+    let token = csrf(&page);
+    let fields = [
+        ("csrf", token.as_str()),
+        ("row_version", "1"),
+        ("name", "Before"),
+        ("action", "create"),
+        ("scheme", "primary"),
+        ("method", "letters"),
+        ("mark", "one"),
+        ("edition", "never"),
+        ("copy", "never"),
+        ("layout", "{notation}"),
+        ("separator", " "),
+    ];
+    let saved = post(address, &chief, "/equipe/admin/catalogo/chamada", &fields);
+    assert_status(&saved, 303);
+    let page = request(address, "GET", PAGE, &chief, "");
+    assert_eq!(rules(&page), ["first", "base"]);
 }
