@@ -148,13 +148,95 @@ async fn list(
     let Ok(Some((params, found, counts, codes))) = read.await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    render(&shown(
-        &state.inner.i18n,
-        &params,
-        view,
-        &found,
-        (counts, &codes),
-    ))
+    let t = &state.inner.i18n;
+    if is_file {
+        return file(t, &codes, &found);
+    }
+    let mut page = shown(t, &params, view, &found, (counts, &codes));
+    page.labels = crate::label_batches::keeps_batches(&state, &session);
+    render(&page)
+}
+
+/// Every Item of the list as a file (item 12).
+fn file(t: &I18n, codes: &CodeLists, found: &ItemsFound) -> Response {
+    let rows: Vec<Vec<String>> = found
+        .items
+        .iter()
+        .map(|item| {
+            let view = &item.view;
+            let shown = line(t, codes, item);
+            let place = |name: Option<&str>| name.unwrap_or_default().to_owned();
+            vec![
+                shown.barcode,
+                shown.accession,
+                shown.title,
+                shown.call_number,
+                codes.branch(view.home_branch).to_owned(),
+                place(view.location.map(|id| codes.location(id))),
+                place(view.collection.map(|id| codes.collection(id))),
+                shown.status,
+                shown.acquired,
+                shown.price,
+                item.replacement_price
+                    .map(|price| crate::circulation::money(t, price))
+                    .unwrap_or_default(),
+            ]
+        })
+        .collect();
+    crate::inventory::csv_file("exemplares.csv", &FILE_COLUMNS.map(|key| t.get(key)), &rows)
+}
+
+/// The Items an address of the item batches names, as the text of its box: the ones
+/// picked (`item`), or every one of a search (`busca=1` with the search). `None` when it
+/// names none (items 10 and 11).
+pub(crate) async fn batch(
+    state: &AppState,
+    pairs: Vec<(String, String)>,
+) -> Option<Result<(ListKind, String), BatchUnread>> {
+    let items = state.items_found.clone()?;
+    let picked: Vec<ItemId> = pairs
+        .iter()
+        .filter(|(name, _)| name == "item")
+        .filter_map(|(_, value)| value.parse().ok().map(ItemId))
+        .collect();
+    let whole = pairs
+        .iter()
+        .any(|(name, value)| name == SEARCH_PARAM && value == "1");
+    if picked.is_empty() && !whole {
+        return None;
+    }
+    let reading = state.clone();
+    let read = tokio::task::spawn_blocking(move || {
+        let view = View::from_pairs(&pairs);
+        // A longer list is refused by its total, so no more than this is read.
+        let part = (0, MAX_LIST);
+        if picked.is_empty() {
+            let params = CatalogParams::from_pairs(&pairs);
+            let index = &*reading.inner.opac.index;
+            let order = (view.order, view.descending);
+            items_of(index, &*items, &params.asked(), order, part).ok()
+        } else {
+            let asked = ItemsAsked {
+                items: Some(picked),
+                order: view.order,
+                descending: view.descending,
+                ..ItemsAsked::default()
+            };
+            items.items_found(&asked, part.0, part.1).ok()
+        }
+    });
+    let Ok(Some(found)) = read.await else {
+        return Some(Err(BatchUnread::Unavailable));
+    };
+    Some(batch_of(&found).map_err(BatchUnread::Refused))
+}
+
+/// Why the Items of an address do not fill the box.
+pub(crate) enum BatchUnread {
+    /// The list was refused.
+    Refused(ListRefusal),
+    /// The index or the catalog could not be read.
+    Unavailable,
 }
 
 fn shown<'a>(
