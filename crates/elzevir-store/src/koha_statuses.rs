@@ -33,6 +33,12 @@ pub(crate) fn apply(
     for rule in &batch.shelf_rules {
         done.shelf_rules += crate::shelf_rules::write_koha(connection, rule)?;
     }
+    for condition in &batch.no_renewals {
+        match crate::no_renewal::write_koha(connection, condition)? {
+            0 => done.no_renewals_unknown += 1,
+            written => done.no_renewals += written,
+        }
+    }
     for passing in &batch.in_passing {
         match crate::koha_circulation::item(connection, &passing.item)? {
             Ok(item) => {

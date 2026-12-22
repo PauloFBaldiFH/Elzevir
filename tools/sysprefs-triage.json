@@ -1764,9 +1764,8 @@
       "nota": "The call number is suggested from the classification and the author of the record (call-number.md), and the import reads it from the item itself."
     },
     "ItemsDeniedRenewal": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "The number of renewals of the circulation rule is what denies one (0 renewals for a policy). Denying by location, collection or status, such as new books, becomes a choice of the group \"Loan and due date\"."
+      "destino": "regra",
+      "nota": "The list of what is not renewed, on the page of the Item statuses, by location, collection, circulation policy or status (docs/specs/circulation/renewal.md, item 9b); the switch brings it."
     },
     "JobsNotificationMethod": {
       "destino": "plataforma",

@@ -354,6 +354,12 @@ impl ItemStatusDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn no_renewals(&self) -> Result<Vec<elzevir_app::no_renewal::NoRenewal>, CirculationDeskError> {
+        self.readers()
+            .read(crate::no_renewal::read)
+            .map_err(|error| unavailable(&error))
+    }
+
     fn shelf_rules(
         &self,
     ) -> Result<Vec<elzevir_app::shelf_rules::ShelfRule>, CirculationDeskError> {

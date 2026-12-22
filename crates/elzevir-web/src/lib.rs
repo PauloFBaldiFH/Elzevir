@@ -162,6 +162,7 @@ mod manual_entry;
 mod move_search;
 mod new_record;
 mod new_work;
+mod no_renewal;
 mod notice_center;
 mod notice_preview;
 mod notice_rules;

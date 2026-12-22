@@ -730,6 +730,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::SetTransferLimits(change) => one(E::CirculationPolicy, change.policy.0),
         CirculationCommand::SetLossCharge(change) => rules_of(Some(change.policy)),
         CirculationCommand::ChangeDeskStatus(change) => rules_of(change.policy()),
+        CirculationCommand::ChangeNoRenewal(change) => rules_of(change.policy()),
         CirculationCommand::ChangeShelfRule(change) => Touches::default()
             .id(E::CirculationRules, RULES)
             .id(E::Branch, change.branch().0)

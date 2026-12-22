@@ -137,5 +137,29 @@
   </form>
   {% endif %}
 </section>
+<section aria-labelledby="sem-renovacao">
+  <h2 id="sem-renovacao">{{ t.get("no-renewal-title") }}</h2>
+  <p class="form-hint">{{ t.get("no-renewal-hint") }}</p>
+  {% if renewals.lines.is_empty() %}<p>{{ t.get("no-renewal-empty") }}</p>{% else %}
+  <ul class="plain-list">
+    {% for (code, name) in &renewals.lines %}
+    <li>{{ name }}{% if renewals.locked.is_none() %}
+      <form method="post" action="/equipe/circulacao/situacoes/renovacao" class="inline-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="itens" value="{{ code }}">
+        <input type="hidden" name="remove" value="1">
+        <button type="submit" class="quiet" aria-label="{{ t.get("no-renewal-remove") }}: {{ name }}">{{ t.get("no-renewal-remove") }}</button>
+      </form>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if renewals.locked.is_none() %}
+  <form method="post" action="/equipe/circulacao/situacoes/renovacao" class="registry-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ t.get("no-renewal-items") }} <select name="itens"{% if renewals.refused %} autofocus{% endif %}>{% for group in renewals.options %}{% if !group.choices.is_empty() %}<optgroup label="{{ group.label }}">{% for choice in group.choices %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</optgroup>{% endif %}{% endfor %}</select></label>
+    <button type="submit">{{ t.get("registries-save") }}</button>
+  </form>
+  {% endif %}
+</section>
 </div>
 {% endblock %}

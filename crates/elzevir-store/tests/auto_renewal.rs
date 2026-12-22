@@ -7,6 +7,7 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+use elzevir_app::no_renewal::{NoRenewal, NoRenewalChange};
 use elzevir_app::catalog::{
     CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemNotes, ItemStatus, NewInstance,
     NewItem, NewRecord, RecordItems,
@@ -608,4 +609,26 @@ fn the_loans_show_the_automatic_renewal_while_the_patron_has_it_on() {
             PatronRefusal::UnknownPatron
         )))
     ));
+}
+
+/// A loan the library leaves out does not renew itself, and says so once in the notice
+/// (docs/specs/circulation/renewal.md, item 9b).
+#[test]
+fn an_item_left_out_of_renewals_does_not_renew_itself() {
+    let library = library();
+    let ana = library.patron("1", None);
+    library.lend("0001", ana, "2026-11-21");
+    submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::ChangeNoRenewal(NoRenewalChange {
+            items: NoRenewal::Collection(None),
+            renews: false,
+        })),
+    )
+    .unwrap();
+    assert_eq!(library.run("2026-12-06"), (0, 1));
+    assert_eq!(
+        library.loan("0001"),
+        result("2026-12-05", 0, Some("item_denied_renewal"))
+    );
 }

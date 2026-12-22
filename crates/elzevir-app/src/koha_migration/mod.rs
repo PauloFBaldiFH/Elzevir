@@ -49,6 +49,7 @@ mod local_uses;
 mod long_overdue;
 mod loss_charges;
 mod messages;
+mod no_renewal;
 mod order_claims;
 mod order_lines;
 mod overdue_rules;
@@ -153,6 +154,7 @@ pub use lists::{
 pub use local_uses::KohaLocalUse;
 pub use loss_charges::KohaLossCharge;
 pub use messages::KohaMessage;
+pub use no_renewal::{KohaNoRenewal, KohaNoRenewalField};
 pub use overdue_rules::{KohaOverdueRule, OverdueLeftover, OverdueRulesRead};
 pub use print_settings::{
     KohaAdjustment, KohaPrintBatch, KohaProfileRow, KohaSheet, KohaTemplateRow, KohaUnit, LeftOut,
@@ -613,6 +615,10 @@ pub struct KohaPlan {
     pub loss_charges: Vec<KohaLossCharge>,
     /// The status an item gets at the desk (lost-items.md, item 2a).
     pub desk_statuses: Vec<KohaDeskStatus>,
+    /// What an item has when its loan is not renewed (renewal.md, item 9b).
+    pub no_renewals: Vec<KohaNoRenewal>,
+    /// Lines of that list for a column not known here, or that could not be read.
+    pub no_renewals_left: usize,
     /// Where an item is kept once it passes the desk (lost-items.md, item 2b).
     pub shelf_rules: Vec<KohaShelfRule>,
     /// Lines of those rules that could not be read or that move nothing.
@@ -837,6 +843,7 @@ pub fn plan_with(
     loss_charges::read(&tables.rows, &mut plan);
     desk_statuses::read(&tables.rows, &mut plan);
     shelf_rules::read(&tables.rows, &mut plan);
+    no_renewal::read(&tables.rows, &mut plan);
     staff::read(&tables.rows, &mut plan);
     contents::read(&tables.rows, &mut plan);
     covers::read(&tables.rows, &mut plan);

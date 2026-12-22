@@ -8,6 +8,10 @@ use elzevir_domain::checkout::TooManyReason;
 use elzevir_domain::circulation_rules::CirculationRule;
 use elzevir_domain::patron::PatronCategoryId;
 
+use elzevir_app::catalog::Place;
+use elzevir_domain::catalog::CollectionId;
+use elzevir_domain::no_renewal::NoRenewal;
+
 use super::*;
 
 fn names() -> Names {
@@ -20,6 +24,12 @@ fn names() -> Names {
         policies: vec![Named {
             id: PolicyId(3),
             name: "Reference".to_owned(),
+        }],
+        locations: Vec::new(),
+        collections: vec![Place {
+            id: CollectionId(4),
+            branch: BranchId(1),
+            name: "New books".to_owned(),
         }],
     }
 }
@@ -122,6 +132,9 @@ fn confirm_reasons() -> Vec<Confirm> {
 fn renewal_reasons() -> Vec<RenewalRefusal> {
     vec![
         RenewalRefusal::OnSite,
+        RenewalRefusal::LeftOut {
+            by: NoRenewal::Collection(Some(CollectionId(4))),
+        },
         RenewalRefusal::TooMany {
             renewals: 1,
             rule: Some(Box::new(CirculationRule {

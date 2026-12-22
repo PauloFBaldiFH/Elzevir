@@ -43,6 +43,7 @@ pub mod length;
 pub mod long_overdue;
 pub mod lost_item;
 pub mod mobile_number;
+pub mod no_renewal;
 pub mod notice;
 pub mod notice_text;
 pub mod opac_policy;

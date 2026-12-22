@@ -1,3 +1,5 @@
+-- Undo migration 292 (what an Item has when its loan is not renewed).
+DROP TABLE items_without_renewal;
 -- Undo migration 291 (whether a hold filled at a terminal waits for the staff).
 ALTER TABLE circulation_settings DROP COLUMN terminal_holds_wait;
 -- Undo migration 290 (where an Item is kept once it passes the desk).

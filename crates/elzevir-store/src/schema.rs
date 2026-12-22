@@ -1248,6 +1248,8 @@ const MIGRATIONS: &[&str] = &[
     // 291: whether a hold filled at a terminal waits for the staff (policy-choices.md, item 58),
     // added by `circulation_settings::add_terminal_holds_column`.
     "",
+    // 292: what an Item has when its loan is not renewed (renewal.md, item 9b).
+    include_str!("items_without_renewal.sql"),
 ];
 
 /// The migration that creates `match_keys`.

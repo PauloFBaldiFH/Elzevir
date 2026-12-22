@@ -383,6 +383,10 @@ fn status_routes() -> axum::Router<AppState> {
             "/equipe/circulacao/situacoes/lugares",
             post(crate::shelf_rules::change),
         )
+        .route(
+            "/equipe/circulacao/situacoes/renovacao",
+            post(crate::no_renewal::change),
+        )
 }
 
 /// The circulation routes.

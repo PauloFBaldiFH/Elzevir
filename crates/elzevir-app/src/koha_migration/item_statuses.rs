@@ -64,6 +64,10 @@ pub struct KohaStatusesBatch {
     /// catalog, which makes the locations of each branch.
     #[serde(default)]
     pub shelf_rules: Vec<super::KohaShelfRule>,
+    /// What an item has when its loan is not renewed (renewal.md, item 9b), after the
+    /// catalog too.
+    #[serde(default)]
+    pub no_renewals: Vec<super::KohaNoRenewal>,
     /// The items in a location they only pass through (item 2b).
     #[serde(default)]
     pub in_passing: Vec<super::KohaItemPassing>,
@@ -86,6 +90,10 @@ pub struct KohaStatusesMigrated {
     pub items_left: usize,
     /// Rules of where an item is kept, one for each branch that has the locations.
     pub shelf_rules: usize,
+    /// Conditions that stop a renewal, one for each location or collection.
+    pub no_renewals: usize,
+    /// Conditions with a code the library does not have.
+    pub no_renewals_unknown: usize,
     /// Items in a location they only pass through.
     pub in_passing: usize,
 }
@@ -100,6 +108,8 @@ impl KohaStatusesMigrated {
         self.dates += other.dates;
         self.items_left += other.items_left;
         self.shelf_rules += other.shelf_rules;
+        self.no_renewals += other.no_renewals;
+        self.no_renewals_unknown += other.no_renewals_unknown;
         self.in_passing += other.in_passing;
     }
 }
@@ -179,6 +189,7 @@ impl KohaPlan {
         let first = KohaStatusesBatch {
             names: self.status_names.clone(),
             shelf_rules: self.shelf_rules.clone(),
+            no_renewals: self.no_renewals.clone(),
             ..KohaStatusesBatch::default()
         };
         let mut batches: Vec<KohaStatusesBatch> = self
@@ -204,6 +215,7 @@ impl KohaPlan {
             Some(batch) => {
                 batch.names = first.names;
                 batch.shelf_rules = first.shelf_rules;
+                batch.no_renewals = first.no_renewals;
             }
             None => batches.push(first),
         }

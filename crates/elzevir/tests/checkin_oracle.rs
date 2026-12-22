@@ -240,6 +240,7 @@ fn renewal_error(refusal: &RenewRefusal) -> &'static str {
         RenewRefusal::Refused(RenewalRefusal::TooMany { .. }) => "too_many",
         RenewRefusal::Refused(RenewalRefusal::Overdue { .. }) => "overdue",
         RenewRefusal::Refused(RenewalRefusal::OnSite) => "onsite_checkout",
+        RenewRefusal::Refused(RenewalRefusal::LeftOut { .. }) => "item_denied_renewal",
         RenewRefusal::Refused(RenewalRefusal::TooMuchOwing { .. }) => "too_much_owing",
         RenewRefusal::Refused(RenewalRefusal::OnHold) => "on_reserve",
         RenewRefusal::Refused(RenewalRefusal::AutomaticExpired { .. }) => "auto_account_expired",

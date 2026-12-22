@@ -73,6 +73,21 @@ pub struct StaffStatusNames<'a> {
     pub desk: DeskStatusPart,
     /// Where an Item is kept once it passes the desk.
     pub shelves: ShelfRulePart,
+    /// The Items whose loans are not renewed.
+    pub renewals: NoRenewalPart,
+}
+
+/// The Items whose loans are not renewed (docs/specs/circulation/renewal.md, item 9b).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NoRenewalPart {
+    /// What the Items have, as the form sends it, and in words.
+    pub lines: Vec<(String, String)>,
+    /// What may be chosen, by kind.
+    pub options: Vec<ChoiceGroup>,
+    /// Whether what was chosen was refused, so the field takes the focus.
+    pub refused: bool,
+    /// Why the account cannot change the list.
+    pub locked: Option<String>,
 }
 
 /// The rules of where an Item is kept once it passes the desk

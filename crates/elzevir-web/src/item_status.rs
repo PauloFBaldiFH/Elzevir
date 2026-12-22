@@ -291,6 +291,8 @@ pub(crate) enum Typed {
     Desk(crate::desk_statuses::RuleForm),
     /// A rule of the location.
     Shelf(crate::shelf_rules::ShelfForm),
+    /// Items whose loans are not renewed.
+    NoRenewal(crate::no_renewal::NoRenewalForm),
 }
 
 /// The names page, with the notices of the last change.
@@ -306,20 +308,25 @@ pub(crate) async fn names_page(
             statuses.desk_statuses()?,
             statuses.statuses_without_holds()?,
             statuses.shelf_rules()?,
+            statuses.no_renewals()?,
         ))
     };
-    let Ok(Ok((names, rules, left_out, shelves))) = tokio::task::spawn_blocking(read).await else {
+    let Ok(Ok((names, rules, left_out, shelves, unrenewed))) =
+        tokio::task::spawn_blocking(read).await
+    else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let Some(scopes) = crate::circulation_rules::names(state).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
-    let (desk, shelf) = match &typed {
-        Typed::Nothing => (None, None),
-        Typed::Desk(form) => (Some(form), None),
-        Typed::Shelf(form) => (None, Some(form)),
+    let (desk, shelf, renewal) = match &typed {
+        Typed::Nothing => (None, None, None),
+        Typed::Desk(form) => (Some(form), None, None),
+        Typed::Shelf(form) => (None, Some(form), None),
+        Typed::NoRenewal(form) => (None, None, Some(form)),
     };
+    let renewals = crate::no_renewal::part(t, session, (&names, &scopes), &unrenewed, renewal);
     let shelves = crate::shelf_rules::part(t, session, &scopes, &shelves, shelf);
     let desk = crate::desk_statuses::part(t, session, (&names, &scopes), (&rules, &left_out), desk);
     let refusal = notices.iter().any(|notice| notice.refused);
@@ -342,6 +349,7 @@ pub(crate) async fn names_page(
         kinds,
         desk,
         shelves,
+        renewals,
     });
     if refusal && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;

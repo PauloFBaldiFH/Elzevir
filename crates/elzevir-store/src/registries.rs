@@ -59,7 +59,8 @@ const SUBLOCATIONS: Table = Table {
                         ON i.id = p.item_id AND i.sublocation_id = p.at_sublocation
                     WHERE p.own_sublocation = ?1)
                  + (SELECT count(*) FROM shelf_rules
-                    WHERE from_sublocation = ?1 OR to_sublocation = ?1)",
+                    WHERE from_sublocation = ?1 OR to_sublocation = ?1)
+                 + (SELECT count(*) FROM items_without_renewal WHERE sublocation_id = ?1)",
     delete: "DELETE FROM sublocations WHERE id = ?1",
 };
 
@@ -70,6 +71,7 @@ const COLLECTIONS: Table = Table {
              AND branch_id = coalesce(?3, (SELECT branch_id FROM collections WHERE id = ?2))",
     rename: "UPDATE collections SET name = ?2, row_version = row_version + 1 WHERE id = ?1",
     users: "SELECT (SELECT count(*) FROM items WHERE collection_id = ?1)
+                 + (SELECT count(*) FROM items_without_renewal WHERE collection_id = ?1)
                  + (SELECT count(*) FROM call_number_profiles
                     WHERE json_extract(profile, '$.scope') = (SELECT branch_id || '/' || id
                         FROM collections WHERE id = ?1))",
@@ -83,6 +85,7 @@ const POLICIES: Table = Table {
     rename: "UPDATE circulation_policies SET name = ?2, row_version = row_version + 1
              WHERE id = ?1",
     users: "SELECT (SELECT count(*) FROM items WHERE policy_id = ?1)
+                 + (SELECT count(*) FROM items_without_renewal WHERE policy_id = ?1)
                  + (SELECT count(*) FROM circulation_rules WHERE policy_id = ?1)
                  + (SELECT count(*) FROM subscription_policies
                     WHERE new_items = ?1 OR previous_issues = ?1)",

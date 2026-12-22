@@ -17,7 +17,7 @@ use elzevir_app::circulation_rules::{
 use elzevir_app::loss_charges::{LossCharge, LossChargeChange, LossChargeRefusal};
 use elzevir_app::staff::Permission;
 use elzevir_data::RuleScope;
-use elzevir_domain::catalog::{BranchId, PolicyId, SublocationId};
+use elzevir_domain::catalog::{BranchId, CollectionId, PolicyId, SublocationId};
 use elzevir_domain::circulation_rules::{
     CirculationRule, RuleEffect, RuleScopeKey, charges_or_blocks, explain_rule, rule_effect,
 };
@@ -408,6 +408,8 @@ pub(crate) struct Names {
     pub(crate) policies: Vec<Named<PolicyId>>,
     /// The shelving locations of every branch.
     pub(crate) locations: Vec<Place<SublocationId>>,
+    /// The collections of every branch.
+    pub(crate) collections: Vec<Place<CollectionId>>,
 }
 
 impl Names {
@@ -499,6 +501,7 @@ pub(crate) async fn names(state: &AppState) -> Option<Names> {
         categories,
         policies: codes.policies,
         locations: codes.locations,
+        collections: codes.collections,
     })
 }
 

@@ -37,6 +37,7 @@ mod hold_notes;
 mod hold_subjects;
 mod holds;
 mod lost_items;
+mod no_renewal;
 mod opac_account;
 mod other_copies;
 mod overdue_ends;

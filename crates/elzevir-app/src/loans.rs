@@ -354,6 +354,7 @@ impl RenewRefusal {
             Self::UnknownBarcode => "checkout-error-unknown-barcode",
             Self::NotOnLoan => "renew-error-not-on-loan",
             Self::Refused(RenewalRefusal::OnSite) => "renew-error-on-site",
+            Self::Refused(RenewalRefusal::LeftOut { .. }) => "renew-error-left-out",
             Self::Refused(RenewalRefusal::TooMany { .. }) => "renew-error-too-many",
             Self::Refused(RenewalRefusal::Restricted { .. }) => "renew-error-suspended",
             Self::Refused(RenewalRefusal::Overdue { .. }) => "renew-error-overdue",
