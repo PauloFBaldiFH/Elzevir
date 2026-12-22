@@ -71,7 +71,8 @@ pub(crate) fn change_item_list(
         let columns = listed.fields.changed(&after);
         let withdraws = after.status.withdrawn != 0 && columns.contains(&ListColumn::Withdrawn);
         let kept = if withdraws {
-            kept_from_withdrawal(connection, item, &tx.circulation_policy()?)?
+            kept_from_withdrawal(connection, item, &tx.circulation_policy()?)
+                .map_err(StoreError::from)?
         } else {
             None
         };
