@@ -268,7 +268,7 @@ async function check(name, browser, base) {
   await press("ArrowDown");
   await line("main entry of Diario 51", "a Work outside the page");
   await press("Enter");
-  await page.waitForURL(/after=/);
+  await page.waitForURL(/at=w\d+/);
   const other = await onBlock("obra-", "the focus on the Work of the other page");
   assert.notEqual(other, work);
   const title = await page.locator(`[data-block="${other}"] .title-main`).textContent();

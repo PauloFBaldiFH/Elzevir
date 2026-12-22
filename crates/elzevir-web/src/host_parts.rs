@@ -9,10 +9,11 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::host_view::{HostEntry, InstanceHosts, LinkedInstance, ShownHost};
+use elzevir_app::listing::FamilyHead;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_web_templates::{FamilyLine, HostLine, HostPartView, HostPartsDialog};
 
-use crate::editing::{family_page, hub_page};
+use crate::editing::family_page;
 use crate::staff::current_session;
 use crate::{AppState, render};
 
@@ -51,10 +52,11 @@ pub(crate) fn with_hosts(mut line: FamilyLine, hosts: &PageHosts) -> FamilyLine 
 
 /// The family of a linked Instance on the catalog screen.
 fn family(linked: &LinkedInstance) -> String {
-    match &linked.hub {
-        Some((hub, title)) => hub_page(title, *hub),
-        None => family_page(&linked.work_title, linked.work),
-    }
+    family_page(
+        linked
+            .hub
+            .map_or(FamilyHead::Work(linked.work), FamilyHead::Hub),
+    )
 }
 
 /// One "In:" line, the linked host opened by `link`: its family on the catalog screen, or

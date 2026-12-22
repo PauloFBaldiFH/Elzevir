@@ -270,6 +270,7 @@ pub(super) enum Table {
     Categories,
     Borrowers,
     Debarments,
+    Messages,
     /// `restriction_types`, for the names of the restrictions (koha-patrons.md, item 14a).
     RestrictionTypes,
     Items,
@@ -781,6 +782,15 @@ impl Table {
             Self::Borrowers => BORROWER_COLUMNS,
             Self::Debarments => &["borrowernumber", "type", "expiration", "created", "comment"],
             Self::RestrictionTypes => &["code", "display_text", "is_system"],
+            Self::Messages => &[
+                "borrowernumber",
+                "branchcode",
+                "message_type",
+                "message",
+                "message_date",
+                "manager_id",
+                "patron_read_date",
+            ],
             Self::Items => &[
                 "itemnumber",
                 "barcode",
@@ -1003,7 +1013,9 @@ impl Table {
         match self {
             Self::Branches => "branchcode",
             Self::Categories => "categorycode",
-            Self::Borrowers | Self::Debarments | Self::UserPermissions => "borrowernumber",
+            Self::Borrowers | Self::Debarments | Self::Messages | Self::UserPermissions => {
+                "borrowernumber"
+            }
             Self::Items | Self::SerialItems => "itemnumber",
             Self::Issues | Self::OldIssues => "issue_id",
             Self::Reserves | Self::OldReserves => "reserve_id",
@@ -1172,6 +1184,7 @@ impl Target for KohaTables {
             "categories" => Some(Table::Categories),
             "borrowers" => Some(Table::Borrowers),
             "borrower_debarments" => Some(Table::Debarments),
+            "messages" => Some(Table::Messages),
             "restriction_types" => Some(Table::RestrictionTypes),
             "items" => Some(Table::Items),
             "issues" => Some(Table::Issues),
@@ -1294,13 +1307,19 @@ impl Target for KohaTables {
         {
             return Ok(());
         }
-        // Of `letter` only the acquisitions modules' come: the other notices are not switched.
-        if table == Table::Letters
-            && !cells.iter().any(|(column, value)| {
-                *column == "module" && value.as_deref().is_some_and(super::letters::is_read)
-            })
-        {
-            return Ok(());
+        // Of `letter` only the acquisitions modules' and that of a cancelled hold come: the
+        // other notices are not switched.
+        if table == Table::Letters {
+            let field = |name: &str| {
+                cells
+                    .iter()
+                    .find(|(column, _)| *column == name)
+                    .and_then(|(_, value)| value.as_deref())
+                    .unwrap_or_default()
+            };
+            if !super::letters::is_read(field("module"), field("code")) {
+                return Ok(());
+            }
         }
         // Of `branchtransfers` only the open ones come: the others are history the Elzevir
         // does not keep.

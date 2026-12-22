@@ -9,13 +9,12 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use elzevir_app::catalog::{NewIdentifier, NewInstance, NewRecord};
 use elzevir_app::duplicates::{Candidate, Creating, Likeness, Sources, candidates};
-use elzevir_app::listing::FamilyHead;
 use elzevir_domain::catalog::IdentifierKind;
 use elzevir_web_templates::{DuplicateView, DuplicatesPanel};
 use serde::Serialize;
 
 use crate::AppState;
-use crate::editing::{family_page, hub_page};
+use crate::editing::family_page;
 
 /// What is being created, owned so the look-up can run off the async thread.
 pub(crate) enum Created {
@@ -97,10 +96,7 @@ fn view(candidate: Candidate, family: bool) -> DuplicateView {
 }
 
 pub(crate) fn page(candidate: &Candidate) -> String {
-    match candidate.work.family {
-        FamilyHead::Hub(hub) => hub_page(&candidate.work.family_title, hub),
-        FamilyHead::Work(work) => family_page(&candidate.work.family_title, work),
-    }
+    family_page(candidate.work.family)
 }
 
 /// The stored Instance with this ISBN, as the field names it: its title and family page
