@@ -4,9 +4,11 @@
 //! value of `AllowHoldsOnDamagedItems` and `AllowHoldsOnPatronsPossessions` saved in the
 //! institution row.
 
+use elzevir_data::RuleKind;
+
 use super::*;
 use crate::catalog::{BranchId, InstanceId, ItemId, PolicyId};
-use crate::circulation_rules::{CirculationRule, RuleKind, RuleScopeKey};
+use crate::circulation_rules::{CirculationRule, RuleScopeKey};
 use crate::hold::{
     CurrentHold, HoldItem, HoldPatron, HoldRefusal, HoldRequestFacts, HoldShelf, HoldTarget,
     ShelvedItem, check_hold, kept_from_holds,
