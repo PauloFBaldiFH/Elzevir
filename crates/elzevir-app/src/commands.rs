@@ -647,6 +647,54 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
     }
 }
 
+/// [`WriteCommand::kind`] of a command of the catalog.
+const fn catalog_kind(command: &CatalogCommand) -> &'static str {
+    match command {
+        CatalogCommand::CreateBranch { .. } => "catalog.create_branch",
+        CatalogCommand::CreatePolicy { .. } => "catalog.create_policy",
+        CatalogCommand::CreateHub { .. } => "catalog.create_hub",
+        CatalogCommand::AddRecord(_) => "catalog.add_record",
+        CatalogCommand::AddPart(_) => "catalog.add_part",
+        CatalogCommand::AddItem(_) => "catalog.add_item",
+        CatalogCommand::ImportRecord(_) => "catalog.import_record",
+        CatalogCommand::ReplaceRecord { .. } => "catalog.replace_record",
+        CatalogCommand::UpdateWork(_) => "catalog.update_work",
+        CatalogCommand::ConfirmIdentifiers(_) => "catalog.confirm_identifiers",
+        CatalogCommand::ConfirmIdentifier(_) => "catalog.confirm_identifier",
+        CatalogCommand::UpdateInstance(_) => "catalog.update_instance",
+        CatalogCommand::AddInstance(_) => "catalog.add_instance",
+        CatalogCommand::AddExpression(_) => "catalog.add_expression",
+        CatalogCommand::AddRelatedWork(_) => "catalog.add_related_work",
+        CatalogCommand::SaveItems(_) => "catalog.save_items",
+        CatalogCommand::MoveItem(_) => "catalog.move_item",
+        CatalogCommand::MoveInstance(_) => "catalog.move_instance",
+        CatalogCommand::ChangeItems(_) => "catalog.change_items",
+        CatalogCommand::ChangeItemList(_) => "catalog.change_item_list",
+        CatalogCommand::DeleteItems(_) => "catalog.delete_items",
+        CatalogCommand::DeleteBlock(_) => "catalog.delete_block",
+        CatalogCommand::Restore(_) => "catalog.restore",
+        CatalogCommand::RestoreDeletion(_) => "catalog.restore_deletion",
+        CatalogCommand::ChangeSavedList(_) => "catalog.change_saved_list",
+        CatalogCommand::ChangeSavedSearch(_) => "catalog.change_saved_search",
+        CatalogCommand::NameCodes(_) => "catalog.name_codes",
+        CatalogCommand::NameKohaPlaces(_) => "catalog.name_koha_places",
+        CatalogCommand::ChangeRegistry(_) => "catalog.change_registry",
+        CatalogCommand::SetTypeTranslations(_) => "catalog.set_type_translations",
+        CatalogCommand::SetStatements(_) => "catalog.set_statements",
+        CatalogCommand::EditStatements(_) => "catalog.edit_statements",
+        CatalogCommand::UpdateAgent(_) => "catalog.update_agent",
+        CatalogCommand::LinkAuthority(_) => "catalog.link_authority",
+        CatalogCommand::UnlinkAuthority(_) => "catalog.unlink_authority",
+        CatalogCommand::MergeAuthorities(_) => "catalog.merge_authorities",
+        CatalogCommand::MarkDistinct(_) => "catalog.mark_distinct_authorities",
+        CatalogCommand::DeleteAuthorities(_) => "catalog.delete_authorities",
+        CatalogCommand::LinkToRecords(_) => "catalog.link_to_authority_records",
+        CatalogCommand::HubToSeries(_) => "catalog.hub_to_series",
+        CatalogCommand::UpdateSubject(_) => "catalog.update_subject",
+        CatalogCommand::Inventory(_) => "catalog.inventory",
+    }
+}
+
 /// The audit name of a staff account command.
 const fn staff_kind(command: &StaffCommand) -> &'static str {
     match command {
@@ -897,49 +945,7 @@ impl WriteCommand {
             Self::ConfirmCapture(_) => "catalog.confirm_capture",
             Self::Repository(cmd) => cmd.kind(),
             Self::Staff(command) => staff_kind(command),
-            Self::Catalog(CatalogCommand::CreateBranch { .. }) => "catalog.create_branch",
-            Self::Catalog(CatalogCommand::CreatePolicy { .. }) => "catalog.create_policy",
-            Self::Catalog(CatalogCommand::CreateHub { .. }) => "catalog.create_hub",
-            Self::Catalog(CatalogCommand::AddRecord(_)) => "catalog.add_record",
-            Self::Catalog(CatalogCommand::AddPart(_)) => "catalog.add_part",
-            Self::Catalog(CatalogCommand::AddItem(_)) => "catalog.add_item",
-            Self::Catalog(CatalogCommand::ImportRecord(_)) => "catalog.import_record",
-            Self::Catalog(CatalogCommand::ReplaceRecord { .. }) => "catalog.replace_record",
-            Self::Catalog(CatalogCommand::UpdateWork(_)) => "catalog.update_work",
-            Self::Catalog(CatalogCommand::ConfirmIdentifiers(_)) => "catalog.confirm_identifiers",
-            Self::Catalog(CatalogCommand::ConfirmIdentifier(_)) => "catalog.confirm_identifier",
-            Self::Catalog(CatalogCommand::UpdateInstance(_)) => "catalog.update_instance",
-            Self::Catalog(CatalogCommand::AddInstance(_)) => "catalog.add_instance",
-            Self::Catalog(CatalogCommand::AddExpression(_)) => "catalog.add_expression",
-            Self::Catalog(CatalogCommand::AddRelatedWork(_)) => "catalog.add_related_work",
-            Self::Catalog(CatalogCommand::SaveItems(_)) => "catalog.save_items",
-            Self::Catalog(CatalogCommand::MoveItem(_)) => "catalog.move_item",
-            Self::Catalog(CatalogCommand::MoveInstance(_)) => "catalog.move_instance",
-            Self::Catalog(CatalogCommand::ChangeItems(_)) => "catalog.change_items",
-            Self::Catalog(CatalogCommand::ChangeItemList(_)) => "catalog.change_item_list",
-            Self::Catalog(CatalogCommand::DeleteItems(_)) => "catalog.delete_items",
-            Self::Catalog(CatalogCommand::DeleteBlock(_)) => "catalog.delete_block",
-            Self::Catalog(CatalogCommand::Restore(_)) => "catalog.restore",
-            Self::Catalog(CatalogCommand::ChangeSavedList(_)) => "catalog.change_saved_list",
-            Self::Catalog(CatalogCommand::ChangeSavedSearch(_)) => "catalog.change_saved_search",
-            Self::Catalog(CatalogCommand::NameCodes(_)) => "catalog.name_codes",
-            Self::Catalog(CatalogCommand::NameKohaPlaces(_)) => "catalog.name_koha_places",
-            Self::Catalog(CatalogCommand::ChangeRegistry(_)) => "catalog.change_registry",
-            Self::Catalog(CatalogCommand::SetTypeTranslations(_)) => {
-                "catalog.set_type_translations"
-            }
-            Self::Catalog(CatalogCommand::SetStatements(_)) => "catalog.set_statements",
-            Self::Catalog(CatalogCommand::EditStatements(_)) => "catalog.edit_statements",
-            Self::Catalog(CatalogCommand::UpdateAgent(_)) => "catalog.update_agent",
-            Self::Catalog(CatalogCommand::LinkAuthority(_)) => "catalog.link_authority",
-            Self::Catalog(CatalogCommand::UnlinkAuthority(_)) => "catalog.unlink_authority",
-            Self::Catalog(CatalogCommand::MergeAuthorities(_)) => "catalog.merge_authorities",
-            Self::Catalog(CatalogCommand::MarkDistinct(_)) => "catalog.mark_distinct_authorities",
-            Self::Catalog(CatalogCommand::DeleteAuthorities(_)) => "catalog.delete_authorities",
-            Self::Catalog(CatalogCommand::LinkToRecords(_)) => "catalog.link_to_authority_records",
-            Self::Catalog(CatalogCommand::HubToSeries(_)) => "catalog.hub_to_series",
-            Self::Catalog(CatalogCommand::UpdateSubject(_)) => "catalog.update_subject",
-            Self::Catalog(CatalogCommand::Inventory(_)) => "catalog.inventory",
+            Self::Catalog(command) => catalog_kind(command),
             Self::Patrons(command) => patron_kind(command),
             Self::Circulation(command) => command.kind(),
             Self::Board(command) => board_kind(command),
@@ -1356,6 +1362,7 @@ const fn catalog_permission(command: &CatalogCommand) -> Permission {
         // Koha: `editcatalogue.edit_catalogue` (record-bin.md, item 29).
         CatalogCommand::DeleteBlock(_) => Permission::DeleteRecords,
         CatalogCommand::Restore(restore) => restore.permission(),
+        CatalogCommand::RestoreDeletion(restore) => restore.permission(),
         _ => Permission::Cataloguing,
     }
 }
@@ -1475,7 +1482,7 @@ mod tests {
 
     #[test]
     fn restoring_needs_the_permission_of_deleting() {
-        use crate::record_bin::{Restore, RestoredItems};
+        use crate::record_bin::{Restore, RestoreDeletion, RestoredItems};
         let restore = |entity| {
             WriteCommand::Catalog(CatalogCommand::Restore(Restore {
                 entity: elzevir_domain::statement::EntityRef { entity, id: 1 },
@@ -1489,6 +1496,14 @@ mod tests {
             restore(EntityKind::Item).permission(),
             Permission::DeleteItems
         );
+        let whole = |records| {
+            WriteCommand::Catalog(CatalogCommand::RestoreDeletion(RestoreDeletion {
+                deletion: 1,
+                records,
+            }))
+        };
+        assert_eq!(whole(true).permission(), Permission::DeleteRecords);
+        assert_eq!(whole(false).permission(), Permission::DeleteItems);
     }
 
     #[test]

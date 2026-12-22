@@ -9,6 +9,7 @@
 )]
 
 mod block;
+mod deletion;
 mod fits;
 mod library;
 mod migration;

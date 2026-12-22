@@ -108,6 +108,9 @@ pub enum CatalogCommand {
     /// Brings a deleted Hub, Work, Instance or Item back from the bin, under the same
     /// number (docs/specs/catalog/record-bin.md, item 11).
     Restore(crate::record_bin::Restore),
+    /// Brings back everything one command deleted (docs/specs/catalog/record-bin.md,
+    /// item 36).
+    RestoreDeletion(crate::record_bin::RestoreDeletion),
     /// Creates, fills, empties or deletes a saved list of families
     /// (docs/specs/catalog/batch.md, part c).
     ChangeSavedList(crate::worklist::SavedListChange),
@@ -1804,6 +1807,28 @@ pub trait CatalogReader: Send + Sync {
         &self,
         block: EntityRef,
     ) -> Result<Option<crate::block_deletion::DeletionPreview>, CatalogReadError>;
+
+    /// A page of the deletions that still have something in the bin
+    /// (docs/specs/catalog/record-bin.md, item 35).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn deletions(
+        &self,
+        query: &crate::bin_listing::BinQuery,
+    ) -> Result<crate::bin_listing::BinPage, CatalogReadError>;
+
+    /// What is left in the bin of one deletion, by its entry in the audit log
+    /// (docs/specs/catalog/record-bin.md, item 38). `None` when nothing is.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn deletion(
+        &self,
+        deletion: i64,
+    ) -> Result<Option<crate::bin_listing::BinDeletion>, CatalogReadError>;
 
     /// A Hub as the series dialog shows it (docs/specs/catalog/series.md, item 5). `None`
     /// when there is no such Hub.

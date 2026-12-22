@@ -1544,6 +1544,20 @@ mod tests {
             Ok(None)
         }
 
+        fn deletions(
+            &self,
+            _: &crate::bin_listing::BinQuery,
+        ) -> Result<crate::bin_listing::BinPage, CatalogReadError> {
+            Ok(crate::bin_listing::BinPage::default())
+        }
+
+        fn deletion(
+            &self,
+            _: i64,
+        ) -> Result<Option<crate::bin_listing::BinDeletion>, CatalogReadError> {
+            Ok(None)
+        }
+
         fn series_hub(
             &self,
             _: HubId,

@@ -409,6 +409,15 @@ fn staff(command: &StaffCommand, output: &WriteOutput) -> Touched {
     }
 }
 
+/// The Items a save of the grid wrote.
+fn saved_items(output: &CatalogOutput) -> Vec<i64> {
+    if let CatalogOutput::ItemsSaved { items, .. } = output {
+        items.iter().map(|item| item.0).collect()
+    } else {
+        Vec::new()
+    }
+}
+
 fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
     use AuditEntity as E;
     let records = Touches::default().catalog(crate::history::touched(command, output));
@@ -434,6 +443,7 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::ChangeItems(_)
         | CatalogCommand::DeleteBlock(_)
         | CatalogCommand::Restore(_)
+        | CatalogCommand::RestoreDeletion(_)
         | CatalogCommand::ConfirmIdentifier(_)
         | CatalogCommand::ConfirmIdentifiers(_)
         | CatalogCommand::MoveInstance(_)
@@ -441,14 +451,7 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::EditStatements(_)
         | CatalogCommand::HubToSeries(_) => records,
         // Each saved row is in its Item's History too (history.md, section 6).
-        CatalogCommand::SaveItems(_) => {
-            let saved = if let CatalogOutput::ItemsSaved { items, .. } = output {
-                items.iter().map(|item| item.0).collect()
-            } else {
-                Vec::new()
-            };
-            records.ids(E::Item, saved)
-        }
+        CatalogCommand::SaveItems(_) => records.ids(E::Item, saved_items(output)),
         CatalogCommand::DeleteItems(_) | CatalogCommand::ChangeItemList(_) => {
             records.ids(E::Item, items_changed(output))
         }
