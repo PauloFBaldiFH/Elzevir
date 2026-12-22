@@ -318,3 +318,15 @@ decided_by: PENDING
 ```
 
 With `OPACHoldsIfAvailableAtPickup` off, Koha's OPAC hold form does not let the patron choose a branch that has the title on the shelf. When the form is sent, `opac-reserve.pl` means to check it again, but it adds a set of Items where it meant to add their number, so the check never refuses and a request made by hand is accepted. Elzevir refuses it on the server, in the OPAC and in the API. The branches closed are the same as in Koha's form in all 40 recorded cases ([holds](specs/circulation/holds.md), item 4.10).
+
+## DEV-0023: A lent Item leaves every location it only passes through
+
+```deviation
+id: DEV-0023
+area: circulacao
+koha: C4::Circulation::AddIssue
+scenarios: crates/elzevir-domain/tests/data/koha-shelf-rule-oracle.tsv
+decided_by: PENDING
+```
+
+Koha has two locations an Item only passes through, `CART` (the shelving cart) and `PROC` (processing). A loan takes the Item out of the cart, back to its own location, but leaves it in `PROC` until a rule moves it, though the Item is with the patron. In Elzevir the library says which locations are of passage, and a loan takes the Item out of any of them. This is 13 of the 156 recorded cases; the other 143 are the same as Koha's ([Item status](specs/circulation/lost-items.md), item 2b).
