@@ -129,14 +129,16 @@ fn the_automatic_renewal_refuses_who_owes_when_the_library_chose_so() {
             Some("board decision"),
         )
         .unwrap();
-        // The debt would stop the loan itself.
-        save_money(
-            &library,
-            Choice(ChoiceKey::CheckoutDebtLimit),
-            ChoiceValue::MoneyLimit(MoneyLimit::NoLimit),
-            Some("board decision"),
-        )
-        .unwrap();
+        // The debt would stop the loan itself, and Koha's limit for renewals is far above it.
+        for limit in [ChoiceKey::CheckoutDebtLimit, ChoiceKey::RenewalDebtLimit] {
+            save_money(
+                &library,
+                Choice(limit),
+                ChoiceValue::MoneyLimit(MoneyLimit::NoLimit),
+                Some("board decision"),
+            )
+            .unwrap();
+        }
         // Due on the 18th; the run looks at it on the 12th.
         library
             .lend("0001", "2026-11-11T10:00:00-03:00", true)
