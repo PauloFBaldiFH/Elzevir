@@ -30,6 +30,16 @@ pub struct OpacRuleGroup {
     pub options: Vec<OpacRuleOption>,
 }
 
+/// One patron category that may see what the rules hide (item 28).
+pub struct OpacExemptCategory {
+    /// Its row.
+    pub id: i64,
+    /// Its name.
+    pub name: String,
+    /// Whether it is marked.
+    pub checked: bool,
+}
+
 /// `GET /equipe/admin/visibilidade`.
 #[derive(Template)]
 #[template(path = "staff_opac_rules.html")]
@@ -48,6 +58,8 @@ pub struct OpacRulesPage<'a> {
     pub hides_emptied: bool,
     /// Where the value of that choice comes from.
     pub source: String,
+    /// The patron categories, to mark the ones that see what the rules hide.
+    pub exempt: Vec<OpacExemptCategory>,
     /// What the rules marked would hide, when asked.
     pub preview: Option<String>,
     /// Whether the form holds marks that were not saved.

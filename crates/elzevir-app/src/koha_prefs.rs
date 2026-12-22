@@ -1133,6 +1133,7 @@ fn hiding(values: &Values) -> crate::koha_opac_rules::KohaHiding {
         values
             .has(hides_record)
             .then(|| is_on(values.get(hides_record))),
+        values.get("OpacHiddenItemsExceptions"),
     )
 }
 
