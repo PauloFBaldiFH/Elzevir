@@ -135,9 +135,9 @@ fn a_summary_by_parts_of_a_day_names_them_and_asks_for_one() {
     let path = format!("{STUDIO}/1/rodar");
     let form = request(addr, "GET", &path, &sender, "");
     for part in [
-        "<legend>Last seen: day of the week</legend>",
+        "<legend>Last seen on: day of the week</legend>",
         r#"name="q.days" value="0""#,
-        r#"<label for="q-since">Last seen: month</label>"#,
+        r#"<label for="q-since">Last seen on: month</label>"#,
         r#"<input type="date" id="q-since""#,
     ] {
         assert!(form.contains(part), "{part}: {form}");
