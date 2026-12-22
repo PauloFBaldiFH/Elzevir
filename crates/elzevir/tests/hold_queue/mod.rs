@@ -1,0 +1,375 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The titles with a hold queue, and moving a hold in the queue of one of them
+//! (docs/specs/circulation/holds.md, items 52 to 60; task W2-21).
+
+use std::net::SocketAddr;
+use std::path::Path;
+
+use elzevir_app::audit_entities::AuditEntity;
+
+use super::{add_item, after, assert_status, body, csrf, library, request, sign_in, start};
+use elzevir_domain::catalog::InstanceId;
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+
+const TITLES: &str = "/equipe/circulacao/filas";
+const REASON: &str = "Precisa+do+livro+para+a+prova";
+
+/// The library of the waiting list with its title's holds in the queue instead: patron `n`
+/// is in position `n`, the last one still has its Item set aside, and the second picks up
+/// at Norte. Returns the patrons' ids and the title's.
+fn queued(data: &Path) -> (Vec<i64>, i64) {
+    let ids = library(data);
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    let last = ids.last().unwrap();
+    db.execute(
+        "UPDATE holds SET found = NULL, waiting_since = NULL, expires_on = NULL, item_id = NULL,
+                          priority = (SELECT count(*) FROM holds AS h WHERE h.id <= holds.id)
+         WHERE patron_id <> ?1",
+        [last],
+    )
+    .unwrap();
+    let instance: i64 = db
+        .query_row("SELECT id FROM instances", [], |row| row.get(0))
+        .unwrap();
+    drop(db);
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    add_item(&store, InstanceId(instance), "0002", "B1");
+    store.shutdown().unwrap();
+    (ids, instance)
+}
+
+fn hold_of(data: &Path, patron: i64) -> (i64, u32) {
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .query_row(
+            "SELECT id, priority FROM holds WHERE patron_id = ?1",
+            [patron],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap()
+}
+
+/// Posts a move and returns the answer.
+fn move_hold(address: SocketAddr, who: &str, instance: i64, fields: &str) -> String {
+    let path = format!("{TITLES}/{instance}");
+    let page = request(address, "GET", TITLES, who, "");
+    let token = csrf(&page);
+    request(
+        address,
+        "POST",
+        &path,
+        &format!("{who}Content-Type: application/x-www-form-urlencoded\r\n"),
+        &format!("csrf={token}&{fields}"),
+    )
+}
+
+/// The place in the queue the patron's record shows.
+fn place_on_record(address: SocketAddr, who: &str, patron: i64) -> String {
+    let page = request(
+        address,
+        "GET",
+        &format!("/equipe/leitores/{patron}?secao=reservas"),
+        who,
+        "",
+    );
+    assert_status(&page, 200);
+    let place = page.split_once(" in the queue").unwrap().0;
+    place.rsplit_once("Place ").unwrap().1.to_owned()
+}
+
+#[test]
+fn moving_the_second_hold_to_first_shows_on_both_records_and_at_the_next_checkin() {
+    let data = tempfile::tempdir().unwrap();
+    let (ids, instance) = queued(data.path());
+    let (first, second) = (ids[0], ids[1]);
+    let (server, address) = start(data.path());
+    let who = sign_in(address, "fila");
+    assert_eq!(place_on_record(address, &who, first), "1");
+    assert_eq!(place_on_record(address, &who, second), "2");
+
+    // The record of a patron in the queue links to it.
+    let record = request(
+        address,
+        "GET",
+        &format!("/equipe/leitores/{second}?secao=reservas"),
+        &who,
+        "",
+    );
+    let path = format!("{TITLES}/{instance}");
+    assert!(
+        record.contains(&format!("href=\"{path}\" data-no-prefetch")),
+        "{record}"
+    );
+
+    let (hold, _) = hold_of(data.path(), second);
+    let moved = move_hold(
+        address,
+        &who,
+        instance,
+        &format!("reserva={hold}:2&posicao=1&motivo={REASON}&retirada=&pagina=1"),
+    );
+    assert_status(&moved, 200);
+    assert!(
+        moved.contains("The hold went from position 2 to position 1."),
+        "{moved}"
+    );
+    // The focus stays on the hold moved, now in the first row.
+    let chosen = after(
+        &moved,
+        "<tr class=\"queue-chosen\"><td><input type=\"radio\" name=\"reserva\" value=\"",
+    );
+    assert_eq!(chosen, format!("{hold}:1"));
+    assert!(moved.contains(" checked autofocus>"), "{moved}");
+    assert_eq!(moved.matches(" autofocus></td>").count(), 1);
+    assert_eq!(place_on_record(address, &who, first), "2");
+    assert_eq!(place_on_record(address, &who, second), "1");
+
+    // Both holds tell what happened, each from its side, and without naming the other.
+    let history = |patron: i64| {
+        let (hold, _) = hold_of(data.path(), patron);
+        request(
+            address,
+            "GET",
+            &format!("/equipe/leitores/{patron}/reservas/{hold}/historico"),
+            &who,
+            "",
+        )
+    };
+    let own = history(second);
+    assert!(
+        own.contains("from position 2 to position 1 of the queue. Reason: Precisa do livro"),
+        "{own}"
+    );
+    let other = history(first);
+    assert!(
+        other.contains("Another hold of the title went from position 2 to position 1"),
+        "{other}"
+    );
+    assert!(!other.contains("Leitor 02"), "{other}");
+
+    // The next check-in gives the Item to who is first now.
+    let desk_page = request(address, "GET", "/equipe/circulacao/devolucao", &who, "");
+    let desk = after(desk_page.split_once("name=\"desk\"").unwrap().1, "value=\"");
+    let returned = request(
+        address,
+        "POST",
+        "/equipe/circulacao/devolucao",
+        &format!("{who}Content-Type: application/x-www-form-urlencoded\r\n"),
+        &format!("csrf={}&barcode=0002&desk={desk}", csrf(&desk_page)),
+    );
+    assert!(
+        returned.contains(&format!("value=\"{hold}\"")) && returned.contains("Norte"),
+        "{returned}"
+    );
+    drop(server);
+}
+
+#[test]
+fn a_refused_move_changes_nothing_and_keeps_what_was_typed() {
+    let data = tempfile::tempdir().unwrap();
+    let (ids, instance) = queued(data.path());
+    let (server, address) = start(data.path());
+    let who = sign_in(address, "fila");
+    let (hold, _) = hold_of(data.path(), ids[1]);
+    let (aside, _) = hold_of(data.path(), *ids.last().unwrap());
+    let long = "a".repeat(201);
+    for (fields, answer) in [
+        (
+            format!("posicao=1&motivo={REASON}"),
+            "Choose the hold to move first.",
+        ),
+        (
+            format!("reserva={hold}:2&posicao=x&motivo={REASON}"),
+            "Type the new position as a whole number",
+        ),
+        (
+            format!("reserva={hold}:2&posicao=1&motivo=+"),
+            "Moving a hold needs a reason",
+        ),
+        (
+            format!("reserva={hold}:2&posicao=1&motivo={long}"),
+            "The reason has more than 200 characters",
+        ),
+        (
+            format!("reserva={hold}:3&posicao=1&motivo={REASON}"),
+            "the hold is now in position 2",
+        ),
+        (
+            format!("reserva={hold}:2&posicao=2&motivo={REASON}"),
+            "The hold already is in position 2",
+        ),
+        (
+            format!("reserva={hold}:2&posicao=62&motivo={REASON}"),
+            "The queue ends at position 61",
+        ),
+        (
+            format!("reserva={aside}:1&posicao=2&motivo={REASON}"),
+            "This hold is no longer in the queue",
+        ),
+    ] {
+        let refused = move_hold(address, &who, instance, &fields);
+        assert_status(&refused, 200);
+        assert!(
+            refused.contains(answer) && refused.contains("role=\"alert\""),
+            "{fields}: {answer} not in\n{refused}"
+        );
+        let typed = after(&refused, "name=\"posicao\" min=\"1\" max=\"61\" value=\"");
+        assert!(fields.contains(&format!("posicao={typed}")), "{fields}");
+        assert!(refused.contains("data-unsaved=\"true\""), "{fields}");
+        assert_eq!(hold_of(data.path(), ids[1]), (hold, 2), "{fields}");
+    }
+    // A form that this page never sends, or without its token.
+    for fields in [
+        "reserva=x&posicao=1&motivo=a",
+        "reserva=1:1&posicao=1&motivo=a&retirada=x",
+    ] {
+        assert_status(&move_hold(address, &who, instance, fields), 400);
+    }
+    let forged = request(
+        address,
+        "POST",
+        &format!("{TITLES}/{instance}"),
+        &format!("{who}Content-Type: application/x-www-form-urlencoded\r\n"),
+        &format!("csrf=x&reserva={hold}:2&posicao=1&motivo={REASON}"),
+    );
+    assert_status(&forged, 403);
+    drop(server);
+    assert_eq!(hold_of(data.path(), ids[1]), (hold, 2));
+}
+
+#[test]
+fn the_queue_is_read_only_without_the_permission_to_reorder_it() {
+    let data = tempfile::tempdir().unwrap();
+    let (ids, instance) = queued(data.path());
+    let (server, address) = start(data.path());
+    let path = format!("{TITLES}/{instance}");
+    let reader = sign_in(address, "res");
+    let page = request(address, "GET", &path, &reader, "");
+    assert_status(&page, 200);
+    assert!(page.contains("Leitor 02, Fictício"), "{page}");
+    assert!(
+        page.contains("Moving a hold needs the permission “Reorder a hold queue”"),
+        "{page}"
+    );
+    assert!(!page.contains("name=\"reserva\"") && !page.contains("name=\"motivo\""));
+    let (hold, _) = hold_of(data.path(), ids[1]);
+    let refused = move_hold(
+        address,
+        &reader,
+        instance,
+        &format!("reserva={hold}:2&posicao=1&motivo={REASON}"),
+    );
+    assert_status(&refused, 403);
+    assert_eq!(hold_of(data.path(), ids[1]), (hold, 2));
+
+    // Who only operates the desk opens neither page, and the answer names the permission.
+    let desk = format!("{}Accept: text/html\r\n", sign_in(address, "cir"));
+    for path in [TITLES, &path] {
+        let refused = request(address, "GET", path, &desk, "");
+        assert_status(&refused, 403);
+        assert!(
+            refused.contains("Holds for patrons") && !refused.contains("Leitor"),
+            "{refused}"
+        );
+    }
+    drop(server);
+}
+
+#[test]
+fn the_titles_and_the_queue_state_their_totals_and_pages() {
+    let data = tempfile::tempdir().unwrap();
+    let (ids, instance) = queued(data.path());
+    let (server, address) = start(data.path());
+    let who = sign_in(address, "fila");
+    let path = format!("{TITLES}/{instance}");
+
+    // The list is reached from its hub, and names no patron.
+    let hub = request(address, "GET", "/equipe/modulo/circulacao", &who, "");
+    assert!(hub.contains(TITLES), "{hub}");
+    let titles = request(address, "GET", TITLES, &who, "");
+    assert_status(&titles, 200);
+    for text in [
+        "One title has holds in its queue.",
+        "Titles 1 to 1 of 1.",
+        &format!("<a href=\"{path}\" autofocus>Dom Casmurro</a>"),
+        "<td>61</td><td>2</td>",
+    ] {
+        assert!(body(&titles).contains(text), "{text} not in\n{titles}");
+    }
+    assert!(!titles.contains("Leitor"), "{titles}");
+    for order in ["exemplar", "espera"] {
+        let page = request(address, "GET", &format!("{TITLES}?ordem={order}"), &who, "");
+        assert!(page.contains("aria-current=\"true\"") && page.contains("Dom Casmurro"));
+    }
+    assert_status(
+        &request(address, "GET", &format!("{TITLES}?ordem=x"), &who, ""),
+        400,
+    );
+
+    let first = request(address, "GET", &path, &who, "");
+    for text in [
+        "61 holds in the queue for 2 Items in circulation.",
+        "Already set aside (1)",
+        "Leitor 62, Fictício",
+        "Holds 1 to 50 of 61.",
+        "rel=\"next\"",
+    ] {
+        assert!(body(&first).contains(text), "{text} not in\n{first}");
+    }
+    assert_eq!(first.matches("name=\"reserva\"").count(), 50);
+    let second = request(address, "GET", &format!("{path}?pagina=2"), &who, "");
+    assert!(second.contains("Holds 51 to 61 of 61."), "{second}");
+    let past = request(address, "GET", &format!("{path}?pagina=9"), &who, "");
+    assert_status(&past, 303);
+    assert!(
+        past.contains(&format!("location: {path}?pagina=2")),
+        "{past}"
+    );
+
+    // One pickup branch keeps the positions of the whole queue.
+    let norte = second
+        .split("<option value=\"")
+        .skip(1)
+        .find(|option| option.contains(">Norte<"))
+        .and_then(|option| option.split('"').next())
+        .unwrap()
+        .to_owned();
+    let narrowed = request(
+        address,
+        "GET",
+        &format!("{path}?retirada={norte}"),
+        &who,
+        "",
+    );
+    assert!(narrowed.contains("Holds 1 to 1 of 1."), "{narrowed}");
+    let (hold, _) = hold_of(data.path(), ids[1]);
+    assert!(
+        narrowed.contains(&format!("value=\"{hold}:2\"")),
+        "{narrowed}"
+    );
+    assert_status(
+        &request(address, "GET", &format!("{TITLES}/999999"), &who, ""),
+        404,
+    );
+    drop(server);
+
+    // Each opening is in the log with the patrons it named: 51, 12, 2 and none for the rest.
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    let named: Vec<i64> = db
+        .prepare(
+            "SELECT count(*) FROM audit_log l JOIN audit_entities e ON e.audit_seq = l.seq
+             WHERE l.kind = 'patrons.view_hold_queue' AND e.entity_kind = ?1
+             GROUP BY l.seq ORDER BY l.seq",
+        )
+        .unwrap()
+        .query_map([AuditEntity::Patron.number()], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(named, [51, 12, 12, 2]);
+}

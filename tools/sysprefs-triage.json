@@ -456,9 +456,8 @@
       "nota": "A receipt shows the number of the payment line, one sequence for the whole library. The numbering by year or by branch that public accounting asks for comes with receiving payment."
     },
     "AutoEmailNewUser": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "A new patron gets no welcome message. It comes with the missing notices."
+      "destino": "escolha",
+      "nota": "`circulation.account_messages.welcome_email` of data/elzevir/policy-choices.json, in the group \"Messages about the account\" (docs/specs/circulation/account-messages.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AutoILLBackendPriority": {
       "destino": "planejada",
@@ -479,9 +478,8 @@
       "nota": "There is no dialog to dismiss: the check-in itself sends the item to its branch and says so (check-in.md, item 8)."
     },
     "AutomaticEmailReceipts": {
-      "destino": "planejada",
-      "item": "W2-13",
-      "nota": "The receipt of a payment is printed (receipts.md). Sending it by e-mail comes with receiving payment."
+      "destino": "escolha",
+      "nota": "`circulation.account_messages.payment_receipt_email` of data/elzevir/policy-choices.json, in the group \"Messages about the account\" (docs/specs/circulation/account-messages.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AutomaticItemReturn": {
       "destino": "planejada",
@@ -1553,14 +1551,12 @@
       "nota": "It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers."
     },
     "HoldsSplitQueue": {
-      "destino": "planejada",
-      "item": "W2-21",
-      "nota": "The card shows the queue of a title to staff. Whether it is split by pickup branch or material is decided with that screen."
+      "destino": "interface",
+      "nota": "The queue of a title is one, as the check-in reads it, and the page narrows it to one pickup branch (holds.md, item 54)."
     },
     "HoldsSplitQueueNumbering": {
-      "destino": "planejada",
-      "item": "W2-21",
-      "nota": "The card shows the queue of a title to staff. Whether it is split by pickup branch or material is decided with that screen."
+      "destino": "fixo",
+      "nota": "The positions shown are always those of the whole queue, Koha's actual numbering: one that starts again in each group shows a position the hold does not have (holds.md, item 54)."
     },
     "HoldsToPullStartDate": {
       "destino": "interface",
@@ -2116,9 +2112,8 @@
       "nota": "The desk is told when the enrolment has expired, not before. How many days ahead comes with the enrolment cycle."
     },
     "NotifyPasswordChange": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "The page and the History say that the password changed (patron-account.md, item 62), and no notice goes out. The notice, which warns of a change the patron did not make, comes with the complete account."
+      "destino": "escolha",
+      "nota": "`circulation.account_messages.password_change_email` of data/elzevir/policy-choices.json, in the group \"Messages about the account\" (docs/specs/circulation/account-messages.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "NovelistSelectEnabled": {
       "destino": "fora-v1",

@@ -691,7 +691,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "AutoILLBackendPriority",
@@ -789,7 +789,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "AutomaticItemReturn",
@@ -1851,9 +1851,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "ExpireReservesMaxPickUpDelay",
         default: "0",
-        field: Some("[circulation.holds] expire_waiting"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "ExpireReservesMaxPickUpDelayCharge",
@@ -2217,14 +2217,14 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "nothing",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Interface,
     },
     KohaSyspref {
         name: "HoldsSplitQueueNumbering",
         default: "actual",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Fixed,
     },
     KohaSyspref {
         name: "HoldsToPullStartDate",
@@ -2966,7 +2966,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "1",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "NovelistSelectEnabled",
@@ -5253,9 +5253,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "SuspendHoldsOpac",
         default: "1",
-        field: Some("[circulation.holds] patrons_suspend"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "SuspensionsCalendar",
@@ -6165,7 +6165,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "50",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "minPasswordLength",

@@ -944,6 +944,17 @@ fn web_imports(
     })
 }
 
+/// What a patron's account has in the OPAC and what the staff answer about it.
+fn with_patron_account(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
+    state
+        .with_patron_accounts(Arc::clone(store) as _)
+        .with_detail_requests(Arc::clone(store) as _)
+        .with_patron_messages(Arc::clone(store) as _)
+        .with_erasure_requests(Arc::clone(store) as _)
+        .with_own_passwords(Arc::clone(store) as _)
+        .with_account_messages(Arc::clone(store) as _)
+}
+
 /// The acquisitions' registries and orders (docs/specs/acquisitions/).
 fn with_acquisitions(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
     state
@@ -1031,7 +1042,8 @@ fn web_app(
     .with_authority_lookup(found_authorities)
     .with_authority_export(Arc::clone(store) as _);
     let printer = Arc::new(printer);
-    let state = with_acquisitions(with_catalog_extras(state, store), store)
+    let state = with_patron_account(with_catalog_extras(state, store), store);
+    let state = with_acquisitions(state, store)
         .with_serial_settings(Arc::clone(store) as _)
         .with_subscriptions(Arc::clone(store), subscriptions)
         .with_staff_profiles(Arc::clone(store) as _)
@@ -1039,10 +1051,6 @@ fn web_app(
         .with_active_branches(Arc::clone(store) as _)
         .with_trail(Arc::clone(store) as _)
         .with_pending(Arc::clone(store) as _)
-        .with_patron_accounts(Arc::clone(store) as _)
-        .with_detail_requests(Arc::clone(store) as _)
-        .with_patron_messages(Arc::clone(store) as _)
-        .with_own_passwords(Arc::clone(store) as _)
         .with_printer(Arc::clone(&printer) as _)
         .with_label_printer(printer)
         .with_reports(Arc::clone(store) as _);
