@@ -405,7 +405,11 @@ async fn instance(State(state): State<AppState>, Path(id): Path<String>) -> Resp
     .await;
     match read {
         Ok(Ok(Some(record))) => Json(record).into_response(),
-        Ok(Ok(None)) => error(StatusCode::NOT_FOUND, "not_found"),
+        Ok(Ok(None)) => match crate::opac::withdrawn(&state, id).await {
+            Some(true) => crate::opac::gone(error(StatusCode::GONE, "gone")),
+            Some(false) => error(StatusCode::NOT_FOUND, "not_found"),
+            None => unavailable(),
+        },
         Ok(Err(())) | Err(_) => unavailable(),
     }
 }

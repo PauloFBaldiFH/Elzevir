@@ -34,16 +34,16 @@ pub struct OaiSettings {
     pub max_count: usize,
 }
 
-/// The header of one record: its Instance, when it last changed, and whether the OPAC
-/// hides it.
+/// The header of one record: its Instance, when it last changed, and whether it goes out as
+/// deleted.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OaiHeader {
     /// The Instance.
     pub instance: InstanceId,
-    /// When its version last moved, in UTC.
+    /// When its version last moved, or when it was deleted, in UTC.
     pub datestamp: Datestamp,
-    /// Hidden from the OPAC: the record goes out as deleted.
-    pub hidden: bool,
+    /// Deleted from the catalog, or hidden from the OPAC: nothing but this header goes out.
+    pub deleted: bool,
 }
 
 /// Storage failed.
@@ -61,7 +61,7 @@ pub trait OaiCatalog: RecordSource + Send + Sync {
     /// When storage fails.
     fn earliest(&self) -> Result<Option<Datestamp>, OaiUnavailable>;
 
-    /// The header of `instance`; `None` when it does not exist.
+    /// The header of `instance`; `None` when no Instance ever had the number.
     ///
     /// # Errors
     ///
@@ -108,7 +108,7 @@ pub fn marc(
 }
 
 /// The MARC record of `instance` as the export writes it, with the Items, when the OPAC
-/// shows it now: `None` when it is hidden, does not exist or cannot be written. The SRU
+/// shows it now: `None` when it is hidden or deleted, does not exist or cannot be written. The SRU
 /// and Z39.50 servers check each record with it after the search (docs/specs/opac/sru.md,
 /// item 15).
 ///
@@ -120,7 +120,7 @@ pub fn visible_marc(
     instance: InstanceId,
 ) -> Result<Option<Record>, OaiUnavailable> {
     match catalog.header(instance)? {
-        Some(header) if !header.hidden => {}
+        Some(header) if !header.deleted => {}
         _ => return Ok(None),
     }
     match marc_record(catalog, instance, &Limits::default()) {
