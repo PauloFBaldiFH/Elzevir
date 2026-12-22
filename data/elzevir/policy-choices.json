@@ -1,5 +1,5 @@
 {
-  "_comment": "The choice registry (ADR 0021, item 6; docs/specs/operations/policy-choices.md; evolution roadmap item W1-8a). `cargo xtask codegen` validates it and writes crates/elzevir-data/src/generated/policy_choices.rs. A choice: its stable key `domain.group.column` (the domain names the settings row, the last part its column), the type of its value and the value a new Koha installation has, the levels allowed an exception (empty until roadmap item R-03), the Koha preferences it comes from, its effect (`decides`, `annotation`, or `stored_without_effect` and `hidden` with the roadmap item that ends them), the moment a saved value applies, the Fluent IDs of its group, question and search words, the staff permission that changes it, its sensitivity (`ordinary`, `money`, `patron_block`) and the channels it decides in. No code of any institution goes here.",
+  "_comment": "The choice registry (ADR 0021, item 6; docs/specs/operations/policy-choices.md; evolution roadmap item W1-8a). `cargo xtask codegen` validates it and writes crates/elzevir-data/src/generated/policy_choices.rs. A choice: its stable key `domain.group.column` (the domain names the settings row, the last part its column), the type of its value and the value a new Koha installation has, the levels allowed an exception (empty until roadmap item R-03), the Koha preferences it comes from, its effect (`decides`, `annotation`, or `stored_without_effect` and `hidden` with the roadmap item that ends them), the moment a saved value applies, the Fluent IDs of its group, question and search words, the staff permission that changes it (`circulation_policy` or `money_policy`), its sensitivity (`ordinary`, `money`, `patron_block`) and the channels it decides in. No code of any institution goes here.",
   "choices": [
     {
       "key": "circulation.due_date.return_before_expiry",
@@ -12,7 +12,7 @@
       "group": "choice-group-loans-and-due-dates",
       "question": "choice-return-before-expiry",
       "search_words": "choice-return-before-expiry-search",
-      "permission": "administration",
+      "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["desk", "opac", "api", "sip2", "periodic_run"]
     },
@@ -27,7 +27,7 @@
       "group": "choice-group-debt-and-fines",
       "question": "choice-checkout-debt-limit",
       "search_words": "choice-checkout-debt-limit-search",
-      "permission": "administration",
+      "permission": "money_policy",
       "sensitivity": "patron_block",
       "consumers": ["desk", "sip2"]
     },
@@ -42,7 +42,7 @@
       "group": "choice-group-debt-and-fines",
       "question": "choice-renewal-debt-limit",
       "search_words": "choice-renewal-debt-limit-search",
-      "permission": "administration",
+      "permission": "money_policy",
       "sensitivity": "patron_block",
       "consumers": ["desk", "opac", "api", "sip2", "periodic_run"]
     },
@@ -57,7 +57,7 @@
       "group": "choice-group-debt-and-fines",
       "question": "choice-hold-debt-limit",
       "search_words": "choice-hold-debt-limit-search",
-      "permission": "administration",
+      "permission": "money_policy",
       "sensitivity": "patron_block",
       "consumers": ["opac", "api"]
     },
@@ -72,7 +72,7 @@
       "group": "choice-group-debt-and-fines",
       "question": "choice-overdue-fine-cap",
       "search_words": "choice-overdue-fine-cap-search",
-      "permission": "administration",
+      "permission": "money_policy",
       "sensitivity": "money",
       "consumers": ["desk", "sip2", "periodic_run"]
     },
@@ -87,7 +87,7 @@
       "group": "choice-group-desk-blocks",
       "question": "choice-allow-fine-override",
       "search_words": "choice-allow-fine-override-search",
-      "permission": "administration",
+      "permission": "money_policy",
       "sensitivity": "patron_block",
       "consumers": ["desk", "sip2"]
     },
@@ -102,7 +102,7 @@
       "group": "choice-group-desk-blocks",
       "question": "choice-all-fines-need-override",
       "search_words": "choice-all-fines-need-override-search",
-      "permission": "administration",
+      "permission": "money_policy",
       "sensitivity": "patron_block",
       "consumers": ["desk", "sip2"]
     },
@@ -118,7 +118,7 @@
       "group": "choice-group-desk-blocks",
       "question": "choice-overdues-block-renewing",
       "search_words": "choice-overdues-block-renewing-search",
-      "permission": "administration",
+      "permission": "money_policy",
       "sensitivity": "patron_block",
       "consumers": ["desk", "opac", "api", "sip2", "periodic_run"]
     },
@@ -134,7 +134,7 @@
       "group": "choice-group-closed-days",
       "question": "choice-fines-calendar",
       "search_words": "choice-fines-calendar-search",
-      "permission": "administration",
+      "permission": "money_policy",
       "sensitivity": "money",
       "consumers": ["desk", "sip2", "periodic_run"]
     },
@@ -149,7 +149,7 @@
       "group": "choice-group-closed-days",
       "question": "choice-fines-include-grace-period",
       "search_words": "choice-fines-include-grace-period-search",
-      "permission": "administration",
+      "permission": "money_policy",
       "sensitivity": "money",
       "consumers": ["desk", "sip2", "periodic_run"]
     },
@@ -164,7 +164,7 @@
       "group": "choice-group-closed-days",
       "question": "choice-charge-fines-on-closed-days",
       "search_words": "choice-charge-fines-on-closed-days-search",
-      "permission": "administration",
+      "permission": "money_policy",
       "sensitivity": "money",
       "consumers": ["desk", "sip2", "periodic_run"]
     },
@@ -180,7 +180,7 @@
       "group": "choice-group-closed-days",
       "question": "choice-suspensions-calendar",
       "search_words": "choice-suspensions-calendar-search",
-      "permission": "administration",
+      "permission": "money_policy",
       "sensitivity": "patron_block",
       "consumers": ["desk", "sip2"]
     },
@@ -195,7 +195,7 @@
       "group": "choice-group-closed-days",
       "question": "choice-cumulative-restriction-periods",
       "search_words": "choice-cumulative-restriction-periods-search",
-      "permission": "administration",
+      "permission": "money_policy",
       "sensitivity": "patron_block",
       "consumers": ["desk", "sip2"]
     },
@@ -210,7 +210,7 @@
       "group": "choice-group-closed-days",
       "question": "choice-overdue-notice-calendar",
       "search_words": "choice-overdue-notice-calendar-search",
-      "permission": "administration",
+      "permission": "money_policy",
       "sensitivity": "patron_block",
       "consumers": ["periodic_run"]
     },
@@ -225,7 +225,7 @@
       "group": "choice-group-holds-and-loan-period",
       "question": "choice-decrease-loan-high-holds",
       "search_words": "choice-decrease-loan-high-holds-search",
-      "permission": "administration",
+      "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["desk", "sip2"]
     },
@@ -241,7 +241,7 @@
       "group": "choice-group-holds-and-loan-period",
       "question": "choice-decrease-loan-high-holds-control",
       "search_words": "choice-decrease-loan-high-holds-control-search",
-      "permission": "administration",
+      "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["desk", "sip2"]
     },
@@ -256,7 +256,7 @@
       "group": "choice-group-holds-and-loan-period",
       "question": "choice-decrease-loan-high-holds-value",
       "search_words": "choice-decrease-loan-high-holds-value-search",
-      "permission": "administration",
+      "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["desk", "sip2"]
     },
@@ -271,7 +271,7 @@
       "group": "choice-group-holds-and-loan-period",
       "question": "choice-decrease-loan-high-holds-duration",
       "search_words": "choice-decrease-loan-high-holds-duration-search",
-      "permission": "administration",
+      "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["desk", "sip2"]
     },
@@ -287,9 +287,24 @@
       "group": "choice-group-holds-and-loan-period",
       "question": "choice-decrease-loan-high-holds-ignore-statuses",
       "search_words": "choice-decrease-loan-high-holds-ignore-statuses-search",
-      "permission": "administration",
+      "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["desk", "sip2"]
+    },
+    {
+      "key": "circulation.enrolment.membership_expiry_days_notice",
+      "type": "whole_number",
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": ["MembershipExpiryDaysNotice"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-enrolment",
+      "question": "choice-membership-expiry-days-notice",
+      "search_words": "choice-membership-expiry-days-notice-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["periodic_run"]
     }
   ]
 }

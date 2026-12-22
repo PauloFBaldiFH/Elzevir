@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The bin of the catalog (docs/specs/catalog/record-bin.md): what a deletion keeps, that
+//! nothing is left out in silence, and what restoring gives back or lists as no longer
+//! fitting. Fictional records and people only.
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+mod block;
+mod fits;
+mod library;
+mod migration;
+mod refusals;
+mod whole;

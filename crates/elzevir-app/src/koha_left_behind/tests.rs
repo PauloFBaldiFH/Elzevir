@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use std::collections::BTreeSet;
+use std::fmt::Write as _;
 
 use super::tables::{Place, Table, place};
 use super::*;
@@ -67,6 +68,21 @@ fn every_subject_is_counted_by_a_table() {
     assert_eq!(counted, Topic::ALL.iter().copied().collect());
 }
 
+/// A whole database declares each of its tables, and none stops the reading. Two tables read
+/// as one would: the reader refuses a second declaration of a table.
+#[test]
+fn a_dump_with_every_table_of_koha_is_read() {
+    let mut sql = String::new();
+    for table in koha_tables() {
+        writeln!(
+            sql,
+            "CREATE TABLE `{table}` (`id` int);\nINSERT INTO `{table}` VALUES (1);"
+        )
+        .unwrap();
+    }
+    assert!(!left(&sql).lines.is_empty());
+}
+
 /// A dump with these tables, in the shape `mysqldump` writes.
 fn left(sql: &str) -> LeftBehind {
     read_left_behind(sql.as_bytes()).unwrap()
@@ -119,7 +135,7 @@ fn a_list_of_values_the_switch_reads_is_not_left() {
         "CREATE TABLE `authorised_values` (`id` int, `category` varchar(32), \
          `authorised_value` varchar(80));\n\
          INSERT INTO `authorised_values` VALUES (1,'LOST','1'),(2,'BAIRRO','C'),\
-         (3,'BAIRRO','N'),(4,'CCODE','FIC'),(5,'SCHOOL','A');\n\
+         (3,'BAIRRO','N'),(4,'CCODE','FIC'),(5,'SCHOOL','A'),(6,'LOC','EST');\n\
          CREATE TABLE `borrower_attribute_types` (`code` varchar(64), \
          `authorised_value_category` varchar(32));\n\
          INSERT INTO `borrower_attribute_types` VALUES ('SCHOOL','SCHOOL'),('NOTE',NULL);",
@@ -128,7 +144,7 @@ fn a_list_of_values_the_switch_reads_is_not_left() {
         category: category.to_owned(),
         values,
     };
-    assert_eq!(left.lines, [list("BAIRRO", 2), list("CCODE", 1)]);
+    assert_eq!(left.lines, [list("BAIRRO", 2)]);
 }
 
 #[test]
@@ -224,14 +240,16 @@ fn rows_are_told_apart_by_what_they_say() {
          `datecancelled` datetime);\n\
          INSERT INTO `branchtransfers` VALUES (1,NULL,NULL),(2,'2026-01-02 00:00:00',NULL);\n\
          CREATE TABLE `account_debit_types` (`code` varchar(80), `is_system` tinyint);\n\
-         INSERT INTO `account_debit_types` VALUES ('OVERDUE',1),('PHOTOCOPY',0);",
+         INSERT INTO `account_debit_types` VALUES ('OVERDUE',1),('PHOTOCOPY',0);\n\
+         CREATE TABLE `account_credit_types` (`code` varchar(80), `is_system` tinyint);\n\
+         INSERT INTO `account_credit_types` VALUES ('PAYMENT',1),('RAFFLE',0);",
     );
     assert_eq!(
         left.lines,
         [
             counted(Topic::UnsentNotices, 1),
             counted(Topic::OpenReturnClaims, 1),
-            counted(Topic::ChargeTypes, 1),
+            counted(Topic::ChargeTypes, 2),
             counted(Topic::ResolvedReturnClaims, 1),
             counted(Topic::SentNotices, 2),
             counted(Topic::Statistics, 2),
@@ -247,16 +265,19 @@ fn a_plugin_and_its_tables_are_named() {
          `plugin_value` mediumtext);\n\
          INSERT INTO `plugin_data` VALUES ('Koha::Plugin::Fictional','__ENABLED__','1'),\
          ('Koha::Plugin::Fictional','key','secret');\n\
+         CREATE TABLE `plugin_methods` (`plugin_class` varchar(255), `plugin_method` \
+         varchar(255));\n\
+         INSERT INTO `plugin_methods` VALUES ('Koha::Plugin::Fictional','install');\n\
          CREATE TABLE `fictional_things` (`id` int);\n\
          INSERT INTO `fictional_things` VALUES (1),(2),(3);\n\
          CREATE TABLE `fictional_empty` (`id` int);\n\
-         CREATE TABLE `overduerules` (`overduerules_id` int);\n\
-         INSERT INTO `overduerules` VALUES (1),(2);",
+         CREATE TABLE `z3950servers` (`id` int);\n\
+         INSERT INTO `z3950servers` VALUES (1),(2);",
     );
     assert_eq!(
         left.lines,
         [
-            counted(Topic::OverdueTriggers, 2),
+            counted(Topic::RecordServers, 2),
             LeftLine::Plugin {
                 class: "Koha::Plugin::Fictional".to_owned()
             },

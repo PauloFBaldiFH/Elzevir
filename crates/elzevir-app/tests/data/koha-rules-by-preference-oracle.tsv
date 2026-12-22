@@ -1,0 +1,38 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/rules_by_preference.pl
+# preference	value	general_rule	branch_rule	answer
+useDaysMode	Calendar	-	-	Calendar
+useDaysMode	Days	-	-	Days
+useDaysMode	Dayweek	-	-	Dayweek
+useDaysMode	Calendar	blank	-	Calendar
+useDaysMode	Days	blank	-	Days
+useDaysMode	Dayweek	blank	-	Dayweek
+useDaysMode	Calendar	-	blank	Calendar
+useDaysMode	Days	-	blank	Days
+useDaysMode	Dayweek	-	blank	Dayweek
+useDaysMode	Calendar	Datedue	-	Datedue
+useDaysMode	Days	Datedue	-	Datedue
+useDaysMode	Dayweek	Datedue	-	Datedue
+useDaysMode	Calendar	Datedue	blank	Calendar
+useDaysMode	Days	Datedue	blank	Days
+useDaysMode	Dayweek	Datedue	blank	Dayweek
+useDaysMode	Calendar	blank	Datedue	Datedue
+useDaysMode	Days	blank	Datedue	Datedue
+useDaysMode	Dayweek	blank	Datedue	Datedue
+ReservesMaxPickUpDelay	7	-	-	7
+ReservesMaxPickUpDelay	3	-	-	3
+ReservesMaxPickUpDelay	7	blank	-	7
+ReservesMaxPickUpDelay	3	blank	-	3
+ReservesMaxPickUpDelay	7	-	blank	7
+ReservesMaxPickUpDelay	3	-	blank	3
+ReservesMaxPickUpDelay	7	5	-	5
+ReservesMaxPickUpDelay	3	5	-	5
+ReservesMaxPickUpDelay	7	5	blank	7
+ReservesMaxPickUpDelay	3	5	blank	3
+ReservesMaxPickUpDelay	7	blank	5	5
+ReservesMaxPickUpDelay	3	blank	5	5
+finesMode	off	-	0.50	0.00
+finesMode	off	-	finedays 2	8
+finesMode	test	-	0.50	0.00
+finesMode	test	-	finedays 2	8
+finesMode	production	-	0.50	2.00
+finesMode	production	-	finedays 2	8

@@ -13,7 +13,9 @@ use elzevir_app::loans::{
 use elzevir_app::staff::StaffId;
 use elzevir_domain::auto_renewal::AutoRenewal;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money, PolicyId};
+use elzevir_domain::checkout::loan_rule;
 use elzevir_domain::circulation_rules::RuleScopeKey;
+use elzevir_domain::due_date::return_box_day;
 use elzevir_domain::hold::HoldChoices;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::renewal::renewals_allowed;
@@ -23,7 +25,9 @@ use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::OptionalExtension;
 
+use crate::calendar::read_calendar;
 use crate::circulation_rules::read_rules;
+use crate::loans::USE_DAYS_MODE;
 use crate::{CommandFailed, ElzevirStore, SubmitError};
 
 fn unavailable(error: &dyn std::fmt::Display) -> CirculationDeskError {
@@ -178,6 +182,33 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn return_box(
+        &self,
+        branch: BranchId,
+        now: &Zoned,
+    ) -> Result<Option<Zoned>, CirculationDeskError> {
+        let at = RuleScopeKey {
+            branch: Some(branch),
+            category: None,
+            policy: None,
+        };
+        let (mode, calendar) = self
+            .readers()
+            .read(|c| -> rusqlite::Result<_> {
+                let mode = loan_rule(&read_rules(c)?, &at, USE_DAYS_MODE).days_mode;
+                Ok((mode, read_calendar(c, branch.0)?))
+            })
+            .map_err(|error| unavailable(&error))?;
+        // A calendar without an open day behind it is said as such, not as a failure.
+        let Ok(day) = return_box_day(now.date(), mode, &calendar) else {
+            return Ok(None);
+        };
+        day.at(now.hour(), now.minute(), now.second(), 0)
+            .to_zoned(now.time_zone().clone())
+            .map(Some)
+            .map_err(|error| unavailable(&error))
+    }
+
     fn account(&self, patron: PatronId) -> Result<Vec<AccountLine>, CirculationDeskError> {
         self.readers()
             .read(|c| crate::accounts::lines(c, patron))
@@ -317,6 +348,7 @@ impl LoanDesk for ElzevirStore {
         match command {
             CirculationCommand::PlaceHold(_)
             | CirculationCommand::CancelHold(_)
+            | CirculationCommand::RequestHoldCancellation(_)
             | CirculationCommand::SuspendHold(_) => self.patron_command(command),
             _ => Err(unavailable(&"not a hold command")),
         }

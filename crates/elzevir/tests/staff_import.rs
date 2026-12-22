@@ -222,7 +222,7 @@ fn snapshot(response: &str, token: &str, id: &str, name: &str, expected: &str) {
 /// Replaces the daily removal's ten-character date, which moves with the clock.
 fn mask_removal(html: &str) -> String {
     let mut masked = html.to_owned();
-    for marker in ["Removed on ", "Será removido em "] {
+    for marker in ["Deleted on ", "Será apagado em "] {
         let mut parts = masked.split(marker);
         let mut next = parts.next().unwrap_or_default().to_owned();
         for part in parts {
@@ -280,7 +280,7 @@ fn each_batch_page_shows_the_day_the_daily_removal_deletes_it() {
     assert!(staged.status.success(), "{staged:?}");
     // The command line runs no daily removal, so it promises no date.
     let staged = String::from_utf8(staged.stdout).unwrap();
-    assert!(!staged.contains("Removed on"), "{staged}");
+    assert!(!staged.contains("Deleted on"), "{staged}");
     let set = staged.split_whitespace().nth(1).unwrap().to_owned();
     let (_server, address) = start(data.path());
     let cookie = sign_in(address, "ana");

@@ -5,7 +5,6 @@
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal, HubLink};
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::expression::NewWorkBeside;
-use elzevir_app::listing::sort_key;
 use elzevir_domain::catalog::{HubId, InstanceId};
 use rusqlite::{OptionalExtension, params};
 
@@ -92,13 +91,7 @@ fn join_new_hub(
     title: &str,
 ) -> Result<HubId, CommandFailed<WriteRefusal>> {
     let connection = tx.connection();
-    connection
-        .execute(
-            "INSERT INTO hubs (title, sort_key) VALUES (?1, ?2)",
-            params![title, sort_key(title)],
-        )
-        .map_err(StoreError::from)?;
-    let hub = HubId(connection.last_insert_rowid());
+    let hub = crate::catalog::new_hub(connection, title)?;
     connection
         .execute(
             "UPDATE works SET hub_id = ?2, row_version = row_version + 1 WHERE id = ?1",

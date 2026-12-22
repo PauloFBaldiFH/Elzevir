@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The `export-authorities` role (docs/specs/catalog/authority-export.md, items 1 to 6).
+//! The `export-authorities` role (docs/specs/catalog/authority-export.md, items 1 to 6 and 18).
 
 use std::fs::File;
 use std::io::{BufWriter, Write};
@@ -8,9 +8,10 @@ use std::path::PathBuf;
 
 use clap::{Args, ValueEnum};
 use elzevir_app::authority_export::{
-    AuthorityExportOptions, AuthorityMarcFormat, AuthoritySelection, DEFAULT_AGENCY,
+    AuthorityExportOptions, AuthorityFormat, AuthoritySelection, DEFAULT_AGENCY,
     export_authorities, valid_agency,
 };
+use elzevir_app::rdf::{IriBase, RdfFormat};
 use elzevir_domain::catalog::SubjectKind;
 
 use crate::open_store;
@@ -27,13 +28,18 @@ pub(crate) struct ExportAuthoritiesArgs {
     /// Where to write the file; standard output when absent.
     #[arg(long)]
     output: Option<PathBuf>,
-    /// What to write: MARC21 as ISO 2709, or as a MARCXML collection.
+    /// What to write: MARC21 as ISO 2709 or as a MARCXML collection, or MADS/RDF as Turtle
+    /// or RDF/XML.
     #[arg(long, value_enum, default_value_t = Format::Marc21)]
     format: Format,
     /// Only the authorities of this class; may be repeated.
     #[arg(long = "class", value_enum)]
     classes: Vec<Class>,
-    /// The MARC organization code that numbers the authorities made in Elzevir.
+    /// Where the IRIs of the library's resources start, such as
+    /// `https://biblioteca.example/bibframe`; needed for RDF.
+    #[arg(long, value_name = "URL")]
+    iri_base: Option<String>,
+    /// The MARC organization code that numbers the authorities made in Elzevir (MARC21).
     #[arg(long, default_value = DEFAULT_AGENCY)]
     agency: String,
 }
@@ -42,6 +48,8 @@ pub(crate) struct ExportAuthoritiesArgs {
 enum Format {
     Marc21,
     Marcxml,
+    Turtle,
+    Rdfxml,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -81,6 +89,19 @@ pub(crate) fn run(args: &ExportAuthoritiesArgs) -> Result<(), String> {
                 .to_owned(),
         );
     }
+    let rdf = |syntax| match &args.iri_base {
+        Some(base) => Ok(AuthorityFormat::Rdf {
+            syntax,
+            base: IriBase::new(base),
+        }),
+        None => Err("--iri-base is needed for an RDF export".to_owned()),
+    };
+    let format = match args.format {
+        Format::Marc21 => AuthorityFormat::Iso2709,
+        Format::Marcxml => AuthorityFormat::MarcXml,
+        Format::Turtle => rdf(RdfFormat::Turtle)?,
+        Format::Rdfxml => rdf(RdfFormat::RdfXml)?,
+    };
     let data = open_store(&args.data_dir)?;
     let mut out: BufWriter<Box<dyn Write>> = BufWriter::new(match &args.output {
         Some(path) => Box::new(
@@ -93,10 +114,8 @@ pub(crate) fn run(args: &ExportAuthoritiesArgs) -> Result<(), String> {
             kinds: args.classes.iter().map(|class| (*class).into()).collect(),
             agency: args.agency.clone(),
         },
-        format: match args.format {
-            Format::Marc21 => AuthorityMarcFormat::Iso2709,
-            Format::Marcxml => AuthorityMarcFormat::MarcXml,
-        },
+        only: None,
+        format,
         today: jiff::Zoned::now().date(),
         batch: BATCH,
     };

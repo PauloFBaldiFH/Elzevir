@@ -83,16 +83,12 @@ topics! {
         OfflineOperations,
         /// Changes and registrations patrons asked for, waiting for the staff.
         PatronChanges,
-        /// Cancellations of waiting holds patrons asked for.
-        HoldCancellationRequests,
         /// Notices written and not sent yet.
         UnsentNotices,
         /// Late or missing materials patrons say they returned, still open.
         OpenReturnClaims,
     }
     SetUpAgain {
-        /// When each overdue notice is sent, by branch and patron category.
-        OverdueTriggers,
         /// The Z39.50 and SRU servers records are searched in.
         RecordServers,
         /// The mail servers set on Koha's screens.
@@ -284,11 +280,13 @@ pub(super) enum Table {
     AdditionalFields,
     AdditionalFieldValues,
     Letters,
-    Plugins,
+    PluginData,
+    PluginMethods,
     Frameworks,
     FrameworkFields,
     FrameworkSubfields,
-    ChargeTypes,
+    CreditTypes,
+    DebitTypes,
     RestrictionTypes,
     RecordSources,
     MessageQueue,
@@ -347,12 +345,15 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "creator_layouts"
         | "creator_templates"
         | "currency"
+        | "hold_cancellation_requests"
         | "issues"
         | "items"
         | "itemtypes"
         | "message_attributes"
         | "old_issues"
         | "old_reserves"
+        | "overduerules"
+        | "overduerules_transport_types"
         | "printers_profile"
         | "repeatable_holidays"
         | "reserves"
@@ -381,11 +382,13 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "saved_sql" => Place::Read(Table::Reports),
         "additional_fields" => Place::Read(Table::AdditionalFields),
         "additional_field_values" => Place::Read(Table::AdditionalFieldValues),
-        "plugin_data" | "plugin_methods" => Place::Read(Table::Plugins),
+        "plugin_data" => Place::Read(Table::PluginData),
+        "plugin_methods" => Place::Read(Table::PluginMethods),
         "biblio_framework" => Place::Read(Table::Frameworks),
         "marc_tag_structure" => Place::Read(Table::FrameworkFields),
         "marc_subfield_structure" => Place::Read(Table::FrameworkSubfields),
-        "account_credit_types" | "account_debit_types" => Place::Read(Table::ChargeTypes),
+        "account_credit_types" => Place::Read(Table::CreditTypes),
+        "account_debit_types" => Place::Read(Table::DebitTypes),
         "restriction_types" => Place::Read(Table::RestrictionTypes),
         "record_sources" => Place::Read(Table::RecordSources),
         "message_queue" => Place::Read(Table::MessageQueue),
@@ -491,7 +494,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "oai_sets_biblios"
         | "oai_sets_descriptions"
         | "oai_sets_mappings"
-        | "overduerules_transport_types"
         | "patron_list_patrons"
         | "preservation_processing_attributes"
         | "preservation_processing_attributes_items"
@@ -516,9 +518,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
 
         "pending_offline_operations" => counted(Topic::OfflineOperations),
         "borrower_modifications" => counted(Topic::PatronChanges),
-        "hold_cancellation_requests" => counted(Topic::HoldCancellationRequests),
 
-        "overduerules" => counted(Topic::OverdueTriggers),
         "z3950servers" => counted(Topic::RecordServers),
         "smtp_servers" => counted(Topic::MailServers),
         "sip_accounts" => counted(Topic::SipAccounts),

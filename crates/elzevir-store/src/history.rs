@@ -21,7 +21,7 @@ impl HistoryReader for ElzevirStore {
         self.readers()
             .read(|c| {
                 let mut statement = c.prepare_cached(
-                    "SELECT l.at, s.login, l.command, l.kind
+                    "SELECT l.at, s.login, l.command, l.kind, l.seq
                      FROM audit_entities e
                      JOIN audit_log l ON l.seq = e.audit_seq
                      LEFT JOIN staff_accounts s ON s.id = l.actor
@@ -41,14 +41,16 @@ impl HistoryReader for ElzevirStore {
                                     deleted_items: Vec::new(),
                                 },
                                 row.get::<_, String>(3)?,
+                                row.get::<_, i64>(4)?,
                             ))
                         },
                     )?
                     .collect::<Result<Vec<_>, _>>()?;
                 rows.into_iter()
-                    .map(|(mut logged, kind)| {
+                    .map(|(mut logged, kind, seq)| {
                         if kind == "catalog.delete_items" && entity.entity == EntityKind::Instance {
-                            logged.deleted_items = deleted_from(c, entity.id, &logged.command)?;
+                            logged.deleted_items =
+                                deleted_from(c, entity.id, seq, &logged.command)?;
                         }
                         Ok(logged)
                     })
@@ -91,22 +93,34 @@ impl HistoryReader for ElzevirStore {
     }
 }
 
-/// The Items of `instance` that a logged `catalog.delete_items` deleted, by barcode, else
-/// accession number, else number, read back from `deleted_items`
-/// (docs/specs/catalog/item-batches.md, item 29).
+/// The Items of `instance` that the logged `catalog.delete_items` numbered `seq` deleted, by
+/// barcode, else accession number, else number: read back from `deleted_items`, or from the
+/// catalog when they were restored since (docs/specs/catalog/item-batches.md, item 29;
+/// record-bin.md, item 18).
 fn deleted_from(
     connection: &Connection,
     instance: i64,
+    seq: i64,
     command: &str,
 ) -> rusqlite::Result<Vec<String>> {
     connection
         .prepare_cached(
-            "SELECT coalesce(barcode, inventory_number, CAST(id AS TEXT))
-             FROM deleted_items
-             WHERE instance_id = ?1
-               AND id IN (SELECT value FROM json_each(?2, '$.Catalog.DeleteItems.items'))
+            "SELECT label FROM (
+                 SELECT id, coalesce(barcode, inventory_number, CAST(id AS TEXT)) AS label
+                 FROM deleted_items
+                 WHERE instance_id = ?1
+                   AND id IN (SELECT value FROM json_each(?2, '$.Catalog.DeleteItems.items'))
+                 UNION ALL
+                 SELECT i.id, coalesce(i.barcode, i.inventory_number, CAST(i.id AS TEXT))
+                 FROM items i
+                 JOIN audit_entities e ON e.entity_kind = ?4 AND e.entity_id = i.id
+                                      AND e.audit_seq = ?3
+                 WHERE i.instance_id = ?1)
              ORDER BY id",
         )?
-        .query_map(params![instance, command], |row| row.get(0))?
+        .query_map(
+            params![instance, command, seq, kind_number(EntityKind::Item)],
+            |row| row.get(0),
+        )?
         .collect()
 }

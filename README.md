@@ -4,7 +4,7 @@ Elzevir
 
 **Elzevir is an open-source library system built on BIBFRAME 2.0.** Catalog a collection, lend books and publish a searchable catalog from one Windows or Linux computer. Staff and patrons use a browser. The Rust executable includes the SQLite database engine and Tantivy search engine.
 
-[Website](https://elzevir.app/) · [Releases](https://github.com/PauloFBaldiFH/Elzevir/releases) · [Operations guide](docs/operations.md) · [GPL-3.0-or-later](LICENSE)
+[Website](https://elzevir.app/) · [Releases](https://github.com/PauloFBaldiFH/Elzevir/releases) · [Operations guide](docs/operations.md) · [Privacy](PRIVACY.md) · [GPL-3.0-or-later](LICENSE)
 
 > [!IMPORTANT]
 > **Alpha software.** Try the demo or test with a copy of your catalog before considering production use.
@@ -100,7 +100,7 @@ The default data directory contains `server.toml`. Use `--data-dir` to select a 
 - **Linux:** `$XDG_DATA_HOME/elzevir` or `~/.local/share/elzevir`
 - **Windows:** `%LOCALAPPDATA%\Elzevir\data`
 
-For a new library, `elzevir init` is the command-line alternative to panel setup. For automation, use `--name` with `ELZEVIR_STAFF_PASSWORD` or pipe a password from a trusted source via `--password-stdin`. Optional profiles are `public`, `school` and `university`.
+For a new library, `elzevir init` is the command-line alternative to panel setup. For automation, use `--name` with `ELZEVIR_STAFF_PASSWORD` or pipe a password from a trusted source via `--password-stdin`. Optional profiles are `public`, `school` and `university`. Every new library starts with a loan rule, printed at the end, which the staff change in Administration > Circulation rules.
 
 Run `elzevir serve` in the foreground and `elzevir panel` in a separate terminal. The server prints a separate [local health URL](docs/specs/operations/local-health.md) that returns HTTP 200 when SQLite and the indexer are ready, or 503 otherwise. See [status codes](docs/specs/operations/local-status.md) and [daily JSON logs](docs/specs/operations/operational-logs.md) for troubleshooting.
 

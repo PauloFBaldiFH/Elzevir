@@ -8,7 +8,7 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 193] = [
+pub(crate) static SCREENS: [Screen; 195] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -59,6 +59,15 @@ pub(crate) static SCREENS: [Screen; 193] = [
         kind: "worklist",
         from: None,
         words: &["print", "overdue", "imprimir", "atraso"],
+        allowed: crate::staff_bar::circulates,
+    },
+    Screen {
+        route: "/equipe/circulacao/central-de-avisos",
+        name_key: "tool-notice-center",
+        hub: "circulation",
+        kind: "worklist",
+        from: None,
+        words: &["sent", "failed", "resend", "enviados", "falhou", "reenviar"],
         allowed: crate::staff_bar::circulates,
     },
     Screen {
@@ -239,7 +248,7 @@ pub(crate) static SCREENS: [Screen; 193] = [
         kind: "record",
         from: None,
         words: &[],
-        allowed: crate::staff_bar::administers,
+        allowed: crate::staff_bar::sets_rules,
     },
     Screen {
         route: "/equipe/admin/catalogo/historico",
@@ -672,6 +681,15 @@ pub(crate) static SCREENS: [Screen; 193] = [
         from: None,
         words: &[],
         allowed: crate::staff_bar::catalogues,
+    },
+    Screen {
+        route: "/equipe/acervo/autoridades/exportar",
+        name_key: "authority-export-title",
+        hub: "authorities",
+        kind: "operation",
+        from: None,
+        words: &["marc", "marcxml", "rdf", "mads", "download", "baixar"],
+        allowed: crate::authority_exporting::exports,
     },
     Screen {
         route: "/equipe/periodicos/assinaturas",
@@ -1463,7 +1481,19 @@ pub(crate) static SCREENS: [Screen; 193] = [
         kind: "policy",
         from: None,
         words: &[
-            "color", "colour", "logo", "theme", "cor", "cores", "logotipo", "tema",
+            "color",
+            "colour",
+            "logo",
+            "theme",
+            "background",
+            "favicon",
+            "icon",
+            "cor",
+            "cores",
+            "logotipo",
+            "tema",
+            "fundo",
+            "ícone",
         ],
         allowed: crate::staff_bar::sets_appearance,
     },
@@ -1596,7 +1626,7 @@ pub(crate) static SCREENS: [Screen; 193] = [
             "empréstimo",
             "limite",
         ],
-        allowed: crate::staff_bar::administers,
+        allowed: crate::staff_bar::sets_rules,
     },
     Screen {
         route: "/equipe/admin/troca-koha",
@@ -1605,7 +1635,7 @@ pub(crate) static SCREENS: [Screen; 193] = [
         kind: "record",
         from: None,
         words: &["koha", "migration", "migração"],
-        allowed: crate::staff_bar::administers,
+        allowed: crate::staff_bar::runs_system,
     },
     Screen {
         route: "/equipe/admin/avisos",
@@ -1616,7 +1646,7 @@ pub(crate) static SCREENS: [Screen; 193] = [
         words: &[
             "overdue", "notice", "reminder", "aviso", "atraso", "lembrete",
         ],
-        allowed: crate::staff_bar::administers,
+        allowed: crate::staff_bar::sets_notices,
     },
     Screen {
         route: "/equipe/admin/calendario",
@@ -1634,7 +1664,7 @@ pub(crate) static SCREENS: [Screen; 193] = [
             "fechamento",
             "recesso",
         ],
-        allowed: crate::staff_bar::administers,
+        allowed: crate::staff_bar::sets_calendar,
     },
     Screen {
         route: "/equipe/admin/ia",
@@ -1700,7 +1730,7 @@ pub(crate) static SCREENS: [Screen; 193] = [
         kind: "register",
         from: None,
         words: &[],
-        allowed: crate::circulation_choices::offered,
+        allowed: crate::circulation_choices::keeps_reasons,
     },
     Screen {
         route: "/equipe/admin/perfis",
@@ -2019,7 +2049,7 @@ pub(crate) const MODULES: [LinkEntry; 10] = [
 ];
 
 /// The header's own keys, for the keyboard help (§22 item 6).
-pub(crate) const KEYS: [KeyEntry; 6] = [
+pub(crate) const KEYS: [KeyEntry; 7] = [
     KeyEntry {
         keys: "/",
         label_key: "keys-focus-bar",
@@ -2044,6 +2074,11 @@ pub(crate) const KEYS: [KeyEntry; 6] = [
         keys: "Alt+I",
         label_key: "help-title",
         allowed: crate::staff_bar::any_staff,
+    },
+    KeyEntry {
+        keys: "F6",
+        label_key: "return-when-key",
+        allowed: crate::staff_bar::circulates,
     },
     KeyEntry {
         keys: "?",
@@ -2346,6 +2381,7 @@ pub(crate) const PATRON_DATA_ROUTES: [&str; 22] = [
     "/equipe/circulacao/separar",
     "/equipe/circulacao/aguardando",
     "/equipe/circulacao/avisos",
+    "/equipe/circulacao/central-de-avisos",
     "/equipe/leitores",
     "/equipe/leitores/{id}/reservas/{hold}/historico",
     "/equipe/leitores/{id}/conta/{line}/historico",
