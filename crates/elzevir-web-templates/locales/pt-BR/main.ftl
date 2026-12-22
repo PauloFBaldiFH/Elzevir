@@ -716,6 +716,9 @@ patron-error-same-cardnumber = O leitor já tem essa carteirinha.
 patron-error-no-cardholder = Nenhum leitor tem ou teve essa carteirinha.
 patron-error-merge-itself = Essa é a carteirinha deste cadastro.
 patron-error-no-detail-request = Este leitor não tem pedido aguardando.
+patron-error-message-text = Escreva uma mensagem de 1 a 2.000 caracteres.
+patron-error-unknown-message = Este leitor não tem essa mensagem.
+patron-error-message-ended = Esta mensagem já foi encerrada; o cadastro mostra quando, nas mensagens anteriores.
 patron-error-registration-not-waiting = Este cadastro não aguarda mais: alguém já o confirmou.
 patron-error-cpf-taken = Outro leitor já tem esse CPF.
 patron-error-unknown-category = Essa categoria não existe mais.
@@ -1284,6 +1287,7 @@ notices-text-advance = Aviso antes do vencimento
 notices-text-due = Aviso no dia do vencimento
 notices-text-renewal = Aviso de renovação automática
 notices-text-hold = Aviso de reserva disponível
+notices-text-hold-cancellation = Reserva cancelada pela biblioteca
 notices-text-membership-expiry = Aviso de inscrição perto do fim
 notices-text-checkout = Aviso de empréstimo
 notices-text-checkin = Aviso de devolução
@@ -1297,6 +1301,9 @@ notices-text-order-claim = Reclamação de pedidos atrasados ao fornecedor
 notices-text-serial-alert = Novo fascículo de periódico
 notices-text-own = texto da biblioteca
 notices-text-built-in = texto padrão
+notices-text-waits = ainda não é enviado
+notices-text-waits-hint = Este aviso vai por e-mail quando a equipe cancela uma reserva e escolhe um motivo. Ele começa a ser enviado quando você salva o texto, mesmo sem mudar nada.
+notices-text-stop = Parar de enviar este aviso
 notices-text-subject = Assunto
 notices-text-body = Texto
 notices-text-placeholders = Marcadores: { $list }
@@ -1319,6 +1326,7 @@ notices-sample-title-1 = As cartas do farol
 notices-sample-title-2 = Rios do interior
 notices-sample-author = Clara Imaginária
 notices-sample-reason = Edição esgotada
+notices-sample-hold-reason = Exemplar extraviado
 notices-sample-periodical = Revista Fictícia de Leitura
 notices-sample-issue = v. 3, n. 2
 notices-sample-vendor = Livraria Exemplo
@@ -1550,6 +1558,7 @@ notice-center-because-not-taken = Nenhum canal de telefone aceitou o número “
 notice-center-because-unknown = O motivo não foi gravado (endereço “{ $to }”). Próximo passo: confira o endereço na ficha do leitor e envie de novo.
 notice-center-refused-gone = Este aviso não existe mais, ou o leitor dele foi anonimizado. Nada foi enviado.
 notice-center-refused-pending = Este aviso já espera para sair. Nada mudou.
+notice-center-refused-forgotten = Este aviso de reserva cancelada já foi enviado, e o sistema não guarda o título nem o motivo depois do envio. Nada foi enviado de novo. Próximo passo: se for preciso, fale com o leitor.
 notice-center-refused-no-email = A ficha do leitor não tem e-mail, então o aviso não foi enviado de novo. Próximo passo: preencha o e-mail na ficha e envie de novo.
 notice-center-refused-no-number = A ficha do leitor não tem celular, então o aviso não foi enviado de novo. Próximo passo: preencha o celular na ficha e envie de novo.
 notice-center-pages = Páginas da lista
@@ -2542,6 +2551,34 @@ patron-restricted-overdues = Suspenso por atraso até a equipe retirar a suspens
 restriction-lift = Retirar
 restriction-lifted = Suspensão retirada.
 restriction-error-none = O leitor não tem essa suspensão.
+patron-messages-title = { $count ->
+    [0] Mensagens
+    [one] 1 mensagem aberta
+   *[other] { $count } mensagens abertas
+}
+patron-messages-earlier = { $count ->
+    [one] Mensagens anteriores: 1
+   *[other] Mensagens anteriores: { $count }
+}
+patron-messages-pages = Páginas de mensagens anteriores
+patron-messages-page = Página { $page } de { $pages }
+patron-message-new = Nova mensagem
+patron-message-for = Quem lê
+patron-message-for-desk = Para o balcão
+patron-message-for-patron = Para o leitor
+patron-message-for-desk-hint = Para o balcão: quem atender o leitor da próxima vez
+patron-message-for-patron-hint = Para o leitor: aparece na conta dele no catálogo
+patron-message-text = Mensagem
+patron-message-keep = Guardar mensagem
+patron-message-kept = Mensagem guardada.
+patron-message-resolve = Resolvida
+patron-message-take-back = Retirar
+patron-message-ended = A mensagem foi encerrada e está nas mensagens anteriores.
+patron-message-unread = Ainda não lida
+patron-message-no-password = Ainda não lida: o leitor não tem senha do catálogo
+patron-message-read-on = Lida pelo leitor em { $date }
+patron-message-ended-by = Encerrada por { $login } em { $date }
+patron-message-ended-on = Encerrada em { $date }
 patron-owes = Deve { $amount }.
 money-decimal-separator = ,
 renew-done = Renovado até { $date }.
@@ -2688,6 +2725,17 @@ checkin-send = Envie para { $branch }.
 checkin-needs = Ele é de { $branch }: envie para lá.
 checkin-arrived = A transferência de { $branch } chegou.
 checkin-wrong-branch = Está em trânsito para { $branch }: envie para lá.
+# O passo que encerra a linha de uma devolução (check-in.md, itens 28 a 32).
+checkin-next = Próximo passo:
+checkin-next-shelve = Devolva à estante, em { $branch }.
+checkin-next-look = Confira o exemplar antes de voltar à estante; a situação dele é “{ $status }”.
+checkin-next-stays-lost = Deixe no balcão até resolver a perda na situação do exemplar.
+checkin-next-set-aside = Separe para a reserva.
+checkin-next-keep-for-hold = Deixe à parte para a reserva, para quem separa as reservas.
+checkin-next-hold-shelf = Coloque na estante de reservas.
+checkin-next-unknown-barcode = Leia de novo. Se o código estiver certo, o exemplar ainda não está no acervo.
+checkin-next-withdrawn = Deixe no balcão; se ele voltar ao acervo, mude antes a situação dele.
+checkin-next-return-at = Devolva em { $branch }.
 circulation-busy = O sistema está ocupado. Tente de novo.
 pill-cardnumber = Carteirinha
 pill-to-patron = Abrir o leitor que está com ele
@@ -2776,6 +2824,9 @@ trail-patrons-merge = Mesclado com outro cadastro
 trail-patrons-ask-details = Alteração de dados pedida
 trail-patrons-approve-details = Alteração de dados aprovada
 trail-patrons-deny-details = Alteração de dados recusada
+trail-patrons-write-message = Mensagem escrita
+trail-patrons-close-message = Mensagem encerrada
+trail-patrons-read-message = Mensagem lida pelo leitor
 trail-circ-checkout = Emprestado { $barcode }
 trail-desk-exception = por exceção no balcão: { $reason }.
 trail-desk-exception-note = por exceção no balcão: { $reason } ({ $note }).
@@ -3018,6 +3069,7 @@ checkin-hold-reserved = Atende a uma reserva com retirada em { $branch }.
 checkin-hold-in-transit = Foi enviado para uma reserva com retirada em { $branch }.
 checkin-hold-waiting = Já aguarda aqui a retirada da reserva.
 checkin-hold-set-aside = Separar para a reserva
+hold-set-aside-done = Está separado para a reserva.
 hold-set-aside-waiting = Coloque na estante de reservas; aguarda retirada até { $date }.
 hold-set-aside-transit = Envie para { $branch }, para a reserva.
 hold-error-wrong-item = Este exemplar não atende a esta reserva.
@@ -3078,6 +3130,17 @@ notice-hold-body =
 
     { $library }
 notice-hold-item = - { $title } ({ $barcode })
+notice-hold-cancelled-subject = Sua reserva em { $library } foi cancelada
+notice-hold-cancelled-body =
+    Olá, { $name }.
+
+    Cancelamos a sua reserva deste título:
+
+    { $title }
+
+    Motivo: { $reason }
+
+    { $library }
 notice-expiry-subject = Sua inscrição na { $library } está perto do fim
 notice-expiry-body =
     Olá, { $name }.
@@ -3346,7 +3409,9 @@ opac-privacy-kept-notices = Avisos enviados a você
 opac-privacy-kept-notice-items = Exemplares citados nos seus avisos
 opac-privacy-kept-notice-suggestions = Decisões sobre sugestões de compra nos seus avisos
 opac-privacy-kept-notice-serial-issues = Fascículos novos citados nos seus alertas
+opac-privacy-kept-notice-cancelled-holds = Reservas canceladas citadas nos seus avisos
 opac-privacy-kept-message-preferences = Suas escolhas de mensagens
+opac-privacy-kept-messages = Mensagens para você e sobre você
 opac-privacy-kept-telegram-links = Conversas do Telegram ligadas a você
 opac-privacy-kept-suggestions = Suas sugestões de compra
 opac-privacy-kept-lists = Listas que você mantém ou que foram compartilhadas com você
@@ -3539,6 +3604,13 @@ opac-owes = Você deve { $amount }.
 opac-suspended = Seus empréstimos estão suspensos até { $date }.
 opac-suspended-lifted = Seus empréstimos estão suspensos; fale com a biblioteca.
 opac-restricted-overdues = Seus empréstimos estão bloqueados por exemplares em atraso; devolva-os e fale com a biblioteca.
+opac-messages-title = { $count ->
+    [one] Uma mensagem da biblioteca
+   *[other] { $count } mensagens da biblioteca
+}
+opac-message-read = Já li
+opac-message-was-read = A mensagem foi marcada como lida.
+opac-message-gone = Essa mensagem não está mais aberta.
 opac-loans-none = Você não tem empréstimos.
 opac-fines-title = Multas e pagamentos
 opac-fines-none = Nada a pagar.
