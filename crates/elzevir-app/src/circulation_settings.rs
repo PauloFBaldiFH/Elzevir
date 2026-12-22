@@ -722,9 +722,7 @@ pub trait CirculationSettingsStore: Send + Sync {
     ///
     /// # Errors
     /// [`CirculationSettingsError::Unavailable`] when storage fails.
-    fn circulation_row(
-        &self,
-    ) -> Result<CirculationRow, CirculationSettingsError>;
+    fn circulation_row(&self) -> Result<CirculationRow, CirculationSettingsError>;
 
     /// The policy in force now, from the same resolution the operations use, to show each
     /// value with its source (item 17).

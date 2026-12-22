@@ -19,7 +19,7 @@ fn store(dir: &tempfile::TempDir) -> ElzevirStore {
             },
             ..StoreConfig::default()
         },
-        elzevir_store::ElzevirHandler,
+        ElzevirHandler,
     )
     .unwrap()
 }

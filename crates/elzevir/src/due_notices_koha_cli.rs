@@ -35,7 +35,7 @@ pub(crate) fn run(args: &DueNoticesKohaArgs) -> Result<(), String> {
         .parse()
         .map_err(|e| format!("{}: `day` is not YYYY-MM-DD: {e}", args.list.display()))?;
     let loaded = crate::config::load(&args.data_dir)?;
-    let zone = loaded.time_zone;
+    let zone = loaded.time_zone.clone();
     // The run counts calendar days, so any moment of the day gives the same notices.
     let at = day
         .to_datetime(Time::midnight())
