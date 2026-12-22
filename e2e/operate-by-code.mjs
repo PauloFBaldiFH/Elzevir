@@ -167,7 +167,9 @@ async function check(name, browser, base, dir) {
 
   // Step 1. Home, without touching anything: a reading of the card opens the record.
   await page.goto(`${base}/equipe`);
-  assert.equal((await focus(page)).id, "bar-query", `${name}: home starts in the header's field`);
+  // The browser gives an autofocus field its focus with the first drawing, which can come
+  // after the load event.
+  await ready(page, "bar-query", `${name}: home starts in the header's field`);
   await scan(page, card);
   await page.waitForURL(/\/equipe\/leitores\/\d+$/);
   await ready(page, "checkout-barcode", `${name}: the record opened by a reading`);
