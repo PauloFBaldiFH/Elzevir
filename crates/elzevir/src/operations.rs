@@ -69,6 +69,11 @@ pub(crate) enum StorageFailure {
     DestinationUnwritable,
     DestinationFull,
     PublicationUncertain,
+    AuthorizationRefused,
+    AuthorizationExpired,
+    RemoteFull,
+    AuthorizationKey,
+    NoCopies,
 }
 
 impl StorageFailure {
@@ -84,6 +89,11 @@ impl StorageFailure {
             crate::object_storage::DENIED => Some(Self::RemoteDenied),
             crate::object_storage::MISSING => Some(Self::RemoteMissing),
             crate::object_storage::INTERRUPTED => Some(Self::ReadInterrupted),
+            crate::object_storage::REFUSED => Some(Self::AuthorizationRefused),
+            crate::object_storage::EXPIRED => Some(Self::AuthorizationExpired),
+            crate::object_storage::FULL => Some(Self::RemoteFull),
+            crate::object_storage::WRONG_KEY => Some(Self::AuthorizationKey),
+            crate::object_storage::NONE => Some(Self::NoCopies),
             _ => None,
         }
     }

@@ -6,6 +6,7 @@ pub(super) mod sharing;
 use crate::{CommandFailed, StoreError, WriteTx};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::reports::catalog::{BlockSource, BranchSource};
+use elzevir_app::reports::definition;
 use elzevir_app::reports::studio::{
     Definition, Draft, History, Library, LibraryChange, valid_category,
 };
@@ -59,7 +60,8 @@ pub(super) fn list(db: &Connection, owner: StaffId, sql: bool) -> rusqlite::Resu
     let mut funds = None;
     while let Some(r) = rows.next()? {
         let mode: String = r.get(3)?;
-        let scope = Scope::of(&mode, &r.get::<_, String>(5)?);
+        let body: String = r.get(5)?;
+        let scope = Scope::of(&mode, &body);
         if let Some(access) = match scope {
             Scope::Inventory => None,
             Scope::Assigned => Some(&mut assigned),
@@ -72,6 +74,8 @@ pub(super) fn list(db: &Connection, owner: StaffId, sql: bool) -> rusqlite::Resu
                 continue;
             }
         }
+        // Blocks of format version 2 open where they run.
+        let edited_here = mode != "blocks" || definition::Definition::read(&body).is_err();
         library.push((
             r.get(0)?,
             r.get(1)?,
@@ -80,6 +84,7 @@ pub(super) fn list(db: &Connection, owner: StaffId, sql: bool) -> rusqlite::Resu
             r.get(4)?,
             r.get(6)?,
             r.get(7)?,
+            edited_here,
         ));
     }
     Ok(library)
@@ -246,6 +251,8 @@ pub(crate) fn save(
     }
     let sql = report_access(db, owner)?;
     let scope = match draft.mode.as_str() {
+        // Every entity of format version 2 is of the institution, and a run checks the rest.
+        "blocks" if definition::Definition::read(&draft.body).is_ok() => Scope::Inventory,
         "blocks" => {
             let definition =
                 serde_json::from_str::<Definition>(&draft.body).map_err(|_| refuse())?;

@@ -37,6 +37,9 @@ pub enum PatronCommand {
     /// Records that a staff member opened the patron's record; changes nothing else
     /// (interface §18.1: who saw which patron, and when).
     View(PatronId),
+    /// Records that a staff member ended the service of the patron, by the button or by
+    /// reading the next card; changes nothing else (docs/specs/circulation/lgpd.md, item 38).
+    EndService(PatronId),
     /// Records that a staff member asked to see the patron's whole CPF; changes nothing
     /// else (interface §18.4: the whole CPF only by an explicit, logged action).
     RevealCpf(PatronId),
@@ -200,6 +203,9 @@ pub enum PatronCommand {
     Details(crate::patron_details::DetailsCommand),
     /// A message about or to the patron (docs/specs/circulation/patron-messages.md).
     Message(crate::patron_messages::MessageCommand),
+    /// A patron's request to erase their data, or the staff's answer to it
+    /// (docs/specs/opac/patron-account.md, items 79 to 83).
+    Erasure(crate::patron_erasure::ErasureCommand),
 }
 
 /// One change to the patron categories.
@@ -469,6 +475,9 @@ pub enum PatronOutput {
     Details(crate::patron_details::DetailsOutput),
     /// A message was written or ended, for this patron.
     Message(PatronId),
+    /// What a request to erase data did, or declining it; carrying one out answers as
+    /// [`Self::Anonymized`].
+    Erasure(crate::patron_erasure::ErasureOutput),
 }
 
 /// A field of the patron form, to name the one refused.
@@ -610,9 +619,9 @@ pub enum PatronRefusal {
     /// The card number typed to merge is the record's own (item 35).
     #[error("the record cannot merge with itself")]
     MergeWithItself,
-    /// The patron has no request to change their details that waits
-    /// (docs/specs/opac/patron-account.md, item 51).
-    #[error("no request to change details waits")]
+    /// The patron has no request to change their details, or to erase their data, that
+    /// waits (docs/specs/opac/patron-account.md, items 51, 81 and 82).
+    #[error("no request of the patron waits")]
     NoDetailRequest,
     /// A message without text, or over [`crate::patron_messages::MAX_TEXT`].
     #[error("a message has from 1 to 2000 characters")]
@@ -627,6 +636,9 @@ pub enum PatronRefusal {
     /// (docs/specs/opac/patron-account.md, item 40c).
     #[error("the registration no longer waits")]
     RegistrationNotWaiting,
+    /// The reason for declining to erase a patron's data is empty or too long (item 82).
+    #[error("declining needs a reason that fits")]
+    BadErasureAnswer,
 }
 
 impl PatronRefusal {
@@ -682,6 +694,7 @@ impl PatronRefusal {
             Self::UnknownMessage => "patron-error-unknown-message",
             Self::MessageEnded => "patron-error-message-ended",
             Self::RegistrationNotWaiting => "patron-error-registration-not-waiting",
+            Self::BadErasureAnswer => "patron-error-erasure-answer",
         }
     }
 }
