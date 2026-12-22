@@ -552,3 +552,49 @@ stands alone.
     request names the section, the revision and the profile impact the page
     showed. A refusal from either step appears in the panel's status line
     with focus on it.
+
+## 22. The neighbors on the shelf (CN-12)
+
+Sections 20 and 21 belong to CN-05.
+
+The preview of **one** call number shows where it would stand: the saved Item right before
+it, the number itself, and the saved Item right after it, with their titles.
+
+1. The area is the comparison area of the profile (section 7): home branch, same collection
+   in the branch, or whole library. With the comparison off, or with no home branch filled
+   in, the preview shows no place, and the notice of section 7 says why.
+2. The order is the contract of [shelf order](shelf-order.md), by the scheme of the profile.
+   "Primary classification" takes the scheme recorded in the Work.
+3. Withdrawn Items, Items without a call number and the saved Item being edited are left
+   out. Rows of the draft are not on the shelf yet, so they are left out too. For the same
+   reason a batch of two or more rows shows no place.
+4. Items that share the call number stand right before it, the one with the highest
+   identifier nearest.
+5. When there is nothing on one side, the preview says the number would be the first or the
+   last one of the area.
+6. A saved call number that does not read by the scheme has no certain place. It is not
+   shown as a neighbor, and the preview says how many Items were left out for it.
+7. When the previewed number itself does not read by the scheme, or the scheme has no known
+   order, the preview says Elzevir cannot tell the place and asks the person to check the
+   shelf. When the shelf cannot be read, it says so.
+8. The place is advice from one read snapshot. It reserves nothing, refuses nothing, and
+   writes nothing. Manual edits after the preview are outside it, as in section 7.
+
+**No index is stored.** The roadmap expected an indexed, versioned order with backfill and
+invalidation. Reading the call numbers of the area and ordering them in memory gives the
+same answer with nothing to go stale: no migration, no key to rebuild when the contract
+changes, no Item touched. Measured on 2026-12-22 with 100,000 saved Items, release build:
+median 115 ms
+for Dewey and 121 ms for UDC over the whole library, 94 ms for a branch with 80,000 of
+them (95th percentile up to 125 ms, 40 readings each). Revisit this if a library is so
+large that the preview feels slow, or when a screen needs to page through a whole shelf in order.
+
+**Koha:** Koha browses the neighbors in the OPAC (preferences `OPACShelfBrowser` and
+`ShelfBrowserUses…`), which is item `W4-11` of the evolution roadmap and may reuse this
+search. This section was not compared with it. Parity: `livre`.
+
+Evidence (N2): the search agrees with a whole shelf put in order, as a property
+(`call_number::shelf` in `elzevir-app`); area, withdrawn and edited Items in the store; both
+languages in `elzevir-web`; the running server, and saved Items unchanged, in
+`crates/elzevir/tests/catalog_settings_page/neighbors.rs`; Chromium and Firefox in
+`e2e/call-number-apply.mjs`.
