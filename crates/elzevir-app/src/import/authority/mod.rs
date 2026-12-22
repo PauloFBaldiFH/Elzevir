@@ -26,6 +26,14 @@ pub struct ControlKey {
     pub number: String,
 }
 
+impl ControlKey {
+    /// `(agency)number`, as a `$0` names a record.
+    #[must_use]
+    pub fn qualified(&self) -> String {
+        format!("({}){}", self.agency, self.number)
+    }
+}
+
 /// A directed reference. Control information with unqualified semantics requires review.
 #[derive(Clone, PartialEq, Eq, Serialize)]
 pub struct Reference {
