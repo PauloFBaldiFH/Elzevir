@@ -277,7 +277,8 @@ fn whole_number(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<Strin
 }
 
 /// Any of a closed list of values; Koha's `multiple` preferences, stored as the names
-/// joined by commas, Koha's default among them.
+/// joined by commas, Koha's default among them. Koha joins the columns of its field
+/// preferences by bars.
 fn option_set(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, String> {
     let values = strings(value, "options", at)?;
     let named = |name: &&str| {
@@ -298,7 +299,21 @@ fn option_set(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String,
         ));
     }
     let default = same_default(value, at, koha_defaults)?;
-    let chosen: Vec<&str> = default.split(',').filter(|name| !name.is_empty()).collect();
+    // Names Koha lists that Elzevir always applies, such as a surname nobody may leave out:
+    // no option of the choice, so they do not count in its default.
+    let always = match value.get("koha_always") {
+        Some(_) => strings(value, "koha_always", at)?,
+        None => Vec::new(),
+    };
+    if let Some(offered) = always.iter().find(|name| values.contains(name)) {
+        return Err(format!(
+            "{JSON}: {at}: `koha_always` names {offered:?}, which is one of the `options`"
+        ));
+    }
+    let chosen: Vec<&str> = default
+        .split([',', '|'])
+        .filter(|name| !name.is_empty() && !always.contains(name))
+        .collect();
     if let Some(unknown) = chosen.iter().find(|name| !values.contains(name)) {
         return Err(format!(
             "{JSON}: {at}: `koha_default` names {unknown:?}, which is not one of the `options`"
@@ -799,6 +814,27 @@ mod tests {
         assert!(with(json!(["damaged", "itemlost"]), "withdrawn").is_err());
         assert!(with(json!([]), "").is_err());
         assert!(with(json!(["damaged", "damaged"]), "").is_err());
+    }
+
+    /// Koha's field preferences join columns by bars and name some that Elzevir always
+    /// asks, which `koha_always` sets apart from the options.
+    #[test]
+    fn an_option_set_leaves_out_what_koha_always_names() {
+        let with = |always: Value| {
+            let mut value = entry();
+            value["type"] = json!("option_set");
+            value["options"] = json!(["email", "phone"]);
+            value["koha_default"] = json!("surname|email");
+            value["koha_always"] = always;
+            let inventory = with_preference(&mut value, "BorrowerMandatoryField", "surname|email");
+            read(&json!({ "choices": [value] }), &inventory)
+        };
+        let choices = with(json!(["surname"])).unwrap();
+        assert!(generate(&choices, "").unwrap().contains(
+            r#"ChoiceType::OptionSet { values: &["email", "phone"], koha_default: &["email"] }"#
+        ));
+        assert!(with(json!(["cardnumber"])).is_err());
+        assert!(with(json!(["surname", "email"])).is_err());
     }
 
     #[test]

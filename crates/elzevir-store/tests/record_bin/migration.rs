@@ -14,6 +14,16 @@ const BEFORE: i64 = 233;
 
 /// The schema as it was: the start of `tests/data/rewind_repository.sql`.
 const UNDO: &str = "
+    DROP TRIGGER last_saves_hub_deleted;
+    DROP TRIGGER last_saves_work_deleted;
+    DROP TRIGGER last_saves_instance_deleted;
+    DROP TRIGGER last_saves_item_deleted;
+    DROP TABLE last_saves;
+    DROP TRIGGER last_renamings_agent_deleted;
+    DROP TRIGGER last_renamings_subject_deleted;
+    DROP TABLE last_renamings;
+    DROP INDEX deleted_instances_by_deletion;
+    DROP INDEX deleted_items_by_deletion;
     DROP TABLE deleted_instance_files;
     DROP TABLE deleted_works;
     DROP TABLE deleted_hubs;

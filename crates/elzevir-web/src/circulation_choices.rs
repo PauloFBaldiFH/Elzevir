@@ -411,6 +411,8 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::WelcomeEmail => row.welcome_email.is_some(),
         ChoiceKey::PasswordChangeEmail => row.password_change_email.is_some(),
         ChoiceKey::PaymentReceiptEmail => row.payment_receipt_email.is_some(),
+        ChoiceKey::PatronRequiredFields => row.patron_required_fields.is_some(),
+        ChoiceKey::PatronHiddenFields => row.patron_hidden_fields.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             row.decrease_loan_high_holds_ignore_statuses.is_some()
         }
@@ -881,6 +883,29 @@ mod tests {
             amount: String::new(),
             reason: String::new(),
             undo: undo.to_owned(),
+        }
+    }
+
+    #[test]
+    fn every_option_of_every_choice_has_its_text_in_both_languages() {
+        use elzevir_data::policy_choice::ChoiceType;
+        for t in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
+            for choice in ChoiceKey::ALL {
+                let info = choice.info();
+                let mut keys = vec![info.question.to_owned(), info.search_words.to_owned()];
+                if let ChoiceType::Options { values, .. } | ChoiceType::OptionSet { values, .. } =
+                    info.value
+                {
+                    keys.extend(
+                        values
+                            .iter()
+                            .map(|name| format!("{}-{name}", info.question)),
+                    );
+                }
+                for key in keys {
+                    assert!(t.has(&key), "no text for {key}");
+                }
+            }
         }
     }
 
