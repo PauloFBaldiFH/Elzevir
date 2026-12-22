@@ -326,9 +326,9 @@ pub(super) fn profile(command: &ProfileCommand, output: &WriteOutput) -> Touched
         ProfileCommand::Open { login, profile, .. } => {
             touches.login(login).id(E::StaffProfile, profile.0)
         }
-        ProfileCommand::SetPassword { staff, .. } | ProfileCommand::SetActive { staff, .. } => {
-            touches.id(E::StaffAccount, staff.0)
-        }
+        ProfileCommand::SetPassword { staff, .. }
+        | ProfileCommand::SetActive { staff, .. }
+        | ProfileCommand::SetReach { staff, .. } => touches.id(E::StaffAccount, staff.0),
     }
     // Only an output from another family (a store bug) leaves a save with no profile.
     .or(Untouched::NoHistory)

@@ -39,7 +39,7 @@ use elzevir_marc::{Field, Limits, MarcXmlReader, Record, RecordRef, Subfield, Xm
 
 use elzevir_domain::statement::{Description, Statement};
 
-use crate::catalog::{HubLink, NewContribution, NewNote, NewRecord, NewSubject};
+use crate::catalog::{HubLink, NewContribution, NewNote, NewRecord, NewSubject, TitleCounts};
 use crate::listing::{begins_with, sort_key};
 
 pub use authority::{AuthorityHeading, authority_heading};
@@ -218,8 +218,10 @@ impl SourceTitles {
         let Ok(parsed) = RecordRef::parse(source, &Limits::default()) else {
             return Self::default();
         };
-        let record = Record::from_ref(&parsed);
-        let marc = Marc(&record);
+        Self::of_record(&Marc(&Record::from_ref(&parsed)))
+    }
+
+    fn of_record(marc: &Marc<'_>) -> Self {
         let counted = |tag, indicator: usize| {
             let field = marc.first(tag)?;
             let digit = field.indicators.get(indicator).copied().unwrap_or(b' ');
@@ -576,6 +578,12 @@ pub fn marc_to_bibframe(
     let mut instance = instance::map(&marc);
     instance.description = description::instance(&marc);
     let items = items::map(&marc)?;
+    let titles = SourceTitles::of_record(&marc);
+    instance.nonsort = TitleCounts {
+        work: titles.of(&work.title),
+        hub: work.hub.as_deref().and_then(|title| titles.of_hub(title)),
+        instance: titles.of(&instance.title),
+    };
     Ok(NewRecord {
         work_title: work.title,
         work_description: description::work(&marc),
