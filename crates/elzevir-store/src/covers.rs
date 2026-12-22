@@ -445,12 +445,12 @@ impl CoverLibrary for ElzevirStore {
     ) -> Result<Option<(CoverFile, bool)>, CoverError> {
         let sql = match size {
             CoverSize::Image => {
-                "SELECT covers.media_type, covers.image, instances.opac_hidden
+                "SELECT covers.media_type, covers.image, EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = instances.id)
                  FROM covers JOIN instances ON instances.id = covers.instance_id
                  WHERE covers.id = ?1"
             }
             CoverSize::Thumbnail => {
-                "SELECT covers.media_type, covers.thumbnail, instances.opac_hidden
+                "SELECT covers.media_type, covers.thumbnail, EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = instances.id)
                  FROM covers JOIN instances ON instances.id = covers.instance_id
                  WHERE covers.id = ?1"
             }

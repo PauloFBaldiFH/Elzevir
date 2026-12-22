@@ -113,7 +113,7 @@ pub(crate) fn moment(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result
 }
 
 /// When the Item had come back to `request`'s desk, when this reading of an Item not on
-/// loan only repeats that check-in (docs/specs/catalog/barcode-scan.md, item 21).
+/// loan only repeats that check-in (docs/specs/catalog/barcode-scan.md, item 30).
 /// `returned` is the moment this reading gives, so one from the return box repeats the
 /// one before it.
 fn repeated(
