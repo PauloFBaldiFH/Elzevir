@@ -137,7 +137,7 @@ Paulo approved on 2026-12-19 (decision F-10 of the v7.5 audit) that the permissi
     | patrons | **see patrons** | Find patrons and open the record outside the desk, and card batches, which show patrons' names and change none of them (item 43b) | `borrowers.list_borrowers` |
     | | **register and edit patrons** | Create and edit patrons, their categories and additional fields, guarantors, the spreadsheet import, enrolment renewal, and the requests waiting for staff | `borrowers.edit_borrowers` |
     | | **merge patrons** | Merge two records (irreversible) | `borrowers.merge_borrowers` |
-    | | **anonymize and delete patrons** | Anonymize, apply retention, and delete a record that has no movement (with its item, `W2-27`) | `borrowers.delete_borrowers`, `tools.delete_anonymize_patrons` |
+    | | **anonymize and delete patrons** | Anonymize, apply retention, and delete a record that has no movement (`W2-27`; [LGPD](../circulation/lgpd.md), items 40 to 47) | `borrowers.delete_borrowers`, `tools.delete_anonymize_patrons` |
     | | **privacy** | Export a patron's data, see a consented reading history, and see who opened the record | `borrowers.view_checkout_history`, `view_holds_history` |
     | administration | **circulation policy** | The rules that charge and suspend nobody, the calendar, transfer limits, and the choices that move no money and block no patron (item 43d) | `parameters.manage_circ_rules`, `tools.edit_calendar` |
     | | **money and blocks policy** | The rules of fines, fees and suspensions, the choices that move money or block patrons, the block matrix, and the reasons for a desk exception (item 43d) | `parameters.manage_circ_rules` |

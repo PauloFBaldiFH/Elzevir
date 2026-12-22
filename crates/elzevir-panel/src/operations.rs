@@ -8,6 +8,8 @@ use crate::Weekdays;
 pub enum Operation {
     /// Cloud configuration through the limited service worker.
     Cloud(crate::CloudOperation),
+    /// Publishing on the internet with the server's own HTTPS.
+    Publication(crate::PublicationAction),
     /// Install or update the verified official rclone binary.
     InstallRclone,
     /// Fetch metadata for the latest official release.
@@ -112,6 +114,7 @@ impl Operation {
     pub const fn key(&self) -> &'static str {
         match self {
             Self::Cloud(action) => action.key(),
+            Self::Publication(action) => action.key(),
             Self::InstallRclone => "op-install-rclone",
             Self::CheckUpdates => "op-update-check",
             Self::RecoverUpdate { .. } => "op-update-recover",
@@ -398,6 +401,8 @@ pub struct Operations {
     pub release_notes: Option<String>,
     /// Worker-validated loopback URL for an active rclone authorization.
     pub cloud_authorization_uri: Option<String>,
+    /// The publication, absent when no running server reports one.
+    pub publication: Option<crate::Publication>,
     /// Safe cloud connection metadata.
     pub cloud: Option<crate::CloudView>,
 }
@@ -428,6 +433,13 @@ pub(crate) const DAYS: &str = "op-days";
 #[must_use]
 pub(crate) fn choices(label: &str) -> Option<&'static [(&'static str, &'static str)]> {
     match label {
+        crate::publication::DECISION => {
+            Some(&[("back", "restore-back"), ("publish", "publish-start")])
+        }
+        crate::publication::REACH => Some(&[
+            ("catalog", "publish-reach-catalog"),
+            ("all", "publish-reach-all"),
+        ]),
         "restore-decision" => Some(&[("back", "restore-back"), ("apply", "restore-apply")]),
         crate::cloud::KIND => Some(&[("webdav", "storage-webdav"), ("s3", "storage-s3")]),
         "backup-scope" => Some(&[("full", "backup-full"), ("database", "backup-db")]),
@@ -510,6 +522,7 @@ impl Form {
     pub fn new(operation: Operation) -> Self {
         let (labels, values) = match &operation {
             Operation::Cloud(action) => action.fields(),
+            Operation::Publication(action) => action.fields(),
             Operation::Update { version, name } => (
                 vec!["op-version", "op-service"],
                 vec![version.clone(), name.clone()],
@@ -655,13 +668,18 @@ impl Form {
         if let Operation::Cloud(action) = self.operation {
             return Some(Operation::Cloud(action.finish(self.values)?));
         }
+        if let Operation::Publication(action) = self.operation {
+            return Some(Operation::Publication(action.finish(&self.values)?));
+        }
         if matches!(self.operation, Operation::Restore { .. }) {
             let (input, key) = self.restore_files()?;
             return Some(Operation::Restore { input, key });
         }
         let mut values = self.values.into_iter();
         Some(match self.operation {
-            Operation::Cloud(_) | Operation::Restore { .. } => return None,
+            Operation::Cloud(_) | Operation::Publication(_) | Operation::Restore { .. } => {
+                return None;
+            }
             Operation::Server(action) => Operation::Server(action),
             Operation::InstallRclone => Operation::InstallRclone,
             Operation::CheckUpdates => Operation::CheckUpdates,
