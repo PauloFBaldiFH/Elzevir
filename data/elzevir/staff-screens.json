@@ -271,6 +271,7 @@
     { "route": "/equipe/etiquetas/lotes/carteirinhas/impressao/pdf", "serves": "/equipe/etiquetas/lotes/carteirinhas/impressao" },
     { "route": "/equipe/etiquetas/lotes/carteirinhas/{id}/impressao/pdf", "serves": "/equipe/etiquetas/lotes/carteirinhas/{id}/impressao" },
     { "route": "/equipe/circulacao/exemplar/{id}", "serves": "/equipe/circulacao/exemplar" },
+    { "route": "/equipe/circulacao/reservas/{hold}/papeleta", "patron_data": true, "serves": "/equipe/circulacao/aguardando" },
     { "route": "/equipe/leitores/{id}/recibo", "patron_data": true, "serves": "/equipe/leitores/{id}" },
     { "route": "/equipe/leitores/{id}/conta/{line}/recibo", "patron_data": true, "serves": "/equipe/leitores/{id}" },
     { "route": "/equipe/conteudo/previa/quadro", "serves": "/equipe/conteudo/{id}" },

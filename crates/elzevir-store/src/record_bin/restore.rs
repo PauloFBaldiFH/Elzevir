@@ -490,6 +490,9 @@ fn restore_instance(
     let subject = entity(EntityKind::Instance, id);
     progress.link(subject, &instance.description, &[]);
     restore_origins(connection, instance)?;
+    if !instance.linking_entries_read {
+        crate::linking_entries::of_restored(connection, id)?;
+    }
     restore_covers(connection, instance)?;
     rejoin(connection, instance, &mut progress.unfits)?;
     // Its files go with it (`ON DELETE CASCADE`).

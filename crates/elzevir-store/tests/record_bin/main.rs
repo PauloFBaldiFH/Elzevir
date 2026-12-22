@@ -12,6 +12,7 @@ mod block;
 mod deletion;
 mod fits;
 mod library;
+mod linking;
 mod migration;
 mod refusals;
 mod whole;

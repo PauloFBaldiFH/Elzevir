@@ -2233,6 +2233,28 @@ notices-text-body = Text
 notices-text-placeholders = Placeholders: { $list }
 notices-text-default = Go back to the built-in text
 notices-short-text = Text for the phone, one line
+notices-preview = Preview
+notices-preview-title = Preview for a fictional patron
+notices-preview-hint = This is the text of the form as it would go out. Nothing was saved or sent.
+notices-preview-missing = When something has no value:
+notices-preview-missing-said = { $placeholder }: the notice says “{ $text }”.
+notices-preview-missing-empty = { $placeholder }: its place stays empty.
+notices-preview-email = E-mail
+notices-preview-email-print = E-mail and paper
+notices-preview-whatsapp = WhatsApp
+notices-preview-sms = SMS
+notices-preview-telegram = Telegram
+notices-preview-length = { $count } characters
+notices-preview-cut = Cut: the text has { $count } characters and this channel takes { $most }.
+notices-sample-title-1 = The Lighthouse Letters
+notices-sample-title-2 = Rivers of the Interior
+notices-sample-author = Clara Imaginária
+notices-sample-reason = Out of print
+notices-sample-periodical = Fictional Journal of Reading
+notices-sample-issue = v. 3, no. 2
+notices-sample-vendor = Example Bookshop
+notices-sample-contact = Caio Exemplo
+notices-sample-basket = Autumn order
 notices-test = Test message to the phone
 notices-test-hint = Sends one message by the library's channels, in their order. Nothing is recorded.
 notices-test-send = Send test
@@ -2315,6 +2337,16 @@ waiting-pages = Pages of the list
 waiting-previous = Previous page
 waiting-next = Next page
 waiting-to-pull = Holds to pull
+hold-slip-title = Hold slip
+hold-slip-back = Back to the holds waiting for pickup
+hold-slip-waiting = Hold for pickup at { $branch }
+hold-slip-transit = Send to { $branch }
+hold-slip-call-number = Call number
+hold-slip-printed = Printed on { $moment }
+hold-slip-none = This hold has no Item set aside: it was picked up, cancelled or went back to the queue. Look for it on the list of holds waiting for pickup.
+hold-slip-link = Slip
+hold-slip-link-row = Hold slip of { $title }
+hold-slip-print = Print the hold slip
 # Actions on the holds ticked on the list (docs/specs/circulation/holds.md, items 32 to 35).
 waiting-collect = Collect past holds by barcode
 waiting-collect-button = Collect
@@ -4013,11 +4045,11 @@ notice-checkin-body =
     { $items }
 
     Thank you.
+
+    { $library }
 notice-claim-issue = { $title } (ISSN { $issn }): { $number }, expected on { $date }
 notice-claim-issue-no-issn = { $title }: { $number }, expected on { $date }
 notice-claim-no-date = no date
-
-    { $library }
 notice-renewal-renewed = - { $title } ({ $barcode }), renewed until { $date }
 notice-renewal-last = - { $title } ({ $barcode }), renewed until { $date }. This was the last automatic renewal.
 notice-renewal-refused = - { $title } ({ $barcode }), due { $date }, not renewed: { $reason }
