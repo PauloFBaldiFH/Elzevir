@@ -703,7 +703,7 @@ mod tests {
         assert!(refusal(|v| v["effect"] = json!({ "hidden": "later" })).contains("roadmap item"));
         assert!(refusal(|v| v["consumers"] = json!(["desk", "desk"])).contains("once"));
         assert!(refusal(|v| v["consumers"] = json!([])).contains("once"));
-        assert!(refusal(|v| v["permission"] = json!("system")).contains("expected one of"));
+        assert!(refusal(|v| v["permission"] = json!("nobody")).contains("expected one of"));
         assert!(refusal(|v| v["moment"] = json!("now")).contains("expected one of"));
     }
 
