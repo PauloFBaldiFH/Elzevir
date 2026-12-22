@@ -78,10 +78,10 @@ impl View {
     fn suffix(self) -> String {
         let mut text = String::new();
         if self.order != ItemOrder::default() {
-            text.push_str(&format!("&{ORDER_PARAM}={}", self.order.name()));
+            text = format!("&{ORDER_PARAM}={}", self.order.name());
         }
         if self.descending {
-            text.push_str(&format!("&{WAY_PARAM}=desc"));
+            text = format!("{text}&{WAY_PARAM}=desc");
         }
         text
     }
