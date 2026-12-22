@@ -29,6 +29,6 @@ pub struct AuthorityWork {
     pub work: UnlinkingWork,
     /// The publication date of its first Instance that has one, as catalogued.
     pub date: Option<String>,
-    /// The Hub whose family it belongs to, with the Hub's title.
-    pub hub: Option<(HubId, String)>,
+    /// The Hub whose family it belongs to.
+    pub hub: Option<HubId>,
 }

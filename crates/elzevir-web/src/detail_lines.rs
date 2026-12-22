@@ -15,11 +15,12 @@ use elzevir_app::statement_rows::{
 use elzevir_data::bibframe::{self, Entity, Property};
 use elzevir_domain::statement::{EntityKind, MAX_DEPTH, Statement, Value};
 use elzevir_web_templates::{
-    DetailCell, DetailLine, DetailLineFragment, DetailPicker, DetailValue, FormOption,
+    DetailCell, DetailLine, DetailLineFragment, DetailPicker, DetailValue, FormOption, I18n,
 };
 use serde::Deserialize;
 
 use crate::AppState;
+use crate::concepts;
 use crate::staff::current_session;
 
 /// The routes "+ Detail" asks (item 58).
@@ -31,7 +32,12 @@ pub(crate) fn routes() -> Router<AppState> {
 
 /// The lines of a row of `property` of an `entity`, drawn from `row`: its stored
 /// resource's statements, and the class "+ Detail" offers properties of.
-pub(crate) fn detail_cell(entity: Entity, property: &Property, row: &StatementRow) -> DetailCell {
+pub(crate) fn detail_cell(
+    t: &I18n,
+    entity: Entity,
+    property: &Property,
+    row: &StatementRow,
+) -> DetailCell {
     let stored_class = row
         .kept
         .as_deref()
@@ -51,12 +57,12 @@ pub(crate) fn detail_cell(entity: Entity, property: &Property, row: &StatementRo
         .unwrap_or_default();
     let mut lines = Vec::new();
     if let Some(statements) = &row.details {
-        push_lines(statements, 0, &mut lines);
+        push_lines(t, statements, 0, &mut lines);
     }
     DetailCell { class, lines }
 }
 
-fn push_lines(statements: &[Statement], depth: usize, lines: &mut Vec<DetailLine>) {
+fn push_lines(t: &I18n, statements: &[Statement], depth: usize, lines: &mut Vec<DetailLine>) {
     for statement in statements {
         let property = bibframe::property(&statement.property);
         let label = property.map_or("", |p| p.label);
@@ -68,7 +74,7 @@ fn push_lines(statements: &[Statement], depth: usize, lines: &mut Vec<DetailLine
             Value::Concept { scheme, code } => {
                 let chosen = format!("{scheme}/{code}");
                 DetailValue::Concept {
-                    options: concept_options(&statement.property, &chosen),
+                    options: concept_options(t, &statement.property, &chosen),
                     chosen,
                 }
             }
@@ -96,28 +102,24 @@ fn push_lines(statements: &[Statement], depth: usize, lines: &mut Vec<DetailLine
             value,
         });
         if let Value::Resource(resource) = &statement.value {
-            push_lines(&resource.statements, depth + 1, lines);
+            push_lines(t, &resource.statements, depth + 1, lines);
         }
     }
 }
 
 /// The concepts a line of `property` can choose, the empty one first; a stored one the
 /// vocabulary no longer offers stays choosable.
-fn concept_options(property: &str, stored: &str) -> Vec<FormOption> {
+fn concept_options(t: &I18n, property: &str, stored: &str) -> Vec<FormOption> {
     let mut options = vec![FormOption {
         value: String::new(),
         label: String::new(),
         icon: None,
     }];
-    options.extend(concept_choices(property).map(|(value, label)| FormOption {
-        value,
-        label: label.to_owned(),
-        icon: None,
-    }));
+    options.extend(concepts::options(t, property));
     if !stored.is_empty() && !options.iter().any(|option| option.value == stored) {
         options.push(FormOption {
             value: stored.to_owned(),
-            label: stored.to_owned(),
+            label: concepts::stored(t, stored),
             icon: None,
         });
     }
@@ -125,7 +127,7 @@ fn concept_options(property: &str, stored: &str) -> Vec<FormOption> {
 }
 
 /// A new, empty line of `property`: the field its value takes.
-fn blank_line(property: &Property, depth: usize) -> DetailLine {
+fn blank_line(t: &I18n, property: &Property, depth: usize) -> DetailLine {
     let value = if is_literal(property) {
         DetailValue::Literal {
             text: String::new(),
@@ -133,7 +135,7 @@ fn blank_line(property: &Property, depth: usize) -> DetailLine {
         }
     } else if concept_choices(property.name).next().is_some() {
         DetailValue::Concept {
-            options: concept_options(property.name, ""),
+            options: concept_options(t, property.name, ""),
             chosen: String::new(),
         }
     } else {
@@ -212,7 +214,7 @@ async fn new_line(
     }
     let page = DetailLineFragment {
         t: &state.inner.i18n,
-        line: blank_line(property, depth),
+        line: blank_line(&state.inner.i18n, property, depth),
     };
     render(&page)
 }
