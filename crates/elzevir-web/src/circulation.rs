@@ -303,18 +303,10 @@ fn history_routes() -> axum::Router<AppState> {
         .merge(crate::entity_trail::routes())
 }
 
-/// The circulation routes.
-pub(crate) fn routes() -> axum::Router<AppState> {
-    use axum::routing::{get, post};
+/// The actions on a patron's enrolment and card.
+fn enrolment_routes() -> axum::Router<AppState> {
+    use axum::routing::post;
     axum::Router::new()
-        .merge(history_routes())
-        .route("/equipe/leitores/{id}", get(record))
-        .route("/equipe/leitores/{id}/circulacao", post(circulate))
-        .route(
-            "/equipe/leitores/{id}/emprestimos",
-            post(crate::patron_loans::renew),
-        )
-        .route("/equipe/leitores/{id}/cpf", post(reveal_cpf))
         .route(
             "/equipe/leitores/{id}/matricula",
             post(crate::patron_enrolment::renew),
@@ -327,6 +319,21 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             "/equipe/leitores/{id}/mesclar",
             post(crate::patron_enrolment::merge),
         )
+}
+
+/// The circulation routes.
+pub(crate) fn routes() -> axum::Router<AppState> {
+    use axum::routing::{get, post};
+    axum::Router::new()
+        .merge(history_routes())
+        .merge(enrolment_routes())
+        .route("/equipe/leitores/{id}", get(record))
+        .route("/equipe/leitores/{id}/circulacao", post(circulate))
+        .route(
+            "/equipe/leitores/{id}/emprestimos",
+            post(crate::patron_loans::renew),
+        )
+        .route("/equipe/leitores/{id}/cpf", post(reveal_cpf))
         .route(
             "/equipe/leitores/{id}/conta",
             post(crate::patron_account::pay),
@@ -390,6 +397,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route(
             crate::waiting_holds::PATH,
             get(crate::waiting_holds::waiting_holds).post(crate::waiting_holds::act),
+        )
+        .route(
+            "/equipe/circulacao/atrasados",
+            get(crate::overdue_loans::list),
         )
         .route(
             "/equipe/circulacao/avisos",

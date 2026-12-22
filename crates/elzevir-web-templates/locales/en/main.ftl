@@ -2357,6 +2357,23 @@ hold-slip-none = This hold has no Item set aside: it was picked up, cancelled or
 hold-slip-link = Slip
 hold-slip-link-row = Hold slip of { $title }
 hold-slip-print = Print the hold slip
+# The loans overdue at the active branch (docs/specs/circulation/overdue-list.md).
+overdue-title = Loans overdue
+overdue-intro = Loans past their due time. Lost Items are not here, and no patron is named.
+overdue-intro-branch = Loans made at { $branch } and past their due time. Lost Items are not here, and no patron is named. To see another branch, change it in the header.
+overdue-empty = No loan is overdue.
+overdue-sorted = Order:
+overdue-by-due = First due first
+overdue-by-title = By title
+overdue-due = Due
+overdue-late = Late
+overdue-days = { $count ->
+    [0] due today
+    [one] 1 day
+   *[other] { $count } days
+}
+loans-range = Loans { $first } to { $last } of { $total }.
+loans-no-barcode = No barcode
 # Actions on the holds ticked on the list (docs/specs/circulation/holds.md, items 32 to 35).
 waiting-collect = Collect past holds by barcode
 waiting-collect-button = Collect
@@ -4641,7 +4658,7 @@ reports-returns-empty = No returns on this page for the selected day and assigne
 reports-receiving-branch = Receiving branch
 reports-return-time = Returned at
 reports-open-loans = Open loans at assigned branches
-reports-open-loans-empty = No open loans on this page for your assigned branches.
+reports-open-loans-empty = No open loans at your assigned branches.
 reports-branches-yours = You see individual loans and returns at: { $branches }. These are your report branches; whoever manages staff accounts grants them.
 reports-branches-none = This account has no report branches, so these pages list nothing. Whoever manages staff accounts grants them on the account's page, under Staff profiles.
 reports-due-before = Due before
@@ -4649,6 +4666,8 @@ reports-show-overdue = Show overdue loans
 reports-all-open = Show all open loans
 reports-days-overdue = Days overdue
 reports-due-date = Due date
+reports-open-loans-order = The first due first.
+reports-item-gone = Item deleted
 reports-branch = Branch
 reports-category = Category
 reports-checkouts = Checkouts
