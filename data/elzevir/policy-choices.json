@@ -325,7 +325,7 @@
     {
       "key": "circulation.enrolment.patron_required_fields",
       "type": "option_set",
-      "options": ["first_name", "cpf", "date_of_birth", "email", "phone", "address", "staff_note"],
+      "options": ["first_name", "cpf", "external_id", "date_of_birth", "email", "phone", "address", "staff_note"],
       "koha_default": "surname|cardnumber",
       "koha_always": ["surname", "cardnumber"],
       "exceptions": [],
@@ -342,7 +342,7 @@
     {
       "key": "circulation.enrolment.patron_hidden_fields",
       "type": "option_set",
-      "options": ["first_name", "cpf", "date_of_birth", "email", "phone", "address", "staff_note"],
+      "options": ["first_name", "cpf", "external_id", "date_of_birth", "email", "phone", "address", "staff_note"],
       "koha_default": "",
       "exceptions": [],
       "koha_origin": ["BorrowerUnwantedField"],

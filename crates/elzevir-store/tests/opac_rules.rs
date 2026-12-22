@@ -11,8 +11,8 @@ use std::collections::BTreeSet;
 
 use elzevir_app::block_deletion::{BlockDeletion, EmptiedAbove};
 use elzevir_app::catalog::{
-    CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemNotes, ItemStatus, NewInstance,
-    NewItem, NewRecord, RecordItems,
+    CatalogCommand, CatalogOutput, CatalogReader, InstanceChange, InstanceUpdate, ItemData,
+    ItemNotes, ItemStatus, NewInstance, NewItem, NewRecord, RecordItems,
 };
 use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
 use elzevir_app::codes::{CodeTable, NamedCode};
@@ -23,7 +23,8 @@ use elzevir_app::item_status::{ItemStatusChange, StatusKind};
 use elzevir_app::loans::CheckoutRequest;
 use elzevir_app::oai::OaiCatalog;
 use elzevir_app::opac_rules::{
-    ItemRule, MAX_RULES, OpacRulesCommand, OpacRulesRefusal, OpacRulesStore, RuleStatus,
+    HiddenCount, ItemRule, MAX_RULES, OpacRulesCommand, OpacRulesRefusal, OpacRulesStore,
+    RuleStatus,
 };
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
@@ -95,6 +96,18 @@ impl Library {
             .readers()
             .read(|c| c.query_row(sql, [], |row| row.get(0)))
             .unwrap()
+    }
+
+    /// What the views in force hide, without the records hidden by their own flag.
+    fn hidden_now(&self) -> HiddenCount {
+        let count = |sql| u64::try_from(self.number(sql)).unwrap();
+        HiddenCount {
+            copies: count("SELECT count(*) FROM opac_hidden_items"),
+            records: count(
+                "SELECT count(*) FROM opac_hidden_instances
+                 WHERE id NOT IN (SELECT id FROM instances WHERE opac_hidden = 1)",
+            ),
+        }
     }
 
     fn text(&self, sql: &str) -> String {
@@ -223,6 +236,7 @@ impl Library {
         };
         let WriteOutput::Patrons(PatronOutput::Added(patron)) = self.run(WriteCommand::Patrons(
             PatronCommand::Add(Box::new(PatronFields {
+                external_id: None,
                 cardnumber: card.to_owned(),
                 surname: "Silva".to_owned(),
                 first_name: Some("Ana".to_owned()),
@@ -316,7 +330,13 @@ fn each_criterion_hides_its_copies_and_only_them() {
         let emptied = library.record("Cartas do cais", &[(&alone, matching)]);
         assert!(library.hidden_barcodes().is_empty(), "no rule: {rule:?}");
 
+        let preview = library.store.hidden_by(&[rule], None).unwrap();
+        assert!(library.hidden_barcodes().is_empty(), "a preview: {rule:?}");
         library.save(&[rule], None).unwrap();
+        assert_eq!(preview, library.hidden_now(), "{rule:?}");
+        assert!(preview.records > 0, "{rule:?}");
+        let alone_hides = library.store.copies_by_rule().unwrap()[&rule];
+        assert_eq!(alone_hides, preview.copies, "{rule:?}");
         let hidden = library.hidden_barcodes();
         assert!(hidden.contains(&hit) && hidden.contains(&alone), "{rule:?}");
         assert!(!hidden.contains(&kept), "{rule:?}");
@@ -702,4 +722,53 @@ fn deleting_a_registration_deletes_its_rules() {
         RegistryChange::Delete(RegistryEntry::Collection(reserved)),
     )));
     assert_eq!(library.store.opac_rules().unwrap().rules, [ANY_LOST]);
+}
+
+#[test]
+fn the_preview_of_several_rules_says_what_saving_them_does() {
+    let library = Library::new();
+    library.record(
+        "O farol de vidro",
+        &[("M1", |i| i.status.lost = 1), ("M2", |_| ())],
+    );
+    library.record(
+        "Cartas do cais",
+        &[
+            ("C1", |i| {
+                i.status.lost = 1;
+                i.status.damaged = 1;
+            }),
+            ("C2", |i| i.status.damaged = 2),
+        ],
+    );
+    let flagged = library.record("Obra oculta", &[("F1", |i| i.status.lost = 1)]);
+    let row_version = library.store.instance(flagged).unwrap().unwrap().version;
+    library.run(WriteCommand::Catalog(CatalogCommand::UpdateInstance(
+        Box::new(InstanceUpdate {
+            instance: flagged,
+            row_version,
+            changes: vec![InstanceChange::OpacHidden(true)],
+        }),
+    )));
+    let damaged = ItemRule::Status {
+        status: RuleStatus::Damaged,
+        number: None,
+    };
+    let count = |copies, records| HiddenCount { copies, records };
+    for (rules, emptied, expected) in [
+        (vec![], None, count(0, 0)),
+        (vec![ANY_LOST], None, count(3, 0)),
+        (vec![ANY_LOST, damaged], None, count(4, 1)),
+        (vec![ANY_LOST, damaged], Some(true), count(4, 1)),
+        (vec![ANY_LOST, damaged], Some(false), count(4, 0)),
+    ] {
+        // Whatever was saved before does not count in a preview.
+        library.save(&[damaged], Some(false)).unwrap();
+        let preview = library.store.hidden_by(&rules, emptied).unwrap();
+        assert_eq!(preview, expected, "{rules:?}, {emptied:?}");
+        library.save(&rules, emptied).unwrap();
+        assert_eq!(library.hidden_now(), expected, "{rules:?}, {emptied:?}");
+    }
+    let copies = library.store.copies_by_rule().unwrap();
+    assert_eq!((copies[&ANY_LOST], copies[&damaged]), (3, 2));
 }
