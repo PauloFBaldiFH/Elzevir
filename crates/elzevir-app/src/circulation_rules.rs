@@ -94,6 +94,9 @@ pub enum CirculationCommand {
     MoveHold(crate::hold_queue::HoldMove),
     /// Suspends or resumes a hold (docs/specs/circulation/holds.md, item 19).
     SuspendHold(HoldSuspensionRequest),
+    /// Moves a patron's own hold to another pickup branch
+    /// (docs/specs/opac/patron-account.md, item 25b).
+    ChangeHoldPickup(crate::holds::HoldPickupChange),
     /// Resumes the holds suspended until a day that has come
     /// (docs/specs/circulation/holds.md, item 19).
     ResumeSuspendedHolds {
@@ -295,6 +298,7 @@ impl CirculationCommand {
             Self::ExpireHolds { .. } => "circ.expire_holds",
             Self::MoveHold(_) => "circ.move_hold",
             Self::SuspendHold(_) => "circ.suspend_hold",
+            Self::ChangeHoldPickup(_) => "circ.change_hold_pickup",
             Self::ResumeSuspendedHolds { .. } => "circ.resume_suspended_holds",
             Self::SetOverdueNoticeRule(_) => "circ.set_overdue_notice_rules",
             Self::MarkNotice { .. } => "circ.mark_notice",
@@ -484,6 +488,8 @@ pub enum CirculationOutput {
     StatusNameChanged,
     /// A hold was suspended or resumed.
     HoldSuspensionChanged,
+    /// A hold is picked up at the branch its patron asked for.
+    HoldPickupChanged,
     /// How many suspended holds came back to the queue because their day came.
     SuspendedHoldsResumed {
         /// Holds resumed.

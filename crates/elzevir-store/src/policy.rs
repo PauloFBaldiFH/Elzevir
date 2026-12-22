@@ -10,6 +10,7 @@ use elzevir_app::policy::CirculationPolicies;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
+use elzevir_domain::hold_pickup::MovableStatuses;
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::suspension::SuspensionsCalendar;
@@ -46,7 +47,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     welcome_email, password_change_email, payment_receipt_email,
                     renewal_notice, hold_placed_patron_email, hold_placed_library_email,
                     print_notices_max_lines, email_overdues_no_email,
-                    restrict_failed_notices
+                    restrict_failed_notices, patron_changes_pickup
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -118,6 +119,10 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .and_then(|saved| u32::try_from(saved).ok()),
                     email_overdues_no_email: row.get(29)?,
                     restrict_failed_notices: row.get(30)?,
+                    patron_changes_pickup: row
+                        .get::<_, Option<String>>(31)?
+                        .as_deref()
+                        .map(MovableStatuses::from_koha),
                 })
             },
         )

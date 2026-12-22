@@ -2274,9 +2274,8 @@
       "nota": "1 becomes true when OPACBaseURL is an address, which becomes address; without one the switch reports it. See docs/specs/opac/lists.md, items 21 and 37."
     },
     "OPACAllowUserToChangeBranch": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "A patron chooses the pickup branch when placing the hold and cannot change it later. The change comes with the complete account in the OPAC."
+      "destino": "escolha",
+      "nota": "`circulation.holds.patron_changes_pickup` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/opac/patron-account.md, item 25b), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "OPACAllowUserToChooseBranch": {
       "destino": "planejada",

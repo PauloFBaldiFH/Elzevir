@@ -371,6 +371,8 @@ pub struct OpacHoldRow {
     pub giving_up: HoldGivingUp,
     /// What the patron may do with its suspension; nothing when the library turned it off.
     pub suspension: HoldSuspensionAction,
+    /// Whether they may move it to another pickup branch.
+    pub pickup_may_change: bool,
 }
 
 /// What a patron may do on their account to give a hold up.
@@ -404,6 +406,26 @@ pub struct HoldItemChoice {
     pub id: i64,
     /// How the patron tells it apart: policy, branch, call number, barcode, due date.
     pub label: String,
+}
+
+/// `GET /conta/reservas/{hold}/retirada`: moving a hold to another pickup branch.
+#[derive(Template)]
+#[template(path = "opac_hold_pickup.html")]
+pub struct OpacHoldPickup<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the patron's session.
+    pub csrf: &'a str,
+    /// Where the form posts.
+    pub action: String,
+    /// The Instance's title.
+    pub title: String,
+    /// The name of the branch it is picked up at now.
+    pub now: String,
+    /// The branches that serve; empty when no other one does.
+    pub pickups: Vec<PickupChoice>,
+    /// Why the change was refused, as shown.
+    pub error: Option<String>,
 }
 
 /// `GET /conta/reservar/{id}`: placing a hold on a record.

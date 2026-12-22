@@ -354,7 +354,14 @@
     which differs from "Use the default". The History logs a set as the list
     of its words. Migration 231 adds the five columns. These choices have no
     impact preview: which loans a change shortens depends on the holds at
-    each future checkout.
+    each future checkout. Item `W2-26` adds a set of its own to the group,
+    `circulation.holds.patron_changes_pickup` (Koha:
+    `OPACAllowUserToChangeBranch`, default none): the states in which a
+    patron moves their own hold to another pickup branch, on the OPAC and
+    through the API ([patron account](../opac/patron-account.md), item 25b).
+    Its preview counts the holds there are now that their patrons may move,
+    with the value in force and with the one previewed. Migration 253 adds
+    its column.
 
 27. **The group "Enrolment"** (evolution roadmap item `W2-24`, PR 1;
     [the notice that an enrolment is about to end](../circulation/expiry-notices.md),

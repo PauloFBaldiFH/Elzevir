@@ -210,6 +210,7 @@ impl<'a> Words<'a> {
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
             what @ (What::Reports { .. }
             | What::ActiveBranch { .. }
+            | What::HoldPickup { .. }
             | What::Reach { .. }
             | What::MovedInQueue { .. }) => (self.of_place(&what), Vec::new()),
             What::Chose {
@@ -252,8 +253,8 @@ impl<'a> Words<'a> {
     }
 
     /// A line about a place: a report branch given to an account or taken back, the session's
-    /// active branch changed, the reach set, or a hold moved in its queue; empty for any
-    /// other line.
+    /// active branch changed, the reach set, a hold moved in its queue or picked up
+    /// elsewhere; empty for any other line.
     fn of_place(&self, what: &What) -> String {
         let t = self.t;
         match what {
@@ -272,6 +273,11 @@ impl<'a> Words<'a> {
             What::ActiveBranch { branch } => {
                 t.get_with("trail-staff-active-branch", "branch", &self.branch(*branch))
             }
+            What::HoldPickup { branch } => t.get_with(
+                "trail-circ-change-hold-pickup",
+                "branch",
+                &self.branch(*branch),
+            ),
             What::MovedInQueue {
                 hold,
                 from,

@@ -2517,6 +2517,16 @@ choice-decrease-loan-high-holds-ignore-statuses-damaged = Damaged
 choice-decrease-loan-high-holds-ignore-statuses-itemlost = Lost
 choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Withdrawn
 choice-decrease-loan-high-holds-ignore-statuses-notforloan = Not for loan
+choice-patron-changes-pickup = In which states may a patron move their own hold to another pickup branch, in the OPAC? None: only the desk moves it.
+choice-patron-changes-pickup-search = hold, pickup, branch, library, change, move, OPAC, patron, account, OPACAllowUserToChangeBranch
+choice-patron-changes-pickup-pending = In the queue
+choice-patron-changes-pickup-intransit = On the way to the pickup branch
+choice-patron-changes-pickup-suspended = Suspended
+choice-preview-holds-that-may-move = { $holds ->
+    [0] There is no hold now.
+    [one] Of the 1 hold there is now, patrons may move { $now } now and { $after } with this value. An item already waiting for its patron never moves.
+   *[other] Of the { $holds } holds there are now, patrons may move { $now } now and { $after } with this value. An item already waiting for its patron never moves.
+}
 choice-hold-reminder-days = How many days before the last day for pickup does a patron get a reminder of a hold still waiting? Zero sends no reminder.
 choice-hold-reminder-days-search = hold, holds, reminder, pickup, waiting, last day, notice, days, HOLD_REMINDER
 choice-group-event-notices = Notices of renewals and new holds
@@ -4357,6 +4367,7 @@ trail-circ-void = Credit voided
 trail-circ-place-hold = Hold placed on { $barcode }
 trail-circ-cancel-hold = Hold cancelled
 trail-circ-suspend-hold = Hold suspended or resumed
+trail-circ-change-hold-pickup = Hold moved by the patron: now picked up at { $branch }
 trail-circ-move-hold = The hold went from position { $from } to position { $to } of the queue. Reason: { $reason }
 trail-circ-move-hold-other = Another hold of the title went from position { $from } to position { $to } and passed this one. Reason: { $reason }
 trail-circ-lift-restriction = Restriction lifted
@@ -5167,6 +5178,14 @@ opac-hold-asked = You asked to cancel this hold. It ends when the library takes 
 opac-hold-cancel-asked = Request made. The hold ends when the library takes the item off the hold shelf.
 opac-hold-back-in-queue = This hold went back to the queue; you can cancel it now.
 opac-hold-set-aside = This item is already set aside for you; to cancel, please ask at the library desk.
+opac-hold-pickup-change = Change the pickup branch
+opac-hold-pickup-now = It is picked up at { $branch } now. Your place in the queue does not change.
+opac-hold-pickup-save = Save the pickup branch
+opac-hold-pickup-none = Under the library’s rules, no other branch can hand over this item. To pick it up elsewhere, ask at the library desk.
+opac-hold-pickup-back = Back to your account
+opac-hold-pickup-changed = Pickup branch changed.
+opac-hold-pickup-waiting = The item already waits for you at the pickup branch, so the branch no longer changes here: pick it up there, or ask at the library desk.
+opac-hold-pickup-off = The library does not let you change the pickup branch of this hold as it stands now. Ask at the library desk.
 opac-hold-unavailable = This record cannot be held online.
 opac-hold-pickup = The item cannot be picked up at that library; choose another.
 opac-hold-unknown = This hold was not found on your account.

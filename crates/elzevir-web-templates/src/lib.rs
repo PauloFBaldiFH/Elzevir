@@ -156,9 +156,10 @@ pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
 pub use markdown::{markdown_excerpt, markdown_html};
 pub use opac_account::{
     HoldGivingUp, HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm,
-    OpacHoldRow, OpacLoan, OpacLogin, OpacNotice, OpacPasswordAsk, OpacPasswordChange,
-    OpacPasswordNew, OpacPrivacy, OpacRegistration, OpacRelative, OwnPasswordStep, PatronPanel,
-    PickupChoice, PrivacyErasure, PrivacyMonth, RegistrationStep, RegistrationValues,
+    OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNotice, OpacPasswordAsk,
+    OpacPasswordChange, OpacPasswordNew, OpacPrivacy, OpacRegistration, OpacRelative,
+    OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure, PrivacyMonth, RegistrationStep,
+    RegistrationValues,
 };
 pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,

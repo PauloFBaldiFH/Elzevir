@@ -6,7 +6,7 @@ use elzevir_app::accounts::{AccountLine, AccountLineId, CreditReceipt};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::hold_reasons::CancellationReason;
-use elzevir_app::holds::{HoldHistory, PatronHold};
+use elzevir_app::holds::{HoldHistory, PatronHold, PickupChoices};
 use elzevir_app::loans::{LoanDesk, PatronLoan, RenewRequest, Renewed, ScheduledRenewal};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::auto_renewal::AutoRenewal;
@@ -216,7 +216,27 @@ impl LoanDesk for ElzevirStore {
 
     fn holds(&self, patron: PatronId) -> Result<Vec<PatronHold>, CirculationDeskError> {
         self.readers()
-            .read(|c| crate::holds::patron_holds(c, patron))
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::holds::patron_holds(c, patron, &policy)
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn pickup_choices(
+        &self,
+        patron: PatronId,
+        hold: elzevir_app::holds::HoldId,
+        today: Date,
+    ) -> Result<
+        Option<Result<PickupChoices, elzevir_app::holds::PickupChangeRefusal>>,
+        CirculationDeskError,
+    > {
+        self.readers()
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::hold_pickup::choices(c, (patron, hold), today, &policy)
+            })
             .map_err(|error| unavailable(&error))
     }
 
@@ -358,7 +378,8 @@ impl LoanDesk for ElzevirStore {
             CirculationCommand::PlaceHold(_)
             | CirculationCommand::CancelHold(_)
             | CirculationCommand::RequestHoldCancellation(_)
-            | CirculationCommand::SuspendHold(_) => self.patron_command(command),
+            | CirculationCommand::SuspendHold(_)
+            | CirculationCommand::ChangeHoldPickup(_) => self.patron_command(command),
             _ => Err(unavailable(&"not a hold command")),
         }
     }

@@ -15,8 +15,8 @@ use rusqlite::{Connection, params};
 use crate::catalog::exists;
 use crate::{
     CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, account_messages, due_notices,
-    hold_reasons, holds, loans, notice_center, notices, renewals, returns, transfers,
-    waiting_holds,
+    hold_pickup, hold_reasons, hold_suspension, holds, loans, notice_center, notices, renewals,
+    returns, transfers, waiting_holds,
 };
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -92,11 +92,12 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             crate::overdue_fines::charge_overdues(connection, at, &policy)
         }
         CirculationCommand::ExpireHolds { at } => holds::expire_holds(connection, at),
-        CirculationCommand::SuspendHold(request) => {
-            crate::hold_suspension::suspend_hold(connection, request)
+        CirculationCommand::SuspendHold(request) => hold_suspension::change(connection, request),
+        CirculationCommand::ChangeHoldPickup(change) => {
+            hold_pickup::change(connection, change, &policy)
         }
         CirculationCommand::ResumeSuspendedHolds { at } => {
-            crate::hold_suspension::resume_suspended_holds(connection, at)
+            hold_suspension::resume_suspended_holds(connection, at)
         }
         CirculationCommand::MarkLongOverdue { at, settings } => {
             crate::long_overdue::mark_long_overdue(connection, at, settings)

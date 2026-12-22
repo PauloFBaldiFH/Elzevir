@@ -307,6 +307,22 @@
       "consumers": ["desk", "sip2"]
     },
     {
+      "key": "circulation.holds.patron_changes_pickup",
+      "type": "option_set",
+      "options": ["pending", "intransit", "suspended"],
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": ["OPACAllowUserToChangeBranch"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds-and-loan-period",
+      "question": "choice-patron-changes-pickup",
+      "search_words": "choice-patron-changes-pickup-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac", "api"]
+    },
+    {
       "key": "circulation.hold_notices.hold_reminder_days",
       "type": "whole_number",
       "koha_default": "",

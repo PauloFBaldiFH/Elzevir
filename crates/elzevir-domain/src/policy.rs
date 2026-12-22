@@ -25,6 +25,7 @@ use crate::due_date::{ConsiderLibraryHours, DueDateContext, LibraryHours, LoanRu
 use crate::fine::{FineSettings, FinesCalendar};
 use crate::high_holds::{HighHoldsControl, HighHoldsSettings, IgnoredStatuses};
 use crate::hold::HoldSettings;
+use crate::hold_pickup::MovableStatuses;
 use crate::notice::NoticeSettings;
 use crate::patron::EnrolmentRenewalBase;
 use crate::renewal::{NoRenewalBeforePrecision, OverduesBlockRenewing, RenewalSettings};
@@ -198,6 +199,8 @@ pub struct CirculationRow {
     /// `circulation.desk_blocks.restrict_failed_notices` (Koha:
     /// `RestrictPatronsWithFailedNotices`).
     pub restrict_failed_notices: Option<bool>,
+    /// `circulation.holds.patron_changes_pickup` (Koha: `OPACAllowUserToChangeBranch`).
+    pub patron_changes_pickup: Option<MovableStatuses>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -235,6 +238,7 @@ impl CirculationRow {
         print_notices_max_lines: None,
         email_overdues_no_email: None,
         restrict_failed_notices: None,
+        patron_changes_pickup: None,
         row_version: 0,
     };
 
@@ -314,6 +318,7 @@ pub struct CirculationPolicy {
     print_notices_max_lines: Resolved<u32>,
     email_overdues_no_email: Resolved<bool>,
     restrict_failed_notices: Resolved<bool>,
+    patron_changes_pickup: Resolved<MovableStatuses>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -517,6 +522,18 @@ const fn koha_ignored_statuses() -> IgnoredStatuses {
     }
 }
 
+/// The value a new Koha installation has for `OPACAllowUserToChangeBranch`, from the
+/// registry.
+const fn koha_movable_statuses() -> MovableStatuses {
+    match ChoiceKey::PatronChangesPickup.info().value {
+        ChoiceType::OptionSet { koha_default, .. } => MovableStatuses::from_names(koha_default),
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::Options { .. }
+        | ChoiceType::WholeNumber { .. } => MovableStatuses::NONE,
+    }
+}
+
 /// The value a new Koha installation has for a money choice of the registry.
 const fn koha_money(choice: ChoiceKey) -> MoneyLimit {
     match choice.info().value {
@@ -641,6 +658,10 @@ impl CirculationPolicy {
             restrict_failed_notices: saved_or_koha(
                 row.saved(row.restrict_failed_notices),
                 koha_boolean(ChoiceKey::RestrictFailedNotices),
+            ),
+            patron_changes_pickup: saved_or_koha(
+                row.saved(row.patron_changes_pickup),
+                koha_movable_statuses(),
             ),
             renewal_base: resolve(
                 file.renewal_base,
@@ -887,6 +908,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn restrict_failed_notices(&self) -> Resolved<bool> {
         self.restrict_failed_notices
+    }
+
+    /// In which states a patron may move their own hold to another pickup branch, on the
+    /// OPAC and through the API (Koha: `OPACAllowUserToChangeBranch`, none).
+    #[must_use]
+    pub const fn patron_changes_pickup(&self) -> Resolved<MovableStatuses> {
+        self.patron_changes_pickup
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).

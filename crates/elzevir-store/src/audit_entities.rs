@@ -175,6 +175,16 @@ const PAST: &[(&str, E, Found)] = &[
         Id("$.Circulation.SuspendHold.hold"),
     ),
     (
+        "circ.change_hold_pickup",
+        E::Patron,
+        Id("$.Circulation.ChangeHoldPickup.patron"),
+    ),
+    (
+        "circ.change_hold_pickup",
+        E::Hold,
+        Id("$.Circulation.ChangeHoldPickup.hold"),
+    ),
+    (
         "circ.lift_restriction",
         E::Patron,
         Id("$.Circulation.LiftRestriction.patron"),

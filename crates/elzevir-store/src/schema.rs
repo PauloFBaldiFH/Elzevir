@@ -1136,6 +1136,10 @@ const MIGRATIONS: &[&str] = &[
     // 252: the restriction of a patron whose notice failed (notices.md, items 17a to 17e),
     // with the column `circulation_settings::add_failed_notice_column` adds when missing.
     include_str!("failed_notice_restrictions.sql"),
+    // 253: in which states a patron moves their hold to another pickup branch
+    // (patron-account.md, item 25b), one column added by
+    // `circulation_settings::add_pickup_change_column` when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1264,6 +1268,8 @@ const PAYMENT_SEND_VERSION: i64 = 249;
 const EVENT_NOTICES_VERSION: i64 = 251;
 /// The migration of the restriction of a patron whose notice failed (W2-25).
 const FAILED_NOTICES_VERSION: i64 = 252;
+/// The migration of the patron's change of pickup branch (W2-26).
+const PICKUP_CHANGE_VERSION: i64 = 253;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1503,6 +1509,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         FAILED_NOTICES_VERSION => {
             crate::circulation_settings::add_failed_notice_column(connection)?;
+        }
+        PICKUP_CHANGE_VERSION => {
+            crate::circulation_settings::add_pickup_change_column(connection)?;
         }
         _ => {}
     }

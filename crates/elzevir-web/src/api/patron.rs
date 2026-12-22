@@ -17,8 +17,9 @@ use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
 use elzevir_app::holds::{
-    GivingUp, HoldCancellation, HoldCancellationRequest, HoldId, HoldLevel, HoldRefused,
-    HoldRequest, HoldSuspensionRequest, PatronHold, Suspension, SuspensionChange,
+    GivingUp, HoldCancellation, HoldCancellationRequest, HoldId, HoldLevel, HoldPickupChange,
+    HoldRefused, HoldRequest, HoldSuspensionRequest, PatronHold, PickupChangeRefusal, Suspension,
+    SuspensionChange,
 };
 use elzevir_app::identity::{IdentityProvider, Proof};
 use elzevir_app::loans::{LoanDesk, PatronLoan, RenewRequest};
@@ -375,6 +376,7 @@ struct HoldJson {
     suspended: bool,
     suspended_until: Option<String>,
     cancellation: &'static str,
+    pickup_may_change: bool,
 }
 
 fn hold_json(hold: PatronHold) -> HoldJson {
@@ -401,6 +403,7 @@ fn hold_json(hold: PatronHold) -> HoldJson {
             GivingUp::Asked => "requested",
             GivingUp::AtTheDesk => "desk",
         },
+        pickup_may_change: hold.pickup_may_change,
     }
 }
 
@@ -451,9 +454,11 @@ const fn hold_reason(refusal: &HoldRefused) -> &'static str {
         }
         // A patron gives no reason; a reason that is gone reads as the hold being gone.
         HoldRefused::UnknownHold | HoldRefused::UnknownReason => "unknown_hold",
-        HoldRefused::SetAside | HoldRefused::NotSetAside | HoldRefused::SuspendSetAside => {
-            "set_aside"
-        }
+        HoldRefused::SetAside
+        | HoldRefused::NotSetAside
+        | HoldRefused::SuspendSetAside
+        | HoldRefused::PickupChange(PickupChangeRefusal::Waiting) => "set_aside",
+        HoldRefused::PickupChange(PickupChangeRefusal::NotAllowed) => "not_allowed",
         HoldRefused::Rules(refusal) => match refusal {
             HoldRefusal::Restricted => "restricted",
             HoldRefusal::DebtLimit { .. } => "debt",
@@ -741,6 +746,52 @@ async fn change_suspension(
             HoldRefused::SuspendSetAside,
         )))) => refused("set_aside"),
         Ok(Err(CirculationDeskError::Refused(_))) => error(StatusCode::NOT_FOUND, "not_found"),
+        Ok(Err(_)) | Err(_) => unavailable(),
+    }
+}
+
+/// Body of a change of pickup branch.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PickupBody {
+    pickup: i64,
+}
+
+/// `PUT /api/v1/patron/holds/{id}/pickup` (item 16b): moves a hold of the patron's own to
+/// another pickup branch.
+pub(crate) async fn change_pickup(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(hold): Path<String>,
+    body: Result<Json<PickupBody>, JsonRejection>,
+) -> Response {
+    let Some(desk) = state.loans.clone() else {
+        return not_found();
+    };
+    let Some((_, patron)) = bearer(&state, &headers) else {
+        return unauthorized();
+    };
+    let Ok(hold) = hold.parse::<i64>() else {
+        return not_found();
+    };
+    let Ok(Json(body)) = body else {
+        return bad_request();
+    };
+    let command = CirculationCommand::ChangeHoldPickup(HoldPickupChange {
+        patron: patron.id,
+        hold: HoldId(hold),
+        pickup: BranchId(body.pickup),
+        at: now(&state),
+    });
+    match tokio::task::spawn_blocking(move || desk.patron_hold(command)).await {
+        Ok(Ok(_)) => no_content(),
+        // Someone else's hold, or one already gone.
+        Ok(Err(CirculationDeskError::Refused(CirculationRefusal::Hold(
+            HoldRefused::UnknownHold,
+        )))) => not_found(),
+        Ok(Err(CirculationDeskError::Refused(CirculationRefusal::Hold(refusal)))) => {
+            refused(hold_reason(&refusal))
+        }
         Ok(Err(_)) | Err(_) => unavailable(),
     }
 }

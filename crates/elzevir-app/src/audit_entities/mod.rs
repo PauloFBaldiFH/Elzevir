@@ -747,6 +747,10 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .id(E::Patron, request.patron.0)
             .id(E::Hold, request.hold.0)
             .or(Untouched::Run),
+        CirculationCommand::ChangeHoldPickup(change) => Touches::default()
+            .id(E::Patron, change.patron.0)
+            .id(E::Hold, change.hold.0)
+            .or(Untouched::Run),
         CirculationCommand::LiftRestriction { patron, .. } => one(E::Patron, patron.0),
         CirculationCommand::SetOverdueNoticeRule(rule) => Touches::default()
             .id(E::PatronCategory, rule.category.0)

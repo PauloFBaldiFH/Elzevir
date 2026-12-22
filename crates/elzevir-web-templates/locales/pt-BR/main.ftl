@@ -1250,6 +1250,16 @@ choice-decrease-loan-high-holds-ignore-statuses-damaged = Danificado
 choice-decrease-loan-high-holds-ignore-statuses-itemlost = Perdido
 choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Retirado
 choice-decrease-loan-high-holds-ignore-statuses-notforloan = Não circula
+choice-patron-changes-pickup = Em que situações o leitor pode mudar, pelo OPAC, a unidade de retirada da própria reserva? Nenhuma: só o balcão muda.
+choice-patron-changes-pickup-search = reserva, retirada, unidade, biblioteca, mudar, trocar, OPAC, leitor, conta, OPACAllowUserToChangeBranch
+choice-patron-changes-pickup-pending = Na fila
+choice-patron-changes-pickup-intransit = A caminho da unidade de retirada
+choice-patron-changes-pickup-suspended = Suspensa
+choice-preview-holds-that-may-move = { $holds ->
+    [0] Não há reserva agora.
+    [one] Da única reserva que há agora, os leitores podem mudar { $now } agora e { $after } com este valor. Um exemplar que já espera o leitor nunca muda.
+   *[other] Das { $holds } reservas que há agora, os leitores podem mudar { $now } agora e { $after } com este valor. Um exemplar que já espera o leitor nunca muda.
+}
 choice-hold-reminder-days = Quantos dias antes do último dia para retirada o leitor recebe um lembrete da reserva que ainda espera? Zero não envia lembrete.
 choice-hold-reminder-days-search = reserva, reservas, lembrete, retirada, espera, último dia, aviso, dias, HOLD_REMINDER
 choice-group-event-notices = Avisos de renovação e de reserva nova
@@ -3095,6 +3105,7 @@ trail-circ-void = Crédito anulado
 trail-circ-place-hold = Reserva feita de { $barcode }
 trail-circ-cancel-hold = Reserva cancelada
 trail-circ-suspend-hold = Reserva suspensa ou retomada
+trail-circ-change-hold-pickup = Reserva mudada pelo leitor: retirada agora em { $branch }
 trail-circ-move-hold = A reserva passou da { $from }ª para a { $to }ª posição da fila. Motivo: { $reason }
 trail-circ-move-hold-other = Outra reserva do título passou da { $from }ª para a { $to }ª posição e mudou a posição desta. Motivo: { $reason }
 trail-circ-lift-restriction = Restrição retirada
@@ -3908,6 +3919,14 @@ opac-hold-asked = Você pediu o cancelamento desta reserva. Ela termina quando a
 opac-hold-cancel-asked = Pedido feito. A reserva termina quando a biblioteca tirar o exemplar da estante de reservas.
 opac-hold-back-in-queue = Esta reserva voltou para a fila; você já pode cancelá-la.
 opac-hold-set-aside = Este exemplar já está separado para você; para cancelar, fale com o balcão da biblioteca.
+opac-hold-pickup-change = Mudar a unidade de retirada
+opac-hold-pickup-now = Hoje a retirada é em { $branch }. O seu lugar na fila não muda.
+opac-hold-pickup-save = Salvar a unidade de retirada
+opac-hold-pickup-none = Pelas regras da biblioteca, nenhuma outra unidade pode entregar este exemplar. Para retirar em outro lugar, fale com o balcão da biblioteca.
+opac-hold-pickup-back = Voltar à sua conta
+opac-hold-pickup-changed = Unidade de retirada mudada.
+opac-hold-pickup-waiting = O exemplar já espera você na unidade de retirada, por isso a unidade não muda mais por aqui: retire-o lá ou fale com o balcão da biblioteca.
+opac-hold-pickup-off = A biblioteca não permite mudar a unidade de retirada desta reserva na situação de agora. Fale com o balcão da biblioteca.
 opac-hold-unavailable = Este registro não pode ser reservado pela internet.
 opac-hold-pickup = O exemplar não pode ser retirado nessa biblioteca; escolha outra.
 opac-hold-unknown = Esta reserva não foi encontrada na sua conta.

@@ -1,3 +1,4 @@
+-- Undo migration 253 (its column goes with `circulation_settings` below).
 -- Migration 252 (the kind of a failed notice in `patron_restrictions`) rebuilds the table: run
 -- again, it gives the same one. Its column goes with `circulation_settings` below.
 -- Undo migration 251 (its columns go with `circulation_settings` below).

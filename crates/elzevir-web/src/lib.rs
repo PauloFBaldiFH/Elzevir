@@ -160,6 +160,7 @@ mod oai;
 mod opac;
 mod opac_account;
 mod opac_ended_holds;
+mod opac_hold_pickup;
 mod opac_holds;
 mod opac_hosts;
 mod opac_lists;
@@ -1665,6 +1666,7 @@ fn patron_routes() -> Router<AppState> {
         .route("/conta", get(opac_account::account))
         .route("/conta/renovar", post(opac_account::renew))
         .merge(opac_holds::routes())
+        .merge(opac_hold_pickup::routes())
         .route("/conta/historico", opac_reading_history::routes())
         .route("/conta/avisos", post(due_notices::set_own_due_notices))
         .route("/conta/renovacao", post(due_notices::set_own_auto_renew))

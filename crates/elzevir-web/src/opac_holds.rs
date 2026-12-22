@@ -12,7 +12,8 @@ use elzevir_app::circulation_rules::{
 };
 use elzevir_app::holds::{
     GivingUp, HoldCancellation, HoldCancellationRequest, HoldId, HoldLevel, HoldRefused,
-    HoldRequest, HoldSuspensionRequest, PatronHold, Suspension, SuspensionChange,
+    HoldRequest, HoldSuspensionRequest, PatronHold, PickupChangeRefusal, Suspension,
+    SuspensionChange,
 };
 use elzevir_app::opac;
 use elzevir_app::patron_account::PatronIdentity;
@@ -68,6 +69,7 @@ pub(crate) fn hold_rows(t: &I18n, holds: &[PatronHold], suspend: bool) -> Vec<Op
                 (true, None, Some(_)) => HoldSuspensionAction::Resume,
                 (true, None, None) => HoldSuspensionAction::Suspend,
             },
+            pickup_may_change: hold.pickup_may_change,
         })
         .collect()
 }
@@ -113,6 +115,10 @@ const fn refusal_key(refusal: &HoldRefused) -> &'static str {
         // A patron gives no reason; a reason that is gone reads as the hold being gone.
         HoldRefused::UnknownHold | HoldRefused::UnknownReason => "opac-hold-unknown",
         HoldRefused::NotSetAside => "opac-hold-back-in-queue",
+        HoldRefused::PickupChange(refusal) => match refusal {
+            PickupChangeRefusal::Waiting => "opac-hold-pickup-waiting",
+            PickupChangeRefusal::NotAllowed => "opac-hold-pickup-off",
+        },
         HoldRefused::SetAside | HoldRefused::SuspendSetAside => "opac-hold-set-aside",
         HoldRefused::Rules(refusal) => match refusal {
             HoldRefusal::Restricted => "opac-hold-restricted",

@@ -24,7 +24,7 @@ fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
 /// changes nothing, as in Koha.
 ///
 /// Koha: `Koha::Hold::suspend_hold` (the day kept without its time) and `Koha::Hold::resume`.
-pub(crate) fn suspend_hold(connection: &Connection, request: &HoldSuspensionRequest) -> Applied {
+pub(crate) fn change(connection: &Connection, request: &HoldSuspensionRequest) -> Applied {
     let set_aside: bool = connection
         .query_row(
             "SELECT found IS NOT NULL FROM holds WHERE id = ?1 AND patron_id = ?2",

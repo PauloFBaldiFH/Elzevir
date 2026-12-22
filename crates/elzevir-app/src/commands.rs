@@ -1369,6 +1369,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::CancelHold(_)
         | CirculationCommand::RequestHoldCancellation(_)
         | CirculationCommand::SuspendHold(_)
+        | CirculationCommand::ChangeHoldPickup(_)
         | CirculationCommand::ActOnWaitingHolds(_)
         | CirculationCommand::CollectWaitingHold(_) => Permission::Holds,
         // Koha: `reserveforothers.modify_holds_priority`.

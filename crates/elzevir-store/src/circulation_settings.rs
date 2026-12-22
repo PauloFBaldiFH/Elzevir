@@ -275,6 +275,19 @@ pub(crate) fn add_failed_notice_column(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &FAILED_NOTICE_COLUMNS)
 }
 
+/// In which states a patron moves their hold to another pickup branch (migration 253;
+/// patron-account.md, item 25b), Koha's names joined by commas; empty means Koha's value.
+const PICKUP_CHANGE_COLUMNS: [(&str, &str); 1] = [(
+    "patron_changes_pickup",
+    "ALTER TABLE circulation_settings ADD COLUMN patron_changes_pickup
+         TEXT CHECK (length(patron_changes_pickup) <= 64)",
+)];
+
+/// Migration 253: adds the column of the pickup change when the row lacks it.
+pub(crate) fn add_pickup_change_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PICKUP_CHANGE_COLUMNS)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -352,6 +365,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PrintNoticesMaxLines => "print_notices_max_lines",
         ChoiceKey::EmailOverduesNoEmail => "email_overdues_no_email",
         ChoiceKey::RestrictFailedNotices => "restrict_failed_notices",
+        ChoiceKey::PatronChangesPickup => "patron_changes_pickup",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             "decrease_loan_high_holds_ignore_statuses"
         }
@@ -659,6 +673,15 @@ impl CirculationSettingsStore for ElzevirStore {
                     .map(Some)
                     .map_err(|e| unavailable(&e))
             }
+            (ChoiceKey::PatronChangesPickup, ChoiceValue::OptionSet(statuses)) => self
+                .readers()
+                .read(|connection| {
+                    let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
+                    let in_force = policy.patron_changes_pickup().value;
+                    crate::hold_pickup::impact(connection, in_force, statuses)
+                })
+                .map(Some)
+                .map_err(|e| unavailable(&e)),
             _ => self
                 .readers()
                 .read(|connection| notice_impact(connection, choice, value, at.date()))

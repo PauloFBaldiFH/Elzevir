@@ -7,6 +7,7 @@
 pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{ChoiceDomain, ChoicePermission, ChoiceType, Sensitivity};
 use elzevir_domain::high_holds::IgnoredStatus;
+use elzevir_domain::hold_pickup::MovableStatus;
 pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, Resolved, Source};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -460,6 +461,17 @@ pub enum Impact {
         /// How many patrons.
         patrons: u64,
     },
+    /// A patron moving their hold to another pickup branch: how many of the holds there are
+    /// now their patrons may move, now and with the value previewed
+    /// (docs/specs/opac/patron-account.md, item 25b).
+    HoldsThatMayMove {
+        /// With the value in force.
+        now: u64,
+        /// With the value previewed.
+        after: u64,
+        /// Every hold.
+        holds: u64,
+    },
     /// Overdue loans and renewals: the open loans whose renewal the overdues refuse now and
     /// with the value previewed, at the time of the preview.
     LoansNotRenewing {
@@ -583,19 +595,32 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         ChoiceKey::PrintNoticesMaxLines => whole(policy.print_notices_max_lines()),
         ChoiceKey::EmailOverduesNoEmail => boolean(policy.email_overdues_no_email()),
         ChoiceKey::RestrictFailedNotices => boolean(policy.restrict_failed_notices()),
+        ChoiceKey::PatronChangesPickup => {
+            let resolved = policy.patron_changes_pickup();
+            set_of(
+                resolved.value.iter().map(MovableStatus::koha_name),
+                resolved.source,
+            )
+        }
         ChoiceKey::DecreaseLoanHighHoldsDuration => {
             whole(policy.decrease_loan_high_holds_duration())
         }
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             let resolved = policy.decrease_loan_high_holds_ignore_statuses();
-            // The registry declares every status's name, which a test keeps true.
-            let set = OptionSet::of(resolved.value.iter().map(IgnoredStatus::koha_name))
-                .unwrap_or(OptionSet::EMPTY);
-            Resolved {
-                value: ChoiceValue::OptionSet(set),
-                source: resolved.source,
-            }
+            set_of(
+                resolved.value.iter().map(IgnoredStatus::koha_name),
+                resolved.source,
+            )
         }
+    }
+}
+
+/// The value of a set choice, from Koha's names of its values. The registry declares each
+/// of them, which a test keeps true.
+fn set_of(names: impl Iterator<Item = &'static str>, source: Source) -> Resolved<ChoiceValue> {
+    Resolved {
+        value: ChoiceValue::OptionSet(OptionSet::of(names).unwrap_or(OptionSet::EMPTY)),
+        source,
     }
 }
 
