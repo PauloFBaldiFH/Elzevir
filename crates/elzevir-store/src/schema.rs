@@ -1157,7 +1157,10 @@ const MIGRATIONS: &[&str] = &[
     include_str!("hold_placed_notices.sql"),
     // 261: the words staff find a patron by (patrons.md, item 52).
     include_str!("patron_names.sql"),
-    // 262: where the new Items of a branch start (items.md, item 44).
+    // 262: the choice of searching the catalog from the barcode box (desk-search.md), a
+    // column added by `circulation_settings::add_desk_search_column` when missing.
+    "SELECT 1;",
+    // 263: where the new Items of a branch start (items.md, item 44).
     include_str!("branch_new_item_places.sql"),
 ];
 
@@ -1293,6 +1296,8 @@ const EXTERNAL_ID_VERSION: i64 = 259;
 /// The migration of the notices of a renewal and of a hold placed, and of the choices about
 /// printed overdue notices (W2-25).
 const EVENT_NOTICES_VERSION: i64 = 260;
+/// The migration that adds the column of the group "Search at the desk" (W2-10).
+const DESK_SEARCH_VERSION: i64 = 262;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1534,6 +1539,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         EVENT_NOTICES_VERSION => {
             crate::circulation_settings::add_event_notice_columns(connection)?;
         }
+        DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
         _ => {}
     }
     Ok(())
