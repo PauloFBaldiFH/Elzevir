@@ -352,6 +352,8 @@ fn done_key(code: &str) -> Option<(bool, &'static str)> {
         "reserva" => (false, "opac-hold-placed"),
         "reserva_cancelada" => (false, "opac-hold-cancelled"),
         "reserva_separada" => (true, "opac-hold-set-aside"),
+        "cancelamento_pedido" => (false, "opac-hold-cancel-asked"),
+        "reserva_na_fila" => (true, "opac-hold-back-in-queue"),
         "reserva_suspensa" => (false, "opac-hold-suspended"),
         "reserva_retomada" => (false, "opac-hold-resumed"),
         "suspensao_separada" => (true, "opac-hold-suspend-set-aside"),

@@ -392,6 +392,22 @@ fn accounts(store: &ElzevirStore, plan: &KohaPlan) -> KohaAccountsMigrated {
     done
 }
 
+/// The requests to cancel come with their holds (koha-circulation.md, item 5a).
+fn requests_to_cancel_come(store: &ElzevirStore) {
+    assert_eq!(
+        rows(
+            store,
+            "SELECT coalesce(h.found, '-') || '|' || r.requested_at
+             FROM hold_cancellation_requests r JOIN holds h ON h.id = r.hold_id
+             ORDER BY r.requested_at"
+        ),
+        [
+            "-|2026-11-20T08:30:00-03:00[America/Sao_Paulo]",
+            "W|2026-11-25T09:00:00-03:00[America/Sao_Paulo]",
+        ]
+    );
+}
+
 #[test]
 fn loans_holds_and_accounts_follow_the_patrons_and_the_catalog() {
     let dir = tempfile::tempdir().unwrap();
@@ -481,6 +497,7 @@ fn loans_holds_and_accounts_follow_the_patrons_and_the_catalog() {
             "A0001|0|W|B110|2026-12-01",
         ]
     );
+    requests_to_cancel_come(&store);
     transfers_come(&store, &plan);
 
     accounts_come_whole(&store, &plan);

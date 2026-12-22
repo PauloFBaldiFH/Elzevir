@@ -77,7 +77,11 @@ fn protection(ops: Option<&Operations>, m: &Messages) -> Vec<Line<'static>> {
             }
         }
         if let Some(daily) = &ops.daily {
-            rows.push(row(m, "home-daily", Some(text(daily))));
+            rows.push(match ops.next_daily {
+                Some(crate::DailyRun::At(at)) => row(m, "home-next", Some(m.wall(at))),
+                Some(crate::DailyRun::Due) => Line::from(m.get("schedule-due")),
+                None => row(m, "home-daily", Some(ops.days.cadence(daily, m))),
+            });
         }
     }
     rows

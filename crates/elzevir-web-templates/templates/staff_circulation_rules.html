@@ -55,7 +55,7 @@
     {% for row in group.rows %}
       <tr class="rule-row"{% if row.stored_only %} data-effect="stored"{% endif %}>
         <th scope="row"><label for="rule-{{ row.name }}">{{ row.label }}</label>{% if row.stored_only %} <span class="status-chip tone-soon rules-stored" title="{{ t.get("rules-stored-hint") }}">{{ t.get("rules-stored-mark") }}</span><br><small class="form-hint">{{ t.get("rules-stored-hint") }}</small>{% endif %}</th>
-        <td>{% if let Some(reason) = row.not_scoped %}<span class="form-hint">{{ reason }}</span>{% else %}
+        <td>{% if let Some(reason) = row.not_scoped %}<span class="form-hint">{{ reason }}</span>{% else if let Some(reason) = row.locked %}<span class="form-hint">{{ reason }}</span>{% else %}
           <input type="text" id="rule-{{ row.name }}" name="v.{{ row.name }}" value="{{ row.value }}" maxlength="32">
           {% if row.can_be_blank %}<label class="rules-blank" title="{{ t.get("rules-blank-hint") }}"><input type="checkbox" name="b.{{ row.name }}" value="1"{% if row.blank %} checked{% endif %}> {{ t.get("rules-blank") }}</label>{% endif %}
         {% endif %}</td>
