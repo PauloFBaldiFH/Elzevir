@@ -6,6 +6,7 @@
 mod fitting;
 mod image;
 mod listing;
+mod purge;
 mod restore;
 
 use elzevir_app::entity_image::EntityImage;
@@ -14,6 +15,7 @@ use elzevir_domain::statement::{EntityKind, EntityRef};
 use rusqlite::{Connection, params};
 
 pub(crate) use listing::{deletion, deletions};
+pub(crate) use purge::purge_deletion;
 pub(crate) use restore::{restore, restore_deletion};
 
 use crate::cached::CachedStatements;
