@@ -140,16 +140,8 @@ impl<'a> Words<'a> {
                 Vec::new(),
             ),
             What::Paid { kind, amount } => {
-                let kind = match kind {
-                    PaymentKind::Payment => "trail-paid-payment",
-                    PaymentKind::Writeoff => "trail-paid-writeoff",
-                    PaymentKind::Replacement => "trail-paid-replacement",
-                    PaymentKind::Compensation => "trail-paid-compensation",
-                };
-                (
-                    t.get_with(kind, "amount", &crate::circulation::money(t, amount)),
-                    Vec::new(),
-                )
+                let amount = crate::circulation::money(t, amount);
+                (t.get_with(paid_key(kind), "amount", &amount), Vec::new())
             }
             What::Restricted { until, reason } => {
                 (restricted_text(t, said(&[]), until, &reason), Vec::new())
@@ -306,6 +298,16 @@ fn patron_part_label(part: PatronPart) -> &'static str {
         PatronPart::StaffNote => "patron-staff-note",
         PatronPart::ReadingHistory => "patron-reading-history",
         PatronPart::AdditionalFields => "trail-additional-fields",
+    }
+}
+
+/// The sentence of a payment, by its kind.
+const fn paid_key(kind: PaymentKind) -> &'static str {
+    match kind {
+        PaymentKind::Payment => "trail-paid-payment",
+        PaymentKind::Writeoff => "trail-paid-writeoff",
+        PaymentKind::Replacement => "trail-paid-replacement",
+        PaymentKind::Compensation => "trail-paid-compensation",
     }
 }
 
