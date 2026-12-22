@@ -674,6 +674,18 @@ fn rule_value<'a>(
     effective_rule(rules, kind, at).map(|rule| rule.value.as_str())
 }
 
+/// Whether the rule `waiting_hold_cancellation` lets a patron ask to cancel a hold waiting
+/// for pickup, read at the patron's branch and category and the policy of the Item set
+/// aside: any value but empty and "0" (docs/specs/circulation/holds.md, item 42).
+///
+/// Koha: `Koha::Hold::cancellation_requestable_from_opac`, with `ReservesControlBranch`
+/// `PatronLibrary` (the default)
+#[must_use]
+pub fn may_ask_to_cancel(rules: &[CirculationRule], at: &RuleScopeKey) -> bool {
+    rule_value(rules, RuleKind::WaitingHoldCancellation, at)
+        .is_some_and(|value| !value.is_empty() && value != "0")
+}
+
 /// Whether `count` reaches a limit written in a rule; an empty value does not limit.
 fn reaches(value: Option<&str>, count: usize) -> Option<u32> {
     let limit = value.filter(|text| !text.is_empty()).map(perl_whole)?;

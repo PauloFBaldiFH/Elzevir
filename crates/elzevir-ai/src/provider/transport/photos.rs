@@ -65,9 +65,22 @@ impl HttpsProvider {
         photos: Vec<Vec<u8>>,
         output_tokens: u32,
     ) -> Result<TextReply, PhotoError> {
+        let model = self.vision_model.as_deref().ok_or(PhotoError::NotEnabled)?;
+        self.photos_with(model, instructions, evidence, photos, output_tokens)
+            .await
+    }
+
+    pub(super) async fn photos_with(
+        &self,
+        model: &str,
+        instructions: &str,
+        evidence: &str,
+        photos: Vec<Vec<u8>>,
+        output_tokens: u32,
+    ) -> Result<TextReply, PhotoError> {
         tokio::time::timeout(
             self.timeout,
-            self.exchange_photos(instructions, evidence, photos, output_tokens),
+            self.exchange_photos(model, instructions, evidence, photos, output_tokens),
         )
         .await
         .map_err(|_| PhotoError::Exchange(TransportError::Timeout))?
@@ -75,19 +88,19 @@ impl HttpsProvider {
 
     async fn exchange_photos(
         &self,
+        model: &str,
         instructions: &str,
         evidence: &str,
         photos: Vec<Vec<u8>>,
         output_tokens: u32,
     ) -> Result<TextReply, PhotoError> {
-        let model = self.vision_model.as_deref().ok_or(PhotoError::NotEnabled)?;
         validate_input(model, instructions, evidence, output_tokens)
             .map_err(TransportError::from)?;
         check_batch(&photos)?;
         let permit = Arc::clone(&self.slot)
             .try_acquire_owned()
             .map_err(|_| TransportError::Busy)?;
-        let protocol = self.protocol;
+        let (protocol, dialect) = (self.protocol, self.dialect);
         let (model, instructions, evidence) = (
             model.to_owned(),
             instructions.to_owned(),
@@ -107,7 +120,13 @@ impl HttpsProvider {
                 parts.push(image_part(protocol, &normalized));
             }
             let body = protocol
-                .encode_request(&model, &instructions, Value::Array(parts), output_tokens)
+                .encode_request(
+                    dialect,
+                    &model,
+                    &instructions,
+                    Value::Array(parts),
+                    output_tokens,
+                )
                 .map_err(TransportError::from)?;
             if body.len() > BODY_LIMIT {
                 return Err(PhotoError::TooLarge);

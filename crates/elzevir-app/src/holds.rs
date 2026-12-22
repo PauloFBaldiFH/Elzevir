@@ -57,6 +57,88 @@ pub struct HoldCancellation {
     pub reason: Option<crate::hold_reasons::CancellationReasonId>,
 }
 
+/// A patron asks the library to cancel their hold waiting for pickup (holds.md, items 41
+/// to 43).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HoldCancellationRequest {
+    /// Whose hold: a hold of another patron is refused.
+    pub patron: PatronId,
+    /// Which hold.
+    pub hold: HoldId,
+    /// When, in the library's time zone.
+    pub at: Zoned,
+}
+
+/// What the slip put in the Item set aside for a hold says (holds.md, item 47).
+///
+/// Koha: `C4::Reserves::ReserveSlip`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HoldSlip {
+    /// Whose hold.
+    pub patron: PatronId,
+    /// The patron's surname.
+    pub surname: String,
+    /// The patron's first name.
+    pub first_name: Option<String>,
+    /// The patron's card number.
+    pub cardnumber: String,
+    /// Whether the Item waits at the pickup branch or is on its way there.
+    pub found: Found,
+    /// The pickup branch's name.
+    pub pickup: String,
+    /// The Instance's title.
+    pub title: String,
+    /// The Work's main contributor.
+    pub author: Option<String>,
+    /// The Item's barcode.
+    pub barcode: Option<String>,
+    /// The Item's call number.
+    pub call_number: Option<String>,
+    /// The day it started waiting.
+    pub waiting_since: Option<Date>,
+    /// The last day to pick it up.
+    pub last_day: Option<Date>,
+}
+
+/// What a patron may do to give a hold up (holds.md, items 41 to 43).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GivingUp {
+    /// Cancel it at once: it is not set aside.
+    Cancel,
+    /// Ask the library to cancel it: it waits, and the rule lets the patron ask.
+    Ask,
+    /// Nothing more: the patron already asked.
+    Asked,
+    /// Only the desk cancels it: it is in transit, or the rule lets no patron ask.
+    AtTheDesk,
+}
+
+impl GivingUp {
+    /// What the patron may do with a hold that stands at `found`, when they `asked` for its
+    /// cancellation or not, and the rule `waiting_hold_cancellation` lets them ask or not.
+    ///
+    /// Koha: `Koha::Hold::is_cancelable_from_opac`, `cancellation_requestable_from_opac`
+    #[must_use]
+    pub const fn of(found: Option<Found>, asked: bool, may_ask: bool) -> Self {
+        match (found, asked, may_ask) {
+            (None, _, _) => Self::Cancel,
+            (Some(Found::Waiting), true, _) => Self::Asked,
+            (Some(Found::Waiting), false, true) => Self::Ask,
+            (Some(_), _, _) => Self::AtTheDesk,
+        }
+    }
+}
+
+/// A waiting hold that the check-in of its Item cancelled, as its patron had asked
+/// (holds.md, item 44).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CancelledOnRequest {
+    /// The hold cancelled.
+    pub hold: HoldId,
+    /// Its patron.
+    pub patron: PatronId,
+}
+
 /// How long a hold stays suspended (Koha: `suspend_until`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Suspension {
@@ -161,6 +243,10 @@ pub enum HoldRefused {
     /// The hold is waiting or in transit, so only the desk cancels it.
     #[error("the hold is already set aside")]
     SetAside,
+    /// The hold is in the queue, so the patron cancels it at once and asks for nothing
+    /// (Koha: `hold_not_waiting`; holds.md, item 42).
+    #[error("the hold does not wait for pickup")]
+    NotSetAside,
     /// The hold is waiting or in transit, so it cannot be suspended
     /// (Koha: `Koha::Exceptions::Hold::CannotSuspendFound`).
     #[error("a hold already set aside cannot be suspended")]
@@ -192,6 +278,7 @@ impl HoldRefused {
             Self::WrongItem => "hold-error-wrong-item",
             Self::ItemOnLoan => "hold-error-item-on-loan",
             Self::SetAside => "hold-error-set-aside",
+            Self::NotSetAside => "hold-error-not-set-aside",
             Self::SuspendSetAside => "hold-error-suspend-set-aside",
             Self::TooManyAtOnce { .. } => "waiting-error-too-many",
             Self::NoWaitingHold => "waiting-collect-error-not-waiting",
@@ -244,6 +331,8 @@ pub struct PatronHold {
     pub expires_on: Option<Date>,
     /// Whether it is suspended, and until when.
     pub suspended: Option<Suspension>,
+    /// What the patron may do to give it up.
+    pub giving_up: GivingUp,
 }
 
 /// How a hold ended (holds.md, item 25).
@@ -284,4 +373,23 @@ pub struct HoldHistory {
     pub holds: Vec<EndedHold>,
     /// How many ended holds the patron has.
     pub total: usize,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_waiting_hold_is_asked_about_and_only_where_the_rule_allows() {
+        let of = GivingUp::of;
+        for asked in [false, true] {
+            // A request kept by a hold back in the queue changes nothing there.
+            assert_eq!(of(None, asked, false), GivingUp::Cancel);
+            assert_eq!(of(Some(Found::InTransit), asked, true), GivingUp::AtTheDesk);
+        }
+        assert_eq!(of(Some(Found::Waiting), false, true), GivingUp::Ask);
+        assert_eq!(of(Some(Found::Waiting), false, false), GivingUp::AtTheDesk);
+        // The rule may have changed since the patron asked.
+        assert_eq!(of(Some(Found::Waiting), true, false), GivingUp::Asked);
+    }
 }

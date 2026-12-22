@@ -43,6 +43,7 @@ mod opac_subscriptions;
 mod patron_details;
 mod purchase_suggestions;
 mod staff_authority_duplicates;
+mod staff_authority_export;
 mod staff_authority_linking;
 mod staff_authority_list;
 mod staff_authority_merge;
@@ -52,6 +53,7 @@ mod staff_authority_works;
 mod staff_bar;
 mod staff_basket_groups;
 mod staff_baskets;
+mod staff_block_deletion;
 mod staff_budget_copy;
 mod staff_budget_funds;
 mod staff_budget_move;
@@ -79,6 +81,7 @@ mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
 mod staff_expiry_worklist;
+mod staff_hold_slip;
 mod staff_hub_series;
 mod staff_import;
 mod staff_instance_move;
@@ -95,6 +98,7 @@ mod staff_label_print;
 mod staff_label_range;
 mod staff_late_orders;
 mod staff_library_lists;
+mod staff_notice_center;
 mod staff_notice_rules;
 mod staff_order_file;
 mod staff_order_lines;
@@ -139,10 +143,10 @@ pub use contents::{
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
 pub use markdown::{markdown_excerpt, markdown_html};
 pub use opac_account::{
-    HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm, OpacHoldRow,
-    OpacLoan, OpacLogin, OpacNotice, OpacPasswordAsk, OpacPasswordChange, OpacPasswordNew,
-    OpacPrivacy, OpacRegistration, OpacRelative, OwnPasswordStep, PatronPanel, PickupChoice,
-    PrivacyMonth, RegistrationStep, RegistrationValues,
+    HoldGivingUp, HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm,
+    OpacHoldRow, OpacLoan, OpacLogin, OpacNotice, OpacPasswordAsk, OpacPasswordChange,
+    OpacPasswordNew, OpacPrivacy, OpacRegistration, OpacRelative, OwnPasswordStep, PatronPanel,
+    PickupChoice, PrivacyMonth, RegistrationStep, RegistrationValues,
 };
 pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
@@ -156,7 +160,10 @@ pub use opac_serial_alerts::{
 pub use opac_subscriptions::{
     OpacIssueRow, OpacIssueSummary, OpacIssueYear, OpacSerialIssues, OpacSubscriptionView,
 };
-pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetailRequests};
+pub use patron_details::{
+    DetailInput, DetailRequestView, OpacDetails, RegistrationView, RegistrationsView,
+    StaffDetailRequests,
+};
 pub use patron_sections::PatronSection;
 pub use purchase_suggestions::{
     FundGroup, OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView,
@@ -168,6 +175,7 @@ pub use staff_account::{BranchBox, StaffAccountPage};
 pub use staff_authority_duplicates::{
     AuthorityDuplicatesPage, DuplicateGroupView, DuplicateMemberView,
 };
+pub use staff_authority_export::{AuthorityExportPage, ExportChoice, FoundAuthorities, LeftOut};
 pub use staff_authority_linking::{AmbiguousView, AuthorityLinkingPage, LinkView};
 pub use staff_authority_list::{AuthorityListPage, AuthorityRow, AuthorityTab};
 pub use staff_authority_merge::{AuthorityMergeDialog, MergeSide, MergeSwap};
@@ -175,8 +183,8 @@ pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
 pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{
-    BarBranch, BarKey, BarLink, BarScope, BarSearch, HubLink, HubSection, MapHub, ScopeKind,
-    StaffBar, StaffBarLine, StaffHub, StaffMap,
+    BarBranch, BarKey, BarLink, BarScope, BarSearch, HubLink, HubSection, MapHub, ReturnMode,
+    ReturnWhen, ScopeKind, StaffBar, StaffBarLine, StaffHub, StaffMap,
 };
 pub use staff_basket_groups::{
     BasketGroupForm, BasketGroupRow, GroupActions, GroupBasketLink, StaffBasketGroup,
@@ -186,6 +194,10 @@ pub use staff_baskets::{
     BasketChoice, BasketClosing, BasketDeleting, BasketFact, BasketForm, BasketRow,
     BasketUsersForm, OrderVendorRow, StaffBasket, StaffCancelReasons, StaffOrderVendors,
     StaffVendorBaskets,
+};
+pub use staff_block_deletion::{
+    BlockDeletedDialog, BlockDeletionDialog, EmptiedAnswer, EmptiedQuestion, FamiliesDeletedDialog,
+    FamilyDeletionDialog, KeptFamilies, KeptFamily, ObstacleLine,
 };
 pub use staff_budget_copy::{BudgetCopyForm, StaffBudgetCopy};
 pub use staff_budget_funds::{
@@ -206,21 +218,24 @@ pub use staff_card_dialog::{CardDialog, CardView};
 pub use staff_card_print::StaffCardPrint;
 pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
-    ActiveFilter, AuthorityLine, BatchChoices, CompactMeta, Cord, DepositSegment, DigitalFiles,
-    FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine, ListAdding,
-    PillInstance, PillLine, SavedListLink, SavedSearchLink, ScanLine, SignalCountLine,
+    ActiveFilter, AuthorityLine, BatchChoices, BlockDeleting, CompactMeta, Cord, DepositSegment,
+    DigitalFiles, FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine,
+    ListAdding, PillInstance, PillLine, SavedListLink, SavedSearchLink, ScanLine, SignalCountLine,
     StaffCatalog, StaffItemPill, StaffLendServed, WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
     Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
 };
-pub use staff_cords::{CordLineView, CordListView, CordTarget, StaffCords, StaffCordsDialog};
+pub use staff_cords::{
+    CordLineView, CordListView, CordNotice, CordRoleForm, CordTarget, StaffCords, StaffCordsDialog,
+};
 pub use staff_currencies::{CurrencyChoice, CurrencyForm, CurrencyRow, StaffCurrencies};
 pub use staff_detail_lines::{
     DetailCell, DetailLine, DetailLineFragment, DetailPicker, DetailValue,
 };
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
+pub use staff_hold_slip::{HoldSlipView, StaffHoldSlip};
 pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};
 pub use staff_host_parts::{HostChoiceDialog, HostPartView, HostPartsDialog};
 pub use staff_hub_series::{HubSeriesDialog, SeriesWorkView};
@@ -265,9 +280,10 @@ pub use staff_library_lists::{
     LibraryListChoice, LibraryListEntryRow, LibraryListOption, LibraryListRow, ListSortChoice,
     StaffLibraryList, StaffLibraryLists,
 };
+pub use staff_notice_center::{NoticeRow, NoticeTab, RunRow, StaffNoticeCenter};
 pub use staff_notice_rules::{
-    NoticeLevelRow, NoticeRuleLine, NoticeTextForm, PrintedNotice, StaffNoticeRules,
-    StaffPrintNotices,
+    NoticeLevelRow, NoticePreview, NoticePreviewCase, NoticePreviewMessage, NoticeRuleLine,
+    NoticeTextForm, NoticeTextState, PrintedNotice, StaffNoticeRules, StaffPrintNotices,
 };
 pub use staff_order_file::{
     OrderFileBatch, OrderFileChosen, OrderFileMade, OrderFileRecord, StaffOrderFile,
@@ -294,7 +310,9 @@ pub use staff_print_settings::{
     AdjustmentForm, AdjustmentRow, LengthGroup, LengthInput, PrintChoice, PrintTab, SheetForm,
     SheetRow, StaffPrintAdjustment, StaffPrintAdjustments, StaffPrintSheet, StaffPrintSheets,
 };
-pub use staff_profiles::{MemberView, PermissionBox, ProfileView, StaffProfilesPage};
+pub use staff_profiles::{
+    MemberView, PermissionBox, ProfileView, StaffProfilesPage, UndecidedView,
+};
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
 pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,
@@ -392,6 +410,24 @@ pub struct Brand {
     pub logo: Option<String>,
     /// The OPAC's accent, as `data-accent` names it.
     pub accent: &'static str,
+    /// The browser icon's address, if set; the logo stands in for it.
+    pub icon: Option<String>,
+    /// The OPAC's background, as `data-backdrop` names it.
+    pub backdrop: &'static str,
+    /// The address of the library's own background image, when the OPAC shows it.
+    pub backdrop_image: Option<String>,
+    /// Whether the content of the OPAC pages needs a sheet of its own over the background
+    /// (docs/specs/interface/appearance.md, item 18).
+    pub sheet: bool,
+}
+
+impl Brand {
+    /// The image of the browser tab: the icon, or else the logo
+    /// (docs/specs/interface/appearance.md, item 19).
+    #[must_use]
+    pub fn tab_icon(&self) -> Option<&str> {
+        self.icon.as_deref().or(self.logo.as_deref())
+    }
 }
 
 impl Default for Brand {
@@ -400,6 +436,10 @@ impl Default for Brand {
             name: None,
             logo: None,
             accent: "teal",
+            icon: None,
+            backdrop: "dots",
+            backdrop_image: None,
+            sheet: false,
         }
     }
 }
@@ -547,6 +587,17 @@ impl I18n {
     #[must_use]
     pub fn lang(&self) -> String {
         self.lang.to_string()
+    }
+
+    /// The address of Elzevir's own privacy policy in the interface language
+    /// (docs/specs/operations/privacy-policy.md, item 4).
+    #[must_use]
+    pub fn privacy_policy(&self) -> &'static str {
+        if self.lang.language.as_str() == "pt" {
+            "https://github.com/PauloFBaldiFH/Elzevir/blob/main/PRIVACY.pt-BR.md"
+        } else {
+            "https://github.com/PauloFBaldiFH/Elzevir/blob/main/PRIVACY.md"
+        }
     }
 
     /// The message for `key`. A missing key renders as the key itself, so a gap shows up
@@ -900,12 +951,28 @@ pub struct OpacResults<'a> {
     pub headings: Option<HeadingsView>,
     /// A corrected search, when this one found nothing (item 60).
     pub suggestion: Option<Suggestion>,
+    /// The headings to see, when the words are a variant form of them
+    /// (docs/specs/opac/search-and-record.md, item 27).
+    pub see: Vec<SeeLine>,
     /// The library's pages with the search's words, above the results
     /// (docs/specs/interface/page-builder.md, item 34).
     pub library_pages: Vec<FoundPage>,
     /// Whether the rows can be saved to a patron's lists (docs/specs/opac/lists.md,
     /// item 19).
     pub saving: bool,
+}
+
+/// "You searched for X; see Y" (docs/specs/opac/search-and-record.md, item 27).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SeeLine {
+    /// What was typed and that the heading is another.
+    pub said: String,
+    /// The adopted heading.
+    pub heading: String,
+    /// Its titles.
+    pub url: String,
+    /// Whether it is an author or a subject, and how many titles it has.
+    pub titles: String,
 }
 
 /// The advanced search panel of a page of OPAC results
@@ -1289,6 +1356,20 @@ pub fn backdrop(sketch: Option<&str>, title: &str) -> String {
 mod tests {
     use super::*;
 
+    /// The policy each language links is a file of this repository
+    /// (docs/specs/operations/privacy-policy.md, items 1 and 4).
+    #[test]
+    fn the_privacy_policy_of_each_language_is_in_the_repository() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        for (t, file) in [
+            (I18n::english().unwrap(), "PRIVACY.md"),
+            (I18n::portuguese().unwrap(), "PRIVACY.pt-BR.md"),
+        ] {
+            assert!(t.privacy_policy().ends_with(&format!("/{file}")));
+            assert!(root.join(file).is_file(), "{file}");
+        }
+    }
+
     /// Every `t.get("...")` key in every template exists in the English messages.
     #[test]
     fn every_template_key_exists() {
@@ -1349,6 +1430,7 @@ mod tests {
             include_str!("../templates/staff_circulation_rules.html"),
             include_str!("../templates/staff_koha_switch.html"),
             include_str!("../templates/staff_waiting_holds.html"),
+            include_str!("../templates/staff_notice_center.html"),
             include_str!("../templates/staff_notice_rules.html"),
             include_str!("../templates/staff_print_notices.html"),
             include_str!("../templates/staff_calendar.html"),

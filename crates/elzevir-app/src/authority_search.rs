@@ -89,6 +89,16 @@ pub struct FoundPage {
     pub subjects: u64,
 }
 
+/// An authority one of whose names is the text typed, whole (search-and-record.md, item 27).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NamedAuthority {
+    /// Which authority.
+    pub authority: LinkedAuthority,
+    /// Whether the text is its heading; otherwise it is a variant form that has a word the
+    /// heading does not.
+    pub adopted: bool,
+}
+
 /// Port: the authorities' search index.
 pub trait AuthorityIndex: Send + Sync {
     /// The last outbox id already in the index (0 for a new index).
@@ -136,6 +146,21 @@ pub trait AuthorityIndex: Send + Sync {
         skip: usize,
         limit: usize,
     ) -> Result<FoundPage, SearchError>;
+
+    /// Up to `limit` authorities of `class` whose heading is `text` and up to `limit` that
+    /// have it as a variant form with a word their heading does not have, each part most
+    /// used first (search-and-record.md, items 27 and 28). The whole name counts: the same
+    /// words in any order, case and accents ignored, with or without its years.
+    ///
+    /// # Errors
+    ///
+    /// When the index cannot be read.
+    fn named(
+        &self,
+        class: AuthorityClass,
+        text: &str,
+        limit: usize,
+    ) -> Result<Vec<NamedAuthority>, SearchError>;
 }
 
 /// Port: the authorities as the index sees them.
@@ -322,6 +347,23 @@ impl AuthorityList {
     }
 }
 
+/// How many headings of each class a see reference names at most
+/// (search-and-record.md, item 29).
+pub const SEE_LIMIT: usize = 5;
+
+/// A heading a reader who typed another form is sent to (search-and-record.md, items 27
+/// and 29).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SeeReference {
+    /// Whether it names agents or subjects.
+    pub class: AuthorityClass,
+    /// The adopted heading.
+    pub heading: String,
+    /// Whether the text typed is this very heading, and also another authority's variant
+    /// form.
+    pub adopted: bool,
+}
+
 /// Port: the list of authorities that the top bar's Authorities scope opens
 /// (authorities.md, items 33 to 41).
 pub trait AuthorityLookup: Send + Sync {
@@ -338,6 +380,32 @@ pub trait AuthorityLookup: Send + Sync {
         text: &str,
         page: NonZeroUsize,
     ) -> Result<AuthorityList, CatalogReadError>;
+
+    /// Every authority of `class` that `text` finds, in the order of the list
+    /// (authority-export.md, item 27).
+    ///
+    /// # Errors
+    ///
+    /// When the index cannot be read.
+    fn found(
+        &self,
+        class: AuthorityClass,
+        text: &str,
+    ) -> Result<Vec<LinkedAuthority>, CatalogReadError>;
+
+    /// The headings to see for `text`, which is a variant form of them, among `classes`:
+    /// first a heading that is the text itself, when another has it as a variant form.
+    /// Empty when no authority with Works has the text as a variant form
+    /// (search-and-record.md, items 27 to 29).
+    ///
+    /// # Errors
+    ///
+    /// When the index or storage cannot be read.
+    fn see(
+        &self,
+        classes: &[AuthorityClass],
+        text: &str,
+    ) -> Result<Vec<SeeReference>, CatalogReadError>;
 }
 
 impl<I, S> AuthorityLookup for IndexedSuggestions<I, S>
@@ -366,6 +434,68 @@ where
             agents: found.agents,
             subjects: found.subjects,
         })
+    }
+
+    fn found(
+        &self,
+        class: AuthorityClass,
+        text: &str,
+    ) -> Result<Vec<LinkedAuthority>, CatalogReadError> {
+        let text: String = text.chars().take(MAX_LOOKUP).collect();
+        let failed = |error: SearchError| CatalogReadError(error.0);
+        let counted = self.index.page(Some(class), &text, 0, 0).map_err(failed)?;
+        let total = match class {
+            AuthorityClass::Agent => counted.agents,
+            AuthorityClass::Subject => counted.subjects,
+        };
+        let total = usize::try_from(total).unwrap_or(usize::MAX);
+        let page = self
+            .index
+            .page(Some(class), &text, 0, total)
+            .map_err(failed)?;
+        Ok(page.found.into_iter().map(|one| one.authority).collect())
+    }
+
+    fn see(
+        &self,
+        classes: &[AuthorityClass],
+        text: &str,
+    ) -> Result<Vec<SeeReference>, CatalogReadError> {
+        let failed = |error: SearchError| CatalogReadError(error.0);
+        let mut references: Vec<SeeReference> = Vec::new();
+        for class in classes {
+            let named = self.index.named(*class, text, SEE_LIMIT).map_err(failed)?;
+            if named.is_empty() {
+                continue;
+            }
+            let ids: Vec<LinkedAuthority> = named.iter().map(|named| named.authority).collect();
+            let documents = self.rows.authority_documents(&ids).map_err(failed)?;
+            for named in named {
+                let heading = documents
+                    .iter()
+                    .find(|(known, _)| *known == named.authority)
+                    .and_then(|(_, document)| document.as_ref())
+                    .filter(|document| document.works > 0)
+                    .map(|document| document.heading.clone());
+                let Some(heading) = heading else { continue };
+                // Two authorities may share a heading, and its link finds both.
+                if !references
+                    .iter()
+                    .any(|known| known.class == *class && known.heading == heading)
+                {
+                    references.push(SeeReference {
+                        class: *class,
+                        heading,
+                        adopted: named.adopted,
+                    });
+                }
+            }
+        }
+        if references.iter().all(|reference| reference.adopted) {
+            return Ok(Vec::new());
+        }
+        references.sort_by_key(|reference| !reference.adopted);
+        Ok(references)
     }
 }
 
@@ -576,6 +706,15 @@ mod tests {
                 agents: 0,
                 subjects: 0,
             })
+        }
+
+        fn named(
+            &self,
+            _: AuthorityClass,
+            _: &str,
+            _: usize,
+        ) -> Result<Vec<NamedAuthority>, SearchError> {
+            Ok(Vec::new())
         }
     }
 

@@ -51,11 +51,14 @@ pub enum NoticeTextKind {
     /// A claim of late order lines sent to a vendor (Koha: `ACQCLAIM` of the
     /// `claimacquisition` module; docs/specs/acquisitions/late-orders.md, item 12).
     OrderClaim,
+    /// The patron's enrolment is about to end (Koha: `MEMBERSHIP_EXPIRY` of the `members`
+    /// module; docs/specs/circulation/expiry-notices.md, item 7).
+    EnrolmentEnding,
 }
 
 impl NoticeTextKind {
     /// Every kind, in the order the screen shows them.
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::Checkout,
         Self::Checkin,
         Self::Advance,
@@ -65,6 +68,7 @@ impl NoticeTextKind {
         Self::Overdue(NoticeLevel::Second),
         Self::Overdue(NoticeLevel::Third),
         Self::Hold,
+        Self::EnrolmentEnding,
         Self::Suggestion(SuggestionDecision::Accepted),
         Self::Suggestion(SuggestionDecision::Rejected),
         Self::Suggestion(SuggestionDecision::Ordered),
@@ -96,6 +100,7 @@ impl NoticeTextKind {
             Self::SerialAlert => "SERIAL_ALERT",
             Self::Order => "ORDER",
             Self::OrderClaim => "ORDER_CLAIM",
+            Self::EnrolmentEnding => "MEMBERSHIP_EXPIRY",
         }
     }
 
@@ -121,7 +126,36 @@ impl NoticeTextKind {
             Self::SerialAlert => &["name", "library", "title", "issue", "published", "branch"],
             Self::Order => &["vendor", "contact", "basket", "lines"],
             Self::OrderClaim => &["vendor", "contact", "lines"],
+            Self::EnrolmentEnding => &["name", "library", "date"],
         }
+    }
+
+    /// The placeholders of [`Self::placeholders`] that a notice of this kind may have no
+    /// value for (docs/specs/circulation/notices.md, item 54): what a suggestion or an
+    /// issue left out, and the contact's name of a vendor.
+    #[must_use]
+    pub const fn may_be_missing(self) -> &'static [&'static str] {
+        match self {
+            Self::Suggestion(_) => &["author", "reason"],
+            Self::SerialAlert => &["published"],
+            Self::Claim | Self::Order | Self::OrderClaim => &["contact"],
+            Self::Overdue(_)
+            | Self::Hold
+            | Self::EnrolmentEnding
+            | Self::Advance
+            | Self::Due
+            | Self::AutoRenewal
+            | Self::Checkout
+            | Self::Checkin => &[],
+        }
+    }
+
+    /// Whether the notice may also be printed, for a patron without an e-mail address or a
+    /// level that asks for paper (docs/specs/circulation/notices.md, items 18 and 24;
+    /// expiry-notices.md, item 6).
+    #[must_use]
+    pub const fn may_be_printed(self) -> bool {
+        matches!(self, Self::Overdue(_) | Self::Hold | Self::EnrolmentEnding)
     }
 
     /// Whether the notice also goes to patrons' phones, so it has a short text
@@ -223,6 +257,12 @@ fn known_placeholders(kind: NoticeTextKind, part: &str) -> Result<(), NoticeText
         Some(unknown) => Err(NoticeTextError::UnknownPlaceholder(unknown)),
         None => Ok(()),
     }
+}
+
+/// Whether `text` uses the placeholder `name`.
+#[must_use]
+pub fn uses(text: &str, name: &str) -> bool {
+    pieces(text).any(|piece| matches!(piece, Piece::Placeholder(used) if used == name))
 }
 
 /// `text` with each `{name}` replaced by its value; anything else stays as written.
@@ -373,6 +413,18 @@ mod tests {
             checked_text(overdue, &text("a", &"x".repeat(MAX_BODY + 1))),
             Err(NoticeTextError::TooLong)
         );
+    }
+
+    #[test]
+    fn what_may_be_missing_is_a_placeholder_of_the_kind() {
+        for kind in NoticeTextKind::ALL {
+            for name in kind.may_be_missing() {
+                assert!(kind.placeholders().contains(name), "{kind:?} {name}");
+            }
+        }
+        assert!(NoticeTextKind::Hold.may_be_missing().is_empty());
+        assert!(NoticeTextKind::Hold.may_be_printed() && !NoticeTextKind::Due.may_be_printed());
+        assert!(uses("Dear {name},", "name") && !uses("Dear name, {names}", "name"));
     }
 
     #[test]

@@ -46,7 +46,9 @@ Cutover and migration report what they excluded according to the migrator's own 
 
 ### Circulation rules (6.3a)
 
-18. **Rules**, by `id` in `circulation_rules`. Elzevir must have a rule with the same name and value within the scope of the same Koha codes (branch, category, and item type, or "any"). A rule cutover rejects (item 7a of [cutover](koha-cutover.md)) is explained by the same reason. A rule with a branch, category, or type missing from Elzevir is explained by the code. The report identifies a rule exclusive to Elzevir by type and scope, using `*` for "any" and `#` followed by the number for an Elzevir entry without a Koha code.
+18. **Rules**, by `id` in `circulation_rules`. Elzevir must have a rule with the same name and value within the scope of the same Koha codes (branch, category, and item type, or "any"). A rule cutover rejects (item 7a of [cutover](koha-cutover.md)) is explained by the same reason. So is a `fine` value left out because `finesMode` is not `production` (cutover, item 7c). A rule the switch made of a preference (item 7c) is not a row of the dump and is not counted; if it is missing or has another value, the report says so. A rule with a branch, category, or type missing from Elzevir is explained by the code. The report identifies a rule exclusive to Elzevir by type and scope, using `*` for "any" and `#` followed by the number for an Elzevir entry without a Koha code.
+
+18a. **Overdue notice rules** (`W3-01`), by `overduerules_id` in `overduerules`. The rule of the same branch (or any) and patron category, by Koha's codes, must have the levels the switch brings ([cutover](koha-cutover.md), item 7d). A row the switch leaves out is explained by its reason. The rule that only keeps such a row's branch apart is compared too, and is no row that arrived.
 
 ### Calendar (6.3b)
 

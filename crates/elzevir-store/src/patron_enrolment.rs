@@ -2,9 +2,10 @@
 //! Renewing a patron's enrolment, replacing their card and merging a duplicate record, on
 //! SQLite (docs/specs/circulation/patrons.md, items 27 to 36).
 
+use elzevir_app::circulation_rules::DueNoticeOwner;
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::patron_enrolment::{EnrolmentCommand, EnrolmentOutput};
-use elzevir_app::patrons::{PatronField, PatronOutput, PatronRefusal};
+use elzevir_app::patrons::{PatronField, PatronFields, PatronOutput, PatronRefusal, PatronUpdate};
 use elzevir_domain::patron::{EnrolmentRenewalBase, PatronCategoryId, PatronId, renewed_expiry};
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -37,8 +38,59 @@ pub(crate) fn apply(
         } => EnrolmentOutput::Merged(crate::patron_merge::merge(
             connection, *keeper, cardnumber, *today,
         )?),
+        EnrolmentCommand::AcceptRegistration {
+            patron,
+            waiting,
+            category,
+        } => accept_registration(connection, *patron, *waiting, *category)?,
     };
     Ok(PatronOutput::Enrolment(output))
+}
+
+/// Moves the patron to the category chosen, through the rules of the patron form
+/// (docs/specs/opac/patron-account.md, item 40c).
+///
+/// Koha: `members/memberentry.pl` with `UpdateExpiryDateOnCategoryChange` and
+/// `UpdateMessagingPrefsOnCategoryChange`, both offered by default.
+fn accept_registration(
+    connection: &Connection,
+    patron: PatronId,
+    waiting: PatronCategoryId,
+    category: PatronCategoryId,
+) -> Result<EnrolmentOutput, Failed> {
+    let (row_version, fields) = crate::patron_details::record(connection, patron)?;
+    if fields.category != waiting {
+        return Err(refused(PatronRefusal::RegistrationNotWaiting));
+    }
+    if category == waiting {
+        return Err(refused(PatronRefusal::UnknownCategory));
+    }
+    // Read before the category changes: a patron whose notices are still the waiting
+    // category's never chose them.
+    let own = DueNoticeOwner::Patron(patron);
+    let unchosen = crate::due_notices::read(connection, own).map_err(StoreError::from)?
+        == crate::due_notices::read(connection, DueNoticeOwner::Category(waiting))
+            .map_err(StoreError::from)?;
+    let update = PatronUpdate {
+        patron,
+        row_version,
+        fields: PatronFields {
+            category,
+            // The category's period, counted from the day they registered.
+            expires: None,
+            ..fields
+        },
+    };
+    crate::patrons::update_patron(connection, &update)?;
+    if unchosen {
+        crate::due_notices::start_from_category(connection, patron, category)
+            .map_err(StoreError::from)?;
+    }
+    let (_, fields) = crate::patron_details::record(connection, patron)?;
+    let expires = fields
+        .expires
+        .ok_or_else(|| StoreError::Sqlite(format!("patron {} has no expiry", patron.0)))?;
+    Ok(EnrolmentOutput::RegistrationAccepted { patron, expires })
 }
 
 /// Item 27, refused as item 28 says; a missing guarantor does not stop it, as in Koha.
