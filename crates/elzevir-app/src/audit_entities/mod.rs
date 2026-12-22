@@ -546,6 +546,15 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         }
         PatronCommand::Add(_) => as_variant!(output, PatronOutput::Added)
             .map_or(Touched::Nothing(Untouched::Run), |added| patron(added.0)),
+        PatronCommand::AddDependent(new) => as_variant!(output, PatronOutput::Added).map_or(
+            Touched::Nothing(Untouched::Run),
+            |added| {
+                Touches::default()
+                    .id(E::Patron, added.0)
+                    .id(E::Patron, new.guarantor.0)
+                    .or(Untouched::Run)
+            },
+        ),
         PatronCommand::Update(update) => patron(update.patron.0),
         PatronCommand::View(id)
         | PatronCommand::EndService(id)

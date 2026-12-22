@@ -1164,7 +1164,17 @@ const MIGRATIONS: &[&str] = &[
     include_str!("branch_new_item_places.sql"),
     // 264: the permission to choose the due date of a loan (staff-profiles.md, item 41).
     include_str!("choose_due_date.sql"),
-    // 265: the restriction of a patron whose notice failed (notices.md, items 17a to 17e) and
+    // 265: how many days before its end an enrolment is marked (expiry-notices.md, item 11)
+    // and the length of the card numbers (patrons.md, item 53), three columns added by
+    // `circulation_settings::add_departure_columns` when missing.
+    "SELECT 1;",
+    // 266: the guarantor's fields copied into a dependent's form (guarantors.md, item 17),
+    // one column added by `circulation_settings::add_dependent_column` when missing.
+    "SELECT 1;",
+    // 267: what a change of category gives the patron (patrons.md, item 58), two columns
+    // added by `circulation_settings::add_category_move_columns` when missing.
+    "SELECT 1;",
+    // 268: the restriction of a patron whose notice failed (notices.md, items 17a to 17e) and
     // the notes patrons write about their loans (loan-notes.md), with the columns
     // `circulation_settings::add_patron_choice_columns` adds when missing: theirs, and in which
     // states a patron moves their hold to another pickup branch (patron-account.md, item 25b).
@@ -1172,12 +1182,12 @@ const MIGRATIONS: &[&str] = &[
         include_str!("failed_notice_restrictions.sql"),
         include_str!("loan_notes.sql")
     ),
-    // 266: what patrons answered to the library's privacy policy, and closing the account of
+    // 269: what patrons answered to the library's privacy policy, and closing the account of
     // who refused it or asked to be erased and did not change their mind
     // (privacy-policy-consent.md), with the columns `account_closing::add_columns` adds when
     // missing.
     include_str!("policy_answers.sql"),
-    // 267: whose password the staff set, and whether such a patron has to choose another one
+    // 270: whose password the staff set, and whether such a patron has to choose another one
     // (patron-account.md, items 84 to 90): the two columns
     // `staff_set_passwords::add_columns` adds when missing.
     "",
@@ -1317,14 +1327,21 @@ const EXTERNAL_ID_VERSION: i64 = 259;
 const EVENT_NOTICES_VERSION: i64 = 260;
 /// The migration that adds the column of the group "Search at the desk" (W2-10).
 const DESK_SEARCH_VERSION: i64 = 262;
+/// Migration that adds the days of the warning that an enrolment is about to end and the
+/// length of the card numbers.
+const DEPARTURE_VERSION: i64 = 265;
+/// Migration that adds the choice of the dependents' form.
+const DEPENDENT_VERSION: i64 = 266;
+/// Migration that adds the choices of a change of category.
+const CATEGORY_MOVE_VERSION: i64 = 267;
 /// The migration of the failed notices that restrict, of the patron's change of pickup branch
 /// and of the notes about loans (W2-25 and W2-26).
-const PATRON_CHOICES_VERSION: i64 = 265;
+const PATRON_CHOICES_VERSION: i64 = 268;
 /// The migration of the patrons' answers to the privacy policy and of the accounts closed
 /// after a refusal (W2-26).
-const POLICY_ANSWERS_VERSION: i64 = 266;
+const POLICY_ANSWERS_VERSION: i64 = 269;
 /// The migration of the passwords the staff set (W2-26).
-const STAFF_PASSWORDS_VERSION: i64 = 267;
+const STAFF_PASSWORDS_VERSION: i64 = 270;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1573,6 +1590,11 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_event_notice_columns(connection)?;
         }
         DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
+        DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
+        DEPENDENT_VERSION => crate::circulation_settings::add_dependent_column(connection)?,
+        CATEGORY_MOVE_VERSION => {
+            crate::circulation_settings::add_category_move_columns(connection)?;
+        }
         PATRON_CHOICES_VERSION => {
             crate::circulation_settings::add_patron_choice_columns(connection)?;
         }

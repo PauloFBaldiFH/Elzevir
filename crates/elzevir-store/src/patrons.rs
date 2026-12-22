@@ -4,9 +4,10 @@
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::patrons::{
-    CategoryChange, PatronCommand, PatronField, PatronFields, PatronOutput, PatronRefusal,
-    PatronUpdate, ReadingHistory, checked_category, checked_patron,
+    CategoryChange, NewDependent, PatronCommand, PatronField, PatronFields, PatronOutput,
+    PatronRefusal, PatronUpdate, ReadingHistory, checked_category, checked_patron,
 };
+use elzevir_domain::guarantor::Guarantor;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_domain::patron_form::FormField;
 use jiff::civil::Date;
@@ -47,16 +48,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
     let output = match command {
         PatronCommand::ChangeCategory(change) => change_category(connection, change)?,
         PatronCommand::ChangeField(change) => crate::patron_fields::change(connection, change)?,
-        PatronCommand::Add(fields) => {
-            check_form(connection, fields, &FormField::ALL)?;
-            crate::patron_fields::check_required(connection, fields)?;
-            add(connection, fields)?
-        }
-        PatronCommand::Update(update) => {
-            check_form(connection, &update.fields, &FormField::ALL)?;
-            crate::patron_fields::check_required(connection, &update.fields)?;
-            update_patron(connection, update)?
-        }
+        PatronCommand::Add(fields) => enrol(connection, fields)?,
+        PatronCommand::AddDependent(new) => add_dependent(connection, new)?,
+        PatronCommand::Update(update) => edit(connection, update)?,
         PatronCommand::SetGuarantors { .. } | PatronCommand::SetRelationships(_) => {
             crate::guarantors::apply(connection, command)?
         }
@@ -140,6 +134,24 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
     Ok(WriteOutput::Patrons(output))
 }
 
+/// Replaces a patron's details after the checks of the form, the card number and the fields
+/// the library requires.
+fn edit(
+    connection: &Connection,
+    update: &PatronUpdate,
+) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    check_form(connection, &update.fields, &FormField::ALL)?;
+    check_card(connection, &update.fields.cardnumber, Some(update.patron))?;
+    crate::patron_fields::check_required(connection, &update.fields)?;
+    let output = update_patron(connection, update)?;
+    if update.category_notices {
+        // Item 59: the new category's in place of the patron's.
+        crate::due_notices::start_from_category(connection, update.patron, update.fields.category)
+            .map_err(StoreError::from)?;
+    }
+    Ok(output)
+}
+
 /// Refuses a record without a field the library requires, among those `asked`
 /// (docs/specs/circulation/patron-form.md).
 pub(crate) fn check_form(
@@ -149,6 +161,39 @@ pub(crate) fn check_form(
 ) -> Result<(), CommandFailed<WriteRefusal>> {
     let form = crate::policy::patron_form(connection)?;
     elzevir_app::patrons::check_form(fields, form, asked).map_err(refused)
+}
+
+/// Refuses a card number typed for `patron`, or for a new one, that has not the length of
+/// the library's; the number the patron already has stays (patrons.md, items 54 and 55).
+///
+/// Koha: `Koha::Policy::Patrons::Cardnumber::is_valid`.
+pub(crate) fn check_card(
+    connection: &Connection,
+    cardnumber: &str,
+    patron: Option<PatronId>,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let cardnumber = cardnumber.trim();
+    if crate::policy::card_length(connection)?.takes(cardnumber) {
+        return Ok(());
+    }
+    let kept = match patron {
+        Some(patron) => connection
+            .query_row(
+                "SELECT cardnumber = ?2 FROM patrons WHERE id = ?1",
+                params![patron.0, cardnumber],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(StoreError::from)?
+            // Whoever is not on file is refused as such, by the write itself.
+            .unwrap_or(true),
+        None => false,
+    };
+    if kept {
+        Ok(())
+    } else {
+        Err(refused(PatronRefusal::CardnumberLength))
+    }
 }
 
 fn set_reading_history(
@@ -513,6 +558,37 @@ pub(crate) fn add(
     crate::due_notices::start_from_category(connection, PatronId(patron), fields.category)
         .map_err(StoreError::from)?;
     Ok(PatronOutput::Added(PatronId(patron)))
+}
+
+/// Enrols a new patron typed at the desk: the library's form and card length, then
+/// [`add`].
+fn enrol(
+    connection: &Connection,
+    fields: &PatronFields,
+) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    check_form(connection, fields, &FormField::ALL)?;
+    check_card(connection, &fields.cardnumber, None)?;
+    crate::patron_fields::check_required(connection, fields)?;
+    add(connection, fields)
+}
+
+/// Enrols a new patron and links their guarantor (guarantors.md, item 19). A refusal of
+/// the link undoes the enrolment with the command's savepoint.
+///
+/// Koha: `members/memberentry.pl`, `add_form` with a `guarantor_id`.
+fn add_dependent(
+    connection: &Connection,
+    new: &NewDependent,
+) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    let output = enrol(connection, &new.fields)?;
+    if let PatronOutput::Added(patron) = output {
+        let guarantor = Guarantor::Patron {
+            patron: new.guarantor,
+            relationship: new.relationship.clone(),
+        };
+        crate::guarantors::set(connection, patron, &[guarantor])?;
+    }
+    Ok(output)
 }
 
 pub(crate) fn update_patron(
