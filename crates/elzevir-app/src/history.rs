@@ -150,6 +150,8 @@ fn each_instance(instances: impl Iterator<Item = InstanceId>) -> Vec<EntityRef> 
 /// One entry of the `audit_log` that touched an entity, as the store reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LoggedCommand {
+    /// Its place in the log.
+    pub seq: i64,
     /// When it was applied, `YYYY-MM-DDTHH:MM:SSZ` in UTC; `None` before the log kept it.
     pub at: Option<String>,
     /// The login of the staff account it came from; `None` for imports and the command
@@ -192,6 +194,22 @@ pub trait HistoryReader: Send + Sync {
         let _ = (instance, limit);
         Ok(Vec::new())
     }
+
+    /// The newest save that is still the last one of any of `saved`: the one to offer to
+    /// undo (docs/specs/catalog/undo.md, items 24 and 25).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn last_save(&self, saved: &[crate::undo::Saved]) -> Result<Option<i64>, CatalogReadError>;
+
+    /// The entry `seq` of the log, with what it changed that can go back; `None` when the
+    /// log has no such entry.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn save(&self, seq: i64) -> Result<Option<crate::undo::KeptSave>, CatalogReadError>;
 }
 
 /// Most source rows the "Import origin" panel shows for one Instance.
@@ -426,6 +444,7 @@ mod tests {
 
     fn logged(command: &WriteCommand) -> LoggedCommand {
         LoggedCommand {
+            seq: 1,
             at: Some("2026-11-16T15:00:00Z".to_owned()),
             actor: Some("ana".to_owned()),
             command: serde_json::to_string(command).unwrap(),

@@ -43,8 +43,10 @@ used, and a person applies it or types another.
 | 9. Conference (`Congresso Brasileiro de Biblioteconomia (25. : 2013 : Florianópolis)`) | Follows the cataloged main entry. New profiles look up the name of the event, without its number, year and place | The name of the event, the same for every edition: Library of Congress [L, G 230, 1], NLM [N, 4.1.3], Illinois [Y] and INPE [E, 2.3.2]. FURG and IFRO also catalog it as the main entry [F, 6.3.3; I, field 111]. UFES alone uses the title [S, p. 9] | **Practice** |
 
 The same sources add the year of the event to the number [L; Y; E, 2.4.3; S, p. 20],
-and Illinois and UFES leave out the title mark. Elzevir does neither by itself yet:
-the year belongs to roadmap item CN-10, and the preview can leave the mark out.
+and Illinois and UFES leave out the title mark: `C749 2013`. New profiles do both; profiles
+saved before do neither, and any profile can change it (section 30 of the specification).
+The year must be in the name of the event. None of the sources says what to do when it is
+not there, so Elzevir adds nothing and says why.
 
 ## Titles
 
