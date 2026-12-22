@@ -5,6 +5,7 @@ use super::filing::{TitleRule, typed};
 use super::reason::{EntryIssue, Reasons, TitleUsed, filed_title};
 use super::{Adjustment, AuthorTable, Corporate, MainEntry, NewRecord, Personal};
 use elzevir_domain::call_number::{NotationError, name_key};
+use elzevir_domain::shelf_order::ShelfScheme;
 use serde::{Deserialize, Serialize};
 
 /// Source of the identifying portion.
@@ -344,6 +345,13 @@ impl Profile {
             None
         };
         self.build(record, section, choice, adjustment)
+    }
+
+    /// The rule that orders the shelf of this profile for `record`.
+    #[must_use]
+    pub fn shelf_scheme(&self, record: &NewRecord) -> ShelfScheme {
+        crate::classification_rows::scheme_code(record, self.scheme.trim())
+            .map_or(ShelfScheme::Other, ShelfScheme::from_code)
     }
 
     fn build(

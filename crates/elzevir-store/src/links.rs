@@ -4,13 +4,14 @@
 //! the numbers each entry gives; what they name is found here, each time, so a record that
 //! arrives, leaves or comes back needs nothing written in the others.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::host_view::ShownHost;
 use elzevir_app::hosts::{ControlNumber, resolve};
 use elzevir_app::linking::{
-    ChainTitle, Link, LinkEntry, LinkKey, LinkReader, MAX_CHAIN, Side, inverse, link_entries, side,
+    ChainTitle, Link, LinkEntry, LinkKey, LinkReader, MAX_CHAIN, RecordLinks, Side, inverse,
+    link_entries, side,
 };
 use elzevir_app::matching::MatchKey;
 use elzevir_domain::catalog::{InstanceId, MatchRule, WorkRelationKind};
@@ -28,20 +29,14 @@ use crate::{ElzevirStore, StoreError};
 const CONTROL_NUMBER: u8 = 0;
 
 impl LinkReader for ElzevirStore {
-    fn links_of(
-        &self,
-        instances: &[InstanceId],
-    ) -> Result<BTreeMap<InstanceId, Vec<Link>>, CatalogReadError> {
+    fn links_of(&self, instance: InstanceId) -> Result<RecordLinks, CatalogReadError> {
         self.readers()
             .read(|c| {
-                let mut found = BTreeMap::new();
-                for &instance in instances {
-                    let links = of_record(c, instance)?;
-                    if !links.is_empty() {
-                        found.insert(instance, links);
-                    }
-                }
-                Ok(found)
+                let work = Owner::Work(0).holding(c, instance.0)?;
+                Ok(RecordLinks {
+                    work: work.map_or_else(|| Ok(Vec::new()), |work| links(c, work))?,
+                    instance: links(c, Owner::Instance(instance.0))?,
+                })
             })
             .map_err(|error: StoreError| CatalogReadError(error.to_string()))
     }
@@ -373,28 +368,24 @@ fn indexed_keys(c: &Connection, owner: Owner, entry: i64) -> Result<Vec<LinkKey>
         .collect())
 }
 
-/// The links of a record: its Work's, then its own.
-fn of_record(c: &Connection, instance: InstanceId) -> Result<Vec<Link>, StoreError> {
-    let owner = Owner::Instance(instance.0);
-    let work = Owner::Work(0).holding(c, instance.0)?;
+/// The links of `owner`, each with its other end as it is shown.
+fn links(c: &Connection, owner: Owner) -> Result<Vec<Link>, StoreError> {
     let mut links = Vec::new();
-    for owner in work.into_iter().chain([owner]) {
-        for Edge {
+    for Edge {
+        relationship,
+        entry,
+        to,
+    } in edges(c, owner, None)?
+    {
+        let (text, place, described) = entry.map_or_else(Default::default, |entry| {
+            (entry.text, entry.place, entry.described)
+        });
+        links.push(Link {
             relationship,
-            entry,
-            to,
-        } in edges(c, owner, None)?
-        {
-            let (text, place, described) = entry.map_or_else(Default::default, |entry| {
-                (entry.text, entry.place, entry.described)
-            });
-            links.push(Link {
-                relationship,
-                text,
-                place,
-                other: shown(c, to, ShownHost::Described(described))?,
-            });
-        }
+            text,
+            place,
+            other: shown(c, to, ShownHost::Described(described))?,
+        });
     }
     Ok(links)
 }
