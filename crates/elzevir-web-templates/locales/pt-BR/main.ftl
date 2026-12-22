@@ -2420,6 +2420,7 @@ trail-catalog-save-items = Alterado na grade de exemplares
 trail-catalog-change-item-list = Alterado por uma lista de códigos de barras
 trail-catalog-move-item = Movido para outro registro
 trail-catalog-delete-items = Exemplar apagado
+trail-catalog-delete-block = Apagado com o registro
 trail-catalog-restore = Restaurado da lixeira
 trail-acquisitions-receive-order-line = Recebido de um pedido
 trail-hold-about = Reserva número { $number } de { $patron }
@@ -5938,6 +5939,84 @@ staff-work-empty = Nenhuma instância ainda. Solte uma instância aqui ou adicio
 move-placeholder = Título ou autor
 move-choices = Encontrados
 move-choose = Escolha um dos encontrados abaixo.
+
+## Apagar um bloco (docs/specs/catalog/record-bin.md, seção 5)
+delete-block-button = Apagar…
+delete-block-label = Apagar este bloco e tudo o que está abaixo dele
+delete-block-title-hub = Apagar hub
+delete-block-title-work = Apagar obra
+delete-block-title-instance = Apagar instância
+delete-block-number-hub = hub { $id }
+delete-block-number-work = obra { $id }
+delete-block-number-instance = instância { $id }
+delete-block-number-item = exemplar { $id }
+delete-block-count-hub = { $count ->
+    [one] 1 hub
+   *[other] { $count } hubs
+}
+delete-block-count-work = { $count ->
+    [one] 1 obra
+   *[other] { $count } obras
+}
+delete-block-count-instance = { $count ->
+    [one] 1 instância
+   *[other] { $count } instâncias
+}
+delete-block-count-item = { $count ->
+    [one] 1 exemplar
+   *[other] { $count } exemplares
+}
+delete-block-going = Vai para a lixeira
+delete-block-holds = { $count ->
+    [one] 1 reserva é cancelada e não volta com a restauração.
+   *[other] { $count } reservas são canceladas e não voltam com a restauração.
+}
+delete-block-lists = { $count ->
+    [one] Sai de 1 lista e volta a ela com a restauração.
+   *[other] Sai de { $count } lugares em listas e volta a eles com a restauração.
+}
+delete-block-obstacles = { $count ->
+    [one] Ainda não dá para apagar: há 1 impedimento
+   *[other] Ainda não dá para apagar: há { $count } impedimentos
+}
+delete-block-more = { $count ->
+    [one] E mais 1.
+   *[other] E mais { $count }.
+}
+delete-block-item = Exemplar { $item } de { $title }
+delete-block-keep-work-linked = Outra descrição aponta para esta obra
+delete-block-keep-hub-linked = Outra descrição aponta para este hub
+delete-block-too-many = Isto apaga { $count } blocos e exemplares, e o limite de uma vez é { $max }. Apague uma obra de cada vez.
+delete-block-no-items-permission = Há exemplares aqui, e seu perfil não tem a permissão “{ $permission }”. Fale com quem cuida dos perfis da equipe.
+delete-block-open-loan = Abrir o exemplar na circulação
+delete-block-open-waiting = Ver as reservas aguardando retirada
+delete-block-open-holds = Ver as reservas a separar
+delete-block-open-transfers = Ver as transferências
+delete-block-open-subscription = Abrir a assinatura
+delete-block-open-order = Abrir a linha do pedido
+delete-block-open-deposit = Abrir o depósito
+delete-block-open-other = Abrir esse registro
+delete-block-work-emptied = Esta é a última instância da obra “{ $title }”. O que acontece com a obra?
+delete-block-hub-emptied = Esta é a última obra do hub “{ $title }”. O que acontece com o hub?
+delete-block-work-stays = A obra fica, sem instâncias
+delete-block-hub-stays = O hub fica, sem obras
+delete-block-work-goes = A obra vai junto
+delete-block-hub-goes = O hub vai junto
+delete-block-work-and-hub-go = A obra e o hub vão junto
+delete-block-work-kept = A obra não pode ir: “{ $title }” aponta para ela.
+delete-block-hub-kept = O hub não pode ir: “{ $title }” aponta para ele.
+delete-block-confirm = Apagar
+delete-block-changed = Algo mudou aqui desde que você abriu esta janela, e nada foi apagado. Leia de novo antes de apagar.
+delete-block-refused = Nada foi apagado. Veja abaixo o que impede agora.
+delete-block-gone = Este bloco não está mais no acervo. Outra pessoa pode tê-lo apagado.
+delete-block-failed = Não foi possível apagar. Tente de novo.
+delete-block-done = Foi para a lixeira
+delete-block-holds-cancelled = { $count ->
+    [one] 1 reserva cancelada
+   *[other] { $count } reservas canceladas
+}
+delete-block-above = Ficou no acervo: { $block }.
+history-block-deleted = Apagado: { $block }
 
 ## Desvincular uma autoridade de obras (docs/specs/catalog/authorities.md, itens 17 a 27)
 works-dialog = Obras

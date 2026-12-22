@@ -252,7 +252,7 @@ Every write is a typed writer command (`WriteCommand::Catalog`) recorded in `aud
 | Edit grid cells | `catalog.save_items { instance, linhas }` (new, batched) | `items` | `952` of that Instance: altered rows keep Koha subfields (`$9`, `$6`), and new rows become new `952` fields |
 | Merge Works | `catalog.merge { level: Work, from, into, origin: Delete \| Quarantine }` (new) | `instances.work_id`, `work_relations`, `work_languages`, `work_subjects`; the source's image goes to `deleted_works`, or nothing is kept in a clean merge | moved Instances export Work fields from the destination |
 | Merge Instances | same, `level: Instance` | `items.instance_id`, `instance_identifiers`. The source's `source_records` stay with its image | moved items' `952` appears in the destination record |
-| Delete a block | `catalog.delete_items`, and the deletion of a record (`W3-02`) | the image goes to `deleted_hubs`, `deleted_works`, `deleted_instances` or `deleted_items`, and the row goes out | out of export and of the index while in the bin |
+| Delete a block | `catalog.delete_block { block, read, with_items, emptied }`, after its preview; Items alone, `catalog.delete_items` | the image goes to `deleted_hubs`, `deleted_works`, `deleted_instances` or `deleted_items`, and the row goes out | out of export and of the index while in the bin |
 | Restore from the bin | `catalog.restore { entity, items }` | the row is written back from its image, with everything linked to it | eligible for export again, as it was |
 
 Integrity rules all run in the command:
