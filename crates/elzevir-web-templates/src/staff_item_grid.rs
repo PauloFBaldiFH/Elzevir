@@ -40,6 +40,8 @@ pub struct ItemGrid<'a> {
     pub has_scopes: bool,
     /// Recorded access points for an explicit filing choice.
     pub headings: Vec<String>,
+    /// The people the Work is about, for a biography.
+    pub people: Vec<String>,
 }
 
 /// A call number suggested from the classification and the author table.

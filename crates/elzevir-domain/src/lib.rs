@@ -40,6 +40,7 @@ pub mod mobile_number;
 pub mod notice;
 pub mod notice_text;
 pub mod patron;
+pub mod patron_form;
 pub mod policy;
 pub mod print_sheet;
 pub mod record_list;
