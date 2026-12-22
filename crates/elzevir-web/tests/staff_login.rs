@@ -178,6 +178,7 @@ async fn the_block_editor_files_are_served_with_their_types() {
         ("blockly/LICENSE", "text/plain"),
         ("elzevir-report-blocks.js", "text/javascript"),
         ("elzevir-report-editor.js", "text/javascript"),
+        ("elzevir-report-page.js", "text/javascript"),
         ("elzevir-report-editor.css", "text/css"),
     ] {
         let response = send(&app, get(&format!("/static/{path}"), None)).await;

@@ -22,6 +22,7 @@
     "call-number-publish": "node call-number-publish.mjs",
     "report-blocks": "node report-blocks.mjs",
     "report-editor": "node report-editor.mjs",
+    "report-page": "node report-page.mjs",
     "staff-entries": "node staff-entries.mjs",
     "patron-search-keys": "node patron-search-keys.mjs",
     "desk-registration": "node desk-registration.mjs",

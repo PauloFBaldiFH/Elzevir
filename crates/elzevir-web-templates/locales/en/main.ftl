@@ -212,6 +212,10 @@ hub-pending-unused-authorities = { $count ->
     [one] 1 authority no Work names
    *[other] { $count } authorities no Work names
 }
+hub-pending-past-bin = { $count ->
+    [one] Bin: 1 deletion past its period
+   *[other] Bin: { $count } deletions past their period
+}
 hub-pending-staged-batches = { $count ->
     [one] 1 import batch staged
    *[other] { $count } import batches staged
@@ -1003,6 +1007,37 @@ authority-reach = Saving changes { $works ->
     [one] one record
    *[other] { $instances } records
 }.
+authority-reach-changed = This name was in { $read ->
+    [one] one Work
+   *[other] { $read } Works
+} when the block was opened and is now in { $current ->
+    [one] one Work
+   *[other] { $current } Works
+}. Nothing was saved. Open the block again to see what changed, then correct it.
+authority-correct = { $works ->
+    [0] Done
+    [one] Correct in 1 Work
+   *[other] Correct in { $works } Works
+}
+authority-drop-old = Forget the old form. Otherwise it becomes a variant form, and a search for it still finds the records.
+impact-role = { $works } as { $role }
+impact-no-role = { $works } with no role
+impact-subject = { $works } as subject
+impact-elsewhere = Also shown by
+impact-subscriptions = { $count ->
+    [one] 1 open subscription
+   *[other] { $count } open subscriptions
+}
+impact-orders = { $count ->
+    [one] 1 open order
+   *[other] { $count } open orders
+}
+impact-lists = { $count ->
+    [one] 1 library list
+   *[other] { $count } library lists
+}
+impact-sample = Some of the Works
+impact-more = See all { $works } in the catalog
 authority-identifiers = Also identified in
 link-authority = Authority
 link-authority-label = Link an authority, stored or new, to the Work in focus
@@ -4241,6 +4276,7 @@ trail-patrons-set-category-guarantee = Guarantor rules changed
 trail-circ-set-due-notices = Due date notices changed
 trail-catalog-settings-profile = Call number profile changed
 trail-catalog-settings-save = Catalog settings saved
+trail-catalog-settings-choose = Choice saved: { $choices }
 trail-author-table-publish = Author table section published
 trail-author-table-rollback = Author table section rolled back to an earlier version
 trail-circulation-settings-save = Choice saved: { $choices }
@@ -5488,7 +5524,8 @@ import-authority-pending-contributions = Pending contributions from this origin 
 import-authority-pending-subjects = Pending subjects from this origin after approval (previous works)
 
 studio-title = Report Studio
-studio-scope = Preview the first 1,000 rows of the selected source in source key order across this institution. Results show up to 100 rows. Counts and filters apply to this sample.
+studio-scope = Each run reads the whole collection of this institution and shows the total.
+studio-scope-sql = A query in SQL reads only the first 1,000 rows of its source, in key order, and shows up to 100 results.
 studio-all-methods = All editors
 studio-method = Editor
 studio-blocks = Blocks
@@ -5496,7 +5533,7 @@ studio-sql = Analytical SQL
 studio-value = Integer parameter (:value)
 studio-preview = Run preview
 studio-noscript = Enable JavaScript to edit the blocks. The initial report can be run with this form.
-studio-output = Preview output
+studio-output = Output
 studio-output-rows = Rows
 studio-output-present = Count non-NULL values
 studio-output-distinct = Count distinct values
@@ -5510,17 +5547,12 @@ studio-output-avg = Average
 studio-output-min = Minimum
 studio-output-max = Maximum
 studio-measure-hint = Sum, average, minimum and maximum keep only quantities. If none are selected, the first quantity is selected. Undo restores the previous columns.
-studio-summary = Calculate across the full collection
 studio-summary-title = Full collection summary
-studio-summary-matched = Matching source rows
-studio-summary-refused = No results returned. Check the summary blocks and narrow the filters to stay within 100 groups, 100,000 stored distinct values and one minute.
-studio-summary-export = Export full collection summary
-studio-summary-export-hint = Each download uses the current filters. Changes to the collection can change the results.
 studio-output-by-column = By column
 studio-measure = Measure
 studio-add-measure = Add measure
-studio-output-hint = Choose By column to apply different operations to the same field. Calculations skip NULL and include zero. Preview files cover the sample.
-studio-count-scope = Choose Calculate across the full collection for all matching rows. Choose Rows to browse or export individual records.
+studio-output-hint = Choose By column to apply different operations to the same field. Calculations skip NULL and include zero.
+studio-count-scope = Choose Rows to count the rows of the report. A calculation already covers the whole collection.
 studio-find-column = Find a column
 studio-column-hint = Search by label or field ID. Selected columns stay visible. Enter focuses the first available match. Escape clears the search.
 studio-column-measures = In “By column”, search filters only “Add measure”.
@@ -5772,10 +5804,6 @@ studio-field-bibframe-property = BIBFRAME property
 studio-field-bibframe-class = BIBFRAME class
 studio-export = Download preview
 studio-rerun = Each download runs the current draft again. It includes up to 100 result rows from the current sample.
-studio-copy-sql = Copy SQL
-studio-sql-copied = SQL copied.
-studio-sql-selected = SQL selected. Use your device’s Copy command.
-studio-generated = SQL generated from these blocks
 studio-sampled = Source rows in sample
 studio-returned = Result rows shown
 studio-partial-source = The source contains additional rows outside this sample.
@@ -5867,6 +5895,22 @@ studio-measure-mean = { $field }: mean
 studio-measure-least = { $field }: least
 studio-field-or = { $first }, or { $second }
 studio-measure-greatest = { $field }: greatest
+studio-editor-title = Report from blocks
+studio-editor-edit = Change the blocks
+studio-editor-start = Open the first group of blocks and take the one that lists or the one that sums up. The others fit inside it.
+studio-editor-noscript = Building a report with blocks needs JavaScript, which is off in this browser. A saved report runs without it.
+studio-editor-failed = The blocks could not be opened. Load the page again. The saved report has not changed.
+studio-editor-gaps = Not saved: a block has an empty place, or is outside the report. The first one is selected.
+studio-editor-saved = Saved as revision { $revision }.
+studio-editor-source = These are the blocks of revision { $revision }. Saving makes them the latest one.
+studio-editor-refused-name = Not saved: the report needs a name of up to { $limit } characters.
+studio-editor-refused-long = Not saved: the report is too long. Written out it takes { $size } characters, and the limit is { $limit }. Take out columns, conditions, or values.
+studio-editor-refused-invalid = Not saved: the server did not accept this report. Look for a block that says something another one does not allow.
+studio-editor-refused-newer = Not saved: revision { $revision } was saved after you opened this report. Your blocks are still here. Open the report again in another tab to see what changed.
+studio-editor-refused-same-name = Not saved: you already have a report with this name. Choose another name.
+studio-editor-refused-revisions = Not saved: this report has reached the limit of revisions. Build it as a new report.
+studio-editor-refused-reports = Not saved: you have { $limit } reports, which is the limit for each person.
+studio-editor-refused-other = Not saved: the library of reports refused it. Load the page again in another tab and check the report there.
 studio-block-rows = List each { $entity }
 studio-block-summary = Summarize by group each { $entity }
 studio-block-ask = asking
@@ -6112,7 +6156,7 @@ studio-sort = Sort by
 studio-prev = Previous page
 studio-page-size = Reports per page
 studio-outdated = This output is from a previous run. Run the report again to apply your changes.
-studio-restart = To continue from here, restore the original settings. To start over with the new filters, choose Browse full inventory.
+studio-restart = The pages, the order, and the files below belong to the report as it ran. Restore the original settings, or run the report again.
 studio-next = Next page
 studio-matches = { $total ->
     [one] 1 report found
@@ -6124,16 +6168,9 @@ studio-retained-items = Not withdrawn
 studio-withdrawn-items = Withdrawn
 studio-count = Count all matching items
 studio-matching-items = Matching items:
-studio-count-refused = Could not complete the count. Check the blocks and try again.
-studio-browse = Browse full inventory
-studio-browse-hint = Each live page checks up to 1,000 source rows and shows up to 100 matches in source key order. Continue even if a page has no matches. Inventory changes between pages may affect results.
-studio-browse-end = End of inventory.
 studio-csv-options = CSV options
 studio-csv-semicolon = Use a semicolon separator
 studio-csv-bom = Include a UTF-8 byte order mark (BOM)
-studio-full-export = Download all matches
-studio-full-export-hint = Each download shows matching rows in source key order. It reflects the inventory at the start of the read. File preparation is limited to 60 seconds and 32 MiB.
-studio-full-export-refused = The export could not complete within its limits or the block definition is invalid.
 studio-edit-revision = Edit from this revision
 studio-edit-source = Editing from revision
 studio-edit-append = Save to add a new revision to this report.
@@ -7113,6 +7150,48 @@ bin-purge-needed-more = { $count ->
 bin-purge-back = Back
 bin-purged-title = Deleted for good
 bin-purged = Gone from the bin: { $counts }
+
+## How long the bin keeps what was deleted (docs/specs/catalog/record-bin.md, items 47 to 51)
+bin-period-title = How long the bin keeps
+bin-period-intro = What was deleted from the catalog waits in the bin. After this period it is listed for someone to look at, in the bin and on the Catalog page. Nothing is deleted for good by itself.
+choice-bin-days = For how long does the bin keep what was deleted, before listing it for review?
+choice-bin-days-search = bin, trash, deleted, days, period, retention, review, purge, cleanup_database, deleted-catalog
+choice-channel-catalog = in the catalog
+bin-period-option-for-ever = For ever: nothing is listed for review
+bin-period-option-days = For a number of days
+bin-period-number = Days
+bin-period-for-ever = for ever
+bin-period-days = { $count ->
+    [one] 1 day
+   *[other] { $count } days
+}
+bin-period-unsaved = nothing saved (for ever, as in Koha)
+bin-period-source-default = In force: { $value }, as in a new Koha. The library saved no period.
+bin-period-source-library = In force: { $value }, saved by the library.
+bin-period-past-now = { $count ->
+    [0] No deletion is past it now.
+    [one] 1 deletion is past it now.
+   *[other] { $count } deletions are past it now.
+}
+bin-period-past-now-none = Nothing is ever past it.
+bin-period-preview = { $count ->
+    [0] With this period, no deletion would be listed for review today.
+    [one] With this period, 1 deletion would be listed for review today.
+   *[other] With this period, { $count } deletions would be listed for review today.
+}
+bin-period-preview-none = Kept for ever, no deletion would be listed for review.
+bin-period-origin = In Koha this is the option --deleted-catalog of the job cleanup_database.pl, which deletes for good. Here the period only lists.
+bin-period-saved = Period saved. It counts from the day of each deletion, for what is already in the bin too.
+bin-period-reset-done = Back to the default: the bin keeps everything for ever.
+bin-period-error-days = Type a whole number of days from 1 to { $most }, or choose “For ever”. Nothing was saved.
+bin-period-error-stale = Someone saved the catalog settings after you opened this page. The page now shows what is saved; choose again if needed.
+bin-period-open = See the bin
+bin-period-kept = Kept in the bin before review: { $value }.
+bin-period-past = { $count ->
+    [one] 1 deletion is past the period.
+   *[other] { $count } deletions are past the period.
+}
+bin-period-change = Change the period
 
 ## Unlinking an authority from Works (docs/specs/catalog/authorities.md, items 17 to 27)
 works-dialog = Works

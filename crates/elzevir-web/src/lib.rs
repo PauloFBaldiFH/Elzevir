@@ -17,6 +17,7 @@ mod author_tables;
 mod authorities;
 mod authority_duplicates;
 mod authority_exporting;
+mod authority_impact;
 mod authority_linking;
 mod authority_list;
 mod authority_merge;
@@ -32,6 +33,7 @@ mod basket_order_mail;
 mod baskets;
 mod batch;
 mod bin_pages;
+mod bin_period;
 mod block_deletion;
 mod block_matrix;
 mod board;
@@ -109,7 +111,6 @@ mod import_sheets;
 mod importing;
 mod instance_move;
 mod inventory;
-mod inventory_snapshot;
 mod invoice_adjustments;
 mod invoice_lines;
 mod invoice_merge;
@@ -1693,6 +1694,10 @@ fn appearance_routes() -> Router<AppState> {
             get(catalog_settings::form).post(catalog_settings::save),
         )
         .route(
+            "/equipe/admin/lixeira",
+            get(bin_period::form).post(bin_period::change),
+        )
+        .route(
             "/equipe/admin/escolhas",
             get(circulation_choices::form).post(circulation_choices::save),
         )
@@ -2289,6 +2294,10 @@ fn static_routes() -> Router<AppState> {
         .route(
             "/static/elzevir-report-editor.js",
             get(assets::report_editor_script),
+        )
+        .route(
+            "/static/elzevir-report-page.js",
+            get(assets::report_page_script),
         )
         .route(
             "/static/elzevir-report-editor.css",

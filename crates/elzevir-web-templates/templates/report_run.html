@@ -1,11 +1,13 @@
 {% extends "staff_base.html" %}
+{% import "report_lines.html" as shared %}
 {% macro state(q) %}{% if q.mistake.is_some() %} aria-invalid="true" aria-describedby="m-{{ q.name }}"{% endif %}{% if q.focus %} autofocus{% endif %}{% endmacro %}
 {% macro mistake(q) %}{% if let Some(mistake) = q.mistake %}<p class="codes-alert codes-refused" id="m-{{ q.name }}">{{ mistake }}</p>{% endif %}{% endmacro %}
 {% block title %}{{ name }} · {{ t.get("studio-run-report") }}{% endblock %}
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios/estudio">{{ t.get("studio-title") }}</a>
-{% if let Some(id) = history %}<a href="/equipe/relatorios/estudio/{{ id }}/historico">{{ t.get("studio-history") }}</a>{% endif %}</nav>
+{% if let Some(id) = history %}<a href="/equipe/relatorios/estudio/{{ id }}/montar">{{ t.get("studio-editor-edit") }}</a>
+<a href="/equipe/relatorios/estudio/{{ id }}/historico">{{ t.get("studio-history") }}</a>{% endif %}</nav>
 <h1>{{ name }}</h1>
 {% if let Some(refusal) = refusal %}<p class="codes-alert codes-refused" role="alert" tabindex="-1" autofocus>{{ refusal }}</p>{% endif %}
 <form method="post" action="{{ action }}" class="report-questions">
@@ -35,31 +37,7 @@
 <button>{{ t.get("studio-run-report") }}</button>
 </form>
 {% if let Some(result) = result %}
-<section id="report-lines"><h2>{{ t.get("studio-run-result") }}</h2>
-<p role="status" tabindex="-1" autofocus>{{ result.count }}</p>
-{% if !result.lines.is_empty() %}<form method="post" action="{{ action }}">
-<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="sort" value="{{ result.sort }}">
-{% for (name, value) in result.answers %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
-<div class="studio-bar">
-<label>{{ t.get("studio-lines-per-page") }} <select name="size">{% for (size, chosen) in result.sizes %}<option{% if *chosen %} selected{% endif %}>{{ size }}</option>{% endfor %}</select></label>
-<button>{{ t.get("studio-lines-show") }}</button>
-{% if result.page > 1 %}<button name="page" value="{{ result.page - 1 }}">{{ t.get("studio-prev") }}</button>{% endif %}
-{% if result.page < result.pages %}<button name="page" value="{{ result.page + 1 }}">{{ t.get("studio-next") }}</button>{% endif %}
-</div>
-{% if let Some(csv) = csv %}<details><summary>{{ t.get("studio-file-title") }}</summary>
-<p id="report-file">{{ t.get("studio-file-note") }}</p>
-<div class="studio-bar" role="group" aria-labelledby="report-file">{% for (format, name) in [("csv", "CSV"), ("ods", "ODS"), ("xlsx", "XLSX"), ("tsv", "TSV"), ("json", "JSON")] %}<button name="format" value="{{ format }}">{{ name }}</button>
-{% endfor %}</div>
-<fieldset><legend>{{ t.get("studio-csv-options") }}</legend>
-<label><input type="checkbox" name="csv_semicolon" value="true"{% if csv.semicolon %} checked{% endif %}> {{ t.get("studio-csv-semicolon") }}</label>
-<label><input type="checkbox" name="csv_bom" value="true"{% if csv.bom %} checked{% endif %}> {{ t.get("studio-csv-bom") }}</label></fieldset>
-</details>{% endif %}
-<div class="report-table"><table class="report-lines">
-<thead><tr>{% for heading in result.headings %}<th scope="col"{% if let Some(sorted) = heading.sorted %} aria-sort="{{ sorted }}"{% endif %}>
-{%- if let Some(sorts) = heading.sorts %}<button name="sort" value="{{ sorts }}">{{ heading.text }}{% if let Some(sorted) = heading.sorted %} <span aria-hidden="true">{% if *sorted == "ascending" %}▲{% else %}▼{% endif %}</span>{% endif %}</button>{% else %}{{ heading.text }}{% endif -%}
-</th>{% endfor %}</tr></thead>
-<tbody>{% for line in result.lines %}<tr>{% for cell in line %}<td>{{ cell }}</td>{% endfor %}</tr>
-{% endfor %}</tbody></table></div></form>{% endif %}</section>
+{% call shared::lines(result, csrf, action, t) %}{% endcall %}
 {% endif %}
 </div>
 {% endblock %}

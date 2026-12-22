@@ -8,6 +8,7 @@
 | `blockly/blockly.css` | The rules of the same library, written by `e2e/blockly-style.mjs --write` and compared again by the browser test `report-blocks` | Apache-2.0 |
 | `elzevir-report-blocks.js` | Elzevir: the block editor set up for the staff security policy (reports, "Block editor") | GPL-3.0-or-later |
 | `elzevir-report-editor.js`, `elzevir-report-editor.css` | Elzevir: the blocks of a report, their way to a definition and back, and the box that finds a field (reports, "Blocks of a report") | GPL-3.0-or-later |
+| `elzevir-report-page.js` | Elzevir: the page that opens a report as blocks and saves them (reports, "Page of the block editor") | GPL-3.0-or-later |
 | `elzevir.css` | Elzevir | GPL-3.0-or-later |
 | `elzevir-mark.svg` | Elzevir, from the Rust generator in `assets/assets/elzevir_assets_rust` | GPL-3.0-or-later |
 | `elzevir-welcome-crab.svg` | Elzevir: the librarian crab on the staff sign-in page, from the same generator (`--only caranguejo_bibliotecario_recortado --svg-only`), with its comments removed and its text alternative in English | GPL-3.0-or-later |

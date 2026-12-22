@@ -205,6 +205,10 @@ hub-pending-unused-authorities = { $count ->
     [one] 1 autoridade que nenhuma obra cita
    *[other] { $count } autoridades que nenhuma obra cita
 }
+hub-pending-past-bin = { $count ->
+    [one] Lixeira: 1 linha passou do prazo
+   *[other] Lixeira: { $count } linhas passaram do prazo
+}
 hub-pending-staged-batches = { $count ->
     [one] 1 lote de importação preparado
    *[other] { $count } lotes de importação preparados
@@ -3045,6 +3049,7 @@ trail-patrons-set-category-guarantee = Regras de fiadores alteradas
 trail-circ-set-due-notices = Avisos de vencimento alterados
 trail-catalog-settings-profile = Perfil de número de chamada alterado
 trail-catalog-settings-save = Configurações do catálogo salvas
+trail-catalog-settings-choose = Escolha salva: { $choices }
 trail-author-table-publish = Seção da tabela de autores publicada
 trail-author-table-rollback = Seção da tabela de autores voltou a uma versão anterior
 trail-circulation-settings-save = Escolha salva: { $choices }
@@ -4336,7 +4341,8 @@ import-authority-pending-contributions = Contribuições desta origem ainda pend
 import-authority-pending-subjects = Assuntos desta origem ainda pendentes após a confirmação (obras já importadas)
 
 studio-title = Estúdio de relatórios
-studio-scope = Consulte as primeiras 1.000 linhas da fonte selecionada em ordem de chave em toda a instituição. A prévia exibe até 100 linhas. Contagens e filtros se aplicam à amostra.
+studio-scope = Cada execução lê o acervo inteiro da instituição e mostra o total.
+studio-scope-sql = Uma consulta em SQL lê só as primeiras 1.000 linhas da fonte, em ordem de chave, e mostra até 100 resultados.
 studio-all-methods = Todos os editores
 studio-method = Editor
 studio-blocks = Blocos
@@ -4344,7 +4350,7 @@ studio-sql = SQL analítico
 studio-value = Parâmetro inteiro (:value)
 studio-preview = Executar prévia
 studio-noscript = Ative o JavaScript para editar os blocos. O relatório inicial pode ser executado neste formulário.
-studio-output = Resultado da prévia
+studio-output = Resultado
 studio-output-rows = Linhas
 studio-output-present = Contar valores presentes
 studio-output-distinct = Contar valores distintos
@@ -4358,17 +4364,12 @@ studio-output-avg = Média
 studio-output-min = Mínimo
 studio-output-max = Máximo
 studio-measure-hint = Soma, média, mínimo e máximo mantêm apenas quantidades. Se nenhuma estiver selecionada, a primeira será usada. Desfazer restaura as colunas anteriores.
-studio-summary = Calcular no acervo completo
 studio-summary-title = Resumo do acervo completo
-studio-summary-matched = Linhas da fonte que atendem aos filtros
-studio-summary-refused = Nenhum resultado foi exibido. Confira os blocos e restrinja os filtros para respeitar os limites de 100 grupos, 100 mil valores distintos armazenados e um minuto.
-studio-summary-export = Exportar resumo do acervo completo
-studio-summary-export-hint = Cada download usa os filtros atuais. Alterações no acervo podem mudar os resultados.
 studio-output-by-column = Por coluna
 studio-measure = Medida
 studio-add-measure = Adicionar medida
-studio-output-hint = Escolha Por coluna para aplicar operações diferentes ao mesmo campo. Os cálculos ignoram NULL e incluem zero. Os arquivos da prévia usam a amostra.
-studio-count-scope = Escolha Calcular no acervo completo para incluir todas as linhas filtradas. Escolha Linhas para percorrer ou exportar registros individuais.
+studio-output-hint = Escolha Por coluna para aplicar operações diferentes ao mesmo campo. Os cálculos ignoram NULL e incluem zero.
+studio-count-scope = Escolha Linhas para contar as linhas do relatório. Um cálculo já considera o acervo inteiro.
 studio-find-column = Buscar coluna
 studio-column-hint = Busque por nome ou ID do campo. As colunas selecionadas continuam visíveis. Enter leva ao primeiro resultado disponível. Esc limpa a busca.
 studio-column-measures = Em “Por coluna”, a busca filtra apenas “Adicionar medida”.
@@ -4620,10 +4621,6 @@ studio-field-bibframe-property = Propriedade BIBFRAME
 studio-field-bibframe-class = Classe BIBFRAME
 studio-export = Baixar prévia
 studio-rerun = Cada download executa novamente o rascunho atual. Inclui até 100 linhas de resultado da amostra atual.
-studio-copy-sql = Copiar SQL
-studio-sql-copied = SQL copiado.
-studio-sql-selected = SQL selecionado. Use o comando Copiar do seu dispositivo.
-studio-generated = SQL gerado a partir destes blocos
 studio-sampled = Linhas da fonte na amostra
 studio-returned = Linhas de resultado exibidas
 studio-partial-source = A fonte contém outras linhas fora desta amostra.
@@ -4715,6 +4712,22 @@ studio-measure-mean = { $field }: média
 studio-measure-least = { $field }: menor
 studio-field-or = { $first } ou { $second }
 studio-measure-greatest = { $field }: maior
+studio-editor-title = Relatório com blocos
+studio-editor-edit = Mudar os blocos
+studio-editor-start = Abra o primeiro grupo de blocos e pegue o que lista ou o que resume. Os outros encaixam dentro dele.
+studio-editor-noscript = Montar um relatório com blocos precisa de JavaScript, que está desligado neste navegador. Um relatório salvo roda sem ele.
+studio-editor-failed = Não foi possível abrir os blocos. Carregue a página de novo. O relatório salvo não mudou.
+studio-editor-gaps = Não foi salvo: um bloco tem um lugar vazio ou está fora do relatório. O primeiro deles está selecionado.
+studio-editor-saved = Salvo como revisão { $revision }.
+studio-editor-source = Estes são os blocos da revisão { $revision }. Salvar faz deles a revisão mais recente.
+studio-editor-refused-name = Não foi salvo: o relatório precisa de um nome de até { $limit } caracteres.
+studio-editor-refused-long = Não foi salvo: o relatório é longo demais. Por extenso ele ocupa { $size } caracteres, e o limite é { $limit }. Tire colunas, condições ou valores.
+studio-editor-refused-invalid = Não foi salvo: o servidor não aceitou este relatório. Procure um bloco que diz algo que outro não permite.
+studio-editor-refused-newer = Não foi salvo: a revisão { $revision } foi salva depois que você abriu este relatório. Seus blocos continuam aqui. Abra o relatório de novo em outra aba para ver o que mudou.
+studio-editor-refused-same-name = Não foi salvo: você já tem um relatório com este nome. Escolha outro nome.
+studio-editor-refused-revisions = Não foi salvo: este relatório chegou ao limite de revisões. Monte-o como um relatório novo.
+studio-editor-refused-reports = Não foi salvo: você tem { $limit } relatórios, que é o limite para cada pessoa.
+studio-editor-refused-other = Não foi salvo: a biblioteca de relatórios recusou. Carregue a página em outra aba e confira o relatório ali.
 studio-block-rows = Listar cada { $entity }
 studio-block-summary = Resumir por grupo cada { $entity }
 studio-block-ask = perguntando
@@ -4960,7 +4973,7 @@ studio-sort = Ordenar por
 studio-prev = Página anterior
 studio-page-size = Relatórios por página
 studio-outdated = Este resultado é de uma execução anterior. Execute o relatório novamente para aplicar as alterações.
-studio-restart = Para continuar daqui, restaure as opções anteriores. Para recomeçar com os novos filtros, escolha Percorrer acervo completo.
+studio-restart = As páginas, a ordem e os arquivos abaixo são do relatório como foi executado. Restaure as opções anteriores ou execute o relatório de novo.
 studio-next = Próxima página
 studio-matches = { $total ->
     [one] 1 relatório encontrado
@@ -4972,16 +4985,9 @@ studio-retained-items = Não baixados
 studio-withdrawn-items = Baixados
 studio-count = Contar todos os exemplares correspondentes
 studio-matching-items = Exemplares correspondentes:
-studio-count-refused = Não foi possível concluir a contagem. Verifique os blocos e tente novamente.
-studio-browse = Percorrer acervo completo
-studio-browse-hint = Cada página consulta até 1.000 linhas da fonte e exibe até 100 correspondências em ordem de chave. Continue mesmo se uma página não tiver correspondências. Alterações no acervo entre páginas podem afetar o resultado.
-studio-browse-end = Fim do acervo.
 studio-csv-options = Opções de CSV
 studio-csv-semicolon = Usar ponto e vírgula como separador
 studio-csv-bom = Incluir marca de ordem de bytes UTF-8 (BOM)
-studio-full-export = Baixar todas as correspondências
-studio-full-export-hint = Cada download lista as correspondências em ordem de chave e usa o estado do acervo no início da leitura. A preparação é limitada a 60 segundos e 32 MiB.
-studio-full-export-refused = A exportação excedeu seus limites ou a definição de blocos é inválida.
 studio-edit-revision = Editar a partir desta revisão
 studio-edit-source = Editando a partir da revisão
 studio-edit-append = Salve para adicionar uma nova revisão a este relatório.
@@ -5758,6 +5764,37 @@ authority-reach = Salvar altera { $works ->
     [one] um registro
    *[other] { $instances } registros
 }.
+authority-reach-changed = Este nome estava em { $read ->
+    [one] uma Obra
+   *[other] { $read } Obras
+} quando o bloco foi aberto e agora está em { $current ->
+    [one] uma Obra
+   *[other] { $current } Obras
+}. Nada foi salvo. Abra o bloco de novo para ver o que mudou e corrija.
+authority-correct = { $works ->
+    [0] Concluir
+    [one] Corrigir em 1 Obra
+   *[other] Corrigir em { $works } Obras
+}
+authority-drop-old = Descartar a forma antiga. Sem isso, ela vira forma variante, e quem buscar por ela continua achando os registros.
+impact-role = { $works } como { $role }
+impact-no-role = { $works } sem papel
+impact-subject = { $works } como assunto
+impact-elsewhere = O nome também aparece em
+impact-subscriptions = { $count ->
+    [one] 1 assinatura aberta
+   *[other] { $count } assinaturas abertas
+}
+impact-orders = { $count ->
+    [one] 1 pedido em aberto
+   *[other] { $count } pedidos em aberto
+}
+impact-lists = { $count ->
+    [one] 1 lista da biblioteca
+   *[other] { $count } listas da biblioteca
+}
+impact-sample = Algumas das Obras
+impact-more = Ver as { $works } no acervo
 authority-identifiers = Também identificado em
 link-authority = Autoridade
 link-authority-label = Vincular uma autoridade existente ou nova à Obra em foco
@@ -7107,6 +7144,48 @@ bin-purge-needed-more = { $count ->
 bin-purge-back = Voltar
 bin-purged-title = Apagado para sempre
 bin-purged = Saiu da lixeira: { $counts }
+
+## Por quanto tempo a lixeira guarda o que foi apagado (docs/specs/catalog/record-bin.md, itens 47 a 51)
+bin-period-title = Prazo da lixeira
+bin-period-intro = O que foi apagado do catálogo espera na lixeira. Depois deste prazo, aparece numa lista para alguém olhar, na lixeira e na página do Catálogo. Nada é apagado para sempre sozinho.
+choice-bin-days = Por quanto tempo a lixeira guarda o que foi apagado, antes de listar para revisão?
+choice-bin-days-search = lixeira, apagado, dias, prazo, guarda, retenção, revisão, limpeza, cleanup_database, deleted-catalog
+choice-channel-catalog = no catálogo
+bin-period-option-for-ever = Para sempre: nada é listado para revisão
+bin-period-option-days = Por um número de dias
+bin-period-number = Dias
+bin-period-for-ever = para sempre
+bin-period-days = { $count ->
+    [one] 1 dia
+   *[other] { $count } dias
+}
+bin-period-unsaved = nada salvo (para sempre, como no Koha)
+bin-period-source-default = Em vigor: { $value }, como num Koha novo. A biblioteca não salvou prazo.
+bin-period-source-library = Em vigor: { $value }, salvo pela biblioteca.
+bin-period-past-now = { $count ->
+    [0] Nada passou do prazo até agora.
+    [one] 1 linha da lixeira já passou do prazo.
+   *[other] { $count } linhas da lixeira já passaram do prazo.
+}
+bin-period-past-now-none = Nada passa do prazo.
+bin-period-preview = { $count ->
+    [0] Com este prazo, nada apareceria hoje para revisão.
+    [one] Com este prazo, 1 linha da lixeira apareceria hoje para revisão.
+   *[other] Com este prazo, { $count } linhas da lixeira apareceriam hoje para revisão.
+}
+bin-period-preview-none = Guardando para sempre, nada apareceria para revisão.
+bin-period-origin = No Koha, é a opção --deleted-catalog da rotina cleanup_database.pl, que apaga para sempre. Aqui o prazo só lista.
+bin-period-saved = Prazo salvo. Ele conta do dia em que cada coisa foi apagada, também para o que já está na lixeira.
+bin-period-reset-done = De volta ao padrão: a lixeira guarda tudo para sempre.
+bin-period-error-days = Digite um número inteiro de dias, de 1 a { $most }, ou escolha “Para sempre”. Nada foi salvo.
+bin-period-error-stale = Alguém salvou as configurações do catálogo depois que você abriu esta página. A página mostra agora o que está salvo; escolha de novo se precisar.
+bin-period-open = Ver a lixeira
+bin-period-kept = Guardado na lixeira antes da revisão: { $value }.
+bin-period-past = { $count ->
+    [one] 1 linha já passou do prazo.
+   *[other] { $count } linhas já passaram do prazo.
+}
+bin-period-change = Mudar o prazo
 
 ## Desvincular uma autoridade de obras (docs/specs/catalog/authorities.md, itens 17 a 27)
 works-dialog = Obras
