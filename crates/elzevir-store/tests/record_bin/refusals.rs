@@ -83,10 +83,13 @@ fn an_image_that_is_missing_or_newer_is_refused_and_nothing_changes() {
         library.refusal(instance),
         RestoreRefusal::WorkMissing(missing) if missing.0 == full.work
     ));
-    library.write("UPDATE deleted_instances SET image = NULL, audit_seq = NULL;");
+    // From before the bin kept images, with a record nobody can read.
+    library.write(
+        "UPDATE deleted_instances SET image = NULL, audit_seq = NULL, marcxml = '<record>';",
+    );
     assert_eq!(
         library.refusal(instance),
-        RestoreRefusal::DescriptionOnly(instance)
+        RestoreRefusal::Unreadable(instance)
     );
     assert_eq!(
         library.refusal(at(EntityKind::Item, full.item)),
