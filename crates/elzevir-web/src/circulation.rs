@@ -457,7 +457,10 @@ fn record_links(state: &AppState, session: &ActiveSession, id: PatronId) -> [Opt
 /// What the record shows, read through the ports.
 type RecordRead = (
     elzevir_app::patrons::Patron,
-    Vec<elzevir_app::loans::PatronLoan>,
+    (
+        Vec<elzevir_app::loans::PatronLoan>,
+        Vec<elzevir_domain::catalog::ItemId>,
+    ),
     (
         Vec<(elzevir_domain::suspension::RestrictionKind, SuspensionEnd)>,
         Vec<elzevir_domain::situation::SituationLine>,
@@ -486,6 +489,7 @@ fn read_record(
         return Ok(None);
     };
     let current = loans.loans(id).map_err(unavailable)?;
+    let held = loans.loans_held_by_others(id).map_err(unavailable)?;
     let suspended = loans.restrictions(id, day).map_err(unavailable)?;
     let owed = loans.owed(id).map_err(unavailable)?;
     let account = loans.account(id).map_err(unavailable)?;
@@ -503,7 +507,7 @@ fn read_record(
         .unwrap_or_default();
     Ok(Some((
         patron,
-        current,
+        (current, held),
         (suspended, situation),
         (owed, account, holds, reasons),
     )))
@@ -572,12 +576,13 @@ pub(crate) async fn page(
         )
     })
     .await;
-    let (patron, current, (suspended, situation), (owed, account, holds, reasons)) = match read {
-        Ok(Ok(Some(read))) => read,
-        Ok(Ok(None)) => return StatusCode::NOT_FOUND.into_response(),
-        Ok(Err(error)) => return failed(&error),
-        Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
-    };
+    let (patron, (current, held), (suspended, situation), (owed, account, holds, reasons)) =
+        match read {
+            Ok(Ok(Some(read))) => read,
+            Ok(Ok(None)) => return StatusCode::NOT_FOUND.into_response(),
+            Ok(Err(error)) => return failed(&error),
+            Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        };
     // The patron's own branch stands in only without branches to read.
     let desks = match desks(state, at.or(Some(patron.fields.branch))).await {
         Ok(desks) => desks,
@@ -627,7 +632,7 @@ pub(crate) async fn page(
         owed: (owed.0 > 0).then(|| t.get_with("patron-owes", "amount", &money(t, owed))),
         loans: current
             .iter()
-            .map(|loan| loan_line(t, loan, &moment, outcome.lent.as_deref()))
+            .map(|loan| loan_line(t, loan, &moment, (outcome.lent.as_deref(), &held)))
             .collect(),
         desks,
         barcode: outcome.barcode,
@@ -642,6 +647,7 @@ pub(crate) async fn page(
             .on_site_checkouts
             .then_some(outcome.on_site),
         account: account_rows(t, &account),
+        ready: crate::patron_holds::ready_lines(t, &holds, day),
         holds: crate::patron_holds::hold_rows(t, &holds),
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold,
