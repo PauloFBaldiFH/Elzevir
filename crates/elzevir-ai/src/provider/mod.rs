@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Non-streaming text bodies for the two supported provider protocols.
+//! Non-streaming bodies for the two supported provider protocols: a single text
+//! exchange and a [`dialogue`] with [`tools`].
 
 use serde_json::json;
 use thiserror::Error;
 
+pub mod dialogue;
 mod response;
+pub mod tools;
 pub mod transport;
 
 /// Maximum encoded request or response body, independent of catalog proposal limits.
@@ -62,6 +65,9 @@ pub enum ProviderError {
     /// The provider returned an unsupported content type or requested an action.
     #[error("unsupported provider content")]
     UnsupportedContent,
+    /// The model asked for a tool outside the dialogue's list.
+    #[error("provider asked for an unknown tool")]
+    UnknownTool,
     /// The credential or its grant was refused.
     #[error("provider access denied")]
     Unauthorized,
@@ -158,13 +164,7 @@ impl Protocol {
     /// Classifies HTTP refusals before parsing. Rejects incomplete, tool-bearing,
     /// malformed, oversized or empty replies. Does not retry a billable request.
     pub fn text_reply(self, status: u16, body: &[u8]) -> Result<TextReply, ProviderError> {
-        match status {
-            200..=299 => {}
-            401 | 403 => return Err(ProviderError::Unauthorized),
-            429 => return Err(ProviderError::RateLimited),
-            500..=599 => return Err(ProviderError::Unavailable),
-            code => return Err(ProviderError::Http(code)),
-        }
+        check_status(status)?;
         if body.len() > MAX_ENVELOPE_BYTES {
             return Err(ProviderError::TooLarge);
         }
@@ -176,6 +176,16 @@ impl Protocol {
             return Err(ProviderError::InvalidReply);
         }
         Ok(reply)
+    }
+}
+
+fn check_status(status: u16) -> Result<(), ProviderError> {
+    match status {
+        200..=299 => Ok(()),
+        401 | 403 => Err(ProviderError::Unauthorized),
+        429 => Err(ProviderError::RateLimited),
+        500..=599 => Err(ProviderError::Unavailable),
+        code => Err(ProviderError::Http(code)),
     }
 }
 
