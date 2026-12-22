@@ -106,6 +106,38 @@ pub(crate) fn place(c: &Connection, query: &ShelfQuery) -> rusqlite::Result<Shel
     })
 }
 
+/// The call numbers of the Works that share the primary agent, this Work included.
+const AUTHOR: &str = "
+WITH current AS (SELECT work_id FROM instances WHERE id = ?1), works AS (
+    SELECT b.work_id FROM current
+    JOIN contributions a ON a.work_id = current.work_id AND a.is_primary = 1
+    JOIN contributions b ON b.agent_id = a.agent_id AND b.is_primary = 1
+)
+SELECT i.call_number FROM items i JOIN instances n ON n.id = i.instance_id
+WHERE n.work_id IN (SELECT work_id FROM works)
+  AND i.withdrawn = 0 AND i.call_number IS NOT NULL
+  AND (?2 IS NULL OR i.home_branch = ?2)
+  AND (NOT ?3 OR i.collection_id IS ?4)
+ORDER BY i.id";
+
+pub(crate) fn author_numbers(
+    c: &Connection,
+    instance: InstanceId,
+    area: &ShelfProbe,
+) -> rusqlite::Result<Vec<String>> {
+    c.prepare_cached(AUTHOR)?
+        .query_map(
+            params![
+                instance.0,
+                area.branch,
+                area.within_collection,
+                area.collection
+            ],
+            |row| row.get(0),
+        )?
+        .collect()
+}
+
 fn shelf_item(c: &Connection, item: Option<ItemId>) -> rusqlite::Result<Option<ShelfItem>> {
     let Some(item) = item else {
         return Ok(None);
@@ -192,6 +224,51 @@ mod tests {
             (some("1 100 A1 A"), None, 1)
         );
         assert_eq!(numbers(Some(9), false, None)?, (None, None, 0));
+        Ok(())
+    }
+
+    #[test]
+    fn the_numbers_of_the_main_author_come_from_the_area() -> rusqlite::Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch(
+            "CREATE TABLE items(id INTEGER PRIMARY KEY,instance_id,call_number,home_branch,
+                collection_id,withdrawn);
+            CREATE TABLE instances(id INTEGER PRIMARY KEY, work_id);
+            CREATE TABLE contributions(work_id,agent_id,is_primary);
+            INSERT INTO instances VALUES (1,1),(2,2),(3,3),(4,1);
+            INSERT INTO contributions VALUES (1,7,1),(2,7,1),(3,7,0),(3,8,1);
+            INSERT INTO items VALUES (1,1,'own',1,NULL,0),(2,2,'other work',1,8,0),
+                (3,3,'as editor',1,NULL,0),(4,4,'edition',2,NULL,0),(5,2,'gone',1,NULL,1),
+                (6,2,NULL,1,NULL,0);",
+        )?;
+        let numbers = |branch, within_collection, collection| {
+            let area = ShelfProbe {
+                number: String::new(),
+                branch,
+                within_collection,
+                collection,
+            };
+            author_numbers(&db, InstanceId(1), &area)
+        };
+        assert_eq!(
+            numbers(None, false, None)?,
+            ["own", "other work", "edition"]
+        );
+        assert_eq!(numbers(Some(1), false, None)?, ["own", "other work"]);
+        assert_eq!(numbers(Some(1), true, Some(8))?, ["other work"]);
+        assert!(
+            author_numbers(
+                &db,
+                InstanceId(9),
+                &ShelfProbe {
+                    number: String::new(),
+                    branch: None,
+                    within_collection: false,
+                    collection: None,
+                }
+            )?
+            .is_empty()
+        );
         Ok(())
     }
 

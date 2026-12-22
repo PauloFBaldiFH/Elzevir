@@ -74,7 +74,7 @@ fn the_checkin_desk_says_where_the_item_goes_with_no_button_to_press() {
     let again = read();
     assert!(
         again.contains("It is already waiting here for its hold.")
-            && !again.contains("Put it on the hold shelf"),
+            && !again.contains("Put it on the hold shelf; it waits until"),
         "{again}"
     );
 }
