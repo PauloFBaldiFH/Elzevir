@@ -2448,7 +2448,7 @@ pub(crate) const PENDING: [PendingEntry; 12] = [
 
 /// The staff routes whose answers may show a patron's name, card number or ID
 /// number (lgpd.md, item 28): screens, then support routes.
-pub(crate) const PATRON_DATA_ROUTES: [&str; 27] = [
+pub(crate) const PATRON_DATA_ROUTES: [&str; 28] = [
     "/equipe/circulacao/devolucao",
     "/equipe/circulacao/separar",
     "/equipe/circulacao/aguardando",
