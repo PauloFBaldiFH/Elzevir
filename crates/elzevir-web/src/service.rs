@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The service in progress (interface §24.4, item 5; docs/specs/circulation/lgpd.md, items
-//! 48 to 50): the way back from any staff screen to the patron being served, and its end.
+//! 51 to 53): the way back from any staff screen to the patron being served, and its end.
 //! The session keeps the pointer; the browser learns only that there is one.
 
 use std::sync::Arc;
@@ -50,7 +50,7 @@ pub(crate) fn routes() -> Router<AppState> {
 }
 
 /// Makes `patron` the service in progress of this session, for the time without activity
-/// the library chose (docs/specs/operations/policy-choices.md, item 31).
+/// the library chose (docs/specs/operations/policy-choices.md, item 32).
 pub(crate) async fn begin(
     state: &AppState,
     session: &ActiveSession,
@@ -313,7 +313,7 @@ mod tests {
     }
 
     /// The library's time counts; without choices, or when they cannot be read, the service
-    /// still ends, after the default (policy-choices.md, item 31).
+    /// still ends, after the default (policy-choices.md, item 32).
     #[tokio::test]
     async fn a_service_takes_the_time_the_library_chose_or_the_default() {
         assert_eq!(idle(None).await, ServiceIdle::Minutes15);

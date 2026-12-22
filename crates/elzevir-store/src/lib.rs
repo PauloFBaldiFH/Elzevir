@@ -13,6 +13,7 @@
 //! - **Effects** that must happen after a commit (reindexing, notices) are written to
 //!   `effect_outbox` inside the same transaction as the change that causes them.
 
+mod account_messages;
 mod accounts;
 mod appearance;
 mod audit_entities;
@@ -115,6 +116,7 @@ mod hold_cancellation_requests;
 mod hold_history;
 mod hold_queue;
 mod hold_reasons;
+mod hold_reminders;
 mod hold_slip;
 mod hold_suspension;
 mod holds;
@@ -195,6 +197,7 @@ mod patron_desk;
 mod patron_details;
 mod patron_ended_holds;
 mod patron_enrolment;
+mod patron_erasure;
 mod patron_export;
 mod patron_fields;
 mod patron_import;
@@ -233,6 +236,7 @@ mod readers;
 mod receipts;
 mod record_bin;
 mod record_lists;
+mod record_use;
 mod registries;
 mod renewals;
 mod reports;

@@ -30,8 +30,8 @@
    | `type`, `koha_default` | The type of the value and the value a new Koha installation has: `boolean` (Koha's `YesNo`, stored as `0` and `1`), `money_limit` (an amount or no limit, with Koha's default as Koha writes it, item 23), `options` (item 24), `whole_number` or `option_set` (item 26); a later group adds its types to `ChoiceType` first. |
    | `exceptions` | The levels (branch, patron category) allowed an exception. It stays empty until roadmap card `R-03` turns exceptions on (decision F-03). |
    | `koha_origin` | The Koha preferences the choice comes from, at least one; none when one of the next two fields is given. |
-   | `koha_job` | The option of a Koha scheduled job that decides it there, when it is no preference (item 28). |
-   | `no_koha_origin` | Fluent ID of the reason why Koha has nothing for it, neither preference nor job (item 31). |
+   | `koha_job` | The option of a Koha scheduled job that decides it there, when it is no preference (item 28). The page says so in place of the preference's name. |
+   | `no_koha_origin` | Fluent ID of the reason why Koha has nothing for it, neither preference nor job (item 32). |
    | `effect` | `decides`, `annotation`, `{"stored_without_effect": item}` or `{"hidden": item}`, where `item` is the roadmap card that gives the value an effect or brings its module. |
    | `moment` | When a saved value applies. Today only `next_operations`: the next operations, while what was recorded does not change. |
    | `group`, `question`, `search_words` | Fluent IDs of the screen's group, the question the choice answers and the words of the task search, in both languages. |
@@ -370,6 +370,9 @@
     `cleanup_database.pl`, which a new installation does not schedule: the
     default is 0, for ever. The switch from Koha brings nothing for it,
     because the dump does not say how the server's jobs are scheduled.
+    Its second is `catalog.bin.bin_auto_purge`: whether what is past that
+    period is deleted for good by itself, once a day, off by default
+    (the same specification, items 55 and 56).
 29. **Its command and its screen.** `catalog_settings.choose` saves one
     choice, or empties it, over the version of the row the person read, and
     refuses a stale one like item 13. The screen is
@@ -379,7 +382,14 @@
 30. **Its History** is the catalog settings' (entity `Settings`, id 1), with
     the lines of item 21.
 
-31. **The group "Privacy", and a choice Koha does not have** (evolution
+31. **The group "Messages about the account"** (evolution roadmap item
+    `W2-25`, PR 2; [messages about the account](../circulation/account-messages.md),
+    item 1). Its three yes-or-no choices come from `AutoEmailNewUser`,
+    `NotifyPasswordChange` and `AutomaticEmailReceipts`. They have no
+    impact preview: which patrons are told depends on what happens to
+    their accounts from then on.
+
+32. **The group "Privacy", and a choice Koha does not have** (evolution
     roadmap item `W2-05`, PR 4; interaction specification, §24.4, item 5).
     `service_idle` is how long a service in progress at the desk lasts
     without a request of its session: 5, 10, **15** (the default), 30 or 60
@@ -388,9 +398,10 @@
     may last and cannot turn the end off.
 
     Koha keeps no service in progress, so it has no preference to tie the
-    choice to, and no scheduled job either. The registry accepts neither
-    `koha_origin` nor `koha_job` only with `no_koha_origin`, the reason, which the screen shows where it names the
-    origin of the others. In that case `koha_default` holds Elzevir's own
+    choice to, and no scheduled job either. The registry accepts a choice
+    with neither `koha_origin` nor `koha_job` only with `no_koha_origin`,
+    the reason, which the screen shows where it names the origin of the
+    others. In that case `koha_default` holds Elzevir's own
     default, and the screen calls it so, never Koha's. The switch from Koha
     brings nothing for it.
 

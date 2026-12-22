@@ -47,6 +47,8 @@ pub(crate) enum Action {
     File(crate::explorer::Control),
     Launch(Intent),
     Address(crate::overview::Endpoint, bool),
+    /// Open or copy the link that waits for an authorization.
+    Link(bool),
     Scroll(bool),
     Gallery,
     Sample(bool),
@@ -261,6 +263,7 @@ impl Action {
                 };
             }
             Self::Address(endpoint, open) => access.endpoint(panel, endpoint, open),
+            Self::Link(open) => access.link(panel, open),
             Self::Launch(intent) => {
                 let (section, key) = intent.command();
                 let origin = panel.section;

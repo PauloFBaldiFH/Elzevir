@@ -186,7 +186,7 @@ pub struct ChoiceInfo {
     /// The option of a Koha scheduled job the choice comes from, when it is no preference.
     pub koha_job: Option<&'static str>,
     /// Fluent ID of the reason why Koha has no preference for the choice, whose default is
-    /// then Elzevir's own (docs/specs/operations/policy-choices.md, item 31).
+    /// then Elzevir's own (docs/specs/operations/policy-choices.md, item 32).
     pub no_koha_origin: Option<&'static str>,
     /// What the value does in this version.
     pub effect: ChoiceEffect,

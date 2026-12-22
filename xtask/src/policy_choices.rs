@@ -378,7 +378,7 @@ fn koha_defaults<'a>(
 
 /// The Fluent ID of the reason why Koha has nothing for a choice. Each choice says where it
 /// comes from in exactly one way: Koha preferences, the option of a Koha job, or this reason
-/// (policy-choices.md, items 28 and 31).
+/// (policy-choices.md, items 28 and 32).
 fn no_origin(
     value: &Value,
     origin: &[&str],
@@ -683,6 +683,17 @@ mod tests {
         assert!(source.contains("ReturnBeforeExpiry,"));
         assert!(source.contains("consumers: &[Channel::Desk, Channel::Sip2]"));
         assert!(source.contains("ChoiceType::Boolean { koha_default: false }"));
+    }
+
+    /// A choice Koha keeps as an option of a script, with no preference to compare.
+    #[test]
+    fn a_choice_may_come_from_an_option_of_a_koha_job() {
+        let mut value = entry();
+        value["koha_origin"] = json!([]);
+        value["koha_job"] = json!("misc/cronjobs/holds/holds_reminder.pl");
+        let choices = read(&json!({ "choices": [value] }), &inventory()).unwrap();
+        let source = generate(&choices, "").unwrap();
+        assert!(source.contains("koha_job: Some(\"misc/cronjobs/holds/holds_reminder.pl\")"));
     }
 
     #[test]

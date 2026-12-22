@@ -8,7 +8,7 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 202] = [
+pub(crate) static SCREENS: [Screen; 203] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -698,6 +698,15 @@ pub(crate) static SCREENS: [Screen; 202] = [
             "restaurar",
         ],
         allowed: crate::bin_pages::opens_bin,
+    },
+    Screen {
+        route: "/equipe/acervo/lixeira/fora-do-prazo",
+        name_key: "bin-past-title",
+        hub: "catalog",
+        kind: "worklist",
+        from: None,
+        words: &[],
+        allowed: crate::bin_pages::purges,
     },
     Screen {
         route: "/equipe/acervo/lixeira/{deletion}",
@@ -2513,7 +2522,7 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 26] = [
 ];
 
 /// The lines of the hub pages' "Pending" sections (§22 item 19).
-pub(crate) const PENDING: [PendingEntry; 15] = [
+pub(crate) const PENDING: [PendingEntry; 16] = [
     PendingEntry {
         route: "/equipe/circulacao/separar",
         text_key: "hub-pending-holds-to-pull",
@@ -2554,6 +2563,13 @@ pub(crate) const PENDING: [PendingEntry; 15] = [
         text_key: "hub-pending-detail-requests",
         hub: "patrons",
         count: Count::DetailRequests,
+        allowed: crate::patron_details::reviews_requests,
+    },
+    PendingEntry {
+        route: "/equipe/leitores/alteracoes",
+        text_key: "hub-pending-erasure-requests",
+        hub: "patrons",
+        count: Count::ErasureRequests,
         allowed: crate::patron_details::reviews_requests,
     },
     PendingEntry {

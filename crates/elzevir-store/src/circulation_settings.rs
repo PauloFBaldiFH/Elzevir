@@ -180,7 +180,45 @@ pub(crate) fn add_enrolment_columns(connection: &Connection) -> rusqlite::Result
     Ok(())
 }
 
-/// The group "Privacy" (migration 246; policy-choices.md, item 31): how long a service in
+/// The reminder of a hold waiting for pickup (migration 237; hold-reminder.md): how many
+/// days before the last day it goes; empty means none.
+const HOLD_REMINDER_COLUMNS: [(&str, &str); 1] = [(
+    "hold_reminder_days",
+    "ALTER TABLE circulation_settings ADD COLUMN hold_reminder_days INTEGER
+         CHECK (hold_reminder_days BETWEEN 0 AND 4294967295)",
+)];
+
+/// Migration 237: adds the column of the hold reminder when the row lacks it.
+pub(crate) fn add_hold_reminder_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HOLD_REMINDER_COLUMNS)
+}
+
+/// The messages about the account (migration 238; account-messages.md, item 1): whether the
+/// library sends each; empty means Koha's value.
+const ACCOUNT_MESSAGE_COLUMNS: [(&str, &str); 3] = [
+    (
+        "welcome_email",
+        "ALTER TABLE circulation_settings ADD COLUMN welcome_email INTEGER
+             CHECK (welcome_email IN (0, 1))",
+    ),
+    (
+        "password_change_email",
+        "ALTER TABLE circulation_settings ADD COLUMN password_change_email INTEGER
+             CHECK (password_change_email IN (0, 1))",
+    ),
+    (
+        "payment_receipt_email",
+        "ALTER TABLE circulation_settings ADD COLUMN payment_receipt_email INTEGER
+             CHECK (payment_receipt_email IN (0, 1))",
+    ),
+];
+
+/// Migration 238: adds the columns of the messages about the account that the row lacks.
+pub(crate) fn add_account_message_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &ACCOUNT_MESSAGE_COLUMNS)
+}
+
+/// The group "Privacy" (migration 249; policy-choices.md, item 32): how long a service in
 /// progress lasts without activity, by the choice's own name; empty means the default.
 const SERVICE_COLUMNS: [(&str, &str); 1] = [(
     "service_idle",
@@ -189,7 +227,7 @@ const SERVICE_COLUMNS: [(&str, &str); 1] = [(
              ('minutes_5', 'minutes_10', 'minutes_15', 'minutes_30', 'minutes_60'))",
 )];
 
-/// Migration 246: adds each column of the group "Privacy" that the row lacks.
+/// Migration 249: adds each column of the group "Privacy" that the row lacks.
 pub(crate) fn add_service_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &SERVICE_COLUMNS)
 }
@@ -261,6 +299,10 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::DecreaseLoanHighHoldsValue => "decrease_loan_high_holds_value",
         ChoiceKey::DecreaseLoanHighHoldsDuration => "decrease_loan_high_holds_duration",
         ChoiceKey::MembershipExpiryDaysNotice => "membership_expiry_days_notice",
+        ChoiceKey::HoldReminderDays => "hold_reminder_days",
+        ChoiceKey::WelcomeEmail => "welcome_email",
+        ChoiceKey::PasswordChangeEmail => "password_change_email",
+        ChoiceKey::PaymentReceiptEmail => "payment_receipt_email",
         ChoiceKey::ServiceIdle => "service_idle",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             "decrease_loan_high_holds_ignore_statuses"
@@ -544,6 +586,10 @@ impl CirculationSettingsStore for ElzevirStore {
             (ChoiceKey::MembershipExpiryDaysNotice, ChoiceValue::WholeNumber(days)) => self
                 .readers()
                 .read(|connection| crate::expiry_notices::impact(connection, at.date(), days))
+                .map_err(|e| unavailable(&e)),
+            (ChoiceKey::HoldReminderDays, ChoiceValue::WholeNumber(days)) => self
+                .readers()
+                .read(|connection| crate::hold_reminders::impact(connection, at.date(), days))
                 .map_err(|e| unavailable(&e)),
             (ChoiceKey::ServiceIdle, ChoiceValue::Option(_)) => Ok(Some(Impact::NextServices)),
             // A value of another type: `check` refuses it before any write.

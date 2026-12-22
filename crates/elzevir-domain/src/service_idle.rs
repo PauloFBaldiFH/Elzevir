@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! How long a service in progress at the desk lasts without activity
-//! (docs/specs/operations/policy-choices.md, item 31).
+//! (docs/specs/operations/policy-choices.md, item 32).
 
 /// The times the library chooses from. A closed list, because the value guards patron data
 /// left on an unattended screen: zero or a whole day would defeat it.

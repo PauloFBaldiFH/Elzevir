@@ -147,7 +147,7 @@ pub(crate) fn source_text(
 ) -> String {
     let value = value_text(t, choice, Some(value));
     match source {
-        // A choice Koha does not have falls back to Elzevir's own default (item 31).
+        // A choice Koha does not have falls back to Elzevir's own default (item 32).
         Source::KohaDefault if choice.info().no_koha_origin.is_some() => {
             t.get_with("choice-source-elzevir", "value", &value)
         }
@@ -207,6 +207,22 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
                 &[
                     ("date", &crate::patrons::shown(t, day)),
                     ("ending", &ending.to_string()),
+                    ("told", &told.to_string()),
+                ],
+            );
+        }
+        Impact::HoldsToRemind {
+            day,
+            holds,
+            patrons,
+            told,
+        } => {
+            return t.get_texts(
+                "choice-preview-hold-reminder",
+                &[
+                    ("date", &crate::patrons::shown(t, day)),
+                    ("holds", &holds.to_string()),
+                    ("patrons", &patrons.to_string()),
                     ("told", &told.to_string()),
                 ],
             );
@@ -389,6 +405,10 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::DecreaseLoanHighHoldsValue => row.decrease_loan_high_holds_value.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsDuration => row.decrease_loan_high_holds_duration.is_some(),
         ChoiceKey::MembershipExpiryDaysNotice => row.membership_expiry_days_notice.is_some(),
+        ChoiceKey::HoldReminderDays => row.hold_reminder_days.is_some(),
+        ChoiceKey::WelcomeEmail => row.welcome_email.is_some(),
+        ChoiceKey::PasswordChangeEmail => row.password_change_email.is_some(),
+        ChoiceKey::PaymentReceiptEmail => row.payment_receipt_email.is_some(),
         ChoiceKey::ServiceIdle => row.service_idle.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             row.decrease_loan_high_holds_ignore_statuses.is_some()
@@ -458,10 +478,11 @@ fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
         reason: typed.map(|typed| typed.reason.clone()).unwrap_or_default(),
         needs_reason: !matches!(info.sensitivity, Sensitivity::Ordinary),
         source: source_text(t, choice, resolved.value, resolved.source),
-        origin: info.no_koha_origin.map_or_else(
-            || t.get_with("choice-origin", "names", &info.koha_origin.join(", ")),
-            |reason| t.get(reason),
-        ),
+        origin: match (info.koha_job, info.no_koha_origin) {
+            (Some(script), _) => t.get_with("choice-origin-script", "script", script),
+            (None, Some(reason)) => t.get(reason),
+            (None, None) => t.get_with("choice-origin", "names", &info.koha_origin.join(", ")),
+        },
         applies: applies_text(t, info),
         preview: shown
             .impacts

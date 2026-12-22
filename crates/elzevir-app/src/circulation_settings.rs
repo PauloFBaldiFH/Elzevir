@@ -382,7 +382,7 @@ pub enum CirculationSettingsError {
 pub enum Impact {
     /// The time a service in progress lasts without activity: no service is counted, since
     /// each lives in its own session and is written nowhere
-    /// (docs/specs/operations/policy-choices.md, item 31).
+    /// (docs/specs/operations/policy-choices.md, item 32).
     NextServices,
     /// `ReturnBeforeExpiry` turned on: the open loans due after their patron's enrolment
     /// ends, whose next renewal will stop at that end.
@@ -425,6 +425,19 @@ pub enum Impact {
         /// How many patrons' enrolment ends on it.
         ending: u64,
         /// How many of them get the notice.
+        told: u64,
+    },
+    /// The reminder of a hold waiting for pickup: the holds whose last day is that many days
+    /// from today, their patrons, and how many of these the run would tell
+    /// (docs/specs/circulation/hold-reminder.md, item 10).
+    HoldsToRemind {
+        /// The last day the run would look at.
+        day: jiff::civil::Date,
+        /// How many holds have it.
+        holds: u64,
+        /// How many patrons they are of.
+        patrons: u64,
+        /// How many of them get the reminder.
         told: u64,
     },
     /// Overdue loans and renewals: the open loans whose renewal the overdues refuse now and
@@ -540,6 +553,10 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         }
         ChoiceKey::DecreaseLoanHighHoldsValue => whole(policy.decrease_loan_high_holds_value()),
         ChoiceKey::MembershipExpiryDaysNotice => whole(policy.membership_expiry_days_notice()),
+        ChoiceKey::HoldReminderDays => whole(policy.hold_reminder_days()),
+        ChoiceKey::WelcomeEmail => boolean(policy.welcome_email()),
+        ChoiceKey::PasswordChangeEmail => boolean(policy.password_change_email()),
+        ChoiceKey::PaymentReceiptEmail => boolean(policy.payment_receipt_email()),
         ChoiceKey::ServiceIdle => {
             let resolved = policy.service_idle();
             named(resolved.value.name(), resolved.source)

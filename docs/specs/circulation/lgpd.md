@@ -23,8 +23,10 @@
    - `account_lines` and `account_offsets`: the account line by line and movements between lines;
    - `restrictions`, `notices`, and `notice_items`: suspensions and blocks, generated notices, and the items in each notice;
    - `suggestions` and `notice_suggestions`: the patron's purchase suggestions, and what each decision notice kept of its suggestion ([suggestions](../acquisitions/suggestions.md), items 24 and 26);
+   - `notice_payments` and `notice_payment_lines`: what each payment receipt sent by e-mail says ([messages about the account](account-messages.md), item 5);
    - `former_cards`: the numbers of the patron's replaced cards, with the day of each replacement ([patrons](patrons.md), item 30);
    - `detail_request`: the patron's request to change their details that waits, with the fields asked and when ([patron account](../opac/patron-account.md), item 52);
+   - `erasure_request`: the patron's request to erase their data, with the day asked and the library's answer ([patron account](../opac/patron-account.md), item 83);
    - `card_batches`: each card batch entry naming the patron, with the batch's number, description and the entry's position ([patron cards](patron-cards.md), item 33);
    - `routing_lists`: each routing list naming the patron, with the subscription's title and branch and the patron's position ([routing lists](../serials/routing-lists.md), item 19);
    - `lists`: the patron's own lists with their titles, sharees and waiting links, and the lists shared with them by name and owner ([OPAC lists](../opac/lists.md), item 28);
@@ -121,7 +123,7 @@ Decided by Paulo on 2026-12-21, before the Microsoft Store release: what a patro
     | restrictions | a suspension or block, ended or not |
     | notices | any notice generated for the patron |
     | messages | a message on the record ([patron messages](patron-messages.md)) |
-    | requests | a purchase suggestion, a request to change details that waits, a new-issue alert |
+    | requests | a purchase suggestion, a request to change details that waits, a request to erase the data, answered or not, a new-issue alert |
     | cards | a replaced card, an entry in a card batch |
     | lists | an OPAC list of theirs, shared with them or with a title they added, a place on a routing list |
     | guarantor | the patron is the guarantor of another patron |
@@ -135,12 +137,18 @@ Decided by Paulo on 2026-12-21, before the Microsoft Store release: what a patro
 46. **On screen.** The edit form, for who may anonymize and delete patrons (Koha: `borrowers.delete_borrowers`), has a "Delete a record made by mistake" section. Without movement it explains what goes and has a checkbox "I understand this cannot be undone"; submission goes to `POST /equipe/leitores/{id}/apagar`. With movement there is no button: the section names each kind of movement found, says that such a record is not deleted (the source: this rule of data protection, which no setting changes), and points to anonymizing, on the same page. An unchecked box returns 422 with the notice. A refusal redisplays the form (422), and the section then names the movement that appeared meanwhile. On success, redirect (303) to patron search with "The record was deleted."
 47. **After it.** The record, its History and its edit form answer 404, search and sign-in do not find it, and its card number and CPF are free for another patron. Koha's number of the record leaves `koha_keys` too: if the record is still in Koha, the next run of the switch brings it again, and the verification reports it as missing until then.
 
+### The patron asks for the erasure (evolution roadmap item W2-26)
+
+48. **The request.** A patron asks on the OPAC's Privacy page for their data to be erased (LGPD art. 18, IV and VI; [patron account](../opac/patron-account.md), items 79 to 83), confirming with their password. The request never erases by itself: a member of the staff answers it, because open loans and holds must be settled first and the act cannot be undone.
+49. **Carrying it out** is the anonymization of items 1 to 7, with the same refusals, only while the request waits (`patrons.approve_erasure`). The log keeps the patron's ID and that it was at their request. **Declining** needs a reason, which the patron reads.
+50. **An open loan.** The request is accepted and waits. Both the patron and the staff see that the loan stands in the way, and carrying it out is refused with `patron-error-has-loans` until it is checked in.
+
 ### The service in progress
 
-48. **One pointer, on the server alone (evolution roadmap item W2-05, PR 1).** Opening a patron record makes that patron the session's service in progress ([interaction specification](../../UI_BIBFRAME_INTERACTION_SPEC.md), §24.4, item 5). The pointer is the patron's number, kept in the memory of the staff session and nowhere else: not in the database, an address, a cookie or a page. A restart of the server drops it with the sessions.
-49. **The browser learns only that there is one.** The header's "Back to the service" button is the same for every patron. The staff route behind it finds the patron through the session, asks for the record's own permission, and the opening that follows is logged as any other. The question "Lend to …?" inside an Item's checkout box is the one place where the patron's name shows on a catalog screen: the patron side answers it at that moment, to who may open the record, logs it as an opening, and the page drops it when the box closes.
-50. **It ends** when the operator ends the service, opens another patron, signs out, or loses the desk permission; when the session ends; when the patron is anonymized, merged or deleted; and after the time without a request of that session that the library chose, 15 minutes until it chooses ([policy choices](../operations/policy-choices.md), item 31). Two sessions of the same account never share it.
-51. **An end by a gesture is logged (W2-05, PR 3).** "End service", `Esc` twice, and reading the next patron's card in the checkout field each write one entry, `patrons.end_service`, with the account and the patron whose service ended; it shows in that patron's History as "Service ended". Reading the next card also logs the opening of the next record, so the change leaves two entries. The ends nobody asked for (the time without activity, signing out, an anonymized, merged or deleted patron) are not logged. The entry is not an opening, so it does not count in the openings of item 34.
+51. **One pointer, on the server alone (evolution roadmap item W2-05, PR 1).** Opening a patron record makes that patron the session's service in progress ([interaction specification](../../UI_BIBFRAME_INTERACTION_SPEC.md), §24.4, item 5). The pointer is the patron's number, kept in the memory of the staff session and nowhere else: not in the database, an address, a cookie or a page. A restart of the server drops it with the sessions.
+52. **The browser learns only that there is one.** The header's "Back to the service" button is the same for every patron. The staff route behind it finds the patron through the session, asks for the record's own permission, and the opening that follows is logged as any other. The question "Lend to …?" inside an Item's checkout box is the one place where the patron's name shows on a catalog screen: the patron side answers it at that moment, to who may open the record, logs it as an opening, and the page drops it when the box closes.
+53. **It ends** when the operator ends the service, opens another patron, signs out, or loses the desk permission; when the session ends; when the patron is anonymized, merged or deleted; and after the time without a request of that session that the library chose, 15 minutes until it chooses ([policy choices](../operations/policy-choices.md), item 32). Two sessions of the same account never share it.
+54. **An end by a gesture is logged (W2-05, PR 3).** "End service", `Esc` twice, and reading the next patron's card in the checkout field each write one entry, `patrons.end_service`, with the account and the patron whose service ended; it shows in that patron's History as "Service ended". Reading the next card also logs the opening of the next record, so the change leaves two entries. The ends nobody asked for (the time without activity, signing out, an anonymized, merged or deleted patron) are not logged. The entry is not an opening, so it does not count in the openings of item 34.
 
 ## 2. Origin in Koha
 
