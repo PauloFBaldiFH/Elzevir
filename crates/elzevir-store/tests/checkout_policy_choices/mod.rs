@@ -20,6 +20,7 @@ mod closed_days;
 mod debt;
 mod debt_limits;
 mod desk_blocks;
+mod due_preview;
 mod exception_reasons;
 mod file_values;
 mod high_holds;

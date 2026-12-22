@@ -119,6 +119,7 @@ fn all_files(root: &Path) -> Result<Vec<Generated>, String> {
         },
     ];
     files.push(personal_data(root)?);
+    files.push(glossary(root)?);
     files.extend(
         crate::vocabularies::files(&vocabularies, VOCABULARIES_JSON, &header)?
             .into_iter()
@@ -153,6 +154,14 @@ fn personal_data(root: &Path) -> Result<Generated, String> {
     Ok(Generated {
         name: "personal_data.rs".to_owned(),
         source: crate::personal_data::generate(&tables, &header(crate::personal_data::JSON))?,
+    })
+}
+
+fn glossary(root: &Path) -> Result<Generated, String> {
+    let terms = read_json(&root.join(crate::glossary::JSON))?;
+    Ok(Generated {
+        name: "glossary.rs".to_owned(),
+        source: crate::glossary::generate(&terms, &header(crate::glossary::JSON))?,
     })
 }
 
@@ -263,6 +272,7 @@ fn module_index() -> String {
          pub(crate) mod bibframe;\n\
          #[expect(clippy::too_many_lines, reason = \"one match arm per Koha rule kind\")]\n\
          pub(crate) mod circulation_rule_kinds;\n\
+         pub(crate) mod glossary;\n\
          pub(crate) mod iso4217;\n\
          pub(crate) mod iso5426;\n\
          pub(crate) mod koha_sysprefs;\n\
