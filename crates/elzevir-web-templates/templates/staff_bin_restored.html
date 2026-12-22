@@ -1,0 +1,26 @@
+{% extends "staff_base.html" %}
+{% block scope %}acervo{% endblock %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="registries bin-page">
+<h1>{{ title }}</h1>
+<div role="status">
+{% if back.is_empty() && items.is_none() %}<p>{{ t.get("bin-restored-nothing") }}</p>{% endif %}
+{% if !back.is_empty() %}
+<ul class="bin-back">
+  {% for block in back %}<li>{% if let Some(href) = block.href %}<a href="{{ href }}">{{ block.title }}</a>{% else %}{{ block.title }}{% endif %} <span class="muted">· {{ block.number }}</span></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if let Some(items) = items %}<p>{{ items }}</p>{% endif %}
+</div>
+{% if !unfit.is_empty() %}
+<h2>{{ t.get("bin-unfit") }}</h2>
+<ul class="bin-unfit">
+  {% for line in unfit %}<li>{{ line }}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+<p>{% if let Some(rest) = rest %}<a href="{{ rest }}">{{ t.get("bin-rest") }}</a> · {% endif %}<a href="/equipe/acervo/lixeira">{{ t.get("bin-back") }}</a></p>
+</div>
+{% endblock %}

@@ -3,17 +3,19 @@
 //! (docs/specs/catalog/editing.md, items 25 to 32). Each field's `change` and each
 //! column's `name` are the edit's own JSON names, so the script sends what the route reads.
 
-use elzevir_app::catalog::{NewRecord, NewSubject};
+use elzevir_app::catalog::{NewRecord, NewSubject, TitleStart};
 use elzevir_app::classification_rows;
 use elzevir_app::profiles::{InstanceField, WorkField};
 use elzevir_data::bibframe;
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, NoteKind, SubjectKind, WorkRelationKind};
+use elzevir_domain::initial_articles::{filed, is_start, starts};
 use elzevir_domain::statement::EntityKind;
 use elzevir_web_templates::{
     ColumnKind, DetailCell, FormCell, FormColumn, FormField, FormInput, FormOption, I18n,
     RecordForm,
 };
 
+use crate::concepts;
 use crate::form_sections::work_sections;
 use crate::icons::class_icon;
 
@@ -190,7 +192,7 @@ pub(crate) fn is_filled(field: &FormField) -> bool {
         | FormInput::LongText { value }
         | FormInput::Select { value, .. } => !value.is_empty(),
         FormInput::Rows { rows, .. } => !rows.is_empty(),
-        FormInput::Values { values } => !values.is_empty(),
+        FormInput::Values { values, .. } => !values.is_empty(),
         FormInput::Group { cells } => cells.iter().any(|cell| !cell.value.is_empty()),
         FormInput::Check { checked } => *checked,
     }
@@ -209,6 +211,7 @@ fn field(
         input,
         property: "",
         ontology_label: "",
+        term: "",
         inherited: None,
     }
 }
@@ -264,6 +267,49 @@ pub(crate) fn link_field(t: &I18n) -> FormField {
     )
 }
 
+/// The word the title of a Work is put in order by: the one the language decides, or one
+/// of the first words of the title (title-order.md, item 17).
+fn title_order_field(t: &I18n, record: &NewRecord) -> FormField {
+    /// Words of the title offered.
+    const WORDS: usize = 5;
+    let title = record.work_title.as_str();
+    let said = record
+        .instance
+        .nonsort
+        .work
+        .filter(|count| is_start(title, *count));
+    let option = |start: TitleStart, key, from: &str| FormOption {
+        value: start.into(),
+        label: t.get_with(key, "title", from),
+        icon: None,
+    };
+    let mut starts = starts(title, WORDS);
+    if let Some(count) = said.filter(|said| starts.iter().all(|(count, _)| count != said)) {
+        let from = title.chars().skip(usize::from(count));
+        let at = title.len() - from.map(char::len_utf8).sum::<usize>();
+        starts.push((count, title.get(at..).unwrap_or(title)));
+    }
+    let mut options = vec![option(
+        TitleStart::Automatic,
+        "staff-title-order-automatic",
+        filed(title, None, &record.languages),
+    )];
+    options.extend(
+        starts
+            .into_iter()
+            .map(|(count, from)| option(TitleStart::After(count), "staff-title-order-from", from)),
+    );
+    field(
+        "TitleOrder",
+        "title-order",
+        "staff-fields-title-order",
+        FormInput::Select {
+            value: said.map_or(TitleStart::Automatic, TitleStart::After).into(),
+            options,
+        },
+    )
+}
+
 pub(crate) fn work_field(t: &I18n, record: &NewRecord, part: WorkField) -> FormField {
     match part {
         WorkField::Title => field(
@@ -275,7 +321,9 @@ pub(crate) fn work_field(t: &I18n, record: &NewRecord, part: WorkField) -> FormF
                 required: true,
             },
         ),
+        WorkField::TitleOrder => title_order_field(t, record),
         WorkField::Classes => classes_field(
+            t,
             EntityKind::Work,
             &record.work_description.classes,
             "staff-fields-work-classes",
@@ -288,6 +336,7 @@ pub(crate) fn work_field(t: &I18n, record: &NewRecord, part: WorkField) -> FormF
             "staff-fields-languages",
             FormInput::Values {
                 values: record.languages.clone(),
+                options: concepts::languages(t, &record.languages),
             },
         ),
         WorkField::Subjects => subjects_field(t, &record.subjects),
@@ -365,6 +414,7 @@ pub(crate) fn instance_field(
         InstanceField::Identifiers => identifiers_field(t, record, new_identifier),
         InstanceField::Notes => notes_field(t, record),
         InstanceField::Classes => classes_field(
+            t,
             EntityKind::Instance,
             &instance.description.classes,
             "staff-fields-instance-classes",
@@ -653,12 +703,17 @@ const RELATIONS: &[(WorkRelationKind, &str, &str)] = &[
 /// The Works this one relates to, each by its number (bibframe-completo.md, step 6d).
 /// The subclasses of the entity's class, one select per row, with the ontology's labels
 /// and the icon of the kind each stands for (bibframe-completo.md, item 14).
-fn classes_field(entity: EntityKind, classes: &[String], label_key: &'static str) -> FormField {
+fn classes_field(
+    t: &I18n,
+    entity: EntityKind,
+    classes: &[String],
+    label_key: &'static str,
+) -> FormField {
     let parent = entity.bibframe().class_name();
     let mut options: Vec<FormOption> = bibframe::subclasses(parent)
         .map(|class| FormOption {
             value: class.name.to_owned(),
-            label: class.label.to_owned(),
+            label: t.ontology(class.name, class.label),
             icon: class_icon(class.name),
         })
         .collect();

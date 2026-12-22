@@ -230,7 +230,7 @@ fn page(
         profiles: profiles
             .iter()
             .map(|(name, p)| profile_form(name, p))
-            .chain(std::iter::once(profile_form("", &Profile::default())))
+            .chain(std::iter::once(profile_form("", &starting_profile())))
             .collect(),
         inspection: tables
             .available()
@@ -374,8 +374,18 @@ pub(crate) async fn save(
     }
 }
 
+/// What the form of a new profile starts with (call-number.md, section 8). Manuals file an
+/// organization or event by its name, not by its first word. `Corporate::First` stays the
+/// default of the model, because a profile saved without the rule means it.
+fn starting_profile() -> Profile {
+    Profile {
+        corporate: elzevir_app::call_number::Corporate::Base,
+        ..Profile::default()
+    }
+}
+
 fn profile_form(name: &str, p: &Profile) -> ProfileForm {
-    use elzevir_app::call_number::{Corporate, Personal, ShelfArea, TableDigits};
+    use elzevir_app::call_number::{Corporate, Personal, ShelfArea, TableDigits, TitleRule};
     let frequency = |f| match f {
         Frequency::All => "all",
         Frequency::Later => "later",
@@ -398,6 +408,10 @@ fn profile_form(name: &str, p: &Profile) -> ProfileForm {
             Corporate::First => "first",
             Corporate::Base => "base",
             Corporate::Full => "full",
+        },
+        title: match p.title {
+            TitleRule::Instance => "instance",
+            TitleRule::Preferred => "preferred",
         },
         shelf: match p.shelf {
             ShelfArea::Library => "library",

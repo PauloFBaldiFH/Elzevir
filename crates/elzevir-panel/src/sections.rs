@@ -28,8 +28,8 @@ pub(crate) enum Side {
 
 pub(crate) enum Body {
     Lines(Vec<Line<'static>>),
-    /// The two local addresses with their Copy and Open buttons, then these lines.
-    Addresses(Vec<Line<'static>>),
+    /// Addresses with their Copy and Open buttons, then these lines.
+    Addresses(&'static [crate::overview::Endpoint], Vec<Line<'static>>),
 }
 
 pub(crate) struct Card {
@@ -50,7 +50,9 @@ impl Card {
     fn height(&self, width: u16) -> u16 {
         let (fixed, lines) = match &self.body {
             Body::Lines(lines) => (0, lines),
-            Body::Addresses(lines) => (3, lines),
+            Body::Addresses(rows, lines) => {
+                (1 + u16::try_from(rows.len()).unwrap_or_default(), lines)
+            }
         };
         let text = Paragraph::new(lines.clone())
             .wrap(Wrap { trim: false })
@@ -145,7 +147,7 @@ pub(crate) fn note(m: &Messages, key: &str) -> Line<'static> {
 
 fn content(panel: &Panel, live: &LiveState, m: &Messages, ascii: bool) -> Option<Content> {
     if let Some(inspection) = &panel.inspection {
-        return Some(inspection.content(panel.section, m));
+        return Some(inspection.content(panel, m));
     }
     match panel.section {
         Section::Dashboard | Section::Backup => None,
@@ -303,9 +305,12 @@ pub(crate) fn draw(
         let text = |top: u16| slice(inner, top, inner.height.saturating_sub(top));
         match card.body {
             Body::Lines(lines) => sheet.paragraph(text(1), lines),
-            Body::Addresses(lines) => {
-                crate::overview::address_rows(&mut sheet, inner, sample, 1);
-                sheet.paragraph(text(4), lines);
+            Body::Addresses(rows, lines) => {
+                crate::overview::address_rows(&mut sheet, inner, sample, 1, rows);
+                sheet.paragraph(
+                    text(2 + u16::try_from(rows.len()).unwrap_or_default()),
+                    lines,
+                );
             }
         }
     }

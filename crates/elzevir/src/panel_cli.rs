@@ -7,6 +7,10 @@ use elzevir_panel::{
 };
 use std::{
     path::{Path, PathBuf},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     time::Instant,
 };
 
@@ -39,7 +43,30 @@ pub(crate) fn run(args: PanelArgs, no_self_update: bool) -> Result<(), String> {
     }
     let mut input = crate::server_config::ServeArgs::for_status(args.config, args.data_dir);
     input.lang = args.lang;
-    crate::panel_startup::open(&input, args.ascii, false, no_self_update)
+    crate::panel_startup::open(&input, args.ascii, false, no_self_update, None)
+}
+
+/// Arguments of `elzevir open`.
+#[derive(clap::Args)]
+pub(crate) struct OpenArgs {
+    /// The backup file.
+    file: PathBuf,
+    /// Interface language.
+    #[arg(long, value_parser = ["en", "pt-BR"])]
+    lang: Option<String>,
+}
+
+/// Opens the panel with a backup file in the restore form. The file manager runs this, so
+/// it must never check, restore or start anything by itself.
+pub(crate) fn open_backup(args: OpenArgs, no_self_update: bool) -> Result<(), String> {
+    if !crate::first_use::interactive() {
+        return Err("open requires an interactive terminal".into());
+    }
+    let file = crate::installation::absolute(&args.file)?;
+    let file = file.to_str().ok_or("the file name cannot be shown")?;
+    let mut input = crate::server_config::ServeArgs::default();
+    input.lang = args.lang;
+    crate::panel_startup::open(&input, false, false, no_self_update, Some(file))
 }
 
 fn institution(settings: &crate::server_config::Settings, config: Option<&Path>) -> Institution {
@@ -63,10 +90,12 @@ pub(crate) fn connected(
     config: Option<PathBuf>,
     ascii: bool,
     no_self_update: bool,
-    page: elzevir_panel::InitialPage,
+    backup: Option<&str>,
 ) -> Result<(), String> {
     let institution = institution(settings, config.as_deref());
     let mut collector = Collector::new(settings.data_dir.clone());
+    let reopen = Arc::clone(&collector.reopen);
+    let next = program::Next::new(settings, config.as_deref(), ascii);
     collector.config = config;
     collector.no_self_update = no_self_update;
     // Without a thread the panel shows no release news; the panel itself still works.
@@ -74,25 +103,34 @@ pub(crate) fn connected(
         .name("elzevir-release-check".into())
         .spawn(|| crate::release::latest(&crate::release::Metadata))
         .ok();
-    elzevir_panel::run_live_at(
+    elzevir_panel::run_live_until(
         &settings.lang,
         ascii,
         institution,
-        page,
+        backup,
         move |request| collector.collect(&request),
-        || false,
+        || reopen.load(Ordering::Relaxed),
     )
-    .map_err(|error| error.to_string())
+    .map_err(|error| error.to_string())?;
+    if reopen.load(Ordering::Relaxed) {
+        next.open()
+    } else {
+        Ok(())
+    }
 }
 
 /// Whether this program belongs to an installation run by the system's
 /// service manager (`install.sh`/`install.ps1` with service options).
 pub(crate) fn managed() -> bool {
-    std::env::current_exe()
-        .ok()
-        .and_then(|executable| crate::installation::record_path(&executable).ok())
-        .is_some_and(|record| std::fs::symlink_metadata(record).is_ok())
+    crate::installation::program().is_ok_and(|program| crate::installation::managed(&program))
 }
+
+#[path = "panel_publication.rs"]
+mod publication;
+pub(crate) use publication::update_connector;
+
+#[path = "panel_program.rs"]
+mod program;
 
 struct PreparedRestore {
     review: elzevir_panel::RestoreReview,
@@ -108,7 +146,7 @@ fn restore_refusal(error: &str) -> &'static str {
     }
 }
 
-fn restore_notice(error: &crate::backup_archive::ReadError) -> &'static str {
+pub(crate) fn restore_notice(error: &crate::backup_archive::ReadError) -> &'static str {
     use crate::backup_archive::ReadError;
     match error {
         ReadError::Source(_) => "restore-input-unavailable",
@@ -136,7 +174,12 @@ struct Collector {
     process_sample: Option<(sysinfo::Pid, u64, Instant)>,
     diagnostics: crate::diagnostics::Context,
     recovery_job: Option<(String, elzevir_panel::CloudOperation)>,
-    webdav_setup: Option<String>,
+    /// The job that prepares a remote folder and what the panel says when it ends well.
+    webdav_setup: Option<(String, &'static str)>,
+    /// What became of the last answer to a Google link: the link and the panel's words for it.
+    google_answer: Option<(String, &'static str)>,
+    /// The link that authorizes, which also ends the wait of the one that comes after it.
+    google_link: Option<String>,
     manual_job: Option<String>,
     manual_export_refused: bool,
     operation_result: Option<&'static str>,
@@ -144,6 +187,9 @@ struct Collector {
     latest: Option<crate::release::Latest>,
     release_check: Option<std::thread::JoinHandle<Result<crate::release::Latest, String>>>,
     no_self_update: bool,
+    program: program::Program,
+    /// Asks the panel to close and give its place to the installed version.
+    reopen: Arc<AtomicBool>,
 }
 
 impl Collector {
@@ -160,12 +206,16 @@ impl Collector {
             operation_result: None,
             recovery_job: None,
             webdav_setup: None,
+            google_answer: None,
+            google_link: None,
             manual_job: None,
             manual_export_refused: false,
             config: None,
             latest: None,
             release_check: None,
             no_self_update: false,
+            program: program::Program::observe(),
+            reopen: Arc::default(),
         }
     }
 
@@ -190,7 +240,7 @@ impl Collector {
             operations.result = Some(job.state);
             if job.state == "op-completed" {
                 operations.restored_institution = self.config.as_deref().and_then(|config| {
-                    let executable = std::env::current_exe().ok()?;
+                    let executable = crate::installation::program().ok()?;
                     let settings = crate::personal_update::require_personal(
                         &executable,
                         &self.directory,
@@ -322,6 +372,34 @@ fn component(check: crate::health::Check) -> Component {
 }
 
 impl Collector {
+    /// How the remote folder being prepared goes, or what its link waits for.
+    fn folder_setup(&self, view: &crate::operations::View) -> Option<&'static str> {
+        use crate::operations::{State, StorageFailure};
+        let link = view
+            .authorization_uri
+            .as_deref()
+            .filter(|link| crate::object_storage::is_link(link));
+        if let Some(link) = link {
+            return Some(match &self.google_answer {
+                Some((answered, state)) if answered == link => state,
+                _ if crate::object_storage::is_activation(link) => "google-enable",
+                _ => "google-waiting",
+            });
+        }
+        let (id, ready) = self.webdav_setup.as_ref()?;
+        let job = view.jobs.iter().find(|job| &job.id == id)?;
+        Some(match (job.state, job.storage_failure) {
+            (State::Queued | State::Running, _) => "dav-checking",
+            (State::Completed, _) => ready,
+            (_, Some(StorageFailure::RemoteDenied)) => "dav-denied",
+            (_, Some(StorageFailure::RemoteMissing)) => "dav-missing",
+            (_, Some(StorageFailure::AuthorizationRefused)) => "google-refused",
+            (_, Some(StorageFailure::AuthorizationExpired)) => "google-expired",
+            (_, Some(StorageFailure::AuthorizationKey)) => "google-key-wrong",
+            _ => "dav-failed",
+        })
+    }
+
     fn operations(&mut self, request: &ObservationRequest) -> elzevir_panel::Operations {
         self.observe_request(request);
         let destination = crate::object_storage::descriptor(&self.directory);
@@ -359,24 +437,24 @@ impl Collector {
         result.cloud = crate::cloud::view(&self.directory).ok();
         // Client-side jobs are separate from the daemon that they may need to stop.
         self.host_history(&mut result);
+        result.program = self.program.state(&result.jobs, self.no_self_update);
         // Observation failure is represented as missing policy/history, never fake success.
         let Ok(info) = crate::runtime_info::read(&self.directory.join(crate::runtime_info::NAME))
         else {
             return result;
         };
+        result.publication = publication::observe(&info, &self.directory);
         let Ok(view) = crate::admin::operations(&info) else {
             return result;
         };
-        if let Some(id) = &self.webdav_setup
-            && let Some(job) = view.jobs.iter().find(|job| &job.id == id)
+        if let Some(link) = view.authorization_uri.as_deref()
+            && crate::object_storage::is_link(link)
+            && !crate::object_storage::is_activation(link)
         {
-            use crate::operations::{State, StorageFailure};
-            result.result = Some(match (job.state, job.storage_failure) {
-                (State::Queued | State::Running, _) => "dav-checking",
-                (State::Completed, _) => "dav-ready",
-                (_, Some(StorageFailure::RemoteDenied)) => "dav-denied",
-                _ => "dav-failed",
-            });
+            self.google_link = Some(link.to_owned());
+        }
+        if let Some(state) = self.folder_setup(&view) {
+            result.result = Some(state);
         }
         observe_recovery(
             &self.directory,
@@ -386,6 +464,10 @@ impl Collector {
         );
         result.webdav_attempts = webdav_attempts(&view.jobs, &result);
         observe_schedule(&self.directory, &view, &mut result);
+        if result.result == Some("google-ready") && result.keep.is_some() && result.daily.is_none()
+        {
+            result.result = Some("google-ready-unscheduled");
+        }
         result.cloud_authorization_uri = view.authorization_uri;
         // Unreadable sessions leave the list empty; the rest of the panel stays usable.
         result.sessions = crate::admin::sessions(&info).ok();
@@ -493,6 +575,10 @@ impl Collector {
                             crate::managed_restore::BEFORE => "restore-before",
                             crate::managed_restore::RECOVERED => "restore-recovered",
                             crate::managed_restore::PENDING => "restore-pending",
+                            "undone" => "op-undone",
+                            "unfinished" => "op-unfinished",
+                            "unreachable" => "op-unreachable",
+                            "denied" => "op-denied",
                             "unsupported" => "broker-unsupported",
                             _ => "op-failed",
                         },
@@ -583,7 +669,15 @@ impl Collector {
             });
         }
         if let ObservationRequest::Operate(operation) = request {
-            self.webdav_setup = None;
+            if !matches!(
+                operation,
+                elzevir_panel::Operation::Cloud(
+                    elzevir_panel::CloudOperation::AnswerGoogle { .. }
+                        | elzevir_panel::CloudOperation::LeaveGoogle { .. }
+                )
+            ) {
+                self.webdav_setup = None;
+            }
             if let elzevir_panel::Operation::Restore { input, key } = operation {
                 self.operation_result = Some(match self.validate_restore(input, key) {
                     Ok(()) => "restore-ready",
@@ -609,7 +703,10 @@ impl Collector {
                 Err(error) if matches!(operation, elzevir_panel::Operation::ApplyRestore(_)) => {
                     restore_refusal(&error)
                 }
-                Ok(()) => "op-submitted",
+                Err(error) if matches!(operation, elzevir_panel::Operation::Publication(_)) => {
+                    publication::refusal(&error)
+                }
+                Ok(()) => publication::accepted(operation).unwrap_or("op-submitted"),
                 Err(error) if error.starts_with("B1:") => "broker-unsupported",
                 Err(_) => "op-refused",
             });
@@ -717,19 +814,60 @@ impl Collector {
         });
         Ok(())
     }
+    /// Hands the answer to a Google link straight to the job that waits for it on this
+    /// computer. The worker is busy with that job, so a new one would never start.
+    fn answer_google(&mut self, action: &elzevir_panel::CloudOperation) -> bool {
+        use elzevir_panel::CloudOperation;
+        let (link, answer) = match action {
+            CloudOperation::AnswerGoogle { link, address } => {
+                (link, crate::object_storage::deliver(link, address))
+            }
+            CloudOperation::LeaveGoogle { link } => {
+                let waiting = self.google_link.as_ref().unwrap_or(link);
+                (link, crate::object_storage::give_up(waiting))
+            }
+            _ => return false,
+        };
+        let state = match answer {
+            Err(error) if error != crate::object_storage::EXPIRED => "google-address-wrong",
+            // An expired link disappears by itself: the job says how it ended.
+            Ok(()) | Err(_) => "google-continuing",
+        };
+        self.google_answer = Some((link.clone(), state));
+        true
+    }
+
     fn operate(&mut self, operation: &elzevir_panel::Operation) -> Result<(), String> {
         use elzevir_panel::Operation;
         if let Operation::Cloud(action) = operation {
+            if self.answer_google(action) {
+                return Ok(());
+            }
             let info = crate::runtime_info::read(&self.directory.join(crate::runtime_info::NAME))?;
             let job = crate::admin::cloud(&info, crate::cloud::intention(action)?)?;
-            if matches!(
-                action,
+            let ready = match action {
                 elzevir_panel::CloudOperation::ConfigureWebdav { .. }
-            ) {
-                self.webdav_setup = Some(job.id);
+                | elzevir_panel::CloudOperation::ConfigureS3 { .. } => Some("dav-ready"),
+                elzevir_panel::CloudOperation::AuthorizeGoogle { daily: true, .. } => {
+                    Some("google-ready")
+                }
+                elzevir_panel::CloudOperation::AuthorizeGoogle { daily: false, .. } => {
+                    Some("google-ready-manual")
+                }
+                _ => None,
+            };
+            if let Some(ready) = ready {
+                self.webdav_setup = Some((job.id, ready));
             } else if matches!(action, elzevir_panel::CloudOperation::RecoverObject { .. }) {
                 self.recovery_job = Some((job.id, action.clone()));
             }
+            return Ok(());
+        }
+        if let Operation::Publication(action) = operation {
+            return publication::request(&self.directory, action);
+        }
+        if matches!(operation, Operation::Reopen) {
+            self.reopen.store(true, Ordering::Relaxed);
             return Ok(());
         }
         if let Operation::Server(action) = operation {
@@ -840,6 +978,7 @@ impl Collector {
                 crate::admin::backup_policy(&info, policy)?;
             }
             Operation::Cloud(_)
+            | Operation::Publication(_)
             | Operation::Server(_)
             | Operation::Settings { .. }
             | Operation::ApplyRestore(_)
@@ -847,7 +986,8 @@ impl Collector {
             | Operation::Restart { .. }
             | Operation::Reboot
             | Operation::Update { .. }
-            | Operation::RecoverUpdate { .. }
+            | Operation::RecoverUpdate
+            | Operation::Reopen
             | Operation::CheckUpdates
             | Operation::InstallRclone => {
                 return Err("invalid host operation dispatch".to_owned());
@@ -872,8 +1012,8 @@ impl Collector {
             crate::background::stop(&self.directory)?;
         }
         if matches!(action, ServerAction::Start | ServerAction::Restart) {
-            let executable =
-                std::env::current_exe().map_err(|_| "cannot locate the elzevir executable")?;
+            let executable = crate::installation::program()
+                .map_err(|_| "cannot locate the elzevir executable")?;
             let config = self
                 .config
                 .clone()
@@ -948,51 +1088,16 @@ impl Collector {
             Operation::InstallRclone => Some(crate::host_jobs::Task::InstallTool {
                 tool: crate::managed_tools::Tool::Rclone,
             }),
-            Operation::Update { version, name } => {
-                let executable =
-                    std::env::current_exe().map_err(|_| "update executable unavailable")?;
-                crate::personal_update::allowed(&executable, self.no_self_update)?;
-                Some(crate::host_jobs::Task::Update {
-                    config: self
-                        .config
-                        .as_ref()
-                        .ok_or("update requires a configuration file")?
-                        .canonicalize()
-                        .map_err(|_| "configuration unavailable")?,
-                    name: name.clone(),
-                    version: version.clone(),
-                    package: None,
-                    checksums: None,
-                    executable,
-                })
-            }
-            Operation::RecoverUpdate { executable } => {
-                let executable = if executable.trim().is_empty() {
-                    std::env::current_exe().map_err(|_| "recovery executable unavailable")?
-                } else {
-                    executable.into()
-                };
-                let journal = crate::update_journal::Journal::load(&executable)?;
-                let selected = self
-                    .directory
-                    .canonicalize()
-                    .map_err(|_| "selected institution unavailable")?;
-                let config = self
-                    .config
-                    .as_ref()
-                    .ok_or("update recovery requires a configuration file")?;
-                if journal.directory != selected
-                    || crate::installation::absolute(config)? != journal.config
-                {
-                    return Err(
-                        "update recovery belongs to another selected institution".to_owned()
-                    );
-                }
-                Some(crate::host_jobs::Task::RecoverUpdate {
-                    executable: journal.executable,
-                    config: journal.config,
-                })
-            }
+            Operation::Update { version } => Some(self.program.update(
+                &self.directory,
+                self.config.as_deref(),
+                version,
+                self.no_self_update,
+            )?),
+            Operation::RecoverUpdate => Some(
+                self.program
+                    .recover(&self.directory, self.config.as_deref())?,
+            ),
             Operation::Restart { name } => {
                 Some(crate::host_jobs::Task::Restart { name: name.clone() })
             }
@@ -1025,6 +1130,7 @@ fn observe_schedule(
         .as_ref()
         .map_or_else(Default::default, |daily| daily.days);
     result.next_daily = crate::operations::next_daily(directory, view, jiff::Timestamp::now());
+    result.failed_backup = failed_backup(view, jiff::Timestamp::now());
     // Queue order survives clock corrections. Uploads have separate outcomes.
     result.last_local_request = view
         .jobs
@@ -1032,6 +1138,27 @@ fn observe_schedule(
         .rev()
         .find(|job| matches!(job.task, crate::operations::Task::Backup { .. }))
         .map(|job| (job_time(&job.at), job_state(job.state)));
+}
+
+/// What the panel says while the automatic backup has not succeeded.
+fn failed_backup(
+    view: &crate::operations::View,
+    now: jiff::Timestamp,
+) -> Option<elzevir_panel::FailedBackup> {
+    use crate::{backup_retries::Retry, operations::Task};
+    let retry = crate::backup_retries::local(&view.policy, &view.jobs, now)?;
+    let last = view
+        .jobs
+        .iter()
+        .rev()
+        .find(|job| matches!(job.task, Task::Backup { .. }))?;
+    Some(elzevir_panel::FailedBackup {
+        full_disk: last.storage_failure.is_some(),
+        retry: match retry {
+            Retry::At(at) => Some(job_time(&at.to_string())),
+            Retry::Exhausted => None,
+        },
+    })
 }
 
 fn plan_attempts(
@@ -1087,6 +1214,7 @@ fn webdav_attempts(
                 (State::Failed, Some(StorageFailure::Integrity)) => "dav-corrupt",
                 (State::Failed, Some(StorageFailure::RemoteDenied)) => "dav-denied-upload",
                 (State::Failed, Some(StorageFailure::UploadLimit)) => "dav-limit",
+                (State::Failed, Some(StorageFailure::RemoteFull)) => "dav-full",
                 _ => "dav-unconfirmed",
             };
             Some(elzevir_panel::WebdavAttempt {
@@ -1470,6 +1598,45 @@ mod tests {
         assert!(next().is_none());
         std::fs::write(&path, b"unreadable").unwrap();
         assert!(next().is_none());
+    }
+
+    #[test]
+    fn a_failed_automatic_backup_tells_the_panel_its_reason_and_next_attempt() {
+        use crate::operations::{Job, State, StorageFailure, Task, View};
+        use crate::operations_config::{Daily, Policy};
+        let failed = |at: &str| Job {
+            id: "a".repeat(32),
+            state: State::Failed,
+            task: Task::Backup {
+                options: elzevir_panel::BackupOptions::default(),
+            },
+            at: at.into(),
+            phase: None,
+            storage_failure: Some(StorageFailure::DestinationFull),
+        };
+        let mut view = View {
+            policy: Policy {
+                daily: Some(Daily {
+                    hour: 10,
+                    minute: 0,
+                    time_zone: "UTC".into(),
+                    days: elzevir_panel::Weekdays::default(),
+                }),
+                ..Policy::default()
+            },
+            jobs: vec![failed("2026-12-22T10:00:05Z")],
+            authorization_uri: None,
+        };
+        let now = "2026-12-22T10:01:00Z".parse().unwrap();
+        let told = failed_backup(&view, now).unwrap();
+        assert!(told.full_disk);
+        assert_eq!(told.retry.as_deref(), Some("2026-12-22 10:10 UTC"));
+        for at in ["10:10:10", "11:11:00", "15:11:30"] {
+            view.jobs.push(failed(&format!("2026-12-22T{at}Z")));
+        }
+        assert_eq!(failed_backup(&view, now).unwrap().retry, None);
+        view.jobs.last_mut().unwrap().state = State::Completed;
+        assert_eq!(failed_backup(&view, now), None);
     }
 
     #[test]

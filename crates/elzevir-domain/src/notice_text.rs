@@ -54,11 +54,29 @@ pub enum NoticeTextKind {
     /// The patron's enrolment is about to end (Koha: `MEMBERSHIP_EXPIRY` of the `members`
     /// module; docs/specs/circulation/expiry-notices.md, item 7).
     EnrolmentEnding,
+    /// The library cancelled the patron's hold and gave a reason (Koha: `HOLD_CANCELLATION`
+    /// of the `reserves` module; docs/specs/circulation/holds.md, item 24).
+    HoldCancelled,
+    /// A hold still waits for pickup and its last day comes (Koha: `HOLD_REMINDER` of the
+    /// `reserves` module; docs/specs/circulation/hold-reminder.md, item 7).
+    HoldReminder,
+    /// A new patron's account exists (Koha: `WELCOME` of the `members` module;
+    /// docs/specs/circulation/account-messages.md, item 3).
+    Welcome,
+    /// The password of a patron's account changed (Koha: `PASSWORD_CHANGE` of the
+    /// `members` module; account-messages.md, item 4).
+    PasswordChange,
+    /// A payment was recorded (Koha: `ACCOUNT_PAYMENT` of the `circulation` module;
+    /// account-messages.md, item 5).
+    Payment,
+    /// A write-off was recorded (Koha: `ACCOUNT_WRITEOFF` of the `circulation` module;
+    /// account-messages.md, item 5).
+    Writeoff,
 }
 
 impl NoticeTextKind {
     /// Every kind, in the order the screen shows them.
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 24] = [
         Self::Checkout,
         Self::Checkin,
         Self::Advance,
@@ -68,7 +86,13 @@ impl NoticeTextKind {
         Self::Overdue(NoticeLevel::Second),
         Self::Overdue(NoticeLevel::Third),
         Self::Hold,
+        Self::HoldCancelled,
+        Self::HoldReminder,
         Self::EnrolmentEnding,
+        Self::Welcome,
+        Self::PasswordChange,
+        Self::Payment,
+        Self::Writeoff,
         Self::Suggestion(SuggestionDecision::Accepted),
         Self::Suggestion(SuggestionDecision::Rejected),
         Self::Suggestion(SuggestionDecision::Ordered),
@@ -101,6 +125,12 @@ impl NoticeTextKind {
             Self::Order => "ORDER",
             Self::OrderClaim => "ORDER_CLAIM",
             Self::EnrolmentEnding => "MEMBERSHIP_EXPIRY",
+            Self::HoldCancelled => "HOLD_CANCELLATION",
+            Self::HoldReminder => "HOLD_REMINDER",
+            Self::Welcome => "WELCOME",
+            Self::PasswordChange => "PASSWORD_CHANGE",
+            Self::Payment => "ACCOUNT_PAYMENT",
+            Self::Writeoff => "ACCOUNT_WRITEOFF",
         }
     }
 
@@ -120,22 +150,82 @@ impl NoticeTextKind {
             | Self::AutoRenewal
             | Self::Checkout
             | Self::Checkin => &["name", "library", "items"],
-            Self::Hold => &["name", "library", "items", "date"],
+            Self::Hold | Self::HoldReminder => &["name", "library", "items", "date"],
             Self::Suggestion(_) => &["name", "library", "title", "author", "reason"],
             Self::Claim => &["vendor", "contact", "issues"],
             Self::SerialAlert => &["name", "library", "title", "issue", "published", "branch"],
             Self::Order => &["vendor", "contact", "basket", "lines"],
             Self::OrderClaim => &["vendor", "contact", "lines"],
             Self::EnrolmentEnding => &["name", "library", "date"],
+            Self::HoldCancelled => &["name", "library", "title", "reason"],
+            Self::Welcome => &["name", "library", "card"],
+            Self::PasswordChange => &["name", "library"],
+            Self::Payment | Self::Writeoff => &["name", "library", "amount", "lines"],
         }
+    }
+
+    /// The placeholders of [`Self::placeholders`] that a notice of this kind may have no
+    /// value for (docs/specs/circulation/notices.md, item 54): what a suggestion or an
+    /// issue left out, and the contact's name of a vendor.
+    #[must_use]
+    pub const fn may_be_missing(self) -> &'static [&'static str] {
+        match self {
+            Self::Suggestion(_) => &["author", "reason"],
+            Self::SerialAlert => &["published"],
+            Self::Claim | Self::Order | Self::OrderClaim => &["contact"],
+            Self::Overdue(_)
+            | Self::Hold
+            | Self::HoldReminder
+            | Self::EnrolmentEnding
+            | Self::Welcome
+            | Self::PasswordChange
+            | Self::Payment
+            | Self::Writeoff
+            | Self::Advance
+            | Self::Due
+            | Self::AutoRenewal
+            | Self::Checkout
+            | Self::Checkin
+            | Self::HoldCancelled => &[],
+        }
+    }
+
+    /// Whether the notice may also be printed, for a patron without an e-mail address or a
+    /// level that asks for paper (docs/specs/circulation/notices.md, items 18 and 24;
+    /// hold-reminder.md, item 6; expiry-notices.md, item 6).
+    #[must_use]
+    pub const fn may_be_printed(self) -> bool {
+        matches!(
+            self,
+            Self::Overdue(_) | Self::Hold | Self::HoldReminder | Self::EnrolmentEnding
+        )
     }
 
     /// Whether the notice also goes to patrons' phones, so it has a short text
     /// (docs/specs/circulation/message-preferences.md, item 23): claims and orders go to a
-    /// vendor's e-mail only.
+    /// vendor's e-mail only, and a cancelled hold, as in Koha, and the messages about the
+    /// account (account-messages.md, item 2) to the patron's.
     #[must_use]
     pub const fn has_short_text(self) -> bool {
-        !matches!(self, Self::Claim | Self::Order | Self::OrderClaim)
+        !matches!(
+            self,
+            Self::Claim
+                | Self::Order
+                | Self::OrderClaim
+                | Self::Welcome
+                | Self::PasswordChange
+                | Self::Payment
+                | Self::Writeoff
+                | Self::HoldCancelled
+        )
+    }
+
+    /// Whether the notice goes only once the library has saved its text, even one equal to
+    /// the text offered: Koha ships no letter for a cancelled hold, and sends nothing until
+    /// the library writes one (docs/specs/circulation/holds.md, item 24b).
+    #[must_use]
+    pub const fn waits_for_library_text(self) -> bool {
+        matches!(self, Self::HoldCancelled)
     }
 }
 
@@ -229,6 +319,12 @@ fn known_placeholders(kind: NoticeTextKind, part: &str) -> Result<(), NoticeText
         Some(unknown) => Err(NoticeTextError::UnknownPlaceholder(unknown)),
         None => Ok(()),
     }
+}
+
+/// Whether `text` uses the placeholder `name`.
+#[must_use]
+pub fn uses(text: &str, name: &str) -> bool {
+    pieces(text).any(|piece| matches!(piece, Piece::Placeholder(used) if used == name))
 }
 
 /// `text` with each `{name}` replaced by its value; anything else stays as written.
@@ -379,6 +475,18 @@ mod tests {
             checked_text(overdue, &text("a", &"x".repeat(MAX_BODY + 1))),
             Err(NoticeTextError::TooLong)
         );
+    }
+
+    #[test]
+    fn what_may_be_missing_is_a_placeholder_of_the_kind() {
+        for kind in NoticeTextKind::ALL {
+            for name in kind.may_be_missing() {
+                assert!(kind.placeholders().contains(name), "{kind:?} {name}");
+            }
+        }
+        assert!(NoticeTextKind::Hold.may_be_missing().is_empty());
+        assert!(NoticeTextKind::Hold.may_be_printed() && !NoticeTextKind::Due.may_be_printed());
+        assert!(uses("Dear {name},", "name") && !uses("Dear name, {names}", "name"));
     }
 
     #[test]

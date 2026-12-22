@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The patron's Privacy page and the download of their own data, through the running server
-//! (docs/specs/opac/patron-account.md, items 64 to 70).
+//! (docs/specs/opac/patron-account.md, items 64 to 70), and the request to erase them, up to
+//! the staff's answer (items 78 to 83).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -31,6 +32,9 @@ const STAFF: &str = "bibliotecaria-noturna";
 const FORM: &str = "Content-Type: application/x-www-form-urlencoded\r\n";
 const PAGE: &str = "/conta/privacidade";
 const DOWNLOAD: &str = "/conta/privacidade/exportar";
+const ERASE: &str = "/conta/privacidade/apagar";
+const WITHDRAW: &str = "/conta/privacidade/apagar/desistir";
+const REQUESTS: &str = "/equipe/leitores/alteracoes";
 
 fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
     store.submit(command).unwrap().wait().unwrap()
@@ -106,6 +110,19 @@ fn library(data: &Path, config: &str) -> PatronId {
             permissions: Permission::ALL.into_iter().collect(),
         }),
     );
+    for (login, permission) in [
+        ("cadastro", Permission::EditPatrons),
+        ("encarregada", Permission::AnonymizePatrons),
+    ] {
+        submit(
+            &store,
+            WriteCommand::Staff(StaffCommand::Create {
+                login: login.to_owned(),
+                password_hash: hash_password("synthetic-password").unwrap(),
+                permissions: [Permission::StaffInterface, permission].into(),
+            }),
+        );
+    }
     store.shutdown().unwrap();
     patron
 }
@@ -333,6 +350,220 @@ fn every_section_of_the_export_has_its_line() {
     // A key the export gains fails here until the page names it in both languages.
     assert_eq!(keys, named);
     store.shutdown().unwrap();
+}
+
+/// The "Erase my data" part of the page.
+fn erase_part(address: SocketAddr, session: &str) -> String {
+    let page = request(address, "GET", PAGE, session, "");
+    assert_eq!(status(&page), 200, "{page}");
+    part(&page, "id=\"privacy-erase-title\"", "</section>").to_owned()
+}
+
+/// Sends a form of the page with the session's own token.
+fn send(address: SocketAddr, session: &str, path: &str, fields: &str) -> String {
+    let page = request(address, "GET", PAGE, session, "");
+    request(
+        address,
+        "POST",
+        path,
+        &format!("{session}{FORM}"),
+        &format!("csrf={}{fields}", csrf(&page)),
+    )
+}
+
+/// Ana asks for her data to be erased.
+fn ask_erasure(address: SocketAddr, session: &str) {
+    let asked = send(
+        address,
+        session,
+        ERASE,
+        &format!("&senha={PASSWORD}&confirmo=1"),
+    );
+    assert_eq!(status(&asked), 303, "{asked}");
+    assert_eq!(
+        header(&asked, "location"),
+        Some("/conta/privacidade?pedido=enviado#privacy-erase-title")
+    );
+}
+
+#[test]
+fn asking_to_erase_needs_the_password_and_the_box_and_can_be_taken_back() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path(), "");
+    let (_server, address) = start(data.path());
+    let session = sign_in(address).unwrap();
+    let own = erase_part(address, &session);
+    assert!(own.contains("Ask to erase my data"), "{own}");
+    assert!(!own.contains("The request waits"), "{own}");
+
+    let wrong = send(address, &session, ERASE, "&senha=errada-123&confirmo=1");
+    assert_eq!(status(&wrong), 422, "{wrong}");
+    assert!(wrong.contains("The password is not right."), "{wrong}");
+    let unticked = send(address, &session, ERASE, &format!("&senha={PASSWORD}"));
+    assert_eq!(status(&unticked), 422, "{unticked}");
+    assert!(unticked.contains("Tick the box"), "{unticked}");
+    let forged = request(
+        address,
+        "POST",
+        ERASE,
+        &format!("{session}{FORM}"),
+        &format!("csrf=forged&senha={PASSWORD}&confirmo=1"),
+    );
+    assert_eq!(status(&forged), 403, "{forged}");
+    assert!(!erase_part(address, &session).contains("The request waits"));
+
+    ask_erasure(address, &session);
+    let own = erase_part(address, &session);
+    assert!(own.contains("The request waits for the library"), "{own}");
+    assert!(own.contains("Withdraw the request"), "{own}");
+    assert!(
+        !own.contains("name=\"senha\""),
+        "one request at a time: {own}"
+    );
+
+    let taken = send(address, &session, WITHDRAW, "");
+    assert_eq!(
+        header(&taken, "location"),
+        Some("/conta/privacidade?pedido=retirado#privacy-erase-title"),
+        "{taken}"
+    );
+    assert!(erase_part(address, &session).contains("Ask to erase my data"));
+    let again = send(address, &session, WITHDRAW, "");
+    assert_eq!(status(&again), 422, "{again}");
+}
+
+#[test]
+fn wrong_passwords_lock_the_request_to_erase() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path(), "");
+    let (_server, address) = start(data.path());
+    let session = sign_in(address).unwrap();
+    for _ in 0..5 {
+        let wrong = send(address, &session, ERASE, "&senha=errada-123&confirmo=1");
+        assert_eq!(status(&wrong), 422);
+    }
+    let locked = send(
+        address,
+        &session,
+        ERASE,
+        &format!("&senha={PASSWORD}&confirmo=1"),
+    );
+    assert_eq!(status(&locked), 429, "{locked}");
+}
+
+#[test]
+fn the_staff_decline_with_a_reason_or_anonymize_at_the_patrons_request() {
+    let data = tempfile::tempdir().unwrap();
+    let patron = library(data.path(), "");
+    let (_server, address) = start(data.path());
+    let session = sign_in(address).unwrap();
+    ask_erasure(address, &session);
+
+    let (staff, token) = running_server::sign_in(address, STAFF, "synthetic-password");
+    let get = |path: &str| request(address, "GET", path, &staff, "");
+    let answer = |fields: &str| {
+        request(
+            address,
+            "POST",
+            &format!("/equipe/leitores/{}/apagamento", patron.0),
+            &format!("{staff}{FORM}"),
+            &format!("csrf={token}{fields}"),
+        )
+    };
+    let patrons = get("/equipe/leitores");
+    assert!(
+        patrons.contains("One patron asked to have their data erased."),
+        "{patrons}"
+    );
+    let hub = get("/equipe/modulo/leitores");
+    assert!(hub.contains("1 request to erase data</a>"), "{hub}");
+    let list = get(REQUESTS);
+    assert!(list.contains("Requests to erase data"), "{list}");
+    assert!(list.contains("Ana Silva"), "{list}");
+    assert!(
+        list.contains("No patron asked to change their details."),
+        "{list}"
+    );
+
+    let without = answer("&acao=recusar&resposta=+");
+    assert_eq!(status(&without), 422, "{without}");
+    assert!(
+        without.contains("Write why the request is declined"),
+        "{without}"
+    );
+    let declined = answer("&acao=recusar&resposta=Falta+devolver+um+livro.");
+    assert_eq!(status(&declined), 303, "{declined}");
+    assert!(get(REQUESTS).contains("No patron asked to have their data erased."));
+    let own = erase_part(address, &session);
+    assert!(own.contains("the library declined your request"), "{own}");
+    assert!(own.contains("Falta devolver um livro."), "{own}");
+
+    // Asked again, and carried out only with the box ticked.
+    ask_erasure(address, &session);
+    let unticked = answer("&acao=anonimizar");
+    assert_eq!(status(&unticked), 422, "{unticked}");
+    assert!(unticked.contains("Tick the box to confirm."), "{unticked}");
+    let done = answer("&acao=anonimizar&confirm=1");
+    assert_eq!(
+        header(&done, "location"),
+        Some("/equipe/leitores/alteracoes?feito=anonimizado"),
+        "{done}"
+    );
+    assert!(sign_in(address).is_none(), "the account no longer opens");
+    let page = request(address, "GET", PAGE, &session, "");
+    assert!(!page.contains("Silva"), "{page}");
+    assert_ne!(status(&page), 200, "{page}");
+}
+
+/// Each kind of request is for who may answer it (item 51).
+#[test]
+fn only_who_may_anonymize_sees_and_answers_a_request_to_erase() {
+    let data = tempfile::tempdir().unwrap();
+    let patron = library(data.path(), "");
+    let (_server, address) = start(data.path());
+    ask_erasure(address, &sign_in(address).unwrap());
+    let answer = format!("/equipe/leitores/{}/apagamento", patron.0);
+    let decline = |staff: &str, token: &str| {
+        request(
+            address,
+            "POST",
+            &answer,
+            &format!("{staff}{FORM}"),
+            &format!("csrf={token}&acao=recusar&resposta=Motivo"),
+        )
+    };
+
+    let (staff, token) = running_server::sign_in(address, "cadastro", "synthetic-password");
+    let list = request(address, "GET", REQUESTS, &staff, "");
+    assert_eq!(status(&list), 200, "{list}");
+    assert!(!list.contains("Ana Silva"), "{list}");
+    let hub = request(address, "GET", "/equipe/modulo/leitores", &staff, "");
+    assert!(!hub.contains("request to erase data"), "{hub}");
+    assert_eq!(status(&decline(&staff, &token)), 403);
+
+    let (staff, token) = running_server::sign_in(address, "encarregada", "synthetic-password");
+    let list = request(address, "GET", REQUESTS, &staff, "");
+    assert!(list.contains("Ana Silva"), "{list}");
+    let hub = request(address, "GET", "/equipe/modulo/leitores", &staff, "");
+    assert!(hub.contains("1 request to erase data"), "{hub}");
+    assert_eq!(status(&decline(&staff, &token)), 303);
+}
+
+#[test]
+fn correcting_goes_to_the_details_form_or_to_the_desk() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path(), "");
+    let part_of = |config: &str| {
+        std::fs::write(data.path().join("elzevir.toml"), config).unwrap();
+        let (_server, address) = start(data.path());
+        let session = sign_in(address).unwrap();
+        let page = request(address, "GET", PAGE, &session, "");
+        part(&page, "id=\"privacy-correct-title\"", "</section>").to_owned()
+    };
+    assert!(part_of("").contains("href=\"/conta/dados\""));
+    let desk = part_of("[opac]\npatron_details = false\n");
+    assert!(desk.contains("correct it at the desk"), "{desk}");
+    assert!(!desk.contains("/conta/dados"), "{desk}");
 }
 
 /// Elzevir's own policy is one click away for the patron and for the staff, in a new tab

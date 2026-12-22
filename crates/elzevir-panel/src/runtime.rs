@@ -2,7 +2,9 @@
 //! Interactive terminal boundary. The demo never opens institution data.
 
 use crate::{
-    Institution, Messages, Mode, ObservationRequest, Panel, PanelError, Snapshot, worker::Worker,
+    Institution, Messages, Mode, ObservationRequest, Panel, PanelError, Snapshot,
+    explorer::{Explorer, Outcome, Purpose},
+    worker::Worker,
 };
 use ratatui::crossterm::{
     event::{self, DisableMouseCapture, EnableMouseCapture, Event, MouseButton, MouseEventKind},
@@ -31,10 +33,11 @@ pub fn run_live(
     institution: Institution,
     source: impl FnMut(ObservationRequest) -> Snapshot + Send + 'static,
 ) -> Result<(), PanelError> {
-    run_live_until(language, ascii, institution, source, || false)
+    run_live_until(language, ascii, institution, None, source, || false)
 }
 
-/// Runs the connected panel until the caller requests shutdown or the operator exits.
+/// Runs the connected session until the operator leaves or `stopping` answers true.
+/// `backup` is a file to show in the restore form; nothing about it runs by itself.
 ///
 /// # Errors
 /// Reports failures initializing the terminal, messages or observation worker.
@@ -42,37 +45,7 @@ pub fn run_live_until(
     language: &str,
     ascii: bool,
     institution: Institution,
-    source: impl FnMut(ObservationRequest) -> Snapshot + Send + 'static,
-    stopping: impl Fn() -> bool,
-) -> Result<(), PanelError> {
-    run_live_at(
-        language,
-        ascii,
-        institution,
-        InitialPage::Dashboard,
-        source,
-        stopping,
-    )
-}
-
-/// Initial view of a connected session. Selecting a view never submits a job.
-#[derive(Clone, Copy)]
-pub enum InitialPage {
-    /// Normal operational overview.
-    Dashboard,
-    /// Select an archive after creating a personal restore destination.
-    Restore,
-}
-
-/// Runs the ordinary live session on the selected page.
-///
-/// # Errors
-/// Reports failures initializing the terminal, messages or observation worker.
-pub fn run_live_at(
-    language: &str,
-    ascii: bool,
-    institution: Institution,
-    page: InitialPage,
+    backup: Option<&str>,
     source: impl FnMut(ObservationRequest) -> Snapshot + Send + 'static,
     stopping: impl Fn() -> bool,
 ) -> Result<(), PanelError> {
@@ -82,15 +55,19 @@ pub fn run_live_at(
     }
     let worker = Worker::start(source)?;
     let mut panel = Panel::live(institution);
-    if matches!(page, InitialPage::Restore) && !panel.managed() {
-        panel.select(crate::Section::Backup);
-        panel.backups.page = crate::BackupPage::Restore;
+    if let Some(path) = backup {
+        panel.open_backup(path);
     }
     terminal(&messages, ascii, panel, Some(&worker), stopping)
 }
 
-/// Opens the installation overview without a worker, network access, or writable operations.
-/// Returns the explicit action chosen by the operator, or None on exit.
+/// Checks and applies the backup chosen on a new installation.
+pub type RestoreSource = Box<dyn FnMut(ObservationRequest) -> Snapshot + Send>;
+
+/// Opens the installation overview without network access or work on an existing library.
+///
+/// `restore` serves only an empty destination, and `restored` ends the view once the library
+/// exists. `backup` is a file to show in the restore form. Returns the explicit action chosen by the operator, or None on exit.
 ///
 /// # Errors
 /// Reports terminal or localization failures.
@@ -98,11 +75,27 @@ pub fn inspect_installation(
     language: &str,
     ascii: bool,
     inspection: crate::Inspection,
+    backup: Option<&str>,
+    restore: Option<RestoreSource>,
+    restored: impl Fn() -> bool,
 ) -> Result<Option<crate::InspectionAction>, PanelError> {
     let messages = prepare(language)?;
+    let worker = restore.map(Worker::start).transpose()?;
     let mut panel = Panel::live(Institution::default());
     panel.inspection = Some(inspection);
-    with_terminal(|terminal| interact(terminal, &messages, ascii, &mut panel, None, || false))?;
+    if let Some(path) = backup {
+        panel.open_backup(path);
+    }
+    with_terminal(|terminal| {
+        interact(
+            terminal,
+            &messages,
+            ascii,
+            &mut panel,
+            worker.as_ref(),
+            restored,
+        )
+    })?;
     Ok(panel.inspection_action)
 }
 
@@ -226,6 +219,8 @@ fn observe(
             panel.backups.waiting_ack = false;
             *action_sequence = None;
         }
+        // Only now is the last answer known, and no typing is lost before the window is back.
+        crate::google_view::follow(panel);
     }
     if let Mode::Live(state) = &mut panel.mode {
         state.age_seconds = observed_at.map_or(0, |at| at.elapsed().as_secs());
@@ -243,23 +238,17 @@ fn observe(
     panel.refresh_requested = false;
 }
 
-fn poll_explorers(
-    panel: &Panel,
-    picker: &mut Option<crate::folder_picker::Picker>,
-    manual: &mut Option<crate::manual_backup::Manual>,
-) {
-    if let Some(active) = picker {
-        active.poll();
+/// Opens the explorer that a form is, reads its folders and closes it with the form.
+fn poll_explorer(panel: &Panel, explorer: &mut Option<Explorer>) {
+    if Explorer::active(panel) {
+        if explorer.is_none() {
+            *explorer = Explorer::start(panel);
+        }
+    } else if panel.form.is_none() || explorer.as_ref().is_some_and(|e| !e.fills_field()) {
+        *explorer = None;
     }
-    if crate::manual_backup::Manual::active(panel) {
-        if manual.is_none() {
-            *manual = crate::manual_backup::Manual::start(panel);
-        }
-        if let Some(editor) = manual {
-            editor.poll();
-        }
-    } else {
-        *manual = None;
+    if let Some(explorer) = explorer {
+        explorer.poll();
     }
 }
 
@@ -297,8 +286,7 @@ fn interact(
     scene.desktop = access.desktop();
     let mut input_layer = None;
     let mut transfer: Option<crate::transfer::Dialog> = None;
-    let mut picker: Option<crate::folder_picker::Picker> = None;
-    let mut manual: Option<crate::manual_backup::Manual> = None;
+    let mut explorer: Option<Explorer> = None;
     let mut observed_at: Option<Instant> = None;
     let mut action_sequence = None;
     let mut path_probe = crate::restore_paths::Probe::default();
@@ -307,7 +295,7 @@ fn interact(
         if let Some(worker) = worker {
             observe(panel, worker, &mut observed_at, &mut action_sequence);
         }
-        poll_explorers(panel, &mut picker, &mut manual);
+        poll_explorer(panel, &mut explorer);
         access.poll(panel);
         path_probe.poll(panel.form.as_mut());
         let layer = (
@@ -316,10 +304,9 @@ fn interact(
             panel.form.as_ref().map(|f| f.operation.key()),
             panel.palette,
             transfer.is_some(),
-            picker.is_some(),
             scene.gallery,
             (panel.backups.page, panel.cloud_tab),
-            manual.is_some(),
+            explorer.is_some(),
         );
         if input_layer != Some(layer) {
             scene.reset_input();
@@ -327,13 +314,10 @@ fn interact(
         }
         let drawn = scene
             .draw(&mut terminal, |frame, scene| {
-                if let Some(editor) = &manual
+                if let Some(editor) = &explorer
                     && !crate::view::too_small(frame.area().width, frame.area().height)
                 {
                     editor.draw(frame, panel, messages, scene);
-                } else if let Some(active) = &mut picker {
-                    scene.clear();
-                    active.draw(frame, messages, ascii, scene);
                 } else {
                     crate::view::interactive(frame, panel, messages, ascii, scene);
                     if let Some(dialog) = &transfer
@@ -353,15 +337,16 @@ fn interact(
                 scene.reset_input();
                 continue;
             }
-            if picker.is_none() && crate::view::too_small(size.width, size.height) {
+            if crate::view::too_small(size.width, size.height) {
                 panel.handle(&input, size.width, size.height);
                 continue;
             }
-            if let Some(editor) = &mut manual {
+            if let Some(editor) = &mut explorer {
                 editor.input(&input, &mut scene, panel, &mut access);
-                continue;
-            }
-            if picker.is_some() && handle_picker(&input, &mut picker, panel, &mut scene) {
+                if let Some(outcome) = editor.take_outcome() {
+                    explorer = None;
+                    fill_field(panel, outcome);
+                }
                 continue;
             }
             let Some(input) = control_input(
@@ -374,7 +359,7 @@ fn interact(
             ) else {
                 continue;
             };
-            if !open_picker(&input, &mut picker, panel)
+            if !open_explorer(&input, &mut explorer, panel)
                 && !crate::transfer::handle(&mut transfer, &input, panel, &mut access)
             {
                 panel.handle(&input, drawn.width, drawn.height);
@@ -410,6 +395,7 @@ fn control_input(
             scene.reset_input();
             return None;
         }
+        input if panel.busy(&input) => return None,
         Event::Mouse(mouse) => {
             let modal = panel.form.is_some() || panel.palette || transfer_open || scene.gallery;
             let action = mouse_action(mouse, scene, panel, modal)?;
@@ -454,6 +440,10 @@ fn control_input(
                     return None;
                 }
                 Tab | BackTab => {
+                    if let Some(form) = &panel.form {
+                        let value = form.values.get(form.field).map_or("", String::as_str);
+                        scene.follow_field(form.field, value);
+                    }
                     if let Some(crate::ui::Action::Field(i) | crate::ui::Action::Choose(i, _)) =
                         scene.focus_next(key.code == Tab)
                         && let Some(form) = &mut panel.form
@@ -524,152 +514,91 @@ fn mouse_action(
     None
 }
 
-fn handle_picker(
-    input: &Event,
-    picker: &mut Option<crate::folder_picker::Picker>,
-    panel: &mut Panel,
-    scene: &mut crate::ui::Scene,
-) -> bool {
-    if let Some(active) = picker {
-        if let Event::Paste(path) = input {
-            scene.reset_input();
-            active.paste(path);
-            return true;
+/// Takes the operator's choice back to the form that asked for it.
+fn fill_field(panel: &mut Panel, outcome: Outcome) {
+    let mut path = match outcome {
+        Outcome::Cancelled => return,
+        Outcome::Cloud => {
+            panel.form = None;
+            panel.backups.page = crate::BackupPage::Connections;
+            panel.backups.offset = 0;
+            panel.cloud_tab = 2;
+            panel.scroll = 0;
+            return;
         }
-        let code = match input {
-            Event::Key(k) if k.kind == event::KeyEventKind::Press => {
-                scene.reset_input();
-                Some(k.code)
-            }
-            Event::Mouse(m) => {
-                let action = match m.kind {
-                    MouseEventKind::ScrollDown | MouseEventKind::ScrollUp => {
-                        scene.reset_input();
-                        Some(crate::ui::Action::Key(
-                            if m.kind == MouseEventKind::ScrollDown {
-                                event::KeyCode::Down
-                            } else {
-                                event::KeyCode::Up
-                            },
-                        ))
-                    }
-                    _ => mouse_action(*m, scene, panel, true),
-                };
-                action.and_then(|a| active.activate(a))
-            }
-            Event::Resize(..) | Event::FocusLost => {
-                scene.reset_input();
-                None
-            }
-            _ => None,
-        };
-        if let Some(code) = code {
-            if code == event::KeyCode::F(6)
-                && panel.form.as_ref().is_some_and(|f| {
-                    matches!(f.operation, crate::Operation::Restore { .. }) && f.field == 0
-                })
-            {
-                *picker = None;
-                panel.form = None;
-                panel.backups.page = crate::BackupPage::Connections;
-                panel.backups.offset = 0;
-                panel.cloud_tab = 2;
-                panel.scroll = 0;
-            } else if code == event::KeyCode::Esc {
-                *picker = None;
-            } else if let Some(mut path) = active.key(code) {
-                if let Some(form) = &mut panel.form {
-                    if matches!(form.operation, crate::Operation::ExportLatest { .. }) {
-                        path.push(std::path::MAIN_SEPARATOR);
-                    }
-                    if matches!(
-                        form.operation,
-                        crate::Operation::Cloud(crate::CloudOperation::RecoverObject { .. })
-                    ) {
-                        form.field = 0;
-                        form.notice = None;
-                    }
-                    if let Some(value) = form.values.get_mut(form.field) {
-                        *value = path;
-                        form.field += 1;
-                    }
-                }
-                *picker = None;
-            }
-        }
-        return true;
+        Outcome::Chosen(path) => path,
+    };
+    let Some(form) = &mut panel.form else { return };
+    if matches!(form.operation, crate::Operation::ExportLatest { .. }) {
+        path.push(std::path::MAIN_SEPARATOR);
     }
-    false
+    if matches!(
+        form.operation,
+        crate::Operation::Cloud(crate::CloudOperation::RecoverObject { .. })
+    ) {
+        form.field = 0;
+        form.notice = None;
+    }
+    if let Some(value) = form.values.get_mut(form.field) {
+        *value = path;
+        form.field += 1;
+    }
 }
 
-fn open_picker(
-    input: &Event,
-    picker: &mut Option<crate::folder_picker::Picker>,
-    panel: &mut Panel,
-) -> bool {
-    if let Event::Key(key) = input
-        && matches!(key.code, event::KeyCode::F(2..=4))
-        && key.kind == event::KeyEventKind::Press
-        && let Some(form) = &mut panel.form
-        && matches!(
-            form.operation,
-            crate::Operation::Cloud(crate::CloudOperation::RecoverObject { .. })
-                | crate::Operation::BackupNow { .. }
-                | crate::Operation::ExportLatest { .. }
-                | crate::Operation::Restore { .. }
-        )
-        && let Mode::Live(state) = &panel.mode
-        && let Some(folder) = state
-            .snapshot
-            .as_ref()
-            .and_then(|s| s.operations.backup_folder.clone())
-    {
-        if matches!(form.operation, crate::Operation::Restore { .. }) {
-            match key.code {
-                event::KeyCode::F(3) => form.field = 0,
-                event::KeyCode::F(4) if form.field_count() > 1 => form.field = 1,
-                event::KeyCode::F(4) => return true,
-                _ => {}
-            }
-            if form.field < form.field_count()
-                && let Some(s) = &state.snapshot
-            {
-                *picker = Some(crate::folder_picker::Picker::files(
-                    folder.clone(),
-                    form.field == 0,
-                    &s.operations.managed_ids,
-                    form.values
-                        .get(form.field)
-                        .filter(|p| !p.is_empty())
-                        .or_else(|| {
-                            // For an external archive, start the key picker beside the archive.
-                            form.values.first().filter(|p| {
-                                form.field == 1
-                                    && std::path::Path::new(p).parent() != Some(folder.as_path())
-                            })
-                        })
-                        .map(String::as_str),
-                ));
-            }
-            return true;
-        }
-        if key.code != event::KeyCode::F(2) {
-            return false;
-        }
-        if matches!(
-            form.operation,
-            crate::Operation::Cloud(crate::CloudOperation::RecoverObject { .. })
-        ) {
-            // Preserve both the draft and the confirmation step on Esc.
-            let draft = form.values.first().map_or("", String::as_str);
-            *picker = Some(crate::folder_picker::Picker::recovery(folder, draft));
-        } else {
-            form.field = form.values.len().saturating_sub(1);
-            *picker = Some(crate::folder_picker::Picker::new(folder));
-        }
-        return true;
+/// F2 chooses the current field. A restore also has F3 for the backup and F4 for its key.
+fn open_explorer(input: &Event, explorer: &mut Option<Explorer>, panel: &mut Panel) -> bool {
+    let Event::Key(key) = input else { return false };
+    if key.kind != event::KeyEventKind::Press || !matches!(key.code, event::KeyCode::F(2..=4)) {
+        return false;
     }
-    false
+    let Some(form) = &mut panel.form else {
+        return false;
+    };
+    let restore = matches!(form.operation, crate::Operation::Restore { .. });
+    match (&form.operation, key.code) {
+        (crate::Operation::Restore { .. }, event::KeyCode::F(3)) => form.field = 0,
+        (crate::Operation::Restore { .. }, event::KeyCode::F(4)) => {
+            if form.field_count() < 2 {
+                return true;
+            }
+            form.field = 1;
+        }
+        (crate::Operation::ExportLatest { .. }, event::KeyCode::F(2)) => {
+            form.field = form.values.len().saturating_sub(1);
+        }
+        (
+            crate::Operation::Restore { .. }
+            | crate::Operation::Cloud(crate::CloudOperation::RecoverObject { .. }),
+            event::KeyCode::F(2),
+        ) => {}
+        _ => return false,
+    }
+    let draft = |index| {
+        form.values
+            .get(index)
+            .filter(|path: &&String| !path.is_empty())
+            .cloned()
+    };
+    let (purpose, draft) = if matches!(form.operation, crate::Operation::ExportLatest { .. }) {
+        (Purpose::Folder, None)
+    } else if !restore {
+        // The recovery keeps both its draft and its confirmation step on Esc.
+        (Purpose::Folder, draft(0))
+    } else if form.field == 0 {
+        (Purpose::Archive, draft(0))
+    } else if form.field < form.field_count() {
+        // The key usually sits beside the archive.
+        let beside = || {
+            let archive = draft(0)?;
+            let folder = std::path::Path::new(&archive).parent()?;
+            folder.to_str().map(str::to_owned)
+        };
+        (Purpose::Key, draft(1).or_else(beside))
+    } else {
+        return true;
+    };
+    *explorer = Explorer::choose(panel, purpose, draft.as_deref());
+    true
 }
 
 #[cfg(test)]
@@ -1005,50 +934,124 @@ mod interaction_tests {
 }
 
 #[cfg(test)]
-mod recovery_picker {
-    use super::{handle_picker, open_picker};
+mod field_explorer {
+    use super::{fill_field, open_explorer};
     use crate::{
         CloudOperation, Form, Institution, Messages, Mode, Operation, Panel, Snapshot,
-        folder_picker::Picker,
+        access_actions::Actions,
+        explorer::{Explorer, Outcome},
         ui::{Action, Scene},
     };
     use ratatui::{
         Terminal,
         backend::TestBackend,
-        crossterm::event::{Event, KeyCode},
+        crossterm::event::{Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind},
+        layout::Position,
+        text::Line,
     };
     use std::path::Path;
 
-    fn opened(root: &Path, draft: &str) -> (Panel, Picker) {
+    fn recovery(draft: &str) -> Operation {
+        Operation::Cloud(CloudOperation::RecoverObject {
+            id: "a".repeat(32),
+            binding: "original".into(),
+            destination: "Library".into(),
+            folder: draft.into(),
+        })
+    }
+
+    fn restore(input: &str, key: &str) -> Operation {
+        Operation::Restore {
+            input: input.into(),
+            key: key.into(),
+        }
+    }
+
+    fn opened(root: &Path, operation: Operation) -> (Panel, Explorer) {
         let mut panel = Panel::live(Institution::default());
         if let Mode::Live(state) = &mut panel.mode {
             let mut sample = Snapshot::default();
             sample.operations.backup_folder = Some(root.to_owned());
             state.snapshot = Some(sample);
         }
-        panel.form = Some(Form::new(Operation::Cloud(CloudOperation::RecoverObject {
-            id: "a".repeat(32),
-            binding: "original".into(),
-            destination: "Library".into(),
-            folder: draft.into(),
-        })));
-        let mut picker = None;
-        assert!(open_picker(
-            &Event::Key(KeyCode::F(2).into()),
-            &mut picker,
-            &mut panel
-        ));
-        (panel, picker.unwrap())
+        panel.form = Some(Form::new(operation));
+        let explorer = open(&mut panel, 2).unwrap();
+        (panel, explorer)
     }
 
-    fn screen(picker: &mut Picker, lang: &str, width: u16, height: u16) -> (String, Scene) {
+    #[test]
+    fn a_file_opened_from_the_desktop_waits_in_the_restore_form() {
+        let mut panel = Panel::live(Institution::default());
+        panel.open_backup("/media/pen drive/library.elzevir.zst");
+        assert_eq!(panel.section, crate::Section::Backup);
+        assert!(matches!(
+            panel.form.as_ref().map(|form| &form.operation),
+            Some(Operation::Restore { input, key })
+                if input == "/media/pen drive/library.elzevir.zst" && key.is_empty()
+        ));
+        assert!(!panel.diagnostics.pending);
+    }
+
+    #[test]
+    fn tab_goes_on_from_the_field_the_operator_is_in() {
+        let mut panel = Panel::live(Institution::default());
+        panel.form = Some(Form::new(Operation::Cloud(CloudOperation::configure(
+            "webdav", None,
+        ))));
+        let m = Messages::new("en").unwrap();
+        let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
+        let mut scene = Scene::default();
+        let mut draw = |panel: &Panel, scene: &mut Scene| {
+            terminal
+                .draw(|frame| crate::view::interactive(frame, panel, &m, false, scene))
+                .unwrap();
+        };
+        draw(&panel, &mut scene);
+        // Choosing the service asks its own fields, and goes on to the first of them.
+        panel.form.as_mut().unwrap().choose(0, "s3");
+        assert_eq!(panel.form.as_ref().unwrap().labels[1], "s3-url");
+        draw(&panel, &mut scene);
+        let tab = |panel: &mut Panel, scene: &mut Scene, code| {
+            super::control_input(
+                Event::Key(code),
+                scene,
+                panel,
+                ratatui::layout::Rect::new(0, 0, 80, 24),
+                &mut Actions::default(),
+                false,
+            );
+            panel.form.as_ref().unwrap().field
+        };
+        assert_eq!(tab(&mut panel, &mut scene, KeyCode::Tab.into()), 2);
+        // A click on another field is where the next Tab starts.
+        panel.form.as_mut().unwrap().field = 4;
+        assert_eq!(tab(&mut panel, &mut scene, KeyCode::Tab.into()), 5);
+        assert_eq!(tab(&mut panel, &mut scene, KeyCode::BackTab.into()), 4);
+    }
+
+    fn open(panel: &mut Panel, key: u8) -> Option<Explorer> {
+        let mut explorer = None;
+        assert!(open_explorer(
+            &Event::Key(KeyCode::F(key).into()),
+            &mut explorer,
+            panel
+        ));
+        explorer
+    }
+
+    fn screen(
+        panel: &Panel,
+        explorer: &mut Explorer,
+        lang: &str,
+        (width, height): (u16, u16),
+    ) -> (String, Scene) {
         let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
         let m = Messages::new(lang).unwrap();
         loop {
-            picker.poll();
+            explorer.poll();
             let mut scene = Scene::default();
             let frame = terminal
-                .draw(|f| picker.draw(f, &m, false, &mut scene))
+                .draw(|f| explorer.draw(f, panel, &m, &mut scene))
                 .unwrap();
             let shown = frame
                 .buffer
@@ -1068,87 +1071,143 @@ mod recovery_picker {
         }
     }
 
-    fn use_folder(picker: &mut Picker) -> Option<String> {
-        let code = picker.activate(Action::Field(2))?;
-        picker.key(code)
+    fn send(panel: &mut Panel, explorer: &mut Explorer, event: &Event) -> Option<Outcome> {
+        explorer.input(event, &mut Scene::default(), panel, &mut Actions::default());
+        explorer.take_outcome()
     }
 
-    #[test]
-    fn recovery_picker_never_promises_export_or_directory_creation() {
-        let tmp = tempfile::tempdir().unwrap();
-        let (_, mut picker) = opened(tmp.path(), "");
-        for lang in ["en", "pt-BR"] {
-            let m = Messages::new(lang).unwrap();
-            for (w, h) in [(80, 18), (80, 24), (120, 36)] {
-                let (shown, _) = screen(&mut picker, lang, w, h);
-                assert!(!shown.contains(&m.get("folder-title")), "{shown}");
-                assert!(shown.contains(&m.get("storage-recovery-help")), "{shown}");
-                assert!(shown.contains(&m.get("storage-use-folder")), "{shown}");
-                assert!(!shown.contains(&m.get("folder-use")));
+    fn key(panel: &mut Panel, explorer: &mut Explorer, code: KeyCode) -> Option<Outcome> {
+        send(panel, explorer, &Event::Key(code.into()))
+    }
+
+    fn paste(panel: &mut Panel, explorer: &mut Explorer, value: &str) {
+        assert_eq!(send(panel, explorer, &Event::Paste(value.into())), None);
+    }
+
+    /// The control under the first place where `label` is written.
+    fn target(scene: &mut Scene, shown: &str, label: &str) -> Option<Action> {
+        let (y, before) = shown
+            .lines()
+            .enumerate()
+            .find_map(|(y, line)| line.split_once(label).map(|(before, _)| (y, before)))
+            .unwrap_or_else(|| panic!("{label}\n{shown}"));
+        let point = Position::new(
+            u16::try_from(Line::from(before).width()).unwrap(),
+            u16::try_from(y).unwrap(),
+        );
+        scene.press(point);
+        scene.release(point)
+    }
+
+    /// Reads the folder and clicks the button that uses it.
+    fn use_shown(panel: &mut Panel, explorer: &mut Explorer) -> Option<String> {
+        let (shown, mut scene) = screen(panel, explorer, "en", (80, 18));
+        click_use(panel, explorer, &shown, &mut scene)
+    }
+
+    fn click_use(
+        panel: &mut Panel,
+        explorer: &mut Explorer,
+        shown: &str,
+        scene: &mut Scene,
+    ) -> Option<String> {
+        let label = ["Use this folder", "Use this file"]
+            .into_iter()
+            .find(|label| shown.contains(label))
+            .unwrap();
+        target(scene, shown, label)?;
+        let (y, before) = shown
+            .lines()
+            .enumerate()
+            .find_map(|(y, line)| line.split_once(label).map(|(before, _)| (y, before)))
+            .unwrap();
+        let at = |kind| {
+            Event::Mouse(MouseEvent {
+                kind,
+                column: u16::try_from(Line::from(before).width()).unwrap(),
+                row: u16::try_from(y).unwrap(),
+                modifiers: KeyModifiers::NONE,
+            })
+        };
+        for kind in [
+            MouseEventKind::Down(MouseButton::Left),
+            MouseEventKind::Up(MouseButton::Left),
+        ] {
+            explorer.input(&at(kind), scene, panel, &mut Actions::default());
+        }
+        match explorer.take_outcome() {
+            Some(Outcome::Chosen(path)) => Some(path),
+            other => {
+                assert_eq!(other, None);
+                None
             }
         }
     }
 
     #[test]
-    fn recovery_picker_requires_a_successful_read_of_the_exact_path() {
+    fn a_recovery_never_promises_to_create_the_folder_by_itself() {
         let tmp = tempfile::tempdir().unwrap();
-        let (_, mut picker) = opened(tmp.path(), "");
-        assert!(use_folder(&mut picker).is_none());
-        screen(&mut picker, "en", 80, 18);
+        let (panel, mut explorer) = opened(tmp.path(), recovery(""));
+        for lang in ["en", "pt-BR"] {
+            let m = Messages::new(lang).unwrap();
+            for size in [(80, 18), (80, 24), (120, 36)] {
+                let (shown, _) = screen(&panel, &mut explorer, lang, size);
+                assert!(shown.contains(&m.get("mb-title-folder")), "{shown}");
+                assert!(shown.contains(&m.get("storage-recovery-help")), "{shown}");
+                assert!(shown.contains(&m.get("storage-use-folder")), "{shown}");
+                assert!(!shown.contains(&m.get("mb-file-name")), "{shown}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_recovery_requires_a_successful_read_of_the_exact_path() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut panel, mut explorer) = opened(tmp.path(), recovery(""));
         let file = tmp.path().join("existing file");
         std::fs::write(&file, b"keep").unwrap();
+        assert_eq!(
+            use_shown(&mut panel, &mut explorer).as_deref(),
+            tmp.path().to_str()
+        );
         for path in [file.clone(), tmp.path().join("missing")] {
-            picker.activate(Action::Field(1));
-            picker.paste(path.to_str().unwrap());
-            assert!(use_folder(&mut picker).is_none());
-            picker.activate(Action::Field(1));
-            picker.key(KeyCode::Enter);
-            let (shown, mut scene) = screen(&mut picker, "en", 80, 18);
-            assert!(
-                shown.contains(
-                    &Messages::new("en")
-                        .unwrap()
-                        .get("storage-folder-unavailable")
-                ),
-                "{shown}"
+            paste(&mut panel, &mut explorer, path.to_str().unwrap());
+            assert_eq!(use_shown(&mut panel, &mut explorer), None);
+            assert_eq!(key(&mut panel, &mut explorer, KeyCode::Enter), None);
+            let (shown, mut scene) = screen(&panel, &mut explorer, "en", (80, 18));
+            let error = Messages::new("en").unwrap().get("folder-error");
+            assert!(shown.contains(&error), "{shown}");
+            assert_eq!(
+                click_use(&mut panel, &mut explorer, &shown, &mut scene),
+                None
             );
-            scene.press((40, 16).into());
-            assert_eq!(scene.release((40, 16).into()), None);
-            assert!(use_folder(&mut picker).is_none());
         }
         assert!(!tmp.path().join("missing").exists());
         assert_eq!(std::fs::read(file).unwrap(), b"keep");
     }
 
     #[test]
-    fn recovery_picker_rejects_stale_input_and_returns_the_opened_unicode_folder_for_review() {
+    fn a_recovery_rejects_stale_input_and_returns_the_opened_unicode_folder_for_review() {
         let tmp = tempfile::tempdir().unwrap();
         let chosen = tmp.path().join("São José 東京");
         std::fs::create_dir(&chosen).unwrap();
-        let (mut panel, mut picker) = opened(tmp.path(), "");
-        screen(&mut picker, "en", 80, 18);
+        let (mut panel, mut explorer) = opened(tmp.path(), recovery(""));
+        screen(&panel, &mut explorer, "en", (80, 18));
         for bad in ["one\r\ntwo".to_owned(), "é".repeat(513)] {
-            picker.activate(Action::Field(1));
-            picker.paste(tmp.path().to_str().unwrap());
-            picker.paste(&bad);
-            assert!(use_folder(&mut picker).is_none());
-            assert!(screen(&mut picker, "en", 80, 18).0.contains("512"));
+            paste(&mut panel, &mut explorer, tmp.path().to_str().unwrap());
+            paste(&mut panel, &mut explorer, &bad);
+            assert_eq!(use_shown(&mut panel, &mut explorer), None);
+            let (shown, _) = screen(&panel, &mut explorer, "en", (80, 18));
+            assert!(shown.contains("512"), "{shown}");
         }
-        picker.activate(Action::Field(1));
-        picker.paste(&format!("\"{}\"", chosen.display()));
-        picker.key(KeyCode::Enter);
-        screen(&mut picker, "pt-BR", 80, 18);
-        let mut picker = Some(picker);
-        let mut scene = Scene::default();
-        for code in [KeyCode::Tab, KeyCode::Tab, KeyCode::Enter] {
-            handle_picker(
-                &Event::Key(code.into()),
-                &mut picker,
-                &mut panel,
-                &mut scene,
-            );
-        }
-        assert!(picker.is_none());
+        paste(
+            &mut panel,
+            &mut explorer,
+            &format!("\"{}\"", chosen.display()),
+        );
+        key(&mut panel, &mut explorer, KeyCode::Enter);
+        let path = use_shown(&mut panel, &mut explorer).unwrap();
+        fill_field(&mut panel, Outcome::Chosen(path));
         let form = panel.form.as_ref().unwrap();
         assert!(form.confirming());
         assert_eq!(Path::new(&form.values[0]), chosen);
@@ -1156,64 +1215,175 @@ mod recovery_picker {
     }
 
     #[test]
-    fn recovery_picker_opens_a_child_before_allowing_it_as_the_destination() {
+    fn a_recovery_opens_a_child_before_allowing_it_as_the_destination() {
         let root = tempfile::tempdir().unwrap();
         let child = root.path().join("Série 1");
         std::fs::create_dir(&child).unwrap();
-        let (_, mut picker) = opened(root.path(), "");
-        screen(&mut picker, "en", 80, 18);
-        let key = picker.activate(Action::PickerEntry(0)).unwrap();
-        assert!(picker.key(key).is_none());
-        assert!(use_folder(&mut picker).is_none());
-        assert_eq!(use_after_read(&mut picker).as_deref(), child.to_str());
+        let (mut panel, mut explorer) = opened(root.path(), recovery(""));
+        screen(&panel, &mut explorer, "en", (80, 18));
+        // The arrows only choose. Enter opens, and the folder is read before it can be used.
+        key(&mut panel, &mut explorer, KeyCode::Down);
+        assert_eq!(key(&mut panel, &mut explorer, KeyCode::Enter), None);
+        assert_eq!(
+            use_shown(&mut panel, &mut explorer).as_deref(),
+            child.to_str()
+        );
+        key(&mut panel, &mut explorer, KeyCode::Backspace);
+        assert_eq!(
+            use_shown(&mut panel, &mut explorer).as_deref(),
+            root.path().to_str()
+        );
     }
 
     #[test]
-    fn recovery_picker_drops_late_reads_and_accepts_quoted_key_events() {
+    fn a_recovery_accepts_quoted_key_events_and_refuses_what_overflows() {
         let root = tempfile::tempdir().unwrap();
-        let (_, mut picker) = opened(root.path(), "");
-        picker.activate(Action::Field(1));
-        picker.paste("one\ntwo");
-        picker.poll();
-        assert!(use_folder(&mut picker).is_none());
-        picker.activate(Action::Field(1));
+        let (mut panel, mut explorer) = opened(root.path(), recovery(""));
+        screen(&panel, &mut explorer, "en", (80, 18));
+        paste(&mut panel, &mut explorer, "one\ntwo");
+        assert_eq!(use_shown(&mut panel, &mut explorer), None);
+        key(&mut panel, &mut explorer, KeyCode::Esc);
+        paste(&mut panel, &mut explorer, "x");
+        key(&mut panel, &mut explorer, KeyCode::Backspace);
         for c in format!("\"{}\"", root.path().display()).chars() {
-            picker.key(KeyCode::Char(c));
+            key(&mut panel, &mut explorer, KeyCode::Char(c));
         }
-        picker.key(KeyCode::Enter);
-        assert_eq!(use_after_read(&mut picker).as_deref(), root.path().to_str());
-        picker.activate(Action::Field(1));
-        picker.paste(&"a".repeat(512));
-        picker.key(KeyCode::Char('b'));
-        picker.key(KeyCode::Enter);
-        assert!(use_folder(&mut picker).is_none());
-        assert!(screen(&mut picker, "en", 80, 18).0.contains("512"));
+        key(&mut panel, &mut explorer, KeyCode::Enter);
+        assert_eq!(
+            use_shown(&mut panel, &mut explorer).as_deref(),
+            root.path().to_str()
+        );
+        paste(&mut panel, &mut explorer, &"a".repeat(512));
+        key(&mut panel, &mut explorer, KeyCode::Char('b'));
+        key(&mut panel, &mut explorer, KeyCode::Enter);
+        assert_eq!(use_shown(&mut panel, &mut explorer), None);
+        let (shown, _) = screen(&panel, &mut explorer, "en", (80, 18));
+        assert!(shown.contains("512"), "{shown}");
     }
 
     #[test]
-    fn recovery_picker_reopens_the_draft_and_cancel_preserves_review() {
+    fn a_recovery_reopens_the_draft_and_cancel_preserves_the_review() {
         let tmp = tempfile::tempdir().unwrap();
         let draft = tmp.path().join("Draft");
         std::fs::create_dir(&draft).unwrap();
-        let (mut panel, mut picker) = opened(tmp.path(), draft.to_str().unwrap());
-        assert_eq!(use_after_read(&mut picker).as_deref(), draft.to_str());
-        panel.form.as_mut().unwrap().field = 1;
-        let mut active = None;
-        open_picker(&Event::Key(KeyCode::F(2).into()), &mut active, &mut panel);
-        handle_picker(
-            &Event::Key(KeyCode::Esc.into()),
-            &mut active,
-            &mut panel,
-            &mut Scene::default(),
+        let (mut panel, mut explorer) = opened(tmp.path(), recovery(draft.to_str().unwrap()));
+        assert_eq!(
+            use_shown(&mut panel, &mut explorer).as_deref(),
+            draft.to_str()
         );
+        panel.form.as_mut().unwrap().field = 1;
+        let mut explorer = open(&mut panel, 2).unwrap();
+        screen(&panel, &mut explorer, "en", (80, 18));
+        let outcome = key(&mut panel, &mut explorer, KeyCode::Esc).unwrap();
+        assert_eq!(outcome, Outcome::Cancelled);
+        fill_field(&mut panel, outcome);
         let form = panel.form.as_ref().unwrap();
-        assert!(form.confirming() && active.is_none());
+        assert!(form.confirming());
         assert_eq!(Path::new(&form.values[0]), draft);
         assert!(panel.diagnostics.requested.is_none());
     }
 
-    fn use_after_read(picker: &mut Picker) -> Option<String> {
-        screen(picker, "en", 80, 18);
-        use_folder(picker)
+    #[test]
+    fn a_backup_is_chosen_from_the_newest_and_other_files_only_on_request() {
+        let root = tempfile::tempdir().unwrap();
+        let file = |name: &str, age: u64| {
+            let path = root.path().join(name);
+            std::fs::write(&path, b"x").unwrap();
+            let at = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_800_000_000 - age);
+            std::fs::File::options()
+                .write(true)
+                .open(&path)
+                .unwrap()
+                .set_modified(at)
+                .unwrap();
+        };
+        file("a-old.elzevir.zst", 90_000);
+        file("z-new.ZST", 0);
+        file("legacy.age", 180_000);
+        file("notes.txt", 0);
+        for (lang, all) in [("en", "All files"), ("pt-BR", "Todos os arquivos")] {
+            let (mut panel, mut explorer) = opened(root.path(), restore("", ""));
+            let (shown, mut scene) = screen(&panel, &mut explorer, lang, (80, 24));
+            let at = |name| {
+                shown
+                    .find(name)
+                    .unwrap_or_else(|| panic!("{name}\n{shown}"))
+            };
+            assert!(at("z-new.ZST") < at("a-old.elzevir.zst"));
+            assert!(at("a-old.elzevir.zst") < at("legacy.age"));
+            assert!(!shown.contains("notes.txt"), "{shown}");
+            assert!(target(&mut scene, &shown, all).is_some());
+            // Down, Enter: the newest backup fills the form, and nothing runs.
+            key(&mut panel, &mut explorer, KeyCode::Down);
+            let outcome = key(&mut panel, &mut explorer, KeyCode::Enter).unwrap();
+            assert_eq!(
+                outcome,
+                Outcome::Chosen(root.path().join("z-new.ZST").to_str().unwrap().to_owned())
+            );
+            fill_field(&mut panel, outcome);
+            assert!(panel.form.is_some() && panel.diagnostics.requested.is_none());
+        }
+    }
+
+    #[test]
+    fn a_pasted_file_is_found_even_when_the_filter_would_hide_it() {
+        let root = tempfile::tempdir().unwrap();
+        let other = tempfile::tempdir().unwrap();
+        let file = other.path().join("Cópia de março.bak");
+        std::fs::write(&file, b"x").unwrap();
+        let (mut panel, mut explorer) = opened(root.path(), restore("", ""));
+        screen(&panel, &mut explorer, "en", (80, 18));
+        assert_eq!(use_shown(&mut panel, &mut explorer), None);
+        paste(
+            &mut panel,
+            &mut explorer,
+            &format!("\"{}\"", file.display()),
+        );
+        key(&mut panel, &mut explorer, KeyCode::Enter);
+        assert_eq!(
+            use_shown(&mut panel, &mut explorer).as_deref(),
+            file.to_str()
+        );
+    }
+
+    #[test]
+    fn the_key_is_looked_for_beside_the_archive_and_shows_every_file() {
+        let backups = tempfile::tempdir().unwrap();
+        let external = tempfile::tempdir().unwrap();
+        let archive = external.path().join("library.age");
+        std::fs::write(&archive, b"x").unwrap();
+        std::fs::write(external.path().join("exported.key"), b"x").unwrap();
+        let (mut panel, _) = opened(backups.path(), restore(archive.to_str().unwrap(), ""));
+        let mut explorer = open(&mut panel, 4).unwrap();
+        let (shown, _) = screen(&panel, &mut explorer, "en", (80, 24));
+        assert!(shown.contains("exported.key"), "{shown}");
+        assert!(!shown.contains("In the cloud"), "{shown}");
+        assert_eq!(panel.form.as_ref().unwrap().field, 1);
+    }
+
+    #[test]
+    fn a_new_installation_offers_neither_a_backup_folder_nor_the_cloud() {
+        let root = tempfile::tempdir().unwrap();
+        let (mut panel, mut explorer) = opened(root.path(), restore("", ""));
+        let cloud = Messages::new("en").unwrap().get("restore-cloud");
+        for size in [(80, 18), (160, 45)] {
+            let (shown, _) = screen(&panel, &mut explorer, "en", size);
+            assert!(shown.contains(&cloud), "{shown}");
+        }
+        panel.inspection = Some(crate::Inspection {
+            issue: crate::InstallationIssue::New,
+            location: String::new(),
+            running: false,
+            managed: false,
+            administrator: None,
+        });
+        let mut explorer = open(&mut panel, 2).unwrap();
+        for size in [(80, 18), (160, 45)] {
+            let (shown, _) = screen(&panel, &mut explorer, "en", size);
+            assert!(!shown.contains(&cloud), "{shown}");
+        }
+        let (shown, _) = screen(&panel, &mut explorer, "en", (160, 45));
+        assert!(shown.contains("Home folder"), "{shown}");
+        assert!(!shown.lines().any(|l| l.trim() == "Backups"), "{shown}");
     }
 }

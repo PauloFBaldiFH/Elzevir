@@ -15,7 +15,7 @@ use elzevir_domain::statement::{EntityKind, EntityRef};
 
 use crate::authority_unlink::LinkedAuthority;
 use crate::catalog::{CatalogCommand, CatalogOutput};
-use crate::circulation_rules::{CirculationCommand, CirculationOutput};
+use crate::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange};
 use crate::commands::{StaffCommand, WriteCommand, WriteOutput};
 use crate::patrons::{PatronCommand, PatronOutput};
 
@@ -68,7 +68,7 @@ pub enum AuditEntity {
     /// The institution's circulation rules, as one entity (id [`RULES`]).
     CirculationRules,
     /// One row of settings of the institution (ids [`CATALOG_SETTINGS`],
-    /// [`APPEARANCE`], [`CIRCULATION_SETTINGS`]).
+    /// [`APPEARANCE`], [`CIRCULATION_SETTINGS`], [`AI_CENTER`]).
     Settings,
 }
 
@@ -80,6 +80,8 @@ pub const CATALOG_SETTINGS: i64 = 1;
 pub const APPEARANCE: i64 = 2;
 /// The id of the circulation choices row as an [`AuditEntity::Settings`] entity.
 pub const CIRCULATION_SETTINGS: i64 = 3;
+/// The id of the AI Center's row as an [`AuditEntity::Settings`] entity.
+pub const AI_CENTER: i64 = 4;
 
 impl AuditEntity {
     /// Every kind, in number order.
@@ -308,8 +310,8 @@ fn one(entity: AuditEntity, id: i64) -> Touched {
 pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
     use AuditEntity as E;
     match command {
-        WriteCommand::SelectCapture(_)
-        | WriteCommand::CaptureUsage(..)
+        WriteCommand::SelectCapture(_) | WriteCommand::AiCenter(_) => one(E::Settings, AI_CENTER),
+        WriteCommand::CaptureUsage(..)
         | WriteCommand::Repository(_)
         // A previous copy is a folder beside the institution, not an entity with a
         // history; the audit row names it (backup.md, "The previous copy").
@@ -334,6 +336,8 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         // The report of the switch names preferences and Koha's rules, which its own page
         // reads (koha-cutover.md, item 11a).
         | WriteCommand::KohaSwitchReported(_)
+        | WriteCommand::KohaSwitchPreviewed(_)
+        | WriteCommand::KohaSwitchAccepted(_)
         | WriteCommand::ImportMovements(_)
         | WriteCommand::ImportPatrons(_)
         | WriteCommand::ImportRegistrations(_)
@@ -409,6 +413,15 @@ fn staff(command: &StaffCommand, output: &WriteOutput) -> Touched {
     }
 }
 
+/// The Items a save of the grid wrote.
+fn saved_items(output: &CatalogOutput) -> Vec<i64> {
+    if let CatalogOutput::ItemsSaved { items, .. } = output {
+        items.iter().map(|item| item.0).collect()
+    } else {
+        Vec::new()
+    }
+}
+
 fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
     use AuditEntity as E;
     let records = Touches::default().catalog(crate::history::touched(command, output));
@@ -434,6 +447,8 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::ChangeItems(_)
         | CatalogCommand::DeleteBlock(_)
         | CatalogCommand::Restore(_)
+        | CatalogCommand::RestoreDeletion(_)
+        | CatalogCommand::PurgeDeletion(_)
         | CatalogCommand::ConfirmIdentifier(_)
         | CatalogCommand::ConfirmIdentifiers(_)
         | CatalogCommand::MoveInstance(_)
@@ -441,14 +456,7 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::EditStatements(_)
         | CatalogCommand::HubToSeries(_) => records,
         // Each saved row is in its Item's History too (history.md, section 6).
-        CatalogCommand::SaveItems(_) => {
-            let saved = if let CatalogOutput::ItemsSaved { items, .. } = output {
-                items.iter().map(|item| item.0).collect()
-            } else {
-                Vec::new()
-            };
-            records.ids(E::Item, saved)
-        }
+        CatalogCommand::SaveItems(_) => records.ids(E::Item, saved_items(output)),
         CatalogCommand::DeleteItems(_) | CatalogCommand::ChangeItemList(_) => {
             records.ids(E::Item, items_changed(output))
         }
@@ -463,14 +471,12 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::UpdateSubject(update) => records.id(E::Subject, update.subject.0),
         CatalogCommand::LinkAuthority(link) => records.id(E::Work, link.work.0),
         CatalogCommand::UnlinkAuthority(unlink) => records.authority(&unlink.authority),
-        CatalogCommand::MergeAuthorities(merge) => match merge.pair {
-            crate::authority_merge::MergedPair::Agents { from, into } => {
-                records.id(E::Agent, from.0).id(E::Agent, into.0)
-            }
-            crate::authority_merge::MergedPair::Subjects { from, into } => {
-                records.id(E::Subject, from.0).id(E::Subject, into.0)
-            }
-        },
+        CatalogCommand::NameInWork(change) => records
+            .id(E::Work, change.work.work.0)
+            .authority(&change.authority),
+        CatalogCommand::MergeAuthorities(merge) => records
+            .authority(&merge.pair.from())
+            .authority(&merge.pair.into()),
         CatalogCommand::MarkDistinct(marked) => marked
             .others
             .iter()
@@ -528,6 +534,7 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         PatronCommand::View(id)
         | PatronCommand::RevealCpf(id)
         | PatronCommand::Anonymize(id)
+        | PatronCommand::Delete(id)
         | PatronCommand::Export(id)
         | PatronCommand::SetPassword { patron: id, .. }
         | PatronCommand::ChangeOwnPassword { patron: id, .. }
@@ -537,6 +544,7 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         | PatronCommand::SetAutoRenew { patron: id, .. }
         | PatronCommand::SetGuarantorView { patron: id, .. } => patron(id.0),
         PatronCommand::ViewWaitingHolds { patrons, .. }
+        | PatronCommand::ViewHoldQueue { patrons, .. }
         | PatronCommand::ViewNotices { patrons } => Touches::default()
             .ids(E::Patron, patrons.iter().map(|id| id.0))
             .or(Untouched::Run),
@@ -569,6 +577,7 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         PatronCommand::Enrolment(command) => families::enrolment(command, output),
         PatronCommand::Details(command) => families::details(command),
         PatronCommand::Message(command) => one(E::Patron, command.patron().0),
+        PatronCommand::Erasure(command) => one(E::Patron, command.patron().0),
     }
 }
 
@@ -621,6 +630,22 @@ fn waiting_holds(
         .or(Untouched::Run)
 }
 
+/// The hold moved, with its patron, and the holds it passed, whose position changed too
+/// (holds.md, item 58).
+fn moved(change: &crate::hold_queue::HoldMove, output: &CirculationOutput) -> Touched {
+    let done = as_variant!(output, CirculationOutput::HoldMoved);
+    let passed = done
+        .into_iter()
+        .flat_map(|done| done.passed.iter().map(|hold| hold.0));
+    Touches::default()
+        .ids(AuditEntity::Patron, done.map(|done| done.patron.0))
+        .ids(
+            AuditEntity::Hold,
+            std::iter::once(change.hold.0).chain(passed),
+        )
+        .or(Untouched::Run)
+}
+
 /// The patron of a notice that failed or was put to go out again. A delivery that went well
 /// shows in the notice center, not in the History.
 fn notice(output: &CirculationOutput) -> Touched {
@@ -636,15 +661,26 @@ fn notice(output: &CirculationOutput) -> Touched {
         .or(Untouched::Run)
 }
 
+/// The rules changed, and what their scope names.
+fn rules(change: &RuleChange) -> Touched {
+    Touches::default()
+        .id(AuditEntity::CirculationRules, RULES)
+        .maybe(AuditEntity::Branch, change.scope.branch.map(|b| b.0))
+        .maybe(
+            AuditEntity::PatronCategory,
+            change.scope.category.map(|c| c.0),
+        )
+        .maybe(
+            AuditEntity::CirculationPolicy,
+            change.scope.policy.map(|p| p.0),
+        )
+        .or(Untouched::Run)
+}
+
 fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touched {
     use AuditEntity as E;
     match command {
-        CirculationCommand::SetRules(change) => Touches::default()
-            .id(E::CirculationRules, RULES)
-            .maybe(E::Branch, change.scope.branch.map(|b| b.0))
-            .maybe(E::PatronCategory, change.scope.category.map(|c| c.0))
-            .maybe(E::CirculationPolicy, change.scope.policy.map(|p| p.0))
-            .or(Untouched::Run),
+        CirculationCommand::SetRules(change) => rules(change),
         CirculationCommand::SetStartingRules { .. } => one(E::CirculationRules, RULES),
         CirculationCommand::ChangeCalendar(change) => one(E::Branch, change.branch.0),
         CirculationCommand::Checkout(request) => Touches::default()
@@ -701,6 +737,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .or(Untouched::Run),
         CirculationCommand::ActOnWaitingHolds(change) => waiting_holds(change, output),
         CirculationCommand::CollectWaitingHold(collect) => collected(collect, output),
+        CirculationCommand::MoveHold(change) => moved(change, output),
         CirculationCommand::SetHoldAside(aside) => Touches::default()
             .id(E::Hold, aside.hold.0)
             .barcode(&aside.barcode)
@@ -727,6 +764,8 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         | CirculationCommand::QueueOverdueNotices { .. }
         | CirculationCommand::QueueDueNotices { .. }
         | CirculationCommand::QueueExpiryNotices { .. }
+        | CirculationCommand::QueueHoldReminders { .. }
+        | CirculationCommand::QueueAccountMessage { .. }
         | CirculationCommand::AutoRenew { .. } => Touched::Nothing(Untouched::Run),
         CirculationCommand::ChangeStatusName(_)
         | CirculationCommand::ChangeCancellationReason(_)

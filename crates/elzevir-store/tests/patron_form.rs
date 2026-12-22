@@ -428,7 +428,7 @@ fn the_migration_adds_the_choices_to_the_row() {
              ALTER TABLE circulation_settings DROP COLUMN notify_borrower_departure;
              ALTER TABLE circulation_settings DROP COLUMN cardnumber_shortest;
              ALTER TABLE circulation_settings DROP COLUMN cardnumber_longest;
-             PRAGMA user_version = 241;",
+             PRAGMA user_version = 250;",
         )
         .unwrap();
     drop(connection);

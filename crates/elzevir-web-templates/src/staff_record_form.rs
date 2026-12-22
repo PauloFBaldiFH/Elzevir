@@ -26,6 +26,13 @@ pub struct RecordForm<'a> {
     pub authority: Option<AuthorityNote>,
 }
 
+impl RecordForm<'_> {
+    /// Whether the form is long enough to have an index of its groups.
+    fn indexed(&self) -> bool {
+        self.sections.len() > 1
+    }
+}
+
 /// What an authority's block says before its field.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AuthorityNote {
@@ -35,6 +42,38 @@ pub struct AuthorityNote {
     pub identifiers: Vec<IdentifierChip>,
     /// Its History page (docs/specs/catalog/history.md, section 8).
     pub history: String,
+    /// How many Works saving changes, sent back with the edit (item 47).
+    pub works: usize,
+    /// How the Works name it and what else shows it (items 42 to 44).
+    pub impact: ImpactNote,
+    /// Where the dialog that corrects the name in one Work only is, when more than one
+    /// Work names it (docs/specs/catalog/authorities.md, item 49).
+    pub in_work: Option<String>,
+    /// What the button says, with the reach (item 45).
+    pub submit: String,
+}
+
+/// The reach of an authority in the screen's language, in its block and in the merge
+/// dialog (docs/specs/catalog/authorities.md, items 42 to 44 and 48).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ImpactNote {
+    /// How many Works have it in each role; empty when none names it.
+    pub roles: String,
+    /// The subscriptions, order lines and library lists that show the name, if any.
+    pub elsewhere: Option<String>,
+    /// Some of the Works.
+    pub sample: Vec<ImpactLine>,
+    /// Where the other Works are, with what the link says, when there are more.
+    pub more: Option<(String, String)>,
+}
+
+/// A Work of the sample.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImpactLine {
+    /// Its title.
+    pub title: String,
+    /// Its date, when catalogued, and its roles.
+    pub detail: String,
 }
 
 /// An identifier of an authority in another dataset, shown as a chip.
@@ -132,11 +171,23 @@ pub struct FormField {
     pub input: FormInput,
     /// The BIBFRAME property whose statements the field holds; empty for a typed part.
     pub property: &'static str,
-    /// The property's label in the ontology, shown in place of `label_key`'s message.
+    /// The property's label in the ontology, shown in the interface's language in place of
+    /// `label_key`'s message.
     pub ontology_label: &'static str,
+    /// The ontology's term, shown beside the label; empty for what is no property.
+    pub term: &'static str,
     /// Whether the value came from the previous record and is not confirmed yet
     /// (docs/specs/catalog/record-creation.md, item 17).
     pub inherited: Option<&'static str>,
+}
+
+impl FormSection {
+    /// Whether one of its fields holds a value, which the form's index marks
+    /// (docs/specs/catalog/editing.md, item 65).
+    #[must_use]
+    pub fn filled(&self) -> bool {
+        self.fields.iter().any(|field| field.input.filled())
+    }
 }
 
 impl FormField {
@@ -146,7 +197,7 @@ impl FormField {
         if self.ontology_label.is_empty() {
             t.get(self.label_key)
         } else {
-            self.ontology_label.to_owned()
+            t.ontology(self.property, self.ontology_label)
         }
     }
 }
@@ -179,6 +230,17 @@ pub struct NewRecordForm<'a> {
     /// How the new Work stands to a stored one, in the "+ Work" form
     /// (docs/specs/catalog/record-creation.md, item 24).
     pub relation: Option<RelationChoice>,
+}
+
+impl NewRecordForm<'_> {
+    /// Whether the form is long enough to have an index of its groups.
+    fn indexed(&self) -> bool {
+        self.parts
+            .iter()
+            .map(|part| part.sections.len())
+            .sum::<usize>()
+            > 1
+    }
 }
 
 /// The choice of how a new Work stands to the stored Work it was opened from.
@@ -271,6 +333,8 @@ pub enum DraftOutcome {
         drafts: Vec<DraftLine>,
         /// Records of the page that could not be read.
         skipped: u32,
+        /// Records of the page the server announced and did not send.
+        missing: u32,
         /// The next page, when there is one.
         next_page: Option<u32>,
     },
@@ -341,6 +405,8 @@ pub enum FormInput {
     Values {
         /// The stored values.
         values: Vec<String>,
+        /// What each value can be, one of an official list (complete-bibframe.md, item 13).
+        options: Vec<FormOption>,
     },
     /// A yes or no, sent as `true` or `false`.
     Check {
@@ -352,6 +418,22 @@ pub enum FormInput {
         /// Its parts, with their stored values.
         cells: Vec<FormCell>,
     },
+}
+
+impl FormInput {
+    /// Whether it holds a value.
+    #[must_use]
+    pub fn filled(&self) -> bool {
+        match self {
+            Self::Text { value, .. } | Self::LongText { value } | Self::Select { value, .. } => {
+                !value.is_empty()
+            }
+            Self::Rows { rows, .. } => !rows.is_empty(),
+            Self::Values { values, .. } => !values.is_empty(),
+            Self::Check { checked } => *checked,
+            Self::Group { cells } => cells.iter().any(|cell| !cell.value.is_empty()),
+        }
+    }
 }
 
 /// One column of a row or part of a group.

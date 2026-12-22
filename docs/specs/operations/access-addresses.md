@@ -48,7 +48,8 @@ The screens follow [panel-screens.md](panel-screens.md), which wins over any des
 8. Local URLs come from confirmed listeners. Wildcards use loopback and
    specific binds use the bound IP. In hostname mode, URLs use configured
    names and the observed HTTP port without claiming DNS works. Generated
-   URLs are direct HTTP. HTTPS, proxy, and tunnel support follow later.
+   URLs are direct HTTP. The public address is the one in
+   [publishing.md](publishing.md).
 9. Network alternatives use only interfaces observed by the OS, with up to
    eight eligible IPs per listener in the bind's address family. They exclude
    loopback, unspecified, multicast, and unscoped link-local addresses.
@@ -70,7 +71,7 @@ The screens follow [panel-screens.md](panel-screens.md), which wins over any des
 12. Changes to identity, listener, or mode, or loss of the server, invalidate
     old tests. Stale observations follow P2 and hide old URLs. Testing on
     this machine does not verify access from other computers, DNS, firewall,
-    TLS, or internet access. Internet and tunnel remain unconfigured.
+    TLS, or internet access.
 13. `elzevir addresses --config ARQUIVO` (or `--data-dir`) prints
     JSON with the same fields. `--test` runs probes. Without it, the
     command makes only lightweight observations. It creates no institution,
@@ -106,9 +107,11 @@ None, because there is no parity area.
 
 ## 6. Out of scope
 
-TUI editing and installation, applying changes without restart, built-in TLS,
-trusted proxy for recovering the original IP, DNS, firewall, browser and
-clipboard actions, QR, and publishing and tunneling (P5–P7). Hostnames
+TUI editing and installation, applying changes without restart, trusted proxy
+for recovering the original IP, DNS, firewall, QR, and tunneling. These
+addresses speak HTTP; the server's own HTTPS is another listener, in
+[publishing.md](publishing.md) or, through a tunnel, in
+[tunnel.md](tunnel.md). Hostnames
 separate routing and still require authentication. Ports on the same host
 share the browser cookie scope.
 
@@ -120,7 +123,7 @@ current address: only this computer, or also the local network. A loopback
 address explains that other computers cannot reach it and points to
 Settings. The test never claims anything about DNS, TLS or the internet.
 
-The panel has no registration of free addresses and no tunnel. Publishing on
-the internet follows the order in the
-[roadmap](../../operations-panel-roadmap.md) and each step gets its own
-specification before code.
+The Internet card follows [publishing.md](publishing.md) and [tunnel.md](tunnel.md):
+it publishes under a name of the library, directly or through the library's own
+tunnel, says who can open it, and explains and corrects what goes wrong. The
+panel has no registration of free addresses.

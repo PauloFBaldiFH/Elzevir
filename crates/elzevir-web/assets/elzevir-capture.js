@@ -9,7 +9,7 @@ export function closePhotos(form) {
   station.hidden = true;
   showReading(station, null);
   station.querySelector("input").value = "";
-  for (const part of form.querySelectorAll(".form-part, .form-actions, .draft-tools")) part.hidden = false;
+  for (const part of form.querySelectorAll(".form-index, .form-part, .form-actions, .draft-tools")) part.hidden = false;
   form.querySelector('[data-action="photo-open"]').focus();
 }
 
@@ -62,7 +62,7 @@ export async function photoAction(form, action) {
   const read = station.querySelector('[data-action="photo-read"]');
   const back = station.querySelector('[data-action="photo-back"]');
   if (action === "photo-open") {
-    for (const part of form.querySelectorAll(".form-part, .form-actions, .draft-tools")) part.hidden = true;
+    for (const part of form.querySelectorAll(".form-index, .form-part, .form-actions, .draft-tools")) part.hidden = true;
     station.hidden = false;
     back.focus();
   }
@@ -106,7 +106,8 @@ export async function photoAction(form, action) {
       const reason = { 409: "stale", 413: "invalid", 422: "invalid", 429: "busy" }[response.status];
       const exhausted = dailyLimit(response);
       station.toggleAttribute("data-daily-exhausted", exhausted);
-      status.textContent = exhausted ? station.dataset.limit : station.dataset[reason ?? "failed"];
+      // The server names the limit reached, its value and where it is set.
+      status.textContent = exhausted ? await response.text() : station.dataset[reason ?? "failed"];
       if ([401, 403, 409].includes(response.status)) showReading(station, null);
       return;
     }
@@ -201,6 +202,7 @@ function showCandidates(station, page, labels, data) {
   for (const [index, source] of data.sources.entries()) {
     appendText(page, "h4", source.name + " · " + source.status);
     if (source.skipped) appendText(page, "p", labels.skipped + " " + source.skipped);
+    if (source.missing) appendText(page, "p", labels.missing + " " + source.missing);
     if (!source.records?.length) continue;
     const records = appendText(page, "ol");
     for (const [position, item] of source.records.entries()) {
@@ -350,7 +352,7 @@ function offerSuggestions(station, picks, data, prepare, invalidate) {
       if (!ask.isConnected || controller.signal.aborted) return;
       if (dailyLimit(response)) {
         station.setAttribute("data-daily-exhausted", "");
-        status.textContent = station.dataset.limit;
+        status.textContent = await response.text();
       } else if (response.status === 429) {
         ask.disabled = false;
         status.textContent = station.dataset.busy;
