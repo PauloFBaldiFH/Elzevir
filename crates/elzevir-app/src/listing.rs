@@ -11,6 +11,7 @@ use elzevir_domain::catalog::{
     AgentId, AgentKind, BranchId, HubId, InstanceId, ItemId, SubjectId, SubjectKind, SublocationId,
     WorkId, isbn13,
 };
+use elzevir_domain::initial_articles;
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
@@ -50,6 +51,39 @@ pub fn sort_key(title: &str) -> String {
         }
     }
     key
+}
+
+/// The key a title is put in order by: [`sort_key`] of the title without its initial
+/// article (docs/specs/catalog/title-order.md). `nonsort` is how many characters somebody
+/// said to ignore; without it the articles of the first of `languages` with a list decide.
+#[must_use]
+pub fn filing_key<L: AsRef<str>>(title: &str, nonsort: Option<u8>, languages: &[L]) -> String {
+    sort_key(initial_articles::filed(title, nonsort, languages))
+}
+
+/// The count a Hub keeps for its `title` (title-order.md, item 8): the one its uniform
+/// title brought, else the article of the first of `languages`, those of the Work that
+/// makes the Hub, when that Work has the same title. The language of a translation says
+/// nothing of the original.
+#[must_use]
+pub fn hub_nonsort<L: AsRef<str>>(
+    title: &str,
+    uniform: Option<u8>,
+    work_title: &str,
+    languages: &[L],
+) -> Option<u8> {
+    let same = begins_with(work_title, title);
+    initial_articles::skipped(title, uniform, if same { languages } else { &[] })
+}
+
+/// Whether `whole` is `start`, alone or followed by other words, as [`sort_key`] reads both.
+#[must_use]
+pub fn begins_with(whole: &str, start: &str) -> bool {
+    let start = sort_key(start);
+    !start.is_empty()
+        && sort_key(whole)
+            .strip_prefix(&start)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
 }
 
 /// What a family is built around.
@@ -94,7 +128,7 @@ impl FamilyHead {
 /// family.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FamilyCursor {
-    /// [`sort_key`] of the Hub's or the Work's title.
+    /// [`filing_key`] of the Hub's or the Work's title.
     pub sort_key: String,
     /// The family.
     pub head: FamilyHead,
@@ -599,6 +633,29 @@ pub fn browse<L: CatalogListing + ?Sized>(
             .collect(),
         next,
     })
+}
+
+/// One page of the listing that starts at the family of `head`, which is where its title
+/// puts it; the first page when there is no such family any more.
+///
+/// # Errors
+///
+/// When the catalog fails.
+pub fn browse_at<L: CatalogListing + ?Sized>(
+    listing: &L,
+    head: FamilyHead,
+) -> Result<ListingPage, CatalogReadError> {
+    let family = listing.families(&[head])?.into_iter().next();
+    // Families of one key are ordered by head, so the page after the head before this one
+    // starts here.
+    let before = family.map(|family| FamilyCursor {
+        sort_key: family.cursor.sort_key,
+        head: match head {
+            FamilyHead::Hub(hub) => FamilyHead::Hub(HubId(hub.0 - 1)),
+            FamilyHead::Work(work) => FamilyHead::Work(WorkId(work.0 - 1)),
+        },
+    });
+    browse(listing, before.as_ref())
 }
 
 /// Search hits read per page; they make at most [`PAGE_SIZE`] families.

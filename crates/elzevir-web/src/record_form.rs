@@ -14,6 +14,7 @@ use elzevir_web_templates::{
     RecordForm,
 };
 
+use crate::concepts;
 use crate::form_sections::work_sections;
 use crate::icons::class_icon;
 
@@ -190,7 +191,7 @@ pub(crate) fn is_filled(field: &FormField) -> bool {
         | FormInput::LongText { value }
         | FormInput::Select { value, .. } => !value.is_empty(),
         FormInput::Rows { rows, .. } => !rows.is_empty(),
-        FormInput::Values { values } => !values.is_empty(),
+        FormInput::Values { values, .. } => !values.is_empty(),
         FormInput::Group { cells } => cells.iter().any(|cell| !cell.value.is_empty()),
         FormInput::Check { checked } => *checked,
     }
@@ -290,6 +291,7 @@ pub(crate) fn work_field(t: &I18n, record: &NewRecord, part: WorkField) -> FormF
             "staff-fields-languages",
             FormInput::Values {
                 values: record.languages.clone(),
+                options: concepts::languages(t, &record.languages),
             },
         ),
         WorkField::Subjects => subjects_field(t, &record.subjects),

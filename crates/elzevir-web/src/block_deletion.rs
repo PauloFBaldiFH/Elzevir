@@ -16,6 +16,7 @@ use elzevir_app::block_deletion::{
 use elzevir_app::catalog::{CatalogOutput, CatalogReadError, CatalogReader, CatalogRefusal};
 use elzevir_app::editing::{Edit, EditFailed};
 use elzevir_app::item_deletion::DeleteRefusal;
+use elzevir_app::listing::FamilyHead;
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{HubId, InstanceId, WorkId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
@@ -24,7 +25,7 @@ use elzevir_web_templates::{
 };
 use serde::Deserialize;
 
-use crate::editing::{CSRF_HEADER, hub_page};
+use crate::editing::{CSRF_HEADER, family_page};
 use crate::instance_move::destination_page;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -253,7 +254,9 @@ pub(crate) fn page_of(
     other: &Neighbor,
 ) -> Result<Option<String>, CatalogReadError> {
     let work = match other.block.entity {
-        EntityKind::Hub => return Ok(Some(hub_page(&other.title, HubId(other.block.id)))),
+        EntityKind::Hub => {
+            return Ok(Some(family_page(FamilyHead::Hub(HubId(other.block.id)))));
+        }
         EntityKind::Work => Some(WorkId(other.block.id)),
         EntityKind::Instance | EntityKind::Item => catalog
             .instance(InstanceId(other.block.id))?
@@ -268,7 +271,7 @@ pub(crate) fn count(n: usize) -> u64 {
 }
 
 /// The kind as Fluent keys name it.
-const fn kind_name(kind: EntityKind) -> &'static str {
+pub(crate) const fn kind_name(kind: EntityKind) -> &'static str {
     match kind {
         EntityKind::Hub => "hub",
         EntityKind::Work => "work",
