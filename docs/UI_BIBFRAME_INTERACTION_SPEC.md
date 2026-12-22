@@ -443,9 +443,9 @@ Specified now to be enabled as soon as the draft source port exists (Paulo's dec
 3. **Fixed-schema output**: the model returns JSON validated against an Elzevir schema (Work and Instance fields from the category profile), which becomes a draft like the others. The library's instruction text supplements the request while retaining the format. Out-of-schema output is discarded with a warning.
 4. **Source mark per field**: each draft value shows **"read from photo"**, **"from source <server>"**, or **"suggested"**. Suggested CDD, Cutter, and subjects appear only as suggestions. The mark goes to `audit_log` when the draft is approved. The source record carries `origin = ai:<modelo>`.
 5. **Every write requires human approval** and each field is editable before approval.
-6. **Configuration** in `elzevir.toml`, per institution:
+6. **Configuration**, per institution, in `elzevir.toml` or, from stage E3 of [ADR 0028](adr/0028-one-assistant-with-typed-tools.md), in the AI Center of Administration ([assistant](specs/interface/assistant.md#2-configuration-the-ai-center)):
    - provider and model as **free text** (a fixed list in code would age);
-   - API key on the server only (environment variable or referenced secret file), never sent to the browser or written to the database;
+   - API key on the server only (environment variable or referenced secret file), never sent to the browser or written to the database. An administration screen may write that secret file (Paulo, 2026-12-21, ADR 0028): the key is typed once and never returned, the environment variable keeps precedence, and a setting in the server file turns the screen off. Until stage E3 is on `main`, only the file and the environment variables configure it;
    - API providers only. A local model is too heavy for the library server (Paulo, 2026-11-16);
    - description and classification standards (RDA or AACR2, CDD edition, the library's Cutter table such as PHA) and the library's permanent instruction.
 7. **Photos**: use and discard them in the request, except the cover, which may become the Instance cover (§6.4) if the cataloger approves.
@@ -526,7 +526,7 @@ Approved by Paulo on 2026-11-13, from the review of sketch `elzevir-esboco-v9.ht
 4. **External authority identifier** in `agent_identifiers` alongside variant forms (§10).
 5. **Authority renaming** warns about scope and increments the version of every linked Instance because OPAC caches by version (§16.3).
 6. **In-block capture stations** (Z39.50/SRU and AI) on the server, behind the draft source port, with per-source timeouts and approval through matching in 1.10 (§17.1).
-7. **AI** with a hybrid pipeline (CIP, validated ISBN, sources, then gaps), fixed schema, "read from photo" / "from source" / "suggested" marks, approval required before saving, free-text key and model in `elzevir.toml`, and API only. Specify the station alongside copy cataloging so it can be enabled when the port exists (§17.2).
+7. **AI** with a hybrid pipeline (CIP, validated ISBN, sources, then gaps), fixed schema, "read from photo" / "from source" / "suggested" marks, approval required before saving, free-text key and model in `elzevir.toml`, and API only. Specify the station alongside copy cataloging so it can be enabled when the port exists (§17.2). Where the key is entered was amended on 2026-12-21 (§17.2, item 6).
 8. **Server-side boundary**: dedicated patron route, circulation permission, `audit_log` for every access, and no patron data in the catalog DOM (§18.1).
 9. **Inline checkout** under the server's circulation rules, with refusals in the small form and the → arrow only with permission (§18.2).
 10. **Patron record**: masked CPF, no reading profile, and history only with consent (§18.4).
