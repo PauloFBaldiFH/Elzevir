@@ -879,6 +879,24 @@ window.elzevirPastedList = (event) => {
     if (ending) sayEnd("");
     ending = false;
   });
+  // The due date chosen at the desk (checkout.md, items 33 to 35): the strip says while it is
+  // in force, and closing it goes back to the loan period.
+  const chosenDue = () => document.getElementById("chosen-due");
+  const dueDay = () => document.getElementById("chosen-due-day");
+  const sayDue = () => chosenDue()?.toggleAttribute("data-in-force", dueDay().value !== "");
+  document.addEventListener("input", (event) => {
+    if (event.target === dueDay()) sayDue();
+  });
+  document.addEventListener(
+    "toggle",
+    (event) => {
+      if (event.target !== chosenDue() || chosenDue().open) return;
+      dueDay().value = "";
+      chosenDue().querySelector("[name=keep_due]").checked = false;
+      sayDue();
+    },
+    true,
+  );
   // The record's keys. A barcode reader sends none of them, and none types into a field;
   // Ctrl with an arrow moves by word where there is text, so it needs an empty field.
   document.addEventListener("keydown", (event) => {
@@ -915,6 +933,14 @@ window.elzevirPastedList = (event) => {
     else if (event.key === "F8") press(document.querySelector(".patron-tools [data-record-slip]"));
     else if (event.key === "F4") {
       if (event.repeat || renewLoans()) event.preventDefault();
+    } else if (event.key === "F7" && chosenDue()) {
+      event.preventDefault();
+      chosenDue().open = true;
+      dueDay().focus();
+    } else if (event.key === "Enter" && field === dueDay()) {
+      // The date is not a reading: Enter goes back to the checkout field.
+      event.preventDefault();
+      document.getElementById("checkout-barcode").focus();
     } else if (event.key === "F9" && document.getElementById("account-amount")) {
       event.preventDefault();
       openSection("conta", "account-amount");
@@ -1902,5 +1928,30 @@ document.addEventListener("submit", async (event) => {
     preview = to === radio.dataset.position ? "" : to;
     field.value = preview;
     said.textContent = preview && said.dataset.text.replace("{position}", to);
+  });
+})();
+
+// A form marked data-warn-unsaved asks before the page is left with what was typed in it
+// (interaction patterns, "form with unsaved changes"). The value "typed" says the server gave
+// back a form it refused, whose fields hold what was typed already.
+(() => {
+  "use strict";
+  let sending = null;
+  const changed = field => {
+    if (field instanceof HTMLSelectElement) {
+      return [...field.options].some(option => option.selected && !option.defaultSelected && option.index > 0);
+    }
+    if (field.type === "checkbox" || field.type === "radio") return field.checked !== field.defaultChecked;
+    return field.type !== "hidden" && "defaultValue" in field && field.value !== field.defaultValue;
+  };
+  document.addEventListener("submit", (event) => { sending = event.target; });
+  window.addEventListener("pageshow", () => { sending = null; });
+  window.addEventListener("beforeunload", (event) => {
+    const lost = [...document.querySelectorAll("form[data-warn-unsaved]")].some(form =>
+      form !== sending && (form.dataset.warnUnsaved === "typed" || [...form.elements].some(changed)));
+    if (!lost) return;
+    event.preventDefault();
+    // Older browsers show the prompt only when a value is returned.
+    event.returnValue = "";
   });
 })();

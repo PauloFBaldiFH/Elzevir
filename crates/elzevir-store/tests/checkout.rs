@@ -34,6 +34,7 @@ use elzevir_app::loans::{
     CheckedIn, CheckedOut, CheckinRefusal, CheckinRequest, CheckoutRefusal, CheckoutRequest,
     LoanDesk, RenewRefusal, RenewRequest, Renewed,
 };
+use elzevir_app::opac_rules::OpacSight;
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
@@ -242,6 +243,7 @@ impl Library {
                 confirmed,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 at,
             })),
         ) {
@@ -1088,6 +1090,7 @@ fn void(library: &Library, line: i64, note: Option<&str>) -> Result<Voided, Void
 /// docs/specs/circulation/account.md, items 28 to 31 and edge cases 8 to 10.
 mod checkout_payments;
 mod checkout_policy_choices;
+mod checkout_restrictions;
 mod checkout_voids;
 
 fn charge_overdues(library: &Library, at: &str) -> OverduesCharged {
@@ -1980,7 +1983,7 @@ fn the_public_catalog_sees_loans_transfers_and_the_hold_shelf() {
     let states = || {
         library
             .store
-            .item_statuses(&[library.instance])
+            .item_statuses(&[library.instance], OpacSight::Public)
             .unwrap()
             .into_iter()
             .map(|(_, state)| (state.on_loan, state.movement, state.is_available()))
@@ -2381,6 +2384,7 @@ fn circulation_keeps_the_category_at_return_after_patron_changes() {
     change(PatronCommand::Update(Box::new(PatronUpdate {
         patron: library.patron,
         row_version: stored.row_version,
+        category_notices: false,
         fields: PatronFields {
             category: new_category,
             reading_history: ReadingHistory::Kept,

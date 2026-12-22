@@ -159,6 +159,7 @@ my %requirement = (
     money_policy    => { parameters => { manage_circ_rules => 1, manage_sysprefs => 1 } },
     notices_policy  => { tools => { edit_notices => 1, edit_notice_status_triggers => 1 } },
     catalog_policy  => { parameters => { manage_sysprefs => 1, manage_classifications => 1 } },
+    catalog_servers => { parameters       => 'manage_search_targets' },
     opac_appearance => { parameters       => 'manage_sysprefs' },
     staff_accounts  => { permissions      => 1, staffaccess => 1 },
     cataloguing     => { editcatalogue    => 'edit_catalogue' },

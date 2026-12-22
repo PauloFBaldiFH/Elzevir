@@ -20,6 +20,7 @@ mod pages;
 mod schema;
 mod spelling;
 mod subscriptions;
+mod visibility;
 
 pub use acquisitions::AcquisitionsIndex;
 pub use authorities::TantivyAuthorities;
@@ -37,7 +38,7 @@ use elzevir_app::material::{CarrierKind, ContentKind, Material};
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::repository::DepositState;
 use elzevir_app::search::{
-    ANY_DEPOSIT, Facet, FacetCounts, Filter, Finders, IndexBatch, OpacVisibility, SearchDocument,
+    ANY_DEPOSIT, Facet, FacetCounts, Filter, IndexBatch, OpacVisibility, SearchDocument,
     SearchError, SearchHit, SearchIndex, SearchQuery, SearchResults, SearchScope, Sort,
     file_format, normalized_identifier,
 };
@@ -47,7 +48,7 @@ use tantivy::collector::{Count, TopDocs};
 use tantivy::directory::MmapDirectory;
 use tantivy::query::{
     AllQuery, BooleanQuery, BoostQuery, Occur, Query, QueryParser, RangeQuery, RegexQuery,
-    TermQuery, TermSetQuery,
+    TermQuery,
 };
 use tantivy::schema::{IndexRecordOption, Schema, Value};
 use tantivy::{
@@ -62,22 +63,13 @@ use crate::schema::{
     ACQUIRED_FIRST, ACQUIRED_LAST, AUTHOR_SORT, Fields, HUB_FAMILY, SHELF_SORT, TITLE_SORT,
     YEAR_SORT,
 };
+use crate::visibility::audience;
 
 /// Index writer memory per indexing thread. Tantivy needs at least 15 MB per thread.
 const MEMORY_PER_THREAD: usize = 32 * 1024 * 1024;
 
 /// Tantivy refuses more indexing threads than this.
 const MAX_THREADS: usize = 8;
-
-/// Who finds a document, in the field `opac_hidden` (docs/specs/catalog/
-/// opac-visibility.md, items 7 and 12).
-const fn audience(finders: Finders) -> u64 {
-    match finders {
-        Finders::Everyone => 0,
-        Finders::Staff => 1,
-        Finders::Public => 2,
-    }
-}
 
 /// The whole catalog's facet counts and the searcher generation they were counted in.
 type WholeCounts = (u64, Arc<FacetCounts>);
@@ -92,10 +84,10 @@ pub struct TantivyIndex {
     writer: Mutex<IndexWriter>,
     reader: IndexReader,
     /// The facets of the whole catalog, every value of each, by searcher generation, for
-    /// the OPAC and for the staff: every browsing page shows them, a page with filters
+    /// each scope: every browsing page shows them, a page with filters
     /// counts each filtered facet as if its filters were not there, and they change only
     /// with a commit.
-    whole: Mutex<[Option<WholeCounts>; 2]>,
+    whole: Mutex<[Option<WholeCounts>; 3]>,
     /// The counts of the searches asked lately, other than the whole catalog's
     /// (docs/specs/catalog/facets.md, item 12a).
     counted: facet_cache::FacetCache,
@@ -112,27 +104,6 @@ pub struct TantivyIndex {
     /// The outbox cursor of the newest searcher: stored after each reload, so a searcher
     /// taken after reading it holds at least the changes up to it.
     searchable: AtomicI64,
-}
-
-/// What a scope leaves out, read before the searcher it applies to
-/// (docs/specs/catalog/opac-visibility.md, item 7).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Seen {
-    /// The staff see every Instance, each through its fuller document.
-    Everything,
-    /// The public: the documents the index marks hidden, and the Instances the database
-    /// hides whose change the index may not hold yet.
-    Public(Vec<u64>),
-}
-
-impl Seen {
-    /// Whether the index alone decides, so counts kept by searcher generation still hold.
-    fn index_decides(&self) -> bool {
-        match self {
-            Self::Everything => true,
-            Self::Public(pending) => pending.is_empty(),
-        }
-    }
 }
 
 impl TantivyIndex {
@@ -215,7 +186,7 @@ impl TantivyIndex {
             fields,
             writer: Mutex::new(writer),
             reader,
-            whole: Mutex::new([None, None]),
+            whole: Mutex::new([None, None, None]),
             counted: facet_cache::FacetCache::new(facet_cache::LIMIT),
             facet_terms: Arc::default(),
             shared: Mutex::new(None),
@@ -633,64 +604,6 @@ impl TantivyIndex {
         Ok(shared)
     }
 
-    /// The OPAC leaves out the Instances hidden from it; the staff sees them all.
-    /// What `scope` leaves out (docs/specs/catalog/opac-visibility.md, item 7). Read it
-    /// **before** the searcher it applies to: the searcher then holds at least the
-    /// changes up to the cursor the database was asked from.
-    ///
-    /// # Errors
-    ///
-    /// When the database cannot be read: the public sees nothing rather than a record the
-    /// staff hid.
-    pub(crate) fn seen(&self, scope: SearchScope) -> Result<Seen, SearchError> {
-        if scope == SearchScope::Staff {
-            return Ok(Seen::Everything);
-        }
-        let Some(database) = &self.visibility else {
-            return Ok(Seen::Public(Vec::new()));
-        };
-        let cursor = self.searchable.load(AtomicOrdering::Acquire);
-        let hidden = database.hidden_after(cursor)?;
-        Ok(Seen::Public(
-            hidden.into_iter().map(|instance| id(instance.0)).collect(),
-        ))
-    }
-
-    fn scoped(&self, query: Box<dyn Query>, seen: &Seen) -> Box<dyn Query> {
-        let of = |finders| Term::from_field_u64(self.fields.opac_hidden, audience(finders));
-        let without = |finders| -> (Occur, Box<dyn Query>) {
-            let term = TermQuery::new(of(finders), IndexRecordOption::Basic);
-            (Occur::MustNot, Box::new(term))
-        };
-        let Seen::Public(pending) = seen else {
-            // Few catalogs have such documents; without any, the staff's searches keep
-            // the plain query. A count that fails counts as some.
-            let public_only = self
-                .reader
-                .searcher()
-                .doc_freq(&of(Finders::Public))
-                .unwrap_or(1);
-            if public_only == 0 {
-                return query;
-            }
-            return Box::new(BooleanQuery::new(vec![
-                (Occur::Must, query),
-                without(Finders::Public),
-            ]));
-        };
-        let mut clauses: Vec<(Occur, Box<dyn Query>)> =
-            vec![(Occur::Must, query), without(Finders::Staff)];
-        if !pending.is_empty() {
-            let pending = TermSetQuery::new(
-                pending
-                    .iter()
-                    .map(|&instance| Term::from_field_u64(self.fields.instance, instance)),
-            );
-            clauses.push((Occur::MustNot, Box::new(pending)));
-        }
-        Box::new(BooleanQuery::new(clauses))
-    }
-
     fn hit(&self, score: f32, document: &TantivyDocument) -> Option<SearchHit> {
         let number = |field| {
             document
@@ -955,7 +868,11 @@ impl SearchIndex for TantivyIndex {
                    only: Option<Facet>|
          -> Result<Arc<FacetCounts>, SearchError> {
             let whole = narrowed.is_plain() && !repository;
-            let slot = usize::from(scope == SearchScope::Staff);
+            let slot = match scope {
+                SearchScope::Public => 0,
+                SearchScope::Exempt => 1,
+                SearchScope::Staff => 2,
+            };
             if whole && cacheable {
                 // A poisoned cache only holds counts; they are recomputed below.
                 let cached = self.whole.lock().unwrap_or_else(PoisonError::into_inner);
@@ -1095,6 +1012,7 @@ fn unscored<K>(found: Vec<(K, DocAddress)>) -> Vec<(Score, DocAddress)> {
 #[cfg(test)]
 mod tests {
     use elzevir_app::advanced_search::Rows;
+    use elzevir_app::search::Finders;
     use elzevir_app::search::{DayRange, FACET_VALUES, YearRange};
 
     use super::*;
