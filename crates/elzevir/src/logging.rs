@@ -315,6 +315,15 @@ fn notices_send_failed(instance: &str, by: &'static str) {
     tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.send_failed", by, "notices not sent; tried again in 15 minutes");
 }
 
+/// How many loans the automatic renewals renewed and refused; `None` when the run failed.
+fn auto_renewals(instance: &str, done: Option<(u64, u64)>) {
+    if let Some((renewed, refused)) = done {
+        tracing::info!(target: TARGET, institution = "local", instance, event = "loans.auto_renewed", renewed, refused, "automatic renewals ran");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "loans.auto_renew_failed", "automatic renewals run failed; retried next hour");
+    }
+}
+
 /// What the run of the hold reminders queued and took away; `None` when it failed.
 fn hold_reminders(instance: &str, done: Option<(u64, u64)>) {
     if let Some((queued, dropped)) = done {
@@ -378,11 +387,9 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::ExpiryNoticesFailed => expiry_notices(instance, None),
         Event::HoldReminders { done } => hold_reminders(instance, done),
         Event::AutoRenewed { renewed, refused } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "loans.auto_renewed", renewed, refused, "automatic renewals ran");
+            auto_renewals(instance, Some((renewed, refused)))
         }
-        Event::AutoRenewFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "loans.auto_renew_failed", "automatic renewals run failed; retried next hour");
-        }
+        Event::AutoRenewFailed => auto_renewals(instance, None),
         Event::RetentionApplied {
             history,
             log_lines,

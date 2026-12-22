@@ -160,6 +160,7 @@ const fn channel_key(channel: Channel) -> &'static str {
         Channel::Api => "choice-channel-api",
         Channel::Sip2 => "choice-channel-sip2",
         Channel::PeriodicRun => "choice-channel-periodic-run",
+        Channel::Catalog => "choice-channel-catalog",
     }
 }
 
@@ -462,7 +463,7 @@ fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
         reason: typed.map(|typed| typed.reason.clone()).unwrap_or_default(),
         needs_reason: !matches!(info.sensitivity, Sensitivity::Ordinary),
         source: source_text(t, choice, resolved.value, resolved.source),
-        origin: match info.koha_script {
+        origin: match info.koha_job {
             Some(script) => t.get_with("choice-origin-script", "script", script),
             None => t.get_with("choice-origin", "names", &info.koha_origin.join(", ")),
         },
