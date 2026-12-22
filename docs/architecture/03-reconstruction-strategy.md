@@ -1232,13 +1232,13 @@ Groups: **R1** the core, **R2** grouping and measures, **R3** the block editor, 
 | # | Acceptance proof |
 |---|---|
 | `RS1-01` | A test compares the model with the database schema, and another with `data/elzevir/personal-data.json`, which is not loosened. No MARC tag and no local code appears in a name. Adding a field is one declaration, shown by the pull request that adds the second entity. |
-| `RS1-02` | Every stored revision of version 1 and each of the 41 templates converts, and the converted definition gives the same rows as the original on the population tests. No stored revision is rewritten. |
+| `RS1-02` | Every stored revision of version 1 over a catalog source converts, and so do the 38 catalog templates of the 41. The other three, circulation and patrons by branch and funds by budget (sources 101, 102, and 103), add up rows the model does not have yet: they convert with `RS4-06` and `RS4-07`. A property test shows that a converted filter lets the same rows in; the same rows on the population tests are shown by `RS1-08`, where there is an engine to run them. No stored revision is rewritten. |
 | `RS1-03` | A property test and a fuzz target: for any definition, the statement's text depends only on the model and the definition's structure, and every value is bound. An account without a branch gets no row of it, in any definition the generator produces. |
 | `RS1-04` | Page and total come from one snapshot (a write between them does not make them disagree). A report over the deadline is interrupted and answers with the refusal that says what to narrow. A third concurrent run waits or is refused, as today. |
 | `RS1-05` | A saved report with questions runs with JavaScript off. A pasted list of 1,000 barcodes is bound, not written into the statement. An answer of the wrong type is refused at the field. |
 | `RS1-06` | The "sample" notice is gone. The list follows the list pattern (total, page, sorting, no silent cut). An export of 300,000 rows in each of the five formats has the same rows as the screen's total, and memory does not grow with the row count. |
 | `RS1-07` | "Starts with" and "contains" find a title typed without its accents. A call number range orders as the shelf does. Each behavior has its query plan read by a test. |
-| `RS1-08` | The population tests of the current Studio give the same numbers on the new engine. Corpus entries `C-01`, `C-02`, `C-07`, `C-13`, `C-14`, `C-17`, `C-21`, and `C-23` are accepted (the loan columns of `C-01` and `C-17` with `RS4-06`). The sampled path remains only behind SQL mode. `report_engine_cost` is rerun against what the compiler really emits. |
+| `RS1-08` | The population tests of the current Studio give the same numbers on the new engine. Corpus entries `C-01`, `C-02`, `C-07`, `C-13`, `C-14`, `C-17`, `C-21`, and `C-23` are accepted (the loan columns of `C-01` and `C-17` with `RS4-06`). The sampled path remains only behind SQL mode, and the present path of sources 101, 102, and 103 until they convert (`RS4-06`, `RS4-07`). `report_engine_cost` is rerun against what the compiler really emits. |
 | `RS2-01` | A ranking with more than 100 groups returns all of them or the first N asked for. A count of Works is not inflated by a Work with three authors. |
 | `RS2-02` | "Works with some subject", "Items with no loan", and a list of authors joined in one column, each compared with a count made by hand in the test. |
 | `RS2-03` | A total row equals the sum of the page set, and the percentages add up to 100. |
@@ -1256,8 +1256,8 @@ Groups: **R1** the core, **R2** grouping and measures, **R3** the block editor, 
 | `RS4-03` | The acceptance of `W2-19`: without the permission the overdue report has no patron data; with it, opening the report is in History. Corpus entry `C-05`. |
 | `RS4-04` | Corpus entry `C-06`, with the channel a hold was placed through as a field. Totals match the hold tables. |
 | `RS4-05` | Corpus entry `C-22`. The sum of what patrons owe equals the sum of the account lines. |
-| `RS4-06` | Corpus entries `C-03`, `C-04`, `C-08` to `C-12`, `C-19`, `C-20`, and `C-25` to `C-28`. The fixed reports of circulation by branch and category and of active patrons, rebuilt from blocks, give the same numbers. |
-| `RS4-07` | The fund and order source of today converts. The committed and spent amounts of a fund equal those of the Acquisitions screens. |
+| `RS4-06` | Corpus entries `C-03`, `C-04`, `C-08` to `C-12`, `C-19`, `C-20`, and `C-25` to `C-28`. The fixed reports of circulation by branch and category and of active patrons, rebuilt from blocks, give the same numbers. The templates and saved definitions of sources 101 (circulation by branch) and 102 (patrons by branch) convert. |
+| `RS4-07` | The fund and order source of today (source 103) converts, with its template. The committed and spent amounts of a fund equal those of the Acquisitions screens. |
 | `RS4-08` | Issues expected, arrived, and late per subscription equal those of the Serials screens. |
 | `RS4-09` | Transfers in transit by branch and notices sent by channel equal their source tables. |
 
@@ -1266,7 +1266,7 @@ Groups: **R1** the core, **R2** grouping and measures, **R3** the block editor, 
 | # | Pull requests | Lane | Reversal |
 |---|---|---|---|
 | `RS1-01` | 2: the model with Item, Instance, and Work; Hub, Agent, Subject, and branch | S | Nothing reads the model yet; removing it changes no behavior |
-| `RS1-02` | 2: the format and its validation; the conversion of revisions and templates | S | Stored revisions are untouched, so the old reader still opens them |
+| `RS1-02` | 3: the format and its validation; the list entities, links to many rows, and counted fields that version 1 reads; the conversion of revisions and templates | S | Stored revisions are untouched, so the old reader still opens them |
 | `RS1-03` | 2: columns, filters, and joins; scope, ordering, and limit, with the fuzz target | S | Pure code with no caller until `RS1-04` |
 | `RS1-04` | 1 | S | The port has no screen until `RS1-06` |
 | `RS1-05` | 1 | S | A report without questions is unaffected |
