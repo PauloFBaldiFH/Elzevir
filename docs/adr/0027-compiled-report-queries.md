@@ -192,7 +192,10 @@ stop here: each one added is code that phase R1 replaces.
   repeats it through the real store with desks working.
 - **Portability.** The generated SQL uses joins, subqueries, common table
   expressions, aggregates, and SQLite's date functions, with no extension
-  and no engine-specific table. Cancellation is behind the store's port,
+  and no engine-specific table. A few text rules of Elzevir (search without
+  accents, the order of titles and of the shelf, the year of a publication)
+  are lent to the connection as plain functions of one text (`RS1-07`);
+  another engine has to be lent them too. Cancellation is behind the store's port,
   so another engine can implement the deadline its own way. Nothing here
   starts a move away from SQLite.
 - **Every later phase follows the Definition of Done.** New screens enter

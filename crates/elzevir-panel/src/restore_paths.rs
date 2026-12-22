@@ -148,11 +148,12 @@ pub(super) struct Probe {
 }
 
 impl Probe {
-    pub(super) fn poll(&mut self, form: Option<&mut crate::Form>) {
+    /// Whether the backup picked in the list can be checked now, without another question.
+    pub(super) fn poll(&mut self, form: Option<&mut crate::Form>) -> bool {
         let Some(form) = form.filter(|f| matches!(f.operation, crate::Operation::Restore { .. }))
         else {
             self.last = None;
-            return;
+            return false;
         };
         if let Some(rx) = &self.pending {
             match rx.try_recv() {
@@ -165,10 +166,15 @@ impl Probe {
                         }
                     }
                 }
-                Err(mpsc::TryRecvError::Empty) => return,
+                Err(mpsc::TryRecvError::Empty) => return false,
                 Err(mpsc::TryRecvError::Disconnected) => {}
             }
             self.pending = None;
+            if form.values.first() == Some(&form.checks[0].raw)
+                && std::mem::take(&mut form.check_when_readable)
+            {
+                return form.confirming() && form.restore_files().is_some();
+            }
         }
         if form
             .values
@@ -177,7 +183,7 @@ impl Probe {
             .all(|(v, c)| *v == c.raw)
         {
             self.last = None;
-            return;
+            return false;
         }
         if self.last.as_ref().is_none_or(|(v, _)| v != &form.values) {
             self.last = Some((form.values.clone(), Instant::now()));
@@ -187,7 +193,7 @@ impl Probe {
             .is_some_and(|(_, at)| at.elapsed() >= Duration::from_millis(180))
         {
             let [input, key] = form.values.as_slice() else {
-                return;
+                return false;
             };
             let paths = [input.clone(), key.clone()];
             let (tx, rx) = mpsc::sync_channel(1);
@@ -196,6 +202,7 @@ impl Probe {
                 drop(tx.send(paths.map(Checked::inspect)));
             });
         }
+        false
     }
 }
 
