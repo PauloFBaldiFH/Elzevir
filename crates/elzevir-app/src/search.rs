@@ -1537,6 +1537,13 @@ mod tests {
             Ok(None)
         }
 
+        fn deletion_preview(
+            &self,
+            _: elzevir_domain::statement::EntityRef,
+        ) -> Result<Option<crate::block_deletion::DeletionPreview>, CatalogReadError> {
+            Ok(None)
+        }
+
         fn series_hub(
             &self,
             _: HubId,

@@ -423,7 +423,7 @@ fn the_home_count_opens_the_list_of_holds_waiting_for_pickup() {
     assert_status(&first, 200);
     assert_eq!(list_total(&first), 62);
     for text in [
-        "Last day today: 1. Waiting: 60. Past the pickup day: 1. In all: 62.",
+        "Last day today: 1. Waiting: 60. Past the pickup day: 1. Patron asked to cancel: 0. In all: 62.",
         "Holds 1 to 50 of 62.",
         "<h2 id=\"waiting-due-today\">Last day today (1)</h2>",
         "<h2 id=\"waiting-waiting\">Waiting (60)</h2>",
@@ -489,7 +489,7 @@ fn the_home_count_opens_the_list_of_holds_waiting_for_pickup() {
     assert!(cancelled.contains("Hold cancelled."), "{cancelled}");
     let after_cancel = request(address, "GET", path, &res, "");
     assert!(
-        after_cancel.contains("Past the pickup day: 0. In all: 61."),
+        after_cancel.contains("Past the pickup day: 0. Patron asked to cancel: 0. In all: 61."),
         "{after_cancel}"
     );
     assert_counted_at(address, &res, &at_central, 60);

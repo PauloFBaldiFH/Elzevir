@@ -64,6 +64,7 @@ mod koha_migration_cli;
 mod koha_order_claims_cli;
 mod koha_order_lines_cli;
 mod koha_overdue_rules_cli;
+mod koha_places_cli;
 mod koha_prefs_cli;
 mod koha_print_settings_cli;
 mod koha_search_filters_cli;
@@ -362,7 +363,7 @@ fn main() -> ExitCode {
             &data_dir,
             &login,
             [
-                (admin, Permission::Administration),
+                (admin, Permission::System),
                 (cataloguing, Permission::Cataloguing),
                 (circulation, Permission::OperateDesk),
                 (patrons, Permission::EditPatrons),

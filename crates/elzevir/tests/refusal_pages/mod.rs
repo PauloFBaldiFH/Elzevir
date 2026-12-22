@@ -13,11 +13,16 @@ use elzevir_app::staff_profiles::{ProfileCommand, ProfileName};
 
 use super::{library, open, request, start, submit};
 
+/// The name of the permission that opens the calendar and, with the one of money and patron
+/// blocks, the rules.
+const CIRCULATION_POLICY: &str =
+    "Circulation policy: loan, renewal and hold rules, calendar and transfer limits";
+
 /// Two profiles nobody follows yet, and an account that may only sign in.
 fn profiles(data: &Path) {
     let store = open(data);
     for (name, permission) in [
-        ("Management", Permission::Administration),
+        ("Management", Permission::CirculationPolicy),
         ("Front desk", Permission::OperateDesk),
     ] {
         submit(
@@ -82,14 +87,14 @@ fn a_refusal_is_a_page_in_the_frame_that_names_the_permission() {
     let cir = sign_in(address, "cir");
     let slip = format!("/equipe/leitores/{ana}/recibo");
     for (who, cookie, path, asked) in [
-        ("lei", &lei, "/equipe/admin/regras", "Administration"),
+        ("lei", &lei, "/equipe/admin/regras", CIRCULATION_POLICY),
         (
             "lei",
             &lei,
             "/equipe/admin/perfis",
             "Staff profiles and accounts",
         ),
-        ("lei", &lei, "/equipe/admin/calendario", "Administration"),
+        ("lei", &lei, "/equipe/admin/calendario", CIRCULATION_POLICY),
         (
             "lei",
             &lei,
@@ -103,14 +108,19 @@ fn a_refusal_is_a_page_in_the_frame_that_names_the_permission() {
             slip.as_str(),
             "Operate the desk: lend, take back and renew",
         ),
-        ("cir", &cir, "/equipe/admin/regras", "Administration"),
+        ("cir", &cir, "/equipe/admin/regras", CIRCULATION_POLICY),
         (
             "cir",
             &cir,
             "/equipe/admin/perfis",
             "Staff profiles and accounts",
         ),
-        ("cir", &cir, "/equipe/admin/memory", "Administration"),
+        (
+            "cir",
+            &cir,
+            "/equipe/admin/memory",
+            "System: Koha switch report and previous copies",
+        ),
     ] {
         let response = request(address, "GET", path, cookie, "");
         assert_eq!(status(&response), "403", "{who} {path}: {response}");
@@ -151,7 +161,10 @@ fn an_account_that_may_only_sign_in_is_told_what_each_screen_asks_for() {
     let (server, address) = start(data.path());
     let new = sign_in(address, "new");
     for (path, asked) in [
-        ("/equipe/admin/calendario".to_owned(), "“Administration”"),
+        (
+            "/equipe/admin/calendario".to_owned(),
+            "“Circulation policy: ",
+        ),
         (
             "/equipe/circulacao/devolucao".to_owned(),
             "“Operate the desk: lend, take back and renew”",

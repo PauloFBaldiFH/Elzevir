@@ -340,10 +340,23 @@ pub struct OpacHoldRow {
     pub pickup: String,
     /// Its place in the queue, or that it waits, as shown.
     pub status: String,
-    /// Whether the patron may cancel it here: it is not set aside yet.
-    pub cancelable: bool,
+    /// What the patron may do here to give it up.
+    pub giving_up: HoldGivingUp,
     /// What the patron may do with its suspension; nothing when the library turned it off.
     pub suspension: HoldSuspensionAction,
+}
+
+/// What a patron may do on their account to give a hold up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HoldGivingUp {
+    /// Cancel it.
+    Cancel,
+    /// Ask the library to cancel it: it waits for pickup.
+    Ask,
+    /// Nothing more: they asked already.
+    Asked,
+    /// Nothing here: only the desk cancels it.
+    Desk,
 }
 
 /// A pickup branch to choose.

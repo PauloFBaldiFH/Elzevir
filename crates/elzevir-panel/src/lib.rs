@@ -49,6 +49,7 @@ mod transfer;
 mod ui;
 mod update_view;
 mod view;
+mod weekdays;
 mod worker;
 
 pub use addresses::{AddressBook, StaffAccess};
@@ -66,6 +67,7 @@ pub use operations::{
 };
 pub use runtime::{InitialPage, inspect_installation, run, run_live, run_live_at, run_live_until};
 pub use view::draw;
+pub use weekdays::{InvalidWeekdays, Weekdays};
 
 use ratatui::crossterm::event::{
     Event, KeyCode, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
@@ -889,10 +891,17 @@ impl Panel {
             return true;
         }
         let label = form.labels.get(form.field).copied().unwrap_or_default();
+        if label == operations::DAYS && matches!(key.code, KeyCode::Char('1'..='7')) {
+            if let KeyCode::Char(day) = key.code {
+                form.choose(form.field, &day.to_string());
+            }
+            return true;
+        }
         if let Some(choices) = operations::choices(label) {
             // A choice field changes with the arrows; typing never edits it.
             if let (KeyCode::Left | KeyCode::Right, Some(value)) =
                 (key.code, form.values.get_mut(form.field))
+                && label != operations::DAYS
             {
                 let current = choices.iter().position(|(choice, _)| choice == value);
                 let next = match (key.code, current) {

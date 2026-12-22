@@ -181,7 +181,7 @@ fn view(work: MoveWork) -> MoveWorkView {
 }
 
 /// The listing page that opens the destination's family after the move (item 25).
-fn destination_page(work: &MoveWork) -> String {
+pub(crate) fn destination_page(work: &MoveWork) -> String {
     match work.family {
         FamilyHead::Hub(hub) => hub_page(&work.family_title, hub),
         FamilyHead::Work(id) => family_page(&work.family_title, id),

@@ -478,3 +478,92 @@ fn a_count_agrees_with_its_noun() {
         }
     }
 }
+
+/// Fills the policy the way the server reports it.
+fn scheduled(days: &[&str]) -> Panel {
+    let mut panel = library(false);
+    if let Mode::Live(state) = &mut panel.mode {
+        let ops = &mut state.snapshot.as_mut().unwrap().operations;
+        ops.keep = Some(7);
+        ops.daily = Some("22:30 America/Bahia".into());
+        ops.days = days
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .try_into()
+            .unwrap();
+        ops.next_daily = Some(elzevir_panel::DailyRun::At(
+            "2026-12-23T22:30".parse().unwrap(),
+        ));
+    }
+    panel.section = Section::Backup;
+    panel
+}
+
+#[test]
+fn the_days_of_a_schedule_are_marked_by_key_and_never_all_cleared() {
+    let mut panel = scheduled(&["monday", "wednesday"]);
+    press(&mut panel, KeyCode::Char('s'));
+    for size in SIZES {
+        let shown = screen(&panel, "pt-BR", size).join("\n");
+        for text in ["[x] Seg", "[ ] Ter", "[x] Qua", "[ ] Dom", "Salvar"] {
+            assert!(shown.contains(text), "{text} {size:?}\n{shown}");
+        }
+    }
+    // From the number of copies to the time, then to the days.
+    press(&mut panel, KeyCode::Tab);
+    press(&mut panel, KeyCode::Tab);
+    for key in ['1', '5', '3', '5'] {
+        press(&mut panel, KeyCode::Char(key));
+    }
+    let form = panel.form.as_ref().unwrap();
+    assert_eq!(form.values, ["7", "22:30", "5", "America/Bahia"]);
+}
+
+#[test]
+fn the_schedule_reads_the_same_on_home_in_the_center_and_in_its_page() {
+    let mut panel = scheduled(&["monday", "tuesday", "wednesday", "thursday", "friday"]);
+    let center = screen(&panel, "pt-BR", (80, 24)).join("\n");
+    assert!(center.contains("Seg a Sex · 22:30"), "{center}");
+    panel.backups.page = BackupPage::Schedules;
+    for size in SIZES {
+        let page = screen(&panel, "pt-BR", size).join("\n");
+        assert!(page.contains("Seg a Sex"), "{size:?}\n{page}");
+        assert!(page.contains("23/12/2026 22:30"), "{size:?}\n{page}");
+    }
+    panel.section = Section::Dashboard;
+    let home = whole(&mut panel, "pt-BR", (120, 40));
+    assert!(home.contains("Próximo backup: 23/12/2026 22:30"), "{home}");
+}
+
+#[test]
+fn a_cloud_plan_form_keeps_its_buttons_and_the_field_in_use_at_every_size() {
+    let plan = elzevir_panel::CloudOperation::Plan {
+        id: String::new(),
+        name: "Drive".into(),
+        connection: "a".repeat(32),
+        folder: "Elzevir".into(),
+        keep: "7".into(),
+        time: "22:30".into(),
+        days: elzevir_panel::Weekdays::default(),
+        zone: "America/Bahia".into(),
+    };
+    let mut panel = library(false);
+    panel.form = Some(elzevir_panel::Form::new(Operation::Cloud(plan)));
+    for size in SIZES {
+        for field in 0..6 {
+            if let Some(form) = &mut panel.form {
+                form.field = field;
+            }
+            let shown = screen(&panel, "pt-BR", size).join("\n");
+            assert!(
+                shown.contains("Salvar") && shown.contains("Cancelar"),
+                "{size:?}\n{shown}"
+            );
+            assert!(
+                shown.contains('▏') || shown.contains("[x] Seg"),
+                "{field} {size:?}\n{shown}"
+            );
+        }
+    }
+}

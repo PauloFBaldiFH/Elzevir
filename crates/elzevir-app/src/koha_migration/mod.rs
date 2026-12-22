@@ -49,6 +49,7 @@ mod local_uses;
 mod order_claims;
 mod order_lines;
 mod overdue_rules;
+mod place_names;
 mod print_settings;
 mod rules;
 mod search_filters;
@@ -470,6 +471,10 @@ pub struct KohaPlan {
     pub holds_left: Vec<(u64, CirculationLeftover)>,
     /// Suspended holds, which come suspended.
     pub suspended_holds: usize,
+    /// Holds whose patrons asked to cancel them, which come with the request.
+    pub holds_with_cancellation_request: usize,
+    /// Requests to cancel a hold that already had an earlier one, which stay behind.
+    pub repeated_cancellation_requests: usize,
     /// Queued holds with an end date, which comes without it.
     pub holds_with_end: usize,
     /// The patrons' accounts, by `borrowernumber`.
@@ -530,6 +535,10 @@ pub struct KohaPlan {
     pub auto_renew_results_left: usize,
     /// The names of the status numbers (lost-items.md, item 17).
     pub status_names: Vec<KohaStatusName>,
+    /// The names of the shelving locations and collections (koha-cutover.md, item 8a).
+    pub place_names: Vec<crate::codes::NamedCode>,
+    /// Locations and collections without a name, or with a code or name too long.
+    pub place_names_left: usize,
     /// Authorised values of the status categories left out: outside 1 to 99, or unnamed.
     pub status_names_left: usize,
     /// When the Items took their statuses.
@@ -765,6 +774,7 @@ pub fn plan_with(
     due_notices::read(&tables.rows, &mut plan);
     plan.sip2_currency = attributes::active_currency(&tables.rows);
     item_statuses::read(&tables.rows, zone, &mut plan);
+    place_names::read(&tables.rows, &mut plan);
     guarantors::read(&tables.rows, &mut plan);
     Ok(plan)
 }
