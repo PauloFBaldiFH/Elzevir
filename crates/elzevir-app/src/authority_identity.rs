@@ -180,9 +180,103 @@ pub fn addressed(value: &str, entity: bool) -> Option<AuthorityLink> {
     })
 }
 
+/// The identifier a cataloguer typed: a web address, a control number with its agency
+/// between parentheses, or a number only one dataset writes so (`Q…` of Wikidata, the four
+/// groups of an ORCID joined by hyphens, an ISNI with its name or spaces). A bare number
+/// of digits says no dataset, so it is none.
+#[must_use]
+pub fn typed(value: &str) -> Option<AuthorityLink> {
+    let value = value.trim();
+    if value.chars().count() > MAX_IDENTIFIER_CHARS || value.chars().any(char::is_control) {
+        return None;
+    }
+    if let Some((_, path)) = address(value) {
+        // The Library of Congress writes the entity itself, apart from its record, so.
+        return addressed(value, path.starts_with("rwo/"));
+    }
+    if let Some((agency, number)) = value
+        .strip_prefix('(')
+        .and_then(|rest| rest.split_once(')'))
+    {
+        if agency == "DE-588" {
+            return numbered("gnd", number);
+        }
+        let (agency, number) = (agency.trim(), number.trim());
+        let plain = !agency.is_empty() && !number.is_empty() && !agency.contains('(');
+        return plain.then(|| AuthorityLink {
+            kind: AuthorityLinkKind::AuthorityRecord,
+            value: format!("({agency}){number}"),
+        });
+    }
+    if let Some(link) = numbered("wikidata", value) {
+        return Some(link);
+    }
+    let groups = |separator| {
+        let groups: Vec<&str> = value.split(separator).collect();
+        groups.len() == 4 && groups.iter().all(|group| group.chars().count() == 4)
+    };
+    if groups('-') {
+        numbered("orcid", value)
+    } else if groups(' ') || value.starts_with("ISNI") {
+        numbered("isni", value)
+    } else {
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_typed_identifier_says_its_dataset() {
+        for (value, expected) in [
+            (
+                " https://www.viaf.org/viaf/49225309/ ",
+                "http://viaf.org/viaf/49225309",
+            ),
+            ("Q311145", "http://www.wikidata.org/entity/Q311145"),
+            (
+                "0000-0002-1825-0097",
+                "https://orcid.org/0000-0002-1825-0097",
+            ),
+            (
+                "0000 0001 2103 2683",
+                "https://isni.org/isni/0000000121032683",
+            ),
+            (
+                "ISNI 0000 0001 2103 2683",
+                "https://isni.org/isni/0000000121032683",
+            ),
+            ("(DE-588)118577166", "https://d-nb.info/gnd/118577166"),
+            ("(XX-Lib) 12", "(XX-Lib)12"),
+            (
+                "http://id.loc.gov/authorities/names/n79021164",
+                "http://id.loc.gov/authorities/names/n79021164",
+            ),
+        ] {
+            assert_eq!(
+                typed(value).map(|link| link.value).as_deref(),
+                Some(expected),
+                "{value}"
+            );
+        }
+        let entity = typed("http://id.loc.gov/rwo/agents/n79021164").map(|link| link.kind);
+        assert_eq!(entity, Some(AuthorityLinkKind::RealWorldObject));
+        for refused in [
+            "",
+            "49225309",
+            "Machado de Assis",
+            "0000-0002-1825-0098",
+            "0000 0001 2103 2684",
+            "http://viaf.org/viaf/abc",
+            "https://",
+            "()12",
+            "(XX-Lib)",
+        ] {
+            assert_eq!(typed(refused), None, "{refused}");
+        }
+    }
 
     #[test]
     fn a_number_is_kept_by_the_address_of_its_dataset() {

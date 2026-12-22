@@ -187,8 +187,8 @@ async function check(name, browser, base) {
   // The keys this script does not press are proved by their own tests: C by
   // catalog-cords.mjs, Ctrl+Enter and Ctrl+D by the grid's, Alt+↑ and Alt+↓ by the form's,
   // Alt+PgUp, Alt+PgDn and Ctrl+/ by record-form-index.mjs, Alt+Z by the zoom's, P by
-  // pile-cataloging.mjs.
-  const elsewhere = ["C", "Ctrl+Enter", "Ctrl+D", "Alt+↑ Alt+↓", "Alt+PgUp Alt+PgDn", "Ctrl+/", "Alt+Z", "P"];
+  // pile-cataloging.mjs, Ctrl+Z by catalog-undo.mjs.
+  const elsewhere = ["C", "Ctrl+Enter", "Ctrl+D", "Alt+↑ Alt+↓", "Alt+PgUp Alt+PgDn", "Ctrl+/", "Alt+Z", "P", "Ctrl+Z"];
   assert.deepEqual([...listed].sort(), [...exercised, ...elsewhere].sort(), `${name}: the screen's keys in the help`);
   await press("Escape");
   await until(page, async () => !(await help.evaluate((dialog) => dialog.open)), `${name}: Esc closes the help`);
