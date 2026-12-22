@@ -1,9 +1,19 @@
--- Undo migration 242 (the name of the form a payment came from).
+-- Undo migration 245 (the name of the form a payment came from).
 DROP INDEX IF EXISTS account_lines_by_send;
 ALTER TABLE account_lines DROP COLUMN send_id;
--- Undo migration 241 (the reach of a staff account).
+-- Undo migration 244 (the reach of a staff account).
 DROP TABLE IF EXISTS staff_reach_branches;
 DROP TABLE IF EXISTS staff_reach;
+-- Undo migration 243 (titles in order without their article).
+DROP INDEX hubs_by_title;
+ALTER TABLE hubs DROP COLUMN title_key;
+ALTER TABLE hubs DROP COLUMN nonsort;
+ALTER TABLE instances DROP COLUMN nonsort;
+ALTER TABLE works DROP COLUMN nonsort;
+-- Undo migration 242 (`patron_messages`).
+DROP TABLE patron_messages;
+-- Undo migration 241 (what the notice of a cancelled hold says).
+DROP TABLE notice_cancelled_holds;
 -- Migration 240 (the linking entries) has nothing to undo: run again, it adds only what is missing.
 -- Undo migration 239 (data only: `appearance` is dropped below).
 -- Undo migration 238 (the split of the administration permission): the broad permission

@@ -732,6 +732,7 @@ fn a_loan_is_renewed_within_its_count_and_not_too_soon() {
             patron: library.patron,
             due: due("2026-12-03T23:59:00-03:00"),
             renewals: 1,
+            fine: None,
         }
     );
     let many = library.renew("0001", "2026-12-01T10:00:00-03:00", false);

@@ -116,6 +116,15 @@
       "why": "What a kept notice said of a serial issue (item 4)."
     },
     {
+      "table": "notice_cancelled_holds",
+      "through": "notices",
+      "personal": [],
+      "other": ["notice_id", "title", "reason"],
+      "export": ["notice_cancelled_holds"],
+      "anonymize": "custom",
+      "why": "The title and the reason of a hold the library cancelled, only until the notice goes; anonymizing deletes the rows (holds.md, item 24)."
+    },
+    {
       "table": "due_notice_preferences",
       "links": ["patron_id"],
       "personal": [],
@@ -161,6 +170,14 @@
       "personal": ["changes"],
       "other": ["asked_at"],
       "export": ["detail_request"],
+      "anonymize": "delete"
+    },
+    {
+      "table": "patron_messages",
+      "links": ["patron_id"],
+      "personal": ["text"],
+      "other": ["id", "audience", "branch_id", "author_id", "author_name", "written_at", "ended_at", "ended_by", "read"],
+      "export": ["messages"],
       "anonymize": "delete"
     },
     {
