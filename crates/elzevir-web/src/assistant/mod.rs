@@ -12,17 +12,17 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Router, middleware};
 use elzevir_app::assistant::MAX_QUESTION;
-use elzevir_app::assistant::host::{AssistantHost, TurnRefusal};
+use elzevir_app::assistant::host::{AssistantHost, Destination, TurnRefusal};
 use elzevir_app::capture_usage::LimitOf;
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::InstanceId;
-use elzevir_web_templates::{AssistantLog, AssistantPanel, AssistantPiece, I18n};
+use elzevir_web_templates::{AssistantLog, AssistantNoKey, AssistantPanel, AssistantPiece, I18n};
 
 use crate::editing::CSRF_HEADER;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::{SESSION_COOKIE, cookie, current_session};
-use crate::{AppState, render};
+use crate::{AppState, own_key, render};
 
 mod answering;
 mod guide;
@@ -38,9 +38,11 @@ use talk::NotStarted;
 /// How long one request waits for the answer. A tunnel or a proxy may drop a longer one,
 /// so the page asks again.
 const WAIT: Duration = Duration::from_secs(25);
-/// The question in a form, where a character takes up to twelve bytes, and the record or
-/// the screen.
-const BODY: usize = MAX_QUESTION * 12 + 512;
+/// The question in a form, where a character takes up to twelve bytes, the record or the
+/// screen, and who the panel said would answer.
+const BODY: usize = MAX_QUESTION * 12 + 512 + MAX_DESTINATION;
+/// Names of a provider and of a model in a form, each of up to 256 characters.
+const MAX_DESTINATION: usize = 2 * 256 * 12 + 64;
 
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
@@ -60,7 +62,9 @@ pub(crate) fn routes() -> Router<AppState> {
 
 /// Whether the AI button of the bar opens the conversation for this operator.
 pub(crate) fn offered(state: &AppState, session: &ActiveSession) -> bool {
-    state.assistant.is_open() && session.identity.can(Permission::Assistant)
+    session.identity.can(Permission::Assistant)
+        && (state.assistant.offers_own_keys()
+            || state.assistant.host(session.identity.id).is_some())
 }
 
 struct Opened {
@@ -105,10 +109,13 @@ fn open(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> 
             "assistant-failed-permission",
         ));
     }
-    let host = state
-        .assistant
-        .host()
-        .ok_or_else(|| refused(StatusCode::NOT_FOUND, "assistant-closed"))?;
+    let host = state.assistant.host(session.identity.id).ok_or_else(|| {
+        if own_key::offered(state, &session) && state.assistant.offers_own_keys() {
+            refused(StatusCode::PRECONDITION_FAILED, "assistant-no-key")
+        } else {
+            refused(StatusCode::NOT_FOUND, "assistant-closed")
+        }
+    })?;
     Ok(Opened {
         asker: Asker {
             session: id,
@@ -129,8 +136,19 @@ fn log<'a>(t: &'a I18n, talk: Option<&Talk>, ended: bool) -> AssistantLog<'a> {
 /// `GET /equipe/ia/assistente`: the whole panel, with the conversation of the session.
 async fn panel(State(state): State<AppState>, headers: HeaderMap) -> Response {
     match open(&state, &headers).and_then(|opened| shown(&state, &opened)) {
+        // No key answers this person, who may register one: the panel says so.
+        Err(response) if response.status() == StatusCode::PRECONDITION_FAILED => {
+            let t = &state.inner.i18n;
+            render(&AssistantNoKey { t })
+        }
         Ok(response) | Err(response) => *response,
     }
+}
+
+/// What the panel says of who answers, so that a question goes nowhere else.
+fn shown_as(to: &Destination) -> String {
+    let whose = if to.own_key { "own" } else { "library" };
+    format!("{whose} {} {}", to.provider, to.model)
 }
 
 fn shown(state: &AppState, opened: &Opened) -> Result<Box<Response>, Box<Response>> {
@@ -141,6 +159,9 @@ fn shown(state: &AppState, opened: &Opened) -> Result<Box<Response>, Box<Respons
         t,
         provider: &destination.provider,
         model: &destination.model,
+        own_key: destination.own_key,
+        own_offered: state.assistant.offers_own_keys(),
+        destination: shown_as(&destination),
         log: log(t, talk.as_deref(), ended),
     })))
 }
@@ -170,6 +191,8 @@ async fn start_again(State(state): State<AppState>, headers: HeaderMap) -> Respo
 #[serde(deny_unknown_fields)]
 struct Asked {
     pergunta: String,
+    /// Whose key, which provider and which model the panel showed.
+    destino: Option<String>,
     /// The record open on the screen, unless the person took it off.
     registro: Option<i64>,
     /// Otherwise the screen, by its route in the registry.
@@ -204,6 +227,12 @@ async fn start(
         return Err(Box::new(
             (StatusCode::UNPROCESSABLE_ENTITY, text).into_response(),
         ));
+    }
+    // A key changed since the panel was drawn: nobody's question goes out by an account
+    // that the panel did not name (item 2.11).
+    if asked.destino.as_deref() != Some(&shown_as(&opened.host.destination())) {
+        let key = "assistant-destination-changed";
+        return Err(gone(state, StatusCode::PRECONDITION_FAILED, key).into());
     }
     let (held, ended) = opened.talk(state)?;
     let talk = held.unwrap_or_else(|| Arc::new(Talk::new(Arc::clone(&opened.host))));
