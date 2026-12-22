@@ -1719,6 +1719,9 @@ pub(crate) async fn checked_in(
                 .as_ref()
                 .filter(|_| sets_aside && back.set_aside.is_some())
                 .map(|hold| crate::hold_slip::url(hold.found.hold().0));
+            if line.slip.is_some() && crate::hold_slip::printed_at_once(state).await {
+                line.print_slip = Some(at.to_string());
+            }
             line.notices = facts(t, code, &back, &names);
             let dated = returned_line(t, code, &back, returned.as_ref(), &at);
             if let (Some(first), Some(dated)) = (line.notices.first_mut(), dated) {

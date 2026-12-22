@@ -170,7 +170,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     expired_patron_may_not, credits_lower_renewal_debt,
                     staff_set_automatic_renewal, renew_when_fine_is_paid, pickup_where_on_shelf,
                     patron_notes, terminal_holds_wait,
-                    allow_hold_policy_override, pass_expired_hold_on
+                    allow_hold_policy_override, pass_expired_hold_on, print_slip_when_set_aside
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -279,6 +279,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     terminal_holds_wait: flag(row, 84)?,
                     allow_hold_policy_override: flag(row, 85)?,
                     pass_expired_hold_on: flag(row, 86)?,
+                    print_slip_when_set_aside: flag(row, 87)?,
                 })
             },
         )

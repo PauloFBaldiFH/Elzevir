@@ -861,6 +861,18 @@ pub(crate) fn add_pass_on_columns(connection: &Connection) -> rusqlite::Result<(
     )
 }
 
+/// Whether the slip of a hold is printed at once (migration 304; policy-choices.md, item 61), empty at first.
+const PRINT_SLIP_COLUMNS: [(&str, &str); 1] = [(
+    "print_slip_when_set_aside",
+    "ALTER TABLE circulation_settings ADD COLUMN print_slip_when_set_aside INTEGER
+         CHECK (print_slip_when_set_aside IN (0, 1))",
+)];
+
+/// Migration 304: adds the column of the choice above.
+pub(crate) fn add_print_slip_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PRINT_SLIP_COLUMNS)
+}
+
 /// Adds the column `name` to the holds with `statement`, unless it is already there.
 fn add_hold_column(connection: &Connection, name: &str, statement: &str) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -977,6 +989,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::DefaultEndUnit => "default_end_unit",
         ChoiceKey::LaterDay => "later_day",
         ChoiceKey::PatronNotes => "patron_notes",
+        ChoiceKey::PrintSlipWhenSetAside => "print_slip_when_set_aside",
         ChoiceKey::PassExpiredHoldOn => "pass_expired_hold_on",
         ChoiceKey::TerminalHoldsWait => "terminal_holds_wait",
         ChoiceKey::PatronsChooseLaterDay => "patrons_choose_later_day",

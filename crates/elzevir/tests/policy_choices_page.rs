@@ -168,6 +168,7 @@ fn library(data: &Path) {
         ("policy", &[Permission::CirculationPolicy]),
         ("money", &[Permission::MoneyPolicy]),
         ("privacy", &[Permission::PrivacyPolicy]),
+        ("sistema", &[Permission::System]),
     ] {
         let created = store
             .submit(WriteCommand::Staff(StaffCommand::Create {
@@ -975,7 +976,7 @@ fn the_block_matrix_shows_each_situation_with_its_answer_and_source() {
         &matrix,
         &[
             "<h1>Block matrix of the desk</h1>",
-            "15 situations in this matrix",
+            "16 situations in this matrix",
             "<th scope=\"row\">A patron owes more than the checkout debt limit</th>\n    <td>Blocks</td>\n    <td>Blocks · Needs an exception</td>",
             "<td>Asks to confirm</td>",
             "<th scope=\"row\">The patron has as many loans as the rules allow</th>\n    <td>Needs an exception</td>\n    <td>Needs an exception · Blocks</td>",
@@ -1093,7 +1094,7 @@ fn the_wrong_passwords_chosen_hold_for_staff_and_patrons() {
     let data = tempfile::tempdir().unwrap();
     library(data.path());
     let (server, address) = start(data.path());
-    let admin = sign_in(address, "admin");
+    let admin = sign_in(address, "sistema");
     let page = request(address, "GET", PAGE, &admin, "");
     assert_says(
         &page,

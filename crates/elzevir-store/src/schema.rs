@@ -1279,6 +1279,9 @@ const MIGRATIONS: &[&str] = &[
     // 303: whether the Item of an expired hold goes to the next one (policy-choices.md, item 60),
     // added by `circulation_settings::add_pass_on_columns`.
     "",
+    // 304: whether the slip of a hold is printed at once (policy-choices.md, item 61),
+    // added by `circulation_settings::add_print_slip_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1478,6 +1481,8 @@ const TERMINAL_HOLDS_VERSION: i64 = 300;
 const HOLD_OVERRIDE_VERSION: i64 = 302;
 /// The migration that adds whether the Item of an expired hold goes to the next one.
 const PASS_ON_VERSION: i64 = 303;
+/// The migration that adds whether the slip of a hold is printed at once.
+const PRINT_SLIP_VERSION: i64 = 304;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1795,6 +1800,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         HOLD_OVERRIDE_VERSION => crate::circulation_settings::add_hold_override_column(connection)?,
         PASS_ON_VERSION => crate::circulation_settings::add_pass_on_columns(connection)?,
+        PRINT_SLIP_VERSION => crate::circulation_settings::add_print_slip_column(connection)?,
         _ => {}
     }
     Ok(())

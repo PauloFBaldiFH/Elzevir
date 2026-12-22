@@ -1,3 +1,5 @@
+-- Undo migration 304 (the slip of a hold printed at once).
+ALTER TABLE circulation_settings DROP COLUMN print_slip_when_set_aside;
 -- Undo migration 303 (the Item of an expired hold passed on).
 ALTER TABLE circulation_settings DROP COLUMN pass_expired_hold_on;
 ALTER TABLE holds DROP COLUMN passed_on;

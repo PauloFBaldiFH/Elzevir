@@ -329,7 +329,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `HoldFeeMode` | `not_always` | Planned choice (`W2-33`): Hold fees come with this card, with the moment they are charged and the one that applies when the copies differ. |
 | `HoldRatioDefault` | `3` | Planned choice (`W4-01`): There is no report of holds per copy yet. The card builds the reports from the shared readings, and this is its starting number. |
 | `HoldsAutoFill` | `0` | Policy choice: `circulation.holds.fill_holds_at_checkin` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 14a), set under Administration. |
-| `HoldsAutoFillPrintSlip` | `0` | Planned choice (`W2-28`): In Koha it opens the slip only of a hold that HoldsAutoFill set aside, so it comes with that choice. The slip itself is on the list of holds waiting for pickup (holds.md, item 47). |
+| `HoldsAutoFillPrintSlip` | `0` | Policy choice: `circulation.holds.print_slip_when_set_aside` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 50a), set under Administration. |
 | `HoldsNeedProcessingSIP` | `0` | Policy choice: `circulation.holds.terminal_holds_wait` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 14b), set under Administration. |
 | `HoldsQueueParallelLoopsCount` | `1` | Platform: It splits the work of Koha's nightly program that builds the queue. The list is a direct reading of the database and needs no program. |
 | `HoldsQueuePrioritizeBranch` | `homebranch` | Planned choice (`R-04`): It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers. |

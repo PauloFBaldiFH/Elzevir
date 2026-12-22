@@ -186,6 +186,10 @@ pub struct ReadingLine {
     /// The slip to print, once the Item is set aside (docs/specs/circulation/holds.md,
     /// item 50).
     pub slip: Option<String>,
+    /// The reading's moment, when the library has the slip printed at once: the script
+    /// prints it once for each moment, not again when the page is loaded again (holds.md,
+    /// item 50a).
+    pub print_slip: Option<String>,
 }
 
 impl ReadingLine {

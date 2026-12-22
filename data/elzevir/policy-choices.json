@@ -947,6 +947,21 @@
       "consumers": ["opac", "api"]
     },
     {
+      "key": "circulation.holds.print_slip_when_set_aside",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["HoldsAutoFillPrintSlip"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-print-slip-when-set-aside",
+      "search_words": "choice-print-slip-when-set-aside-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.holds.pass_expired_hold_on",
       "type": "boolean",
       "koha_default": false,

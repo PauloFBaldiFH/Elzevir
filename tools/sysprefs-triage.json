@@ -1486,9 +1486,8 @@
       "nota": "`circulation.holds.fill_holds_at_checkin` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 14a), set under Administration."
     },
     "HoldsAutoFillPrintSlip": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "In Koha it opens the slip only of a hold that HoldsAutoFill set aside, so it comes with that choice. The slip itself is on the list of holds waiting for pickup (holds.md, item 47)."
+      "destino": "escolha",
+      "nota": "`circulation.holds.print_slip_when_set_aside` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 50a), set under Administration."
     },
     "HoldsLog": {
       "destino": "fixo",

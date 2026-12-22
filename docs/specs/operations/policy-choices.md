@@ -809,6 +809,13 @@
     off), empty at first, and to each hold the day it was passed on. It has no
     key in the file, and the switch from Koha saves it. Its effect is in
     [holds](../circulation/holds.md), item 18b.
+61. **The slip of a hold printed at once, in the group "Holds"** (evolution roadmap item
+    `W2-28`, thirty-eighth group). Migration 304 adds
+    `circulation.holds.print_slip_when_set_aside` (Koha:
+    `HoldsAutoFillPrintSlip`, off), empty at first. It has no key in the file,
+    and the switch from Koha saves it. It acts only where the check-in sets
+    Items aside by itself. Its effect is in
+    [holds](../circulation/holds.md), item 50a.
 
 ## 2. Koha origins
 

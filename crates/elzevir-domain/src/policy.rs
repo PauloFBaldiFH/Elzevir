@@ -227,6 +227,8 @@ pub struct CirculationRow {
     pub terminal_holds_wait: Option<bool>,
     /// `circulation.holds.pass_expired_hold_on` (Koha: `ExpireReservesAutoFill`).
     pub pass_expired_hold_on: Option<bool>,
+    /// `circulation.holds.print_slip_when_set_aside` (Koha: `HoldsAutoFillPrintSlip`).
+    pub print_slip_when_set_aside: Option<bool>,
     /// `circulation.holds.patrons_choose_later_day` (Koha: `OPACAllowHoldDateInFuture`).
     pub patrons_choose_later_day: Option<bool>,
     /// `circulation.holds.required_days` (Koha: `OPACMandatoryHoldDates`).
@@ -394,6 +396,7 @@ impl CirculationRow {
         patron_hold_notes: None,
         terminal_holds_wait: None,
         pass_expired_hold_on: None,
+        print_slip_when_set_aside: None,
         patrons_choose_later_day: None,
         required_hold_days: None,
         count_holds_days_ahead: None,
@@ -535,6 +538,7 @@ pub struct CirculationPolicy {
     patron_hold_notes: Resolved<bool>,
     terminal_holds_wait: Resolved<bool>,
     pass_expired_hold_on: Resolved<bool>,
+    print_slip_when_set_aside: Resolved<bool>,
     patrons_choose_later_day: Resolved<bool>,
     required_hold_days: Resolved<RequiredHoldDays>,
     count_holds_days_ahead: Resolved<u32>,
@@ -1154,6 +1158,10 @@ impl CirculationPolicy {
             pass_expired_hold_on: saved_or_koha(
                 row.saved(row.pass_expired_hold_on),
                 koha_boolean(ChoiceKey::PassExpiredHoldOn),
+            ),
+            print_slip_when_set_aside: saved_or_koha(
+                row.saved(row.print_slip_when_set_aside),
+                koha_boolean(ChoiceKey::PrintSlipWhenSetAside),
             ),
             patrons_choose_later_day: saved_or_koha(
                 row.saved(row.patrons_choose_later_day),
@@ -1812,6 +1820,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn pass_expired_hold_on(&self) -> Resolved<bool> {
         self.pass_expired_hold_on
+    }
+
+    /// Whether the slip of a hold is printed at once when the check-in itself sets the Item
+    /// aside (Koha: `HoldsAutoFillPrintSlip`, off).
+    #[must_use]
+    pub const fn print_slip_when_set_aside(&self) -> Resolved<bool> {
+        self.print_slip_when_set_aside
     }
 
     /// Whether patrons may too, where the staff may (Koha: `OPACAllowHoldDateInFuture`, off).

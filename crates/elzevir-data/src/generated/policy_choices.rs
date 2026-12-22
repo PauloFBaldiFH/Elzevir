@@ -1591,6 +1591,28 @@ const PICKUP_WHERE_ON_SHELF: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::Api],
 };
 
+/// `circulation.holds.print_slip_when_set_aside`.
+const PRINT_SLIP_WHEN_SET_ASIDE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.print_slip_when_set_aside",
+    domain: ChoiceDomain::Circulation,
+    column: "print_slip_when_set_aside",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["HoldsAutoFillPrintSlip"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-print-slip-when-set-aside",
+    search_words: "choice-print-slip-when-set-aside-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.holds.renew_when_copies_fill_holds`.
 const RENEW_WHEN_COPIES_FILL_HOLDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.renew_when_copies_fill_holds",
@@ -2266,6 +2288,8 @@ pub enum ChoiceKey {
     PatronsSuspendHolds,
     /// `circulation.holds.pickup_where_on_shelf`.
     PickupWhereOnShelf,
+    /// `circulation.holds.print_slip_when_set_aside`.
+    PrintSlipWhenSetAside,
     /// `circulation.holds.renew_when_copies_fill_holds`.
     RenewWhenCopiesFillHolds,
     /// `circulation.holds.required_days`.
@@ -2318,7 +2342,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 93] = [
+    pub const ALL: [Self; 94] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -2388,6 +2412,7 @@ impl ChoiceKey {
         Self::PatronsChooseLaterDay,
         Self::PatronsSuspendHolds,
         Self::PickupWhereOnShelf,
+        Self::PrintSlipWhenSetAside,
         Self::RenewWhenCopiesFillHolds,
         Self::RequiredDays,
         Self::TerminalHoldsWait,
@@ -2487,6 +2512,7 @@ impl ChoiceKey {
             Self::PatronsChooseLaterDay => &PATRONS_CHOOSE_LATER_DAY,
             Self::PatronsSuspendHolds => &PATRONS_SUSPEND_HOLDS,
             Self::PickupWhereOnShelf => &PICKUP_WHERE_ON_SHELF,
+            Self::PrintSlipWhenSetAside => &PRINT_SLIP_WHEN_SET_ASIDE,
             Self::RenewWhenCopiesFillHolds => &RENEW_WHEN_COPIES_FILL_HOLDS,
             Self::RequiredDays => &REQUIRED_DAYS,
             Self::TerminalHoldsWait => &TERMINAL_HOLDS_WAIT,

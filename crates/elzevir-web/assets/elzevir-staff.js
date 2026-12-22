@@ -408,6 +408,54 @@ window.elzevirPastedList = (event) => {
   return codes.length > 1 ? codes : null;
 };
 
+// The slip of a hold the check-in set aside by itself goes to the printer at once when the
+// library chose so (docs/specs/circulation/holds.md, item 50a). The slip is printed from a
+// frame without scripts, one at a time and once for each reading, so a page loaded again
+// prints nothing; its link stays, to print it by hand.
+const printSlips = (() => {
+  "use strict";
+  const waiting = [];
+  let printing = false;
+  const next = () => {
+    const href = waiting.shift();
+    printing = Boolean(href);
+    if (!href) return;
+    const frame = document.createElement("iframe");
+    frame.className = "visually-hidden";
+    frame.tabIndex = -1;
+    frame.setAttribute("aria-hidden", "true");
+    frame.setAttribute("sandbox", "allow-same-origin allow-modals");
+    let over = false;
+    const done = () => {
+      if (over) return;
+      over = true;
+      frame.remove();
+      next();
+    };
+    frame.addEventListener("error", done, { once: true });
+    frame.addEventListener("load", () => {
+      const slip = frame.contentWindow;
+      // A session that ended or a hold picked up meanwhile answers with another page.
+      if (!frame.contentDocument?.querySelector(".hold-slip-item")) return done();
+      slip.addEventListener("afterprint", done, { once: true });
+      slip.print();
+    }, { once: true });
+    frame.src = href;
+    document.body.append(frame);
+  };
+  return (within) => {
+    for (const link of within.querySelectorAll("a[data-print-slip]")) {
+      const href = link.getAttribute("href");
+      const key = `elzevir-slip ${href} ${link.dataset.printSlip}`;
+      if (sessionStorage.getItem(key)) continue;
+      sessionStorage.setItem(key, "1");
+      waiting.push(href);
+    }
+    if (!printing) next();
+  };
+})();
+printSlips(document);
+
 // The header operates in place (interface §22 item 2; barcode-scan.md, item 20): in an
 // operation scope each reading is sent on its own, in the order read, and its answer is
 // one line of the result strip under the bar. The field is emptied the moment a reading
@@ -451,6 +499,7 @@ window.elzevirPastedList = (event) => {
     if (list) list.last = line;
     if (box) box.hidden = false;
     count();
+    printSlips(line);
   };
   const refusal = (text) => {
     const line = document.createElement("li");
