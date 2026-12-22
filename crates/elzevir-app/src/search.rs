@@ -117,6 +117,9 @@ pub struct SearchDocument {
     pub title: String,
     /// The Work's preferred title.
     pub work_title: String,
+    /// Where the Work's title stands in a list, without its initial article
+    /// ([title order](../../../docs/specs/catalog/title-order.md)).
+    pub title_key: String,
     /// The other titles of the Work and of the Instance: variant, parallel, abbreviated.
     pub other_titles: Vec<String>,
     /// The first contributor (the main entry when the record has one).
@@ -320,6 +323,7 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
         hub: instance.hub,
         title: instance.title.clone(),
         work_title: instance.work_title.clone(),
+        title_key: instance.title_key.clone(),
         // The series is searched as a title, as in Koha's title index, so a search for
         // the series' name finds its volumes; so are the earlier and later titles of a
         // serial that changed its name.
@@ -1525,6 +1529,7 @@ mod tests {
                 work: WorkId(id.0),
                 work_version: 1,
                 work_title: format!("Work {}", id.0),
+                title_key: format!("work {}", id.0),
                 hub: None,
                 material: Material::default(),
                 relations: Vec::new(),
@@ -1557,6 +1562,10 @@ mod tests {
                 hidden_by_rule: false,
                 cover: None,
             }))
+        }
+
+        fn withdrawn(&self, _: InstanceId) -> Result<bool, CatalogReadError> {
+            Ok(false)
         }
 
         fn items(&self, _: InstanceId) -> Result<Vec<ItemView>, CatalogReadError> {
@@ -1625,10 +1634,21 @@ mod tests {
             Ok(crate::bin_listing::BinPage::default())
         }
 
+        fn past_deletions(&self, _: jiff::civil::Date) -> Result<Vec<i64>, CatalogReadError> {
+            Ok(Vec::new())
+        }
+
         fn deletion(
             &self,
             _: i64,
         ) -> Result<Option<crate::bin_listing::BinDeletion>, CatalogReadError> {
+            Ok(None)
+        }
+
+        fn described(
+            &self,
+            _: elzevir_domain::statement::EntityRef,
+        ) -> Result<Option<crate::bin_listing::DescribedBlock>, CatalogReadError> {
             Ok(None)
         }
 

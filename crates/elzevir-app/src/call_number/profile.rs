@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Composition of local shelf marks, separate from bibliographic classification.
 
-use super::filing::TitleRule;
-use super::reason::{EntryIssue, Reasons, filed_title};
-use super::{Adjustment, AuthorTable, Corporate, MainEntry, NewRecord, Personal};
+use super::filing::{TitleRule, typed};
+use super::reason::{EntryIssue, Reasons, TitleUsed, filed_title};
+use super::{
+    Adjustment, AuthorTable, Corporate, LanguageMark, MainEntry, NewRecord, Personal,
+    TranslationIssue,
+};
 use elzevir_domain::call_number::{NotationError, name_key};
+use elzevir_domain::shelf_order::ShelfScheme;
 use serde::{Deserialize, Serialize};
 
 /// Source of the identifying portion.
@@ -88,6 +92,13 @@ pub struct Profile {
     /// Which title files.
     #[serde(default, skip_serializing_if = "TitleRule::is_default")]
     pub title: TitleRule,
+    /// Whether a translation gets the letters of its language.
+    #[serde(default, skip_serializing_if = "LanguageMark::is_default")]
+    pub translation: LanguageMark,
+    /// The letters of each language, such as `por P; eng I`. They follow the names of the
+    /// languages in the library's own language, so no list fits every library.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub language_letters: String,
     /// Comparison area for the shelf warning.
     #[serde(default)]
     pub shelf: super::ShelfArea,
@@ -119,6 +130,8 @@ impl Default for Profile {
             personal: Personal::Recorded,
             corporate: Corporate::First,
             title: TitleRule::Instance,
+            translation: LanguageMark::None,
+            language_letters: String::new(),
             shelf: super::ShelfArea::Branch,
             scope: String::new(),
             table_name: String::new(),
@@ -153,6 +166,9 @@ pub enum Issue {
     /// The heading or the title gives no safe entry.
     #[error("check the main entry: {0}")]
     Entry(#[from] EntryIssue),
+    /// The language letters of a translation need a decision.
+    #[error("check the language of the translation: {0}")]
+    Translation(#[from] TranslationIssue),
     /// No safe result.
     #[error("empty or invalid call number")]
     Value,
@@ -171,8 +187,12 @@ struct Part<'a> {
 pub struct Prepared<'a> {
     profile: &'a Profile,
     parts: Vec<Part<'a>>,
-    class: String,
-    notation: String,
+    pub(super) class: String,
+    pub(super) notation: String,
+    /// The number the notation shows, empty when no table supplied it.
+    pub(super) shown: String,
+    /// The number the table prints, which the profile may abbreviate.
+    pub(super) printed: String,
     /// The matched row, if a table supplied it.
     pub entry: String,
     /// Filing text used for this preview.
@@ -187,6 +207,8 @@ pub struct Prepared<'a> {
 #[derive(Default)]
 struct Filed {
     notation: String,
+    shown: String,
+    printed: String,
     entry: String,
     filing: String,
     reasons: Option<Reasons>,
@@ -244,6 +266,7 @@ impl Profile {
     pub fn valid(&self) -> bool {
         self.parts().is_ok()
             && super::Scope::parse(&self.scope).is_some()
+            && self.valid_languages()
             && self.table_name.len() <= 48
             && self
                 .table_name
@@ -278,6 +301,8 @@ impl Profile {
             }
             .into(),
             notation,
+            shown: String::new(),
+            printed: String::new(),
             entry: String::new(),
             filing: String::new(),
             reasons: None,
@@ -346,6 +371,13 @@ impl Profile {
         self.build(record, section, choice, adjustment)
     }
 
+    /// The rule that orders the shelf of this profile for `record`.
+    #[must_use]
+    pub fn shelf_scheme(&self, record: &NewRecord) -> ShelfScheme {
+        crate::classification_rows::scheme_code(record, self.scheme.trim())
+            .map_or(ShelfScheme::Other, ShelfScheme::from_code)
+    }
+
     fn build(
         &self,
         record: &NewRecord,
@@ -370,7 +402,13 @@ impl Profile {
             String::new()
         };
         let filed = if parts.iter().any(|p| p.key == "notation") && self.method != Method::None {
-            self.notation(record, section, adjustment)?
+            let mut filed = self.notation(record, section, adjustment)?;
+            let (letters, used) = self.language_mark(record, adjustment)?;
+            filed.notation.push_str(&letters);
+            if let Some(reasons) = &mut filed.reasons {
+                reasons.language = used;
+            }
+            filed
         } else {
             Filed::default()
         };
@@ -402,6 +440,8 @@ impl Profile {
             parts,
             class,
             notation: filed.notation,
+            shown: filed.shown,
+            printed: filed.printed,
             entry: filed.entry,
             filing: filed.filing,
             reasons: filed.reasons,
@@ -416,8 +456,15 @@ impl Profile {
         section: Option<&AuthorTable>,
         adjustment: &Adjustment,
     ) -> Result<Filed, Issue> {
-        let (title, language, preferred) = adjustment.title.unwrap_or(self.title).choose(record)?;
-        let (title, article) = filed_title(title, language);
+        let (title, article, used) = if let Some(text) = &adjustment.typed_title {
+            // Typed as it files, so its first word is never taken for an article.
+            let title = typed(text).ok_or(EntryIssue::TypedTitle)?;
+            (title, None, Some(TitleUsed::Typed(title.to_owned())))
+        } else {
+            let (title, language, used) = adjustment.title.unwrap_or(self.title).choose(record)?;
+            let (title, article) = filed_title(title, language);
+            (title, article, used)
+        };
         let (entry, source, form) = self.filing(record, adjustment)?;
         let name = match entry {
             MainEntry::Title => title,
@@ -451,7 +498,8 @@ impl Profile {
             source,
             form,
             article: article.filter(|_| titled),
-            title: preferred.filter(|_| titled),
+            title: used.filter(|_| titled),
+            language: None,
         });
         if self.method == Method::Letters {
             let letters: String = name_key(name)
@@ -464,9 +512,9 @@ impl Profile {
             }
             return Ok(Filed {
                 notation: format!("{}{mark}", letters.to_ascii_uppercase()),
-                entry: String::new(),
                 filing: name.to_owned(),
                 reasons,
+                ..Filed::default()
             });
         }
         let n = section
@@ -484,14 +532,16 @@ impl Profile {
                 .unwrap_or_default(),
             _ => name,
         };
-        let digits = self.digits.display(&n.number)?;
+        let digits = self.digits.display(&n.number)?.to_owned();
         let notation = if digits == n.number {
             n.notation
         } else {
-            n.notation.replacen(&n.number, digits, 1)
+            n.notation.replacen(&n.number, &digits, 1)
         };
         Ok(Filed {
             notation,
+            shown: digits,
+            printed: n.number,
             entry: n.entry,
             filing: filing.to_owned(),
             reasons,
@@ -508,6 +558,25 @@ fn display(rule: Frequency, value: &str) -> bool {
 }
 
 impl Prepared<'_> {
+    /// Adds the year after what identifies the book, or `false` when there is no year to
+    /// add or the layout already shows it.
+    pub(super) fn show_year(&mut self) -> bool {
+        if self.year.is_empty() || self.parts.iter().any(|part| part.key == "year") {
+            return false;
+        }
+        let last = |keys: &[&str]| self.parts.iter().rposition(|part| keys.contains(&part.key));
+        let at = last(&["class", "notation", "edition"]).map_or(0, |at| at + 1);
+        self.parts.insert(
+            at,
+            Part {
+                before: "",
+                key: "year",
+                after: "",
+            },
+        );
+        true
+    }
+
     /// Render one draft row, preserving significant punctuation and zeroes.
     ///
     /// # Errors

@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The declaration of personal data, `data/elzevir/personal-data.json`
-//! (docs/specs/circulation/lgpd.md, items 22 to 27; evolution roadmap item W2-09): read and
+//! (docs/specs/circulation/lgpd.md, items 22 to 27 and 42; evolution roadmap items W2-09 and W2-27): read and
 //! validated here, generated into `elzevir-data` by `codegen`.
 //!
 //! Validation refuses what would make the declaration lie: a table twice, a column in two
 //! places, a table without a link or with both a link and a `through`, a treatment that needs
 //! a link without one, a table kept or refused at anonymization while it has personal columns,
-//! a treatment without its reason, and a table that no key of the export carries. The store
+//! a treatment without its reason, a table with links that does not say which of them are
+//! movement, and a table that no key of the export carries. The store
 //! test `personal_data` compares the declaration with the migrated schema.
 
 use std::collections::BTreeSet;
@@ -27,6 +28,21 @@ const TREATMENTS: [(&str, &str); 6] = [
     ("custom", "Custom"),
 ];
 
+/// What stops the deletion of a record, by its declaration name (item 41). The movement of
+/// the audit log is the store's own and has no table here.
+const MOVEMENTS: [(&str, &str); 10] = [
+    ("loans", "Loans"),
+    ("holds", "Holds"),
+    ("account", "Account"),
+    ("restrictions", "Restrictions"),
+    ("notices", "Notices"),
+    ("messages", "Messages"),
+    ("requests", "Requests"),
+    ("cards", "Cards"),
+    ("lists", "Lists"),
+    ("guarantor", "Guarantor"),
+];
+
 /// One validated table.
 pub(crate) struct Table {
     name: String,
@@ -36,6 +52,7 @@ pub(crate) struct Table {
     other: Vec<String>,
     export: Vec<String>,
     treatment: &'static str,
+    movement: Vec<(String, &'static str)>,
     why: Option<String>,
 }
 
@@ -118,6 +135,7 @@ fn table(entry: &Value) -> Result<Table, String> {
         .find(|(key, _)| *key == given)
         .map(|(_, variant)| *variant)
         .ok_or_else(|| context(&format!("unknown `anonymize` value `{given}`")))?;
+    let movement = movement(entry, &name, &links)?;
     let why = entry.get("why").and_then(Value::as_str).map(str::to_owned);
     match treatment {
         "Deleted" | "Unlinked" | "Cleared" if links.is_empty() => {
@@ -146,8 +164,44 @@ fn table(entry: &Value) -> Result<Table, String> {
         other,
         export,
         treatment,
+        movement,
         why,
     })
+}
+
+/// Which links of the table are movement, and of which kind (item 42): a table with links
+/// says it, even when none is, and one that follows another says nothing.
+fn movement(
+    entry: &Value,
+    table: &str,
+    links: &[String],
+) -> Result<Vec<(String, &'static str)>, String> {
+    let context = |problem: &str| format!("{JSON}: table `{table}`: {problem}");
+    let kinds = match (entry.get("movement"), links.is_empty()) {
+        (None, true) => return Ok(Vec::new()),
+        (None, false) => {
+            return Err(context(
+                "say in `movement` which links stop the deletion of the record",
+            ));
+        }
+        (Some(_), true) => return Err(context("only a table with `links` has `movement`")),
+        (Some(value), false) => value
+            .as_object()
+            .ok_or_else(|| context("`movement` must be an object of link and kind"))?,
+    };
+    kinds
+        .iter()
+        .map(|(link, kind)| {
+            if !links.contains(link) {
+                return Err(context(&format!("`movement` names `{link}`, not a link")));
+            }
+            MOVEMENTS
+                .iter()
+                .find(|(key, _)| kind.as_str() == Some(key))
+                .map(|(_, variant)| (link.clone(), *variant))
+                .ok_or_else(|| context(&format!("unknown `movement` kind {kind}")))
+        })
+        .collect()
 }
 
 fn identifier(entry: &Value, key: &str) -> Result<String, String> {
@@ -211,15 +265,22 @@ pub(crate) fn generate(tables: &[Table], header: &str) -> Result<String, String>
     let mut out = header.to_owned();
     out.push_str(
         "//! The declaration of personal data (docs/specs/circulation/lgpd.md, items 22 to 27).\n\n\
-         use crate::personal_data::{Anonymized, PersonalTable};\n\n\
+         use crate::personal_data::{Anonymized, Movement, PersonalTable};\n\n\
          /// Every table that keeps data about a patron, in the declaration's order.\n\
          pub const PERSONAL_TABLES: &[PersonalTable] = &[\n",
     );
     for table in tables {
+        let movement = table
+            .movement
+            .iter()
+            .map(|(link, kind)| format!("({link:?}, Movement::{kind})"))
+            .collect::<Vec<_>>()
+            .join(", ");
         writeln!(
             out,
             "PersonalTable {{ table: {:?}, links: &{:?}, through: {:?}, personal: &{:?}, \
-             other: &{:?}, export: &{:?}, anonymized: Anonymized::{}, why: {:?}, \
+             other: &{:?}, export: &{:?}, anonymized: Anonymized::{}, \
+             movement: &[{movement}], why: {:?}, \
              statement: {:?} }},",
             table.name,
             table.links,
@@ -248,7 +309,7 @@ mod tests {
     #[test]
     fn statements_follow_the_treatment() {
         let tables = one(
-            r#"{"table":"g","links":["a_id","b_id"],"personal":["name"],"other":["id"],
+            r#"{"table":"g","links":["a_id","b_id"],"movement":{},"personal":["name"],"other":["id"],
                 "export":["g"],"anonymize":"delete"}"#,
         )
         .unwrap();
@@ -257,7 +318,7 @@ mod tests {
             "DELETE FROM g WHERE a_id = ?1 OR b_id = ?1"
         );
         let tables = one(
-            r#"{"table":"s","links":["patron_id"],"personal":["note"],"other":[],
+            r#"{"table":"s","links":["patron_id"],"movement":{},"personal":["note"],"other":[],
                 "export":["s"],"anonymize":"unlink"}"#,
         )
         .unwrap();
@@ -266,7 +327,7 @@ mod tests {
             "UPDATE s SET patron_id = NULL, note = NULL WHERE patron_id = ?1"
         );
         let tables = one(
-            r#"{"table":"n","links":["patron_id"],"personal":["to_address"],"other":[],
+            r#"{"table":"n","links":["patron_id"],"movement":{},"personal":["to_address"],"other":[],
                 "export":["n"],"anonymize":"clear"}"#,
         )
         .unwrap();
@@ -277,9 +338,37 @@ mod tests {
     }
 
     #[test]
+    fn a_table_with_links_says_which_are_movement() {
+        let entry = |movement: &str| {
+            one(&format!(
+                r#"{{"table":"g","links":["a_id","b_id"],"personal":[],"other":["id"],
+                    "export":["g"],{movement}"anonymize":"delete"}}"#
+            ))
+        };
+        let tables = entry(r#""movement":{"b_id":"guarantor"},"#).unwrap();
+        assert_eq!(tables[0].movement, [("b_id".to_owned(), "Guarantor")]);
+        for (movement, problem) in [
+            ("", "say in `movement`"),
+            (r#""movement":[],"#, "must be an object"),
+            (r#""movement":{"id":"loans"},"#, "not a link"),
+            (r#""movement":{"a_id":"walks"},"#, "unknown `movement`"),
+        ] {
+            let error = entry(movement).err().unwrap();
+            assert!(error.contains(problem), "{error}");
+        }
+        let error = one(
+            r#"{"table":"x","through":"y","personal":[],"other":[],"export":["x"],
+                "movement":{},"anonymize":"kept","why":"stays"}"#,
+        )
+        .err()
+        .unwrap();
+        assert!(error.contains("only a table with `links`"), "{error}");
+    }
+
+    #[test]
     fn a_kept_table_with_personal_columns_is_refused() {
         let error = one(
-            r#"{"table":"k","links":["patron_id"],"personal":["email"],"other":[],
+            r#"{"table":"k","links":["patron_id"],"movement":{},"personal":["email"],"other":[],
                 "export":["k"],"anonymize":"kept","why":"stays"}"#,
         )
         .err()
@@ -290,7 +379,7 @@ mod tests {
     #[test]
     fn a_table_the_export_leaves_out_is_refused() {
         let error = one(
-            r#"{"table":"x","links":["patron_id"],"personal":[],"other":[],
+            r#"{"table":"x","links":["patron_id"],"movement":{},"personal":[],"other":[],
                 "export":[],"anonymize":"delete"}"#,
         )
         .err()
@@ -302,14 +391,14 @@ mod tests {
     fn a_column_twice_and_a_bad_name_are_refused() {
         assert!(
             one(
-                r#"{"table":"x","links":["patron_id"],"personal":["a"],"other":["a"],
+                r#"{"table":"x","links":["patron_id"],"movement":{},"personal":["a"],"other":["a"],
                 "export":["x"],"anonymize":"delete"}"#
             )
             .is_err()
         );
         assert!(
             one(
-                r#"{"table":"x; DROP","links":["patron_id"],"personal":[],"other":[],
+                r#"{"table":"x; DROP","links":["patron_id"],"movement":{},"personal":[],"other":[],
                 "export":["x"],"anonymize":"delete"}"#
             )
             .is_err()
@@ -320,7 +409,7 @@ mod tests {
     fn custom_needs_a_reason_and_through_cannot_be_deleted() {
         assert!(
             one(
-                r#"{"table":"x","links":["patron_id"],"personal":[],"other":[],
+                r#"{"table":"x","links":["patron_id"],"movement":{},"personal":[],"other":[],
                 "export":["x"],"anonymize":"custom"}"#
             )
             .is_err()

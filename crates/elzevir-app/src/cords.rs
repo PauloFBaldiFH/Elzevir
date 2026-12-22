@@ -103,6 +103,10 @@ pub enum Relation {
     WorkInverse(WorkRelationKind),
     /// A Work, to the series it belongs to.
     InSeries,
+    /// A Work or an Instance, to the resource a linking entry names, with the LC
+    /// relationship seen from the block of the list
+    /// (docs/specs/catalog/linking-entries.md, item 16).
+    Linked(&'static str),
 }
 
 /// What is at the other end of a relation.

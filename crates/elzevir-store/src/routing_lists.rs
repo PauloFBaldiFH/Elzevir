@@ -285,8 +285,9 @@ impl RoutingLists for ElzevirStore {
                          FROM routing_list_patrons p
                          JOIN subscriptions s ON s.id = p.subscription_id
                          JOIN instances n ON n.id = s.instance_id
+                         JOIN works w ON w.id = n.work_id
                          JOIN branches b ON b.id = s.branch_id
-                         WHERE p.patron_id = ?1 ORDER BY n.title, s.id",
+                         WHERE p.patron_id = ?1 ORDER BY w.sort_key, n.title, s.id",
                     )?
                     .query_map([patron.0], |row| {
                         Ok(PatronRoutingList {

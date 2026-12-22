@@ -37,6 +37,7 @@ use elzevir_app::staff::Permission;
 use elzevir_app::suggestions::AuthoritySuggestions;
 use elzevir_app::worklist::{self, SavedList, WorkList, WorkListQuery, WorkListReader};
 use elzevir_domain::catalog::{AgentKind, InstanceId};
+use elzevir_domain::serial::cover_code::{CoverCode, Issn};
 use elzevir_web_templates::{
     AuthorityLine, BatchChoices, BlockDeleting, CompactMeta, Cord, FacetStrip, FamilyLine,
     HeadingsView, HubLine, I18n, InstanceLine, ListAdding, PillLine, ScanLine, SignalCountLine,
@@ -50,7 +51,7 @@ use crate::icons::{
 use crate::incomplete::{Missing, PageMisses};
 use crate::staff::current_session;
 use crate::{AppState, render};
-use crate::{facets, saved_searches};
+use crate::{concepts, facets, saved_searches};
 
 /// What the staff listing reads.
 #[derive(Clone)]
@@ -79,8 +80,13 @@ pub struct StaffPorts {
 /// Query string of `/equipe/acervo`.
 pub(crate) struct CatalogParams {
     q: String,
+    /// The ISSN of the serial's cover read in the box, which is what is searched
+    /// (docs/specs/catalog/barcode-scan.md, item 4.4).
+    cover: Option<Issn>,
     /// Browsing: the family the page starts after.
     after: Option<String>,
+    /// Browsing: the family the page starts at.
+    at: Option<FamilyHead>,
     /// Searching: the hit the page starts from.
     from: Option<String>,
     /// The filters in force (facetas.md, item 4).
@@ -120,10 +126,13 @@ impl CatalogParams {
         let rows = Rows::from_pairs(pairs, true);
         let advanced = if rows.is_box() { None } else { rows.query() };
         let browse = elzevir_app::browse::browsed(&rows, pairs);
+        let q = last("q").unwrap_or_default();
         Self {
             browse,
-            q: last("q").unwrap_or_default(),
+            cover: CoverCode::barcode(&q).map(|code| code.issn),
+            q,
             after: last("after"),
+            at: last("at").as_deref().and_then(FamilyHead::from_name),
             from: last("from"),
             filters: facets::filters_of(pairs),
             years: facets::years_of(pairs),
@@ -144,6 +153,11 @@ impl CatalogParams {
         }
     }
 
+    /// The words the box asks for: what was typed, or the ISSN of the cover that was read.
+    fn words(&self) -> &str {
+        self.cover.as_ref().map_or(&self.q, Issn::as_str)
+    }
+
     /// What the index is asked: the box's text, or the rows joined when they are more
     /// than the box, with the filters and the range.
     pub(crate) fn asked(&self) -> SearchQuery<'_> {
@@ -152,7 +166,11 @@ impl CatalogParams {
             return SearchQuery::words("");
         }
         SearchQuery {
-            text: if self.advanced.is_some() { "" } else { &self.q },
+            text: if self.advanced.is_some() {
+                ""
+            } else {
+                self.words()
+            },
             rows: self.advanced.as_ref(),
             filters: &self.filters,
             years: self.years,
@@ -303,6 +321,10 @@ struct Decor {
     misses: PageMisses,
     /// What the library expects, for the strip's menu.
     rules: QualityRules,
+    /// How many loans and holds each Instance has (listing.md, item 45m).
+    used: BTreeMap<InstanceId, elzevir_app::record_use::RecordUse>,
+    /// Whether the account may open the queue of a title (holds.md, item 59).
+    opens_queue: bool,
 }
 
 impl Decor {
@@ -313,6 +335,7 @@ impl Decor {
         let line = crate::serials::instance_subscriptions::with_counts(line, &self.subscriptions);
         let line = crate::record_order_lines::with_counts(line, &self.orders);
         let line = crate::incomplete::with_marks(line, &self.misses, t);
+        let line = crate::record_use::with_counts(line, &self.used, self.opens_queue);
         with_deposits(line, self.deposits.as_ref())
     }
 }
@@ -404,6 +427,10 @@ fn read_rows(
         worklist::page(work_lists, listing, query, from.unwrap_or(0))
             .map(|page| Page::List(page, list))
             .map_err(drop)
+    } else if let Some(family) = params.at.filter(|_| plain) {
+        listing::browse_at(listing, family)
+            .map(Page::Browse)
+            .map_err(drop)
     } else if plain {
         // A malformed cursor is read as the first page.
         let after = params.after.as_deref().and_then(FamilyCursor::from_token);
@@ -431,7 +458,8 @@ fn read_rows(
         match &scan {
             Scan::Known(owner) => listing::scanned_page(listing, &params.q, owner).map_err(drop),
             Scan::NewIsbn(_) | Scan::Text => {
-                listing::search(index, listing, &SearchQuery::words(&params.q), 0).map_err(drop)
+                listing::search(index, listing, &SearchQuery::words(params.words()), 0)
+                    .map_err(drop)
             }
         }
         .map(|page| Page::Search(page, scan))
@@ -551,7 +579,7 @@ pub(crate) async fn catalog(
             params,
             suggestion,
         },
-        decor,
+        mut decor,
     )) = read_with_covers(
         &state,
         params,
@@ -564,6 +592,7 @@ pub(crate) async fn catalog(
     else {
         return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
     };
+    decor.opens_queue = crate::staff_bar::waits_holds(&state, &session);
     let t = &state.inner.i18n;
     let strip = facet_strip(&page, counts, &params, rows_only, t, &codes);
     let strip = strip.map(|mut strip| {
@@ -588,6 +617,7 @@ pub(crate) async fn catalog(
             BlockDeleting::Hidden
         },
         can_circulate,
+        lend_served: crate::service::lend_served(&session).filter(|_| can_circulate),
         can_subscribe: state.subscriptions.is_some()
             && session.identity.can(Permission::CreateSubscriptions),
         list_adding: if crate::library_lists::keeps_library_lists(&state, &session) {
@@ -640,6 +670,9 @@ fn shown<'a>(
             // An advanced search's box shows row 1's text.
             query: if params.advanced.is_some() {
                 &params.rows.first.text
+            } else if params.cover.is_some() {
+                // The box keeps the code that was read, not the ISSN it was searched by.
+                params.q.trim()
             } else {
                 &page.query
             },
@@ -705,6 +738,7 @@ async fn read_with_covers(
             crate::serials::instance_subscriptions::page_counts(&reading, &instances);
         let orders = crate::record_order_lines::page_counts(&reading, sees_lines, &instances);
         let misses = crate::incomplete::page_misses(&reading, catalogues, &instances);
+        let used = crate::record_use::page_counts(&reading, &instances);
         Some((
             read,
             Decor {
@@ -719,6 +753,8 @@ async fn read_with_covers(
                 } else {
                     crate::incomplete::in_force(&reading)
                 },
+                used,
+                opens_queue: false,
             },
         ))
     })
@@ -989,7 +1025,7 @@ pub(crate) fn addressed_records(
     }
 }
 
-/// `https://` (or `http://` without secure cookies) and the requested host. A host with
+/// `https://` (or `http://` without secure cookies nor the server's own HTTPS) and the requested host. A host with
 /// characters no host name has is refused, so it never reaches an address.
 pub(crate) fn request_origin(state: &AppState, headers: &HeaderMap) -> Option<String> {
     let host = headers.get(header::HOST)?.to_str().ok()?;
@@ -997,7 +1033,7 @@ pub(crate) fn request_origin(state: &AppState, headers: &HeaderMap) -> Option<St
         && host
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || ".-:[]".contains(c));
-    let scheme = if state.inner.config.secure_cookies {
+    let scheme = if state.inner.config.secure_cookies || crate::access::encrypted(headers) {
         "https"
     } else {
         "http"
@@ -1029,8 +1065,9 @@ struct CordRole {
 }
 
 /// The relator terms of a contributor, as one label; `None` when none was given.
-fn joined(roles: &[String]) -> Option<String> {
-    (!roles.is_empty()).then(|| roles.join(", "))
+fn joined(t: &I18n, roles: &[String]) -> Option<String> {
+    let names = roles.iter().map(|role| concepts::relator(t, role));
+    (!roles.is_empty()).then(|| names.collect::<Vec<_>>().join(", "))
 }
 
 /// The cords from a Work's authorities: its main entry, other contributors and subjects,
@@ -1076,7 +1113,7 @@ fn authority_cords(work: &WorkRow, column: &mut Vec<AuthorityLine>, t: &I18n) ->
             } else {
                 "staff-cord-contributor"
             },
-            role: joined(&work.main_roles),
+            role: joined(t, &work.main_roles),
             contribution: !work.main_entry,
         };
         add(fields, agent_line(name, *kind), says);
@@ -1088,7 +1125,7 @@ fn authority_cords(work: &WorkRow, column: &mut Vec<AuthorityLine>, t: &I18n) ->
             agent_line(&agent.heading, agent.kind),
             CordRole {
                 label_key: "staff-cord-contributor",
-                role: joined(&agent.roles),
+                role: joined(t, &agent.roles),
                 contribution: true,
             },
         );
@@ -1272,6 +1309,9 @@ fn instance_line(instance: &InstanceRow, codes: &CodeLists, t: &I18n) -> Instanc
         missing: None,
         items_missing: None,
         missing_in_all: None,
+        loans: 0,
+        holds: 0,
+        queue_href: None,
     }
 }
 

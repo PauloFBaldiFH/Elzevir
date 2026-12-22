@@ -80,6 +80,64 @@ pub enum CloudOperation {
         username: String,
         /// Masked during editing and excluded from debug output.
         password: zeroize::Zeroizing<String>,
+        /// Identity of the folder in use that this one takes the place of.
+        replaces: Option<String>,
+    },
+    /// Authorize the first bucket of an S3-compatible service for manual backups.
+    ConfigureS3 {
+        /// HTTPS address of the service.
+        endpoint: String,
+        /// Bucket name, optionally followed by a folder: `name/folder`.
+        bucket: String,
+        /// Region, for a service that asks for one.
+        region: String,
+        /// Access key ID.
+        key: String,
+        /// Secret access key. Masked during editing and excluded from debug output.
+        secret: zeroize::Zeroizing<String>,
+        /// Identity of the folder in use that this one takes the place of.
+        replaces: Option<String>,
+    },
+    /// Choose a person's own Google Drive. The next form asks for the code of their account.
+    ChooseGoogle {
+        /// Also send the daily backups there.
+        daily: bool,
+        /// Identity of the folder in use that this one takes the place of.
+        replaces: Option<String>,
+    },
+    /// Ask for a link that lets Elzevir keep backups in a person's own Google Drive.
+    AuthorizeGoogle {
+        /// ID of the code that the person generated in their account. Empty with the secret,
+        /// the code in use authorizes again.
+        id: String,
+        /// Secret of the same code. Masked during editing and excluded from debug output.
+        secret: zeroize::Zeroizing<String>,
+        /// Also send the daily backups there.
+        daily: bool,
+        /// Identity of the folder in use that this one takes the place of.
+        replaces: Option<String>,
+    },
+    /// Hand over the address of the page that did not open in a browser on another computer.
+    AnswerGoogle {
+        /// The link that waits for this answer.
+        link: String,
+        /// What the operator copied from the browser.
+        address: zeroize::Zeroizing<String>,
+    },
+    /// Wait for the person to turn Google Drive on in their account.
+    EnableGoogle {
+        /// The page of Google that turns it on.
+        link: String,
+    },
+    /// Stop waiting for the authorization of Google Drive.
+    LeaveGoogle {
+        /// The link that waits.
+        link: String,
+    },
+    /// Look in the remote folder for backups that this computer does not know.
+    FindCopies {
+        /// Identity of the folder in use.
+        binding: String,
     },
     /// Change the daily copy policy for a reviewed folder.
     DailyWebdav {
@@ -192,6 +250,30 @@ pub enum CloudOperation {
         id: String,
     },
 }
+/// The field that chooses between the services a remote folder can be in. The other
+/// fields follow it.
+pub(crate) const KIND: &str = "storage-kind";
+
+/// Whether the daily backups also go to the Google Drive being authorized.
+pub(crate) const GOOGLE_DAILY: &str = "google-daily";
+/// The two parts of the code that a person generates in their Google account.
+pub(crate) const GOOGLE_ID: &str = "google-id";
+pub(crate) const GOOGLE_SECRET: &str = "google-secret";
+/// Where a person generates it, for a desktop app that only their account can use.
+pub const GOOGLE_KEY_PAGE: &str =
+    "https://console.cloud.google.com/auth/overview/personal?apis=ws&clientType=desktop";
+
+/// Both parts, from the file that Google offers when the code is generated.
+pub(crate) fn google_file(text: &str) -> Option<(String, String)> {
+    let value = |name: &str| {
+        let rest = text.split_once(&format!("\"{name}\""))?.1;
+        let rest = rest.trim_start().strip_prefix(':')?.trim_start();
+        let (value, _) = rest.strip_prefix('"')?.split_once('"')?;
+        (!value.is_empty() && value.len() <= 256).then(|| value.to_owned())
+    };
+    Some((value("client_id")?, value("client_secret")?))
+}
+
 impl std::fmt::Debug for CloudOperation {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.write_str("CloudOperation { .. }")
@@ -201,10 +283,16 @@ impl CloudOperation {
     pub(crate) const fn key(&self) -> &'static str {
         match self {
             Self::RecoverObject { .. } => "storage-recover",
-            Self::ConfigureWebdav { .. } => "dav-configure",
+            Self::ConfigureWebdav { .. } | Self::ConfigureS3 { .. } | Self::ChooseGoogle { .. } => {
+                "dav-configure"
+            }
+            Self::AuthorizeGoogle { .. } => "google-key-title",
+            Self::EnableGoogle { .. } => "google-enable-title",
+            Self::AnswerGoogle { .. } | Self::LeaveGoogle { .. } => "google-title",
             Self::DailyWebdav { enabled: true, .. } => "dav-enable",
             Self::DailyWebdav { enabled: false, .. } => "dav-pause",
             Self::StoreObject { .. } => "storage-copy",
+            Self::FindCopies { .. } => "storage-find",
             Self::SendGroup(..) => "cloud-send-group",
             Self::Remote(_, cmd) => match cmd {
                 RemoteCommand::Create => "cloud-run-plan",
@@ -226,6 +314,89 @@ impl CloudOperation {
             Self::Test { .. } => "cloud-test",
         }
     }
+    /// What to know before connecting a remote folder. `None` for any other action.
+    pub(crate) const fn setup_help(&self) -> Option<&'static str> {
+        match self {
+            Self::ConfigureWebdav { .. } => Some("dav-help"),
+            Self::ConfigureS3 { .. } => Some("s3-help"),
+            Self::ChooseGoogle { .. } => Some("google-help"),
+            _ => None,
+        }
+    }
+
+    /// The kind of remote folder this form authorizes, and the folder it takes the place of.
+    pub(crate) fn folder_kind(&self) -> Option<(&'static str, Option<&str>)> {
+        match self {
+            Self::ConfigureWebdav { replaces, .. } => Some(("webdav", replaces.as_deref())),
+            Self::ConfigureS3 { replaces, .. } => Some(("s3", replaces.as_deref())),
+            Self::ChooseGoogle { replaces, .. } => Some(("google", replaces.as_deref())),
+            _ => None,
+        }
+    }
+
+    /// Whether this form still takes the place of the folder in use. `None` when it does not
+    /// end in a remote folder.
+    pub(crate) fn still_replaces(&self, current: Option<&str>) -> Option<bool> {
+        let replaces = match self {
+            Self::AuthorizeGoogle { replaces, .. } => replaces.as_deref(),
+            _ => self.folder_kind()?.1,
+        };
+        Some(replaces == current)
+    }
+
+    /// The empty form that authorizes a remote folder of this kind.
+    pub(crate) fn configure(kind: &str, replaces: Option<String>) -> Self {
+        match kind {
+            "s3" => Self::ConfigureS3 {
+                endpoint: String::new(),
+                bucket: String::new(),
+                region: String::new(),
+                key: String::new(),
+                secret: zeroize::Zeroizing::default(),
+                replaces,
+            },
+            "google" => Self::ChooseGoogle {
+                daily: true,
+                replaces,
+            },
+            _ => Self::ConfigureWebdav {
+                endpoint: String::new(),
+                username: String::new(),
+                password: zeroize::Zeroizing::default(),
+                replaces,
+            },
+        }
+    }
+    /// The remote folder the answers of [`Self::folder_fields`] describe.
+    fn configured(
+        mut values: impl Iterator<Item = String>,
+        replaces: Option<String>,
+    ) -> Option<Self> {
+        let kind = values.next()?;
+        if kind == "google" {
+            return Some(Self::ChooseGoogle {
+                daily: values.next()? == "yes",
+                replaces,
+            });
+        }
+        let endpoint = values.next()?.trim().to_owned();
+        if kind == "s3" {
+            return Some(Self::ConfigureS3 {
+                endpoint,
+                bucket: values.next()?.trim().to_owned(),
+                key: values.next()?.trim().to_owned(),
+                secret: zeroize::Zeroizing::new(values.next()?.trim().to_owned()),
+                region: values.next()?.trim().to_owned(),
+                replaces,
+            });
+        }
+        Some(Self::ConfigureWebdav {
+            endpoint,
+            username: values.next()?,
+            password: zeroize::Zeroizing::new(values.next()?),
+            replaces,
+        })
+    }
     pub(crate) fn new_plan(connection: String, zone: &str) -> Self {
         Self::Plan {
             id: String::new(),
@@ -239,14 +410,51 @@ impl CloudOperation {
         }
     }
 
+    fn folder_fields(&self) -> (Vec<&'static str>, Vec<String>) {
+        match self {
+            Self::AuthorizeGoogle { id, secret, .. } => {
+                let values = vec![id.clone(), secret.as_str().to_owned()];
+                return (vec![GOOGLE_ID, GOOGLE_SECRET], values);
+            }
+            Self::AnswerGoogle { address, .. } => {
+                return (vec!["google-address"], vec![address.as_str().to_owned()]);
+            }
+            Self::RecoverObject { folder, .. } => {
+                return (vec!["storage-output-folder"], vec![folder.clone()]);
+            }
+            _ => {}
+        }
+        let kind = self.folder_kind().map_or("webdav", |(kind, _)| kind);
+        let labels = match kind {
+            "s3" => vec![
+                KIND,
+                "s3-url",
+                "s3-bucket",
+                "s3-key",
+                "s3-secret",
+                "s3-region",
+            ],
+            "google" => vec![KIND, GOOGLE_DAILY],
+            _ => vec![KIND, "dav-url", "dav-user", "dav-password"],
+        };
+        let mut values = vec![String::new(); labels.len()];
+        if let Some(first) = values.first_mut() {
+            kind.clone_into(first);
+        }
+        if let (Self::ChooseGoogle { daily, .. }, Some(last)) = (self, values.last_mut()) {
+            if *daily { "yes" } else { "no" }.clone_into(last);
+        }
+        (labels, values)
+    }
+
     pub(crate) fn fields(&self) -> (Vec<&'static str>, Vec<String>) {
         match self {
-            Self::SendGroup(_, id) => (vec!["cloud-artifact"], vec![id.clone()]),
-            Self::Remote(_, cmd) => match cmd {
-                RemoteCommand::Create | RemoteCommand::Download(_) => (vec![], vec![]),
-                RemoteCommand::Browse(page) => (vec!["cloud-page"], vec![page.to_string()]),
-                RemoteCommand::Send(id) => (vec!["cloud-artifact"], vec![id.clone()]),
-            },
+            Self::SendGroup(_, id) | Self::Remote(_, RemoteCommand::Send(id)) => {
+                (vec!["cloud-artifact"], vec![id.clone()])
+            }
+            Self::Remote(_, RemoteCommand::Browse(page)) => {
+                (vec!["cloud-page"], vec![page.to_string()])
+            }
             Self::Plan {
                 id,
                 name,
@@ -302,16 +510,19 @@ impl CloudOperation {
                 (vec!["cloud-plan-id"], vec![id.clone()])
             }
             Self::RemoveConnection { id } => (vec!["cloud-id"], vec![id.clone()]),
-            Self::RecoverObject { folder, .. } => {
-                (vec!["storage-output-folder"], vec![folder.clone()])
-            }
-            Self::ConfigureWebdav { .. } => (
-                vec!["dav-url", "dav-user", "dav-password"],
-                vec![String::new(); 3],
-            ),
-            Self::Providers | Self::DailyWebdav { .. } | Self::StoreObject { .. } => {
-                (vec![], vec![])
-            }
+            Self::RecoverObject { .. }
+            | Self::ConfigureWebdav { .. }
+            | Self::ConfigureS3 { .. }
+            | Self::ChooseGoogle { .. }
+            | Self::AuthorizeGoogle { .. }
+            | Self::AnswerGoogle { .. } => self.folder_fields(),
+            Self::Providers
+            | Self::Remote(_, RemoteCommand::Create | RemoteCommand::Download(_))
+            | Self::DailyWebdav { .. }
+            | Self::StoreObject { .. }
+            | Self::FindCopies { .. }
+            | Self::EnableGoogle { .. }
+            | Self::LeaveGoogle { .. } => (vec![], vec![]),
             Self::Connect { name, provider } => (
                 vec!["cloud-name", "cloud-provider"],
                 vec![name.clone(), provider.clone()],
@@ -338,14 +549,35 @@ impl CloudOperation {
             ),
         }
     }
+    fn finish_folder(self, mut values: impl Iterator<Item = String>) -> Option<Self> {
+        Some(match self {
+            Self::ConfigureWebdav { replaces, .. }
+            | Self::ConfigureS3 { replaces, .. }
+            | Self::ChooseGoogle { replaces, .. } => Self::configured(values, replaces)?,
+            Self::AuthorizeGoogle {
+                daily, replaces, ..
+            } => Self::AuthorizeGoogle {
+                id: values.next()?.trim().to_owned(),
+                secret: zeroize::Zeroizing::new(values.next()?.trim().to_owned()),
+                daily,
+                replaces,
+            },
+            Self::AnswerGoogle { link, .. } => Self::AnswerGoogle {
+                link,
+                address: zeroize::Zeroizing::new(values.next()?),
+            },
+            _ => return None,
+        })
+    }
+
     pub(crate) fn finish(self, values: Vec<String>) -> Option<Self> {
         let mut values = values.into_iter();
         Some(match self {
-            Self::ConfigureWebdav { .. } => Self::ConfigureWebdav {
-                endpoint: values.next()?.trim().to_owned(),
-                username: values.next()?,
-                password: zeroize::Zeroizing::new(values.next()?),
-            },
+            action @ (Self::ConfigureWebdav { .. }
+            | Self::ConfigureS3 { .. }
+            | Self::ChooseGoogle { .. }
+            | Self::AuthorizeGoogle { .. }
+            | Self::AnswerGoogle { .. }) => action.finish_folder(values)?,
             Self::RecoverObject {
                 id,
                 binding,
@@ -363,7 +595,11 @@ impl CloudOperation {
                     folder,
                 }
             }
-            action @ (Self::StoreObject { .. } | Self::DailyWebdav { .. }) => action,
+            action @ (Self::StoreObject { .. }
+            | Self::FindCopies { .. }
+            | Self::DailyWebdav { .. }
+            | Self::EnableGoogle { .. }
+            | Self::LeaveGoogle { .. }) => action,
             Self::SendGroup(targets, _) => Self::SendGroup(targets, values.next()?),
             Self::Remote(target, cmd) => Self::Remote(
                 target,

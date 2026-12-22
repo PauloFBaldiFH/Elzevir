@@ -210,6 +210,14 @@ const FATES: &[(&str, Fate)] = &[
         Computed("SELECT * FROM part_keys WHERE host_id = {instance} ORDER BY 2, 3"),
     ),
     (
+        "work_link_keys",
+        Computed("SELECT * FROM work_link_keys WHERE owner_id = {work} ORDER BY 2, 3"),
+    ),
+    (
+        "instance_link_keys",
+        Computed("SELECT * FROM instance_link_keys WHERE owner_id = {instance} ORDER BY 2, 3"),
+    ),
+    (
         "instance_hosts",
         Elsewhere("a record with a host in the catalog is not deleted"),
     ),
@@ -266,8 +274,16 @@ const FATES: &[(&str, Fate)] = &[
         Computed("SELECT * FROM quality_misses WHERE instance_id = {instance}"),
     ),
     (
+        "instances_to_catalog",
+        Elsewhere("the cataloger's list, which a record back from the bin does not enter"),
+    ),
+    (
         "opac_copy_changes",
         Elsewhere("records waiting for the index, emptied by it"),
+    ),
+    (
+        "opac_record_changes",
+        Elsewhere("records losing an Item in the command, emptied when it ends"),
     ),
     (
         "authority_nodes",

@@ -71,8 +71,8 @@ fn control(tag: [u8; 3], value: &str) -> Field {
     }
 }
 
-/// The record that will be whole: it says its own number, hosts and parts that are not in
-/// the catalog, agents and subjects with their links, and two Items.
+/// The record that will be whole: it says its own number, hosts, parts and related titles
+/// that are not in the catalog, agents and subjects with their links, and two Items.
 fn full_record() -> Vec<Field> {
     vec![
         control(*b"001", "9660001"),
@@ -94,7 +94,7 @@ fn full_record() -> Vec<Field> {
             *b"1 ",
             &[(b'a', "Fictício, Autor"), (b'4', "aut"), (b'0', "(XX)a1")],
         ),
-        data(*b"245", *b"10", &[(b'a', "Registro inteiro")]),
+        data(*b"245", *b"12", &[(b'a', "O registro inteiro")]),
         data(*b"500", *b"  ", &[(b'a', "Nota do registro")]),
         data(
             *b"650",
@@ -154,6 +154,16 @@ fn full_record() -> Vec<Field> {
                 (b'w', "(XX-Outro)556"),
                 (b'w', "(XX-Outro)557"),
             ],
+        ),
+        data(
+            *b"776",
+            *b"08",
+            &[(b't', "Em outro suporte"), (b'w', "(XX-Outro)880")],
+        ),
+        data(
+            *b"780",
+            *b"00",
+            &[(b't', "Título anterior"), (b'w', "(XX-Outro)881")],
         ),
         item_field("FICT-W1"),
         item_field("FICT-W2"),
@@ -373,7 +383,8 @@ impl Library {
     }
 
     fn number(&mut self) {
-        let instance = self.number_of("SELECT id FROM instances WHERE title = 'Registro inteiro'");
+        let instance =
+            self.number_of("SELECT id FROM instances WHERE title = 'O registro inteiro'");
         let other = self.number_of("SELECT id FROM instances WHERE title = 'Registro vizinho'");
         self.full = Full {
             hub: 70,
