@@ -809,6 +809,22 @@
       "consumers": ["desk", "opac", "api", "sip2", "periodic_run"]
     },
     {
+      "key": "circulation.desk_blocks.block_withdrawing_when",
+      "type": "option_set",
+      "options": ["checkedout", "intransit"],
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": ["PreventWithdrawingItemsStatus"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-desk-blocks",
+      "question": "choice-block-withdrawing-when",
+      "search_words": "choice-block-withdrawing-when-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "opac.account.patron_details",
       "type": "boolean",
       "koha_default": true,

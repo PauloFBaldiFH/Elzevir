@@ -1161,6 +1161,9 @@ const MIGRATIONS: &[&str] = &[
     // 262: renewing a loan whose holds other copies can fill (policy-choices.md, item 45), added by
     // `circulation_settings::add_renew_with_copies_columns`.
     "",
+    // 263: what keeps an Item from being withdrawn (policy-choices.md, item 46), added by
+    // `circulation_settings::add_block_withdrawing_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1306,6 +1309,8 @@ const HOLD_CLOSED_DAYS_VERSION: i64 = 260;
 const OVERDUE_ENDS_VERSION: i64 = 261;
 /// The migration that adds renewing a loan whose holds other copies can fill.
 const RENEW_WITH_COPIES_VERSION: i64 = 262;
+/// The migration that adds what keeps an Item from being withdrawn.
+const BLOCK_WITHDRAWING_VERSION: i64 = 263;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1572,6 +1577,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         RENEW_WITH_COPIES_VERSION => {
             crate::circulation_settings::add_renew_with_copies_columns(connection)?;
+        }
+        BLOCK_WITHDRAWING_VERSION => {
+            crate::circulation_settings::add_block_withdrawing_columns(connection)?;
         }
         _ => {}
     }

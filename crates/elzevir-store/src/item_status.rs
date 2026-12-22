@@ -13,6 +13,7 @@ use elzevir_domain::account::OverdueStatus;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
+use elzevir_domain::withdrawal::WithdrawalBlock;
 use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::types::Type;
@@ -140,6 +141,13 @@ pub(crate) fn set_status(
             CirculationOutput::ItemStatusChanged(done),
         ));
     }
+    if change.kind == StatusKind::Withdrawn
+        && change.to != 0
+        && let Some(found) =
+            kept_from_withdrawal(connection, change.item, policy).map_err(storage)?
+    {
+        return Err(refused(ItemStatusRefusal::NotWithdrawn(found)));
+    }
     let at = change.at.to_string();
     let (column, since) = columns(change.kind);
     let lost_on = lost_on(connection, change.item.0, &change.at).map_err(storage)?;
@@ -172,6 +180,27 @@ pub(crate) fn set_status(
     Ok(WriteOutput::Circulation(
         CirculationOutput::ItemStatusChanged(done),
     ))
+}
+
+/// What keeps `item` from being withdrawn, by the library's choice (item 6).
+///
+/// Koha: `Koha::Item::store`, with `items.onloan` and `get_transfer`.
+pub(crate) fn kept_from_withdrawal(
+    connection: &Connection,
+    item: ItemId,
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<Option<WithdrawalBlock>> {
+    let (on_loan, in_transit) = connection
+        .prepare_cached(
+            "SELECT EXISTS (SELECT 1 FROM loans WHERE item_id = ?1),
+                    EXISTS (SELECT 1 FROM transfers
+                            WHERE item_id = ?1 AND arrived_at IS NULL)",
+        )?
+        .query_row([item.0], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    Ok(policy
+        .block_withdrawing_when()
+        .value
+        .found(on_loan, in_transit))
 }
 
 /// What a batch change of the lost status does after the Item is written

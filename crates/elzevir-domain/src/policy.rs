@@ -30,6 +30,7 @@ use crate::notice::{NoticeSettings, OverdueRestrictionEnd};
 use crate::patron::EnrolmentRenewalBase;
 use crate::renewal::{NoRenewalBeforePrecision, OverduesBlockRenewing, RenewalSettings};
 use crate::suspension::{SuspensionSettings, SuspensionsCalendar};
+use crate::withdrawal::WithdrawalBlocks;
 
 /// Who places a hold, which decides whether the patron's debt is looked at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -195,6 +196,9 @@ pub struct CirculationRow {
     pub debt_blocks_automatic_renewal: Option<bool>,
     /// `circulation.holds.renew_when_copies_fill_holds` (Koha: `AllowRenewalIfOtherItemsAvailable`).
     pub renew_when_copies_fill_holds: Option<bool>,
+    /// `circulation.desk_blocks.block_withdrawing_when` (Koha:
+    /// `PreventWithdrawingItemsStatus`).
+    pub block_withdrawing_when: Option<WithdrawalBlocks>,
     /// `circulation.desk_blocks.overdue_restriction_end` (Koha: `AutoRemoveOverduesRestrictions`).
     pub overdue_restriction_end: Option<OverdueRestrictionEnd>,
     /// `circulation.debt.auto_use_credits` (Koha: `AccountAutoReconcile`).
@@ -299,6 +303,7 @@ impl CirculationRow {
         expire_holds_on_closed_days: None,
         debt_blocks_automatic_renewal: None,
         renew_when_copies_fill_holds: None,
+        block_withdrawing_when: None,
         overdue_restriction_end: None,
         auto_use_credits: None,
         overdues_block_checkout: None,
@@ -407,6 +412,7 @@ pub struct CirculationPolicy {
     expire_holds_on_closed_days: Resolved<bool>,
     debt_blocks_automatic_renewal: Resolved<bool>,
     renew_when_copies_fill_holds: Resolved<bool>,
+    block_withdrawing_when: Resolved<WithdrawalBlocks>,
     overdue_restriction_end: Resolved<OverdueRestrictionEnd>,
     overdues_block_checkout: Resolved<OverduesBlockCheckout>,
     restriction_blocks_renewing: Resolved<bool>,
@@ -638,6 +644,18 @@ const fn koha_whole_number(choice: ChoiceKey) -> u32 {
     }
 }
 
+/// The value a new Koha installation has for `PreventWithdrawingItemsStatus`, from the
+/// registry.
+const fn koha_withdrawal_blocks() -> WithdrawalBlocks {
+    match ChoiceKey::BlockWithdrawingWhen.info().value {
+        ChoiceType::OptionSet { koha_default, .. } => WithdrawalBlocks::from_names(koha_default),
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::Options { .. }
+        | ChoiceType::WholeNumber { .. } => WithdrawalBlocks::NONE,
+    }
+}
+
 /// The value a new Koha installation has for `decreaseLoanHighHoldsIgnoreStatuses`, from
 /// the registry.
 const fn koha_ignored_statuses() -> IgnoredStatuses {
@@ -818,6 +836,10 @@ impl CirculationPolicy {
             renew_when_copies_fill_holds: saved_or_koha(
                 row.saved(row.renew_when_copies_fill_holds),
                 koha_boolean(ChoiceKey::RenewWhenCopiesFillHolds),
+            ),
+            block_withdrawing_when: saved_or_koha(
+                row.saved(row.block_withdrawing_when),
+                koha_withdrawal_blocks(),
             ),
             overdue_restriction_end: saved_or_koha(
                 row.saved(row.overdue_restriction_end),
@@ -1225,6 +1247,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn renew_when_copies_fill_holds(&self) -> Resolved<bool> {
         self.renew_when_copies_fill_holds
+    }
+
+    /// What keeps an Item from being withdrawn (Koha: `PreventWithdrawingItemsStatus`,
+    /// nothing).
+    #[must_use]
+    pub const fn block_withdrawing_when(&self) -> Resolved<WithdrawalBlocks> {
+        self.block_withdrawing_when
     }
 
     /// When a returned Item ends the restriction an overdue notice made (Koha:
@@ -1784,3 +1813,7 @@ mod overdue_ends_oracle;
 #[cfg(test)]
 #[path = "policy_other_copies_oracle.rs"]
 mod other_copies_oracle;
+
+#[cfg(test)]
+#[path = "policy_withdrawal_oracle.rs"]
+mod withdrawal_oracle;

@@ -64,6 +64,8 @@ pub enum ChoiceKey {
     AutoReturnCheckedOut,
     /// `circulation.desk_blocks.block_lost_returns`.
     BlockLostReturns,
+    /// `circulation.desk_blocks.block_withdrawing_when`.
+    BlockWithdrawingWhen,
     /// `circulation.desk_blocks.block_withdrawn_returns`.
     BlockWithdrawnReturns,
     /// `circulation.desk_blocks.lost_item_checkout`.
@@ -102,6 +104,8 @@ pub enum ChoiceKey {
     HoldsOnOwnLoans,
     /// `circulation.holds.patrons_suspend_holds`.
     PatronsSuspendHolds,
+    /// `circulation.holds.renew_when_copies_fill_holds`.
+    RenewWhenCopiesFillHolds,
     /// `circulation.holds.total_holds_limit`.
     TotalHoldsLimit,
     /// `circulation.loans.automatic_renewal_base`.
@@ -643,6 +647,27 @@ const BLOCK_LOST_RETURNS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
+/// `circulation.desk_blocks.block_withdrawing_when`.
+const BLOCK_WITHDRAWING_WHEN: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.block_withdrawing_when",
+    domain: ChoiceDomain::Circulation,
+    column: "block_withdrawing_when",
+    value: ChoiceType::OptionSet {
+        values: &["checkedout", "intransit"],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PreventWithdrawingItemsStatus"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-block-withdrawing-when",
+    search_words: "choice-block-withdrawing-when-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.desk_blocks.block_withdrawn_returns`.
 const BLOCK_WITHDRAWN_RETURNS: ChoiceInfo = ChoiceInfo {
     key: "circulation.desk_blocks.block_withdrawn_returns",
@@ -1034,6 +1059,32 @@ const PATRONS_SUSPEND_HOLDS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::Api],
 };
 
+/// `circulation.holds.renew_when_copies_fill_holds`.
+const RENEW_WHEN_COPIES_FILL_HOLDS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.renew_when_copies_fill_holds",
+    domain: ChoiceDomain::Circulation,
+    column: "renew_when_copies_fill_holds",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowRenewalIfOtherItemsAvailable"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-renew-when-copies-fill-holds",
+    search_words: "choice-renew-when-copies-fill-holds-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[
+        Channel::Desk,
+        Channel::Opac,
+        Channel::Api,
+        Channel::Sip2,
+        Channel::PeriodicRun,
+    ],
+};
+
 /// `circulation.holds.total_holds_limit`.
 const TOTAL_HOLDS_LIMIT: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.total_holds_limit",
@@ -1271,7 +1322,7 @@ const RECORD_SIGN_INS: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 57] = [
+    pub const ALL: [Self; 59] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::ExpireHoldsOnClosedDays,
@@ -1298,6 +1349,7 @@ impl ChoiceKey {
         Self::AllowTooManyOverride,
         Self::AutoReturnCheckedOut,
         Self::BlockLostReturns,
+        Self::BlockWithdrawingWhen,
         Self::BlockWithdrawnReturns,
         Self::LostItemCheckout,
         Self::OverdueRestrictionEnd,
@@ -1317,6 +1369,7 @@ impl ChoiceKey {
         Self::HoldsOnDamagedItems,
         Self::HoldsOnOwnLoans,
         Self::PatronsSuspendHolds,
+        Self::RenewWhenCopiesFillHolds,
         Self::TotalHoldsLimit,
         Self::AutomaticRenewalBase,
         Self::AutomaticRenewalNotices,
@@ -1361,6 +1414,7 @@ impl ChoiceKey {
             Self::AllowTooManyOverride => &ALLOW_TOO_MANY_OVERRIDE,
             Self::AutoReturnCheckedOut => &AUTO_RETURN_CHECKED_OUT,
             Self::BlockLostReturns => &BLOCK_LOST_RETURNS,
+            Self::BlockWithdrawingWhen => &BLOCK_WITHDRAWING_WHEN,
             Self::BlockWithdrawnReturns => &BLOCK_WITHDRAWN_RETURNS,
             Self::LostItemCheckout => &LOST_ITEM_CHECKOUT,
             Self::OverdueRestrictionEnd => &OVERDUE_RESTRICTION_END,
@@ -1380,6 +1434,7 @@ impl ChoiceKey {
             Self::HoldsOnDamagedItems => &HOLDS_ON_DAMAGED_ITEMS,
             Self::HoldsOnOwnLoans => &HOLDS_ON_OWN_LOANS,
             Self::PatronsSuspendHolds => &PATRONS_SUSPEND_HOLDS,
+            Self::RenewWhenCopiesFillHolds => &RENEW_WHEN_COPIES_FILL_HOLDS,
             Self::TotalHoldsLimit => &TOTAL_HOLDS_LIMIT,
             Self::AutomaticRenewalBase => &AUTOMATIC_RENEWAL_BASE,
             Self::AutomaticRenewalNotices => &AUTOMATIC_RENEWAL_NOTICES,
@@ -1437,6 +1492,7 @@ impl ChoiceKey {
             "circulation.desk_blocks.allow_too_many_override" => Some(Self::AllowTooManyOverride),
             "circulation.desk_blocks.auto_return_checked_out" => Some(Self::AutoReturnCheckedOut),
             "circulation.desk_blocks.block_lost_returns" => Some(Self::BlockLostReturns),
+            "circulation.desk_blocks.block_withdrawing_when" => Some(Self::BlockWithdrawingWhen),
             "circulation.desk_blocks.block_withdrawn_returns" => Some(Self::BlockWithdrawnReturns),
             "circulation.desk_blocks.lost_item_checkout" => Some(Self::LostItemCheckout),
             "circulation.desk_blocks.overdue_restriction_end" => Some(Self::OverdueRestrictionEnd),
@@ -1468,6 +1524,9 @@ impl ChoiceKey {
             "circulation.holds.holds_on_damaged_items" => Some(Self::HoldsOnDamagedItems),
             "circulation.holds.holds_on_own_loans" => Some(Self::HoldsOnOwnLoans),
             "circulation.holds.patrons_suspend_holds" => Some(Self::PatronsSuspendHolds),
+            "circulation.holds.renew_when_copies_fill_holds" => {
+                Some(Self::RenewWhenCopiesFillHolds)
+            }
             "circulation.holds.total_holds_limit" => Some(Self::TotalHoldsLimit),
             "circulation.loans.automatic_renewal_base" => Some(Self::AutomaticRenewalBase),
             "circulation.loans.automatic_renewal_notices" => Some(Self::AutomaticRenewalNotices),

@@ -1,3 +1,5 @@
+-- Undo migration 263 (what keeps an Item from being withdrawn).
+ALTER TABLE circulation_settings DROP COLUMN block_withdrawing_when;
 -- Undo migration 262 (renewing a loan whose holds other copies can fill).
 ALTER TABLE circulation_settings DROP COLUMN renew_when_copies_fill_holds;
 -- Undo migration 261 (the end of an overdue restriction and the automatic renewal of who owes).

@@ -19,6 +19,7 @@ use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow,
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::staff_policy::StaffRow;
 use elzevir_domain::suspension::SuspensionsCalendar;
+use elzevir_domain::withdrawal::WithdrawalBlocks;
 use rusqlite::{Connection, OptionalExtension, Row};
 
 use crate::ElzevirStore;
@@ -135,7 +136,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     expire_holds_on_closed_days,
                     overdue_restriction_end,
                     debt_blocks_automatic_renewal,
-                    renew_when_copies_fill_holds
+                    renew_when_copies_fill_holds,
+                    block_withdrawing_when
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -199,6 +201,10 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     overdue_restriction_end: named(row, 51, OverdueRestrictionEnd::from_koha)?,
                     debt_blocks_automatic_renewal: flag(row, 52)?,
                     renew_when_copies_fill_holds: flag(row, 53)?,
+                    block_withdrawing_when: row
+                        .get::<_, Option<String>>(54)?
+                        .as_deref()
+                        .map(WithdrawalBlocks::from_koha),
                 })
             },
         )

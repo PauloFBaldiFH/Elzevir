@@ -485,17 +485,28 @@ pub(crate) fn add_overdue_ends_columns(connection: &Connection) -> rusqlite::Res
 }
 
 /// Renewing a loan whose holds other copies can fill (migration 262; policy-choices.md, item 45), empty at first.
-const RENEW_WITH_COPIES_COLUMNS: [(&str, &str); 1] = [
-    (
-        "renew_when_copies_fill_holds",
-        "ALTER TABLE circulation_settings ADD COLUMN renew_when_copies_fill_holds INTEGER
+const RENEW_WITH_COPIES_COLUMNS: [(&str, &str); 1] = [(
+    "renew_when_copies_fill_holds",
+    "ALTER TABLE circulation_settings ADD COLUMN renew_when_copies_fill_holds INTEGER
              CHECK (renew_when_copies_fill_holds IN (0, 1))",
-    ),
-];
+)];
 
 /// Migration 262: adds the columns of the choices above.
 pub(crate) fn add_renew_with_copies_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &RENEW_WITH_COPIES_COLUMNS)
+}
+
+/// What keeps an Item from being withdrawn (migration 263; policy-choices.md, item 46), empty
+/// at first.
+const BLOCK_WITHDRAWING_COLUMNS: [(&str, &str); 1] = [(
+    "block_withdrawing_when",
+    "ALTER TABLE circulation_settings ADD COLUMN block_withdrawing_when TEXT
+         CHECK (length(block_withdrawing_when) <= 64)",
+)];
+
+/// Migration 263: adds the column of the choice above.
+pub(crate) fn add_block_withdrawing_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &BLOCK_WITHDRAWING_COLUMNS)
 }
 
 /// Adds each of `columns` that `circulation_settings` lacks.
@@ -569,6 +580,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::ExpireHoldsOnClosedDays => "expire_holds_on_closed_days",
         ChoiceKey::DebtBlocksAutomaticRenewal => "debt_blocks_automatic_renewal",
         ChoiceKey::RenewWhenCopiesFillHolds => "renew_when_copies_fill_holds",
+        ChoiceKey::BlockWithdrawingWhen => "block_withdrawing_when",
         ChoiceKey::OverdueRestrictionEnd => "overdue_restriction_end",
         ChoiceKey::PatronDetails => "patron_details",
         ChoiceKey::ApproveDetails => "approve_details",

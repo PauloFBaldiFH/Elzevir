@@ -2845,9 +2845,8 @@
       "nota": "See docs/specs/serials/receiving.md, item 20."
     },
     "PreventWithdrawingItemsStatus": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "An item on loan or waiting for a patron may be withdrawn, as in Koha by default (lost-items.md, item 6). Refusing it becomes a row of the block matrix."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.block_withdrawing_when` of data/elzevir/policy-choices.json, two rows of the block matrix (docs/specs/circulation/lost-items.md, item 6), set under Administration."
     },
     "previousIssuesDefaultSortOrder": {
       "destino": "interface",

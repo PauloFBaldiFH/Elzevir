@@ -571,6 +571,15 @@
     [renewal](../circulation/renewal.md), item 2a, proved by
     `tools/koha-parity/renewal_other_copies.pl` and
     `crates/elzevir-domain/src/policy_other_copies_oracle.rs`.
+46. **What keeps an Item from being withdrawn, in the group "Desk blocks and
+    exceptions"** (evolution roadmap item `W2-28`, seventeenth group).
+    Migration 263 adds one column, empty at first:
+    `circulation.desk_blocks.block_withdrawing_when` (Koha:
+    `PreventWithdrawingItemsStatus`, nothing), a set of `checkedout` and
+    `intransit`. It has no key in the file and is saved by the switch from
+    Koha. The block matrix shows it in two rows, one for each situation. Its
+    effect is in [lost items](../circulation/lost-items.md), item 6, proved
+    by `tools/koha-parity/withdrawal_blocks.pl`.
 
 ## 2. Koha origins
 

@@ -11,6 +11,7 @@ use elzevir_domain::opac_policy::{OpacPolicy, OpacRow};
 pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, CirculationRow, Resolved, Source};
 use elzevir_domain::staff_policy::{StaffPolicy, StaffRow};
+use elzevir_domain::withdrawal::WithdrawalBlock;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::staff::Permission;
@@ -626,6 +627,13 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::ExpireHoldsOnClosedDays => boolean(policy.expire_holds_on_closed_days()),
         ChoiceKey::DebtBlocksAutomaticRenewal => boolean(policy.debt_blocks_automatic_renewal()),
         ChoiceKey::RenewWhenCopiesFillHolds => boolean(policy.renew_when_copies_fill_holds()),
+        ChoiceKey::BlockWithdrawingWhen => {
+            let resolved = policy.block_withdrawing_when();
+            set_of(
+                resolved.value.iter().map(WithdrawalBlock::koha_name),
+                resolved.source,
+            )
+        }
         ChoiceKey::OverdueRestrictionEnd => {
             let resolved = policy.overdue_restriction_end();
             named(resolved.value.koha_name(), resolved.source)
@@ -692,13 +700,10 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         }
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             let resolved = policy.decrease_loan_high_holds_ignore_statuses();
-            // The registry declares every status's name, which a test keeps true.
-            let set = OptionSet::of(resolved.value.iter().map(IgnoredStatus::koha_name))
-                .unwrap_or(OptionSet::EMPTY);
-            Resolved {
-                value: ChoiceValue::OptionSet(set),
-                source: resolved.source,
-            }
+            set_of(
+                resolved.value.iter().map(IgnoredStatus::koha_name),
+                resolved.source,
+            )
         }
     }
 }
@@ -719,6 +724,15 @@ pub fn in_file(file: &Policies, choice: ChoiceKey) -> Option<(ChoiceValue, &'sta
     match resolved.source {
         Source::File(key) => Some((resolved.value, key)),
         Source::KohaDefault | Source::Institution { .. } => None,
+    }
+}
+
+/// A set of Koha's names, with its source. The registry declares every name the domain
+/// knows, which a test keeps true.
+fn set_of(names: impl Iterator<Item = &'static str>, source: Source) -> Resolved<ChoiceValue> {
+    Resolved {
+        value: ChoiceValue::OptionSet(OptionSet::of(names).unwrap_or(OptionSet::EMPTY)),
+        source,
     }
 }
 
@@ -950,6 +964,9 @@ mod tests {
     fn a_set_keeps_its_names_and_logs_them() {
         assert!(OptionSet::declared().len() <= 32);
         for status in IgnoredStatus::ALL {
+            assert!(OptionSet::of([status.koha_name()]).is_some(), "{status:?}");
+        }
+        for status in WithdrawalBlock::ALL {
             assert!(OptionSet::of([status.koha_name()]).is_some(), "{status:?}");
         }
         let set = OptionSet::from_text("notforloan,damaged").unwrap();
