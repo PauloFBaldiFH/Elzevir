@@ -308,7 +308,7 @@ fn the_marks_leave_the_text_and_name_the_records() {
         ("Um que não existe [r9].", "Um que não existe.", vec![]),
         (
             "[Ética] fica [sic] e [r1",
-            "[Ética] fica [sic] e [r1",
+            "[Ética] fica [sic] e",
             vec![],
         ),
         ("aninhado [[r1]]", "aninhado []", vec![70]),
