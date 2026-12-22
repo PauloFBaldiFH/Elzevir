@@ -326,7 +326,7 @@ Target: 60 FPS in transitions and perceptible response < 100 ms on a basic circu
 
 | Shortcut | Action |
 |---|---|
-| `/` | Go to search |
+| `/` | Go to search. In a record form, outside a text field, go to a field by its name; `Ctrl+/` does it from a text field ([editing](specs/catalog/editing.md), item 67) |
 | `↑` / `↓` | On the family row, previous / next family. In a block, the block above / below in the same column (another authority, Instance or Item), stopping at the column's ends |
 | `→` on the family row | Opens the family if it is closed and focuses its first block, so no `Tab` crosses the record toolbar |
 | `←` / `→` | Block to the left / right in the family (Entities ↔ Hub ↔ Work ↔ Instance ↔ Items). The block linked to this one is chosen: a Work's first Instance, an Instance's first Item, an Item's Instance, a Work's authority or Hub |
@@ -339,7 +339,8 @@ Target: 60 FPS in transitions and perceptible response < 100 ms on a basic circu
 | `C` | On a block, Items included, open its relationships ([list of cords](specs/catalog/cord-list.md)): `↑`, `↓`, `Home` and `End` go through the lines, `Enter` goes to the block at the other end, `F2` or `E` gives or changes the role of a contribution, `Esc` returns to the block |
 | `M` | Merge or move mode, the alternative to dragging (§7.1) |
 | `Ctrl+D` | In the grid, copy the cell above |
-| `Alt+↑` / `Alt+↓` | Reorder the selected chip or row |
+| `Alt+↑` / `Alt+↓` | Reorder the selected chip or row. In a record form, outside a row, previous / next group |
+| `Alt+PgUp` / `Alt+PgDn` | In a record form, previous / next group of fields |
 | `Alt+Z` | Toggle compact and full modes (§24) |
 | `?` | Show shortcuts: the staff keyboard help of §22 item 6, with this screen's keys under the header's, both from the screen registry |
 
@@ -789,7 +790,7 @@ Paulo's proposal, 2026-11-20. Loans appear as cards to the left of the patron re
 6. **Only fields stored by the model.** Koha flags that Elzevir lacks (protected patron, questionable address, lost card) do not appear. If added to the model, they go into Identification. No reading profile field (§18.4).
 7. **Three zones (roadmap item `W2-03`).** The record reads top to bottom in three zones: who the patron is and how they stand (the header and the **situation**, one list of everything that stops or conditions a checkout, a renewal or a hold, each line with "Why?" and its action); operate (the checkout box and its results); and everything else (counts, data columns, and the rare and irreversible actions last). The situation is calculated by the operations' own checks, so it never disagrees with them ([patrons](specs/circulation/patrons.md), items 37 to 46). It replaces the separate notices of item 3 and of the suspension in item 4.
 
-8. **Sections of the third zone (roadmap item `W2-04`).** "Everything else" is a strip of sections that open inside the record, without a page of their own: **Loans** (the list to mark and renew, below), **Holds**, **Account**, **Notices** (the latest notices sent, alert requests, and routing lists), **History**, and **Registration** (the data columns of item 5, then enrolment, card and merge). They replace the row of counts of item 4 and the stacked sections of item 5: the strip carries the counts, and one section shows at a time.
+8. **Sections of the third zone (roadmap item `W2-04`).** "Everything else" is a strip of sections that open inside the record, without a page of their own: **Loans** (the list to mark and renew, below), **Holds**, **Account**, **Notices** (the latest notices sent, alert requests, and routing lists), **History** (the links to the trails and the earlier messages, `W2-24`), and **Registration** (the data columns of item 5, then enrolment, card and merge). They replace the row of counts of item 4 and the stacked sections of item 5: the strip carries the counts, and one section shows at a time.
    - **A section with nothing to show or do is left out**, not shown empty. Loans needs a loan. Holds stays for who may place one; History and Registration are always there. Registration is open by default.
    - **Each section has an address**, `?secao=emprestimos`, `reservas`, `conta`, `avisos`, `historico` or `cadastro`. Without scripts it is a link; with them the section opens in place, the address follows, and Back returns to the section before. An address with a section the record lacks opens the record as usual.
    - **Compact and full.** The strip shows in both. The sections show in full only, so choosing one, or arriving by its address, opens the full view.

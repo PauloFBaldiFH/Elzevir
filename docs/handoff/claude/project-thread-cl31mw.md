@@ -6,7 +6,7 @@
 
 **Next**
 
-1. Migration (provisional 241, `opac_rules.sql`): tables `opac_item_rules` and `opac_settings`, views `opac_hidden_items` and `opac_hidden_instances`, triggers.
+1. Migration (provisional 243, `opac_rules.sql`): tables `opac_item_rules` and `opac_settings`, views `opac_hidden_items` and `opac_hidden_instances`, triggers.
 2. `elzevir_app::opac_rules` (types, command) and the store's `opac_rules.rs`.
 3. The readers: `InstanceView::hidden_by_rule`, `ItemView::opac_hidden`, every public query reads the views.
 4. The index: two documents for an Instance with some Items hidden (`opac_hidden` = 0 everyone, 1 staff only, 2 public only).

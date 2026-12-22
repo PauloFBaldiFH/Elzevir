@@ -1104,7 +1104,11 @@ const MIGRATIONS: &[&str] = &[
     // (docs/specs/catalog/linking-entries.md, item 11); data only, filled by
     // `linking_entries::backfill`.
     "SELECT 1;",
-    // 241: the rules that hide copies from the public, and the views that decide
+    // 241: what the notice of a cancelled hold says until it goes (holds.md, item 24).
+    include_str!("hold_cancellation_notice.sql"),
+    // 242: the messages about and to a patron (patron-messages.md).
+    include_str!("patron_messages.sql"),
+    // 243: the rules that hide copies from the public, and the views that decide
     // (docs/specs/catalog/opac-visibility.md, items 8 to 17).
     include_str!("opac_rules.sql"),
 ];

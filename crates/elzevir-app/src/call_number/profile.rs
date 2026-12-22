@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Composition of local shelf marks, separate from bibliographic classification.
 
+use super::filing::TitleRule;
 use super::reason::{EntryIssue, Reasons, filed_title};
 use super::{Adjustment, AuthorTable, Corporate, MainEntry, NewRecord, Personal};
 use elzevir_domain::call_number::{NotationError, name_key};
@@ -84,6 +85,9 @@ pub struct Profile {
     /// Organization and meeting filing policy.
     #[serde(default)]
     pub corporate: Corporate,
+    /// Which title files.
+    #[serde(default, skip_serializing_if = "TitleRule::is_default")]
+    pub title: TitleRule,
     /// Comparison area for the shelf warning.
     #[serde(default)]
     pub shelf: super::ShelfArea,
@@ -114,6 +118,7 @@ impl Default for Profile {
             digits: TableDigits::Original,
             personal: Personal::Recorded,
             corporate: Corporate::First,
+            title: TitleRule::Instance,
             shelf: super::ShelfArea::Branch,
             scope: String::new(),
             table_name: String::new(),
@@ -411,10 +416,8 @@ impl Profile {
         section: Option<&AuthorTable>,
         adjustment: &Adjustment,
     ) -> Result<Filed, Issue> {
-        let (title, article) = filed_title(
-            &record.instance.title,
-            record.languages.first().map(String::as_str),
-        );
+        let (title, language, preferred) = adjustment.title.unwrap_or(self.title).choose(record)?;
+        let (title, article) = filed_title(title, language);
         let (entry, source, form) = self.filing(record, adjustment)?;
         let name = match entry {
             MainEntry::Title => title,
@@ -448,6 +451,7 @@ impl Profile {
             source,
             form,
             article: article.filter(|_| titled),
+            title: preferred.filter(|_| titled),
         });
         if self.method == Method::Letters {
             let letters: String = name_key(name)

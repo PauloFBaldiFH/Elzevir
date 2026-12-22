@@ -1,4 +1,4 @@
--- Undo migration 241 (the rules that hide copies from the public).
+-- Undo migration 243 (the rules that hide copies from the public).
 DROP TRIGGER IF EXISTS opac_rules_item_changed;
 DROP TRIGGER IF EXISTS opac_rules_item_added;
 DROP TRIGGER IF EXISTS opac_rules_item_moved;
@@ -13,6 +13,10 @@ DROP VIEW IF EXISTS opac_hidden_items;
 DROP TABLE IF EXISTS opac_copy_changes;
 DROP TABLE IF EXISTS opac_settings;
 DROP TABLE IF EXISTS opac_item_rules;
+-- Undo migration 242 (`patron_messages`).
+DROP TABLE patron_messages;
+-- Undo migration 241 (what the notice of a cancelled hold says).
+DROP TABLE notice_cancelled_holds;
 -- Migration 240 (the linking entries) has nothing to undo: run again, it adds only what is missing.
 -- Undo migration 239 (data only: `appearance` is dropped below).
 -- Undo migration 238 (the split of the administration permission): the broad permission
