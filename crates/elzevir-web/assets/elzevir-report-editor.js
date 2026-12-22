@@ -1105,6 +1105,7 @@
     /** Starts the editor in `container` with the vocabulary the server gave. */
     start(container, vocabulary) {
       model = vocabulary;
+      Object.assign(Blockly.Msg, model.library);
       define();
       const workspace = ElzevirReportBlocks.inject(container, toolbox(), {
         maxInstances: Object.fromEntries(ROOTS.map((root) => [root, 1])),
