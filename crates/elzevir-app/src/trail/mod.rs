@@ -611,6 +611,7 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             barcode: Some(request.barcode.clone()),
             patron: Some(request.patron.0),
             exception: request.exception.clone(),
+            chosen_due: None,
         },
         CirculationCommand::Pay(payment) => What::Paid {
             kind: payment.kind,
