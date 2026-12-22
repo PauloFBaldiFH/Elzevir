@@ -180,6 +180,20 @@ pub(crate) fn add_enrolment_columns(connection: &Connection) -> rusqlite::Result
     Ok(())
 }
 
+/// The group "Privacy" (migration 240; policy-choices.md, item 28): how long a service in
+/// progress lasts without activity, by the choice's own name; empty means the default.
+const SERVICE_COLUMNS: [(&str, &str); 1] = [(
+    "service_idle",
+    "ALTER TABLE circulation_settings ADD COLUMN service_idle TEXT
+         CHECK (service_idle IN
+             ('minutes_5', 'minutes_10', 'minutes_15', 'minutes_30', 'minutes_60'))",
+)];
+
+/// Migration 240: adds each column of the group "Privacy" that the row lacks.
+pub(crate) fn add_service_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &SERVICE_COLUMNS)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -247,6 +261,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::DecreaseLoanHighHoldsValue => "decrease_loan_high_holds_value",
         ChoiceKey::DecreaseLoanHighHoldsDuration => "decrease_loan_high_holds_duration",
         ChoiceKey::MembershipExpiryDaysNotice => "membership_expiry_days_notice",
+        ChoiceKey::ServiceIdle => "service_idle",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             "decrease_loan_high_holds_ignore_statuses"
         }
@@ -530,6 +545,7 @@ impl CirculationSettingsStore for ElzevirStore {
                 .readers()
                 .read(|connection| crate::expiry_notices::impact(connection, at.date(), days))
                 .map_err(|e| unavailable(&e)),
+            (ChoiceKey::ServiceIdle, ChoiceValue::Option(_)) => Ok(Some(Impact::NextServices)),
             // A value of another type: `check` refuses it before any write.
             (_, _) => Ok(None),
         }

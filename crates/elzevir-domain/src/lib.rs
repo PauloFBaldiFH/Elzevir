@@ -41,6 +41,7 @@ pub mod print_sheet;
 pub mod record_list;
 pub mod renewal;
 pub mod serial;
+pub mod service_idle;
 pub mod situation;
 pub mod starting_rules;
 pub mod statement;

@@ -106,6 +106,7 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
             Permission::System
             | Permission::CirculationPolicy
             | Permission::MoneyPolicy
+            | Permission::PrivacyPolicy
             | Permission::NoticesPolicy
             | Permission::CatalogPolicy
             | Permission::OpacAppearance => sub(PARAMETERS, "manage_circ_rules"),

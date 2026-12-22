@@ -47,6 +47,11 @@ pub enum Permission {
     ///
     /// Koha: the `parameters.manage_circ_rules` permission.
     MoneyPolicy,
+    /// May change the privacy choices, such as how long a service in progress lasts
+    /// without activity (item 41).
+    ///
+    /// Koha: the `parameters.manage_sysprefs` permission.
+    PrivacyPolicy,
     /// May change the notices' texts and when they go out (item 41).
     ///
     /// Koha: the `tools.edit_notices` and `edit_notice_status_triggers` permissions.
@@ -290,11 +295,12 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 54] = [
+    pub const ALL: [Self; 55] = [
         Self::StaffInterface,
         Self::System,
         Self::CirculationPolicy,
         Self::MoneyPolicy,
+        Self::PrivacyPolicy,
         Self::NoticesPolicy,
         Self::CatalogPolicy,
         Self::OpacAppearance,
@@ -355,6 +361,7 @@ impl Permission {
             Self::System => "system",
             Self::CirculationPolicy => "circulation_policy",
             Self::MoneyPolicy => "money_policy",
+            Self::PrivacyPolicy => "privacy_policy",
             Self::NoticesPolicy => "notices_policy",
             Self::CatalogPolicy => "catalog_policy",
             Self::OpacAppearance => "opac_appearance",
@@ -416,6 +423,7 @@ impl Permission {
             "system" => Some(Self::System),
             "circulation_policy" => Some(Self::CirculationPolicy),
             "money_policy" => Some(Self::MoneyPolicy),
+            "privacy_policy" => Some(Self::PrivacyPolicy),
             "notices_policy" => Some(Self::NoticesPolicy),
             "catalog_policy" => Some(Self::CatalogPolicy),
             "opac_appearance" => Some(Self::OpacAppearance),
@@ -508,6 +516,7 @@ impl Permission {
             Self::System => &[
                 Self::CirculationPolicy,
                 Self::MoneyPolicy,
+                Self::PrivacyPolicy,
                 Self::NoticesPolicy,
                 Self::CatalogPolicy,
                 Self::OpacAppearance,

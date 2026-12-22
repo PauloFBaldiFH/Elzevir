@@ -18,6 +18,7 @@ use elzevir_app::budgets::BudgetCommand;
 use elzevir_app::catalog::CatalogCommand;
 use elzevir_app::catalog_settings::CatalogSettingsCommand;
 use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
+use elzevir_app::circulation_settings::{Choice, ChoiceKey, CirculationSettingsCommand};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::contents::{ContentCommand, ContentId};
 use elzevir_app::currencies::CurrencyCommand;
@@ -202,6 +203,13 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         Permission::System => WriteCommand::KohaSwitchReported(Box::default()),
         Permission::CirculationPolicy => rules(&["issuelength"]),
         Permission::MoneyPolicy => rules(&["fine"]),
+        Permission::PrivacyPolicy => {
+            WriteCommand::CirculationSettings(CirculationSettingsCommand::Reset {
+                choice: Choice(ChoiceKey::ServiceIdle),
+                row_version: 1,
+                reason: None,
+            })
+        }
         Permission::NoticesPolicy => {
             WriteCommand::Circulation(CirculationCommand::SetShortNoticeText {
                 kind: NoticeTextKind::Hold,
@@ -517,6 +525,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::System,
         Permission::CirculationPolicy,
         Permission::MoneyPolicy,
+        Permission::PrivacyPolicy,
         Permission::NoticesPolicy,
         Permission::CatalogPolicy,
         Permission::OpacAppearance,

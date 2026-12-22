@@ -52,6 +52,8 @@ pub enum ChoiceKey {
     DecreaseLoanHighHoldsIgnoreStatuses,
     /// `circulation.high_holds.decrease_loan_high_holds_value`.
     DecreaseLoanHighHoldsValue,
+    /// `circulation.service.service_idle`.
+    ServiceIdle,
 }
 
 /// No choice allows an exception by level before roadmap item R-03.
@@ -67,6 +69,7 @@ const CHARGE_FINES_ON_CLOSED_DAYS: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["ChargeFinesOnClosedDays"],
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-closed-days",
@@ -87,6 +90,7 @@ const CUMULATIVE_RESTRICTION_PERIODS: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["CumulativeRestrictionPeriods"],
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-closed-days",
@@ -108,6 +112,7 @@ const FINES_CALENDAR: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["finesCalendar"],
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-closed-days",
@@ -126,6 +131,7 @@ const FINES_INCLUDE_GRACE_PERIOD: ChoiceInfo = ChoiceInfo {
     value: ChoiceType::Boolean { koha_default: true },
     exceptions: NO_EXCEPTION,
     koha_origin: &["FinesIncludeGracePeriod"],
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-closed-days",
@@ -146,6 +152,7 @@ const OVERDUE_NOTICE_CALENDAR: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["OverdueNoticeCalendar"],
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-closed-days",
@@ -167,6 +174,7 @@ const SUSPENSIONS_CALENDAR: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["SuspensionsCalendar"],
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-closed-days",
@@ -187,6 +195,7 @@ const CHECKOUT_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["noissuescharge"],
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-debt-and-fines",
@@ -207,6 +216,7 @@ const HOLD_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["maxoutstanding"],
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-debt-and-fines",
@@ -227,6 +237,7 @@ const OVERDUE_FINE_CAP: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["MaxFine"],
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-debt-and-fines",
@@ -247,6 +258,7 @@ const RENEWAL_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["FineNoRenewals"],
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-debt-and-fines",
@@ -271,6 +283,7 @@ const ALL_FINES_NEED_OVERRIDE: ChoiceInfo = ChoiceInfo {
     value: ChoiceType::Boolean { koha_default: true },
     exceptions: NO_EXCEPTION,
     koha_origin: &["AllFinesNeedOverride"],
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-desk-blocks",
@@ -291,6 +304,7 @@ const ALLOW_FINE_OVERRIDE: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["AllowFineOverride"],
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-desk-blocks",
@@ -312,6 +326,7 @@ const OVERDUES_BLOCK_RENEWING: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["OverduesBlockRenewing"],
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-desk-blocks",
@@ -338,6 +353,7 @@ const RETURN_BEFORE_EXPIRY: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["ReturnBeforeExpiry"],
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-loans-and-due-dates",
@@ -362,6 +378,7 @@ const MEMBERSHIP_EXPIRY_DAYS_NOTICE: ChoiceInfo = ChoiceInfo {
     value: ChoiceType::WholeNumber { koha_default: 0 },
     exceptions: NO_EXCEPTION,
     koha_origin: &["MembershipExpiryDaysNotice"],
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-enrolment",
@@ -382,6 +399,7 @@ const DECREASE_LOAN_HIGH_HOLDS: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["decreaseLoanHighHolds"],
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds-and-loan-period",
@@ -403,6 +421,7 @@ const DECREASE_LOAN_HIGH_HOLDS_CONTROL: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["decreaseLoanHighHoldsControl"],
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds-and-loan-period",
@@ -421,6 +440,7 @@ const DECREASE_LOAN_HIGH_HOLDS_DURATION: ChoiceInfo = ChoiceInfo {
     value: ChoiceType::WholeNumber { koha_default: 0 },
     exceptions: NO_EXCEPTION,
     koha_origin: &["decreaseLoanHighHoldsDuration"],
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds-and-loan-period",
@@ -442,6 +462,7 @@ const DECREASE_LOAN_HIGH_HOLDS_IGNORE_STATUSES: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["decreaseLoanHighHoldsIgnoreStatuses"],
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds-and-loan-period",
@@ -460,6 +481,7 @@ const DECREASE_LOAN_HIGH_HOLDS_VALUE: ChoiceInfo = ChoiceInfo {
     value: ChoiceType::WholeNumber { koha_default: 0 },
     exceptions: NO_EXCEPTION,
     koha_origin: &["decreaseLoanHighHoldsValue"],
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds-and-loan-period",
@@ -470,9 +492,37 @@ const DECREASE_LOAN_HIGH_HOLDS_VALUE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
+/// `circulation.service.service_idle`.
+const SERVICE_IDLE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.service.service_idle",
+    domain: ChoiceDomain::Circulation,
+    column: "service_idle",
+    value: ChoiceType::Options {
+        values: &[
+            "minutes_5",
+            "minutes_10",
+            "minutes_15",
+            "minutes_30",
+            "minutes_60",
+        ],
+        koha_default: "minutes_15",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    no_koha_origin: Some("choice-service-idle-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-privacy",
+    question: "choice-service-idle",
+    search_words: "choice-service-idle-search",
+    permission: ChoicePermission::PrivacyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::FinesCalendar,
@@ -493,6 +543,7 @@ impl ChoiceKey {
         Self::DecreaseLoanHighHoldsDuration,
         Self::DecreaseLoanHighHoldsIgnoreStatuses,
         Self::DecreaseLoanHighHoldsValue,
+        Self::ServiceIdle,
     ];
 
     /// What the registry declares about this choice.
@@ -519,6 +570,7 @@ impl ChoiceKey {
             Self::DecreaseLoanHighHoldsDuration => &DECREASE_LOAN_HIGH_HOLDS_DURATION,
             Self::DecreaseLoanHighHoldsIgnoreStatuses => &DECREASE_LOAN_HIGH_HOLDS_IGNORE_STATUSES,
             Self::DecreaseLoanHighHoldsValue => &DECREASE_LOAN_HIGH_HOLDS_VALUE,
+            Self::ServiceIdle => &SERVICE_IDLE,
         }
     }
 
@@ -562,6 +614,7 @@ impl ChoiceKey {
             "circulation.high_holds.decrease_loan_high_holds_value" => {
                 Some(Self::DecreaseLoanHighHoldsValue)
             }
+            "circulation.service.service_idle" => Some(Self::ServiceIdle),
             _ => None,
         }
     }

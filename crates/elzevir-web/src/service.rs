@@ -4,6 +4,7 @@
 //! The session keeps the pointer; the browser learns only that there is one.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -12,6 +13,8 @@ use axum::{Form, Router, routing::get, routing::post};
 use elzevir_app::patrons::{PatronCommand, PatronDesk, PatronDeskError, PatronRefusal};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow};
+use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_web_templates::StaffLendServed;
 use serde::Deserialize;
 
@@ -45,15 +48,43 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(ASK, get(ask))
 }
 
-/// Makes `patron` the service in progress of this session, or ends it with `None`.
-pub(crate) fn serve(
+/// Makes `patron` the service in progress of this session, for the time without activity
+/// the library chose (docs/specs/operations/policy-choices.md, item 28).
+pub(crate) async fn begin(
     state: &AppState,
     session: &ActiveSession,
     headers: &HeaderMap,
-    patron: Option<PatronId>,
+    patron: PatronId,
 ) {
+    let Some(id) = cookie(headers, SESSION_COOKIE) else {
+        return;
+    };
+    let idle = Duration::from_mins(idle(state).await.minutes());
+    state
+        .inner
+        .sessions
+        .serve(&id, &session.identity, Some((patron, idle)));
+}
+
+/// The time without activity in force. Without the choices, or when they cannot be read, the
+/// default stands: the service must still end.
+async fn idle(state: &AppState) -> ServiceIdle {
+    let default = CirculationPolicy::resolve(&CirculationFile::default(), &CirculationRow::EMPTY)
+        .service_idle()
+        .value;
+    let Some(store) = state.circulation_settings.clone() else {
+        return default;
+    };
+    match tokio::task::spawn_blocking(move || store.policy_in_force()).await {
+        Ok(Ok(policy)) => policy.service_idle().value,
+        _ => default,
+    }
+}
+
+/// Ends the service in progress of this session, if any.
+pub(crate) fn finish(state: &AppState, session: &ActiveSession, headers: &HeaderMap) {
     if let Some(id) = cookie(headers, SESSION_COOKIE) {
-        state.inner.sessions.serve(&id, &session.identity, patron);
+        state.inner.sessions.serve(&id, &session.identity, None);
     }
 }
 
@@ -71,7 +102,7 @@ async fn back(State(state): State<AppState>, headers: HeaderMap) -> Response {
         Ok(Ok(Some(_))) => Redirect::to(&format!("/equipe/leitores/{}", patron.0)).into_response(),
         // Anonymized or merged since: there is nobody to go back to.
         Ok(Ok(None)) => {
-            serve(&state, &session, &headers, None);
+            finish(&state, &session, &headers);
             Redirect::to(NONE).into_response()
         }
         Ok(Err(error)) => failed(&error),
@@ -204,7 +235,7 @@ async fn end(
         return StatusCode::FORBIDDEN.into_response();
     }
     // First the pointer, which must go even if the log cannot be written.
-    serve(&state, &session, &headers, None);
+    finish(&state, &session, &headers);
     if let Some(served) = session.serving {
         let actor = session.identity.id;
         match tokio::task::spawn_blocking(move || log_end(patrons.as_ref(), actor, served)).await {

@@ -28,6 +28,7 @@ use crate::hold::HoldSettings;
 use crate::notice::NoticeSettings;
 use crate::patron::EnrolmentRenewalBase;
 use crate::renewal::{NoRenewalBeforePrecision, OverduesBlockRenewing, RenewalSettings};
+use crate::service_idle::ServiceIdle;
 use crate::suspension::{SuspensionSettings, SuspensionsCalendar};
 
 /// Who places a hold, which decides whether the patron's debt is looked at.
@@ -171,6 +172,8 @@ pub struct CirculationRow {
     /// `circulation.enrolment.membership_expiry_days_notice` (Koha:
     /// `MembershipExpiryDaysNotice`).
     pub membership_expiry_days_notice: Option<u32>,
+    /// `circulation.service.service_idle`.
+    pub service_idle: Option<ServiceIdle>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -198,6 +201,7 @@ impl CirculationRow {
         decrease_loan_high_holds_duration: None,
         decrease_loan_high_holds_ignore_statuses: None,
         membership_expiry_days_notice: None,
+        service_idle: None,
         row_version: 0,
     };
 
@@ -271,6 +275,7 @@ pub struct CirculationPolicy {
     overdue_notice_calendar: Resolved<bool>,
     high_holds: HighHoldsChoices,
     membership_expiry_days_notice: Resolved<u32>,
+    service_idle: Resolved<ServiceIdle>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -307,6 +312,20 @@ const fn koha_overdues() -> OverduesBlockRenewing {
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => OverduesBlockRenewing::Allow,
+    }
+}
+
+/// The registry's own default for the time a service in progress lasts without activity.
+const fn default_service_idle() -> ServiceIdle {
+    match ChoiceKey::ServiceIdle.info().value {
+        ChoiceType::Options { koha_default, .. } => match ServiceIdle::from_name(koha_default) {
+            Some(value) => value,
+            None => ServiceIdle::Minutes15,
+        },
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => ServiceIdle::Minutes15,
     }
 }
 
@@ -525,6 +544,7 @@ impl CirculationPolicy {
                 row.saved(row.membership_expiry_days_notice),
                 koha_whole_number(ChoiceKey::MembershipExpiryDaysNotice),
             ),
+            service_idle: saved_or_koha(row.saved(row.service_idle), default_service_idle()),
             renewal_base: resolve(
                 file.renewal_base,
                 "[circulation] renewal_base",
@@ -701,6 +721,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn membership_expiry_days_notice(&self) -> Resolved<u32> {
         self.membership_expiry_days_notice
+    }
+
+    /// How long a service in progress lasts without a request of its session: 15 minutes,
+    /// a default of Elzevir's own, since Koha keeps no service in progress.
+    #[must_use]
+    pub const fn service_idle(&self) -> Resolved<ServiceIdle> {
+        self.service_idle
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).

@@ -116,8 +116,15 @@ pub(crate) fn sets_rules(state: &AppState, session: &ActiveSession) -> bool {
     state.rules.is_some() && sets_policy(session)
 }
 
+/// The permissions that open the page of the choices: each choice needs its own.
+pub(crate) const CHOICES: [Permission; 3] = [
+    Permission::CirculationPolicy,
+    Permission::MoneyPolicy,
+    Permission::PrivacyPolicy,
+];
+
 /// Whether the operator may change the circulation policy or the one of money and patron
-/// blocks, which share the pages of the rules and of the choices.
+/// blocks, which share the pages of the rules.
 pub(crate) fn sets_policy(session: &ActiveSession) -> bool {
     POLICIES.iter().any(|policy| session.identity.can(*policy))
 }

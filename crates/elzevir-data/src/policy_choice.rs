@@ -140,6 +140,8 @@ pub enum ChoicePermission {
     CirculationPolicy,
     /// The policy of money and patron blocks.
     MoneyPolicy,
+    /// The privacy policy.
+    PrivacyPolicy,
 }
 
 /// A channel through which an operation reaches the library's policy (ADR 0021, item 1).
@@ -171,8 +173,11 @@ pub struct ChoiceInfo {
     /// The levels allowed an exception (branch, patron category). Empty for every choice
     /// until roadmap item `R-03` turns exceptions on (ADR 0021, item 5).
     pub exceptions: &'static [RuleScope],
-    /// The Koha preferences the choice comes from.
+    /// The Koha preferences the choice comes from; empty only with [`Self::no_koha_origin`].
     pub koha_origin: &'static [&'static str],
+    /// Fluent ID of the reason why Koha has no preference for the choice, whose default is
+    /// then Elzevir's own (docs/specs/operations/policy-choices.md, item 28).
+    pub no_koha_origin: Option<&'static str>,
     /// What the value does in this version.
     pub effect: ChoiceEffect,
     /// When a saved value takes effect.
@@ -242,11 +247,16 @@ mod tests {
     }
 
     /// Every Koha origin is a preference of the pinned inventory, and the registry's
-    /// default is the value a new Koha installation has.
+    /// default is the value a new Koha installation has. A choice without an origin says why.
     #[test]
     fn origins_are_koha_preferences_with_the_same_default() {
         for choice in ChoiceKey::ALL {
-            assert!(!choice.info().koha_origin.is_empty(), "{}", choice.key());
+            assert_eq!(
+                choice.info().koha_origin.is_empty(),
+                choice.info().no_koha_origin.is_some(),
+                "{}",
+                choice.key()
+            );
             for name in choice.info().koha_origin {
                 let preference = crate::koha_syspref(name).unwrap();
                 match choice.info().value {

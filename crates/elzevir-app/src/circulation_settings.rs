@@ -207,6 +207,7 @@ pub const fn choice_permission(choice: ChoiceKey) -> Permission {
     match choice.info().permission {
         ChoicePermission::CirculationPolicy => Permission::CirculationPolicy,
         ChoicePermission::MoneyPolicy => Permission::MoneyPolicy,
+        ChoicePermission::PrivacyPolicy => Permission::PrivacyPolicy,
     }
 }
 
@@ -378,6 +379,10 @@ pub enum CirculationSettingsError {
 /// counts what the next operations will meet; what was recorded does not change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Impact {
+    /// The time a service in progress lasts without activity: no service is counted, since
+    /// each lives in its own session and is written nowhere
+    /// (docs/specs/operations/policy-choices.md, item 28).
+    NextServices,
     /// `ReturnBeforeExpiry` turned on: the open loans due after their patron's enrolment
     /// ends, whose next renewal will stop at that end.
     LoansPastEnrolment {
@@ -534,6 +539,10 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         }
         ChoiceKey::DecreaseLoanHighHoldsValue => whole(policy.decrease_loan_high_holds_value()),
         ChoiceKey::MembershipExpiryDaysNotice => whole(policy.membership_expiry_days_notice()),
+        ChoiceKey::ServiceIdle => {
+            let resolved = policy.service_idle();
+            named(resolved.value.name(), resolved.source)
+        }
         ChoiceKey::DecreaseLoanHighHoldsDuration => {
             whole(policy.decrease_loan_high_holds_duration())
         }

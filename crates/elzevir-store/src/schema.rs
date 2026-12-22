@@ -1100,6 +1100,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("administration_permissions.sql"),
     // 239: the default of the home carousel (cover-carousel.md, item 16).
     include_str!("appearance_carousel_default.sql"),
+    // 240: the privacy policy (policy-choices.md, item 28); its column is added by
+    // `circulation_settings::add_service_columns` when missing.
+    include_str!("privacy_policy.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1211,6 +1214,8 @@ const CATALOG_BIN_VERSION: i64 = 234;
 const BACKGROUND_VERSION: i64 = 235;
 /// The migration of the notice that an enrolment is about to end (W2-24).
 const ENROLMENT_NOTICE_VERSION: i64 = 236;
+/// The migration of the privacy policy (W2-05).
+const PRIVACY_POLICY_VERSION: i64 = 240;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1435,6 +1440,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         CATALOG_BIN_VERSION => crate::record_bin::add_columns(connection)?,
         BACKGROUND_VERSION => crate::appearance::add_background_columns(connection)?,
         ENROLMENT_NOTICE_VERSION => crate::circulation_settings::add_enrolment_columns(connection)?,
+        PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
         _ => {}
     }
     Ok(())

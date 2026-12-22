@@ -305,6 +305,31 @@
       "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["periodic_run"]
+    },
+    {
+      "key": "circulation.service.service_idle",
+      "type": "options",
+      "options": [
+        "minutes_5",
+        "minutes_10",
+        "minutes_15",
+        "minutes_30",
+        "minutes_60"
+      ],
+      "koha_default": "minutes_15",
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-service-idle-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-privacy",
+      "question": "choice-service-idle",
+      "search_words": "choice-service-idle-search",
+      "permission": "privacy_policy",
+      "sensitivity": "ordinary",
+      "consumers": [
+        "desk"
+      ]
     }
   ]
 }

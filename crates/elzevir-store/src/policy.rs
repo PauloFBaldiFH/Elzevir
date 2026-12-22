@@ -12,6 +12,7 @@ use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
+use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_domain::suspension::SuspensionsCalendar;
 use rusqlite::{Connection, OptionalExtension};
 
@@ -42,7 +43,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     overdue_notice_calendar, decrease_loan_high_holds,
                     decrease_loan_high_holds_control, decrease_loan_high_holds_value,
                     decrease_loan_high_holds_duration, decrease_loan_high_holds_ignore_statuses,
-                    membership_expiry_days_notice
+                    membership_expiry_days_notice, service_idle
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -100,6 +101,10 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     membership_expiry_days_notice: row
                         .get::<_, Option<i64>>(20)?
                         .and_then(|saved| u32::try_from(saved).ok()),
+                    service_idle: row
+                        .get::<_, Option<String>>(21)?
+                        .as_deref()
+                        .and_then(ServiceIdle::from_name),
                 })
             },
         )

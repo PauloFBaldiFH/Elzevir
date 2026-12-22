@@ -29,9 +29,10 @@ const SENSITIVITIES: [(&str, &str); 3] = [
 ];
 
 /// The staff permissions that may change a choice, by their registry name.
-const PERMISSIONS: [(&str, &str); 2] = [
+const PERMISSIONS: [(&str, &str); 3] = [
     ("circulation_policy", "CirculationPolicy"),
     ("money_policy", "MoneyPolicy"),
+    ("privacy_policy", "PrivacyPolicy"),
 ];
 
 /// Channels, by their registry name, in the order the generated lists keep.
@@ -51,6 +52,8 @@ pub(crate) struct Choice {
     column: String,
     value: String,
     koha_origin: Vec<String>,
+    /// Fluent ID of the reason why Koha has no preference for it, when `koha_origin` is empty.
+    no_koha_origin: Option<String>,
     effect: String,
     moment: &'static str,
     fluent: [String; 3],
@@ -60,9 +63,13 @@ pub(crate) struct Choice {
 }
 
 impl Choice {
-    /// The Fluent IDs the choice names: group, question and search words.
+    /// The Fluent IDs the choice names: group, question, search words and, for a choice
+    /// without a Koha origin, the reason.
     pub(crate) fn fluent_keys(&self) -> impl Iterator<Item = &str> {
-        self.fluent.iter().map(String::as_str)
+        self.fluent
+            .iter()
+            .chain(&self.no_koha_origin)
+            .map(String::as_str)
     }
 }
 
@@ -359,16 +366,27 @@ fn koha_defaults<'a>(
         .collect()
 }
 
+/// The Fluent ID of the reason why a choice names no Koha preference: required when
+/// `koha_origin` is empty, refused when it is not (policy-choices.md, item 28).
+fn no_origin(value: &Value, origin: &[&str], at: &str) -> Result<Option<String>, String> {
+    match (origin.is_empty(), value.get("no_koha_origin")) {
+        (true, Some(_)) => Ok(Some(text(value, "no_koha_origin", at)?.to_owned())),
+        (false, None) => Ok(None),
+        (true, None) => Err(format!(
+            "{JSON}: {at}: `koha_origin` names at least one Koha preference, or `no_koha_origin` says why there is none"
+        )),
+        (false, Some(_)) => Err(format!(
+            "{JSON}: {at}: `no_koha_origin` goes only with an empty `koha_origin`"
+        )),
+    }
+}
+
 fn choice(value: &Value, index: usize, inventory: &Value) -> Result<Choice, String> {
     let at = format!("choices[{index}]");
     let key = text(value, "key", &at)?;
     let (domain, column) = key_parts(key, &at)?;
     let origin = strings(value, "koha_origin", &at)?;
-    if origin.is_empty() {
-        return Err(format!(
-            "{JSON}: {at}: `koha_origin` names at least one Koha preference"
-        ));
-    }
+    let no_koha_origin = no_origin(value, &origin, &at)?;
     let defaults = koha_defaults(&origin, inventory, &at)?;
     // The exception by level is designed and off until R-03 (ADR 0021, item 5).
     if !strings(value, "exceptions", &at)?.is_empty() {
@@ -395,6 +413,7 @@ fn choice(value: &Value, index: usize, inventory: &Value) -> Result<Choice, Stri
         column: column.to_owned(),
         value: value_type(value, &at, &defaults)?,
         koha_origin: origin.into_iter().map(str::to_owned).collect(),
+        no_koha_origin,
         effect: effect(value, &at)?,
         moment: named(value, "moment", &at, &MOMENTS)?,
         fluent: [
@@ -487,7 +506,7 @@ pub(crate) fn generate(choices: &[Choice], header: &str) -> Result<String, Strin
             out,
             "\n/// `{}`.\nconst {}: ChoiceInfo = ChoiceInfo {{ key: {:?}, \
              domain: ChoiceDomain::{}, column: {:?}, \
-             value: {}, exceptions: NO_EXCEPTION, koha_origin: &{:?}, effect: {}, \
+             value: {}, exceptions: NO_EXCEPTION, koha_origin: &{:?}, no_koha_origin: {:?}, effect: {}, \
              moment: Moment::{}, group: {group:?}, question: {question:?}, \
              search_words: {search_words:?}, permission: ChoicePermission::{}, \
              sensitivity: Sensitivity::{}, consumers: &[{consumers}] }};",
@@ -498,6 +517,7 @@ pub(crate) fn generate(choices: &[Choice], header: &str) -> Result<String, Strin
             choice.column,
             choice.value,
             choice.koha_origin,
+            choice.no_koha_origin,
             choice.effect,
             choice.moment,
             choice.permission,
