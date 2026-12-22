@@ -19,8 +19,8 @@ use elzevir_store::ElzevirStore;
 use elzevir_web::notice_text;
 use elzevir_web_templates::I18n;
 use jiff::tz::TimeZone;
-use lettre::message::Mailbox;
 use lettre::message::header::ContentType;
+use lettre::message::{Mailbox, Mailboxes};
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::{Message, SmtpTransport, Transport};
 
@@ -300,12 +300,15 @@ fn deliver(
     (subject, body): (String, String),
     notice: &PendingNotice,
 ) -> Delivery {
-    let Some(Ok(to)) = notice.to.as_deref().map(str::parse::<Mailbox>) else {
+    // One message to the two addresses when the library sends to both (patrons.md, item 75).
+    let Some(Ok(to)) = notice.to.as_deref().map(str::parse::<Mailboxes>) else {
         return failed(NoticeFailure::BadAddress);
     };
-    let mut builder = Message::builder()
-        .from(settings.from.clone())
-        .to(to)
+    let mut builder = to
+        .into_iter()
+        .fold(Message::builder().from(settings.from.clone()), |b, to| {
+            b.to(to)
+        })
         .subject(subject)
         .header(ContentType::TEXT_PLAIN);
     if let Some(reply_to) = notice
@@ -646,6 +649,27 @@ mod tests {
         assert!(seen.contains("Reply-To: central@example.org"), "{seen}");
         assert!(
             seen.contains("From: Biblioteca <biblioteca@example.org>"),
+            "{seen}"
+        );
+    }
+
+    /// docs/specs/circulation/patrons.md, item 75: `both` is one message to the two.
+    #[test]
+    fn a_notice_to_two_addresses_is_one_message() {
+        let (port, server) = mail_server(false);
+        let settings = settings(port);
+        let transport = settings.transport().unwrap();
+        let mut both = notice();
+        both.to = Some("ana@home.example, ana@work.example".to_owned());
+        let text = ("Subject".to_owned(), "Olá, Ana.".to_owned());
+        assert_eq!(
+            deliver(&transport, &settings, text, &both),
+            Delivery::Done(NoticeOutcome::Sent)
+        );
+        drop(transport);
+        let seen = server.join().unwrap();
+        assert!(
+            seen.contains("To: ana@home.example, ana@work.example"),
             "{seen}"
         );
     }

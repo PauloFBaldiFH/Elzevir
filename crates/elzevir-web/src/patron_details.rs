@@ -4,16 +4,18 @@
 
 use std::sync::Arc;
 
-use axum::Form;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use axum::routing::{get, post};
+use axum::{Form, Router};
 use elzevir_app::patron_details::{
     DetailRequest, DetailRequests, DetailsCommand, DetailsOutput, OPAC_FIELDS, changes, field_name,
     shown,
 };
 use elzevir_app::patrons::{PatronCommand, PatronDeskError, PatronField, PatronFields};
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::patron_form::FormField;
 use elzevir_web_templates::{
     DetailInput, DetailRequestView, I18n, Notice, OpacDetails, StaffDetailRequests,
 };
@@ -24,13 +26,27 @@ use crate::patron_form::manages;
 use crate::patron_login::{current_patron, no_store};
 use crate::patrons::{failed, open};
 use crate::security::tokens_match;
+use crate::session::ActiveSession;
 use crate::{AppState, render};
 
+/// The staff list of patrons' requests and the answers to each kind (items 51 and 82).
+pub(crate) fn staff_routes() -> Router<AppState> {
+    Router::new()
+        .route("/equipe/leitores/alteracoes", get(requests))
+        .route("/equipe/leitores/{id}/alteracoes", post(answer))
+        .route(
+            "/equipe/leitores/{id}/apagamento",
+            post(crate::patron_erasure::answer),
+        )
+}
+
 /// Whether the operator may open the list of what patrons sent and that waits, as `list`
-/// checks it.
-pub(crate) fn reviews_requests(state: &AppState, session: &crate::session::ActiveSession) -> bool {
-    crate::staff_bar::manages_patrons(state, session)
-        && (state.details.is_some() || state.registration.is_some())
+/// checks it: who edits patrons answers registrations and changes to details, who
+/// anonymizes them answers requests to erase data.
+pub(crate) fn reviews_requests(state: &AppState, session: &ActiveSession) -> bool {
+    (crate::staff_bar::manages_patrons(state, session)
+        && (state.details.is_some() || state.registration.is_some()))
+        || crate::patron_erasure::answers(state, session)
 }
 
 /// The label key, input type, `autocomplete` hint and most characters of `field`.
@@ -38,8 +54,10 @@ const fn input_of(field: PatronField) -> (&'static str, &'static str, &'static s
     match field {
         PatronField::Surname => ("patron-surname", "text", "family-name", 256),
         PatronField::FirstName => ("patron-first-name", "text", "given-name", 256),
+        PatronField::PreferredName => ("patron-preferred-name", "text", "nickname", 256),
         PatronField::DateOfBirth => ("patron-date-of-birth", "date", "bday", 10),
         PatronField::Email => ("patron-email", "email", "email", 254),
+        PatronField::SecondEmail => ("patron-second-email", "email", "off", 254),
         PatronField::Phone => ("patron-phone", "tel", "tel", 50),
         _ => ("patron-address", "text", "street-address", 512),
     }
@@ -90,7 +108,7 @@ pub(crate) async fn own_details(
         waiting: own.waiting.as_ref(),
         notice,
     };
-    no_store(details_page(&state, &session.csrf, page, StatusCode::OK))
+    no_store(details_page(&state, &session.csrf, page, StatusCode::OK).await)
 }
 
 /// What the OPAC page shows besides the token.
@@ -100,15 +118,22 @@ struct DetailsPage<'a> {
     notice: Option<Notice>,
 }
 
-fn details_page(
+async fn details_page(
     state: &AppState,
     csrf: &str,
     page: DetailsPage<'_>,
     status: StatusCode,
 ) -> Response {
     let t = &state.inner.i18n;
+    let form = crate::patron_form_rules::in_force(state).await;
+    let ruled = |field| {
+        FormField::ALL
+            .into_iter()
+            .find(|known| PatronField::of_form(*known) == field)
+    };
     let inputs = OPAC_FIELDS
         .into_iter()
+        .filter(|field| ruled(*field).is_none_or(|field| form.shows(field)))
         .filter_map(|field| {
             let name = field_name(field)?;
             let (label, kind, autocomplete, max) = input_of(field);
@@ -125,7 +150,7 @@ fn details_page(
                 autocomplete,
                 max,
                 value,
-                required: field == PatronField::Surname,
+                required: ruled(field).is_none_or(|field| form.requires(field)),
             })
         })
         .collect();
@@ -209,27 +234,24 @@ pub(crate) async fn ask_details(
         waiting: own.waiting.as_ref(),
         notice: Some(refused(state.inner.i18n.get(refusal.message_key()))),
     };
-    no_store(details_page(
-        &state,
-        &session.csrf,
-        page,
-        StatusCode::UNPROCESSABLE_ENTITY,
-    ))
+    let status = StatusCode::UNPROCESSABLE_ENTITY;
+    no_store(details_page(&state, &session.csrf, page, status).await)
 }
 
 /// Query string of the staff list after an answer.
 #[derive(Deserialize)]
-pub(crate) struct ListParams {
-    /// What the answer did: `aprovado` or `recusado`.
+struct ListParams {
+    /// What the answer did: `aprovado` or `recusado`, and for a request to erase
+    /// `anonimizado` or `apagamento-recusado`.
     feito: Option<String>,
     /// The page of the registrations that wait, from 1.
     pagina: Option<usize>,
 }
 
 /// `GET /equipe/leitores/alteracoes`: what patrons sent and that waits for the staff, the
-/// registrations made on the OPAC (item 40a) and the requests to change details (item 51),
-/// each oldest first.
-pub(crate) async fn requests(
+/// registrations made on the OPAC (item 40a), the requests to erase data (item 82) and the
+/// requests to change details (item 51), each oldest first.
+async fn requests(
     State(state): State<AppState>,
     headers: HeaderMap,
     Query(params): Query<ListParams>,
@@ -238,6 +260,8 @@ pub(crate) async fn requests(
     let notice = match params.feito.as_deref() {
         Some("aprovado") => vec![ok(t.get("detail-requests-approved"))],
         Some("recusado") => vec![ok(t.get("detail-requests-denied"))],
+        Some("anonimizado") => vec![ok(t.get("patron-anonymized"))],
+        Some("apagamento-recusado") => vec![ok(t.get("erasure-requests-declined"))],
         _ => Vec::new(),
     };
     let page = params.pagina.unwrap_or(1).max(1);
@@ -252,7 +276,7 @@ pub(crate) async fn list(
     notices: Vec<Notice>,
     status: StatusCode,
 ) -> Response {
-    let session = match open(state, headers, manages) {
+    let session = match open(state, headers, |session| reviews_requests(state, session)) {
         Ok((session, _)) => session,
         Err(response) => return *response,
     };
@@ -260,13 +284,17 @@ pub(crate) async fn list(
         Ok(registrations) => registrations,
         Err(response) => return response,
     };
-    let found = match state.details.clone() {
+    let edits = manages(&session);
+    let requests = match state.details.clone().filter(|_| edits) {
         Some(details) => match tokio::task::spawn_blocking(move || details.waiting()).await {
-            Ok(Ok(found)) => found,
+            Ok(Ok(found)) => Some(found),
             Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
         },
-        None if registrations.is_none() => return StatusCode::NOT_FOUND.into_response(),
-        None => Vec::new(),
+        None => None,
+    };
+    let erasures = match crate::patron_erasure::waiting(state, &session).await {
+        Ok(erasures) => erasures,
+        Err(status) => return status.into_response(),
     };
     let t = &state.inner.i18n;
     let zone = state.inner.config.time_zone.clone();
@@ -274,10 +302,16 @@ pub(crate) async fn list(
         t,
         csrf: &session.csrf,
         registrations,
-        requests: found
-            .iter()
-            .map(|request| view(t, request, &zone))
-            .collect(),
+        erasures: erasures.map(|found| {
+            let view = |request| crate::patron_erasure::view(t, request, &zone);
+            found.iter().map(view).collect()
+        }),
+        requests: requests.map(|found| {
+            found
+                .iter()
+                .map(|request| view(t, request, &zone))
+                .collect()
+        }),
         notices,
     });
     *response.status_mut() = status;
@@ -300,7 +334,7 @@ fn view(t: &I18n, request: &DetailRequest, zone: &jiff::tz::TimeZone) -> DetailR
 
 /// Fields of an answer.
 #[derive(Deserialize)]
-pub(crate) struct AnswerForm {
+struct AnswerForm {
     csrf: String,
     /// `aprovar` or `recusar`.
     acao: String,
@@ -308,7 +342,7 @@ pub(crate) struct AnswerForm {
 
 /// `POST /equipe/leitores/{id}/alteracoes`: approves or denies the patron's request
 /// (item 51).
-pub(crate) async fn answer(
+async fn answer(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,

@@ -44,6 +44,8 @@ pub(crate) struct Words<'a> {
     statuses: Vec<StatusName>,
     /// The branches a line may name, by id; any other is named by its number.
     branches: BTreeMap<i64, String>,
+    /// The hold whose History this is, if it is one's.
+    hold: Option<i64>,
     /// What each batch changed in the patron of the page, by its number.
     batches: BTreeMap<i64, PartChange>,
 }
@@ -57,8 +59,14 @@ impl<'a> Words<'a> {
             patrons: BTreeMap::new(),
             statuses: Vec::new(),
             branches: BTreeMap::new(),
+            hold: None,
             batches: BTreeMap::new(),
         }
+    }
+
+    /// The same words, in the History of `hold`, when the entity is one.
+    pub(crate) fn about_hold(self, hold: Option<i64>) -> Self {
+        Self { hold, ..self }
     }
 
     /// The same words, with what each batch changed in the patron.
@@ -84,6 +92,7 @@ impl<'a> Words<'a> {
             patrons,
             statuses,
             branches: BTreeMap::new(),
+            hold: None,
             batches: BTreeMap::new(),
         }
     }
@@ -212,9 +221,10 @@ impl<'a> Words<'a> {
                 self.of_batch(number, undone).into_iter().collect(),
             ),
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
-            what @ (What::Reports { .. } | What::ActiveBranch { .. } | What::Reach { .. }) => {
-                (self.of_branch(&what), Vec::new())
-            }
+            what @ (What::Reports { .. }
+            | What::ActiveBranch { .. }
+            | What::Reach { .. }
+            | What::MovedInQueue { .. }) => (self.of_place(&what), Vec::new()),
             What::Chose {
                 choices, reason, ..
             } => {
@@ -228,7 +238,11 @@ impl<'a> Words<'a> {
                 }
                 (line, Vec::new())
             }
-            What::Renamed { was, became } => (renamed(t, was.as_deref(), &became), Vec::new()),
+            What::ChoseForCatalog(choice) => (
+                said(&[("choices", &crate::bin_period::said(t, choice))]),
+                Vec::new(),
+            ),
+            What::Renamed { was, became } => (self.renamed(was.as_deref(), &became), Vec::new()),
         }
     }
 
@@ -241,6 +255,16 @@ impl<'a> Words<'a> {
         Some(change(self.t, &done))
     }
 
+    /// A heading and, when the trail knows it, the one it replaced.
+    fn renamed(&self, was: Option<&str>, became: &str) -> String {
+        match was {
+            Some(was) => self
+                .t
+                .get_texts("trail-heading-changed", &[("was", was), ("became", became)]),
+            None => self.t.get_with("trail-heading-set", "became", became),
+        }
+    }
+
     /// A branch by its name, or by its number once it is gone.
     fn branch(&self, branch: i64) -> String {
         self.branches.get(&branch).cloned().unwrap_or_else(|| {
@@ -249,9 +273,10 @@ impl<'a> Words<'a> {
         })
     }
 
-    /// A line about a staff account and branches: a report branch given or taken back, the
-    /// session's active branch changed, or the reach set; empty for any other line.
-    fn of_branch(&self, what: &What) -> String {
+    /// A line about a place: a report branch given to an account or taken back, the session's
+    /// active branch changed, the reach set, or a hold moved in its queue; empty for any
+    /// other line.
+    fn of_place(&self, what: &What) -> String {
         let t = self.t;
         match what {
             What::Reports {
@@ -269,6 +294,23 @@ impl<'a> Words<'a> {
             What::ActiveBranch { branch } => {
                 t.get_with("trail-staff-active-branch", "branch", &self.branch(*branch))
             }
+            What::MovedInQueue {
+                hold,
+                from,
+                to,
+                reason,
+            } => t.get_texts(
+                if self.hold.is_some_and(|shown| shown != *hold) {
+                    "trail-circ-move-hold-other"
+                } else {
+                    "trail-circ-move-hold"
+                },
+                &[
+                    ("from", &from.to_string()),
+                    ("to", &to.to_string()),
+                    ("reason", reason),
+                ],
+            ),
             What::Reach { branches: None } => t.get("trail-staff-set-reach-everywhere"),
             What::Reach {
                 branches: Some(branches),
@@ -324,9 +366,12 @@ fn patron_part_label(part: PatronPart) -> &'static str {
         PatronPart::CardNumber => "patron-cardnumber",
         PatronPart::Surname => "patron-surname",
         PatronPart::FirstName => "patron-first-name",
+        PatronPart::PreferredName => "patron-preferred-name",
         PatronPart::IdNumber => "patron-cpf",
+        PatronPart::ExternalId => "patron-external-id",
         PatronPart::DateOfBirth => "patron-date-of-birth",
         PatronPart::Email => "patron-email",
+        PatronPart::SecondEmail => "patron-second-email",
         PatronPart::Phone => "patron-phone",
         PatronPart::MobileNumber => "patron-mobile-number",
         PatronPart::Address => "patron-address",
@@ -337,6 +382,7 @@ fn patron_part_label(part: PatronPart) -> &'static str {
         PatronPart::StaffNote => "patron-staff-note",
         PatronPart::ReadingHistory => "patron-reading-history",
         PatronPart::AdditionalFields => "trail-additional-fields",
+        PatronPart::CategoryNotices => "trail-category-notices",
     }
 }
 
@@ -366,12 +412,4 @@ fn return_date_text(t: &I18n, date: &ReturnDate) -> String {
     };
     let at = date.moment().datetime();
     t.get_with(key, "date", &crate::return_when::moment(t, at))
-}
-
-/// A heading that changed, or that got its first form.
-fn renamed(t: &I18n, was: Option<&str>, became: &str) -> String {
-    match was {
-        Some(was) => t.get_texts("trail-heading-changed", &[("was", was), ("became", became)]),
-        None => t.get_with("trail-heading-set", "became", became),
-    }
 }

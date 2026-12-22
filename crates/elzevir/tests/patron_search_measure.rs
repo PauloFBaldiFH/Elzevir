@@ -337,6 +337,10 @@ fn seed_catalog(data: &Path, works: u32) {
              FROM subjects WHERE id % 20 = 0;
              INSERT INTO authority_variants (node_id, position, kind, heading, form)
              SELECT id, 0, 1, printf('Variante %07d', id), '' FROM authority_nodes;
+             INSERT INTO contribution_identifiers (work_id, contribution, position, kind, value)
+             SELECT work_id, position, 0, 1, printf('http://id.example.org/names/n%07d',
+                    CASE WHEN agent_id % 100 = 1 THEN agent_id + 1 ELSE agent_id END)
+             FROM contributions;
              ANALYZE;",
         )
         .unwrap();
@@ -352,10 +356,22 @@ fn w1_5b_measure_authority_lists() {
         let (_server, address) = start(data.path());
         let cookie = sign_in(address, "med");
         let pages = [
+            // First, so its slowest answer is the one that compares the identifiers.
+            ("Authorities hub page", "/equipe/modulo/autoridades", "<li>"),
             (
                 "duplicate authorities",
                 "/equipe/acervo/autoridades/duplicadas",
                 "<li",
+            ),
+            (
+                "authorities with the same identifier",
+                "/equipe/acervo/autoridades/duplicadas?motivo=identificador",
+                "<li",
+            ),
+            (
+                "merge dialog as it opens",
+                "/equipe/acervo/autoridade/1/fundir",
+                "<li>",
             ),
             (
                 "authorities without Works",
@@ -363,11 +379,15 @@ fn w1_5b_measure_authority_lists() {
                 "<tr",
             ),
             (
+                "headings without an authority record",
+                "/equipe/acervo/autoridades/sem-registro",
+                "<li",
+            ),
+            (
                 "headings to link",
                 "/equipe/acervo/autoridades/ligar",
                 "<li",
             ),
-            ("Authorities hub page", "/equipe/modulo/autoridades", "<li>"),
         ];
         for (label, path, marker) in pages {
             measure_page(

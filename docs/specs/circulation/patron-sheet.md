@@ -16,14 +16,15 @@ Task 8.4 is delivered in three parts:
 
 1. **Format.** CSV separated by commas, in UTF-8, with or without a byte order mark, as Koha's `Text::CSV` reads it. The first line is the header: each cell names a column, with spaces removed (Koha: `prepare_columns`). At most 10,000 patrons and 8 MiB per file. A header column the Elzevir does not know is ignored, as in Koha.
 2. **Columns read.** The Elzevir reads these of Koha's `borrowers` columns, and the three Koha adds:
-   - `cardnumber`, `surname`, `firstname`, `dateofbirth`, `email` (or `emailpro`), `phone` (or `mobile`, `phonepro`), `smsalertnumber` (the mobile number, completed with the library's country and area code, [message preferences](message-preferences.md), item 13);
+   - `cardnumber`, `surname`, `firstname`, `preferred_name`, `dateofbirth`, `email`, `emailpro` (the second e-mail), `phone` (or `mobile`, `phonepro`), `smsalertnumber` (the mobile number, completed with the library's country and area code, [message preferences](message-preferences.md), item 13);
    - `streettype`, `address`, `streetnumber`, `address2`, `city`, `state`, `zipcode`, `country`, joined into the address as the switch joins them;
    - `branchcode` and `categorycode`, by the code the switch kept for them, or else by the branch's or category's name;
    - `dateenrolled`, `dateexpiry`, `borrowernotes` (the staff note), `privacy` (0 keeps the reading history), `autorenew_checkouts`, `password` (the OPAC password);
    - `contactname`, `contactfirstname`, `relationship` (the guarantor outside the library), and `privacy_guarantor_checkouts` and `privacy_guarantor_fines` ([guarantors](guarantors.md), item 13);
    - `debarred` and `debarredcomment` (a restriction until that day);
    - `patron_attributes`: the additional fields, as `CODE:value` pairs separated by commas, quoted as one cell, by the field's Koha code or else its name ([patron attributes](patron-attributes.md));
-   - `guarantor_id` and `guarantor_relationship`: a guarantor, by the Koha number the switch kept, or else by the Elzevir's patron number.
+   - `guarantor_id` and `guarantor_relationship`: a guarantor, by the Koha number the switch kept, or else by the Elzevir's patron number;
+   - `cpf` and `external_id`, which are the Elzevir's own: the ID number and the external identifier ([patrons](patrons.md), items 4 and 47). A pair of `patron_attributes` whose code is the type the switch read the external identifiers from ([patron attributes](patron-attributes.md), item 17a) fills `external_id` too, so the file Koha exports still works.
 
    The report counts the other Koha columns that came filled, which the Elzevir does not keep, as the switch does.
 3. **Defaults.** A default per column (`--default COLUMN=VALUE`) fills an empty cell, and a column missing from a short or long line (Koha: `defaults`).
@@ -39,7 +40,7 @@ Task 8.4 is delivered in three parts:
    - the card number is missing, or another patron has it (`invalid_cardnumber`). Koha accepts a line without a card number; the Elzevir requires one (deviation);
    - a value breaks a rule of the patron record: too long, an e-mail without `@`, an invalid CPF (`invalid_field`, with the field). Koha keeps such values; the Elzevir refuses the line, since the staff can fix the file (deviation);
    - an additional field is unknown, not in its list, repeated where it may not be, or unique and held by another patron (Koha: `patron_attribute_invalid_type`, `patron_attribute_non_repeatable`, `patron_attribute_unique_id_constraint`).
-6. **Matching.** The match point is required: `cardnumber`, or the Koha code or name of a unique additional field (Koha: `--matchpoint`). Koha's `userid` is not a match point: the Elzevir's patrons sign in with their card number.
+6. **Matching.** The match point is required: `cardnumber`, `external_id` (or the Koha code it came from), or the Koha code or name of a unique additional field (Koha: `--matchpoint`). Koha's `userid` is not a match point: the Elzevir's patrons sign in with their card number.
 7. **A line that matches** a patron, without `--overwrite`, writes nothing and counts as already there (Koha: `already_in_db`). With `--overwrite`, each column the file has (or has a default) replaces the patron's value, and the others stay (Koha: the columns of `%csvkeycol` and `$defaults`). Columns named with `--preserve-field` keep the patron's value. The password changes only with `--overwrite-passwords`. The additional fields of the file replace the patron's, or with `--preserve-extended-attributes` replace only the fields the file names (Koha: `merge_and_replace_with`).
 8. **A new patron** is enrolled on `dateenrolled`, or today. Without `dateexpiry`, the category gives the expiry.
 9. **The expiry.** `--update-expiration` sets the expiry from the category, counted from the line's `dateenrolled`, or today when the line has none (a matched patron keeps their own enrolment, as in Koha, which sets `dateenrolled` to today before the expiry and restores it after), from today with `--expiration-from-today`, or for a patron that matched from their current expiry with `--expiration-from-existing` (Koha: `update_dateexpiry`). The last two exclude each other.

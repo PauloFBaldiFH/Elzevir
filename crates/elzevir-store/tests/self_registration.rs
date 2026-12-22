@@ -79,6 +79,9 @@ fn library() -> Library {
             cardnumber: "000123".to_owned(),
             surname: "Ávila".to_owned(),
             first_name: Some("Ana".to_owned()),
+            preferred_name: None,
+            second_email: None,
+            external_id: None,
             cpf: None,
             date_of_birth: Some(date(2000, 1, 2)),
             email: None,
@@ -106,6 +109,7 @@ fn person(library: &Library, surname: &str, born: Option<Date>) -> SelfRegistrat
     SelfRegistration {
         surname: surname.to_owned(),
         first_name: "Ana".to_owned(),
+        preferred_name: None,
         date_of_birth: born,
         email: Some("ana@example.org".to_owned()),
         phone: None,

@@ -114,7 +114,27 @@ pub struct PrivacyMonth {
     pub copied: usize,
 }
 
-/// `GET /conta/privacidade` (docs/specs/opac/patron-account.md, items 64 to 68).
+/// The "Erase my data" part of the Privacy page (docs/specs/opac/patron-account.md, items
+/// 79 to 82).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PrivacyErasure {
+    /// The day a request that waits was made.
+    pub waiting: Option<String>,
+    /// The day the last request was declined and why, when no other waits.
+    pub declined: Option<(String, String)>,
+    /// Open loans now; none may be left.
+    pub loans: u64,
+    /// Active holds now; none may be left.
+    pub holds: u64,
+    /// The balance that stays on the account, when the patron owes.
+    pub owed: Option<String>,
+    /// Why the last form was refused, by message key.
+    pub error: Option<&'static str>,
+    /// What the last form did, by message key.
+    pub done: Option<&'static str>,
+}
+
+/// `GET /conta/privacidade` (docs/specs/opac/patron-account.md, items 64 to 82).
 #[derive(Template)]
 #[template(path = "opac_privacy.html")]
 pub struct OpacPrivacy<'a> {
@@ -128,6 +148,10 @@ pub struct OpacPrivacy<'a> {
     pub periods: Vec<String>,
     /// Who opened the record, per month, the latest first (item 67).
     pub openings: Vec<PrivacyMonth>,
+    /// Whether the patron may ask to correct their details on the OPAC (item 78).
+    pub corrects: bool,
+    /// The request to erase the data; `None` while the library takes none.
+    pub erasure: Option<PrivacyErasure>,
     /// The refusal of the download's password, by message key (item 68).
     pub error: Option<&'static str>,
     /// The refusal of the forget form, by message key (item 73).
@@ -144,6 +168,8 @@ pub struct RegistrationValues {
     pub surname: String,
     /// Given name.
     pub first_name: String,
+    /// The name the person uses in place of the given name.
+    pub preferred_name: String,
     /// Date of birth, as typed (`YYYY-MM-DD`).
     pub date_of_birth: String,
     /// E-mail address.
@@ -163,7 +189,12 @@ pub enum RegistrationStep {
         /// Anti-forgery token of the form.
         csrf: String,
         /// What was typed.
-        values: RegistrationValues,
+        values: Box<RegistrationValues>,
+        /// The fields the library requires and leaves out.
+        rules: crate::PatronFormRules,
+        /// The greatest age the library registers here, said beside the date of birth when
+        /// it chose one.
+        age_limit: Option<String>,
         /// The branches offered, by id and name.
         branches: Vec<(i64, String)>,
         /// Fluent key of the refusal shown.
@@ -234,6 +265,9 @@ pub struct OpacAccount<'a> {
     /// The additional fields shown on the OPAC: name and value
     /// (docs/specs/circulation/patron-attributes.md, item 13).
     pub extra: Vec<(String, String)>,
+    /// The warning that the enrolment ended or is about to end
+    /// (docs/specs/circulation/expiry-notices.md, item 13).
+    pub enrolment: Option<String>,
     /// The library's messages to the patron that they have not read, the latest first
     /// (docs/specs/circulation/patron-messages.md, item 4).
     pub messages: Vec<crate::OpacMessageRow>,

@@ -195,7 +195,7 @@ pub(crate) fn line_suggestion(
     };
     connection
         .query_row(
-            "SELECT s.title, p.id, p.surname, p.first_name, p.cardnumber
+            "SELECT s.title, p.id, p.surname, coalesce(p.preferred_name, p.first_name), p.cardnumber
              FROM suggestions s LEFT JOIN patrons p ON p.id = s.patron_id
              WHERE s.id = ?1",
             [id.0],

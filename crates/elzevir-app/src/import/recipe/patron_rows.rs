@@ -76,7 +76,7 @@ impl PatronReason {
     #[must_use]
     pub const fn of_refusal(refusal: &PatronRefusal) -> Option<Self> {
         Some(match refusal {
-            PatronRefusal::BadField(field) => Self::of(*field),
+            PatronRefusal::BadField(field) => return Self::of(*field),
             PatronRefusal::UnknownBranch => Self::Branch,
             PatronRefusal::UnknownCategory => Self::Category,
             PatronRefusal::CardnumberTaken => Self::CardnumberTaken,
@@ -86,12 +86,16 @@ impl PatronReason {
         })
     }
 
-    const fn of(field: PatronField) -> Self {
-        match field {
+    const fn of(field: PatronField) -> Option<Self> {
+        Some(match field {
             PatronField::Cardnumber => Self::Cardnumber,
             PatronField::Surname => Self::Surname,
             PatronField::FirstName => Self::FirstName,
             PatronField::Cpf => Self::Cpf,
+            // No target fills the preferred name, the external identifier or the second e-mail.
+            PatronField::PreferredName | PatronField::ExternalId | PatronField::SecondEmail => {
+                return None;
+            }
             PatronField::DateOfBirth => Self::DateOfBirth,
             PatronField::Email => Self::Email,
             // No target fills the mobile number; its checks are the phone's.
@@ -99,7 +103,7 @@ impl PatronReason {
             PatronField::Address => Self::Address,
             PatronField::Expires => Self::Expires,
             PatronField::StaffNote => Self::StaffNote,
-        }
+        })
     }
 }
 
@@ -226,6 +230,9 @@ impl<'r> PatronProjector<'r> {
             cardnumber: String::new(),
             surname: String::new(),
             first_name: None,
+            preferred_name: None,
+            second_email: None,
+            external_id: None,
             cpf: None,
             date_of_birth: None,
             email: None,
@@ -254,10 +261,9 @@ impl<'r> PatronProjector<'r> {
             };
             fill(&mut fields, target, value)?;
         }
-        let fields = checked_patron(fields).map_err(|refusal| match refusal {
-            PatronRefusal::BadField(field) => PatronReason::of(field),
-            // `checked_patron` refuses fields only.
-            _ => PatronReason::Cardnumber,
+        let fields = checked_patron(fields).map_err(|refusal| {
+            // `checked_patron` refuses only fields, and of those only the ones a target fills.
+            PatronReason::of_refusal(&refusal).unwrap_or(PatronReason::Cardnumber)
         })?;
         Ok((external_id, fields))
     }

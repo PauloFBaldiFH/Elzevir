@@ -90,6 +90,15 @@ fn suggestions_of(
         .collect()
 }
 
+fn of_instance(connection: &Connection, instance: InstanceId) -> rusqlite::Result<Vec<Suggestion>> {
+    connection
+        .prepare_cached(&format!(
+            "SELECT {COLUMNS} WHERE instance_id = ?1 ORDER BY suggested_on DESC, id DESC"
+        ))?
+        .query_map([instance.0], suggestion_of)?
+        .collect()
+}
+
 /// Applies a `suggestions.*` command.
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &SuggestionCommand) -> Applied {
     let connection = tx.connection();
@@ -423,6 +432,12 @@ impl PurchaseSuggestions for ElzevirStore {
             .map_err(|error: rusqlite::Error| SuggestionsUnavailable(error.to_string()))
     }
 
+    fn of_instance(&self, instance: InstanceId) -> Result<Vec<Suggestion>, SuggestionsUnavailable> {
+        self.readers()
+            .read(|c| of_instance(c, instance))
+            .map_err(|error: rusqlite::Error| SuggestionsUnavailable(error.to_string()))
+    }
+
     fn standing(&self, patron: PatronId) -> Result<Option<ReaderStanding>, SuggestionsUnavailable> {
         self.readers()
             .read(|c| {
@@ -450,7 +465,7 @@ impl PurchaseSuggestions for ElzevirStore {
         self.readers()
             .read(|c| {
                 c.query_row(
-                    "SELECT id, surname, first_name, branch_id FROM patrons
+                    "SELECT id, surname, coalesce(preferred_name, first_name), branch_id FROM patrons
                      WHERE cardnumber = ?1 AND anonymized_at IS NULL",
                     [card],
                     |row| {

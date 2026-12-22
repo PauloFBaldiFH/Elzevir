@@ -25,7 +25,7 @@ const BATCH: &str = "SELECT b.id, b.description,
 
 /// The entries of a batch in order, with what the screen shows of each patron (item 36).
 const ENTRIES: &str = "SELECT e.id, e.patron_id,
-        trim(coalesce(p.first_name, '') || ' ' || p.surname), p.cardnumber, c.name, r.name,
+        trim(coalesce(p.preferred_name, p.first_name, '') || ' ' || p.surname), p.cardnumber, c.name, r.name,
         p.expires
     FROM card_batch_entries e
     JOIN patrons p ON p.id = e.patron_id

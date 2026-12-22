@@ -9,6 +9,7 @@ use std::io::BufRead;
 
 use elzevir_data::{KOHA_SYSPREFS, KohaSyspref, koha_syspref};
 use elzevir_domain::acquisitions::receipt::{ItemStatusChange, ReceiptItemStatuses};
+use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::serial::history::IssueCount;
 
 use crate::cover_lookup::OutsideSource;
@@ -1118,9 +1119,196 @@ fn policy_choices(
                 .koha_origin
                 .iter()
                 .find(|name| values.has(name))?;
-            Some((Choice(choice), koha_choice_value(choice, values.get(name))?))
+            Some((Choice(choice), choice_value(choice, name, values)?))
         })
         .collect()
+}
+
+/// Koha's columns, joined by bars, as fields of the patron form
+/// (docs/specs/circulation/patron-form.md, item 9). Each field comes from one or more
+/// columns, and `takes` says from which of them the preference names whether it is one: any
+/// for a required field, every one for a field left out, so a field the library still uses
+/// never disappears. A column with no field in Elzevir, such as `sex`, brings nothing, and
+/// the surname and the card number are always required.
+fn form_fields(
+    text: &str,
+    takes: impl Fn(&[(&str, bool)]) -> bool,
+) -> Option<crate::circulation_settings::ChoiceValue> {
+    use crate::circulation_settings::{ChoiceValue, OptionSet};
+    use elzevir_domain::patron_form::FormField;
+    let named: Vec<&str> = text.split('|').map(str::trim).collect();
+    let chosen = FormField::ALL.into_iter().filter(|field| {
+        let columns = form_columns(*field);
+        let fed: Vec<(&str, bool)> = columns.iter().map(|c| (*c, named.contains(c))).collect();
+        !fed.is_empty() && takes(&fed)
+    });
+    OptionSet::of(chosen.map(FormField::name)).map(ChoiceValue::OptionSet)
+}
+
+/// Koha's columns of `borrowers` that make a field of the patron form; none for a field that
+/// is an additional one there.
+const fn form_columns(field: elzevir_domain::patron_form::FormField) -> &'static [&'static str] {
+    use elzevir_domain::patron_form::FormField;
+    match field {
+        FormField::FirstName => &["firstname"],
+        FormField::PreferredName => &["preferred_name"],
+        FormField::Cpf | FormField::ExternalId => &[],
+        FormField::DateOfBirth => &["dateofbirth"],
+        FormField::Email => &["email"],
+        FormField::SecondEmail => &["emailpro"],
+        FormField::Phone => &["phone", "mobile", "phonepro"],
+        FormField::Address => crate::patron_sheet::ADDRESS,
+        FormField::StaffNote => &["borrowernotes"],
+    }
+}
+
+/// The fields the desk form folds, from Koha's two preferences on the same question
+/// (docs/specs/circulation/patron-form.md, item 14): the ones in a section the full form
+/// `collapsed` and, when the library chose what its `quick` form shows, the ones it does not
+/// show there.
+///
+/// Koha: `memberentrygen.tt`, the sections of `CollapseFieldsPatronAddForm` joined by commas
+/// and the columns of `PatronQuickAddFields` joined by bars.
+fn folded_fields(collapsed: &str, quick: &str) -> Option<crate::circulation_settings::ChoiceValue> {
+    use crate::circulation_settings::{ChoiceValue, OptionSet};
+    use elzevir_domain::patron_form::FormField;
+    let sections: Vec<&str> = collapsed.split(',').map(str::trim).collect();
+    let shown: Vec<&str> = quick
+        .split('|')
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .collect();
+    let chosen = FormField::ALL.into_iter().filter(|field| {
+        let section = match field {
+            FormField::FirstName | FormField::PreferredName | FormField::DateOfBirth => "identity",
+            FormField::Email | FormField::SecondEmail | FormField::Phone => "primary_contact",
+            FormField::Address => "primary_address",
+            FormField::StaffNote => "lib_setup",
+            FormField::Cpf | FormField::ExternalId => "additional",
+        };
+        let left_out = !shown.is_empty()
+            && !form_columns(*field)
+                .iter()
+                .any(|column| shown.contains(column));
+        sections.contains(&section) || left_out
+    });
+    OptionSet::of(chosen.map(FormField::name)).map(ChoiceValue::OptionSet)
+}
+
+/// Koha's columns, joined by commas, as the fields a dependent's form copies from the
+/// guarantor (docs/specs/circulation/guarantors.md, item 20): any column of a field brings
+/// it, and a column with no field in Elzevir, such as the alternate address, nothing.
+fn shared_fields(text: &str) -> Option<crate::circulation_settings::ChoiceValue> {
+    use crate::circulation_settings::{ChoiceValue, OptionSet};
+    use elzevir_domain::guarantor::SharedField;
+    let named: Vec<&str> = text.split(',').map(str::trim).collect();
+    let chosen = SharedField::ALL.into_iter().filter(|field| {
+        let columns: &[&str] = match field {
+            SharedField::Surname => &["surname"],
+            SharedField::Email => &["email", "emailpro"],
+            SharedField::Phone => &["phone", "mobile", "phonepro"],
+            SharedField::Address => crate::patron_sheet::ADDRESS,
+        };
+        columns.iter().any(|column| named.contains(column))
+    });
+    OptionSet::of(chosen.map(SharedField::name)).map(ChoiceValue::OptionSet)
+}
+
+/// The shortest and the longest card number of Koha's `CardnumberLength`, zero for no limit:
+/// one number for both, or two around a comma with either left out. Koha sets no limit from
+/// one number longer than the column or from any other text (patrons.md, item 56).
+///
+/// Koha: `Koha::Policy::Patrons::Cardnumber::get_valid_length`.
+#[must_use]
+pub fn koha_card_length(text: &str) -> (u32, u32) {
+    let digits = |text: &str| text.bytes().all(|byte| byte.is_ascii_digit());
+    let number = |text: &str| text.parse::<u32>().unwrap_or(0);
+    let Some((before, after)) = text.split_once(',') else {
+        let both = if digits(text) { number(text) } else { 0 };
+        let both = if both > elzevir_domain::patron::LONGEST_CARD_NUMBER {
+            0
+        } else {
+            both
+        };
+        return (both, both);
+    };
+    let start = before
+        .rfind(|c: char| !c.is_ascii_digit())
+        .map_or(before, |at| before.get(at + 1..).unwrap_or(""));
+    let end = after
+        .find(|c: char| !c.is_ascii_digit())
+        .map_or(after, |at| after.get(..at).unwrap_or(""));
+    (number(start), number(end))
+}
+
+/// The value Koha applies for `choice`, whose preference `name` the dump has: `None` when it
+/// is not brought.
+fn choice_value(
+    choice: elzevir_data::policy_choice::ChoiceKey,
+    name: &str,
+    values: &Values,
+) -> Option<crate::circulation_settings::ChoiceValue> {
+    use crate::circulation_settings::{ChoiceValue, OptionName};
+    use elzevir_data::policy_choice::ChoiceKey;
+    // A preference the dump lacks has Koha's default.
+    let read = |name| {
+        if values.has(name) {
+            values.get(name)
+        } else {
+            koha_syspref(name).map_or("", |syspref| syspref.default)
+        }
+    };
+    if choice == ChoiceKey::PatronFoldedFields {
+        return folded_fields(
+            read("CollapseFieldsPatronAddForm"),
+            read("PatronQuickAddFields"),
+        );
+    }
+    if choice == ChoiceKey::NoticeEmail {
+        return koha_notice_email(
+            read("EmailFieldPrimary"),
+            read("EmailFieldPrecedence"),
+            read("EmailFieldSelection"),
+        )
+        .map(|value| ChoiceValue::Option(OptionName(value.name())));
+    }
+    koha_choice_value(choice, values.get(name))
+}
+
+/// Koha's three preferences on the address of the notices as one choice (patrons.md, item
+/// 80): `None` when they leave neither address of the person, such as the card number alone.
+///
+/// Koha: `Koha::Patron::notice_email_address` and `first_valid_email_address`.
+#[must_use]
+pub fn koha_notice_email(primary: &str, precedence: &str, selection: &str) -> Option<NoticeEmail> {
+    // The columns that are addresses of the person here, in the order named.
+    let ours = |named: &str, by: char| {
+        let mut found: Vec<&'static str> = Vec::new();
+        for name in named.split(by).map(str::trim) {
+            let column = ["email", "emailpro"].into_iter().find(|own| *own == name);
+            found.extend(column.filter(|column| !found.contains(column)));
+        }
+        found
+    };
+    match primary {
+        "email" => Some(NoticeEmail::First),
+        "emailpro" => Some(NoticeEmail::Second),
+        "B_email" | "cardnumber" => None,
+        "MULTI" => match ours(selection, ',').as_slice() {
+            [_, _] => Some(NoticeEmail::Both),
+            ["email"] => Some(NoticeEmail::First),
+            ["emailpro"] => Some(NoticeEmail::Second),
+            _ => None,
+        },
+        // Koha warns of a value it does not know and takes the first valid address.
+        _ => match ours(precedence, '|').as_slice() {
+            ["email", "emailpro"] => Some(NoticeEmail::FirstThenSecond),
+            ["emailpro", "email"] => Some(NoticeEmail::SecondThenFirst),
+            ["email"] => Some(NoticeEmail::First),
+            ["emailpro"] => Some(NoticeEmail::Second),
+            _ => None,
+        },
+    }
 }
 
 /// The value Koha applies for `choice` when its preference holds `text`, or `None` when
@@ -1134,7 +1322,25 @@ fn koha_choice_value(
     text: &str,
 ) -> Option<crate::circulation_settings::ChoiceValue> {
     use crate::circulation_settings::{ChoiceValue, MoneyLimit};
-    use elzevir_data::policy_choice::{ChoiceType, koha_amount};
+    use elzevir_data::policy_choice::{ChoiceKey, ChoiceType, koha_amount};
+    match choice {
+        ChoiceKey::PatronRequiredFields => {
+            // Koha fills an empty preferred name in, so requiring it asks nothing.
+            let named = text.split('|').map(str::trim);
+            let text = named.filter(|name| *name != "preferred_name");
+            let text = text.collect::<Vec<_>>().join("|");
+            return form_fields(&text, |fed| fed.iter().any(|c| c.1));
+        }
+        ChoiceKey::PatronHiddenFields => return form_fields(text, |fed| fed.iter().all(|c| c.1)),
+        ChoiceKey::DependentPrefillFields => return shared_fields(text),
+        ChoiceKey::CardnumberShortest => {
+            return Some(ChoiceValue::WholeNumber(koha_card_length(text).0));
+        }
+        ChoiceKey::CardnumberLongest => {
+            return Some(ChoiceValue::WholeNumber(koha_card_length(text).1));
+        }
+        _ => {}
+    }
     match choice.info().value {
         ChoiceType::Boolean { .. } => Some(ChoiceValue::Boolean(koha_yes(text))),
         ChoiceType::MoneyLimit { .. } => koha_amount(text)
@@ -1175,7 +1381,7 @@ fn legacy(values: &Values, report: &mut PrefsReport) -> String {
         let syspref = koha_syspref(name);
         // A policy choice goes to the institution row, never to a file.
         if let Some(choice) = choice_of(name) {
-            if koha_choice_value(choice, value).is_none() {
+            if choice_value(choice, name, values).is_none() {
                 report.lines.push(PreferenceLine {
                     name: name.to_owned(),
                     fate: PreferenceFate::FieldRefuses(choice.key().to_owned()),
@@ -1590,8 +1796,186 @@ mod tests {
         assert_eq!(default.report.at_default, 1);
     }
 
+    /// patron-form.md, item 9: any column of a field makes it required; only every one of
+    /// them leaves it out; the rest has no field here.
+    #[test]
+    fn koha_two_ways_of_shortening_the_form_become_the_folded_fields() {
+        use crate::circulation_settings::ChoiceValue;
+        let folded = |prefs: &[(&str, &str)]| {
+            let config = prefs_config(&preferences(prefs));
+            let found = config
+                .report
+                .policy_choices
+                .iter()
+                .find(|(choice, _)| choice.0.key() == "circulation.enrolment.patron_folded_fields")
+                .map(|(_, value)| *value);
+            match found {
+                Some(ChoiceValue::OptionSet(set)) => {
+                    let mut names = set.names();
+                    names.sort_unstable();
+                    names
+                }
+                other => panic!("not a set: {other:?}"),
+            }
+        };
+        let collapsed = "CollapseFieldsPatronAddForm";
+        let quick = "PatronQuickAddFields";
+        assert_eq!(folded(&[(collapsed, "")]), Vec::<&str>::new());
+        assert_eq!(
+            folded(&[(collapsed, "primary_address,alt_contact,lib_setup,messaging")]),
+            ["address", "staff_note"]
+        );
+        assert_eq!(
+            folded(&[(collapsed, "identity"), (quick, "")]),
+            ["date_of_birth", "first_name", "preferred_name"]
+        );
+        assert_eq!(
+            folded(&[(quick, "firstname|mobile|city|sex")]),
+            [
+                "cpf",
+                "date_of_birth",
+                "email",
+                "external_id",
+                "preferred_name",
+                "second_email",
+                "staff_note"
+            ]
+        );
+        assert_eq!(
+            folded(&[
+                (collapsed, "primary_address"),
+                (
+                    quick,
+                    "firstname|preferred_name|dateofbirth|email|emailpro|phone|address|borrowernotes"
+                )
+            ]),
+            ["address", "cpf", "external_id"]
+        );
+    }
+
+    #[test]
+    fn the_columns_of_the_patron_form_become_its_fields() {
+        use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue};
+        let read = |name: &str, columns: &str| {
+            let config = prefs_config(&preferences(&[(name, columns)]));
+            match config.report.policy_choices.as_slice() {
+                [(Choice(choice), ChoiceValue::OptionSet(set))] => {
+                    let mut names = set.names();
+                    names.sort_unstable();
+                    (*choice, names)
+                }
+                other => panic!("not one set: {other:?}"),
+            }
+        };
+        let (required, hidden) = (
+            ChoiceKey::PatronRequiredFields,
+            ChoiceKey::PatronHiddenFields,
+        );
+        assert_eq!(
+            read(
+                "BorrowerMandatoryField",
+                "surname|cardnumber|sex|mobile|dateofbirth|city|preferred_name"
+            ),
+            (required, vec!["address", "date_of_birth", "phone"])
+        );
+        assert_eq!(
+            read("BorrowerMandatoryField", "surname|cardnumber"),
+            (required, vec![])
+        );
+        assert_eq!(
+            read(
+                "BorrowerUnwantedField",
+                "email|emailpro|phonepro|borrowernotes|altcontactphone|preferred_name"
+            ),
+            (
+                hidden,
+                vec!["email", "preferred_name", "second_email", "staff_note"]
+            )
+        );
+        let copied = ChoiceKey::DependentPrefillFields;
+        assert_eq!(
+            read(
+                "PrefillGuaranteeField",
+                "phone,email,streetnumber,address,city,state,zipcode,country"
+            ),
+            (copied, vec!["address", "email", "phone"])
+        );
+        assert_eq!(
+            read(
+                "PrefillGuaranteeField",
+                "surname,mobile,B_city,altcontactphone"
+            ),
+            (copied, vec!["phone", "surname"])
+        );
+        assert_eq!(read("PrefillGuaranteeField", ""), (copied, vec![]));
+    }
+
     /// high-holds.md, part b: a whole number reads empty as 0 and takes only digits; a set
     /// takes Koha's names in any order and refuses a name it does not list.
+    #[test]
+    fn the_three_preferences_of_the_notice_address_become_one_choice() {
+        use NoticeEmail::{Both, First, FirstThenSecond, Second, SecondThenFirst};
+        const ORDER: &str = "email|emailpro|B_email";
+        for (primary, precedence, selection, wanted) in [
+            ("", ORDER, "", Some(FirstThenSecond)),
+            ("", "emailpro | email | B_email", "", Some(SecondThenFirst)),
+            ("", "emailpro|B_email", "", Some(Second)),
+            ("", "B_email|email", "", Some(First)),
+            ("", "B_email", "", None),
+            ("phone", ORDER, "", Some(FirstThenSecond)),
+            ("email", "emailpro|email", "", Some(First)),
+            ("emailpro", ORDER, "email", Some(Second)),
+            ("B_email", ORDER, "", None),
+            ("cardnumber", ORDER, "", None),
+            ("MULTI", ORDER, "email,emailpro", Some(Both)),
+            ("MULTI", ORDER, "email,B_email", Some(First)),
+            ("MULTI", ORDER, "emailpro", Some(Second)),
+            ("MULTI", ORDER, "", None),
+        ] {
+            assert_eq!(
+                koha_notice_email(primary, precedence, selection),
+                wanted,
+                "{primary:?} {precedence:?} {selection:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_notice_address_is_read_from_the_three_preferences_together() {
+        let choice = |rows: &[(&str, &str)]| {
+            prefs_config(&preferences(rows))
+                .report
+                .policy_choices
+                .iter()
+                .find(|(choice, _)| choice.0.key() == "circulation.enrolment.notice_email")
+                .map(|(_, value)| *value)
+        };
+        let named = |name| {
+            Some(crate::circulation_settings::ChoiceValue::Option(
+                crate::circulation_settings::OptionName(name),
+            ))
+        };
+        assert_eq!(choice(&[]), None, "a dump without them brings nothing");
+        // What Koha installs is the default the registry gives the choice.
+        assert_eq!(
+            choice(&[("EmailFieldPrecedence", "email|emailpro|B_email")]),
+            named("first_then_second")
+        );
+        assert_eq!(
+            choice(&[
+                ("EmailFieldPrimary", "MULTI"),
+                ("EmailFieldSelection", "email,emailpro")
+            ]),
+            named("both")
+        );
+        // The order is not in the dump, so it is Koha's default.
+        assert_eq!(
+            choice(&[("EmailFieldPrimary", "")]),
+            named("first_then_second")
+        );
+        assert_eq!(choice(&[("EmailFieldPrimary", "cardnumber")]), None);
+    }
+
     #[test]
     fn the_high_holds_choices_read_kohas_numbers_and_sets() {
         use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue, OptionSet};

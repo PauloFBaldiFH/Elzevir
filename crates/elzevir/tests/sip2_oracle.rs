@@ -103,6 +103,46 @@ fn item(branch: &str) -> ItemData {
     }
 }
 
+/// The replay's patron, who signs in with [`PATRON_PASSWORD`].
+fn add_patron(library: &Library, branch: &str) {
+    let Ok(WriteOutput::Patrons(PatronOutput::Added(patron))) = submit(
+        &library.store,
+        WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
+            cardnumber: "PATRON".to_owned(),
+            surname: "Leitora".to_owned(),
+            first_name: Some("Ana".to_owned()),
+            second_email: None,
+            // Koha sends the first name even so (patrons.md, section 5).
+            preferred_name: Some("Bia".to_owned()),
+            external_id: None,
+            cpf: None,
+            date_of_birth: Some(date(1990, 1, 1)),
+            email: Some("ana@example.org".to_owned()),
+            phone: Some("4499990000".to_owned()),
+            mobile_number: None,
+            address: Some("Rua A, 1".to_owned()),
+            branch: library.branches[branch],
+            category: library.category,
+            enrolled: date(2026, 1, 1),
+            // Far away: near its end, the terminal also says when the enrolment ends.
+            expires: Some(date(2099, 12, 31)),
+            staff_note: None,
+            reading_history: ReadingHistory::NotKept,
+            extra: Vec::new(),
+        }))),
+    ) else {
+        panic!("no patron");
+    };
+    submit(
+        &library.store,
+        WriteCommand::Patrons(PatronCommand::SetPassword {
+            patron,
+            password_hash: Some(hash_password(PATRON_PASSWORD).unwrap()),
+        }),
+    )
+    .unwrap();
+}
+
 fn library(dir: &tempfile::TempDir, branch: &str) -> Library {
     let codes: BTreeSet<(bool, String)> =
         [(true, branch.to_owned()), (false, "BK".to_owned())].into();
@@ -165,37 +205,7 @@ fn library(dir: &tempfile::TempDir, branch: &str) -> Library {
         }))),
     )
     .unwrap();
-    let Ok(WriteOutput::Patrons(PatronOutput::Added(patron))) = submit(
-        &library.store,
-        WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
-            cardnumber: "PATRON".to_owned(),
-            surname: "Leitora".to_owned(),
-            first_name: Some("Ana".to_owned()),
-            cpf: None,
-            date_of_birth: Some(date(1990, 1, 1)),
-            email: Some("ana@example.org".to_owned()),
-            phone: Some("4499990000".to_owned()),
-            mobile_number: None,
-            address: Some("Rua A, 1".to_owned()),
-            branch: library.branches[branch],
-            category: library.category,
-            enrolled: date(2026, 1, 1),
-            expires: None,
-            staff_note: None,
-            reading_history: ReadingHistory::NotKept,
-            extra: Vec::new(),
-        }))),
-    ) else {
-        panic!("no patron");
-    };
-    submit(
-        &library.store,
-        WriteCommand::Patrons(PatronCommand::SetPassword {
-            patron,
-            password_hash: Some(hash_password(PATRON_PASSWORD).unwrap()),
-        }),
-    )
-    .unwrap();
+    add_patron(&library, branch);
     submit(
         &library.store,
         WriteCommand::Staff(StaffCommand::Create {

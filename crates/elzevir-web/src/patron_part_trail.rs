@@ -102,10 +102,12 @@ async fn history(
         Ok(Err(error)) => return failed(&error),
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
-    let words = Words::plain(t).naming_branches(desks);
+    let words = Words::plain(t)
+        .naming_branches(desks)
+        .about_hold((entity == AuditEntity::Hold).then_some(id));
     let pages = read.total.div_ceil(TRAIL_PAGE_SIZE).max(1);
     let record = format!("/equipe/leitores/{}", patron.0);
-    let name = full_name(&found.fields.surname, found.fields.first_name.as_deref());
+    let name = full_name(&found.fields.surname, found.fields.called());
     let number = id.to_string();
     let address = format!(
         "{record}/{}/{id}/historico",

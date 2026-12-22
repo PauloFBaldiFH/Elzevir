@@ -116,14 +116,14 @@ impl PatronCard {
     #[must_use]
     pub fn new(patron: &Patron, expires: Option<String>) -> Self {
         let fields = &patron.fields;
-        let name = match &fields.first_name {
-            Some(first) => format!("{first} {}", fields.surname),
+        let name = match fields.called() {
+            Some(called) => format!("{called} {}", fields.surname),
             None => fields.surname.clone(),
         };
         Self {
             name,
             surname: fields.surname.clone(),
-            first_name: fields.first_name.clone(),
+            first_name: fields.called().map(str::to_owned),
             cardnumber: fields.cardnumber.clone(),
             category: patron.category_name.clone(),
             branch: patron.branch_name.clone(),
@@ -422,6 +422,7 @@ mod tests {
             due: None,
             movement: Movement::default(),
             acquired_on: None,
+            opac_hidden: false,
         }
     }
 
@@ -502,6 +503,9 @@ mod tests {
                 cardnumber: "000123".to_owned(),
                 surname: "Silva".to_owned(),
                 first_name: Some("Ana".to_owned()),
+                preferred_name: None,
+                second_email: None,
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: None,
@@ -520,6 +524,7 @@ mod tests {
             category_name: "Adulto".to_owned(),
             has_password: false,
             extra_lines: Vec::new(),
+            notice_email: None,
             guarantors: crate::guarantors::Guarantors::default(),
             due_notices: elzevir_domain::due_notice::DueNotices::default(),
             auto_renew: true,

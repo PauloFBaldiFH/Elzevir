@@ -23,6 +23,7 @@ use crate::circulation_settings::{CirculationSettingsCommand, CirculationSetting
 use crate::contents::{ContentCommand, ContentOutput, ContentRefusal};
 use crate::covers::{CoverCommand, CoverOutput, CoverRefusal};
 use crate::invoices::InvoiceCommand;
+use crate::opac_rules::{OpacRulesCommand, OpacRulesRefusal};
 use crate::patron_messages::MessageCommand;
 use crate::patrons::{CategoryChange, PatronCommand, PatronOutput, PatronRefusal};
 use crate::purchase_suggestions::{SuggestionCommand, SuggestionOutput, SuggestionRefusal};
@@ -38,6 +39,9 @@ pub enum WriteCommand {
     /// Internal administrator choice. The audit contains only revision and fingerprint.
     #[serde(skip_deserializing)]
     SelectCapture(crate::ai_settings::Selection),
+    /// A change of the AI Center, never with the access key (assistant.md, section 2).
+    #[serde(skip_deserializing)]
+    AiCenter(Box<crate::ai_center::AiCenterCommand>),
     /// Audit an institution's authorized assistance, accepted only in process.
     #[serde(skip)]
     CaptureUsage([u8; 16], Box<crate::capture_usage::Event>),
@@ -134,6 +138,9 @@ pub enum WriteCommand {
     Appearance(AppearanceCommand),
     /// Changes the catalog settings (docs/specs/catalog/automatic-barcodes.md, item 17).
     CatalogSettings(CatalogSettingsCommand),
+    /// Changes the rules that hide copies from the public
+    /// (docs/specs/catalog/opac-visibility.md, item 16).
+    OpacRules(OpacRulesCommand),
     /// Internal version selection. Serialize only metadata and fingerprints for audit.
     #[serde(skip_deserializing)]
     AuthorTable(Box<crate::call_number::versions::Command>),
@@ -306,6 +313,9 @@ enum AuditPayload<'a> {
         #[serde(skip_serializing_if = "Option::is_none")]
         message: Option<crate::patron_messages::PatronMessageId>,
     },
+    Erasure {
+        patron: PatronId,
+    },
     /// The patron, the list and the kind of change, never the list's name or its records
     /// (lists.md, item 20).
     PatronList {
@@ -338,6 +348,8 @@ enum AuditPayload<'a> {
 pub enum WriteOutput {
     /// Committed a staff capture profile selection.
     CaptureSettings,
+    /// The settings of the AI Center after a change.
+    AiCenter(Box<crate::ai_center::AiSettings>),
     /// Sequence of the committed capture audit event.
     CaptureUsage(i64),
     /// Native family created by staff capture.
@@ -418,6 +430,8 @@ pub enum WriteOutput {
     Appearance(AppearanceOutput),
     /// A catalog settings command succeeded.
     CatalogSettings,
+    /// The rules that hide copies from the public were saved.
+    OpacRules,
     /// New section revision, including rollbacks.
     AuthorTable(i64),
     /// A circulation choices command succeeded.
@@ -471,9 +485,12 @@ pub enum WriteOutput {
 /// Why a command was refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum WriteRefusal {
-    /// The institution has spent its UTC day's capture allowance.
-    #[error("daily capture limit reached")]
-    CaptureDailyLimit,
+    /// A daily limit of requests to the AI provider leaves no room for another.
+    #[error("daily limit of {} requests reached", .0.limit)]
+    CaptureDailyLimit(crate::capture_usage::DailyLimit),
+    /// A change of the AI Center breaks one of its rules.
+    #[error(transparent)]
+    AiCenter(#[from] crate::ai_center::AiRefusal),
     /// Another administrator saved a newer choice.
     #[error("capture settings changed")]
     CaptureSettingsConflict,
@@ -547,6 +564,9 @@ pub enum WriteRefusal {
     /// A catalog settings command was refused.
     #[error(transparent)]
     CatalogSettings(#[from] CatalogSettingsRefusal),
+    /// A change to the rules that hide copies was refused.
+    #[error(transparent)]
+    OpacRules(#[from] OpacRulesRefusal),
     /// A section change failed validation or lost a race.
     #[error(transparent)]
     AuthorTable(#[from] crate::call_number::versions::Refusal),
@@ -644,10 +664,13 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::ChangeCategory(change) => category_kind(change),
         PatronCommand::ChangeField(change) => field_kind(change),
         PatronCommand::Add(_) => "patrons.add",
+        PatronCommand::AddDependent(_) => "patrons.add_dependent",
         PatronCommand::Update(_) => "patrons.update",
         PatronCommand::View(_) => "patrons.view",
+        PatronCommand::EndService(_) => "patrons.end_service",
         PatronCommand::RevealCpf(_) => "patrons.reveal_cpf",
         PatronCommand::ViewWaitingHolds { .. } => "patrons.view_waiting_holds",
+        PatronCommand::ViewHoldQueue { .. } => "patrons.view_hold_queue",
         PatronCommand::ViewNotices { .. } => "patrons.view_notices",
         PatronCommand::SetPassword { .. } => "patrons.set_password",
         PatronCommand::ChangeOwnPassword { .. } => "patrons.change_own_password",
@@ -677,6 +700,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::RegistrationRequest(request) => request.kind(),
         PatronCommand::Enrolment(command) => command.kind(),
         PatronCommand::Details(command) => command.kind(),
+        PatronCommand::Erasure(command) => command.kind(),
         PatronCommand::Message(command) => command.kind(),
         PatronCommand::Batch(command) => command.kind(),
     }
@@ -721,6 +745,7 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::UpdateAgent(_) => "catalog.update_agent",
         CatalogCommand::LinkAuthority(_) => "catalog.link_authority",
         CatalogCommand::UnlinkAuthority(_) => "catalog.unlink_authority",
+        CatalogCommand::NameInWork(_) => "catalog.name_in_work",
         CatalogCommand::MergeAuthorities(_) => "catalog.merge_authorities",
         CatalogCommand::MarkDistinct(_) => "catalog.mark_distinct_authorities",
         CatalogCommand::DeleteAuthorities(_) => "catalog.delete_authorities",
@@ -788,6 +813,8 @@ impl WriteCommand {
             Self::Patrons(PatronCommand::MigrateKohaCirculation(batch)) => {
                 Some(batch.loans.len() + batch.holds.len() + batch.transfers.len())
             }
+            // The values say something about their patrons (lgpd.md, item 5).
+            Self::Patrons(PatronCommand::MigrateKohaAttributes(batch)) => Some(batch.values.len()),
             Self::Patrons(PatronCommand::MigrateKohaHistory(batch)) => {
                 Some(batch.returned.len() + batch.ended_holds.len())
             }
@@ -975,6 +1002,7 @@ impl WriteCommand {
             Self::RestoreLeftoversRemoved(_) => "operations.restore_leftovers_removed",
             Self::ImportPatrons(_) => "patrons.import",
             Self::SelectCapture(_) => "ai.select_capture",
+            Self::AiCenter(command) => command.change.kind(),
             Self::CaptureUsage(_, event) => event.kind(),
             Self::ConfirmCapture(_) => "catalog.confirm_capture",
             Self::Repository(cmd) => cmd.kind(),
@@ -986,6 +1014,7 @@ impl WriteCommand {
             Self::Content(command) => command.kind(),
             Self::Appearance(command) => command.kind(),
             Self::CatalogSettings(command) => command.kind(),
+            Self::OpacRules(command) => command.kind(),
             Self::AuthorTable(command) => command.kind(),
             Self::CirculationSettings(command) => command.kind(),
             Self::Cover(command) => command.kind(),
@@ -1093,11 +1122,11 @@ impl WriteCommand {
             Self::Staff(_) => Permission::StaffAccounts,
             // Koha: `manage_sysprefs` and `manage_classifications` for the settings of
             // cataloguing work (staff-profiles.md, item 43d).
-            Self::AuthorTable(_) | Self::CatalogSettings(_) => Permission::CatalogPolicy,
-            // Koha: `manage_sysprefs` for how the portal looks and the capture station.
-            Self::Board(_) | Self::Appearance(_) | Self::SelectCapture(_) => {
-                Permission::OpacAppearance
+            Self::AuthorTable(_) | Self::CatalogSettings(_) | Self::OpacRules(_) => {
+                Permission::CatalogPolicy
             }
+            // Koha: `manage_sysprefs` for how the portal looks.
+            Self::Board(_) | Self::Appearance(_) => Permission::OpacAppearance,
             Self::CirculationSettings(command) => command.permission(),
             // Koha: `parameters_remaining_permissions`. The installation's own work comes
             // with no staff member.
@@ -1106,7 +1135,9 @@ impl WriteCommand {
             | Self::KohaSwitchAccepted(_)
             | Self::PreviousCopyRemoved(_)
             | Self::PreviousCopyPutBack(_)
-            | Self::RestoreLeftoversRemoved(_) => Permission::System,
+            | Self::RestoreLeftoversRemoved(_)
+            | Self::SelectCapture(_)
+            | Self::AiCenter(_) => Permission::System,
             // Koha: `tools.upload_local_cover_images`; here editing the record is enough
             // (covers.md, section 5). Koha: `catalogue` to build a label batch and
             // `tools.label_creator` to print it; here cataloguing for both, as spine labels
@@ -1294,6 +1325,10 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
                 message,
             }
         }
+        // Never the reason for declining (patron-account.md, item 83).
+        PatronCommand::Erasure(command) => AuditPayload::Erasure {
+            patron: command.patron(),
+        },
         // Without names: an outside guarantor is personal data (guarantors.md, item 8).
         PatronCommand::SetGuarantors { patron, guarantors } => AuditPayload::Guarantors {
             guarantee: *patron,
@@ -1352,6 +1387,8 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::SuspendHold(_)
         | CirculationCommand::ActOnWaitingHolds(_)
         | CirculationCommand::CollectWaitingHold(_) => Permission::Holds,
+        // Koha: `reserveforothers.modify_holds_priority`.
+        CirculationCommand::MoveHold(_) => Permission::ReorderHolds,
         // Koha: `updatecharges.writeoff` to write off, and to void a credit, which takes
         // back what was received.
         CirculationCommand::Pay(PaymentRequest {
@@ -1385,7 +1422,9 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::ReadTelegram { .. }
         | CirculationCommand::QueueOverdueNotices { .. }
         | CirculationCommand::QueueDueNotices { .. }
-        | CirculationCommand::QueueExpiryNotices { .. } => Permission::NoticesPolicy,
+        | CirculationCommand::QueueExpiryNotices { .. }
+        | CirculationCommand::QueueHoldReminders { .. }
+        | CirculationCommand::QueueAccountMessage { .. } => Permission::NoticesPolicy,
     }
 }
 
@@ -1398,19 +1437,24 @@ const fn patron_permission(command: &PatronCommand) -> Permission {
         // sends them again (notices.md, item 41). Whoever opens the record writes the messages
         // on it (patron-messages.md, item 2).
         PatronCommand::View(_)
+        | PatronCommand::EndService(_)
         | PatronCommand::RevealCpf(_)
         | PatronCommand::ViewNotices { .. }
         | PatronCommand::Message(_) => Permission::OperateDesk,
-        // The list of waiting holds exists to act on them (holds.md, item 30).
-        PatronCommand::ViewWaitingHolds { .. } => Permission::Holds,
+        // The lists of holds exist to act on them (holds.md, items 30 and 59).
+        PatronCommand::ViewWaitingHolds { .. } | PatronCommand::ViewHoldQueue { .. } => {
+            Permission::Holds
+        }
         // Koha: `borrowers.merge_borrowers`; merging cannot be undone (item 41).
         PatronCommand::Enrolment(crate::patron_enrolment::EnrolmentCommand::Merge { .. }) => {
             Permission::MergePatrons
         }
         // Koha: `borrowers.delete_borrowers` and `tools.delete_anonymize_patrons`.
+        // Answering a patron who asks for it is the same act (lgpd.md, item 49).
         PatronCommand::Anonymize(_)
         | PatronCommand::Delete(_)
-        | PatronCommand::ApplyRetention { .. } => Permission::AnonymizePatrons,
+        | PatronCommand::ApplyRetention { .. }
+        | PatronCommand::Erasure(_) => Permission::AnonymizePatrons,
         // Koha: `borrowers.view_checkout_history`, the data the export carries.
         PatronCommand::Export(_) => Permission::PatronPrivacy,
         // Koha: `borrowers.edit_borrowers`.

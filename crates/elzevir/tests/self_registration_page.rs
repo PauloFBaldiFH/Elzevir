@@ -120,6 +120,9 @@ fn library(data: &Path) {
             cardnumber: "000123".to_owned(),
             surname: "Silva".to_owned(),
             first_name: Some("Ana".to_owned()),
+            preferred_name: None,
+            second_email: None,
+            external_id: None,
             cpf: None,
             date_of_birth: None,
             email: None,
@@ -222,6 +225,7 @@ fn a_person_creates_an_account_and_signs_in_with_the_card_number() {
     let data = tempfile::tempdir().unwrap();
     library(data.path());
     configure(data.path(), "Visitante");
+    welcome(data.path());
     let (_server, address) = start(data.path());
     let sign_in = request(address, "GET", "/conta/entrar", "", "");
     assert!(sign_in.contains("href=\"/conta/cadastro\""), "{sign_in}");
@@ -300,6 +304,9 @@ fn a_person_creates_an_account_and_signs_in_with_the_card_number() {
         409,
     );
     assert_eq!(count("SELECT count(*) FROM patrons"), 2);
+    // One welcome, and nothing about the password chosen in the same step
+    // (account-messages.md, item 3 and edge case 6).
+    assert_eq!(told(data.path()).as_deref(), Some("WELCOME"));
 }
 
 #[test]
@@ -395,6 +402,25 @@ fn configure_verify(data: &Path, mail_port: u16) {
     .unwrap();
 }
 
+/// Turns on the welcome, before the server starts (account-messages.md, item 1).
+fn welcome(data: &Path) {
+    let changed = Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .execute("UPDATE circulation_settings SET welcome_email = 1", [])
+        .unwrap();
+    assert_eq!(changed, 1);
+}
+
+/// The kinds of the notices queued, or nothing.
+fn told(data: &Path) -> Option<String> {
+    Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .query_row("SELECT group_concat(kind) FROM notices", [], |row| {
+            row.get(0)
+        })
+        .unwrap()
+}
+
 fn patrons(data: &Path) -> i64 {
     Connection::open(data.join("elzevir.db"))
         .unwrap()
@@ -408,6 +434,7 @@ fn with_verification_the_account_waits_for_the_mailed_link() {
     library(data.path());
     let (mail_port, mail) = mail_server();
     configure_verify(data.path(), mail_port);
+    welcome(data.path());
     let (_server, address) = start(data.path());
     let form = request(address, "GET", "/conta/cadastro", "", "");
     let branch = first_branch(&form).to_owned();
@@ -439,6 +466,7 @@ fn with_verification_the_account_waits_for_the_mailed_link() {
     let button = request(address, "GET", &path, "", "");
     assert_status(&button, 200);
     assert_eq!(patrons(data.path()), 1, "opening the link creates nothing");
+    assert_eq!(told(data.path()), None);
     let done = request(
         address,
         "POST",
@@ -448,6 +476,7 @@ fn with_verification_the_account_waits_for_the_mailed_link() {
     );
     assert_status(&done, 200);
     assert!(done.contains("124"), "{done}");
+    assert_eq!(told(data.path()).as_deref(), Some("WELCOME"));
     assert_status(
         &send(address, "/conta/entrar", "card=124&password=leitura-segura"),
         303,

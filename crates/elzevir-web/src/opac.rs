@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use askama::Template;
 use axum::extract::{Path, Query, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{Html, IntoResponse, Response};
 use elzevir_app::advanced_search::Rows;
 use elzevir_app::browse::{BrowseField, BrowseFrom};
@@ -28,7 +28,7 @@ use elzevir_domain::catalog::{InstanceId, NoteKind, WorkId};
 use elzevir_web_templates::{
     ActiveFilter, AdvancedPanel, CoverLink, DigitalFile, FacetLink, FamilyLine, HeadingsView, I18n,
     IconText, ItemLine, OnlineLink, OpacHome, OpacNotFound, OpacRecord, OpacRecordBody,
-    OpacResults, RecentCard, ResultLine, ResultsPanel, url_encode,
+    OpacResults, OpacWithdrawn, RecentCard, ResultLine, ResultsPanel, url_encode,
 };
 
 use crate::catalog::family_line;
@@ -722,7 +722,7 @@ pub(crate) async fn record_page(
                 page
             }
         }
-        Ok(Ok(None)) => not_found(&state),
+        Ok(Ok(None)) => missing(&state, id).await,
         _ => unavailable(),
     }
 }
@@ -835,7 +835,7 @@ fn rendered_record(state: &AppState, id: InstanceId) -> Result<Option<Shown>, ()
     let cache = &state.inner.records;
     // The version is read before the record: if the record changes in between, the newer
     // body is kept under the older version and simply rendered again next time.
-    let Some(version) = catalog.record_version(id).map_err(drop)? else {
+    let Some(version) = catalog.public_version(id).map_err(drop)? else {
         return Ok(None);
     };
     let codes = catalog.codes().map_err(drop)?;
@@ -857,7 +857,7 @@ fn rendered_record(state: &AppState, id: InstanceId) -> Result<Option<Shown>, ()
         Ok(family.map(|family| (family_line(&family.row, &codes, t), family.more_works)))
     };
     if let Some(record) = cache.get(id, version) {
-        let items = catalog.items(id).map_err(drop)?;
+        let items = opac::public_items(catalog, id).map_err(drop)?;
         let family = canvas(record.head)?;
         return Ok(Some((record, lines(&items), family)));
     }
@@ -1039,6 +1039,44 @@ pub(crate) fn not_found(state: &AppState) -> Response {
         Ok(html) => (StatusCode::NOT_FOUND, Html(html)).into_response(),
         Err(_) => unavailable(),
     }
+}
+
+/// The answer for record `id`, which the OPAC does not show: that it was withdrawn, when it
+/// was public and left the catalog, else that there is none (docs/specs/catalog/
+/// record-bin.md, item 57). Nothing says what the record was.
+pub(crate) async fn missing(state: &AppState, id: InstanceId) -> Response {
+    match withdrawn(state, id).await {
+        Some(true) => {
+            let page = OpacWithdrawn {
+                t: &state.inner.i18n,
+            };
+            match page.render() {
+                Ok(html) => gone(Html(html).into_response()),
+                Err(_) => unavailable(),
+            }
+        }
+        Some(false) => not_found(state),
+        None => unavailable(),
+    }
+}
+
+/// Whether `id` was withdrawn; `None` when the catalog cannot be read.
+pub(crate) async fn withdrawn(state: &AppState, id: InstanceId) -> Option<bool> {
+    let catalog = Arc::clone(&state.inner.opac.catalog);
+    tokio::task::spawn_blocking(move || catalog.withdrawn(id))
+        .await
+        .ok()?
+        .ok()
+}
+
+/// `answer` as 410. A cache may keep a 410 by itself, and the record may come back, so it
+/// asks again each time.
+pub(crate) fn gone(mut answer: Response) -> Response {
+    *answer.status_mut() = StatusCode::GONE;
+    answer
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    answer
 }
 
 /// The catalog or the index failed: answer 503 without details for the visitor.

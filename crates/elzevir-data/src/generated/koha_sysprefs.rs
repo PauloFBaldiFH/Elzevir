@@ -691,7 +691,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "AutoILLBackendPriority",
@@ -789,7 +789,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "AutomaticItemReturn",
@@ -901,7 +901,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "surname|cardnumber",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "BorrowerRenewalPeriodBase",
@@ -915,7 +915,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "BorrowersLog",
@@ -1020,7 +1020,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "CardnumberLog",
@@ -1188,7 +1188,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "ComponentSortField",
@@ -1678,21 +1678,21 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "email|emailpro|B_email",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "EmailFieldPrimary",
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "EmailFieldSelection",
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "EmailNoticeCSS",
@@ -2217,14 +2217,14 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "nothing",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Interface,
     },
     KohaSyspref {
         name: "HoldsSplitQueueNumbering",
         default: "actual",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Fixed,
     },
     KohaSyspref {
         name: "HoldsToPullStartDate",
@@ -2959,14 +2959,14 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "30",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "NotifyPasswordChange",
         default: "1",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "NovelistSelectEnabled",
@@ -4065,7 +4065,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "PatronAnonymizeDelay",
@@ -4093,7 +4093,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "PatronRemovalDelay",
@@ -4114,14 +4114,14 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Fixed,
     },
     KohaSyspref {
         name: "PatronSelfModificationMandatoryField",
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Fixed,
     },
     KohaSyspref {
         name: "PatronSelfRegistration",
@@ -4135,7 +4135,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "PatronSelfRegistrationAlert",
@@ -4149,14 +4149,14 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "surname|firstname",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Fixed,
     },
     KohaSyspref {
         name: "PatronSelfRegistrationBorrowerUnwantedField",
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Fixed,
     },
     KohaSyspref {
         name: "PatronSelfRegistrationConfirmEmail",
@@ -4233,7 +4233,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "phone,email,streetnumber,address,city,state,zipcode,country",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "PrefillItem",
@@ -5045,7 +5045,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "ShowPatronImageInWebBasedSelfCheck",
@@ -5577,7 +5577,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "softyes",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "UpdateItemLocationOnCheckin",
@@ -5619,7 +5619,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "softyes",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "UpdateNotForLoanStatusOnCheckin",

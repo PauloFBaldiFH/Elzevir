@@ -26,7 +26,7 @@ use elzevir_app::commands::{StaffCommand, WriteCommand};
 use elzevir_app::holds::{HoldLevel, HoldRequest};
 use elzevir_app::loans::CheckoutRequest;
 use elzevir_app::patrons::{
-    CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
+    CategoryChange, PatronCommand, PatronDesk, PatronFields, PatronOutput, ReadingHistory,
 };
 use elzevir_app::staff::{Permission, hash_password, with_split_out};
 use elzevir_domain::catalog::BranchId;
@@ -141,6 +141,9 @@ fn library(dir: &tempfile::TempDir) -> Setup {
             cardnumber: "000002".to_owned(),
             surname: "Souza".to_owned(),
             first_name: Some("Bia".to_owned()),
+            preferred_name: None,
+            second_email: None,
+            external_id: None,
             cpf: None,
             date_of_birth: None,
             email: Some("bia@example.org".to_owned()),
@@ -449,6 +452,41 @@ fn the_patron_status_tells_the_family_debt_over_its_limit() {
         ),
         "{status}"
     );
+}
+
+/// The end of an enrolment on the terminal, a day later than on the desk
+/// (docs/specs/circulation/expiry-notices.md, item 14).
+#[test]
+fn the_terminal_says_that_the_enrolment_is_about_to_end() {
+    let dir = tempfile::tempdir().unwrap();
+    let setup = library(&dir);
+    let ends = setup
+        .store
+        .patron(setup.patron)
+        .unwrap()
+        .unwrap()
+        .fields
+        .expires
+        .unwrap();
+    let day = ends.strftime("%d/%m/%Y").to_string();
+    for (left, said) in [
+        (30, String::new()),
+        (29, format!("Your card will expire on {day}")),
+        (0, format!("Your card will expire on {day}")),
+        (-1, format!("Your account has expired as of {day}")),
+    ] {
+        let now = format!("{}T14:30:05", ends - jiff::Span::new().days(left));
+        let (answers, _) = converse_at(
+            &setup,
+            &now,
+            &[
+                "9300CNterm1|COterminal-secret|CPCentral|",
+                "2300120261126    143005AOCentral|AA000001|ADleitura-segura|",
+            ],
+        );
+        let message = format!("|AFGreetings from Elzevir. {said}|");
+        assert!(answers[1].contains(&message), "{left}: {}", answers[1]);
+    }
 }
 
 #[test]

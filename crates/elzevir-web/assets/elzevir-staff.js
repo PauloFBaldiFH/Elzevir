@@ -537,6 +537,7 @@
     }
     const open = document.querySelector("details.menu[open]");
     if (event.key === "Escape" && open) {
+      event.preventDefault();
       open.open = false;
       open.querySelector("summary")?.focus();
     }
@@ -936,6 +937,48 @@
     }
     return true;
   };
+  // Esc twice ends the service (§24.4, item 5): the first says so, and any other key or a
+  // click takes it back. Something typed and not saved is never dropped: it gets the focus.
+  const serviceEnd = () => document.querySelector(".service-end");
+  const sayEnd = (text) => {
+    const status = serviceEnd()?.querySelector("[role=status]");
+    if (status && status.textContent !== text) status.textContent = text;
+  };
+  let ending = false;
+  const typedField = () =>
+    [...document.querySelectorAll(".patron-page input, .patron-page textarea")].find(
+      (field) =>
+        field.offsetParent && !["hidden", "checkbox", "radio", "submit", "button"].includes(field.type) && field.value !== field.defaultValue,
+    );
+  const keepsTyped = () => {
+    const field = typedField();
+    if (!field) return false;
+    ending = false;
+    sayEnd(serviceEnd().dataset.saidTyped);
+    field.focus();
+    return true;
+  };
+  document.addEventListener("submit", (event) => {
+    if (event.target === serviceEnd() && keepsTyped()) event.preventDefault();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (!serviceEnd() || event.defaultPrevented || document.querySelector("dialog[open]")) return;
+    if (event.key !== "Escape") {
+      if (ending) sayEnd("");
+      ending = false;
+      return;
+    }
+    if (event.repeat || keepsTyped()) return;
+    if (ending) serviceEnd().requestSubmit();
+    else {
+      ending = true;
+      sayEnd(serviceEnd().dataset.saidAgain);
+    }
+  });
+  document.addEventListener("pointerdown", () => {
+    if (ending) sayEnd("");
+    ending = false;
+  });
   // The record's keys. A barcode reader sends none of them, and none types into a field;
   // Ctrl with an arrow moves by word where there is text, so it needs an empty field.
   document.addEventListener("keydown", (event) => {
@@ -1882,3 +1925,57 @@ document.addEventListener("submit", async (event) => {
     if (forms.some(form => form !== leaving && changed(form))) event.preventDefault();
   });
 })();
+
+// The hold queue of a title (docs/specs/circulation/holds.md, item 60): Alt+Up and Alt+Down
+// take the hold chosen one row up or down and fill in the new position. Nothing is saved
+// until the reason is written and the form sent; choosing another hold puts the rows back.
+(() => {
+  "use strict";
+  const form = document.querySelector("form[data-hold-queue]");
+  const body = form?.querySelector("tbody");
+  const field = form?.elements.namedItem("posicao");
+  const said = form?.querySelector("[data-queue-said]");
+  if (!body || !field || !said) return;
+  const radioOf = row => row.querySelector("input[name=reserva]");
+  const saved = [...body.rows];
+  const positions = saved.map(row => radioOf(row).dataset.position);
+  let preview = "";
+  const number = () => [...body.rows].forEach((row, at) => { row.cells[1].textContent = positions[at]; });
+
+  form.addEventListener("change", event => {
+    if (event.target.name !== "reserva" || !preview) return;
+    body.append(...saved);
+    number();
+    if (field.value === preview) field.value = "";
+    preview = "";
+    said.textContent = "";
+    event.target.focus();
+  });
+
+  form.addEventListener("keydown", event => {
+    if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    const radio = event.target;
+    if (radio.name !== "reserva") return;
+    event.preventDefault();
+    radio.checked = true;
+    const row = radio.closest("tr");
+    const other = event.key === "ArrowUp" ? row.previousElementSibling : row.nextElementSibling;
+    if (!other) return;
+    if (event.key === "ArrowUp") other.before(row);
+    else other.after(row);
+    number();
+    radio.focus();
+    const to = positions[[...body.rows].indexOf(row)];
+    preview = to === radio.dataset.position ? "" : to;
+    field.value = preview;
+    said.textContent = preview && said.dataset.text.replace("{position}", to);
+  });
+})();
+
+// A field the browser refuses inside a folded part opens it, or the form would not send and
+// nothing would say why (docs/specs/circulation/patron-form.md, item 13).
+document.addEventListener("invalid", (event) => {
+  const part = event.target.closest("details:not([open])");
+  if (part) part.open = true;
+}, true);

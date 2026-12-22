@@ -3,7 +3,8 @@
 //! on the shelf may be held, at the desk and on the OPAC alike, and `opacitemholds`,
 //! whether the patron may or must choose the Item (docs/specs/circulation/holds.md, items
 //! 4.8, 4.9 and 6), and `waiting_hold_cancellation`, whether the patron may ask to cancel
-//! a waiting hold (items 41 to 46).
+//! a waiting hold (items 41 to 46); and moving a hold in the queue of its title (items 52
+//! to 58).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -34,6 +35,7 @@ use jiff::civil::date;
 mod cancellation_notice;
 mod cancellation_requests;
 mod high_holds;
+mod move_hold;
 mod on_shelf;
 mod opac_item;
 
@@ -184,6 +186,9 @@ impl Library {
                 cardnumber: cardnumber.to_owned(),
                 surname: "Leitora".to_owned(),
                 first_name: Some("Ana".to_owned()),
+                preferred_name: None,
+                second_email: None,
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: None,

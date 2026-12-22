@@ -184,6 +184,9 @@ fn fields(card: &str, branch: BranchId, category: PatronCategoryId) -> PatronFie
         cardnumber: card.to_owned(),
         surname: "Silva".to_owned(),
         first_name: Some(card.to_owned()),
+        preferred_name: None,
+        second_email: None,
+        external_id: None,
         cpf: None,
         date_of_birth: None,
         email: None,
@@ -307,6 +310,123 @@ fn the_staff_sets_relationships_rules_and_guarantors_on_the_screens() {
     );
     assert_status(&emptied, 422);
     assert!(emptied.body().contains("keep at least one"));
+    drop(server);
+}
+
+/// A dependent registered from the guarantor's record: the form comes with the contact the
+/// library copies, names the guarantor, and one save enrols and links (items 16 to 19).
+#[test]
+fn a_dependent_is_registered_with_the_contact_of_the_guarantor() {
+    let data = tempfile::tempdir().unwrap();
+    let minor = library(data.path());
+    let database = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    database
+        .execute_batch(
+            "UPDATE patrons SET email = 'mother@example.org', phone = '3333-0000',
+                    address = 'Rua Fictícia, 1' WHERE cardnumber = 'M1';
+             UPDATE circulation_settings SET patron_hidden_fields = 'phone';
+             INSERT INTO patron_relationships (name) VALUES ('mother'), ('father');",
+        )
+        .unwrap();
+    let adult: i64 = database
+        .query_row(
+            "SELECT id FROM patrons WHERE cardnumber = 'M1'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    let (server, address) = start(data.path());
+    let pat = sign_in(address, "pat");
+    let circ = sign_in(address, "circ");
+    let form = format!("/equipe/leitores/novo?fiador={adult}");
+    let page = |path: &str| request(address, path, &pat, None);
+
+    // The way in shows on the record of who may be a guarantor, to who edits patrons.
+    let record = format!("/equipe/leitores/{adult}");
+    assert!(page(&record).body().contains(&form));
+    assert!(
+        !request(address, &record, &circ, None)
+            .body()
+            .contains(&form)
+    );
+    let dependent = page(&format!("/equipe/leitores/{minor}"));
+    assert!(!dependent.body().contains("novo?fiador="));
+    assert_status(&request(address, &form, &circ, None), 403);
+    assert_status(&page("/equipe/leitores/novo?fiador=999"), 404);
+    // A category that does not let its patrons be guarantors (edge case 18).
+    let refused = page(&format!("/equipe/leitores/novo?fiador={minor}"));
+    assert!(refused.body().contains("cannot be a guarantor"));
+
+    // Koha's default copies the contact and not the surname; a field the library leaves out
+    // is not copied, and only a category that has guarantors is offered.
+    let opened = page(&form);
+    assert_status(&opened, 200);
+    let body = opened.body();
+    assert!(body.contains("<h1>New dependent</h1>"), "{body}");
+    assert!(body.contains("value=\"mother@example.org\""));
+    assert!(body.contains("Rua Fictícia, 1</textarea>"));
+    assert!(!body.contains("3333-0000"));
+    assert!(body.contains("name=\"surname\" value=\"\""));
+    assert!(body.contains("Infantil</option>") && !body.contains("Adulto</option>"));
+    let token = csrf(body).to_owned();
+    let (branch, minors): (i64, i64) = database
+        .query_row(
+            "SELECT branch_id, category_id FROM patrons WHERE id = ?1",
+            [minor],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    let save = |relationship: &str, name: &str, op: &str| {
+        request(
+            address,
+            "/equipe/leitores/novo",
+            &pat,
+            Some(&format!(
+                "csrf={token}&guarantor={adult}&relationship={relationship}&cardnumber=C2\
+                 &surname=Silva&first_name={name}&email=mother%40example.org\
+                 &branch={branch}&category={minors}&op={op}"
+            )),
+        )
+    };
+
+    // Nothing is stored when the link is refused, and the form keeps what was typed.
+    let refused = save("aunt", "Lia", "save");
+    assert_status(&refused, 422);
+    assert!(refused.body().contains("<h1>New dependent</h1>"));
+    assert!(refused.body().contains("value=\"Lia\""));
+    let stored = || -> i64 {
+        database
+            .query_row("SELECT count(*) FROM patrons", [], |row| row.get(0))
+            .unwrap()
+    };
+    assert_eq!(stored(), 2);
+    // A possible duplicate asks first, the guarantor kept.
+    let asked = save("mother", "C1", "save");
+    assert_status(&asked, 409);
+    assert!(
+        asked
+            .body()
+            .contains(&format!("name=\"guarantor\" value=\"{adult}\""))
+    );
+    assert!(asked.body().contains("value=\"mother\" selected"));
+    assert_eq!(stored(), 2);
+
+    let saved = save("mother", "Lia", "save");
+    assert_status(&saved, 303);
+    let location = saved.headers()["location"].to_str().unwrap().to_owned();
+    let child = page(&location);
+    assert!(child.body().contains("Guarantor (mother)"));
+    assert!(child.body().contains("M1 Silva"));
+    assert!(page(&record).body().contains("Lia Silva"));
+    // The entry is in the History of both.
+    for patron in [location.trim_end_matches("?novo=1"), record.as_str()] {
+        let history = page(&format!("{patron}/historico"));
+        assert!(
+            history.body().contains("Enrolled with a guarantor"),
+            "{}",
+            history.body()
+        );
+    }
     drop(server);
 }
 

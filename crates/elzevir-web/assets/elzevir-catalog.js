@@ -1158,6 +1158,9 @@ async function submitForm(form) {
   const list = changes(form);
   clearErrors(form);
   if (!card || list.length === 0) return;
+  // The notice of the edit before this one says nothing of this one.
+  const told = form.querySelector(".form-saved");
+  if (told) told.hidden = true;
   const token = document.querySelector(".catalog")?.dataset.csrf ?? "";
   let response;
   try {
@@ -1165,7 +1168,8 @@ async function submitForm(form) {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", "X-Elzevir-Csrf": token },
-      body: JSON.stringify({ version: Number(form.dataset.version), changes: list }),
+      // An authority's edit also says how many Works the form told (autoridades.md, item 47).
+      body: JSON.stringify({ version: Number(form.dataset.version), changes: list, ...(form.dataset.works && { works: Number(form.dataset.works) }) }),
     });
   } catch {
     showAlert(form, form.dataset.failed);
@@ -2287,12 +2291,17 @@ class ItemGridElement extends HTMLElement {
     this.ready = true;
     this.callTools = this.querySelector(".call-tools");
     this.callTools?.addEventListener("input", (event) => {
+      // A choice among the suggestions belongs to the open preview.
+      if (event.target.closest(".call-alternatives")) return;
       this.cancelNumbers();
       if (event.target.matches(".call-source")) {
         this.callTools.querySelector(".call-local").closest("label").hidden = event.target.value !== "local";
       }
       if (event.target.matches(".call-title")) {
         this.callTools.querySelector(".call-title-text").closest("label").hidden = event.target.value !== "typed";
+      }
+      if (event.target.matches(".call-language")) {
+        this.callTools.querySelector(".call-language-text").closest("label").hidden = event.target.value !== "typed";
       }
       if (event.target.matches(".call-profile-name")) this.callTools.querySelector(".call-choice").hidden = true;
     });
@@ -2639,6 +2648,9 @@ class ItemGridElement extends HTMLElement {
     const choices = tools.querySelector(".call-choice");
     const sourceChoice = tools.querySelector(".call-source").value;
     const titleChoice = tools.querySelector(".call-title").value;
+    const languageChoice = {
+      none: "left_out", typed: { typed: tools.querySelector(".call-language-text").value },
+    }[tools.querySelector(".call-language").value] ?? null;
     const request = {
       name: tools.querySelector(".call-profile-name").value,
       adjustment: {
@@ -2647,6 +2659,7 @@ class ItemGridElement extends HTMLElement {
         mark: tools.querySelector(".call-mark").value || null,
         title: titleChoice === "typed" ? null : titleChoice || null,
         typed_title: titleChoice === "typed" ? tools.querySelector(".call-title-text").value : null,
+        language: languageChoice,
       },
       volume: tools.querySelector(".call-volume").value,
       choice: choices.hidden ? "" : choices.querySelector("select").value,
@@ -2688,6 +2701,11 @@ class ItemGridElement extends HTMLElement {
     if (!current()) return this.alert(tools.dataset.changed);
     pending.values = result.values;
     pending.pinned = { pin: result.pin ?? "", names: result.names ?? [] };
+    // What the preview says about other books, compared again on apply (section 24).
+    pending.compared = result.sources.map((source, i) => ({
+      name: source.name, home: before[i][3], collection: before[i][4],
+      seen: this.seenBooks(result, source),
+    }));
     const panel = tools.querySelector(".call-result");
     const filingLabel = tools.querySelector(".call-adjust").dataset.filing;
     const lines = result.values.map((value, i) => {
@@ -2708,9 +2726,47 @@ class ItemGridElement extends HTMLElement {
         " · " + (before[i][0] ? before[i][0] + " → " : "") + value + why + (notice ? "\n↳ " + notice : "");
     });
     panel.querySelector("output").textContent = lines.join("\n");
-    this.showPlace(panel.querySelector(".call-place"), result.sources[0]?.place);
+    const place = panel.querySelector(".call-place");
+    this.showPlace(place, result.sources[0]?.place);
+    this.showAlternatives(panel.querySelector(".call-alternatives"), result, (number, at, seen) => {
+      pending.values = [number];
+      pending.compared[0].seen = seen;
+      this.showPlace(place, at);
+    });
     panel.hidden = false;
     panel.querySelector("button").focus();
+  }
+
+  // How many other books the preview said have the number, or null when it did not compare.
+  seenBooks(result, source) {
+    return result.matches?.[source.check]?.reduce((sum, hit) => sum + hit.count, 0) ?? null;
+  }
+
+  // A shared number stays chosen until the person picks another (call-number.md, section 23).
+  showAlternatives(box, result, choose) {
+    const [source] = result.sources;
+    const other = source?.alternatives;
+    box.hidden = !other;
+    if (!other) return;
+    const legend = box.querySelector("legend");
+    legend.textContent = other.heading;
+    const seen = this.seenBooks(result, source);
+    const shared = { number: result.values[0], why: other.keep, place: source.place, seen };
+    // Each option was free when the server offered it.
+    const free = other.options.map((option) => ({ ...option, seen: 0 }));
+    const options = free.length ? [shared, ...free] : [];
+    box.replaceChildren(legend, ...options.map((option, i) => {
+      const label = document.createElement("label");
+      const radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = "call-alternative";
+      radio.checked = i === 0;
+      radio.addEventListener("change", () => choose(option.number, option.place, option.seen));
+      const number = document.createElement("span");
+      number.textContent = option.number;
+      label.append(radio, " ", number, " · " + option.why);
+      return label;
+    }));
   }
 
   // The saved Items on each side of a single previewed number (call-number.md, section 22).
@@ -2742,7 +2798,10 @@ class ItemGridElement extends HTMLElement {
       const response = await fetch(this.dataset.endpoint + "/chamada/vigente", {
         method: "POST", credentials: "same-origin",
         headers: { "Content-Type": "application/json", "X-Elzevir-Csrf": token },
-        body: JSON.stringify(preview.pinned),
+        body: JSON.stringify({
+          ...preview.pinned,
+          numbers: preview.values.map((number, i) => ({ number, ...preview.compared[i] })),
+        }),
       });
       if (response.ok) answer = await response.json();
     } catch {
@@ -3655,15 +3714,34 @@ document.addEventListener("keydown", (event) => {
   box.querySelector("summary")?.focus();
 }, true);
 
-// A box that opens takes the card number at once; one swapped in after a refusal too.
+document.addEventListener("click", (event) => {
+  const box = event.target instanceof Element && event.target.closest("[data-lend-cancel]")?.closest("details.lend-box");
+  if (!box) return;
+  box.open = false;
+  box.querySelector("summary")?.focus();
+});
+
+// A box that opens takes the card number at once; one swapped in after a refusal too. One
+// that closes forgets who was being served: no name stays in the catalog (§24.4, item 5).
 document.addEventListener("toggle", (event) => {
   const box = event.target;
+  if (box instanceof HTMLDetailsElement && box.classList.contains("lend-box") && !box.open) {
+    box.querySelector(".lend-ask")?.replaceChildren();
+  }
   if (box instanceof HTMLDetailsElement && box.classList.contains("lend-box") && box.open) {
     box.querySelector("input[name=cardnumber]")?.focus();
   }
 }, true);
 document.addEventListener("htmx:afterSwap", (event) => {
-  event.target?.querySelector?.("details.lend-box[open] input[name=cardnumber]")?.focus();
+  event.target?.querySelector?.("details.lend-box[open] input[type=text][name=cardnumber]")?.focus();
+});
+// The question takes the focus once htmx has taken over its form: an Enter before that would
+// leave the catalog for the bare answer.
+document.addEventListener("htmx:afterSettle", (event) => {
+  if (!(event.target instanceof Element) || !event.target.matches(".lend-ask")) return;
+  // The box may have been closed while the server was answering.
+  if (event.target.closest("details.lend-box")?.open) event.target.querySelector("button")?.focus();
+  else event.target.replaceChildren();
 });
 
 // The "Contained in" row that opened the find-a-record dialog (parts-and-host.md,
@@ -3776,6 +3854,10 @@ function moveBody(form) {
     const works = [...form.querySelectorAll("[name=work]:checked")];
     return { works: works.map((input) => ({ work: Number(input.value), version: Number(input.dataset.version) })) };
   }
+  if (form.classList.contains("in-work-form")) {
+    const work = form.querySelector("[name=work]:checked");
+    return { work: Number(work.value), version: Number(work.dataset.version), heading: form.querySelector("[name=heading]").value };
+  }
   if (form.classList.contains("series-form")) {
     return {
       version: Number(form.dataset.version),
@@ -3806,7 +3888,16 @@ document.addEventListener("click", (event) => {
   const unlink = target?.closest('[data-action="unlink-authority"]');
   if (unlink) {
     event.preventDefault();
-    openMove(unlinker(unlink));
+    openMove(`${unlink.dataset.unlink}?${familyWorks(unlink)}`);
+    return;
+  }
+  // "Correct in one Work only" takes the name already typed in the block (authorities.md,
+  // item 49).
+  const inWork = target?.closest('[data-action="name-in-work"]');
+  if (inWork) {
+    event.preventDefault();
+    const typed = inWork.closest("form")?.querySelector('[data-change="Heading"] input')?.value ?? "";
+    openMove(`${inWork.dataset.inWork}?${familyWorks(inWork)}&nome=${encodeURIComponent(typed)}`);
     return;
   }
   const merge = target?.closest('[data-action="merge-authority"]');
@@ -3946,12 +4037,12 @@ document.addEventListener("close", (event) => {
   if (event.target instanceof Element && event.target.querySelector(".delete-done")) location.reload();
 }, true);
 
-// The unlink dialog of an authority block lists the Works of its family that name it
-// (authorities.md, items 17 and 18).
-function unlinker(button) {
+// The Works of an authority block's family, for the dialogs that list those that name it
+// (authorities.md, items 17, 18 and 49).
+function familyWorks(button) {
   const family = button.closest(".family-grid");
   const works = [...(family?.querySelectorAll(".card-work[data-node]") ?? [])].map((card) => card.dataset.node.slice(1));
-  return `${button.dataset.unlink}?obras=${works.slice(0, 64).join(",")}`;
+  return `obras=${works.slice(0, 64).join(",")}`;
 }
 
 // "Unlink" waits for a Work, and warns when a checked Work loses its main entry
@@ -3975,13 +4066,24 @@ document.addEventListener("change", (event) => {
   if (confirm && form.dataset.ready) confirm.disabled = false;
 });
 
-// Enter in the series dialog turns the Hub into a series; it never submits the cancel.
+// A name typed again after a refusal can be sent again (authorities.md, item 54).
+document.addEventListener("input", (event) => {
+  const form = event.target instanceof HTMLInputElement ? event.target.closest("form.in-work-form") : null;
+  if (!form || !form.querySelector("[name=work]:checked")) return;
+  form.querySelector(".move-confirm").disabled = false;
+  form.querySelector("[role=alert]").textContent = "";
+});
+
+// Enter in the series dialog turns the Hub into a series, and in the name of one Work
+// corrects it; it never submits the cancel.
 document.addEventListener("keydown", (event) => {
   const input = event.target;
   if (event.key !== "Enter" || !(input instanceof HTMLInputElement)) return;
-  const form = input.closest("form.series-form");
+  const form = input.closest("form.series-form, form.in-work-form");
   if (!form) return;
   event.preventDefault();
+  // Without a Work chosen there is nothing to correct yet.
+  if (form.classList.contains("in-work-form") && !form.querySelector("[name=work]:checked")) return;
   confirmMove(form);
 });
 

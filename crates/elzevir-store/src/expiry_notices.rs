@@ -21,7 +21,7 @@ use crate::patrons::refused;
 use crate::{CommandFailed, StoreError};
 
 /// The run's name in `daily_runs`.
-const RUN: &str = "expiry_notices";
+pub(crate) const RUN: &str = "expiry_notices";
 
 /// A patron whose enrolment ends on a day the run looks at.
 struct Ending {
@@ -64,9 +64,10 @@ fn ending(connection: &Connection, (first, last): (Date, Date)) -> rusqlite::Res
             .map(|value| value.trim().to_owned())
             .filter(|value| !value.is_empty())
     };
+    let choice = crate::notice_destinations::notice_email(connection)?;
     let mut statement = connection.prepare_cached(
         "SELECT p.id, p.branch_id, p.expires, p.email, p.mobile_number, c.tell_enrolment_end,
-                d.email, d.sms
+                d.email, d.sms, p.second_email
          FROM patrons p
          JOIN patron_categories c ON c.id = p.category_id
          LEFT JOIN due_notice_preferences d
@@ -77,11 +78,12 @@ fn ending(connection: &Connection, (first, last): (Date, Date)) -> rusqlite::Res
     statement
         .query_map(params![first.to_string(), last.to_string()], |row| {
             let wanted: (Option<bool>, Option<bool>) = (row.get(6)?, row.get(7)?);
+            let (first, second): (Option<String>, Option<String>) = (row.get(3)?, row.get(8)?);
             Ok(Ending {
                 patron: row.get(0)?,
                 branch: row.get(1)?,
                 expires: row.get(2)?,
-                email: given(row.get(3)?),
+                email: choice.pick(first.as_deref(), second.as_deref()),
                 mobile: given(row.get(4)?),
                 required: row.get(5)?,
                 wanted: match wanted {
@@ -179,6 +181,31 @@ pub(crate) fn impact(
         ending: count(patrons.len()),
         told: count(told),
     }))
+}
+
+/// How many patrons the desk warns on `today` that their enrolment is about to end, with
+/// the choice at `days` (item 15).
+///
+/// Koha: `Koha::Patron::is_going_to_expire`.
+pub(crate) fn ending_soon(
+    connection: &Connection,
+    today: Date,
+    days: u32,
+) -> rusqlite::Result<u64> {
+    if days == 0 {
+        return Ok(0);
+    }
+    // Past the last date a calendar holds, every enrolment not ended is within the days.
+    let last = today
+        .checked_add(jiff::Span::new().days(i64::from(days).min(3_660_000)))
+        .unwrap_or(Date::MAX);
+    let patrons: i64 = connection.query_row(
+        "SELECT count(*) FROM patrons
+         WHERE expires BETWEEN ?1 AND ?2 AND anonymized_at IS NULL",
+        params![today.to_string(), last.to_string()],
+        |row| row.get(0),
+    )?;
+    Ok(u64::try_from(patrons).unwrap_or(0))
 }
 
 /// Applies `patrons.set_category_expiry_notice`: whether every patron of the category gets

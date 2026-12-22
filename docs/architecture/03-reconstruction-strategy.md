@@ -864,7 +864,7 @@ Koha migration, pull request slices and lane, card by card. Only lane B creates 
 | `W2-34` | None | 2: command and store; list and button on the card | D |
 | `W2-35` | None | 1 | B |
 | `W2-36` | None | 1 | U |
-| `W2-37` | Opening hours: none in Koha; external identifier from an additional field chosen at the switch | 1 (lane B's queue) | U |
+| `W2-37` | Opening hours: `library_hours`, by branch and weekday; external identifier from an additional field chosen at the switch | 1 (lane B's queue) | U |
 
 Reversal: each card reverts by reverting its pull requests, and a migration by its rewind; what a reverted card leaves is stated in its full card. Two exceptions are irreversible for data already written and say so beforehand: deleting a patron (`W2-27`, behind a confirmation) and undoing a checkout (`W2-34`, which keeps only the audit entry).
 

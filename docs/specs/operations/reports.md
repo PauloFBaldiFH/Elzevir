@@ -451,7 +451,7 @@ The report model is one declaration, in `elzevir_app::reports::model`, of what a
 
 ## Report definition
 
-> Status: `RS1-02`. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 3. No screen reads or writes this format yet: the Studio saves version 1 until its editor changes, and version 1 stays readable forever.
+> Status: `RS1-02`. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 3. The editor of the Studio saves version 1 until it changes, and version 1 stays readable forever; a definition file brings version 2 ("Report questions", item 9).
 
 A definition is what the author of a block report wrote. Format version 2, read by `elzevir_app::reports::definition`, names what one row is and then says what to show, which rows count, and how many lines of the result to keep.
 
@@ -487,7 +487,7 @@ A definition is what the author of a block report wrote. Format version 2, read 
    - Text is compared with text, a day with a day, and an amount with an amount in cents. Identifiers, coded values, and values of a fixed list are compared by number, and so is a yes or no, where yes is 1 and no is 0, because version 1 compared them with its one number.
    - Text is only equal, different, or one of several until `RS1-07` brings the order of the shelf and the comparisons without accents.
    - "Missing" and "present" are refused on a field that always has a value, and "yes" and "no" on a field that is neither.
-6. **Question.** Something asked each time the report runs. The author gives a name and, if wanted, the words shown. The kind of answer, and whether there can be several, come from the fields the question is compared with. A question that would need two kinds of answer, that no filter uses, or that a filter uses without asking, is refused. How each kind is asked is `RS1-05`.
+6. **Question.** Something asked each time the report runs. The author gives a name and, if wanted, the words shown. The kind of answer, and whether there can be several, come from the fields the question is compared with. A question that would need two kinds of answer, that no filter uses, or that a filter uses without asking, is refused. How each kind is asked is in "Report questions".
 7. **Order and limit.** Rows are sorted by up to 8 levels, each on a field that may or may not be a column, smallest or earliest first unless the author says otherwise. Rows that tie follow the identifier of the entity, so two runs over the same data give the same order. The limit is the number of lines to keep, from 1 up; without it the report has them all.
 8. **Limits.** A definition has at most 8,192 characters, the size of a revision in the library; 64 columns, or groups and measures together; 16 questions; and a filter of 96 parts, 12 levels deep, enough for the largest filter of version 1 after its conversion. A longer list of values is an answer to a question, not part of the definition.
 9. **Refusal.** The check stops at the first mistake and says what it is and which field, question, or title has it. The text the operator reads comes with the screen that uses it.
@@ -520,7 +520,7 @@ A definition is what the author of a block report wrote. Format version 2, read 
 
 ## Report run
 
-> Status: `RS1-04`. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 1. No screen runs a report this way yet; the Studio's screens come with `RS1-06`.
+> Status: `RS1-04`. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 1. The page that asks the questions of a report runs it this way ("Report questions"); the other screens of the Studio come with `RS1-06`.
 
 `ReportReader::run_report` answers with one page of a report and the number of its lines in all.
 
@@ -530,7 +530,38 @@ A definition is what the author of a block report wrote. Format version 2, read 
 4. **Page.** At most 200 lines, whatever is asked. A page after the end has no line and still has the total.
 5. **Deadline.** A run reads for up to 5 seconds. Then it is interrupted in the database, not only abandoned, and refused with the time it had and what to do: give the report a filter when it has none, or a tighter one, such as a shorter period or one branch. The page is not shown without its total.
 6. **Other refusals.** An account that may not open the Studio; an answer that does not fit its question; a field the account may not see, by name and with the permission it needs. A failure of the database is not a refusal and says nothing about the report.
-7. **Runs at the same time.** The Studio keeps its limit of two report jobs at once, held by the screens for every kind of job. The screens of `RS1-06` run a report under it, and a third is refused as today.
+7. **Runs at the same time.** The Studio keeps its limit of two report jobs at once, held by the screens for every kind of job. A run counts as one, and a third is refused.
+
+## Report questions
+
+> Status: `RS1-05`. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 3.
+
+A report can ask something each time it runs ("Report definition", item 6). `elzevir_app::reports::questions` says how each question is asked and reads what was answered.
+
+1. **What it takes** comes from the fields the filter compares it with, never from the author.
+
+   | Compared with | One answer | Several answers |
+   | --- | --- | --- |
+   | Text | a line of text | a list, one text on each line |
+   | A number, or an identifier | a whole number | a list of whole numbers |
+   | A day | a date | a list of dates, each `YYYY-MM-DD` |
+   | An amount | an amount as the language of the interface writes it, not negative | a list of amounts |
+   | A coded value, a value of a fixed list, or a branch | one of the list, by name | any of the list, by name |
+   | A yes or no | yes or no | yes, no, or both |
+
+   A question compared with fields of two different lists has no list to choose from and takes the number, as version 1 did.
+2. **What the lists offer.** Every value of the library's list, in the order of its names without regard to accents or capitals, none left out. A name the field would not show, such as a language code that is not three letters, is not offered.
+3. **Its words.** The author's title, or the name of the first field it is compared with.
+4. **Reading.** Spaces around an answer are left out, and so are the blank lines of a list. A value repeated in a list counts once. A list has at most 10,000 values.
+5. **Refusals.** An empty answer, a value of another type, a number that is not in the list offered, two values where one is asked, or a list over its limit. Every question is read, so all the mistakes are said at once, each at its field, with the line of the first wrong value of a list. The report does not run.
+6. **Bound.** An answer is a value of the statement, never part of its text, and a list is one value whatever its length ("Report query").
+
+7. **The screen.** `/equipe/relatorios/estudio/{id}/rodar` asks the questions of a report of the operator's library and, once they are answered, shows its first 200 lines under them, with the number of lines in all. The answers stay on the page to be changed and run again. It is a form of plain HTML and needs no script. A report shared with the operator is asked and run the same way at the address it is received. Pages, sorting, and files come with `RS1-06`.
+8. **Which reports.** Any report of blocks that opens in format version 2, so one of version 1 too. The library and the received reports lead there for a definition of version 2, which the editor of today cannot show; one of version 1 still opens in the editor until `RS1-08`. What has no version 2 yet goes to the editor.
+9. **How a definition of version 2 gets in.** By its definition file, until the block editor writes it. It is checked and saved under its title at once, because there is no editor to show it first, and then opens where it runs. A title already in the library is refused. It can be downloaded, shared, and marked like any other, and its revisions are listed; it cannot be changed or copied before the block editor.
+10. **What is kept.** The run is listed under "My recent runs" with the report and its revision, and shown only once it is noted. The answers are kept nowhere.
+11. **When it does not run.** The page says why, with the answers still on it: stopped by the deadline, with what to narrow; a field that needs a permission, with both; an account that lost the Studio; two reports running already; a report changed meanwhile; answers over 512 KiB.
+12. **How a line reads.** A heading is the author's, or the name of the field after the relation that leads to it, because an Item has two branches. Amounts and days are written as the language writes them, a day that is not one of the calendar as it is stored, yes and no in words, a class of the product by its name, and a term of BIBFRAME as the ontology has it. No value is an empty cell.
 
 ## Reporting Studio • first analytical surface
 
@@ -1457,3 +1488,14 @@ A search with no matches produces only a header in those formats. The
 UTF-8 JSON has `version: 1`, `scope: "full_inventory"`,
 `columns` (names in projection order), and `rows` (rows in ID
 order with typed values). With no matches, `rows` is an empty list.
+
+## Block editor
+
+> Status: `RS3-01` ([doc 03](../../architecture/03-reconstruction-strategy.md), "Report Studio: phases R1 to R4"). Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), "Decisions on the open questions", item 1, and the [block editor proof](../../evidence/reports-studio/r0-block-editor-proof.md). No page loads the editor yet: the Studio keeps its form editor until `RS3-05`.
+
+1. **Library.** The editor is Blockly 13.5.1, served by Elzevir itself from `/static/blockly/`, with no outside address. The file is the one the project publishes, unchanged, with its license (Apache-2.0) beside it. It is about 650 KB, so only the page of the editor asks for it.
+2. **Security policy.** The editor works under the policy every staff page has. It needs no exception for inline style, no hash, and no `data:` image. If a new version of the library breaks this, the set-up of the editor changes, never the policy. The set-up is one script, `elzevir-report-blocks.js`, and every editor starts through it.
+3. **Style.** The library adds its rules to the page as inline style, which the policy refuses. The editor turns that off and the same rules come from a style sheet file, generated from the library and never edited by hand. The arrow of a list is read from a file too, and the direction of the text of a warning is set by script, not as an attribute. The proof of phase R0 did not open a warning, so it did not see this last one.
+   Firefox counts an SVG animation of the radius or the opacity of a shape as inline style, and Chromium does not. The library draws one, a ring where two blocks join, so blocks join without the ring in every browser.
+4. **What is off.** Sounds and the library's free comments on blocks. A comment on a block would have no place in a report definition, and the definition is what is saved.
+5. **Proof.** A browser test, in Chromium and Firefox, builds a report in the editor by keyboard and by pointer, under the policy the server sends, and fails on any policy violation. It also fails when the style sheet is not the one the library would add, and it checks that a page set up without items 2 and 3 is caught, so the test cannot pass by seeing nothing.

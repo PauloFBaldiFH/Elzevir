@@ -127,6 +127,9 @@ impl Library {
                 cardnumber: cardnumber.to_owned(),
                 surname: "Silva".to_owned(),
                 first_name: Some("Ana".to_owned()),
+                preferred_name: None,
+                second_email: None,
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: email.map(str::to_owned),
@@ -386,6 +389,46 @@ fn the_preview_counts_who_ends_on_the_day_and_who_would_be_told() {
     assert_eq!(preview(u32::MAX), None);
     library.days_before(u32::MAX);
     assert_eq!(library.run(TODAY, false), 0);
+}
+
+/// Item 15 and edge cases 11 and 12: who has the warning on the screens, now and with the
+/// number previewed.
+#[test]
+fn the_preview_counts_who_has_the_warning() {
+    let library = library();
+    let nowhere = (None, None);
+    for (card, left) in [("1", -1), ("2", 0), ("3", 10), ("4", 30), ("5", 31)] {
+        library.patron(card, TODAY + left.days(), nowhere);
+    }
+    let preview = |days| {
+        library
+            .store
+            .impact(
+                ChoiceKey::NotifyBorrowerDeparture,
+                ChoiceValue::WholeNumber(days),
+                &at(TODAY),
+            )
+            .unwrap()
+    };
+    // Koha's default, 30, holds until the library saves its own.
+    for (days, after) in [(0, 0), (1, 1), (10, 2), (30, 3), (31, 4), (u32::MAX, 4)] {
+        assert_eq!(
+            preview(days),
+            Some(Impact::EnrolmentsEnding { now: 3, after }),
+            "{days}"
+        );
+    }
+    library
+        .sql()
+        .execute(
+            "UPDATE circulation_settings SET notify_borrower_departure = 0",
+            [],
+        )
+        .unwrap();
+    assert_eq!(
+        preview(10),
+        Some(Impact::EnrolmentsEnding { now: 0, after: 2 })
+    );
 }
 
 /// Items 2, 3 and 10: a new patron starts with the category's preference, a category that

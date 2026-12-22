@@ -103,6 +103,9 @@ pub(crate) struct SearchParams {
     anonimizado: Option<String>,
     /// `1` after a record made by mistake was deleted.
     apagado: Option<String>,
+    /// `encerrado` after a service ended, `nenhum` when there was none to go back to
+    /// (interface §24.4, item 5).
+    atendimento: Option<String>,
     /// The page asked for, from 1 (docs/specs/circulation/patrons.md, item 10).
     pagina: Option<String>,
 }
@@ -190,6 +193,10 @@ pub(crate) async fn search(
         },
         None => 0,
     };
+    let erasure_requests = match crate::patron_erasure::waiting(&state, &session).await {
+        Ok(waiting) => waiting.map_or(0, |waiting| waiting.len() as u64),
+        Err(status) => return status.into_response(),
+    };
     let registrations = if can_manage {
         crate::waiting_registrations::opening_count(&state)
             .await
@@ -204,6 +211,7 @@ pub(crate) async fn search(
     let t = &state.inner.i18n;
     let now = jiff::Timestamp::now().to_zoned(state.inner.config.time_zone.clone());
     let typed = params.q.trim();
+    let shows_first_name = crate::patron_form_rules::shows_first_name(&state).await;
     render(&StaffPatrons {
         t,
         query: &params.q,
@@ -214,13 +222,19 @@ pub(crate) async fn search(
         next_url: (page < pages(total)).then(|| search_url(typed, page + 1)),
         rows: rows
             .into_iter()
-            .map(|row| patron_line(t, row, &now))
+            .map(|row| patron_line(t, row, &now, shows_first_name))
             .collect(),
         zoom: zoom(&headers, ZoomScreen::PatronList),
         can_manage,
         done: params.done(),
+        service_key: match params.atendimento.as_deref() {
+            Some("encerrado") => Some("service-ended"),
+            Some("nenhum") => Some("service-none"),
+            _ => None,
+        },
         detail_requests,
         registrations,
+        erasure_requests,
         card_batch_url,
         card_print_url,
     })

@@ -22,11 +22,12 @@ use elzevir_app::record_bin::{
     RestoreRefusal, Restored, RestoredItems, Unfit,
 };
 use elzevir_app::staff::Permission;
+use elzevir_domain::bin_period::BinPeriod;
 use elzevir_domain::catalog::ItemId;
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use elzevir_web_templates::{
-    BinBack, BinBlockView, BinDeletionPage, BinListPage, BinNeededView, BinPurgePage,
-    BinPurgedPage, BinRestoredPage, BinRowView, I18n, url_encode,
+    BinBack, BinBlockView, BinDeletionPage, BinListPage, BinNeededView, BinPeriodView,
+    BinPurgePage, BinPurgedPage, BinRestoredPage, BinRowView, I18n, url_encode,
 };
 use serde::Deserialize;
 
@@ -36,12 +37,20 @@ use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
 
-const PATH: &str = "/equipe/acervo/lixeira";
+pub(crate) const PATH: &str = "/equipe/acervo/lixeira";
 
 /// The address of the list and of one deletion.
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route(PATH, get(list))
+        .route(
+            crate::bin_past::PATH,
+            get(crate::bin_past::confirm).post(crate::bin_past::purge),
+        )
+        .route(
+            "/equipe/acervo/lixeira/descricao/{block}",
+            get(crate::bin_described::show).post(crate::bin_described::restore),
+        )
         .route("/equipe/acervo/lixeira/{deletion}", get(show).post(restore))
         .route(
             "/equipe/acervo/lixeira/{deletion}/para-sempre",
@@ -63,7 +72,10 @@ pub(crate) fn purges(_: &AppState, session: &ActiveSession) -> bool {
 }
 
 /// The session that sees the bin, or the answer to who does not.
-fn admitted(state: &AppState, headers: &HeaderMap) -> Result<ActiveSession, Box<Response>> {
+pub(crate) fn admitted(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<ActiveSession, Box<Response>> {
     let Some(session) = current_session(state, headers) else {
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
     };
@@ -108,19 +120,55 @@ async fn list(
     headers: HeaderMap,
     Query(query): Query<ListQuery>,
 ) -> Response {
-    if let Err(refused) = admitted(&state, &headers) {
-        return *refused;
-    }
+    let session = match admitted(&state, &headers) {
+        Ok(session) => session,
+        Err(refused) => return *refused,
+    };
     let query = query.read();
     let asked = query.clone();
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let Ok(Ok(found)) = tokio::task::spawn_blocking(move || catalog.deletions(&asked)).await else {
         return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
     };
-    render(&list_page(&state.inner.i18n, &query, &found))
+    let period = period(&state, &session).await;
+    render(&list_page(&state.inner.i18n, &query, &found, period))
 }
 
-fn list_page<'a>(t: &'a I18n, query: &'a BinQuery, found: &BinPage) -> BinListPage<'a> {
+/// How long the bin keeps what the list shows, and what is past it (item 50).
+async fn period(state: &AppState, session: &ActiveSession) -> Option<BinPeriodView> {
+    let t = &state.inner.i18n;
+    let settings = crate::bin_period::in_force(state).await?;
+    let period = settings.bin_period_in_force();
+    let past = crate::bin_period::past(state, period)
+        .await
+        .filter(|past| past.count > 0);
+    Some(BinPeriodView {
+        kept: t.get_with(
+            if settings.bin_auto_purge && period != BinPeriod::ForEver {
+                "bin-period-kept-then-purged"
+            } else {
+                "bin-period-kept"
+            },
+            "value",
+            &crate::bin_period::period_text(t, period),
+        ),
+        purge: (past.is_some() && purges(state, session)).then_some(crate::bin_past::PATH),
+        past: past.map(|past| {
+            (
+                past.href(),
+                t.get_numbers("bin-period-past", &[("count", count(past.count))]),
+            )
+        }),
+        change: crate::catalog_settings::offered(state, session).then_some(crate::bin_period::PAGE),
+    })
+}
+
+fn list_page<'a>(
+    t: &'a I18n,
+    query: &'a BinQuery,
+    found: &BinPage,
+    period: Option<BinPeriodView>,
+) -> BinListPage<'a> {
     let date = |date: Option<jiff::civil::Date>| date.map(|date| date.to_string());
     let (from, to) = (
         date(query.from).unwrap_or_default(),
@@ -142,6 +190,7 @@ fn list_page<'a>(t: &'a I18n, query: &'a BinQuery, found: &BinPage) -> BinListPa
             .then(|| page(found.page + 1)),
         from,
         to,
+        period,
     }
 }
 
@@ -149,9 +198,10 @@ fn row(t: &I18n, row: &BinRow) -> BinRowView {
     let others = row.counts.of(row.kind).saturating_sub(1);
     BinRowView {
         href: match row.line {
-            BinLine::Deletion(deletion) => Some(format!("{PATH}/{deletion}")),
-            BinLine::DescriptionOnly(_) => None,
+            BinLine::Deletion(deletion) => format!("{PATH}/{deletion}"),
+            BinLine::DescriptionOnly(block) => crate::bin_described::href(block),
         },
+        described: matches!(row.line, BinLine::DescriptionOnly(_)),
         title: row.title.clone(),
         others: (others > 0).then(|| t.get_numbers("bin-others", &[("count", count(others))])),
         counts: what_is_left(t, &row.counts),
@@ -160,16 +210,16 @@ fn row(t: &I18n, row: &BinRow) -> BinRowView {
     }
 }
 
-fn what_is_left(t: &I18n, left: &BinCounts) -> String {
+pub(crate) fn what_is_left(t: &I18n, left: &BinCounts) -> String {
     counts(t, |kind| left.of(kind)).join(", ")
 }
 
-fn who(t: &I18n, by: Option<&str>) -> String {
+pub(crate) fn who(t: &I18n, by: Option<&str>) -> String {
     by.map_or_else(|| t.get("bin-unknown-who"), str::to_owned)
 }
 
 /// `2026-12-21T15:32:22Z` reads `2026-12-21 15:32 UTC`.
-fn shown(at: &str) -> String {
+pub(crate) fn shown(at: &str) -> String {
     format!(
         "{} {} UTC",
         at.get(..10).unwrap_or(at),
@@ -204,7 +254,7 @@ async fn show(
 }
 
 /// Nothing of the deletion is in the bin (item 40).
-fn nothing_left(t: &I18n) -> Response {
+pub(crate) fn nothing_left(t: &I18n) -> Response {
     let mut answer = render(&BinRestoredPage {
         t,
         title: t.get("bin-deletion-title"),
@@ -242,15 +292,30 @@ fn deletion_page<'a>(
             .identity
             .can(Permission::PurgeBin)
             .then(|| format!("{PATH}/{}/para-sempre", found.deletion)),
-        withheld: (!session.identity.can(needed)).then(|| {
-            t.get_with(
-                "bin-no-permission",
-                "permission",
-                &t.get(&format!("staff-permission-{}", needed.as_str())),
-            )
-        }),
+        withheld: withheld(t, session, needed),
         blocks: blocks(t, session, found),
     }
+}
+
+/// The permission `session` lacks to restore, in a sentence.
+pub(crate) fn withheld(t: &I18n, session: &ActiveSession, needed: Permission) -> Option<String> {
+    (!session.identity.can(needed)).then(|| {
+        t.get_with(
+            "bin-no-permission",
+            "permission",
+            &t.get(&format!("staff-permission-{}", needed.as_str())),
+        )
+    })
+}
+
+/// The call number and the branch of an Item.
+pub(crate) fn detail(block: &BinBlock) -> String {
+    [&block.call_number, &block.branch]
+        .into_iter()
+        .flatten()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join(" · ")
 }
 
 /// The blocks as the family they were, each with what may be restored from it.
@@ -276,12 +341,7 @@ fn blocks(t: &I18n, session: &ActiveSession, found: &BinDeletion) -> Vec<BinBloc
             BinBlockView {
                 depth: depth.min(3),
                 number: number_text(t, entity),
-                detail: [&block.call_number, &block.branch]
-                    .into_iter()
-                    .flatten()
-                    .map(String::as_str)
-                    .collect::<Vec<_>>()
-                    .join(" · "),
+                detail: detail(block),
                 key: alone.then(|| key(entity)),
                 with: of_record
                     .filter(|_| entity.entity == EntityKind::Item && records)
@@ -295,7 +355,7 @@ fn blocks(t: &I18n, session: &ActiveSession, found: &BinDeletion) -> Vec<BinBloc
 
 /// The title of a block; an Item is known by its code, with its record when that is not
 /// shown above it.
-fn known_as(t: &I18n, block: &BinBlock, under_record: bool) -> String {
+pub(crate) fn known_as(t: &I18n, block: &BinBlock, under_record: bool) -> String {
     if block.entity.entity != EntityKind::Item {
         return block.title.clone();
     }
@@ -314,11 +374,11 @@ fn known_as(t: &I18n, block: &BinBlock, under_record: bool) -> String {
 }
 
 /// How the form names a block: `instance.12`.
-fn key(entity: EntityRef) -> String {
+pub(crate) fn key(entity: EntityRef) -> String {
     format!("{}.{}", kind_name(entity.entity), entity.id)
 }
 
-fn parse_key(text: &str) -> Option<EntityRef> {
+pub(crate) fn parse_key(text: &str) -> Option<EntityRef> {
     let (kind, id) = text.split_once('.')?;
     let entity = [
         EntityKind::Hub,
@@ -336,15 +396,15 @@ fn parse_key(text: &str) -> Option<EntityRef> {
 
 /// What a form of the page asks to restore.
 #[derive(Debug, Default, PartialEq, Eq)]
-struct RestoreForm {
-    csrf: String,
+pub(crate) struct RestoreForm {
+    pub(crate) csrf: String,
     /// `None` for the whole deletion.
-    block: Option<EntityRef>,
-    items: Vec<ItemId>,
+    pub(crate) block: Option<EntityRef>,
+    pub(crate) items: Vec<ItemId>,
 }
 
 /// Reads the pairs of a form; `None` when it does not say what to restore.
-fn restore_form(pairs: Vec<(String, String)>) -> Option<RestoreForm> {
+pub(crate) fn restore_form(pairs: Vec<(String, String)>) -> Option<RestoreForm> {
     let mut form = RestoreForm::default();
     let mut said = false;
     for (name, value) in pairs {
@@ -416,7 +476,14 @@ async fn restore(
     let editor = Arc::clone(&state.inner.staff_ports.editor);
     let actor = session.identity.id;
     match tokio::task::spawn_blocking(move || editor.apply(actor, edit)).await {
-        Ok(Ok(CatalogOutput::Restored(restored))) => answer(&state, &found, restored).await,
+        Ok(Ok(CatalogOutput::Restored(restored))) => {
+            let titles = found
+                .blocks
+                .into_iter()
+                .map(|block| (block.entity, block.title))
+                .collect();
+            answer(&state, titles, Some(deletion), restored).await
+        }
         Ok(Err(EditFailed::Refused(CatalogRefusal::Restore(refusal)))) => {
             // Someone else may have restored part of it: the page shows what is left now.
             let again = match read(&state, deletion).await {
@@ -508,7 +575,10 @@ fn needed_view(t: &I18n, needed: &Needed) -> BinNeededView {
                 ("block", &number_text(t, needed.block)),
             ],
         ),
-        href: needed.deletion.map(|deletion| format!("{PATH}/{deletion}")),
+        href: needed.deletion.map_or_else(
+            || crate::bin_described::href(needed.by),
+            |deletion| format!("{PATH}/{deletion}"),
+        ),
     }
 }
 
@@ -560,19 +630,21 @@ async fn purge(
     }
 }
 
-/// The blocks that came back with their pages, what no longer fits, and what is left (item
-/// 40).
-async fn answer(state: &AppState, found: &BinDeletion, restored: Restored) -> Response {
-    let titles: HashMap<EntityRef, String> = found
-        .blocks
-        .iter()
-        .map(|block| (block.entity, block.title.clone()))
-        .collect();
-    let deletion = found.deletion;
+/// The blocks that came back with their pages, what no longer fits, and what is left of
+/// `deletion` (item 40).
+pub(crate) async fn answer(
+    state: &AppState,
+    titles: HashMap<EntityRef, String>,
+    deletion: Option<i64>,
+    restored: Restored,
+) -> Response {
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let read = tokio::task::spawn_blocking(move || {
         let back = back(&*catalog, &titles, &restored)?;
-        let left = catalog.deletion(deletion)?.is_some();
+        let left = match deletion {
+            Some(deletion) => catalog.deletion(deletion)?.is_some(),
+            None => false,
+        };
         Ok::<_, CatalogReadError>((back, left, restored))
     });
     let Ok(Ok((back, left, restored))) = read.await else {
@@ -583,7 +655,9 @@ async fn answer(state: &AppState, found: &BinDeletion, restored: Restored) -> Re
     render(&BinRestoredPage {
         t,
         title: t.get("bin-restored-title"),
-        rest: left.then(|| format!("{PATH}/{deletion}")),
+        rest: deletion
+            .filter(|_| left)
+            .map(|deletion| format!("{PATH}/{deletion}")),
         back: back
             .into_iter()
             .map(|(block, href)| BinBack {
@@ -647,13 +721,13 @@ fn title_of(catalog: &dyn CatalogReader, block: EntityRef) -> Result<String, Cat
 }
 
 /// Why nothing was restored (items 16 and 37).
-fn refusal_text(t: &I18n, refusal: &RestoreRefusal) -> String {
+pub(crate) fn refusal_text(t: &I18n, refusal: &RestoreRefusal) -> String {
     match refusal {
         RestoreRefusal::NotInBin(block) => {
             t.get_with("bin-refused-gone", "block", &number_text(t, *block))
         }
-        RestoreRefusal::DescriptionOnly(block) => {
-            t.get_with("bin-refused-description", "block", &number_text(t, *block))
+        RestoreRefusal::Unreadable(block) => {
+            t.get_with("bin-refused-unreadable", "block", &number_text(t, *block))
         }
         RestoreRefusal::NewerImage { entity, .. } => {
             t.get_with("bin-refused-newer", "block", &number_text(t, *entity))
@@ -716,6 +790,14 @@ fn unfit_text(t: &I18n, unfit: &Unfit) -> String {
             t.get_texts("bin-unfit-merged", &[("was", was), ("now", now)])
         }
         Unfit::AuthorityDeleted(heading) => t.get_with("bin-unfit-authority", "name", heading),
+        Unfit::FromDescription(block) => t.get_with(
+            match block.entity {
+                EntityKind::Item => "bin-unfit-described-item",
+                _ => "bin-unfit-described-instance",
+            },
+            "block",
+            &number_text(t, *block),
+        ),
         Unfit::HubMissing(hub) => t.get_with("bin-unfit-hub", "number", &id(hub.0)),
         Unfit::RelatedWorkMissing(work) => t.get_with("bin-unfit-work", "number", &id(work.0)),
         Unfit::StatementDropped(property) => {
@@ -801,7 +883,7 @@ mod tests {
         let name = || "Fictícia".to_owned();
         let refusals = [
             RestoreRefusal::NotInBin(block),
-            RestoreRefusal::DescriptionOnly(block),
+            RestoreRefusal::Unreadable(block),
             RestoreRefusal::NewerImage {
                 entity: block,
                 format: 9,
@@ -825,6 +907,11 @@ mod tests {
                 now: name(),
             },
             Unfit::AuthorityDeleted(name()),
+            Unfit::FromDescription(block),
+            Unfit::FromDescription(EntityRef {
+                entity: EntityKind::Item,
+                id: 4,
+            }),
             Unfit::HubMissing(HubId(1)),
             Unfit::RelatedWorkMissing(WorkId(1)),
             Unfit::StatementDropped(name()),

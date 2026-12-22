@@ -47,6 +47,7 @@ mod letters;
 mod lists;
 mod local_uses;
 mod messages;
+mod opening_hours;
 mod order_claims;
 mod order_lines;
 mod overdue_rules;
@@ -84,6 +85,7 @@ pub use calendar::{
     HOLIDAYS_PER_COMMAND, HolidayLeftover, HolidayTable, KohaCalendarBatch, KohaCalendarMigrated,
     KohaHoliday, UNTITLED, holiday_name,
 };
+pub use opening_hours::{HoursLeftover, KohaHours, hours_name};
 pub use order_claims::{KohaOrderClaimRows, KohaOrderClaims, ORDER_CLAIMS_PER_COMMAND};
 pub use order_lines::{
     KohaLinePrices, KohaOrderLine, KohaOrderLineRow, LineLeftOut, ORDER_LINES_PER_COMMAND,
@@ -256,10 +258,16 @@ pub struct KohaPatron {
     pub surname: String,
     /// First name.
     pub first_name: Option<String>,
+    /// The name the person uses, when Koha has another than the first name (patrons.md, item 73).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preferred_name: Option<String>,
     /// Date of birth.
     pub date_of_birth: Option<Date>,
     /// E-mail address.
     pub email: Option<String>,
+    /// `emailpro`, the second address (patrons.md, item 80).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub second_email: Option<String>,
     /// Phone number.
     pub phone: Option<String>,
     /// `smsalertnumber`, completed with the library's country and area code; one that
@@ -312,9 +320,12 @@ impl KohaPatron {
             cardnumber: self.cardnumber.clone(),
             surname: self.surname.clone(),
             first_name: self.first_name.clone(),
+            preferred_name: self.preferred_name.clone(),
+            external_id: None,
             cpf: None,
             date_of_birth: self.date_of_birth,
             email: self.email.clone(),
+            second_email: self.second_email.clone(),
             phone: self.phone.clone(),
             mobile_number: self.mobile_number.clone(),
             address: self.address.clone(),
@@ -331,14 +342,19 @@ impl KohaPatron {
     fn clear(&mut self, field: PatronField) -> bool {
         match field {
             PatronField::FirstName => self.first_name = None,
+            PatronField::PreferredName => self.preferred_name = None,
             PatronField::DateOfBirth => self.date_of_birth = None,
             PatronField::Email => self.email = None,
+            PatronField::SecondEmail => self.second_email = None,
             PatronField::Phone => self.phone = None,
             PatronField::MobileNumber => self.mobile_number = None,
             PatronField::Address => self.address = None,
             PatronField::Expires => self.expires = None,
             PatronField::StaffNote => self.staff_note = None,
-            PatronField::Cardnumber | PatronField::Surname | PatronField::Cpf => return false,
+            PatronField::Cardnumber
+            | PatronField::Surname
+            | PatronField::Cpf
+            | PatronField::ExternalId => return false,
         }
         true
     }
@@ -529,8 +545,15 @@ pub struct KohaPlan {
     pub holidays: Vec<KohaHoliday>,
     /// Calendar rows left out, by table and `id`.
     pub holidays_left: Vec<(HolidayTable, u64, HolidayLeftover)>,
+    /// The opening hours that come, by branch and weekday (koha-cutover.md, item 7b.1).
+    pub hours: Vec<KohaHours>,
+    /// The weekdays whose opening hours are left out, by name.
+    pub hours_left: Vec<(String, HoursLeftover)>,
     /// The patron attribute types (patron-attributes.md, item 16).
     pub attribute_types: Vec<KohaFieldType>,
+    /// The `code` of the type the library named as the external identifier
+    /// ([`KohaPlan::choose_external_id`]).
+    pub external_id_type: Option<String>,
     /// The values the patrons hold.
     pub attribute_values: Vec<KohaAttributeValue>,
     /// What reading the attributes left out or changed.
@@ -785,6 +808,7 @@ pub fn plan_with(
     letters::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);
+    opening_hours::read(&tables.rows, &mut plan);
     attributes::read(&tables.rows, &mut plan);
     due_notices::read(&tables.rows, &mut plan);
     plan.sip2_currency = attributes::active_currency(&tables.rows);
@@ -941,6 +965,9 @@ fn patron(row: &Row, today: Date, plan: &KohaPlan) -> Result<KohaPatron, (u64, L
         Some(surname) => surname,
         None => first_name.take().ok_or(left(Leftover::Name))?,
     };
+    // Koha keeps a copy of the first name when the person has no other.
+    let preferred_name = text(row, "preferred_name")
+        .filter(|name| Some(name) != first_name.as_ref() && *name != surname);
     let branch = text(row, "branchcode")
         .filter(|code| plan.branches.iter().any(|branch| branch.code == *code))
         .ok_or(left(Leftover::UnknownBranch))?;
@@ -960,8 +987,10 @@ fn patron(row: &Row, today: Date, plan: &KohaPlan) -> Result<KohaPatron, (u64, L
         cardnumber,
         surname,
         first_name,
+        preferred_name,
         date_of_birth: date(text(row, "dateofbirth").as_deref()),
-        email: text(row, "email").or_else(|| text(row, "emailpro")),
+        email: text(row, "email"),
+        second_email: text(row, "emailpro"),
         phone: text(row, "phone")
             .or_else(|| text(row, "mobile"))
             .or_else(|| text(row, "phonepro")),
@@ -1021,9 +1050,12 @@ const fn field_name(field: PatronField) -> &'static str {
         PatronField::Cardnumber => "cardnumber",
         PatronField::Surname => "surname",
         PatronField::FirstName => "first_name",
+        PatronField::PreferredName => "preferred_name",
         PatronField::Cpf => "cpf",
+        PatronField::ExternalId => "external_id",
         PatronField::DateOfBirth => "date_of_birth",
         PatronField::Email => "email",
+        PatronField::SecondEmail => "emailpro",
         PatronField::Phone => "phone",
         PatronField::MobileNumber => "mobile_number",
         PatronField::Address => "address",

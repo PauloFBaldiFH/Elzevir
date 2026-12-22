@@ -117,6 +117,9 @@ fn library(data: &Path) {
                 cardnumber: cardnumber.to_owned(),
                 surname: "Silva".to_owned(),
                 first_name: Some("Ana".to_owned()),
+                preferred_name: None,
+                second_email: None,
+                external_id: None,
                 cpf: (cardnumber == "000123").then(|| Cpf::parse("529.982.247-25").unwrap()),
                 date_of_birth: None,
                 email: Some(email.to_owned()),
@@ -338,6 +341,11 @@ fn a_patron_chooses_a_new_password_from_the_mailed_link() {
     let done = choose(address, &key, "leitura-nova-1", "leitura-nova-1");
     assert_status(&done, 200);
     assert!(done.contains("href=\"/conta/entrar\""), "{done}");
+
+    // Ana is told that the password changed, once and only now (account-messages.md, item 4).
+    let told = "SELECT count(*) FROM notices WHERE kind = 'PASSWORD_CHANGE'";
+    assert_eq!(count(data.path(), told), 1);
+    assert_eq!(count(data.path(), "SELECT count(*) FROM notices"), 1);
 
     // The new password signs in; the key works no more.
     let (cookie, token) = form(address, "/conta/entrar");

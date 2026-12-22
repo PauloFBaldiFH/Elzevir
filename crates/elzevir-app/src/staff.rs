@@ -56,8 +56,7 @@ pub enum Permission {
     ///
     /// Koha: the `parameters.manage_sysprefs` and `manage_classifications` permissions.
     CatalogPolicy,
-    /// May change how the portal looks, the capture station's provider and the public
-    /// noticeboard (item 41).
+    /// May change how the portal looks and the public noticeboard (item 41).
     ///
     /// Koha: the `parameters.manage_sysprefs` permission.
     OpacAppearance,
@@ -128,6 +127,11 @@ pub enum Permission {
     ///
     /// Koha: the `reserveforothers` permission.
     Holds,
+    /// May move a hold in the queue of its title, with a reason
+    /// (docs/specs/circulation/holds.md, item 55).
+    ///
+    /// Koha: the `reserveforothers.modify_holds_priority` permission.
+    ReorderHolds,
     /// May receive a payment, and settle a debt by replacement or compensation
     /// (docs/specs/operations/staff-profiles.md, item 41).
     ///
@@ -295,7 +299,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 55] = [
+    pub const ALL: [Self; 56] = [
         Self::StaffInterface,
         Self::System,
         Self::CirculationPolicy,
@@ -332,6 +336,7 @@ impl Permission {
         Self::ManageRestrictions,
         Self::CirculationBackOffice,
         Self::Holds,
+        Self::ReorderHolds,
         Self::ReceivePayments,
         Self::WriteOff,
         Self::SeePatrons,
@@ -388,6 +393,7 @@ impl Permission {
             Self::ReportSql => "report_sql",
             Self::ReportExport => "report_export",
             Self::Holds => "holds",
+            Self::ReorderHolds => "reorder_holds",
             Self::ReceivePayments => "receive_payments",
             Self::WriteOff => "write_off",
             Self::StaffAccounts => "staff_accounts",
@@ -450,6 +456,7 @@ impl Permission {
             "report_sql" => Some(Self::ReportSql),
             "report_export" => Some(Self::ReportExport),
             "holds" => Some(Self::Holds),
+            "reorder_holds" => Some(Self::ReorderHolds),
             "receive_payments" => Some(Self::ReceivePayments),
             "write_off" => Some(Self::WriteOff),
             "staff_accounts" => Some(Self::StaffAccounts),
@@ -505,6 +512,7 @@ impl Permission {
         match self {
             Self::OperateDesk => &[
                 Self::Holds,
+                Self::ReorderHolds,
                 Self::ReceivePayments,
                 Self::WriteOff,
                 Self::DeskException,

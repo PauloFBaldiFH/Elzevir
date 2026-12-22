@@ -1116,7 +1116,55 @@ const MIGRATIONS: &[&str] = &[
     // 245: the index of the numbers that linking entries give (linking-entries.md, item
     // 13), filled by `links::backfill`.
     include_str!("links.sql"),
-    // 246: operations over many entities, by number (patron-batches.md).
+    // 246: patrons' requests to erase their data (patron-account.md, items 80 to 83).
+    include_str!("erasure_requests.sql"),
+    // 247: the reminder of a hold waiting for pickup (hold-reminder.md), one column added by
+    // `circulation_settings::add_hold_reminder_column` when missing.
+    "SELECT 1;",
+    // 248: the messages about a patron's account (account-messages.md), with the columns
+    // `circulation_settings::add_account_message_columns` adds when missing.
+    include_str!("account_messages.sql"),
+    // 249: the name of the form a payment came from (account.md, item 37); the column and
+    // its index are added by `accounts::add_send_id`.
+    "",
+    // 250: the AI Center (assistant.md, item 2.10).
+    include_str!("ai_center.sql"),
+    // 251: the rules that hide copies from the public, and the views that decide
+    // (docs/specs/catalog/opac-visibility.md, items 8 to 17).
+    include_str!("opac_rules.sql"),
+    // 252: the patron form of the library (patron-form.md), two columns added by
+    // `circulation_settings::add_patron_form_columns` when missing.
+    "SELECT 1;",
+    // 253: the opening hours of each branch by weekday (calendar.md, item 15).
+    include_str!("opening_hours.sql"),
+    // 254: the patron's external identifier (patrons.md, item 47); its column and index are
+    // added by `patrons::add_external_id` when missing.
+    include_str!("external_id.sql"),
+    // 255: how many days before its end an enrolment is marked (expiry-notices.md, item 11)
+    // and the length of the card numbers (patrons.md, item 52), three columns added by
+    // `circulation_settings::add_departure_columns` when missing.
+    "SELECT 1;",
+    // 256: the guarantor's fields copied into a dependent's form (guarantors.md, item 17),
+    // one column added by `circulation_settings::add_dependent_column` when missing.
+    "SELECT 1;",
+    // 257: what a change of category gives the patron (patrons.md, item 57), two columns
+    // added by `circulation_settings::add_category_move_columns` when missing.
+    "SELECT 1;",
+    // 258: the age limits of a registration (patrons.md, item 62), two columns added by
+    // `circulation_settings::add_age_columns` when missing.
+    "SELECT 1;",
+    // 259: the name a patron uses in place of the first name (patrons.md, item 67), a column
+    // added by `patrons::add_preferred_name`, and whether a search shows both, one added by
+    // `circulation_settings::add_first_name_column`, each when missing.
+    "SELECT 1;",
+    // 260: a patron's second e-mail address (patrons.md, item 74), a column added by
+    // `patrons::add_second_email`, and which of the two the notices go to, one added by
+    // `circulation_settings::add_notice_email_column`, each when missing.
+    "SELECT 1;",
+    // 261: the fields the desk form folds (patron-form.md, item 11), a column added by
+    // `circulation_settings::add_folded_column` when missing.
+    "SELECT 1;",
+    // 262: operations over many entities, by number (patron-batches.md).
     include_str!("patron_batches.sql"),
 ];
 
@@ -1235,6 +1283,31 @@ const LINKING_ENTRIES_VERSION: i64 = 240;
 const TITLE_ORDER_VERSION: i64 = 243;
 /// The migration that indexes the numbers of the linking entries (W3-11).
 pub(crate) const LINK_KEYS_VERSION: i64 = 245;
+/// The migration that adds the days of the hold reminder (W2-25).
+const HOLD_REMINDER_VERSION: i64 = 247;
+/// The migration of the messages about a patron's account (W2-25).
+const ACCOUNT_MESSAGES_VERSION: i64 = 248;
+/// The migration that adds the name of the form a payment came from (W2-07).
+const PAYMENT_SEND_VERSION: i64 = 249;
+/// The migration of the library's patron form (W2-24).
+const PATRON_FORM_VERSION: i64 = 252;
+/// The migration that adds the patron's external identifier.
+const EXTERNAL_ID_VERSION: i64 = 254;
+/// Migration that adds the days of the warning that an enrolment is about to end and the
+/// length of the card numbers.
+const DEPARTURE_VERSION: i64 = 255;
+/// Migration that adds the choice of the dependents' form.
+const DEPENDENT_VERSION: i64 = 256;
+/// Migration that adds the choices of a change of category.
+const CATEGORY_MOVE_VERSION: i64 = 257;
+/// Migration that adds the age limits of a registration.
+const AGE_LIMIT_VERSION: i64 = 258;
+/// The migration that adds the preferred name of a patron.
+const PREFERRED_NAME_VERSION: i64 = 259;
+/// The migration that adds the second e-mail address of a patron.
+const SECOND_EMAIL_VERSION: i64 = 260;
+/// The migration that adds the fields the desk form folds.
+const FOLDED_VERSION: i64 = 261;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1462,6 +1535,30 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         LINKING_ENTRIES_VERSION => crate::linking_entries::backfill(connection)?,
         TITLE_ORDER_VERSION => crate::title_order::migrate(connection)?,
         LINK_KEYS_VERSION => crate::links::backfill(connection)?,
+        HOLD_REMINDER_VERSION => {
+            crate::circulation_settings::add_hold_reminder_column(connection)?;
+        }
+        ACCOUNT_MESSAGES_VERSION => {
+            crate::circulation_settings::add_account_message_columns(connection)?;
+        }
+        PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
+        PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
+        EXTERNAL_ID_VERSION => crate::patrons::add_external_id(connection)?,
+        DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
+        DEPENDENT_VERSION => crate::circulation_settings::add_dependent_column(connection)?,
+        CATEGORY_MOVE_VERSION => {
+            crate::circulation_settings::add_category_move_columns(connection)?;
+        }
+        AGE_LIMIT_VERSION => crate::circulation_settings::add_age_columns(connection)?,
+        PREFERRED_NAME_VERSION => {
+            crate::patrons::add_preferred_name(connection)?;
+            crate::circulation_settings::add_first_name_column(connection)?;
+        }
+        FOLDED_VERSION => crate::circulation_settings::add_folded_column(connection)?,
+        SECOND_EMAIL_VERSION => {
+            crate::patrons::add_second_email(connection)?;
+            crate::circulation_settings::add_notice_email_column(connection)?;
+        }
         _ => {}
     }
     Ok(())

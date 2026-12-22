@@ -81,6 +81,9 @@ fn library(data: &Path) {
         submit(
             &store,
             WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
+                preferred_name: None,
+                second_email: None,
+                external_id: None,
                 cardnumber: card.to_string(),
                 surname: format!("Aluno{card:02}"),
                 first_name: Some("Bia".to_owned()),

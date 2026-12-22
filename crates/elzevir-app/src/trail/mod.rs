@@ -21,7 +21,8 @@ pub const TRAIL_PAGE_SIZE: usize = 50;
 
 /// The kinds of command that hold a patron's whole record, so that two of them in a row
 /// say what changed.
-pub const PATRON_RECORD_KINDS: [&str; 2] = ["patrons.add", "patrons.update"];
+pub const PATRON_RECORD_KINDS: [&str; 3] =
+    ["patrons.add", "patrons.add_dependent", "patrons.update"];
 
 /// One logged command in the trail of an entity.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -188,12 +189,18 @@ pub enum PatronPart {
     Surname,
     /// The first name.
     FirstName,
+    /// The name the person uses in place of the first name.
+    PreferredName,
     /// The ID number, never shown in a trail, as the record masks it.
     IdNumber,
+    /// The number another institution gave the person.
+    ExternalId,
     /// The date of birth.
     DateOfBirth,
     /// The e-mail.
     Email,
+    /// The second e-mail.
+    SecondEmail,
     /// The phone.
     Phone,
     /// The mobile number.
@@ -214,6 +221,8 @@ pub enum PatronPart {
     ReadingHistory,
     /// The additional fields.
     AdditionalFields,
+    /// The notices the patron wants, taken from the new category.
+    CategoryNotices,
 }
 
 /// A part of a record whose changes the trail lists.
@@ -273,6 +282,17 @@ pub enum What {
         from: i64,
         /// The number it got.
         to: i64,
+    },
+    /// A hold moved in the queue of its title (docs/specs/circulation/holds.md, item 58).
+    MovedInQueue {
+        /// Which hold: the History of a hold it passed shows the line too.
+        hold: i64,
+        /// The position it had.
+        from: u32,
+        /// The position it got.
+        to: u32,
+        /// Why.
+        reason: String,
     },
     /// A choice turned on or off.
     Turned {
@@ -336,6 +356,9 @@ pub enum What {
         /// The reason the change gave, if any (item 23).
         reason: Option<String>,
     },
+    /// A policy choice of the catalog was saved, or emptied back to Koha's default
+    /// (policy-choices.md, item 30).
+    ChoseForCatalog(crate::catalog_settings::CatalogChoice),
     /// An authority's heading was set: to `became`, from `was` when an earlier edit in
     /// the trail set it.
     Renamed {
@@ -359,6 +382,9 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         exception: None,
     };
     let done = |barcode: Option<&String>| named(barcode, None);
+    if let Some(line) = ai_line(entry) {
+        return line;
+    }
     let Ok(command) = serde_json::from_str::<WriteCommand>(&entry.command) else {
         return without_patron(entry);
     };
@@ -374,12 +400,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             kind: entry.kind.clone(),
             on: *on,
         },
-        WriteCommand::Patrons(PatronCommand::Update(update)) => {
-            match earlier.and_then(|earlier| record_of(&earlier.command)) {
-                Some(before) => What::Changed(changes(&before, &update.fields)),
-                None => What::ChangedWhole,
-            }
-        }
+        WriteCommand::Patrons(PatronCommand::Update(update)) => patron_line(update, earlier),
         WriteCommand::Patrons(PatronCommand::Batch(batch)) => match batch.batch() {
             Some((number, undone)) => What::Batch {
                 kind: entry.kind.clone(),
@@ -442,8 +463,64 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             What::ActiveBranch { branch: change.to }
         }
         WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
+        WriteCommand::CatalogSettings(
+            crate::catalog_settings::CatalogSettingsCommand::Choose { choice, .. },
+        ) => What::ChoseForCatalog(*choice),
         _ => done(None),
     }
+}
+
+/// The fields an edit of a patron changed since `earlier`, or that the record changed when no
+/// earlier version of it is known.
+fn patron_line(update: &crate::patrons::PatronUpdate, earlier: Option<&TrailEntry>) -> What {
+    let Some(before) = earlier.and_then(|earlier| record_of(&earlier.command)) else {
+        return What::ChangedWhole;
+    };
+    let mut parts = changes(&before, &update.fields);
+    if update.category_notices {
+        parts.push(PartChange {
+            part: Part::Patron(PatronPart::CategoryNotices),
+            values: None,
+        });
+    }
+    What::Changed(parts)
+}
+
+/// The line of a change of the AI Center, which names the provider, the models or the
+/// functions. These commands are written and never read back as commands.
+fn ai_line(entry: &TrailEntry) -> Option<What> {
+    let part = entry.kind.strip_prefix("ai.")?;
+    let command = serde_json::from_str::<Value>(&entry.command).ok()?;
+    let change = command.get("AiCenter")?.get("change")?.get(part)?;
+    let text = |field: &str| change.get(field).and_then(Value::as_str);
+    let on = |field: &str| change.get(field).and_then(Value::as_bool) == Some(true);
+    let name = match part {
+        "connect" => text("provider")?.to_owned(),
+        "tested" => text("model")?.to_owned(),
+        "models" => ["conversation", "photos", "suggestions"]
+            .into_iter()
+            .filter_map(text)
+            .collect::<Vec<_>>()
+            .join(" · "),
+        "functions" => {
+            let which = match (on("photos"), on("suggestions")) {
+                (false, _) => "none",
+                (true, false) => "photos",
+                (true, true) => "photos_suggestions",
+            };
+            return Some(What::Done {
+                kind: format!("{}.{which}", entry.kind),
+                barcode: None,
+                patron: None,
+                exception: None,
+            });
+        }
+        _ => return None,
+    };
+    Some(What::Named {
+        kind: entry.kind.clone(),
+        name,
+    })
 }
 
 /// A moment to the minute, as a line shows it: a terminal sends its own clock's time with
@@ -509,6 +586,12 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             kind: payment.kind,
             amount: payment.amount,
         },
+        CirculationCommand::MoveHold(change) => What::MovedInQueue {
+            hold: change.hold.0,
+            from: change.from,
+            to: change.to,
+            reason: change.reason.trim().to_owned(),
+        },
         CirculationCommand::SetItemStatus(change) => What::Status {
             status: change.kind,
             from: change.from,
@@ -566,6 +649,7 @@ fn chosen(
 fn record_of(command: &str) -> Option<PatronFields> {
     match serde_json::from_str::<WriteCommand>(command).ok()? {
         WriteCommand::Patrons(PatronCommand::Add(fields)) => Some(*fields),
+        WriteCommand::Patrons(PatronCommand::AddDependent(new)) => Some(new.fields),
         WriteCommand::Patrons(PatronCommand::Update(update)) => Some(update.fields),
         _ => None,
     }
@@ -599,13 +683,28 @@ pub fn changes(before: &PatronFields, after: &PatronFields) -> Vec<PartChange> {
         before.first_name.shown(),
         after.first_name.shown(),
     );
+    shown(
+        P::PreferredName,
+        before.preferred_name.shown(),
+        after.preferred_name.shown(),
+    );
     let id_number = (P::IdNumber, json(&before.cpf) != json(&after.cpf));
+    shown(
+        P::ExternalId,
+        before.external_id.shown(),
+        after.external_id.shown(),
+    );
     shown(
         P::DateOfBirth,
         before.date_of_birth.shown(),
         after.date_of_birth.shown(),
     );
     shown(P::Email, before.email.shown(), after.email.shown());
+    shown(
+        P::SecondEmail,
+        before.second_email.shown(),
+        after.second_email.shown(),
+    );
     shown(P::Phone, before.phone.shown(), after.phone.shown());
     shown(
         P::MobileNumber,

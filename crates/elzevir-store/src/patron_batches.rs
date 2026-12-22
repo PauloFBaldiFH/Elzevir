@@ -235,8 +235,9 @@ struct Candidate {
     current: String,
 }
 
-const CANDIDATE: &str = "SELECT id, cardnumber, surname, first_name, expires FROM patrons
-     WHERE anonymized_at IS NULL";
+const CANDIDATE: &str =
+    "SELECT id, cardnumber, surname, coalesce(preferred_name, first_name), expires
+     FROM patrons WHERE anonymized_at IS NULL";
 
 fn candidate(row: &Row<'_>) -> rusqlite::Result<Candidate> {
     Ok(Candidate {
@@ -275,7 +276,7 @@ fn filtered(
     }
     connection
         .prepare(&format!(
-            "{CANDIDATE}{MATCHES} ORDER BY surname, first_name, id"
+            "{CANDIDATE}{MATCHES} ORDER BY surname, coalesce(preferred_name, first_name), id"
         ))?
         .query_map(values, candidate)?
         .collect::<rusqlite::Result<_>>()
@@ -419,10 +420,13 @@ fn one_batch(
     let (limit, offset) = page_limits(page);
     let patrons = connection
         .prepare_cached(
-            "SELECT p.id, p.cardnumber, p.surname, p.first_name, r.before, r.after,
+            "SELECT p.id, p.cardnumber, p.surname, coalesce(p.preferred_name, p.first_name),
+                    r.before, r.after,
                     iif(r.state = 2 OR (r.state = 0 AND p.expires <> r.after), p.expires, NULL)
              FROM patron_batch_rows r JOIN patrons p ON p.id = r.patron_id
-             WHERE r.batch_id = ?1 ORDER BY p.surname, p.first_name, p.id LIMIT ?2 OFFSET ?3",
+             WHERE r.batch_id = ?1
+             ORDER BY p.surname, coalesce(p.preferred_name, p.first_name), p.id
+             LIMIT ?2 OFFSET ?3",
         )?
         .query_map(params![id.0, limit, offset], |row| {
             Ok(ChangedPatron {

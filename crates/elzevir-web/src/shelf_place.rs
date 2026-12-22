@@ -1,10 +1,123 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! What the person reads about the place of a previewed call number on the shelf
-//! (docs/specs/catalog/call-number.md, section 22). Advisory: it reserves nothing.
+//! What the person reads about the place of a previewed call number on the shelf and the
+//! ways to tell it from a shared one (docs/specs/catalog/call-number.md, sections 22 and
+//! 23). Advisory: it reserves nothing.
 
-use elzevir_app::call_number::{ShelfArea, ShelfItem, ShelfPlace};
+use elzevir_app::call_number::{
+    Profile, Request, ShelfArea, ShelfItem, ShelfMatch, ShelfPlace, ShelfProbe, ShelfQuery, Way,
+    first_free,
+};
+use elzevir_app::items::ItemGridSource;
+use elzevir_domain::catalog::{InstanceId, ItemId};
+use elzevir_domain::shelf_order::ShelfScheme;
 use elzevir_web_templates::I18n;
 use serde::Serialize;
+
+/// The shelf one previewed call number is compared with.
+pub(crate) struct Shelf<'a> {
+    pub(crate) t: &'a I18n,
+    pub(crate) items: &'a dyn ItemGridSource,
+    pub(crate) instance: InstanceId,
+    pub(crate) profile: &'a Profile,
+    pub(crate) scheme: ShelfScheme,
+    /// The area of the profile, for any call number.
+    pub(crate) area: ShelfProbe,
+    /// The saved Item of the row.
+    pub(crate) item: Option<ItemId>,
+}
+
+/// The ways out of a shared call number, ready to be drawn.
+#[derive(Debug, Serialize)]
+pub(crate) struct Alternatives {
+    /// What the choice is about.
+    heading: String,
+    /// The label of keeping the shared number.
+    keep: String,
+    /// The call numbers no other book of the area has.
+    options: Vec<Choice>,
+}
+
+#[derive(Debug, Serialize)]
+struct Choice {
+    number: String,
+    why: String,
+    place: Place,
+}
+
+impl Shelf<'_> {
+    /// Where `number` stands.
+    pub(crate) fn place(&self, number: &str) -> Place {
+        let query = ShelfQuery {
+            // Letter case places a work mark; the check for shared numbers ignores it.
+            area: ShelfProbe {
+                number: number.to_owned(),
+                ..self.area.clone()
+            },
+            scheme: self.scheme,
+            item: self.item,
+        };
+        let found = self.items.shelf_place(&query).ok();
+        place(self.t, self.profile.shelf, number, found)
+    }
+
+    /// The ways to tell the book from the ones in `hits`, the closest relation first.
+    /// `None` when there is nothing to choose: no other book has the number, and the author
+    /// has no other number on the shelf.
+    pub(crate) fn alternatives<'m>(
+        &self,
+        request: &Request<'_>,
+        mut hits: impl Iterator<Item = &'m ShelfMatch>,
+    ) -> Option<Alternatives> {
+        let closest = hits.next().map(|hit| hit.kind);
+        // Without the author's numbers the other ways are still worth offering.
+        let author = self
+            .items
+            .author_numbers(self.instance, &self.area)
+            .unwrap_or_default();
+        // A record that no longer gives a number has already been refused by the preview.
+        let found = self
+            .profile
+            .alternatives(request, closest, &author)
+            .unwrap_or_default();
+        let probes: Vec<ShelfProbe> = found
+            .iter()
+            .map(|other| ShelfProbe {
+                number: other.number.to_ascii_uppercase(),
+                ..self.area.clone()
+            })
+            .collect();
+        // Without the check no number can be called free, so none is offered.
+        let taken = self
+            .items
+            .shelf_matches(self.instance, &probes)
+            .unwrap_or_default();
+        let options: Vec<Choice> = first_free(found, &taken)
+            .into_iter()
+            .map(|other| Choice {
+                why: self.t.get(match other.way {
+                    Way::Established => "alternative-established",
+                    Way::WholeNumber => "alternative-whole-number",
+                    Way::ExtraDigit => "alternative-extra-digit",
+                    Way::LongerMark => "alternative-longer-mark",
+                    Way::Year => "alternative-year",
+                }),
+                place: self.place(&other.number),
+                number: other.number,
+            })
+            .collect();
+        let (heading, keep) = match (closest, options.is_empty()) {
+            (None, true) => return None,
+            (None, false) => ("alternatives-author", "alternative-keep-generated"),
+            (Some(_), true) => ("alternatives-none", "alternative-keep"),
+            (Some(_), false) => ("alternatives-heading", "alternative-keep"),
+        };
+        Some(Alternatives {
+            heading: self.t.get(heading),
+            keep: self.t.get(keep),
+            options,
+        })
+    }
+}
 
 /// The place of one call number, ready to be drawn.
 #[derive(Debug, Serialize)]
@@ -29,7 +142,7 @@ struct Line {
 }
 
 /// The place of `number` in `area`. `None` for `place` means the shelf could not be read.
-pub(crate) fn place(t: &I18n, area: ShelfArea, number: &str, place: Option<ShelfPlace>) -> Place {
+fn place(t: &I18n, area: ShelfArea, number: &str, place: Option<ShelfPlace>) -> Place {
     let heading = t.get_with(
         "neighbors-heading",
         "area",

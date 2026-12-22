@@ -58,7 +58,6 @@ function library() {
   db.prepare("INSERT INTO call_number_profiles (name, profile, row_version) VALUES ('Kids', ?, 1)").run(JSON.stringify(profile));
   // A shelf for the neighbors: two saved books around the record that is catalogued.
   profile.shelf = "library";
-  profile.method = "letters";
   profile.layout = "{class};{notation}";
   profile.scheme = "ddc";
   db.prepare("INSERT INTO call_number_profiles (name, profile, row_version) VALUES ('Shelf', ?, 1)").run(JSON.stringify(profile));
@@ -196,6 +195,20 @@ async function run(name, browser, base, dir) {
   assert.equal(await tools.locator(".call-title-text").isVisible(), false, `${name}: the field closes with the choice`);
   await focusCall(page);
 
+  // The letters of a translation can be typed for this preview; an empty field is refused.
+  await tools.locator(".call-language").selectOption("typed");
+  await focusCall(page);
+  await page.keyboard.press("Alt+g");
+  await page.locator(".grid-alert", { hasText: "Type one to four letters" }).waitFor();
+  await tools.locator(".call-language-text").fill("En");
+  await focusCall(page);
+  await generate(page);
+  const translated = await page.locator(".call-result output").textContent();
+  assert.ok(translated.includes("S200.En") && translated.includes("The language letters En were typed"), `${name}: ${translated}`);
+  await tools.locator(".call-language").selectOption("");
+  assert.equal(await tools.locator(".call-language-text").isVisible(), false, `${name}: the letters close with the choice`);
+  await focusCall(page);
+
   // A profile that compares the shelf shows the saved Items on each side of the number.
   assert.equal(await page.locator(".call-place").isVisible(), false, `${name}: no shelf when the comparison is off`);
   await tools.locator(".call-profile-name").selectOption("Shelf");
@@ -203,10 +216,54 @@ async function run(name, browser, base, dir) {
   await generate(page);
   assert.deepEqual(
     await page.locator(".call-place li").allTextContents(),
-    ["100 AAA · Synthetic shelf before", "500 SYN · This number", "900 ZZZ · Synthetic shelf after"],
+    ["100 AAA · Synthetic shelf before", "500 S200 · This number", "900 ZZZ · Synthetic shelf after"],
     `${name}: the neighbors in shelf order`,
   );
-  assert.equal(await page.locator('.call-place li[aria-current="true"]').textContent(), "500 SYN · This number");
+  assert.equal(await page.locator('.call-place li[aria-current="true"]').textContent(), "500 S200 · This number");
+
+  // Another book gets the same number: a free one is offered, and only the choice applies.
+  {
+    const db = new DatabaseSync(join(dir, "elzevir.db"));
+    db.prepare("UPDATE items SET call_number = '500 S200' WHERE call_number = '100 AAA'").run();
+    db.close();
+  }
+  await focusCall(page);
+  const use = await generate(page);
+  const ways = page.locator(".call-alternatives label");
+  assert.deepEqual(
+    await ways.allTextContents(),
+    [" 500 S200 · Keep the shared number", " 500 S2005 · One more digit in the author number"],
+    `${name}: the ways out of a shared number`,
+  );
+  await ways.nth(1).click();
+  // Someone else saves the chosen number first: nothing is applied, and the reason is said.
+  const give = (from, to) => {
+    const db = new DatabaseSync(join(dir, "elzevir.db"));
+    db.prepare("UPDATE items SET call_number = ? WHERE call_number = ?").run(to, from);
+    db.close();
+  };
+  give("900 ZZZ", "500 S2005");
+  await use.click();
+  const taken = page.locator(".item-grid .grid-alert");
+  await until(page, async () => /Another book got the number 500 S2005/.test(await taken.textContent()), `${name}: the number taken meanwhile`);
+  assert.equal(await callNumber(page, 0), "", `${name}: the draft cell stays empty`);
+  give("500 S2005", "900 ZZZ");
+  await focusCall(page);
+  await generate(page);
+  await ways.nth(1).click();
+  assert.equal(await page.locator('.call-place li[aria-current="true"]').textContent(), "500 S2005 · This number");
+  await use.click();
+  await until(page, async () => (await callNumber(page, 0)) === "500 S2005", `${name}: the chosen number`);
+  await page.evaluate(() => {
+    const grid = document.querySelector("elz-item-grid");
+    const call = grid.columns.findIndex((column) => column.name === "call_number");
+    grid.setValue(grid.cells(grid.querySelector("tbody").rows[0])[call], "");
+  });
+  {
+    const db = new DatabaseSync(join(dir, "elzevir.db"));
+    db.prepare("UPDATE items SET call_number = '100 AAA' WHERE call_number = '500 S200'").run();
+    db.close();
+  }
   await tools.locator(".call-profile-name").selectOption("Kids");
   await focusCall(page);
 
@@ -252,7 +309,7 @@ try {
     const browser = await playwright[name].launch();
     try {
       await run(name, browser, base, dir);
-      console.log(`${name}: a current preview applied with its shelf shown, a stale one was refused with its reason`);
+      console.log(`${name}: a current preview applied with its shelf and the ways out of a shared number, a stale one was refused with its reason`);
     } finally {
       await browser.close();
     }

@@ -31,6 +31,9 @@ pub struct StaffPatrons<'a> {
     pub zoom: &'static str,
     /// Whether the person may manage categories.
     pub can_manage: bool,
+    /// The Fluent key of what became of the service in progress, when the page follows its
+    /// end (interface §24.4, item 5).
+    pub service_key: Option<&'static str>,
     /// Message key of what was just done with a record, which has no page any more.
     pub done: Option<&'static str>,
     /// How many patrons asked to change their details (docs/specs/opac/patron-account.md,
@@ -38,6 +41,8 @@ pub struct StaffPatrons<'a> {
     pub detail_requests: u64,
     /// Registrations made on the OPAC that wait, for those who accept them.
     pub registrations: u64,
+    /// Requests to erase data that wait, for those who answer them (item 82 there).
+    pub erasure_requests: u64,
     /// The way into a card batch with every patron found, for staff who keep card
     /// batches (docs/specs/circulation/patron-cards.md, item 35).
     pub card_batch_url: Option<String>,
@@ -53,8 +58,10 @@ pub struct PatronLine {
     pub id: i64,
     /// Library card number.
     pub cardnumber: String,
-    /// "Surname, First name".
+    /// "Surname, First name", with the preferred name when there is one.
     pub name: String,
+    /// "Registered as ...", when the library shows the first name of who uses another.
+    pub registered_name: Option<String>,
     /// Category name.
     pub category: String,
     /// Expiry date as shown.
@@ -120,6 +127,10 @@ pub struct StaffPatron<'a> {
     /// each line with its reason and its action (docs/specs/circulation/patrons.md, items
     /// 37 to 46); empty when the patron is in good standing.
     pub situation: Vec<SituationRow>,
+    /// The warning that the enrolment is about to end.
+    pub ending: Option<EnrolmentEnding>,
+    /// The length of the library's card numbers, said beside the new card's field.
+    pub card_length: Option<String>,
     /// The messages about and to the patron (docs/specs/circulation/patron-messages.md);
     /// `None` without a store for them.
     pub messages: Option<crate::MessagesPanel>,
@@ -166,6 +177,11 @@ pub struct StaffPatron<'a> {
     pub barcode: String,
     /// What the last circulation action did.
     pub notices: Vec<Notice>,
+    /// The credit the last payment made, or had made already, whose receipt is offered
+    /// beside the notice (docs/specs/circulation/account.md, item 37).
+    pub receipt: Option<i64>,
+    /// The name of this page's account form, sent back with a payment (item 37).
+    pub send: String,
     /// Whether the last checkout waits for the staff's confirmation.
     pub confirm: bool,
     /// Whether that confirmation may keep the loan period although many patrons wait
@@ -244,6 +260,8 @@ pub struct PatronHeader {
     pub guarantees: Vec<GuarantorRow>,
     /// Whether the category requires a guarantor and there is none (item 5).
     pub guarantor_missing: bool,
+    /// Whether a new patron may be registered with this one as guarantor.
+    pub may_have_dependents: bool,
 }
 
 /// One guarantor or guarantee on the patron's page.
@@ -339,6 +357,16 @@ pub struct SituationRow {
     pub action: SituationAction,
 }
 
+/// The warning that the enrolment is about to end
+/// (docs/specs/circulation/expiry-notices.md, item 12).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EnrolmentEnding {
+    /// The last day, and what it does to new loans.
+    pub text: String,
+    /// Whether the operator may renew the enrolment.
+    pub renew: bool,
+}
+
 /// The action a line of the situation offers on the record.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SituationAction {
@@ -379,6 +407,8 @@ pub struct HoldRow {
     /// The slip to print, for a hold with an Item set aside (docs/specs/circulation/
     /// holds.md, item 50).
     pub slip: Option<String>,
+    /// The queue of the title, for a hold in it (docs/specs/circulation/holds.md, item 60).
+    pub queue: Option<String>,
     /// What the desk may do with its suspension.
     pub suspension: HoldSuspensionAction,
 }
@@ -576,6 +606,13 @@ pub struct StaffPatronForm<'a> {
     pub row_version: i64,
     /// The values in the fields.
     pub values: PatronFormValues,
+    /// The fields the library requires, folds and leaves out.
+    pub rules: PatronFormRules,
+    /// The length of the library's card numbers, said beside the field when it chose one.
+    pub card_length: Option<String>,
+    /// The greatest age the library registers, said beside the date of birth when it chose
+    /// one.
+    pub age_limit: Option<String>,
     /// Branches to choose from: id and name.
     pub branches: Vec<(i64, String)>,
     /// Categories to choose from: id and name.
@@ -600,6 +637,121 @@ pub struct StaffPatronForm<'a> {
     pub first_category: Option<FirstCategoryView>,
     /// The patrons on file who may be the person typed (patrons.md, item 18c).
     pub duplicates: Option<DuplicatesView>,
+    /// The guarantor the new patron comes with (guarantors.md, items 16 to 18).
+    pub dependent: Option<DependentView>,
+    /// What a change of category asks before saving (patrons.md, item 58).
+    pub category_move: Option<CategoryMoveView>,
+}
+
+/// The questions a change of category leaves.
+pub struct CategoryMoveView {
+    /// The new category, which the answer names.
+    pub category: i64,
+    /// Its name.
+    pub name: String,
+    /// Whether the box of the end of the enrolment is ticked, and its text with the date.
+    pub expiry: Option<(bool, String)>,
+    /// Whether the box of the notices is ticked.
+    pub notices: Option<bool>,
+}
+
+/// Who answers for the new patron of the form.
+pub struct DependentView {
+    /// The guarantor.
+    pub guarantor: i64,
+    /// First name and surname.
+    pub name: String,
+    /// Where their name leads.
+    pub url: String,
+    /// The library's relationships; none hides the choice.
+    pub relationships: Vec<String>,
+    /// The one chosen.
+    pub relationship: String,
+}
+
+/// How the library's patron form takes a field (docs/specs/circulation/patron-form.md).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum FieldRule {
+    /// Shown, and may stay empty.
+    #[default]
+    Optional,
+    /// Shown, and must be filled in.
+    Required,
+    /// Shown under "More fields", and may stay empty.
+    Folded,
+    /// Left out.
+    Hidden,
+}
+
+impl FieldRule {
+    /// Whether the form shows the field.
+    #[must_use]
+    pub const fn shown(&self) -> bool {
+        !matches!(self, Self::Hidden)
+    }
+
+    /// Whether the field must be filled in.
+    #[must_use]
+    pub const fn required(&self) -> bool {
+        matches!(self, Self::Required)
+    }
+
+    /// Whether the desk form keeps the field under "More fields".
+    #[must_use]
+    pub const fn folded(&self) -> bool {
+        matches!(self, Self::Folded)
+    }
+}
+
+/// How the library's patron form takes each field it may require or leave out.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PatronFormRules {
+    /// First name.
+    pub first_name: FieldRule,
+    /// The name the person uses in place of the first name.
+    pub preferred_name: FieldRule,
+    /// The ID number (CPF).
+    pub cpf: FieldRule,
+    /// The number another institution gave the person.
+    pub external_id: FieldRule,
+    /// Date of birth.
+    pub date_of_birth: FieldRule,
+    /// E-mail address.
+    pub email: FieldRule,
+    /// The second e-mail address.
+    pub second_email: FieldRule,
+    /// Phone number.
+    pub phone: FieldRule,
+    /// Postal address.
+    pub address: FieldRule,
+    /// Note only the staff sees.
+    pub staff_note: FieldRule,
+}
+
+impl PatronFormRules {
+    /// How many folded fields hold something, for the heading of "More fields"; `None` when
+    /// no field is folded (docs/specs/circulation/patron-form.md, item 12).
+    fn folded(&self, values: &PatronFormValues) -> Option<u64> {
+        let fields = [
+            (self.first_name, &values.first_name),
+            (self.preferred_name, &values.preferred_name),
+            (self.cpf, &values.cpf),
+            (self.external_id, &values.external_id),
+            (self.date_of_birth, &values.date_of_birth),
+            (self.email, &values.email),
+            (self.second_email, &values.second_email),
+            (self.phone, &values.phone),
+            (self.address, &values.address),
+            (self.staff_note, &values.staff_note),
+        ];
+        let mut folded = fields.iter().filter(|(rule, _)| rule.folded()).peekable();
+        folded.peek()?;
+        Some(
+            folded
+                .map(|(_, value)| u64::from(!value.trim().is_empty()))
+                .sum(),
+        )
+    }
 }
 
 /// The first patron category as typed on the new patron's form (patrons.md, item 18b).
@@ -681,12 +833,18 @@ pub struct PatronFormValues {
     pub surname: String,
     /// First name.
     pub first_name: String,
+    /// The name the person uses in place of the first name.
+    pub preferred_name: String,
     /// CPF, whole: only this form shows it.
     pub cpf: String,
+    /// The number another institution gave the person.
+    pub external_id: String,
     /// Date of birth, `YYYY-MM-DD`.
     pub date_of_birth: String,
     /// E-mail address.
     pub email: String,
+    /// The second e-mail address.
+    pub second_email: String,
     /// Phone number.
     pub phone: String,
     /// Mobile number, as typed or stored with `+`.
