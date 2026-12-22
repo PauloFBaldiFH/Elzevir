@@ -11,6 +11,7 @@
 mod block;
 mod fits;
 mod library;
+mod linking;
 mod migration;
 mod refusals;
 mod whole;
