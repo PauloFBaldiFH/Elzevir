@@ -17,52 +17,15 @@ pub(crate) fn rows(
     panel: &Panel,
     messages: &Messages,
 ) -> Vec<Line<'static>> {
-    let section = panel.section;
     let operations = snapshot.map(|snapshot| &snapshot.operations);
-    let mut rows = match section {
-        crate::Section::Backup => backup_rows(operations, panel, messages),
-        _ => vec![
-            Line::from(messages.get("op-update-help")),
-            row(
-                messages,
-                "op-latest",
-                operations.and_then(|ops| ops.latest.as_deref()).map(text),
-            ),
-        ],
-    };
+    let mut rows = backup_rows(operations, panel, messages);
     if panel.diagnostics.pending {
         rows.push(Line::from(messages.get("op-pending")));
     }
-    if section != crate::Section::Backup
-        && let Some(result) = operations.and_then(|ops| ops.result)
-    {
-        rows.push(Line::from(messages.get(result)));
-    }
-    if section == crate::Section::Updates
-        && let Some(notes) = operations.and_then(|ops| ops.release_notes.as_deref())
-    {
-        rows.push(Line::from(text(notes)));
-    }
     rows.push(Line::default());
     if let Some(operations) = operations {
-        for job in operations.jobs.iter().filter(|job| match section {
-            crate::Section::Updates => matches!(
-                job.action,
-                "op-update" | "op-update-recover" | "op-install-cloudflared" | "op-install-rclone"
-            ),
-            crate::Section::Backup if panel.cloud_tab != 3 && operations.cloud.is_some() => {
-                matches!(job.state, "op-queued" | "op-running")
-                    && matches!(
-                        job.action,
-                        "op-backup-now"
-                            | "op-backup-export"
-                            | "op-backup-verify"
-                            | "op-restore"
-                            | "cloud-operation"
-                            | "cloud-backup"
-                    )
-            }
-            _ => matches!(
+        for job in operations.jobs.iter().filter(|job| {
+            let listed = matches!(
                 job.action,
                 "op-backup-now"
                     | "op-backup-export"
@@ -70,7 +33,9 @@ pub(crate) fn rows(
                     | "op-restore"
                     | "cloud-operation"
                     | "cloud-backup"
-            ),
+            );
+            let everything = panel.cloud_tab == 3 || operations.cloud.is_none();
+            listed && (everything || matches!(job.state, "op-queued" | "op-running"))
         }) {
             rows.push(Line::from(format!(
                 "{} {} {}",
@@ -466,7 +431,7 @@ fn form_buttons(
         }
         crate::Operation::CheckUpdates => ("version-search", Variant::Primary),
         crate::Operation::Update { .. } => ("version-install", Variant::Primary),
-        crate::Operation::RecoverUpdate { .. } => ("version-recover", Variant::Primary),
+        crate::Operation::RecoverUpdate => ("version-recover", Variant::Primary),
         crate::Operation::InstallRclone => ("version-rclone", Variant::Primary),
         _ => ("desk-confirm", Variant::Primary),
     };
@@ -734,6 +699,14 @@ fn form_header(
     }
     institution_header(panel, form, messages, &mut header);
     destination_header(panel, form, messages, &mut header);
+    if let crate::Operation::Update { version } = &form.operation {
+        let version = if version == "latest" {
+            messages.get("version-newest")
+        } else {
+            text(version.trim_start_matches('v'))
+        };
+        header.push(row(messages, "op-version", Some(version)));
+    }
     if let crate::Operation::Publication(action) = &form.operation {
         crate::publication::form_header(panel, form, action, messages, &mut header);
     }
