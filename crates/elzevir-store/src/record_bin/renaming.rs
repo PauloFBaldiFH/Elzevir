@@ -161,6 +161,8 @@ fn name(
         heading,
         parts: name_parts_of_column(&parts).map_err(unread)?,
         variants,
+        search_terms: crate::authority_search_terms::of(connection, authority)?,
+        identifiers: crate::authority_own_identifiers::of(connection, authority)?,
     }))
 }
 
@@ -256,6 +258,8 @@ pub(super) fn undo(tx: &WriteTx<'_>, save: i64, authority: LinkedAuthority) -> C
         let by = changed_by(connection, authority, save)?;
         return Err(stays(authority, LeftWhy::Changed(by)));
     };
+    let search_terms = earlier.search_terms.clone();
+    let identifiers = earlier.identifiers.clone();
     let mut names = vec![(authority, earlier)];
     // The authority of the same record has the same heading, as after any renaming; one
     // that joined it since has nothing kept, and keeps its variant forms.
@@ -276,6 +280,11 @@ pub(super) fn undo(tx: &WriteTx<'_>, save: i64, authority: LinkedAuthority) -> C
         }
         write(connection, *authority, name)?;
     }
+    // The authority of the same record has the same ones, so they are written once, when
+    // both have their names.
+    crate::authority_search_terms::give_back(connection, authority, search_terms)?;
+    crate::authority_own_identifiers::write(connection, authority, &identifiers)
+        .map_err(StoreError::from)?;
     crate::authorities::renamed(tx, authority)?;
     Ok(Undone {
         save,
