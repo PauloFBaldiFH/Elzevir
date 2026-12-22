@@ -469,14 +469,12 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::UpdateSubject(update) => records.id(E::Subject, update.subject.0),
         CatalogCommand::LinkAuthority(link) => records.id(E::Work, link.work.0),
         CatalogCommand::UnlinkAuthority(unlink) => records.authority(&unlink.authority),
-        CatalogCommand::MergeAuthorities(merge) => match merge.pair {
-            crate::authority_merge::MergedPair::Agents { from, into } => {
-                records.id(E::Agent, from.0).id(E::Agent, into.0)
-            }
-            crate::authority_merge::MergedPair::Subjects { from, into } => {
-                records.id(E::Subject, from.0).id(E::Subject, into.0)
-            }
-        },
+        CatalogCommand::NameInWork(change) => records
+            .id(E::Work, change.work.work.0)
+            .authority(&change.authority),
+        CatalogCommand::MergeAuthorities(merge) => records
+            .authority(&merge.pair.from())
+            .authority(&merge.pair.into()),
         CatalogCommand::MarkDistinct(marked) => marked
             .others
             .iter()
