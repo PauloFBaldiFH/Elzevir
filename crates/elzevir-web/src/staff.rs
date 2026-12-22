@@ -32,9 +32,13 @@ pub(crate) async fn home(State(state): State<AppState>, headers: HeaderMap) -> R
     let mut pending = pending_chips(&state, &session).await;
     pending.extend(crate::waiting_registrations::home_chips(&state, &session).await);
     pending.extend(crate::serials::expiry::home_chip(&state, &session).await);
+    let personal = crate::personal_nav::of(&state, &session).await;
     render(&StaffHome {
         t: &state.inner.i18n,
-        modules: crate::staff_bar::home_modules(&state, &session),
+        modules: crate::staff_bar::modules(&state, &session, &personal),
+        pins: personal.pins,
+        customize: crate::personal_nav::offered(&state, &session)
+            .then_some(crate::personal_nav::PATH),
         notes,
         news: shown.news,
         pages: shown.pages,

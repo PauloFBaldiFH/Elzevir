@@ -778,6 +778,15 @@ fn catalogue(
     }
 }
 
+/// What the details say while no copy is selected.
+fn no_copy(ops: Option<&Operations>) -> &'static str {
+    if ops.is_some_and(|o| o.local_backup == LocalBackup::Empty) {
+        "bc-first-copy"
+    } else {
+        "bc-empty-detail"
+    }
+}
+
 fn details(
     ui: &mut Controls<'_, '_>,
     detail: Rect,
@@ -822,13 +831,7 @@ fn details(
             );
         }
     } else {
-        line(
-            ui.f,
-            row(d, 1, 1),
-            m.get("bc-empty-detail"),
-            theme::MUTED,
-            false,
-        );
+        line(ui.f, row(d, 1, 1), m.get(no_copy(ops)), theme::MUTED, false);
     }
     if detail.height >= 9 {
         line(
