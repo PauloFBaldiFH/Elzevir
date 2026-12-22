@@ -2367,6 +2367,9 @@ class ItemGridElement extends HTMLElement {
       if (event.target.matches(".call-title")) {
         this.callTools.querySelector(".call-title-text").closest("label").hidden = event.target.value !== "typed";
       }
+      if (event.target.matches(".call-language")) {
+        this.callTools.querySelector(".call-language-text").closest("label").hidden = event.target.value !== "typed";
+      }
       if (event.target.matches(".call-profile-name")) this.callTools.querySelector(".call-choice").hidden = true;
     });
     const template = this.querySelector("template.grid-columns");
@@ -2864,6 +2867,9 @@ class ItemGridElement extends HTMLElement {
     const choices = tools.querySelector(".call-choice");
     const sourceChoice = tools.querySelector(".call-source").value;
     const titleChoice = tools.querySelector(".call-title").value;
+    const languageChoice = {
+      none: "left_out", typed: { typed: tools.querySelector(".call-language-text").value },
+    }[tools.querySelector(".call-language").value] ?? null;
     const request = {
       name: tools.querySelector(".call-profile-name").value,
       adjustment: {
@@ -2872,6 +2878,7 @@ class ItemGridElement extends HTMLElement {
         mark: tools.querySelector(".call-mark").value || null,
         title: titleChoice === "typed" ? null : titleChoice || null,
         typed_title: titleChoice === "typed" ? tools.querySelector(".call-title-text").value : null,
+        language: languageChoice,
       },
       volume: tools.querySelector(".call-volume").value,
       choice: choices.hidden ? "" : choices.querySelector("select").value,
@@ -3950,15 +3957,34 @@ document.addEventListener("keydown", (event) => {
   box.querySelector("summary")?.focus();
 }, true);
 
-// A box that opens takes the card number at once; one swapped in after a refusal too.
+document.addEventListener("click", (event) => {
+  const box = event.target instanceof Element && event.target.closest("[data-lend-cancel]")?.closest("details.lend-box");
+  if (!box) return;
+  box.open = false;
+  box.querySelector("summary")?.focus();
+});
+
+// A box that opens takes the card number at once; one swapped in after a refusal too. One
+// that closes forgets who was being served: no name stays in the catalog (§24.4, item 5).
 document.addEventListener("toggle", (event) => {
   const box = event.target;
+  if (box instanceof HTMLDetailsElement && box.classList.contains("lend-box") && !box.open) {
+    box.querySelector(".lend-ask")?.replaceChildren();
+  }
   if (box instanceof HTMLDetailsElement && box.classList.contains("lend-box") && box.open) {
     box.querySelector("input[name=cardnumber]")?.focus();
   }
 }, true);
 document.addEventListener("htmx:afterSwap", (event) => {
-  event.target?.querySelector?.("details.lend-box[open] input[name=cardnumber]")?.focus();
+  event.target?.querySelector?.("details.lend-box[open] input[type=text][name=cardnumber]")?.focus();
+});
+// The question takes the focus once htmx has taken over its form: an Enter before that would
+// leave the catalog for the bare answer.
+document.addEventListener("htmx:afterSettle", (event) => {
+  if (!(event.target instanceof Element) || !event.target.matches(".lend-ask")) return;
+  // The box may have been closed while the server was answering.
+  if (event.target.closest("details.lend-box")?.open) event.target.querySelector("button")?.focus();
+  else event.target.replaceChildren();
 });
 
 // The "Contained in" row that opened the find-a-record dialog (parts-and-host.md,
