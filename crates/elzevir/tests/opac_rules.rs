@@ -18,8 +18,8 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use elzevir_app::catalog::{
-    CatalogCommand, CatalogOutput, ItemData, ItemNotes, ItemStatus, NewInstance, NewItem,
-    NewRecord, RecordItems,
+    CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemNotes, ItemStatus, NewInstance,
+    NewItem, NewRecord, RecordItems,
 };
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
@@ -91,26 +91,40 @@ fn record(store: &ElzevirStore, title: &str) -> InstanceId {
     instance
 }
 
-fn copy(store: &ElzevirStore, instance: InstanceId, barcode: &str, call_number: &str, lost: i64) {
-    let hidden = lost != 0;
+/// A copy; a `hidden` one differs from the others in everything a rule reads.
+fn copy(
+    store: &ElzevirStore,
+    instance: InstanceId,
+    barcode: &str,
+    call_number: &str,
+    hidden: bool,
+) {
+    let branch = if hidden { "Anexo" } else { "Central" };
     let item = ItemData {
         issue_statement: None,
         enumeration: None,
         chronology: None,
         barcode: Some(barcode.to_owned()),
         inventory_number: hidden.then(|| "TOMBO-OCULTO".to_owned()),
-        home_branch: "Central".to_owned(),
-        holding_branch: "Central".to_owned(),
-        item_type: "Livros".to_owned(),
+        home_branch: branch.to_owned(),
+        holding_branch: branch.to_owned(),
+        item_type: if hidden { "Obras raras" } else { "Livros" }.to_owned(),
         call_number: Some(call_number.to_owned()),
-        location: None,
-        collection: None,
+        location: hidden.then(|| "Cofre".to_owned()),
+        collection: hidden.then(|| "Reserva".to_owned()),
         price: None,
         replacement_price: None,
         copy_number: None,
-        status: ItemStatus {
-            lost,
-            ..ItemStatus::default()
+        status: if hidden {
+            ItemStatus {
+                not_for_loan: 5,
+                damaged: 2,
+                lost: 1,
+                withdrawn: 3,
+                restricted: 4,
+            }
+        } else {
+            ItemStatus::default()
         },
         acquired_on: None,
         notes: ItemNotes {
@@ -138,7 +152,9 @@ fn library(data: &Path) {
     let store = open(data);
     for (table, name) in [
         (CodeTable::Branch, "Central"),
+        (CodeTable::Branch, "Anexo"),
         (CodeTable::ItemType, "Livros"),
+        (CodeTable::ItemType, "Obras raras"),
     ] {
         submit(
             &store,
@@ -152,9 +168,9 @@ fn library(data: &Path) {
     let emptied = record(&store, EMPTIED);
     let mixed = record(&store, MIXED);
     assert_eq!((emptied.0, mixed.0), (1, 2), "the walk asks for 1 and 2");
-    copy(&store, emptied, "OCULTO-1", "OCU 1", 1);
-    copy(&store, mixed, "OCULTO-2", "OCU 2", 1);
-    copy(&store, mixed, "VISIVEL-2", "VIS 2", 0);
+    copy(&store, emptied, "OCULTO-1", "OCU 1", true);
+    copy(&store, mixed, "OCULTO-2", "OCU 2", true);
+    copy(&store, mixed, "VISIVEL-2", "VIS 2", false);
     let mut png = Vec::new();
     DynamicImage::ImageRgb8(ImageBuffer::from_pixel(90, 140, Rgb([120, 40, 70])))
         .write_with_encoder(PngEncoder::new(&mut png))
@@ -254,10 +270,10 @@ fn found(address: SocketAddr, text: &str) -> usize {
         .count()
 }
 
-/// Waits for the indexer: the record that keeps a copy is found by it.
-fn indexed(address: SocketAddr) {
+/// Waits for the indexer: the record that keeps a copy is found by `barcode`.
+fn indexed(address: SocketAddr, barcode: &str) {
     let deadline = Instant::now() + Duration::from_secs(30);
-    while found(address, "VISIVEL-2") == 0 {
+    while found(address, barcode) == 0 {
         assert!(Instant::now() < deadline, "the index never caught up");
         std::thread::sleep(Duration::from_millis(50));
     }
@@ -277,6 +293,58 @@ fn save_rules(data: &Path, rules: Vec<ItemRule>) {
     store.shutdown().unwrap();
 }
 
+/// One rule for each thing a rule reads, each true of the hidden copies alone.
+fn every_criterion(data: &Path) -> Vec<ItemRule> {
+    let store = open(data);
+    let hidden = store.items(InstanceId(1)).unwrap().remove(0);
+    store.shutdown().unwrap();
+    let status = |status, number| ItemRule::Status { status, number };
+    vec![
+        status(RuleStatus::Lost, None),
+        status(RuleStatus::Damaged, Some(2)),
+        status(RuleStatus::Withdrawn, None),
+        status(RuleStatus::NotForLoan, Some(5)),
+        status(RuleStatus::Restricted, None),
+        ItemRule::HomeBranch(hidden.home_branch),
+        ItemRule::HoldingBranch(hidden.home_branch),
+        ItemRule::Sublocation(hidden.location.unwrap()),
+        ItemRule::Collection(hidden.collection.unwrap()),
+        ItemRule::Policy(hidden.policy),
+    ]
+}
+
+/// The answer to a cover's address, which carries no text to look for.
+fn cover(address: SocketAddr, id: i64) -> String {
+    request(address, "GET", &format!("/capa/{id}"), "", "")
+}
+
+/// Walks the public addresses with `rule` in force, first as the server starts, whatever
+/// the indexer has done, and again once it has caught up.
+fn hides(data: &Path, rule: ItemRule, asked: &BTreeSet<String>) {
+    save_rules(data, vec![rule]);
+    let (_server, address) = start(data);
+    assert_eq!(leaks(address, asked), BTreeMap::new(), "{rule:?}, pending");
+    indexed(address, "VISIVEL-2");
+    assert_eq!(leaks(address, asked), BTreeMap::new(), "{rule:?}, indexed");
+    for barcode in ["OCULTO-1", "OCULTO-2"] {
+        assert_eq!(found(address, barcode), 0, "{rule:?}, {barcode}");
+    }
+    // The record that keeps a copy is still there, with that copy alone.
+    let page = request(address, "GET", "/record/2", "", "");
+    assert!(page.contains(MIXED) && page.contains("VIS 2"), "{page}");
+    assert!(cover(address, 1).starts_with("HTTP/1.0 404 "));
+    assert!(cover(address, 2).starts_with("HTTP/1.0 200 "));
+    // The harvester learns that the record left.
+    let harvested = request(
+        address,
+        "GET",
+        "/oai?verb=ListRecords&metadataPrefix=oai_dc",
+        "",
+        "",
+    );
+    assert!(harvested.contains("status=\"deleted\""), "{harvested}");
+}
+
 #[test]
 fn no_public_address_says_what_a_rule_hides() {
     let data = tempfile::tempdir().unwrap();
@@ -286,7 +354,7 @@ fn no_public_address_says_what_a_rule_hides() {
     // Without the rule, the walk finds it: on the pages, the API, the lists, the exports
     // and the harvesting protocols.
     let (server, address) = start(data.path());
-    indexed(address);
+    indexed(address, "VISIVEL-2");
     let open_catalog = leaks(address, &asked);
     for known in [
         "/",
@@ -307,39 +375,28 @@ fn no_public_address_says_what_a_rule_hides() {
             "{known} in {open_catalog:#?}"
         );
     }
-    let cover = |id: i64| request(address, "GET", &format!("/capa/{id}"), "", "");
-    assert!(cover(1).starts_with("HTTP/1.0 200 "), "the cover's address");
+    assert!(cover(address, 1).starts_with("HTTP/1.0 200 "));
     assert_eq!(found(address, "OCULTO-2"), 1);
     drop(server);
 
-    save_rules(
-        data.path(),
-        vec![ItemRule::Status {
-            status: RuleStatus::Lost,
-            number: None,
-        }],
-    );
-    let (_server, address) = start(data.path());
-    // Once as the server starts, whatever the indexer has done, and once after it.
-    assert_eq!(leaks(address, &asked), BTreeMap::new());
-    indexed(address);
-    assert_eq!(leaks(address, &asked), BTreeMap::new());
-    for barcode in ["OCULTO-1", "OCULTO-2"] {
-        assert_eq!(found(address, barcode), 0, "{barcode}");
-    }
-    // The record that keeps a copy is still there, with that copy alone.
-    let page = request(address, "GET", "/record/2", "", "");
-    assert!(page.contains(MIXED) && page.contains("VIS 2"), "{page}");
-    let cover = |id: i64| request(address, "GET", &format!("/capa/{id}"), "", "");
-    assert!(cover(1).starts_with("HTTP/1.0 404 "));
-    assert!(cover(2).starts_with("HTTP/1.0 200 "));
-    // The harvester learns that the record left.
-    let harvested = request(
-        address,
-        "GET",
-        "/oai?verb=ListRecords&metadataPrefix=oai_dc",
-        "",
-        "",
-    );
-    assert!(harvested.contains("status=\"deleted\""), "{harvested}");
+    let rules = every_criterion(data.path());
+    // Each lane has its own library, so that the servers run side by side.
+    std::thread::scope(|scope| {
+        for rules in rules.chunks(4) {
+            let asked = &asked;
+            scope.spawn(move || {
+                let data = tempfile::tempdir().unwrap();
+                library(data.path());
+                for (turn, rule) in rules.iter().enumerate() {
+                    // The index of the turn before holds what this rule hides again.
+                    if turn > 0 {
+                        save_rules(data.path(), Vec::new());
+                        let (_server, address) = start(data.path());
+                        indexed(address, "OCULTO-2");
+                    }
+                    hides(data.path(), *rule, asked);
+                }
+            });
+        }
+    });
 }
