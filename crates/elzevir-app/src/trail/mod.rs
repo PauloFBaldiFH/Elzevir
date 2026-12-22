@@ -228,6 +228,14 @@ pub enum What {
         /// note (docs/specs/circulation/desk-exceptions.md, items 14 and 17).
         exception: Option<crate::desk_exceptions::DeskException>,
     },
+    /// An Item was checked in with another return date than the reading's
+    /// (docs/specs/circulation/check-in.md, items 21 to 26).
+    Returned {
+        /// The barcode the command names.
+        barcode: String,
+        /// The date, and whether the return box, the operator or a terminal gave it.
+        date: crate::loans::ReturnDate,
+    },
     /// Money was taken or credited on account lines.
     Paid {
         /// A payment, a write-off, a replacement or a compensation.
@@ -381,6 +389,12 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
     }
 }
 
+/// A moment to the minute, as a line shows it: a terminal sends its own clock's time with
+/// every check-in, which is another return date only when it differs by more than that.
+fn minute(at: &jiff::Zoned) -> i64 {
+    at.timestamp().as_second().div_euclid(60)
+}
+
 /// The line of a circulation command: who borrowed, renewed or held which Item, a payment, or
 /// a change of Item status. Kept apart from [`describe`] so each stays one screen long.
 fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> What {
@@ -398,7 +412,13 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             patron: Some(request.patron.0),
             exception: request.exception.clone(),
         },
-        CirculationCommand::Checkin(request) => done(Some(&request.barcode)),
+        CirculationCommand::Checkin(request) => match &request.returned {
+            Some(date) if minute(date.moment()) != minute(&request.at) => What::Returned {
+                barcode: request.barcode.clone(),
+                date: date.clone(),
+            },
+            _ => done(Some(&request.barcode)),
+        },
         CirculationCommand::Renew(request) => What::Done {
             kind: entry.kind.clone(),
             barcode: Some(request.barcode.clone()),
