@@ -222,6 +222,7 @@ mod see_references;
 mod serials;
 mod service;
 mod session;
+mod shelf_place;
 mod shipments;
 mod short_notices;
 mod sru;

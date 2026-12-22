@@ -1059,6 +1059,9 @@ staff-fields-work = Work
 staff-fields-instance = Instance
 staff-fields-items = Items
 staff-fields-preferred-title = Preferred title
+staff-fields-title-order = In lists, order the title by
+staff-title-order-automatic = Automatic: “{ $title }”
+staff-title-order-from = From “{ $title }”
 staff-summary-other-titles = Other titles
 staff-summary-origin-date = Origin date
 staff-summary-content = Content
@@ -1141,6 +1144,7 @@ staff-relation-work = Work { $id }
 
 ## Editing refusals
 edit-error-title-empty = The title cannot be empty.
+edit-error-title-order = The title changed, and it has no word there. Choose the word again after saving the title.
 edit-error-heading-empty = The authorized name cannot be empty.
 edit-error-heading-taken = Another agent already has this name; joining the two is a merge.
 edit-error-subject-taken = Another subject of this kind and thesaurus already has this heading; joining the two is a merge.
@@ -1294,6 +1298,16 @@ shelf-agent = Another Work shares a primary agent. Review the title mark.
 shelf-work = Another Work. Review the classification and authorized entry.
 shelf-instance = Another Instance of this Work. Review edition, year and volume.
 shelf-count = Matching Instances
+neighbors-heading = Place on the shelf · { $area }
+neighbors-here = This number
+neighbors-first = Nothing before: it would be the first one
+neighbors-last = Nothing after: it would be the last one
+neighbors-unknown = Elzevir cannot tell the place of this number: it does not follow the classification, or the classification has no known shelf order. Check the shelf.
+neighbors-failed = The shelf could not be read. Check it before saving.
+neighbors-unread = { $count ->
+    [one] 1 saved Item is not in this comparison, because its call number does not follow this classification.
+   *[other] { $count } saved Items are not in this comparison, because their call numbers do not follow this classification.
+}
 call-scheme = Classification (primary, ddc, udc, lcc or source code)
 call-table-source = Author table for lookup
 call-table-default = Default table

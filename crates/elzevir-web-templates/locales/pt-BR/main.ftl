@@ -5534,6 +5534,9 @@ staff-fields-work = Obra
 staff-fields-instance = Instância
 staff-fields-items = Exemplares
 staff-fields-preferred-title = Título preferido
+staff-fields-title-order = Nas listas, ordenar o título por
+staff-title-order-automatic = Automático: “{ $title }”
+staff-title-order-from = A partir de “{ $title }”
 staff-summary-other-titles = Outros títulos
 staff-summary-origin-date = Data de origem
 staff-summary-content = Conteúdo
@@ -5614,6 +5617,7 @@ staff-relation-supplement-to = suplemento de
 staff-relation-continuation-of = continuação de
 staff-relation-work = Obra { $id }
 edit-error-title-empty = O título não pode ficar vazio.
+edit-error-title-order = O título mudou e não há palavra nesse ponto. Escolha a palavra de novo depois de salvar o título.
 edit-error-heading-empty = O nome autorizado não pode ficar vazio.
 edit-error-heading-taken = Outro agente já tem esse nome. Para unir os dois, faça uma mesclagem.
 edit-error-subject-taken = Outro assunto do mesmo tipo e tesauro já tem esse cabeçalho. Para unir os dois, faça uma mesclagem.
@@ -5766,6 +5770,16 @@ shelf-agent = Outra Obra com agente principal em comum. Confira a marca do títu
 shelf-work = Outra Obra. Confira a classificação e a entrada autorizada.
 shelf-instance = Mesma Obra em outra Instância. Confira edição, ano e volume.
 shelf-count = Instâncias encontradas
+neighbors-heading = Lugar na estante · { $area }
+neighbors-here = Este número
+neighbors-first = Nada antes: seria o primeiro
+neighbors-last = Nada depois: seria o último
+neighbors-unknown = O Elzevir não sabe dizer o lugar deste número: ele não segue a classificação, ou a classificação não tem uma ordem de estante conhecida. Confira na estante.
+neighbors-failed = Não foi possível ler a estante. Confira antes de salvar.
+neighbors-unread = { $count ->
+    [one] 1 exemplar salvo ficou fora desta comparação, porque o número de chamada dele não segue esta classificação.
+   *[other] { $count } exemplares salvos ficaram fora desta comparação, porque o número de chamada deles não segue esta classificação.
+}
 call-scheme = Classificação (primary, ddc para CDD, udc para CDU, lcc ou código local)
 call-table-source = Tabela de consulta da notação
 call-table-default = Tabela padrão
