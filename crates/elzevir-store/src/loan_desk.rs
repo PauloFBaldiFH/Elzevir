@@ -19,7 +19,7 @@ use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::due_date::return_box_day;
 use elzevir_domain::hold::HoldChoices;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
-use elzevir_domain::renewal::renewals_allowed;
+use elzevir_domain::renewal::{renewable_from, renewals_allowed};
 use elzevir_domain::situation::SituationLine;
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -76,6 +76,9 @@ impl LoanDesk for ElzevirStore {
         self.readers()
             .read(|c| {
                 let rules = read_rules(c)?;
+                let precision = crate::policy::circulation_policy(c, &self.circulation)?
+                    .renewal()
+                    .precision;
                 let mut statement = c.prepare_cached(
                     "SELECT coalesce(i.barcode, ''), n.title, l.due, l.renewals, l.on_site,
                             l.issued_at, l.renewed_at, i.holding_branch, p.category_id,
@@ -107,13 +110,15 @@ impl LoanDesk for ElzevirStore {
                         policy: Some(PolicyId(row.get(9)?)),
                     };
                     let allowed = renewals_allowed(&rules, &at);
+                    let due = moment(2, row.get(2)?)?;
                     Ok(PatronLoan {
                         item: ItemId(row.get(10)?),
                         barcode: row.get(0)?,
                         call_number: row.get(11)?,
                         branch_name: row.get(12)?,
                         title: row.get(1)?,
-                        due: moment(2, row.get(2)?)?,
+                        renewable_from: renewable_from(&rules, &at, &due, precision),
+                        due,
                         issued: moment(5, row.get(5)?)?,
                         renewed: row
                             .get::<_, Option<String>>(6)?

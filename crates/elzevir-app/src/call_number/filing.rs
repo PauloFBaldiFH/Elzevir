@@ -2,6 +2,7 @@
 //! Resolve local filing choices independently of the Work's access points.
 
 use super::biography::{self, Life};
+use super::compiled::{CompiledRule, only_organized};
 use super::reason::{EntryIssue, EntrySource, Form, TitleUsed};
 use super::{AgentKind, Issue, MainEntry, Mark, Method, NewRecord, Profile};
 use crate::catalog::{HubLink, NamePart};
@@ -193,6 +194,12 @@ impl Profile {
         };
         if candidates.next().is_some() {
             return Err(EntryIssue::Several.into());
+        }
+        if selected.is_none()
+            && self.compiled == CompiledRule::Title
+            && only_organized(&record.contributions, c)
+        {
+            return Ok((MainEntry::Title, EntrySource::Compiled, None));
         }
         let source = if selected.is_some() {
             EntrySource::ChosenAgent
