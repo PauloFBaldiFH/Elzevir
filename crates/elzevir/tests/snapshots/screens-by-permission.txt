@@ -10,8 +10,9 @@
 /equipe/acervo/importar/todos: cataloguing
 /equipe/acervo/inventario: cataloguing
 /equipe/acervo/lixeira: delete_items delete_records purge_bin
+/equipe/acervo/lixeira/fora-do-prazo: purge_bin
 /equipe/acervo/nova: cataloguing
-/equipe/admin: system circulation_policy money_policy notices_policy catalog_policy opac_appearance staff_accounts purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive cataloguing circulation_back_office edit_patrons serial_settings
+/equipe/admin: system circulation_policy money_policy notices_policy catalog_policy staff_accounts purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive cataloguing circulation_back_office edit_patrons serial_settings
 /equipe/admin/aparencia: opac_appearance
 /equipe/admin/aparencia/historico: opac_appearance
 /equipe/admin/avisos: notices_policy
@@ -23,7 +24,9 @@
 /equipe/admin/escolhas/historico: circulation_policy money_policy
 /equipe/admin/escolhas/matriz: circulation_policy money_policy
 /equipe/admin/escolhas/motivos: money_policy
-/equipe/admin/ia: opac_appearance
+/equipe/admin/ia: system
+/equipe/admin/ia/historico: system
+/equipe/admin/ia/uso: system
 /equipe/admin/lixeira: catalog_policy
 /equipe/admin/perfis: staff_accounts
 /equipe/admin/regras: circulation_policy money_policy

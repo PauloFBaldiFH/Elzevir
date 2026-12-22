@@ -1,4 +1,6 @@
--- Undo migration 250 (its columns go with `circulation_settings` below).
+-- Undo migration 251 (its columns go with `circulation_settings` below).
+-- Undo migration 250 (the AI Center).
+DROP TABLE ai_center;
 -- Undo migration 249 (the name of the form a payment came from).
 DROP INDEX IF EXISTS account_lines_by_send;
 ALTER TABLE account_lines DROP COLUMN send_id;

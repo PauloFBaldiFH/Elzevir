@@ -1,0 +1,323 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The access key of the AI provider, in a file of its own
+//! (docs/specs/interface/assistant.md, items 2.3 and 2.10).
+//!
+//! The file sits in the institution's folder, which only the account that runs the server
+//! can read. It is not in the database, in backups, in logs or in diagnoses.
+
+use std::{
+    fmt,
+    io::{Read as _, Write as _},
+    path::{Path, PathBuf},
+};
+
+use jiff::Timestamp;
+use serde::{Deserialize, Serialize};
+use zeroize::Zeroizing;
+
+/// Name of the file in the institution's folder.
+pub const KEY_FILE: &str = "ai-key.json";
+const MAX_FILE: u64 = 8 * 1024;
+const MAX_KEY: usize = 4096;
+/// A shorter key would give away too much of itself.
+const SHORTEST_SHOWN: usize = 12;
+
+/// Why the key file cannot be used. No message carries the key or the path.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
+pub enum KeyError {
+    /// The text typed cannot be a key.
+    #[error("invalid_key")]
+    Invalid,
+    /// The file is a link, a folder or something else.
+    #[error("key_file_not_regular")]
+    NotRegular,
+    /// Other accounts of the computer can read the file.
+    #[error("key_file_open_to_others")]
+    OpenToOthers,
+    /// The file is too large or is not one this module wrote.
+    #[error("key_file_malformed")]
+    Malformed,
+    /// The file could not be read or written.
+    #[error("key_file_unavailable")]
+    Unavailable,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Contents<K> {
+    endpoint: String,
+    saved_at: Timestamp,
+    key: K,
+}
+
+/// The saved key and the only address it may be sent to.
+pub struct StoredKey {
+    endpoint: String,
+    saved_at: Timestamp,
+    key: Zeroizing<String>,
+}
+
+impl fmt::Debug for StoredKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("AI key (redacted)")
+    }
+}
+
+impl StoredKey {
+    /// The key, only for the exact address it was typed for.
+    #[must_use]
+    pub fn for_address(&self, endpoint: &str) -> Option<&str> {
+        (self.endpoint == endpoint).then_some(self.key.as_str())
+    }
+
+    /// The last four characters, so a person can tell one key from another.
+    #[must_use]
+    pub fn ending(&self) -> Option<&str> {
+        (self.key.len() >= SHORTEST_SHOWN)
+            .then(|| self.key.get(self.key.len() - 4..))
+            .flatten()
+    }
+
+    /// When the key was saved.
+    #[must_use]
+    pub const fn saved_at(&self) -> Timestamp {
+        self.saved_at
+    }
+}
+
+/// The key file of one institution.
+#[derive(Clone, Debug)]
+pub struct KeyFile {
+    folder: PathBuf,
+}
+
+/// A key written beside the file in use and not yet in its place. Dropping it erases it.
+pub struct StagedKey {
+    file: tempfile::NamedTempFile,
+    path: PathBuf,
+}
+
+impl KeyFile {
+    /// The key file of the institution kept in `folder`. Reads nothing.
+    #[must_use]
+    pub fn of(folder: &Path) -> Self {
+        Self {
+            folder: folder.to_owned(),
+        }
+    }
+
+    fn path(&self) -> PathBuf {
+        self.folder.join(KEY_FILE)
+    }
+
+    /// The saved key, or `None` when there is no file.
+    ///
+    /// # Errors
+    /// Refuses a file that is not regular, not private or not written by this module.
+    pub fn read(&self) -> Result<Option<StoredKey>, KeyError> {
+        let path = self.path();
+        let found = match std::fs::symlink_metadata(&path) {
+            Ok(found) => found,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(_) => return Err(KeyError::Unavailable),
+        };
+        if !found.is_file() {
+            return Err(KeyError::NotRegular);
+        }
+        // On Windows the file has the access of the institution's protected folder.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            if found.permissions().mode() & 0o077 != 0 {
+                return Err(KeyError::OpenToOthers);
+            }
+        }
+        let mut text = Zeroizing::new(String::new());
+        std::fs::File::open(path)
+            .and_then(|file| file.take(MAX_FILE + 1).read_to_string(&mut text))
+            .map_err(|_| KeyError::Unavailable)?;
+        if text.len() as u64 > MAX_FILE {
+            return Err(KeyError::Malformed);
+        }
+        let saved: Contents<String> =
+            serde_json::from_str(&text).map_err(|_| KeyError::Malformed)?;
+        let key = Zeroizing::new(saved.key);
+        if !valid_key(&key) {
+            return Err(KeyError::Malformed);
+        }
+        Ok(Some(StoredKey {
+            endpoint: saved.endpoint,
+            saved_at: saved.saved_at,
+            key,
+        }))
+    }
+
+    /// Writes a key beside the file in use. [`StagedKey::publish`] puts it in place.
+    ///
+    /// # Errors
+    /// Refuses text that cannot be a key, and reports a folder that cannot be written.
+    pub fn stage(
+        &self,
+        endpoint: &str,
+        typed: &str,
+        saved_at: Timestamp,
+    ) -> Result<StagedKey, KeyError> {
+        // A copied key often brings a space or a line break along.
+        let key = typed.trim();
+        if !valid_key(key) {
+            return Err(KeyError::Invalid);
+        }
+        let contents = Contents {
+            endpoint: endpoint.to_owned(),
+            saved_at,
+            key,
+        };
+        let text = Zeroizing::new(serde_json::to_string(&contents).map_err(|_| KeyError::Invalid)?);
+        if text.len() as u64 > MAX_FILE {
+            return Err(KeyError::Invalid);
+        }
+        // On Unix a temporary file starts readable by its owner only, and keeps that.
+        let mut file =
+            tempfile::NamedTempFile::new_in(&self.folder).map_err(|_| KeyError::Unavailable)?;
+        file.write_all(text.as_bytes())
+            .and_then(|()| file.as_file().sync_all())
+            .map_err(|_| KeyError::Unavailable)?;
+        Ok(StagedKey {
+            file,
+            path: self.path(),
+        })
+    }
+
+    /// Erases the file. Nothing to erase is not an error.
+    ///
+    /// # Errors
+    /// Reports a file that could not be erased.
+    pub fn remove(&self) -> Result<(), KeyError> {
+        match std::fs::remove_file(self.path()) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                Err(KeyError::Unavailable)
+            }
+            _ => Ok(()),
+        }
+    }
+}
+
+impl StagedKey {
+    /// Puts the key in place, over the one there was, in a single step.
+    ///
+    /// # Errors
+    /// The file in use stays as it was.
+    pub fn publish(self) -> Result<(), KeyError> {
+        self.file
+            .persist(self.path)
+            .map(drop)
+            .map_err(|_| KeyError::Unavailable)
+    }
+}
+
+fn valid_key(key: &str) -> bool {
+    !key.is_empty() && key.len() <= MAX_KEY && key.bytes().all(|b| b.is_ascii_graphic())
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, reason = "synthetic files")]
+    use super::*;
+
+    const ADDRESS: &str = "https://api.example.org/v1/messages";
+    const KEY: &str = "fictional-key-0123456789-wxyz";
+
+    fn save(file: &KeyFile, key: &str) {
+        file.stage(ADDRESS, key, Timestamp::UNIX_EPOCH)
+            .unwrap()
+            .publish()
+            .unwrap();
+    }
+
+    #[test]
+    fn a_key_is_kept_for_one_address_and_replaced_whole() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = KeyFile::of(folder.path());
+        assert!(file.read().unwrap().is_none());
+        save(&file, &format!("  {KEY}\n"));
+        let stored = file.read().unwrap().unwrap();
+        assert_eq!(stored.for_address(ADDRESS), Some(KEY));
+        assert_eq!(stored.for_address("https://api.example.org/v1/other"), None);
+        assert_eq!(stored.ending(), Some("wxyz"));
+        assert_eq!(stored.saved_at(), Timestamp::UNIX_EPOCH);
+        assert!(!format!("{stored:?} {file:?}").contains(KEY));
+
+        save(&file, r#"short"\key"#);
+        let stored = file.read().unwrap().unwrap();
+        assert_eq!(stored.for_address(ADDRESS), Some(r#"short"\key"#));
+        assert_eq!(stored.ending(), None);
+        assert_eq!(std::fs::read_dir(folder.path()).unwrap().count(), 1);
+        file.remove().unwrap();
+        file.remove().unwrap();
+        assert_eq!(std::fs::read_dir(folder.path()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn a_staged_key_that_is_not_published_leaves_no_trace() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = KeyFile::of(folder.path());
+        save(&file, KEY);
+        drop(
+            file.stage(ADDRESS, "another-key-entirely", Timestamp::UNIX_EPOCH)
+                .unwrap(),
+        );
+        assert_eq!(
+            file.read().unwrap().unwrap().for_address(ADDRESS),
+            Some(KEY)
+        );
+        assert_eq!(std::fs::read_dir(folder.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn text_that_cannot_be_a_key_is_refused() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = KeyFile::of(folder.path());
+        for typed in [
+            "",
+            "  ",
+            "two words",
+            "acentuação",
+            &"x".repeat(MAX_KEY + 1),
+        ] {
+            let staged = file.stage(ADDRESS, typed, Timestamp::UNIX_EPOCH);
+            assert_eq!(staged.err(), Some(KeyError::Invalid), "{typed}");
+        }
+    }
+
+    #[test]
+    fn a_damaged_file_is_told_apart_from_no_key() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = KeyFile::of(folder.path());
+        save(&file, KEY);
+        // Keeps the private mode of the file while changing what it says.
+        for text in ["", "{}", "not json", &" ".repeat(9000)] {
+            std::fs::write(file.path(), text).unwrap();
+            assert_eq!(file.read().err(), Some(KeyError::Malformed));
+        }
+        file.remove().unwrap();
+        std::fs::create_dir(file.path()).unwrap();
+        assert_eq!(file.read().err(), Some(KeyError::NotRegular));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn only_a_private_regular_file_is_read() {
+        use std::os::unix::fs::{PermissionsExt as _, symlink};
+        let folder = tempfile::tempdir().unwrap();
+        let file = KeyFile::of(folder.path());
+        save(&file, KEY);
+        let mode = std::fs::metadata(file.path()).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+        std::fs::set_permissions(file.path(), std::fs::Permissions::from_mode(0o640)).unwrap();
+        assert_eq!(file.read().err(), Some(KeyError::OpenToOthers));
+        let elsewhere = folder.path().join("elsewhere");
+        std::fs::rename(file.path(), &elsewhere).unwrap();
+        symlink(&elsewhere, file.path()).unwrap();
+        assert_eq!(file.read().err(), Some(KeyError::NotRegular));
+    }
+}
