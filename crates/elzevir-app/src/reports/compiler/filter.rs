@@ -7,8 +7,10 @@
 
 use super::field::FieldSql;
 use super::joins::{Builder, From};
+use super::text::place;
 use super::{Bound, Given};
 use crate::reports::definition::{Condition, Filter, Operand, Reach, ReachMany, Related, Test};
+use crate::reports::search_text;
 
 impl Builder<'_> {
     pub(super) fn filter(&mut self, from: &mut From, filter: &Filter<Reach, ReachMany>) -> String {
@@ -48,10 +50,12 @@ impl Builder<'_> {
         let compared = match test {
             Test::Equal(operand) => format!("{value} = {}", self.operand(operand)),
             Test::NotEqual(operand) => format!("{value} <> {}", self.operand(operand)),
-            Test::Less(operand) => format!("{value} < {}", self.operand(operand)),
-            Test::AtMost(operand) => format!("{value} <= {}", self.operand(operand)),
-            Test::More(operand) => format!("{value} > {}", self.operand(operand)),
-            Test::AtLeast(operand) => format!("{value} >= {}", self.operand(operand)),
+            Test::Less(operand) => self.beside(field, "<", operand),
+            Test::AtMost(operand) => self.beside(field, "<=", operand),
+            Test::More(operand) => self.beside(field, ">", operand),
+            Test::AtLeast(operand) => self.beside(field, ">=", operand),
+            Test::StartsWith(operand) => format!("{} = 1", self.found(value, operand)),
+            Test::Contains(operand) => format!("{} > 0", self.found(value, operand)),
             Test::OneOf(operands) => {
                 let values = operands.iter().map(|operand| self.value(operand)).collect();
                 self.one_of(value, values)
@@ -69,6 +73,26 @@ impl Builder<'_> {
             Some(guard) => format!("({compared} AND {guard})"),
             None => format!("({compared})"),
         }
+    }
+
+    /// A comparison by order. A text is compared by its key, as rows are sorted.
+    fn beside(&mut self, field: &FieldSql, sign: &str, operand: &Operand) -> String {
+        match (field.text, self.value(operand)) {
+            (Some(order), Bound::Text(text)) => {
+                let key = self.bind(Bound::Text(order.key(&text)));
+                format!("{} {sign} {key}", order.of(&field.value))
+            }
+            (_, value) => format!("{} {sign} {}", field.value, self.bind(value)),
+        }
+    }
+
+    /// Where the text looked for is in the text of the field.
+    fn found(&mut self, value: &str, operand: &Operand) -> String {
+        let text = match self.value(operand) {
+            Bound::Text(text) => Bound::Text(search_text(&text)),
+            number @ Bound::Integer(_) => number,
+        };
+        place(&self.bind(text), value)
     }
 
     fn operand(&mut self, operand: &Operand) -> String {

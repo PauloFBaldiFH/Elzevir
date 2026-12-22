@@ -5642,6 +5642,7 @@ studio-field-has-works = Has Works
 studio-field-has-contributions = Credited on a Work
 studio-field-has-assignments = Used on a Work
 studio-field-first = First on the record
+studio-field-publication-year = Publication year
 studio-field-role-term = Role as written
 studio-field-language-code = Language code
 studio-field-bibframe-property = BIBFRAME property

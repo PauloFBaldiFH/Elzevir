@@ -4,7 +4,9 @@
 use std::ops::ControlFlow;
 use std::time::{Duration, Instant};
 
-use elzevir_app::reports::compiler::{Access, Bound, Given, Query, Statement, compile, names};
+use elzevir_app::reports::compiler::{
+    Access, Bound, FUNCTIONS, Given, Query, Statement, YEAR, compile, names,
+};
 use elzevir_app::reports::definition::Checked;
 use elzevir_app::reports::model::CodeList;
 use elzevir_app::reports::projections::STUDIO;
@@ -13,6 +15,7 @@ use elzevir_app::reports::search_text;
 use elzevir_app::reports::studio::Cell;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::BranchId;
+use rusqlite::functions::FunctionFlags;
 use rusqlite::types::{ToSqlOutput, Value, ValueRef};
 use rusqlite::{Connection, ErrorCode, ToSql, params_from_iter};
 
@@ -78,6 +81,26 @@ pub(super) fn visit(
     )
 }
 
+/// Gives this connection the rules a compiled report applies to a text.
+pub(super) fn lend(db: &Connection) -> rusqlite::Result<()> {
+    let pure = FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC;
+    for (name, rule) in FUNCTIONS {
+        db.create_scalar_function(name, 1, pure, move |given| {
+            Ok(match given.get_raw(0) {
+                ValueRef::Text(text) => Value::Text(rule(&String::from_utf8_lossy(text))),
+                other => other.try_into()?,
+            })
+        })?;
+    }
+    let (name, rule) = YEAR;
+    db.create_scalar_function(name, 1, pure, move |given| {
+        Ok(match given.get_raw(0) {
+            ValueRef::Text(text) => rule(&String::from_utf8_lossy(text)),
+            _ => None,
+        })
+    })
+}
+
 /// Reads a report as this account may, all of it at one instant, until the deadline.
 fn reading<T>(
     db: &mut Connection,
@@ -98,6 +121,7 @@ fn reading<T>(
             RunError::Unavailable(error.to_string())
         }
     };
+    lend(db).map_err(failed)?;
     let deadline = Instant::now() + limit;
     db.progress_handler(4096, Some(move || Instant::now() >= deadline))
         .map_err(failed)?;

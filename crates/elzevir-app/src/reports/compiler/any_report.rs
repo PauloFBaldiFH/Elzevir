@@ -172,9 +172,18 @@ impl Draw<'_> {
 
     fn test(&mut self, field: &Field, optional: bool) -> Value {
         let answer = field.kind.answer();
-        let mut tests = vec!["equal", "not_equal", "one_of", "one_of_answers"];
-        if answer != Answer::Text {
-            tests.extend(["less", "at_most", "more", "at_least"]);
+        let mut tests = vec![
+            "equal",
+            "not_equal",
+            "less",
+            "at_most",
+            "more",
+            "at_least",
+            "one_of",
+            "one_of_answers",
+        ];
+        if answer == Answer::Text {
+            tests.extend(["starts_with", "contains"]);
         }
         if optional {
             tests.extend(["missing", "present"]);

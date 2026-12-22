@@ -6,6 +6,7 @@ use super::{
     Question, Reach, ReachMany, Related, Rows, Show, Summary, Test,
 };
 use crate::reports::model::{BRANCHES, CodeList, EntityId, Field, FixedList, Kind, Relation};
+use crate::reports::search_text;
 
 const MAX_COLUMNS: usize = 64;
 const MAX_QUESTIONS: usize = 16;
@@ -85,9 +86,12 @@ pub enum Flaw {
         /// What it can be compared with.
         expected: Answer,
     },
-    /// Text has no "less" and "more" yet: the order of the shelf comes with `RS1-07`.
-    #[error("{0} can only be equal or different")]
-    NoRange(String),
+    /// "Starts with" or "contains" on a field that is not text.
+    #[error("{0} is not a text to look into")]
+    NotText(String),
+    /// A text to look for that has no letter, digit, or sign.
+    #[error("nothing to look for in {0}")]
+    NothingToFind(String),
     /// "Missing" or "present" on a field that always has a value.
     #[error("{0} always has a value")]
     NeverMissing(String),
@@ -132,7 +136,7 @@ impl Kind {
     #[must_use]
     pub const fn answer(self) -> Answer {
         match self {
-            Self::Text => Answer::Text,
+            Self::Text | Self::CallNumber => Answer::Text,
             Self::Date => Answer::Day,
             Self::Money => Answer::Amount,
             Self::Identifier | Self::Number | Self::YesNo | Self::Coded(_) | Self::Fixed(_) => {
@@ -184,7 +188,12 @@ impl Asked {
                 Kind::Fixed(list) => Some(Choice::Fixed(list)),
                 Kind::YesNo => Some(Choice::YesNo),
                 Kind::Identifier if entity == EntityId::Branch => Some(Choice::Named(BRANCHES)),
-                Kind::Identifier | Kind::Number | Kind::Text | Kind::Date | Kind::Money => None,
+                Kind::Identifier
+                | Kind::Number
+                | Kind::Text
+                | Kind::CallNumber
+                | Kind::Date
+                | Kind::Money => None,
             },
         }
     }
@@ -445,19 +454,21 @@ impl Check {
         reach: &Reach,
         test: &Test,
     ) -> Result<(), Flaw> {
-        let expected = reach.field.kind.answer();
         let one = Asked::of(entity, reach, false);
         match test {
-            Test::Equal(operand) | Test::NotEqual(operand) => self.operand(path, one, operand),
-            Test::Less(operand)
+            Test::Equal(operand)
+            | Test::NotEqual(operand)
+            | Test::Less(operand)
             | Test::AtMost(operand)
             | Test::More(operand)
-            | Test::AtLeast(operand) => {
-                if expected == Answer::Text {
-                    return Err(Flaw::NoRange(path.0));
+            | Test::AtLeast(operand) => self.operand(path, one, operand),
+            Test::StartsWith(operand) | Test::Contains(operand) => match operand {
+                _ if one.answer != Answer::Text => Err(Flaw::NotText(path.0)),
+                Operand::Text(sought) if search_text(sought).is_empty() => {
+                    Err(Flaw::NothingToFind(path.0))
                 }
-                self.operand(path, one, operand)
-            }
+                _ => self.operand(path, one, operand),
+            },
             Test::OneOf(operands) => {
                 if operands.is_empty() {
                     return Err(Flaw::EmptyGroup);

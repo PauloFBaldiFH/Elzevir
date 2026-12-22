@@ -24,6 +24,7 @@ mod any_report;
 fn catalog() -> (tempfile::TempDir, Connection) {
     let dir = tempfile::tempdir().unwrap();
     let db = crate::schema::open_writer(&dir.path().join("compiler.db")).unwrap();
+    super::run::lend(&db).unwrap();
     db.execute_batch(
         "INSERT INTO branches (id, name) VALUES (1, 'East'), (2, 'West');
          INSERT INTO circulation_policies (id, name) VALUES (1, 'Regular');
@@ -551,4 +552,148 @@ fn whatever_the_model_allows_runs() {
         }
     }
     assert!(with_lines > 1000, "{with_lines}");
+}
+
+/// Works and Items as a library writes them.
+fn shelves(db: &Connection) {
+    db.execute_batch(
+        "UPDATE works SET title = 'Ética', classification = '170' WHERE id = 5;
+         UPDATE works SET title = '[Dom Casmurro]' WHERE id = 7;
+         UPDATE works SET title = 'esperança do mar' WHERE id = 9;
+         UPDATE works SET title = 'ETICA e política' WHERE id = 11;
+         UPDATE items SET call_number = '869.3 A848d' WHERE id = 1;
+         UPDATE items SET call_number = '869.12' WHERE id = 2;
+         UPDATE items SET call_number = '100 Z' WHERE id = 4;
+         UPDATE instances SET date = 'c1998' WHERE id = 1;
+         UPDATE instances SET date = '[2001?]' WHERE id = 2;
+         UPDATE instances SET date = 's.d.' WHERE id = 3;",
+    )
+    .unwrap();
+}
+
+fn passing(db: &Connection, entity: &str, field: &str, is: &serde_json::Value) -> Vec<Value> {
+    let body = serde_json::json!({
+        "version": 2, "entity": entity, "show": {"rows": {"columns": [{"field": "id"}]}},
+        "filter": {"where": {"field": field, "is": is}}
+    });
+    first(db, &body, &[])
+}
+
+#[test]
+fn a_text_is_found_without_its_accents() {
+    let (_dir, db) = catalog();
+    shelves(&db);
+    let works = |is: serde_json::Value| passing(&db, "work", "title", &is);
+    let begins = |with: &str| works(serde_json::json!({ "starts_with": text(with) }));
+    assert_eq!(begins("etica"), ids(&[5, 11]));
+    assert_eq!(begins("  ÉTICA  E "), ids(&[11]));
+    assert_eq!(begins("Dom"), ids(&[]));
+    let holds = |what: &str| works(serde_json::json!({ "contains": text(what) }));
+    assert_eq!(holds("dom casmurro"), ids(&[7]));
+    assert_eq!(holds("ESPERANCA"), ids(&[9]));
+    // What some searches take for "anything" is itself here.
+    assert_eq!(holds("%"), ids(&[]));
+    // Equal stays exact, so a barcode or a title is compared as it is written.
+    assert_eq!(works(serde_json::json!({"equal": text("etica")})), ids(&[]));
+    // Nothing is in a text that is not there.
+    let barcodes = |is| passing(&db, "item", "barcode", &is);
+    let without = serde_json::json!({"contains": text("9")});
+    assert_eq!(barcodes(without), ids(&[]));
+}
+
+#[test]
+fn texts_follow_the_alphabet_and_call_numbers_the_shelf() {
+    let (_dir, db) = catalog();
+    shelves(&db);
+    let sorted = |entity: &str, by: &str, descending: bool| {
+        let body = serde_json::json!({
+            "version": 2, "entity": entity, "show": {"rows": {
+                "columns": [{"field": "id"}], "order": [{"by": by, "descending": descending}]
+            }}
+        });
+        first(&db, &body, &[])
+    };
+    assert_eq!(sorted("work", "title", false), ids(&[7, 9, 5, 11]));
+    assert_eq!(sorted("work", "title", true), ids(&[11, 5, 9, 7]));
+    // As the inventory lists a shelf: 869.12 stands before 869.3.
+    assert_eq!(sorted("item", "call_number", false), ids(&[3, 4, 2, 1]));
+    let items = |is| passing(&db, "item", "call_number", &is);
+    let range = |from: &str, to: &str| {
+        let filter = serde_json::json!({"all": [
+            {"where": {"field": "call_number", "is": {"at_least": text(from)}}},
+            {"where": {"field": "call_number", "is": {"at_most": text(to)}}}
+        ]});
+        item_ids(&db, &filter)
+    };
+    assert_eq!(range("869", "869.2"), ids(&[2]));
+    assert_eq!(range("869.12", "869.3 a848D"), ids(&[1, 2]));
+    let before = serde_json::json!({"less": text("869")});
+    assert_eq!(items(before), ids(&[4]));
+    let works = serde_json::json!({"more": text("etica")});
+    assert_eq!(passing(&db, "work", "title", &works), ids(&[11]));
+}
+
+#[test]
+fn a_year_is_read_from_the_date_of_a_publication() {
+    let (_dir, db) = catalog();
+    shelves(&db);
+    let body = serde_json::json!({
+        "version": 2, "entity": "instance", "show": {"rows": {
+            "columns": [{"field": "id"}, {"field": "publication_year"}]
+        }}
+    });
+    assert_eq!(lines(&db, &body), ["1 1998", "2 2001", "3 -", "4 -"]);
+    let year = |is| passing(&db, "instance", "publication_year", &is);
+    let until = serde_json::json!({"at_most": {"number": 1998}});
+    assert_eq!(year(until), ids(&[1]));
+    assert_eq!(year("missing".into()), ids(&[3, 4]));
+}
+
+/// The steps of a query, as the database plans them.
+fn plan(db: &Connection, body: &serde_json::Value) -> Vec<String> {
+    let report = definition::open(&body.to_string()).unwrap();
+    let mut lines = compile(&report, &[]).unwrap().lines(0, 50);
+    lines.sql.insert_str(0, "EXPLAIN QUERY PLAN ");
+    read(db, &lines)
+        .into_iter()
+        .map(|step| match step.into_iter().next_back() {
+            Some(Value::Text(step)) => step,
+            step => panic!("{step:?}"),
+        })
+        .collect()
+}
+
+#[test]
+fn each_text_rule_reads_its_own_table_once() {
+    let (_dir, db) = catalog();
+    let of_items = |filter: serde_json::Value, by: &str| {
+        serde_json::json!({
+            "version": 2, "entity": "item", "filter": filter, "show": {"rows": {
+                "columns": [{"field": "instance.work.title"}], "order": [{"by": by}]
+            }}
+        })
+    };
+    let joined = [
+        "SCAN t1",
+        "SEARCH t2 USING INTEGER PRIMARY KEY (rowid=?)",
+        "SEARCH t3 USING INTEGER PRIMARY KEY (rowid=?)",
+        "USE TEMP B-TREE FOR ORDER BY",
+    ];
+    let found = is("call_number", serde_json::json!({"contains": text("869")}));
+    assert_eq!(plan(&db, &of_items(found, "call_number")), joined);
+    let range = is("call_number", serde_json::json!({"at_least": text("869")}));
+    assert_eq!(plan(&db, &of_items(range, "instance.work.title")), joined);
+    let begins = is("title", serde_json::json!({"starts_with": text("e")}));
+    let years = is(
+        "publication_year",
+        serde_json::json!({"more": {"number": 1990}}),
+    );
+    for (entity, filter) in [("work", begins), ("instance", years)] {
+        let body = serde_json::json!({
+            "version": 2, "entity": entity, "filter": filter,
+            "show": {"rows": {"columns": [{"field": "id"}]}}
+        });
+        // By the key of the table, so a page stops when it is full.
+        assert_eq!(plan(&db, &body), ["SCAN t1"]);
+    }
 }

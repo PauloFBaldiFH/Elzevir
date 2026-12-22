@@ -59,11 +59,12 @@ impl Builder<'_> {
             .collect();
         let mut order = Vec::new();
         for by in &rows.order {
-            // A column is sorted by its place, so it is worked out once.
+            // A column sorted by what it shows is so by its place, and worked out once.
             let place = rows.columns.iter().position(|column| column.field == by.by);
+            let field = self.field(from, &by.by);
             let what = match place {
-                Some(at) => (at + 1).to_string(),
-                None => self.field(from, &by.by).shown(),
+                Some(at) if field.sorted() == field.shown() => (at + 1).to_string(),
+                _ => field.sorted(),
             };
             order.push(if by.descending { what + " DESC" } else { what });
         }

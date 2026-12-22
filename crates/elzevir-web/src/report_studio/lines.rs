@@ -214,7 +214,9 @@ fn field(t: &I18n, column: &Column<Reach>) -> Heading {
 fn holds(t: &I18n, kind: Kind) -> Holds {
     match kind {
         // The query wrote the name of a coded value.
-        Kind::Identifier | Kind::Number | Kind::Text | Kind::Coded(_) => Holds::AsIs,
+        Kind::Identifier | Kind::Number | Kind::Text | Kind::CallNumber | Kind::Coded(_) => {
+            Holds::AsIs
+        }
         Kind::Money => Holds::Money,
         Kind::Date => Holds::Day,
         Kind::YesNo => Holds::YesNo,

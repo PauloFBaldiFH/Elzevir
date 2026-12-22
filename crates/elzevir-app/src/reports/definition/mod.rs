@@ -253,6 +253,10 @@ pub enum Test {
     More(Operand),
     /// This value, or a larger or later one.
     AtLeast(Operand),
+    /// A text that begins with this one, whatever the accents and the case.
+    StartsWith(Operand),
+    /// A text with this one anywhere, read the same way.
+    Contains(Operand),
     /// One of these.
     OneOf(Vec<Operand>),
     /// One of the answers to a question that takes several.

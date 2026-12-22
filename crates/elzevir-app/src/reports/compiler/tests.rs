@@ -83,7 +83,8 @@ fn the_limit_is_the_end_of_the_last_page() {
     let query = query(&body, &[]);
     let page = |skip, most| {
         let page = query.lines(skip, most);
-        let tail = "\nORDER BY 1 DESC, t1.id, t1.id\nLIMIT ?1 OFFSET ?2";
+        let tail = "\nORDER BY CASE WHEN t1.name <> '' THEN filed(t1.name) END DESC, t1.id, t1.id\
+                    \nLIMIT ?1 OFFSET ?2";
         assert!(page.sql.ends_with(tail), "{}", page.sql);
         page.values
     };

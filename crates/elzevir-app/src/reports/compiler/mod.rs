@@ -12,6 +12,7 @@ mod joins;
 mod show;
 #[cfg(test)]
 mod tests;
+mod text;
 
 use std::collections::BTreeSet;
 
@@ -24,6 +25,7 @@ use super::model::{Entity, Exposure, Field, Scope};
 use crate::staff::Permission;
 pub use field::names;
 use joins::Builder;
+pub use text::{FUNCTIONS, Rule, YEAR};
 
 /// The account that runs a report, as the report model sees it.
 #[derive(Debug, Clone, Copy)]

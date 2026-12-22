@@ -4553,6 +4553,7 @@ studio-field-has-works = Tem obras
 studio-field-has-contributions = Creditado em uma obra
 studio-field-has-assignments = Usado em uma obra
 studio-field-first = Primeiro no registro
+studio-field-publication-year = Ano de publicação
 studio-field-role-term = Papel como escrito
 studio-field-language-code = Código do idioma
 studio-field-bibframe-property = Propriedade BIBFRAME

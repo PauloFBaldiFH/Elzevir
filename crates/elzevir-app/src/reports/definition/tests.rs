@@ -255,8 +255,13 @@ fn a_value_must_fit_the_field_it_is_compared_with() {
         ),
         (
             "call_number",
-            json!({"less": {"text": "B869"}}),
-            Flaw::NoRange("call_number".into()),
+            json!({"contains": {"text": " \u{301} "}}),
+            Flaw::NothingToFind("call_number".into()),
+        ),
+        (
+            "price",
+            json!({"starts_with": {"amount": 100}}),
+            Flaw::NotText("price".into()),
         ),
         (
             "policy",

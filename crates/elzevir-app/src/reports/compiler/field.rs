@@ -5,6 +5,7 @@ use elzevir_domain::catalog::{IdentifierKind, WorkRelationKind};
 
 use super::Statement;
 use super::joins::{Builder, From, Reached};
+use super::text::{TextOrder, YEAR};
 use crate::reports::definition::Reach;
 use crate::reports::model::{CodeList, FixedList, Kind, Pick, Rows, Source};
 
@@ -16,6 +17,8 @@ pub(super) struct FieldSql {
     pub(super) present: String,
     /// What must hold for `value` to be one, when being NULL does not say it already.
     pub(super) guard: Option<String>,
+    /// How its values are ordered, when they are texts.
+    pub(super) text: Option<TextOrder>,
     /// The name shown for a coded value.
     name: Option<String>,
 }
@@ -26,6 +29,7 @@ impl FieldSql {
             present: format!("{value} IS NOT NULL"),
             value,
             guard: None,
+            text: None,
             name: None,
         }
     }
@@ -36,6 +40,7 @@ impl FieldSql {
             value,
             present: guard.clone(),
             guard: Some(guard),
+            text: None,
             name: None,
         }
     }
@@ -58,6 +63,21 @@ impl FieldSql {
     /// The cell of a column.
     pub(super) fn shown(&self) -> String {
         self.when(&self.present, self.name.as_ref().unwrap_or(&self.value))
+    }
+
+    /// What sorts the cells of a column.
+    pub(super) fn sorted(&self) -> String {
+        let order = match &self.name {
+            Some(_) => Some(TextOrder::Filed),
+            None => self.text,
+        };
+        order.map_or_else(
+            || self.shown(),
+            |order| {
+                let shown = self.name.as_ref().unwrap_or(&self.value);
+                self.when(&self.present, &order.of(shown))
+            },
+        )
     }
 
     fn when(&self, condition: &str, what: &str) -> String {
@@ -86,19 +106,31 @@ impl Builder<'_> {
                 };
             }
             Source::First => return FieldSql::plain(self.first(&row)),
+            Source::Year(column) => {
+                let (year, _) = YEAR;
+                return FieldSql::plain(format!("{year}({}.{column})", row.alias));
+            }
         };
         match kind {
             Kind::Identifier | Kind::Number | Kind::Money => FieldSql::plain(column),
             Kind::YesNo => FieldSql::plain(format!("({column} <> 0)")),
-            Kind::Text => {
+            Kind::Text | Kind::CallNumber => {
                 let filled = format!("{column} <> ''");
-                FieldSql::guarded(column, filled)
+                FieldSql {
+                    text: Some(if kind == Kind::Text {
+                        TextOrder::Filed
+                    } else {
+                        TextOrder::Shelf
+                    }),
+                    ..FieldSql::guarded(column, filled)
+                }
             }
             // Shown as it is written, and compared only when it is a day of the calendar.
             Kind::Date => FieldSql {
                 present: format!("{column} <> ''"),
                 guard: Some(format!("date({column}) = {column}")),
                 value: column,
+                text: None,
                 name: None,
             },
             Kind::Coded(list) => self.coded(column, list),
@@ -151,6 +183,7 @@ impl Builder<'_> {
                 present: format!("{name} IS NOT NULL"),
                 guard: Some(format!("{name} IS NOT NULL")),
                 value: column,
+                text: None,
                 name: Some(name),
             };
         }
