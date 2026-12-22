@@ -122,6 +122,7 @@ pub(crate) fn merge_authorities(
         }
     }
     add_variants(connection, class, from, into, &removed, &kept)?;
+    crate::authority_search_terms::merge(connection, merge.pair.from(), merge.pair.into())?;
     let version: i64 = connection
         .query_row(class.bump, params![into], |row| row.get(0))
         .map_err(StoreError::from)?;

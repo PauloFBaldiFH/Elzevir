@@ -7,9 +7,11 @@ use elzevir_domain::catalog::{InstanceId, ItemId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use serde::{Deserialize, Serialize};
 
-use crate::catalog::{AuthorityRole, CatalogCommand};
+use crate::authority_unlink::LinkedAuthority;
+use crate::catalog::{AuthorityRole, CatalogCommand, NamePart};
 use crate::entity_image::{
-    ContributionImage, EntityImage, HubImage, InstanceImage, ItemImage, SubjectImage, WorkImage,
+    ContributionImage, EntityImage, FORMAT, HubImage, ImageError, InstanceImage, ItemImage,
+    SubjectImage, WorkImage,
 };
 use crate::record_bin::{MissingPlace, Unfit};
 
@@ -27,6 +29,8 @@ pub struct Undone {
     pub save: i64,
     /// The blocks that went back.
     pub blocks: Vec<EntityRef>,
+    /// The authority that has its earlier heading again (item 17).
+    pub authority: Option<LinkedAuthority>,
     /// The records of the Items that went back.
     pub records: Vec<InstanceId>,
     /// The blocks that stay as they are (item 10).
@@ -58,6 +62,13 @@ pub enum LeftWhy {
     BarcodeTaken(String),
     /// The branch or policy it had is gone.
     PlaceMissing(MissingPlace),
+    /// Another authority of its kind has now the heading it had.
+    HeadingTaken {
+        /// The heading.
+        heading: String,
+        /// The authority that has it.
+        other: LinkedAuthority,
+    },
 }
 
 /// Why nothing was undone (item 15).
@@ -69,6 +80,100 @@ pub enum UndoRefusal {
     /// No block of the save can go back.
     #[error("no block of the save can go back: {0:?}")]
     AllLeft(Vec<Left>),
+    /// The authority the save renamed keeps its heading (item 21).
+    #[error("{authority:?} keeps its heading: {why:?}")]
+    Authority {
+        /// The authority.
+        authority: LinkedAuthority,
+        /// Why.
+        why: LeftWhy,
+    },
+}
+
+/// The authority a command renames (item 17).
+#[must_use]
+pub const fn renamed_authority(command: &CatalogCommand) -> Option<LinkedAuthority> {
+    match command {
+        CatalogCommand::UpdateAgent(update) => Some(LinkedAuthority::Agent(update.agent)),
+        CatalogCommand::UpdateSubject(update) => Some(LinkedAuthority::Subject(update.subject)),
+        _ => None,
+    }
+}
+
+/// The name of an authority: what a renaming changes (item 18).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AuthorityName {
+    /// The authorized heading.
+    pub heading: String,
+    /// Where the parts of the name start in the heading.
+    pub parts: Vec<NamePart>,
+    /// The variant forms, in order.
+    pub variants: Vec<String>,
+}
+
+/// The name with the format of the images, as it is kept.
+#[derive(Serialize, Deserialize)]
+struct KeptName<Name> {
+    format: u32,
+    name: Name,
+}
+
+impl AuthorityName {
+    /// The name as it is kept.
+    ///
+    /// # Errors
+    /// When it cannot be written as JSON.
+    pub fn encode(&self) -> Result<String, serde_json::Error> {
+        serde_json::to_string(&KeptName {
+            format: FORMAT,
+            name: self,
+        })
+    }
+
+    /// The name `text` holds.
+    ///
+    /// # Errors
+    /// [`ImageError`].
+    pub fn decode(text: &str) -> Result<Self, ImageError> {
+        let damaged = |error: serde_json::Error| ImageError::Damaged(error.to_string());
+        let KeptName { format, name } =
+            serde_json::from_str::<KeptName<serde_json::Value>>(text).map_err(damaged)?;
+        if format > FORMAT {
+            return Err(ImageError::Newer { found: format });
+        }
+        serde_json::from_value(name).map_err(damaged)
+    }
+}
+
+/// The name an authority has after a renaming is undone: `None` when its heading is no
+/// longer the one the renaming gave it (item 19). Of the variant forms, only what the
+/// renaming did is undone, so a form that came since stays (item 20).
+#[must_use]
+pub fn name_to_undo(
+    before: &AuthorityName,
+    after: &AuthorityName,
+    now: &AuthorityName,
+) -> Option<AuthorityName> {
+    if now.heading != after.heading {
+        return None;
+    }
+    let mut variants: Vec<String> = now
+        .variants
+        .iter()
+        .filter(|form| **form != before.heading)
+        .filter(|form| before.variants.contains(form) || !after.variants.contains(form))
+        .cloned()
+        .collect();
+    for (position, form) in before.variants.iter().enumerate() {
+        if !after.variants.contains(form) && !variants.contains(form) {
+            variants.insert(position.min(variants.len()), form.clone());
+        }
+    }
+    Some(AuthorityName {
+        heading: before.heading.clone(),
+        parts: before.parts.clone(),
+        variants,
+    })
 }
 
 const fn block(entity: EntityKind, id: i64) -> EntityRef {
@@ -494,5 +599,62 @@ mod tests {
             title: "Dom Casmurro".to_owned(),
         };
         assert_eq!(saved_blocks(&hub), None);
+    }
+
+    fn name(heading: &str, variants: &[&str]) -> AuthorityName {
+        AuthorityName {
+            heading: heading.to_owned(),
+            parts: Vec::new(),
+            variants: variants.iter().map(|form| (*form).to_owned()).collect(),
+        }
+    }
+
+    #[test]
+    fn undoing_a_renaming_takes_back_the_variant_form_it_created_and_no_other() {
+        let before = name("Silva, Ana", &["Silva, A."]);
+        let after = name("Silva, Anna", &["Silva, A.", "Silva, Ana"]);
+        assert_eq!(
+            name_to_undo(&before, &after, &after),
+            Some(before.clone()),
+            "the heading it had is not a variant form of itself"
+        );
+        let now = name("Silva, Anna", &["Silva, A.", "Silva, Ana", "Sylva, Anna"]);
+        assert_eq!(
+            name_to_undo(&before, &after, &now),
+            Some(name("Silva, Ana", &["Silva, A.", "Sylva, Anna"])),
+            "a merge since gave it another form, which stays"
+        );
+    }
+
+    #[test]
+    fn undoing_a_renaming_to_a_variant_form_gives_the_form_back_in_its_place() {
+        let before = name("Silva, Anna", &["Silva, Ana", "Silva, A."]);
+        let after = name("Silva, Ana", &["Silva, A.", "Silva, Anna"]);
+        assert_eq!(name_to_undo(&before, &after, &after), Some(before.clone()));
+        let forgotten = name("Silva, Ana", &["Silva, A."]);
+        assert_eq!(
+            name_to_undo(&before, &forgotten, &forgotten),
+            Some(before),
+            "the correction may forget the old form"
+        );
+    }
+
+    #[test]
+    fn a_heading_that_changed_since_does_not_go_back() {
+        let before = name("Silva, Ana", &[]);
+        let after = name("Silva, Anna", &[]);
+        assert_eq!(name_to_undo(&before, &after, &name("Silva, A.", &[])), None);
+    }
+
+    #[test]
+    fn a_kept_name_of_a_newer_format_is_refused() {
+        let kept = name("Silva, Ana", &["Silva, A."]);
+        let text = kept.encode().unwrap();
+        assert_eq!(AuthorityName::decode(&text), Ok(kept));
+        let newer = text.replace(&format!("\"format\":{FORMAT}"), "\"format\":99");
+        assert_eq!(
+            AuthorityName::decode(&newer),
+            Err(ImageError::Newer { found: 99 })
+        );
     }
 }
