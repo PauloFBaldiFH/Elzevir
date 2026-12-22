@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Just enough BER (X.690) for Z39.50, with the limits of docs/specs/catalog/z3950-client.md
-//! (items 1 to 3): definite lengths only, bounded size, depth, tag numbers and integers.
+//! (items 1 to 3): bounded size, depth, tag numbers and integers. Definite lengths are written;
+//! definite and indefinite ones are read.
 
 /// Largest message read or written: the same bound as an SRU response.
 pub const MAX_MESSAGE_BYTES: usize = 8 * 1024 * 1024;
@@ -10,6 +11,8 @@ const MAX_DEPTH: usize = 32;
 const MAX_INTEGER_BYTES: usize = 8;
 /// Most bytes of a high tag number (7 bits each).
 const MAX_TAG_BYTES: usize = 4;
+/// What closes an indefinite length.
+const END_OF_CONTENTS: [u8; 2] = [0, 0];
 
 /// Why bytes are not a readable BER element.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -17,9 +20,6 @@ pub enum BerError {
     /// The bytes end before the element does.
     #[error("truncated element")]
     Truncated,
-    /// An indefinite length, which Z39.50 servers do not send.
-    #[error("indefinite length")]
-    Indefinite,
     /// A length or a message over [`MAX_MESSAGE_BYTES`].
     #[error("element too large")]
     TooLarge,
@@ -240,29 +240,102 @@ pub fn read(input: &[u8]) -> Result<(Element<'_>, &[u8]), BerError> {
 ///
 /// # Errors
 ///
-/// When the header is invalid, indefinite, or announces more than [`MAX_MESSAGE_BYTES`].
+/// When the header is invalid or announces more than [`MAX_MESSAGE_BYTES`].
 pub fn frame_length(input: &[u8]) -> Result<Option<usize>, BerError> {
-    match header(input) {
-        Ok((_, _, _, header_length, content_length)) => {
-            let total = header_length
-                .checked_add(content_length)
-                .ok_or(BerError::TooLarge)?;
-            if total > MAX_MESSAGE_BYTES {
+    let mut frame = Frame::default();
+    match frame.advance(input)? {
+        Progress::Whole(total) => Ok(Some(total)),
+        // The end of a definite length is known before its content arrives.
+        Progress::Needs(_) if frame.closed() => Ok(Some(frame.at)),
+        Progress::Needs(_) => Ok(None),
+    }
+}
+
+/// How far a [`Frame`] got.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Progress {
+    /// The element is whole, with this many bytes.
+    Whole(usize),
+    /// The element has at least this many bytes more than those given.
+    Needs(usize),
+}
+
+/// Finds where the element at the start of a growing buffer ends. An indefinite length
+/// says only that the end comes after the last element inside, so the position is kept
+/// between calls instead of starting over.
+#[derive(Debug, Default)]
+pub struct Frame {
+    /// Where the next header starts, or the end once the element is closed.
+    at: usize,
+    /// Indefinite lengths still waiting for their end.
+    open: usize,
+}
+
+impl Frame {
+    /// Whether the end of the whole element is known.
+    const fn closed(&self) -> bool {
+        self.at > 0 && self.open == 0
+    }
+
+    /// Goes as far as `input` allows. Each call gives the same bytes as the last one, and
+    /// what arrived since.
+    ///
+    /// # Errors
+    ///
+    /// When a header is invalid, or the element is over the size or depth limit.
+    pub fn advance(&mut self, input: &[u8]) -> Result<Progress, BerError> {
+        loop {
+            // An indefinite length still open ends in two zero bytes, at the earliest here.
+            let ending = if self.open > 0 {
+                END_OF_CONTENTS.len()
+            } else {
+                0
+            };
+            let Some(rest) = input.get(self.at..).filter(|rest| rest.len() >= ending) else {
+                return Ok(Progress::Needs(self.at + ending - input.len()));
+            };
+            if self.closed() {
+                return Ok(Progress::Whole(self.at));
+            }
+            if self.open > 0 && rest.starts_with(&END_OF_CONTENTS) {
+                self.at += END_OF_CONTENTS.len();
+                self.open -= 1;
+                continue;
+            }
+            let (_, _, _, header_length, content_length) = match header(rest) {
+                Err(BerError::Truncated) => return Ok(Progress::Needs(1)),
+                read => read?,
+            };
+            if content_length.is_none() {
+                self.open += 1;
+                if self.open > MAX_DEPTH {
+                    return Err(BerError::TooDeep);
+                }
+            }
+            self.at += header_length + content_length.unwrap_or(0);
+            if self.at > MAX_MESSAGE_BYTES {
                 return Err(BerError::TooLarge);
             }
-            Ok(Some(total))
         }
-        Err(BerError::Truncated) => Ok(None),
-        Err(error) => Err(error),
     }
 }
 
 fn read_at(input: &[u8], depth: usize) -> Result<(Element<'_>, &[u8]), BerError> {
     let (class, constructed, number, header_length, content_length) = header(input)?;
-    let end = header_length
-        .checked_add(content_length)
-        .ok_or(BerError::TooLarge)?;
-    let content = input.get(header_length..end).ok_or(BerError::Truncated)?;
+    let (content_end, end) = if let Some(content_length) = content_length {
+        let end = header_length
+            .checked_add(content_length)
+            .ok_or(BerError::TooLarge)?;
+        (end, end)
+    } else {
+        let Progress::Whole(end) = Frame::default().advance(input)? else {
+            return Err(BerError::Truncated);
+        };
+        (end - END_OF_CONTENTS.len(), end)
+    };
+    let content = input
+        .get(header_length..content_end)
+        .ok_or(BerError::Truncated)?;
     let rest = input.get(end..).ok_or(BerError::Truncated)?;
     Ok((
         Element {
@@ -276,8 +349,9 @@ fn read_at(input: &[u8], depth: usize) -> Result<(Element<'_>, &[u8]), BerError>
     ))
 }
 
-/// Class, constructed bit, tag number, header length and content length.
-fn header(input: &[u8]) -> Result<(Class, bool, u32, usize, usize), BerError> {
+/// Class, constructed bit, tag number, header length and content length, `None` when it is
+/// indefinite.
+fn header(input: &[u8]) -> Result<(Class, bool, u32, usize, Option<usize>), BerError> {
     let first = *input.first().ok_or(BerError::Truncated)?;
     let class = Class::of(first);
     let constructed = first & 0x20 != 0;
@@ -304,7 +378,11 @@ fn header(input: &[u8]) -> Result<(Class, bool, u32, usize, usize), BerError> {
     } else {
         let count = usize::from(first_length & 0x7F);
         if count == 0 {
-            return Err(BerError::Indefinite);
+            // Only elements inside can say where an indefinite length ends.
+            if !constructed {
+                return Err(BerError::Malformed);
+            }
+            return Ok((class, constructed, number, at, None));
         }
         if count > 4 {
             return Err(BerError::TooLarge);
@@ -320,7 +398,7 @@ fn header(input: &[u8]) -> Result<(Class, bool, u32, usize, usize), BerError> {
     if length > MAX_MESSAGE_BYTES {
         return Err(BerError::TooLarge);
     }
-    Ok((class, constructed, number, at, length))
+    Ok((class, constructed, number, at, Some(length)))
 }
 
 /// Encodes one element with `content`.
@@ -471,7 +549,6 @@ mod tests {
 
     #[test]
     fn what_breaks_the_limits_is_refused() {
-        assert_eq!(read(&[0x30, 0x80, 0x00, 0x00]), Err(BerError::Indefinite));
         assert_eq!(read(&[0x04, 0x05, b'a']), Err(BerError::Truncated));
         assert_eq!(
             read(&[0x04, 0x84, 0x7F, 0xFF, 0xFF, 0xFF]),
@@ -499,5 +576,61 @@ mod tests {
             }
         };
         assert_eq!(deepest, BerError::TooDeep);
+    }
+
+    /// `parts` under `tag`, with an indefinite length.
+    fn indefinite(tag: u8, parts: &[Vec<u8>]) -> Vec<u8> {
+        [&[tag, 0x80][..], &parts.concat(), &END_OF_CONTENTS].concat()
+    }
+
+    #[test]
+    fn an_indefinite_length_reads_like_a_definite_one() {
+        // Zero bytes inside a definite element are content, not an end.
+        let inside = [context(1, &[0, 0, 0]), context_integer(2, 7)];
+        let nested = indefinite(0x30, &[indefinite(0xA5, &inside), context(3, b"x")]);
+        let mut stream = nested.clone();
+        stream.extend_from_slice(b"next");
+        let (outer, rest) = read(&stream).unwrap();
+        assert_eq!(rest, b"next");
+        assert!(outer.is_universal(SEQUENCE));
+        let parts = outer.children().unwrap();
+        assert_eq!(parts.len(), 2);
+        let definite = sequence(&[context_of(5, &inside), context(3, b"x")]);
+        let same = read(&definite).unwrap().0.children().unwrap();
+        assert_eq!(
+            parts.first().unwrap().children().unwrap(),
+            same.first().unwrap().children().unwrap()
+        );
+        assert_eq!(parts.get(1), same.get(1));
+
+        // Read as it arrives, never asking for a byte past the end.
+        let mut frame = Frame::default();
+        let mut arrived = 0;
+        let total = loop {
+            match frame.advance(nested.get(..arrived).unwrap()).unwrap() {
+                Progress::Whole(total) => break total,
+                Progress::Needs(more) => arrived += more,
+            }
+        };
+        assert_eq!((total, arrived), (nested.len(), nested.len()));
+        for cut in 0..nested.len() {
+            let start = nested.get(..cut).unwrap();
+            assert_eq!(frame_length(start), Ok(None), "{cut}");
+            assert_eq!(read(start), Err(BerError::Truncated), "{cut}");
+        }
+        assert_eq!(frame_length(&stream), Ok(Some(nested.len())));
+    }
+
+    #[test]
+    fn an_indefinite_length_keeps_the_limits() {
+        // A primitive element has nothing inside to say where it ends.
+        assert_eq!(read(&[0x04, 0x80, 0, 0]), Err(BerError::Malformed));
+        let deep = [0x30, 0x80].repeat(MAX_DEPTH + 1);
+        assert_eq!(frame_length(&deep), Err(BerError::TooDeep));
+        assert_eq!(read(&deep), Err(BerError::TooDeep));
+        // Each length alone is within the limit; the message is not.
+        let half = context(1, &vec![b'x'; MAX_MESSAGE_BYTES / 2]);
+        let large = indefinite(0x30, &[half.clone(), half]);
+        assert_eq!(frame_length(&large), Err(BerError::TooLarge));
     }
 }

@@ -38,6 +38,17 @@ pub enum PhotoError {
     Exchange(#[from] TransportError),
 }
 
+impl PhotoError {
+    /// Whether it is certain that no request left this server.
+    #[must_use]
+    pub const fn nothing_sent(self) -> bool {
+        match self {
+            Self::NotEnabled | Self::InvalidPhoto | Self::TooLarge | Self::Interrupted => true,
+            Self::Exchange(error) => error.nothing_sent(),
+        }
+    }
+}
+
 impl HttpsProvider {
     /// Enables photos for the named model at this client's existing destination.
     ///

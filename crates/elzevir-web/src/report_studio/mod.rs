@@ -4,8 +4,10 @@
 mod circulation;
 mod fund_orders;
 mod guided;
+mod lines;
 #[cfg(test)]
 mod model_tests;
+mod questions;
 mod runs;
 mod sharing;
 mod templates;
@@ -514,6 +516,9 @@ pub(crate) async fn page(
     let mut input = Input::default();
     let mut copy_source = None;
     if let Some(d) = draft {
+        if questions::runs_here(&d) {
+            return Redirect::to(&questions::Saved::Own(d.id).address()).into_response();
+        }
         input = d.into();
         if open.copy_revision.is_some() {
             copy_source = Some((std::mem::take(&mut input.name), input.revision));
@@ -556,7 +561,7 @@ fn populate_library(
     page.categories.sort();
     page.categories.dedup();
     page.category = open.category;
-    library.retain(|(_, title, _, mode, _, favorite, category)| {
+    library.retain(|(_, title, _, mode, _, favorite, category, _)| {
         (page.category.is_empty() || *category == page.category)
             && (!open.favorites || *favorite)
             && (open.method.is_empty() || *mode == open.method)
@@ -622,7 +627,11 @@ async fn history(
                 return StatusCode::SERVICE_UNAVAILABLE.into_response();
             };
             let selected = history.selected;
+            let edited_here = !questions::runs_here(&selected);
             if query.edit {
+                if !edited_here {
+                    return Redirect::to(&questions::Saved::Own(id).address()).into_response();
+                }
                 if selected.revision == latest_revision {
                     return Redirect::to(&format!("/equipe/relatorios/estudio?id={id}"))
                         .into_response();
@@ -646,6 +655,7 @@ async fn history(
                 revision: selected.revision,
                 latest_revision,
                 body: &selected.body,
+                edited_here,
                 revisions: &history.revisions,
                 can_export: account.permissions.contains(&Permission::ReportExport),
             };
@@ -1283,7 +1293,9 @@ fn library_routes() -> axum::Router<AppState> {
         )
         .route(
             "/equipe/relatorios/estudio/recebido/{id}/{revision}",
-            axum::routing::get(sharing::open),
+            axum::routing::get(sharing::open)
+                .post(questions::run_received)
+                .layer(axum::extract::DefaultBodyLimit::max(questions::MAX_FORM)),
         )
         .route(
             "/equipe/relatorios/estudio/favorito",
@@ -1389,6 +1401,12 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         )
         .route("/equipe/relatorios/estudio/modelo", get(templates::open))
         .route("/equipe/relatorios/estudio/{id}/historico", get(history))
+        .route(
+            "/equipe/relatorios/estudio/{id}/rodar",
+            get(questions::own)
+                .post(questions::run_own)
+                .layer(axum::extract::DefaultBodyLimit::max(questions::MAX_FORM)),
+        )
         .route(
             "/equipe/relatorios/emprestimos",
             get(super::reports::open_loans),
