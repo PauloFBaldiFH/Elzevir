@@ -624,9 +624,8 @@ pub(crate) async fn page(
     outcome: Outcome,
 ) -> Response {
     let (actor, reveal_cpf) = (session.identity.id, outcome.reveal_cpf);
-    let day = today(state);
+    let (day, moment) = (today(state), now(state));
     let at = desk_at(state, session, outcome.desk).await;
-    let moment = now(state);
     let (instant, awaiting) = (moment.clone(), outcome.awaiting);
     let read = tokio::task::spawn_blocking(move || {
         read_record(
