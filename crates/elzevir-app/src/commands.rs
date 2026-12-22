@@ -649,6 +649,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::SetRelationships(_) => "patrons.set_relationships",
         PatronCommand::SetGuarantorView { .. } => "patrons.set_guarantor_view",
         PatronCommand::Anonymize(_) => "patrons.anonymize",
+        PatronCommand::Delete(_) => "patrons.delete",
         PatronCommand::Export(_) => "patrons.export",
         PatronCommand::ApplyRetention { .. } => "patrons.apply_retention",
         PatronCommand::MigrateKoha(_) => "patrons.migrate_koha",
@@ -1377,9 +1378,9 @@ const fn patron_permission(command: &PatronCommand) -> Permission {
             Permission::MergePatrons
         }
         // Koha: `borrowers.delete_borrowers` and `tools.delete_anonymize_patrons`.
-        PatronCommand::Anonymize(_) | PatronCommand::ApplyRetention { .. } => {
-            Permission::AnonymizePatrons
-        }
+        PatronCommand::Anonymize(_)
+        | PatronCommand::Delete(_)
+        | PatronCommand::ApplyRetention { .. } => Permission::AnonymizePatrons,
         // Koha: `borrowers.view_checkout_history`, the data the export carries.
         PatronCommand::Export(_) => Permission::PatronPrivacy,
         // Koha: `borrowers.edit_borrowers`.

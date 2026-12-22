@@ -90,6 +90,7 @@
 34. **What goes.** The other record is deleted with its guarantor links on both sides (Koha's `borrower_relationships` cascade), its due-notice preferences, its password and a pending password link, and its Telegram chats. Its card number and former numbers become former numbers of the record kept (item 30), so they are never given again and still find the person at the desk; Koha frees the number. The record shows the number merged and how many loans, holds and account entries moved.
 35. **Refusals.** An unknown or anonymized record kept, an empty or too long number, a number no patron on file has or had (anonymized patrons are not on file), or the record's own number is refused on the record (422), writes nothing and leaves no line in `audit_log`.
 36. **Audit.** Each merge records the record kept, the number typed and today. Anonymizing the record kept later also removes the merged record's data from `audit_log`, since its number is a former number of the record kept ([LGPD](lgpd.md), item 5).
+    - **Merging or deleting.** A person registered twice is merged when the duplicate has loans, holds, an account or anything else to bring. A duplicate with which nothing ever happened may also be deleted ([LGPD](lgpd.md), items 40 to 47).
 
 ### The situation (`W2-03` of the evolution roadmap)
 
