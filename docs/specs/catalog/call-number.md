@@ -230,11 +230,44 @@ says the reason, the text it is about, and what to do next:
 | The local heading is empty or longer than 256 characters | Type the filing text |
 | The recorded name elements leave nothing to file | Correct the heading, or enter a local one |
 | The filing text does not start with a letter from A to Z | Enter a local heading, such as the number written out or the transliterated name |
+| The uniform title of the Work could not be read | Preview again, or choose the Instance title |
 | The author table has no entry for the initial | Check the table, or type the number |
 | The title gives no letter for the title mark | Preview without a title mark, or type the number |
 
 Elzevir never transliterates, writes a number out or picks a contributor by
 itself. A refusal leaves the draft as it was.
+
+### The title that files (CN-08 part 3)
+
+A title enters the author portion twice: as the entry of a Work without a main
+entry, and as the title mark after an author. Each profile chooses which title:
+
+1. **Instance title** (default, and every profile saved before this rule): the
+   title of the publication in hand. A translation is marked by its translated
+   title.
+2. **Preferred title of the Work**: the uniform title of the Work's Hub (MARC
+   `130`/`240` at the edge) or, when the Work has no Hub, the Work's own title.
+   The translations of one uniform title get the same mark.
+
+The grid can choose the other title for one preview, under "Adjust entry and
+title mark". The choice is not saved and applies to the entry and the mark.
+
+3. When a title other than the Instance's took part, the preview names it and
+   says whether it is the uniform title or the Work's.
+4. The language of a translation says nothing about the language of its uniform
+   title. Elzevir therefore leaves out no initial article of a uniform title:
+   it counts the word and, when the word is an article in a ruled language, asks
+   the cataloger to check the uniform title. The Work's own title follows the
+   Work's language, as the Instance title does.
+5. When the Hub's title cannot be read, the preview is refused with the reason.
+   It never uses another title in silence.
+6. Volumes catalogued with the series title in `240` share one Hub
+   ([MARC21 mapping](marc21-mapping.md), section 1.2). Under the preferred title
+   they share one mark, so turn such a Hub into a series ([series](series.md))
+   or keep the Instance title.
+
+A profile with the default is stored without the rule, exactly as before. No
+saved call number changes.
 
 ### PHA digits per profile
 
