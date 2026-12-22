@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use elzevir_data::policy_choice::ChoiceKey;
 
+use crate::item_fields::ItemFields;
 use crate::policy::{Resolved, Source, koha_boolean, koha_whole_number};
 
 /// The institution row of the domain, `staff_settings`: a column per choice, `None` where the
@@ -21,6 +22,9 @@ pub struct StaffRow {
     pub wrong_passwords_before_wait: Option<u32>,
     /// `staff.accounts.session_minutes` (Koha: `timeout`).
     pub session_minutes: Option<u32>,
+    /// `staff.accounts.limited_item_fields` (Koha: `SubfieldsToAllowForRestrictedBatchmod`,
+    /// `SubfieldsToAllowForRestrictedEditing`).
+    pub limited_item_fields: Option<ItemFields>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -32,6 +36,7 @@ impl StaffRow {
         record_sign_ins: None,
         wrong_passwords_before_wait: None,
         session_minutes: None,
+        limited_item_fields: None,
         row_version: 0,
     };
 
@@ -64,6 +69,7 @@ pub struct StaffPolicy {
     record_sign_ins: Resolved<bool>,
     wrong_passwords_before_wait: Resolved<u32>,
     session_minutes: Resolved<u32>,
+    limited_item_fields: Resolved<ItemFields>,
 }
 
 impl StaffPolicy {
@@ -85,6 +91,7 @@ impl StaffPolicy {
                 row.session_minutes,
                 koha_whole_number(ChoiceKey::SessionMinutes),
             ),
+            limited_item_fields: row.saved_or(row.limited_item_fields, ItemFields::NONE),
         }
     }
 
@@ -119,6 +126,13 @@ impl StaffPolicy {
     #[must_use]
     pub const fn session_minutes(&self) -> Resolved<u32> {
         self.session_minutes
+    }
+
+    /// The fields of an Item that an account which changes only some of them may change;
+    /// none chosen limits nothing (Koha: `SubfieldsToAllowForRestrictedBatchmod`, empty).
+    #[must_use]
+    pub const fn limited_item_fields(&self) -> Resolved<ItemFields> {
+        self.limited_item_fields
     }
 
     /// How many wrong passwords in a row start a wait. Where Koha counts nothing, the usual

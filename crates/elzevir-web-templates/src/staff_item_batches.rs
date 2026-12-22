@@ -59,6 +59,8 @@ pub struct ItemBatchChange {
     pub items: Vec<i64>,
     /// How many lines the report did not find, for the result's counts.
     pub missing: usize,
+    /// Whether the account changes only some fields (item 41).
+    pub limited: bool,
     /// The fields chosen from a list.
     pub selects: Vec<BatchSelect>,
     /// The fields typed.
@@ -72,6 +74,18 @@ pub struct ItemBatchChange {
     pub offers_returns: bool,
     /// Whether "Mark items returned" is ticked.
     pub returned: bool,
+}
+
+impl ItemBatchChange {
+    /// Whether the form offers anything to change: a limited account without the back
+    /// office of circulation may be left with nothing.
+    #[must_use]
+    pub const fn offers(&self) -> bool {
+        self.offers_returns
+            || !self.selects.is_empty()
+            || !self.texts.is_empty()
+            || !self.notes.is_empty()
+    }
 }
 
 /// One option of a field chosen from a list.

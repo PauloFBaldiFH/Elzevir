@@ -6,6 +6,7 @@
 use axum::http::StatusCode;
 use elzevir_domain::opac_policy::OpacPolicy;
 use elzevir_domain::policy::CirculationPolicy;
+use elzevir_domain::staff_policy::StaffPolicy;
 
 use crate::AppState;
 
@@ -29,6 +30,18 @@ pub(crate) async fn read_opac(state: &AppState) -> Result<OpacPolicy, StatusCode
     };
     match tokio::task::spawn_blocking(move || settings.policies_in_force()).await {
         Ok(Ok(policies)) => Ok(policies.opac),
+        Ok(Err(_)) | Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE),
+    }
+}
+
+/// The policy of the staff accounts in force now, or 503 when it cannot be read. Without
+/// the store of the choices, Koha's defaults.
+pub(crate) async fn read_staff(state: &AppState) -> Result<StaffPolicy, StatusCode> {
+    let Some(settings) = state.circulation_settings.clone() else {
+        return Ok(StaffPolicy::koha_defaults());
+    };
+    match tokio::task::spawn_blocking(move || settings.policies_in_force()).await {
+        Ok(Ok(policies)) => Ok(policies.staff),
         Ok(Err(_)) | Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE),
     }
 }

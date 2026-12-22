@@ -143,6 +143,11 @@ pub fn koha_permissions(
             Permission::Contracts => sub(ACQUISITION, "contracts_manage"),
             Permission::PublicLists => sub(LISTS, "edit_public_lists"),
             Permission::LabelsAndCards => sub(TOOLS, "label_creator"),
+            // Which fields comes from the two preferences of the restricted permissions
+            // (item-batches.md, item 44).
+            Permission::ChangeItemFields => {
+                sub(TOOLS, "items_batchmod") || sub(EDIT_CATALOGUE, "edit_items")
+            }
             Permission::DeleteItems => sub(TOOLS, "items_batchdel"),
             Permission::Budgets => sub(ACQUISITION, "period_manage"),
             Permission::Funds => sub(ACQUISITION, "budget_manage"),

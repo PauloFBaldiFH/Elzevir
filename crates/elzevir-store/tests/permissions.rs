@@ -353,7 +353,10 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         // (desk-exceptions.md; checkout.md, item 36).
         // Seeing patrons opens a record and a card batch, which operating the desk opens too
         // (staff-profiles.md, item 43b).
+        // An account that changes some fields of Items sends the command of cataloguing, which
+        // the writer then limits (item-batches.md, item 42).
         Permission::SeePatrons
+        | Permission::ChangeItemFields
         | Permission::ReportSql
         | Permission::ReportExport
         | Permission::CheckExpiry

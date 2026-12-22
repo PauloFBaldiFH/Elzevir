@@ -1260,6 +1260,9 @@ const MIGRATIONS: &[&str] = &[
     // columns added by `circulation_settings::add_several_titles_column`,
     // `circulation_settings::add_several_items_column`.
     "",
+    // 291: the fields of an Item a limited account changes (policy-choices.md, item 64), a
+    // column added by `circulation_settings::add_limited_item_fields_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1427,6 +1430,8 @@ const TERMINAL_HOLDS_VERSION: i64 = 287;
 const HOLD_DESK_CHOICES_VERSION: i64 = 289;
 /// The migration that adds holds on several titles or Items in one step.
 const SEVERAL_HOLDS_VERSION: i64 = 290;
+/// The migration that adds the fields of an Item a limited account changes.
+const LIMITED_ITEM_FIELDS_VERSION: i64 = 291;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1731,6 +1736,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         SEVERAL_HOLDS_VERSION => {
             crate::circulation_settings::add_several_titles_column(connection)?;
             crate::circulation_settings::add_several_items_column(connection)?;
+        }
+        LIMITED_ITEM_FIELDS_VERSION => {
+            crate::circulation_settings::add_limited_item_fields_column(connection)?;
         }
         _ => {}
     }

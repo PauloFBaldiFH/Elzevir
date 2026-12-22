@@ -23,6 +23,7 @@ use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::opac_policy::OpacRow;
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron_form::{FormFields, PatronForm};
+use elzevir_domain::item_fields::ItemFields;
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::service_idle::ServiceIdle;
@@ -108,7 +109,7 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
     Ok(connection
         .query_row(
             "SELECT protect_system_accounts, record_sign_ins, row_version,
-                    wrong_passwords_before_wait, session_minutes
+                    wrong_passwords_before_wait, session_minutes, limited_item_fields
                FROM staff_settings WHERE id = 1",
             [],
             |row| {
@@ -118,6 +119,9 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     row_version: row.get(2)?,
                     wrong_passwords_before_wait: row.get(3)?,
                     session_minutes: row.get(4)?,
+                    limited_item_fields: row
+                        .get::<_, Option<String>>(5)?
+                        .map(|names| ItemFields::from_names(&names)),
                 })
             },
         )

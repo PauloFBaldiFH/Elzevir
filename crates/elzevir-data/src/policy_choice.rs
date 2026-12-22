@@ -81,7 +81,7 @@ pub enum ChoiceType {
     /// Any of a closed list of values; Koha's `multiple` preferences, stored as the
     /// values' names joined by commas, in the list's order.
     OptionSet {
-        /// Every value, in the order the screen offers them; at most 16.
+        /// Every value, in the order the screen offers them; at most 24.
         values: &'static [&'static str],
         /// The values of a new Koha installation.
         koha_default: &'static [&'static str],
