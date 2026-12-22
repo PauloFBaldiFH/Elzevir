@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Publishing on the internet: what the server reports, what the operator asks and the card
-//! that explains both (docs/specs/operations/publishing.md).
+//! that explains both (docs/specs/operations/publishing.md and tunnel.md).
 
 use crate::sections::{Body, Card, Command, Side, emphasis, fact, note};
 use crate::{
@@ -16,6 +16,51 @@ use ratatui::text::Line;
 pub(crate) const HTTPS_PORT: u16 = 443;
 /// The port suggested where 443 needs rights that a personal account does not have.
 const PERSONAL_PORT: u16 = 7443;
+/// The port suggested for the tunnel, which only programs of this computer reach.
+const TUNNEL_PORT: u16 = 7480;
+
+/// How visits reach the library.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum PublicationRoute {
+    /// Straight to this computer, through the router.
+    #[default]
+    Direct,
+    /// Through a tunnel in the library's own Cloudflare account.
+    Tunnel,
+}
+
+impl PublicationRoute {
+    const fn value(self) -> &'static str {
+        match self {
+            Self::Direct => "direct",
+            Self::Tunnel => "tunnel",
+        }
+    }
+}
+
+/// The code of a tunnel, never shown nor written to logs.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct TunnelCode(zeroize::Zeroizing<String>);
+
+impl TunnelCode {
+    /// Keeps what the operator pasted.
+    #[must_use]
+    pub fn new(text: &str) -> Self {
+        Self(zeroize::Zeroizing::new(text.to_owned()))
+    }
+
+    /// The pasted text, for the server.
+    #[must_use]
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for TunnelCode {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("TunnelCode(..)")
+    }
+}
 
 /// Where the publication stands.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -58,6 +103,16 @@ pub enum PublicationProblem {
     CannotSave,
     /// The saved choice cannot be read.
     Damaged,
+    /// Cloudflare's program is missing from this computer, or was changed.
+    NoConnector,
+    /// Cloudflare does not know the code of the tunnel.
+    CodeRefused,
+    /// Cloudflare could not be reached from this computer.
+    NoTunnel,
+    /// The name does not lead through the tunnel to this library.
+    WrongRoute,
+    /// The tunnel works, but the visit to the address did not end here.
+    NotConfirmed,
 }
 
 impl PublicationProblem {
@@ -74,6 +129,11 @@ impl PublicationProblem {
             Self::Refused => ("publish-refused", "publish-refused-help"),
             Self::CannotSave => ("publish-cannot-save", "publish-cannot-save-help"),
             Self::Damaged => ("publish-damaged", "publish-damaged-help"),
+            Self::NoConnector => ("publish-no-program", "publish-no-program-help"),
+            Self::CodeRefused => ("publish-code-refused", "publish-code-refused-help"),
+            Self::NoTunnel => ("publish-no-tunnel", "publish-no-tunnel-help"),
+            Self::WrongRoute => ("publish-wrong-route", "publish-wrong-route-help"),
+            Self::NotConfirmed => ("publish-not-confirmed", "publish-not-confirmed-help"),
         }
     }
 }
@@ -101,9 +161,19 @@ pub struct Publication {
     pub until: Option<String>,
     /// Address of this computer on the local network, when a router stands before it.
     pub computer: Option<String>,
+    /// How visits reach the library.
+    pub route: PublicationRoute,
+    /// Version of Cloudflare's program in use.
+    pub connector: Option<String>,
+    /// Whether that program is already on this computer.
+    pub has_connector: bool,
 }
 
 impl Publication {
+    const fn tunnel(&self) -> bool {
+        matches!(self.route, PublicationRoute::Tunnel)
+    }
+
     const fn active(&self) -> bool {
         !matches!(self.phase, PublicationPhase::Off) || self.problem.is_some()
     }
@@ -121,6 +191,7 @@ impl Publication {
     const fn state(&self) -> (&'static str, Option<bool>) {
         match self.phase {
             PublicationPhase::Off if self.problem.is_none() => ("publish-off", None),
+            PublicationPhase::Obtaining if self.tunnel() => ("publish-connecting", None),
             PublicationPhase::Obtaining => ("publish-obtaining", None),
             PublicationPhase::Published => ("publish-on", Some(true)),
             PublicationPhase::Off | PublicationPhase::Waiting => ("publish-waiting", Some(false)),
@@ -146,6 +217,12 @@ impl Publication {
 /// What the operator typed, before and after the review.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PublicationDraft {
+    /// How visits reach the library.
+    pub route: PublicationRoute,
+    /// The code of the tunnel; empty keeps the one in use.
+    pub code: TunnelCode,
+    /// The port suggested for the other route, should the operator choose it.
+    pub other_port: String,
     /// Name on the internet.
     pub name: String,
     /// Port of this computer.
@@ -165,12 +242,18 @@ pub enum PublicationAction {
     Stop,
     /// Try again now.
     Retry,
+    /// Replace Cloudflare's program with its latest version.
+    UpdateConnector,
 }
 
 /// The field that decides, always shown on "Back" first.
 pub(crate) const DECISION: &str = "publish-decision";
 /// The field that chooses what becomes public.
 pub(crate) const REACH: &str = "publish-reach";
+/// The field that chooses how visits arrive.
+pub(crate) const ROUTE: &str = "publish-route";
+/// The field with the code of the tunnel, masked.
+pub(crate) const CODE: &str = "publish-code";
 
 impl PublicationAction {
     pub(crate) const fn key(&self) -> &'static str {
@@ -179,14 +262,25 @@ impl PublicationAction {
             Self::Publish(_) => "op-publish-review",
             Self::Stop => "op-publish-stop",
             Self::Retry => "op-publish-retry",
+            Self::UpdateConnector => "op-publish-program",
         }
     }
 
     pub(crate) fn fields(&self) -> (Vec<&'static str>, Vec<String>) {
         match self {
             Self::Edit(draft) => {
-                let mut labels = vec!["publish-name", "publish-port"];
-                let mut values = vec![draft.name.clone(), draft.port.clone()];
+                let mut labels = vec![ROUTE, "publish-name"];
+                let mut values = vec![draft.route.value().to_owned(), draft.name.clone()];
+                if draft.route == PublicationRoute::Tunnel {
+                    labels.push(CODE);
+                    values.push(draft.code.expose().to_owned());
+                }
+                labels.push(if draft.route == PublicationRoute::Tunnel {
+                    "publish-tunnel-port"
+                } else {
+                    "publish-port"
+                });
+                values.push(draft.port.clone());
                 if let Some(staff) = draft.staff {
                     labels.push(REACH);
                     values.push(if staff { "all" } else { "catalog" }.to_owned());
@@ -194,7 +288,7 @@ impl PublicationAction {
                 (labels, values)
             }
             Self::Publish(_) => (vec![DECISION], vec!["back".to_owned()]),
-            Self::Stop | Self::Retry => (vec![], vec![]),
+            Self::Stop | Self::Retry | Self::UpdateConnector => (vec![], vec![]),
         }
     }
 
@@ -218,31 +312,81 @@ fn clean(name: &str) -> String {
     name.trim_end_matches(['/', '.']).to_lowercase()
 }
 
-/// The draft of a filled form, or the field that needs attention and why.
+/// The part of a pasted command that is the code of a tunnel. The server checks it whole.
+pub(crate) fn code(pasted: &str) -> Option<&str> {
+    pasted
+        .split_whitespace()
+        .find(|word| word.len() >= 40 && word.starts_with("eyJ"))
+}
+
+/// The same form for the other route, when the first field asks for it.
+pub(crate) fn follow_route(
+    before: &PublicationDraft,
+    values: &[String],
+) -> Option<PublicationDraft> {
+    let route = match values.first().map(String::as_str) {
+        Some("tunnel") => PublicationRoute::Tunnel,
+        _ => PublicationRoute::Direct,
+    };
+    if route == before.route {
+        return None;
+    }
+    let last = values.last();
+    Some(PublicationDraft {
+        route,
+        name: values.get(1).cloned().unwrap_or_default(),
+        port: before.other_port.clone(),
+        other_port: before.port.clone(),
+        staff: before
+            .staff
+            .map(|_| last.is_some_and(|value| value == "all")),
+        code: TunnelCode::default(),
+    })
+}
+
+/// The draft of a filled form, or the field that needs attention and why. `code_kept` tells
+/// that the server already has the code of a tunnel.
 pub(crate) fn review(
     before: &PublicationDraft,
     values: &[String],
+    code_kept: bool,
 ) -> Result<PublicationDraft, (usize, &'static str)> {
     let value = |index: usize| values.get(index).map(String::as_str).unwrap_or_default();
-    let name = clean(value(0));
+    let tunnel = before.route == PublicationRoute::Tunnel;
+    let name = clean(value(1));
     if !name.contains('.')
         || name
             .chars()
             .any(|c| c.is_whitespace() || matches!(c, '/' | ':' | '*' | '@' | '_'))
     {
-        return Err((0, "publish-name-invalid"));
+        return Err((1, "publish-name-invalid"));
     }
-    let port = value(1).trim();
+    let pasted = if tunnel { value(2) } else { "" };
+    if tunnel && code(pasted).is_none() && !(code_kept && pasted.trim().is_empty()) {
+        return Err((2, "publish-code-invalid"));
+    }
+    let next = if tunnel { 3 } else { 2 };
+    let port = value(next).trim();
     if !port
         .parse::<u16>()
-        .is_ok_and(|port| port == HTTPS_PORT || port >= crate::MIN_PORT)
+        .is_ok_and(|port| (port == HTTPS_PORT && !tunnel) || port >= crate::MIN_PORT)
     {
-        return Err((1, "publish-port-invalid"));
+        return Err((
+            next,
+            if tunnel {
+                "publish-tunnel-port-invalid"
+            } else {
+                "publish-port-invalid"
+            },
+        ));
     }
     Ok(PublicationDraft {
+        route: before.route,
+        code: TunnelCode::new(code(pasted).unwrap_or_default()),
+        other_port: before.other_port.clone(),
         name,
         port: port.to_owned(),
-        staff: before.staff.map(|_| value(2) == "all"),
+        staff: before.staff.map(|_| value(next + 1) == "all"),
     })
 }
 
@@ -259,18 +403,33 @@ fn draft(panel: &Panel) -> Option<PublicationDraft> {
         Some(StaffAccess::Hostname { catalog_host, .. }) => catalog_host.clone(),
         _ => String::new(),
     };
-    let port = if publication.name.is_some() {
-        publication.port
-    } else if panel.managed() || cfg!(windows) {
+    let direct = if panel.managed() || cfg!(windows) {
         HTTPS_PORT
     } else {
         PERSONAL_PORT
     };
+    let (usual, other) = match publication.route {
+        PublicationRoute::Direct => (direct, TUNNEL_PORT),
+        PublicationRoute::Tunnel => (TUNNEL_PORT, direct),
+    };
+    let port = if publication.name.is_some() {
+        publication.port
+    } else {
+        usual
+    };
     Some(PublicationDraft {
+        route: publication.route,
+        code: TunnelCode::default(),
+        other_port: other.to_string(),
         name: publication.name.clone().unwrap_or(suggested),
         port: port.to_string(),
         staff: staff.then_some(publication.staff),
     })
+}
+
+/// Whether the server already has the code of the library's tunnel.
+pub(crate) fn code_kept(panel: &Panel) -> bool {
+    observed(panel).is_some_and(|publication| publication.tunnel() && publication.name.is_some())
 }
 
 /// The request behind a key of the Access section, when the present state allows it.
@@ -315,6 +474,11 @@ pub(crate) fn summary(panel: &Panel, m: &Messages) -> Option<(String, ratatui::s
 /// Whether the section opens with the publication and not with the local addresses.
 pub(crate) fn leads(panel: &Panel) -> bool {
     observed(panel).is_some_and(Publication::active)
+}
+
+/// Whether the library is, or tries to be, on the internet through its own tunnel.
+pub(crate) fn uses_tunnel(panel: &Panel) -> bool {
+    observed(panel).is_some_and(|publication| publication.active() && publication.tunnel())
 }
 
 pub(crate) fn waits(panel: &Panel) -> bool {
@@ -401,6 +565,19 @@ pub(crate) fn card(panel: &Panel, m: &Messages, ascii: bool) -> Card {
             })),
         ));
     }
+    if publication.tunnel() {
+        lines.push(fact(m, "publish-way", Some(m.get("publish-way-tunnel"))));
+        if publication.phase == PublicationPhase::Published {
+            lines.push(fact(
+                m,
+                "publish-https",
+                Some(m.get("publish-valid-tunnel")),
+            ));
+        }
+        if let Some(version) = &publication.connector {
+            lines.push(fact(m, "publish-program", Some(text(version))));
+        }
+    }
     if let Some(until) = &publication.until {
         lines.push(fact(
             m,
@@ -442,6 +619,14 @@ fn problem(publication: &Publication, lines: &mut Vec<Line<'static>>, m: &Messag
             lines.push(fact(m, "publish-next", Some(m.time(next))));
         }
     }
+    if publication.tunnel() {
+        if publication.phase == PublicationPhase::Obtaining {
+            lines.push(Line::from(
+                m.values("publish-service", &[("port", port.clone())]),
+            ));
+        }
+        return;
+    }
     let reaching = publication.phase == PublicationPhase::Obtaining
         || matches!(
             publication.problem,
@@ -465,8 +650,12 @@ pub(crate) fn form_header(
     header: &mut Vec<Line<'static>>,
 ) {
     match action {
-        PublicationAction::Edit(_) => {
-            let help = m.get(form.notice.unwrap_or("publish-name-help"));
+        PublicationAction::Edit(draft) => {
+            let help = m.get(form.notice.unwrap_or(match draft.route {
+                PublicationRoute::Direct => "publish-name-help",
+                PublicationRoute::Tunnel if code_kept(panel) => "publish-tunnel-kept",
+                PublicationRoute::Tunnel => "publish-tunnel-help",
+            }));
             header.push(if form.notice.is_some() {
                 emphasis(help, theme::WARNING)
             } else {
@@ -483,8 +672,18 @@ pub(crate) fn form_header(
             } else {
                 Line::from(m.get("publish-review-catalog"))
             });
-            header.push(Line::from(m.get("publish-review-record")));
             let publication = observed(panel);
+            if draft.route == PublicationRoute::Tunnel {
+                header.push(Line::from(
+                    m.values("publish-service", &[("port", draft.port.clone())]),
+                ));
+                header.push(emphasis(m.get("publish-review-cloudflare"), theme::WARNING));
+                if publication.is_none_or(|publication| !publication.has_connector) {
+                    header.push(Line::from(m.get("publish-review-program")));
+                }
+                return;
+            }
+            header.push(Line::from(m.get("publish-review-record")));
             header.push(Line::from(
                 publication
                     .and_then(|publication| publication.authority.as_ref())
@@ -499,7 +698,15 @@ pub(crate) fn form_header(
                 header.push(publication.router(&draft.port, m));
             }
         }
-        PublicationAction::Stop => header.push(Line::from(m.get("publish-stop-help"))),
+        PublicationAction::Stop => {
+            header.push(Line::from(m.get("publish-stop-help")));
+            if code_kept(panel) {
+                header.push(Line::from(m.get("publish-stop-code")));
+            }
+        }
+        PublicationAction::UpdateConnector => {
+            header.push(Line::from(m.get("publish-program-help")));
+        }
         PublicationAction::Retry => {}
     }
 }
