@@ -33,6 +33,11 @@
         <option value="local">{{ t.get("filing-local") }}</option>
       </select></label>
       <label hidden>{{ t.get("filing-used") }}<input class="call-local" maxlength="256"></label>
+      <label>{{ t.get("filing-which-title") }}<select class="call-title">
+        <option value="">{{ t.get("filing-default") }}</option>
+        <option value="instance">{{ t.get("filing-title-instance") }}</option>
+        <option value="preferred">{{ t.get("filing-title-preferred") }}</option>
+      </select></label>
       <label>{{ t.get("call-mark") }}<select class="call-mark">
         <option value="">{{ t.get("filing-default") }}</option>
         <option value="none">{{ t.get("call-none") }}</option>

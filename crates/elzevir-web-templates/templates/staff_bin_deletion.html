@@ -1,0 +1,34 @@
+{% extends "staff_base.html" %}
+{% block scope %}acervo{% endblock %}
+{% block title %}{{ t.get("bin-deletion-title") }}{% endblock %}
+{% block content %}
+<div class="registries bin-page">
+<p><a href="/equipe/acervo/lixeira">{{ t.get("bin-back") }}</a></p>
+<h1>{{ t.get("bin-deletion-title") }}</h1>
+<p>{{ about }}</p>
+<p class="muted">{{ t.get_with("bin-deletion-left", "counts", counts) }}</p>
+{% if let Some(refused) = refused %}<p class="form-error" role="alert">{{ refused }}</p>{% endif %}
+{% if let Some(withheld) = withheld %}
+<p class="form-hint">{{ withheld }}</p>
+{% else %}
+<form method="post" action="{{ endpoint }}" class="form-actions">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit" name="what" value="all">{{ t.get("bin-restore-all") }}</button>
+</form>
+<p class="form-hint">{{ t.get("bin-restore-all-hint") }}</p>
+{% endif %}
+<ul class="bin-blocks">
+  {% for block in blocks %}
+  <li class="bin-block bin-depth-{{ block.depth }}">
+    <span>{% if let Some((form, id)) = block.with %}<label><input type="checkbox" name="item" value="{{ id }}" form="{{ form }}" checked> {{ block.title }}</label>{% else %}{{ block.title }}{% endif %} <span class="muted">· {{ block.number }}{% if !block.detail.is_empty() %} · {{ block.detail }}{% endif %}</span></span>
+    {% if let Some(key) = block.key %}
+    <form method="post" action="{{ endpoint }}" id="bin-{{ key }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" class="quiet" name="what" value="{{ key }}" aria-label="{{ block.label }}">{{ t.get("bin-restore-one") }}</button>
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+</div>
+{% endblock %}
