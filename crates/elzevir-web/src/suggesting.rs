@@ -262,7 +262,10 @@ pub(crate) async fn relators(State(state): State<AppState>, headers: HeaderMap) 
                 .filter(|concept| !concept.deprecated)
                 .map(|concept| FormOption {
                     value: concept.code.to_owned(),
-                    label: concept.label.to_owned(),
+                    label: state
+                        .inner
+                        .i18n
+                        .concept("relators", concept.code, concept.label),
                     icon: None,
                 })
                 .collect()

@@ -196,6 +196,8 @@ enum Command {
     Start(server_config::ServeArgs),
     /// Initializes a new institution and its first administrator.
     Init(init::InitArgs),
+    /// Opens a backup file in the panel, to review it before any restore.
+    Open(panel_cli::OpenArgs),
     /// Reports local server status without opening its database.
     Status(status::StatusArgs),
     /// Native administrative terminal panel.
@@ -343,6 +345,7 @@ fn main() -> ExitCode {
         Command::Init(args) => init::run(&args),
         Command::Status(args) => status::run(args),
         Command::Panel(args) => panel_cli::run(args, no_self_update),
+        Command::Open(args) => panel_cli::open_backup(args, no_self_update),
         Command::Diagnose(args) => diagnostics::run(args),
         Command::Addresses(args) => addresses::run(args),
         Command::Service(args) => service::run(args),
