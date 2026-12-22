@@ -9,7 +9,9 @@ use elzevir_app::reports::catalog::{Field, FieldComparison, InventorySource};
 use elzevir_app::reports::compiler::{Access, Bound, CompileError, Given, Query, Statement};
 use elzevir_app::reports::definition::{self, Checked};
 use elzevir_app::reports::studio::{Cell, Definition, Predicate};
+use elzevir_data::personal_data::PERSONAL_TABLES;
 use rusqlite::Connection;
+use rusqlite::hooks::{AuthAction, Authorization};
 use rusqlite::types::Value;
 
 use super::studio;
@@ -515,7 +517,21 @@ fn a_summary_measures_the_rows_of_each_group_once() {
 
 #[test]
 fn whatever_the_model_allows_runs() {
-    let (_dir, db) = catalog();
+    let (_dir, mut db) = catalog();
+    // No entity of the model declares a personal field yet, so none may be read.
+    db.authorizer(Some(|context: rusqlite::hooks::AuthContext<'_>| {
+        if let AuthAction::Read {
+            table_name,
+            column_name,
+        } = context.action
+            && (PERSONAL_TABLES.iter())
+                .any(|table| table.table == table_name && table.personal.contains(&column_name))
+        {
+            return Authorization::Deny;
+        }
+        Authorization::Allow
+    }))
+    .unwrap();
     let mut state = 1_u64;
     let mut choice = move || {
         // Knuth's linear congruential generator: the same reports on every run.

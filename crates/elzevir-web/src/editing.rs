@@ -742,6 +742,7 @@ fn heading_taken(
 const fn field_refusal(refusal: &CatalogRefusal) -> Option<(&'static str, &'static str)> {
     Some(match refusal {
         CatalogRefusal::SubdivisionsChanged(_) => ("heading", "edit-error-subdivisions"),
+        CatalogRefusal::NotAWordOfTheTitle(_) => ("title-order", "edit-error-title-order"),
         CatalogRefusal::ItemAlreadyThere(_) => ("to", "move-already-there"),
         CatalogRefusal::InstanceAlreadyThere(_) => ("to", "move-instance-already-there"),
         CatalogRefusal::WorkStillRelated(_) => ("emptied", "move-work-related"),

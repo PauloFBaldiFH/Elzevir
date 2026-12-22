@@ -53,6 +53,14 @@ enum Command {
     BackupPolicy {
         policy: crate::operations_config::Policy,
     },
+    /// Where the publication on the internet stands.
+    Publication,
+    /// Publish on the internet as the operator confirmed, or stop with `None`.
+    Publish {
+        settings: Option<crate::publishing::Settings>,
+    },
+    /// Try the certificate again now.
+    RetryPublication,
     /// Ordered shutdown, for a server running in the background.
     Stop,
     /// Record that the operator's tools removed a restore's previous copy; the server
@@ -80,6 +88,7 @@ enum Outcome {
     Job { job: crate::operations::Job },
     Operations { view: crate::operations::View },
     AdministratorCreated,
+    Publication { view: crate::publishing::View },
     Recorded,
     Stopping,
     Error { code: ErrorCode },
@@ -107,6 +116,9 @@ async fn frame(reader: impl AsyncRead + Unpin, limit: usize) -> io::Result<Vec<u
     Ok(bytes)
 }
 
+/// What the administrative commands act on besides the health probe.
+type Services = (crate::operations::Client, crate::publishing::Client);
+
 #[expect(
     clippy::too_many_lines,
     reason = "one match arm per administrative command"
@@ -114,7 +126,7 @@ async fn frame(reader: impl AsyncRead + Unpin, limit: usize) -> io::Result<Vec<u
 async fn handle(
     stream: Stream,
     probe: Arc<Probe>,
-    operations: crate::operations::Client,
+    (operations, publication): Services,
     sessions: elzevir_web::AppState,
     control: crate::shutdown::Control,
 ) -> io::Result<()> {
@@ -205,6 +217,30 @@ async fn handle(
                 .map(|()| Outcome::Recorded),
         ),
         Some(Request {
+            command: Command::Publication,
+            ..
+        }) => Outcome::Publication {
+            view: publication.view(),
+        },
+        Some(Request {
+            command: Command::Publish { settings },
+            ..
+        }) => operation_result(
+            publication
+                .change(settings)
+                .await
+                .map(|view| Outcome::Publication { view }),
+        ),
+        Some(Request {
+            command: Command::RetryPublication,
+            ..
+        }) => operation_result(
+            publication
+                .retry()
+                .await
+                .map(|view| Outcome::Publication { view }),
+        ),
+        Some(Request {
             command: Command::Stop,
             ..
         }) => {
@@ -231,7 +267,7 @@ async fn handle(
 pub(crate) async fn serve(
     bound: transport::Bound,
     probe: Arc<Probe>,
-    operations: crate::operations::Client,
+    services: Services,
     sessions: elzevir_web::AppState,
     control: crate::shutdown::Control,
 ) -> io::Result<()> {
@@ -244,10 +280,10 @@ pub(crate) async fn serve(
                 let stream = accepted?;
                 if pending.len() < 8 {
                     let probe = Arc::clone(&probe);
-                    let operations = operations.clone();
+                    let services = services.clone();
                     let sessions=sessions.clone();
                     let control = control.clone();
-                    pending.spawn(async move { timeout(ACCOUNT_DEADLINE, handle(stream, probe, operations, sessions, control)).await });
+                    pending.spawn(async move { timeout(ACCOUNT_DEADLINE, handle(stream, probe, services, sessions, control)).await });
                 }
                 // Dropping excess connections applies a fixed resource bound.
             }
@@ -300,6 +336,31 @@ pub(crate) fn record_previous_copy_removal(
     match call(info, Command::PreviousCopyRemoved { removal })? {
         Outcome::Recorded => Ok(()),
         _ => Err("the server refused to record the removal".to_owned()),
+    }
+}
+
+/// Where the publication of a running server stands.
+pub(crate) fn publication(info: &RuntimeInfo) -> Result<crate::publishing::View, String> {
+    publication_view(call(info, Command::Publication)?)
+}
+
+/// Publishes a running server on the internet, or stops with `None`.
+pub(crate) fn publish(
+    info: &RuntimeInfo,
+    settings: Option<crate::publishing::Settings>,
+) -> Result<crate::publishing::View, String> {
+    publication_view(call(info, Command::Publish { settings })?)
+}
+
+/// Asks a running server to try the certificate again now.
+pub(crate) fn retry_publication(info: &RuntimeInfo) -> Result<crate::publishing::View, String> {
+    publication_view(call(info, Command::RetryPublication)?)
+}
+
+fn publication_view(outcome: Outcome) -> Result<crate::publishing::View, String> {
+    match outcome {
+        Outcome::Publication { view } => Ok(view),
+        _ => Err("the server refused the publication".to_owned()),
     }
 }
 
