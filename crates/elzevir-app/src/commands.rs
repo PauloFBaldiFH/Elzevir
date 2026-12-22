@@ -39,6 +39,9 @@ pub enum WriteCommand {
     /// Internal administrator choice. The audit contains only revision and fingerprint.
     #[serde(skip_deserializing)]
     SelectCapture(crate::ai_settings::Selection),
+    /// A change of the AI Center, never with the access key (assistant.md, section 2).
+    #[serde(skip_deserializing)]
+    AiCenter(Box<crate::ai_center::AiCenterCommand>),
     /// Audit an institution's authorized assistance, accepted only in process.
     #[serde(skip)]
     CaptureUsage([u8; 16], Box<crate::capture_usage::Event>),
@@ -345,6 +348,8 @@ enum AuditPayload<'a> {
 pub enum WriteOutput {
     /// Committed a staff capture profile selection.
     CaptureSettings,
+    /// The settings of the AI Center after a change.
+    AiCenter(Box<crate::ai_center::AiSettings>),
     /// Sequence of the committed capture audit event.
     CaptureUsage(i64),
     /// Native family created by staff capture.
@@ -478,9 +483,12 @@ pub enum WriteOutput {
 /// Why a command was refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum WriteRefusal {
-    /// The institution has spent its UTC day's capture allowance.
-    #[error("daily capture limit reached")]
-    CaptureDailyLimit,
+    /// A daily limit of requests to the AI provider leaves no room for another.
+    #[error("daily limit of {} requests reached", .0.limit)]
+    CaptureDailyLimit(crate::capture_usage::DailyLimit),
+    /// A change of the AI Center breaks one of its rules.
+    #[error(transparent)]
+    AiCenter(#[from] crate::ai_center::AiRefusal),
     /// Another administrator saved a newer choice.
     #[error("capture settings changed")]
     CaptureSettingsConflict,
@@ -654,6 +662,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::Add(_) => "patrons.add",
         PatronCommand::Update(_) => "patrons.update",
         PatronCommand::View(_) => "patrons.view",
+        PatronCommand::EndService(_) => "patrons.end_service",
         PatronCommand::RevealCpf(_) => "patrons.reveal_cpf",
         PatronCommand::ViewWaitingHolds { .. } => "patrons.view_waiting_holds",
         PatronCommand::ViewHoldQueue { .. } => "patrons.view_hold_queue",
@@ -986,6 +995,7 @@ impl WriteCommand {
             Self::RestoreLeftoversRemoved(_) => "operations.restore_leftovers_removed",
             Self::ImportPatrons(_) => "patrons.import",
             Self::SelectCapture(_) => "ai.select_capture",
+            Self::AiCenter(command) => command.change.kind(),
             Self::CaptureUsage(_, event) => event.kind(),
             Self::ConfirmCapture(_) => "catalog.confirm_capture",
             Self::Repository(cmd) => cmd.kind(),
@@ -1107,10 +1117,8 @@ impl WriteCommand {
             // Koha: `manage_sysprefs` and `manage_classifications` for the settings of
             // cataloguing work (staff-profiles.md, item 43d).
             Self::AuthorTable(_) | Self::CatalogSettings(_) => Permission::CatalogPolicy,
-            // Koha: `manage_sysprefs` for how the portal looks and the capture station.
-            Self::Board(_) | Self::Appearance(_) | Self::SelectCapture(_) => {
-                Permission::OpacAppearance
-            }
+            // Koha: `manage_sysprefs` for how the portal looks.
+            Self::Board(_) | Self::Appearance(_) => Permission::OpacAppearance,
             Self::CirculationSettings(command) => command.permission(),
             // Koha: `parameters_remaining_permissions`. The installation's own work comes
             // with no staff member.
@@ -1119,7 +1127,9 @@ impl WriteCommand {
             | Self::KohaSwitchAccepted(_)
             | Self::PreviousCopyRemoved(_)
             | Self::PreviousCopyPutBack(_)
-            | Self::RestoreLeftoversRemoved(_) => Permission::System,
+            | Self::RestoreLeftoversRemoved(_)
+            | Self::SelectCapture(_)
+            | Self::AiCenter(_) => Permission::System,
             // Koha: `tools.upload_local_cover_images`; here editing the record is enough
             // (covers.md, section 5). Koha: `catalogue` to build a label batch and
             // `tools.label_creator` to print it; here cataloguing for both, as spine labels
@@ -1440,6 +1450,7 @@ const fn patron_permission(command: &PatronCommand) -> Permission {
         // sends them again (notices.md, item 41). Whoever opens the record writes the messages
         // on it (patron-messages.md, item 2).
         PatronCommand::View(_)
+        | PatronCommand::EndService(_)
         | PatronCommand::RevealCpf(_)
         | PatronCommand::ViewNotices { .. }
         | PatronCommand::Message(_) => Permission::OperateDesk,
