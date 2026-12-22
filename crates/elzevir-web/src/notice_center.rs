@@ -298,7 +298,7 @@ async fn show(
         Ok(policy) => policy.expire_waiting_holds().value,
         Err(status) => return status.into_response(),
     };
-    let (tells_expiry, reminds_of_holds) = crate::due_notices::days_chosen(state).await;
+    let (tells_expiry, reminds_of_holds, _) = crate::due_notices::messages_chosen(state).await;
     let on = Running {
         mails: state.inner.config.notices_by_email,
         expires_holds,

@@ -17,6 +17,8 @@ use zeroize::Zeroizing;
 
 /// Name of the file in the institution's folder.
 pub const KEY_FILE: &str = "ai-key.json";
+/// Name of the folder with the keys that people have of their own (item 2.11).
+pub const OWN_KEYS: &str = "ai-keys";
 const MAX_FILE: u64 = 8 * 1024;
 const MAX_KEY: usize = 4096;
 /// A shorter key would give away too much of itself.
@@ -85,10 +87,11 @@ impl StoredKey {
     }
 }
 
-/// The key file of one institution.
+/// The file of one key, of the institution or of one person.
 #[derive(Clone, Debug)]
 pub struct KeyFile {
     folder: PathBuf,
+    name: String,
 }
 
 /// A key written beside the file in use and not yet in its place. Dropping it erases it.
@@ -103,11 +106,70 @@ impl KeyFile {
     pub fn of(folder: &Path) -> Self {
         Self {
             folder: folder.to_owned(),
+            name: KEY_FILE.to_owned(),
         }
     }
 
+    /// The file with the key of one person, by the name that [`Self::draw`] gave it.
+    #[must_use]
+    pub fn own(folder: &Path, name: &str) -> Self {
+        Self {
+            folder: folder.join(OWN_KEYS),
+            name: format!("{name}.json"),
+        }
+    }
+
+    /// A name for a new key of a person, which says nothing about whose it is, and the
+    /// folder it goes in, for the account that runs the server alone.
+    ///
+    /// # Errors
+    /// Reports a folder that cannot be made.
+    pub fn draw(folder: &Path) -> Result<String, KeyError> {
+        let mut drawn = [0; 16];
+        getrandom::fill(&mut drawn).map_err(|_| KeyError::Unavailable)?;
+        let mut folders = std::fs::DirBuilder::new();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt as _;
+            folders.mode(0o700);
+        }
+        match folders.create(folder.join(OWN_KEYS)) {
+            Err(error) if error.kind() != std::io::ErrorKind::AlreadyExists => {
+                Err(KeyError::Unavailable)
+            }
+            _ => Ok(format!("{:032x}", u128::from_be_bytes(drawn))),
+        }
+    }
+
+    /// Erases the key of every person whose name is not in `kept`. Goes on after a file
+    /// that cannot be erased.
+    ///
+    /// # Errors
+    /// Reports that something stayed.
+    pub fn keep_only(folder: &Path, kept: &[&str]) -> Result<(), KeyError> {
+        let found = match std::fs::read_dir(folder.join(OWN_KEYS)) {
+            Ok(found) => found,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(_) => return Err(KeyError::Unavailable),
+        };
+        let mut result = Ok(());
+        for entry in found {
+            let Ok(entry) = entry else {
+                result = Err(KeyError::Unavailable);
+                continue;
+            };
+            let name = entry.file_name();
+            let name = name.to_str().and_then(|name| name.strip_suffix(".json"));
+            let stays = name.is_some_and(|name| kept.contains(&name));
+            if !stays && std::fs::remove_file(entry.path()).is_err() {
+                result = Err(KeyError::Unavailable);
+            }
+        }
+        result
+    }
+
     fn path(&self) -> PathBuf {
-        self.folder.join(KEY_FILE)
+        self.folder.join(&self.name)
     }
 
     /// The saved key, or `None` when there is no file.
@@ -302,6 +364,35 @@ mod tests {
         file.remove().unwrap();
         std::fs::create_dir(file.path()).unwrap();
         assert_eq!(file.read().err(), Some(KeyError::NotRegular));
+    }
+
+    #[test]
+    fn the_keys_of_people_are_apart_and_those_of_nobody_go() {
+        let folder = tempfile::tempdir().unwrap();
+        KeyFile::keep_only(folder.path(), &[]).unwrap();
+        let library = KeyFile::of(folder.path());
+        save(&library, KEY);
+        let names: Vec<String> = (0..2)
+            .map(|_| KeyFile::draw(folder.path()).unwrap())
+            .collect();
+        assert_ne!(names[0], names[1]);
+        for name in &names {
+            save(&KeyFile::own(folder.path(), name), name);
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            let own = std::fs::metadata(folder.path().join(OWN_KEYS)).unwrap();
+            assert_eq!(own.permissions().mode() & 0o777, 0o700);
+        }
+        KeyFile::keep_only(folder.path(), &[&names[1]]).unwrap();
+        let read = |name: &str| KeyFile::own(folder.path(), name).read().unwrap();
+        assert!(read(&names[0]).is_none());
+        assert_eq!(
+            read(&names[1]).unwrap().for_address(ADDRESS),
+            Some(names[1].as_str())
+        );
+        assert!(library.read().unwrap().is_some());
     }
 
     #[cfg(unix)]
