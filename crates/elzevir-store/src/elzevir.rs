@@ -3,6 +3,7 @@
 
 use std::collections::BTreeSet;
 
+use elzevir_app::circulation_settings::CirculationSettingsStore as _;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::{Permission, StaffAccount, StaffDirectory, StaffDirectoryError, StaffId};
 use rusqlite::{ErrorCode, OptionalExtension, params};
