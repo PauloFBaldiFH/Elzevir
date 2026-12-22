@@ -14,12 +14,16 @@
   let waiting = null;
   // The record or the screen that the person took off the question, until another one opens.
   let left = null;
+  // A question that lost its field when no key answered any more.
+  let unsent = "";
 
   const panel = () => document.getElementById("assistant");
   const button = () => document.querySelector('.ai-btn[aria-controls="assistant"]');
   const token = () =>
     document.querySelector('#staff-bar form[action="/equipe/logout"] input[name="csrf"]')?.value;
   const input = () => panel()?.querySelector("textarea");
+  // Without a key there is no question to write, and the link to register one comes first.
+  const enter = () => (input() ?? panel()?.querySelector(".assistant-no-key a"))?.focus();
 
   const remembered = () => {
     try {
@@ -170,7 +174,7 @@
     refuse("");
     busy(true);
     const mine = waiting = {};
-    const body = new URLSearchParams({ pergunta: question });
+    const body = new URLSearchParams({ pergunta: question, destino: form.elements.destino.value });
     const { field: kind, value } = panel().querySelector(".assistant-open").dataset;
     if (kind) body.set(kind, value);
     try {
@@ -179,6 +183,14 @@
         // What was typed while the question went stays.
         if (field.value === question) field.value = "";
         draw(reply.text);
+      } else if (reply.status === 412) {
+        // Another key or provider answers now. The panel says which, before anything goes.
+        const now = await request(ADDRESS);
+        if (now.ok) fill(now.text);
+        if (input()) input().value = question;
+        else unsent = question;
+        enter();
+        refuse(reply.text);
       } else {
         refuse(reply.text || form.dataset.lost);
       }
@@ -202,7 +214,7 @@
     panel().innerHTML = html;
     tag();
     const log = panel().querySelector(".assistant-log");
-    log.scrollTop = log.scrollHeight;
+    if (log) log.scrollTop = log.scrollHeight;
   };
 
   const startAgain = async () => {
@@ -215,8 +227,8 @@
     }
     const draft = input().value;
     fill(reply.text);
-    input().value = draft;
-    input().focus();
+    if (input()) input().value = draft;
+    enter();
   };
 
   const expanded = on => button()?.setAttribute("aria-expanded", String(on));
@@ -244,7 +256,8 @@
       aside.hidden = true;
       document.body.append(aside);
     }
-    if (!aside.childElementCount) {
+    // Without the field it said that no key answered, which may have changed.
+    if (!input()) {
       const reply = await request(ADDRESS).catch(() => null);
       if (!reply?.ok) {
         aside.remove();
@@ -254,14 +267,17 @@
         return;
       }
       fill(reply.text);
-      input().value = draft;
+      if (input()) {
+        input().value = draft || unsent;
+        unsent = "";
+      }
     }
     aside.hidden = false;
     document.documentElement.classList.add("with-assistant");
     expanded(true);
     remember();
     tag();
-    if (!quiet) input().focus();
+    if (!quiet) enter();
     follow();
   };
 
@@ -275,7 +291,7 @@
       else if (panel().contains(document.activeElement) || document.activeElement === bar) close();
       else {
         origin = document.activeElement;
-        input().focus();
+        enter();
       }
       return;
     }
@@ -321,6 +337,28 @@
     document.addEventListener(event, lookAgain, true);
   }
 
+  // Draws again the panel that is open, for whoever answers now.
+  const refresh = async () => {
+    if (waiting || isWaiting()) return;
+    const draft = input()?.value ?? "";
+    const reply = await request(ADDRESS).catch(() => null);
+    if (!reply || !panel()) return;
+    if (reply.ok) {
+      fill(reply.text);
+      if (input()) {
+        input().value = draft || unsent;
+        unsent = "";
+      }
+      expanded(true);
+      remember();
+      follow();
+    } else {
+      panel().remove();
+      document.documentElement.classList.remove("with-assistant");
+      expanded(false);
+    }
+  };
+
   // The header is another one after a visit without a full page.
   const restore = () => {
     if (!button()) {
@@ -330,10 +368,12 @@
       }
       return;
     }
-    if (panel() && !panel().hidden) {
+    if (panel() && !panel().hidden && input() && !document.querySelector("[data-own-key-state]")) {
       lookAgain();
       return expanded(true);
     }
+    // On the page of one's own key, and coming from it, whose key answers may have changed.
+    if (panel() && !panel().hidden) return refresh();
     const kept = remembered();
     if (kept) open(true, kept.draft);
     else if (!panel()) remember();

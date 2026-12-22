@@ -167,8 +167,6 @@ topics! {
         Desks,
         /// Groups of branches.
         BranchGroups,
-        /// Opening hours by day of the week.
-        OpeningHours,
         /// Values, item types and patron categories limited to some branches.
         BranchLimits,
         /// Limits and costs that decide where Items float or come from.
@@ -358,6 +356,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "issues"
         | "items"
         | "itemtypes"
+        | "library_hours"
         | "message_attributes"
         | "old_issues"
         | "old_reserves"
@@ -567,7 +566,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "aqorder_users" => counted(Topic::OrderWatchers),
         "desks" => counted(Topic::Desks),
         "library_groups" => counted(Topic::BranchGroups),
-        "library_hours" => counted(Topic::OpeningHours),
         "authorised_values_branches" | "categories_branches" | "itemtypes_branches" => {
             counted(Topic::BranchLimits)
         }

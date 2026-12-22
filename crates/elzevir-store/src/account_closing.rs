@@ -17,28 +17,19 @@ use crate::patrons::refused;
 use crate::writer::WriteTx;
 use crate::{CommandFailed, ElzevirStore, StoreError};
 
-/// Migration 262: the days to change one's mind, and when the account was closed for an
-/// answer or a request; each column only when missing.
+/// Adds the choices about the privacy policy, and when an account was closed for a request to
+/// erase, each column only when missing (schema.rs, `POLICY_ANSWERS_VERSION`).
 pub(crate) fn add_columns(connection: &Connection) -> rusqlite::Result<()> {
-    crate::circulation_settings::add_reflection_column(connection)?;
-    for (table, sql) in [
-        (
-            "patron_policy_answers",
-            "ALTER TABLE patron_policy_answers ADD COLUMN closed_at INTEGER",
-        ),
-        (
-            "patron_erasure_requests",
-            "ALTER TABLE patron_erasure_requests ADD COLUMN closed_at INTEGER",
-        ),
-    ] {
-        let has: bool = connection.query_row(
-            "SELECT EXISTS (SELECT 1 FROM pragma_table_info(?1) WHERE name = 'closed_at')",
-            [table],
-            |row| row.get(0),
-        )?;
-        if !has {
-            connection.execute_batch(sql)?;
-        }
+    crate::circulation_settings::add_privacy_choice_columns(connection)?;
+    let has: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('patron_erasure_requests')
+                         WHERE name = 'closed_at')",
+        [],
+        |row| row.get(0),
+    )?;
+    if !has {
+        connection
+            .execute_batch("ALTER TABLE patron_erasure_requests ADD COLUMN closed_at INTEGER")?;
     }
     Ok(())
 }

@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 260: the notes patrons write about their loans (docs/specs/circulation/loan-notes.md). A
+-- 261, second part: the notes patrons write about their loans (docs/specs/circulation/loan-notes.md). A
 -- note outlives its loan until the staff see it (item 8), so `loan_id` is no foreign key.
 -- `noted_at` is in milliseconds. The message to the branch keeps the note until it is sent.
 -- Notices and their texts take the kind `CHECKOUT_NOTE`, so the two are rebuilt; it runs
 -- with foreign keys off (schema.rs, `NOTICE_REBUILDS`). The library's choice goes to
--- `circulation_settings` in code (`circulation_settings::add_loan_notes_column`).
+-- `circulation_settings` in code (`circulation_settings::add_patron_choice_columns`).
 CREATE TABLE IF NOT EXISTS loan_notes (
     loan_id   INTEGER PRIMARY KEY,
     item_id   INTEGER NOT NULL REFERENCES items (id) ON DELETE CASCADE,

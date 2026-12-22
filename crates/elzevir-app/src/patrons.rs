@@ -14,6 +14,8 @@ use crate::staff::StaffId;
 pub const MAX_NAME: usize = 256;
 /// Longest library card number (Koha: `borrowers.cardnumber`, `varchar(32)`).
 pub const MAX_CARDNUMBER: usize = 32;
+/// Longest external identifier, in characters (docs/specs/circulation/patrons.md, item 47).
+pub const MAX_EXTERNAL_ID: usize = 64;
 /// Longest e-mail address.
 pub const MAX_EMAIL: usize = 254;
 /// Longest phone number.
@@ -306,6 +308,10 @@ pub struct PatronFields {
     pub first_name: Option<String>,
     /// Brazilian taxpayer number, unique.
     pub cpf: Option<Cpf>,
+    /// The number another institution gave the person, unique (docs/specs/circulation/patrons.md,
+    /// item 47).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub external_id: Option<String>,
     /// Date of birth.
     pub date_of_birth: Option<Date>,
     /// E-mail address.
@@ -502,6 +508,8 @@ pub enum PatronField {
     FirstName,
     /// CPF, when the typed text is not one.
     Cpf,
+    /// The number another institution gave the person, when too long or not plain text.
+    ExternalId,
     /// Date of birth.
     DateOfBirth,
     /// E-mail address.
@@ -526,6 +534,7 @@ impl PatronField {
         match field {
             FormField::FirstName => Self::FirstName,
             FormField::Cpf => Self::Cpf,
+            FormField::ExternalId => Self::ExternalId,
             FormField::DateOfBirth => Self::DateOfBirth,
             FormField::Email => Self::Email,
             FormField::Phone => Self::Phone,
@@ -564,6 +573,7 @@ pub fn check_form(
             || match field {
                 FormField::FirstName => text(fields.first_name.as_deref()),
                 FormField::Cpf => fields.cpf.is_some(),
+                FormField::ExternalId => text(fields.external_id.as_deref()),
                 FormField::DateOfBirth => fields.date_of_birth.is_some(),
                 FormField::Email => text(fields.email.as_deref()),
                 FormField::Phone => text(fields.phone.as_deref()),
@@ -601,6 +611,9 @@ pub enum PatronRefusal {
     /// Another patron has this CPF.
     #[error("another patron has this CPF")]
     CpfTaken,
+    /// Another patron has this external identifier (docs/specs/circulation/patrons.md, item 47).
+    #[error("another patron has this external identifier")]
+    ExternalIdTaken,
     /// No such category.
     #[error("no such patron category")]
     UnknownCategory,
@@ -722,6 +735,7 @@ impl PatronRefusal {
             Self::BadField(PatronField::Surname) => "patron-error-surname",
             Self::BadField(PatronField::FirstName) => "patron-error-first-name",
             Self::BadField(PatronField::Cpf) => "patron-error-cpf",
+            Self::BadField(PatronField::ExternalId) => "patron-error-external-id",
             Self::BadField(PatronField::DateOfBirth) => "patron-error-date-of-birth",
             Self::BadField(PatronField::Email) => "patron-error-email",
             Self::BadField(PatronField::Phone) => "patron-error-phone",
@@ -731,6 +745,7 @@ impl PatronRefusal {
             Self::BadField(PatronField::StaffNote) => "patron-error-staff-note",
             Self::RequiredField(PatronField::FirstName) => "patron-required-first-name",
             Self::RequiredField(PatronField::Cpf) => "patron-required-cpf",
+            Self::RequiredField(PatronField::ExternalId) => "patron-required-external-id",
             Self::RequiredField(PatronField::DateOfBirth) => "patron-required-date-of-birth",
             Self::RequiredField(PatronField::Email) => "patron-required-email",
             Self::RequiredField(PatronField::Phone) => "patron-required-phone",
@@ -743,6 +758,7 @@ impl PatronRefusal {
             Self::CategoryInUse => "patron-error-category-in-use",
             Self::CardnumberTaken => "patron-error-cardnumber-taken",
             Self::CpfTaken => "patron-error-cpf-taken",
+            Self::ExternalIdTaken => "patron-error-external-id-taken",
             Self::UnknownCategory => "patron-error-unknown-category",
             Self::UnknownBranch => "patron-error-unknown-branch",
             Self::UnknownPatron => "patron-error-unknown",
@@ -852,6 +868,7 @@ pub fn checked_patron(fields: PatronFields) -> Result<PatronFields, PatronRefusa
     let surname = required(&fields.surname, MAX_NAME).ok_or(bad(PatronField::Surname))?;
     let first_name = optional(fields.first_name.as_deref(), MAX_NAME)
         .map_err(|()| bad(PatronField::FirstName))?;
+    let external_id = checked_external_id(fields.external_id.as_deref())?;
     let email =
         optional(fields.email.as_deref(), MAX_EMAIL).map_err(|()| bad(PatronField::Email))?;
     if let Some(email) = &email
@@ -874,6 +891,7 @@ pub fn checked_patron(fields: PatronFields) -> Result<PatronFields, PatronRefusa
         cardnumber,
         surname,
         first_name,
+        external_id,
         email,
         phone: optional(fields.phone.as_deref(), MAX_PHONE)
             .map_err(|()| bad(PatronField::Phone))?,
@@ -883,6 +901,19 @@ pub fn checked_patron(fields: PatronFields) -> Result<PatronFields, PatronRefusa
             .map_err(|()| bad(PatronField::StaffNote))?,
         ..fields
     })
+}
+
+/// The external identifier as stored: trimmed, and none when empty.
+///
+/// # Errors
+///
+/// [`PatronRefusal::BadField`] when it is longer than [`MAX_EXTERNAL_ID`] or has a control character.
+pub fn checked_external_id(text: Option<&str>) -> Result<Option<String>, PatronRefusal> {
+    let bad = PatronRefusal::BadField(PatronField::ExternalId);
+    match optional(text, MAX_EXTERNAL_ID) {
+        Ok(Some(id)) if id.chars().any(char::is_control) => Err(bad),
+        kept => kept.map_err(|()| bad),
+    }
 }
 
 /// Most patrons a search returns.
@@ -1030,10 +1061,11 @@ pub struct PatronCategory {
     pub expiry_notice: bool,
 }
 
-/// What a patron search looks for: a card number or a CPF exactly, and a name in part.
+/// What a patron search looks for: a card number, a CPF or an external identifier exactly,
+/// and a name in part.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PatronQuery {
-    /// The text trimmed, compared whole to the card number.
+    /// The text trimmed, compared whole to the card number and to the external identifier.
     pub cardnumber: String,
     /// The CPF, when the text is one.
     pub cpf: Option<Cpf>,
@@ -1239,6 +1271,7 @@ mod tests {
             cardnumber: " 000123 ".to_owned(),
             surname: "Silva".to_owned(),
             first_name: Some("  ".to_owned()),
+            external_id: None,
             cpf: None,
             date_of_birth: Some(date(2010, 5, 1)),
             email: Some(" ana@example.org ".to_owned()),

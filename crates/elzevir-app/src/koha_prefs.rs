@@ -1176,8 +1176,8 @@ fn form_fields(
     let chosen = FormField::ALL.into_iter().filter(|field| {
         let columns: &[&str] = match field {
             FormField::FirstName => &["firstname"],
-            // Koha has no column for it: the switch reads it from an additional field.
-            FormField::Cpf => return false,
+            // Koha has no column for them: they are additional fields there.
+            FormField::Cpf | FormField::ExternalId => return false,
             FormField::DateOfBirth => &["dateofbirth"],
             FormField::Email => &["email", "emailpro"],
             FormField::Phone => &["phone", "mobile", "phonepro"],

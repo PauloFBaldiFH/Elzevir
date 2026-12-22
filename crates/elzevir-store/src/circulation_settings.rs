@@ -252,7 +252,7 @@ pub(crate) fn add_service_columns(connection: &Connection) -> rusqlite::Result<(
     add_missing(connection, &SERVICE_COLUMNS)
 }
 
-/// The notices of a renewal and of a hold placed (migration 257;
+/// The notices of a renewal and of a hold placed (migration 260;
 /// renewal-and-hold-placed-notices.md, item 1): whether the library sends each; empty means
 /// Koha's value.
 const EVENT_NOTICE_COLUMNS: [(&str, &str); 3] = [
@@ -273,7 +273,7 @@ const EVENT_NOTICE_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// The printed overdue notices (migration 257; notices.md, items 33a and 33d): the most
+/// The printed overdue notices (migration 260; notices.md, items 33a and 33d): the most
 /// Items one lists, and whether the library is told by e-mail of those that wait on paper
 /// for want of an address; empty means Koha's value.
 const PRINTED_NOTICE_COLUMNS: [(&str, &str); 2] = [
@@ -289,77 +289,64 @@ const PRINTED_NOTICE_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 257: adds the columns of the notices of a renewal and of a hold placed, and of
+/// Migration 260: adds the columns of the notices of a renewal and of a hold placed, and of
 /// the printed notices, that the row lacks.
 pub(crate) fn add_event_notice_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &EVENT_NOTICE_COLUMNS)?;
     add_missing(connection, &PRINTED_NOTICE_COLUMNS)
 }
 
-/// Whether a failed notice restricts its patron (migration 258; notices.md, item 17a);
-/// empty means Koha's value.
-const FAILED_NOTICE_COLUMNS: [(&str, &str); 1] = [(
-    "restrict_failed_notices",
-    "ALTER TABLE circulation_settings ADD COLUMN restrict_failed_notices INTEGER
+/// What the library lets its patrons do, and what a failed notice does to them; empty means
+/// Koha's value.
+const PATRON_CHOICE_COLUMNS: [(&str, &str); 3] = [
+    // Whether a failed notice restricts its patron (notices.md, item 17a).
+    (
+        "restrict_failed_notices",
+        "ALTER TABLE circulation_settings ADD COLUMN restrict_failed_notices INTEGER
          CHECK (restrict_failed_notices IN (0, 1))",
-)];
-
-/// Migration 258: adds the column of the failed notices when the row lacks it.
-pub(crate) fn add_failed_notice_column(connection: &Connection) -> rusqlite::Result<()> {
-    add_missing(connection, &FAILED_NOTICE_COLUMNS)
-}
-
-/// In which states a patron moves their hold to another pickup branch (migration 259;
-/// patron-account.md, item 25b), Koha's names joined by commas; empty means Koha's value.
-const PICKUP_CHANGE_COLUMNS: [(&str, &str); 1] = [(
-    "patron_changes_pickup",
-    "ALTER TABLE circulation_settings ADD COLUMN patron_changes_pickup
+    ),
+    // In which states a patron moves their hold to another pickup branch (patron-account.md,
+    // item 25b), Koha's names joined by commas.
+    (
+        "patron_changes_pickup",
+        "ALTER TABLE circulation_settings ADD COLUMN patron_changes_pickup
          TEXT CHECK (length(patron_changes_pickup) <= 64)",
-)];
-
-/// Migration 259: adds the column of the pickup change when the row lacks it.
-pub(crate) fn add_pickup_change_column(connection: &Connection) -> rusqlite::Result<()> {
-    add_missing(connection, &PICKUP_CHANGE_COLUMNS)
-}
-
-/// The column of the notes patrons write about their loans
-/// (docs/specs/circulation/loan-notes.md, item 1).
-const LOAN_NOTES_COLUMNS: [(&str, &str); 1] = [(
-    "patron_loan_notes",
-    "ALTER TABLE circulation_settings ADD COLUMN patron_loan_notes
+    ),
+    // Whether patrons write notes about their loans (loan-notes.md, item 1).
+    (
+        "patron_loan_notes",
+        "ALTER TABLE circulation_settings ADD COLUMN patron_loan_notes
          INTEGER CHECK (patron_loan_notes IN (0, 1))",
-)];
+    ),
+];
 
-/// Migration 260: adds the column of the notes about loans when the row lacks it.
-pub(crate) fn add_loan_notes_column(connection: &Connection) -> rusqlite::Result<()> {
-    add_missing(connection, &LOAN_NOTES_COLUMNS)
+/// Adds the columns of those choices that the row lacks (schema.rs,
+/// `PATRON_CHOICES_VERSION`).
+pub(crate) fn add_patron_choice_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PATRON_CHOICE_COLUMNS)
 }
 
-/// Whether patrons are asked to accept the library's privacy policy
-/// (docs/specs/opac/privacy-policy-consent.md, item 2), by the choice's own name.
-const POLICY_CONSENT_COLUMNS: [(&str, &str); 1] = [(
-    "policy_consent",
-    "ALTER TABLE circulation_settings ADD COLUMN policy_consent TEXT
+/// What the library asks about its privacy policy and what follows a refusal
+/// (docs/specs/opac/privacy-policy-consent.md); empty means Koha's value.
+const PRIVACY_CHOICE_COLUMNS: [(&str, &str); 2] = [
+    // Whether patrons are asked to accept it (item 2), by the choice's own name.
+    (
+        "policy_consent",
+        "ALTER TABLE circulation_settings ADD COLUMN policy_consent TEXT
          CHECK (policy_consent IN ('not_asked', 'Permissive', 'Enforced'))",
-)];
-
-/// Migration 261: adds the column of the consent to the privacy policy when the row lacks
-/// it.
-pub(crate) fn add_policy_consent_column(connection: &Connection) -> rusqlite::Result<()> {
-    add_missing(connection, &POLICY_CONSENT_COLUMNS)
-}
-
-/// How many days a patron has to change their mind before the account is closed
-/// (docs/specs/opac/privacy-policy-consent.md, item 14).
-const REFLECTION_COLUMNS: [(&str, &str); 1] = [(
-    "unsubscribe_reflection_days",
-    "ALTER TABLE circulation_settings ADD COLUMN unsubscribe_reflection_days INTEGER
+    ),
+    // How many days a patron has to change their mind before the account is closed (item 14).
+    (
+        "unsubscribe_reflection_days",
+        "ALTER TABLE circulation_settings ADD COLUMN unsubscribe_reflection_days INTEGER
          CHECK (unsubscribe_reflection_days BETWEEN 0 AND 4294967295)",
-)];
+    ),
+];
 
-/// Migration 262: adds the column of the days to change one's mind when the row lacks it.
-pub(crate) fn add_reflection_column(connection: &Connection) -> rusqlite::Result<()> {
-    add_missing(connection, &REFLECTION_COLUMNS)
+/// Adds the columns of those choices that the row lacks (schema.rs,
+/// `POLICY_ANSWERS_VERSION`).
+pub(crate) fn add_privacy_choice_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PRIVACY_CHOICE_COLUMNS)
 }
 
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again

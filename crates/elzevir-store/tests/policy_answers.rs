@@ -81,6 +81,7 @@ impl Library {
                     surname: "Ávila".to_owned(),
                     first_name: Some("Ana".to_owned()),
                     cpf: None,
+                    external_id: None,
                     date_of_birth: None,
                     email: None,
                     phone: None,
@@ -514,27 +515,36 @@ fn merging_does_not_close_twice() {
     assert_eq!(library.due(&noon(date(2026, 12, 20))), []);
 }
 
-/// The migration adds an empty choice and columns, again without harm: a library that
-/// updates closes no account until it chooses the days.
+/// The migration adds empty choices and columns, again without harm: a library that updates
+/// asks nobody and closes no account until it chooses to.
 #[test]
-fn the_migration_closes_no_account() {
+fn the_migration_asks_nobody_and_closes_no_account() {
     let library = closing_library();
-    library.answers_on(library.ana, false, &noon(date(2026, 12, 10)));
+    library.asks_erasure(library.ana, &noon(date(2026, 12, 10)));
     let Library { dir, store, .. } = library;
     drop(store);
     let path = dir.path().join("elzevir.db");
     let connection = Connection::open(&path).unwrap();
+    let version: i64 = connection
+        .pragma_query_value(None, "user_version", |row| row.get(0))
+        .unwrap();
     connection
         .execute_batch(
             "ALTER TABLE circulation_settings DROP COLUMN unsubscribe_reflection_days;
-             ALTER TABLE patron_policy_answers DROP COLUMN closed_at;
-             PRAGMA user_version = 261;",
+             ALTER TABLE circulation_settings DROP COLUMN policy_consent;
+             ALTER TABLE patron_erasure_requests DROP COLUMN closed_at;
+             DROP TABLE patron_policy_answers;",
         )
+        .unwrap();
+    // The first migration that has to run again; the later ones run twice without harm.
+    connection
+        .pragma_update(None, "user_version", version.min(261))
         .unwrap();
     drop(connection);
     let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
     let policy = store.policy_in_force().unwrap();
     assert_eq!(policy.unsubscribe_reflection_days().value, 0);
+    assert_eq!(store.consent().unwrap(), PolicyConsent::NotAsked);
     let run = noon(date(2027, 12, 20));
     assert_eq!(store.accounts_to_close(&run, true).unwrap(), []);
 }
