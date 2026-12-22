@@ -160,7 +160,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AggressiveMatchOnISSN` | `0` | Fixed behavior: Always: the ISSN is compared without its hyphen on both sides (record-matching.md). |
 | `AlternateHoldingsField` | (empty) | Platform: They show a MARC field as if it were items. What the import reads as holdings becomes items, and the original record is kept (universal-import.md). |
 | `AlternateHoldingsSeparator` | (empty) | Platform: They show a MARC field as if it were items. What the import reads as holdings becomes items, and the original record is kept (universal-import.md). |
-| `AlwaysShowHoldingsTableFilters` | `0` | Planned choice (`W3-17`): The grid of items has no filter or sorting of its own yet (items.md). It comes with the items as a list. |
+| `AlwaysShowHoldingsTableFilters` | `0` | Interface: The list of items always shows its filters and orders by its headings, so there is nothing to turn on (items-as-a-list.md, items 5 and 7). |
 | `ApplyFrameworkDefaults` | `new` | Platform: It is about default values of MARC frameworks. The form takes the values of the previous record, marked as inherited (record-creation.md, item 17). |
 | `AuthoritySeparator` | `--` | Fixed behavior: Subdivisions of a subject are written with "--", the form of the Library of Congress lists, on the screens and in the search. The catalog card alone uses the dash of the Brazilian practice (catalog-card.md, item 15). |
 | `BibtexExportAdditionalFields` | (empty) | Platform: They add MARC fields by tag to the file. The BibTeX and RIS files are made from the model, with the fields those formats define (citation-and-interchange.md). |

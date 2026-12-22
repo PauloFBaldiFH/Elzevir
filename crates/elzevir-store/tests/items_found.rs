@@ -242,7 +242,7 @@ fn a_page_says_how_many_items_there_are_and_a_title_has_its_items_alone() {
     assert!(store.items_found(&asked, 7, 2).unwrap().items.is_empty());
 
     let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
-    let (instance, copies): (i64, usize) = connection
+    let (instance, copies): (i64, i64) = connection
         .query_row(
             "SELECT instance_id, (SELECT count(*) FROM items AS other
                                   WHERE other.instance_id = items.instance_id)
@@ -257,7 +257,7 @@ fn a_page_says_how_many_items_there_are_and_a_title_has_its_items_alone() {
         ..ItemsAsked::default()
     };
     let found = store.items_found(&asked, 0, 100).unwrap();
-    assert_eq!(found.total, copies);
+    assert_eq!(i64::try_from(found.total).unwrap(), copies);
     assert!(!found.items[0].title.is_empty());
 }
 

@@ -142,7 +142,7 @@ fn order_by(order: ItemOrder, descending: bool) -> String {
             ],
         ),
         ItemOrder::Acquired => by(
-            "date(trim(items.acquired_on)) IS NULL",
+            "coalesce(date(trim(items.acquired_on)) = trim(items.acquired_on), 0) = 0",
             &["trim(items.acquired_on)"],
         ),
         ItemOrder::Price => by("items.price_cents IS NULL", &["items.price_cents"]),
