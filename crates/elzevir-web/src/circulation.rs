@@ -25,7 +25,7 @@ use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
 use elzevir_domain::checkout::{Alert, Confirm};
 use elzevir_domain::high_holds::HighHolds;
 use elzevir_domain::hold::HoldMatch;
-use elzevir_domain::patron::{PatronId, is_expired};
+use elzevir_domain::patron::PatronId;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_web_templates::{
@@ -653,13 +653,11 @@ pub(crate) async fn page(
     let t = &state.inner.i18n;
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
     let status = answered(&outcome.notices);
-    let expiry = patron.fields.expires;
-    let expired = expiry.is_some_and(|expires| is_expired(expires, day));
     let [edit_url, suggest_url, card_batch_url, card_print_url] = record_links(state, session, id);
     let mut response = render(&StaffPatron {
         t,
         name: full_name(&patron.fields.surname, patron.fields.first_name.as_deref()),
-        header: header(t, &patron, &current, &moment, (owed, expired, reveal_cpf)),
+        header: header(t, &patron, &current, &moment, (owed, day, reveal_cpf)),
         zoom,
         edit_url,
         suggest_url,
