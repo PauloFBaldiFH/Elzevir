@@ -242,10 +242,10 @@ date: 2026-12-22
 
 With `SpecifyDueDate` on, any Koha desk account may type any due date, and a date years after the loan period is accepted without a question. Elzevir takes the same date as Koha in every recorded case (`crates/elzevir-store/tests/data/koha-chosen-due-dates-oracle.tsv`), a day before the checkout included, which both ask to confirm, but after the loan period it asks for a desk exception with its reason. Choosing a date is also a permission of its own ([checkout](specs/circulation/checkout.md), items 33 to 37).
 
-## DEV-0017: A failed notice restricts the patron only for the patron's own address
+## DEV-0019: A failed notice restricts the patron only for the patron's own address
 
 ```deviation
-id: DEV-0017
+id: DEV-0019
 area: circulacao
 koha: Koha::Notice::Message::restrict_patron_when_notice_fails, C4::Letters::SendQueuedMessages
 scenarios: crates/elzevir-store/tests/event_notices/failed.rs

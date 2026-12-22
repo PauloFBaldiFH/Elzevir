@@ -124,7 +124,7 @@ fn play(library: &Library, patron: PatronId, message: &str) {
     library.mark(notice, NoticeOutcome::NotDelivered(why));
 }
 
-/// Items 17a to 17c and DEV-0017: the recorded cases, and the three where the fault may be
+/// Items 17a to 17c and DEV-0019: the recorded cases, and the three where the fault may be
 /// the library's, which restrict in Koha and not here.
 #[test]
 fn a_failed_notice_restricts_as_in_koha_but_for_the_librarys_own_failures() {
