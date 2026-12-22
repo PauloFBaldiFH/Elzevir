@@ -411,12 +411,10 @@ fn a_hold_is_not_set_aside_for_an_item_lent_meanwhile_as_the_oracle_refused() {
     );
     // Another desk lends the Item before the hold is confirmed.
     let lent = borrow(&library, &item.barcode, pickup, &recording.at);
+    let asked = &recording.lent_confirms;
     assert_eq!(
         lent.held_confirm,
-        recording
-            .lent_confirms
-            .iter()
-            .any(|code| code == "RESERVED")
+        asked.iter().any(|code| code == "RESERVED")
     );
     let aside = submit(
         &library.store,
