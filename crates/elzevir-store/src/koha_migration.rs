@@ -198,6 +198,9 @@ fn save_category(
     if category.expiry_notice {
         crate::expiry_notices::set_category(connection, PatronCategoryId(id), true)?;
     }
+    if category.long_overdue_spared {
+        crate::long_overdue::set_category(connection, PatronCategoryId(id), true)?;
+    }
     Ok(())
 }
 

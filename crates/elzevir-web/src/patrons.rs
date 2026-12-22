@@ -256,6 +256,10 @@ pub(crate) struct CategoryForm {
     /// (docs/specs/circulation/expiry-notices.md, item 3).
     #[serde(default)]
     expiry_notice: Option<String>,
+    /// Ticked when the long overdue run leaves the category alone
+    /// (docs/specs/circulation/account.md, item 25a).
+    #[serde(default)]
+    long_overdue_spared: Option<String>,
     /// The list of relationships, one per line (item 1).
     #[serde(default)]
     relationships: String,
@@ -322,6 +326,12 @@ fn category_commands(form: &CategoryForm) -> Result<Vec<PatronCommand>, PatronRe
             CategoryChange::SetExpiryNotice {
                 category: PatronCategoryId(id),
                 always: form.expiry_notice.is_some(),
+            },
+        ));
+        commands.push(PatronCommand::ChangeCategory(
+            CategoryChange::SetLongOverdue {
+                category: PatronCategoryId(id),
+                spared: form.long_overdue_spared.is_some(),
             },
         ));
     }
@@ -459,6 +469,7 @@ async fn categories_page(
                     },
                     may_guarantee: category.may_guarantee,
                     expiry_notice: category.expiry_notice,
+                    long_overdue_spared: category.long_overdue_spared,
                     guarantees_limit: shown_limit(category.limits.guarantees),
                     family_limit: shown_limit(category.limits.family),
                 }

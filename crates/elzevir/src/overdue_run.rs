@@ -238,7 +238,7 @@ pub(crate) async fn run(
         queue_notices(&store, &at, phone, &instance).await;
         forget_images(&store, &instance).await;
         retain(&store, at.date(), retention, &instance).await;
-        if let Some(settings) = long_overdue {
+        if let Some(settings) = long_overdue.clone() {
             let event = match submit(&store, CirculationCommand::MarkLongOverdue { at, settings })
                 .await
             {

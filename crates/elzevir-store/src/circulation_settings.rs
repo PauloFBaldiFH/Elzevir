@@ -543,6 +543,24 @@ pub(crate) fn add_sign_in_columns(connection: &Connection) -> rusqlite::Result<(
     )
 }
 
+/// Migration 266: whether the periodic run leaves the overdue Items of a patron category
+/// alone (account.md, item 25a). No category starts so, as in Koha.
+pub(crate) fn add_long_overdue_column(connection: &Connection) -> rusqlite::Result<()> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('patron_categories')
+                         WHERE name = 'long_overdue_spared')",
+        [],
+        |row| row.get(0),
+    )?;
+    if present {
+        return Ok(());
+    }
+    connection.execute_batch(
+        "ALTER TABLE patron_categories ADD COLUMN long_overdue_spared INTEGER NOT NULL
+             DEFAULT 0 CHECK (long_overdue_spared IN (0, 1));",
+    )
+}
+
 /// Adds each of `columns` that `circulation_settings` lacks.
 fn add_missing(connection: &Connection, columns: &[(&str, &str)]) -> rusqlite::Result<()> {
     for (column, sql) in columns.iter().copied() {

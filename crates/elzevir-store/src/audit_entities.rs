@@ -247,6 +247,11 @@ const PAST: &[(&str, E, Found)] = &[
         E::PatronCategory,
         Id("$.Patrons.ChangeCategory.SetExpiryNotice.category"),
     ),
+    (
+        "patrons.set_category_long_overdue",
+        E::PatronCategory,
+        Id("$.Patrons.ChangeCategory.SetLongOverdue.category"),
+    ),
     ("patrons.start_password_recovery", E::Patron, Id("$.patron")),
     ("patrons.ask_details", E::Patron, Id("$.patron")),
     ("patrons.approve_details", E::Patron, Id("$.patron")),

@@ -1140,7 +1140,7 @@ impl From<&config::Loaded> for Background {
     fn from(loaded: &config::Loaded) -> Self {
         Self {
             time_zone: loaded.time_zone.clone(),
-            long_overdue: loaded.long_overdue,
+            long_overdue: loaded.long_overdue.clone(),
             retention: elzevir_app::patrons::Retention {
                 registration_requests: loaded
                     .self_registration

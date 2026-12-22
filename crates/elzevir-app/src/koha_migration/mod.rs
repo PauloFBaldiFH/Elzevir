@@ -43,6 +43,7 @@ mod item_statuses;
 mod label_batches;
 mod label_layouts;
 mod letters;
+mod long_overdue;
 mod lists;
 mod local_uses;
 mod order_claims;
@@ -224,6 +225,10 @@ pub struct KohaCategory {
     /// (expiry-notices.md, item 9); left out of the record when off.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub expiry_notice: bool,
+    /// Its patrons' overdue Items are never declared lost by the periodic run (account.md,
+    /// item 25a); left out of the record when they are, as in a new Koha.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub long_overdue_spared: bool,
 }
 
 /// What restricted a migrated patron.
@@ -804,6 +809,7 @@ pub fn plan_with(
     plan.sip2_currency = attributes::active_currency(&tables.rows);
     item_statuses::read(&tables.rows, zone, &mut plan);
     guarantors::read(&tables.rows, &mut plan);
+    long_overdue::read(&tables.rows, &mut plan);
     Ok(plan)
 }
 
@@ -883,6 +889,7 @@ fn category(row: &Row) -> Option<(KohaCategory, bool)> {
             due_notices: DueNotices::default(),
             guarantee: KohaGuarantee::default(),
             expiry_notice: text(row, "enforce_expiry_notice").as_deref() == Some("1"),
+            long_overdue_spared: false,
         },
         default,
     ))

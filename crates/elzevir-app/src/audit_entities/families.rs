@@ -346,6 +346,7 @@ pub(super) fn category(change: &CategoryChange, output: &PatronOutput) -> Touche
         CategoryChange::Update { category, .. }
         | CategoryChange::Delete(category)
         | CategoryChange::SetGuarantee { category, .. }
+        | CategoryChange::SetLongOverdue { category, .. }
         | CategoryChange::SetExpiryNotice { category, .. } => one(E::PatronCategory, category.0),
     }
 }

@@ -281,6 +281,9 @@ fn change_category(
         CategoryChange::SetExpiryNotice { category, always } => {
             crate::expiry_notices::set_category(connection, category, always)
         }
+        CategoryChange::SetLongOverdue { category, spared } => {
+            crate::long_overdue::set_category(connection, category, spared)
+        }
         CategoryChange::Delete(category) => {
             let users: i64 = connection
                 .query_row(

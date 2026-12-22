@@ -217,6 +217,14 @@ pub enum CategoryChange {
         #[serde(default)]
         limits: elzevir_domain::guarantor::GuaranteeLimits,
     },
+    /// Whether the overdue Items of the category's patrons are never declared lost by the
+    /// periodic run (docs/specs/circulation/account.md, item 25a).
+    SetLongOverdue {
+        /// The category.
+        category: PatronCategoryId,
+        /// Left out of the run.
+        spared: bool,
+    },
     /// Whether every patron of the category is told that the enrolment is about to end
     /// (docs/specs/circulation/expiry-notices.md, item 3).
     SetExpiryNotice {
@@ -671,7 +679,8 @@ pub fn checked_category(change: CategoryChange) -> Result<CategoryChange, Patron
             }
         }
         CategoryChange::Delete(category) => CategoryChange::Delete(category),
-        change @ CategoryChange::SetExpiryNotice { .. } => change,
+        change @ (CategoryChange::SetExpiryNotice { .. }
+        | CategoryChange::SetLongOverdue { .. }) => change,
         CategoryChange::SetGuarantee {
             category,
             rule,
@@ -885,6 +894,8 @@ pub struct PatronCategory {
     pub limits: elzevir_domain::guarantor::GuaranteeLimits,
     /// Whether every patron is told that the enrolment is about to end.
     pub expiry_notice: bool,
+    /// Whether the periodic run never declares its patrons' overdue Items lost.
+    pub long_overdue_spared: bool,
 }
 
 /// What a patron search looks for: a card number or a CPF exactly, and the words of a name.

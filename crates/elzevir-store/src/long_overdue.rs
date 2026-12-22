@@ -4,11 +4,12 @@
 
 use elzevir_app::circulation_rules::{CirculationOutput, LongOverdueMarked, RuleKind};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::patrons::{PatronOutput, PatronRefusal};
 use elzevir_domain::account::{DebitType, OverdueStatus, rule_money};
 use elzevir_domain::catalog::{BranchId, Money, PolicyId};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
 use elzevir_domain::long_overdue::{LongOverdueSettings, is_long_overdue, lost_charges};
-use elzevir_domain::patron::PatronId;
+use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::policy::CirculationPolicy;
 use jiff::Zoned;
 use rusqlite::types::Type;
@@ -33,17 +34,25 @@ struct LoanOut {
     due: Zoned,
 }
 
-/// The loans whose Item does not have the lost status yet, oldest due date first.
-fn loans_out(connection: &Connection, lost_status: i64) -> rusqlite::Result<Vec<LoanOut>> {
+/// The loans whose Item does not have the lost status yet, nor one the library keeps out
+/// of the run, and whose patron's category is not spared; oldest due date first.
+fn loans_out(
+    connection: &Connection,
+    settings: &LongOverdueSettings,
+) -> rusqlite::Result<Vec<LoanOut>> {
     let mut statement = connection.prepare(
         "SELECT l.id, l.patron_id, l.item_id, i.holding_branch, i.policy_id,
                 i.replacement_price_cents, l.due
          FROM loans l JOIN items i ON i.id = l.item_id
-         WHERE i.lost <> ?1
+              JOIN patrons p ON p.id = l.patron_id
+              JOIN patron_categories c ON c.id = p.category_id
+         WHERE i.lost <> ?1 AND i.lost NOT IN (SELECT value FROM json_each(?2))
+           AND NOT c.long_overdue_spared
          ORDER BY l.due, l.id",
     )?;
+    let skipped = serde_json::json!(settings.skip_lost_statuses).to_string();
     statement
-        .query_map([lost_status], |row| {
+        .query_map(params![settings.lost_status, skipped], |row| {
             let due: String = row.get(6)?;
             let due = due.parse().map_err(|error: jiff::Error| {
                 rusqlite::Error::FromSqlConversionFailure(6, Type::Text, error.into())
@@ -112,7 +121,7 @@ pub(crate) fn mark_long_overdue(
     let rules = read_rules(connection).map_err(storage)?;
     let when = at.to_string();
     let mut marked = LongOverdueMarked::default();
-    for loan in loans_out(connection, settings.lost_status).map_err(storage)? {
+    for loan in loans_out(connection, settings).map_err(storage)? {
         if !is_long_overdue(&loan.due, at, settings) {
             continue;
         }
@@ -167,4 +176,24 @@ pub(crate) fn mark_long_overdue(
     Ok(WriteOutput::Circulation(
         CirculationOutput::LongOverdueMarked(marked),
     ))
+}
+
+/// Applies [`elzevir_app::patrons::CategoryChange::SetLongOverdue`]: whether the run leaves
+/// the category's patrons alone.
+pub(crate) fn set_category(
+    connection: &Connection,
+    category: PatronCategoryId,
+    spared: bool,
+) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    let changed = connection
+        .execute(
+            "UPDATE patron_categories SET long_overdue_spared = ?2, row_version = row_version + 1
+             WHERE id = ?1",
+            params![category.0, spared],
+        )
+        .map_err(StoreError::from)?;
+    if changed == 0 {
+        return Err(crate::patrons::refused(PatronRefusal::UnknownCategory));
+    }
+    Ok(PatronOutput::CategoryChanged(Some(category)))
 }

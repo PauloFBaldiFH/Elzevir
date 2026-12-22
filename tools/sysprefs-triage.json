@@ -938,19 +938,17 @@
       "nota": "See docs/specs/circulation/account.md, item 20."
     },
     "DefaultLongOverduePatronCategories": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Long overdue items of every category are marked lost (account.md, section 5). Sparing some categories, such as teachers, becomes a choice beside the other long overdue ones."
+      "destino": "regra",
+      "nota": "Each patron category says whether the long overdue run leaves its patrons alone (account.md, item 25a). The switch reads the two lists to mark the categories."
     },
     "DefaultLongOverdueSkipLostStatuses": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Long overdue items of every category are marked lost (account.md, section 5). Sparing some categories, such as teachers, becomes a choice beside the other long overdue ones."
+      "destino": "config",
+      "campo": "[circulation.long_overdue] skip_lost_statuses",
+      "nota": "See docs/specs/circulation/account.md, item 20."
     },
     "DefaultLongOverdueSkipPatronCategories": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Long overdue items of every category are marked lost (account.md, section 5). Sparing some categories, such as teachers, becomes a choice beside the other long overdue ones."
+      "destino": "regra",
+      "nota": "Each patron category says whether the long overdue run leaves its patrons alone (account.md, item 25a). The switch reads the two lists to mark the categories."
     },
     "DefaultPatronSearchFields": {
       "destino": "regra",

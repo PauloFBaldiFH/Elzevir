@@ -300,6 +300,7 @@ enum Setting {
     Boolean(bool),
     Text(String),
     Texts(Vec<String>),
+    Integers(Vec<i64>),
 }
 
 /// One table of the configuration.
@@ -403,11 +404,26 @@ fn long_overdue(values: &mut Values) -> Option<Vec<(&'static str, Setting)>> {
     values.place("DefaultLongOverdueDays");
     values.place("DefaultLongOverdueLostValue");
     values.place("DefaultLongOverdueChargeValue");
-    Some(vec![
+    let mut settings = vec![
         ("days", Setting::Integer(i64::from(days))),
         ("lost_status", Setting::Integer(lost_status)),
         ("charge", Setting::Boolean(charge)),
-    ])
+    ];
+    let skipped: Result<Vec<i64>, _> = values
+        .get("DefaultLongOverdueSkipLostStatuses")
+        .split(',')
+        .map(str::trim)
+        .filter(|status| !status.is_empty())
+        .map(str::parse)
+        .collect();
+    // A status that is no number is left for review with the other preferences.
+    if let Ok(skipped) = skipped {
+        values.place("DefaultLongOverdueSkipLostStatuses");
+        if !skipped.is_empty() {
+            settings.push(("skip_lost_statuses", Setting::Integers(skipped)));
+        }
+    }
+    Some(settings)
 }
 
 /// `[oai]`, turned off for review, when Koha had the repository on.
@@ -1182,6 +1198,10 @@ fn setting(value: &Setting) -> String {
         Setting::Integer(number) => number.to_string(),
         Setting::Boolean(on) => on.to_string(),
         Setting::Text(text) => string(text),
+        Setting::Integers(numbers) => {
+            let numbers: Vec<String> = numbers.iter().map(i64::to_string).collect();
+            format!("[{}]", numbers.join(", "))
+        }
         Setting::Texts(texts) => {
             let texts: Vec<String> = texts.iter().map(|text| string(text)).collect();
             format!("[{}]", texts.join(", "))
@@ -1343,6 +1363,7 @@ mod tests {
         let config = prefs_config(&preferences(&[
             ("DefaultLongOverdueDays", "30"),
             ("DefaultLongOverdueLostValue", "2"),
+            ("DefaultLongOverdueSkipLostStatuses", "3, 4"),
             ("DefaultLongOverdueChargeValue", "2"),
             ("PatronAnonymizeDelay", "365"),
             ("QueryAutoTruncate", "0"),
@@ -1365,7 +1386,8 @@ mod tests {
         let toml = table(&config.toml);
         assert_eq!(
             toml["circulation"]["long_overdue"],
-            table("days = 30\nlost_status = 2\ncharge = true").into()
+            table("days = 30\nlost_status = 2\ncharge = true\nskip_lost_statuses = [3, 4]")
+                .into()
         );
         assert_eq!(toml["privacy"]["anonymize_expired_days"], 365.into());
         assert_eq!(toml["search"]["complete_words"], false.into());

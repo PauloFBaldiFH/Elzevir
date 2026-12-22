@@ -1228,14 +1228,15 @@ fn long_overdue_items_are_declared_lost_and_charged_once() {
         lost_status: 2,
         charge: false,
         mark_returned: false,
+        skip_lost_statuses: Vec::new(),
     };
     // Thirty days after midnight of the due day is not yet "more than" thirty days.
     assert_eq!(
-        mark_long_overdue(&library, "2026-12-26T10:00:00-03:00", flagged),
+        mark_long_overdue(&library, "2026-12-26T10:00:00-03:00", flagged.clone()),
         LongOverdueMarked::default()
     );
     assert_eq!(
-        mark_long_overdue(&library, "2026-12-27T10:00:00-03:00", flagged),
+        mark_long_overdue(&library, "2026-12-27T10:00:00-03:00", flagged.clone()),
         LongOverdueMarked {
             lost: 2,
             charged: 0
@@ -1266,7 +1267,7 @@ fn long_overdue_items_are_declared_lost_and_charged_once() {
         ..flagged
     };
     assert_eq!(
-        mark_long_overdue(&library, "2026-12-28T10:00:00-03:00", charged),
+        mark_long_overdue(&library, "2026-12-28T10:00:00-03:00", charged.clone()),
         LongOverdueMarked {
             lost: 2,
             charged: 2

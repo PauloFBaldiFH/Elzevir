@@ -1170,6 +1170,9 @@ const MIGRATIONS: &[&str] = &[
     // 265: wrong passwords before a wait and the staff session's length (policy-choices.md,
     // item 48), added by `circulation_settings::add_sign_in_columns`.
     "",
+    // 266: the patron categories that the long overdue run leaves alone (account.md, item
+    // 25a), added by `circulation_settings::add_long_overdue_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1321,6 +1324,8 @@ const BLOCK_WITHDRAWING_VERSION: i64 = 263;
 const HELD_ITEMS_VERSION: i64 = 264;
 /// The migration that adds the wrong passwords before a wait and the staff session's length.
 const SIGN_IN_LIMITS_VERSION: i64 = 265;
+/// The migration that lets the long overdue run leave a patron category alone.
+const LONG_OVERDUE_CATEGORIES_VERSION: i64 = 266;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1595,6 +1600,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_held_items_columns(connection)?;
         }
         SIGN_IN_LIMITS_VERSION => crate::circulation_settings::add_sign_in_columns(connection)?,
+        LONG_OVERDUE_CATEGORIES_VERSION => {
+            crate::circulation_settings::add_long_overdue_column(connection)?;
+        }
         _ => {}
     }
     Ok(())

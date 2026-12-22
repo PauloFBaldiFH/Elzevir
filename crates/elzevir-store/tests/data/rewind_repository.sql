@@ -1,3 +1,5 @@
+-- Undo migration 266 (patron categories the long overdue run leaves alone).
+ALTER TABLE patron_categories DROP COLUMN long_overdue_spared;
 -- Undo migration 265 (wrong passwords before a wait, length of a staff session).
 ALTER TABLE staff_settings DROP COLUMN session_minutes;
 ALTER TABLE staff_settings DROP COLUMN wrong_passwords_before_wait;
