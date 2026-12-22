@@ -135,6 +135,7 @@ fn heading_block(
         history,
         works: impact.works,
         impact: crate::authority_impact::note(t, authority, &heading, impact),
+        in_work: (impact.works > 1).then(|| format!("{endpoint}/so-esta-obra")),
         submit: t.get_numbers("authority-correct", &[works]),
     };
     let field = |change, label_key, input| FormField {

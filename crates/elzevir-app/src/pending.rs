@@ -78,6 +78,8 @@ pub struct PatronsWork {
     /// Patrons' requests to change their details, waiting for staff
     /// (docs/specs/opac/patron-account.md, items 47 to 53).
     pub detail_requests: u64,
+    /// Patrons' requests to erase their data, waiting for staff (items 79 to 83 there).
+    pub erasure_requests: u64,
 }
 
 /// The Patrons domain's reading port for the hub page. The page shows the count only to
