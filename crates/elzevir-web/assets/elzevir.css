@@ -1885,6 +1885,11 @@ main:has(.patron-page), main:has(.patron-list-page) { max-width: 90rem; }
 .checkout-box input { flex: 1; min-width: 10rem; height: 42px; padding: 0 14px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 10px; }
 .checkout-box select { height: 42px; padding: 0 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 10px; background: var(--elzevir-color-surface); color: inherit; font: inherit; }
 .checkout-box button { height: 42px; border-radius: 10px; font-weight: 700; }
+.code-lines { margin-top: 12px; }
+.code-list { margin-top: 12px; }
+.code-list[open] { display: grid; gap: 8px; }
+.code-list textarea { width: 100%; font-family: ui-monospace, monospace; }
+.code-list button { justify-self: start; }
 .profile-form { flex-wrap: wrap; align-items: center; }
 .profile-form h2 { flex-basis: 100%; margin: 0; }
 .permission-list { flex-basis: 100%; min-width: 0; margin: 0; padding: 0; border: 0; }
