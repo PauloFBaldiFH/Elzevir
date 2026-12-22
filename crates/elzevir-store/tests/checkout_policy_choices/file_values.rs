@@ -74,7 +74,7 @@ fn the_files_values_are_brought_together_and_the_file_no_longer_decides() {
 
     let values: Vec<_> = set
         .iter()
-        .take(2)
+        .filter(|(choice, _)| *choice != ChoiceKey::EnrolmentRenewalBase)
         .map(|(choice, (value, _))| (*choice, *value))
         .collect();
     let taken = change(&library, taking(values.clone(), 1));
