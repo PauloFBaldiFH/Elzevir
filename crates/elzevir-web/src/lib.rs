@@ -17,6 +17,7 @@ mod author_tables;
 mod authorities;
 mod authority_duplicates;
 mod authority_exporting;
+mod authority_impact;
 mod authority_linking;
 mod authority_list;
 mod authority_merge;
@@ -32,6 +33,7 @@ mod basket_order_mail;
 mod baskets;
 mod batch;
 mod bin_pages;
+mod bin_period;
 mod block_deletion;
 mod block_matrix;
 mod board;
@@ -1691,6 +1693,10 @@ fn appearance_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/catalogo",
             get(catalog_settings::form).post(catalog_settings::save),
+        )
+        .route(
+            "/equipe/admin/lixeira",
+            get(bin_period::form).post(bin_period::change),
         )
         .route(
             "/equipe/admin/escolhas",
