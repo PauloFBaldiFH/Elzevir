@@ -17,6 +17,26 @@ try {
   const shot = async name => {
     if (process.env.ELZEVIR_EVIDENCE) await page.screenshot({path:join(process.env.ELZEVIR_EVIDENCE, name + ".png")});
   };
+  // The whole report as the JSON file of its result, with yes and no back as 1 and 0.
+  const bit = {Yes:1, No:0};
+  const reading = text => {
+    const data = JSON.parse(text);
+    assert.equal(data.version, 2);
+    assert.equal(data.total, data.rows.length);
+    return {...data, rows:data.rows.map(row => row.map(cell => bit[cell] ?? cell))};
+  };
+  const runReport = () => Promise.all([page.waitForEvent("load"),
+    page.locator('#report-editor button[value="html"]').press("Enter")]);
+  async function wholeReport() {
+    await runReport();
+    const lines = page.locator("#report-lines");
+    await lines.waitFor();
+    if (!await lines.locator("form").count()) return {columns:[], rows:[], total:0};
+    await lines.locator("details > summary").press("Enter");
+    const pending = page.waitForEvent("download");
+    await lines.locator('button[value="json"]').press("Enter");
+    return reading(await readFile(await (await pending).path(), "utf8"));
+  }
   await page.goto(base + "/equipe/login");
   await page.fill("#login", process.env.ELZEVIR_LOGIN || "reporter");
   await page.fill("#password", password);
@@ -62,9 +82,11 @@ try {
   const unexpected = [];
   const accept = dialog => { unexpected.push(dialog.type()); return dialog.accept(); };
   page.on("dialog", accept);
+  await localMode.selectOption("sql");
   const localDownload = page.waitForEvent("download");
-  await page.locator('button[value="csv"]').press("Enter");
+  await page.locator('#report-editor button[value="csv"]').press("Enter");
   await localDownload;
+  await localMode.selectOption("blocks");
   page.off("dialog", accept);
   assert.deepEqual(unexpected, []);
   await stayInStudio();
@@ -76,8 +98,8 @@ try {
   page.on("dialog", accept);
   await Promise.all([page.waitForEvent("load"), newReport.press("Enter")]);
   await localName.fill("Preview draft");
-  await page.locator('button[value="html"]').press("Enter");
-  await page.waitForSelector("#preview-title");
+  await runReport();
+  await page.waitForSelector("#report-lines");
   assert.equal(await localName.inputValue(), "Preview draft");
   await Promise.all([page.waitForEvent("load"), newReport.press("Enter")]);
   page.off("dialog", accept);
@@ -119,10 +141,10 @@ try {
   await undo.press("Enter");
   assert.equal(await definition.inputValue(), beforeColumnSearch);
   const templates = page.getByText("Report templates", {exact:true});
-  for (const [name, source, key, scope, flag, category] of [
-    ["Hubs without Works", "hubs_v1", "hub_id", "full_hubs", "has_works", "Without Works"],
-    ["Works without Items", "works_v1", "work_id", "full_works", "has_items", "Without Items"],
-    ["Instances without Items", "instances_v1", "instance_id", "full_instances", "has_items", "Without Items"],
+  for (const [name, source, key, flag, category] of [
+    ["Hubs without Works", "hubs_v1", "hub_id", "has_works", "Without Works"],
+    ["Works without Items", "works_v1", "work_id", "has_items", "Without Items"],
+    ["Instances without Items", "instances_v1", "instance_id", "has_items", "Without Items"],
   ]) {
     await templates.click();
     const link = page.getByRole("link", {name, exact:true});
@@ -138,12 +160,8 @@ try {
     await page.locator('button[value="count"]').click();
     const count = Number(await page.getByRole("status").filter({hasText:"Matching rows:"}).locator("strong").innerText());
     assert.equal(await page.getByRole("meter", {name:category, exact:true}).getAttribute("value"), String(count));
-    const download = page.waitForEvent("download");
-    await page.locator('button[value="full_json"]').click();
-    const data = JSON.parse(await readFile(await (await download).path(), "utf8"));
-    assert.equal(data.scope, scope);
+    const data = await wholeReport();
     assert.equal(data.rows.length, count);
-    assert.deepEqual(data.columns, original.columns);
     assert.equal(new Set(data.rows.map(row => row[0])).size, count);
     assert.ok(data.rows.every(row => row.at(-1) === 0));
     await newReport.click();
@@ -165,11 +183,7 @@ try {
     await page.locator('button[value="to_blocks"]').press("Enter");
     assert.deepEqual(JSON.parse(await definition.inputValue()),original);
     await page.locator('button[value="count"]').press("Enter");
-    const download = page.waitForEvent("download");
-    await page.locator('button[value="full_json"]').press("Enter");
-    const data = JSON.parse(await readFile(await (await download).path(),"utf8"));
-    assert.equal(data.scope,"full_"+entity.toLowerCase()+"_holdings");
-    assert.deepEqual(data.columns,original.columns);
+    const data = await wholeReport();
     assert.equal(new Set(data.rows.map(row => row[0])).size,data.rows.length);
     for (const [id,parent,third,items,withdrawn,present] of data.rows) {
       assert.ok(items >= withdrawn && withdrawn >= 0);
@@ -216,6 +230,7 @@ try {
     assert.deepEqual([instances,items,withdrawn],[0,0,0]);
   }
   const identifierClasses = new Map([[1,"Isbn"],[2,"Issn"],[3,"Lccn"],[4,"Ean"],[5,"Local"],[6,"Doi"],[7,"Ismn"],[8,"OclcNumber"]]);
+  const identifierNames = new Map([["ISBN","Isbn"],["ISSN","Issn"],["LCCN","Lccn"],["EAN","Ean"],["control number","Local"],["DOI","Doi"],["ISMN","Ismn"],["OCLC number","OclcNumber"]]);
   for (const [name,op,parent] of [
     ["Works by identifier type","has_instance_with_identifier_kind","work_id"],
     ["Instances by identifier type","has_any_identifier_kind","instance_id"],
@@ -420,14 +435,10 @@ try {
     assert.equal(await ids.inputValue(),"1, 2");
     await page.locator('button[value="count"]').click();
     const total = Number(await page.locator('p[role="status"] strong').innerText());
-    const pending = page.waitForEvent("download");
-    await page.locator('button[value="full_json"]').click();
-    const body = JSON.parse(await readFile(await (await pending).path(), "utf8"));
+    const body = await wholeReport();
     assert.equal(body.rows.length,total);
     assert.equal(new Set(body.rows.map(row => row[0])).size,total);
     if (source === "instances_v1") {
-      assert.equal(body.scope, "full_instances");
-      assert.deepEqual(body.columns, ["instance_id", "work_id", "hub_id", "has_items"]);
       for (const [label, flag] of [["Without Items", 0], ["With Items", 1]]) {
         const chart = page.getByRole("meter", {name:label, exact:true});
         assert.equal(Number(await chart.getAttribute("value")), body.rows.filter(row => row[3] === flag).length);
@@ -584,9 +595,7 @@ try {
       assert.match(await page.locator("#studio-sql").inputValue(), /has_any_primary_agent\(work_id, 1, 2\)/);
       await page.locator('button[value="to_blocks"]').click();
       assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {has_any_primary_agent:"1, 2"});
-      const download = page.waitForEvent("download");
-      await page.locator('button[value="full_json"]').click();
-      const primary = JSON.parse(await readFile(await (await download).path(), "utf8"));
+      const primary = await wholeReport();
       const primaryIds = new Set(primary.rows.map(row => row[0]));
       assert.deepEqual(primary.rows, body.rows.filter(row => primaryIds.has(row[0])));
       await apply("Work credits this Agent in this role");
@@ -627,11 +636,11 @@ try {
     await newReport.click();
     await templates.click();
   }
-  for (const {name,source,scope,columns,one,zero} of [
-    {name:"Bibliographic Agents", source:"agents_v1", scope:"full_agents",
+  for (const {name,source,columns,one,zero} of [
+    {name:"Bibliographic Agents", source:"agents_v1",
       columns:["agent_id","agent_kind","has_contributions"],
       one:"With Work contributions", zero:"Without Work contributions"},
-    {name:"Catalog subjects", source:"subjects_v1", scope:"full_subjects",
+    {name:"Catalog subjects", source:"subjects_v1",
       columns:["subject_id","subject_kind","thesaurus_id","is_uncontrolled","has_assignments"],
       one:"Assigned to Works", zero:"No Work assignments"},
   ]) {
@@ -648,11 +657,7 @@ try {
     const total = Number(await page.locator('p[role="status"] strong').innerText());
     const flagged = Number(await page.getByRole("meter", {name:one,exact:true}).getAttribute("value"));
     const others = Number(await page.getByRole("meter", {name:zero,exact:true}).getAttribute("value"));
-    const download = page.waitForEvent("download");
-    await page.locator('button[value="full_json"]').press("Enter");
-    const population = JSON.parse(await readFile(await (await download).path(), "utf8"));
-    assert.equal(population.scope, scope);
-    assert.deepEqual(population.columns, columns);
+    const population = await wholeReport();
     assert.equal(population.rows.length, total);
     assert.equal(new Set(population.rows.map(row => row[0])).size, total);
     assert.equal(population.rows.filter(row => row.at(-1) === 1).length, flagged);
@@ -660,20 +665,20 @@ try {
     await newReport.click();
     await templates.click();
   }
-  for (const {name,scope,columns,one,zero} of [
-    {name:"Contributions by Work", scope:"full_contributions",
+  for (const {name,columns,one,zero} of [
+    {name:"Contributions by Work",
       columns:["work_id","contribution_position","agent_id","role_id","is_primary"],
       one:"Primary contributions", zero:"Other contributions"},
-    {name:"Subject assignments by Work", scope:"full_work_subjects",
+    {name:"Subject assignments by Work",
       columns:["work_id","subject_position","subject_id","thesaurus_id","is_uncontrolled"],
       one:"Uncontrolled index terms", zero:"Subject headings"},
-    {name:"Relationships between Works", scope:"full_work_relations",
+    {name:"Relationships between Works",
       columns:["work_id","relation_position","relation_kind","related_work_id","relation_property","related_has_items"],
       one:"Links to Works with Items", zero:"Links to Works without Items"},
-    {name:"Identifiers by Instance", scope:"full_instance_identifiers",
+    {name:"Identifiers by Instance",
       columns:["instance_id","identifier_position","work_id","identifier_kind","identifier_class","is_first"],
       one:"First entries", zero:"Subsequent entries"},
-    {name:"Languages by Work", scope:"full_work_languages",
+    {name:"Languages by Work",
       columns:["work_id","language_position","language_id","language_code","is_first"],
       one:"First entries", zero:"Subsequent entries"},
   ]) {
@@ -687,22 +692,18 @@ try {
     await page.locator('button[value="count"]').click();
     const flagged = Number(await page.getByRole("meter", {name:one,exact:true}).getAttribute("value"));
     const others = Number(await page.getByRole("meter", {name:zero,exact:true}).getAttribute("value"));
-    const download = page.waitForEvent("download");
-    await page.locator('button[value="full_json"]').click();
-    const detail = JSON.parse(await readFile(await (await download).path(), "utf8"));
-    assert.equal(detail.scope, scope);
-    assert.deepEqual(detail.columns, columns);
+    const detail = await wholeReport();
     assert.equal(detail.rows.filter(row => row.at(-1) === 1).length, flagged);
     assert.equal(detail.rows.length, flagged + others);
     assert.equal(new Set(detail.rows.map(row => row.slice(0,2).join(","))).size, detail.rows.length);
-    if (scope === "full_work_languages") {
+    if (name === "Languages by Work") {
       assert.equal(flagged, new Set(detail.rows.map(row => row[0])).size);
       assert.ok(detail.rows.every(row => row[3] === null || /^[a-z]{3}$/.test(row[3])));
     }
-    if (scope === "full_instance_identifiers") {
+    if (name === "Identifiers by Instance") {
       assert.equal(blocks.version,12);
       assert.equal(flagged, new Set(detail.rows.map(row => row[0])).size);
-      assert.ok(detail.rows.every(row => row[4] === (identifierClasses.get(row[3]) ?? null)));
+      assert.ok(detail.rows.every(row => row[4] === (identifierNames.get(row[3]) ?? null)));
     }
     const textField = columns.find(c => ["relation_property","language_code","identifier_class"].includes(c));
     if (textField) {
@@ -715,33 +716,30 @@ try {
         assert.deepEqual(JSON.parse(await definition.inputValue()),blocks);
       }
     }
-    await page.locator('button[value="browse"]').click();
-    if (detail.rows.length > 100) {
-      assert.equal(Number(await page.locator('input[name="after_position"]').inputValue()), detail.rows[99][1]);
-      const next = page.locator('form:has(input[name="after_position"])');
-      assert.equal(Number(await next.locator('[name="after"]').inputValue()), detail.rows[99][0]);
-      assert.equal(await next.locator('[name="id"]').inputValue(),"0");
+    await runReport();
+    if (detail.rows.length > 50) {
+      const result = page.locator("#report-lines-form");
+      const next = result.locator('button[name="page"][value="2"]');
+      assert.equal(await result.locator('[name="id"]').inputValue(),"0");
       const editor = page.locator("#report-editor");
       const parameter = editor.locator('[name="value"]');
       const initial = await parameter.inputValue();
       await parameter.fill(initial === "2" ? "3" : "2");
-      assert.ok(await next.locator("button").isDisabled());
+      assert.ok(await next.isDisabled());
       await parameter.fill(initial);
       await editor.locator('[name="name"]').fill("Pending draft");
       await editor.locator('[name="mode"]').selectOption("sql");
-      assert.ok(await next.locator("button").isDisabled());
+      assert.ok(await next.isDisabled());
       await editor.locator("#studio-sql").fill("SELECT item_id FROM inventory_v1");
       await editor.locator('[name="mode"]').selectOption("blocks");
-      await editor.locator('details:has([name="csv_bom"]) summary').click();
-      await editor.locator('[name="csv_bom"]').check();
-      assert.ok(await next.locator("button").isEnabled());
-      await next.locator("button").press("Enter");
+      assert.ok(await next.isEnabled());
+      await Promise.all([page.waitForEvent("load"), next.press("Enter")]);
       assert.equal(await editor.locator('[name="name"]').inputValue(), "Pending draft");
       assert.equal(await editor.locator("#studio-sql").inputValue(), "SELECT item_id FROM inventory_v1");
-      assert.ok(await editor.locator('[name="csv_bom"]').isChecked());
       assert.equal(await page.locator('#report-editor [name="id"]').inputValue(),"0");
-      assert.deepEqual(await page.locator(".studio-table tbody tr").first().locator("td").allTextContents(),
-        detail.rows[100].map(value => value === null ? "NULL" : String(value)));
+      const word = [ "No", "Yes" ];
+      assert.deepEqual(await page.locator("#report-lines tbody tr").first().locator("td").allTextContents(),
+        detail.rows[50].map((value,i) => value === null ? "" : i === columns.length - 1 ? word[value] : String(value)));
     }
     await newReport.click();
     await templates.click();
@@ -750,13 +748,8 @@ try {
   const bibliographic = JSON.parse(await definition.inputValue());
   assert.equal(bibliographic.version, 2);
   assert.deepEqual(bibliographic.columns, ["item_id","instance_id","work_id","hub_id"]);
-  await page.getByRole("button", {name:"Run preview"}).click();
-  await page.waitForSelector("#preview-title");
-  assert.deepEqual(await page.locator(".studio-table thead th").allTextContents(), bibliographic.columns);
-  const fullBibliography = page.waitForEvent("download");
-  await page.locator('button[value="full_json"]').click();
-  const exportedBibliography = JSON.parse(await readFile(await (await fullBibliography).path(), "utf8"));
-  assert.deepEqual(exportedBibliography.columns, bibliographic.columns);
+  const exportedBibliography = await wholeReport();
+  assert.deepEqual(exportedBibliography.columns, ["Item ID", "Instance · Instance ID", "Instance · Work · Work ID", "Instance · Work · Hub · Hub ID"]);
   assert.equal(exportedBibliography.rows.length, new Set(exportedBibliography.rows.map(row => row[0])).size);
   await page.locator('button[value="to_sql"]').click();
   assert.match(await page.locator("#studio-sql").inputValue(), /FROM inventory_v2/);
@@ -783,9 +776,7 @@ try {
     await page.locator('button[value="to_sql"]').click();
     assert.ok((await page.locator("#studio-sql").inputValue()).includes("WHERE hub_id " + symbol));
     await page.locator('button[value="to_blocks"]').click();
-    const download = page.waitForEvent("download");
-    await page.locator('button[value="full_json"]').click();
-    const filtered = JSON.parse(await readFile(await (await download).path(), "utf8"));
+    const filtered = await wholeReport();
     assert.deepEqual(filtered.rows, exportedBibliography.rows.filter(row => (row[3] === null) === (block === "is_null")));
   }
   await newReport.click();
@@ -793,8 +784,8 @@ try {
   const branchChoice = page.getByRole("combobox", {name:"Branch", exact:true});
   const branchNames = new Map(await branchChoice.evaluate(select =>
     Array.from(select.options, option => [Number(option.value), option.textContent])));
-  const labeledRows = rows => rows.map(([id,...values]) => [id + " · " + branchNames.get(id), ...values.map(String)]);
-  const summaryCells = () => page.locator(".studio-table tbody tr").evaluateAll(rows =>
+  const labeledRows = rows => rows.map(([id,...values]) => [String(id), branchNames.get(id), ...values.map(String)]);
+  const summaryCells = () => page.locator("#report-lines tbody tr, .studio-table tbody tr").evaluateAll(rows =>
     rows.map(tr => Array.from(tr.cells, td => td.textContent)));
   await branchChoice.selectOption("1");
   const findTemplate = page.getByRole("searchbox", {name:"Find a template"});
@@ -1022,10 +1013,9 @@ try {
   assert.match(generated, /ORDER BY item_id$/);
   await page.locator('button[value="to_blocks"]').click();
   assert.ok(JSON.parse(await definition.inputValue()).filter.and[1].not);
-  await page.locator('button[value="html"]').click();
-  await page.waitForSelector("#preview-title");
-  assert.ok(await page.locator(".studio-table tbody tr").count() <= 100);
-  await page.locator("#preview-title").scrollIntoViewIfNeeded();
+  await runReport();
+  assert.ok(await page.locator("#report-lines tbody tr").count() <= 50);
+  await page.locator("#report-lines").scrollIntoViewIfNeeded();
   await shot("preview");
   const outdated = page.locator("#studio-outdated");
   assert.equal(await outdated.textContent(), "");
@@ -1044,20 +1034,6 @@ try {
   assert.match(await outdated.textContent(), /previous run/);
   await page.locator("#studio-undo").press("Enter");
   assert.equal(await outdated.textContent(), "");
-  await page.getByText("SQL generated from these blocks", {exact:true}).click();
-  const shownSql = page.getByRole("textbox", {name:"SQL generated from these blocks"});
-  assert.equal(await shownSql.inputValue(), generated);
-  assert.match(generated, /\nFROM inventory_v1\nWHERE .*:value.*\nORDER BY item_id$/);
-  await context.grantPermissions(["clipboard-read", "clipboard-write"], {origin:new URL(base).origin});
-  const copySql = page.getByRole("button", {name:"Copy SQL"});
-  await copySql.click();
-  await page.getByText("SQL copied.", {exact:true}).waitFor();
-  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), generated);
-  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {value:undefined, configurable:true}));
-  await copySql.click();
-  await page.getByText("SQL selected. Use your device’s Copy command.", {exact:true}).waitFor();
-  assert.equal(await shownSql.evaluate(el => el.value.substring(el.selectionStart, el.selectionEnd)), generated);
-  assert.ok(await shownSql.evaluate(el => document.activeElement === el));
   await page.locator('select[name="mode"]').selectOption("sql");
   await page.locator("#studio-sql").scrollIntoViewIfNeeded();
   await page.emulateMedia({ colorScheme:"dark" });
@@ -1285,17 +1261,10 @@ try {
   await page.locator('button[value="save"]').click();
   await page.waitForURL(/\?id=\d+$/);
   assert.equal(await page.locator('input[name="revision"]').inputValue(), "1");
-  await page.getByRole("button", {name:"Run preview"}).click();
-  await page.waitForSelector("#preview-title");
-  const importedColumns = await page.locator(".studio-table thead th").allTextContents();
-  assert.deepEqual(importedColumns, oldBlocks.columns);
-  const importedRows = await page.locator(".studio-table tbody tr").evaluateAll(rows =>
-    rows.map(row => Array.from(row.cells, cell => Number(cell.textContent))));
-  const importedDownload = page.waitForEvent("download");
-  await page.locator('button[value="json"]').click();
-  const importedPreview = JSON.parse(await readFile(await (await importedDownload).path(), "utf8"));
-  assert.deepEqual(importedPreview.columns, importedColumns);
-  assert.deepEqual(importedPreview.rows, importedRows);
+  const importedData = await wholeReport();
+  assert.ok(importedData.rows.every(row => row.length === oldBlocks.columns.length));
+  assert.deepEqual((await summaryCells()).map(row => row.length ? Number(row[0]) : null),
+    importedData.rows.slice(0,50).map(row => row[0]));
   await page.goto(historyUrl);
   await page.getByRole("link", {name:"Edit from this revision"}).click();
   await page.waitForURL(/revision=1&edit=true$/);
@@ -1330,7 +1299,7 @@ try {
   await shot("collection-chart");
   // Count each selected column independently, without changing row filters.
   await page.goto(base + "/equipe/relatorios/estudio");
-  const output = page.getByRole("combobox", {name:"Preview output"});
+  const output = page.getByRole("combobox", {name:"Output", exact:true});
   const originalRows = JSON.parse(await definition.inputValue());
   assert.equal(await output.inputValue(), "");
   await output.press("ArrowDown");
@@ -1343,7 +1312,6 @@ try {
   await page.locator("#studio-redo").press("Enter");
   const summary = {...originalRows, count:"distinct"};
   assert.deepEqual(JSON.parse(await definition.inputValue()), summary);
-  assert.ok(await page.locator("#studio-detail-actions").isHidden());
   await page.locator('button[value="to_sql"]').press("Enter");
   const headers = summary.columns.map(field => "COUNT(DISTINCT " + field + ")");
   assert.equal(await page.locator("#studio-sql").inputValue(),
@@ -1356,23 +1324,25 @@ try {
   const savedSummary = await page.request.get(page.url());
   assert.match(await savedSummary.text(), /<noscript><strong>Count distinct values<\/strong>/);
   assert.equal(await output.inputValue(), "distinct");
-  await page.locator('button[value="html"]').press("Enter");
-  await page.waitForSelector("#preview-title");
-  assert.deepEqual(await page.locator(".studio-table thead th").allTextContents(), headers);
-  const counts = (await page.locator(".studio-table tbody td").allTextContents()).map(Number);
+  const counted = await wholeReport();
   const studio = base + "/equipe/relatorios/estudio";
   const summaryForm = {csrf:await page.locator('#report-editor input[name="csrf"]').inputValue(),
     mode:"blocks", definition:JSON.stringify(summary), value:await page.locator('#report-editor [name="value"]').inputValue()};
-  const preview = await page.request.post(studio, {form:{...summaryForm,format:"json"}});
-  assert.deepEqual((await preview.json()).rows, [counts]);
-  for (const format of ["browse","count","full_csv","full_tsv","full_json"]) {
-    const refusal = await page.request.post(studio, {form:{...summaryForm,format}});
-    assert.equal(refusal.status(), 422);
-    assert.match(await refusal.text(), /Calculate across the full collection for all matching rows/);
+  const wholeFile = async form => {
+    const response = await page.request.post(studio, {form:{...summaryForm,...form,format:"json"}});
+    assert.equal(response.status(), 200);
+    return reading(await response.text());
+  };
+  assert.deepEqual((await wholeFile({})).rows, counted.rows);
+  assert.equal(counted.rows.length, 1);
+  const refusal = await page.request.post(studio, {form:{...summaryForm,format:"count"}});
+  assert.equal(refusal.status(), 422);
+  assert.match(await refusal.text(), /Choose Rows to count the rows of the report/);
+  for (const format of ["browse","summary","full_csv","summary_json"]) {
+    assert.equal((await page.request.post(studio, {form:{...summaryForm,format}})).status(), 400);
   }
   await output.press("Home");
   assert.deepEqual(JSON.parse(await definition.inputValue()), originalRows);
-  assert.ok(await page.locator("#studio-detail-actions").isVisible());
   // A grouping key is independent of the counted columns and survives SQL and save.
   const grouping = page.getByRole("combobox", {name:"Group by", exact:true});
   assert.ok(await page.locator("#studio-group-controls").isHidden());
@@ -1404,13 +1374,9 @@ try {
   await page.locator('button[value="save"]').press("Enter");
   await page.waitForURL(/\?id=\d+$/);
   assert.deepEqual(JSON.parse(await definition.inputValue()), grouped);
-  await page.locator('button[value="html"]').press("Enter");
-  await page.waitForSelector("#preview-title");
-  assert.deepEqual(await page.locator(".studio-table thead th").allTextContents(), [grouped.group_by, ...headers]);
-  const groupedPreview = await page.request.post(studio, {form:{...summaryForm,format:"json",definition:JSON.stringify(grouped)}});
-  const groupedRows = (await groupedPreview.json()).rows;
-  assert.deepEqual(await summaryCells(), labeledRows(groupedRows));
-  assert.ok(await page.locator("#studio-detail-actions").isHidden());
+  const groupedRows = (await wholeReport()).rows;
+  assert.deepEqual(await summaryCells(), groupedRows.map(row => row.map(String)));
+  assert.ok(groupedRows.every(([id,name]) => branchNames.get(id) === name));
   // Each key is unique. Focus follows a key when the order changes.
   const second = page.locator("#studio-group-by-1");
   assert.equal(await second.locator('option[value="home_branch_id"]').count(), 0);
@@ -1438,56 +1404,25 @@ try {
   await page.locator('button[value="save"]').press("Enter");
   await page.waitForURL(/\?id=\d+$/);
   assert.deepEqual(JSON.parse(await definition.inputValue()), pair);
-  await page.locator('button[value="html"]').press("Enter");
-  await page.waitForSelector("#preview-title");
-  assert.deepEqual(await page.locator(".studio-table thead th").allTextContents(), [...pair.group_by, ...headers]);
-  const pairPreview = await page.request.post(studio, {form:{...summaryForm,format:"json",definition:JSON.stringify(pair)}});
-  const pairRows = (await pairPreview.json()).rows;
-  assert.deepEqual(pairRows, groupedRows.map(([branch,...values]) => [branch, Number(summaryForm.value), ...values]));
-  const withdrawalRows = rows => labeledRows(rows).map(([branch,flag,...values]) =>
-    [branch, flag + " · " + (flag === "0" ? "Not withdrawn" : "Withdrawn"), ...values]);
-  assert.deepEqual(await summaryCells(), withdrawalRows(pairRows));
-  // Reconcile snapshot counts with the full detail download, independent of preview limits.
-  const detailResponse = await page.request.post(studio, {form:{...summaryForm, format:"full_json",
-    definition:JSON.stringify({...originalRows,columns:v1Fields})}});
-  const matching = (await detailResponse.json()).rows;
+  // The summary agrees with the lines it adds up, counted here one by one.
+  const matching = (await wholeFile({definition:JSON.stringify({...originalRows,columns:v1Fields})})).rows;
   const branches = [...new Set(matching.map(row => row[2]))].sort((a,b) => a-b);
   const totals = branches.map(branch => {
     const rows = matching.filter(row => row[2] === branch);
-    return [branch, Number(summaryForm.value), ...summary.columns.map(field =>
+    return [branch, branchNames.get(branch), Number(summaryForm.value), ...summary.columns.map(field =>
       new Set(rows.map(row => row[v1Fields.indexOf(field)]).filter(value => value !== null)).size)];
   });
-  await page.getByRole("button", {name:"Calculate across the full collection"}).press("Enter");
-  await page.getByRole("heading", {name:"Full collection summary"}).waitFor();
-  assert.deepEqual(await summaryCells(), withdrawalRows(totals));
+  assert.deepEqual((await wholeReport()).rows, totals);
+  assert.deepEqual(await summaryCells(), totals.map(([id,name,flag,...values]) =>
+    [String(id), name, flag ? "Yes" : "No", ...values.map(String)]));
   assert.deepEqual(JSON.parse(await definition.inputValue()), pair);
-  const summaryColumns = [...pair.group_by, ...headers];
-  for (const extension of ["csv","tsv","json"]) {
-    const pending = page.waitForEvent("download");
-    await page.locator('button[value="summary_' + extension + '"]').press("Enter");
-    const attachment = await pending;
-    assert.equal(attachment.suggestedFilename(), "inventory_v1-full-summary." + extension);
-    const body = await readFile(await attachment.path(), "utf8");
-    if (extension === "json") {
-      assert.deepEqual(JSON.parse(body), {version:1,scope:"full_summary",source:"inventory_v1",
-        matched:matching.length,columns:summaryColumns,rows:totals});
-    } else {
-      const separator = extension === "tsv" ? "\t" : ",";
-      assert.equal(body, [summaryColumns, ...totals].map(row => row.join(separator) + "\r\n").join(""));
-    }
-  }
-  const withOptions = await page.request.post(studio, {form:{...summaryForm,format:"summary_csv",
+  const withOptions = await page.request.post(studio, {form:{...summaryForm,format:"csv",size:"50",
     definition:JSON.stringify(pair),csv_semicolon:true,csv_bom:true}});
   assert.equal(withOptions.headers()["cache-control"],"no-store");
-  assert.equal((await withOptions.body()).toString(), "\ufeff" +
-    [summaryColumns, ...totals].map(row => row.join(";") + "\r\n").join(""));
+  const [heading, ...csvLines] = (await withOptions.body()).toString().trimEnd().split("\r\n");
+  assert.ok(heading.startsWith("\ufeff") && heading.split(";").length === totals[0].length);
+  assert.equal(csvLines.length, totals.length);
   await output.press("Home");
-  assert.ok(await page.locator("#studio-summary").isHidden());
-  const noMeasure = await page.request.post(studio, {form:{...summaryForm,format:"summary",definition:JSON.stringify(originalRows)}});
-  assert.equal(noMeasure.status(),422);
-  const invalidDownload = await page.request.post(studio, {form:{...summaryForm,format:"summary_json",definition:JSON.stringify(originalRows)}});
-  assert.equal(invalidDownload.status(),422);
-  assert.equal(invalidDownload.headers()["content-disposition"],undefined);
   assert.equal(await output.locator("[data-measure]").count(), 0);
   await page.goto(studio + "/modelo?template=hub_holdings");
   const hubFields = ["work_count", "instance_count", "item_count", "withdrawn_count"];
@@ -1502,7 +1437,7 @@ try {
   const holdings = JSON.parse(await definition.inputValue());
   const holdingsForm = {csrf:await page.locator('#report-editor input[name="csrf"]').inputValue(),
     mode:"blocks", definition:JSON.stringify(holdings)};
-  const holdingRows = await (await page.request.post(studio, {form:{...holdingsForm,format:"full_json"}})).json();
+  const holdingRows = await wholeFile(holdingsForm);
   const quantities = ["item_count","withdrawn_count"];
   await output.press("End");
   assert.equal(await output.inputValue(), "max");
@@ -1514,14 +1449,14 @@ try {
     const blocks = JSON.parse(await definition.inputValue());
     assert.deepEqual(blocks.columns, quantities);
     assert.equal(await page.locator("#column-work_id").count(), 0);
-    const response = await page.request.post(studio, {form:{...holdingsForm,format:"summary_json",definition:JSON.stringify(blocks)}});
+    const response = await wholeFile({...holdingsForm,definition:JSON.stringify(blocks)});
     const expected = quantities.map(field => {
-      const values = holdingRows.rows.map(row => row[holdingRows.columns.indexOf(field)]);
+      const values = holdingRows.rows.map(row => row[holdings.columns.indexOf(field)]);
       if (!values.length) return null;
       const sum = values.reduce((a,b) => a+b,0);
       return {sum,avg:sum/values.length,min:Math.min(...values),max:Math.max(...values)}[op];
     });
-    assert.deepEqual((await response.json()).rows,[expected]);
+    assert.deepEqual(response.rows,[expected]);
   }
   await output.selectOption("avg");
   await grouping.selectOption("work_id");
@@ -1530,14 +1465,13 @@ try {
   assert.match(await draft.inputValue(), /SELECT work_id, AVG\(item_count\), AVG\(withdrawn_count\)/);
   await page.locator('button[value="to_blocks"]').press("Enter");
   assert.deepEqual(JSON.parse(await definition.inputValue()), byWork);
-  const forged = await page.request.post(studio, {form:{...holdingsForm,format:"summary_json",
+  const forged = await page.request.post(studio, {form:{...holdingsForm,format:"json",
     definition:JSON.stringify({...byWork,columns:["work_id"]})}});
   assert.equal(forged.status(),422);
   await page.goto(studio + "/modelo?template=work_holdings");
   const works = JSON.parse(await definition.inputValue());
   const workForm = {csrf:await page.locator('#report-editor input[name="csrf"]').inputValue(),mode:"blocks"};
-  const detailWorks = await (await page.request.post(studio, {form:{...workForm,format:"full_json",
-    definition:JSON.stringify(works)}})).json();
+  const detailWorks = await wholeFile({...workForm,definition:JSON.stringify(works)});
   for (const field of works.columns.slice(1)) await page.locator("#column-" + field).press("Space");
   await output.selectOption("by_column");
   const measureAt = i => page.locator("#studio-measure-" + i);
@@ -1582,18 +1516,12 @@ try {
   await page.reload();
   assert.equal(await output.inputValue(), "by_column");
   assert.deepEqual(JSON.parse(await definition.inputValue()), mixed);
-  const itemsPerWork = detailWorks.rows.map(row => row[detailWorks.columns.indexOf("item_count")]);
+  const itemsPerWork = detailWorks.rows.map(row => row[works.columns.indexOf("item_count")]);
   const expectedWork = itemsPerWork.length
     ? [itemsPerWork.length,itemsPerWork.reduce((a,b) => a+b,0)/itemsPerWork.length,Math.max(...itemsPerWork)]
     : [0,null,null];
-  const workSummary = await page.request.post(studio, {form:{...workForm,format:"summary_json",definition:JSON.stringify(mixed)}});
-  assert.deepEqual((await workSummary.json()).rows,[expectedWork]);
-  const workPreview = await page.request.post(studio, {form:{...workForm,format:"json",definition:JSON.stringify(mixed)}});
-  const previewWork = await workPreview.json();
-  assert.deepEqual(previewWork.columns, ["COUNT(work_id)","AVG(item_count)","MAX(item_count)"]);
-  if (itemsPerWork.length <= 1000) assert.deepEqual(previewWork.rows,[expectedWork]);
-  await page.locator('button[value="html"]').press("Enter");
-  await page.waitForSelector("#preview-title");
+  assert.deepEqual((await wholeFile({...workForm,definition:JSON.stringify(mixed)})).rows,[expectedWork]);
+  await runReport();
   assert.equal(await outdated.textContent(), "");
   await measureAt(2).selectOption("min.item_count");
   assert.match(await outdated.textContent(), /previous run/);
@@ -1611,24 +1539,18 @@ try {
     columns:["work_id","instance_count","item_count","withdrawn_count","item_count","item_count"],
     count:["present","sum","sum","sum","avg","max"]});
   const workTotal = field => detailWorks.rows.length
-    ? detailWorks.rows.reduce((sum,row) => sum + row[detailWorks.columns.indexOf(field)],0)
+    ? detailWorks.rows.reduce((sum,row) => sum + row[works.columns.indexOf(field)],0)
     : null;
-  const overviewFile = page.waitForEvent("download");
-  await page.locator('button[value="summary_json"]').press("Enter");
-  const overviewData = JSON.parse(await readFile(await (await overviewFile).path(), "utf8"));
+  const overviewData = await wholeReport();
   assert.deepEqual(overviewData.rows, [[expectedWork[0], workTotal("instance_count"), workTotal("item_count"),
     workTotal("withdrawn_count"), expectedWork[1], expectedWork[2]]]);
   await measureAt(5).selectOption("min.item_count");
   await page.locator("#studio-undo").press("Enter");
   assert.deepEqual(JSON.parse(await definition.inputValue()), overview);
   await grouping.selectOption("has_items");
-  await page.locator('button[value="summary"]').press("Enter");
-  await page.getByRole("heading", {name:"Full collection summary"}).waitFor();
-  const groupedFile = page.waitForEvent("download");
-  await page.locator('button[value="summary_json"]').press("Enter");
-  const groupedWorks = JSON.parse(await readFile(await (await groupedFile).path(), "utf8"));
+  const groupedWorks = await wholeReport();
   assert.deepEqual(await summaryCells(), groupedWorks.rows.map(([flag,...values]) =>
-    [flag + " · " + (flag === 0 ? "Without Items" : "With Items"), ...values.map(String)]));
+    [flag ? "Yes" : "No", ...values.map(String)]));
   await page.locator('button[value="to_sql"]').press("Enter");
   await page.locator('button[value="html"]').press("Enter");
   await page.waitForSelector("#preview-title");
@@ -1655,29 +1577,21 @@ try {
     await page.locator('button[value="to_blocks"]').press("Enter");
     assert.deepEqual(JSON.parse(await definition.inputValue()), branchSummary);
     const branchDetail = {version:2,columns:[key,"instance_id","work_id"],filter:null};
-    const detail = await page.request.post(studio, {form:{...workForm,format:"full_json",definition:JSON.stringify(branchDetail)}});
-    const rows = (await detail.json()).rows;
+    const {rows} = await wholeFile({...workForm,definition:JSON.stringify(branchDetail)});
     const ids = [...new Set(rows.map(row => row[0]))].sort((a,b) => a-b);
     const expected = ids.map(id => {
       const items = rows.filter(row => row[0] === id);
       return [id, items.length, new Set(items.map(row => row[1])).size, new Set(items.map(row => row[2])).size];
     });
-    await page.locator('button[value="summary"]').press("Enter");
-    await page.getByRole("heading", {name:"Full collection summary"}).waitFor();
+    const named = (await wholeReport()).rows;
+    assert.deepEqual(named, expected.map(([id,...values]) => [id, branchNames.get(id), ...values]));
     assert.deepEqual(await summaryCells(), labeledRows(expected));
-    const file = page.waitForEvent("download");
-    await page.locator('button[value="summary_json"]').press("Enter");
-    assert.deepEqual(JSON.parse(await readFile(await (await file).path(), "utf8")).rows, expected);
     if (key === "home_branch_id") {
       await second.selectOption("holding_branch_id");
-      await page.locator('button[value="html"]').press("Enter");
-      await page.getByRole("heading", {name:"Full collection summary"}).waitFor({state:"detached"});
-      await page.waitForSelector("#preview-title");
-      const twoKeys = await page.request.post(studio, {form:{...workForm,format:"json",definition:await definition.inputValue()}});
-      const both = (await twoKeys.json()).rows;
-      assert.deepEqual(await summaryCells(), both.map(([home,holding,...values]) => [
-        home + " · " + branchNames.get(home), holding + " · " + branchNames.get(holding), ...values.map(String),
-      ]));
+      for (const [home,homeName,holding,holdingName] of (await wholeReport()).rows) {
+        assert.equal(homeName, branchNames.get(home));
+        assert.equal(holdingName, branchNames.get(holding));
+      }
     }
   }
   // The same numeric code has a different label in each catalog vocabulary.
@@ -1690,19 +1604,7 @@ try {
     await page.goto(studio + "/modelo?template=" + template);
     await output.selectOption("present");
     await grouping.selectOption(field);
-    for (const [screen,format] of [["html","json"],["summary","summary_json"]]) {
-      await page.locator('button[value="' + screen + '"]').press("Enter");
-      await page.waitForSelector("#preview-title");
-      const file = page.waitForEvent("download");
-      await page.locator('button[value="' + format + '"]').press("Enter");
-      const data = JSON.parse(await readFile(await (await file).path(), "utf8"));
-      assert.equal(data.columns[0], field);
-      assert.deepEqual(await summaryCells(), data.rows.map(([code,...counts]) => {
-        assert.equal(typeof code, "number");
-        const label = labels[code - 1];
-        return [label ? code + " · " + label : String(code), ...counts.map(String)];
-      }));
-    }
+    for (const [name] of (await wholeReport()).rows) assert.ok(labels.includes(name), name);
   }
   assert.deepEqual(errors, []);
   console.log("report studio: keyboard and drag composition, undo/redo, private save, reopen, SQL, preview, download passed");
