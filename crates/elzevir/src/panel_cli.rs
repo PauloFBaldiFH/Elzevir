@@ -87,6 +87,7 @@ fn saved(operation: &elzevir_panel::Operation) -> Option<&'static str> {
 }
 
 fn institution(settings: &crate::server_config::Settings, config: Option<&Path>) -> Institution {
+    let library = crate::config::load(&settings.data_dir).ok();
     Institution {
         name: settings.institution_name.clone(),
         configured_listen: config.map(|_| settings.listen),
@@ -94,10 +95,8 @@ fn institution(settings: &crate::server_config::Settings, config: Option<&Path>)
         language: Some(settings.lang.clone()),
         // A configuration that cannot be read is reported elsewhere; the clock of this
         // computer still shows times the operator recognizes.
-        time_zone: Some(
-            crate::config::load(&settings.data_dir)
-                .map_or_else(|_| jiff::tz::TimeZone::system(), |loaded| loaded.time_zone),
-        ),
+        zone_chosen: library.as_ref().is_some_and(|loaded| loaded.zone_chosen),
+        time_zone: Some(library.map_or_else(jiff::tz::TimeZone::system, |loaded| loaded.time_zone)),
         managed: managed(),
     }
 }
@@ -200,6 +199,8 @@ struct Collector {
     manual_job: Option<String>,
     manual_export_refused: bool,
     operation_result: Option<&'static str>,
+    /// The library as it stands after a setting saved here.
+    library: Option<Institution>,
     config: Option<PathBuf>,
     latest: Option<crate::release::Latest>,
     release_check: Option<std::thread::JoinHandle<Result<crate::release::Latest, String>>>,
@@ -221,6 +222,7 @@ impl Collector {
             process_sample: None,
             diagnostics: crate::diagnostics::Context::default(),
             operation_result: None,
+            library: None,
             recovery_job: None,
             webdav_setup: None,
             google_answer: None,
@@ -248,6 +250,7 @@ impl Collector {
         }
         let mut operations = self.operations(request);
         self.previous_copies(&mut operations);
+        operations.reread_institution.clone_from(&self.library);
         if let Some(id) = &self.personal_restore_job
             && let Some(job) = operations
                 .jobs
@@ -256,7 +259,7 @@ impl Collector {
         {
             operations.result = Some(job.state);
             if job.state == "op-completed" {
-                operations.restored_institution = self.config.as_deref().and_then(|config| {
+                operations.reread_institution = self.config.as_deref().and_then(|config| {
                     let executable = crate::installation::program().ok()?;
                     let settings = crate::personal_update::require_personal(
                         &executable,
@@ -267,7 +270,7 @@ impl Collector {
                     Some(institution(&settings, Some(config)))
                 });
                 if observed.state == "stopped" {
-                    operations.result = Some(if operations.restored_institution.is_some() {
+                    operations.result = Some(if operations.reread_institution.is_some() {
                         "restore-offline-done"
                     } else {
                         "restore-stale"
@@ -712,11 +715,11 @@ impl Collector {
                 Ok(()) if matches!(operation, elzevir_panel::Operation::Server(_)) => {
                     "op-server-done"
                 }
-                Ok(()) if matches!(operation, elzevir_panel::Operation::Settings { .. }) => {
-                    "settings-saved"
-                }
                 Err(_) if matches!(operation, elzevir_panel::Operation::Settings { .. }) => {
                     "settings-invalid"
+                }
+                Err(_) if matches!(operation, elzevir_panel::Operation::TimeZone { .. }) => {
+                    "zone-not-saved"
                 }
                 Err(error) if matches!(operation, elzevir_panel::Operation::ApplyRestore(_)) => {
                     restore_refusal(&error)
@@ -725,12 +728,40 @@ impl Collector {
                     publication::refusal(&error)
                 }
                 Ok(()) => publication::accepted(operation)
+                    .or_else(|| self.library_saved(operation))
                     .or_else(|| saved(operation))
                     .unwrap_or("op-submitted"),
                 Err(error) if error.starts_with("B1:") => "broker-unsupported",
                 Err(_) => "op-refused",
             });
         }
+    }
+
+    /// After a change in the library's own data: what to say, with the data read again so that
+    /// the panel shows it at once.
+    fn library_saved(&mut self, operation: &elzevir_panel::Operation) -> Option<&'static str> {
+        let said = match operation {
+            elzevir_panel::Operation::Settings { .. } => "settings-saved",
+            elzevir_panel::Operation::TimeZone { name } => {
+                // The backup schedule keeps the zone it was given.
+                let other = crate::operations_config::load(&self.directory)
+                    .ok()
+                    .and_then(|policy| policy.daily)
+                    .is_some_and(|daily| daily.time_zone != *name);
+                if other {
+                    "zone-saved-schedule"
+                } else {
+                    "zone-saved"
+                }
+            }
+            _ => return None,
+        };
+        let directory = Some(self.directory.clone());
+        self.library = crate::server_config::ServeArgs::for_status(self.config.clone(), directory)
+            .resolve()
+            .ok()
+            .map(|settings| institution(&settings, self.config.as_deref()));
+        Some(said)
     }
 
     fn validate_restore(
@@ -902,6 +933,9 @@ impl Collector {
         {
             return self.settings(name, listen, language);
         }
+        if let Operation::TimeZone { name } = operation {
+            return crate::library_zone::save(&self.directory, name);
+        }
         if matches!(operation, Operation::CheckUpdates) {
             self.latest = Some(crate::release::latest(&crate::release::Metadata)?);
             return Ok(());
@@ -1002,6 +1036,7 @@ impl Collector {
             | Operation::Publication(_)
             | Operation::Server(_)
             | Operation::Settings { .. }
+            | Operation::TimeZone { .. }
             | Operation::ApplyRestore(_)
             | Operation::Restore { .. }
             | Operation::Restart { .. }

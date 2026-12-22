@@ -272,7 +272,9 @@ pub(crate) fn form(
     let Some(form) = &panel.form else {
         return;
     };
-    if crate::google_view::draw(frame, panel, messages, ascii, scene) {
+    if crate::google_view::draw(frame, panel, messages, ascii, scene)
+        || crate::zone_view::draw(frame, panel, messages, ascii, scene)
+    {
         return;
     }
     let area = frame.area();

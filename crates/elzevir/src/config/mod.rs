@@ -975,6 +975,8 @@ pub(crate) struct Loaded {
     pub(crate) table_report: Option<(PathBuf, TableReport)>,
     /// The library's time zone.
     pub(crate) time_zone: TimeZone,
+    /// Whether the file names that zone; otherwise it is the computer's.
+    pub(crate) zone_chosen: bool,
     /// How long overdue Items are declared lost, when they are.
     pub(crate) long_overdue: Option<LongOverdueSettings>,
     /// The circulation choices the file sets, handed once to the store, which resolves
@@ -1177,6 +1179,7 @@ pub(crate) fn from_text(
         author_table,
         table_report,
         time_zone,
+        zone_chosen: config.library.time_zone.is_some(),
         long_overdue,
         circulation: CirculationFile {
             renewal_base: circulation.renewal_base,

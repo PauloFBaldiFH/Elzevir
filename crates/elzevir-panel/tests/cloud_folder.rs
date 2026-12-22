@@ -10,6 +10,7 @@ use elzevir_panel::{
     BackupArtifact, BackupPage, CloudView, Component, Details, Institution, Job, Messages, Mode,
     Operations, Panel, Section, ServerStatus, Snapshot, WebdavAttempt, draw,
 };
+use jiff::tz::TimeZone;
 use ratatui::{Terminal, backend::TestBackend};
 
 const SIZES: [(u16, u16); 5] = [(80, 18), (80, 24), (100, 30), (120, 40), (160, 50)];
@@ -205,4 +206,23 @@ fn the_key_command_exists_only_where_there_is_a_key() {
     assert!(!screen(&panel, "pt-BR", (80, 24)).contains("Exportar chave"));
     operations(&mut panel).has_legacy_key = true;
     assert!(screen(&panel, "pt-BR", (80, 24)).contains("Exportar chave"));
+}
+
+#[test]
+fn a_rented_server_is_asked_for_the_library_s_time_before_a_schedule() {
+    let mut panel = library();
+    let Mode::Live(live) = &mut panel.mode else {
+        unreachable!()
+    };
+    live.institution.time_zone = Some(TimeZone::UTC);
+    for size in SIZES {
+        let shown = screen(&panel, "pt-BR", size);
+        assert!(shown.contains("acertar a hora da biblioteca"), "{shown}");
+        assert!(!shown.contains("ligar o backup automático"), "{shown}");
+    }
+    let Mode::Live(live) = &mut panel.mode else {
+        unreachable!()
+    };
+    live.institution.zone_chosen = true;
+    assert!(screen(&panel, "pt-BR", (80, 24)).contains("ligar o backup automático"));
 }

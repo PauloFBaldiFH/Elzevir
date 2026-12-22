@@ -36,6 +36,22 @@ Times use the library's time zone (`[library] time_zone` in the configuration), 
 library has none or its configuration cannot be read. The format follows the language of the panel. The
 form for a new schedule starts with the same zone. A schedule always shows the zone it runs in.
 
+Settings, Time zone, chooses the zone. Due dates, notices and "today" in the reports follow it, and a rented server
+usually has a clock of another place, so the person chooses by what can be checked:
+
+- Each line shows the time there now, the name of the zone and, for the zones of Brazil, the states it covers.
+- Typing a city or a state shortens the list, without accents or capitals mattering. The list says how many places are
+  left out when they do not fit.
+- `Enter` takes the first place found, and a second `Enter`, or Save, records it. A text that names no place is never
+  sent.
+- It is written to `[library] time_zone` in `DATA_DIR/elzevir.toml`. Everything else in the file stays as it was,
+  comments included. A file that the server would refuse, or whose section cannot be found safely, is not touched.
+- The panel shows the new zone at once. The server applies it when it restarts. The schedule of the backup keeps its own
+  zone, and the answer says so when the two differ.
+
+While the library has chosen no zone and the computer follows none (its clock is the universal one), Home asks for the
+time of the library before anything else, and Settings says that the time comes from the computer.
+
 ## 4. Going back
 
 `Esc` goes back one step at a time: from a dialog to its section, from a page inside Backup to the center, from a
@@ -66,11 +82,11 @@ section to Home. It never sends, confirms or stops anything. `Q` leaves the pane
 | Backup | Which copies exist and when is the next one? | See [operations-panel.md](operations-panel.md) and, for Cloud, [cloud.md](cloud.md#the-cloud-page) |
 | Updates | Is there a newer version? | Search, install, reopen the panel in the version just installed, recover an installation that stopped halfway, get rclone, update the tunnel's program when it is in use |
 | Service | Is the server running, and who starts it? | Start, stop, restart, restart the computer |
-| Settings | What is this library's name, address and language? | Edit, create another administrator |
+| Settings | What is this library's name, address, language and time? | Edit, choose the time zone, create another administrator |
 
-Home also names the next step while the library is not protected: first turn on the automatic backup, then keep a copy
-outside this computer ([cloud.md](cloud.md#the-cloud-page)). It is one button beside the title, it needs the server
-running to appear, and it disappears when both are done. The schedule opened from it already suggests every day at 18:00;
+Home also names the next step while the library is not protected: first the [time zone](#3-time), when the computer has
+none, then turn on the automatic backup, then keep a copy outside this computer ([cloud.md](cloud.md#the-cloud-page)). It is one button beside the title, it needs the server
+running to appear, and it disappears when all are done. The schedule opened from it already suggests every day at 18:00;
 nothing is saved before the person confirms.
 
 The Updates section shows only what the moment allows. The panel asks GitHub once when it opens, and again when the

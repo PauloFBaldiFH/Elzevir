@@ -19,8 +19,8 @@ use std::time::{Duration, Instant};
 /// # Errors
 /// Fails if translations cannot load or the terminal cannot be used or restored.
 pub fn run(language: &str, ascii: bool) -> Result<(), PanelError> {
-    let messages = prepare(language)?;
-    terminal(&messages, ascii, Panel::default(), None, || false)
+    let mut messages = prepare(language)?;
+    terminal(&mut messages, ascii, Panel::default(), None, || false)
 }
 
 /// Runs the read-only dashboard with one background observation source.
@@ -50,15 +50,12 @@ pub fn run_live_until(
     stopping: impl Fn() -> bool,
 ) -> Result<(), PanelError> {
     let mut messages = prepare(language)?;
-    if let Some(zone) = institution.time_zone.clone() {
-        messages = messages.in_zone(zone);
-    }
     let worker = Worker::start(source)?;
     let mut panel = Panel::live(institution);
     if let Some(path) = backup {
         panel.open_backup(path);
     }
-    terminal(&messages, ascii, panel, Some(&worker), stopping)
+    terminal(&mut messages, ascii, panel, Some(&worker), stopping)
 }
 
 /// Checks and applies the backup chosen on a new installation.
@@ -79,7 +76,7 @@ pub fn inspect_installation(
     restore: Option<RestoreSource>,
     restored: impl Fn() -> bool,
 ) -> Result<Option<crate::InspectionAction>, PanelError> {
-    let messages = prepare(language)?;
+    let mut messages = prepare(language)?;
     let worker = restore.map(Worker::start).transpose()?;
     let mut panel = Panel::live(Institution::default());
     panel.inspection = Some(inspection);
@@ -89,7 +86,7 @@ pub fn inspect_installation(
     with_terminal(|terminal| {
         interact(
             terminal,
-            &messages,
+            &mut messages,
             ascii,
             &mut panel,
             worker.as_ref(),
@@ -108,7 +105,7 @@ pub(crate) fn prepare(language: &str) -> Result<Messages, PanelError> {
 }
 
 fn terminal(
-    messages: &Messages,
+    messages: &mut Messages,
     ascii: bool,
     mut panel: Panel,
     worker: Option<&Worker>,
@@ -201,7 +198,7 @@ fn observe(
         && let Mode::Live(state) = &mut panel.mode
     {
         let review = new_restore_review(state.snapshot.as_ref(), &snapshot);
-        if let Some(institution) = &snapshot.operations.restored_institution {
+        if let Some(institution) = &snapshot.operations.reread_institution {
             state.institution.clone_from(institution);
         }
         state.snapshot = Some(snapshot);
@@ -274,7 +271,7 @@ const TICK: Duration = Duration::from_millis(150);
 
 fn interact(
     mut terminal: ratatui::DefaultTerminal,
-    messages: &Messages,
+    messages: &mut Messages,
     ascii: bool,
     panel: &mut Panel,
     worker: Option<&Worker>,
@@ -295,6 +292,7 @@ fn interact(
         if let Some(worker) = worker {
             observe(panel, worker, &mut observed_at, &mut action_sequence);
         }
+        messages.follow(panel);
         poll_explorer(panel, &mut explorer);
         access.poll(panel);
         path_probe.poll(panel.form.as_mut());

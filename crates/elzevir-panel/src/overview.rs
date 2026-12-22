@@ -149,13 +149,13 @@ pub(crate) fn draw(frame: &mut Frame, panel: &Panel, m: &Messages, ascii: bool, 
             .style(Style::new().fg(theme::TEXT).add_modifier(Modifier::BOLD)),
         heading,
     );
-    if let Some((label, command)) = next_step(panel, sample) {
+    if let Some((label, action)) = next_step(panel, sample) {
         let label = m.get(label);
         let title = Line::from(m.get("desk-title")).width();
         let width = u16::try_from(Line::from(label.as_str()).width() + 4).unwrap_or(u16::MAX);
         if usize::from(heading.width) >= title + 2 + usize::from(width) {
             let at = Rect::new(heading.right() - width, heading.y, width, 1);
-            Button::new(label, Action::Backup(command), Variant::Primary)
+            Button::new(label, action, Variant::Primary)
                 .available(ready(true, panel.diagnostics.pending))
                 .draw(frame, at, scene);
         }
@@ -229,11 +229,10 @@ pub(crate) fn draw(frame: &mut Frame, panel: &Panel, m: &Messages, ascii: bool, 
     page::message_line(frame, scene, panel, m, offset);
 }
 
-/// What still leaves the library unprotected, one thing at a time and the simplest first.
-fn next_step(
-    panel: &Panel,
-    sample: Option<&Snapshot>,
-) -> Option<(&'static str, crate::backup_center::Command)> {
+/// What still leaves the library with wrong days or unprotected, one thing at a time.
+///
+/// The time zone comes first: the schedule suggested next starts from it.
+fn next_step(panel: &Panel, sample: Option<&Snapshot>) -> Option<(&'static str, Action)> {
     use crate::{BackupPage, backup_center::Command};
     if panel.inspection.is_some() {
         return None;
@@ -244,15 +243,21 @@ fn next_step(
             ServerStatus::Running(_) | ServerStatus::Degraded(_)
         )
     })?;
+    if crate::zone_view::unset(panel) {
+        return Some(("home-step-zone", Action::Launch(Intent::Zone)));
+    }
     let ops = &sample.operations;
     ops.keep?;
     let cloud = ops.cloud.as_ref()?;
     // A plan of the optional rclone makes its own backup and sends it.
     let planned = cloud.plans.iter().any(|plan| plan.daily.is_some());
     if ops.daily.is_none() && !planned {
-        Some(("home-step-schedule", Command::FirstSchedule))
+        Some(("home-step-schedule", Action::Backup(Command::FirstSchedule)))
     } else if ops.object_destination.is_none() && cloud.plans.is_empty() {
-        Some(("home-step-cloud", Command::Page(BackupPage::Cloud)))
+        Some((
+            "home-step-cloud",
+            Action::Backup(Command::Page(BackupPage::Cloud)),
+        ))
     } else {
         None
     }
