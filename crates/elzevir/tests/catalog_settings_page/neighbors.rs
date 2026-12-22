@@ -60,20 +60,33 @@ struct Session<'a> {
 }
 
 impl Session<'_> {
-    fn preview(&self, instance: i64, name: &str, rows: &Value) -> Value {
+    fn post(&self, instance: i64, path: &str, body: &Value) -> Value {
         let Self {
             address,
             chief,
             token,
         } = self;
-        let body = json!({"name":name,"choice":"","volume":"","rows":rows});
         let headers =
             format!("{chief}Content-Type: application/json\r\nX-Elzevir-Csrf: {token}\r\n");
-        let path = format!("/equipe/acervo/instancia/{instance}/exemplares/chamada");
+        let path = format!("/equipe/acervo/instancia/{instance}/exemplares/chamada{path}");
         let response = request(*address, "POST", &path, &headers, &body.to_string());
         assert_status(&response, 200);
         let (_, body) = response.split_once("\r\n\r\n").unwrap();
         serde_json::from_str(body).unwrap()
+    }
+
+    fn preview(&self, instance: i64, name: &str, rows: &Value) -> Value {
+        let body = json!({"name":name,"choice":"","volume":"","rows":rows});
+        self.post(instance, "", &body)
+    }
+
+    /// The refusal to apply `number`, whose preview said `seen` other books had it.
+    fn apply(&self, instance: i64, preview: &Value, number: &str, seen: &Value) -> Option<String> {
+        let body = json!({"pin": preview["pin"], "names": preview["names"], "numbers": [
+            {"number":number,"name":"Table","home":"1","collection":"","seen":seen}]});
+        let answer = self.post(instance, "/vigente", &body);
+        let current = answer.get("current").unwrap().as_bool().unwrap();
+        (!current).then(|| answer.get("message").unwrap().as_str().unwrap().to_owned())
     }
 }
 
@@ -165,13 +178,14 @@ fn a_preview_shows_the_books_on_each_side_without_writing() {
     assert_eq!(saved, BOOKS.map(|(_, _, number, ..)| number));
 }
 
-/// Five books of one class, their authors, titles and years, and the saved call number.
-const SHARED: [(&str, &str, &str, &str); 5] = [
+/// Six books of one class, their authors, titles and years, and the saved call number.
+const SHARED: [(&str, &str, &str, &str); 6] = [
     ("Silva, Ana", "Barco verde", "1990", "869.3 S586b"),
     ("Silva, Ana", "Bola", "1991", "869.3 S586bo"),
     ("Silva, Rui", "Bala", "1992", "869.3 S5865b"),
     ("Silva, Eva", "Bico", "1993", ""),
     ("Silva, Ana", "Barco azul", "1994", ""),
+    ("Silva, Rui", "Bule", "1995", ""),
 ];
 
 /// The library of `SHARED`, with an author table of one row.
@@ -282,8 +296,29 @@ fn a_shared_number_comes_with_free_ones_and_their_reasons() {
         options("Barco azul").unwrap(),
         ["869.3 S586ba: More letters of the title"]
     );
+    // An author told apart before keeps the number, with more of the title when another of
+    // the author's books has it whole.
+    assert_eq!(
+        options("Bule").unwrap(),
+        [
+            "869.3 S5865bu: The number this author already has on the shelf",
+            "869.3 S586bu: More letters of the title"
+        ]
+    );
     // The book that has the number shares it with nobody else.
     assert_eq!(options("Barco verde"), None);
+    // Applying asks again: a book that got the number after the preview refuses it.
+    let bico = instance("Bico");
+    let pinned = session.preview(bico, "Table", &rows);
+    let apply = |number: &str, seen: Value| session.apply(bico, &pinned, number, &seen);
+    assert_eq!(apply("869.3 S586b", json!(1)), None);
+    assert_eq!(apply("869.3 S5863b", json!(0)), None);
+    assert_eq!(apply("869.3 S586b", Value::Null), None);
+    let refused = apply("869.3 S586b", json!(0)).unwrap();
+    assert!(
+        refused.starts_with("Another book got the number 869.3 S586b after this preview."),
+        "{refused}"
+    );
     // Another edition of the same Work takes the year.
     db.execute(
         "UPDATE instances SET work_id = (SELECT work_id FROM instances WHERE title = 'Bico')
