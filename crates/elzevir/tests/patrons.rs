@@ -2793,7 +2793,7 @@ fn check_preview_csv_options(addr: SocketAddr, path: &str, form: &str, token: &s
         ("&csv_semicolon=true", "", ";"),
         ("&csv_bom=true", "\u{feff}", ","),
     ] {
-        let sent = format!("csrf={token}&format=csv{options}");
+        let sent = format!("csrf={token}&format=csv&size=50{options}");
         let response = request(addr, "POST", path, form, &sent);
         assert_status(&response, 200);
         let (_, body) = response.split_once("\r\n\r\n").unwrap();
