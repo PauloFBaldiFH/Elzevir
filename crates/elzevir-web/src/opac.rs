@@ -342,6 +342,7 @@ pub(crate) async fn search(
         .as_ref()
         .map(|access| Arc::clone(&access.port));
     let covers = state.covers.clone();
+    let authorities = state.authority_lookup.clone();
     // The library's pages with the words, on the first page of a catalog search that
     // browses no headings (page-builder.md, item 34).
     let pages_asked =
@@ -408,11 +409,17 @@ pub(crate) async fn search(
         let library_pages = library_pages
             .map(LibraryPagesLookup::find)
             .unwrap_or_default();
-        let shown = (headings, suggestion, library_pages);
+        // The headings to see for a variant form, where the library's pages also show.
+        let seen = authorities
+            .filter(|_| pages_asked)
+            .map(|lookup| crate::see_references::seen(&*lookup, &*ports.index, &params.rows))
+            .unwrap_or_default();
+        let shown = (headings, suggestion, library_pages, seen);
         Ok::<_, opac::OpacError>((results, covers, panel, params, shown))
     })
     .await;
-    let Ok(Ok((results, covers, panel, params, (headings, suggestion, library_pages)))) = found
+    let Ok(Ok((results, covers, panel, params, (headings, suggestion, library_pages, seen)))) =
+        found
     else {
         return unavailable();
     };
@@ -421,6 +428,7 @@ pub(crate) async fn search(
     let mut page = results_page(&state, &results, &covers, refined, headings);
     page.suggestion = suggestion;
     page.library_pages = library_pages;
+    page.see = crate::see_references::lines(&state.inner.i18n, &params.rows.first.text, &seen);
     if list_only {
         match page.as_results().render() {
             Ok(html) => Html(html).into_response(),
@@ -619,6 +627,7 @@ fn results_page<'a>(
         library_pages: Vec::new(),
         headings,
         suggestion: None,
+        see: Vec::new(),
         saving,
     }
 }
