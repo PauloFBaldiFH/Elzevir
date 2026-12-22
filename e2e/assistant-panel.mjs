@@ -150,8 +150,11 @@ async function withRecord(page, name, base) {
   await page.waitForSelector("#assistant:not([hidden])");
   assert.equal(await page.innerText(tag), "Open screen: Catalog ×");
   const summaries = page.locator(".family-focus > summary");
+  // The tag is on the page all along, so the wait is for what it says.
+  const changed = (before) =>
+    page.waitForFunction(([at, text]) => !document.querySelector(at).innerText.includes(text), [tag, before]);
   await summaries.nth(0).press("Enter");
-  await page.waitForSelector(tag);
+  await changed("Open screen: Catalog");
   const title = (await page.innerText(".family-focus[open] .card-instance .title-main")).trim();
   assert.equal(await page.innerText(tag), `Open record: ${title} ×`);
   await look(page, name, "record");
@@ -188,6 +191,7 @@ async function withRecord(page, name, base) {
   assert.deepEqual([...(await ask("and that one")).keys()], ["pergunta", "destino"]);
   await summaries.nth(1).press("Enter");
   await page.waitForSelector(tag);
+  await changed(title);
   assert.notEqual(await page.innerText(`${tag} bdi`), title);
   await inScreen("/equipe/admin/ia", "/equipe/admin/ia", "AI Center");
   await inScreen("/equipe", null);

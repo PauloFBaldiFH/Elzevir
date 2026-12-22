@@ -13,7 +13,7 @@ use rusqlite::{Connection, OptionalExtension as _, Row, named_params};
 use crate::ai_center::{self, named};
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
 
-/// Migration 254: adds the choice of accepting people's own keys, when the row lacks it, so
+/// Migration 255: adds the choice of accepting people's own keys, when the row lacks it, so
 /// that a step run again on a schema that already has it changes nothing.
 pub(crate) fn add_choice_column(connection: &Connection) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(

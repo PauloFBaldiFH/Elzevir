@@ -1137,7 +1137,10 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 253: the last save of each block, to undo it (undo.md).
     include_str!("last_saves.sql"),
-    // 254: the AI key of each person (assistant.md, item 2.11).
+    // 254: the privacy policy (policy-choices.md, item 32); its column is added by
+    // `circulation_settings::add_service_columns` when missing.
+    include_str!("privacy_policy.sql"),
+    // 255: the AI key of each person (assistant.md, item 2.11).
     include_str!("ai_own_keys.sql"),
 ];
 
@@ -1264,8 +1267,10 @@ const ACCOUNT_MESSAGES_VERSION: i64 = 248;
 const PAYMENT_SEND_VERSION: i64 = 249;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
+/// The migration of the privacy policy (W2-05).
+const PRIVACY_POLICY_VERSION: i64 = 254;
 /// The migration that lets a library accept the AI keys of its people.
-const OWN_KEYS_VERSION: i64 = 254;
+const OWN_KEYS_VERSION: i64 = 255;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1501,6 +1506,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
+        PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
         OWN_KEYS_VERSION => crate::own_ai_key::add_choice_column(connection)?,
         _ => {}
     }

@@ -1,5 +1,8 @@
--- Undo migration 254 (the AI key of each person; its column goes with `ai_center`).
+-- Undo migration 255 (the AI key of each person; its column goes with `ai_center`).
 DROP TABLE ai_own_keys;
+-- Undo migration 254 (the privacy policy; its column goes with `circulation_settings`).
+DELETE FROM staff_permissions WHERE permission = 'privacy_policy';
+DELETE FROM staff_profile_permissions WHERE permission = 'privacy_policy';
 -- Undo migration 253 (the last save of each block).
 DROP TRIGGER last_saves_hub_deleted;
 DROP TRIGGER last_saves_work_deleted;
