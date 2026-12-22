@@ -250,7 +250,21 @@ async function sections(name, page, base) {
   await is("emprestimos", "the section that was open, from the compact view");
   await page.locator(".patron-sections a", { hasText: "Account" }).click();
   await is("conta", "a click");
-  await page.locator("#checkout-barcode").focus();
+  await fitsTelephone(name, page, record);
+  await page.goto(record);
+  await ready(page, `${name}: the record again, ready for a reading`);
+}
+
+/** On a telephone every section fits the width of the screen: the page never scrolls sideways. */
+async function fitsTelephone(name, page, record) {
+  const before = page.viewportSize();
+  await page.setViewportSize({ width: 360, height: 740 });
+  for (const section of ["emprestimos", "conta", "reservas", "historico", "cadastro"]) {
+    await page.goto(`${record}?secao=${section}`);
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert.equal(over, 0, `${name}: ${section} is wider than a telephone`);
+  }
+  await page.setViewportSize(before);
 }
 
 /** Step 6: loans are chosen, marked and renewed by keys, from the barcode field. */
