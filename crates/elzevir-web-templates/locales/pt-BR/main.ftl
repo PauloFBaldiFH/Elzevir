@@ -4928,6 +4928,39 @@ studio-run-preview = Prévia
 studio-run-page = Página ao vivo
 studio-run-count = Contagem completa
 studio-run-full = Todas as linhas encontradas
+studio-run-report = Executar relatório
+studio-run-result = Resultado
+studio-run-none = Nenhuma linha passa pelo filtro deste relatório com estas respostas.
+studio-run-all-lines = { $total ->
+    [one] 1 linha, o relatório inteiro.
+   *[other] { $total } linhas, o relatório inteiro.
+}
+studio-run-first-lines = As primeiras { $shown } de { $total } linhas.
+studio-run-busy = Já há dois relatórios em execução. Espere um deles terminar e execute este de novo.
+studio-run-too-long = As respostas são longas demais para enviar de uma vez. Encurte a lista colada ou execute o relatório para uma parte dela por vez.
+studio-run-not-allowed = Sua conta não pode mais abrir o estúdio de relatórios, por isso o relatório não foi executado. Fale com quem cuida das contas da equipe.
+studio-run-forbidden = Este relatório lê o campo { $field }, que exige a permissão “{ $permission }”. Peça a permissão a quem cuida das contas da equipe ou retire o campo do relatório.
+studio-run-changed = Este relatório mudou depois que a página foi aberta. Abra de novo para ver o que ele pergunta agora.
+studio-run-slow = O relatório foi interrompido porque passou de { $seconds } segundos. Peça menos linhas, como um período menor ou uma só unidade.
+studio-run-slow-no-filter = O relatório foi interrompido porque passou de { $seconds } segundos. Ele não tem filtro e por isso lê todas as linhas que existem. Acrescente um filtro.
+studio-run-failed = Não foi possível ler o relatório agora. Tente de novo; se acontecer outra vez, avise quem cuida do servidor.
+studio-ask-choose = Escolha
+studio-ask-list = Um valor em cada linha. Linhas em branco não contam.
+studio-ask-list-days = Uma data em cada linha, com ano, mês e dia: 2026-12-31. Linhas em branco não contam.
+studio-ask-missing = Esta pergunta precisa de uma resposta.
+studio-ask-number = Isto não é um número inteiro. Escreva só os algarismos, como 42.
+studio-ask-day = Esta data não existe no calendário. Escreva ano, mês e dia, como 2026-12-31.
+studio-ask-amount = Isto não é um valor em dinheiro. Escreva com até duas casas decimais, como 12,50.
+studio-ask-line = Linha { $line }: { $why }
+studio-ask-not-offered = Este valor não está na lista, ou não está mais. Escolha de novo.
+studio-ask-several = Esta pergunta aceita uma resposta só.
+studio-ask-too-many = A lista tem { $given } valores. O máximo é { $most }.
+studio-measure-count = { $field }: quantos
+studio-measure-distinct = { $field }: quantos diferentes
+studio-measure-sum = { $field }: soma
+studio-measure-mean = { $field }: média
+studio-measure-least = { $field }: menor
+studio-measure-greatest = { $field }: maior
 studio-mine = Meus relatórios
 studio-save-refused = Não foi possível salvar. Confira o título, o SQL e os limites da definição. Se outra revisão foi salva, reabra o relatório antes de editar.
 studio-to-sql = Substituir rascunho SQL por estes blocos
@@ -5055,7 +5088,8 @@ studio-template-branch-summary-hint = Cada unidade conta todos os exemplares, in
 studio-template-owning = Exemplares por unidade de origem
 studio-template-withdrawn = Exemplares baixados
 studio-open-draft = Abrir como rascunho
-studio-import-invalid = Escolha uma definição de relatório válida na versão 1, de até 32 KiB.
+studio-import-invalid = Escolha uma definição de relatório válida, de até 32 KiB.
+studio-import-not-saved = Esta definição não foi salva. Talvez já exista um relatório com o mesmo título em Meus relatórios, ou já haja 100 relatórios ali. Mude o título no arquivo e importe de novo.
 
 opac-results-count = { $count ->
     [one] 1 resultado
@@ -6018,7 +6052,7 @@ items-describe = Descrição completa do exemplar
 items-close = Fechar
 items-delete = Apagar exemplar
 items-delete-question = Apagar o exemplar desta linha?
-items-delete-hint = Ele é conferido como no lote: um exemplar emprestado, separado ou pedido por uma reserva, ligado a outra descrição, último de um registro com reservas ou em trânsito é mantido. Um exemplar apagado não volta; o histórico guarda o número dele.
+items-delete-hint = Ele é conferido como no lote: um exemplar emprestado, separado ou pedido por uma reserva, ligado a outra descrição, último de um registro com reservas ou em trânsito é mantido. Um exemplar apagado vai para a lixeira e pode ser trazido de volta dela.
 items-delete-confirm = Apagar
 items-delete-cancel = Cancelar
 items-delete-not-saved = Esta linha ainda não foi salva, então não há exemplar para apagar.
@@ -7120,10 +7154,20 @@ bin-items-back = { $count ->
     [one] 1 exemplar voltou.
    *[other] { $count } exemplares voltaram.
 }
+bin-described-title = Apagado antes de a lixeira guardar tudo
+bin-described-intro = Só a descrição foi guardada. A volta é feita a partir dela, com o mesmo número e o mesmo endereço.
+bin-described-lost-instance = Não foi guardado e não volta: as capas, os lugares em listas, o arquivo e os números de origem, a sugestão de compra que atendia e o que o MARC não diz da descrição.
+bin-described-lost-item = Não foi guardado e não volta: o fascículo e a numeração, a linha de pedido, os lotes de etiquetas e os números em outros sistemas.
+bin-described-items = Exemplares deste registro na lixeira. Escolha quais voltam com ele.
+bin-described-record-first = O exemplar é de { $block }, que não está no acervo. Restaure a Instância primeiro.
+bin-described-record-gone = O exemplar era de { $block }, apagada para sempre. Não há registro para o qual ele possa voltar.
+bin-described-record = Ver a Instância na lixeira
+bin-unfit-described-instance = { $block } voltou a partir da descrição. As capas, as listas, o arquivo de origem e o que o MARC não diz não foram guardados. Confira o registro.
+bin-unfit-described-item = { $block } voltou a partir da descrição. O fascículo, a linha de pedido e os lotes de etiquetas não foram guardados. Confira o exemplar.
 bin-unfit = O que não pôde voltar como era
 bin-rest = Ver o que ainda está na lixeira
 bin-refused-gone = Não está mais na lixeira: { $block }. Nada foi restaurado.
-bin-refused-description = Só a descrição foi guardada: { $block }. Nada foi restaurado.
+bin-refused-unreadable = O registro guardado de { $block } não pode ser lido. Nada foi restaurado. O título e o número continuam na lixeira, para você catalogar de novo.
 bin-refused-newer = Uma versão mais nova do Elzevir apagou este bloco: { $block }. Atualize esta para restaurá-lo. Nada foi restaurado.
 bin-refused-record = O exemplar é de um registro que não está no acervo: { $block }. Restaure primeiro a instância.
 bin-refused-work = A obra desta instância não está no acervo nem na lixeira: { $block }. Nada foi restaurado.
@@ -10130,16 +10174,16 @@ item-batches-refused = Recusado
 item-batches-gone = Não encontrado
 item-batches-gone-detail = O exemplar foi apagado depois da leitura da lista.
 item-batches-delete = Apagar estes exemplares
-item-batches-delete-hint = Cada exemplar é conferido sozinho, como no Koha. Um exemplar emprestado, separado para uma reserva, pedido por uma reserva, ligado a outra descrição, último de um registro com reservas ou em trânsito é mantido, e o resultado diz por quê. Um exemplar apagado não volta; o histórico guarda o número dele.
+item-batches-delete-hint = Cada exemplar é conferido sozinho, como no Koha. Um exemplar emprestado, separado para uma reserva, pedido por uma reserva, ligado a outra descrição, último de um registro com reservas ou em trânsito é mantido, e o resultado diz por quê. Um exemplar apagado vai para a lixeira e pode ser trazido de volta dela.
 item-batches-delete-ask = { $count ->
     [0] Apagar 0 exemplares…
     [one] Apagar 1 exemplar…
    *[other] Apagar { $count } exemplares…
 }
 item-batches-delete-question = { $count ->
-    [0] Apagar 0 exemplares? Não é possível desfazer.
-    [one] Apagar 1 exemplar? Não é possível desfazer.
-   *[other] Apagar { $count } exemplares? Não é possível desfazer.
+    [0] Apagar 0 exemplares? Eles vão para a lixeira.
+    [one] Apagar 1 exemplar? Ele vai para a lixeira.
+   *[other] Apagar { $count } exemplares? Eles vão para a lixeira.
 }
 item-batches-delete-confirm = { $count ->
     [0] Sim, apagar 0 exemplares
