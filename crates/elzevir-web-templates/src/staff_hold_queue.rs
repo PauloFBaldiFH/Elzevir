@@ -65,6 +65,8 @@ pub struct StaffHoldQueue<'a> {
     pub copies: Vec<(String, u32, u32, u32)>,
     /// What the move did, or why it was refused.
     pub notice: Option<Notice>,
+    /// Buying more Items, when the queue is long or the operator may suggest it.
+    pub purchase: Option<QueuePurchase>,
     /// The holds already set aside.
     pub set_aside: Vec<QueueRowView>,
     /// The pickup branches to choose from; empty when there is no choice.
@@ -95,6 +97,27 @@ impl StaffHoldQueue<'_> {
         let chosen = self.rows.iter().position(|row| row.chosen);
         *index == chosen.unwrap_or(0)
     }
+}
+
+/// What the queue says about buying more Items of the title
+/// (docs/specs/circulation/holds.md, item 61).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QueuePurchase {
+    /// That the queue is long, and how many Items it calls for.
+    pub long: Option<String>,
+    /// The suggestion the library already works on.
+    pub made: Option<QueueSuggestion>,
+    /// The form that suggests the purchase.
+    pub suggest_url: Option<String>,
+}
+
+/// A purchase suggestion in progress for the title.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QueueSuggestion {
+    /// Its page.
+    pub url: String,
+    /// The day it was made and where it stands.
+    pub text: String,
 }
 
 /// What the form that moves a hold needs.
