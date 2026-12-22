@@ -216,6 +216,29 @@ Elzevir never becomes the program of `.zst`.
 points to the executable that registered it, so an Elzevir moved to another
 folder needs `elzevir desktop install` again.
 
+## Choosing the backup in the panel
+
+**Choose backup** opens the list of folders at once. When the operator picks a
+`.elzevir.zst` file there, Elzevir checks it without another question, because
+the check only reads. A `.age` file of an earlier version still asks for its
+key. Leaving the list without a file closes the form. A file that arrives by
+another way (the file manager, a finished download) waits in the form for the
+button Check backup.
+
+The review names what the person can recognize: the library in the backup, when
+the backup was made and the file. The name comes from the settings inside the
+archive, so a backup of the data alone has none. The review also says whether
+the file is in this library's list of backups, what goes back to that day, and
+that the library is offline meanwhile. A damaged file and an altered file are
+refused in plain words, with the advice to try another.
+
+The restore of a personal library needs the server stopped. When it runs, the
+review offers **Stop the server** and stays on the same page: the stop keeps its
+own confirmation, the same backup is checked again by itself, and the review
+returns with the choice between Back and Restore. Nothing is restored by the
+stop. When the restore ends, the page offers **Start the server**. A stop that
+is canceled or that fails, or one asked in Service, checks nothing.
+
 ## Restore on a new installation
 
 A computer without a library can start from a backup. The panel offers it on
@@ -228,8 +251,8 @@ absent or empty. The command line keeps its own path: `elzevir init` and then
    yet. For a backup in the cloud, the screen says to create a library and
    connect the remote folder first
    ([cloud.md](cloud.md#backups-of-another-computer)).
-2. Elzevir checks the whole archive, as every restore does, and shows the file,
-   its date and its scope. Choosing a file never starts a restore: the answer
+2. Elzevir checks the whole archive, as every restore does, and shows the
+   library in it, its date, the file and its scope. Choosing a file never starts a restore: the answer
    starts on Back, and the operator has to choose Restore and confirm.
 3. After the confirmation the archive is checked again. A file that changed
    since the review is refused.
