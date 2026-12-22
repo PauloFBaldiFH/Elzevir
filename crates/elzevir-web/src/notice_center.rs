@@ -653,20 +653,17 @@ mod tests {
                     queued: None,
                 };
                 let today = jiff::civil::date(2026, 12, 21);
-                let row = run_row(&t, &run, true, today);
+                let row = run_row(&t, &run, (true, false), today);
                 assert!(!row.name.starts_with("notice-center-"), "{}", row.name);
                 assert!(row.late.is_some());
                 // A run the library keeps off is not one that failed to run.
-                let off = run_row(&t, &run, false, today);
+                let off = run_row(&t, &run, (false, false), today);
                 assert_eq!(off.late, None);
                 assert_ne!(off.said, row.said);
-                let by_choice = matches!(name, RunName::ExpiryNotices | RunName::HoldReminders);
-                assert_eq!(
-                    off.said.contains("expire_waiting"),
-                    !by_choice,
-                    "{}",
-                    off.said
-                );
+                // The run that leaves the holds waiting for pickup says so, and still runs.
+                let stay = run_row(&t, &run, (true, true), today);
+                assert!(stay.late.is_some());
+                assert!(stay.said.starts_with(&row.said) && stay.said != row.said);
             }
         }
     }
