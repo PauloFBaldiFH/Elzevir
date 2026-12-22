@@ -2513,9 +2513,11 @@ checkout-confirm-high-holds = { $holds ->
 # (docs/specs/circulation/checkout.md, itens 24 a 29).
 loan-source-rule = Origem: a regra de circulação “{ $rule }”, { $value }, definida para { $branch } · { $category } · { $policy }.
 loan-source-no-rule = Origem: nenhuma regra de circulação “{ $rule }” cobre esta unidade, categoria de leitor e política, então o valor é 0.
-loan-source-koha-default = Origem: o padrão do Koha para { $setting }; a biblioteca não definiu outro valor.
-loan-source-file = Origem: { $setting }, definido no elzevir.toml por { $key }.
-loan-source-institution = Origem: { $setting }, escolha da biblioteca (versão { $version } das escolhas).
+loan-setting-choice = a escolha de política “{ $question }”
+loan-setting-lost-item = o tratamento de exemplar perdido no empréstimo
+loan-source-koha-default = Origem: { $setting }, no padrão do Koha; a biblioteca não salvou outro valor.
+loan-source-file = Origem: { $setting }, com o valor que o elzevir.toml dá em { $key }.
+loan-source-institution = Origem: { $setting }, com o valor que a biblioteca salvou (versão { $version } das escolhas).
 loan-source-category-guarantees = Origem: o limite da categoria do leitor para o que os dependentes devem.
 loan-source-category-family = Origem: o limite da categoria do leitor para o que a família deve.
 loan-source-restriction = Origem: uma restrição no cadastro do leitor.
