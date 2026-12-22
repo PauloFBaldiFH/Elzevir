@@ -2,8 +2,10 @@
 //! MARC21 authority edge. Retain exact source bytes alongside each candidate.
 use super::{DataField, work::subject_of};
 use crate::{
-    catalog::NewSubject,
-    import::authority::{ControlKey, Reference, Unit, with_unfollowed},
+    authorities::MAX_IDENTIFIERS,
+    authority_identity::{MAX_IDENTIFIER_CHARS, addressed, numbered},
+    catalog::{AuthorityLink, NewSubject},
+    import::authority::{ControlKey, Identified, Reference, Unit, with_unfollowed},
 };
 use elzevir_domain::catalog::AuthorityLinkKind;
 use elzevir_marc::{Field, Record};
@@ -127,6 +129,42 @@ fn thesaurus_of(subfields: &[elzevir_marc::Subfield]) -> Option<String> {
         .map(str::to_owned)
 }
 
+/// The identifier a `024` or a `035` gives the authority: a number of a known dataset, a
+/// web address, or a control number with its agency (authority-export.md, items 31 to
+/// 33). A field that says more, or whose number is misspelt, gives none.
+fn identifier(
+    tag: [u8; 3],
+    indicators: [u8; 2],
+    subfields: &[elzevir_marc::Subfield],
+) -> Option<AuthorityLink> {
+    let one = |code: u8| {
+        let mut values = subfields.iter().filter(|s| s.code == code);
+        let value = values.next().and_then(|s| text(&s.value));
+        value.filter(|_| values.next().is_none())
+    };
+    if &tag == b"035" {
+        let [number] = subfields else { return None };
+        let value = (number.code == b'a').then(|| text(&number.value))??;
+        let (agency, control) = value.strip_prefix('(')?.split_once(')')?;
+        return (key(agency, control.trim()).is_some()
+            && value.chars().count() <= MAX_IDENTIFIER_CHARS)
+            .then(|| AuthorityLink {
+                kind: AuthorityLinkKind::AuthorityRecord,
+                value: value.to_owned(),
+            });
+    }
+    if indicators != *b"7 " || subfields.iter().any(|s| !b"a012".contains(&s.code)) {
+        return None;
+    }
+    let (number, source) = (one(b'a')?, one(b'2')?);
+    let entity = subfields.iter().any(|s| s.code == b'1');
+    if source == "uri" || number.contains("://") {
+        addressed(number, entity)
+    } else {
+        numbered(source, number)
+    }
+}
+
 pub(crate) fn project(
     record: &Record,
     original: Vec<u8>,
@@ -145,6 +183,7 @@ pub(crate) fn project(
     let mut sources = Vec::new();
     let mut unprojected = Vec::new();
     let mut thesaurus = None;
+    let mut identifiers = Vec::new();
     for (i, field) in record.fields.iter().enumerate() {
         let position = i + 1;
         let tag = field.tag();
@@ -206,6 +245,21 @@ pub(crate) fn project(
                 thesaurus = thesaurus.or_else(|| thesaurus_of(subfields));
                 unprojected.push(position);
             }
+            Field::Data {
+                subfields,
+                indicators,
+                ..
+            } if matches!(tag, b"024" | b"035") => {
+                let link = identifier(*tag, *indicators, subfields)
+                    .filter(|_| identifiers.len() < MAX_IDENTIFIERS);
+                match link {
+                    Some(link) => identifiers.push(Identified {
+                        field: position,
+                        link,
+                    }),
+                    None => unprojected.push(position),
+                }
+            }
             // UNIMARC authority access points have their own meanings.
             _ if unimarc_access_point(tag) => {
                 return Err("incompatible authority family");
@@ -222,6 +276,7 @@ pub(crate) fn project(
         authorized,
         compound,
         variants,
+        identifiers,
         unprojected: with_unfollowed(unprojected, &relations),
         relations,
         sources,
