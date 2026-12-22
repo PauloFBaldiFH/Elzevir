@@ -1164,7 +1164,10 @@ const MIGRATIONS: &[&str] = &[
     include_str!("branch_new_item_places.sql"),
     // 264: the permission to choose the due date of a loan (staff-profiles.md, item 41).
     include_str!("choose_due_date.sql"),
-    // 265: questions about patrons to the assistant (assistant.md, item 2.12).
+    // 265: the identifiers a library gives or takes from an authority (authorities.md,
+    // items 65 to 73).
+    include_str!("authority_own_identifiers.sql"),
+    // 266: questions about patrons to the assistant (assistant.md, item 2.12).
     include_str!("ai_patrons.sql"),
 ];
 
@@ -1303,7 +1306,7 @@ const EVENT_NOTICES_VERSION: i64 = 260;
 /// The migration that adds the column of the group "Search at the desk" (W2-10).
 const DESK_SEARCH_VERSION: i64 = 262;
 /// Migration that adds the choice of accepting questions about patrons.
-const AI_PATRONS_VERSION: i64 = 265;
+const AI_PATRONS_VERSION: i64 = 266;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.

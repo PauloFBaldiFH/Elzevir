@@ -1042,6 +1042,7 @@ staff-badge-agent = Agent
 staff-badge-subject = Subject
 staff-field-authorized-name = Authorized name
 staff-field-search-terms = Also find it by (search only)
+staff-field-own-identifiers = Identifiers in other databases
 authority-reach = Saving changes { $works ->
     [one] one Work
    *[other] { $works } Works
@@ -1219,6 +1220,8 @@ edit-error-title-order = The title changed, and it has no word there. Choose the
 edit-error-heading-empty = The authorized name cannot be empty.
 edit-error-search-terms = Write at most 50 terms of up to 200 characters each. Remove or shorten some of them.
 edit-error-search-term-name = “{ $term }” is already a name of this authority ({ $name }), and the search finds it by that name. Remove it from the list.
+edit-error-identifiers = Write at most 50 identifiers. Remove some of them.
+edit-error-identifier = “{ $value }” is not an identifier this field can read. Copy the web address of the authority in the other database (VIAF, Wikidata, ISNI, ORCID, GND, LC), or write a control number with its agency, as in (DLC)n79021164.
 edit-error-heading-taken = Another agent already has this name; joining the two is a merge.
 edit-error-subject-taken = Another subject of this kind and thesaurus already has this heading; joining the two is a merge.
 edit-error-subdivisions = Keep as many subdivisions (parts after --) as the subject has; change them in the Work's form.
@@ -4562,8 +4565,10 @@ trail-yes = yes
 trail-no = no
 trail-heading-set = Heading set to { $became }
 trail-heading-changed = Heading changed: { $was } → { $became }
-trail-search-terms = Search-only terms: { $terms }
+trail-search-terms = Search-only terms: { $values }
 trail-search-terms-none = Search-only terms removed
+trail-identifiers = Identifiers in other databases: { $values }
+trail-identifiers-none = Identifiers in other databases removed
 trail-agent-about = Name authority { $name }
 trail-agent-gone = Name authority number { $number }, deleted or merged into another
 trail-subject-about = Subject authority { $name }
@@ -7411,7 +7416,7 @@ undo-done = { $count ->
     [one] Undone. 1 block is as it was.
    *[other] Undone. { $count } blocks are as they were.
 }
-undo-done-heading = Undone. The authority has its earlier heading in every Work that names it.
+undo-done-heading = Undone. The authority is as it was before that change, in every Work that names it.
 undo-refused = Nothing was undone.
 undo-heading = Authority “{ $heading }”
 undo-the-authority = The authority
