@@ -3536,9 +3536,8 @@
       "nota": "There are no buttons of social networks. They tell the network which page the person is reading, and the address of the record can be shared from any browser."
     },
     "SpecifyDueDate": {
-      "destino": "planejada",
-      "item": "W2-16",
-      "nota": "The card shows the due date before the loan and lets staff choose another."
+      "destino": "fixo",
+      "nota": "Choosing the due date is a permission of each account, not one switch for the library (staff-profiles.md, item 41; checkout.md, items 33 to 37). `switch-from-koha` gives it with the desk while Koha has the preference on."
     },
     "SpecifyReturnDate": {
       "destino": "fixo",

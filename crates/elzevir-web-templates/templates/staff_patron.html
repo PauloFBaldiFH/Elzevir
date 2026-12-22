@@ -70,6 +70,14 @@
   {% if let Some(ticked) = on_site %}<label class="checkout-on-site"><input type="checkbox" name="on_site" value="1"{% if *ticked %} checked{% endif %}> {{ t.get("checkout-on-site") }}</label>{% endif %}
   <button type="submit" name="op" value="lend">{{ t.get("checkout-lend") }}</button>
 </fieldset>
+{# A date other than the loan period's, for this reading or for the service (checkout.md, items 33 to 36). #}
+{% if let Some(chosen) = chosen_due %}<details id="chosen-due" class="chosen-due"{% if !chosen.day.is_empty() %} open data-in-force{% endif %}>
+  <summary>{{ t.get("checkout-choose-due") }} <kbd aria-hidden="true">F7</kbd></summary>
+  <label for="chosen-due-day">{{ t.get("checkout-due-day") }}</label>
+  <input type="date" id="chosen-due-day" name="due" value="{{ chosen.day }}" aria-describedby="chosen-due-note">
+  <label><input type="checkbox" name="keep_due" value="1"{% if chosen.keep %} checked{% endif %}> {{ t.get("checkout-keep-due") }}</label>
+  <span id="chosen-due-note" class="chosen-due-note">{{ t.get("checkout-due-in-force") }}</span>
+</details>{% endif %}
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
 {% if let Some(found) = found %}<section class="codes-alert desk-found" aria-labelledby="desk-found-title">
   <h2 id="desk-found-title" role="status">{{ found.title }}</h2>
