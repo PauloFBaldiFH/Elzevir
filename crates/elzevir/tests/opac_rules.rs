@@ -18,8 +18,8 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use elzevir_app::catalog::{
-    CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemNotes, ItemStatus, NewInstance, NewItem,
-    NewRecord, RecordItems,
+    CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemNotes, ItemStatus, NewInstance,
+    NewItem, NewRecord, RecordItems,
 };
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
@@ -306,7 +306,7 @@ fn every_criterion(data: &Path) -> Vec<ItemRule> {
         status(RuleStatus::NotForLoan, Some(5)),
         status(RuleStatus::Restricted, None),
         ItemRule::HomeBranch(hidden.home_branch),
-        ItemRule::HoldingBranch(hidden.holding_branch),
+        ItemRule::HoldingBranch(hidden.home_branch),
         ItemRule::Sublocation(hidden.location.unwrap()),
         ItemRule::Collection(hidden.collection.unwrap()),
         ItemRule::Policy(hidden.policy),
