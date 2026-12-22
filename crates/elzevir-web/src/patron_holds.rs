@@ -45,6 +45,10 @@ pub(crate) fn hold_rows(t: &I18n, holds: &[PatronHold]) -> Vec<HoldRow> {
                 status(t, hold)
             },
             slip: hold.found.map(|_| crate::hold_slip::url(hold.id.0)),
+            queue: hold
+                .found
+                .is_none()
+                .then(|| crate::hold_queue::url(hold.instance.0)),
             suspension: match (hold.found, hold.suspended) {
                 (Some(_), _) => HoldSuspensionAction::None,
                 (None, Some(_)) => HoldSuspensionAction::Resume,
@@ -502,6 +506,7 @@ mod tests {
     fn hold(pickup: &str, found: Option<Found>, expires_on: Option<&str>) -> PatronHold {
         PatronHold {
             id: HoldId(1),
+            instance: elzevir_domain::catalog::InstanceId(1),
             title: "Dom Casmurro".to_owned(),
             barcode: None,
             pickup: pickup.to_owned(),

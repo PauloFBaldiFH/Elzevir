@@ -323,7 +323,9 @@ fn tiles(
         Some(crate::CheckResult::NotRun) => ("desk-http-untested", theme::MUTED),
         _ => ("panel-unknown", theme::MUTED),
     };
-    let release = if ops.is_some_and(|o| o.update_available) {
+    let release = if crate::update_view::program(panel) == crate::ProgramState::Replaced {
+        ("desk-reopen", theme::WARNING)
+    } else if ops.is_some_and(|o| o.update_available) {
         ("ui-update-available", theme::WARNING)
     } else if ops.and_then(|o| o.latest.as_ref()).is_some() {
         ("desk-current", theme::SUCCESS)

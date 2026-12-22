@@ -267,6 +267,7 @@ impl PatronsPending for ElzevirStore {
             .read(|c| {
                 Ok(PatronsWork {
                     detail_requests: length(&crate::patron_details::requests(c, None)?),
+                    erasure_requests: length(&crate::patron_erasure::requests(c)?),
                 })
             })
             .map_err(|error: rusqlite::Error| PendingError(error.to_string()))

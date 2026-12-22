@@ -38,6 +38,8 @@ pub struct StaffPatrons<'a> {
     pub detail_requests: u64,
     /// Registrations made on the OPAC that wait, for those who accept them.
     pub registrations: u64,
+    /// Requests to erase data that wait, for those who answer them (item 82 there).
+    pub erasure_requests: u64,
     /// The way into a card batch with every patron found, for staff who keep card
     /// batches (docs/specs/circulation/patron-cards.md, item 35).
     pub card_batch_url: Option<String>,
@@ -587,6 +589,8 @@ pub struct HoldRow {
     /// The slip to print, for a hold with an Item set aside (docs/specs/circulation/
     /// holds.md, item 50).
     pub slip: Option<String>,
+    /// The queue of the title, for a hold in it (docs/specs/circulation/holds.md, item 60).
+    pub queue: Option<String>,
     /// What the desk may do with its suspension.
     pub suspension: HoldSuspensionAction,
 }
