@@ -333,3 +333,20 @@ fn every_section_of_the_export_has_its_line() {
     assert_eq!(keys, named);
     store.shutdown().unwrap();
 }
+
+/// Elzevir's own policy is one click away for the patron and for the staff, in a new tab
+/// (docs/specs/operations/privacy-policy.md, items 3 and 4).
+#[test]
+fn the_programs_policy_is_linked_for_patrons_and_staff() {
+    const LINK: &str = "href=\"https://github.com/PauloFBaldiFH/Elzevir/blob/main/PRIVACY.md\" \
+        target=\"_blank\" rel=\"noopener noreferrer\"";
+    let data = tempfile::tempdir().unwrap();
+    library(data.path(), "");
+    let (_server, address) = start(data.path());
+    let session = sign_in(address).unwrap();
+    let page = request(address, "GET", PAGE, &session, "");
+    assert!(page.contains(LINK), "{page}");
+    let (staff, _) = running_server::sign_in(address, STAFF, "synthetic-password");
+    let home = request(address, "GET", "/equipe", &staff, "");
+    assert!(home.contains(LINK), "{home}");
+}
