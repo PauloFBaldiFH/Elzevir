@@ -147,6 +147,10 @@ subjects:
     identifiers: []
 instance:
   title: "A Presença inquietante : a democracia norte-americana e o negro"
+  nonsort:
+    work: 2
+    hub: ~
+    instance: 2
   description:
     classes: []
     statements:
