@@ -271,6 +271,7 @@ impl Library {
                 desk,
                 at,
                 returned: None,
+                at_desk: false,
                 fill_hold: false,
             })),
         ) {
@@ -598,6 +599,7 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
             cancelled_on_request: None,
             found: LostFound::default(),
             local_use: false,
+            repeats: None,
             status: None,
         }
     );

@@ -5,7 +5,8 @@ use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, Rule
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::desk_statuses::DeskMoment;
 use elzevir_app::loans::{
-    CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanId, checked_barcode,
+    CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanId, RecentLoan,
+    checked_barcode,
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::calendar::Calendar;
@@ -21,6 +22,7 @@ use elzevir_domain::high_holds::{HighHolds, HighHoldsFacts, high_holds};
 use elzevir_domain::hold::{HoldItem, HoldMatch};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::policy::CirculationPolicy;
+use elzevir_domain::repeated_reading::repeats;
 use elzevir_domain::suspension::SuspensionEnd;
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -108,6 +110,34 @@ pub(crate) fn find_patron(
             },
         )
         .optional()
+}
+
+/// The patron's loan of the Item with `barcode`, when a reading at `now` repeats the
+/// checkout that made it (docs/specs/catalog/barcode-scan.md, item 21).
+pub(crate) fn lent_moments_ago(
+    connection: &Connection,
+    (patron, barcode): (PatronId, &str),
+    now: &Zoned,
+) -> rusqlite::Result<Option<RecentLoan>> {
+    let Some(barcode) = checked_barcode(barcode) else {
+        return Ok(None);
+    };
+    let Some(item) = find_item(connection, barcode)? else {
+        return Ok(None);
+    };
+    let loan = connection
+        .query_row(
+            "SELECT issued_at, due FROM loans WHERE item_id = ?1 AND patron_id = ?2",
+            params![item.id, patron.0],
+            |row| {
+                Ok(RecentLoan {
+                    issued: crate::returns::moment(row, 0)?,
+                    due: crate::returns::moment(row, 1)?,
+                })
+            },
+        )
+        .optional()?;
+    Ok(loan.filter(|loan| repeats(&loan.issued, now)))
 }
 
 /// The patron's loans as the limits count them: each at its Item's holding branch (Koha's

@@ -12,6 +12,27 @@ use crate::policy_choice::{
 /// No choice allows an exception by level before roadmap item R-03.
 const NO_EXCEPTION: &[RuleScope] = &[];
 
+/// `catalog.bin.bin_auto_purge`.
+const BIN_AUTO_PURGE: ChoiceInfo = ChoiceInfo {
+    key: "catalog.bin.bin_auto_purge",
+    domain: ChoiceDomain::Catalog,
+    column: "bin_auto_purge",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: Some("cleanup_database.pl --deleted-catalog"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "bin-title",
+    question: "choice-bin-auto-purge",
+    search_words: "choice-bin-auto-purge-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::PeriodicRun, Channel::Catalog],
+};
+
 /// `catalog.bin.bin_days`.
 const BIN_DAYS: ChoiceInfo = ChoiceInfo {
     key: "catalog.bin.bin_days",
@@ -1953,18 +1974,21 @@ impl ChoiceKey {
 /// A policy choice of `catalog`, one per entry of the registry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum CatalogChoiceKey {
+    /// `catalog.bin.bin_auto_purge`.
+    BinAutoPurge,
     /// `catalog.bin.bin_days`.
     BinDays,
 }
 
 impl CatalogChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 1] = [Self::BinDays];
+    pub const ALL: [Self; 2] = [Self::BinAutoPurge, Self::BinDays];
 
     /// What the registry declares about this choice.
     #[must_use]
     pub const fn info(self) -> &'static ChoiceInfo {
         match self {
+            Self::BinAutoPurge => &BIN_AUTO_PURGE,
             Self::BinDays => &BIN_DAYS,
         }
     }

@@ -1,4 +1,4 @@
-{# How long the bin keeps what was deleted (docs/specs/catalog/record-bin.md, items 47 to 49). #}
+{# How long the bin keeps what was deleted (docs/specs/catalog/record-bin.md, items 47 to 49 and 55). #}
 {% extends "staff_base.html" %}
 {% block scope %}{% endblock %}
 {% block title %}{{ t.get("bin-period-title") }}{% endblock %}
@@ -28,6 +28,21 @@
   </div>
   {% if let Some(text) = last %}<p class="policy-choice-last">{{ text }}
   <button type="submit" name="acao" value="desfazer">{{ t.get("choices-undo") }}</button></p>{% endif %}
+</form>
+<form method="post" action="/equipe/admin/lixeira" class="policy-choice">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ row_version }}">
+  <fieldset aria-describedby="bin-auto-purge-warning">
+    <legend>{{ t.get("choice-bin-auto-purge") }}</legend>
+    <label><input type="radio" name="sozinha" value="nao"{% if !purge.on %} checked{% endif %}> {{ t.get("bin-auto-purge-option-no") }}</label>
+    <label><input type="radio" name="sozinha" value="sim"{% if purge.on %} checked{% endif %}> {{ t.get("bin-auto-purge-option-yes") }}</label>
+  </fieldset>
+  <p class="form-hint" id="bin-auto-purge-warning">{{ t.get("bin-auto-purge-warning") }}{% if let Some(text) = past %} {{ text }}{% endif %}</p>
+  <div class="form-actions">
+    <button type="submit" name="acao" value="salvar-sozinha">{{ t.get("choices-save") }}</button>
+  </div>
+  {% if let Some(text) = &purge.last %}<p class="policy-choice-last">{{ text }}
+  <button type="submit" name="acao" value="desfazer-sozinha">{{ t.get("choices-undo") }}</button></p>{% endif %}
 </form>
 {% if opens_bin %}<p><a href="/equipe/acervo/lixeira">{{ t.get("bin-period-open") }}</a></p>{% endif %}
 </div>
