@@ -11,7 +11,7 @@ use elzevir_domain::checkout::{
     Alert, CheckoutCheck, CheckoutFacts, Confirm, CurrentLoan, HeldFor, ItemFacts, LimitQuery,
     LoanHolder, check_checkout, loan_rule, too_many,
 };
-use elzevir_domain::circulation::{ChosenDueError, checkout_due, chosen_due, on_site_due};
+use elzevir_domain::circulation::{checkout_due, chosen_due, on_site_due};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
 use elzevir_domain::due_date::DaysMode;
 use elzevir_domain::high_holds::{HighHolds, HighHoldsFacts, high_holds};
@@ -284,12 +284,16 @@ fn chosen_date(
     {
         return Err(refused(CheckoutRefusal::DueDateNotPermitted));
     }
-    chosen_due(day, &request.at).map(Some).map_err(|error| {
-        refused(match error {
-            ChosenDueError::Past => CheckoutRefusal::DueDatePast,
-            ChosenDueError::OutOfRange => CheckoutRefusal::NoDueDate,
-        })
-    })
+    chosen_due(day, &request.at)
+        .map(Some)
+        .map_err(|_| refused(CheckoutRefusal::NoDueDate))
+}
+
+/// A chosen date before the day of the checkout asks to be confirmed, as in Koha.
+fn ask_past_due(check: &mut CheckoutCheck, chosen: Option<&Zoned>, at: &Zoned) {
+    if let Some(chosen) = chosen.filter(|chosen| chosen.date() < at.date()) {
+        check.confirm.push(Confirm::DuePast(chosen.clone()));
+    }
 }
 
 /// A chosen date after the one the loan period gives asks for a desk exception.
@@ -494,6 +498,7 @@ pub(crate) fn checkout(
     if shortened.is_none() || request.keep_loan_period {
         ask_beyond_the_period(&mut check, chosen.as_ref(), regular_due.as_ref().ok());
     }
+    ask_past_due(&mut check, chosen.as_ref(), &request.at);
     let mut check = confirmed(connection, (request, actor), check)?;
     if item.facts.on_loan.is_some() {
         return Err(refused(CheckoutRefusal::OnLoan));

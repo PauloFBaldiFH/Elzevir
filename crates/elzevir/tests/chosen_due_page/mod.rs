@@ -72,10 +72,11 @@ fn the_date_is_chosen_only_with_the_permission_and_the_server_checks_it() {
     assert!(garbled.starts_with("HTTP/1.0 400 "), "{garbled}");
     let past = at_desk("lend", "0001&due=2020-01-02");
     assert!(
-        past.contains("The due date chosen is before today."),
+        past.contains("The date chosen, 2020-01-02, is before today, so the loan starts overdue.")
+            && past.contains("value=\"confirm:0001\""),
         "{past}"
     );
-    // The date stays in its field, to be corrected.
+    // The date stays in its field, to be corrected or confirmed.
     assert_eq!(field(&past), Some(("2020-01-02".to_owned(), false)));
     // After the loan period: the fact, its source and who can let it through.
     let beyond = at_desk("lend", "0001&due=2099-06-30");

@@ -120,9 +120,8 @@ fn recorded(dir: &tempfile::TempDir, before_expiry: &str, expires: &str, hard: &
 }
 
 /// Every recorded date the field can send comes to Koha's due date: the calendar, the loan
-/// period, the hard due date and the end of the enrolment do not move it. The recording's
-/// dates before the checkout and before today are the deviation: Koha lends, Elzevir
-/// refuses.
+/// period, the hard due date and the end of the enrolment do not move it, and neither does
+/// its being past, once confirmed.
 #[test]
 fn a_chosen_date_is_the_due_date_as_in_koha() {
     let mut replayed = 0;
@@ -147,13 +146,9 @@ fn a_chosen_date_is_the_due_date_as_in_koha() {
             exception: Some(written("recorded case")),
             on_site: false,
         };
-        let lent = lend_until(&library, None, ("0001", RECORDED_AT), asked);
-        if matches!(*case, "before_the_checkout" | "before_today") {
-            assert_eq!(lent, Err(CheckoutRefusal::DueDatePast), "{case}");
-        } else {
-            let answered = lent.unwrap().due.strftime("%Y-%m-%d %H:%M").to_string();
-            assert_eq!(answered, *due, "{case} {before_expiry}");
-        }
+        let lent = lend_until(&library, None, ("0001", RECORDED_AT), asked).unwrap();
+        let answered = lent.due.strftime("%Y-%m-%d %H:%M").to_string();
+        assert_eq!(answered, *due, "{case} {before_expiry}");
         replayed += 1;
     }
     assert_eq!(replayed, 15);
@@ -245,15 +240,31 @@ fn an_account_without_the_permission_chooses_no_date() {
     assert_eq!(lent.due.date(), date(2026, 12, 2));
 }
 
-/// Today is the first day the desk may choose, and an on-site loan ends today whatever
-/// the field says.
+/// A day before the checkout asks to be confirmed, by any account that may choose the date,
+/// and then lends until it, already overdue; today asks nothing; and an on-site loan ends
+/// today whatever the field says.
 #[test]
-fn today_is_the_first_day_and_an_on_site_loan_ignores_the_choice() {
+fn a_past_day_is_confirmed_and_an_on_site_loan_ignores_the_choice() {
     let dir = tempfile::tempdir().unwrap();
     let library = lending(&dir);
+    let clerk = account(&library, "balcao", &[Permission::ChooseDueDate]);
+    let yesterday = until(date(2026, 11, 10));
+    let asks = lend_until(&library, Some(clerk), ("0003", AT), yesterday.clone());
+    let Err(CheckoutRefusal::NeedsConfirmation(confirms)) = asks else {
+        panic!("{asks:?}");
+    };
+    assert!(
+        matches!(confirms.as_slice(), [Confirm::DuePast(chosen)] if chosen.date() == date(2026, 11, 10)),
+        "{confirms:?}"
+    );
+    let confirmed = Asked {
+        confirmed: true,
+        ..yesterday
+    };
+    let past = lend_until(&library, Some(clerk), ("0003", AT), confirmed).unwrap();
     assert_eq!(
-        lend_until(&library, None, ("0001", AT), until(date(2026, 11, 10))),
-        Err(CheckoutRefusal::DueDatePast)
+        past.due.to_string(),
+        "2026-11-10T23:59:00-03:00[America/Sao_Paulo]"
     );
     let today = lend_until(&library, None, ("0001", AT), until(date(2026, 11, 11))).unwrap();
     assert_eq!(

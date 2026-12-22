@@ -98,7 +98,7 @@
 ### The due date chosen at the desk (item `W2-16`)
 
 33. **Another date for the loan.** An account with the "Choose the due date" permission ([staff profiles](../operations/staff-profiles.md), item 41) has "Return by another date" under the checkout field, opened with `F7` (`F6` is the return date of the Check-in scope, on every screen): a day, and "Keep for this service". The loan is then due at 23:59 of that day, as a loan period in days is, whatever the calendar, the loan period, the hard due date, and the end of the enrolment say, which is what Koha does with the date it is given (`duedatespec`; the recording lends until a Sunday, a holiday, and a day after the enrolment ends). Only the desk has the field: SIP2, the OPAC, and the checkout from the catalog and the header lend for the loan period.
-34. **A day before the checkout** is refused, and today is the first day accepted. Koha only asks to confirm it (`INVALID_DATE`); the difference is recorded as a deviation.
+34. **A day before the checkout** asks to be confirmed (Koha: `INVALID_DATE`), because the loan starts overdue; it serves a loan written on paper before. Any account that may choose the date confirms it. Today asks nothing.
 35. **How long it lasts.** The date serves the next reading, and the field is empty again after it. With "Keep for this service" it stays for every reading until the field is emptied or closed, or the service ends (interface §24.4, item 5): the next patron, "End service", and the time without activity all drop it. While a date is in force the field is a colored strip that says so, and the due date of item 30 is not shown. A refusal and a confirmation leave the date in its field. The server lends by the date in the form that was sent, which is the one on the screen, and never by one it remembers.
 36. **The server checks it.** From an account without the permission the server refuses any date, sooner ones too, and lends nothing. What is not a date is refused, not taken as an empty field.
 37. **The ceiling is the due date of the loan period**, as item 10 calculates it, with the enrolment's end when the library turned that on. Up to it nothing is asked. After it the checkout needs a [desk exception](desk-exceptions.md) with its reason, from an account with that permission; Koha asks nothing. When many patrons wait for the record ([high holds](high-holds.md)), a date up to the shorter due date asks nothing, and a later one asks for the shorter loan: confirming lends for the shorter period, and "Keep the loan period" lends until the chosen date, still under the ceiling. An on-site loan ends today, and the field is not shown while "on site" is ticked (item 20). The patron's and the Item's History say which date the desk asked for.
@@ -118,7 +118,7 @@
 
 On-site checkout (items 19 to 22): `crates/elzevir-store/tests/in_library.rs` and `crates/elzevir/tests/holds_to_pull.rs`, and a [desk day](../migration/desk-day.md) on a copy of the oracle (2026-12-03) with an on-site checkout, its refused renewal, a regular checkout and its renewal gave 6 of 6 steps the same as Koha.
 
-Chosen due date (items 33 to 37): `tools/koha-parity/chosen_due_dates.pl` recorded 17 cases on the oracle (`crates/elzevir-store/tests/data/koha-chosen-due-dates-oracle.tsv`), and `crates/elzevir-store/tests/checkout_policy_choices/chosen_due.rs` replays the 15 the field can send: 13 give Koha's due date, and the 2 before the checkout are the deviation. The other 2 give a time, or none, which the field does not send.
+Chosen due date (items 33 to 37): `tools/koha-parity/chosen_due_dates.pl` recorded 17 cases on the oracle (`crates/elzevir-store/tests/data/koha-chosen-due-dates-oracle.tsv`), and `crates/elzevir-store/tests/checkout_policy_choices/chosen_due.rs` replays the 15 the field can send, all with Koha's due date. The other 2 give a time, or none, which the field does not send.
 
 ## 4. Edge cases
 
@@ -128,4 +128,4 @@ Chosen due date (items 33 to 37): `tools/koha-parity/chosen_due_dates.pl` record
 
 ## 5. Deviations
 
-DEV-0010 in [known deviations](../../known-deviations.md): a chosen due date before the checkout is refused, and one after the loan period needs a desk exception.
+DEV-0010 in [known deviations](../../known-deviations.md): a chosen due date after the loan period needs a desk exception.

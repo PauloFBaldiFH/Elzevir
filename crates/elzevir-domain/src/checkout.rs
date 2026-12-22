@@ -448,6 +448,9 @@ pub enum Confirm {
         /// Where `decreaseLoanHighHolds`, which turns the check on, comes from.
         origin: Source,
     },
+    /// The desk chose a due date before the day of the checkout, so the loan starts overdue
+    /// (`INVALID_DATE`; docs/specs/circulation/checkout.md, item 34).
+    DuePast(jiff::Zoned),
     /// The desk chose a due date after the one the loan period gives; Koha lends for any
     /// date without asking (docs/specs/circulation/checkout.md, item 35).
     DueBeyond {
@@ -490,6 +493,7 @@ impl Confirm {
             Self::Held(HeldFor::InTransit) => "TRANSFERRED",
             Self::Held(HeldFor::Reserved) => "RESERVED",
             Self::HighHolds { .. } => "HIGHHOLDS",
+            Self::DuePast(_) => "INVALID_DATE",
             // A name of our own: Koha has no such reason.
             Self::DueBeyond { .. } => "DUE_BEYOND",
         }

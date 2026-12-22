@@ -2383,7 +2383,6 @@ checkout-error-needs-confirmation = This checkout needs your confirmation.
 checkout-error-needs-exception = This checkout needs a desk exception with its reason; a confirmation alone does not let it through.
 checkout-error-exception-not-permitted = This account does not have the Desk exceptions permission, so the exception was not opened and nothing was lent.
 checkout-error-on-loan = This item is on loan. Return it first.
-checkout-error-due-past = The due date chosen is before today. Choose today or a later date.
 checkout-error-due-not-permitted = This account does not have the Choose the due date permission. Clear the date, or ask an account that has it.
 checkout-error-no-due-date = No due date can be found: the calendar has no open day.
 checkin-error-withdrawn = This item is withdrawn and cannot be returned.
@@ -3226,6 +3225,7 @@ checkout-confirm-high-holds = { $holds ->
     [one] 1 day
    *[other] { $days } days
   }, until { $date }.
+checkout-confirm-due-past = The date chosen, { $chosen }, is before today, so the loan starts overdue.
 checkout-confirm-due-beyond = The date chosen, { $chosen }, is after the loan period, which ends { $period }.
 # Where the value of a refused checkout or renewal comes from, and what resolves it
 # (docs/specs/circulation/checkout.md, items 24 to 29).
@@ -3242,6 +3242,7 @@ loan-source-restriction = Source: a restriction on the patron's record.
 loan-source-patron-record = Source: the enrolment date on the patron's record.
 loan-source-item = Source: the item's status in the catalog.
 loan-source-loan = Source: the item's current loan.
+loan-source-chosen-date = It comes from the date in “Return by another date”.
 loan-source-loan-period = It comes from the loan period and the calendar of this policy.
 loan-source-hold = Source: the hold queue.
 loan-source-see-limit = Source: the loan limit on the next line.
@@ -3266,6 +3267,7 @@ loan-next-ask-exception-or-pay = Next: receive a payment first, or ask someone w
 loan-next-ask-exception-or-sooner = An account with the Desk exceptions permission can open it; or choose an earlier date.
 loan-next-confirm = Next: confirm to lend anyway.
 loan-next-confirm-or-status = Next: confirm to lend anyway, or change the item's status in the catalog.
+loan-next-confirm-past-date = Next: confirm to lend until that date, such as for a loan written on paper before, or choose another date.
 loan-next-confirm-found = Next: confirm to lend it; the loan marks it found.
 loan-next-confirm-shortened = Next: confirm to lend for the shorter period, or tick “Keep the loan period” before confirming.
 loan-next-confirm-or-leave = Next: confirm to lend it anyway, or leave it for the hold.
