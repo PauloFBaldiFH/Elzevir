@@ -114,6 +114,10 @@ pub enum ChoiceKey {
     PasswordChange,
     /// `opac.account.patron_details`.
     PatronDetails,
+    /// `staff.accounts.protect_system_accounts`.
+    ProtectSystemAccounts,
+    /// `staff.accounts.record_sign_ins`.
+    RecordSignIns,
 }
 
 /// No choice allows an exception by level before roadmap item R-03.
@@ -1140,9 +1144,47 @@ const PATRON_DETAILS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac],
 };
 
+/// `staff.accounts.protect_system_accounts`.
+const PROTECT_SYSTEM_ACCOUNTS: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.protect_system_accounts",
+    domain: ChoiceDomain::Staff,
+    column: "protect_system_accounts",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ProtectSuperlibrarianPrivileges"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-protect-system-accounts",
+    search_words: "choice-protect-system-accounts-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `staff.accounts.record_sign_ins`.
+const RECORD_SIGN_INS: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.record_sign_ins",
+    domain: ChoiceDomain::Staff,
+    column: "record_sign_ins",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AuthSuccessLog"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-record-sign-ins",
+    search_words: "choice-record-sign-ins-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 51] = [
+    pub const ALL: [Self; 53] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::FinesCalendar,
@@ -1194,6 +1236,8 @@ impl ChoiceKey {
         Self::ApproveDetails,
         Self::PasswordChange,
         Self::PatronDetails,
+        Self::ProtectSystemAccounts,
+        Self::RecordSignIns,
     ];
 
     /// What the registry declares about this choice.
@@ -1251,6 +1295,8 @@ impl ChoiceKey {
             Self::ApproveDetails => &APPROVE_DETAILS,
             Self::PasswordChange => &PASSWORD_CHANGE,
             Self::PatronDetails => &PATRON_DETAILS,
+            Self::ProtectSystemAccounts => &PROTECT_SYSTEM_ACCOUNTS,
+            Self::RecordSignIns => &RECORD_SIGN_INS,
         }
     }
 
@@ -1331,6 +1377,8 @@ impl ChoiceKey {
             "opac.account.approve_details" => Some(Self::ApproveDetails),
             "opac.account.password_change" => Some(Self::PasswordChange),
             "opac.account.patron_details" => Some(Self::PatronDetails),
+            "staff.accounts.protect_system_accounts" => Some(Self::ProtectSystemAccounts),
+            "staff.accounts.record_sign_ins" => Some(Self::RecordSignIns),
             _ => None,
         }
     }

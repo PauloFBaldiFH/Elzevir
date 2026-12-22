@@ -260,10 +260,7 @@ fn guard_system(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<(), Failed
             profile,
             permissions,
             ..
-        } => {
-            permissions.contains(&Permission::System)
-                || profile.map_or(Ok(false), &by_profile)?
-        }
+        } => permissions.contains(&Permission::System) || profile.map_or(Ok(false), &by_profile)?,
         ProfileCommand::Remove(profile) | ProfileCommand::Open { profile, .. } => {
             by_profile(*profile)?
         }
