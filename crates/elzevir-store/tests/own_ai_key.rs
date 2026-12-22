@@ -214,3 +214,22 @@ fn the_audit_names_the_provider_and_never_the_file() {
     })));
     assert!(serde_json::from_str::<WriteCommand>(&command.unwrap()).is_err());
 }
+
+#[test]
+fn the_step_runs_again_and_changes_nothing() {
+    let library = Library::new();
+    library.offer(true);
+    library.change(ANA, saved("a", false)).unwrap();
+    let before = library.own(ANA);
+    library
+        .database()
+        .execute_batch("PRAGMA user_version = 253;")
+        .unwrap();
+    let Library { dir, store } = library;
+    drop(store);
+    let path = dir.path().join("library.db");
+    let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+    let library = Library { dir, store };
+    assert!(library.store.ai_settings().unwrap().own_keys);
+    assert_eq!(library.own(ANA), before);
+}
