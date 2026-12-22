@@ -3,11 +3,12 @@
 //! (docs/specs/catalog/editing.md, items 25 to 32). Each field's `change` and each
 //! column's `name` are the edit's own JSON names, so the script sends what the route reads.
 
-use elzevir_app::catalog::{NewRecord, NewSubject};
+use elzevir_app::catalog::{NewRecord, NewSubject, TitleStart};
 use elzevir_app::classification_rows;
 use elzevir_app::profiles::{InstanceField, WorkField};
 use elzevir_data::bibframe;
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, NoteKind, SubjectKind, WorkRelationKind};
+use elzevir_domain::initial_articles::{filed, is_start, starts};
 use elzevir_domain::statement::EntityKind;
 use elzevir_web_templates::{
     ColumnKind, DetailCell, FormCell, FormColumn, FormField, FormInput, FormOption, I18n,
@@ -266,6 +267,49 @@ pub(crate) fn link_field(t: &I18n) -> FormField {
     )
 }
 
+/// The word the title of a Work is put in order by: the one the language decides, or one
+/// of the first words of the title (title-order.md, item 17).
+fn title_order_field(t: &I18n, record: &NewRecord) -> FormField {
+    /// Words of the title offered.
+    const WORDS: usize = 5;
+    let title = record.work_title.as_str();
+    let said = record
+        .instance
+        .nonsort
+        .work
+        .filter(|count| is_start(title, *count));
+    let option = |start: TitleStart, key, from: &str| FormOption {
+        value: start.into(),
+        label: t.get_with(key, "title", from),
+        icon: None,
+    };
+    let mut starts = starts(title, WORDS);
+    if let Some(count) = said.filter(|said| starts.iter().all(|(count, _)| count != said)) {
+        let from = title.chars().skip(usize::from(count));
+        let at = title.len() - from.map(char::len_utf8).sum::<usize>();
+        starts.push((count, title.get(at..).unwrap_or(title)));
+    }
+    let mut options = vec![option(
+        TitleStart::Automatic,
+        "staff-title-order-automatic",
+        filed(title, None, &record.languages),
+    )];
+    options.extend(
+        starts
+            .into_iter()
+            .map(|(count, from)| option(TitleStart::After(count), "staff-title-order-from", from)),
+    );
+    field(
+        "TitleOrder",
+        "title-order",
+        "staff-fields-title-order",
+        FormInput::Select {
+            value: said.map_or(TitleStart::Automatic, TitleStart::After).into(),
+            options,
+        },
+    )
+}
+
 pub(crate) fn work_field(t: &I18n, record: &NewRecord, part: WorkField) -> FormField {
     match part {
         WorkField::Title => field(
@@ -277,6 +321,7 @@ pub(crate) fn work_field(t: &I18n, record: &NewRecord, part: WorkField) -> FormF
                 required: true,
             },
         ),
+        WorkField::TitleOrder => title_order_field(t, record),
         WorkField::Classes => classes_field(
             t,
             EntityKind::Work,

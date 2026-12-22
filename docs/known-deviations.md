@@ -201,7 +201,20 @@ decided_by: Paulo
 date: 2026-12-21
 ```
 
-When an authority is renamed, Koha corrects the bibliographic records linked to it and leaves the old heading in the `5XX` of other authorities, until someone edits each. In Elzevir the link names the authority and not its text, so the exported `5XX` has the heading in use ([exporting authorities](specs/catalog/authority-export.md), item 11). The renamed record itself goes out byte for byte as Koha's.
+When an authority is renamed, Koha corrects the bibliographic records linked to it and leaves the old heading in the `5XX` of other authorities, until someone edits each. In Elzevir the link names the authority and not its text, so the exported `5XX` has the heading in use ([exporting authorities](specs/catalog/authority-export.md), item 11). The renamed record itself goes out byte for byte as Koha's, but for the old form it keeps (DEV-0014).
+
+## DEV-0014: A corrected authority heading keeps its old form as a `4XX`
+
+```deviation
+id: DEV-0014
+area: marc
+koha: C4::AuthoritiesMarc::ModAuthority
+scenarios: crates/elzevir-store/tests/authority_export_koha/mod.rs
+decided_by: Paulo
+date: 2026-12-19
+```
+
+Koha replaces the heading and loses the old one, unless the cataloger types it as a `4XX`. In Elzevir the old form becomes a variant form unless "Forget the old form" is chosen (the design of `S-BLK-03`, approved with Pass 3 of the v7.5 audit; [authorities](specs/catalog/authorities.md), item 46), so a search for it still finds the records and the exported authority has one `4XX` more. With the old form dropped, the record goes out byte for byte as Koha's.
 
 ## DEV-0016: A discount on a fine still growing does not start a second fine
 

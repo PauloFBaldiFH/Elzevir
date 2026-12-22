@@ -682,6 +682,15 @@ pub(crate) static SCREENS: [Screen; 205] = [
         allowed: crate::bin_pages::opens_bin,
     },
     Screen {
+        route: "/equipe/acervo/lixeira/{deletion}/para-sempre",
+        name_key: "bin-purge-title",
+        hub: "catalog",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::bin_pages::purges,
+    },
+    Screen {
         route: "/equipe/acervo/autoridades",
         name_key: "authority-list-title",
         hub: "authorities",
@@ -1811,6 +1820,27 @@ pub(crate) static SCREENS: [Screen; 205] = [
         allowed: crate::circulation_choices::offered,
     },
     Screen {
+        route: "/equipe/admin/lixeira",
+        name_key: "bin-period-title",
+        hub: "administration",
+        kind: "policy",
+        from: None,
+        words: &[
+            "bin",
+            "trash",
+            "deleted",
+            "retention",
+            "days",
+            "period",
+            "lixeira",
+            "apagados",
+            "prazo",
+            "dias",
+            "guarda",
+        ],
+        allowed: crate::catalog_settings::offered,
+    },
+    Screen {
         route: "/equipe/admin/escolhas/matriz",
         name_key: "block-matrix-title",
         hub: "administration",
@@ -2513,7 +2543,7 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 24] = [
 ];
 
 /// The lines of the hub pages' "Pending" sections (§22 item 19).
-pub(crate) const PENDING: [PendingEntry; 13] = [
+pub(crate) const PENDING: [PendingEntry; 14] = [
     PendingEntry {
         route: "/equipe/circulacao/separar",
         text_key: "hub-pending-holds-to-pull",
@@ -2569,6 +2599,13 @@ pub(crate) const PENDING: [PendingEntry; 13] = [
         hub: "catalog",
         count: Count::StagedBatches,
         allowed: crate::importing::inventories_imports,
+    },
+    PendingEntry {
+        route: "/equipe/acervo/lixeira",
+        text_key: "hub-pending-past-bin",
+        hub: "catalog",
+        count: Count::PastBin,
+        allowed: crate::bin_pages::opens_bin,
     },
     PendingEntry {
         route: "/equipe/importar/autoridades",
