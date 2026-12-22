@@ -298,15 +298,32 @@ async fn show(
         Ok(policy) => policy.expire_waiting_holds().value,
         Err(status) => return status.into_response(),
     };
+    let (tells_expiry, reminds_of_holds) = crate::due_notices::days_chosen(state).await;
+    let on = Running {
+        mails: state.inner.config.notices_by_email,
+        expires_holds,
+        tells_expiry,
+        reminds_of_holds,
+    };
     let t = &state.inner.i18n;
-    render(&page_of(
-        t,
-        &session.csrf,
-        read,
-        today(state),
-        (!state.inner.config.notices_by_email, expires_holds),
-        notices,
-    ))
+    render(&page_of(t, &session.csrf, read, today(state), on, notices))
+}
+
+/// What this library keeps on: a run that is off is never late (item 48).
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is one switch of the library, on its own"
+)]
+#[derive(Debug, Clone, Copy)]
+struct Running {
+    /// The server sends e-mail.
+    mails: bool,
+    /// Holds past their last day end by themselves.
+    expires_holds: bool,
+    /// Patrons are told that their enrolment is about to end.
+    tells_expiry: bool,
+    /// Patrons are reminded of a hold waiting for pickup.
+    reminds_of_holds: bool,
 }
 
 fn page_of<'a>(
@@ -314,7 +331,7 @@ fn page_of<'a>(
     csrf: &'a str,
     read: Read,
     today: Date,
-    (no_mail, expires_holds): (bool, bool),
+    on: Running,
     notices: Vec<Notice>,
 ) -> StaffNoticeCenter<'a> {
     let Read {
@@ -332,8 +349,14 @@ fn page_of<'a>(
     let runs: Vec<RunRow> = runs
         .iter()
         .map(|run| {
-            let waiting_stay = run.name == RunName::ExpiredHolds && !expires_holds;
-            run_row(t, run, waiting_stay, today)
+            // This run always goes through: some holds end by themselves whatever the choice.
+            let waiting_stay = run.name == RunName::ExpiredHolds && !on.expires_holds;
+            let on = match run.name {
+                RunName::ExpiryNotices => on.tells_expiry,
+                RunName::HoldReminders => on.reminds_of_holds,
+                _ => true,
+            };
+            run_row(t, run, (on, waiting_stay), today)
         })
         .collect();
     StaffNoticeCenter {
@@ -345,7 +368,7 @@ fn page_of<'a>(
             .map(|patron| (patron.0, named.unwrap_or_default())),
         late_runs: number(runs.iter().filter(|run| run.late.is_some()).count()),
         runs,
-        no_mail: (no_mail && waiting_for_mail > 0).then(|| {
+        no_mail: (!on.mails && waiting_for_mail > 0).then(|| {
             t.get_numbers(
                 "notice-center-no-mail",
                 &[("count", number(waiting_for_mail))],
@@ -501,8 +524,12 @@ fn row(t: &I18n, line: &NoticeLine) -> NoticeRow {
 
 /// Whether a daily run went through today, and what it queued (item 48). A run the library
 /// keeps off says so and is never late.
-fn run_row(t: &I18n, run: &DailyRun, waiting_stay: bool, today: Date) -> RunRow {
+///
+/// `on` is whether the library keeps the run on, and `waiting_stay` whether the run of the
+/// holds leaves those waiting for pickup.
+fn run_row(t: &I18n, run: &DailyRun, (on, waiting_stay): (bool, bool), today: Date) -> RunRow {
     let mut said = match (run.day, run.queued) {
+        _ if !on => t.get("notice-center-run-off-choice"),
         (None, _) => t.get("notice-center-run-never"),
         (Some(day), None) => t.get_with("notice-center-run-on", "date", &shown(t, day)),
         (Some(day), Some(queued)) => t.get_count_and_texts(
@@ -519,11 +546,13 @@ fn run_row(t: &I18n, run: &DailyRun, waiting_stay: bool, today: Date) -> RunRow 
             RunName::OverdueNotices => "notice-center-run-overdue-notices",
             RunName::DueNotices => "notice-center-run-due-notices",
             RunName::AutoRenewals => "notice-center-run-renewals",
+            RunName::ExpiryNotices => "notice-center-run-expiry-notices",
+            RunName::HoldReminders => "notice-center-run-hold-reminders",
             RunName::Fines => "notice-center-run-fines",
             RunName::ExpiredHolds => "notice-center-run-holds",
         }),
         said,
-        late: (run.day != Some(today)).then(|| t.get("notice-center-run-late")),
+        late: (on && run.day != Some(today)).then(|| t.get("notice-center-run-late")),
     }
 }
 
@@ -631,7 +660,13 @@ mod tests {
                 let off = run_row(&t, &run, false, today);
                 assert_eq!(off.late, None);
                 assert_ne!(off.said, row.said);
-                assert!(off.said.contains("expire_waiting"), "{}", off.said);
+                let by_choice = matches!(name, RunName::ExpiryNotices | RunName::HoldReminders);
+                assert_eq!(
+                    off.said.contains("expire_waiting"),
+                    !by_choice,
+                    "{}",
+                    off.said
+                );
             }
         }
     }

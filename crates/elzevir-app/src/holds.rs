@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Placing and cancelling holds at the desk (docs/specs/circulation/holds.md).
 
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::hold::{Found, HoldMatch, HoldRefusal};
 use elzevir_domain::hold_days::HoldDaysRefusal;
+use elzevir_domain::hold_queue::QueueMoveRefusal;
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
+
+use crate::hold_queue::MoveReasonRefusal;
 
 pub use elzevir_domain::hold::HoldId;
 
@@ -273,6 +276,12 @@ pub enum HoldRefused {
     /// The Item's hold is not past its last day, or has none recorded (holds.md, item 39).
     #[error("the hold is still within its pickup period")]
     NotPastLastDay(Option<Date>),
+    /// The hold does not move in the queue (holds.md, item 57).
+    #[error(transparent)]
+    Move(#[from] QueueMoveRefusal),
+    /// The move has no reason, or one that does not fit (holds.md, item 56).
+    #[error(transparent)]
+    MoveReason(#[from] MoveReasonRefusal),
 }
 
 impl HoldRefused {
@@ -302,6 +311,12 @@ impl HoldRefused {
             Self::NoWaitingHold => "waiting-collect-error-not-waiting",
             Self::NotPastLastDay(Some(_)) => "waiting-collect-error-not-past",
             Self::NotPastLastDay(None) => "waiting-collect-error-no-last-day",
+            Self::Move(QueueMoveRefusal::NotInQueue) => "queue-error-not-in-queue",
+            Self::Move(QueueMoveRefusal::Elsewhere { .. }) => "queue-error-elsewhere",
+            Self::Move(QueueMoveRefusal::SamePosition { .. }) => "queue-error-same-position",
+            Self::Move(QueueMoveRefusal::NoSuchPosition { .. }) => "queue-error-no-position",
+            Self::MoveReason(MoveReasonRefusal::Missing) => "queue-error-no-reason",
+            Self::MoveReason(MoveReasonRefusal::TooLong) => "queue-error-long-reason",
             Self::Rules(refusal) => match refusal {
                 HoldRefusal::PickupNotValid => "hold-error-pickup",
                 HoldRefusal::Restricted => "hold-error-restricted",
@@ -335,6 +350,8 @@ impl HoldRefused {
 pub struct PatronHold {
     /// Which hold.
     pub id: HoldId,
+    /// The Instance.
+    pub instance: InstanceId,
     /// The Instance's title.
     pub title: String,
     /// The Item's barcode, for an Item hold.

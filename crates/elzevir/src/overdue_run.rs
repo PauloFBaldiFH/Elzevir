@@ -133,8 +133,8 @@ async fn auto_renew(store: &Arc<ElzevirStore>, at: &jiff::Zoned, instance: &str)
     logging::emit(instance, event);
 }
 
-/// Queues the overdue notices, the notices before and on the due date and those of the
-/// enrolments about to end, each once a day; `phone` says whether the library has a channel
+/// Queues the overdue notices, the notices before and on the due date, those of the
+/// enrolments about to end and the reminders of holds waiting, each once a day; `phone` says whether the library has a channel
 /// to phones.
 async fn queue_notices(store: &Arc<ElzevirStore>, at: &jiff::Zoned, phone: bool, instance: &str) {
     let event = match submit(
@@ -161,14 +161,25 @@ async fn queue_notices(store: &Arc<ElzevirStore>, at: &jiff::Zoned, phone: bool,
         _ => Event::DueNoticesFailed,
     };
     logging::emit(instance, event);
-    let at = at.clone();
-    let event = match submit(store, CirculationCommand::QueueExpiryNotices { at, phone }).await {
+    let run = CirculationCommand::QueueExpiryNotices {
+        at: at.clone(),
+        phone,
+    };
+    let event = match submit(store, run).await {
         Some(CirculationOutput::ExpiryNoticesQueued { queued }) => Event::ExpiryNoticesQueued {
             queued: count(queued),
         },
         _ => Event::ExpiryNoticesFailed,
     };
     logging::emit(instance, event);
+    let run = CirculationCommand::QueueHoldReminders { at: at.clone() };
+    let done = match submit(store, run).await {
+        Some(CirculationOutput::HoldRemindersQueued { queued, dropped }) => {
+            Some((count(queued), count(dropped)))
+        }
+        _ => None,
+    };
+    logging::emit(instance, Event::HoldReminders { done });
 }
 
 /// Cancels the holds past their last day in the queue, and those past their last day to
