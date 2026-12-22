@@ -196,7 +196,7 @@ pub(crate) fn restore_deletion(
 }
 
 /// What of `deletion` is in the bin with an image, from the Hubs to the Items.
-fn in_bin(connection: &Connection, deletion: i64) -> Result<Vec<EntityRef>, StoreError> {
+pub(super) fn in_bin(connection: &Connection, deletion: i64) -> Result<Vec<EntityRef>, StoreError> {
     let mut found = Vec::new();
     for kind in [
         EntityKind::Hub,

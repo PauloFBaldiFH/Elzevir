@@ -2929,6 +2929,7 @@ trail-catalog-delete-items = Exemplar apagado
 trail-catalog-delete-block = Apagado com o registro
 trail-catalog-restore = Restaurado da lixeira
 trail-catalog-restore-deletion = Restaurado da lixeira com tudo o que foi apagado junto
+trail-catalog-purge-deletion = Apagado para sempre da lixeira
 trail-acquisitions-receive-order-line = Recebido de um pedido
 trail-hold-about = Reserva número { $number } de { $patron }
 trail-line-about = Lançamento número { $number } da conta de { $patron }
@@ -5447,7 +5448,7 @@ cords-has-part = tem a parte
 cords-has-supplement = tem o suplemento
 cords-continued-by = continuada por
 cords-link-continuationof = continuação de
-cords-link-continuedinpart = continua em parte
+cords-link-continuedinpart = continuação em parte de
 cords-link-replacementof = substitui
 cords-link-replacementinpartof = substitui em parte
 cords-link-mergerof = formada pela fusão de
@@ -5455,8 +5456,8 @@ cords-link-absorptionof = absorveu
 cords-link-absorptioninpartof = absorveu em parte
 cords-link-separatedfrom = separada de
 cords-link-precededby = precedida por
-cords-link-continuedby = continuada por
-cords-link-continuedinpartby = continuada em parte por
+cords-link-continuedby = continua como
+cords-link-continuedinpartby = continua em parte como
 cords-link-replacedby = substituída por
 cords-link-replacedinpartby = substituída em parte por
 cords-link-mergedtoform = fundida para formar
@@ -5473,6 +5474,8 @@ cords-link-issuedwith = publicada com
 cords-link-otheredition = outra edição
 cords-link-datasource = fonte dos dados
 cords-link-relatedwork = obra relacionada
+title-history = Histórico do título
+title-history-here = este título
 staff-column-hub = Hub
 staff-catalog-columns = Colunas exibidas
 staff-row-shape = { $works ->
@@ -5649,6 +5652,7 @@ history-items-deleted = Exemplares apagados: { $items }
 history-restored = Restaurado da lixeira
 history-item-restored = Exemplar restaurado da lixeira
 history-deletion-restored = Tudo o que foi apagado junto voltou da lixeira
+history-items-purged = Exemplares apagados para sempre da lixeira: { $items }
 history-item-moved = Exemplar movido para outro registro
 history-other = Outra alteração
 edit-done-hint = Ctrl+Enter
@@ -6419,6 +6423,7 @@ staff-permission-contracts = Contratos dos fornecedores
 staff-permission-labels_and_cards = Etiquetas e carteirinhas: folhas, impressoras e layouts
 staff-permission-delete_items = Apagar exemplares, um por vez ou por lista
 staff-permission-delete_records = Apagar instâncias, obras e hubs, e restaurar o que foi apagado
+staff-permission-purge_bin = Apagar para sempre o que está na lixeira (não pode ser desfeito)
 staff-permission-budgets = Orçamentos e fechamento do ano
 staff-permission-funds = Fundos que pode usar
 staff-permission-all_funds = Todos os fundos, de qualquer responsável
@@ -6474,6 +6479,7 @@ staff-permission-about-contracts = Na página do fornecedor, cria, altera e apag
 staff-permission-about-labels_and_cards = Abre as folhas, os ajustes de impressora, os desenhos e as imagens de etiquetas e carteirinhas. Imprimir etiquetas de exemplares pede catalogação.
 staff-permission-about-delete_items = Apaga um exemplar no catálogo, ou muitos em Lotes de exemplares. Anda junto com a catalogação. Exemplares apagados vão para a lixeira, de onde esta permissão também os restaura.
 staff-permission-about-delete_records = Apaga um registro inteiro do catálogo, com os exemplares, e restaura da lixeira o que foi apagado. Anda junto com a catalogação.
+staff-permission-about-purge_bin = Apaga para sempre o que está na lixeira do catálogo. Anda junto com apagar registros. Risco: os registros não podem ser recuperados.
 staff-permission-about-budgets = Abre Orçamentos: cria, altera, trava e apaga orçamentos, e fecha o ano.
 staff-permission-about-funds = Na página do orçamento, cria, altera e apaga os fundos que indicam esta pessoa ou ninguém.
 staff-permission-about-all_funds = Na página do orçamento, usa e altera todos os fundos, também os que indicam outra pessoa.
@@ -6783,7 +6789,7 @@ bin-restore-label = Restaurar: { $title }
 bin-item = Exemplar { $item }
 bin-no-permission = Para restaurar, o seu perfil precisa da permissão “{ $permission }”. Fale com quem cuida dos perfis da equipe.
 bin-restored-title = Restaurado
-bin-restored-nothing = Não há mais nada disto na lixeira. Já foi restaurado ou descartado.
+bin-restored-nothing = Não há mais nada disto na lixeira. Já foi restaurado ou apagado para sempre.
 bin-items-back = { $count ->
     [one] 1 exemplar voltou.
    *[other] { $count } exemplares voltaram.
@@ -6815,6 +6821,24 @@ bin-unfit-suggestion = Não responde mais a uma sugestão de compra que mudou.
 bin-unfit-issue = Um exemplar não pertence mais a um fascículo que mudou.
 bin-unfit-order-line = Um exemplar não voltou à linha de pedido dele, que mudou ou já tem todos os exemplares.
 bin-unfit-external-number = O número dele no sistema de onde veio é de outro registro agora.
+bin-purge-link = Apagar para sempre…
+bin-purge-title = Apagar para sempre
+bin-purge-warning = Ninguém poderá trazer isto de volta, nem quem administra: só uma cópia de segurança feita antes de hoje ainda terá.
+bin-purge-stays = O número, o título e os códigos de barras continuam anotados, porque empréstimos e pedidos antigos os citam, e o número nunca é dado a outro registro.
+bin-purge-confirm = Apagar para sempre
+bin-purge-needed = { $count ->
+    [one] Isto ainda não pode ir: 1 bloco apagado em outra ocasião não poderia voltar sem ele.
+   *[other] Isto ainda não pode ir: { $count } blocos apagados em outra ocasião não poderiam voltar sem ele.
+}
+bin-purge-needed-by = “{ $name }” ({ $by }) precisa disto: { $block }.
+bin-purge-needed-open = Restaure ou apague esse para sempre primeiro
+bin-purge-needed-more = { $count ->
+    [one] e mais 1
+   *[other] e mais { $count }
+}
+bin-purge-back = Voltar
+bin-purged-title = Apagado para sempre
+bin-purged = Saiu da lixeira: { $counts }
 
 ## Desvincular uma autoridade de obras (docs/specs/catalog/authorities.md, itens 17 a 27)
 works-dialog = Obras
@@ -7563,6 +7587,7 @@ subscription-preview-comes-out = Não sai
 subscription-preview-skip-issue = { $number } não sai
 subscription-preview-incomplete = Os fascículos aparecem aqui quando a previsão estiver preenchida.
 subscription-page-back = Todas as assinaturas
+subscription-continued = Este título continua como
 subscription-page-expected = Próximo fascículo
 subscription-page-none-expected = Nenhum fascículo previsto.
 subscription-page-delivery = Onde os fascículos chegam

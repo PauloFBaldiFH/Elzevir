@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Restoring a deleted Hub, Work, Instance or Item from the bin
-//! (docs/specs/catalog/record-bin.md, items 11 to 18; ADR 0026, decision 6).
+//! Restoring a deleted Hub, Work, Instance or Item from the bin, or deleting it for good
+//! (docs/specs/catalog/record-bin.md, items 11 to 18 and 42 to 46; ADR 0026, decisions 6
+//! and 13).
 
 use elzevir_domain::catalog::{HubId, InstanceId, ItemId, WorkId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
@@ -50,6 +51,47 @@ impl RestoreDeletion {
             Permission::DeleteItems
         }
     }
+}
+
+/// `catalog.purge_deletion`: what a deletion still has in the bin goes for good (item 42).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PurgeDeletion {
+    /// The audit entry of the deletion (item 7).
+    pub deletion: i64,
+}
+
+/// A block of a deletion without which something of another one could not come back (item
+/// 43).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Needed {
+    /// The block.
+    pub block: EntityRef,
+    /// What needs it: a Work of the Hub, an Instance of the Work or an Item of the Instance.
+    pub by: EntityRef,
+    /// How that is known: its title, or the code of an Item.
+    pub known_as: String,
+    /// The deletion it is in; `None` for one from before images were kept (item 10).
+    pub deletion: Option<i64>,
+}
+
+/// Why nothing was deleted for good (item 43).
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum PurgeRefusal {
+    /// Nothing of this deletion is in the bin: it came back, or went for good already.
+    #[error("nothing of deletion {0} is in the bin")]
+    DeletionGone(i64),
+    /// Other deletions need blocks of this one.
+    #[error("{} blocks in the bin need this deletion", .0.len())]
+    Needed(Vec<Needed>),
+}
+
+/// What went for good.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Purged {
+    /// The blocks, from the Hubs to the Items.
+    pub blocks: Vec<EntityRef>,
+    /// The records, in the catalog, that the Items were of.
+    pub records: Vec<InstanceId>,
 }
 
 /// Which Items of the bin come back with their Instance (item 11). Koha: the `restore_all`

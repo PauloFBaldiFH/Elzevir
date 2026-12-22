@@ -953,6 +953,15 @@ main > #advanced-panel { --card-bg: var(--elzevir-color-surface); --text-muted: 
 .field-list { min-width: 0; flex: 1; }
 div.card-summary { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .field-row { display: flex; flex-direction: column; }
+/* The titles a serial had, in the family, the OPAC and its subscription
+   (linking-entries.md, items 19 to 21): in order, with a line down the side. */
+.title-history-list { list-style: none; margin: 2px 0 0; padding: 0; }
+.title-history-list > li { position: relative; padding: 2px 0 2px 16px; overflow-wrap: anywhere; }
+.title-history-list > li::before { content: ""; position: absolute; left: 2px; top: 0.75em; width: 7px; height: 7px; border-radius: 50%; border: 1px solid currentColor; opacity: 0.6; }
+.title-history-list > li:not(:last-child)::after { content: ""; position: absolute; left: 6px; top: calc(0.75em + 9px); bottom: -0.75em; border-left: 1px solid currentColor; opacity: 0.35; }
+.title-history-list > li[aria-current] { font-weight: 600; }
+.title-history-list > li[aria-current]::before { background: currentColor; }
+.subscription-title-history { margin: 12px 0; }
 .field-label { font-size: 0.65rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--text-muted); }
 .field-value { color: var(--text-main); font-weight: 500; }
 .field-value.title-main { font-size: 0.93rem; font-weight: 700; }
@@ -1454,6 +1463,8 @@ a.card-works { text-decoration: none; }
 .bin-block { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 0; }
 .bin-block form { margin: 0 0 0 auto; }
 .bin-block form button { min-height: 0; padding: 4px 10px; font-size: 0.85rem; }
+.bin-page .form-actions button.danger { background: transparent; border: 1px solid var(--elzevir-color-error); color: var(--elzevir-color-error); }
+.bin-needed li { margin: 6px 0; }
 .bin-depth-1 { padding-inline-start: 24px; }
 .bin-depth-2 { padding-inline-start: 48px; }
 .bin-depth-3 { padding-inline-start: 72px; }
