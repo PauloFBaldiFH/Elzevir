@@ -600,7 +600,7 @@ fn a_list_is_joined_or_measured_in_one_column_and_multiplies_no_row() {
         "list": {"of": "contributions"}, "read": {"joined": "agent.heading"}
     });
     let mains = serde_json::json!({
-        "list": {"of": "contributions", "where": {"where": {"field": "primary", "is": "yes"}}},
+        "list": {"of": "contributions", "where": {"where": {"field": "is_primary", "is": "yes"}}},
         "read": {"joined": "agent.heading"}
     });
     let credits = serde_json::json!({

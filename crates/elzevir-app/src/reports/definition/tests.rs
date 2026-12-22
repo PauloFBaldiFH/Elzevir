@@ -41,7 +41,7 @@ fn example() -> Value {
 }
 
 /// The field of a column, by its place from 0.
-fn column(checked: &Checked, at: usize) -> &Reach {
+fn shown(checked: &Checked, at: usize) -> &Reach {
     match &rows(checked).columns[at] {
         Shown::Field(column) => &column.field,
         Shown::List(_) => panic!("a list"),
@@ -87,7 +87,7 @@ fn a_report_is_read_checked_and_written_back_the_same() {
         questions,
         [("since", Answer::Day, false), ("codes", Answer::Text, true)]
     );
-    let agent = column(&checked, 2);
+    let agent = shown(&checked, 2);
     let steps: Vec<_> = agent.steps.iter().map(|step| step.name).collect();
     assert_eq!(steps, ["instance", "work", "primary_agent"]);
     assert_eq!(agent.field.name, "heading");
@@ -114,7 +114,7 @@ fn every_field_of_the_model_can_be_a_column_and_a_level_of_sorting() {
                 "show": {"rows": {"columns": [{"field": field.name}], "order": [{"by": field.name}]}}
             });
             let checked = Definition::read(&body.to_string()).unwrap();
-            assert_eq!(column(&checked, 0).field, field);
+            assert_eq!(shown(&checked, 0).field, field);
         }
     }
 }
@@ -295,7 +295,7 @@ fn a_field_stands_in_for_one_of_its_type_that_can_be_missing() {
     let mut body = example();
     body["show"]["rows"]["columns"][0] = json!({ "field": path });
     let checked = Definition::read(&body.to_string()).unwrap();
-    let read: Vec<_> = column(&checked, 0)
+    let read: Vec<_> = shown(&checked, 0)
         .each()
         .map(|field| field.field.name)
         .collect();
