@@ -64,6 +64,7 @@ fn a_checkout_is_in_the_patron_and_the_item_history() {
         confirmed: false,
         exception: None,
         keep_loan_period: false,
+        chosen_due: None,
         automatic_renewal: false,
         at: now(),
     }));

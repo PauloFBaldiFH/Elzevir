@@ -206,6 +206,7 @@ fn switched(dir: &tempfile::TempDir, plan: &KohaPlan) -> (ElzevirStore, KohaRule
                 on_site: false,
                 confirmed: false,
                 exception: None,
+                chosen_due: None,
                 keep_loan_period: false,
                 automatic_renewal: false,
                 at: at(date(2026, 11, 16)),

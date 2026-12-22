@@ -84,6 +84,7 @@ fn states(data: &Path, patron: i64) {
                 confirmed: true,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 automatic_renewal: false,
                 at: at.clone(),
             }),

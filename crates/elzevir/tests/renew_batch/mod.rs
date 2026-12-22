@@ -64,6 +64,7 @@ fn five_loans(data: &Path, patron: i64) -> i64 {
                 confirmed: true,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 automatic_renewal: false,
                 at: at.clone(),
             }),
@@ -276,6 +277,7 @@ fn four_late_loans(data: &Path, patron: i64) {
                 confirmed: true,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 automatic_renewal: false,
                 at: Zoned::now()
                     .checked_sub(jiff::Span::new().days(10))
