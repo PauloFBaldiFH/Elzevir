@@ -566,6 +566,16 @@ fn sections(
     (zoom, present, open.unwrap_or(PatronSection::Registration))
 }
 
+/// The status of a record that answers an action. Only a refusal comes first; an action
+/// that went through may still ask for attention.
+fn status_of(notices: &[Notice]) -> StatusCode {
+    if notices.first().is_some_and(|notice| notice.refused) {
+        StatusCode::UNPROCESSABLE_ENTITY
+    } else {
+        StatusCode::OK
+    }
+}
+
 pub(crate) async fn page(
     state: &AppState,
     session: &ActiveSession,
@@ -614,12 +624,7 @@ pub(crate) async fn page(
     });
     let t = &state.inner.i18n;
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
-    // Only a refusal comes first; an action that went through may still ask for attention.
-    let status = if outcome.notices.first().is_some_and(|notice| notice.refused) {
-        StatusCode::UNPROCESSABLE_ENTITY
-    } else {
-        StatusCode::OK
-    };
+    let status = status_of(&outcome.notices);
     let expired = patron
         .fields
         .expires

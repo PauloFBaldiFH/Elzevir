@@ -179,7 +179,7 @@ impl<T: Clone> SessionStore<T> {
 impl SessionStore<elzevir_app::patron_account::PatronIdentity> {
     /// Ends every open session of `patron` but the one with id `keep`
     /// (docs/specs/opac/patron-account.md, item 63).
-    pub(crate) fn end_patron_except(&self, patron: elzevir_domain::patron::PatronId, keep: &str) {
+    pub(crate) fn end_patron_except(&self, patron: PatronId, keep: &str) {
         self.lock()
             .retain(|id, session| session.identity.id != patron || id == keep);
     }

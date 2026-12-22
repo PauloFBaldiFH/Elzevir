@@ -2117,7 +2117,7 @@ pub(crate) const HUBS: [HubEntry; 10] = [
 ];
 
 /// The keys of single screens, for the keyboard help of each (§13, §22 item 6).
-pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 22] = [
+pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 23] = [
     ScreenKeyEntry {
         screen: "/equipe/acervo",
         keys: "↑ ↓",
@@ -2248,6 +2248,12 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 22] = [
         screen: "/equipe/leitores/{id}",
         keys: "Alt+Z",
         label_key: "keys-zoom",
+        allowed: crate::staff_bar::circulates,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/leitores/{id}",
+        keys: "Esc Esc",
+        label_key: "service-end",
         allowed: crate::staff_bar::circulates,
     },
 ];

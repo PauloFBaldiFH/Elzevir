@@ -353,7 +353,7 @@ fn header_of<'a>(
         },
         focused: last(pairs, "foco") == "1",
         lists: crate::library_lists::keeps_library_lists(state, session),
-        serving,
+        service: serving.then_some(crate::service::PATH),
         keys,
         screen_keys,
         branches,

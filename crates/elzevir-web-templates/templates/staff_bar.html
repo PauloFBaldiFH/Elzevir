@@ -18,7 +18,7 @@
       </details>{% endif %}
     </div>
     <div class="top-tools">
-      {% if serving %}<a class="tool-btn service-back" href="/equipe/atendimento" data-shortcut="u" aria-keyshortcuts="Alt+U" title="{{ t.get("service-back") }} · Alt+U">{% call icon("bar-patrons") %}{% endcall %}<span>{{ t.get("service-back") }}</span></a>{% endif %}
+      {% if let Some(url) = service %}<a class="tool-btn service-back" href="{{ url }}" data-shortcut="u" aria-keyshortcuts="Alt+U" title="{{ t.get("service-back") }} · Alt+U">{% call icon("bar-patrons") %}{% endcall %}<span>{{ t.get("service-back") }}</span></a>{% endif %}
       <button type="button" class="tool-btn ai-btn" aria-haspopup="dialog" aria-controls="staff-help" aria-keyshortcuts="Alt+I" aria-label="{{ t.get("help-title") }}" title="{{ t.get("help-title") }} · Alt+I">{% call icon("tool-ai") %}{% endcall %}<span>{{ t.get("bar-ai") }}</span></button>
       {% if lists %}<a class="tool-btn" href="/equipe/listas" data-shortcut="l" aria-keyshortcuts="Alt+L" title="{{ t.get("bar-lists") }} · Alt+L">{% call icon("tool-lists") %}{% endcall %}<span>{{ t.get("bar-lists") }}</span></a>{% endif %}
       <a class="icon-btn" href="/" aria-label="{{ t.get("nav-to-opac") }}" title="{{ t.get("nav-to-opac") }}">{% call icon("nav-opac") %}{% endcall %}</a>

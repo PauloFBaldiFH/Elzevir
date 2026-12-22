@@ -15,7 +15,7 @@ use std::path::Path;
 
 use elzevir_app::commands::{StaffCommand, WriteCommand};
 use elzevir_app::staff::{Permission, hash_password};
-use elzevir_store::ElzevirStore;
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use running_server::{header, request, sign_in, start};
 use rusqlite::Connection;
 
@@ -26,8 +26,12 @@ const BACK: &str = "/equipe/atendimento";
 
 /// Two patrons, an account at the desk and one that only catalogs.
 fn library(data: &Path) {
-    std::fs::write(data.join("elzevir.lock"), "").unwrap();
-    let store = ElzevirStore::open(data).unwrap();
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
     for (login, permission) in [
         ("desk", Permission::OperateDesk),
         ("cataloger", Permission::Cataloguing),
@@ -113,11 +117,17 @@ fn the_catalog_leads_back_to_the_patron_and_shows_nothing_of_them() {
     let desk = Browser::new(address, "desk");
     assert!(!desk.offers_the_way_back("/equipe/acervo"));
     assert_eq!(desk.back(), NONE);
-    assert!(desk.get("/equipe/acervo").contains("data-shortcut=\"u\" data-hint"));
+    assert!(
+        desk.get("/equipe/acervo")
+            .contains("data-shortcut=\"u\" data-hint")
+    );
 
     let record = desk.get("/equipe/leitores/71");
     assert!(record.contains("Quintanilha"));
-    assert!(!record.contains("service-back"), "the record is the service");
+    assert!(
+        !record.contains("service-back"),
+        "the record is the service"
+    );
     assert!(record.contains("action=\"/equipe/atendimento/encerrar\""));
 
     for path in ["/equipe/acervo", "/equipe/acervo?q=000101", "/equipe"] {
@@ -129,7 +139,10 @@ fn the_catalog_leads_back_to_the_patron_and_shows_nothing_of_them() {
         for shown in PATRONS {
             assert!(!page.contains(shown), "{path} shows {shown}");
         }
-        assert!(!page.contains("leitores/71"), "{path} carries the patron's number");
+        assert!(
+            !page.contains("leitores/71"),
+            "{path} carries the patron's number"
+        );
     }
     assert_eq!(desk.back(), "/equipe/leitores/71");
 
@@ -157,7 +170,11 @@ fn each_return_is_logged_and_the_pointer_belongs_to_one_browser() {
     assert_eq!(elsewhere.back(), NONE);
     let cataloger = Browser::new(address, "cataloger");
     assert!(cataloger.get(BACK).starts_with("HTTP/1.0 403 "));
-    assert!(cataloger.get("/equipe/leitores/71").starts_with("HTTP/1.0 403 "));
+    assert!(
+        cataloger
+            .get("/equipe/leitores/71")
+            .starts_with("HTTP/1.0 403 ")
+    );
     assert!(!cataloger.offers_the_way_back("/equipe/acervo"));
     drop(server);
 
@@ -198,7 +215,10 @@ fn ending_the_service_leaves_nothing_behind() {
     let to = header(&ended, "location").unwrap();
     assert_eq!(to, "/equipe/leitores?atendimento=encerrado");
     let next = desk.get(to);
-    assert!(next.contains("Service ended. Read the next card."), "{next}");
+    assert!(
+        next.contains("Service ended. Read the next card."),
+        "{next}"
+    );
     assert!(!next.contains("service-back"));
     for shown in PATRONS {
         assert!(!next.contains(shown), "{shown} stays after the end");
@@ -218,7 +238,10 @@ fn an_anonymized_patron_ends_the_service() {
     desk.get("/equipe/leitores/71");
     Connection::open(data.path().join("elzevir.db"))
         .unwrap()
-        .execute("UPDATE patrons SET anonymized_at = '2026-12-01' WHERE id = 71", [])
+        .execute(
+            "UPDATE patrons SET anonymized_at = '2026-12-01' WHERE id = 71",
+            [],
+        )
         .unwrap();
     assert_eq!(desk.back(), NONE);
     assert!(!desk.offers_the_way_back("/equipe/acervo"));

@@ -415,6 +415,7 @@ mod tests {
             },
             csrf: String::new(),
             branch: None,
+            serving: None,
         }
     }
 

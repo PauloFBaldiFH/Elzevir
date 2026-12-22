@@ -18,7 +18,7 @@ use crate::session::ActiveSession;
 use crate::staff::{SESSION_COOKIE, cookie};
 
 /// The way back to the service: the same address whoever the patron is.
-const PATH: &str = "/equipe/atendimento";
+pub(crate) const PATH: &str = "/equipe/atendimento";
 
 /// The patron search, saying that no service is in progress.
 const NONE: &str = "/equipe/leitores?atendimento=nenhum";
