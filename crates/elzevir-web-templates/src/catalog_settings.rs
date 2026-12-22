@@ -79,6 +79,8 @@ pub struct ProfileForm {
     pub criticism: &'static str,
     /// Where a collection stands when its main entry only organized it.
     pub compiled: &'static str,
+    /// What tells apart the papers of the editions of one event.
+    pub event: &'static str,
     /// Whether the translator's initial follows the language.
     pub translator: &'static str,
     /// The letters of each language.
