@@ -26,6 +26,7 @@
     "patron-record-zones": "node patron-record-zones.mjs",
     "see-references": "node see-references.mjs",
     "notice-preview": "node notice-preview.mjs",
+    "opac-rules": "node opac-rules.mjs",
     "page-editor": "node page-editor.mjs",
     "record-form-index": "node record-form-index.mjs",
     "page-builder-blocks": "node page-builder-blocks.mjs",

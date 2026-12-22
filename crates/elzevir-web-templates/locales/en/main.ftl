@@ -7111,9 +7111,9 @@ opac-rules-marked = { $count ->
        *[other] ({ $count } marked)
     }
 opac-rules-copies = { $count ->
-        [0] (no item)
-        [one] ({ $count } item)
-       *[other] ({ $count } items)
+        [0] no item
+        [one] { $count } item
+       *[other] { $count } items
     }
 opac-rules-any = { $status }, whatever the reason
 opac-rules-one-status = { $status }: { $name }

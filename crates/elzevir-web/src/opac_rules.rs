@@ -161,6 +161,22 @@ impl Groups<'_> {
         })
     }
 
+    /// "Lost: long overdue", or "Lost (2)" for a number without a name.
+    fn status_label(&self, status: RuleStatus, name: &str, number: i64) -> String {
+        let named = self
+            .read
+            .names
+            .iter()
+            .find(|named| Some(named.kind) == named_kind(status) && named.number == number);
+        match named {
+            Some(named) => self.t.get_texts(
+                "opac-rules-one-status",
+                &[("status", name), ("name", &named.label)],
+            ),
+            None => format!("{name} ({number})"),
+        }
+    }
+
     /// Any number of each status, then each number the library named, uses or hides.
     fn statuses(&self) -> Vec<OpacRuleOption> {
         let mut options = Vec::new();
@@ -187,14 +203,7 @@ impl Groups<'_> {
                     _ => None,
                 });
             for number in named.chain(known).collect::<BTreeSet<_>>() {
-                let label = match named_kind(status) {
-                    Some(kind) => crate::item_status::label(self.t, &self.read.names, kind, number),
-                    None => format!("{name} ({number})"),
-                };
-                let label = self.t.get_texts(
-                    "opac-rules-one-status",
-                    &[("status", &name), ("name", &label)],
-                );
+                let label = self.status_label(status, &name, number);
                 let number = Some(number);
                 options.push(self.option(ItemRule::Status { status, number }, label));
             }

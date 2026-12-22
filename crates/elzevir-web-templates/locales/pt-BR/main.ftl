@@ -7105,9 +7105,9 @@ opac-rules-marked = { $count ->
        *[other] ({ $count } marcadas)
     }
 opac-rules-copies = { $count ->
-        [0] (nenhum exemplar)
-        [one] ({ $count } exemplar)
-       *[other] ({ $count } exemplares)
+        [0] nenhum exemplar
+        [one] { $count } exemplar
+       *[other] { $count } exemplares
     }
 opac-rules-any = { $status }, por qualquer motivo
 opac-rules-one-status = { $status }: { $name }

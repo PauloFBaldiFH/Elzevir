@@ -171,12 +171,12 @@ fn the_marks_are_previewed_saved_and_kept_in_the_history() {
     assert!(page.contains("No rule hides anything now."), "{page}");
     // Each mark with how many Items it matches: any number, and each number in use.
     for (value, count) in [
-        ("lost", "(2 items)"),
-        ("lost:1", "(1 item)"),
-        ("lost:2", "(1 item)"),
-        ("damaged", "(no item)"),
-        ("home_branch:1", "(3 items)"),
-        ("policy:1", "(3 items)"),
+        ("lost", "· 2 items<"),
+        ("lost:1", "· 1 item<"),
+        ("lost:2", "· 1 item<"),
+        ("damaged", "· no item<"),
+        ("home_branch:1", "· 3 items<"),
+        ("policy:1", "· 3 items<"),
     ] {
         let line = mark(&page, value);
         assert!(line.contains(count), "{value}: {line}");
