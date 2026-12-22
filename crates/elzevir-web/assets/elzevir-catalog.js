@@ -1158,6 +1158,9 @@ async function submitForm(form) {
   const list = changes(form);
   clearErrors(form);
   if (!card || list.length === 0) return;
+  // The notice of the edit before this one says nothing of this one.
+  const told = form.querySelector(".form-saved");
+  if (told) told.hidden = true;
   const token = document.querySelector(".catalog")?.dataset.csrf ?? "";
   let response;
   try {
@@ -1165,7 +1168,8 @@ async function submitForm(form) {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", "X-Elzevir-Csrf": token },
-      body: JSON.stringify({ version: Number(form.dataset.version), changes: list }),
+      // An authority's edit also says how many Works the form told (autoridades.md, item 47).
+      body: JSON.stringify({ version: Number(form.dataset.version), changes: list, ...(form.dataset.works && { works: Number(form.dataset.works) }) }),
     });
   } catch {
     showAlert(form, form.dataset.failed);

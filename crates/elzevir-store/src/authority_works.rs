@@ -54,7 +54,7 @@ pub(crate) fn works_of(
     }))
 }
 
-fn first_date(c: &Connection, work: WorkId) -> rusqlite::Result<Option<String>> {
+pub(crate) fn first_date(c: &Connection, work: WorkId) -> rusqlite::Result<Option<String>> {
     c.prepare_cached(
         "SELECT date FROM instances WHERE work_id = ?1 AND trim(coalesce(date, '')) <> ''
          ORDER BY id LIMIT 1",
