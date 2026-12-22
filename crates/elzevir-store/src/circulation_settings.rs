@@ -569,6 +569,41 @@ pub(crate) fn add_default_pickup_column(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &DEFAULT_PICKUP_COLUMNS)
 }
 
+/// The time a hold nobody gave a last day to stays in the queue (migration 273;
+/// policy-choices.md, item 51), empty at first.
+const HOLD_END_COLUMNS: [(&str, &str); 3] = [
+    (
+        "default_hold_end",
+        "ALTER TABLE circulation_settings ADD COLUMN default_hold_end INTEGER
+             CHECK (default_hold_end IN (0, 1))",
+    ),
+    (
+        "default_hold_end_after",
+        "ALTER TABLE circulation_settings ADD COLUMN default_hold_end_after INTEGER
+             CHECK (default_hold_end_after BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "default_hold_end_unit",
+        "ALTER TABLE circulation_settings ADD COLUMN default_hold_end_unit TEXT
+             CHECK (default_hold_end_unit IN ('days', 'weeks', 'months', 'years'))",
+    ),
+];
+
+/// Migration 273: adds the columns of the choices above, and to each hold the last day it
+/// was asked for (holds.md, item 9a). No hold of before has one.
+pub(crate) fn add_hold_end_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HOLD_END_COLUMNS)?;
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('holds') WHERE name = 'wanted_until')",
+        [],
+        |row| row.get(0),
+    )?;
+    if !present {
+        connection.execute_batch("ALTER TABLE holds ADD COLUMN wanted_until TEXT")?;
+    }
+    Ok(())
+}
+
 /// Migration 268: whether the periodic run leaves the overdue Items of a patron category
 /// alone (account.md, item 25a). No category starts so, as in Koha.
 pub(crate) fn add_long_overdue_column(connection: &Connection) -> rusqlite::Result<()> {
@@ -661,6 +696,9 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::AllowHeldItemCheckout => "allow_held_item_checkout",
         ChoiceKey::BarcodeFilter => "barcode_filter",
         ChoiceKey::DefaultPickup => "default_pickup",
+        ChoiceKey::DefaultEnd => "default_hold_end",
+        ChoiceKey::DefaultEndAfter => "default_hold_end_after",
+        ChoiceKey::DefaultEndUnit => "default_hold_end_unit",
         ChoiceKey::BlockWithdrawingWhen => "block_withdrawing_when",
         ChoiceKey::OverdueRestrictionEnd => "overdue_restriction_end",
         ChoiceKey::PatronDetails => "patron_details",

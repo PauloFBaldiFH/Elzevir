@@ -14,6 +14,7 @@ use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::high_holds::HighHoldsControl;
 use elzevir_domain::high_holds::IgnoredStatus;
 use elzevir_domain::hold::HoldPickup;
+use elzevir_domain::hold_end::HoldEndUnit;
 use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::opac_policy::{OpacPolicy, OpacRow};
 use elzevir_domain::patron::EnrolmentRenewalBase;
@@ -643,6 +644,11 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::AllowHeldItemCheckout => boolean(policy.allow_held_item_checkout()),
         ChoiceKey::BarcodeFilter => by_name(policy.barcode_filter(), BarcodeFilter::koha_name),
         ChoiceKey::DefaultPickup => by_name(policy.default_pickup(), HoldPickup::koha_name),
+        ChoiceKey::DefaultEnd => boolean(policy.default_hold_end()),
+        ChoiceKey::DefaultEndAfter => whole(policy.default_hold_end_after()),
+        ChoiceKey::DefaultEndUnit => {
+            by_name(policy.default_hold_end_unit(), HoldEndUnit::koha_name)
+        }
         ChoiceKey::BlockWithdrawingWhen => {
             let resolved = policy.block_withdrawing_when();
             set_of(

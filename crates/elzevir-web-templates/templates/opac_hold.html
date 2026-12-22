@@ -21,6 +21,9 @@
     </fieldset>
     {% endif %}
     {% if any_item %}<p class="muted">{{ t.get("opac-hold-hint") }}</p>{% else %}<p class="muted">{{ t.get("opac-hold-choose-hint") }}</p>{% endif %}
+    <label for="last-day">{{ t.get("holds-last-day") }}</label>
+    <input type="date" id="last-day" name="last_day" min="{{ first_day }}" value="{{ last_day }}" aria-describedby="last-day-hint">
+    <p class="muted" id="last-day-hint">{{ t.get("opac-hold-last-day-hint") }}</p>
     <button type="submit">{{ t.get("opac-hold-confirm") }}</button>
   </form>
   <p><a href="{{ record_url }}">{{ t.get("opac-hold-back") }}</a></p>

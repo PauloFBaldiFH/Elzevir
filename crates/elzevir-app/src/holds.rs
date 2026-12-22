@@ -30,6 +30,9 @@ pub struct HoldRequest {
     pub level: HoldLevel,
     /// Where it is picked up.
     pub pickup: BranchId,
+    /// The last day the patron still wants it, when one was given (holds.md, item 9a).
+    #[serde(default)]
+    pub until: Option<Date>,
     /// When, in the library's time zone.
     pub at: Zoned,
     /// The patron asks on the OPAC or the API, where a debt over `maxoutstanding` refuses
@@ -192,6 +195,9 @@ pub enum HoldRefused {
     /// The pickup branch does not exist.
     #[error("no such branch")]
     UnknownBranch,
+    /// The last day asked for has already gone by (holds.md, item 9a).
+    #[error("the last day {0} is in the past")]
+    LastDayPast(Date),
     /// The patron has no such hold.
     #[error("no such hold")]
     UnknownHold,
@@ -241,6 +247,7 @@ impl HoldRefused {
         match self {
             Self::UnknownPatron => "checkout-error-unknown-patron",
             Self::UnknownBarcode => "checkout-error-unknown-barcode",
+            Self::LastDayPast(_) => "checkout-error-hold-last-day",
             Self::UnknownBranch => "hold-error-unknown-branch",
             Self::UnknownHold => "hold-error-unknown-hold",
             Self::UnknownReason => "hold-reason-error-unknown",
@@ -298,7 +305,8 @@ pub struct PatronHold {
     pub priority: u32,
     /// Set aside for the patron, or not yet.
     pub found: Option<Found>,
-    /// The last day to pick it up, when it is waiting.
+    /// The last day to pick it up, when it is waiting; before that, the day it leaves the
+    /// queue by itself, if any.
     pub expires_on: Option<Date>,
     /// Whether it is suspended, and until when.
     pub suspended: Option<Suspension>,

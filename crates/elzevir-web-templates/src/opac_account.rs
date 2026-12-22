@@ -340,6 +340,8 @@ pub struct OpacHoldRow {
     pub pickup: String,
     /// Its place in the queue, or that it waits, as shown.
     pub status: String,
+    /// Until when it stays in the queue, when it ends by itself.
+    pub ends: Option<String>,
     /// What the patron may do here to give it up.
     pub giving_up: HoldGivingUp,
     /// What the patron may do with its suspension; nothing when the library turned it off.
@@ -402,4 +404,8 @@ pub struct OpacHoldForm<'a> {
     pub items: Vec<HoldItemChoice>,
     /// Why the hold was refused, as shown.
     pub error: Option<String>,
+    /// The earliest last day the form takes: today.
+    pub first_day: String,
+    /// The last day typed, kept when the hold was refused.
+    pub last_day: String,
 }

@@ -100,6 +100,13 @@ pub struct KohaHold {
     /// library's zone.
     #[serde(default)]
     pub cancellation_requested_at: Option<String>,
+    /// `expirationdate` of a hold not waiting to be picked up: the day it ends by itself
+    /// (holds.md, item 9a).
+    #[serde(default)]
+    pub ends_on: Option<Date>,
+    /// `patron_expiration_date`, the last day the patron asked for.
+    #[serde(default)]
+    pub wanted_until: Option<Date>,
 }
 
 /// One write of loans and holds.
@@ -308,11 +315,10 @@ fn hold(
     plan: &mut KohaPlan,
 ) -> Option<KohaHold> {
     let placed_on = date(text(row, "reservedate").as_deref())?;
+    let ends_on = date(text(row, "expirationdate").as_deref());
     let state = match text(row, "found").as_deref() {
         None => {
-            if text(row, "expirationdate").is_some() {
-                plan.holds_with_end += 1;
-            }
+            plan.holds_with_end += usize::from(ends_on.is_some());
             KohaHoldState::Queued(
                 text(row, "priority")
                     .and_then(|place| place.parse().ok())
@@ -323,7 +329,7 @@ fn hold(
         // `P` is a hold set aside and being processed at the desk: it waits there.
         Some(_) => KohaHoldState::Waiting {
             since: date(text(row, "waitingdate").as_deref()).unwrap_or(placed_on),
-            until: date(text(row, "expirationdate").as_deref()),
+            until: ends_on,
         },
     };
     if !matches!(state, KohaHoldState::Queued(_)) && item.is_none() {
@@ -353,6 +359,8 @@ fn hold(
             .to_string(),
         placed_on,
         state,
+        ends_on: ends_on.filter(|_| !matches!(state, KohaHoldState::Waiting { .. })),
+        wanted_until: date(text(row, "patron_expiration_date").as_deref()),
         suspended,
         cancellation_requested_at: None,
     })

@@ -20,6 +20,7 @@ use elzevir_domain::hold::{
     expires_despite_closed_days, hold_for_item, holdable_ignoring_counts, kept_from_holds,
     last_pickup_day, others_fill_queue, pickup_days,
 };
+use elzevir_domain::hold_end::{past_end, queue_end, waiting_end};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::policy::HoldPlacer;
@@ -302,6 +303,9 @@ pub(crate) fn place_hold(
     if !branches.contains(&request.pickup) {
         return Err(refused(HoldRefused::UnknownBranch));
     }
+    if let Some(until) = request.until.filter(|until| *until < today) {
+        return Err(refused(HoldRefused::LastDayPast(until)));
+    }
     let rules = read_rules(connection).map_err(storage)?;
     let holds = current_holds(connection, request.patron).map_err(storage)?;
     let items = instance_items(connection, instance, policy).map_err(storage)?;
@@ -342,8 +346,8 @@ pub(crate) fn place_hold(
     connection
         .execute(
             "INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, priority, placed_on,
-                                created_at, item_level)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?3 IS NOT NULL)",
+                                created_at, item_level, wanted_until, expires_on)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?3 IS NOT NULL, ?8, ?9)",
             params![
                 request.patron.0,
                 instance,
@@ -351,7 +355,9 @@ pub(crate) fn place_hold(
                 request.pickup.0,
                 queued + 1,
                 today.to_string(),
-                request.at.to_string()
+                request.at.to_string(),
+                request.until.map(|day| day.to_string()),
+                queue_end(today, request.until, policy.hold_end()).map(|day| day.to_string())
             ],
         )
         .map_err(storage)?;
@@ -509,6 +515,27 @@ pub(crate) fn hold_at_checkin(
     Ok(Some(CheckinHold { found, pickup }))
 }
 
+/// The last day of a hold that goes back to the queue: the one asked for, or the library's
+/// time from the day it was placed (holds.md, item 9a).
+fn end_in_queue(
+    connection: &Connection,
+    hold: HoldId,
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<Option<Date>> {
+    let (placed, asked) = connection.query_row(
+        "SELECT placed_on, wanted_until FROM holds WHERE id = ?1",
+        [hold.0],
+        |row| {
+            let asked = row.get::<_, Option<String>>(1)?;
+            Ok((
+                date(&row.get::<_, String>(0)?, 0)?,
+                asked.map(|day| date(&day, 1)).transpose()?,
+            ))
+        },
+    )?;
+    Ok(queue_end(placed, asked, policy.hold_end()))
+}
+
 /// A hold waiting at another branch than the desk's goes back to the head of the queue, so
 /// the Item can be sent where it is picked up.
 ///
@@ -518,6 +545,7 @@ pub(crate) fn revert_waiting(
     found: CheckinHold,
     desk: BranchId,
     instance: i64,
+    policy: &CirculationPolicy,
 ) -> rusqlite::Result<CheckinHold> {
     let HoldMatch::Waiting(hold) = found.found else {
         return Ok(found);
@@ -529,11 +557,12 @@ pub(crate) fn revert_waiting(
         "UPDATE holds SET priority = priority + 1 WHERE instance_id = ?1 AND priority > 0",
         [instance],
     )?;
+    let end = end_in_queue(connection, hold, policy)?;
     connection.execute(
-        "UPDATE holds SET priority = 1, found = NULL, waiting_since = NULL, expires_on = NULL,
+        "UPDATE holds SET priority = 1, found = NULL, waiting_since = NULL, expires_on = ?2,
                           item_id = CASE WHEN item_level = 1 THEN item_id END
          WHERE id = ?1",
-        [hold.0],
+        params![hold.0, end.map(|day| day.to_string())],
     )?;
     fix_priority(connection, instance)?;
     Ok(CheckinHold {
@@ -549,6 +578,7 @@ struct Aside {
     pickup: BranchId,
     category: i64,
     waiting_since: Option<String>,
+    wanted_until: Option<String>,
     patron: PatronId,
     waiting: bool,
 }
@@ -557,7 +587,7 @@ fn find_aside(connection: &Connection, hold: HoldId) -> rusqlite::Result<Option<
     connection
         .query_row(
             "SELECT h.instance_id, h.item_id, h.pickup_id, p.category_id, h.waiting_since,
-                    h.patron_id, h.found = 'W'
+                    h.patron_id, h.found = 'W', h.wanted_until
              FROM holds h JOIN patrons p ON p.id = h.patron_id WHERE h.id = ?1",
             [hold.0],
             |row| {
@@ -569,6 +599,7 @@ fn find_aside(connection: &Connection, hold: HoldId) -> rusqlite::Result<Option<
                     waiting_since: row.get(4)?,
                     patron: PatronId(row.get(5)?),
                     waiting: row.get::<_, Option<bool>>(6)?.unwrap_or(false),
+                    wanted_until: row.get(7)?,
                 })
             },
         )
@@ -654,10 +685,15 @@ pub(crate) fn set_aside(
             .transpose()
             .map_err(storage)?;
         let mode = loan_rule(&rules, &scope, USE_DAYS_MODE).days_mode;
-        let expires = last_pickup_day(
-            since,
-            pickup_days(&rules, &scope),
-            calendar.as_ref().map(|calendar| (mode, calendar)),
+        let wanted_until = hold.wanted_until.as_deref();
+        let wanted_until = wanted_until.map(|day| date(day, 0)).transpose();
+        let expires = waiting_end(
+            last_pickup_day(
+                since,
+                pickup_days(&rules, &scope),
+                calendar.as_ref().map(|calendar| (mode, calendar)),
+            ),
+            wanted_until.map_err(storage)?,
         );
         connection
             .execute(
@@ -914,41 +950,49 @@ pub(crate) fn fill_at_checkout(
     fix_priority(connection, instance)
 }
 
-/// The holds waiting past their last day to pick up: the hold, its Instance, its pickup branch
-/// and that day.
+/// The holds past their end, in the queue or set aside: the hold, its Instance, its pickup
+/// branch and that day. Those waiting to be picked up count only where the library chose so.
 fn past_last_day(
     connection: &Connection,
     today: Date,
+    waiting_expires: bool,
 ) -> rusqlite::Result<Vec<(i64, i64, i64, Date)>> {
-    connection
+    let day = |row: &rusqlite::Row<'_>, column| -> rusqlite::Result<Option<Date>> {
+        row.get::<_, Option<String>>(column)?
+            .map(|text| date(&text, column))
+            .transpose()
+    };
+    let read = connection
         .prepare_cached(
-            "SELECT id, instance_id, pickup_id, expires_on FROM holds
-             WHERE found = 'W' AND expires_on < ?1 ORDER BY id",
+            "SELECT id, instance_id, pickup_id, expires_on, wanted_until, found IS 'W'
+             FROM holds WHERE expires_on < ?1 OR wanted_until < ?1 ORDER BY id",
         )?
         .query_map([today.to_string()], |row| {
-            Ok((
-                row.get(0)?,
-                row.get(1)?,
-                row.get(2)?,
-                date(&row.get::<_, String>(3)?, 3)?,
-            ))
+            let days = (day(row, 3)?, day(row, 4)?);
+            let Some(last) = past_end(row.get(5)?, days, today, waiting_expires) else {
+                return Ok(None);
+            };
+            Ok(Some((row.get(0)?, row.get(1)?, row.get(2)?, last)))
         })?
-        .collect()
+        .filter_map(Result::transpose)
+        .collect();
+    read
 }
 
-/// Applies `circ.expire_holds`: every hold waiting past its last day to pick up is
-/// cancelled, and its queue closes up. The Item stays where it is, for the checkin to find
-/// the next hold.
+/// Applies `circ.expire_holds`: every hold past its last day in the queue, and where the
+/// library chose so every hold waiting past its last day to pick up, is cancelled, and its
+/// queue closes up. The Item stays where it is, for the checkin to find the next hold.
 ///
-/// Koha: `C4::Reserves::CancelExpiredReserves` with `ExpireReservesMaxPickUpDelay` on and no
-/// charge (`ExpireReservesMaxPickUpDelayCharge` 0);
+/// Koha: `C4::Reserves::CancelExpiredReserves` with no charge
+/// (`ExpireReservesMaxPickUpDelayCharge` 0);
 /// `misc/cronjobs/holds/cancel_expired_holds.pl`.
 pub(crate) fn expire_holds(
     connection: &Connection,
     at: &jiff::Zoned,
     policy: &CirculationPolicy,
 ) -> Applied {
-    let mut expired = past_last_day(connection, at.date()).map_err(storage)?;
+    let waiting_expires = policy.expire_waiting_holds().value;
+    let mut expired = past_last_day(connection, at.date(), waiting_expires).map_err(storage)?;
     if !policy.expire_holds_on_closed_days().value {
         let mut calendars = BTreeMap::new();
         for (_, _, pickup, _) in &expired {

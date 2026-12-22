@@ -1947,6 +1947,7 @@
               "restricted",
               "unavailable",
               "pickup",
+              "last_day",
               "unknown_hold",
               "set_aside",
               "debt",
@@ -2252,7 +2253,8 @@
           "expires_on": {
             "type": "string",
             "format": "date",
-            "nullable": true
+            "nullable": true,
+            "description": "The last day to pick it up, for a hold that waits; before that, the day it leaves the queue by itself, or null."
           },
           "suspended": {
             "type": "boolean",
@@ -2295,6 +2297,12 @@
             "type": "integer",
             "nullable": true,
             "description": "The Item chosen, for an Item hold; absent or null for the next Item available."
+          },
+          "last_day": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The last day the patron still wants it, today or later; absent or null for the library's own rule."
           }
         },
         "additionalProperties": false

@@ -909,19 +909,16 @@
       "nota": "A new record takes the language and the place of the previous one, marked as inherited until confirmed (record-creation.md, item 17). A fixed default would fill in, unseen, a language nobody checked."
     },
     "DefaultHoldExpirationdate": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A hold in the queue has no end date (holds.md, section 6). The default end date becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.default_end` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 9a), set under Administration."
     },
     "DefaultHoldExpirationdatePeriod": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A hold in the queue has no end date (holds.md, section 6). The default end date becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.default_end_after` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 9a), set under Administration."
     },
     "DefaultHoldExpirationdateUnitOfTime": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A hold in the queue has no end date (holds.md, section 6). The default end date becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.default_end_unit` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 9a), set under Administration."
     },
     "DefaultHoldPickupLocation": {
       "destino": "escolha",

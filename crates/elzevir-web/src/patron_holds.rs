@@ -29,6 +29,15 @@ use crate::circulation::{Outcome, checkin_page, now, ok, open, page, refusal_not
 use crate::patrons::shown;
 use crate::security::tokens_match;
 
+/// "until D", for a hold not yet waiting that ends by itself (holds.md, item 9a); a waiting
+/// one says its last day where it stands.
+pub(crate) fn ends(t: &I18n, hold: &PatronHold) -> Option<String> {
+    let last = hold
+        .expires_on
+        .filter(|_| hold.found != Some(Found::Waiting))?;
+    Some(t.get_with("holds-ends", "date", &shown(t, last)))
+}
+
 /// The patron's holds as shown.
 pub(crate) fn hold_rows(t: &I18n, holds: &[PatronHold]) -> Vec<HoldRow> {
     holds
@@ -38,6 +47,7 @@ pub(crate) fn hold_rows(t: &I18n, holds: &[PatronHold]) -> Vec<HoldRow> {
             title: hold.title.clone(),
             barcode: hold.barcode.clone(),
             pickup: hold.pickup.clone(),
+            ends: ends(t, hold),
             day: shown(t, hold.placed_on),
             status: if hold.giving_up == GivingUp::Asked {
                 format!("{} · {}", status(t, hold), t.get("holds-asked-to-cancel"))
@@ -151,7 +161,7 @@ pub(crate) async fn set_aside(
 }
 
 /// The pickup branch the hold form asked for.
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Pickup {
     /// This one.
     Branch(BranchId),
@@ -212,6 +222,7 @@ enum Asked {
         barcode: String,
         level: HoldLevel,
         pickup: Pickup,
+        until: Option<Date>,
     },
     Cancel(HoldId, Option<CancellationReasonId>),
     Suspension(HoldId, SuspensionChange),
@@ -222,6 +233,7 @@ enum Asked {
 fn read_form(fields: Vec<(String, String)>) -> Option<(String, Option<BranchId>, Asked)> {
     let (mut csrf, mut desk, mut op) = (String::new(), None, None);
     let (mut barcode, mut level, mut pickup) = (String::new(), None, None);
+    let mut last_day = None;
     let mut reason = None;
     let mut until: Vec<(i64, String)> = Vec::new();
     for (name, value) in fields {
@@ -236,6 +248,9 @@ fn read_form(fields: Vec<(String, String)>) -> Option<(String, Option<BranchId>,
             "level" if value == "item" => level = Some(HoldLevel::Item),
             "level" if value == "record" => level = Some(HoldLevel::Record),
             "pickup" => pickup = Pickup::read(&value),
+            // The browser sends an empty date when none was chosen.
+            "last-day" if value.trim().is_empty() => {}
+            "last-day" => last_day = Some(value.trim().parse::<Date>().ok()?),
             // The empty choice is a cancellation without a reason.
             "reason" if value.is_empty() => {}
             "reason" => reason = Some(CancellationReasonId(value.parse().ok()?)),
@@ -248,6 +263,7 @@ fn read_form(fields: Vec<(String, String)>) -> Option<(String, Option<BranchId>,
             barcode,
             level: level?,
             pickup: pickup?,
+            until: last_day,
         },
         other => match other.split_once(':')? {
             ("cancel", hold) => Asked::Cancel(HoldId(hold.parse().ok()?), reason),
@@ -303,6 +319,7 @@ pub(crate) async fn change(
             barcode,
             level,
             pickup,
+            until,
         } => {
             let Ok(pickup) = pickup.branch(&state, &barcode, desk).await else {
                 return StatusCode::SERVICE_UNAVAILABLE.into_response();
@@ -312,6 +329,7 @@ pub(crate) async fn change(
                 barcode,
                 level,
                 pickup,
+                until,
                 at,
                 by_patron: false,
             })
@@ -452,7 +470,11 @@ mod tests {
         };
         assert_eq!(
             (desk, level, pickup),
-            (Some(BranchId(2)), HoldLevel::Record, BranchId(1))
+            (
+                Some(BranchId(2)),
+                HoldLevel::Record,
+                Pickup::Branch(BranchId(1))
+            )
         );
         assert!(matches!(
             read_form(fields(&[("op", "cancel:7"), ("reason", "")])),

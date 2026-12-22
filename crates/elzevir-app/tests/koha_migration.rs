@@ -403,6 +403,12 @@ fn holds_come_in_queue_order() {
     );
     assert!(plan.holds_left.is_empty());
     assert_eq!((plan.suspended_holds, plan.holds_with_end), (1, 1));
+    let ends: Vec<_> = plan
+        .holds
+        .iter()
+        .filter_map(|hold| Some((hold.reserve_id, hold.ends_on?)))
+        .collect();
+    assert_eq!(ends, [(2, date(2027, 1, 31))]);
     // Item 5a: the first request of each hold, in the queue or waiting.
     let requests: Vec<_> = plan
         .holds

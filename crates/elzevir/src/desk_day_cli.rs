@@ -457,6 +457,7 @@ fn hold(
                 StepLevel::Item => HoldLevel::Item,
             },
             pickup: branch,
+            until: None,
             at,
             by_patron: false,
         }),

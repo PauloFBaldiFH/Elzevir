@@ -85,6 +85,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
             "expires_on",
             "suspended",
             "suspended_until",
+            "wanted_until",
         ],
         export: &["holds"],
         anonymized: Anonymized::Refused,

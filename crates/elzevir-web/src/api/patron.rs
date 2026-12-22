@@ -30,6 +30,7 @@ use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::hold::{Found, HoldRefusal};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use super::error;
@@ -425,6 +426,9 @@ pub(crate) struct HoldBody {
     /// The Item chosen; absent for the next Item available (`opacitemholds`).
     #[serde(default)]
     item: Option<i64>,
+    /// The last day the patron still wants it (holds.md, item 9a).
+    #[serde(default)]
+    last_day: Option<Date>,
 }
 
 #[derive(Serialize)]
@@ -445,6 +449,7 @@ const fn hold_reason(refusal: &HoldRefused) -> &'static str {
         | HoldRefused::TooManyAtOnce { .. }
         | HoldRefused::NoWaitingHold
         | HoldRefused::NotPastLastDay(_) => "unavailable",
+        HoldRefused::LastDayPast(_) => "last_day",
         HoldRefused::UnknownBranch
         | HoldRefused::Rules(HoldRefusal::PickupNotValid | HoldRefusal::CannotBeTransferred) => {
             "pickup"
@@ -517,6 +522,7 @@ pub(crate) async fn place_hold(
             barcode,
             level,
             pickup: BranchId(body.pickup),
+            until: body.last_day,
             at,
             by_patron: true,
         });

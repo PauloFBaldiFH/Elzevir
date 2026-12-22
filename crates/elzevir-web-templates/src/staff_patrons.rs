@@ -542,6 +542,8 @@ pub struct HoldRow {
     pub day: String,
     /// Its place in the queue, or that it waits or is in transit.
     pub status: String,
+    /// Until when it stays in the queue, when it ends by itself.
+    pub ends: Option<String>,
     /// What the desk may do with its suspension.
     pub suspension: HoldSuspensionAction,
 }

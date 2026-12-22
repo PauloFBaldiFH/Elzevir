@@ -332,8 +332,8 @@ fn page_of<'a>(
     let runs: Vec<RunRow> = runs
         .iter()
         .map(|run| {
-            let on = run.name != RunName::ExpiredHolds || expires_holds;
-            run_row(t, run, on, today)
+            let waiting_stay = run.name == RunName::ExpiredHolds && !expires_holds;
+            run_row(t, run, waiting_stay, today)
         })
         .collect();
     StaffNoticeCenter {
@@ -501,9 +501,8 @@ fn row(t: &I18n, line: &NoticeLine) -> NoticeRow {
 
 /// Whether a daily run went through today, and what it queued (item 48). A run the library
 /// keeps off says so and is never late.
-fn run_row(t: &I18n, run: &DailyRun, on: bool, today: Date) -> RunRow {
-    let said = match (run.day, run.queued) {
-        _ if !on => t.get("notice-center-run-off"),
+fn run_row(t: &I18n, run: &DailyRun, waiting_stay: bool, today: Date) -> RunRow {
+    let mut said = match (run.day, run.queued) {
         (None, _) => t.get("notice-center-run-never"),
         (Some(day), None) => t.get_with("notice-center-run-on", "date", &shown(t, day)),
         (Some(day), Some(queued)) => t.get_count_and_texts(
@@ -512,6 +511,9 @@ fn run_row(t: &I18n, run: &DailyRun, on: bool, today: Date) -> RunRow {
             &[("date", &shown(t, day))],
         ),
     };
+    if waiting_stay {
+        said = format!("{said} {}", t.get("notice-center-run-waiting-stay"));
+    }
     RunRow {
         name: t.get(match run.name {
             RunName::OverdueNotices => "notice-center-run-overdue-notices",
@@ -521,7 +523,7 @@ fn run_row(t: &I18n, run: &DailyRun, on: bool, today: Date) -> RunRow {
             RunName::ExpiredHolds => "notice-center-run-holds",
         }),
         said,
-        late: (on && run.day != Some(today)).then(|| t.get("notice-center-run-late")),
+        late: (run.day != Some(today)).then(|| t.get("notice-center-run-late")),
     }
 }
 

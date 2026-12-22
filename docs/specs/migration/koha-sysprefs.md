@@ -292,9 +292,9 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `ConsiderOnSiteCheckoutsAsNormalCheckouts` | `1` | Planned choice (`W2-29`): On-site loans count for the loan limit today, as in Koha by default (checkout.md, item 4). The card makes it a choice. |
 | `CumulativeRestrictionPeriods` | `0` | Policy choice: `circulation.closed_days.cumulative_restriction_periods` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/suspension.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `CurbsidePickup` | `0` | Deferred: Scheduled pickup at the door is a service of its own. The hold waiting for pickup, with its notice and its last day, exists (holds.md). Resumes when a public library in use asks for it. |
-| `DefaultHoldExpirationdate` | `0` | Planned choice (`W2-28`): A hold in the queue has no end date (holds.md, section 6). The default end date becomes a choice of the group "Holds". |
-| `DefaultHoldExpirationdatePeriod` | `0` | Planned choice (`W2-28`): A hold in the queue has no end date (holds.md, section 6). The default end date becomes a choice of the group "Holds". |
-| `DefaultHoldExpirationdateUnitOfTime` | `days` | Planned choice (`W2-28`): A hold in the queue has no end date (holds.md, section 6). The default end date becomes a choice of the group "Holds". |
+| `DefaultHoldExpirationdate` | `0` | Policy choice: `circulation.holds.default_end` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 9a), set under Administration. |
+| `DefaultHoldExpirationdatePeriod` | `0` | Policy choice: `circulation.holds.default_end_after` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 9a), set under Administration. |
+| `DefaultHoldExpirationdateUnitOfTime` | `days` | Policy choice: `circulation.holds.default_end_unit` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 9a), set under Administration. |
 | `DefaultHoldPickupLocation` | `loggedinlibrary` | Policy choice: `circulation.holds.default_pickup` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 3a), set under Administration. |
 | `DefaultLongOverdueChargeValue` | (empty) | **`[circulation.long_overdue] charge`**. Enabled when it equals DefaultLongOverdueLostValue. See docs/specs/circulation/account.md, item 22. |
 | `DefaultLongOverdueDays` | (empty) | **`[circulation.long_overdue] days`**. See docs/specs/circulation/account.md, item 20. |

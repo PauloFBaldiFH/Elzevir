@@ -465,7 +465,7 @@ pub(crate) fn checkin_with(
         note_local_use(connection, item.id, request).map_err(storage)?;
     }
     let hold = hold
-        .map(|found| revert_waiting(connection, found, request.desk, item.instance))
+        .map(|found| revert_waiting(connection, found, request.desk, item.instance, circulation))
         .transpose()
         .map_err(storage)?;
     let set_aside = fill_hold(connection, hold, request, circulation)?;

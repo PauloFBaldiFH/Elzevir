@@ -7,6 +7,8 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+use std::sync::Mutex;
+
 use elzevir_app::accounts::{
     AccountLineId, Paid, PayRefusal, PaymentRequest, SendId, VoidRefusal, VoidRequest, Voided,
 };
@@ -68,6 +70,8 @@ struct Library {
     annex: BranchId,
     patron: PatronId,
     instance: InstanceId,
+    /// The last day the next holds are asked for (holds.md, item 9a).
+    wanted_until: Mutex<Option<jiff::civil::Date>>,
 }
 
 fn library(dir: &tempfile::TempDir) -> Library {
@@ -172,6 +176,7 @@ fn library_with(dir: &tempfile::TempDir, circulation: CirculationFile) -> Librar
         annex,
         patron,
         instance,
+        wanted_until: Mutex::new(None),
     };
     // Items on the shelf may be held, as at the oracle's MAIN (holds.md, item 4.8).
     library.rules(&[("onshelfholds", "1")]);
@@ -360,6 +365,7 @@ impl Library {
                 barcode: barcode.to_owned(),
                 level,
                 pickup,
+                until: *self.wanted_until.lock().unwrap(),
                 at,
                 by_patron,
             })),
@@ -1700,38 +1706,6 @@ fn a_record_hold_is_filled_by_any_item_of_the_record_unless_a_rule_says_no() {
         .lend_to(bia, "0002", "2026-11-20T14:00:00-03:00", true)
         .unwrap();
     assert_eq!(queue(&library), "1--");
-}
-
-#[test]
-fn a_hold_waiting_past_its_last_day_is_cancelled() {
-    let dir = tempfile::tempdir().unwrap();
-    let (library, _, first, _) = two_holds(&dir);
-    library
-        .set_aside(
-            first.hold,
-            "0001",
-            (library.annex, "2026-11-20T11:00:00-03:00"),
-        )
-        .unwrap();
-    let expire = |at: &str| match submit(
-        &library.store,
-        WriteCommand::Circulation(CirculationCommand::ExpireHolds {
-            at: format!("{at}[America/Sao_Paulo]").parse().unwrap(),
-        }),
-    ) {
-        Ok(WriteOutput::Circulation(CirculationOutput::HoldsExpired { cancelled })) => cancelled,
-        other => panic!("{other:?}"),
-    };
-    // The last day is 2026-11-23: the hold still waits on it.
-    assert_eq!(expire("2026-11-23T23:00:00-03:00"), 0);
-    assert_eq!(queue(&library), "0W1 1--");
-    assert_eq!(expire("2026-11-24T00:30:00-03:00"), 1);
-    assert_eq!(queue(&library), "1--");
-    assert_eq!(
-        library.read::<String>("SELECT outcome || ' ' || item_id FROM ended_holds"),
-        "CANCELLED 1"
-    );
-    assert_eq!(expire("2026-11-25T00:30:00-03:00"), 0);
 }
 
 /// Suspends or resumes a hold of `patron`.

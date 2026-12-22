@@ -41,6 +41,7 @@ mod entity_history;
 mod entries;
 mod hold_cancellation_requests;
 mod hold_default_pickup;
+mod hold_last_day;
 mod holds_filled_at_checkin;
 mod item_history;
 mod manual_entry_page;

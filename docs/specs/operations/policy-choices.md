@@ -626,6 +626,22 @@
     `DefaultHoldPickupLocation`, the branch of the staff member). It has no key
     in the file and is saved by the switch from Koha. Its effect is in
     [holds](../circulation/holds.md), item 3a.
+51. **The day a hold ends by itself, in the group "Holds"** (evolution roadmap
+    item `W2-28`, twenty-fifth group). Migration 273 adds three columns, empty
+    at first, and the last day asked for to each hold:
+
+    1. `circulation.holds.default_end` (Koha: `DefaultHoldExpirationdate`, off):
+       whether a hold nobody gave a last day to ends after a time.
+    2. `circulation.holds.default_end_after` (Koha:
+       `DefaultHoldExpirationdatePeriod`, 0): how many units of time, with zero
+       for never.
+    3. `circulation.holds.default_end_unit` (Koha:
+       `DefaultHoldExpirationdateUnitOfTime`, days): days, weeks, months or
+       years.
+
+    They have no key in the file and are saved by the switch from Koha, which
+    also brings the last day of each hold. Their effect is in
+    [holds](../circulation/holds.md), item 9a.
 
 ## 2. Koha origins
 

@@ -1,3 +1,8 @@
+-- Undo migration 273 (the day a hold ends by itself).
+ALTER TABLE circulation_settings DROP COLUMN default_hold_end;
+ALTER TABLE circulation_settings DROP COLUMN default_hold_end_after;
+ALTER TABLE circulation_settings DROP COLUMN default_hold_end_unit;
+ALTER TABLE holds DROP COLUMN wanted_until;
 -- Undo migration 272 (the pickup branch a hold starts with).
 ALTER TABLE circulation_settings DROP COLUMN default_pickup;
 -- Undo migration 271 (the status an Item gets at the desk).

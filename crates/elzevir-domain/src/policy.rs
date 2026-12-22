@@ -26,6 +26,7 @@ use crate::due_date::{ConsiderLibraryHours, DueDateContext, LibraryHours, LoanRu
 use crate::fine::{FineSettings, FinesCalendar};
 use crate::high_holds::{HighHoldsControl, HighHoldsSettings, IgnoredStatuses};
 use crate::hold::{HoldPickup, HoldSettings};
+use crate::hold_end::{DefaultHoldEnd, HoldEndUnit};
 use crate::lost_item::LostSettings;
 use crate::notice::{NoticeSettings, OverdueRestrictionEnd};
 use crate::patron::EnrolmentRenewalBase;
@@ -203,6 +204,12 @@ pub struct CirculationRow {
     pub barcode_filter: Option<BarcodeFilter>,
     /// `circulation.holds.default_pickup` (Koha: `DefaultHoldPickupLocation`).
     pub default_pickup: Option<HoldPickup>,
+    /// `circulation.holds.default_end` (Koha: `DefaultHoldExpirationdate`).
+    pub default_hold_end: Option<bool>,
+    /// `circulation.holds.default_end_after` (Koha: `DefaultHoldExpirationdatePeriod`).
+    pub default_hold_end_after: Option<u32>,
+    /// `circulation.holds.default_end_unit` (Koha: `DefaultHoldExpirationdateUnitOfTime`).
+    pub default_hold_end_unit: Option<HoldEndUnit>,
     /// `circulation.desk_blocks.block_withdrawing_when` (Koha:
     /// `PreventWithdrawingItemsStatus`).
     pub block_withdrawing_when: Option<WithdrawalBlocks>,
@@ -313,6 +320,9 @@ impl CirculationRow {
         allow_held_item_checkout: None,
         barcode_filter: None,
         default_pickup: None,
+        default_hold_end: None,
+        default_hold_end_after: None,
+        default_hold_end_unit: None,
         block_withdrawing_when: None,
         overdue_restriction_end: None,
         auto_use_credits: None,
@@ -425,6 +435,9 @@ pub struct CirculationPolicy {
     allow_held_item_checkout: Resolved<bool>,
     barcode_filter: Resolved<BarcodeFilter>,
     default_pickup: Resolved<HoldPickup>,
+    default_hold_end: Resolved<bool>,
+    default_hold_end_after: Resolved<u32>,
+    default_hold_end_unit: Resolved<HoldEndUnit>,
     block_withdrawing_when: Resolved<WithdrawalBlocks>,
     overdue_restriction_end: Resolved<OverdueRestrictionEnd>,
     overdues_block_checkout: Resolved<OverduesBlockCheckout>,
@@ -671,6 +684,21 @@ const fn koha_default_pickup() -> HoldPickup {
     }
 }
 
+/// The value a new Koha installation has for `DefaultHoldExpirationdateUnitOfTime`, from the
+/// registry.
+const fn koha_hold_end_unit() -> HoldEndUnit {
+    match ChoiceKey::DefaultEndUnit.info().value {
+        ChoiceType::Options { koha_default, .. } => match HoldEndUnit::from_koha(koha_default) {
+            Some(value) => value,
+            None => HoldEndUnit::Days,
+        },
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => HoldEndUnit::Days,
+    }
+}
+
 /// The value a new Koha installation has for `itemBarcodeInputFilter`, from the registry.
 const fn koha_barcode_filter() -> BarcodeFilter {
     match ChoiceKey::BarcodeFilter.info().value {
@@ -880,6 +908,18 @@ impl CirculationPolicy {
             ),
             barcode_filter: saved_or_koha(row.saved(row.barcode_filter), koha_barcode_filter()),
             default_pickup: saved_or_koha(row.saved(row.default_pickup), koha_default_pickup()),
+            default_hold_end: saved_or_koha(
+                row.saved(row.default_hold_end),
+                koha_boolean(ChoiceKey::DefaultEnd),
+            ),
+            default_hold_end_after: saved_or_koha(
+                row.saved(row.default_hold_end_after),
+                koha_whole_number(ChoiceKey::DefaultEndAfter),
+            ),
+            default_hold_end_unit: saved_or_koha(
+                row.saved(row.default_hold_end_unit),
+                koha_hold_end_unit(),
+            ),
             allow_held_item_checkout: saved_or_koha(
                 row.saved(row.allow_held_item_checkout),
                 koha_boolean(ChoiceKey::AllowHeldItemCheckout),
@@ -1315,6 +1355,39 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn default_pickup(&self) -> Resolved<HoldPickup> {
         self.default_pickup
+    }
+
+    /// Whether a hold nobody gave a last day to ends after a time in the queue (Koha:
+    /// `DefaultHoldExpirationdate`, off).
+    #[must_use]
+    pub const fn default_hold_end(&self) -> Resolved<bool> {
+        self.default_hold_end
+    }
+
+    /// After how many units of time it ends, with zero for never (Koha:
+    /// `DefaultHoldExpirationdatePeriod`, 0).
+    #[must_use]
+    pub const fn default_hold_end_after(&self) -> Resolved<u32> {
+        self.default_hold_end_after
+    }
+
+    /// The unit of that time (Koha: `DefaultHoldExpirationdateUnitOfTime`, days).
+    #[must_use]
+    pub const fn default_hold_end_unit(&self) -> Resolved<HoldEndUnit> {
+        self.default_hold_end_unit
+    }
+
+    /// The three choices above as one rule: how long a hold nobody gave a last day to stays
+    /// in the queue (docs/specs/circulation/holds.md, item 9a).
+    #[must_use]
+    pub const fn hold_end(&self) -> Option<DefaultHoldEnd> {
+        if !self.default_hold_end.value || self.default_hold_end_after.value == 0 {
+            return None;
+        }
+        Some(DefaultHoldEnd {
+            after: self.default_hold_end_after.value,
+            unit: self.default_hold_end_unit.value,
+        })
     }
 
     /// What keeps an Item from being withdrawn (Koha: `PreventWithdrawingItemsStatus`,

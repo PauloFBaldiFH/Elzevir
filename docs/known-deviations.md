@@ -215,3 +215,16 @@ date: 2026-12-22
 ```
 
 This is about a fine whose rule stops at the replacement price, with `useDefaultReplacementCost` on. When the item type's price is zero and the Item has none, Koha stops the fine at zero, so nothing is ever owed for that Item. When the Item's price is zero and the item type has none, Koha does the opposite and does not stop the fine at all, though it does with the preference off. In Elzevir a policy either has a price above zero or has none, and without one the Item's own price decides: no price does not stop the fine, and zero stops it at zero. What a loss charges is the same as Koha's in all 36 recorded cases ([lost items](specs/circulation/lost-items.md), item 4a).
+
+## DEV-0020: A default time of zero does not end the hold on the day it is placed
+
+```deviation
+id: DEV-0020
+area: circulacao
+koha: Koha::Hold::_set_default_expirationdate
+scenarios: crates/elzevir-domain/tests/data/koha-hold-end-oracle.tsv
+decided_by: PENDING
+date: 2026-12-22
+```
+
+Koha installs `DefaultHoldExpirationdatePeriod` as 0, so a library that only turns `DefaultHoldExpirationdate` on has every new hold cancelled the day after it was placed, unless a day was asked for. An empty period means no end date there. In Elzevir zero is no end date too, and the library writes a time to give one. The other 145 recorded cases are the same as Koha's ([holds](specs/circulation/holds.md), item 9a).
