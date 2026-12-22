@@ -891,6 +891,7 @@ mod tests {
             due: None,
             movement: crate::catalog::Movement::default(),
             acquired_on: None,
+            opac_hidden: false,
         }
     }
 
