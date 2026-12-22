@@ -6,6 +6,7 @@ pub mod compiler;
 mod conversion;
 pub mod definition;
 pub mod explanation;
+pub mod file;
 pub mod guided;
 pub mod model;
 pub mod projections;
@@ -229,6 +230,18 @@ pub trait ReportReader: Send + Sync {
         operator: crate::staff::StaffId,
         asked: run::Asked<'_>,
     ) -> Result<run::ReportPage, run::RunError>;
+
+    /// Every line of a block report in its order, as this operator may read it now, each given
+    /// to `visit` until it breaks. All are of one instant, and none is kept.
+    ///
+    /// # Errors
+    /// On a refusal, a read over [`run::EXPORT_DEADLINE`], or a storage failure.
+    fn visit_report(
+        &self,
+        operator: crate::staff::StaffId,
+        filled: compiler::Filled<'_>,
+        visit: &mut dyn FnMut(Vec<Option<studio::Cell>>) -> std::ops::ControlFlow<()>,
+    ) -> Result<(), run::RunError>;
 
     /// What each of these lists of the library offers, by name
     /// (docs/specs/operations/reports.md, "Report questions", item 2).

@@ -345,11 +345,12 @@ def panel(binary, folder, env, output):
         term.size(80, 24)
         term.wait_for("No ar")
         term.send(b"4")
-        term.wait_for("Agendamentos")
-        term.click("Agendamentos", last=True)
-        term.wait_for("Cópia remota")
-        term.click("Cópia remota", last=True)
-        term.wait_for("Google Drive")
+        term.wait_for("Nuvem")
+        term.click("Nuvem")
+        term.wait_for("Nextcloud ou WebDAV")
+        capture(term, output, "nuvem-80x24")
+        term.click("Google Drive")
+        term.wait_for("Enviar também ao Drive")
         capture(term, output, "drive-escolha-80x24")
         ask()
         for size in ((80, 18), (160, 50), (240, 70), (80, 24)):
@@ -363,14 +364,14 @@ def panel(binary, folder, env, output):
         capture(term, output, "drive-cancelado-80x24")
         print("Panel: the link at every size, and a closed window that ends the wait.")
 
-        term.click("Cópia remota", last=True)
+        term.click("Google Drive")
         ask(secret="other")
         follow(browser(folder, link()))
         term.wait_for("O Google não reconheceu o código")
         assert not settings.exists()
         capture(term, output, "drive-codigo-errado-80x24")
 
-        term.click("Cópia remota", last=True)
+        term.click("Google Drive")
         ask()
         second = link()
         assert first != second
@@ -384,7 +385,8 @@ def panel(binary, folder, env, output):
         capture(term, output, "drive-ativar-80x24")
         assert not settings.exists()
         Google.off = False
-        term.wait_for("Google Drive autorizado. Falta criar a agenda")
+        term.wait_for("Google Drive autorizado. Agora defina a agenda")
+        term.wait_for("Definir a agenda do backup")
         capture(term, output, "drive-autorizado-80x24")
         assert json.loads(settings.read_text())["copy_daily_backups"]
         assert len(sent()) == before, "the authorization sent something"
@@ -396,7 +398,7 @@ def panel(binary, folder, env, output):
         wait_for(lambda: list((data / "backups").glob("*.elzevir.zst")), "local backup")
         archive, = (data / "backups").glob("*.elzevir.zst")
         term.size(120, 36)
-        term.click("Voltar à central")
+        term.click("Central de backups")
         term.wait_for("Backup verificado")
         term.click("Backup verificado", last=True)
         term.wait_for("Cópia remota · Sem recibo")
@@ -422,9 +424,16 @@ def panel(binary, folder, env, output):
         print("Panel: a full account explained, and the backup sent and verified.")
 
         term.click("Nuvem")
-        term.wait_for("Trocar pasta remota")
+        term.wait_for("Cópias conferidas")
+        term.wait_for("Verificado")
         capture(term, output, "drive-conexoes-120x36")
-        term.click("Trocar pasta remota", last=True)
+        for command, answer, kept in (("Parar de enviar", "O envio automático parou", False),
+                                      ("Enviar sempre", "Todo backup automático agora", True)):
+            term.click(command)
+            term.click("Confirmar", last=True)
+            term.wait_for(answer)
+            assert json.loads(settings.read_text()).get("copy_daily_backups", False) == kept
+        term.click("Trocar pasta", last=True)
         ask(id=None)
         status, page = follow(browser(folder, link()))
         assert status == 200 and "Autorização recebida" in page, page
@@ -445,6 +454,7 @@ def panel(binary, folder, env, output):
 def new_computer(binary, folder, env, output):
     """The computer of the library was lost. Another one starts empty, with the same account."""
     from capture_dashboard import Terminal as Screen, capture
+    from capture_restore import pick
 
     lost = folder / "panel" / "elzevir"
     archive, = (lost / "backups").glob("*.elzevir.zst")
@@ -497,19 +507,16 @@ def new_computer(binary, folder, env, output):
         found = downloads / archive.name
         wait_for(lambda: term.read(0.1) or found.exists(), "backup recovered")
         assert found.read_bytes() == archive.read_bytes()
-        term.wait_for("Validar arquivo recuperado")
+        term.wait_for("Conferir backup recuperado")
         capture(term, output, "novo-recuperado-120x36")
         subprocess.run([binary, "stop", "--data-dir", data], env=env, check=True, timeout=20)
         server.wait(timeout=20)
         term.wait_for("Fora do ar")
-        term.click("Escolher cópia")
-        term.send(b"\x1b[200~" + os.fsencode(found) + b"\x1b[201~")
-        term.wait_for("Arquivo regular legível")
-        term.click("Validar cópia", last=True)
+        pick(term, found)
         term.wait_for("O serviço continuará parado.")
         term.click("Restaurar", last=True)
         term.click("Confirmar escolha", last=True)
-        term.wait_for("Revise os ajustes, inicie em Serviço e confira o catálogo.")
+        term.wait_for("Restaurado.")
         assert "Biblioteca Horizonte" in config.read_text()
         capture(term, output, "novo-restaurado-120x36")
         print("New computer: an empty folder explained, the backup of the lost computer found, "
