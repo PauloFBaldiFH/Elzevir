@@ -1134,8 +1134,7 @@ fn koha_choice_value(
         // `--send-notices`, which Koha's packaged run is not: no notice, as `never`
         // (misc/cronjobs/automatic_renewals.pl).
         ChoiceType::Options { .. }
-            if choice == ChoiceKey::AutomaticRenewalNotices
-                && text.trim() == "cron" =>
+            if choice == ChoiceKey::AutomaticRenewalNotices && text.trim() == "cron" =>
         {
             crate::circulation_settings::OptionName::declared("never").map(ChoiceValue::Option)
         }
@@ -1152,9 +1151,7 @@ fn koha_choice_value(
             .find(|value| **value == text)
             .map(|value| ChoiceValue::Option(crate::circulation_settings::OptionName(value))),
         // The session time has its own way of writing a number (`1d`, `8h`, seconds).
-        ChoiceType::WholeNumber { .. }
-            if choice == ChoiceKey::SessionMinutes =>
-        {
+        ChoiceType::WholeNumber { .. } if choice == ChoiceKey::SessionMinutes => {
             elzevir_data::policy_choice::koha_minutes(text).map(ChoiceValue::WholeNumber)
         }
         // Koha reads an empty number as 0 (`|| 0`, and `>` on an empty text); its

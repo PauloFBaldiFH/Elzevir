@@ -5,7 +5,8 @@
 use super::hold_last_day::taking_holds;
 use super::*;
 
-/// No holds by the rules, a desk exception allowed, and an account that may open one.
+/// No holds by the rules, a desk exception allowed, an account that may open one (`exc`)
+/// and one that may not (`bal`).
 fn lets_an_exception_through(data: &Path) {
     use elzevir_app::circulation_settings::{
         Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand,
@@ -27,21 +28,21 @@ fn lets_an_exception_through(data: &Path) {
             )],
         }),
     );
-    submit(
-        &store,
-        WriteCommand::Staff(StaffCommand::Create {
-            login: "exc".to_owned(),
-            password_hash: hash_password("synthetic-password").unwrap(),
-            permissions: with_split_out(
-                [
-                    Permission::StaffInterface,
-                    Permission::OperateDesk,
-                    Permission::DeskException,
-                ]
-                .into(),
-            ),
-        }),
-    );
+    let desk = [
+        Permission::StaffInterface,
+        Permission::OperateDesk,
+        Permission::Holds,
+    ];
+    for (login, more) in [("exc", Some(Permission::DeskException)), ("bal", None)] {
+        submit(
+            &store,
+            WriteCommand::Staff(StaffCommand::Create {
+                login: login.to_owned(),
+                password_hash: hash_password("synthetic-password").unwrap(),
+                permissions: desk.into_iter().chain(more).collect(),
+            }),
+        );
+    }
     store.shutdown().unwrap();
 }
 
@@ -64,7 +65,7 @@ fn a_refused_hold_is_placed_with_a_reason() {
         );
         request(address, "POST", &format!("{record}/reservas"), &form, &body)
     };
-    let refused = ask("cir", "place", "");
+    let refused = ask("bal", "place", "");
     assert_status(&refused, 422);
     assert!(
         refused.contains("Next: ask someone with the Desk exceptions permission to open one")
@@ -72,7 +73,7 @@ fn a_refused_hold_is_placed_with_a_reason() {
         "{refused}"
     );
     // An account without the permission that posts the exception by hand gets no further.
-    let refused = ask("cir", "place-except", "&exception_note=Teacher");
+    let refused = ask("bal", "place-except", "&exception_note=Teacher");
     assert_status(&refused, 422);
     assert!(
         refused.contains("Next: ask someone with the Desk exceptions permission"),
