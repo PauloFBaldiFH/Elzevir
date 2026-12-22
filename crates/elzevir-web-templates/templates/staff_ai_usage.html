@@ -1,0 +1,31 @@
+{# The institution's use of the day, in both pages of AI (docs/specs/interface/assistant.md, item 2.7). #}
+{% if usage_error %}<p role="alert" class="codes-alert">{{ t.get("ai-usage-error") }}</p>{% endif %}
+{% if let Some(day) = &totals %}
+<section aria-labelledby="ai-usage">
+  <h2 class="form-part-heading" id="ai-usage">{{ t.get("ai-usage-today") }}</h2>
+  <p class="compact-meta">
+    <span>{{ t.get("ai-usage-used") }} <strong data-daily-used>{{ day.used }}</strong></span>
+    {% if let Some((limit, left)) = day.allowance %}
+    <span>{{ t.get("ai-usage-limit") }} <strong data-daily-limit>{{ limit }}</strong></span>
+    <span>{{ t.get("ai-usage-left") }} <strong data-daily-remaining>{{ left }}</strong></span>
+    {% else %}<span>{{ t.get("ai-usage-unlimited") }}</span>{% endif %}
+  </p>
+  <details>
+    <summary>{{ t.get("ai-usage-details") }}</summary>
+    <dl class="card-summary">
+      <div class="summary-row"><dt>{{ t.get("ai-usage-questions") }}</dt><dd>{{ day.questions }}</dd></div>
+      <div class="summary-row"><dt>{{ t.get("ai-usage-photos") }}</dt><dd>{{ day.photos }}</dd></div>
+      <div class="summary-row"><dt>{{ t.get("ai-settings-text") }}</dt><dd>{{ day.suggestions }}</dd></div>
+      <div class="summary-row"><dt>{{ t.get("ai-usage-failed") }}</dt><dd>{{ day.failed }}</dd></div>
+      <div class="summary-row"><dt>{{ t.get("ai-usage-open") }}</dt><dd>{{ day.unfinished }}</dd></div>
+      {% if let Some((input, output)) = day.tokens %}
+      <div class="summary-row"><dt>{{ t.get("ai-usage-input") }}</dt><dd>{{ input }}</dd></div>
+      <div class="summary-row"><dt>{{ t.get("ai-usage-output") }}</dt><dd>{{ output }}</dd></div>
+      {% endif %}
+    </dl>
+    <p class="form-hint">{{ t.get("ai-usage-reported") }} {{ day.reported }} / {{ day.used }}.
+      {% if day.reported < day.used %}{{ t.get("ai-usage-partial") }}{% endif %}</p>
+    <p class="form-hint">{{ t.get("ai-usage-note") }}</p>
+  </details>
+</section>
+{% endif %}

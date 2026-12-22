@@ -7,6 +7,7 @@ use axum::Form;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::account_messages::AccountMessage;
 use elzevir_app::patron_fields::{
     ExtraProblem, ExtraValue, FieldKind, PatronExtra, PatronFieldLine,
 };
@@ -25,6 +26,7 @@ use elzevir_web_templates::{
 use jiff::civil::Date;
 use serde::Deserialize;
 
+use crate::account_messages::tell;
 use crate::desk_registration::{Asked, DeskExtras};
 use crate::patrons::{failed, open, today};
 use crate::security::tokens_match;
@@ -358,6 +360,7 @@ async fn form_page_with(
             section.form.suggestions = boxes.suggestion;
             section.form.serials = boxes.serial;
             section.form.expiries = boxes.expiry;
+            section.form.hold_reminders = boxes.hold_reminder;
             section
         }),
     });
@@ -550,6 +553,7 @@ pub(crate) async fn add_patron(
     .await;
     match outcome {
         Ok(Ok(PatronOutput::Added(id))) => {
+            tell(&state, id, AccountMessage::Welcome).await;
             crate::desk_registration::after_saving(&state, &session, id)
         }
         Ok(Ok(_)) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),

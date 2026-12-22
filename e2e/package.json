@@ -6,6 +6,8 @@
   "scripts": {
     "staff-login": "node staff-login.mjs",
     "ai-capture": "node ai-capture.mjs",
+    "ai-center": "node ai-center.mjs",
+    "assistant-panel": "node assistant-panel.mjs",
     "import-relations": "node import-relations.mjs",
     "repository-view": "node repository-view.mjs",
     "home-carousel": "node home-carousel.mjs",

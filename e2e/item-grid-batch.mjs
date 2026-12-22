@@ -6,6 +6,7 @@
 // cells" (findings C5 and C6). Inverted: the same six scans save with Ctrl+Enter alone;
 // where the library has a choice, the refusal names each cell and its reason, and fixing
 // a refused cell in the middle of the batch saves every row, none lost.
+// Then a block copied from a spreadsheet fills the grid (items 36 to 43, item W3-10).
 //
 // Usage: node item-grid-batch.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -55,6 +56,8 @@ function library(branches) {
   for (let id = 1; id <= branches; id++) {
     db.prepare("INSERT INTO branches (id, name) VALUES (?, ?)").run(id, `Branch ${id}`);
     db.prepare("INSERT INTO circulation_policies (id, name) VALUES (?, ?)").run(id, `Policy ${id}`);
+    // The same shelving place in every branch: its name alone does not say which.
+    db.prepare("INSERT INTO sublocations (id, branch_id, name) VALUES (?, ?, 'Tall shelf')").run(id, id);
   }
   db.close();
   return dir;
@@ -92,12 +95,12 @@ async function scan(page, code) {
   await page.keyboard.press("Enter");
 }
 
-/** The Items of the record titled `title`: barcode, home branch, policy and price. */
+/** The Items of the record titled `title`: barcode, home branch, policy, price and shelving place. */
 function items(dir, title) {
   const db = new DatabaseSync(join(dir, "elzevir.db"), { readOnly: true });
   const rows = db
     .prepare(
-      "SELECT barcode, home_branch, policy_id AS policy, price_cents AS price FROM items WHERE instance_id = (SELECT id FROM instances WHERE title LIKE ?) ORDER BY id",
+      "SELECT barcode, home_branch, policy_id AS policy, price_cents AS price, sublocation_id AS place FROM items WHERE instance_id = (SELECT id FROM instances WHERE title LIKE ?) ORDER BY id",
     )
     .all(`${title}%`);
   db.close();
@@ -195,7 +198,104 @@ async function aChoice(name, browser, base, dir) {
   await context.close();
 }
 
-for (const [branches, run] of [[1, oneOfEach], [2, aChoice]]) {
+/** What Ctrl+V does with `text` on the clipboard, wherever the focus is. */
+async function paste(page, text) {
+  await page.evaluate((copied) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", copied);
+    const event = new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true });
+    // Firefox gives a synthetic event an empty clipboard of its own.
+    if (!event.clipboardData?.getData("text/plain")) Object.defineProperty(event, "clipboardData", { value: clipboardData });
+    document.activeElement.dispatchEvent(event);
+  }, text);
+}
+
+/** Moves the focus to the cell of `column` in row `row`, both from zero. */
+async function cell(page, row, column) {
+  await page.evaluate(([at, name]) => {
+    const grid = document.querySelector("elz-item-grid");
+    grid.place(grid.cells(grid.querySelector("tbody").rows[at])[grid.columns.findIndex((each) => each.name === name)]);
+  }, [row, column]);
+}
+
+/** The text of each cell of the grid, row by row. */
+function shown(page) {
+  return page.evaluate(() => {
+    const grid = document.querySelector("elz-item-grid");
+    return [...grid.querySelector("tbody").rows].map((row) => grid.cells(row).map((each) => each.textContent));
+  });
+}
+
+/** Items 36 to 43 (W3-10): a block copied from a spreadsheet, and all that can be wrong in it. */
+async function pasting(name, browser, base, dir) {
+  const title = `Synthetic grid ${name}`;
+  const { context, page } = await openGrid(browser, base, title);
+  const alert = page.locator(".item-grid .grid-alert");
+  const code = (n) => `000${name === "chromium" ? 7 : 8}0${n}`;
+  const line = (...cells) => cells.join("\t");
+
+  // Lines as a spreadsheet copies them, over the one waiting row: names in any letter
+  // case, a quoted cell with a line break and quotes, a blank line and blank places.
+  await paste(page, [
+    line(code(1), "2026/1", '"028.5\nS1 ""a"""', "branch 2", "", "TALL SHELF"),
+    line(code(2), "2026/2", "028.5 S2", "Branch 1", "Branch 2", "Tall shelf"),
+    "",
+    line(code(3), "", "", "Branch 2", "", ""),
+    "",
+  ].join("\r\n"));
+  await until(page, () => alert.isVisible(), `${name}: the paste answered`);
+  assert.match(await alert.textContent(), /^Rows filled: 3, 2 of them new\. Nothing is saved yet/, name);
+  assert.deepEqual((await shown(page)).map((row) => row.slice(0, 6)), [
+    [code(1), "2026/1", '028.5 S1 "a"', "Branch 2", "", "Tall shelf"],
+    [code(2), "2026/2", "028.5 S2", "Branch 1", "Branch 2", "Tall shelf"],
+    [code(3), "", "", "Branch 2", "", ""],
+  ], `${name}: the block, and a blank cell never takes the row above`);
+  assert.equal(items(dir, title).length, 0, `${name}: a paste saves nothing`);
+
+  // Names the library does not have stay in their cells, refused, and hold the batch.
+  await cell(page, 0, "policy");
+  await paste(page, "Policy 1\npolicy 9\n2\n");
+  const text = await alert.textContent();
+  assert.ok(text.includes("Row 2, Circulation policy: “policy 9” is not a name"), `${name}: ${text}`);
+  assert.ok(text.includes("Row 3, Circulation policy: “2” is not a name"), `${name}: a stored number is no name`);
+  let sent = 0;
+  page.on("request", (request) => { if (request.method() === "POST") sent += 1; });
+  await page.keyboard.press("Control+Enter");
+  assert.equal(sent, 0, `${name}: not sent while a cell is refused`);
+  assert.equal((await shown(page))[1][7], "policy 9", `${name}: the pasted text is still there`);
+  assert.match(await page.locator(".item-grid .grid-cell-reason").textContent(), /^Row 2, Circulation policy: “policy 9”/, `${name}: the focus and its reason`);
+  await paste(page, "Policy 2\nPolicy 2");
+  assert.equal(await page.locator(".item-grid td.invalid").count(), 0, `${name}: another value takes the refusal away`);
+  await page.keyboard.press("Control+Enter");
+  await until(page, async () => items(dir, title).length === 3, `${name}: three Items saved`);
+  assert.deepEqual(items(dir, title).map((row) => [row.barcode, row.home_branch, row.policy, row.place]), [[code(1), 2, 1, 2], [code(2), 1, 2, 1], [code(3), 2, 2, null]], `${name}: each place is one of its row's branch`);
+  await until(page, () => page.evaluate(() => !document.querySelector("elz-item-grid").dirty), `${name}: the grid saved`);
+
+  // Over saved Items a blank cell erases nothing.
+  await cell(page, 0, "barcode");
+  await paste(page, line("", "2026/9"));
+  assert.deepEqual((await shown(page))[0].slice(0, 2), [code(1), "2026/9"], `${name}: the stored barcode stays`);
+
+  // More than fits is refused whole, with both numbers.
+  const before = await shown(page);
+  await cell(page, 0, "copy_number");
+  await paste(page, line("1", "2,00", "extra"));
+  assert.match(await alert.textContent(), /^Nothing was pasted: the block has 3 columns, and the grid has 2 from this cell on/, name);
+  await cell(page, 0, "barcode");
+  await paste(page, Array.from({ length: 501 }, (_, n) => `many${n}`).join("\n"));
+  assert.match(await alert.textContent(), /^Nothing was pasted: 501 rows would wait to be saved, and one save takes at most 500/, name);
+  assert.deepEqual(await shown(page), before, `${name}: a refused block changes nothing`);
+
+  // While a scan is awaited: a list of barcodes is one Item each, not one long barcode.
+  await cell(page, 2, "barcode");
+  await page.keyboard.press("F2");
+  await page.keyboard.press("Enter");
+  await paste(page, `${code(4)}\n${code(5)}\n`);
+  assert.deepEqual((await shown(page)).map((row) => row[0]), [1, 2, 3, 4, 5].map(code), `${name}: one row per line`);
+  await context.close();
+}
+
+for (const [branches, run] of [[1, oneOfEach], [2, aChoice], [2, pasting]]) {
   const dir = library(branches);
   const { server, base } = await serve(dir);
   try {
@@ -203,7 +303,7 @@ for (const [branches, run] of [[1, oneOfEach], [2, aChoice]]) {
       const browser = await playwright[name].launch();
       try {
         const keys = await run(name, browser, base, dir);
-        console.log(`${name}: ${branches === 1 ? `six scans saved with ${keys} key` : "each refused cell said why, and nothing was lost"}`);
+        console.log(`${name}: ${keys ? `six scans saved with ${keys} key` : run === pasting ? "a block from a spreadsheet filled the grid" : "each refused cell said why, and nothing was lost"}`);
       } finally {
         await browser.close();
       }

@@ -41,6 +41,14 @@
 34. **Settlement without money.** Beside payment and write-off, the patron record offers two settlements for the amount typed, with or without selected debits: **replacement** (`REPLACEMENT`, the patron brought a copy in place of the material owed) and **compensation** (`COMPENSATION`, the patron settled with something other than money, such as work for the library). Each is a credit of its own type, with the same limits as a payment (item 11) and applied the same way (item 12), through the same write (`circ.pay`).
 35. A settlement is not money received: it is neither a payment nor a write-off, and the [receipt](receipts.md) says money was received only for a payment. The record shows it as "Settled by replacement" or "Settled by compensation", and it can be voided like any credit (item 28).
 36. Koha installs no such types. A library makes them in Koha as credit types (`account_credit_types`) and uses them with a manual credit; the Elzevir has them from the start and does not take them from Koha: on the switch, a credit of a type Koha did not install, even named `REPLACEMENT` or `COMPENSATION`, still arrives as `CREDIT` ([migration](../migration/koha-circulation.md), item 10).
+37. **The same form sent twice (`W2-07`).** Every page of the patron record names its account form with 256 random bits (`send`), and a payment, write-off or settlement sends that name with the amount. The writer keeps the name with the credit, and a unique index allows each name once.
+    - **Sent again, the same**: reloading the page, or pressing the button twice. Nothing is recorded; the answer says "Already recorded", with the amount, the day and the time, and offers the receipt of the first. It is not an error: the answer is a neutral line, with status 200.
+    - **Sent again, different**: the page of before, opened again with "back", with another amount, action or patron. Nothing is recorded; the answer says what that form had recorded and asks the person to check the account and fill it in again. Choosing other lines for the same amount counts as the same request, because the credit is the same.
+    - **Refused before**: a form refused for its amount or its lines left nothing on the account, so its name is still free.
+    - **No name, or a name no page wrote**: refused (status 400), and nothing is recorded.
+    - Two sendings at the same time: the writer takes one after the other, so one is recorded and the other gets the first answer.
+    - The replay of a day of Koha (`desk-day.md`) sends no form and has no name. Voiding needs none: a void credit is not voided twice (item 31).
+    - Koha: `members/paycollect.pl` answers a payment with a redirect, so reloading does not send the form again, but it keeps no name of the form, and the same form sent twice is two payments. The first sending decides as in Koha, so no parity rule changes.
 
 ## 2. Origin in Koha
 
@@ -92,7 +100,7 @@ The categories, branches, and types filtered by `longoverdue.pl` options do not 
 
 ## 6. Outside this part
 
-- Payment type, cash register, and receipt by e-mail (`RequirePaymentType`, `UseCashRegisters`, `AutomaticEmailReceipts`). The payment type (cash, card, Pix, other) comes with evolution roadmap item `W2-13` (decision F-12); the cash register and point of sale stay out of scope (Block B). Also out: change, and credit payout (`payout`, `OVERPAYMENT`). The printed receipt is in [receipts](receipts.md).
+- Payment type and cash register (`RequirePaymentType`, `UseCashRegisters`). The payment type (cash, card, Pix, other) comes with evolution roadmap item `W2-13` (decision F-12); the cash register and point of sale stay out of scope (Block B). Also out: change, and credit payout (`payout`, `OVERPAYMENT`). The printed receipt is in [receipts](receipts.md), and the receipt by e-mail (`AutomaticEmailReceipts`) in [messages about the account](account-messages.md).
 - Cancelling a charge (`CANCELLATION`), refunds (`REFUND`), and discounts (`DISCOUNT`).
 - The note of a line coming from Koha: the switch does not bring notes.
 - A note on a payment or settlement (only a void takes one), and the Item a replacement brought.

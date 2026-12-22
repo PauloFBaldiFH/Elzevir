@@ -103,6 +103,9 @@ pub(crate) struct SearchParams {
     anonimizado: Option<String>,
     /// `1` after a record made by mistake was deleted.
     apagado: Option<String>,
+    /// `encerrado` after a service ended, `nenhum` when there was none to go back to
+    /// (interface §24.4, item 5).
+    atendimento: Option<String>,
     /// The page asked for, from 1 (docs/specs/circulation/patrons.md, item 10).
     pagina: Option<String>,
 }
@@ -190,6 +193,10 @@ pub(crate) async fn search(
         },
         None => 0,
     };
+    let erasure_requests = match crate::patron_erasure::waiting(&state, &session).await {
+        Ok(waiting) => waiting.map_or(0, |waiting| waiting.len() as u64),
+        Err(status) => return status.into_response(),
+    };
     let registrations = if can_manage {
         crate::waiting_registrations::opening_count(&state)
             .await
@@ -219,8 +226,14 @@ pub(crate) async fn search(
         zoom: zoom(&headers, ZoomScreen::PatronList),
         can_manage,
         done: params.done(),
+        service_key: match params.atendimento.as_deref() {
+            Some("encerrado") => Some("service-ended"),
+            Some("nenhum") => Some("service-none"),
+            _ => None,
+        },
         detail_requests,
         registrations,
+        erasure_requests,
         card_batch_url,
         card_print_url,
     })
