@@ -882,7 +882,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `FacetMaxCount` | `20` | Fixed behavior: Up to 20 values in each facet, Koha's default, the most frequent first (facets.md, item 3). The rest is found by typing or in the browse mode (advanced-search.md, item 58). |
 | `FacetOrder` | `Alphabetical` | Fixed behavior: By how many families each value has (facets.md, item 3). In alphabetical order the 20 values shown would be the first letters, and not the ones that narrow the search. |
 | `IncludeSeeAlsoFromInSearches` | `0` | Planned choice (`W3-13`): Related terms do not widen a search today. The card uses the authorities as the vocabulary of the search. |
-| `IncludeSeeFromInSearches` | `0` | Planned choice (`W2-31`): The card makes a search by a variant form of a name lead to the adopted one. |
+| `IncludeSeeFromInSearches` | `0` | Fixed behavior: Always on: a record is found by the variant forms of its names and subjects, and the OPAC says which heading the library uses (search-and-record.md, items 26 to 30). |
 | `IntranetNumbersPreferPhrase` | `0` | Platform: It is an operator of Koha's query language. Call numbers and standard numbers are fields compared whole (search.md, item 3). |
 | `LoadSearchHistoryToTheFirstLoggedUser` | `1` | Planned choice (`W4-12`): No search is kept today; staff save the ones they want by name (advanced-search.md, item 54). The card keeps the last combination of each account, and never gives a visitor's searches to the next person who signs in. |
 | `MaxSearchResultsItemsPerRecordStatusCheck` | `20` | Platform: They cut Koha's work short, at the cost of wrong counts. Facets and availability are always computed over every record and every item (facets.md and search.md). |

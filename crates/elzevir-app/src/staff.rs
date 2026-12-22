@@ -353,6 +353,16 @@ impl Permission {
         Self::RoutingLists,
     ];
 
+    /// The permissions whose work cannot be taken back, or that go past the library's own
+    /// limits: a person gives them knowingly, so the profiles page points out the ones a
+    /// profile got without anyone's choice (docs/specs/operations/staff-profiles.md,
+    /// item 44).
+    pub const GIVEN_KNOWINGLY: [Self; 3] = [
+        Self::MergePatrons,
+        Self::AnonymizePatrons,
+        Self::DeskException,
+    ];
+
     /// Stable name used in storage.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
