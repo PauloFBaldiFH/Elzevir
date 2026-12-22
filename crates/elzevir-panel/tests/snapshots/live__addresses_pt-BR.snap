@@ -18,8 +18,8 @@ expression: text
    * Equipe local            Não responde                              Endereço configurado    127.0.0.1:0
 
    Última verificação      16/11/2026 12:00                            Outros computadores e celulares não conseguem abrir a biblioteca
-   O teste abre o catálogo e a página de entrada da equipe a partir    com este endereço. Para atender a rede local, troque o endereço em
-   deste computador.                                                   Ajustes.
+   O teste abre o catálogo e a página de entrada da equipe a partir    com este endereço. Para atender a rede da biblioteca, use Rede
+   deste computador.                                                   local.
 
 
    Internet
@@ -28,7 +28,7 @@ expression: text
 
 
 
-                        Testar acessos locais [v]                                                  - Publicar
+            Testar acessos locais [v]                          Rede local [r]                                 - Publicar
 
 
   Tab, Enter · Esc volta · Ctrl+P seções · Q sai

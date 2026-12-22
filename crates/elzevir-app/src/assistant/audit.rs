@@ -30,6 +30,10 @@ pub enum TurnEvent {
     Authorized {
         /// Provider and model.
         profile: Profile,
+        /// Whether it goes with a key of the person's own, outside the library's account
+        /// and its limits.
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        own_key: bool,
         /// Checked by the writer and left out of the audit.
         #[serde(skip)]
         allowance: Allowance,
