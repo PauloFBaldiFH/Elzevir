@@ -331,6 +331,8 @@ pub struct WorkUpdate {
 pub enum WorkChange {
     /// Preferred title.
     Title(String),
+    /// The word its title is put in order by (title-order.md, items 17 to 20).
+    TitleOrder(TitleStart),
     /// The Work's subclasses, replaced whole, in order (bibframe-completo.md, item 14).
     Classes(Vec<ClassChoice>),
     /// Classification number and its scheme code.
@@ -360,6 +362,38 @@ pub enum WorkChange {
         /// Its statements, in order.
         statements: Vec<Statement>,
     },
+}
+
+/// Where a cataloguer says the order of a title starts. A form sends it as `auto` or as the
+/// number of characters before the word.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub enum TitleStart {
+    /// Nobody says: after the initial article of the language.
+    Automatic,
+    /// After this many characters, `0` for the first letter.
+    After(u8),
+}
+
+impl TryFrom<String> for TitleStart {
+    type Error = std::num::ParseIntError;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        if text == "auto" {
+            Ok(Self::Automatic)
+        } else {
+            text.parse().map(Self::After)
+        }
+    }
+}
+
+impl From<TitleStart> for String {
+    fn from(start: TitleStart) -> Self {
+        match start {
+            TitleStart::Automatic => "auto".to_owned(),
+            TitleStart::After(count) => count.to_string(),
+        }
+    }
 }
 
 /// One class chosen in a form: a row of its classes field.
@@ -1399,6 +1433,9 @@ pub enum CatalogRefusal {
         /// The subject that has it.
         other: SubjectId,
     },
+    /// The order of a title was asked to start where none of its words does.
+    #[error("no word of the title starts after {0} characters")]
+    NotAWordOfTheTitle(u8),
     /// The new heading has a different number of subdivisions than the typed ones the
     /// subject keeps; they are changed in the Work's form.
     #[error("the heading `{0}` does not keep the subject's subdivisions")]
