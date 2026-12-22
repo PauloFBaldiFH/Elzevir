@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Patron and patron category commands (docs/specs/circulation/patrons.md).
 
-use elzevir_domain::catalog::{BranchId, Money};
+use elzevir_domain::catalog::{BranchId, InstanceId, Money};
 use elzevir_domain::patron::{Cpf, Enrolment, MAX_ENROLMENT_MONTHS, PatronCategoryId, PatronId};
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -45,6 +45,14 @@ pub enum PatronCommand {
     ViewWaitingHolds {
         /// The pickup branch chosen; `None` for every branch.
         branch: Option<BranchId>,
+        /// The patrons named on the page shown.
+        patrons: Vec<PatronId>,
+    },
+    /// Records that a staff member opened the hold queue of a title; changes nothing else
+    /// (docs/specs/circulation/holds.md, item 59).
+    ViewHoldQueue {
+        /// The Instance whose queue it is.
+        instance: InstanceId,
         /// The patrons named on the page shown.
         patrons: Vec<PatronId>,
     },
@@ -395,6 +403,8 @@ pub enum PatronOutput {
     Viewed(PatronId),
     /// The opening of the list of holds waiting for pickup was logged.
     WaitingHoldsViewed,
+    /// The opening of a title's hold queue was recorded.
+    HoldQueueViewed,
     /// The opening of the notice center was logged.
     NoticesViewed,
     /// The patron's OPAC password was set or taken away.
