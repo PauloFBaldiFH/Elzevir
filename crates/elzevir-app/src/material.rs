@@ -79,6 +79,12 @@ impl ContentKind {
         &CONTENT_KINDS
     }
 
+    /// A stable number, for reports, which compare it.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        self as u8 + 1
+    }
+
     /// A stable name, for the search index.
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -169,6 +175,12 @@ impl CarrierKind {
     #[must_use]
     pub const fn all() -> &'static [Self] {
         &CARRIER_KINDS
+    }
+
+    /// A stable number, for reports, which compare it.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        self as u8 + 1
     }
 
     /// A stable name, for the search index.
@@ -276,6 +288,17 @@ fn concepts<'a>(
 mod tests {
     use super::*;
     use crate::description::concept;
+
+    #[test]
+    fn the_numbers_reports_keep_do_not_move() {
+        let contents = ContentKind::all().iter().map(|kind| kind.code());
+        assert!(contents.eq(1..=12));
+        assert_eq!(ContentKind::Dataset.code(), 12);
+        assert_eq!(ContentKind::Serial.code(), 6);
+        let carriers = CarrierKind::all().iter().map(|kind| kind.code());
+        assert!(carriers.eq(1..=3));
+        assert_eq!(CarrierKind::Disc.code(), 3);
+    }
 
     #[test]
     fn each_kind_reads_back_from_its_classes() {

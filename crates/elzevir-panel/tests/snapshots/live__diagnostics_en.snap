@@ -7,9 +7,9 @@ expression: text
   1 check needs attention
 
    Checks                                                              Support file
-   * Database                Good                                      Gathers the server state and recent events in a ZIP file, without
-   * Catalog search          Good                                      passwords or patron data. Send it to whoever helps your library.
-   * Database integrity      Good                                      The file is saved in the folder where this panel was opened.
+   * Database                Good                                      Gathers the server state and recent events, without passwords or
+   * Catalog search          Good                                      patron data. Send it to whoever helps your library.
+   * Database integrity      Good
    * Catalog answers         Failed
    * Library folder          Not checked yet
    * Local disk              Not checked yet
