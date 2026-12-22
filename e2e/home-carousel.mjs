@@ -8,6 +8,7 @@
 // and with reduced motion, and checks that no picture comes from a host other than the
 // server and Google. Then it checks "Turns by itself" with its Pause button, the page
 // without scripts, the phone width, and that pictures of every shape are drawn in one shape.
+// Before any choice it checks the default: Coverflow that turns by itself.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
@@ -351,6 +352,15 @@ async function shapes(browser, name, model) {
 }
 
 try {
+  // Before the library chooses, the carousel is Coverflow and turns by itself (items 7, 9).
+  // The server answers while its index is still being filled, and until then the home has
+  // the strip of new titles in its place (item 5).
+  const deadline = Date.now() + 15000;
+  let fresh;
+  do {
+    fresh = await (await fetch(`${base}/`)).text();
+  } while (!fresh.includes("data-carousel") && Date.now() < deadline);
+  assert.match(fresh, /data-carousel data-model="coverflow" data-moves /);
   for (const name of browsers) {
     const browser = await playwright[name].launch();
     try {
