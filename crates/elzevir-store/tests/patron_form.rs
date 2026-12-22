@@ -425,20 +425,27 @@ fn the_migration_adds_the_choices_to_the_row() {
             "UPDATE circulation_settings SET membership_expiry_days_notice = 30;
              ALTER TABLE circulation_settings DROP COLUMN patron_required_fields;
              ALTER TABLE circulation_settings DROP COLUMN patron_hidden_fields;
-             PRAGMA user_version = 237;",
+             ALTER TABLE circulation_settings DROP COLUMN notify_borrower_departure;
+             ALTER TABLE circulation_settings DROP COLUMN cardnumber_shortest;
+             ALTER TABLE circulation_settings DROP COLUMN cardnumber_longest;
+             PRAGMA user_version = 240;",
         )
         .unwrap();
     drop(connection);
     drop(open(&dir));
-    let row: (i64, Option<String>, Option<String>) =
+    // The later choices of the group come back too, empty: Koha's defaults.
+    let row: (i64, Option<String>, Option<String>, Option<i64>) =
         rusqlite::Connection::open(dir.path().join("elzevir.db"))
             .unwrap()
             .query_row(
                 "SELECT membership_expiry_days_notice, patron_required_fields,
-                        patron_hidden_fields FROM circulation_settings",
+                        patron_hidden_fields,
+                        coalesce(notify_borrower_departure, cardnumber_shortest,
+                                 cardnumber_longest)
+                   FROM circulation_settings",
                 [],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
             )
             .unwrap();
-    assert_eq!(row, (30, None, None));
+    assert_eq!(row, (30, None, None, None));
 }

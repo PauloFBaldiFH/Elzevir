@@ -1094,17 +1094,23 @@ const MIGRATIONS: &[&str] = &[
     // 236: the notice that an enrolment is about to end (expiry-notices.md); its columns are
     // added by `circulation_settings::add_enrolment_columns` when missing.
     include_str!("enrolment_notice.sql"),
-    // 237: the messages about and to a patron (patron-messages.md).
+    // 237: the patrons' requests to cancel a waiting hold (holds.md, items 41 to 46).
+    include_str!("hold_cancellation_requests.sql"),
+    // 238: the split of the administration permission (staff-profiles.md, item 43d).
+    include_str!("administration_permissions.sql"),
+    // 239: the default of the home carousel (cover-carousel.md, item 16).
+    include_str!("appearance_carousel_default.sql"),
+    // 240: the messages about and to a patron (patron-messages.md).
     include_str!("patron_messages.sql"),
-    // 238: the patron form of the library (patron-form.md), two columns added by
+    // 241: the patron form of the library (patron-form.md), two columns added by
     // `circulation_settings::add_patron_form_columns` when missing.
     "SELECT 1;",
-    // 239: the opening hours of each branch by weekday (calendar.md, item 15).
+    // 242: the opening hours of each branch by weekday (calendar.md, item 15).
     include_str!("opening_hours.sql"),
-    // 240: the patron's external identifier (patrons.md, item 47); its column and index are
+    // 243: the patron's external identifier (patrons.md, item 47); its column and index are
     // added by `patrons::add_external_id` when missing.
     include_str!("external_id.sql"),
-    // 241: how many days before its end an enrolment is marked (expiry-notices.md, item 11)
+    // 244: how many days before its end an enrolment is marked (expiry-notices.md, item 11)
     // and the length of the card numbers (patrons.md, item 52), three columns added by
     // `circulation_settings::add_departure_columns` when missing.
     "SELECT 1;",
@@ -1220,12 +1226,12 @@ const BACKGROUND_VERSION: i64 = 235;
 /// The migration of the notice that an enrolment is about to end (W2-24).
 const ENROLMENT_NOTICE_VERSION: i64 = 236;
 /// The migration of the library's patron form (W2-24).
-const PATRON_FORM_VERSION: i64 = 238;
+const PATRON_FORM_VERSION: i64 = 241;
 /// The migration that adds the patron's external identifier.
-const EXTERNAL_ID_VERSION: i64 = 240;
+const EXTERNAL_ID_VERSION: i64 = 243;
 /// Migration that adds the days of the warning that an enrolment is about to end and the
 /// length of the card numbers.
-const DEPARTURE_VERSION: i64 = 241;
+const DEPARTURE_VERSION: i64 = 244;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.

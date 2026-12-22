@@ -202,7 +202,7 @@ fn library(data: &Path) -> i64 {
         ("cir", vec![Permission::OperateDesk]),
         (
             "adm",
-            vec![Permission::OperateDesk, Permission::Administration],
+            vec![Permission::OperateDesk, Permission::CirculationPolicy],
         ),
     ] {
         submit(
@@ -316,8 +316,8 @@ fn the_desk_refusal_names_the_value_the_rule_and_the_next_step() {
         over.contains(
             "The loan limit is reached: 1 of 1. Source: the circulation rule “Current \
              checkouts allowed”, 1, set for Central · Estudante · any. Next: confirm to lend \
-             past the limit, or return a loan first. Only an account with the Administration \
-             permission changes this rule."
+             past the limit, or return a loan first. Only an account with the Circulation \
+             policy permission changes this rule."
         ),
         "{over}"
     );

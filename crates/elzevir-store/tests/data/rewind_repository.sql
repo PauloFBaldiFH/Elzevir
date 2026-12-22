@@ -1,12 +1,34 @@
--- Undo migration 240 (`koha_external_id_type`; its audit entries are data only).
+-- Undo migration 244 (its columns go with `circulation_settings` below).
+-- Undo migration 243 (`koha_external_id_type`; its audit entries are data only).
 DROP TABLE koha_external_id_type;
 DROP INDEX patrons_by_external_id;
 ALTER TABLE patrons DROP COLUMN external_id;
--- Undo migration 239 (`opening_hours`).
+-- Undo migration 242 (`opening_hours`).
 DROP TABLE opening_hours;
--- Undo migration 238 (its columns go with `circulation_settings` below).
--- Undo migration 237 (`patron_messages`).
+-- Undo migration 241 (its columns go with `circulation_settings` below).
+-- Undo migration 240 (`patron_messages`).
 DROP TABLE patron_messages;
+-- Undo migration 239 (data only: `appearance` is dropped below).
+-- Undo migration 238 (the split of the administration permission): the broad permission
+-- goes back to whoever holds any of its parts.
+INSERT OR IGNORE INTO staff_permissions (staff_id, permission)
+    SELECT staff_id, 'administration' FROM staff_permissions
+    WHERE permission IN
+        ('system', 'circulation_policy', 'money_policy', 'notices_policy', 'catalog_policy',
+         'opac_appearance');
+INSERT OR IGNORE INTO staff_profile_permissions (profile_id, permission)
+    SELECT profile_id, 'administration' FROM staff_profile_permissions
+    WHERE permission IN
+        ('system', 'circulation_policy', 'money_policy', 'notices_policy', 'catalog_policy',
+         'opac_appearance');
+DELETE FROM staff_permissions WHERE permission IN
+    ('system', 'circulation_policy', 'money_policy', 'notices_policy', 'catalog_policy',
+         'opac_appearance');
+DELETE FROM staff_profile_permissions WHERE permission IN
+    ('system', 'circulation_policy', 'money_policy', 'notices_policy', 'catalog_policy',
+         'opac_appearance');
+-- Undo migration 237 (the patrons' requests to cancel a waiting hold).
+DROP TABLE hold_cancellation_requests;
 -- Undo migration 236 (the rebuilt notices, texts and preferences are dropped or rebuilt
 -- again below; its choice goes with `circulation_settings`).
 DELETE FROM notices WHERE kind = 'MEMBERSHIP_EXPIRY';

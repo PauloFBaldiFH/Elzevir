@@ -9,7 +9,7 @@
    - **weekly**: closed every week on a given weekday (0 = Sunday, as in Koha);
    - **annual**: closed every year on a given day and month (February 29 is accepted and April 31 is rejected);
    - **one-off**: one closed date or a date open as an exception to a weekly or annual entry.
-3. The `circ.change_calendar` command requires administration permission (Koha: `tools.edit_calendar`) and performs one of the following for a branch:
+3. The `circ.change_calendar` command requires the circulation policy permission ([staff profiles](../operations/staff-profiles.md), item 43d) (Koha: `tools.edit_calendar`) and performs one of the following for a branch:
    - closes a weekday;
    - closes a day of the year;
    - marks a date range from first through last day as closed or open by exception (a single day is a one-day range, with a maximum of 366 days);
@@ -31,7 +31,7 @@
 
 ### Screen (`/equipe/admin/calendario`)
 
-9. Requires administration permission, as does the command. Without it, return 403.
+9. Requires the circulation policy permission, as does the command. Without it, return 403.
 10. Select the branch and month (the current month in the library time zone by default), with arrows for the previous and next months.
 11. The monthly grid starts on Sunday. Each day shows whether it is closed or open by exception, with the title of the determining entry: one-off, otherwise weekly, otherwise annual. Status comes from `Calendar::is_closed`, the same function used for due dates.
 12. Three forms add dates (from, to, open by exception), weekday, and day of the year, each with title and description. A blank "To" means the same date as "From."

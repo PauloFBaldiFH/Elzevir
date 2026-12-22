@@ -216,7 +216,8 @@ pub(crate) async fn shown(
     let identity = &session.identity;
     let sources = Sources {
         names: names.as_ref().unwrap_or(&empty),
-        may_change_rules: identity.can(Permission::Administration),
+        may_change_rules: identity.can(Permission::CirculationPolicy),
+        may_change_choices: identity.can(Permission::MoneyPolicy),
         may_open_exception: identity.can(Permission::DeskException),
     };
     let allowed = Allowed {

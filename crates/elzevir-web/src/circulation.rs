@@ -223,6 +223,9 @@ fn checkin_notices(
         LostOutcome::NotLost => {}
     }
     notices.extend(found_notices(t, &done.found));
+    if done.cancelled_on_request.is_some() {
+        notices.push(ok(t.get("checkin-hold-cancelled-on-request")));
+    }
     if let Some(hold) = done.hold {
         let pickup = branch_name(hold.pickup);
         notices.push(refused(match hold.found {

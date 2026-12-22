@@ -5,7 +5,7 @@
 {% block content %}
 <div class="content-form policy-choices">
 <h1>{{ t.get("choices-title") }}</h1>
-<p class="entity-history-link"><a href="/equipe/admin/escolhas/historico">{{ t.get("trail-item-link") }}</a> · <a href="/equipe/admin/escolhas/matriz">{{ t.get("block-matrix-link") }}</a> · <a href="/equipe/admin/escolhas/motivos">{{ t.get("choices-exception-reasons-link") }}</a></p>
+<p class="entity-history-link"><a href="/equipe/admin/escolhas/historico">{{ t.get("trail-item-link") }}</a> · <a href="/equipe/admin/escolhas/matriz">{{ t.get("block-matrix-link") }}</a>{% if reasons_link %} · <a href="/equipe/admin/escolhas/motivos">{{ t.get("choices-exception-reasons-link") }}</a>{% endif %}</p>
 <p class="muted">{{ t.get("choices-intro") }}</p>
 {% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}</p>{% endif %}
 {% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
@@ -17,7 +17,7 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="row_version" value="{{ row_version }}">
   <input type="hidden" name="choice" value="{{ choice.key }}">
-  <fieldset aria-describedby="{{ choice.anchor }}-source {{ choice.anchor }}-applies">
+  <fieldset{% if choice.locked.is_some() %} disabled{% endif %} aria-describedby="{{ choice.anchor }}-source {{ choice.anchor }}-applies">
     <legend>{{ choice.question }}</legend>
     {% if choice.field == "money" %}
     <label><input type="radio" name="value" value="no_limit"{% if choice.picked == "no_limit" %} checked{% endif %}> {{ t.get("choice-no-limit") }}</label>
@@ -37,7 +37,7 @@
     <label><input type="radio" name="value" value="no"{% if choice.picked == "no" %} checked{% endif %}> {{ t.get("choice-no") }}</label>
     {% endif %}
   </fieldset>
-  {% if choice.needs_reason %}
+  {% if choice.needs_reason && choice.locked.is_none() %}
   <label for="{{ choice.anchor }}-reason">{{ t.get("choice-reason") }}</label>
   <textarea id="{{ choice.anchor }}-reason" name="reason" maxlength="500" rows="2" aria-describedby="{{ choice.anchor }}-reason-hint">{{ choice.reason }}</textarea>
   <p class="form-hint" id="{{ choice.anchor }}-reason-hint">{{ t.get("choice-reason-hint") }}</p>
@@ -45,14 +45,16 @@
   <p class="form-hint" id="{{ choice.anchor }}-source">{{ choice.source }}</p>
   <p class="form-hint" id="{{ choice.anchor }}-applies">{{ choice.applies }}</p>
   <p class="form-hint">{{ choice.origin }}</p>
+  {% if let Some(text) = choice.locked %}<p class="form-hint policy-choice-locked">{{ text }}</p>{% else %}
   {% if let Some(text) = choice.preview %}<p class="policy-choice-preview" role="note">{{ text }}</p>{% endif %}
   <div class="form-actions">
     {% if choice.field == "money" || choice.field == "list" %}<button type="submit" name="action" value="preview">{{ t.get("choices-preview") }}</button>{% endif %}
     <button type="submit" name="action" value="save">{{ t.get("choices-save") }}</button>
     {% if choice.saved %}<button type="submit" name="action" value="reset">{{ t.get("choices-reset") }}</button>{% endif %}
   </div>
+  {% endif %}
   {% if let Some(text) = choice.last %}<p class="policy-choice-last">{{ text }}
-  {% if let Some(undo) = choice.undo %}<button type="submit" name="undo" value="{{ undo }}">{{ t.get("choices-undo") }}</button>{% endif %}</p>{% endif %}
+  {% if let (Some(undo), None) = (&choice.undo, &choice.locked) %}<button type="submit" name="undo" value="{{ undo }}">{{ t.get("choices-undo") }}</button>{% endif %}</p>{% endif %}
 </form>
 {% endfor %}
 </section>

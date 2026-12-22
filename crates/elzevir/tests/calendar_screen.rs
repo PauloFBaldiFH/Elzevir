@@ -111,7 +111,7 @@ fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
 fn library(data: &Path) -> (i64, i64) {
     let store = open(data);
     for (login, permission) in [
-        ("adm", Permission::Administration),
+        ("adm", Permission::CirculationPolicy),
         ("cat", Permission::Cataloguing),
     ] {
         submit(

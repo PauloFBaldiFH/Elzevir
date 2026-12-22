@@ -61,7 +61,8 @@ fn library(data: &Path) -> Library {
                 Permission::StaffInterface,
                 Permission::EditPatrons,
                 Permission::OperateDesk,
-                Permission::Administration,
+                Permission::CirculationPolicy,
+                Permission::NoticesPolicy,
             ]
             .into(),
         }),

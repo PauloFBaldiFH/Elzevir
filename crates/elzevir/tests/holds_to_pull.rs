@@ -749,7 +749,7 @@ fn the_limits_page_keeps_items_of_a_policy_between_branches() {
                 Permission::StaffInterface,
                 Permission::OperateDesk,
                 Permission::CirculationBackOffice,
-                Permission::Administration,
+                Permission::CirculationPolicy,
             ]
             .into(),
         }),
