@@ -746,6 +746,15 @@ loan-due-ok = Dev. { $date }
 checkout-placeholder = Bipe ou digite o código de barras para emprestar…
 checkout-due-preview = { $policy }: vence em { $date }
 checkout-due-awaiting = Vence em { $date }
+checkout-placeholder-words = Bipe o código de barras para emprestar, ou digite palavras do título…
+desk-search-title = Exemplares encontrados no catálogo para “{ $text }”
+desk-search-none = O catálogo também não tem nada com “{ $text }”.
+desk-search-no-items = O catálogo tem “{ $text }”, mas os registros encontrados não têm exemplar com código de barras.
+desk-search-failed = Não foi possível procurar no catálogo agora. Tente de novo em instantes.
+desk-search-cut = Mostrando { $shown } de { $items } exemplares, de { $read } dos { $records } registros encontrados.
+desk-search-all = Ver no catálogo todos os registros encontrados
+desk-search-inventory = Tombo { $number }
+desk-search-lend = Emprestar { $barcode }, { $title }
 zoom-label = Zoom
 zoom-show-full = Mostrar completo (Alt+Z)
 zoom-show-compact = Mostrar compacto (Alt+Z)
@@ -974,6 +983,7 @@ koha-switch-step-covers = Lida pela troca para as capas.
 koha-switch-step-label-templates = Lida pela troca para os modelos de etiqueta.
 koha-switch-step-authority-records = Lida pela troca para os registros de autoridade.
 koha-switch-step-appearance = Lida pela troca para o nome da biblioteca.
+koha-switch-step-new-items = Lida pela troca para a localização inicial dos exemplares novos de cada unidade.
 koha-switch-step-fine-values = Lida pela troca: os valores de multa só vêm quando o Koha cobra multas (production).
 koha-switch-step-general-rule = Lida pela troca: virou a regra de circulação para qualquer unidade, categoria e política de circulação, onde nenhuma regra tinha valor.
 koha-switch-no-field = Guardada em [koha_legacy]: o Elzevir ainda não tem a configuração dela.
@@ -1272,6 +1282,28 @@ choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Retirado
 choice-decrease-loan-high-holds-ignore-statuses-notforloan = Não circula
 choice-hold-reminder-days = Quantos dias antes do último dia para retirada o leitor recebe um lembrete da reserva que ainda espera? Zero não envia lembrete.
 choice-hold-reminder-days-search = reserva, reservas, lembrete, retirada, espera, último dia, aviso, dias, HOLD_REMINDER
+choice-group-event-notices = Avisos de renovação e de reserva nova
+choice-renewal-notice = A renovação envia um aviso ao leitor que pediu a mensagem de empréstimo?
+choice-renewal-notice-search = renovação, renovar, empréstimo, aviso, mensagem, e-mail, RenewalSendNotice
+choice-hold-placed-patron-email = O leitor recebe um e-mail que confirma a reserva nova?
+choice-hold-placed-patron-email-search = reserva, reserva nova, confirmação, leitor, e-mail, mensagem, EmailPatronWhenHoldIsPlaced
+choice-hold-placed-library-email = A unidade do leitor recebe um e-mail a cada reserva nova?
+choice-hold-placed-library-email-search = reserva, reserva nova, unidade, filial, biblioteca, equipe, e-mail, mensagem, emailLibrarianWhenHoldIsPlaced
+choice-preview-branches-without-email = { $without ->
+    [0] Todas as unidades têm e-mail para receber.
+    [one] { $without } de { $branches } unidades não tem e-mail e não receberia nada. O endereço fica no cadastro de unidades.
+   *[other] { $without } de { $branches } unidades não têm e-mail e não receberiam nada. O endereço fica no cadastro de unidades.
+}
+choice-group-printed-notices = Avisos impressos
+choice-print-notices-max-lines = Quantos exemplares um aviso de atraso impresso lista, no máximo? Zero lista todos.
+choice-print-notices-max-lines-search = aviso impresso, atraso, papel, formulário, linhas, exemplares, limite, PrintNoticesMaxLines
+choice-email-overdues-no-email = A biblioteca recebe por e-mail quantos avisos de atraso do dia esperam no papel porque o leitor não tem e-mail?
+choice-email-overdues-no-email-search = atraso, aviso, papel, impressão, sem e-mail, equipe, biblioteca, resumo, EmailOverduesNoEmail, AddressForFailedOverdueNotices
+choice-preview-prints-shortened = { $waiting ->
+    [0] Nenhum aviso de atraso espera impressão agora.
+    [one] De { $waiting } aviso de atraso que espera impressão agora, { $shortened } listaria só parte dos exemplares.
+   *[other] De { $waiting } avisos de atraso que esperam impressão agora, { $shortened } listariam só parte dos exemplares.
+}
 choice-group-account-messages = Mensagens sobre a conta
 choice-welcome-email = O leitor novo recebe um e-mail de boas-vindas?
 choice-welcome-email-search = boas-vindas, leitor novo, cadastro, e-mail, mensagem, AutoEmailNewUser
@@ -1312,6 +1344,9 @@ choice-service-idle-minutes_15 = 15 minutos
 choice-service-idle-minutes_30 = 30 minutos
 choice-service-idle-minutes_60 = 1 hora
 choice-preview-next-services = Com { $value }: vale a partir da próxima ficha aberta no balcão. Os atendimentos já em andamento ficam com o tempo com que começaram.
+choice-group-desk-search = Busca no balcão
+choice-item-barcode-fallback-search = Quando nenhum exemplar tem o código digitado para emprestar, procurar no catálogo e oferecer os exemplares encontrados?
+choice-item-barcode-fallback-search-search = código de barras, bipe, busca, catálogo, título, palavra, balcão, emprestar, itemBarcodeFallbackSearch
 choice-no-limit = Sem limite
 choice-limit-of = Limite de
 choice-number = Número
@@ -1453,6 +1488,8 @@ notices-text-advance = Aviso antes do vencimento
 notices-text-due = Aviso no dia do vencimento
 notices-text-renewal = Aviso de renovação automática
 notices-text-hold = Aviso de reserva disponível
+notices-text-holdplaced-patron = Confirmação de reserva nova
+notices-text-holdplaced = Reserva nova, para a biblioteca
 notices-text-hold-cancellation = Reserva cancelada pela biblioteca
 notices-text-hold-reminder = Lembrete de reserva que ainda espera
 notices-text-welcome = Boas-vindas ao leitor novo
@@ -1461,6 +1498,7 @@ notices-text-account-payment = Recibo de pagamento
 notices-text-account-writeoff = Recibo de abono
 notices-text-membership-expiry = Aviso de inscrição perto do fim
 notices-text-checkout = Aviso de empréstimo
+notices-text-renewed = Aviso de renovação
 notices-text-checkin = Aviso de devolução
 notices-text-suggestion-accepted = Sugestão de aquisição aceita
 notices-text-suggestion-rejected = Sugestão de aquisição recusada
@@ -1811,9 +1849,10 @@ notice-center-because-not-taken = Nenhum canal de telefone aceitou o número “
 notice-center-because-unknown = O motivo não foi gravado (endereço “{ $to }”). Próximo passo: confira o endereço na ficha do leitor e envie de novo.
 notice-center-refused-gone = Este aviso não existe mais, ou o leitor dele foi anonimizado. Nada foi enviado.
 notice-center-refused-pending = Este aviso já espera para sair. Nada mudou.
-notice-center-refused-forgotten = Este aviso de reserva cancelada já foi enviado, e o sistema não guarda o título nem o motivo depois do envio. Nada foi enviado de novo. Próximo passo: se for preciso, fale com o leitor.
+notice-center-refused-forgotten = Este aviso sobre uma reserva já foi enviado, e o sistema não guarda o título citado depois do envio. Nada foi enviado de novo. Próximo passo: se for preciso, fale com o leitor.
 notice-center-refused-no-email = A ficha do leitor não tem e-mail, então o aviso não foi enviado de novo. Próximo passo: preencha o e-mail na ficha e envie de novo.
 notice-center-refused-no-number = A ficha do leitor não tem celular, então o aviso não foi enviado de novo. Próximo passo: preencha o celular na ficha e envie de novo.
+notice-center-refused-no-branch-email = A unidade não tem e-mail, então a mensagem para a biblioteca não foi enviada de novo. Próximo passo: preencha o e-mail no cadastro de unidades e envie de novo.
 notice-center-refused-not-waiting = Nenhuma reserva deste lembrete ainda espera até o dia que ele informa: foi retirada, cancelada ou ganhou outro último dia. Nada foi enviado. Próximo passo: veja as reservas aguardando retirada.
 notice-center-pages = Páginas da lista
 notice-center-previous = Página anterior
@@ -3277,6 +3316,8 @@ trail-catalog-change-registry-delete = Apagada
 trail-catalog-change-registry-contact = Contato alterado
 trail-catalog-change-registry-prefix = Prefixo do código de barras definido
 trail-catalog-change-registry-no-prefix = Prefixo do código de barras retirado
+trail-catalog-change-registry-new-item-place = Localização dos exemplares novos definida
+trail-catalog-change-registry-no-new-item-place = Localização dos exemplares novos retirada
 trail-circ-set-rules = Regras de circulação alteradas
 trail-circ-set-starting-rules = Regra inicial da biblioteca nova gravada na instalação
 trail-circ-change-calendar = Calendário alterado
@@ -3454,6 +3495,36 @@ notice-hold-body =
 
     { $library }
 notice-hold-item = - { $title } ({ $barcode })
+notice-overdue-report-subject = Avisos de atraso para imprimir, { $library }: { $count }
+notice-overdue-report-body =
+    { $count ->
+        [one] 1 aviso de atraso de hoje é de leitor sem e-mail e espera impressão.
+       *[other] { $count } avisos de atraso de hoje são de leitores sem e-mail e esperam impressão.
+    }
+
+    Para imprimir: Circulação, Avisos impressos. Unidade: { $library }. Os nomes dos leitores aparecem lá, e não nesta mensagem.
+notice-items-left-out = { $count ->
+    [one] - e mais 1 exemplar que não cabe neste formulário. Peça a lista completa à biblioteca.
+   *[other] - e mais { $count } exemplares que não cabem neste formulário. Peça a lista completa à biblioteca.
+}
+notice-hold-placed-subject = Sua reserva na { $library } está confirmada
+notice-hold-placed-body =
+    Olá, { $name }.
+
+    Recebemos a sua reserva deste título:
+
+    { $title }
+
+    Avisaremos quando ele estiver pronto para retirada na { $library }.
+
+    { $library }
+notice-hold-to-library-subject = Reserva nova: { $title }
+notice-hold-to-library-body =
+    Uma reserva foi feita.
+
+    Título: { $title }
+    Leitor: { $name }, carteirinha { $card }
+    Retirada em: { $pickup }
 notice-hold-cancelled-subject = Sua reserva em { $library } foi cancelada
 notice-hold-cancelled-body =
     Olá, { $name }.
@@ -3480,7 +3551,7 @@ notice-welcome-subject = Boas-vindas à { $library }
 notice-welcome-body =
     Olá, { $name }.
 
-    Seu cadastro na { $library } está pronto. O número do seu cartão é { $card }.
+    Seu cadastro na { $library } está pronto. O número da sua carteirinha é { $card }.
 
     Se tiver alguma dúvida sobre a sua conta, procure a biblioteca.
 
@@ -3554,6 +3625,15 @@ notice-renewal-body =
     { $items }
 
     { $library }
+notice-renewed-subject = Exemplares renovados na { $library }
+notice-renewed-body =
+    Olá, { $name }.
+
+    Estes exemplares foram renovados:
+
+    { $items }
+
+    { $library }
 notice-checkout-subject = Exemplares emprestados na { $library }
 notice-checkout-body =
     Olá, { $name }.
@@ -3597,6 +3677,7 @@ notice-mobile-advance = { $library }: vence em breve: { $items }.
 notice-mobile-due = { $library }: vence hoje: { $items }.
 notice-mobile-renewal = { $library }: renovação automática: { $items }.
 notice-mobile-checkout = { $library }: você levou { $items }. Obrigado pela visita!
+notice-mobile-renewed = { $library }: renovados { $items }.
 notice-mobile-checkin = { $library }: você devolveu { $items }. Obrigado!
 notice-mobile-item-due = { $title } (vence em { $date })
 notice-mobile-not-renewed = { $title } (não renovado)
@@ -3684,7 +3765,8 @@ due-notices-renewal = E-mail com o resultado das renovações automáticas
 due-notices-renewal-digest = Um e-mail para todos os empréstimos do dia
 due-notices-hold = E-mail quando uma reserva estiver disponível
 due-notices-hold-digest = Um e-mail para todas as reservas disponíveis no dia
-due-notices-checkout = E-mail a cada empréstimo e renovação no balcão
+due-notices-checkout = E-mail a cada empréstimo
+due-notices-checkout-renewal = E-mail a cada empréstimo e renovação
 due-notices-checkin = E-mail a cada devolução
 due-notices-suggestion = E-mail com a resposta da biblioteca a cada sugestão de aquisição
 due-notices-serial = E-mail quando chegar fascículo novo de um periódico com aviso pedido
@@ -3784,6 +3866,7 @@ opac-privacy-kept-notice-items = Exemplares citados nos seus avisos
 opac-privacy-kept-notice-suggestions = Decisões sobre sugestões de compra nos seus avisos
 opac-privacy-kept-notice-serial-issues = Fascículos novos citados nos seus alertas
 opac-privacy-kept-notice-cancelled-holds = Reservas canceladas citadas nos seus avisos
+opac-privacy-kept-notice-placed-holds = Reservas novas citadas nos seus avisos
 opac-privacy-kept-notice-payments = Pagamentos citados nos seus recibos por e-mail
 opac-privacy-kept-notice-payment-lines = Valores listados nos seus recibos por e-mail
 opac-privacy-kept-message-preferences = Suas escolhas de mensagens
@@ -3884,7 +3967,7 @@ opac-registration-open = Criar uma conta
 opac-registration-title = Criar uma conta
 opac-registration-hint = Preencha seus dados e escolha uma senha. A biblioteca confirma o cadastro na sua próxima visita.
 opac-registration-submit = Criar conta
-opac-registration-done = Sua conta está pronta. O número do seu cartão é { $card }: entre com ele e a sua senha.
+opac-registration-done = Sua conta está pronta. O número da sua carteirinha é { $card }: entre com ele e a sua senha.
 opac-registration-duplicate = Talvez já exista uma conta com estes dados; procure a biblioteca.
 opac-registration-no-cardnumber = A biblioteca não consegue dar um número de cartão agora; procure a biblioteca.
 opac-registration-sent = Um link para criar a sua conta foi enviado para { $email }. Abra-o em até 2 dias; ele funciona uma vez.
@@ -6447,6 +6530,9 @@ registries-email = E-mail
 registries-url = Página web
 registries-barcode-prefix = Prefixo de código de barras
 registries-barcode-prefix-hint = De 1 a 10 letras ou dígitos, sem acentos nem espaços, que iniciam os códigos de barras desta unidade quando os códigos automáticos usam o formato unidade, ano e mês. Deixe vazio para nenhum.
+registries-new-item-place = Localização dos exemplares novos
+registries-new-item-place-none = Nenhuma: cada exemplar novo recebe a sua
+registries-new-item-place-hint = Um exemplar novo salvo sem localização vai para esta, como “Em processamento”. A localização dada ao exemplar tem preferência, e os exemplares já salvos não mudam.
 registries-error-name = Informe um nome de até 256 caracteres. Os campos de contato aceitam até 512 caracteres.
 registries-error-taken = Outra linha desta lista já tem esse nome.
 registries-error-in-use = Este cadastro está em uso. Mova primeiro o que faz referência a ele.

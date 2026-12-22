@@ -90,6 +90,7 @@ mod currencies;
 mod delivery;
 mod described;
 mod desk_registration;
+mod desk_search;
 mod detail_lines;
 mod draft_station;
 mod due_notices;
@@ -286,7 +287,7 @@ pub use access::{
 pub use catalog::StaffPorts;
 pub use oai::{OaiEvent, OaiRepository};
 pub use opac::OpacPorts;
-pub use print_notices::notice_text;
+pub use print_notices::{notice_text, overdue_report_text};
 pub use serials::patterns::late_numbering;
 pub use session::Sessions;
 pub use session::capture::{CaptureApprovalError, CapturePreview, CaptureRevision};

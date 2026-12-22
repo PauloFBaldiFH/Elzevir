@@ -15,7 +15,7 @@ use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow,
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_domain::suspension::SuspensionsCalendar;
-use rusqlite::{Connection, OptionalExtension};
+use rusqlite::{Connection, OptionalExtension, Row};
 
 use crate::ElzevirStore;
 
@@ -37,6 +37,12 @@ pub(crate) fn patron_form(connection: &Connection) -> Result<PatronForm, crate::
     Ok(circulation_policy(connection, &CirculationFile::default())?.patron_form())
 }
 
+/// A whole-number choice's column read back; its `CHECK` keeps it within `u32`.
+fn whole(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<u32>> {
+    let saved: Option<i64> = row.get(column)?;
+    Ok(saved.and_then(|saved| u32::try_from(saved).ok()))
+}
+
 /// The institution row, `circulation_settings`; empty when a fixture rebuilt a schema
 /// without it.
 pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<CirculationRow> {
@@ -54,7 +60,10 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     welcome_email, password_change_email, payment_receipt_email,
                     patron_required_fields,
                     patron_hidden_fields,
-                    service_idle
+                    service_idle,
+                    renewal_notice, hold_placed_patron_email, hold_placed_library_email,
+                    print_notices_max_lines, email_overdues_no_email,
+                    item_barcode_fallback_search
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -98,23 +107,14 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .get::<_, Option<String>>(16)?
                         .as_deref()
                         .and_then(HighHoldsControl::from_koha),
-                    // The columns' CHECK keeps the numbers within `u32`.
-                    decrease_loan_high_holds_value: row
-                        .get::<_, Option<i64>>(17)?
-                        .and_then(|saved| u32::try_from(saved).ok()),
-                    decrease_loan_high_holds_duration: row
-                        .get::<_, Option<i64>>(18)?
-                        .and_then(|saved| u32::try_from(saved).ok()),
+                    decrease_loan_high_holds_value: whole(row, 17)?,
+                    decrease_loan_high_holds_duration: whole(row, 18)?,
                     decrease_loan_high_holds_ignore_statuses: row
                         .get::<_, Option<String>>(19)?
                         .as_deref()
                         .map(IgnoredStatuses::from_koha),
-                    membership_expiry_days_notice: row
-                        .get::<_, Option<i64>>(20)?
-                        .and_then(|saved| u32::try_from(saved).ok()),
-                    hold_reminder_days: row
-                        .get::<_, Option<i64>>(21)?
-                        .and_then(|saved| u32::try_from(saved).ok()),
+                    membership_expiry_days_notice: whole(row, 20)?,
+                    hold_reminder_days: whole(row, 21)?,
                     welcome_email: row.get(22)?,
                     password_change_email: row.get(23)?,
                     payment_receipt_email: row.get(24)?,
@@ -130,6 +130,12 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .get::<_, Option<String>>(27)?
                         .as_deref()
                         .and_then(ServiceIdle::from_name),
+                    renewal_notice: row.get(28)?,
+                    hold_placed_patron_email: row.get(29)?,
+                    hold_placed_library_email: row.get(30)?,
+                    print_notices_max_lines: whole(row, 31)?,
+                    email_overdues_no_email: row.get(32)?,
+                    item_barcode_fallback_search: row.get(33)?,
                 })
             },
         )

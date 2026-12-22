@@ -145,6 +145,14 @@ const LISTS: &[(&str, &str)] = &[
          WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
          ORDER BY notice_id, position",
     ),
+    // What a message that a hold was placed says until it goes
+    // (renewal-and-hold-placed-notices.md, item 6).
+    (
+        "notice_placed_holds",
+        "SELECT * FROM notice_placed_holds
+         WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
+         ORDER BY notice_id",
+    ),
     // The patron's Telegram chats (message-preferences.md, item 27).
     (
         "telegram_links",
