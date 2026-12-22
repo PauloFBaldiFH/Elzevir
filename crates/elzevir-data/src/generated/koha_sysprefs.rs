@@ -4044,7 +4044,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "noblock",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "OverduesBlockRenewing",
@@ -4681,7 +4681,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "RetainCatalogSearchTerms",

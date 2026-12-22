@@ -30,6 +30,8 @@ pub enum AutoRenewalRefusal {
     TooSoon,
     /// No renewals left (Koha: `too_many`).
     TooMany,
+    /// The patron is suspended or restricted (Koha: `restriction`).
+    Restricted,
     /// An overdue loan blocks it (Koha: `overdue`).
     Overdue,
     /// The balance is over the renewal limit (Koha: `too_much_owing`).
@@ -40,11 +42,12 @@ pub enum AutoRenewalRefusal {
 
 impl AutoRenewalRefusal {
     /// Every refusal.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::OnSite,
         Self::TooLate,
         Self::TooSoon,
         Self::TooMany,
+        Self::Restricted,
         Self::Overdue,
         Self::TooMuchOwing,
         Self::OnHold,
@@ -501,7 +504,7 @@ mod tests {
         {
             assert_eq!(AutoRenewal::from_code(result.code()), Some(result));
         }
-        assert_eq!(AutoRenewal::from_code("restriction"), None);
+        assert_eq!(AutoRenewal::from_code("too_unseen"), None);
     }
 
     #[test]

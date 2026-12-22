@@ -2936,6 +2936,7 @@ notice-renewal-on-site = é um empréstimo para uso local.
 notice-renewal-too-late = passou do prazo permitido para a renovação automática.
 notice-renewal-too-soon = ainda é cedo para renová-lo.
 notice-renewal-too-many = você atingiu o número máximo de renovações.
+notice-renewal-restricted = o seu cadastro está suspenso.
 notice-renewal-overdue = você tem empréstimos em atraso.
 notice-renewal-owing = você deve mais do que a biblioteca permite.
 notice-renewal-on-hold = outro leitor tem uma reserva para ele.

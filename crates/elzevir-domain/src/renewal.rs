@@ -101,6 +101,10 @@ impl Default for RenewalSettings {
 
 /// The loan to renew, as the check reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one independent fact of the loan or its patron, as Koha reads them"
+)]
 pub struct RenewalFacts<'a> {
     /// The circulation rules.
     pub rules: &'a [CirculationRule],

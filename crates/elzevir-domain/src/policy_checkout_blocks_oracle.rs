@@ -19,6 +19,7 @@ const ORACLE: &str = include_str!("../tests/data/koha-checkout-blocks-oracle.tsv
 fn facts(reached: bool, item: ItemFacts) -> CheckoutFacts {
     CheckoutFacts {
         suspended: None,
+        overdue: 0,
         expired_on: None,
         owed: Money(0),
         family: FamilyDebt::default(),

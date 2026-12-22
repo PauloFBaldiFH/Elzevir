@@ -1191,6 +1191,7 @@ mod tests {
             allow_not_for_loan_override: true,
             lost_item: Resolved::koha_default(LostItemCheckout::Confirm),
             auto_return_checked_out: true,
+            overdues: Resolved::koha_default(OverduesBlockCheckout::Block),
             debt: DebtSettings::default(),
         };
         let check = check_checkout(&facts, &strict);

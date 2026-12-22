@@ -48,8 +48,12 @@ pub enum ChoiceKey {
     BlockWithdrawnReturns,
     /// `circulation.desk_blocks.lost_item_checkout`.
     LostItemCheckout,
+    /// `circulation.desk_blocks.overdues_block_checkout`.
+    OverduesBlockCheckout,
     /// `circulation.desk_blocks.overdues_block_renewing`.
     OverduesBlockRenewing,
+    /// `circulation.desk_blocks.restriction_blocks_renewing`.
+    RestrictionBlocksRenewing,
     /// `circulation.due_date.return_before_expiry`.
     ReturnBeforeExpiry,
     /// `circulation.enrolment.enrolment_renewal_base`.
@@ -450,6 +454,27 @@ const LOST_ITEM_CHECKOUT: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
+/// `circulation.desk_blocks.overdues_block_checkout`.
+const OVERDUES_BLOCK_CHECKOUT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.overdues_block_checkout",
+    domain: ChoiceDomain::Circulation,
+    column: "overdues_block_checkout",
+    value: ChoiceType::Options {
+        values: &["noblock", "confirmation", "block"],
+        koha_default: "noblock",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OverduesBlockCirc"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-overdues-block-checkout",
+    search_words: "choice-overdues-block-checkout-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
 /// `circulation.desk_blocks.overdues_block_renewing`.
 const OVERDUES_BLOCK_RENEWING: ChoiceInfo = ChoiceInfo {
     key: "circulation.desk_blocks.overdues_block_renewing",
@@ -466,6 +491,32 @@ const OVERDUES_BLOCK_RENEWING: ChoiceInfo = ChoiceInfo {
     group: "choice-group-desk-blocks",
     question: "choice-overdues-block-renewing",
     search_words: "choice-overdues-block-renewing-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[
+        Channel::Desk,
+        Channel::Opac,
+        Channel::Api,
+        Channel::Sip2,
+        Channel::PeriodicRun,
+    ],
+};
+
+/// `circulation.desk_blocks.restriction_blocks_renewing`.
+const RESTRICTION_BLOCKS_RENEWING: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.restriction_blocks_renewing",
+    domain: ChoiceDomain::Circulation,
+    column: "restriction_blocks_renewing",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RestrictionBlockRenewing"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-restriction-blocks-renewing",
+    search_words: "choice-restriction-blocks-renewing-search",
     permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[
@@ -821,7 +872,7 @@ const RENEWAL_BASE: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 36] = [
+    pub const ALL: [Self; 38] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::FinesCalendar,
@@ -840,7 +891,9 @@ impl ChoiceKey {
         Self::BlockLostReturns,
         Self::BlockWithdrawnReturns,
         Self::LostItemCheckout,
+        Self::OverduesBlockCheckout,
         Self::OverduesBlockRenewing,
+        Self::RestrictionBlocksRenewing,
         Self::ReturnBeforeExpiry,
         Self::EnrolmentRenewalBase,
         Self::MembershipExpiryDaysNotice,
@@ -882,7 +935,9 @@ impl ChoiceKey {
             Self::BlockLostReturns => &BLOCK_LOST_RETURNS,
             Self::BlockWithdrawnReturns => &BLOCK_WITHDRAWN_RETURNS,
             Self::LostItemCheckout => &LOST_ITEM_CHECKOUT,
+            Self::OverduesBlockCheckout => &OVERDUES_BLOCK_CHECKOUT,
             Self::OverduesBlockRenewing => &OVERDUES_BLOCK_RENEWING,
+            Self::RestrictionBlocksRenewing => &RESTRICTION_BLOCKS_RENEWING,
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
             Self::EnrolmentRenewalBase => &ENROLMENT_RENEWAL_BASE,
             Self::MembershipExpiryDaysNotice => &MEMBERSHIP_EXPIRY_DAYS_NOTICE,
@@ -933,7 +988,11 @@ impl ChoiceKey {
             "circulation.desk_blocks.block_lost_returns" => Some(Self::BlockLostReturns),
             "circulation.desk_blocks.block_withdrawn_returns" => Some(Self::BlockWithdrawnReturns),
             "circulation.desk_blocks.lost_item_checkout" => Some(Self::LostItemCheckout),
+            "circulation.desk_blocks.overdues_block_checkout" => Some(Self::OverduesBlockCheckout),
             "circulation.desk_blocks.overdues_block_renewing" => Some(Self::OverduesBlockRenewing),
+            "circulation.desk_blocks.restriction_blocks_renewing" => {
+                Some(Self::RestrictionBlocksRenewing)
+            }
             "circulation.due_date.return_before_expiry" => Some(Self::ReturnBeforeExpiry),
             "circulation.enrolment.enrolment_renewal_base" => Some(Self::EnrolmentRenewalBase),
             "circulation.enrolment.membership_expiry_days_notice" => {

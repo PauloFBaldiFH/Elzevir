@@ -241,7 +241,9 @@ fn renewal_error(refusal: &RenewRefusal) -> &'static str {
         RenewRefusal::Refused(RenewalRefusal::OnSite) => "onsite_checkout",
         RenewRefusal::Refused(RenewalRefusal::TooMuchOwing { .. }) => "too_much_owing",
         RenewRefusal::Refused(RenewalRefusal::OnHold) => "on_reserve",
-        RenewRefusal::Restricted => "restriction",
+        RenewRefusal::Refused(RenewalRefusal::Restricted { .. }) | RenewRefusal::Restricted => {
+            "restriction"
+        }
         RenewRefusal::UnknownBarcode | RenewRefusal::NotOnLoan => "no_checkout",
         RenewRefusal::NoDueDate => "no_due_date",
         RenewRefusal::ExceptionNotPermitted | RenewRefusal::ExceptionReason(_) => "exception",
