@@ -48,6 +48,7 @@ fn set_offered_rules(connection: &Connection, change: &RuleChange) -> Applied {
 }
 
 /// Applies one circulation command inside the writer's transaction.
+#[expect(clippy::too_many_lines, reason = "one arm for each command")]
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
     let (connection, policy) = (tx.connection(), tx.circulation_policy()?);
     match command {
