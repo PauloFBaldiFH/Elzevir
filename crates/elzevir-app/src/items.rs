@@ -343,6 +343,16 @@ pub trait ItemGridSource: Send + Sync {
         probes: &[crate::call_number::ShelfProbe],
     ) -> Result<Vec<Vec<crate::call_number::ShelfMatch>>, CatalogReadError>;
 
+    /// The uniform title of a Hub, or `None` when no Hub has this id.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn hub_title(
+        &self,
+        hub: elzevir_domain::catalog::HubId,
+    ) -> Result<Option<String>, CatalogReadError>;
+
     /// The Items of `instance`, in creation order.
     ///
     /// # Errors

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Koha's letters for the switch: the decisions on a suggestion, the basket's order and
-//! the claim of late lines become the library's notice texts when they say the same thing
+//! Koha's letters for the switch: the decisions on a suggestion, the basket's order, the
+//! claim of late lines and the cancelled hold become the library's notice texts when they say the same thing
 //! with Elzevir's placeholders (docs/specs/migration/koha-cutover.md, item 9d).
 
 use std::collections::BTreeMap;
@@ -62,15 +62,18 @@ pub struct LettersPlan {
     pub left: Vec<(u64, String, String, LetterLeftOut)>,
 }
 
-/// The modules whose letters have a notice.
+/// The modules whose letters the switch reads, all of them: those with no notice are
+/// reported as left out.
 const MODULES: [&str; 3] = ["suggestions", "orderacquisition", "claimacquisition"];
 
-/// Whether a row of `letter` belongs to the modules the switch reads.
-pub(crate) fn is_read(module: &[u8]) -> bool {
+/// Whether the switch reads the letter `code` of `module`. Of the holds, only the letter of
+/// a cancelled hold: the others are among what does not come (`koha_left_behind`).
+pub(crate) fn is_read(module: &[u8], code: &[u8]) -> bool {
     MODULES.iter().any(|read| read.as_bytes() == module)
+        || (module == b"reserves" && code == b"HOLD_CANCELLATION")
 }
 
-/// Reads the acquisitions rows of `letter` into the plan.
+/// Reads the rows of `letter` that [`is_read`] keeps into the plan.
 pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     let rows = tables.get(&Table::Letters).map_or(&[][..], Vec::as_slice);
     for row in rows {
@@ -97,7 +100,8 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
 /// The notice of a module and code.
 ///
 /// Koha: the `suggestions` letters of `C4::Suggestions::ModSuggestion`, `ACQORDER` of
-/// `C4::Letters::SendAlerts` for `orderacquisition` and `ACQCLAIM` for `claimacquisition`.
+/// `C4::Letters::SendAlerts` for `orderacquisition` and `ACQCLAIM` for `claimacquisition`,
+/// and `HOLD_CANCELLATION` of `Koha::Hold::cancel` for `reserves`.
 #[must_use]
 pub fn notice_of(module: &str, code: &str) -> Option<NoticeTextKind> {
     let decision = |decision| Some(NoticeTextKind::Suggestion(decision));
@@ -108,6 +112,7 @@ pub fn notice_of(module: &str, code: &str) -> Option<NoticeTextKind> {
         ("suggestions", "AVAILABLE") => decision(SuggestionDecision::Available),
         ("orderacquisition", "ACQORDER") => Some(NoticeTextKind::Order),
         ("claimacquisition", "ACQCLAIM") => Some(NoticeTextKind::OrderClaim),
+        ("reserves", "HOLD_CANCELLATION") => Some(NoticeTextKind::HoldCancelled),
         _ => None,
     }
 }
@@ -206,13 +211,22 @@ fn pieces(text: &str) -> Vec<Piece<'_>> {
 /// Elzevir's placeholder for Koha's, in the notice `kind`.
 fn counterpart(kind: NoticeTextKind, syntax: Syntax, name: &str) -> Option<&'static str> {
     let suggestion = matches!(kind, NoticeTextKind::Suggestion(_));
+    let cancelled = matches!(kind, NoticeTextKind::HoldCancelled);
     let order = matches!(kind, NoticeTextKind::Order);
     let vendor = matches!(kind, NoticeTextKind::Order | NoticeTextKind::OrderClaim);
     match (syntax, name) {
         (Syntax::Angles, "branches.branchname") | (Syntax::Template, "branch.branchname")
-            if suggestion =>
+            if suggestion || cancelled =>
         {
             Some("library")
+        }
+        (_, "biblio.title") if cancelled => Some("title"),
+        // Koha writes the reason's code here; Elzevir writes its name.
+        (Syntax::Angles, "reserves.cancellation_reason")
+        | (Syntax::Template, "hold.cancellation_reason")
+            if cancelled =>
+        {
+            Some("reason")
         }
         (Syntax::Angles, "suggestions.title") | (Syntax::Template, "suggestion.title")
             if suggestion =>
@@ -269,8 +283,10 @@ fn translated(kind: NoticeTextKind, text: &str) -> Result<String, LetterLeftOut>
             }
             Piece::Placeholder(written, syntax, name) => {
                 let (syntax, name) = (*syntax, *name);
-                if matches!(kind, NoticeTextKind::Suggestion(_))
-                    && patron_part(syntax, name, "firstname")
+                if matches!(
+                    kind,
+                    NoticeTextKind::Suggestion(_) | NoticeTextKind::HoldCancelled
+                ) && patron_part(syntax, name, "firstname")
                     && let Some(skip) = surname_after(&pieces, index, syntax)
                 {
                     out.push_str("{name}");

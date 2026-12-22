@@ -282,15 +282,15 @@
     { "route": "/equipe/relatorios/estudio/{id}/definicao", "serves": "/equipe/relatorios/estudio" }
   ],
   "hubs": [
-    { "key": "circulation", "route": "/equipe/modulo/circulacao", "name": "hub-circulation", "icon": "bar-circulation", "tone": "circulation" },
-    { "key": "patrons", "route": "/equipe/modulo/leitores", "name": "hub-patrons", "icon": "bar-patrons", "tone": "patrons" },
-    { "key": "catalog", "route": "/equipe/modulo/catalogo", "name": "hub-catalog", "icon": "bar-catalog", "tone": "catalog" },
-    { "key": "authorities", "route": "/equipe/modulo/autoridades", "name": "hub-authorities", "icon": "mod-authorities", "tone": "catalog" },
-    { "key": "repository", "route": "/equipe/modulo/repositorio", "name": "hub-repository", "icon": "mod-repositories", "tone": "catalog" },
-    { "key": "serials", "route": "/equipe/modulo/periodicos", "name": "hub-serials", "icon": "mod-serials", "tone": "catalog" },
-    { "key": "acquisitions", "route": "/equipe/modulo/aquisicoes", "name": "hub-acquisitions", "icon": "mod-acquisitions", "tone": "admin" },
+    { "key": "circulation", "route": "/equipe/modulo/circulacao", "name": "hub-circulation", "icon": "bar-circulation", "tone": "circulation", "scope": "leitores" },
+    { "key": "patrons", "route": "/equipe/modulo/leitores", "name": "hub-patrons", "icon": "bar-patrons", "tone": "patrons", "scope": "leitores" },
+    { "key": "catalog", "route": "/equipe/modulo/catalogo", "name": "hub-catalog", "icon": "bar-catalog", "tone": "catalog", "scope": "acervo" },
+    { "key": "authorities", "route": "/equipe/modulo/autoridades", "name": "hub-authorities", "icon": "mod-authorities", "tone": "catalog", "scope": "autoridades" },
+    { "key": "repository", "route": "/equipe/modulo/repositorio", "name": "hub-repository", "icon": "mod-repositories", "tone": "catalog", "scope": "repositorios" },
+    { "key": "serials", "route": "/equipe/modulo/periodicos", "name": "hub-serials", "icon": "mod-serials", "tone": "catalog", "scope": "assinaturas" },
+    { "key": "acquisitions", "route": "/equipe/modulo/aquisicoes", "name": "hub-acquisitions", "icon": "mod-acquisitions", "tone": "admin", "scope": "pedidos" },
     { "key": "reports", "route": "/equipe/modulo/relatorios", "name": "hub-reports", "icon": "mod-reports", "tone": "admin" },
-    { "key": "portal", "route": "/equipe/modulo/portal", "name": "hub-portal", "icon": "mod-news", "tone": "patrons" },
+    { "key": "portal", "route": "/equipe/modulo/portal", "name": "hub-portal", "icon": "mod-news", "tone": "patrons", "scope": "conteudo" },
     { "key": "administration", "route": "/equipe/admin", "name": "hub-administration", "icon": "mod-rules", "tone": "admin" }
   ],
   "pending": [
@@ -330,6 +330,8 @@
     { "screen": "/equipe/acervo", "keys": "Ctrl+Enter", "label": "keys-block-save", "access": "staff_bar::catalogues" },
     { "screen": "/equipe/acervo", "keys": "Ctrl+D", "label": "keys-grid-copy", "access": "staff_bar::catalogues" },
     { "screen": "/equipe/acervo", "keys": "Alt+↑ Alt+↓", "label": "keys-block-reorder", "access": "staff_bar::catalogues" },
+    { "screen": "/equipe/acervo", "keys": "Alt+PgUp Alt+PgDn", "label": "keys-form-groups", "access": "staff_bar::catalogues" },
+    { "screen": "/equipe/acervo", "keys": "Ctrl+/", "label": "keys-form-find", "access": "staff_bar::catalogues" },
     { "screen": "/equipe/acervo", "keys": "Alt+Z", "label": "keys-zoom", "access": "staff_bar::any_staff" },
     { "screen": "/equipe/acervo", "keys": "Esc", "label": "keys-block-escape", "access": "staff_bar::any_staff" },
     { "screen": "/equipe/leitores/{id}", "keys": "Ctrl+← Ctrl+→", "label": "keys-record-section", "access": "staff_bar::circulates" },
@@ -343,6 +345,9 @@
     { "screen": "/equipe/leitores/{id}", "keys": "Esc Esc", "label": "service-end", "access": "staff_bar::circulates" }
   ],
   "scopes": [
+    { "key": "assinaturas", "hub": "serials", "screen": "/equipe/periodicos/assinaturas", "parameter": "busca", "label": "bar-scope-subscriptions", "hint": "bar-hint-subscriptions", "icon": "mod-serials", "tone": "catalog" },
+    { "key": "pedidos", "hub": "acquisitions", "screen": "/equipe/aquisicao/linhas", "parameter": "titulo", "label": "bar-scope-orders", "hint": "bar-hint-orders", "icon": "mod-acquisitions", "tone": "admin" },
+    { "key": "conteudo", "hub": "portal", "screen": "/equipe/conteudo", "parameter": "q", "label": "bar-scope-contents", "hint": "bar-hint-contents", "icon": "mod-news", "tone": "patrons" },
     { "key": "leitores", "screen": "/equipe/leitores", "parameter": "q", "label": "bar-scope-patrons", "hint": "bar-hint-patrons", "icon": "bar-patrons", "tone": "patrons", "shortcut": "u" },
     { "key": "acervo", "screen": "/equipe/acervo", "parameter": "q", "label": "bar-scope-catalog", "hint": "bar-hint-catalog", "icon": "bar-catalog", "tone": "catalog", "shortcut": "c" },
     { "key": "autoridades", "screen": "/equipe/acervo/autoridades", "parameter": "q", "label": "bar-scope-authorities", "hint": "bar-hint-authorities", "icon": "mod-authorities", "tone": "catalog", "shortcut": "a" },
@@ -354,7 +359,12 @@
   "new": [
     { "screen": "/equipe/acervo/nova", "label": "bar-new-record", "icon": "bar-catalog", "tone": "catalog" },
     { "screen": "/equipe/leitores/novo", "label": "bar-new-patron", "icon": "bar-patrons", "tone": "patrons" },
-    { "screen": "/equipe/acervo", "query": "novo=deposito", "access": "staff_bar::repository_staff", "label": "bar-new-repository", "icon": "mod-repositories", "tone": "catalog" },
-    { "screen": "/equipe/periodicos/assinaturas/nova", "label": "bar-new-subscription", "icon": "mod-serials", "tone": "catalog" }
+    { "screen": "/equipe/acervo", "query": "novo=deposito", "hub": "repository", "access": "staff_bar::repository_staff", "label": "bar-new-repository", "icon": "mod-repositories", "tone": "catalog" },
+    { "screen": "/equipe/periodicos/assinaturas/nova", "label": "bar-new-subscription", "icon": "mod-serials", "tone": "catalog" },
+    { "screen": "/equipe/aquisicao/cestas", "label": "baskets-new", "icon": "mod-acquisitions", "tone": "admin" },
+    { "screen": "/equipe/aquisicao/sugestoes/nova", "label": "bar-new-suggestion", "icon": "mod-acquisitions", "tone": "admin" },
+    { "screen": "/equipe/aquisicao/fornecedores/novo", "label": "vendors-new", "icon": "mod-acquisitions", "tone": "admin" },
+    { "screen": "/equipe/conteudo/nova", "query": "kind=news", "label": "bar-new-news", "icon": "mod-news", "tone": "patrons" },
+    { "screen": "/equipe/conteudo/nova", "query": "kind=page", "label": "contents-new-page-title", "icon": "mod-news", "tone": "patrons" }
   ]
 }

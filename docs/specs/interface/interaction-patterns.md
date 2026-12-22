@@ -137,7 +137,7 @@ One key, one meaning, in the whole system.
 | `↑` `↓` `←` `→` | Move the focus in lists, grids, and blocks | |
 | `Space` | Mark the row | `Ctrl+Space` when the focus lives in a field |
 | `Ctrl+D` | Copy the cell above | In every grid |
-| `Alt+↑` / `Alt+↓` | Reorder the row | |
+| `Alt+↑` / `Alt+↓` | Reorder the row | In a long form, outside a row, the previous or next group; `Alt+PgUp` and `Alt+PgDn` do it from anywhere |
 | `N` | New, in a list | Outside text fields |
 | `?` | Shortcuts of this screen | Outside text fields; generated from the screen registry |
 | `Alt+Z` | Compact and full | On every screen that has both modes |

@@ -70,6 +70,9 @@ pub(crate) struct Outcome {
     pub(crate) lent: Option<String>,
     /// The staff asked for the whole CPF, which is logged before it is shown (§18.4).
     pub(crate) reveal_cpf: bool,
+    /// The page of ended messages, and a refused message to keep in its form
+    /// (patron-messages.md, item 5 and edge case 1).
+    pub(crate) messages: crate::patron_messages::Shown,
     /// The section of the third zone the answer opens: the one asked for by address, or
     /// the one the action belongs to (interface §24.2, item 8).
     pub(crate) section: Option<PatronSection>,
@@ -293,6 +296,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::checkout_slip::slip),
         )
         .route(
+            "/equipe/leitores/{id}/mensagens",
+            post(crate::patron_messages::change),
+        )
+        .route(
             "/equipe/leitores/{id}/restricoes",
             post(crate::patron_holds::lift_restriction),
         )
@@ -388,6 +395,8 @@ pub(crate) struct RecordParams {
     /// `trocado` when reading this patron's card ended the service before (interface §24.4,
     /// item 5).
     atendimento: Option<String>,
+    /// The page of the ended messages (patron-messages.md, item 5).
+    mensagens: Option<String>,
     /// The section to open, by its name in the address (interface §24.2, item 8).
     secao: Option<String>,
 }
@@ -410,6 +419,7 @@ pub(crate) async fn record(
     match open(&state, &headers) {
         Ok((session, patrons, loans)) => {
             let mut outcome = Outcome {
+                messages: crate::patron_messages::Shown::page(params.mensagens.as_deref()),
                 section: params.section(),
                 ..Outcome::default()
             };
@@ -541,6 +551,19 @@ fn status_of(notices: &[Notice]) -> StatusCode {
     }
 }
 
+/// The record as answered: with the status its notices ask for, and kept by no cache when it
+/// shows the whole CPF.
+fn answered(mut response: Response, status: StatusCode, reveal_cpf: bool) -> Response {
+    if response.status() == StatusCode::OK {
+        *response.status_mut() = status;
+    }
+    if reveal_cpf {
+        crate::patron_login::no_store(response)
+    } else {
+        response
+    }
+}
+
 pub(crate) async fn page(
     state: &AppState,
     session: &ActiveSession,
@@ -577,6 +600,10 @@ pub(crate) async fn page(
         Ok(desks) => desks,
         Err(response) => return response,
     };
+    let messages = match crate::patron_messages::panel(state, &patron, outcome.messages).await {
+        Ok(messages) => messages,
+        Err(response) => return response,
+    };
     let serial_alerts = crate::serials::staff_alerts::patron_rows(state, session, id).await;
     let routing_lists = crate::serials::routing_patron::patron_rows(state, session, id).await;
     let sent_notices = crate::notice_center::patron_rows(state, id).await;
@@ -610,6 +637,7 @@ pub(crate) async fn page(
         id: id.0,
         csrf: &session.csrf,
         situation,
+        messages,
         sections,
         section,
         keeps_history: patron.fields.reading_history == ReadingHistory::Kept,
@@ -643,19 +671,6 @@ pub(crate) async fn page(
         routing_lists,
     });
     answered(response, status, reveal_cpf)
-}
-
-/// The drawn record with the status of the action it answers; one that shows the whole CPF
-/// is not kept by the browser.
-fn answered(mut response: Response, status: StatusCode, reveal_cpf: bool) -> Response {
-    if response.status() == StatusCode::OK {
-        *response.status_mut() = status;
-    }
-    if reveal_cpf {
-        crate::patron_login::no_store(response)
-    } else {
-        response
-    }
 }
 
 /// Fields of the "Show CPF" button, which submits the record's form.
