@@ -2407,6 +2407,7 @@ fn admin_routes() -> Router<AppState> {
         )
         .merge(ai_center::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
         .merge(serial_routes())
+        .merge(serials::cover::routes())
         .route("/equipe/admin", get(hub_pages::administration))
         .route(hub_pages::PATH, get(hub_pages::hub))
         .route(system_map::PATH, get(system_map::page))
