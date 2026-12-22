@@ -124,8 +124,8 @@ fn order_by(order: ItemOrder, descending: bool) -> String {
         ItemOrder::Barcode | ItemOrder::Shelf => &["items.barcode"],
         ItemOrder::Accession => &[
             "nullif(trim(items.inventory_number), '')",
-            "trim(items.inventory_number) GLOB '*[^0-9]*'",
-            "CASE WHEN trim(items.inventory_number) NOT GLOB '*[^0-9]*'
+            "nullif(trim(items.inventory_number), '') GLOB '*[^0-9]*'",
+            "CASE WHEN nullif(trim(items.inventory_number), '') NOT GLOB '*[^0-9]*'
                   THEN CAST(trim(items.inventory_number) AS INTEGER) END",
         ],
         ItemOrder::Title => &["(SELECT works.sort_key
