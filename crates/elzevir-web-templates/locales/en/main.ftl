@@ -1356,6 +1356,7 @@ alternative-keep-generated = Keep the generated number
 alternative-established = The number this author already has on the shelf
 alternative-whole-number = The whole number of the author table, which this profile shortens
 alternative-extra-digit = One more digit in the author number
+alternative-translator = The translator's initial after the language
 alternative-longer-mark = More letters of the title
 alternative-year = With the year of publication
 neighbors-heading = Place on the shelf · { $area }
@@ -1408,6 +1409,12 @@ call-translation-joined = After the title mark (S544sP)
 call-translation-point = After a point (S544s.P)
 call-translation-colon = After a colon (S544s:P)
 call-translation-help = Keeps a translation next to its original, with a letter for the language it is in. It is added when the record has the language of the original or a “translation of” relation. Use it with the preferred title, so that both get the same title mark.
+call-translator = Translator's initial
+call-translator-never = Only when offered for a shared number
+call-translator-always = In every translation (S544s.Pl)
+call-translator-help = Tells apart translations of one work into the same language. It follows the language letter and needs a contributor with the role of translator.
+call-why-translator = The letters { $letters } stand for the translator, { $name }.
+call-why-translator-missing = The record has no translator with a name in letters from A to Z, so there is no translator's initial.
 call-language-letters = Letters of the languages
 call-language-letters-help = The code of each language, a space and its letters, separated by semicolons. Change them to the ones your library uses.
 call-language-letters-start = por P; eng E; spa S; fre F; ger G; ita I; lat L; jpn J; rus R; chi C; gre Gr
@@ -1602,6 +1609,9 @@ registries-email = E-mail
 registries-url = Web page
 registries-barcode-prefix = Barcode prefix
 registries-barcode-prefix-hint = 1 to 10 letters or digits, without accents or spaces, that start this branch's barcodes when automatic barcodes use the branch, year and month format. Leave it empty for none.
+registries-new-item-place = Location of new items
+registries-new-item-place-none = None: each new item gets its own
+registries-new-item-place-hint = A new item saved without a location goes to this one, such as "Processing". A location given to the item wins, and items already saved do not change.
 registries-saved = Saved.
 registries-error-name = Give a name of at most 256 characters; contact fields take at most 512.
 registries-error-taken = Another row of this list already has this name.
@@ -2219,6 +2229,7 @@ koha-switch-step-covers = Read by the switch for the covers.
 koha-switch-step-label-templates = Read by the switch for the label templates.
 koha-switch-step-authority-records = Read by the switch for the authority records.
 koha-switch-step-appearance = Read by the switch for the library's name.
+koha-switch-step-new-items = Read by the switch for the location where the new items of each branch start.
 koha-switch-step-fine-values = Read by the switch: fine values come only when Koha charges fines (production).
 koha-switch-step-general-rule = Read by the switch: it became the circulation rule for any branch, category and circulation policy, where no rule had a value.
 koha-switch-no-field = Kept in [koha_legacy]: Elzevir does not have the setting for it yet.
@@ -4472,6 +4483,8 @@ trail-catalog-change-registry-delete = Deleted
 trail-catalog-change-registry-contact = Contact details changed
 trail-catalog-change-registry-prefix = Barcode prefix set
 trail-catalog-change-registry-no-prefix = Barcode prefix removed
+trail-catalog-change-registry-new-item-place = Location of new items set
+trail-catalog-change-registry-no-new-item-place = Location of new items removed
 trail-circ-set-rules = Circulation rules changed
 trail-circ-set-starting-rules = Starting rule of the new library written by the installation
 trail-circ-change-calendar = Calendar changed
@@ -6214,11 +6227,12 @@ studio-run-full = All matching rows
 studio-run-report = Run report
 studio-run-result = Result
 studio-run-none = No line passes the filter of this report with these answers.
-studio-run-all-lines = { $total ->
-    [one] 1 line, the whole report.
-   *[other] { $total } lines, the whole report.
-}
-studio-run-first-lines = The first { $shown } of { $total } lines.
+studio-run-lines = { $total ->
+    [one] 1 line
+   *[other] { $total } lines
+} in the whole report. Page { $page } of { $pages }.
+studio-lines-per-page = Lines per page
+studio-lines-show = Show
 studio-run-busy = Two reports are already running. Wait for one of them to end and run this one again.
 studio-run-too-long = The answers are too long to be sent at once. Shorten the pasted list, or run the report for one part of it at a time.
 studio-run-not-allowed = Your account may no longer open the Report Studio, so the report did not run. Ask whoever keeps the staff accounts.

@@ -2512,6 +2512,19 @@ class ItemGridElement extends HTMLElement {
     } else {
       cell.textContent = value;
     }
+    this.tellFirstPlace(cell.parentElement);
+  }
+
+  // A new row without a location says where the save puts it: the first location of its
+  // home branch (items.md, item 45).
+  tellFirstPlace(row) {
+    if (row.dataset.id) return;
+    const index = this.columns.findIndex((column) => column.list === "locations");
+    const cell = this.cells(row)[index];
+    if (!cell) return;
+    const first = this.offered(cell, this.columns[index]).find((option) => "first" in option.dataset);
+    if (first) cell.dataset.placeholder = first.value;
+    else delete cell.dataset.placeholder;
   }
 
   // A typed name or code becomes the code; anything else stays as typed.

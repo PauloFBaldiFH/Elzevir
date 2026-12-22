@@ -77,6 +77,9 @@ pub(crate) struct RegistryForm {
     url: Option<String>,
     #[serde(default)]
     barcode_prefix: Option<String>,
+    /// The shelving place where new Items start, empty for none.
+    #[serde(default)]
+    new_item_place: String,
 }
 
 /// The change a form asks for, or `None` when the form does not make sense.
@@ -120,6 +123,13 @@ fn change_of(form: RegistryForm) -> Option<RegistryChange> {
             branch: BranchId(form.id?),
             prefix: form.barcode_prefix,
         }),
+        "new-item-place" if form.list == "branches" => Some(RegistryChange::NewItemPlace {
+            branch: BranchId(form.id?),
+            place: match form.new_item_place.as_str() {
+                "" => None,
+                id => Some(SublocationId(id.parse().ok()?)),
+            },
+        }),
         _ => None,
     }
 }
@@ -132,7 +142,8 @@ fn anchor(change: &RegistryChange) -> String {
             ..
         }
         | RegistryChange::Contact { branch, .. }
-        | RegistryChange::BarcodePrefix { branch, .. } => format!("branch-{}", branch.0),
+        | RegistryChange::BarcodePrefix { branch, .. }
+        | RegistryChange::NewItemPlace { branch, .. } => format!("branch-{}", branch.0),
         RegistryChange::Rename {
             entry: RegistryEntry::Policy(_),
             ..
@@ -276,6 +287,10 @@ fn branches(codes: &CodeLists) -> Vec<BranchPart> {
                     .find(|(id, _)| *id == branch.id)
                     .map(|(_, prefix)| prefix.as_str().to_owned())
                     .unwrap_or_default(),
+                new_item_place: codes
+                    .new_item_places
+                    .get(&branch.id)
+                    .map_or(0, |place| place.0),
                 sublocations: of_branch(&codes.locations, branch.id, |id| id.0),
                 collections: of_branch(&codes.collections, branch.id, |id| id.0),
             }

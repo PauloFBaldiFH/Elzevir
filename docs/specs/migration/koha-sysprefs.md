@@ -189,7 +189,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `MarcFieldForModifierName` | (empty) | Platform: They write staff names into the MARC record, which then leaves with every export. The History says who created and who changed each record (history.md). |
 | `MaxComponentRecords` | `300` | Fixed behavior: A host lists up to 300 parts, Koha's default (parts-and-host.md), and the search by the host finds them all. |
 | `MergeReportFields` | (empty) | Interface: The merge shows both records whole before it happens, and the History keeps the one that went (moving.md and history.md). |
-| `NewItemsDefaultLocation` | (empty) | Planned choice (`W3-10`): A new item starts in the location of the previous one (items.md, item 19). A fixed first location, such as "processing", comes with the grid for repetitive work. |
+| `NewItemsDefaultLocation` | (empty) | Library data: Each branch chooses, under Branches and policies, the location where its new items start when they name none (items.md, items 44 to 47). Locations belong to a branch in Elzevir, so the switch gives every branch the one of Koha's code. |
 | `NotesToHide` | (empty) | Planned choice (`W3-16`): Notes have a type, and those meant for staff never go to the OPAC. Hiding other types comes with the rules of what the public sees. |
 | `OpacSuppression` | `0` | Fixed behavior: The mark of a hidden record always applies (opac-visibility.md). Koha's switch lets a library mark records and still show them by mistake. |
 | `OpacSuppressionByIPRange` | (empty) | Planned choice (`W3-16`): A hidden record is hidden for everyone (opac-visibility.md). Showing it only inside the building, as archives and restricted collections do, comes with the rules of what the public sees. |
