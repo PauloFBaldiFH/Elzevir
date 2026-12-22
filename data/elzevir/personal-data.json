@@ -1,5 +1,5 @@
 {
-  "$comment": "Where Elzevir keeps data about a patron (docs/specs/circulation/lgpd.md, items 22 to 27; evolution roadmap item W2-09). Every table with a column that references patrons is declared here, every column of it is either personal or other, and each table says which keys of the patron's data export carry it and what anonymizing the patron does to its rows. `cargo xtask codegen` validates this file and generates crates/elzevir-data/src/generated/personal_data.rs; a store test compares it with the migrated schema.",
+  "$comment": "Where Elzevir keeps data about a patron (docs/specs/circulation/lgpd.md, items 22 to 27 and 42; evolution roadmap items W2-09 and W2-27). Every table with a column that references patrons is declared here, every column of it is either personal or other, and each table says which keys of the patron's data export carry it, what anonymizing the patron does to its rows, and in `movement` which of its links stop the deletion of a record made by mistake (a column left out goes with the record). `cargo xtask codegen` validates this file and generates crates/elzevir-data/src/generated/personal_data.rs; a store test compares it with the migrated schema.",
   "tables": [
     {
       "table": "patrons",
@@ -7,6 +7,7 @@
       "personal": ["cardnumber", "surname", "first_name", "cpf", "date_of_birth", "email", "phone", "mobile_number", "address", "staff_note", "password_hash"],
       "other": ["branch_id", "category_id", "enrolled", "expires", "reading_history", "row_version", "anonymized_at", "last_issued_on", "auto_renew", "guarantor_sees_checkouts", "guarantor_sees_fines"],
       "export": ["patron"],
+      "movement": {},
       "anonymize": "custom",
       "why": "The record stays for statistics and the account: the card number becomes anon- and the id, the surname empty, the other personal columns empty (item 2)."
     },
@@ -16,6 +17,7 @@
       "personal": [],
       "other": ["id", "item_id", "branch_id", "issued_at", "due", "on_site", "renewals", "renewed_at", "auto_renew", "auto_renew_result"],
       "export": ["loans"],
+      "movement": {"patron_id": "loans"},
       "anonymize": "refused",
       "why": "A patron with an open loan is not anonymized (item 2)."
     },
@@ -25,6 +27,7 @@
       "personal": [],
       "other": ["id", "instance_id", "item_id", "pickup_id", "priority", "placed_on", "created_at", "item_level", "found", "waiting_since", "expires_on", "suspended", "suspended_until", "wanted_until"],
       "export": ["holds"],
+      "movement": {"patron_id": "holds"},
       "anonymize": "refused",
       "why": "A patron with an active hold is not anonymized (item 2)."
     },
@@ -43,6 +46,7 @@
       "personal": [],
       "other": ["id", "item_id", "branch_id", "issued_at", "due", "on_site", "returned_at", "return_branch_id", "renewals", "category_id", "loan_id", "renewed_at"],
       "export": ["returned_loans"],
+      "movement": {"patron_id": "loans"},
       "anonymize": "unlink"
     },
     {
@@ -51,6 +55,7 @@
       "personal": [],
       "other": ["id", "instance_id", "item_id", "pickup_id", "placed_on", "ended_at", "outcome", "cancellation_reason"],
       "export": ["ended_holds"],
+      "movement": {"patron_id": "holds"},
       "anonymize": "unlink"
     },
     {
@@ -59,6 +64,7 @@
       "personal": ["note"],
       "other": ["id", "debit_type", "credit_type", "status", "amount", "outstanding", "item_id", "loan_id", "branch_id", "staff_id", "created_at", "updated_at", "send_id", "payment_method"],
       "export": ["account_lines"],
+      "movement": {"patron_id": "account"},
       "anonymize": "clear",
       "why": "A debt stays on the anonymized record's account (edge case 3); what the staff wrote about the person goes, here and in the audit log (item 5)."
     },
@@ -77,6 +83,7 @@
       "personal": ["reason", "patron_text"],
       "other": ["id", "kind", "expires", "created_at", "type_name", "staff_id"],
       "export": ["restrictions"],
+      "movement": {"patron_id": "restrictions"},
       "anonymize": "clear",
       "why": "The restriction stays on the anonymized record, which names no one; what the staff wrote about the person goes, here and in the audit log (item 5)."
     },
@@ -86,6 +93,7 @@
       "personal": ["to_address"],
       "other": ["id", "kind", "level", "branch_id", "transport", "status", "day", "created_at", "sent_at", "hold_until", "expires"],
       "export": ["notices"],
+      "movement": {"patron_id": "notices"},
       "anonymize": "clear"
     },
     {
@@ -130,6 +138,7 @@
       "personal": [],
       "other": ["category_id", "kind", "days", "digest", "email", "sms"],
       "export": ["message_preferences"],
+      "movement": {},
       "anonymize": "delete"
     },
     {
@@ -138,6 +147,7 @@
       "personal": ["text"],
       "other": ["id", "field_id", "option_id"],
       "export": ["additional_fields"],
+      "movement": {},
       "anonymize": "delete"
     },
     {
@@ -146,6 +156,7 @@
       "personal": ["number", "chat_id"],
       "other": ["linked_at"],
       "export": ["telegram_links"],
+      "movement": {},
       "anonymize": "delete"
     },
     {
@@ -154,6 +165,7 @@
       "personal": ["cardnumber"],
       "other": ["replaced_on"],
       "export": ["former_cards"],
+      "movement": {"patron_id": "cards"},
       "anonymize": "delete"
     },
     {
@@ -162,6 +174,7 @@
       "personal": ["key_hash"],
       "other": ["asked_at", "valid_until"],
       "export": ["password_recovery"],
+      "movement": {},
       "anonymize": "delete"
     },
     {
@@ -170,6 +183,7 @@
       "personal": ["changes"],
       "other": ["asked_at"],
       "export": ["detail_request"],
+      "movement": {"patron_id": "requests"},
       "anonymize": "delete"
     },
     {
@@ -178,6 +192,7 @@
       "personal": ["text"],
       "other": ["id", "audience", "branch_id", "author_id", "author_name", "written_at", "ended_at", "ended_by", "read"],
       "export": ["messages"],
+      "movement": {"patron_id": "messages"},
       "anonymize": "delete"
     },
     {
@@ -186,6 +201,7 @@
       "personal": ["name"],
       "other": ["id", "relationship"],
       "export": ["guarantors", "guarantees"],
+      "movement": {"guarantor_id": "guarantor"},
       "anonymize": "delete"
     },
     {
@@ -194,6 +210,7 @@
       "personal": ["external_id"],
       "other": ["origin", "agency", "projection", "imported_version"],
       "export": ["origins"],
+      "movement": {},
       "anonymize": "delete"
     },
     {
@@ -202,6 +219,7 @@
       "personal": ["note"],
       "other": ["id", "title", "author", "publisher", "place", "series", "isbn", "year", "quantity", "format", "reader_reason", "branch_id", "instance_id", "status", "suggested_on", "created_by", "managed_on", "managed_by", "accepted_on", "accepted_by", "rejected_on", "rejected_by", "changed_on", "changed_by", "manager_id", "staff_reason", "staff_note", "archived"],
       "export": ["suggestions"],
+      "movement": {"patron_id": "requests"},
       "anonymize": "unlink"
     },
     {
@@ -210,6 +228,7 @@
       "personal": [],
       "other": ["subscription_id", "asked_at"],
       "export": ["serial_alerts"],
+      "movement": {"patron_id": "requests"},
       "anonymize": "delete"
     },
     {
@@ -218,6 +237,7 @@
       "personal": [],
       "other": ["subscription_id", "position"],
       "export": ["routing_lists"],
+      "movement": {"patron_id": "lists"},
       "anonymize": "custom",
       "why": "The patron leaves each routing list, which is numbered again and gets a new version."
     },
@@ -227,6 +247,7 @@
       "personal": [],
       "other": ["id", "batch_id", "position"],
       "export": ["card_batches"],
+      "movement": {"patron_id": "cards"},
       "anonymize": "delete"
     },
     {
@@ -235,6 +256,7 @@
       "personal": [],
       "other": ["id", "name", "sort", "published", "sharees_change", "created_at", "changed_at", "row_version"],
       "export": ["lists"],
+      "movement": {"patron_id": "lists"},
       "anonymize": "delete"
     },
     {
@@ -243,6 +265,7 @@
       "personal": [],
       "other": ["list_id", "accepted_at"],
       "export": ["lists"],
+      "movement": {"patron_id": "lists"},
       "anonymize": "delete"
     },
     {
@@ -251,6 +274,7 @@
       "personal": [],
       "other": ["id", "list_id", "instance_id", "added_at"],
       "export": ["lists"],
+      "movement": {"added_by": "lists"},
       "anonymize": "unlink"
     },
     {

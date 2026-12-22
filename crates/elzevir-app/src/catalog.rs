@@ -111,6 +111,9 @@ pub enum CatalogCommand {
     /// Brings back everything one command deleted (docs/specs/catalog/record-bin.md,
     /// item 36).
     RestoreDeletion(crate::record_bin::RestoreDeletion),
+    /// Deletes for good what one deletion still has in the bin
+    /// (docs/specs/catalog/record-bin.md, item 42).
+    PurgeDeletion(crate::record_bin::PurgeDeletion),
     /// Creates, fills, empties or deletes a saved list of families
     /// (docs/specs/catalog/batch.md, part c).
     ChangeSavedList(crate::worklist::SavedListChange),
@@ -178,6 +181,10 @@ pub struct SubjectUpdate {
     /// What changes, in order; a later change of the same part wins. A subject's parts
     /// are an agent's, so [`AgentChange`] names them.
     pub changes: Vec<AgentChange>,
+    /// How many Works the editor was told the edit changes; a save that would change
+    /// another number is refused (authorities.md, item 47). `None` does not ask.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub works: Option<usize>,
 }
 
 /// An authority linked to a Work in one role.
@@ -238,6 +245,10 @@ pub struct AgentUpdate {
     pub row_version: i64,
     /// What changes, in order; a later change of the same part wins.
     pub changes: Vec<AgentChange>,
+    /// How many Works the editor was told the edit changes; a save that would change
+    /// another number is refused (authorities.md, item 47). `None` does not ask.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub works: Option<usize>,
 }
 
 /// One part of an agent that an edit replaces.
@@ -245,6 +256,9 @@ pub struct AgentUpdate {
 pub enum AgentChange {
     /// The authorized heading, such as `Assis, Machado de, 1839-1908`.
     Heading(String),
+    /// Whether the heading replaced is forgotten. It becomes a variant form otherwise, so
+    /// a search for it still finds the records (authorities.md, item 46).
+    DropOldForm(bool),
 }
 
 /// The statements of some properties of one entity, each property replaced whole.
@@ -328,6 +342,8 @@ pub struct WorkUpdate {
 pub enum WorkChange {
     /// Preferred title.
     Title(String),
+    /// The word its title is put in order by (title-order.md, items 17 to 20).
+    TitleOrder(TitleStart),
     /// The Work's subclasses, replaced whole, in order (bibframe-completo.md, item 14).
     Classes(Vec<ClassChoice>),
     /// Classification number and its scheme code.
@@ -357,6 +373,38 @@ pub enum WorkChange {
         /// Its statements, in order.
         statements: Vec<Statement>,
     },
+}
+
+/// Where a cataloguer says the order of a title starts. A form sends it as `auto` or as the
+/// number of characters before the word.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub enum TitleStart {
+    /// Nobody says: after the initial article of the language.
+    Automatic,
+    /// After this many characters, `0` for the first letter.
+    After(u8),
+}
+
+impl TryFrom<String> for TitleStart {
+    type Error = std::num::ParseIntError;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        if text == "auto" {
+            Ok(Self::Automatic)
+        } else {
+            text.parse().map(Self::After)
+        }
+    }
+}
+
+impl From<TitleStart> for String {
+    fn from(start: TitleStart) -> Self {
+        match start {
+            TitleStart::Automatic => "auto".to_owned(),
+            TitleStart::After(count) => count.to_string(),
+        }
+    }
 }
 
 /// One class chosen in a form: a row of its classes field.
@@ -1204,6 +1252,9 @@ pub enum CatalogOutput {
     /// An entity came back from the bin, with what came along and what no longer fits
     /// (docs/specs/catalog/record-bin.md, item 13).
     Restored(crate::record_bin::Restored),
+    /// What a deletion had in the bin went for good (docs/specs/catalog/record-bin.md, item
+    /// 42).
+    Purged(crate::record_bin::Purged),
     /// A block went to the bin with everything under it.
     BlockDeleted(crate::block_deletion::DeletedBlock),
     /// A saved list changed (docs/specs/catalog/batch.md, item 21).
@@ -1318,6 +1369,9 @@ pub enum CatalogRefusal {
     /// Nothing came back from the bin (docs/specs/catalog/record-bin.md, item 16).
     #[error("restore refused: {0}")]
     Restore(crate::record_bin::RestoreRefusal),
+    /// Nothing of the bin was deleted for good (docs/specs/catalog/record-bin.md, item 43).
+    #[error("purge refused: {0}")]
+    Purge(crate::record_bin::PurgeRefusal),
     /// The block was not deleted (docs/specs/catalog/record-bin.md, items 24 to 28).
     #[error("deletion refused: {0}")]
     Deletion(crate::block_deletion::DeletionRefusal),
@@ -1390,10 +1444,22 @@ pub enum CatalogRefusal {
         /// The subject that has it.
         other: SubjectId,
     },
+    /// The order of a title was asked to start where none of its words does.
+    #[error("no word of the title starts after {0} characters")]
+    NotAWordOfTheTitle(u8),
     /// The new heading has a different number of subdivisions than the typed ones the
     /// subject keeps; they are changed in the Work's form.
     #[error("the heading `{0}` does not keep the subject's subdivisions")]
     SubdivisionsChanged(String),
+    /// The edit of an authority would change another number of Works than the editor was
+    /// told.
+    #[error("the edit was to change {read} Works and would change {current}")]
+    ReachChanged {
+        /// The Works the editor was told.
+        read: usize,
+        /// The Works the edit would change now.
+        current: usize,
+    },
     /// The Work does not name the authority being unlinked.
     #[error("work {} does not name this authority", .0.0)]
     NotLinked(WorkId),
