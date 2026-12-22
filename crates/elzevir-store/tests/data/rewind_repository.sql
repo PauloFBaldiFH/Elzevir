@@ -1,29 +1,24 @@
--- Undo migration 278 (whether credits pay by themselves).
+-- Undo migration 274 (the choices about the money of a lost Item and about credits).
 ALTER TABLE circulation_settings DROP COLUMN auto_use_credits;
--- Undo migration 277 (the choices about the money of a lost Item).
 ALTER TABLE circulation_settings DROP COLUMN paid_lost_refund_days;
 ALTER TABLE circulation_settings DROP COLUMN lost_refund_days;
 ALTER TABLE circulation_settings DROP COLUMN forgive_lost_item_fine;
 ALTER TABLE circulation_settings DROP COLUMN charge_lost_items;
--- Undo migration 276 (the choices about the patron's account in the OPAC).
+-- Undo migration 273 (the choices about the patron's account in the OPAC).
 DROP TABLE opac_account_settings;
--- Undo migration 275 (the row of an Item on loan to another patron).
+-- Undo migration 272 (the rows of the block matrix).
 ALTER TABLE circulation_settings DROP COLUMN auto_return_checked_out;
--- Undo migration 274 (the patron rows of the block matrix).
 ALTER TABLE circulation_settings DROP COLUMN restriction_blocks_renewing;
 ALTER TABLE circulation_settings DROP COLUMN overdues_block_checkout;
--- Undo migration 273 (the check-in rows of the block matrix).
 ALTER TABLE circulation_settings DROP COLUMN block_lost_returns;
 ALTER TABLE circulation_settings DROP COLUMN block_withdrawn_returns;
--- Undo migration 272 (the checkout rows of the block matrix).
 ALTER TABLE circulation_settings DROP COLUMN lost_item_checkout;
 ALTER TABLE circulation_settings DROP COLUMN allow_not_for_loan_override;
 ALTER TABLE circulation_settings DROP COLUMN allow_too_many_override;
--- Undo migration 271 (the choices about holds).
+-- Undo migration 271 (the loan, enrolment and hold choices that elzevir.toml could already set).
 ALTER TABLE circulation_settings DROP COLUMN total_holds_limit;
 ALTER TABLE circulation_settings DROP COLUMN expire_waiting_holds;
 ALTER TABLE circulation_settings DROP COLUMN patrons_suspend_holds;
--- Undo migration 270 (the loan and enrolment choices the file could already set).
 ALTER TABLE circulation_settings DROP COLUMN enrolment_renewal_base;
 ALTER TABLE circulation_settings DROP COLUMN record_local_use;
 ALTER TABLE circulation_settings DROP COLUMN on_site_checkouts;
@@ -31,18 +26,18 @@ ALTER TABLE circulation_settings DROP COLUMN patrons_control_automatic_renewal;
 ALTER TABLE circulation_settings DROP COLUMN automatic_renewal_notices;
 ALTER TABLE circulation_settings DROP COLUMN automatic_renewal_base;
 ALTER TABLE circulation_settings DROP COLUMN renewal_base;
--- Undo migration 269 (the choice to require a payment method).
+-- Undo migration 270 (the choice to require a payment method).
 ALTER TABLE circulation_settings DROP COLUMN require_payment_method;
--- Undo migration 268 (the methods payments are received in).
+-- Undo migration 269 (the methods payments are received in).
 DROP TABLE IF EXISTS patron_payment_methods;
 ALTER TABLE account_lines DROP COLUMN payment_method;
--- Undo migration 267 (the permissions to discount and to refund a charge).
+-- Undo migration 268 (the permissions to discount and to refund a charge).
 DELETE FROM staff_permissions WHERE permission IN ('discount', 'refund');
 DELETE FROM staff_profile_permissions WHERE permission IN ('discount', 'refund');
--- Undo migration 266 (the permission to post manual charges and credits).
+-- Undo migration 267 (the permission to post manual charges and credits).
 DELETE FROM staff_permissions WHERE permission = 'manual_charges';
 DELETE FROM staff_profile_permissions WHERE permission = 'manual_charges';
--- Undo migration 265 (restrictions placed by the staff).
+-- Undo migration 266 (restrictions placed by the staff).
 DROP TABLE IF EXISTS restriction_types;
 DROP TABLE IF EXISTS patron_restrictions_new;
 CREATE TABLE patron_restrictions_new (
@@ -58,6 +53,10 @@ INSERT INTO patron_restrictions_new
 DROP TABLE patron_restrictions;
 ALTER TABLE patron_restrictions_new RENAME TO patron_restrictions;
 CREATE UNIQUE INDEX patron_restrictions_one_per_kind ON patron_restrictions (patron_id, kind);
+-- Undo migration 265 (the identifiers a library gives to an authority or takes from it).
+DROP TABLE authority_withdrawn_identifiers;
+DROP TABLE agent_own_identifiers;
+DROP TABLE subject_own_identifiers;
 -- Undo migration 264 (the permission to choose the due date).
 DELETE FROM staff_permissions WHERE permission = 'choose_due_date';
 DELETE FROM staff_profile_permissions WHERE permission = 'choose_due_date';
