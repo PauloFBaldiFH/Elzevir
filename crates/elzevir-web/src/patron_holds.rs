@@ -6,14 +6,14 @@
 use std::sync::Arc;
 
 use axum::Form;
-use axum::extract::{Path, State};
+use axum::extract::{Path, RawForm, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
 use elzevir_app::hold_reasons::CancellationReasonId;
 use elzevir_app::holds::{
-    HoldAside, HoldCancellation, HoldId, HoldLevel, HoldRequest, HoldSuspensionRequest, PatronHold,
-    Suspension, SuspensionChange,
+    GivingUp, HoldAside, HoldCancellation, HoldId, HoldLevel, HoldRequest, HoldSuspensionRequest,
+    PatronHold, Suspension, SuspensionChange,
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
@@ -39,7 +39,12 @@ pub(crate) fn hold_rows(t: &I18n, holds: &[PatronHold]) -> Vec<HoldRow> {
             barcode: hold.barcode.clone(),
             pickup: hold.pickup.clone(),
             day: shown(t, hold.placed_on),
-            status: status(t, hold),
+            status: if hold.giving_up == GivingUp::Asked {
+                format!("{} · {}", status(t, hold), t.get("holds-asked-to-cancel"))
+            } else {
+                status(t, hold)
+            },
+            slip: hold.found.map(|_| crate::hold_slip::url(hold.id.0)),
             suspension: match (hold.found, hold.suspended) {
                 (Some(_), _) => HoldSuspensionAction::None,
                 (None, Some(_)) => HoldSuspensionAction::Resume,
@@ -51,12 +56,13 @@ pub(crate) fn hold_rows(t: &I18n, holds: &[PatronHold]) -> Vec<HoldRow> {
 
 /// The holds ready for pickup, one line for each pickup branch with the first last day.
 /// A hold past its day is still on the shelf until it is collected back, so it has a line
-/// that says so (docs/specs/circulation/patrons.md, item 47).
+/// that says so; one whose cancellation the patron asked for has none
+/// (docs/specs/circulation/patrons.md, item 47).
 pub(crate) fn ready_lines(t: &I18n, holds: &[PatronHold], today: Date) -> Vec<String> {
     let mut groups: Vec<(&str, bool, Option<Date>, u64)> = Vec::new();
     for hold in holds
         .iter()
-        .filter(|hold| hold.found == Some(Found::Waiting))
+        .filter(|hold| hold.found == Some(Found::Waiting) && hold.giving_up != GivingUp::Asked)
     {
         let past = hold.expires_on.is_some_and(|until| until < today);
         match groups
@@ -121,8 +127,11 @@ pub(crate) struct AsideFields {
 pub(crate) async fn set_aside(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Form(form): Form<AsideFields>,
+    RawForm(body): RawForm,
 ) -> Response {
+    let Some((form, returns)) = crate::return_when::posted::<AsideFields>(&body) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
     let (session, _, loans) = match crate::circulation::back_office(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
@@ -140,6 +149,9 @@ pub(crate) async fn set_aside(
     let actor = session.identity.id;
     let done = tokio::task::spawn_blocking(move || loans.circulate(actor, command)).await;
     let t = &state.inner.i18n;
+    // Whoever sets an Item aside may print its slip (holds.md, items 50 and 51).
+    let slip = matches!(done, Ok(Ok(CirculationOutput::HoldSetAside(_))))
+        .then(|| crate::hold_slip::url(form.hold));
     let notices = match done {
         Ok(Ok(CirculationOutput::HoldSetAside(aside))) => match aside.expires_on {
             Some(until) if aside.found == Found::Waiting => vec![ok(t.get_with(
@@ -179,6 +191,8 @@ pub(crate) async fn set_aside(
         Some(desk),
         crate::circulation::CheckinView {
             notices,
+            slip,
+            returns,
             ..crate::circulation::CheckinView::default()
         },
     )
@@ -423,6 +437,7 @@ mod tests {
             found,
             expires_on: expires_on.map(|day| day.parse().unwrap()),
             suspended: None,
+            giving_up: GivingUp::Ask,
         }
     }
 
@@ -438,6 +453,10 @@ mod tests {
             hold("Central", waiting, Some("2026-12-21")),
             hold("Central", waiting, Some("2026-12-20")),
             hold("Norte", waiting, None),
+            PatronHold {
+                giving_up: GivingUp::Asked,
+                ..hold("Central", waiting, Some("2026-12-22"))
+            },
         ];
         assert_eq!(
             ready_lines(&t, &holds, today),

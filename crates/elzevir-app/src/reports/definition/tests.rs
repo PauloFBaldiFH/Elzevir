@@ -1,0 +1,316 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+use serde_json::{Value, json};
+
+use super::*;
+use crate::reports::studio;
+
+/// Corpus entries C-07 and C-14 in one report: withdrawn Items, or Items not seen since a
+/// day that is asked, with fields of the Work and of both branches.
+fn example() -> Value {
+    json!({
+        "version": 2,
+        "entity": "item",
+        "questions": [
+            {"name": "since", "title": "Not seen since"},
+            {"name": "codes"}
+        ],
+        "columns": [
+            {"field": "barcode"},
+            {"field": "instance.work.title", "title": "Title"},
+            {"field": "instance.work.primary_agent.heading"},
+            {"field": "home_branch.name"},
+            {"field": "holding_branch.name"}
+        ],
+        "filter": {"all": [
+            {"any": [
+                {"where": {"field": "withdrawn", "is": "yes"}},
+                {"where": {"field": "last_seen", "is": "missing"}},
+                {"where": {"field": "last_seen", "is": {"less": {"question": "since"}}}}
+            ]},
+            {"not": {"where": {"field": "barcode", "is": {"one_of_answers": "codes"}}}},
+            {"where": {"field": "price", "is": {"at_least": {"amount": 1050}}}},
+            {"where": {"field": "acquired_on", "is": {"at_most": {"day": "2026-12-31"}}}},
+            {"where": {"field": "policy", "is": {"one_of": [{"number": 1}, {"number": 3}]}}}
+        ]},
+        "order": [{"by": "acquired_on", "descending": true}, {"by": "call_number"}],
+        "limit": 200
+    })
+}
+
+fn flaw(change: impl FnOnce(&mut Value)) -> Flaw {
+    let mut body = example();
+    change(&mut body);
+    match Definition::read(&body.to_string()) {
+        Err(ReadError::Flawed(flaw)) => flaw,
+        other => panic!("expected a flaw, got {other:?}"),
+    }
+}
+
+/// The mistake in a filter over Items with one question, `asked`.
+fn filter_flaw(filter: &Value) -> Flaw {
+    flaw(|body| {
+        body["questions"] = json!([{"name": "asked"}]);
+        body["filter"] = filter.clone();
+    })
+}
+
+#[test]
+fn a_report_is_read_checked_and_written_back_the_same() {
+    let body = example();
+    let definition: Definition = serde_json::from_value(body.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&definition).unwrap(), body);
+
+    let checked = Definition::read(&body.to_string()).unwrap();
+    let questions: Vec<_> = checked
+        .questions()
+        .map(|(question, asked)| (question.name.as_str(), asked.answer, asked.several))
+        .collect();
+    assert_eq!(
+        questions,
+        [("since", Answer::Day, false), ("codes", Answer::Text, true)]
+    );
+    let agent = &checked.definition().columns[2].field;
+    let steps: Vec<_> = agent.steps.iter().map(|step| step.name).collect();
+    assert_eq!(steps, ["instance", "work", "primary_agent"]);
+    assert_eq!(agent.field.name, "heading");
+    // A heading is never empty, and a Work without a main entry has none to show.
+    assert!(!agent.field.optional && agent.optional());
+}
+
+#[test]
+fn a_definition_needs_only_an_entity_and_a_column() {
+    let checked =
+        Definition::read(r#"{"version":2,"entity":"branch","columns":[{"field":"name"}]}"#)
+            .unwrap();
+    assert!(checked.definition().filter.is_none());
+    assert_eq!(checked.questions().count(), 0);
+}
+
+#[test]
+fn every_field_of_the_model_can_be_a_column_and_a_level_of_sorting() {
+    for id in EntityId::ALL {
+        for field in id.entity().fields {
+            let body = json!({
+                "version": 2, "entity": id,
+                "columns": [{"field": field.name}], "order": [{"by": field.name}]
+            });
+            let checked = Definition::read(&body.to_string()).unwrap();
+            assert_eq!(checked.definition().columns[0].field.field, field);
+        }
+    }
+}
+
+#[test]
+fn neither_format_is_taken_for_the_other() {
+    // In version 1 the number was the source: 2 meant Items with their Work and Hub.
+    let old = r#"{"version":2,"columns":["item_id"],"filter":null}"#;
+    assert!(serde_json::from_str::<studio::Definition>(old).is_ok());
+    assert!(matches!(
+        Definition::read(old),
+        Err(ReadError::Unreadable(_))
+    ));
+    let new = example().to_string();
+    assert!(serde_json::from_str::<studio::Definition>(&new).is_err());
+    for version in [0, 1, 3] {
+        let mut body = example();
+        body["version"] = version.into();
+        assert!(matches!(
+            Definition::read(&body.to_string()),
+            Err(ReadError::Unreadable(_))
+        ));
+    }
+}
+
+#[test]
+fn a_name_outside_the_model_is_refused_wherever_it_is_written() {
+    // Among them a column of the table that is not a field, a relation with no field after
+    // it, and a statement.
+    for path in [
+        "",
+        ".",
+        "title",
+        "home_branch",
+        "instance.",
+        "instance.item.barcode",
+        "Barcode",
+        "price_cents",
+        "barcode; DROP TABLE items",
+    ] {
+        let expected = Flaw::UnknownField(path.to_owned());
+        assert_eq!(flaw(|b| b["columns"][0]["field"] = path.into()), expected);
+        assert_eq!(flaw(|b| b["order"][0]["by"] = path.into()), expected);
+        assert_eq!(
+            filter_flaw(&json!({"where": {"field": path, "is": "missing"}})),
+            expected
+        );
+    }
+}
+
+#[test]
+fn a_value_must_fit_the_field_it_is_compared_with() {
+    let wrong = |field: &str, expected| Flaw::WrongValue {
+        field: field.to_owned(),
+        expected,
+    };
+    for (field, is, expected) in [
+        (
+            "barcode",
+            json!({"equal": {"number": 1}}),
+            wrong("barcode", Answer::Text),
+        ),
+        (
+            "price",
+            json!({"more": {"number": 10}}),
+            wrong("price", Answer::Amount),
+        ),
+        (
+            "lost_on",
+            json!({"less": {"text": "2026-01-01"}}),
+            wrong("lost_on", Answer::Day),
+        ),
+        (
+            "location",
+            json!({"one_of": [{"number": 1}, {"text": "Hall"}]}),
+            wrong("location", Answer::Number),
+        ),
+        (
+            "call_number",
+            json!({"less": {"text": "B869"}}),
+            Flaw::NoRange("call_number".into()),
+        ),
+        (
+            "policy",
+            json!("missing"),
+            Flaw::NeverMissing("policy".into()),
+        ),
+        ("lost_on", json!("yes"), Flaw::NotYesNo("lost_on".into())),
+        ("policy", json!({"one_of": []}), Flaw::EmptyGroup),
+    ] {
+        let filter = json!({"where": {"field": field, "is": is}});
+        assert_eq!(filter_flaw(&filter), expected, "{field}");
+    }
+    for group in ["all", "any"] {
+        assert_eq!(filter_flaw(&json!({group: []})), Flaw::EmptyGroup);
+    }
+}
+
+#[test]
+fn a_question_is_declared_once_used_and_takes_one_kind_of_answer() {
+    let asks =
+        |field: &str| json!({"where": {"field": field, "is": {"equal": {"question": "asked"}}}});
+    let name = || "asked".to_owned();
+    // A yes or no, a code and an identifier are all numbers, so one answer can serve them.
+    let shared = json!({
+        "version": 2, "entity": "item", "questions": [{"name": "asked"}],
+        "columns": [{"field": "id"}],
+        "filter": {"any": [asks("withdrawn"), asks("policy"), asks("home_branch.id")]}
+    });
+    assert!(Definition::read(&shared.to_string()).is_ok());
+
+    assert_eq!(
+        filter_flaw(&json!({"all": [asks("barcode"), asks("policy")]})),
+        Flaw::AmbiguousQuestion(name())
+    );
+    assert_eq!(
+        filter_flaw(&json!({"all": [
+            asks("barcode"),
+            {"where": {"field": "barcode", "is": {"one_of_answers": "asked"}}}
+        ]})),
+        Flaw::AmbiguousQuestion(name())
+    );
+    assert_eq!(
+        filter_flaw(&json!({"where": {"field": "withdrawn", "is": "yes"}})),
+        Flaw::UnusedQuestion(name())
+    );
+    assert_eq!(
+        flaw(|b| b["questions"] = json!([{"name": "codes"}])),
+        Flaw::UnknownQuestion("since".into())
+    );
+    assert_eq!(
+        flaw(|b| b["questions"][1]["name"] = "since".into()),
+        Flaw::RepeatedQuestion("since".into())
+    );
+    for bad in ["", "Since", "since when", "?", &"a".repeat(41)] {
+        assert_eq!(
+            flaw(|b| b["questions"][0]["name"] = bad.into()),
+            Flaw::BadQuestionName(bad.to_owned())
+        );
+    }
+}
+
+#[test]
+fn titles_and_repetitions_are_refused_where_they_mislead() {
+    for bad in ["", "  ", "two\nlines", &"t".repeat(101)] {
+        let expected = Flaw::BadTitle(bad.to_owned());
+        assert_eq!(flaw(|b| b["columns"][1]["title"] = bad.into()), expected);
+        assert_eq!(flaw(|b| b["questions"][0]["title"] = bad.into()), expected);
+    }
+    assert_eq!(
+        flaw(|b| b["columns"][1]["field"] = "barcode".into()),
+        Flaw::Repeated("barcode".into())
+    );
+    assert_eq!(
+        flaw(|b| b["order"][1]["by"] = "acquired_on".into()),
+        Flaw::Repeated("acquired_on".into())
+    );
+}
+
+#[test]
+fn every_part_has_a_limit() {
+    let many = |part, limit| Flaw::TooMany { part, limit };
+    let yes = || json!({"where": {"field": "withdrawn", "is": "yes"}});
+    assert_eq!(flaw(|b| b["columns"] = json!([])), Flaw::NoColumns);
+    assert_eq!(
+        flaw(|b| b["columns"] = vec![json!({"field": "id"}); 65].into()),
+        many(Part::Columns, 64)
+    );
+    assert_eq!(
+        flaw(|b| b["questions"] = vec![json!({"name": "q"}); 17].into()),
+        many(Part::Questions, 16)
+    );
+    assert_eq!(
+        flaw(|b| b["order"] = vec![json!({"by": "id"}); 9].into()),
+        many(Part::Order, 8)
+    );
+    // The group is a part as well.
+    assert_eq!(
+        filter_flaw(&json!({"all": vec![yes(); 64]})),
+        many(Part::Conditions, 64)
+    );
+    let nested = |levels| (0..levels).fold(yes(), |inner, _| json!({"not": inner}));
+    assert_eq!(filter_flaw(&nested(12)), many(Part::Depth, 12));
+
+    let mut widest = example();
+    widest["questions"] = json!([]);
+    widest["filter"] = json!({"all": vec![yes(); 63]});
+    assert!(Definition::read(&widest.to_string()).is_ok());
+    widest["filter"] = nested(11);
+    assert!(Definition::read(&widest.to_string()).is_ok());
+
+    for limit in [json!(0), json!(-1), json!(4_294_967_296_u64)] {
+        let mut body = example();
+        body["limit"] = limit;
+        assert!(Definition::read(&body.to_string()).is_err());
+    }
+}
+
+#[test]
+fn hostile_text_is_refused_before_it_costs_anything() {
+    let padded = |spaces: usize| {
+        let body = r#"{"version":2,"entity":"item","columns":[{"field":"id"}]}"#;
+        format!("{body}{}", " ".repeat(spaces - body.len()))
+    };
+    assert!(Definition::read(&padded(MAX_TEXT)).is_ok());
+    assert!(matches!(
+        Definition::read(&padded(MAX_TEXT + 1)),
+        Err(ReadError::TooLong)
+    ));
+    let deep = format!(
+        r#"{{"version":2,"entity":"item","columns":[{{"field":"id"}}],"filter":{}"#,
+        r#"{"not":"#.repeat(1000)
+    );
+    assert!(matches!(
+        Definition::read(&deep),
+        Err(ReadError::Unreadable(_))
+    ));
+}

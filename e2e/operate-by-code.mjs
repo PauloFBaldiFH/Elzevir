@@ -9,7 +9,9 @@
 // joined a reading to a refused code and lost a reading on the home screen, with their
 // findings turned into assertions: every reading is one operation, none is lost or joined to
 // another, after each answer the focus is in an empty field, the strip names no patron, and
-// each operation records the account and the session's active branch.
+// each operation records the account and the session's active branch. Then the return date
+// of a check-in (docs/specs/circulation/check-in.md, items 22 to 27; W2-14): F6, the band
+// that says the mode, and the ways it ends.
 //
 // Usage: node operate-by-code.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -45,7 +47,7 @@ function marcRecord() {
   return Buffer.from(leader + directory + body + "\x1d");
 }
 
-/** A library with one record, fourteen Items, a limit of two loans and a fictional patron's category. */
+/** A library with one record, eighteen Items, a limit of two loans and a fictional patron's category. */
 function library() {
   const dir = mkdtempSync(join(tmpdir(), "elzevir-by-code-"));
   writeFileSync(join(dir, "elzevir.lock"), "");
@@ -70,6 +72,15 @@ function library() {
   for (let number = 101; number <= 106; number++) item.run(`000${number}`);
   // The run without scripts has its own Items.
   for (let number = 201; number <= 208; number++) item.run(`000${number}`);
+  // Four Items lent long ago to a fictional patron, two for each browser's return dates.
+  for (let number = 301; number <= 304; number++) item.run(`000${number}`);
+  db.exec(`
+    INSERT INTO patrons (id, cardnumber, surname, first_name, branch_id, category_id, enrolled, expires)
+      VALUES (900, '900900', 'Fictícia', 'Caixa', 1, 1, '2026-01-31', '2099-01-31');
+    INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site)
+      SELECT id, 900, 1, '2026-03-02T10:00:00-03:00[America/Sao_Paulo]', '2026-03-16T23:59:00-03:00[America/Sao_Paulo]', 0
+      FROM items WHERE barcode LIKE '0003%';
+  `);
   db.close();
   return dir;
 }
@@ -156,7 +167,9 @@ async function check(name, browser, base, dir) {
 
   // Step 1. Home, without touching anything: a reading of the card opens the record.
   await page.goto(`${base}/equipe`);
-  assert.equal((await focus(page)).id, "bar-query", `${name}: home starts in the header's field`);
+  // The browser gives an autofocus field its focus with the first drawing, which can come
+  // after the load event.
+  await ready(page, "bar-query", `${name}: home starts in the header's field`);
   await scan(page, card);
   await page.waitForURL(/\/equipe\/leitores\/\d+$/);
   await ready(page, "checkout-barcode", `${name}: the record opened by a reading`);
@@ -412,6 +425,88 @@ async function plain(name, browser, base, dir) {
   await context.close();
 }
 
+/** The return date modes of the Check-in scope and of the desk, by keyboard. */
+async function returnDates(name, browser, base, dir) {
+  const context = await browser.newContext({ locale: "en-US" });
+  const page = await context.newPage();
+  const before = lastOperation(dir);
+  const [boxed, dated] = name === "chromium" ? ["000301", "000302"] : ["000303", "000304"];
+  await page.goto(`${base}/equipe/login`);
+  await page.fill("#login", "admin");
+  await page.fill("#password", password);
+  await page.click("form.login button[type=submit]");
+  await page.waitForURL(`${base}/equipe`);
+  const bar = page.locator("#staff-bar .return-when");
+  const desk = page.locator("main .return-when");
+  const mode = (control) => control.locator("input[name=devolvido]:checked").inputValue();
+  const band = (control) => control.locator(".return-on").isVisible();
+  const newest = () => lines(page).then((all) => all[0] ?? "");
+
+  // Only the Check-in scope has the control, and it starts at "Now", with no band.
+  assert.equal(await bar.isVisible(), false, `${name}: no return date in a search scope`);
+  await page.keyboard.press("Alt+KeyD");
+  await until(page, () => bar.isVisible(), "the return date in the Check-in scope");
+  assert.deepEqual([await mode(bar), await band(bar)], ["agora", false], name);
+
+  // F6: the return box. The band shows, the focus stays ready for a reading, two readings
+  // take the box's date, and the line says both dates.
+  await page.keyboard.press("F6");
+  assert.deepEqual([await mode(bar), await band(bar)], ["caixa", true], `${name}: F6 turns the return box on`);
+  await ready(page, "bar-query", `${name}: the box is on`);
+  await scan(page, boxed);
+  await until(page, async () => /^\s*000\d+\s+Returned: 000\d+, on \S+ \S+ \(read on \S+\)\./.test(await newest()), `${boxed} returned on the box's date`);
+  await scan(page, boxed);
+  await until(page, async () => (await newest()).includes("was not on loan"), `${boxed} read again`);
+  assert.equal(await band(bar), true, `${name}: the band stays while the mode is on`);
+
+  // F6 again: a date given. The focus is in the date; Enter goes back to the barcode
+  // without sending anything.
+  await page.keyboard.press("F6");
+  assert.equal(await mode(bar), "data", `${name}: F6 asks for a date`);
+  await until(page, async () => page.evaluate(() => document.activeElement?.name === "devolvido_data"), "the focus in the date");
+  await bar.locator("input[name=devolvido_data]").fill("2026-03-05");
+  await page.keyboard.press("Enter");
+  await ready(page, "bar-query", `${name}: after the date`);
+  await scan(page, dated);
+  await until(page, async () => (await newest()).includes(`Returned: ${dated}, on 2026-03-05 (read on `), `${dated} returned on the date given`);
+
+  // Another scope ends the mode: back in Check-in, it is "Now".
+  await page.keyboard.press("Alt+KeyU");
+  assert.equal(await bar.isVisible(), false, name);
+  await page.keyboard.press("Alt+KeyD");
+  assert.deepEqual([await mode(bar), await band(bar)], ["agora", false], `${name}: another scope ends the mode`);
+
+  // On the desk one control shows until a mode is on; then the header says the same, and
+  // F6 turns both. Leaving the screen ends it, also through the browser's Back.
+  await page.goto(`${base}/equipe/circulacao/devolucao`);
+  await ready(page, "checkin-barcode", `${name}: the desk`);
+  assert.deepEqual([await desk.isVisible(), await bar.isVisible()], [true, false], name);
+  await page.keyboard.press("F6");
+  assert.deepEqual([await mode(desk), await mode(bar), await band(desk), await band(bar)], ["caixa", "caixa", true, true], `${name}: the desk and the header agree`);
+  await ready(page, "checkin-barcode", `${name}: the desk with the box on`);
+  await page.keyboard.press("Shift+F6");
+  assert.equal(await mode(desk), "agora", `${name}: Shift+F6 goes back`);
+  await page.keyboard.press("F6");
+  await Promise.all([page.waitForEvent("load"), scan(page, boxed)]);
+  assert.deepEqual([await mode(desk), await mode(bar)], ["caixa", "caixa"], `${name}: the mode stays for the next reading`);
+  // The band fits a phone.
+  await page.setViewportSize({ width: 390, height: 840 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, `${name}: the band on a phone`);
+  await page.goto(`${base}/equipe/circulacao/devolucao`);
+  assert.equal(await mode(desk), "agora", `${name}: the desk opened again is at now`);
+
+  const db = new DatabaseSync(join(dir, "elzevir.db"), { readOnly: true });
+  const given = db
+    .prepare("SELECT command FROM audit_log WHERE kind = 'circ.checkin' AND seq > ? ORDER BY seq")
+    .all(before)
+    .map((row) => JSON.parse(row.command))
+    .map((command) => command.Circulation?.Checkin ?? command)
+    .map((checkin) => (typeof checkin.returned === "string" ? checkin.returned.slice(0, 16) : Object.keys(checkin.returned ?? {}).join()));
+  db.close();
+  assert.deepEqual(given, ["ReturnBox", "ReturnBox", "2026-03-05T23:59", "ReturnBox"], `${name}: the History keeps who dated each return`);
+  await context.close();
+}
+
 const dir = library();
 const { server, base } = await serve(dir);
 try {
@@ -420,6 +515,7 @@ try {
     try {
       await check(name, browser, base, dir);
       await plain(name, browser, base, dir);
+      await returnDates(name, browser, base, dir);
     } finally {
       await browser.close();
     }

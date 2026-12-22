@@ -63,6 +63,8 @@ mod koha_lists_cli;
 mod koha_migration_cli;
 mod koha_order_claims_cli;
 mod koha_order_lines_cli;
+mod koha_overdue_rules_cli;
+mod koha_places_cli;
 mod koha_prefs_cli;
 mod koha_print_settings_cli;
 mod koha_search_filters_cli;
@@ -105,6 +107,7 @@ mod release;
 mod repository_cli;
 mod repository_fs;
 mod repository_public;
+mod restore_access;
 mod restore_journal;
 mod restore_leftovers;
 mod runtime_info;
@@ -360,7 +363,7 @@ fn main() -> ExitCode {
             &data_dir,
             &login,
             [
-                (admin, Permission::Administration),
+                (admin, Permission::System),
                 (cataloguing, Permission::Cataloguing),
                 (circulation, Permission::OperateDesk),
                 (patrons, Permission::EditPatrons),
@@ -840,6 +843,8 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         reading_history_days: loaded.retention.reading_history_days,
         anonymize_expired_days: loaded.retention.anonymize_expired_days,
         suggestions_days: loaded.retention.suggestions_days,
+        notices_by_email: loaded.mail.is_some(),
+        expires_waiting_holds: policy.expire_waiting_holds().value,
         patrons_control_auto_renewal: policy.patrons_control_automatic_renewal().value,
         on_site_checkouts: policy.on_site_checkouts().value,
         carry_notes: loaded.carry_notes,
@@ -1012,7 +1017,8 @@ fn web_app(
     .with_label_reader(Arc::clone(store) as _)
     .with_acquisitions_index(acquisitions)
     .with_page_index(pages)
-    .with_authority_lookup(found_authorities);
+    .with_authority_lookup(found_authorities)
+    .with_authority_export(Arc::clone(store) as _);
     let printer = Arc::new(printer);
     let state = with_acquisitions(with_catalog_extras(state, store), store)
         .with_serial_settings(Arc::clone(store) as _)
@@ -1186,7 +1192,7 @@ impl Background {
         let t = Arc::new(language_bundle(language)?);
         let mut runs = vec![runtime.spawn(overdue_run::run(
             Arc::clone(store),
-            self.time_zone.clone(),
+            (self.time_zone.clone(), !self.phone.is_empty()),
             (self.long_overdue, self.expire_holds, retention),
             instance.to_owned(),
             control.receiver(),

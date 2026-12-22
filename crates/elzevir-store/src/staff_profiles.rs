@@ -4,11 +4,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{
     MAX_PROFILES, ProfileCommand, ProfileError, ProfileId, ProfileName, ProfileOutput,
-    ProfileRefusal, ReportBranch, StaffMember, StaffProfile, StaffProfiles, keeps_an_administrator,
+    ProfileRefusal, ReportBranch, StaffMember, StaffProfile, StaffProfiles, UndecidedGrants,
+    keeps_an_administrator,
 };
 use elzevir_domain::catalog::BranchId;
 use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
@@ -37,8 +39,8 @@ pub(crate) fn check_actor(tx: &WriteTx<'_>, command: &WriteCommand) -> Result<()
             Permission::StaffInterface,
         ))),
         Standing::Active(granted) if command.allowed(&granted) => Ok(()),
-        Standing::Active(_) => Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
-            command.permission(),
+        Standing::Active(granted) => Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
+            command.lacking(&granted),
         ))),
     }
 }
@@ -356,6 +358,41 @@ pub(crate) fn read_profiles(connection: &Connection) -> Result<Vec<StaffProfile>
     Ok(profiles)
 }
 
+/// The permissions given knowingly that each profile holds and its last save did not name
+/// (item 44). A save from before the split names the broad permission, so what the
+/// migration made of it counts as not chosen.
+fn read_undecided(connection: &Connection) -> Result<Vec<UndecidedGrants>, rusqlite::Error> {
+    let mut statement = connection.prepare_cached(
+        "SELECT p.value FROM (
+             SELECT l.command FROM audit_entities e JOIN audit_log l ON l.seq = e.audit_seq
+             WHERE e.entity_kind = ?1 AND e.entity_id = ?2 AND l.kind = 'staff.save_profile'
+             ORDER BY e.audit_seq DESC LIMIT 1) saved,
+         json_each(saved.command, '$.Staff.Profile.Save.permissions') p",
+    )?;
+    let mut undecided = Vec::new();
+    for profile in read_profiles(connection)? {
+        let chosen = statement
+            .query_map(
+                params![AuditEntity::StaffProfile.number(), profile.id.0],
+                |row| row.get::<_, String>(0),
+            )?
+            .collect::<Result<BTreeSet<_>, _>>()?;
+        let permissions: BTreeSet<Permission> = Permission::GIVEN_KNOWINGLY
+            .into_iter()
+            .filter(|permission| profile.permissions.contains(permission))
+            .filter(|permission| !chosen.contains(permission.as_str()))
+            .collect();
+        if !permissions.is_empty() {
+            undecided.push(UndecidedGrants {
+                profile: profile.id,
+                name: profile.name,
+                permissions,
+            });
+        }
+    }
+    Ok(undecided)
+}
+
 fn read_members(connection: &Connection) -> Result<Vec<StaffMember>, StoreError> {
     let mut permissions = account_permissions(connection, false)?;
     let mut statement = connection.prepare_cached(
@@ -396,6 +433,12 @@ impl StaffProfiles for ElzevirStore {
     fn members(&self) -> Result<Vec<StaffMember>, ProfileError> {
         self.readers()
             .read(read_members)
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn undecided(&self) -> Result<Vec<UndecidedGrants>, ProfileError> {
+        self.readers()
+            .read(read_undecided)
             .map_err(|error| unavailable(&error))
     }
 

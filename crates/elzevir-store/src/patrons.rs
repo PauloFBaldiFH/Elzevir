@@ -63,6 +63,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         | PatronCommand::Export(patron) => opening(tx.connection(), command, *patron)?,
         // The list was read before the page left; the entry only records who saw it.
         PatronCommand::ViewWaitingHolds { .. } => PatronOutput::WaitingHoldsViewed,
+        PatronCommand::ViewNotices { .. } => PatronOutput::NoticesViewed,
         PatronCommand::SetPassword {
             patron,
             password_hash,
@@ -279,6 +280,9 @@ fn change_category(
             may_guarantee,
             limits,
         } => crate::guarantors::set_category(connection, category, (rule, may_guarantee), limits),
+        CategoryChange::SetExpiryNotice { category, always } => {
+            crate::expiry_notices::set_category(connection, category, always)
+        }
         CategoryChange::Delete(category) => {
             let users: i64 = connection
                 .query_row(

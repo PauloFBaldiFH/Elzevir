@@ -338,7 +338,7 @@ function keyFamily(target) {
 // of the Instance in focus come before the others.
 function firstBlock(family, level) {
   if (!family) return null;
-  if (!family.open) family.open = true;
+  if (!family.open) openFamily(family);
   const grid = family.querySelector(".family-grid");
   if (!grid) return null;
   if (!level) return LEVELS.map((each) => levelBlocks(grid, each)[0]).find(Boolean) ?? null;
@@ -456,9 +456,15 @@ function chooseKey(event) {
 
 // The list of cords (docs/specs/catalog/cord-list.md): C on a block opens its relations in
 // the dialog, and Enter on one goes to the block at the other end.
+// The block it was opened from, and whether a role was stored since: the canvas behind the
+// list is read again when it closes (item 20).
+let cordsFrom = null;
+let cordsChanged = false;
+
 async function openCords(address) {
   const dialog = document.querySelector("dialog.move-dialog");
   if (!dialog || !address) return;
+  if (!dialog.open) cordsFrom = document.activeElement?.closest("[data-block]") ?? null;
   const url = new URL(address, location.href);
   url.searchParams.set("janela", "1");
   let html = null;
@@ -491,7 +497,19 @@ function cordsKey(event) {
   const form = event.target instanceof Element ? event.target.closest("dialog .cords-form") : null;
   if (!form) return false;
   const stops = cordStops(form);
-  const at = stops.indexOf(document.activeElement);
+  // A line's role form belongs to the line: the arrows leave it from there.
+  const line = document.activeElement?.closest(".cord-lines li")?.querySelector(".cord-line");
+  const at = stops.indexOf(line ?? document.activeElement);
+  // F2 and E give the role of the line, as they edit a block of the canvas (item 17).
+  if (event.key === "F2" || event.key.toLowerCase() === "e") {
+    const role = line?.closest("li").querySelector(".cord-role");
+    if (role) {
+      event.preventDefault();
+      role.open = true;
+      role.querySelector("[name=papel]").focus();
+    }
+    return true;
+  }
   const next = { ArrowDown: Math.min(at + 1, stops.length - 1), ArrowUp: Math.max(at - 1, 0), Home: 0, End: stops.length - 1 }[event.key];
   if (next !== undefined) {
     event.preventDefault();
@@ -499,6 +517,66 @@ function cordsKey(event) {
   }
   return true;
 }
+
+// Esc in the role field closes the field, not the list, and returns to its line.
+document.addEventListener("keydown", (event) => {
+  const role = event.target instanceof Element ? event.target.closest(".cord-role[open]") : null;
+  if (!role || event.key !== "Escape") return;
+  event.preventDefault();
+  role.open = false;
+  role.closest("li").querySelector(".cord-line").focus();
+});
+
+// A role sent from the dialog answers with the list again, saved or not (items 17 to 19).
+document.addEventListener("submit", async (event) => {
+  const form = event.target instanceof HTMLFormElement ? event.target.closest("dialog .cord-role form") : null;
+  if (!form) return;
+  event.preventDefault();
+  const dialog = form.closest("dialog");
+  const button = form.querySelector("button");
+  if (button.disabled) return;
+  button.disabled = true;
+  const at = [...dialog.querySelectorAll(".cord-lines li")].indexOf(form.closest("li"));
+  let html = null;
+  let saved = false;
+  try {
+    const response = await fetch(form.action, { method: "POST", credentials: "same-origin", body: new URLSearchParams(new FormData(form)) });
+    // Stored, refused for what was typed, or changed by someone else: the list says which.
+    if ([200, 409, 422].includes(response.status) && !response.redirected) {
+      html = await response.text();
+      saved = response.ok;
+    }
+  } catch {
+    // Told below, as any other failure.
+  }
+  if (html === null) {
+    button.disabled = false;
+    button.setCustomValidity(document.getElementById("catalog-keys-status")?.dataset.cordsRoleFailed ?? "");
+    button.reportValidity();
+    button.setCustomValidity("");
+    return;
+  }
+  cordsChanged ||= saved;
+  // Server-rendered by Askama, which escapes every value.
+  dialog.innerHTML = html;
+  const line = dialog.querySelectorAll(".cord-lines li")[at];
+  (dialog.querySelector(".cord-role[open] [name=papel]") ?? line?.querySelector(".cord-line") ?? cordStops(dialog)[0])?.focus();
+});
+
+// The canvas is read again after a role was stored, on the block the list was opened from
+// or the one a line leads to; never over an edit that was not sent, whose own form says
+// that the Work changed.
+function readCanvasAgain(block) {
+  if (dirtyForm(document)) return;
+  cordsChanged = false;
+  const family = block?.closest("li.family")?.dataset.head;
+  if (family) goTo(`${location.pathname}${location.search}#f-${family}/${block.dataset.block}`);
+  else location.reload();
+}
+
+document.querySelector("dialog.move-dialog")?.addEventListener("close", () => {
+  if (cordsChanged) readCanvasAgain(cordsFrom);
+});
 
 // The block a line names, in the family it names, when the page has it.
 function cordBlock(name, head) {
@@ -515,6 +593,9 @@ function atHand(block) {
 // focus, asks first and nothing moves.
 function followCord(link) {
   const block = link.dataset.to ? cordBlock(link.dataset.to, link.dataset.family) : null;
+  // The canvas read again opens on the block followed, not on the one left.
+  if (cordsChanged && block) cordsFrom = block;
+  else if (!dirtyForm(document)) cordsChanged = false;
   link.closest("dialog")?.close();
   const pending = atHand(block) ? null : dirtyForm(document);
   if (pending) askDiscard(pending);
@@ -527,7 +608,7 @@ function reveal(block) {
   const family = block.closest(".family-focus");
   const grid = block.closest(".family-grid");
   if (!family || !grid) return;
-  family.open = true;
+  openFamily(family);
   const catalog = grid.closest(".catalog");
   const toggle = catalog?.querySelector(`button[data-toggle="${CSS.escape(block.dataset.level)}"]`);
   if (toggle?.getAttribute("aria-pressed") === "false") {
@@ -550,11 +631,23 @@ function fullView() {
   return document.querySelector(".catalog")?.dataset.zoom === "full";
 }
 
-function focused(details) {
+// Opens a family and closes the others at once. The browser tells of the opening later, and a
+// key pressed before that would find two of them open.
+function openFamily(details) {
+  details.open = true;
+  closeOthers(details);
+}
+
+function closeOthers(details) {
   if (fullView()) return;
   for (const other of document.querySelectorAll(".family-focus[open]")) {
     if (other !== details) other.open = false;
   }
+}
+
+function focused(details) {
+  if (fullView()) return;
+  closeOthers(details);
   const head = details.closest("li.family")?.dataset.head;
   if (head) history.replaceState(null, "", `#f-${head}`);
   trail(details);
@@ -631,7 +724,8 @@ document.addEventListener("keydown", (event) => {
     firstBlock(row.closest(".family-focus"))?.focus();
     return;
   }
-  if (card && event.key === "Enter") {
+  // On a button or link of the block, Enter is that button's or link's.
+  if (card && event.key === "Enter" && !event.target.closest("a, button, summary")) {
     event.preventDefault();
     focusLevel(card);
     return;
@@ -729,7 +823,7 @@ function openFromFragment() {
   if (!id.startsWith("f-")) return;
   const details = document.getElementById(id)?.querySelector(".family-focus");
   if (!details) return;
-  details.open = true;
+  openFamily(details);
   details.scrollIntoView({ block: "start" });
   const block = name ? cordBlock(name, id.slice(2)) : null;
   if (!block) return;
@@ -1006,6 +1100,9 @@ function dirtyForm(scope) {
 function askDiscard(form) {
   const prompt = form.querySelector(".form-discard");
   if (!prompt) return;
+  // The question is of no use inside a closed family: the family opens to ask it.
+  const family = form.closest(".family-focus");
+  if (family) openFamily(family);
   prompt.hidden = false;
   form.closest(".card")?.scrollIntoView({ block: "nearest" });
   prompt.querySelector('[data-action="keep"], [data-grid="keep"]')?.focus();
@@ -1650,7 +1747,9 @@ document.addEventListener("click", (event) => {
   const summary = target.closest("summary.family-row");
   if (!summary) return;
   const pending = dirtyForm(document);
-  if (pending) {
+  // Going back to the family that has the edit loses nothing, so it just opens.
+  const family = summary.closest(".family-focus");
+  if (pending && (family.open || !family.contains(pending))) {
     event.preventDefault();
     askDiscard(pending);
   }
@@ -2584,6 +2683,8 @@ class ItemGridElement extends HTMLElement {
     const filingLabel = tools.querySelector(".call-adjust").dataset.filing;
     const lines = result.values.map((value, i) => {
       const source = result.sources[i];
+      // Rows of one profile share their reasons; saying them once keeps a batch readable.
+      const why = source.why && source.why !== result.sources[i - 1]?.why ? "\n↳ " + source.why : "";
       const filing = source.filing ? " · " + filingLabel + " " + source.filing : "";
       const entry = source.entry ? " · " + tools.dataset.entry + " " + source.entry : "";
       const shelf = panel.dataset;
@@ -2595,7 +2696,7 @@ class ItemGridElement extends HTMLElement {
             hit.count + " · #" + hit.instance + " " + example;
         }).join("\n");
       return "#" + (targets[i].sectionRowIndex + 1) + " · " + source.name + filing + entry +
-        " · " + (before[i][0] ? before[i][0] + " → " : "") + value + (notice ? "\n↳ " + notice : "");
+        " · " + (before[i][0] ? before[i][0] + " → " : "") + value + why + (notice ? "\n↳ " + notice : "");
     });
     panel.querySelector("output").textContent = lines.join("\n");
     panel.hidden = false;
@@ -3547,6 +3648,10 @@ document.addEventListener("toggle", (event) => {
 }, true);
 document.addEventListener("htmx:afterSwap", (event) => {
   event.target?.querySelector?.("details.lend-box[open] input[type=text][name=cardnumber]")?.focus();
+});
+// The question takes the focus once htmx has taken over its form: an Enter before that would
+// leave the catalog for the bare answer.
+document.addEventListener("htmx:afterSettle", (event) => {
   if (!(event.target instanceof Element) || !event.target.matches(".lend-ask")) return;
   // The box may have been closed while the server was answering.
   if (event.target.closest("details.lend-box")?.open) event.target.querySelector("button")?.focus();
@@ -3613,6 +3718,10 @@ async function openMove(endpoint, destination, typed) {
 }
 
 async function confirmMove(form) {
+  if (form.classList.contains("delete-form")) {
+    deleteBlock(form);
+    return;
+  }
   const confirm = form.querySelector(".move-confirm");
   const problem = form.querySelector(".move-problem");
   // The list of likely duplicates opens the merge dialog outside the catalog screen.
@@ -3760,6 +3869,74 @@ document.addEventListener("click", (event) => {
   else if (target.closest(".move-search")) openMove(form.dataset.endpoint, form.querySelector("[name=para]").value);
   else if (target.closest(".move-confirm")) confirmMove(form);
 });
+
+// Deleting a block (record-bin.md, item 30): the server draws the preview, and the answer to
+// the deletion, which is the preview again when nothing was deleted.
+async function showDeletion(request, failed) {
+  const dialog = document.querySelector("dialog.move-dialog");
+  let response;
+  try {
+    response = await request;
+  } catch {
+    response = null;
+  }
+  if (!dialog || !response || !(response.ok || [404, 409, 422].includes(response.status))) {
+    failed();
+    return;
+  }
+  dialog.innerHTML = await response.text();
+  // The families that are gone leave the selection (record-bin.md, item 34).
+  for (const head of JSON.parse(dialog.querySelector("[data-gone]")?.dataset.gone ?? "[]")) selected.delete(head);
+  saveSelection();
+  showSelection();
+  if (!dialog.open) dialog.showModal();
+  dialog.querySelector("[autofocus]")?.focus();
+}
+
+const catalogToken = () => document.querySelector(".catalog")?.dataset.csrf ?? "";
+
+const postDeletion = (address, body) =>
+  fetch(address, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", "X-Elzevir-Csrf": catalogToken() },
+    body: JSON.stringify(body),
+  });
+
+function deleteBlock(form) {
+  const confirm = form.querySelector(".move-confirm");
+  const emptied = form.querySelector("[name=emptied]:checked");
+  confirm.disabled = true;
+  const problem = form.querySelector(".move-problem");
+  problem.textContent = form.dataset.busy ?? "";
+  // A selection sends its families; a block, what the preview read of it.
+  const body = form.dataset.families
+    ? { families: JSON.parse(form.dataset.families) }
+    : { read: JSON.parse(form.dataset.read), with_items: Boolean(form.dataset.items), emptied: emptied?.value ?? null };
+  const request = postDeletion(form.dataset.endpoint, body);
+  showDeletion(request, () => {
+    problem.textContent = form.dataset.failed;
+    confirm.disabled = false;
+  });
+}
+
+document.addEventListener("click", (event) => {
+  const target = event.target instanceof Element ? event.target : null;
+  if (target?.closest(".selection-delete")) {
+    showDeletion(postDeletion("/equipe/acervo/lote/exclusao/previa", { heads: selectedHeads() }), () => {});
+    return;
+  }
+  const open = target?.closest('[data-action="delete-block"]');
+  if (!open) return;
+  event.preventDefault();
+  event.stopPropagation();
+  showDeletion(fetch(open.dataset.delete, { credentials: "same-origin" }), () => {});
+});
+
+// Once something was deleted, closing the dialog reads the listing again.
+document.addEventListener("close", (event) => {
+  if (event.target instanceof Element && event.target.querySelector(".delete-done")) location.reload();
+}, true);
 
 // The unlink dialog of an authority block lists the Works of its family that name it
 // (authorities.md, items 17 and 18).

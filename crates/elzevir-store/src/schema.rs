@@ -1085,7 +1085,26 @@ const MIGRATIONS: &[&str] = &[
     include_str!("circulation_permissions.sql"),
     // 233: the split of the patrons permission (staff-profiles.md, item 43b).
     include_str!("patron_permissions.sql"),
-    // 234: the permission to choose the due date of a loan (staff-profiles.md, item 41).
+    // 234: the bin of the catalog (record-bin.md), with the columns `record_bin::add_columns`
+    // adds when missing.
+    include_str!("catalog_bin.sql"),
+    // 235: the OPAC background and the browser icon (appearance.md, item 21), four columns
+    // added by `appearance::add_background_columns` when missing.
+    "SELECT 1;",
+    // 236: the notice that an enrolment is about to end (expiry-notices.md); its columns are
+    // added by `circulation_settings::add_enrolment_columns` when missing.
+    include_str!("enrolment_notice.sql"),
+    // 237: the patrons' requests to cancel a waiting hold (holds.md, items 41 to 46).
+    include_str!("hold_cancellation_requests.sql"),
+    // 238: the split of the administration permission (staff-profiles.md, item 43d).
+    include_str!("administration_permissions.sql"),
+    // 239: the default of the home carousel (cover-carousel.md, item 16).
+    include_str!("appearance_carousel_default.sql"),
+    // 240: the linking entries (`760` to `787`) of the kept source records
+    // (docs/specs/catalog/linking-entries.md, item 11); data only, filled by
+    // `linking_entries::backfill`.
+    "SELECT 1;",
+    // 241: the permission to choose the due date of a loan (staff-profiles.md, item 41).
     include_str!("choose_due_date.sql"),
 ];
 
@@ -1192,6 +1211,14 @@ const OVERDUE_CHOICE_VERSION: i64 = 229;
 const CLOSED_DAYS_VERSION: i64 = 230;
 /// The migration that adds the columns of the group "Holds and loan period" (W2-20).
 const HIGH_HOLDS_VERSION: i64 = 231;
+/// The migration of the bin of the catalog (W3-02).
+const CATALOG_BIN_VERSION: i64 = 234;
+/// The migration that adds the background and the browser icon to the appearance.
+const BACKGROUND_VERSION: i64 = 235;
+/// The migration of the notice that an enrolment is about to end (W2-24).
+const ENROLMENT_NOTICE_VERSION: i64 = 236;
+/// The migration that reads the linking entries of the stored source records (W3-11).
+const LINKING_ENTRIES_VERSION: i64 = 240;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1257,7 +1284,7 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
     if current < 60 {
         migrate_range(connection, current, 60, current < POLICIES_VERSION)?;
     }
-    // Migrations 132 and 177 rebuild `notices`, which the notices' Items point at, so from
+    // The migrations of `NOTICE_REBUILDS` rebuild `notices`, which the notices' Items point at, so from
     // the first of them still to run, the rest run with foreign keys off, as SQLite's steps
     // for changing a table ask.
     let Some(rebuild) = NOTICE_REBUILDS
@@ -1278,9 +1305,9 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
     )
 }
 
-/// The migrations that rebuild `notices`: for the decisions on purchase suggestions, and
-/// for the alerts of new serial issues.
-const NOTICE_REBUILDS: [i64; 2] = [132, 177];
+/// The migrations that rebuild `notices`: for the decisions on purchase suggestions, for
+/// the alerts of new serial issues, and for the end of an enrolment.
+const NOTICE_REBUILDS: [i64; 3] = [132, 177, ENROLMENT_NOTICE_VERSION];
 
 fn migrate_range(
     connection: &mut Connection,
@@ -1393,21 +1420,7 @@ fn apply_migrations(
             if version == ENTITY_HISTORY_VERSION {
                 crate::audit_entities::backfill(&tx)?;
             }
-            if version == DEBT_CHOICES_VERSION {
-                crate::circulation_settings::add_debt_columns(&tx)?;
-            }
-            if version == BLOCK_CHOICES_VERSION {
-                crate::circulation_settings::add_block_columns(&tx)?;
-            }
-            if version == OVERDUE_CHOICE_VERSION {
-                crate::circulation_settings::add_overdue_column(&tx)?;
-            }
-            if version == CLOSED_DAYS_VERSION {
-                crate::circulation_settings::add_closed_days_columns(&tx)?;
-            }
-            if version == HIGH_HOLDS_VERSION {
-                crate::circulation_settings::add_high_holds_columns(&tx)?;
-            }
+            add_columns(&tx, version)?;
             if version == NO_CODES_VERSION || version == POLICIES_VERSION || version == 61 {
                 check_foreign_keys(&tx, version)?;
             }
@@ -1415,6 +1428,24 @@ fn apply_migrations(
         }
     }
     tx.commit()?;
+    Ok(())
+}
+
+/// What a migration does in code: the columns it adds, each when missing, since a rebuilt
+/// schema may already have them, and the stored records it reads again.
+fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
+    match version {
+        DEBT_CHOICES_VERSION => crate::circulation_settings::add_debt_columns(connection)?,
+        BLOCK_CHOICES_VERSION => crate::circulation_settings::add_block_columns(connection)?,
+        OVERDUE_CHOICE_VERSION => crate::circulation_settings::add_overdue_column(connection)?,
+        CLOSED_DAYS_VERSION => crate::circulation_settings::add_closed_days_columns(connection)?,
+        HIGH_HOLDS_VERSION => crate::circulation_settings::add_high_holds_columns(connection)?,
+        CATALOG_BIN_VERSION => crate::record_bin::add_columns(connection)?,
+        BACKGROUND_VERSION => crate::appearance::add_background_columns(connection)?,
+        ENROLMENT_NOTICE_VERSION => crate::circulation_settings::add_enrolment_columns(connection)?,
+        LINKING_ENTRIES_VERSION => crate::linking_entries::backfill(connection)?,
+        _ => {}
+    }
     Ok(())
 }
 
@@ -1909,7 +1940,7 @@ fn legacy_description(
     Ok((work_description, instance_description))
 }
 
-fn describe(
+pub(crate) fn describe(
     connection: &Connection,
     entity: EntityKind,
     id: i64,

@@ -242,6 +242,11 @@ const PAST: &[(&str, E, Found)] = &[
         E::PatronCategory,
         Id("$.Patrons.ChangeCategory.SetGuarantee.category"),
     ),
+    (
+        "patrons.set_category_expiry_notice",
+        E::PatronCategory,
+        Id("$.Patrons.ChangeCategory.SetExpiryNotice.category"),
+    ),
     ("patrons.start_password_recovery", E::Patron, Id("$.patron")),
     ("patrons.ask_details", E::Patron, Id("$.patron")),
     ("patrons.approve_details", E::Patron, Id("$.patron")),
@@ -260,6 +265,11 @@ const PAST: &[(&str, E, Found)] = &[
         "patrons.merge",
         E::Patron,
         Id("$.Patrons.Enrolment.Merge.keeper"),
+    ),
+    (
+        "patrons.accept_registration",
+        E::Patron,
+        Id("$.Patrons.Enrolment.AcceptRegistration.patron"),
     ),
     (
         "staff.report_branch",
@@ -316,6 +326,19 @@ const PAST: &[(&str, E, Found)] = &[
     ("appearance.save", E::Settings, Fixed(APPEARANCE)),
     ("appearance.logo", E::Settings, Fixed(APPEARANCE)),
     ("appearance.remove_logo", E::Settings, Fixed(APPEARANCE)),
+    ("appearance.background", E::Settings, Fixed(APPEARANCE)),
+    (
+        "appearance.background_image",
+        E::Settings,
+        Fixed(APPEARANCE),
+    ),
+    (
+        "appearance.remove_background_image",
+        E::Settings,
+        Fixed(APPEARANCE),
+    ),
+    ("appearance.icon", E::Settings, Fixed(APPEARANCE)),
+    ("appearance.remove_icon", E::Settings, Fixed(APPEARANCE)),
     ("appearance.carousel", E::Settings, Fixed(APPEARANCE)),
     ("appearance.migrate_koha", E::Settings, Fixed(APPEARANCE)),
     (
