@@ -34,7 +34,7 @@ pub fn run_live(
     run_live_until(language, ascii, institution, source, || false)
 }
 
-/// Runs the connected panel until the caller requests shutdown or the operator exits.
+/// Runs the connected session until the operator leaves or `stopping` answers true.
 ///
 /// # Errors
 /// Reports failures initializing the terminal, messages or observation worker.
@@ -45,52 +45,27 @@ pub fn run_live_until(
     source: impl FnMut(ObservationRequest) -> Snapshot + Send + 'static,
     stopping: impl Fn() -> bool,
 ) -> Result<(), PanelError> {
-    run_live_at(
-        language,
-        ascii,
-        institution,
-        InitialPage::Dashboard,
-        source,
-        stopping,
-    )
-}
-
-/// Initial view of a connected session. Selecting a view never submits a job.
-#[derive(Clone, Copy)]
-pub enum InitialPage {
-    /// Normal operational overview.
-    Dashboard,
-    /// Select an archive after creating a personal restore destination.
-    Restore,
-}
-
-/// Runs the ordinary live session on the selected page.
-///
-/// # Errors
-/// Reports failures initializing the terminal, messages or observation worker.
-pub fn run_live_at(
-    language: &str,
-    ascii: bool,
-    institution: Institution,
-    page: InitialPage,
-    source: impl FnMut(ObservationRequest) -> Snapshot + Send + 'static,
-    stopping: impl Fn() -> bool,
-) -> Result<(), PanelError> {
     let mut messages = prepare(language)?;
     if let Some(zone) = institution.time_zone.clone() {
         messages = messages.in_zone(zone);
     }
     let worker = Worker::start(source)?;
-    let mut panel = Panel::live(institution);
-    if matches!(page, InitialPage::Restore) && !panel.managed() {
-        panel.select(crate::Section::Backup);
-        panel.backups.page = crate::BackupPage::Restore;
-    }
-    terminal(&messages, ascii, panel, Some(&worker), stopping)
+    terminal(
+        &messages,
+        ascii,
+        Panel::live(institution),
+        Some(&worker),
+        stopping,
+    )
 }
 
-/// Opens the installation overview without a worker, network access, or writable operations.
-/// Returns the explicit action chosen by the operator, or None on exit.
+/// Checks and applies the backup chosen on a new installation.
+pub type RestoreSource = Box<dyn FnMut(ObservationRequest) -> Snapshot + Send>;
+
+/// Opens the installation overview without network access or work on an existing library.
+///
+/// `restore` serves only an empty destination, and `restored` ends the view once the library
+/// exists. Returns the explicit action chosen by the operator, or None on exit.
 ///
 /// # Errors
 /// Reports terminal or localization failures.
@@ -98,11 +73,23 @@ pub fn inspect_installation(
     language: &str,
     ascii: bool,
     inspection: crate::Inspection,
+    restore: Option<RestoreSource>,
+    restored: impl Fn() -> bool,
 ) -> Result<Option<crate::InspectionAction>, PanelError> {
     let messages = prepare(language)?;
+    let worker = restore.map(Worker::start).transpose()?;
     let mut panel = Panel::live(Institution::default());
     panel.inspection = Some(inspection);
-    with_terminal(|terminal| interact(terminal, &messages, ascii, &mut panel, None, || false))?;
+    with_terminal(|terminal| {
+        interact(
+            terminal,
+            &messages,
+            ascii,
+            &mut panel,
+            worker.as_ref(),
+            restored,
+        )
+    })?;
     Ok(panel.inspection_action)
 }
 
@@ -410,6 +397,7 @@ fn control_input(
             scene.reset_input();
             return None;
         }
+        input if panel.busy(&input) => return None,
         Event::Mouse(mouse) => {
             let modal = panel.form.is_some() || panel.palette || transfer_open || scene.gallery;
             let action = mouse_action(mouse, scene, panel, modal)?;
@@ -565,6 +553,7 @@ fn handle_picker(
         };
         if let Some(code) = code {
             if code == event::KeyCode::F(6)
+                && panel.inspection.is_none()
                 && panel.form.as_ref().is_some_and(|f| {
                     matches!(f.operation, crate::Operation::Restore { .. }) && f.field == 0
                 })
@@ -634,7 +623,7 @@ fn open_picker(
             if form.field < form.field_count()
                 && let Some(s) = &state.snapshot
             {
-                *picker = Some(crate::folder_picker::Picker::files(
+                let files = crate::folder_picker::Picker::files(
                     folder.clone(),
                     form.field == 0,
                     &s.operations.managed_ids,
@@ -649,7 +638,12 @@ fn open_picker(
                             })
                         })
                         .map(String::as_str),
-                ));
+                );
+                *picker = Some(if panel.inspection.is_some() {
+                    files.before_library()
+                } else {
+                    files
+                });
             }
             return true;
         }
