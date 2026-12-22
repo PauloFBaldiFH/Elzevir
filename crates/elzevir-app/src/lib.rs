@@ -160,6 +160,7 @@ pub mod purchase_suggestions;
 pub mod rdf;
 pub mod record_bin;
 pub mod record_lists;
+pub mod record_use;
 pub mod registries;
 pub mod reports;
 pub mod repository;
