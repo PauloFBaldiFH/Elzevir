@@ -171,6 +171,14 @@ mod tests {
             Ok(crate::call_number::ShelfPlace::Unknown)
         }
 
+        fn author_numbers(
+            &self,
+            _: InstanceId,
+            _: &crate::call_number::ShelfProbe,
+        ) -> Result<Vec<String>, CatalogReadError> {
+            Ok(Vec::new())
+        }
+
         fn hub_title(
             &self,
             _: elzevir_domain::catalog::HubId,

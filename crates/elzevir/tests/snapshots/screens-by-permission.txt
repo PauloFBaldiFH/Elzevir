@@ -10,6 +10,7 @@
 /equipe/acervo/importar/todos: cataloguing
 /equipe/acervo/inventario: cataloguing
 /equipe/acervo/lixeira: delete_items delete_records purge_bin
+/equipe/acervo/lixeira/fora-do-prazo: purge_bin
 /equipe/acervo/nova: cataloguing
 /equipe/admin: system circulation_policy money_policy notices_policy catalog_policy opac_appearance staff_accounts purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive cataloguing circulation_back_office edit_patrons serial_settings
 /equipe/admin/aparencia: opac_appearance
@@ -83,7 +84,7 @@
 /equipe/importar/autoridades: cataloguing
 /equipe/importar/leitores: edit_patrons
 /equipe/leitores: operate_desk see_patrons
-/equipe/leitores/alteracoes: edit_patrons
+/equipe/leitores/alteracoes: edit_patrons anonymize_patrons
 /equipe/leitores/campos: edit_patrons
 /equipe/leitores/categorias: edit_patrons
 /equipe/leitores/novo: edit_patrons
@@ -94,7 +95,7 @@
 /equipe/modulo/autoridades: everyone
 /equipe/modulo/catalogo: everyone
 /equipe/modulo/circulacao: cataloguing operate_desk circulation_back_office holds
-/equipe/modulo/leitores: operate_desk see_patrons edit_patrons
+/equipe/modulo/leitores: operate_desk see_patrons edit_patrons anonymize_patrons
 /equipe/modulo/periodicos: create_subscriptions edit_subscriptions delete_subscriptions receive_issues claim_issues renew_subscriptions check_expiry routing_lists
 /equipe/modulo/portal: opac_appearance news_and_pages
 /equipe/modulo/relatorios: everyone

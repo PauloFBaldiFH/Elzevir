@@ -1415,6 +1415,10 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
   color: var(--text-muted); font: inherit; font-size: 0.8rem; cursor: pointer;
 }
 .card-works .badge-icon { width: 12px; height: 12px; }
+/* What Circulation holds of a record: counts, read and not pressed (listing.md, item 45m). */
+.instance-use { display: inline-flex; align-items: center; gap: 4px; margin: 6px 10px 0 0; color: var(--text-muted); font-size: 0.8rem; }
+.instance-use .badge-icon { width: 12px; height: 12px; }
+.glance .instance-use-row, .rail .instance-use-row { display: none; }
 .card-works:hover, .card-works:focus-visible { border-color: var(--pill-text); color: var(--pill-text); }
 .glance .card-works, .rail .card-works { display: none; }
 .card-works { width: fit-content; justify-self: start; align-self: flex-start; }
@@ -2221,6 +2225,18 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 .account-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 0 0 16px; }
 .account-facts dt { color: var(--elzevir-color-muted); }
 .account-facts dd { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+/* The patrons' requests list, and the request to erase on the Privacy page
+   (docs/specs/opac/patron-account.md, items 51 and 79 to 82). */
+.patron-request { display: grid; gap: 10px; margin: 16px 0 0; padding: 14px 16px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; }
+.patron-request h3, .patron-request p { margin: 0; }
+.patron-request h3 { font-size: 16px; }
+.patron-request form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.patron-request textarea { display: block; width: 100%; min-width: min(28rem, 70vw); font: inherit; }
+.patron-request button.danger { background: transparent; border: 1px solid var(--elzevir-color-error); color: var(--elzevir-color-error); }
+#privacy-erase-title { scroll-margin-top: 6rem; }
+.privacy-confirm { display: flex; gap: 8px; align-items: center; }
+.patron-login-form .privacy-confirm input { min-height: 0; }
+.privacy-declined blockquote { margin: 6px 0 0; padding-left: 12px; border-left: 3px solid var(--elzevir-color-border-strong); white-space: pre-line; overflow-wrap: anywhere; }
 .patron-password, .patron-export, .patron-anonymize { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--elzevir-color-border); }
 .patron-password h2, .patron-export h2, .patron-anonymize h2 { margin: 0 0 6px; font-size: 18px; }
 .patron-password form, .patron-export form, .patron-anonymize form { margin-top: 10px; }
