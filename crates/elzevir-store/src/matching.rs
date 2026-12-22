@@ -557,10 +557,13 @@ pub(crate) fn replace_description(
         Vocabulary::ClassificationScheme,
         record.classification_scheme.as_deref(),
     )?;
+    let titles = crate::catalog::source_titles(record);
+    let nonsort = titles.of(&record.work_title);
     connection
         .execute(
             "UPDATE works SET title = ?2, classification = ?3, classification_scheme = ?4,
-                 summary = ?5, audience = ?6, sort_key = ?7, row_version = row_version + 1
+                 summary = ?5, audience = ?6, sort_key = ?7, nonsort = ?8,
+                 row_version = row_version + 1
              WHERE id = ?1",
             params![
                 work,
@@ -569,7 +572,8 @@ pub(crate) fn replace_description(
                 scheme,
                 record.summary,
                 record.audience,
-                elzevir_app::listing::sort_key(&record.work_title)
+                elzevir_app::listing::filing_key(&record.work_title, nonsort, &record.languages),
+                nonsort
             ],
         )
         .map_err(StoreError::from)?;
@@ -614,7 +618,7 @@ pub(crate) fn replace_description(
     connection
         .execute(
             "UPDATE instances SET title = ?2, edition = ?3, place = ?4, publisher = ?5, date = ?6,
-                 extent = ?7, series = ?8
+                 extent = ?7, series = ?8, nonsort = ?9
              WHERE id = ?1",
             params![
                 instance.0,
@@ -624,7 +628,8 @@ pub(crate) fn replace_description(
                 description.publisher,
                 description.date,
                 description.extent,
-                description.series
+                description.series,
+                titles.of(&description.title)
             ],
         )
         .map_err(StoreError::from)?;

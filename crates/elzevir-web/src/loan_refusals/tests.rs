@@ -604,7 +604,8 @@ fn no_message_names_a_koha_preference() {
             } else {
                 line
             };
-            if !key.ends_with("-search") && !key.starts_with("koha-switch-") {
+            let about_koha = ["koha-switch-", "koha-left-"];
+            if !key.ends_with("-search") && !about_koha.iter().any(|start| key.starts_with(start)) {
                 assert_eq!(koha_names(text), Vec::<&str>::new(), "{language}: {key}");
             }
         }
