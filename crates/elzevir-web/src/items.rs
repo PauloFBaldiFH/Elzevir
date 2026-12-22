@@ -353,7 +353,7 @@ fn shelf_probe(
 
 /// What the person reads about how the entry was chosen (CN-08).
 fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reasons) -> String {
-    use elzevir_app::call_number::{Article, EntrySource, Form, TitleUsed};
+    use elzevir_app::call_number::{Article, EntrySource, Form, TitleUsed, TranslatorUsed};
     let mut said = vec![t.get(match reasons.source {
         EntrySource::Main => "call-why-main",
         EntrySource::NoMain => "call-why-no-main",
@@ -392,6 +392,14 @@ fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reas
     }
     if let Some(used) = &reasons.language {
         said.push(about_language(t, used));
+    }
+    match &reasons.translator {
+        Some(TranslatorUsed::Marked { heading, letters }) => said.push(t.get_texts(
+            "call-why-translator",
+            &[("letters", letters), ("name", &shortened(heading))],
+        )),
+        Some(TranslatorUsed::Missing) => said.push(t.get("call-why-translator-missing")),
+        None => {}
     }
     said.join(" ")
 }
@@ -804,6 +812,7 @@ mod tests {
                     article,
                     title: None,
                     language: None,
+                    translator: None,
                 };
                 super::why(&t, &reasons)
             };
@@ -850,6 +859,7 @@ mod tests {
                         article,
                         title: Some(title),
                         language: None,
+                        translator: None,
                     },
                 );
                 assert!(text.contains("“Título um”"), "{text}");
@@ -891,6 +901,35 @@ mod tests {
             let distinct: std::collections::BTreeSet<&String> = said.iter().collect();
             assert_eq!(distinct.len(), said.len());
             assert!(!said.iter().any(|text| text.contains("call-")), "{said:?}");
+        }
+    }
+
+    #[test]
+    fn the_translator_is_named_in_both_languages() {
+        use elzevir_app::call_number::{EntrySource, Reasons, TranslatorUsed};
+        for t in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
+            let said = |translator| {
+                let reasons = Reasons {
+                    source: EntrySource::Main,
+                    form: None,
+                    article: None,
+                    title: None,
+                    language: None,
+                    translator,
+                };
+                super::why(&t, &reasons)
+            };
+            let marked = said(Some(TranslatorUsed::Marked {
+                heading: "Lemos, Rui".into(),
+                letters: "le".into(),
+            }));
+            assert!(
+                marked.contains(" le ") && marked.contains("Lemos, Rui"),
+                "{marked}"
+            );
+            let missing = said(Some(TranslatorUsed::Missing));
+            assert!(missing.len() > said(None).len() && missing != marked);
+            assert!(!missing.contains("call-") && !marked.contains("call-"));
         }
     }
 

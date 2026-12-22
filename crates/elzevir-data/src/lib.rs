@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Tables generated from the pinned Koha reference (circulation rule kinds, MARC frameworks, vocabularies)
 //! from the Library of Congress MARC-8 code tables, BIBFRAME ontology and controlled vocabularies,
-//! and from Elzevir's own registries (the policy choices).
+//! and from Elzevir's own registries (the policy choices and the glossary).
 //!
 //! The types in this file are written by hand. The tables live in `src/generated/`, which
 //! `cargo xtask codegen` writes from `koha-lock.json`, `data/koha-<series>/` and `data/loc/`; never edit
@@ -15,8 +15,23 @@ pub mod policy_choice;
 pub mod vocabulary;
 
 pub use generated::circulation_rule_kinds::RuleKind;
+pub use generated::glossary::TERMS;
 pub use generated::koha_sysprefs::KOHA_SYSPREFS;
 pub use generated::koha_version::KOHA_REFERENCE;
+
+/// A term of the interface (`data/elzevir/glossary.json`,
+/// docs/specs/interface/glossary.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Term {
+    /// The term in English.
+    pub en: &'static str,
+    /// The term in Brazilian Portuguese.
+    pub pt_br: &'static str,
+    /// What it means, in English.
+    pub definition: &'static str,
+    /// Words of both languages that the interface does not use for it.
+    pub avoided: &'static [&'static str],
+}
 
 /// The Koha release whose behaviour Elzevir reproduces, as pinned in `koha-lock.json`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

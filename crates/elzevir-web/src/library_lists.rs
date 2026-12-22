@@ -362,7 +362,8 @@ async fn entry_rows(state: &AppState, entries: Vec<ListEntry>) -> Vec<LibraryLis
                         .chain(instance.date.as_deref())
                         .collect::<Vec<_>>()
                         .join(" · ");
-                    (instance.title, byline, instance.opac_hidden)
+                    let hidden = !instance.is_public();
+                    (instance.title, byline, hidden)
                 },
             );
             LibraryListEntryRow {
