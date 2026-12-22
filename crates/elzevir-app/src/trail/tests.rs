@@ -137,6 +137,7 @@ fn a_check_in_says_the_return_date_and_who_gave_it_when_it_is_another() {
         barcode: Some("0042".to_owned()),
         patron: None,
         exception: None,
+        chosen_due: None,
     };
     let on: jiff::Zoned = "2026-12-18T23:59:00[America/Sao_Paulo]".parse().unwrap();
     for date in [
@@ -182,7 +183,7 @@ fn a_loan_whose_patron_left_the_log_still_names_the_item_and_the_exception() {
     else {
         panic!("not a line of a loan");
     };
-    assert_eq!(chosen_due, Some(jiff::civil::date(2026, 12, 24)));
+    assert_eq!(chosen_due, Some(date(2026, 12, 24)));
     assert_eq!((barcode.as_deref(), patron), (Some("0042"), None));
     assert_eq!(exception.unwrap().note, "Leitor autorizado");
 }

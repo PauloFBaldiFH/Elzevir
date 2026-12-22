@@ -9,6 +9,7 @@ use elzevir_app::item_status::StatusName;
 use elzevir_app::loans::ReturnDate;
 use elzevir_app::trail::{Part, PartChange, PatronPart, TrailEntry, VendorPart, What};
 use elzevir_domain::account::PaymentKind;
+use elzevir_domain::catalog::Money;
 use elzevir_web_templates::{I18n, TrailChange, TrailLine};
 
 /// What a History page needs to put its lines in words.
@@ -136,18 +137,7 @@ impl<'a> Words<'a> {
                 said(&[("state", if on { "on" } else { "off" })]),
                 Vec::new(),
             ),
-            What::Paid { kind, amount } => {
-                let kind = match kind {
-                    PaymentKind::Payment => "trail-paid-payment",
-                    PaymentKind::Writeoff => "trail-paid-writeoff",
-                    PaymentKind::Replacement => "trail-paid-replacement",
-                    PaymentKind::Compensation => "trail-paid-compensation",
-                };
-                (
-                    t.get_with(kind, "amount", &crate::circulation::money(t, amount)),
-                    Vec::new(),
-                )
-            }
+            What::Paid { kind, amount } => (paid_text(t, kind, amount), Vec::new()),
             What::Status { status, from, to } => {
                 let label = |number| crate::item_status::label(t, &self.statuses, status, number);
                 (
@@ -180,15 +170,9 @@ impl<'a> Words<'a> {
             What::Chose {
                 choices, reason, ..
             } => {
-                let mut line = said(&[(
-                    "choices",
-                    &crate::circulation_choices::said_all(t, &choices),
-                )]);
-                if let Some(reason) = reason {
-                    line.push(' ');
-                    line.push_str(&t.get_with("choice-reason-said", "reason", &reason));
-                }
-                (line, Vec::new())
+                let choices = crate::circulation_choices::said_all(t, &choices);
+                let line = said(&[("choices", &choices)]);
+                (with_reason(t, line, reason.as_deref()), Vec::new())
             }
             What::Renamed { was, became } => (
                 match was {
@@ -293,6 +277,28 @@ fn patron_part_label(part: PatronPart) -> &'static str {
         PatronPart::StaffNote => "patron-staff-note",
         PatronPart::ReadingHistory => "patron-reading-history",
         PatronPart::AdditionalFields => "trail-additional-fields",
+    }
+}
+
+/// What was received, forgiven or charged back, and how much.
+fn paid_text(t: &I18n, kind: PaymentKind, amount: Money) -> String {
+    let kind = match kind {
+        PaymentKind::Payment => "trail-paid-payment",
+        PaymentKind::Writeoff => "trail-paid-writeoff",
+        PaymentKind::Replacement => "trail-paid-replacement",
+        PaymentKind::Compensation => "trail-paid-compensation",
+    };
+    t.get_with(kind, "amount", &crate::circulation::money(t, amount))
+}
+
+/// The line of a policy choice, with why when a reason was given.
+fn with_reason(t: &I18n, line: String, reason: Option<&str>) -> String {
+    match reason {
+        Some(reason) => format!(
+            "{line} {}",
+            t.get_with("choice-reason-said", "reason", reason)
+        ),
+        None => line,
     }
 }
 
