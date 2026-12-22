@@ -596,6 +596,51 @@
       "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["desk"]
+    },
+    {
+      "key": "opac.account.patron_details",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["OPACPatronDetails"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-patron-account",
+      "question": "choice-patron-details",
+      "search_words": "choice-patron-details-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac"]
+    },
+    {
+      "key": "opac.account.approve_details",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["AutoApprovePatronProfileSettings"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-patron-account",
+      "question": "choice-approve-details",
+      "search_words": "choice-approve-details-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac"]
+    },
+    {
+      "key": "opac.account.password_change",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["OpacPasswordChange"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-patron-account",
+      "question": "choice-password-change",
+      "search_words": "choice-password-change-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
     }
   ]
 }

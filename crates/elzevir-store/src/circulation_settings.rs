@@ -8,12 +8,15 @@
 use elzevir_app::audit_entities::{AuditEntity, CIRCULATION_SETTINGS};
 use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsError,
-    CirculationSettingsRefusal, CirculationSettingsStore, Impact, LoggedChange,
+    CirculationSettingsRefusal, CirculationSettingsStore, Impact, LoggedChange, Policies,
+    PolicyRows,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::StaffId;
+use elzevir_data::policy_choice::ChoiceDomain;
 use elzevir_domain::account::DebitType;
 use elzevir_domain::catalog::Money;
+use elzevir_domain::opac_policy::OpacPolicy;
 use elzevir_domain::policy::{CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use rusqlite::{Connection, params};
@@ -387,7 +390,15 @@ fn stored(choice: Choice, value: Option<ChoiceValue>) -> rusqlite::types::Value 
     }
 }
 
-/// The column of `circulation_settings` that holds the choice.
+/// The row's table of a choice, by its domain (ADR 0021, item 4).
+const fn table(domain: ChoiceDomain) -> &'static str {
+    match domain {
+        ChoiceDomain::Circulation => "circulation_settings",
+        ChoiceDomain::Opac => "opac_settings",
+    }
+}
+
+/// The column that holds the choice in its domain's row.
 const fn column(choice: ChoiceKey) -> &'static str {
     match choice {
         ChoiceKey::ReturnBeforeExpiry => "return_before_expiry",
@@ -402,6 +413,9 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::AllowNotForLoanOverride => "allow_not_for_loan_override",
         ChoiceKey::LostItemCheckout => "lost_item_checkout",
         ChoiceKey::AutoReturnCheckedOut => "auto_return_checked_out",
+        ChoiceKey::PatronDetails => "patron_details",
+        ChoiceKey::ApproveDetails => "approve_details",
+        ChoiceKey::PasswordChange => "password_change",
         ChoiceKey::OverduesBlockCheckout => "overdues_block_checkout",
         ChoiceKey::RestrictionBlocksRenewing => "restriction_blocks_renewing",
         ChoiceKey::BlockWithdrawnReturns => "block_withdrawn_returns",
@@ -442,10 +456,11 @@ fn write(
     value: Option<ChoiceValue>,
     row_version: Option<i64>,
 ) -> Result<bool, StoreError> {
-    // The column is one of the names above, never text from outside.
+    // The table and the column are names from above, never text from outside.
     let sql = format!(
-        "UPDATE circulation_settings SET {} = ?1, row_version = row_version + 1
+        "UPDATE {} SET {} = ?1, row_version = row_version + 1
           WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)",
+        table(choice.0.info().domain),
         column(choice.0)
     );
     Ok(connection.execute(&sql, params![stored(choice, value), row_version])? == 1)
@@ -631,8 +646,26 @@ impl CirculationSettingsStore for ElzevirStore {
             .map_err(|e| unavailable(&e))
     }
 
-    fn file_policy(&self) -> CirculationPolicy {
-        CirculationPolicy::resolve(&self.circulation, &CirculationRow::EMPTY)
+    fn rows(&self) -> Result<PolicyRows, CirculationSettingsError> {
+        self.readers()
+            .read(|connection| {
+                Ok(PolicyRows {
+                    circulation: crate::policy::circulation_row(connection)?,
+                    opac: crate::policy::opac_row(connection)?,
+                })
+            })
+            .map_err(|e| unavailable(&e))
+    }
+
+    fn file_policies(&self) -> Policies {
+        self.resolved(&PolicyRows::EMPTY)
+    }
+
+    fn resolved(&self, rows: &PolicyRows) -> Policies {
+        Policies {
+            circulation: CirculationPolicy::resolve(&self.circulation, &rows.circulation),
+            opac: OpacPolicy::resolve(&self.opac, &rows.opac),
+        }
     }
 
     fn impact(

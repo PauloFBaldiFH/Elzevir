@@ -26,17 +26,20 @@ pub(crate) fn routes() -> Router<AppState> {
     Router::new().route("/conta/senha/trocar", get(form).post(submit))
 }
 
-/// Whether signed-in patrons may change their password here (item 59).
-pub(crate) fn offered(state: &AppState) -> bool {
-    passwords(state).is_some()
-}
-
-fn passwords(state: &AppState) -> Option<Arc<dyn OwnPasswords>> {
-    state.accounts.as_ref()?;
-    if !state.inner.config.password_change {
-        return None;
+/// The page's port, when signed-in patrons may change their password here (item 59): 404
+/// when they may not, 503 when the library's choice cannot be read.
+async fn passwords(state: &AppState) -> Result<Arc<dyn OwnPasswords>, StatusCode> {
+    let (Some(_), Some(passwords)) = (state.accounts.as_ref(), state.own_passwords.clone()) else {
+        return Err(StatusCode::NOT_FOUND);
+    };
+    if !crate::policy_in_force::read_opac(state)
+        .await?
+        .password_change()
+        .value
+    {
+        return Err(StatusCode::NOT_FOUND);
     }
-    state.own_passwords.clone()
+    Ok(passwords)
 }
 
 fn page(state: &AppState, csrf: &str, step: OwnPasswordStep, status: StatusCode) -> Response {
@@ -51,8 +54,8 @@ fn page(state: &AppState, csrf: &str, step: OwnPasswordStep, status: StatusCode)
 
 /// `GET /conta/senha/trocar`.
 pub(crate) async fn form(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    if passwords(&state).is_none() {
-        return StatusCode::NOT_FOUND.into_response();
+    if let Err(status) = passwords(&state).await {
+        return status.into_response();
     }
     let Some(session) = current_patron(&state, &headers) else {
         return Redirect::to("/conta/entrar").into_response();
@@ -76,8 +79,9 @@ pub(crate) async fn submit(
     headers: HeaderMap,
     Form(fields): Form<ChangeFields>,
 ) -> Response {
-    let Some(passwords) = passwords(&state) else {
-        return StatusCode::NOT_FOUND.into_response();
+    let passwords = match passwords(&state).await {
+        Ok(passwords) => passwords,
+        Err(status) => return status.into_response(),
     };
     let Some(session) = current_patron(&state, &headers) else {
         return Redirect::to("/conta/entrar").into_response();

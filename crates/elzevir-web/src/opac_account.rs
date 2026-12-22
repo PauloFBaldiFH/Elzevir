@@ -164,6 +164,9 @@ pub(crate) async fn account(
     let Ok(policy) = crate::policy_in_force::read(&state).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
+    let Ok(offers) = crate::policy_in_force::read_opac(&state).await else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
     let routing_lists = crate::serials::routing_patron::account_link(&state, patron).await;
     let t = &state.inner.i18n;
     no_store(render(&OpacAccount {
@@ -215,9 +218,10 @@ pub(crate) async fn account(
             .iter()
             .map(|relative| relative_line(t, relative, &moment))
             .collect(),
-        details: (state.details.is_some() && state.inner.config.patron_details.is_some())
+        details: (state.details.is_some() && offers.patron_details().value)
             .then_some("/conta/dados"),
-        password: crate::opac_password_change::offered(&state).then_some("/conta/senha/trocar"),
+        password: (state.own_passwords.is_some() && offers.password_change().value)
+            .then_some("/conta/senha/trocar"),
         suggestions: crate::opac_suggestions::offers(&state, standing)
             .then_some("/conta/sugestoes"),
         lists: state.patron_lists.is_some().then_some("/conta/listas"),

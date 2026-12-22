@@ -286,6 +286,8 @@ pub struct Store<H: CommandHandler> {
     code_lists: versioned::Versioned<elzevir_app::catalog::CodeLists>,
     /// The file's circulation values, which every read of the policy resolves with.
     circulation: elzevir_domain::policy::CirculationFile,
+    /// The file's values about the patron's account in the OPAC.
+    opac: elzevir_domain::opac_policy::OpacFile,
 }
 
 impl<H: CommandHandler> Store<H> {
@@ -299,6 +301,7 @@ impl<H: CommandHandler> Store<H> {
             readers,
             code_lists: _,
             circulation: _,
+            opac: _,
         } = self;
         drop(readers);
         writer.shutdown()
@@ -319,6 +322,7 @@ impl<H: CommandHandler> Store<H> {
             readers,
             code_lists: versioned::Versioned::default(),
             circulation: config.circulation,
+            opac: config.opac,
         })
     }
 

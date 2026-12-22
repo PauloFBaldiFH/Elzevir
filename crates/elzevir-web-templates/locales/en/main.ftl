@@ -1990,6 +1990,14 @@ choice-hold-debt-limit = Above what debt can a patron not place holds in the OPA
 choice-hold-debt-limit-search = debt, hold, limit, ceiling, owes, balance, OPAC, maxoutstanding
 choice-overdue-fine-cap = What is the most a patron may owe in overdue fines at one time?
 choice-overdue-fine-cap-search = fine, overdue, cap, ceiling, maximum, most, MaxFine
+choice-group-patron-account = Patron's account in the OPAC
+choice-patron-details = May patrons ask to change their details in the OPAC?
+choice-patron-details-search = patron, account, details, address, phone, email, change, opac, OPACPatronDetails
+choice-approve-details = Do the changes patrons make to their details apply at once, without the staff?
+choice-approve-details-search = patron, account, details, approve, automatic, staff, opac, AutoApprovePatronProfileSettings
+choice-password-change = May signed-in patrons change their own password in the OPAC?
+choice-password-change-search = patron, account, password, change, opac, OpacPasswordChange
+
 choice-group-desk-blocks = Desk blocks and exceptions
 choice-allow-fine-override = Above the checkout debt limit, may someone with the desk exception permission lend anyway, giving a reason?
 choice-allow-fine-override-search = debt, limit, exception, override, block, desk, confirm, matrix, AllowFineOverride

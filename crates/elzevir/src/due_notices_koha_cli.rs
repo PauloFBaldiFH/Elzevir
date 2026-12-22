@@ -41,7 +41,7 @@ pub(crate) fn run(args: &DueNoticesKohaArgs) -> Result<(), String> {
         .to_datetime(Time::midnight())
         .to_zoned(zone)
         .map_err(|e| e.to_string())?;
-    let data = open_store_with(&args.data_dir, loaded.circulation)?;
+    let data = open_store_with(&args.data_dir, loaded.choices())?;
     let ours = data
         .store
         .koha_due_notices(&at)

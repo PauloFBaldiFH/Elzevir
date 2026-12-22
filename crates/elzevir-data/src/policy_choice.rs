@@ -37,6 +37,8 @@ pub type ChoiceEffect = DeclaredEffect<&'static str, &'static str>;
 pub enum ChoiceDomain {
     /// Circulation: the row `circulation_settings`.
     Circulation,
+    /// The OPAC and the patron's account in it: the row `opac_settings`.
+    Opac,
 }
 
 /// The type of a choice's value, with the value Koha installs.

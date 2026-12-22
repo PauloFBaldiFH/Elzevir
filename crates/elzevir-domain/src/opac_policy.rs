@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! What signed-in patrons may do in their account, as the library chose: the `opac` domain of
+//! the choice registry, resolved once for every screen (ADR 0021, items 1, 2 and 4;
+//! docs/specs/operations/policy-choices.md, item 36).
+
+use elzevir_data::policy_choice::ChoiceKey;
+
+use crate::policy::{Resolved, Source, koha_boolean, saved_or_file};
+
+/// The institution row of the domain, `opac_settings`: a column per choice, `None` where the
+/// library saved nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OpacRow {
+    /// `opac.account.patron_details` (Koha: `OPACPatronDetails`).
+    pub patron_details: Option<bool>,
+    /// `opac.account.approve_details` (Koha: `AutoApprovePatronProfileSettings`).
+    pub approve_details: Option<bool>,
+    /// `opac.account.password_change` (Koha: `OpacPasswordChange`).
+    pub password_change: Option<bool>,
+    /// The version of the row, raised by each change.
+    pub row_version: i64,
+}
+
+impl OpacRow {
+    /// A row where the library saved nothing.
+    pub const EMPTY: Self = Self {
+        patron_details: None,
+        approve_details: None,
+        password_change: None,
+        row_version: 0,
+    };
+
+    /// The value saved in `column`, with the row's version as its source.
+    const fn saved(&self, column: Option<bool>) -> Option<Resolved<bool>> {
+        match column {
+            Some(value) => Some(Resolved {
+                value,
+                source: Source::Institution {
+                    row_version: self.row_version,
+                },
+            }),
+            None => None,
+        }
+    }
+}
+
+/// The values of `[opac]` in `elzevir.toml` that the library may save instead: `None` where
+/// the key is absent.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct OpacFile {
+    /// `patron_details`.
+    pub patron_details: Option<bool>,
+    /// `approve_details`.
+    pub approve_details: Option<bool>,
+    /// `password_change`.
+    pub password_change: Option<bool>,
+}
+
+/// The policy of the patron's account in force, each value with its source.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OpacPolicy {
+    patron_details: Resolved<bool>,
+    approve_details: Resolved<bool>,
+    password_change: Resolved<bool>,
+}
+
+impl OpacPolicy {
+    /// The first value that is set: the row's, the file's, then Koha's default.
+    #[must_use]
+    pub const fn resolve(file: &OpacFile, row: &OpacRow) -> Self {
+        Self {
+            patron_details: saved_or_file(
+                row.saved(row.patron_details),
+                file.patron_details,
+                "[opac] patron_details",
+                koha_boolean(ChoiceKey::PatronDetails),
+            ),
+            approve_details: saved_or_file(
+                row.saved(row.approve_details),
+                file.approve_details,
+                "[opac] approve_details",
+                koha_boolean(ChoiceKey::ApproveDetails),
+            ),
+            password_change: saved_or_file(
+                row.saved(row.password_change),
+                file.password_change,
+                "[opac] password_change",
+                koha_boolean(ChoiceKey::PasswordChange),
+            ),
+        }
+    }
+
+    /// Koha's defaults, with nothing saved and no key in the file.
+    #[must_use]
+    pub const fn koha_defaults() -> Self {
+        Self::resolve(
+            &OpacFile {
+                patron_details: None,
+                approve_details: None,
+                password_change: None,
+            },
+            &OpacRow::EMPTY,
+        )
+    }
+
+    /// Whether signed-in patrons ask to change their details (Koha: `OPACPatronDetails`, on).
+    #[must_use]
+    pub const fn patron_details(&self) -> Resolved<bool> {
+        self.patron_details
+    }
+
+    /// Whether those changes apply without the staff (Koha:
+    /// `AutoApprovePatronProfileSettings`, off).
+    #[must_use]
+    pub const fn approve_details(&self) -> Resolved<bool> {
+        self.approve_details
+    }
+
+    /// Whether signed-in patrons change their own password (Koha: `OpacPasswordChange`, on).
+    #[must_use]
+    pub const fn password_change(&self) -> Resolved<bool> {
+        self.password_change
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_saved_value_wins_over_the_file_and_the_file_over_koha() {
+        let file = OpacFile {
+            patron_details: Some(false),
+            approve_details: Some(true),
+            password_change: None,
+        };
+        let row = OpacRow {
+            patron_details: Some(true),
+            row_version: 4,
+            ..OpacRow::EMPTY
+        };
+        let policy = OpacPolicy::resolve(&file, &row);
+        let saved = Source::Institution { row_version: 4 };
+        assert_eq!(
+            (
+                policy.patron_details().value,
+                policy.patron_details().source
+            ),
+            (true, saved)
+        );
+        assert_eq!(
+            policy.approve_details(),
+            Resolved {
+                value: true,
+                source: Source::File("[opac] approve_details")
+            }
+        );
+        assert_eq!(policy.password_change(), Resolved::koha_default(true));
+    }
+
+    #[test]
+    fn koha_lets_patrons_ask_and_change_their_password_and_staff_approve() {
+        let policy = OpacPolicy::koha_defaults();
+        assert!(policy.patron_details().value);
+        assert!(policy.password_change().value);
+        assert!(!policy.approve_details().value);
+    }
+}

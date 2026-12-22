@@ -15,12 +15,13 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsError,
     CirculationSettingsRefusal, CirculationSettingsStore, Impact, LastChange, LoggedChange,
-    MoneyLimit, OptionName, OptionSet, choice_permission, in_force, last_change,
+    MoneyLimit, OptionName, OptionSet, Policies, PolicyRows, choice_permission, in_force,
+    last_change,
 };
 use elzevir_app::staff::Permission;
 use elzevir_data::policy_choice::{Channel, ChoiceInfo, ChoiceType, Moment, Sensitivity};
 use elzevir_domain::catalog::Money;
-use elzevir_domain::policy::{CirculationPolicy, CirculationRow, Source};
+use elzevir_domain::policy::Source;
 use elzevir_web_templates::{ChoiceGroupShown, ChoiceShown, I18n, StaffCirculationChoices};
 use serde::Deserialize;
 
@@ -293,10 +294,10 @@ fn undo_value(before: Option<ChoiceValue>) -> String {
 
 /// What the page reads, together.
 struct Shown {
-    row: CirculationRow,
-    policy: CirculationPolicy,
+    rows: PolicyRows,
+    policy: Policies,
     /// What the file and Koha's defaults alone give (item 30).
-    file: CirculationPolicy,
+    file: Policies,
     changes: Vec<LoggedChange>,
     /// The preview of each choice and the value it previews: for a yes-or-no choice the
     /// value other than the one in force; for an amount, the one the person asked to see.
@@ -333,7 +334,8 @@ async fn read(
 ) -> Result<Shown, Box<Response>> {
     let store = Arc::clone(store);
     let read = move || -> Result<Shown, CirculationSettingsError> {
-        let policy = store.policy_in_force()?;
+        let rows = store.rows()?;
+        let policy = store.resolved(&rows);
         let mut impacts = Vec::new();
         for choice in ChoiceKey::ALL {
             let previewed = match &typed {
@@ -345,9 +347,9 @@ async fn read(
             }
         }
         Ok(Shown {
-            row: store.circulation_row()?,
+            rows,
             policy,
-            file: store.file_policy(),
+            file: store.file_policies(),
             changes: store.changes()?,
             impacts,
             typed,
@@ -360,8 +362,12 @@ async fn read(
 }
 
 /// Whether the library saved a value for `choice` in the row.
-const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
+const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
+    let row = &rows.circulation;
     match choice {
+        ChoiceKey::PatronDetails => rows.opac.patron_details.is_some(),
+        ChoiceKey::ApproveDetails => rows.opac.approve_details.is_some(),
+        ChoiceKey::PasswordChange => rows.opac.password_change.is_some(),
         ChoiceKey::ReturnBeforeExpiry => row.return_before_expiry.is_some(),
         ChoiceKey::CheckoutDebtLimit => row.checkout_debt_limit.is_some(),
         ChoiceKey::RenewalDebtLimit => row.renewal_debt_limit.is_some(),
@@ -483,9 +489,10 @@ fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
             t,
             &shown.file,
             choice,
-            (resolved.value, saved(&shown.row, choice)),
+            (resolved.value, saved(&shown.rows, choice)),
         ),
-        saved: saved(&shown.row, choice),
+        saved: saved(&shown.rows, choice),
+        row_version: shown.rows.version(choice),
         locked: None,
         undo: last.as_ref().map(|(_, undo)| undo.clone()),
         last: last.map(|(text, _)| text),
@@ -519,7 +526,7 @@ fn page(
             group_keys.push(group);
             groups.push(ChoiceGroupShown {
                 name: t.get(group),
-                file: from_file::offered(t, (&shown.file, &shown.row), session, group),
+                file: from_file::offered(t, (&shown.file, &shown.rows), session, group),
                 choices: vec![one],
             });
         }
@@ -530,7 +537,6 @@ fn page(
     let body = render(&StaffCirculationChoices {
         t,
         csrf: &session.csrf,
-        row_version: shown.row.row_version,
         groups,
         reasons_link: keeps_reasons(state, session),
         notice,
@@ -728,7 +734,7 @@ fn command(fields: &ChoiceFields) -> Result<Asked, Unasked> {
 fn refusal_text(t: &I18n, refusal: CirculationSettingsRefusal) -> String {
     match refusal {
         CirculationSettingsRefusal::Stale => t.get("choices-error-stale"),
-        CirculationSettingsRefusal::NotCirculation(Choice(key))
+        CirculationSettingsRefusal::OtherRow(Choice(key))
         | CirculationSettingsRefusal::WrongType(Choice(key))
         | CirculationSettingsRefusal::OtherPermission(Choice(key)) => {
             t.get_with("choices-error-value", "choice", &t.get(key.info().question))

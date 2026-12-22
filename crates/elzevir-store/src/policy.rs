@@ -12,6 +12,7 @@ use elzevir_domain::checkout::{LostItemCheckout, OverduesBlockCheckout};
 use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
+use elzevir_domain::opac_policy::OpacRow;
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
@@ -60,6 +61,27 @@ fn named<T>(
         .get::<_, Option<String>>(index)?
         .as_deref()
         .and_then(from_koha))
+}
+
+/// The institution row of the `opac` domain, `opac_settings`; empty when a fixture rebuilt
+/// a schema without it.
+pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
+    Ok(connection
+        .query_row(
+            "SELECT patron_details, approve_details, password_change, row_version
+               FROM opac_settings WHERE id = 1",
+            [],
+            |row| {
+                Ok(OpacRow {
+                    patron_details: flag(row, 0)?,
+                    approve_details: flag(row, 1)?,
+                    password_change: flag(row, 2)?,
+                    row_version: row.get(3)?,
+                })
+            },
+        )
+        .optional()?
+        .unwrap_or(OpacRow::EMPTY))
 }
 
 /// The institution row, `circulation_settings`; empty when a fixture rebuilt a schema

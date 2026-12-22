@@ -882,6 +882,14 @@ choice-hold-debt-limit = A partir de qual dívida o leitor não pode fazer reser
 choice-hold-debt-limit-search = dívida, reserva, limite, teto, deve, saldo, OPAC, maxoutstanding
 choice-overdue-fine-cap = Qual é o máximo que um leitor pode dever em multas por atraso ao mesmo tempo?
 choice-overdue-fine-cap-search = multa, atraso, teto, limite, máximo, MaxFine
+choice-group-patron-account = Conta do leitor no OPAC
+choice-patron-details = O leitor pode pedir a mudança dos próprios dados no OPAC?
+choice-patron-details-search = leitor, conta, dados, endereço, telefone, e-mail, mudar, opac, OPACPatronDetails
+choice-approve-details = As mudanças que o leitor faz nos próprios dados valem na hora, sem a equipe?
+choice-approve-details-search = leitor, conta, dados, aprovar, automático, equipe, opac, AutoApprovePatronProfileSettings
+choice-password-change = O leitor conectado pode trocar a própria senha no OPAC?
+choice-password-change-search = leitor, conta, senha, trocar, opac, OpacPasswordChange
+
 choice-group-desk-blocks = Impedimentos e exceções no balcão
 choice-allow-fine-override = Acima do teto de dívida para empréstimo, quem tem a permissão de exceção no balcão pode emprestar mesmo assim, dando um motivo?
 choice-allow-fine-override-search = dívida, teto, exceção, passar por cima, impedimento, balcão, confirmar, matriz, AllowFineOverride

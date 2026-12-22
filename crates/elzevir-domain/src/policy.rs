@@ -90,7 +90,7 @@ const fn resolve<T: Copy>(file: Option<T>, key: &'static str, koha_default: T) -
 
 /// The first value that is set of a choice that `elzevir.toml` sets too: the institution
 /// row, the file, then Koha's default (ADR 0021, item 4).
-const fn saved_or_file<T: Copy>(
+pub(crate) const fn saved_or_file<T: Copy>(
     saved: Option<Resolved<T>>,
     file: Option<T>,
     key: &'static str,
@@ -376,7 +376,7 @@ pub struct CirculationPolicy {
 
 /// The value a new Koha installation has for a yes-or-no choice of the registry. Each
 /// getter asks for its choice's own type, which a test of every choice's default checks.
-const fn koha_boolean(choice: ChoiceKey) -> bool {
+pub(crate) const fn koha_boolean(choice: ChoiceKey) -> bool {
     match choice.info().value {
         ChoiceType::Boolean { koha_default } => koha_default,
         ChoiceType::MoneyLimit { .. }

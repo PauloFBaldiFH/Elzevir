@@ -1135,6 +1135,7 @@ const MIGRATIONS: &[&str] = &[
     // 252: the row of an Item on loan to another patron (desk-exceptions.md, item 31), a
     // column added by `circulation_settings::add_auto_return_column`.
     "",
+    include_str!("opac_settings.sql"),
 ];
 
 /// The migration that creates `match_keys`.

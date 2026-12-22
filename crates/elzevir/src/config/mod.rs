@@ -1017,12 +1017,9 @@ pub(crate) struct Loaded {
     /// The OPAC's public address, when patrons share their lists by link
     /// (docs/specs/opac/lists.md, item 21).
     pub(crate) list_sharing: Option<String>,
-    /// Whether patrons ask to change their details, and whether those apply at once
-    /// (docs/specs/opac/patron-account.md, items 47 and 50); `None` when off.
-    pub(crate) patron_details: Option<bool>,
-    /// Whether signed-in patrons change their own password
-    /// (docs/specs/opac/patron-account.md, item 59).
-    pub(crate) password_change: bool,
+    /// The `[opac]` values the library may save instead, handed once to the store
+    /// (docs/specs/operations/policy-choices.md, item 36).
+    pub(crate) opac: elzevir_domain::opac_policy::OpacFile,
     /// Self-registration's names, found in the store when the server starts
     /// (docs/specs/opac/patron-account.md, item 35).
     pub(crate) self_registration: Option<crate::opac_config::SelfRegistrationNames>,
@@ -1106,6 +1103,14 @@ fn parse(text: &str, path: &Path) -> Result<Config, String> {
 }
 
 impl Loaded {
+    /// The values of the file that the library may save instead, for the store.
+    pub(crate) const fn choices(&self) -> crate::FileChoices {
+        crate::FileChoices {
+            circulation: self.circulation,
+            opac: self.opac,
+        }
+    }
+
     /// The circulation policy the file gives, each value with its source, before anything
     /// the library saved; the server asks the store, which reads both.
     #[cfg(test)]
@@ -1208,8 +1213,7 @@ pub(crate) fn from_text(
         mail,
         password_reset,
         list_sharing,
-        patron_details: config.opac.details(),
-        password_change: config.opac.password_change(),
+        opac: config.opac.choices(),
         self_registration,
         numbers,
         phone,
