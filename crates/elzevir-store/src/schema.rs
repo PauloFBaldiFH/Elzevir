@@ -1162,7 +1162,9 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 263: where the new Items of a branch start (items.md, item 44).
     include_str!("branch_new_item_places.sql"),
-    // 264: the restriction of a patron whose notice failed (notices.md, items 17a to 17e) and
+    // 264: the permission to choose the due date of a loan (staff-profiles.md, item 41).
+    include_str!("choose_due_date.sql"),
+    // 265: the restriction of a patron whose notice failed (notices.md, items 17a to 17e) and
     // the notes patrons write about their loans (loan-notes.md), with the columns
     // `circulation_settings::add_patron_choice_columns` adds when missing: theirs, and in which
     // states a patron moves their hold to another pickup branch (patron-account.md, item 25b).
