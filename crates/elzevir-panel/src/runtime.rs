@@ -219,6 +219,8 @@ fn observe(
             panel.backups.waiting_ack = false;
             *action_sequence = None;
         }
+        // Only now is the last answer known, and no typing is lost before the window is back.
+        crate::google_view::follow(panel);
     }
     if let Mode::Live(state) = &mut panel.mode {
         state.age_seconds = observed_at.map_or(0, |at| at.elapsed().as_secs());
@@ -994,7 +996,7 @@ mod field_explorer {
     fn tab_goes_on_from_the_field_the_operator_is_in() {
         let mut panel = Panel::live(Institution::default());
         panel.form = Some(Form::new(Operation::Cloud(CloudOperation::configure(
-            "webdav",
+            "webdav", None,
         ))));
         let m = Messages::new("en").unwrap();
         let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
