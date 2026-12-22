@@ -17,6 +17,7 @@ use elzevir_domain::catalog::{
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::authority_impact::{AGENT_WORKS, SUBJECT_WORKS};
+use crate::authority_search_terms as search_terms;
 use crate::catalog::{
     exists, link_contributions_at, link_subjects_at, name_parts_column, name_parts_of_column,
     record_changed, refused,
@@ -41,7 +42,7 @@ pub(crate) fn update_agent(
     .ok_or_else(|| refused(CatalogRefusal::UnknownAgent(agent)))?;
     check_version(update.row_version, current)?;
     check_reach(connection, LinkedAuthority::Agent(agent), update.works)?;
-    if !renames(&update.changes) {
+    if !stores(&update.changes) {
         return Ok(CatalogOutput::AgentUpdated {
             agent,
             row_version: current,
@@ -86,6 +87,10 @@ pub(crate) fn update_agent(
                         )
                         .map_err(StoreError::from)?;
                 }
+                search_terms::drop_names(connection, LinkedAuthority::Agent(agent))?;
+            }
+            AgentChange::SearchTerms(terms) => {
+                search_terms::replace(connection, LinkedAuthority::Agent(agent), terms)?;
             }
         }
     }
@@ -114,7 +119,7 @@ pub(crate) fn update_subject(
     .ok_or_else(|| refused(CatalogRefusal::UnknownSubject(subject)))?;
     check_version(update.row_version, current)?;
     check_reach(connection, LinkedAuthority::Subject(subject), update.works)?;
-    if !renames(&update.changes) {
+    if !stores(&update.changes) {
         return Ok(CatalogOutput::SubjectUpdated {
             subject,
             row_version: current,
@@ -178,6 +183,10 @@ pub(crate) fn update_subject(
                         )
                         .map_err(StoreError::from)?;
                 }
+                search_terms::drop_names(connection, LinkedAuthority::Subject(subject))?;
+            }
+            AgentChange::SearchTerms(terms) => {
+                search_terms::replace(connection, LinkedAuthority::Subject(subject), terms)?;
             }
         }
     }
@@ -219,11 +228,12 @@ const SUBJECTS: Names = Names {
                   VALUES (?1, ?2, ?3)",
 };
 
-/// Whether the edit has a new heading: without one, nothing is stored.
-fn renames(changes: &[AgentChange]) -> bool {
+/// Whether the edit has something to store. What to do with the old form says nothing
+/// without a new heading.
+fn stores(changes: &[AgentChange]) -> bool {
     changes
         .iter()
-        .any(|change| matches!(change, AgentChange::Heading(_)))
+        .any(|change| !matches!(change, AgentChange::DropOldForm(_)))
 }
 
 /// Whether the heading replaced becomes a variant form (item 46).
@@ -501,6 +511,13 @@ fn next_position(connection: &Connection, sql: &str, work: i64) -> Result<i64, S
 impl ElzevirStore {
     /// The distinct identifiers `sql` (a constant taking the authority as `?1` and the
     /// limit as `?2`) selects, up to [`MAX_IDENTIFIERS`].
+    /// The search-only terms of an authority, in order.
+    fn search_terms(&self, authority: LinkedAuthority) -> Result<Vec<String>, CatalogReadError> {
+        self.readers()
+            .read(|c| search_terms::of(c, authority))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
     fn identifiers(
         &self,
         sql: &'static str,
@@ -566,6 +583,7 @@ impl AuthorityReader for ElzevirStore {
                     version,
                     works: usize::try_from(works).unwrap_or_default(),
                     instances: usize::try_from(instances).unwrap_or_default(),
+                    search_terms: self.search_terms(LinkedAuthority::Agent(id))?,
                     identifiers: self.identifiers(
                         "SELECT DISTINCT i.kind, i.value FROM contribution_identifiers i
                          JOIN contributions c ON c.work_id = i.work_id
@@ -620,6 +638,7 @@ impl AuthorityReader for ElzevirStore {
                     version,
                     works: usize::try_from(works).unwrap_or_default(),
                     instances: usize::try_from(instances).unwrap_or_default(),
+                    search_terms: self.search_terms(LinkedAuthority::Subject(id))?,
                     identifiers: self.identifiers(
                         "SELECT DISTINCT i.kind, i.value FROM subject_identifiers i
                          JOIN work_subjects w ON w.work_id = i.work_id

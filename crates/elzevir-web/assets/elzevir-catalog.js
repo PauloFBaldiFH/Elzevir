@@ -1027,7 +1027,7 @@ function fieldValue(field) {
     case "select":
       return part.querySelector("select").value || null;
     case "values":
-      return [...part.querySelectorAll(".form-rows select")].map((input) => input.value).filter((value) => value.trim());
+      return [...part.querySelectorAll(".form-rows select, .form-rows input")].map((input) => input.value).filter((value) => value.trim());
     case "rows":
       return [...part.querySelectorAll(".form-rows > .form-row")].map(rowObject);
     case "group":

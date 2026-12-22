@@ -264,6 +264,9 @@ pub enum AgentChange {
     /// Whether the heading replaced is forgotten. It becomes a variant form otherwise, so
     /// a search for it still finds the records (authorities.md, item 46).
     DropOldForm(bool),
+    /// Every search-only term, in order: words that find the records of the authority and
+    /// are shown nowhere as its name (docs/specs/catalog/authorities.md, items 56 to 64).
+    SearchTerms(Vec<String>),
 }
 
 /// The statements of some properties of one entity, each property replaced whole.
@@ -1457,6 +1460,14 @@ pub enum CatalogRefusal {
     /// The order of a title was asked to start where none of its words does.
     #[error("no word of the title starts after {0} characters")]
     NotAWordOfTheTitle(u8),
+    /// A search-only term is already a name of the authority, which the search finds.
+    #[error("the search-only term `{term}` is already the name `{name}` of the authority")]
+    SearchTermIsAName {
+        /// The term asked for.
+        term: String,
+        /// The heading or variant form it repeats.
+        name: String,
+    },
     /// The new heading has a different number of subdivisions than the typed ones the
     /// subject keeps; they are changed in the Work's form.
     #[error("the heading `{0}` does not keep the subject's subdivisions")]

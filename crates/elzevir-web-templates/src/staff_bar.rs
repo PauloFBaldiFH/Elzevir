@@ -36,6 +36,11 @@ pub struct StaffBar<'a> {
     /// The hubs this operator may open, for the menu, which lists them and not their
     /// screens (interface §22 item 18).
     pub modules: Vec<BarLink>,
+    /// The screens the account pinned, for the menu, above the hubs
+    /// (docs/specs/interface/personal-navigation.md, item 5).
+    pub pins: Vec<BarPin>,
+    /// The page where the account changes its navigation, where accounts keep one.
+    pub customize: Option<&'static str>,
     /// The search the bar holds on the catalog; empty elsewhere.
     pub search: BarSearch,
     /// Whether the page's initial focus is the bar's field, because the page has no field
@@ -401,6 +406,24 @@ pub struct BarLink {
     pub tone: &'static str,
     /// Where it goes.
     pub href: &'static str,
+}
+
+/// A screen the account pinned (docs/specs/interface/personal-navigation.md).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BarPin {
+    /// The screen.
+    pub link: BarLink,
+    /// The letter that opens it with `Alt`, lower case.
+    pub letter: Option<char>,
+}
+
+impl BarPin {
+    /// The keys that open it, as the interface writes them.
+    #[must_use]
+    pub fn keys(&self) -> Option<String> {
+        self.letter
+            .map(|letter| format!("Alt+{}", letter.to_ascii_uppercase()))
+    }
 }
 
 /// What a scope does, which decides its tone and the divider before it.

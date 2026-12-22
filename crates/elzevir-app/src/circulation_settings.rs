@@ -208,6 +208,7 @@ pub const fn choice_permission(choice: ChoiceKey) -> Permission {
     match choice.info().permission {
         ChoicePermission::CirculationPolicy => Permission::CirculationPolicy,
         ChoicePermission::MoneyPolicy => Permission::MoneyPolicy,
+        ChoicePermission::PrivacyPolicy => Permission::PrivacyPolicy,
         ChoicePermission::CatalogPolicy => Permission::CatalogPolicy,
     }
 }
@@ -380,6 +381,10 @@ pub enum CirculationSettingsError {
 /// counts what the next operations will meet; what was recorded does not change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Impact {
+    /// The time a service in progress lasts without activity: no service is counted, since
+    /// each lives in its own session and is written nowhere
+    /// (docs/specs/operations/policy-choices.md, item 32).
+    NextServices,
     /// `ReturnBeforeExpiry` turned on: the open loans due after their patron's enrolment
     /// ends, whose next renewal will stop at that end.
     LoansPastEnrolment {
@@ -435,6 +440,24 @@ pub enum Impact {
         patrons: u64,
         /// How many of them get the reminder.
         told: u64,
+    },
+    /// The message to the library that a hold was placed: the branches, and how many of them
+    /// have no e-mail address to receive it
+    /// (docs/specs/circulation/renewal-and-hold-placed-notices.md, item 5).
+    BranchesWithoutEmail {
+        /// How many branches.
+        branches: u64,
+        /// How many of them have no address.
+        without: u64,
+    },
+    /// The limit of lines of a printed overdue notice: the ones waiting to be printed, and
+    /// how many of them list more Items than that
+    /// (docs/specs/circulation/notices.md, item 33c).
+    PrintsShortened {
+        /// How many wait to be printed.
+        waiting: u64,
+        /// How many of them would be cut.
+        shortened: u64,
     },
     /// Overdue loans and renewals: the open loans whose renewal the overdues refuse now and
     /// with the value previewed, at the time of the preview.
@@ -555,6 +578,15 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         ChoiceKey::PaymentReceiptEmail => boolean(policy.payment_receipt_email()),
         ChoiceKey::PatronRequiredFields => form_fields(policy.patron_required_fields()),
         ChoiceKey::PatronHiddenFields => form_fields(policy.patron_hidden_fields()),
+        ChoiceKey::ServiceIdle => {
+            let resolved = policy.service_idle();
+            named(resolved.value.name(), resolved.source)
+        }
+        ChoiceKey::RenewalNotice => boolean(policy.renewal_notice()),
+        ChoiceKey::HoldPlacedPatronEmail => boolean(policy.hold_placed_patron_email()),
+        ChoiceKey::HoldPlacedLibraryEmail => boolean(policy.hold_placed_library_email()),
+        ChoiceKey::PrintNoticesMaxLines => whole(policy.print_notices_max_lines()),
+        ChoiceKey::EmailOverduesNoEmail => boolean(policy.email_overdues_no_email()),
         ChoiceKey::DecreaseLoanHighHoldsDuration => {
             whole(policy.decrease_loan_high_holds_duration())
         }

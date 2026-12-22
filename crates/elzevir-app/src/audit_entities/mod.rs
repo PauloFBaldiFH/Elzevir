@@ -312,7 +312,9 @@ fn one(entity: AuditEntity, id: i64) -> Touched {
 pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
     use AuditEntity as E;
     match command {
-        WriteCommand::SelectCapture(_) | WriteCommand::AiCenter(_) => one(E::Settings, AI_CENTER),
+        WriteCommand::SelectCapture(_) | WriteCommand::AiCenter(_) | WriteCommand::OwnAi(_) => {
+            one(E::Settings, AI_CENTER)
+        }
         WriteCommand::CaptureUsage(..)
         | WriteCommand::AssistantTurn(..)
         | WriteCommand::Repository(_)
@@ -414,6 +416,7 @@ fn staff(command: &StaffCommand, output: &WriteOutput) -> Touched {
             .id(E::StaffAccount, change.staff.0)
             .id(E::Branch, change.to)
             .or(Untouched::Run),
+        StaffCommand::Navigation(saved) => one(E::StaffAccount, saved.staff.0),
     }
 }
 
@@ -771,6 +774,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         | CirculationCommand::QueueDueNotices { .. }
         | CirculationCommand::QueueExpiryNotices { .. }
         | CirculationCommand::QueueHoldReminders { .. }
+        | CirculationCommand::MarkOverdueReport { .. }
         | CirculationCommand::QueueAccountMessage { .. }
         | CirculationCommand::AutoRenew { .. } => Touched::Nothing(Untouched::Run),
         CirculationCommand::ChangeStatusName(_)

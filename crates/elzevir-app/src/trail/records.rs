@@ -90,9 +90,15 @@ fn vendor_of(command: &str) -> Option<Vendor> {
 }
 
 /// The line of an authority's edit: the heading it got, and the one it had when an
-/// earlier edit in the History set it.
+/// earlier edit in the History set it, with the search-only terms it got.
 pub(super) fn heading(changes: &[AgentChange], earlier: Option<&str>) -> Option<What> {
-    let became = last_heading(changes)?;
+    let terms = changes.iter().rev().find_map(|change| match change {
+        AgentChange::SearchTerms(terms) => Some(terms.clone()),
+        AgentChange::Heading(_) | AgentChange::DropOldForm(_) => None,
+    });
+    let Some(became) = last_heading(changes) else {
+        return terms.map(What::SearchTerms);
+    };
     let was =
         earlier.and_then(
             |command| match serde_json::from_str::<WriteCommand>(command).ok()? {
@@ -105,14 +111,14 @@ pub(super) fn heading(changes: &[AgentChange], earlier: Option<&str>) -> Option<
                 _ => None,
             },
         );
-    Some(What::Renamed { was, became })
+    Some(What::Renamed { was, became, terms })
 }
 
 /// The heading an edit leaves: its last heading change wins.
 fn last_heading(changes: &[AgentChange]) -> Option<String> {
     changes.iter().rev().find_map(|change| match change {
         AgentChange::Heading(heading) => Some(heading.clone()),
-        AgentChange::DropOldForm(_) => None,
+        AgentChange::DropOldForm(_) | AgentChange::SearchTerms(_) => None,
     })
 }
 
