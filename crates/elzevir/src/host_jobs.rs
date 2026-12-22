@@ -41,6 +41,10 @@ pub(crate) enum Task {
     PersonalUpdate {
         config: PathBuf,
         version: String,
+        #[serde(default)]
+        package: Option<PathBuf>,
+        #[serde(default)]
+        checksums: Option<PathBuf>,
         executable: PathBuf,
     },
     Update {
@@ -223,7 +227,7 @@ pub(crate) fn launch(directory: &Path, task: Task) -> Result<String, String> {
         lease: false,
     };
     save(directory, &receipt)?;
-    let executable = std::env::current_exe().map_err(|_| "cannot locate host executable")?;
+    let executable = crate::installation::program().map_err(|_| "cannot locate host executable")?;
     let helper = if matches!(
         ticket.task,
         Task::Update { .. } | Task::RecoverUpdate { .. } | Task::PersonalUpdate { .. }
@@ -342,6 +346,12 @@ pub(crate) fn run(args: &Args) -> Result<(), String> {
     }
     receipt.lease = true;
     save(&ticket.directory, &receipt)?;
+    let updated = match &ticket.task {
+        Task::Update { executable, .. }
+        | Task::PersonalUpdate { executable, .. }
+        | Task::RecoverUpdate { executable, .. } => Some(executable.clone()),
+        _ => None,
+    };
     let result = execute(&ticket.directory, ticket.task);
     if let Err(error) = &result
         && matches!(
@@ -356,6 +366,8 @@ pub(crate) fn run(args: &Args) -> Result<(), String> {
         "unsupported"
     } else if receipt.action == "restore" && result.is_err() {
         crate::managed_restore::BEFORE
+    } else if let (Err(error), Some(executable)) = (&result, &updated) {
+        crate::update::outcome(&ticket.directory, error, executable)
     } else if result.is_ok() {
         "completed"
     } else {
@@ -474,8 +486,19 @@ fn execute(directory: &Path, task: Task) -> Result<(), String> {
         Task::PersonalUpdate {
             config,
             version,
+            package,
+            checksums,
             executable,
-        } => crate::personal_update::execute(directory, &config, &version, &executable),
+        } => crate::personal_update::execute(
+            directory,
+            config,
+            crate::personal_update::Choice {
+                version,
+                package,
+                checksums,
+            },
+            executable,
+        ),
         Task::Update {
             config,
             name,
@@ -487,7 +510,7 @@ fn execute(directory: &Path, task: Task) -> Result<(), String> {
             directory,
             crate::update::Update {
                 config,
-                name,
+                service: Some(name),
                 version,
                 package,
                 checksums,
@@ -600,6 +623,10 @@ fn receipts_all(directory: &Path) -> Result<Vec<Receipt>, String> {
                     | "failed"
                     | "unsupported"
                     | "interrupted"
+                    | "undone"
+                    | "unfinished"
+                    | "unreachable"
+                    | "denied"
                     | crate::managed_restore::BEFORE
                     | crate::managed_restore::RECOVERED
                     | crate::managed_restore::PENDING
@@ -662,6 +689,10 @@ pub(crate) fn wait(directory: &Path, id: &str) -> Result<(), String> {
             "failed"
             | "unsupported"
             | "interrupted"
+            | "undone"
+            | "unfinished"
+            | "unreachable"
+            | "denied"
             | crate::managed_restore::BEFORE
             | crate::managed_restore::RECOVERED
             | crate::managed_restore::PENDING => {
