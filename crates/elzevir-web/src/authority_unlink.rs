@@ -141,7 +141,7 @@ async fn dialog(
 
 /// How the Work names the authority: "subject", or its roles as catalogued, with "main
 /// entry" first when it is (item 18).
-fn view(t: &I18n, subject: bool, work: UnlinkingWork) -> UnlinkWorkView {
+pub(crate) fn view(t: &I18n, subject: bool, work: UnlinkingWork) -> UnlinkWorkView {
     UnlinkWorkView {
         how: how(t, subject, &work),
         id: work.work.0,
