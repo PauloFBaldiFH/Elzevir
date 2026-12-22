@@ -1339,7 +1339,10 @@ shelf-instance = Another Instance of this Work. Review edition, year and volume.
 shelf-count = Matching Instances
 alternatives-heading = Another book has this number. Choose another one, or keep it:
 alternatives-none = Another book has this number, and Elzevir found no other one to suggest. Check the edition, year and volume, or keep the number and edit it in the grid.
+alternatives-author = This author already has another number on this shelf. Choose it, or keep the generated one:
 alternative-keep = Keep the shared number
+alternative-keep-generated = Keep the generated number
+alternative-established = The number this author already has on the shelf
 alternative-whole-number = The whole number of the author table, which this profile shortens
 alternative-extra-digit = One more digit in the author number
 alternative-longer-mark = More letters of the title
@@ -1433,6 +1436,7 @@ call-choose = Choose a classification, then generate again
 call-empty = Select a row or add an item. Only empty cells are included in a batch.
 call-changed = The grid changed. Generate a fresh preview.
 call-preview-stale = The author table or the call number profile changed after this preview. Nothing was applied. Generate a fresh preview.
+call-preview-taken = Another book got the number { $number } after this preview. Nothing was applied. Generate it again.
 call-table-unverified = The author table section this profile uses failed verification, so no call number was generated. Ask an administrator to check the author table history.
 call-apply = Apply to draft
 call-cancel = Cancel
@@ -9922,6 +9926,15 @@ instance-orders-total = { $count ->
 }
 instance-orders-none = No order line buys this record.
 instance-orders-line = Line
+staff-instance-loans = { $count ->
+    [one] 1 on loan
+   *[other] { $count } on loan
+}
+staff-instance-holds = { $count ->
+    [one] 1 hold
+   *[other] { $count } holds
+}
+staff-instance-holds-label = See the hold queue of this title
 staff-instance-subscriptions = { $count ->
     [one] Subscription (1)
    *[other] Subscriptions ({ $count })
