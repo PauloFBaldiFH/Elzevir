@@ -125,5 +125,5 @@ pub(crate) fn start(args: &ServeArgs, no_self_update: bool) -> Result<(), String
             "start requires an interactive terminal; use serve for unattended startup".into(),
         );
     }
-    crate::panel_startup::open(args, false, true, no_self_update)
+    crate::panel_startup::open(args, false, true, no_self_update, None)
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use elzevir_app::listing::sort_key;
 use elzevir_app::subscription_search::Ending;
 use elzevir_app::vendors::VendorId;
 use elzevir_domain::catalog::{BranchId, InstanceId};
@@ -14,6 +15,7 @@ fn subscription(id: i64, title: &str) -> SubscriptionDocument {
         id: SubscriptionId(id),
         instance: InstanceId(id * 10),
         title: title.to_owned(),
+        title_key: sort_key(title),
         issns: Vec::new(),
         call_number: None,
         branch: BranchId(1),

@@ -67,6 +67,16 @@ pub(super) fn set_008(record: &mut Record, start: usize, bytes: &[u8]) {
     );
 }
 
+/// Writes `value` as the indicator `at` (0 or 1) of the first `tag` field, if there is one.
+pub(super) fn set_indicator(record: &mut Record, tag: [u8; 3], at: usize, value: u8) {
+    if let Some(index) = first_index(record, tag)
+        && let Some(Field::Data { indicators, .. }) = record.fields.get_mut(index)
+        && let Some(indicator) = indicators.get_mut(at)
+    {
+        *indicator = value;
+    }
+}
+
 /// Sets `$code` of the first `tag` field to `value`, replacing every `$code` there.
 ///
 /// `None` removes `$code`; a field left without subfields is removed. A missing field is
