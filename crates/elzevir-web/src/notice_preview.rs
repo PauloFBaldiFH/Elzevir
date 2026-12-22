@@ -6,8 +6,8 @@
 //! is invented, so the screen of the texts never shows a patron.
 
 use elzevir_app::notices::{
-    NoticeAbout, NoticeId, NoticeItem, PendingNotice, PhoneChannel, PhoneReach, SerialIssueAbout,
-    SuggestionAbout,
+    CancelledHoldAbout, NoticeAbout, NoticeId, NoticeItem, PendingNotice, PhoneChannel, PhoneReach,
+    SerialIssueAbout, SuggestionAbout,
 };
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::auto_renewal::{AutoRenewal, AutoRenewalRefusal};
@@ -127,7 +127,8 @@ impl Sample<'_> {
         }
     }
 
-    /// The short text by each channel, cut where the sender cuts it (item 52).
+    /// The short text by each channel, cut where the sender cuts it (item 52); nothing for a
+    /// notice that never goes to a phone.
     fn short(
         &self,
         kind: NoticeTextKind,
@@ -135,7 +136,7 @@ impl Sample<'_> {
         complete: bool,
         channels: &[PhoneReach],
     ) -> Vec<NoticePreviewMessage> {
-        let Some(about) = self.about(kind, complete) else {
+        let Some(about) = self.about(kind, complete).filter(|_| kind.has_short_text()) else {
             return Vec::new();
         };
         let text = NoticeText {
@@ -220,7 +221,8 @@ impl Sample<'_> {
             ],
             NoticeAbout::Suggestion(_)
             | NoticeAbout::SerialIssue(_)
-            | NoticeAbout::EnrolmentEnding(_) => Vec::new(),
+            | NoticeAbout::EnrolmentEnding(_)
+            | NoticeAbout::HoldCancelled(_) => Vec::new(),
         }
     }
 
@@ -252,6 +254,10 @@ impl Sample<'_> {
                 issue: self.t.get("notices-sample-issue"),
                 published: complete.then(|| self.now.date()),
                 branch: self.library.clone(),
+            }),
+            NoticeTextKind::HoldCancelled => NoticeAbout::HoldCancelled(CancelledHoldAbout {
+                title: self.t.get("notices-sample-title-1"),
+                reason: self.t.get("notices-sample-hold-reason"),
             }),
             NoticeTextKind::Claim | NoticeTextKind::Order | NoticeTextKind::OrderClaim => {
                 return None;

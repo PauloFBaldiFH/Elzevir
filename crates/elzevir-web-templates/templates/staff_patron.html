@@ -51,12 +51,13 @@
   {% endfor %}
   </ul>{% endif %}
 </section>
+{% if let Some(messages) = messages %}{% include "staff_patron_messages.html" %}{% endif %}
 </div>
 <div class="patron-zone patron-zone-operate">
 <fieldset class="checkout-box">
   <legend class="visually-hidden">{{ t.get("checkout-title") }}</legend>
   <label for="checkout-barcode" class="visually-hidden">{{ t.get("checkout-barcode") }}</label>
-  <input type="text" id="checkout-barcode" name="barcode" maxlength="64" autocomplete="off"{% if exception.is_none() %} autofocus{% endif %} data-scan placeholder="{{ t.get("checkout-placeholder") }}">
+  <input type="text" id="checkout-barcode" name="barcode" maxlength="64" autocomplete="off"{% if exception.is_none() && !self.message_refused() %} autofocus{% endif %} data-scan placeholder="{{ t.get("checkout-placeholder") }}">
   {% for desk in desks %}{% if desk.selected %}<input type="hidden" name="desk" value="{{ desk.id }}"><span class="desk-branch">{{ t.get("circulation-desk") }} {{ desk.name }}</span>{% endif %}{% endfor %}
   {% if let Some(ticked) = on_site %}<label class="checkout-on-site"><input type="checkbox" name="on_site" value="1"{% if *ticked %} checked{% endif %}> {{ t.get("checkout-on-site") }}</label>{% endif %}
   <button type="submit" name="op" value="lend">{{ t.get("checkout-lend") }}</button>
@@ -258,6 +259,20 @@
     <li><a href="/equipe/leitores/{{ id }}/reservas/historico">{{ t.get("hold-history-link") }}</a> <span class="form-hint">{% if keeps_history %}{{ t.get("patron-section-holds-kept") }}{% else %}{{ t.get("patron-section-holds-not-kept") }}{% endif %}</span></li>
   </ul>
 </section>
+{% if let Some(messages) = messages %}{% if !messages.earlier.is_empty() %}<section class="patron-earlier-messages" id="mensagens" aria-labelledby="earlier-messages-title">
+  <h2 id="earlier-messages-title">{{ messages.earlier_title }}</h2>
+  <ul class="message-list">
+  {% for message in messages.earlier %}
+    <li class="message message-ended">
+      <span class="message-audience">{{ t.get(message.audience) }}</span>
+      <p class="message-text">{{ message.text }}</p>
+      <p class="message-about">{{ message.about }}</p>
+      <p class="message-about">{{ message.ended }}</p>
+    </li>
+  {% endfor %}
+  </ul>
+  {% if let Some(page_text) = messages.page_text %}<nav class="patron-pages" aria-label="{{ t.get("patron-messages-pages") }}">{% if let Some(url) = messages.previous %}<a href="{{ url }}" rel="prev">{{ t.get("patrons-previous") }}</a>{% endif %}<span>{{ page_text }}</span>{% if let Some(url) = messages.next %}<a href="{{ url }}" rel="next">{{ t.get("patrons-next") }}</a>{% endif %}</nav>{% endif %}
+</section>{% endif %}{% endif %}
 </div>
 <div class="patron-panel z-full" data-section="cadastro"{% if section != PatronSection::Registration %} hidden{% endif %}>
 <div class="patron-columns">
@@ -335,6 +350,11 @@
 <input type="hidden" name="csrf" value="{{ csrf }}">
 {% for desk in desks %}{% if desk.selected %}<input type="hidden" name="desk" value="{{ desk.id }}">{% endif %}{% endfor %}
 </form>
+{% if let Some(messages) = messages %}<form id="patron-message-actions" method="post" action="/equipe/leitores/{{ id }}/mensagens" data-unsaved="{{ !messages.draft.text.is_empty() }}" hidden>
+<input type="hidden" name="csrf" value="{{ csrf }}">
+{% for desk in desks %}{% if desk.selected %}<input type="hidden" name="desk" value="{{ desk.id }}">{% endif %}{% endfor %}
+</form>
+{% endif %}
 {% if !loans.is_empty() %}<form id="patron-loans-form" method="post" action="/equipe/leitores/{{ id }}/emprestimos" hidden>
 <input type="hidden" name="csrf" value="{{ csrf }}">
 {% for desk in desks %}{% if desk.selected %}<input type="hidden" name="desk" value="{{ desk.id }}">{% endif %}{% endfor %}
