@@ -452,6 +452,7 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::Restore(_)
         | CatalogCommand::RestoreDeletion(_)
         | CatalogCommand::PurgeDeletion(_)
+        | CatalogCommand::UndoSave(_)
         | CatalogCommand::ConfirmIdentifier(_)
         | CatalogCommand::ConfirmIdentifiers(_)
         | CatalogCommand::MoveInstance(_)

@@ -1135,6 +1135,8 @@ const MIGRATIONS: &[&str] = &[
     // 252: the patron form of the library (patron-form.md), two columns added by
     // `circulation_settings::add_patron_form_columns` when missing.
     "SELECT 1;",
+    // 253: the last save of each block, to undo it (undo.md).
+    include_str!("last_saves.sql"),
 ];
 
 /// The migration that creates `match_keys`.
