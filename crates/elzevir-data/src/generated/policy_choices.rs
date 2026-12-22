@@ -833,6 +833,26 @@ const POLICY_CONSENT: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::Api],
 };
 
+/// `circulation.privacy.unsubscribe_reflection_days`.
+const UNSUBSCRIBE_REFLECTION_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.privacy.unsubscribe_reflection_days",
+    domain: ChoiceDomain::Circulation,
+    column: "unsubscribe_reflection_days",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UnsubscribeReflectionDelay"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-privacy",
+    question: "choice-unsubscribe-reflection-days",
+    search_words: "choice-unsubscribe-reflection-days-search",
+    permission: ChoicePermission::PrivacyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::PeriodicRun],
+};
+
 /// `circulation.renewal_notices.renewal_notice`.
 const RENEWAL_NOTICE: ChoiceInfo = ChoiceInfo {
     key: "circulation.renewal_notices.renewal_notice",
@@ -961,6 +981,8 @@ pub enum ChoiceKey {
     PrintNoticesMaxLines,
     /// `circulation.privacy.policy_consent`.
     PolicyConsent,
+    /// `circulation.privacy.unsubscribe_reflection_days`.
+    UnsubscribeReflectionDays,
     /// `circulation.renewal_notices.renewal_notice`.
     RenewalNotice,
     /// `circulation.service.service_idle`.
@@ -969,7 +991,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 36] = [
+    pub const ALL: [Self; 37] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -1004,6 +1026,7 @@ impl ChoiceKey {
         Self::EmailOverduesNoEmail,
         Self::PrintNoticesMaxLines,
         Self::PolicyConsent,
+        Self::UnsubscribeReflectionDays,
         Self::RenewalNotice,
         Self::ServiceIdle,
     ];
@@ -1046,6 +1069,7 @@ impl ChoiceKey {
             Self::EmailOverduesNoEmail => &EMAIL_OVERDUES_NO_EMAIL,
             Self::PrintNoticesMaxLines => &PRINT_NOTICES_MAX_LINES,
             Self::PolicyConsent => &POLICY_CONSENT,
+            Self::UnsubscribeReflectionDays => &UNSUBSCRIBE_REFLECTION_DAYS,
             Self::RenewalNotice => &RENEWAL_NOTICE,
             Self::ServiceIdle => &SERVICE_IDLE,
         }
@@ -1113,6 +1137,9 @@ impl ChoiceKey {
                 Some(Self::PrintNoticesMaxLines)
             }
             "circulation.privacy.policy_consent" => Some(Self::PolicyConsent),
+            "circulation.privacy.unsubscribe_reflection_days" => {
+                Some(Self::UnsubscribeReflectionDays)
+            }
             "circulation.renewal_notices.renewal_notice" => Some(Self::RenewalNotice),
             "circulation.service.service_idle" => Some(Self::ServiceIdle),
             _ => None,

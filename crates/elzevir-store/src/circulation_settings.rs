@@ -349,6 +349,19 @@ pub(crate) fn add_policy_consent_column(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &POLICY_CONSENT_COLUMNS)
 }
 
+/// How many days a patron has to change their mind before the account is closed
+/// (docs/specs/opac/privacy-policy-consent.md, item 14).
+const REFLECTION_COLUMNS: [(&str, &str); 1] = [(
+    "unsubscribe_reflection_days",
+    "ALTER TABLE circulation_settings ADD COLUMN unsubscribe_reflection_days INTEGER
+         CHECK (unsubscribe_reflection_days BETWEEN 0 AND 4294967295)",
+)];
+
+/// Migration 262: adds the column of the days to change one's mind when the row lacks it.
+pub(crate) fn add_reflection_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &REFLECTION_COLUMNS)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -432,6 +445,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PatronChangesPickup => "patron_changes_pickup",
         ChoiceKey::PatronLoanNotes => "patron_loan_notes",
         ChoiceKey::PolicyConsent => "policy_consent",
+        ChoiceKey::UnsubscribeReflectionDays => "unsubscribe_reflection_days",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             "decrease_loan_high_holds_ignore_statuses"
         }
@@ -754,6 +768,14 @@ impl CirculationSettingsStore for ElzevirStore {
                     crate::hold_pickup::impact(connection, in_force, statuses)
                 })
                 .map(Some)
+                .map_err(|e| unavailable(&e)),
+            (ChoiceKey::UnsubscribeReflectionDays, ChoiceValue::WholeNumber(days)) => self
+                .readers()
+                .read(|connection| {
+                    let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
+                    let asks = policy.policy_consent().value.asks();
+                    crate::account_closing::impact(connection, at, days, asks)
+                })
                 .map_err(|e| unavailable(&e)),
             _ => self
                 .readers()

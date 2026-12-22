@@ -1161,6 +1161,8 @@ struct Background {
     long_overdue: Option<elzevir_domain::long_overdue::LongOverdueSettings>,
     expire_holds: bool,
     retention: elzevir_app::patrons::Retention,
+    /// Whether the installation has the address of the library's privacy policy.
+    policy_published: bool,
     mail: Option<notice_mail::MailSettings>,
     /// The channels to the phone; with none, the pending notices to the phone fail.
     phone: Vec<notice_phone::Channel>,
@@ -1182,6 +1184,7 @@ impl From<&config::Loaded> for Background {
             time_zone: loaded.time_zone.clone(),
             long_overdue: loaded.long_overdue,
             expire_holds: loaded.policy().expire_waiting_holds().value,
+            policy_published: loaded.policy_url.is_some(),
             retention: elzevir_app::patrons::Retention {
                 registration_requests: loaded
                     .self_registration
@@ -1228,6 +1231,7 @@ impl Background {
             Arc::clone(store),
             (self.time_zone.clone(), !self.phone.is_empty()),
             (self.long_overdue, self.expire_holds, retention),
+            self.policy_published,
             instance.to_owned(),
             control.receiver(),
         ))];

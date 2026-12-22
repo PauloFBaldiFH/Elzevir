@@ -1,3 +1,5 @@
+-- Undo migration 262 (its columns go with `patron_policy_answers`, `patron_erasure_requests` and
+-- `circulation_settings` below).
 -- Undo migration 261 (its column goes with `circulation_settings` below).
 DROP TABLE patron_policy_answers;
 -- Undo migration 260 (its column goes with `circulation_settings` below).

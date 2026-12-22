@@ -2650,6 +2650,13 @@ choice-preview-patrons-to-accept = { $patrons ->
     [one] One patron with a password has not accepted the policy yet.
    *[other] { $patrons } patrons with a password have not accepted the policy yet.
 }
+choice-unsubscribe-reflection-days = How many days does a patron have to change their mind after not accepting the privacy policy, or after asking to have their data erased? Then their account is closed: the enrolment ends and the holds are cancelled. Zero never closes one.
+choice-unsubscribe-reflection-days-search = privacy, policy, refuse, not accept, erase, days, reflection, close, account, enrolment, LGPD, GDPR, UnsubscribeReflectionDelay
+choice-preview-accounts-to-close = { $accounts ->
+    [0] No account would be closed on the next run.
+    [one] One account would be closed on the next run, within the hour.
+   *[other] { $accounts } accounts would be closed on the next run, within the hour.
+}
 choice-service-idle = How long does a service in progress at the desk last without activity? After that, the way back to the patron is gone and the card is read again.
 choice-service-idle-search = privacy, service, desk, time, idle, inactivity, minutes, patron, screen, session
 choice-service-idle-no-origin = Koha has no preference for this: it keeps no service in progress.
@@ -4471,6 +4478,7 @@ trail-patrons-answer-policy = Privacy policy { $state ->
     [on] accepted by the patron
    *[off] not accepted by the patron
 }
+trail-patrons-close-account = Account closed, since the days to change their mind were over: the enrolment ended and the holds were cancelled
 trail-patrons-ask-erasure = Erasure of data requested by the patron
 trail-patrons-withdraw-erasure = Request to erase data withdrawn by the patron
 trail-patrons-approve-erasure = Anonymized at the patron's request
@@ -5147,6 +5155,12 @@ opac-policy-question = Do you accept the library's privacy policy?
 opac-policy-accept = I accept the library's privacy policy
 opac-policy-refuse = I do not accept it
 opac-policy-refuse-hint = If you do not accept, you are signed out and the account stays closed until you accept. You can come back to this page and change your answer.
+opac-policy-closing-before = If you do not accept and do not change your answer within { $days ->
+    [one] one day
+   *[other] { $days } days
+}, the library closes your account: your enrolment ends and your holds are cancelled.
+opac-policy-closing-until = You can change your answer until { $date }. After that the library closes your account: your enrolment ends and your holds are cancelled.
+opac-policy-closing-done = The library closed your account because you did not accept the policy: your enrolment ended and your holds were cancelled. To use the library again, accept the policy and ask the library staff to renew your enrolment.
 opac-policy-save = Save my answer
 opac-policy-saved = Your answer about the privacy policy was saved.
 opac-policy-choose = Choose one of the two answers.
@@ -5250,6 +5264,12 @@ opac-privacy-erase-obstacles = The library can only do it once nothing is open. 
     }
 }.
 opac-privacy-erase-owed = You owe { $amount }. It does not prevent the request, and the debt stays in the library's financial record.
+opac-privacy-erase-closing-before = If you ask and do not withdraw the request within { $days ->
+    [one] one day
+   *[other] { $days } days
+}, the library closes your account: your enrolment ends and your holds are cancelled.
+opac-privacy-erase-closing-until = You can withdraw the request until { $date } and keep your account. After that the library closes it: your enrolment ends and your holds are cancelled.
+opac-privacy-erase-closing-done = The library closed your account because of this request: your enrolment ended and your holds were cancelled.
 opac-privacy-erase = Ask to erase my data
 opac-privacy-erase-asked = Your request was sent to the library.
 opac-privacy-erase-waiting = You asked on { $date }. The request waits for the library's answer.

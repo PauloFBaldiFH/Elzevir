@@ -1209,6 +1209,11 @@ fn koha_choice_value(
             return elzevir_domain::policy_consent::PolicyConsent::from_koha(text)
                 .map(|value| ChoiceValue::Option(OptionName(value.name())));
         }
+        // Koha's 0 closes at the next run, the day after the answer; here zero is never
+        // (privacy-policy-consent.md, item 19).
+        ChoiceKey::UnsubscribeReflectionDays if text == "0" => {
+            return Some(ChoiceValue::WholeNumber(1));
+        }
         _ => {}
     }
     match choice.info().value {

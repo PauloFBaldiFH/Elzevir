@@ -18,12 +18,12 @@ use crate::{CommandFailed, ElzevirStore, StoreError};
 
 /// When records are merged, the later answer stands on the one kept (item 10).
 pub(crate) const MERGED: &str =
-    "INSERT INTO patron_policy_answers (patron_id, accepted, answered_at, policy_url)
-     SELECT ?1, accepted, answered_at, policy_url FROM patron_policy_answers
+    "INSERT INTO patron_policy_answers (patron_id, accepted, answered_at, policy_url, closed_at)
+     SELECT ?1, accepted, answered_at, policy_url, closed_at FROM patron_policy_answers
      WHERE patron_id = ?2
      ON CONFLICT (patron_id) DO UPDATE
          SET accepted = excluded.accepted, answered_at = excluded.answered_at,
-             policy_url = excluded.policy_url
+             policy_url = excluded.policy_url, closed_at = excluded.closed_at
          WHERE excluded.answered_at > patron_policy_answers.answered_at";
 
 /// Keeps the answer inside the writer's transaction; the same answer again keeps its day
@@ -51,7 +51,7 @@ pub(crate) fn apply(
              VALUES (?1, ?2, ?3, ?4)
              ON CONFLICT (patron_id) DO UPDATE
                  SET accepted = excluded.accepted, answered_at = excluded.answered_at,
-                     policy_url = excluded.policy_url
+                     policy_url = excluded.policy_url, closed_at = NULL
                  WHERE excluded.accepted <> patron_policy_answers.accepted",
             params![
                 answer.patron.0,
@@ -98,12 +98,13 @@ pub(crate) fn impact(connection: &Connection) -> rusqlite::Result<Impact> {
 fn answered(connection: &Connection, patron: PatronId) -> rusqlite::Result<Option<Answered>> {
     connection
         .prepare_cached(
-            "SELECT accepted, answered_at FROM patron_policy_answers WHERE patron_id = ?1",
+            "SELECT accepted, answered_at, closed_at IS NOT NULL FROM patron_policy_answers WHERE patron_id = ?1",
         )?
         .query_row([patron.0], |row| {
             Ok(Answered {
                 accepted: row.get(0)?,
                 at: Timestamp::from_second(row.get(1)?).unwrap_or(Timestamp::UNIX_EPOCH),
+                closed: row.get(2)?,
             })
         })
         .optional()
@@ -118,6 +119,19 @@ impl ElzevirStore {
         let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
         Ok(policy.policy_consent().value)
     }
+
+    fn policy_standing(
+        &self,
+        connection: &Connection,
+        patron: PatronId,
+    ) -> rusqlite::Result<PolicyStanding> {
+        let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
+        Ok(PolicyStanding {
+            consent: policy.policy_consent().value,
+            answered: answered(connection, patron)?,
+            reflection_days: policy.unsubscribe_reflection_days().value,
+        })
+    }
 }
 
 impl PolicyAnswers for ElzevirStore {
@@ -129,12 +143,7 @@ impl PolicyAnswers for ElzevirStore {
 
     fn standing(&self, patron: PatronId) -> Result<PolicyStanding, PatronAccountError> {
         self.readers()
-            .read(|c| {
-                Ok(PolicyStanding {
-                    consent: self.asks(c)?,
-                    answered: answered(c, patron)?,
-                })
-            })
+            .read(|c| self.policy_standing(c, patron))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

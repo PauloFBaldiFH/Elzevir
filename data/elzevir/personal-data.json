@@ -244,7 +244,7 @@
       "table": "patron_erasure_requests",
       "links": ["patron_id"],
       "personal": ["answer"],
-      "other": ["asked_at", "answered_at"],
+      "other": ["asked_at", "answered_at", "closed_at"],
       "export": ["erasure_request"],
       "movement": {"patron_id": "requests"},
       "anonymize": "delete"
@@ -262,7 +262,7 @@
       "table": "patron_policy_answers",
       "links": ["patron_id"],
       "personal": ["accepted"],
-      "other": ["answered_at", "policy_url"],
+      "other": ["answered_at", "policy_url", "closed_at"],
       "export": ["policy_consent"],
       "movement": {"patron_id": "requests"},
       "anonymize": "delete"

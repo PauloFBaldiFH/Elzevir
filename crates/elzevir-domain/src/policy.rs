@@ -214,6 +214,9 @@ pub struct CirculationRow {
     pub patron_loan_notes: Option<bool>,
     /// `circulation.privacy.policy_consent` (Koha: `PrivacyPolicyConsent`).
     pub policy_consent: Option<PolicyConsent>,
+    /// `circulation.privacy.unsubscribe_reflection_days` (Koha:
+    /// `UnsubscribeReflectionDelay`).
+    pub unsubscribe_reflection_days: Option<u32>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -257,6 +260,7 @@ impl CirculationRow {
         patron_changes_pickup: None,
         patron_loan_notes: None,
         policy_consent: None,
+        unsubscribe_reflection_days: None,
         row_version: 0,
     };
 
@@ -342,6 +346,7 @@ pub struct CirculationPolicy {
     patron_changes_pickup: Resolved<MovableStatuses>,
     patron_loan_notes: Resolved<bool>,
     policy_consent: Resolved<PolicyConsent>,
+    unsubscribe_reflection_days: Resolved<u32>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -712,6 +717,10 @@ impl CirculationPolicy {
             ),
             // Koha installs the preference empty: disabled.
             policy_consent: saved_or_koha(row.saved(row.policy_consent), PolicyConsent::NotAsked),
+            unsubscribe_reflection_days: saved_or_koha(
+                row.saved(row.unsubscribe_reflection_days),
+                koha_whole_number(ChoiceKey::UnsubscribeReflectionDays),
+            ),
             patron_changes_pickup: saved_or_koha(
                 row.saved(row.patron_changes_pickup),
                 koha_movable_statuses(),
@@ -1011,6 +1020,14 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn policy_consent(&self) -> Resolved<PolicyConsent> {
         self.policy_consent
+    }
+
+    /// How many days after refusing the policy, or asking for their data to be erased, a
+    /// patron may change their mind before the account is closed; zero, the default, for
+    /// never (Koha: `UnsubscribeReflectionDelay`, empty).
+    #[must_use]
+    pub const fn unsubscribe_reflection_days(&self) -> Resolved<u32> {
+        self.unsubscribe_reflection_days
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).

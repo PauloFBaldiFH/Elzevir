@@ -44,6 +44,8 @@ pub struct Answered {
     pub accepted: bool,
     /// When.
     pub at: Timestamp,
+    /// Whether the account was closed for this answer (item 15).
+    pub closed: bool,
 }
 
 /// How the library asks now, and what the patron answered.
@@ -53,6 +55,9 @@ pub struct PolicyStanding {
     pub consent: PolicyConsent,
     /// The last answer, if any.
     pub answered: Option<Answered>,
+    /// How many days a patron who refuses has to change their mind; zero for no end
+    /// (item 14).
+    pub reflection_days: u32,
 }
 
 impl PolicyStanding {
@@ -108,7 +113,9 @@ mod tests {
             answered: accepted.map(|accepted| Answered {
                 accepted,
                 at: Timestamp::UNIX_EPOCH,
+                closed: false,
             }),
+            reflection_days: 0,
         }
     }
 

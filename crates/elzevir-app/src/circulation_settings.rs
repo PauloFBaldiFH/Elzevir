@@ -473,6 +473,12 @@ pub enum Impact {
         /// How many patrons.
         patrons: u64,
     },
+    /// The days to change one's mind: the accounts the next daily run would close with the
+    /// value previewed (docs/specs/opac/privacy-policy-consent.md, item 14).
+    AccountsToClose {
+        /// How many accounts.
+        accounts: u64,
+    },
     /// A patron moving their hold to another pickup branch: how many of the holds there are
     /// now their patrons may move, now and with the value previewed
     /// (docs/specs/opac/patron-account.md, item 25b).
@@ -618,6 +624,7 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
             let resolved = policy.policy_consent();
             named(resolved.value.name(), resolved.source)
         }
+        ChoiceKey::UnsubscribeReflectionDays => whole(policy.unsubscribe_reflection_days()),
         ChoiceKey::PatronChangesPickup => {
             let resolved = policy.patron_changes_pickup();
             set_of(

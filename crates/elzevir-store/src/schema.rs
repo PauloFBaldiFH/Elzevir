@@ -1161,6 +1161,10 @@ const MIGRATIONS: &[&str] = &[
     // 261: what patrons answered to the library's privacy policy (privacy-policy-consent.md),
     // with the column `circulation_settings::add_policy_consent_column` adds when missing.
     include_str!("policy_answers.sql"),
+    // 262: closing the account of a patron who did not change their mind
+    // (privacy-policy-consent.md, items 14 and 15), three columns added by
+    // `account_closing::add_columns` when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1299,6 +1303,8 @@ const PICKUP_CHANGE_VERSION: i64 = 259;
 const LOAN_NOTES_VERSION: i64 = 260;
 /// The migration of the patrons' answers to the privacy policy (W2-26).
 const POLICY_ANSWERS_VERSION: i64 = 261;
+/// The migration of the accounts closed after a refusal (W2-26).
+const ACCOUNT_CLOSING_VERSION: i64 = 262;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1554,6 +1560,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         POLICY_ANSWERS_VERSION => {
             crate::circulation_settings::add_policy_consent_column(connection)?;
         }
+        ACCOUNT_CLOSING_VERSION => crate::account_closing::add_columns(connection)?,
         _ => {}
     }
     Ok(())

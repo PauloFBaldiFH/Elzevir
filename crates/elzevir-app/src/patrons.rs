@@ -210,6 +210,9 @@ pub enum PatronCommand {
     /// The patron answers the library's privacy policy
     /// (docs/specs/opac/privacy-policy-consent.md, item 4).
     AnswerPolicy(crate::policy_answers::PolicyAnswer),
+    /// The daily run closes the account of a patron who did not change their mind
+    /// (docs/specs/opac/privacy-policy-consent.md, item 15).
+    CloseAccount(crate::account_closing::CloseAccount),
 }
 
 /// One change to the patron categories.
@@ -484,6 +487,8 @@ pub enum PatronOutput {
     Erasure(crate::patron_erasure::ErasureOutput),
     /// The answer to the privacy policy is kept; `false` when it was the same as before.
     PolicyAnswered(bool),
+    /// The account was closed.
+    AccountClosed(crate::account_closing::AccountClosed),
 }
 
 /// A field of the patron form, to name the one refused.

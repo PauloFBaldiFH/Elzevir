@@ -129,6 +129,10 @@ fn erasure(state: &AppState, own: &OwnErasure, said: &Said) -> PrivacyErasure {
     let t = &state.inner.i18n;
     let zone = &state.inner.config.time_zone;
     let day = |at: jiff::Timestamp| crate::patrons::shown(t, at.to_zoned(zone.clone()).date());
+    let asked = match &own.state {
+        Some(ErasureState::Waiting { asked_at }) => Some((*asked_at, own.closed)),
+        Some(ErasureState::Declined { .. }) | None => None,
+    };
     let (waiting, declined) = match &own.state {
         Some(ErasureState::Waiting { asked_at }) => (Some(day(*asked_at)), None),
         Some(ErasureState::Declined {
@@ -143,6 +147,16 @@ fn erasure(state: &AppState, own: &OwnErasure, said: &Said) -> PrivacyErasure {
         loans: own.obstacles.loans,
         holds: own.obstacles.holds,
         owed: crate::patron_erasure::owed(t, &own.obstacles),
+        closing: crate::policy_consent::closing(
+            state,
+            asked,
+            own.reflection_days,
+            [
+                "opac-privacy-erase-closing-before",
+                "opac-privacy-erase-closing-until",
+                "opac-privacy-erase-closing-done",
+            ],
+        ),
         error: said.erase,
         done: said.erased,
     }

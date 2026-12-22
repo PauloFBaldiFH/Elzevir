@@ -18,6 +18,7 @@
       <label><input type="radio" name="resposta" value="nao" required{% if accepted == Some(false) %} checked{% endif %}> {{ t.get("opac-policy-refuse") }}</label>
     </fieldset>
     {% if required %}<p class="form-hint">{{ t.get("opac-policy-refuse-hint") }}</p>{% endif %}
+    {% if let Some(closing) = closing %}<p class="form-hint">{{ closing }}</p>{% endif %}
     <button type="submit">{{ t.get("opac-policy-save") }}</button>
   </form>
   <p class="muted">{{ t.get("opac-policy-rights") }} <a href="/conta/privacidade">{{ t.get("opac-privacy") }}</a></p>

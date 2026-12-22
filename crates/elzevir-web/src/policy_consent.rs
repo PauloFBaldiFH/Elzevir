@@ -10,7 +10,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::patron_account::PatronIdentity;
 use elzevir_app::policy_answers::{PolicyAnswer, PolicyStanding};
 use elzevir_domain::patron::PatronId;
-use elzevir_domain::policy_consent::PolicyConsent;
+use elzevir_domain::policy_consent::{PolicyConsent, last_day_to_reconsider};
 use elzevir_web_templates::OpacPolicy;
 use jiff::Timestamp;
 use serde::Deserialize;
@@ -153,6 +153,32 @@ async fn api_gate(state: AppState, request: Request, next: Next) -> Response {
     }
 }
 
+/// What the days to change one's mind mean for a refusal or a request to erase made at
+/// `asked`, or for one not made yet (items 14 and 17); `None` when the library closes no
+/// account. The Fluent keys say it before the answer, while it can be changed, and once the
+/// account was closed.
+pub(crate) fn closing(
+    state: &AppState,
+    asked: Option<(Timestamp, bool)>,
+    days: u32,
+    [before, until, closed]: [&str; 3],
+) -> Option<String> {
+    let t = &state.inner.i18n;
+    let zone = &state.inner.config.time_zone;
+    match asked {
+        Some((_, true)) => Some(t.get(closed)),
+        Some((at, false)) => {
+            let last = last_day_to_reconsider(at.to_zoned(zone.clone()).date(), days)?;
+            // Past the day the account waits for the next run, and the patron may still
+            // change their mind (edge case 7).
+            let today = Timestamp::now().to_zoned(zone.clone()).date();
+            Some(t.get_with(until, "date", &crate::patrons::shown(t, last.max(today))))
+        }
+        None if days > 0 => Some(t.get_numbers(before, &[("days", u64::from(days))])),
+        None => None,
+    }
+}
+
 /// The page over what the patron answered; `error` is the key of a refusal.
 fn view(
     state: &AppState,
@@ -180,6 +206,19 @@ fn view(
         closed: standing.closes(),
         accepted: standing.answered.map(|answered| answered.accepted),
         last,
+        closing: closing(
+            state,
+            standing
+                .answered
+                .filter(|answered| !answered.accepted)
+                .map(|answered| (answered.at, answered.closed)),
+            standing.reflection_days,
+            [
+                "opac-policy-closing-before",
+                "opac-policy-closing-until",
+                "opac-policy-closing-done",
+            ],
+        ),
         error,
     }))
 }

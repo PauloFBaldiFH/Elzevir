@@ -95,7 +95,8 @@ fn ask(connection: &Connection, patron: PatronId, at: Timestamp) -> Result<(), F
         .execute(
             "INSERT INTO patron_erasure_requests (patron_id, asked_at) VALUES (?1, ?2)
              ON CONFLICT (patron_id) DO UPDATE
-                 SET asked_at = excluded.asked_at, answered_at = NULL, answer = NULL
+                 SET asked_at = excluded.asked_at, answered_at = NULL, answer = NULL,
+                     closed_at = NULL
                  WHERE answered_at IS NOT NULL",
             params![patron.0, at.as_second()],
         )
@@ -159,10 +160,14 @@ pub(crate) fn requests(connection: &Connection) -> rusqlite::Result<Vec<ErasureR
 }
 
 /// The patron's own request and what stands in the way.
-fn own(connection: &Connection, patron: PatronId) -> rusqlite::Result<Option<OwnErasure>> {
+fn own(
+    connection: &Connection,
+    patron: PatronId,
+    reflection_days: u32,
+) -> rusqlite::Result<Option<OwnErasure>> {
     connection
         .prepare_cached(&format!(
-            "SELECT r.asked_at, r.answered_at, r.answer, {OBSTACLES}
+            "SELECT r.asked_at, r.answered_at, r.answer, r.closed_at IS NOT NULL, {OBSTACLES}
              FROM patrons p LEFT JOIN patron_erasure_requests r ON r.patron_id = p.id
              WHERE p.id = ?1 AND p.anonymized_at IS NULL"
         ))?
@@ -181,7 +186,9 @@ fn own(connection: &Connection, patron: PatronId) -> rusqlite::Result<Option<Own
             };
             Ok(OwnErasure {
                 state,
-                obstacles: obstacles_at(row, 3)?,
+                obstacles: obstacles_at(row, 4)?,
+                reflection_days,
+                closed: row.get(3)?,
             })
         })
         .optional()
@@ -190,7 +197,10 @@ fn own(connection: &Connection, patron: PatronId) -> rusqlite::Result<Option<Own
 impl ErasureRequests for ElzevirStore {
     fn own(&self, patron: PatronId) -> Result<Option<OwnErasure>, PatronAccountError> {
         self.readers()
-            .read(|c| own(c, patron))
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                own(c, patron, policy.unsubscribe_reflection_days().value)
+            })
             .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
     }
 

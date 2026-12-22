@@ -128,6 +128,9 @@ pub struct PrivacyErasure {
     pub holds: u64,
     /// The balance that stays on the account, when the patron owes.
     pub owed: Option<String>,
+    /// When the account is closed for the request, while the library closes accounts
+    /// (docs/specs/opac/privacy-policy-consent.md, item 17).
+    pub closing: Option<String>,
     /// Why the last form was refused, by message key.
     pub error: Option<&'static str>,
     /// What the last form did, by message key.
@@ -245,6 +248,8 @@ pub struct OpacPolicy<'a> {
     pub accepted: Option<bool>,
     /// The last answer with its day, as shown.
     pub last: Option<String>,
+    /// When the account is closed for a refusal, while the library closes accounts (item 17).
+    pub closing: Option<String>,
     /// Fluent key of the refusal shown.
     pub error: Option<&'static str>,
 }

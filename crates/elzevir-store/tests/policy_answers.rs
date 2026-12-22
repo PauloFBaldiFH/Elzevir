@@ -7,12 +7,14 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+use elzevir_app::account_closing::ClosingCause;
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
 use elzevir_app::circulation_settings::{
     ChoiceKey, ChoiceValue, CirculationSettingsStore, Impact, OptionName,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::patron_enrolment::EnrolmentCommand;
+use elzevir_app::patron_erasure::{ErasureCommand, ErasureRequests};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronDesk, PatronFields, PatronOutput, PatronRefusal,
     ReadingHistory,
@@ -133,7 +135,7 @@ impl Library {
 
     fn answered(&self, patron: PatronId) -> Option<(bool, Timestamp)> {
         let answered = self.store.standing(patron).unwrap().answered;
-        answered.map(|Answered { accepted, at }| (accepted, at))
+        answered.map(|Answered { accepted, at, .. }| (accepted, at))
     }
 
     fn choose(&self, name: &str) {
@@ -260,4 +262,279 @@ fn the_preview_counts_who_has_still_to_accept() {
     library.answers(library.ana, true, 0).unwrap();
     library.answers(library.twin, false, 0).unwrap();
     assert_eq!(preview(), waiting(1));
+}
+
+/// A library that asks, in its own time zone, and closes accounts after two days.
+fn closing_library() -> Library {
+    let library = Library::open();
+    library.choose("Permissive");
+    library.reflection(2);
+    library
+}
+
+/// Noon of `day` where the library is, three hours behind UTC.
+fn noon(day: jiff::civil::Date) -> jiff::Zoned {
+    let zone = jiff::tz::TimeZone::fixed(jiff::tz::offset(-3));
+    day.at(12, 0, 0, 0).to_zoned(zone).unwrap()
+}
+
+impl Library {
+    fn reflection(&self, days: u32) {
+        self.database()
+            .execute(
+                "UPDATE circulation_settings SET unsubscribe_reflection_days = ?1",
+                [days],
+            )
+            .unwrap();
+    }
+
+    fn answers_on(&self, patron: PatronId, accepted: bool, moment: &jiff::Zoned) {
+        let answer = PolicyAnswer {
+            patron,
+            accepted,
+            at: moment.timestamp(),
+            policy_url: POLICY.to_owned(),
+        };
+        self.store.answer(answer).unwrap().unwrap();
+    }
+
+    fn asks_erasure(&self, patron: PatronId, moment: &jiff::Zoned) {
+        let ask = ErasureCommand::Ask {
+            patron,
+            at: moment.timestamp(),
+        };
+        self.store.send(ask).unwrap().unwrap();
+    }
+
+    fn holds(&self, patron: PatronId, instance: i64, priority: i64, found: Option<&str>) -> i64 {
+        let database = self.database();
+        database
+            .execute(
+                "INSERT INTO holds (patron_id, instance_id, pickup_id, placed_on, created_at,
+                                    priority, found)
+                 VALUES (?1, ?2, 1, '2026-12-01', '2026-12-01', ?3, ?4)",
+                rusqlite::params![patron.0, instance, priority, found],
+            )
+            .unwrap();
+        database.last_insert_rowid()
+    }
+
+    fn due(&self, now: &jiff::Zoned) -> Vec<(PatronId, ClosingCause)> {
+        self.store
+            .accounts_to_close(now, true)
+            .unwrap()
+            .into_iter()
+            .map(|close| (close.patron, close.cause))
+            .collect()
+    }
+
+    /// The daily run at `now`; the holds it cancelled, by account closed.
+    fn run(&self, now: &jiff::Zoned) -> Vec<(PatronId, Vec<i64>)> {
+        let closes = self.store.accounts_to_close(now, true).unwrap();
+        closes
+            .into_iter()
+            .map(|close| {
+                let command = WriteCommand::Patrons(PatronCommand::CloseAccount(close));
+                let WriteOutput::Patrons(PatronOutput::AccountClosed(closed)) =
+                    submit(&self.store, command)
+                else {
+                    panic!("not closed");
+                };
+                let holds = closed.holds.iter().map(|hold| hold.0).collect();
+                (closed.patron, holds)
+            })
+            .collect()
+    }
+
+    fn expires(&self, patron: PatronId) -> String {
+        self.database()
+            .query_row(
+                "SELECT expires FROM patrons WHERE id = ?1",
+                [patron.0],
+                |row| row.get(0),
+            )
+            .unwrap()
+    }
+}
+
+/// Items 14 and 15: the last day to change one's mind is whole, in the library's time zone;
+/// then the enrolment ends and the holds go, once.
+#[test]
+fn an_account_is_closed_once_when_the_days_are_over() {
+    let library = closing_library();
+    let (ana, twin) = (library.ana, library.twin);
+    // 23:30 of the 10th there is already the 11th in UTC.
+    let late = noon(date(2026, 12, 10)).with().hour(23).minute(30);
+    library.answers_on(ana, false, &late.build().unwrap());
+    let waiting = library.holds(ana, 501, 0, Some("W"));
+    let queued = library.holds(ana, 502, 1, None);
+    let other = library.holds(twin, 502, 2, None);
+
+    assert_eq!(library.run(&noon(date(2026, 12, 12))), []);
+    assert_eq!(library.expires(ana), "2027-01-31");
+    assert_eq!(
+        library.run(&noon(date(2026, 12, 13))),
+        [(ana, vec![waiting, queued])]
+    );
+    assert_eq!(library.expires(ana), "2026-12-12");
+    assert!(
+        library
+            .store
+            .standing(ana)
+            .unwrap()
+            .answered
+            .unwrap()
+            .closed
+    );
+    assert_eq!(library.count("SELECT count(*) FROM holds"), 1);
+    assert_eq!(
+        library.count(&format!("SELECT priority FROM holds WHERE id = {other}")),
+        1,
+        "the queue closes up"
+    );
+    assert_eq!(library.expires(twin), "2027-01-31");
+    // The History of the patron and of each hold cancelled, with no staff actor.
+    assert_eq!(
+        library.count(
+            "SELECT count(*) FROM audit_entities e JOIN audit_log l ON l.seq = e.audit_seq
+              WHERE l.kind = 'patrons.close_account' AND l.actor IS NULL"
+        ),
+        3
+    );
+
+    // The library renews the enrolment: the same answer closes nothing again.
+    library
+        .database()
+        .execute("UPDATE patrons SET expires = '2027-12-31'", [])
+        .unwrap();
+    assert_eq!(library.run(&noon(date(2027, 1, 20))), []);
+    // Accepting and refusing again is another answer.
+    library.answers_on(ana, true, &noon(date(2027, 1, 20)));
+    library.answers_on(ana, false, &noon(date(2027, 1, 21)));
+    assert_eq!(library.run(&noon(date(2027, 1, 23))), []);
+    assert_eq!(library.run(&noon(date(2027, 1, 24))), [(ana, vec![])]);
+}
+
+/// Item 14: a request to erase that waits counts its days too, whatever the library asks
+/// about its policy; item 15: an enrolment that ended before keeps its end.
+#[test]
+fn a_request_to_erase_closes_the_account_while_it_waits() {
+    let library = closing_library();
+    let ana = library.ana;
+    library.choose("not_asked");
+    library
+        .database()
+        .execute("UPDATE patrons SET expires = '2026-03-01'", [])
+        .unwrap();
+    library.asks_erasure(ana, &noon(date(2026, 12, 10)));
+    library.asks_erasure(library.twin, &noon(date(2026, 12, 10)));
+    library
+        .store
+        .send(ErasureCommand::Withdraw(library.twin))
+        .unwrap()
+        .unwrap();
+    let own = || library.store.own(ana).unwrap().unwrap();
+    assert_eq!((own().reflection_days, own().closed), (2, false));
+    assert_eq!(library.run(&noon(date(2026, 12, 13))), [(ana, vec![])]);
+    assert_eq!(library.expires(ana), "2026-03-01");
+    assert!(own().closed, "the request still waits for the staff");
+    assert_eq!(library.run(&noon(date(2026, 12, 14))), []);
+    let export = library.store.export(ana).unwrap().unwrap();
+    assert!(export["erasure_request"][0]["closed_at"].is_i64());
+}
+
+/// Item 18 and the edge cases 5 and 6: who is not closed.
+#[test]
+fn nobody_is_closed_while_not_asked_nor_after_changing_their_mind() {
+    let library = closing_library();
+    let ana = library.ana;
+    let (asked, run) = (noon(date(2026, 12, 10)), noon(date(2026, 12, 20)));
+    library.answers_on(ana, false, &asked);
+    assert_eq!(library.due(&run), [(ana, ClosingCause::PolicyRefused)]);
+    // Without the address of a policy, or with the choice off.
+    assert_eq!(library.store.accounts_to_close(&run, false).unwrap(), []);
+    library.choose("not_asked");
+    assert_eq!(library.due(&run), []);
+    library.choose("Enforced");
+    // Never, and more days than the calendar has.
+    for days in [0, 10, u32::MAX] {
+        library.reflection(days);
+        assert_eq!(library.due(&run), [], "{days}");
+    }
+    library.reflection(9);
+    let read = library.store.accounts_to_close(&run, true).unwrap();
+    // The patron accepts between the reading and the writing.
+    library.answers_on(ana, true, &run);
+    let refused = library
+        .store
+        .submit(WriteCommand::Patrons(PatronCommand::CloseAccount(
+            read[0].clone(),
+        )))
+        .unwrap()
+        .wait();
+    assert!(refused.is_err());
+    assert_eq!(library.expires(ana), "2027-01-31");
+}
+
+/// Item 14: the preview counts each account once.
+#[test]
+fn the_preview_counts_the_accounts_the_next_run_closes() {
+    let library = closing_library();
+    let asked = noon(date(2026, 12, 10));
+    library.answers_on(library.ana, false, &asked);
+    library.asks_erasure(library.ana, &asked);
+    library.asks_erasure(library.twin, &noon(date(2026, 12, 15)));
+    let preview = |days| {
+        let choice = ChoiceKey::UnsubscribeReflectionDays;
+        let value = ChoiceValue::WholeNumber(days);
+        let now = noon(date(2026, 12, 20));
+        library.store.impact(choice, value, &now).unwrap()
+    };
+    let closing = |accounts| Some(Impact::AccountsToClose { accounts });
+    assert_eq!(preview(0), None);
+    assert_eq!(preview(4), closing(2));
+    assert_eq!(preview(5), closing(1));
+    assert_eq!(preview(30), closing(0));
+}
+
+/// Edge case 8: the closing goes with the answer that stands.
+#[test]
+fn merging_does_not_close_twice() {
+    let library = closing_library();
+    library.answers_on(library.twin, false, &noon(date(2026, 12, 10)));
+    assert_eq!(library.run(&noon(date(2026, 12, 13))).len(), 1);
+    submit(
+        &library.store,
+        WriteCommand::Patrons(PatronCommand::Enrolment(EnrolmentCommand::Merge {
+            keeper: library.ana,
+            cardnumber: "200".to_owned(),
+            today: date(2026, 12, 14),
+        })),
+    );
+    assert_eq!(library.due(&noon(date(2026, 12, 20))), []);
+}
+
+/// The migration adds an empty choice and columns, again without harm: a library that
+/// updates closes no account until it chooses the days.
+#[test]
+fn the_migration_closes_no_account() {
+    let library = closing_library();
+    library.answers_on(library.ana, false, &noon(date(2026, 12, 10)));
+    let Library { dir, store, .. } = library;
+    drop(store);
+    let path = dir.path().join("elzevir.db");
+    let connection = Connection::open(&path).unwrap();
+    connection
+        .execute_batch(
+            "ALTER TABLE circulation_settings DROP COLUMN unsubscribe_reflection_days;
+             ALTER TABLE patron_policy_answers DROP COLUMN closed_at;
+             PRAGMA user_version = 261;",
+        )
+        .unwrap();
+    drop(connection);
+    let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+    let policy = store.policy_in_force().unwrap();
+    assert_eq!(policy.unsubscribe_reflection_days().value, 0);
+    let run = noon(date(2027, 12, 20));
+    assert_eq!(store.accounts_to_close(&run, true).unwrap(), []);
 }

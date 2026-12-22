@@ -1347,6 +1347,13 @@ choice-preview-patrons-to-accept = { $patrons ->
     [one] Um leitor com senha ainda não aceitou a política.
    *[other] { $patrons } leitores com senha ainda não aceitaram a política.
 }
+choice-unsubscribe-reflection-days = Quantos dias o leitor tem para voltar atrás depois de não aceitar a política de privacidade, ou de pedir que os seus dados sejam apagados? Passado o prazo, a conta é encerrada: a inscrição termina e as reservas são canceladas. Zero nunca encerra.
+choice-unsubscribe-reflection-days-search = privacidade, política, recusar, não aceitar, apagar, dias, prazo, reflexão, encerrar, conta, inscrição, LGPD, GDPR, UnsubscribeReflectionDelay
+choice-preview-accounts-to-close = { $accounts ->
+    [0] Nenhuma conta seria encerrada na próxima execução.
+    [one] Uma conta seria encerrada na próxima execução, em até uma hora.
+   *[other] { $accounts } contas seriam encerradas na próxima execução, em até uma hora.
+}
 choice-service-idle = Por quanto tempo um atendimento em andamento no balcão dura sem atividade? Depois disso, a volta ao leitor some e a carteirinha é lida de novo.
 choice-service-idle-search = privacidade, atendimento, balcão, tempo, inatividade, parado, minutos, leitor, tela, sessão
 choice-service-idle-no-origin = O Koha não tem preferência para isto: ele não guarda atendimento em andamento.
@@ -3171,6 +3178,7 @@ trail-patrons-answer-policy = Política de privacidade { $state ->
     [on] aceita pelo leitor
    *[off] não aceita pelo leitor
 }
+trail-patrons-close-account = Conta encerrada, porque o prazo para voltar atrás acabou: a inscrição terminou e as reservas foram canceladas
 trail-patrons-ask-erasure = Apagamento dos dados pedido pelo leitor
 trail-patrons-withdraw-erasure = Pedido de apagamento retirado pelo leitor
 trail-patrons-approve-erasure = Anonimizado a pedido do leitor
@@ -3850,6 +3858,12 @@ opac-policy-question = Você aceita a política de privacidade da biblioteca?
 opac-policy-accept = Aceito a política de privacidade da biblioteca
 opac-policy-refuse = Não aceito
 opac-policy-refuse-hint = Se você não aceitar, sairá da conta e ela fica fechada até você aceitar. Você pode voltar a esta página e mudar a resposta.
+opac-policy-closing-before = Se você não aceitar e não mudar a resposta em { $days ->
+    [one] um dia
+   *[other] { $days } dias
+}, a biblioteca encerra a sua conta: a inscrição termina e as reservas são canceladas.
+opac-policy-closing-until = Você pode mudar a resposta até { $date }. Depois disso a biblioteca encerra a sua conta: a inscrição termina e as reservas são canceladas.
+opac-policy-closing-done = A biblioteca encerrou a sua conta porque você não aceitou a política: a inscrição terminou e as reservas foram canceladas. Para voltar a usar a biblioteca, aceite a política e peça à equipe que renove a sua inscrição.
 opac-policy-save = Salvar minha resposta
 opac-policy-saved = Sua resposta sobre a política de privacidade foi salva.
 opac-policy-choose = Escolha uma das duas respostas.
@@ -3953,6 +3967,12 @@ opac-privacy-erase-obstacles = A biblioteca só pode fazer isso quando não houv
     }
 }.
 opac-privacy-erase-owed = Você deve { $amount }. Isso não impede o pedido, e o débito fica no registro financeiro da biblioteca.
+opac-privacy-erase-closing-before = Se você pedir e não retirar o pedido em { $days ->
+    [one] um dia
+   *[other] { $days } dias
+}, a biblioteca encerra a sua conta: a inscrição termina e as reservas são canceladas.
+opac-privacy-erase-closing-until = Você pode retirar o pedido até { $date } e manter a sua conta. Depois disso a biblioteca encerra a conta: a inscrição termina e as reservas são canceladas.
+opac-privacy-erase-closing-done = A biblioteca encerrou a sua conta por causa deste pedido: a inscrição terminou e as reservas foram canceladas.
 opac-privacy-erase = Pedir para apagar meus dados
 opac-privacy-erase-asked = O seu pedido foi enviado à biblioteca.
 opac-privacy-erase-waiting = Você pediu em { $date }. O pedido aguarda a resposta da biblioteca.
