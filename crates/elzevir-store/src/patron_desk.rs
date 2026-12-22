@@ -42,7 +42,8 @@ pub(crate) const PATRON: &str =
                              p.date_of_birth, p.email, p.phone, p.address, p.branch_id,
                              p.category_id, p.enrolled, p.expires, p.staff_note,
                              p.reading_history, b.name, c.name,
-                             p.password_hash IS NOT NULL, p.auto_renew, p.mobile_number
+                             p.password_hash IS NOT NULL, p.auto_renew, p.mobile_number,
+                             p.external_id
                       FROM patrons p
                       JOIN branches b ON b.id = p.branch_id
                       JOIN patron_categories c ON c.id = p.category_id
@@ -58,6 +59,7 @@ pub(crate) fn patron_of(row: &Row<'_>) -> rusqlite::Result<Patron> {
             surname: row.get(3)?,
             first_name: row.get(4)?,
             // A CPF that no longer parses is shown as absent rather than failing the record.
+            external_id: row.get(21)?,
             cpf: cpf.as_deref().and_then(|digits| Cpf::parse(digits).ok()),
             date_of_birth: optional_day(row.get::<_, Option<String>>(6)?.as_deref())?,
             email: row.get(7)?,
@@ -118,18 +120,19 @@ macro_rules! search_row {
 }
 
 /// The first step (docs/specs/circulation/patrons.md, item 10): `?1` the card number, `?2`
-/// the CPF digits. Only the unique indexes of the card number, the former card numbers and
-/// the CPF, one index lookup per branch of the `UNION`, so a card scan costs the same in a
-/// library of any size.
+/// the CPF digits. Only the unique indexes of the card number, the former card numbers, the
+/// CPF and the external identifier, one index lookup per branch of the `UNION`, so a card
+/// scan costs the same in a library of any size.
 const EXACT_IDS: &str = "SELECT id FROM patrons WHERE cardnumber = ?1
                          UNION SELECT patron_id FROM patron_former_cards WHERE cardnumber = ?1
-                         UNION SELECT id FROM patrons WHERE cpf = ?2";
+                         UNION SELECT id FROM patrons WHERE cpf = ?2
+                         UNION SELECT id FROM patrons WHERE external_id = ?1";
 
 /// One patron the first step found, by row id; `?1` the id.
 const EXACT_ROW: &str = search_row!("p.id = ?1", "");
 
 /// One page of the second step, when the first found nobody: the patrons whose words begin
-/// with the typed ones (item 47). `?1` the words for the text index, `?2` the most rows,
+/// with the typed ones (item 52). `?1` the words for the text index, `?2` the most rows,
 /// `?3` the rows skipped. The page is chosen on the names alone, so a name half the library
 /// has does not count the loans and holds of every patron who has it.
 const SEARCH_WORDS: &str = search_row!(

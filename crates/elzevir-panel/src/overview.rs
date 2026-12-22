@@ -111,6 +111,8 @@ fn protection(ops: Option<&Operations>, m: &Messages) -> Vec<Line<'static>> {
 pub(crate) enum Endpoint {
     Catalog,
     Staff,
+    NetworkCatalog,
+    NetworkStaff,
     Internet,
 }
 
@@ -121,6 +123,8 @@ impl Endpoint {
         match self {
             Self::Catalog => "desk-local-catalog",
             Self::Staff => "desk-local-staff",
+            Self::NetworkCatalog => "network-address-catalog",
+            Self::NetworkStaff => "network-address-staff",
             Self::Internet => "publish-address",
         }
     }
@@ -128,6 +132,8 @@ impl Endpoint {
         match self {
             Self::Catalog => sample.addresses.catalog.as_deref(),
             Self::Staff => sample.addresses.staff.as_deref(),
+            Self::NetworkCatalog => sample.addresses.catalog_lan.first().map(String::as_str),
+            Self::NetworkStaff => sample.addresses.staff_lan.first().map(String::as_str),
             Self::Internet => sample.operations.publication.as_ref()?.address.as_deref(),
         }
     }
@@ -149,6 +155,17 @@ pub(crate) fn draw(frame: &mut Frame, panel: &Panel, m: &Messages, ascii: bool, 
             .style(Style::new().fg(theme::TEXT).add_modifier(Modifier::BOLD)),
         heading,
     );
+    if let Some((label, action)) = next_step(panel, sample) {
+        let label = m.get(label);
+        let title = Line::from(m.get("desk-title")).width();
+        let width = u16::try_from(Line::from(label.as_str()).width() + 4).unwrap_or(u16::MAX);
+        if usize::from(heading.width) >= title + 2 + usize::from(width) {
+            let at = Rect::new(heading.right() - width, heading.y, width, 1);
+            Button::new(label, action, Variant::Primary)
+                .available(ready(true, panel.diagnostics.pending))
+                .draw(frame, at, scene);
+        }
+    }
     let bar_h = page::bar_height(area);
     let quick = Rect::new(outer.x, area.bottom() - bar_h - 2, outer.width, bar_h);
     let view = Rect::new(
@@ -216,6 +233,40 @@ pub(crate) fn draw(frame: &mut Frame, panel: &Panel, m: &Messages, ascii: bool, 
         commands(frame, scene, panel, state, m, quick);
     }
     page::message_line(frame, scene, panel, m, offset);
+}
+
+/// What still leaves the library with wrong days or unprotected, one thing at a time.
+///
+/// The time zone comes first: the schedule suggested next starts from it.
+fn next_step(panel: &Panel, sample: Option<&Snapshot>) -> Option<(&'static str, Action)> {
+    use crate::{BackupPage, backup_center::Command};
+    if panel.inspection.is_some() {
+        return None;
+    }
+    let sample = sample.filter(|s| {
+        matches!(
+            s.status,
+            ServerStatus::Running(_) | ServerStatus::Degraded(_)
+        )
+    })?;
+    if crate::zone_view::unset(panel) {
+        return Some(("home-step-zone", Action::Launch(Intent::Zone)));
+    }
+    let ops = &sample.operations;
+    ops.keep?;
+    let cloud = ops.cloud.as_ref()?;
+    // A plan of the optional rclone makes its own backup and sends it.
+    let planned = cloud.plans.iter().any(|plan| plan.daily.is_some());
+    if ops.daily.is_none() && !planned {
+        Some(("home-step-schedule", Action::Backup(Command::FirstSchedule)))
+    } else if ops.object_destination.is_none() && cloud.plans.is_empty() {
+        Some((
+            "home-step-cloud",
+            Action::Backup(Command::Page(BackupPage::Cloud)),
+        ))
+    } else {
+        None
+    }
 }
 
 fn inspection_links(
@@ -517,10 +568,7 @@ fn addresses(page: &mut Page<'_, '_>, r: Rect, sample: Option<&Snapshot>, panel:
     let compact = r.width < 95;
     let detail = theme::surface().fg(theme::MUTED);
     page.line(slice(inner, 1, 1), Line::from(local).style(detail));
-    let bound = sample.and_then(|s| match &s.status {
-        ServerStatus::Running(d) | ServerStatus::Degraded(d) => d.listen,
-        _ => None,
-    });
+    let bound = sample.and_then(|s| s.status.listen());
     if let Mode::Live(state) = &panel.mode {
         let configured = row(
             m,

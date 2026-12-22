@@ -363,6 +363,11 @@ const PAST: &[(&str, E, Found)] = &[
         E::Branch,
         Id("$.Staff.ActiveBranch.to"),
     ),
+    (
+        "staff.navigation",
+        E::StaffAccount,
+        Id("$.Staff.Navigation.staff"),
+    ),
     ("appearance.save", E::Settings, Fixed(APPEARANCE)),
     ("appearance.logo", E::Settings, Fixed(APPEARANCE)),
     ("appearance.remove_logo", E::Settings, Fixed(APPEARANCE)),

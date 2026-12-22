@@ -114,6 +114,8 @@ pub enum CatalogCommand {
     /// Deletes for good what one deletion still has in the bin
     /// (docs/specs/catalog/record-bin.md, item 42).
     PurgeDeletion(crate::record_bin::PurgeDeletion),
+    /// Writes back what a save of blocks changed (docs/specs/catalog/undo.md, item 7).
+    UndoSave(crate::undo::UndoSave),
     /// Creates, fills, empties or deletes a saved list of families
     /// (docs/specs/catalog/batch.md, part c).
     ChangeSavedList(crate::worklist::SavedListChange),
@@ -262,6 +264,9 @@ pub enum AgentChange {
     /// Whether the heading replaced is forgotten. It becomes a variant form otherwise, so
     /// a search for it still finds the records (authorities.md, item 46).
     DropOldForm(bool),
+    /// Every search-only term, in order: words that find the records of the authority and
+    /// are shown nowhere as its name (docs/specs/catalog/authorities.md, items 56 to 64).
+    SearchTerms(Vec<String>),
 }
 
 /// The statements of some properties of one entity, each property replaced whole.
@@ -1258,6 +1263,8 @@ pub enum CatalogOutput {
     /// What a deletion had in the bin went for good (docs/specs/catalog/record-bin.md, item
     /// 42).
     Purged(crate::record_bin::Purged),
+    /// What a save changed went back (docs/specs/catalog/undo.md).
+    Undone(crate::undo::Undone),
     /// A block went to the bin with everything under it.
     BlockDeleted(crate::block_deletion::DeletedBlock),
     /// A saved list changed (docs/specs/catalog/batch.md, item 21).
@@ -1375,6 +1382,9 @@ pub enum CatalogRefusal {
     /// Nothing of the bin was deleted for good (docs/specs/catalog/record-bin.md, item 43).
     #[error("purge refused: {0}")]
     Purge(crate::record_bin::PurgeRefusal),
+    /// Nothing of a save can go back (docs/specs/catalog/undo.md, item 15).
+    #[error(transparent)]
+    Undo(crate::undo::UndoRefusal),
     /// The block was not deleted (docs/specs/catalog/record-bin.md, items 24 to 28).
     #[error("deletion refused: {0}")]
     Deletion(crate::block_deletion::DeletionRefusal),
@@ -1450,6 +1460,14 @@ pub enum CatalogRefusal {
     /// The order of a title was asked to start where none of its words does.
     #[error("no word of the title starts after {0} characters")]
     NotAWordOfTheTitle(u8),
+    /// A search-only term is already a name of the authority, which the search finds.
+    #[error("the search-only term `{term}` is already the name `{name}` of the authority")]
+    SearchTermIsAName {
+        /// The term asked for.
+        term: String,
+        /// The heading or variant form it repeats.
+        name: String,
+    },
     /// The new heading has a different number of subdivisions than the typed ones the
     /// subject keeps; they are changed in the Work's form.
     #[error("the heading `{0}` does not keep the subject's subdivisions")]

@@ -851,7 +851,7 @@ pub(crate) async fn page(
         Err(error) => return failed(&error),
     };
     // The record is open: this patron is the service in progress (interface §24.4, item 5).
-    crate::service::serve(state, session, headers, Some(id));
+    crate::service::begin(state, session, headers, id).await;
     // The patron's own branch stands in only without branches to read.
     let desk = at.or(Some(patron.fields.branch));
     let (desks, messages, policy, send) = match around(state, desk, &patron, outcome.messages).await
@@ -871,7 +871,7 @@ pub(crate) async fn page(
     });
     let t = &state.inner.i18n;
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
-    let status = status_of(&outcome.notices);
+    let (status, expired) = (status_of(&outcome.notices), card_expired(&patron, day));
     let [due_preview, due_awaiting] = due_told(t, dues);
     let [edit_url, suggest_url, card_batch_url, card_print_url] = record_links(state, session, id);
     let response = render(&StaffPatron {
