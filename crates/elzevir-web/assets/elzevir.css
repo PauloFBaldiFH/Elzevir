@@ -1405,6 +1405,8 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .pile-strip p { margin: 0; }
 .pile-step { flex: 1 1 20rem; font-weight: 600; }
 .pile-count { color: var(--text-muted); }
+.pile-labels, .grid-label-batch { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.pile-labels[hidden], .grid-label-batch[hidden] { display: none; }
 .pile-toggle kbd, .new-family kbd { font: inherit; font-size: 0.7rem; opacity: 0.8; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 4px; }
 .card-top .card-add {
   margin-left: auto; padding: 1px 8px; border: 1px dashed var(--card-border); border-radius: 6px;

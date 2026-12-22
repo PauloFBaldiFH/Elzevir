@@ -366,6 +366,7 @@ fn an_authority_edit_names_the_heading_it_got_and_the_one_an_earlier_edit_left()
         What::Renamed {
             was: Some("Assis, Machado".to_owned()),
             became: "Assis, Machado de, 1839-1908".to_owned(),
+            terms: None,
         }
     );
     assert_eq!(
@@ -373,6 +374,33 @@ fn an_authority_edit_names_the_heading_it_got_and_the_one_an_earlier_edit_left()
         What::Renamed {
             was: None,
             became: "Assis, Machado".to_owned(),
+            terms: None,
+        }
+    );
+    // Search-only terms alone are not a rename, and the next edit still finds no heading.
+    let terms = entry(
+        3,
+        &WriteCommand::Catalog(crate::catalog::CatalogCommand::UpdateAgent(Box::new(
+            crate::catalog::AgentUpdate {
+                agent: elzevir_domain::catalog::AgentId(8),
+                row_version: 2,
+                changes: vec![crate::catalog::AgentChange::SearchTerms(vec![
+                    "Machadinho".to_owned(),
+                ])],
+                works: None,
+            },
+        ))),
+    );
+    assert_eq!(
+        describe(&terms, Some(&second)),
+        What::SearchTerms(vec!["Machadinho".to_owned()])
+    );
+    assert_eq!(
+        describe(&second, Some(&terms)),
+        What::Renamed {
+            was: None,
+            became: "Assis, Machado de, 1839-1908".to_owned(),
+            terms: None,
         }
     );
 }
