@@ -1421,7 +1421,8 @@ public search, index, permissions and provider boundary stay unchanged.
 
 ### IA5d local catalog conversation
 
-After #1484 at `89a7bf8b6`, prioritize [multi-turn lookup](../specs/interface/contextual-help.md#catalog-conversation-ia5d).
+After #1484 at `89a7bf8b6`, prioritize a multi-turn lookup. It left with
+stage E4, replaced by the [assistant](../specs/interface/assistant.md).
 Keep at most six operator messages in the dialog. Rust interprets a
 new question, an additional clue or an ordinal selection. Ordered
 references are untrusted comparison values. Only the current public

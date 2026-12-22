@@ -99,7 +99,8 @@ pub(crate) fn said(t: &I18n, choice: CatalogChoice) -> String {
     )
 }
 
-fn value_text(t: &I18n, choice: CatalogChoice) -> String {
+/// The value of a choice of the catalog, in words.
+pub(crate) fn value_text(t: &I18n, choice: CatalogChoice) -> String {
     match choice {
         CatalogChoice::BinDays(Some(period)) => period_text(t, period),
         CatalogChoice::BinDays(None) => t.get("bin-period-unsaved"),
