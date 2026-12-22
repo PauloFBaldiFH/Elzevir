@@ -7,8 +7,6 @@
 //! by the store, and what they name is found each time it is read, so nothing has to be
 //! linked again when a record arrives, leaves or comes back.
 
-use std::collections::BTreeMap;
-
 use elzevir_domain::catalog::{IdentifierKind, InstanceId};
 use elzevir_domain::statement::{Description, Resource, Statement, Value};
 
@@ -166,6 +164,12 @@ pub fn link_entries(statements: &[Statement]) -> Vec<LinkEntry> {
         .collect()
 }
 
+/// Whether `statement` is a linking entry, which the screens show as a line of its own.
+#[must_use]
+pub fn is_link(statement: &Statement) -> bool {
+    !link_entries(std::slice::from_ref(statement)).is_empty()
+}
+
 fn entry_of(relation: &Resource) -> Option<LinkEntry> {
     let relationship = relation.statements.iter().find_map(|s| match &s.value {
         Value::Concept { scheme, code }
@@ -269,6 +273,15 @@ pub struct Link {
     pub other: ShownHost,
 }
 
+/// The links of a record, by the entity that has them.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RecordLinks {
+    /// Its Work's.
+    pub work: Vec<Link>,
+    /// Its own.
+    pub instance: Vec<Link>,
+}
+
 /// One title of a chain (item 17).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChainTitle {
@@ -282,16 +295,13 @@ pub struct ChainTitle {
 
 /// Port: reads the linking entries as links. The store implements it.
 pub trait LinkReader: Send + Sync {
-    /// The links of each of `instances`, its Work's first: those the record says, then
-    /// those other records say of it (item 15). An Instance with none is left out.
+    /// The links of `instance` and of its Work: those the record says, then those other
+    /// records say of it (item 15).
     ///
     /// # Errors
     ///
     /// When storage fails.
-    fn links_of(
-        &self,
-        instances: &[InstanceId],
-    ) -> Result<BTreeMap<InstanceId, Vec<Link>>, CatalogReadError>;
+    fn links_of(&self, instance: InstanceId) -> Result<RecordLinks, CatalogReadError>;
 
     /// The titles before and after `instance`, the earliest first and itself among them;
     /// empty when it never changed its title or there is no such Instance.

@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Running a block report (docs/specs/operations/reports.md, "Report run"; ADR 0027,
+//! decision 1). The store implements it, with [`super::compiler`] for the statements.
+
+use std::time::Duration;
+
+use super::compiler::{CompileError, Given};
+use super::definition::Checked;
+use super::studio::Cell;
+
+/// How long a run may read before it is interrupted. The measurements of phase R0 put every
+/// report but the history of all loans of a very large library well under it.
+pub const DEADLINE: Duration = Duration::from_secs(5);
+
+/// Lines of one page at most, whatever is asked.
+pub const MAX_PAGE: u64 = 200;
+
+/// Which page of which report, and what was answered to its questions.
+#[derive(Debug, Clone, Copy)]
+pub struct Asked<'a> {
+    /// The report.
+    pub report: &'a Checked,
+    /// One list of values for each question, in their order.
+    pub answers: &'a [Vec<Given>],
+    /// Lines before the page.
+    pub skip: u64,
+    /// Lines of the page, up to [`MAX_PAGE`].
+    pub most: u64,
+}
+
+/// A page of a report and the number of lines of the whole, read at the same instant.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ReportPage {
+    /// Each line with a cell for each column, or for each group and measure.
+    pub lines: Vec<Vec<Option<Cell>>>,
+    /// Lines of the report in all.
+    pub total: u64,
+}
+
+/// Why there is no page.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum RunError {
+    /// The account is disabled, or may not open the Report Studio.
+    #[error("the account may not open the Report Studio")]
+    NotAllowed,
+    /// The answers do not fit the questions, or a field is not for this account.
+    #[error(transparent)]
+    Refused(#[from] CompileError),
+    /// It read for longer than it may.
+    #[error("the report took more than {} seconds", limit.as_secs())]
+    TooSlow {
+        /// How long it could take.
+        limit: Duration,
+        /// What would make it read less.
+        advice: Narrow,
+    },
+    /// The database did not answer.
+    #[error("the report could not be read: {0}")]
+    Unavailable(String),
+}
+
+/// What the author of a slow report can do about it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Narrow {
+    /// It has no filter, so it reads every row there is: give it one.
+    AddFilter,
+    /// Its filter lets too much in: ask for fewer rows, as a shorter period or one branch.
+    TightenFilter,
+}
+
+impl Narrow {
+    /// The advice for this report.
+    #[must_use]
+    pub const fn of(report: &Checked) -> Self {
+        match report.definition().filter {
+            None => Self::AddFilter,
+            Some(_) => Self::TightenFilter,
+        }
+    }
+}
