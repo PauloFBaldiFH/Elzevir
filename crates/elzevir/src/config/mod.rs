@@ -1104,9 +1104,9 @@ fn parse(text: &str, path: &Path) -> Result<Config, String> {
 }
 
 impl Loaded {
-    /// The circulation policy the file gives, each value with its source: what the
-    /// listeners and screens that do not ask the store yet read. None of the values they
-    /// read has a column in the institution row yet, so the file is the whole answer.
+    /// The circulation policy the file gives, each value with its source, before anything
+    /// the library saved; the server asks the store, which reads both.
+    #[cfg(test)]
     pub(crate) const fn policy(&self) -> CirculationPolicy {
         CirculationPolicy::resolve(&self.circulation, &CirculationRow::EMPTY)
     }

@@ -1114,7 +1114,6 @@ impl Listeners {
 struct Background {
     time_zone: jiff::tz::TimeZone,
     long_overdue: Option<elzevir_domain::long_overdue::LongOverdueSettings>,
-    expire_holds: bool,
     retention: elzevir_app::patrons::Retention,
     mail: Option<notice_mail::MailSettings>,
     /// The channels to the phone; with none, the pending notices to the phone fail.
@@ -1136,7 +1135,6 @@ impl From<&config::Loaded> for Background {
         Self {
             time_zone: loaded.time_zone.clone(),
             long_overdue: loaded.long_overdue,
-            expire_holds: loaded.policy().expire_waiting_holds().value,
             retention: elzevir_app::patrons::Retention {
                 registration_requests: loaded
                     .self_registration
@@ -1182,7 +1180,7 @@ impl Background {
         let mut runs = vec![runtime.spawn(overdue_run::run(
             Arc::clone(store),
             (self.time_zone.clone(), !self.phone.is_empty()),
-            (self.long_overdue, self.expire_holds, retention),
+            (self.long_overdue, retention),
             instance.to_owned(),
             control.receiver(),
         ))];

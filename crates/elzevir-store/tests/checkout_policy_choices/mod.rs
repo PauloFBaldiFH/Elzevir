@@ -22,6 +22,7 @@ mod desk_blocks;
 mod exception_reasons;
 mod file_values;
 mod high_holds;
+mod holds;
 mod overdue_renewals;
 mod situation;
 

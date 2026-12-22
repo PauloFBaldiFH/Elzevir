@@ -391,6 +391,9 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::OnSiteCheckouts => row.on_site_checkouts.is_some(),
         ChoiceKey::RecordLocalUse => row.record_local_use.is_some(),
         ChoiceKey::EnrolmentRenewalBase => row.enrolment_renewal_base.is_some(),
+        ChoiceKey::PatronsSuspendHolds => row.patrons_suspend_holds.is_some(),
+        ChoiceKey::ExpireWaitingHolds => row.expire_waiting_holds.is_some(),
+        ChoiceKey::TotalHoldsLimit => row.total_holds_limit.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             row.decrease_loan_high_holds_ignore_statuses.is_some()
         }

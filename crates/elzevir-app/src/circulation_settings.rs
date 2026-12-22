@@ -583,6 +583,9 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
             boolean(policy.patrons_control_automatic_renewal())
         }
         ChoiceKey::OnSiteCheckouts => boolean(policy.on_site_checkouts()),
+        ChoiceKey::PatronsSuspendHolds => boolean(policy.patrons_suspend_holds()),
+        ChoiceKey::ExpireWaitingHolds => boolean(policy.expire_waiting_holds()),
+        ChoiceKey::TotalHoldsLimit => whole(policy.total_holds_limit()),
         ChoiceKey::RecordLocalUse => boolean(policy.record_local_use()),
         ChoiceKey::EnrolmentRenewalBase => {
             let resolved = policy.enrolment_renewal_base();

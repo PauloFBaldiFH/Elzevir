@@ -208,6 +208,12 @@ pub struct CirculationRow {
     /// `circulation.enrolment.enrolment_renewal_base` (Koha:
     /// `BorrowerRenewalPeriodBase`).
     pub enrolment_renewal_base: Option<EnrolmentRenewalBase>,
+    /// `circulation.holds.patrons_suspend_holds` (Koha: `SuspendHoldsOpac`).
+    pub patrons_suspend_holds: Option<bool>,
+    /// `circulation.holds.expire_waiting_holds` (Koha: `ExpireReservesMaxPickUpDelay`).
+    pub expire_waiting_holds: Option<bool>,
+    /// `circulation.holds.total_holds_limit` (Koha: `maxreserves`).
+    pub total_holds_limit: Option<u32>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -243,6 +249,9 @@ impl CirculationRow {
         on_site_checkouts: None,
         record_local_use: None,
         enrolment_renewal_base: None,
+        patrons_suspend_holds: None,
+        expire_waiting_holds: None,
+        total_holds_limit: None,
         row_version: 0,
     };
 
@@ -326,6 +335,7 @@ pub struct CirculationPolicy {
     enrolment_renewal_base: Resolved<EnrolmentRenewalBase>,
     expire_waiting_holds: Resolved<bool>,
     patrons_suspend_holds: Resolved<bool>,
+    total_holds_limit: Resolved<u32>,
 }
 
 /// The value a new Koha installation has for a yes-or-no choice of the registry. Each
@@ -617,15 +627,21 @@ impl CirculationPolicy {
                 "[circulation] enrolment_renewal_base",
                 EnrolmentRenewalBase::Now,
             ),
-            expire_waiting_holds: resolve(
+            expire_waiting_holds: saved_or_file(
+                row.saved(row.expire_waiting_holds),
                 file.expire_waiting_holds,
                 "[circulation.holds] expire_waiting",
                 false,
             ),
-            patrons_suspend_holds: resolve(
+            patrons_suspend_holds: saved_or_file(
+                row.saved(row.patrons_suspend_holds),
                 file.patrons_suspend_holds,
                 "[circulation.holds] patrons_suspend",
                 true,
+            ),
+            total_holds_limit: saved_or_koha(
+                row.saved(row.total_holds_limit),
+                koha_whole_number(ChoiceKey::TotalHoldsLimit),
             ),
         }
     }
@@ -828,6 +844,13 @@ impl CirculationPolicy {
         self.patrons_suspend_holds
     }
 
+    /// The most holds a patron has at one time, zero for no limit (Koha: `maxreserves`,
+    /// 50).
+    #[must_use]
+    pub const fn total_holds_limit(&self) -> Resolved<u32> {
+        self.total_holds_limit
+    }
+
     /// How a patron's debt limits checkouts and fines.
     ///
     /// Koha: `noissuescharge`, `AllowFineOverride`, `AllFinesNeedOverride` and `MaxFine`
@@ -881,7 +904,10 @@ impl CirculationPolicy {
                 HoldPlacer::Staff => None,
                 HoldPlacer::Patron => self.hold_debt_limit.value.amount(),
             },
-            max_reserves: Some(50),
+            max_reserves: match self.total_holds_limit.value {
+                0 => None,
+                limit => Some(limit),
+            },
         }
     }
 
@@ -1055,6 +1081,21 @@ mod tests {
             Source::File("[circulation] record_local_use")
         );
         assert_eq!(policy.on_site_checkouts(), defaults.on_site_checkouts());
+    }
+
+    /// Koha: `Koha::Patron::can_place_holds`, where an empty or zero `maxreserves` is false.
+    #[test]
+    fn a_total_of_zero_holds_is_no_limit() {
+        for (saved, limit) in [(None, Some(50)), (Some(0), None), (Some(3), Some(3))] {
+            let row = CirculationRow {
+                total_holds_limit: saved,
+                ..CirculationRow::EMPTY
+            };
+            let policy = CirculationPolicy::resolve(&CirculationFile::default(), &row);
+            for placer in [HoldPlacer::Staff, HoldPlacer::Patron] {
+                assert_eq!(policy.hold(placer).max_reserves, limit, "{saved:?}");
+            }
+        }
     }
 
     #[test]
@@ -1270,6 +1311,10 @@ mod oracle;
 #[cfg(test)]
 #[path = "policy_debt_oracle.rs"]
 mod debt_oracle;
+
+#[cfg(test)]
+#[path = "policy_holds_oracle.rs"]
+mod holds_oracle;
 
 #[cfg(test)]
 #[path = "policy_desk_blocks_oracle.rs"]

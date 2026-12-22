@@ -1,3 +1,7 @@
+-- Undo migration 248 (the choices about holds).
+ALTER TABLE circulation_settings DROP COLUMN total_holds_limit;
+ALTER TABLE circulation_settings DROP COLUMN expire_waiting_holds;
+ALTER TABLE circulation_settings DROP COLUMN patrons_suspend_holds;
 -- Undo migration 247 (the loan and enrolment choices the file could already set).
 ALTER TABLE circulation_settings DROP COLUMN enrolment_renewal_base;
 ALTER TABLE circulation_settings DROP COLUMN record_local_use;

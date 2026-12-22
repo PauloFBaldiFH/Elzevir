@@ -395,6 +395,32 @@
     permissions (`OtherPermission`), and one that needs a reason
     (`ReasonRequired`), since the file gives none. A group with nothing to
     bring answers 422 and says so.
+31. **The group "Holds"** (evolution roadmap item `W2-28`, second group).
+    Migration 248 adds three columns, empty at first:
+    - `circulation.holds.patrons_suspend_holds` (Koha: `SuspendHoldsOpac`,
+      yes): whether patrons suspend and resume their own holds in the OPAC
+      and the API ([patron account](../opac/patron-account.md), item 25a).
+      The file's `patrons_suspend` decides while nothing is saved.
+    - `circulation.holds.expire_waiting_holds` (Koha:
+      `ExpireReservesMaxPickUpDelay`, no): whether the hourly run cancels a
+      hold whose last day to pick up has passed
+      ([holds](../circulation/holds.md), item 18). The file's
+      `expire_waiting` decides while nothing is saved. The run reads the
+      choice each hour, so it applies without a restart.
+    - `circulation.holds.total_holds_limit` (Koha: `maxreserves`, 50): the
+      most holds a patron has at one time, at the desk, in the OPAC and in the
+      API ([holds](../circulation/holds.md), item 3). Zero, and Koha's empty
+      value, are no limit. It has no key in the file. The limits by category
+      and policy stay rules ([rules](../circulation/rules.md)) and apply on
+      top of it.
+
+    None asks for a reason. Item 30 applies to the two the file sets. The
+    switch from Koha saves the three and no longer writes the first two to
+    the file. Proof against the oracle for the total:
+    `tools/koha-parity/total_holds.pl` runs `Koha::Patron::can_place_holds`
+    with `maxreserves` empty, `0`, `1`, `2` and `50` for a fictional patron
+    with 0 to 3 holds; the domain test replays each line through
+    `CirculationPolicy::resolve` with the value the switch saves.
 
 ## 2. Koha origins
 

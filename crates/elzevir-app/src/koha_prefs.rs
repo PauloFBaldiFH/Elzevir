@@ -917,19 +917,6 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
     if let Some(settings) = long_overdue(&mut values) {
         sections.push(Section::new("circulation.long_overdue", settings));
     }
-    let mut holds = Vec::new();
-    if is_on(values.get("ExpireReservesMaxPickUpDelay")) {
-        values.place("ExpireReservesMaxPickUpDelay");
-        holds.push(("expire_waiting", Setting::Boolean(true)));
-    }
-    // On is the Elzevir's default too; only Koha's 0 is written.
-    if values.get("SuspendHoldsOpac").trim() == "0" {
-        values.place("SuspendHoldsOpac");
-        holds.push(("patrons_suspend", Setting::Boolean(false)));
-    }
-    if !holds.is_empty() {
-        sections.push(Section::new("circulation.holds", holds));
-    }
     // Completing words is the Elzevir's default too; only Koha's 0 is written.
     if values.get("QueryAutoTruncate").trim() == "0" {
         values.place("QueryAutoTruncate");
@@ -1304,8 +1291,6 @@ mod tests {
     #[test]
     fn defaults_are_left_out() {
         let config = prefs_config(&preferences(&[
-            ("ExpireReservesMaxPickUpDelay", "0"),
-            ("SuspendHoldsOpac", "1"),
             ("PreserveSerialNotes", "1"),
             ("makePreviousSerialAvailable", "0"),
             ("RenewSerialAddsSuggestion", "0"),
@@ -1323,7 +1308,7 @@ mod tests {
                 "Order number must appear on all related correspondence, shipping papers and invoices. Notify us immediately if \n you are unable to supply item(s).",
             ),
         ]));
-        assert_eq!(config.report.at_default, 15);
+        assert_eq!(config.report.at_default, 13);
         assert!(config.report.placed.is_empty());
         assert_eq!(table(&config.toml), toml::Table::new());
     }
@@ -1371,8 +1356,6 @@ mod tests {
             ("DefaultLongOverdueDays", "30"),
             ("DefaultLongOverdueLostValue", "2"),
             ("DefaultLongOverdueChargeValue", "2"),
-            ("ExpireReservesMaxPickUpDelay", "1"),
-            ("SuspendHoldsOpac", "0"),
             ("PatronAnonymizeDelay", "365"),
             ("QueryAutoTruncate", "0"),
             ("PreserveSerialNotes", "0"),
@@ -1395,11 +1378,6 @@ mod tests {
         assert_eq!(
             toml["circulation"]["long_overdue"],
             table("days = 30\nlost_status = 2\ncharge = true").into()
-        );
-        assert_eq!(toml["circulation"]["holds"]["expire_waiting"], true.into());
-        assert_eq!(
-            toml["circulation"]["holds"]["patrons_suspend"],
-            false.into()
         );
         assert_eq!(toml["privacy"]["anonymize_expired_days"], 365.into());
         assert_eq!(toml["search"]["complete_words"], false.into());
@@ -1428,7 +1406,7 @@ mod tests {
         assert_eq!(toml["catalog"]["auto_barcode"], "incremental".into());
         assert_eq!(toml["serials"]["staff_issue_count"], 10.into());
         assert_eq!(toml["opac"]["serial_issue_count"], 100.into());
-        assert_eq!(config.report.placed.len(), 22);
+        assert_eq!(config.report.placed.len(), 20);
         assert!(!toml.contains_key("koha_legacy"));
     }
 
@@ -1536,6 +1514,47 @@ mod tests {
                 "combination",
                 ChoiceKey::EnrolmentRenewalBase,
                 word("combination"),
+            ),
+        ] {
+            let config = prefs_config(&preferences(&[(name, koha)]));
+            assert_eq!(
+                config.report.policy_choices,
+                [(Choice(choice), value)],
+                "{name} {koha}"
+            );
+            assert_eq!(table(&config.toml), toml::Table::new(), "{name} {koha}");
+        }
+    }
+
+    /// policy-choices.md, item 31: the hold preferences too, and Koha's empty total of
+    /// holds is no limit, as zero is.
+    #[test]
+    fn the_hold_choices_take_kohas_values() {
+        use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue};
+        for (name, koha, choice, value) in [
+            (
+                "SuspendHoldsOpac",
+                "0",
+                ChoiceKey::PatronsSuspendHolds,
+                ChoiceValue::Boolean(false),
+            ),
+            (
+                "ExpireReservesMaxPickUpDelay",
+                "1",
+                ChoiceKey::ExpireWaitingHolds,
+                ChoiceValue::Boolean(true),
+            ),
+            (
+                "maxreserves",
+                "50",
+                ChoiceKey::TotalHoldsLimit,
+                ChoiceValue::WholeNumber(50),
+            ),
+            (
+                "maxreserves",
+                "",
+                ChoiceKey::TotalHoldsLimit,
+                ChoiceValue::WholeNumber(0),
             ),
         ] {
             let config = prefs_config(&preferences(&[(name, koha)]));
@@ -1897,7 +1916,7 @@ mod tests {
             ("LocalPreference", "x"),
             ("SMSSendPassword", "hunter2"),
             ("opacuserjs", "alert(\"oi\");\n\\"),
-            ("expirereservesmaxpickupdelay", "1"),
+            ("queryautotruncate", "0"),
         ]));
         let toml = table(&config.toml);
         assert_eq!(toml["koha_legacy"]["LocalPreference"], "x".into());
@@ -1905,7 +1924,7 @@ mod tests {
             toml["koha_legacy"]["OPACUserJS"],
             "alert(\"oi\");\n\\".into()
         );
-        assert_eq!(toml["circulation"]["holds"]["expire_waiting"], true.into());
+        assert_eq!(toml["search"]["complete_words"], false.into());
         assert!(!config.toml.contains("hunter2"));
         assert!(
             config

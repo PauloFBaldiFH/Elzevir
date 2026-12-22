@@ -1248,9 +1248,8 @@
       "nota": "It is the address told when an expired hold passes to the next patron by itself, so it comes with that choice."
     },
     "ExpireReservesMaxPickUpDelay": {
-      "destino": "config",
-      "campo": "[circulation.holds] expire_waiting",
-      "nota": "See docs/specs/circulation/holds.md, item 18."
+      "destino": "escolha",
+      "nota": "`circulation.holds.expire_waiting_holds` of data/elzevir/policy-choices.json, in the group \"Holds\" (docs/specs/circulation/holds.md, item 18), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "ExpireReservesMaxPickUpDelayCharge": {
       "destino": "planejada",
@@ -1929,9 +1928,8 @@
       "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
     },
     "maxreserves": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "At most 50 holds for each patron, Koha's default (holds.md, item 3.4). The total becomes a choice of the group \"Holds\"; the limits by category and policy are rules already."
+      "destino": "escolha",
+      "nota": "`circulation.holds.total_holds_limit` of data/elzevir/policy-choices.json, in the group \"Holds\" (docs/specs/circulation/holds.md, item 3), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "MaxSearchResultsItemsPerRecordStatusCheck": {
       "destino": "revisar",
@@ -3474,9 +3472,8 @@
       "nota": "Staff can always suspend and resume a hold on the patron record (holds.md, item 19). Without it a patron who travels would lose the place in the queue, and the permission of the desk already says who may act."
     },
     "SuspendHoldsOpac": {
-      "destino": "config",
-      "campo": "[circulation.holds] patrons_suspend",
-      "nota": "See docs/specs/opac/patron-account.md, item 25a."
+      "destino": "escolha",
+      "nota": "`circulation.holds.patrons_suspend_holds` of data/elzevir/policy-choices.json, in the group \"Holds\" (docs/specs/opac/patron-account.md, item 25a), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "SuspensionsCalendar": {
       "destino": "escolha",

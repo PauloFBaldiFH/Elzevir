@@ -47,7 +47,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     membership_expiry_days_notice, require_payment_method,
                     renewal_base, automatic_renewal_base, automatic_renewal_notices,
                     patrons_control_automatic_renewal, on_site_checkouts,
-                    record_local_use, enrolment_renewal_base
+                    record_local_use, enrolment_renewal_base,
+                    patrons_suspend_holds, expire_waiting_holds, total_holds_limit
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -126,6 +127,11 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .get::<_, Option<String>>(28)?
                         .as_deref()
                         .and_then(EnrolmentRenewalBase::from_koha),
+                    patrons_suspend_holds: row.get::<_, Option<i64>>(29)?.map(|saved| saved != 0),
+                    expire_waiting_holds: row.get::<_, Option<i64>>(30)?.map(|saved| saved != 0),
+                    total_holds_limit: row
+                        .get::<_, Option<i64>>(31)?
+                        .and_then(|saved| u32::try_from(saved).ok()),
                 })
             },
         )

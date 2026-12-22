@@ -239,6 +239,31 @@ pub(crate) fn add_loan_columns(connection: &Connection) -> rusqlite::Result<()> 
     add_missing(connection, &LOAN_COLUMNS)
 }
 
+/// The group "Holds" (migration 248; policy-choices.md, item 31), one column each: yes and
+/// no, and a whole number; empty means the file or Koha's default still gives the value.
+const HOLD_COLUMNS: [(&str, &str); 3] = [
+    (
+        "patrons_suspend_holds",
+        "ALTER TABLE circulation_settings ADD COLUMN patrons_suspend_holds INTEGER
+             CHECK (patrons_suspend_holds IN (0, 1))",
+    ),
+    (
+        "expire_waiting_holds",
+        "ALTER TABLE circulation_settings ADD COLUMN expire_waiting_holds INTEGER
+             CHECK (expire_waiting_holds IN (0, 1))",
+    ),
+    (
+        "total_holds_limit",
+        "ALTER TABLE circulation_settings ADD COLUMN total_holds_limit INTEGER
+             CHECK (total_holds_limit BETWEEN 0 AND 4294967295)",
+    ),
+];
+
+/// Migration 248: adds each column of the group "Holds".
+pub(crate) fn add_hold_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HOLD_COLUMNS)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -314,6 +339,9 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::OnSiteCheckouts => "on_site_checkouts",
         ChoiceKey::RecordLocalUse => "record_local_use",
         ChoiceKey::EnrolmentRenewalBase => "enrolment_renewal_base",
+        ChoiceKey::PatronsSuspendHolds => "patrons_suspend_holds",
+        ChoiceKey::ExpireWaitingHolds => "expire_waiting_holds",
+        ChoiceKey::TotalHoldsLimit => "total_holds_limit",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             "decrease_loan_high_holds_ignore_statuses"
         }

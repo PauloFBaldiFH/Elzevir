@@ -18,6 +18,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput};
+use elzevir_app::circulation_settings::CirculationSettingsStore as _;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::content_images::unused_before;
 use elzevir_app::contents::{ContentCommand, ContentOutput};
@@ -171,13 +172,34 @@ async fn queue_notices(store: &Arc<ElzevirStore>, at: &jiff::Zoned, phone: bool,
     logging::emit(instance, event);
 }
 
+/// Cancels the holds past their last day to pick up, when the library chose it; the choice
+/// is read at each run (docs/specs/operations/policy-choices.md, item 31).
+async fn expire_holds(store: &Arc<ElzevirStore>, at: &jiff::Zoned, instance: &str) {
+    let settings = Arc::clone(store);
+    let policy = tokio::task::spawn_blocking(move || settings.policy_in_force()).await;
+    let event = match policy {
+        Ok(Ok(policy)) if !policy.expire_waiting_holds().value => return,
+        Ok(Ok(_)) => {
+            match submit(store, CirculationCommand::ExpireHolds { at: at.clone() }).await {
+                Some(CirculationOutput::HoldsExpired { cancelled }) => Event::HoldsExpired {
+                    cancelled: count(cancelled),
+                },
+                _ => Event::HoldsExpiryFailed,
+            }
+        }
+        Ok(Err(_)) | Err(_) => Event::HoldsExpiryFailed,
+    };
+    logging::emit(instance, event);
+}
+
 /// Runs the overdue fines, resumes the suspended holds whose day came and queues the overdue
-/// notices, applies the retention periods, and then the expired holds and the long overdue
-/// Items when they are configured, now and then every hour, until `shutdown` turns true.
+/// notices, applies the retention periods, and then the expired holds, when the library
+/// chose it, and the long overdue Items, when they are configured, now and then every hour,
+/// until `shutdown` turns true.
 pub(crate) async fn run(
     store: Arc<ElzevirStore>,
     (time_zone, phone): (TimeZone, bool),
-    (long_overdue, expire_holds, retention): (Option<LongOverdueSettings>, bool, Retention),
+    (long_overdue, retention): (Option<LongOverdueSettings>, Retention),
     instance: String,
     mut shutdown: tokio::sync::watch::Receiver<bool>,
 ) {
@@ -196,16 +218,7 @@ pub(crate) async fn run(
             _ => Event::OverdueFinesFailed,
         };
         logging::emit(&instance, event);
-        if expire_holds {
-            let event =
-                match submit(&store, CirculationCommand::ExpireHolds { at: at.clone() }).await {
-                    Some(CirculationOutput::HoldsExpired { cancelled }) => Event::HoldsExpired {
-                        cancelled: count(cancelled),
-                    },
-                    _ => Event::HoldsExpiryFailed,
-                };
-            logging::emit(&instance, event);
-        }
+        expire_holds(&store, &at, &instance).await;
         // Always on, as Koha's cron job: only a hold suspended until a day has a day to come.
         let event = match submit(
             &store,
