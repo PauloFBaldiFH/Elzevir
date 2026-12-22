@@ -12,7 +12,7 @@ pub enum BarcodeFilter {
     Off,
     /// Without any space, those inside it included.
     Whitespace,
-    /// From what a CueCat reader sends.
+    /// From what a `CueCat` reader sends.
     CueCat,
     /// From a letter T, a digit and a number to the T and seven digits.
     TPrefix,
@@ -69,7 +69,7 @@ impl BarcodeFilter {
     }
 }
 
-/// The third of the three parts that a CueCat reader sends between points.
+/// The third of the three parts that a `CueCat` reader sends between points.
 fn cuecat(scanned: &str) -> Option<String> {
     let mut fields: Vec<&str> = scanned.split('.').skip(1).collect();
     while fields.last().is_some_and(|field| field.is_empty()) {
@@ -107,7 +107,7 @@ fn decode_cuecat(field: &str) -> Option<String> {
         if held >= 8 {
             held -= 8;
             let byte = u8::try_from(bits >> held & 0xFF).ok()?;
-            decoded.push(char::from(byte ^ 67));
+            decoded.push(char::from(byte ^ 0x43));
         }
     }
     Some(decoded)
@@ -140,7 +140,7 @@ fn is_ean(code: &str) -> bool {
         .zip([1, 3].into_iter().cycle())
         .map(|(digit, weight)| u32::from(digit - b'0') * weight)
         .sum();
-    sum % 10 == 0
+    sum.is_multiple_of(10)
 }
 
 #[cfg(test)]
