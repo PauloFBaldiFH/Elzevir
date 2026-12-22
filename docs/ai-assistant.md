@@ -266,5 +266,6 @@ and [rule explanations](specs/circulation/rules.md#explaining-precedence-ia12a).
 use the current page from a configured source. They cannot establish
 identity. These tools use their own access checks and do not require the
 vision profile. There is no general chat interface or automatic catalog
-approval. See the [roadmap](architecture/ai-assistant-roadmap.md) for
-dependencies and outstanding work.
+approval. A general assistant is specified and not yet available: see its
+[specification](specs/interface/assistant.md) and the
+[roadmap](architecture/ai-assistant-roadmap.md) for the approved stages.

@@ -54,6 +54,8 @@ pub enum Edit {
     ItemList(Box<crate::item_list::ItemListChange>),
     /// The deletion of the Items of a list (docs/specs/catalog/item-batches.md, part b1).
     DeleteItems(crate::item_deletion::ItemDeletion),
+    /// Deletes a block with everything under it (docs/specs/catalog/record-bin.md, item 23).
+    DeleteBlock(crate::block_deletion::BlockDeletion),
     /// A saved list of families (docs/specs/catalog/batch.md, part c).
     SavedList(crate::worklist::SavedListChange),
     /// A saved search (docs/specs/catalog/advanced-search.md, item 56).
