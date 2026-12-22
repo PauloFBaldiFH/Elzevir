@@ -4,10 +4,13 @@
 // way; the focus starts on Cancel, so the `Enter` that opened the dialog never deletes; the
 // question about the blocks left empty above has no answer chosen; something changed since the
 // preview deletes nothing and is read again; and the listing is read again once it is done.
+// "Delete…" in the selection bar does the same for the selected families: the ones that go
+// leave the selection, and the ones that stay remain in it (items 32 to 34).
 //
 // Usage: node catalog-delete-block.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -35,7 +38,7 @@ function marcRecord(fields) {
   return Buffer.from(leader + directory + body + "\x1d");
 }
 
-/** Two fictional records: one with an Item, and one with an Item in transit. */
+/** Fictional records: one with an Item, one with an Item in transit, and one without. */
 function library() {
   const dir = mkdtempSync(join(tmpdir(), "elzevir-delete-block-"));
   writeFileSync(join(dir, "elzevir.lock"), "");
@@ -48,7 +51,7 @@ function library() {
       ["100", "1 \x1faAndrade, Lucia Ferraz\x1feauthor"],
       ["245", `10\x1fa${title}`],
     ]);
-  writeFileSync(join(dir, "records.mrc"), Buffer.concat([record("e2edelete1", "Caderno repetido"), record("e2edelete2", "Caderno em viagem")]));
+  writeFileSync(join(dir, "records.mrc"), Buffer.concat([record("e2edelete1", "Caderno repetido"), record("e2edelete2", "Caderno em viagem"), record("e2edelete3", "Caderno avulso")]));
   execFileSync(binary, ["import", "--data-dir", dir, join(dir, "records.mrc")]);
   const db = new DatabaseSync(join(dir, "elzevir.db"));
   db.exec(`
@@ -149,6 +152,24 @@ async function check(name, browser, base, dir) {
   assert.equal(await page.locator("li.family", { hasText: "Caderno repetido" }).count(), 0, `${name}: out of the listing`);
   const kept = db.prepare("SELECT (SELECT count(*) FROM deleted_works) AS works, (SELECT count(*) FROM deleted_instances) AS instances, (SELECT count(*) FROM deleted_items) AS items").get();
   assert.deepEqual({ ...kept }, { works: 1, instances: 1, items: 1 }, `${name}: in the bin`);
+
+  // The selection: one family goes, and the one in transit stays, still selected.
+  for (const title of ["Caderno avulso", "Caderno em viagem"]) {
+    await page.locator("li.family", { hasText: title }).locator("input.family-select").check();
+  }
+  await page.locator(".selection-delete").focus();
+  await page.keyboard.press("Enter");
+  await seen("1 family stays", "what stays");
+  await seen("In transit between branches", "why it stays");
+  assert.equal(await focused(), "cancel", `${name}: the focus is on Cancel`);
+  assert.equal(await confirm.textContent(), "Delete 1 family", `${name}: the button names the count`);
+  await confirm.click();
+  await seen("1 family sent to the bin", "the deletion of the selection");
+  assert.equal(await page.locator(".selection-count").textContent(), "1", `${name}: one is still selected`);
+  await Promise.all([page.waitForEvent("load"), page.keyboard.press("Enter")]);
+  assert.equal(await page.locator("li.family", { hasText: "Caderno avulso" }).count(), 0, `${name}: out of the listing`);
+  assert.ok(await page.locator("li.family", { hasText: "Caderno em viagem" }).locator("input.family-select").isChecked(), `${name}: still selected`);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM deleted_works").get().n, 2, `${name}: both in the bin`);
   db.close();
   await context.close();
 }
@@ -162,7 +183,9 @@ for (const name of browsers) {
     console.log(`${name}: a block is deleted from its dialog, never by accident`);
   } finally {
     await browser.close();
+    const exited = server.exitCode === null && server.signalCode === null ? once(server, "exit") : null;
     server.kill();
+    await exited;
     rmSync(dir, { recursive: true, force: true });
   }
 }
