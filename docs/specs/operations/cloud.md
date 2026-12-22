@@ -62,7 +62,7 @@ read the unencrypted backup. Keep the destination verification guidance
 visible at 80×24. Do not label historical age files as unencrypted. If a
 panel refresh changes the selected format, require a fresh review.
 
-For the initial setup in Schedules, the limited worker checks the folder
+For the initial setup in Backup, Cloud, the limited worker checks the folder
 over HTTPS before publishing the account and private credential. It refuses to
 replace existing settings. A successful read check enables manual use only.
 Daily copies require separate confirmation and uploads require digest verification.
@@ -106,6 +106,28 @@ used: check a provider with fictional data before relying on it.
 
 The rules below that name WebDAV hold for every service, unless they mention
 PROPFIND.
+
+### The Cloud page
+
+Backup, Cloud is the one place for the copy outside this computer. It starts
+with what is built in and needs no other program.
+
+- **Nothing connected.** The page says in one sentence why a copy elsewhere
+  matters and offers Google Drive, Nextcloud or WebDAV, and an S3 service, each
+  with what it asks for. A choice opens the form of that service. With the
+  server stopped the choices are disabled and the page says to start it.
+- **Connected.** The page shows the folder, whether every automatic backup goes
+  there, the last send with its date and outcome, and how many copies have a
+  receipt. The commands send the latest backup, turn automatic sending on or
+  off, look for backups in the folder and change the folder. When sending is
+  on but no backup schedule exists, the page says that nothing is sent by
+  itself and offers the schedule.
+- **Other services.** OneDrive, Dropbox and the rest go through `rclone`, an
+  optional program. They have their own page behind one button, which says how
+  many plans exist there. `Esc` returns from it to Cloud.
+
+Schedules keeps the command that pauses or resumes the daily copy of a folder
+already connected. Without a folder it leads to Cloud.
 
 ### Google Drive
 

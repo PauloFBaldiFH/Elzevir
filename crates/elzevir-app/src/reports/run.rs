@@ -12,6 +12,9 @@ use super::studio::Cell;
 /// report but the history of all loans of a very large library well under it.
 pub const DEADLINE: Duration = Duration::from_secs(5);
 
+/// How long the whole of a report may be read for a file.
+pub const EXPORT_DEADLINE: Duration = Duration::from_mins(1);
+
 /// Lines of one page at most, whatever is asked.
 pub const MAX_PAGE: u64 = 200;
 

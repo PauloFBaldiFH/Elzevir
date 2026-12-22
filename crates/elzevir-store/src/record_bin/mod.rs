@@ -9,6 +9,7 @@ mod image;
 mod listing;
 mod purge;
 mod restore;
+mod undo;
 
 use elzevir_app::entity_image::EntityImage;
 use elzevir_domain::catalog::{HubId, InstanceId, ItemId, WorkId};
@@ -19,6 +20,7 @@ pub(crate) use described::described;
 pub(crate) use listing::{deletion, deletions, past_deletions};
 pub(crate) use purge::purge_deletion;
 pub(crate) use restore::{restore, restore_deletion};
+pub(crate) use undo::{before, keep, undo_save};
 
 use crate::cached::CachedStatements;
 use crate::catalog::ReadFailure;
