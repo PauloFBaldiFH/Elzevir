@@ -301,17 +301,17 @@ fn every_line_is_reached_by_pages_and_a_column_sorts_the_whole_report() {
         "groups": [{"field": "barcode"}], "measures": [{"of": {"count": "id"}, "title": "Copies"}]
     }});
     assert_status(&import(addr, &sender, "Copies by code", &copied), 303);
-    let copies = |view: &str| {
+    let ranking = |view: &str| {
         let path = format!("{STUDIO}/2/rodar");
         run(addr, &sender, &path, &format!("q.branch=72&{view}"))
     };
-    let ranked = copies("sort=-2");
+    let ranked = ranking("sort=-2");
     assert!(
         ranked.contains(r#"aria-sort="descending"><button name="sort" value="2">Copies"#),
         "{ranked}"
     );
     assert_eq!(barcodes(&ranked)[..2], ["C0004", "C0008"]);
-    assert_eq!(barcodes(&copies("sort=-1"))[..2], ["C1200", "C1196"]);
+    assert_eq!(barcodes(&ranking("sort=-1"))[..2], ["C1200", "C1196"]);
 
     let mut first = west;
     first["limit"] = 5.into();
