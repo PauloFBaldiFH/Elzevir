@@ -3,6 +3,7 @@
 
 pub mod catalog;
 mod conversion;
+pub mod compiler;
 pub mod definition;
 pub mod explanation;
 pub mod guided;

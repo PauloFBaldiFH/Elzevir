@@ -1,0 +1,399 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! What the compiler emits, run on the migrated schema (docs/specs/operations/reports.md,
+//! "Report query"), beside today's Studio over the same fictional catalog.
+
+use elzevir_app::reports::catalog::{Field, FieldComparison, InventorySource};
+use elzevir_app::reports::compiler::{Bound, Given, Statement, compile};
+use elzevir_app::reports::definition;
+use elzevir_app::reports::studio::{Cell, Definition, Predicate};
+use rusqlite::Connection;
+use rusqlite::types::Value;
+
+use super::studio;
+
+/// Every way a value can be missing or odd: a Work without a Hub, a Hub without Works, no
+/// main entry, a role with no name, a status with no name, empty text, a day that is none.
+fn catalog() -> (tempfile::TempDir, Connection) {
+    let dir = tempfile::tempdir().unwrap();
+    let db = crate::schema::open_writer(&dir.path().join("compiler.db")).unwrap();
+    db.execute_batch(
+        "INSERT INTO branches (id, name) VALUES (1, 'East'), (2, 'West');
+         INSERT INTO circulation_policies (id, name) VALUES (1, 'Regular');
+         INSERT INTO terms (id, vocabulary, code, label) VALUES
+            (901, 1, 'zz1', 'Odd code'), (902, 1, 'qaa', 'Local language'),
+            (903, 2, 'xtr', 'Translator here'), (904, 6, 'xth', 'Local thesaurus');
+         INSERT INTO hubs (id, title) VALUES (10, 'Hub'), (23, 'Alone');
+         INSERT INTO works (id, title, hub_id) VALUES
+            (5, 'Five', NULL), (7, 'Seven', 10), (9, 'Nine', NULL), (11, 'Eleven', 10);
+         INSERT INTO instances (id, work_id, title, publisher) VALUES
+            (1, 5, 'One', ''), (2, 5, 'Two', 'House'), (3, 7, 'Three', NULL), (4, 11, 'Four', 'house');
+         INSERT INTO items (id, instance_id, barcode, home_branch, holding_branch, policy_id,
+                            withdrawn, lost, acquired_on, price_cents) VALUES
+            (1, 1, 'A1', 1, 1, 1, 0, 0, '2024-02-29', 1050),
+            (2, 1, '',   1, 2, 1, 1, 0, '2023',       NULL),
+            (3, 2, NULL, 2, 2, 1, 2, 7, NULL,         0),
+            (4, 3, 'B2', 2, 1, 1, 0, 1, '2025-01-01', 990);
+         DELETE FROM item_status_names;
+         INSERT INTO item_status_names (kind, number, label) VALUES ('lost', 1, 'Missing');
+         INSERT INTO agents (id, kind, heading) VALUES (1, 1, 'Ada'), (2, 2, 'Press'), (3, 1, 'Nobody');
+         INSERT INTO contributions (work_id, position, agent_id, role, is_primary) VALUES
+            (5, 0, 1, NULL, 0), (5, 1, 2, 903, 1), (5, 2, 1, 903, 1), (7, 0, 1, 903, 0);
+         INSERT INTO subjects (id, kind, heading, thesaurus, uncontrolled) VALUES
+            (4, 1, 'Rivers', 904, 0), (6, 2, 'Nowhere', NULL, 1), (8, 1, 'Unused', NULL, 0);
+         INSERT INTO work_subjects (work_id, position, subject_id) VALUES (5, 0, 4), (5, 1, 6), (11, 0, 4);
+         INSERT INTO work_languages (work_id, position, language) VALUES (5, 1, 901), (5, 2, 902), (7, 0, 902);
+         INSERT INTO work_relations (work_id, position, kind, related_work_id) VALUES
+            (7, 0, 1, 5), (9, 0, 5, 7), (9, 1, 200, 11);
+         INSERT INTO instance_identifiers (instance_id, position, kind, value) VALUES
+            (1, 1, 1, '9780306406157'), (1, 2, 6, '10.1/x'), (3, 0, 200, '?');",
+    )
+    .unwrap();
+    (dir, db)
+}
+
+fn run(db: &Connection, statement: &Statement) -> Vec<Vec<Value>> {
+    let mut prepared = db
+        .prepare(&statement.sql)
+        .unwrap_or_else(|error| panic!("{error}\n{}", statement.sql));
+    let width = prepared.column_count();
+    let values = statement.values.iter().map(|value| match value {
+        Bound::Integer(number) => Value::Integer(*number),
+        Bound::Text(text) => Value::Text(text.clone()),
+    });
+    prepared
+        .query_map(rusqlite::params_from_iter(values), |row| {
+            (0..width).map(|at| row.get(at)).collect()
+        })
+        .unwrap()
+        .collect::<rusqlite::Result<_>>()
+        .unwrap()
+}
+
+/// The first column of each row of a report over the fixture.
+fn first(db: &Connection, body: &serde_json::Value, answers: &[Vec<Given>]) -> Vec<Value> {
+    let report = definition::open(&body.to_string()).unwrap();
+    run(db, &compile(&report, answers).unwrap())
+        .into_iter()
+        .map(|row| row.into_iter().next().unwrap())
+        .collect()
+}
+
+fn ids(ids: &[i64]) -> Vec<Value> {
+    ids.iter().copied().map(Value::Integer).collect()
+}
+
+fn item_ids(db: &Connection, filter: &serde_json::Value) -> Vec<Value> {
+    let body = serde_json::json!({
+        "version": 2, "entity": "item", "show": {"rows": {"columns": [{"field": "id"}]}},
+        "filter": filter
+    });
+    first(db, &body, &[])
+}
+
+/// Every filter version 1 offers on a source, alone and denied.
+fn filters(source: InventorySource) -> Vec<Option<Predicate>> {
+    // In the order of `FieldComparison::ALL`.
+    let comparisons: [fn(Field) -> Predicate; 10] = [
+        Predicate::Equal,
+        Predicate::Greater,
+        Predicate::NotEqual,
+        Predicate::Less,
+        Predicate::LessOrEqual,
+        Predicate::GreaterOrEqual,
+        Predicate::IsNull,
+        Predicate::IsNotNull,
+        Predicate::IsYes,
+        Predicate::IsNo,
+    ];
+    let mut filters = vec![None];
+    for field in source.fields() {
+        for (comparison, build) in FieldComparison::ALL.into_iter().zip(comparisons) {
+            if comparison.accepts(source, *field) {
+                filters.push(Some(build(*field)));
+            }
+        }
+    }
+    for relation in source.memberships() {
+        let lists: &[&str] = if relation.requires_pair() {
+            &["1,903", ":value,903", "5,1", "9,200"]
+        } else {
+            &[":value", "1,6", "903", "4,902", "200"]
+        };
+        filters.extend(
+            lists
+                .iter()
+                .map(|list| relation.predicate((*list).to_owned())),
+        );
+    }
+    let denied = filters
+        .iter()
+        .flatten()
+        .map(|filter| Some(Predicate::Not(Box::new(filter.clone()))))
+        .collect::<Vec<_>>();
+    filters.extend(denied);
+    filters
+}
+
+#[test]
+fn every_version_1_report_gives_the_same_rows_on_the_new_engine() {
+    let (_dir, mut db) = catalog();
+    let mut compared = 0;
+    for source in InventorySource::ALL {
+        for filter in filters(source) {
+            let old = Definition {
+                version: source as u8,
+                count: None,
+                group_by: Vec::new(),
+                columns: source.fields().to_vec(),
+                filter,
+            };
+            let body = serde_json::to_string(&old).unwrap();
+            let report = definition::open(&body).unwrap();
+            let asks = report.questions().count();
+            for value in [0, 1, 5, 7, 903] {
+                let mut before = Vec::new();
+                studio::visit_snapshot(&mut db, &old, value, &mut |page, _| {
+                    before.extend_from_slice(&page.rows);
+                    Ok(())
+                })
+                .unwrap();
+                let answers = vec![vec![Given::Number(value)]; asks];
+                let after = run(&db, &compile(&report, &answers).unwrap());
+                assert_eq!(after.len(), before.len(), "{value} {body}");
+                for (after, before) in after.iter().zip(&before) {
+                    for ((after, before), field) in after.iter().zip(before).zip(source.fields()) {
+                        assert!(
+                            same(*field, before.as_ref(), after),
+                            "{value} {body} {field:?}: {before:?} {after:?}"
+                        );
+                    }
+                }
+                compared += 1;
+                if asks == 0 {
+                    break;
+                }
+            }
+        }
+    }
+    assert!(compared > 500, "{compared}");
+}
+
+/// Whether two cells say the same. A coded value was a number and is now a name, and a term
+/// of BIBFRAME is put on its number by the screen.
+fn same(field: Field, before: Option<&Cell>, after: &Value) -> bool {
+    match (before, after) {
+        (None, Value::Null) => true,
+        (Some(Cell::Integer(number)), Value::Integer(same)) => number == same,
+        (Some(Cell::Text(text)), Value::Text(same)) => text == same,
+        (Some(Cell::Integer(_)), Value::Text(_)) => {
+            matches!(
+                field,
+                Field::RoleId | Field::LanguageId | Field::ThesaurusId
+            )
+        }
+        (Some(Cell::Text(_)), Value::Integer(_)) => {
+            matches!(field, Field::IdentifierClass | Field::RelationProperty)
+        }
+        _ => false,
+    }
+}
+
+#[test]
+fn a_column_shows_names_and_leaves_what_is_missing_empty() {
+    let (_dir, db) = catalog();
+    let body = serde_json::json!({
+        "version": 2, "entity": "item",
+        "show": {"rows": {"columns": [
+            {"field": "id"}, {"field": "barcode"}, {"field": "policy"}, {"field": "lost_status"},
+            {"field": "acquired_on"}, {"field": "home_branch.name"}, {"field": "holding_branch.name"},
+            {"field": "instance.work.primary_agent.heading"}, {"field": "instance.work.hub.item_count"},
+            {"field": "instance.work.hub.has_works"}
+        ]}}
+    });
+    let report = definition::open(&body.to_string()).unwrap();
+    let text = |text: &str| Value::Text(text.to_owned());
+    let policy = || text("Regular");
+    assert_eq!(
+        run(&db, &compile(&report, &[]).unwrap()),
+        [
+            // The first of the two primary contributions, not the first contribution.
+            vec![
+                Value::Integer(1),
+                text("A1"),
+                policy(),
+                Value::Null,
+                text("2024-02-29"),
+                text("East"),
+                text("East"),
+                text("Press"),
+                Value::Null,
+                Value::Null
+            ],
+            vec![
+                Value::Integer(2),
+                Value::Null,
+                policy(),
+                Value::Null,
+                text("2023"),
+                text("East"),
+                text("West"),
+                text("Press"),
+                Value::Null,
+                Value::Null
+            ],
+            // A status the library has not named shows its number.
+            vec![
+                Value::Integer(3),
+                Value::Null,
+                policy(),
+                Value::Integer(7),
+                Value::Null,
+                text("West"),
+                text("West"),
+                text("Press"),
+                Value::Null,
+                Value::Null
+            ],
+            vec![
+                Value::Integer(4),
+                text("B2"),
+                policy(),
+                text("Missing"),
+                text("2025-01-01"),
+                text("West"),
+                text("East"),
+                Value::Null,
+                Value::Integer(1),
+                Value::Integer(1)
+            ],
+        ]
+    );
+}
+
+#[test]
+fn each_test_keeps_the_rows_it_says() {
+    let (_dir, db) = catalog();
+    let is = |field: &str, is: serde_json::Value| serde_json::json!({"where": {"field": field, "is": is}});
+    let not = |filter: serde_json::Value| serde_json::json!({"not": filter});
+    let text = |text: &str| serde_json::json!({"text": text});
+    let hub = "instance.work.hub.id";
+    for (filter, expected) in [
+        // Missing and empty text are the same answer.
+        (is("barcode", "missing".into()), &[2, 3][..]),
+        (is("barcode", "present".into()), &[1, 4]),
+        (is("barcode", serde_json::json!({"equal": text("")})), &[]),
+        (
+            is("barcode", serde_json::json!({"not_equal": text("A1")})),
+            &[4],
+        ),
+        (
+            not(is("barcode", serde_json::json!({"equal": text("A1")}))),
+            &[2, 3, 4],
+        ),
+        (
+            is(
+                "barcode",
+                serde_json::json!({"one_of": [text("B2"), text(""), text("A1")]}),
+            ),
+            &[1, 4],
+        ),
+        // What is not a day is present and passes no comparison.
+        (is("acquired_on", "missing".into()), &[3]),
+        (
+            is(
+                "acquired_on",
+                serde_json::json!({"less": {"day": "2024-12-31"}}),
+            ),
+            &[1],
+        ),
+        (
+            is(
+                "acquired_on",
+                serde_json::json!({"at_least": {"day": "2024-02-29"}}),
+            ),
+            &[1, 4],
+        ),
+        (
+            is("price", serde_json::json!({"at_most": {"amount": 990}})),
+            &[3, 4],
+        ),
+        (is("lost", "yes".into()), &[3, 4]),
+        (is("lost", "no".into()), &[1, 2]),
+        (
+            is("withdrawn", serde_json::json!({"equal": {"number": 1}})),
+            &[2, 3],
+        ),
+        (is("lost_status", "missing".into()), &[1, 2]),
+        (
+            is(
+                "lost_status",
+                serde_json::json!({"not_equal": {"number": 7}}),
+            ),
+            &[4],
+        ),
+        // Beyond a Hub that is not there, nothing is known but that it is missing.
+        (is("instance.work.hub.has_works", "no".into()), &[]),
+        (
+            is("instance.work.hub.has_works", "missing".into()),
+            &[1, 2, 3],
+        ),
+        (
+            is(
+                "instance.work.hub.item_count",
+                serde_json::json!({"equal": {"number": 0}}),
+            ),
+            &[],
+        ),
+        (
+            not(is(hub, serde_json::json!({"equal": {"number": 10}}))),
+            &[1, 2, 3],
+        ),
+        (
+            not(not(is(hub, serde_json::json!({"equal": {"number": 10}})))),
+            &[4],
+        ),
+        (
+            serde_json::json!({"any": [
+                is("barcode", serde_json::json!({"equal": text("A1")})),
+                {"all": [is("lost", "yes".into()), is("withdrawn", "no".into())]}
+            ]}),
+            &[1, 4],
+        ),
+        (
+            serde_json::json!({"some": {"of": "instance.work.subjects"}}),
+            &[1, 2, 3],
+        ),
+        (
+            not(serde_json::json!({"some": {"of": "instance.identifiers"}})),
+            &[3],
+        ),
+        // Both conditions on the same contribution: Ada is there, and so is a translator.
+        (
+            serde_json::json!({"some": {"of": "instance.work.contributions", "where": {"all": [
+                is("agent.heading", serde_json::json!({"equal": text("Press")})),
+                is("position", serde_json::json!({"equal": {"number": 0}}))
+            ]}}}),
+            &[],
+        ),
+    ] {
+        assert_eq!(item_ids(&db, &filter), ids(expected), "{filter}");
+    }
+}
+
+#[test]
+fn a_pasted_list_is_one_value() {
+    let (_dir, db) = catalog();
+    let body = serde_json::json!({
+        "version": 2, "entity": "item", "questions": [{"name": "codes"}],
+        "show": {"rows": {"columns": [{"field": "id"}]}},
+        "filter": {"where": {"field": "barcode", "is": {"one_of_answers": "codes"}}}
+    });
+    let mut codes = vec![
+        Given::Text("B2".into()),
+        Given::Text("'); DROP TABLE items; --".into()),
+    ];
+    assert_eq!(first(&db, &body, &[codes.clone()]), ids(&[4]));
+    codes.extend((0..1000).map(|code| Given::Text(format!("X{code}"))));
+    assert_eq!(first(&db, &body, &[codes]), ids(&[4]));
+    assert_eq!(first(&db, &body, &[vec![]]), ids(&[]));
+}

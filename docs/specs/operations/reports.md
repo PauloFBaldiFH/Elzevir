@@ -496,6 +496,21 @@ A definition is what the author of a block report wrote. Format version 2, read 
 12. **What has no version 2.** The definitions that add up loans, registered patrons, or funds by branch or budget (sources 101, 102, and 103), because those rows are not in the report model. They stay on their own path until the model has them (`RS4-06` and `RS4-07`), and opening one says so. A definition version 1 itself refuses is refused.
 13. **Templates.** The 41 templates still write version 1 or SQL. A test converts every one: 38 have a version 2, the one written in SQL by way of its blocks, and the other three are those of item 12.
 
+## Report query
+
+> Status: `RS1-03`, first part (columns, filter, and relations). Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decisions 1 and 4. Nothing runs these queries yet; the executor is `RS1-04`.
+
+`elzevir_app::reports::compiler` turns a checked definition and the answers to its questions into one SQL statement and its values. It is a pure function.
+
+1. **What the statement is made of.** Every name in it (table, column, relation) comes from the report model, and its shape comes from the structure of the definition. Every value, whether written in the definition or answered at run time, is a parameter. Headings and the names of questions are not in the statement.
+2. **Answers.** One list of values for each question, in the order of the questions, each value of the kind the question asks for. A question that takes one answer refuses none or several. A question that takes several accepts none, and then no row passes its test.
+3. **A list of values is one parameter**, whatever its size. A pasted list of 1,000 barcodes neither changes the statement nor meets the database's limit on parameters.
+4. **Relations.** Each relation is joined once, however many fields use it. A relation that may lead nowhere never removes a row: the Item of a Work without a Hub stays, with the Hub's fields empty.
+5. **What a cell holds.** Text, or nothing when the text is empty; a day as it is written, even when it is not a day of the calendar; the name of a coded value, or its number when the library has not named it; for a value of a fixed list, its number, which the screen names. A count of a row that is not there is nothing, not zero.
+6. **What passes a test.** What item 4 of the [report definition](#report-definition) says. A day compares only when it is a day of the calendar: "2023" is present and is neither before nor after any day.
+7. **Same rows as before.** A test runs the filters version 1 offers on each of its fifteen catalog sources, plain and denied, on today's engine and on this one over the same fictional catalog, and compares every row.
+8. **Order.** By the identifier of the entity, until the second part brings the order the author asks for, the limit, and the branches of the account.
+
 ## Reporting Studio • first analytical surface
 
 The v1 inventory dictionary is the shared catalog for the block palette,
