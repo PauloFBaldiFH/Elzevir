@@ -76,11 +76,7 @@ pub(super) async fn put_file(op: &Operator, mut file: File, digest: &str) -> Res
         return Err("The file exceeds the WebDAV size limit.".into());
     }
     // Recovery reads a single object first. A conflicting one would hide this set.
-    if op
-        .exists(digest)
-        .await
-        .map_err(|e| super::message(e.kind()))?
-    {
+    if op.exists(digest).await.map_err(|e| super::failure(&e))? {
         return Err(CORRUPT.into());
     }
     let mut sum = Sha256::new();
