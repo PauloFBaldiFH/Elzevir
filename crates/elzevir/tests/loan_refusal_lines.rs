@@ -281,6 +281,31 @@ fn library(data: &Path) -> i64 {
     patron.0
 }
 
+/// Lets the patron have several loans, past the one that [`library`] allows, which would need
+/// a desk exception.
+fn several_loans(data: &Path, patron: i64) {
+    use elzevir_app::patrons::PatronDesk as _;
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let fields = store.patron(PatronId(patron)).unwrap().unwrap().fields;
+    submit(
+        &store,
+        WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
+            scope: RuleScopeKey {
+                branch: Some(fields.branch),
+                category: Some(fields.category),
+                policy: None,
+            },
+            values: vec![("maxissueqty".to_owned(), Some("9".to_owned()))],
+        })),
+    );
+    store.shutdown().unwrap();
+}
+
 /// The desk of the patron's record for `account`: posts one operation and answers the page.
 fn desk(address: SocketAddr, patron: i64, account: &str) -> impl Fn(&str, &str) -> String {
     let cookie = sign_in(address, account);
