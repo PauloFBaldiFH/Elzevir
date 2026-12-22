@@ -425,15 +425,11 @@ fn the_migration_adds_the_choices_to_the_row() {
             "UPDATE circulation_settings SET membership_expiry_days_notice = 30;
              ALTER TABLE circulation_settings DROP COLUMN patron_required_fields;
              ALTER TABLE circulation_settings DROP COLUMN patron_hidden_fields;
-<<<<<<< HEAD
              ALTER TABLE circulation_settings DROP COLUMN notify_borrower_departure;
              ALTER TABLE circulation_settings DROP COLUMN cardnumber_shortest;
              ALTER TABLE circulation_settings DROP COLUMN cardnumber_longest;
              ALTER TABLE circulation_settings DROP COLUMN dependent_prefill_fields;
-             PRAGMA user_version = 240;",
-=======
              PRAGMA user_version = 241;",
->>>>>>> local/w2-37-external-id
         )
         .unwrap();
     drop(connection);
