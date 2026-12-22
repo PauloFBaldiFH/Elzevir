@@ -133,7 +133,10 @@ fn parts(c: &Connection, host: InstanceId) -> Result<Option<HostParts>, StoreErr
     let mut hidden = 0;
     for &part in places.keys() {
         let (title, opac_hidden): (String, bool) = c
-            .prepare_cached("SELECT title, opac_hidden FROM instances WHERE id = ?1")?
+            .prepare_cached(
+                "SELECT title, EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = ?1)
+                 FROM instances WHERE id = ?1",
+            )?
             .query_row(params![part], |row| Ok((row.get(0)?, row.get(1)?)))?;
         hidden += usize::from(opac_hidden);
         titled.push((sort_key(&title), part));
@@ -258,7 +261,9 @@ fn pairs(c: &Connection, sql: &str, id: InstanceId) -> Result<Vec<(i64, i64)>, S
 /// `instance` with its Work and Hub; `None` when there is no such Instance.
 fn linked(c: &Connection, instance: InstanceId) -> Result<Option<LinkedInstance>, StoreError> {
     Ok(c.prepare_cached(
-        "SELECT i.title, w.id, w.title, h.id, h.title, i.opac_hidden FROM instances i
+        "SELECT i.title, w.id, w.title, h.id, h.title,
+                EXISTS (SELECT 1 FROM opac_hidden_instances o WHERE o.id = i.id)
+             FROM instances i
              JOIN works w ON w.id = i.work_id LEFT JOIN hubs h ON h.id = w.hub_id
              WHERE i.id = ?1",
     )?

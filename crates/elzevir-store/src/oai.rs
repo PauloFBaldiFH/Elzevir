@@ -9,7 +9,8 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 use crate::ElzevirStore;
 use crate::catalog::ReadFailure;
 
-const HEADER: &str = "SELECT i.id, d.changed_at, i.opac_hidden
+const HEADER: &str = "SELECT i.id, d.changed_at,
+        EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = i.id)
      FROM instances AS i JOIN instance_datestamps AS d ON d.instance_id = i.id";
 
 impl OaiCatalog for ElzevirStore {

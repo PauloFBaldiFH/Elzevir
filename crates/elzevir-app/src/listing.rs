@@ -238,7 +238,8 @@ pub struct FamilyInstance {
     pub material: Material,
     /// Its Items, in creation order.
     pub items: Vec<ItemView>,
-    /// Hidden from the public catalogue: the OPAC canvas leaves it out.
+    /// Hidden from the public catalogue, by its flag or by the rules: the OPAC canvas
+    /// leaves it out.
     pub opac_hidden: bool,
 }
 

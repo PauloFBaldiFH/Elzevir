@@ -1,0 +1,126 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+-- What the OPAC does not show, by rule (docs/specs/catalog/opac-visibility.md, items 8 to
+-- 17). The two views are the only place that decides: every public query reads one of
+-- them.
+CREATE TABLE opac_item_rules (
+    id        INTEGER PRIMARY KEY,
+    criterion TEXT NOT NULL CHECK (criterion IN
+        ('lost', 'damaged', 'withdrawn', 'not_for_loan', 'restricted',
+         'home_branch', 'holding_branch', 'sublocation', 'collection', 'policy')),
+    -- The status number, or the row of the registry. NULL is any status number but 0.
+    value     INTEGER,
+    CHECK (CASE WHEN criterion IN
+        ('lost', 'damaged', 'withdrawn', 'not_for_loan', 'restricted')
+        THEN value IS NULL OR value <> 0 ELSE value IS NOT NULL END)
+) STRICT;
+CREATE UNIQUE INDEX opac_item_rules_once ON opac_item_rules (criterion, coalesce(value, 0));
+CREATE TABLE opac_settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    row_version INTEGER NOT NULL DEFAULT 1,
+    -- Whether a record whose copies are all hidden is hidden too; NULL is the default, yes.
+    hide_emptied_records INTEGER CHECK (hide_emptied_records IN (0, 1))
+) STRICT;
+INSERT INTO opac_settings (id) VALUES (1);
+
+CREATE VIEW opac_hidden_items (id, instance_id) AS
+SELECT it.id, it.instance_id FROM items it
+WHERE EXISTS (
+    SELECT 1 FROM opac_item_rules r
+    WHERE CASE r.criterion
+        WHEN 'lost' THEN iif(r.value IS NULL, it.lost <> 0, it.lost = r.value)
+        WHEN 'damaged' THEN iif(r.value IS NULL, it.damaged <> 0, it.damaged = r.value)
+        WHEN 'withdrawn' THEN iif(r.value IS NULL, it.withdrawn <> 0, it.withdrawn = r.value)
+        WHEN 'not_for_loan'
+            THEN iif(r.value IS NULL, it.not_for_loan <> 0, it.not_for_loan = r.value)
+        WHEN 'restricted' THEN iif(r.value IS NULL, it.restricted <> 0, it.restricted = r.value)
+        WHEN 'home_branch' THEN it.home_branch = r.value
+        WHEN 'holding_branch' THEN it.holding_branch = r.value
+        WHEN 'sublocation' THEN it.sublocation_id = r.value
+        WHEN 'collection' THEN it.collection_id = r.value
+        WHEN 'policy' THEN it.policy_id = r.value
+    END);
+
+-- Hidden by the flag of the record, or because the rules hide every copy it has and the
+-- public has nothing else to use there: no published deposit, no address of the resource
+-- itself (a top-level `bf:electronicLocator`; 3 is the Instance's kind).
+CREATE VIEW opac_hidden_instances (id) AS
+SELECT i.id FROM instances i
+WHERE i.opac_hidden = 1
+   OR (EXISTS (SELECT 1 FROM opac_item_rules)
+       AND coalesce((SELECT hide_emptied_records FROM opac_settings), 1) = 1
+       AND EXISTS (SELECT 1 FROM items it WHERE it.instance_id = i.id)
+       AND NOT EXISTS (
+           SELECT 1 FROM items it WHERE it.instance_id = i.id
+              AND NOT EXISTS (SELECT 1 FROM opac_hidden_items h WHERE h.id = it.id))
+       AND NOT EXISTS (
+           SELECT 1 FROM repo_deposits d WHERE d.instance_id = i.id AND d.state = 'published')
+       AND NOT EXISTS (
+           SELECT 1 FROM statements s JOIN ontology_names p ON p.id = s.property
+           WHERE s.parent IS NULL AND s.subject_kind = 3 AND s.subject_id = i.id
+             AND p.name = 'electronicLocator'
+             AND (s.iri LIKE 'http://_%' OR s.iri LIKE 'https://_%')));
+
+-- The Instances that had a copy hidden during the command being written. The command
+-- handler marks their reindex effects and empties the table, as `availability_changes`.
+CREATE TABLE opac_copy_changes (
+    instance_id INTEGER PRIMARY KEY
+) STRICT;
+
+-- With rules, a change of what they read reindexes the record and moves its OAI-PMH
+-- datestamp.
+CREATE TRIGGER opac_rules_item_changed
+    AFTER UPDATE OF lost, damaged, withdrawn, not_for_loan, restricted, home_branch,
+        holding_branch, sublocation_id, collection_id, policy_id ON items
+    WHEN EXISTS (SELECT 1 FROM opac_item_rules)
+        AND (OLD.lost <> NEW.lost OR OLD.damaged <> NEW.damaged
+            OR OLD.withdrawn <> NEW.withdrawn OR OLD.not_for_loan <> NEW.not_for_loan
+            OR OLD.restricted <> NEW.restricted OR OLD.home_branch <> NEW.home_branch
+            OR OLD.holding_branch <> NEW.holding_branch
+            OR OLD.sublocation_id IS NOT NEW.sublocation_id
+            OR OLD.collection_id IS NOT NEW.collection_id
+            OR OLD.policy_id <> NEW.policy_id) BEGIN
+    INSERT INTO availability_changes (instance_id) SELECT NEW.instance_id
+        WHERE NOT EXISTS (SELECT 1 FROM availability_changes
+                          WHERE instance_id = NEW.instance_id);
+    INSERT INTO opac_copy_changes (instance_id)
+        SELECT instance_id FROM opac_hidden_items
+        WHERE id = NEW.id AND NOT EXISTS (SELECT 1 FROM opac_copy_changes
+                                          WHERE instance_id = NEW.instance_id);
+    UPDATE instance_datestamps SET changed_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+        WHERE instance_id = NEW.instance_id;
+END;
+CREATE TRIGGER opac_rules_item_added AFTER INSERT ON items
+    WHEN EXISTS (SELECT 1 FROM opac_item_rules) BEGIN
+    UPDATE instance_datestamps SET changed_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+        WHERE instance_id = NEW.instance_id;
+END;
+CREATE TRIGGER opac_rules_item_moved AFTER UPDATE OF instance_id ON items
+    WHEN EXISTS (SELECT 1 FROM opac_item_rules) BEGIN
+    UPDATE instance_datestamps SET changed_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+        WHERE instance_id IN (OLD.instance_id, NEW.instance_id);
+END;
+CREATE TRIGGER opac_rules_item_removed AFTER DELETE ON items
+    WHEN EXISTS (SELECT 1 FROM opac_item_rules) BEGIN
+    UPDATE instance_datestamps SET changed_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+        WHERE instance_id = OLD.instance_id;
+END;
+CREATE TRIGGER opac_rules_deposit_changed AFTER UPDATE OF state ON repo_deposits
+    WHEN EXISTS (SELECT 1 FROM opac_item_rules) BEGIN
+    UPDATE instance_datestamps SET changed_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+        WHERE instance_id = NEW.instance_id;
+END;
+
+-- A registry row used again under the same number never inherits a rule.
+CREATE TRIGGER opac_rules_branch_removed AFTER DELETE ON branches BEGIN
+    DELETE FROM opac_item_rules
+        WHERE criterion IN ('home_branch', 'holding_branch') AND value = OLD.id;
+END;
+CREATE TRIGGER opac_rules_sublocation_removed AFTER DELETE ON sublocations BEGIN
+    DELETE FROM opac_item_rules WHERE criterion = 'sublocation' AND value = OLD.id;
+END;
+CREATE TRIGGER opac_rules_collection_removed AFTER DELETE ON collections BEGIN
+    DELETE FROM opac_item_rules WHERE criterion = 'collection' AND value = OLD.id;
+END;
+CREATE TRIGGER opac_rules_policy_removed AFTER DELETE ON circulation_policies BEGIN
+    DELETE FROM opac_item_rules WHERE criterion = 'policy' AND value = OLD.id;
+END;

@@ -223,6 +223,7 @@ fn dispatch(
         WriteCommand::Appearance(command) => crate::appearance::apply(tx, command),
         WriteCommand::AuthorTable(command) => crate::author_tables::apply(tx, command),
         WriteCommand::CatalogSettings(command) => crate::catalog_settings::apply(tx, command),
+        WriteCommand::OpacRules(command) => crate::opac_rules::apply(tx, command),
         WriteCommand::CirculationSettings(command) => {
             crate::circulation_settings::apply(tx, command)
         }

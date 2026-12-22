@@ -1104,6 +1104,9 @@ const MIGRATIONS: &[&str] = &[
     // (docs/specs/catalog/linking-entries.md, item 11); data only, filled by
     // `linking_entries::backfill`.
     "SELECT 1;",
+    // 241: the rules that hide copies from the public, and the views that decide
+    // (docs/specs/catalog/opac-visibility.md, items 8 to 17).
+    include_str!("opac_rules.sql"),
 ];
 
 /// The migration that creates `match_keys`.

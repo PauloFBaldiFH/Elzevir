@@ -14,7 +14,7 @@ use elzevir_marc::{
     Limits, MARCXML_COLLECTION_FOOTER, MARCXML_COLLECTION_HEADER, MarcReader, Record, RecordRef,
 };
 
-use crate::catalog::{CatalogReadError, NewRecord};
+use crate::catalog::{CatalogReadError, NewRecord, RecordItems};
 use crate::marc_mapping::{bibframe_to_marc, marc_to_bibframe};
 use crate::rdf::HeldItem;
 
@@ -116,6 +116,17 @@ pub trait RecordSource {
     /// When storage fails.
     fn preserved_cells(&self, _instance: InstanceId) -> Result<Vec<[String; 2]>, CatalogReadError> {
         Ok(Vec::new())
+    }
+
+    /// Which of `instance`'s Items the rules hide from the public, by their positions in
+    /// its stored record (docs/specs/catalog/opac-visibility.md, item 11). The default,
+    /// for sources without rules, hides none.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn hidden_items(&self, _instance: InstanceId) -> Result<BTreeSet<usize>, CatalogReadError> {
+        Ok(BTreeSet::new())
     }
 
     /// The server's public address, such as `https://library.example`, that the MARC
@@ -466,8 +477,46 @@ pub fn marc_record<S: RecordSource + ?Sized>(
     let Some(stored) = stored_record(source, instance)? else {
         return Ok(None);
     };
+    read_back(source, instance, &stored.record, limits)
+}
+
+/// [`marc_record`] without the Items the rules hide from the public, for everything that
+/// answers a visitor or another library (docs/specs/catalog/opac-visibility.md, item 11).
+///
+/// # Errors
+///
+/// [`RecordExportError`] when reading the catalog or writing the record fails.
+pub fn public_marc_record<S: RecordSource + ?Sized>(
+    source: &S,
+    instance: InstanceId,
+    limits: &Limits,
+) -> Result<Option<Record>, RecordExportError> {
+    let Some(mut stored) = stored_record(source, instance)? else {
+        return Ok(None);
+    };
+    let hidden = source.hidden_items(instance)?;
+    if !hidden.is_empty() {
+        let shown = std::mem::take(&mut stored.record.items)
+            .into_marc()
+            .into_iter()
+            .enumerate()
+            .filter(|(position, _)| !hidden.contains(position))
+            .map(|(_, item)| item)
+            .collect();
+        stored.record.items = RecordItems::Marc(shown);
+    }
+    read_back(source, instance, &stored.record, limits)
+}
+
+/// `record`, stored as `instance`, written with its deposit's address and read back.
+fn read_back<S: RecordSource + ?Sized>(
+    source: &S,
+    instance: InstanceId,
+    record: &NewRecord,
+    limits: &Limits,
+) -> Result<Option<Record>, RecordExportError> {
     let located = locator(source, instance)?;
-    let mut record = written_record(&stored.record, limits)?;
+    let mut record = written_record(record, limits)?;
     if let Some(located) = &located {
         place(&mut record, located, false);
     }

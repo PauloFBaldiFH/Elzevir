@@ -80,6 +80,8 @@ pub const CATALOG_SETTINGS: i64 = 1;
 pub const APPEARANCE: i64 = 2;
 /// The id of the circulation choices row as an [`AuditEntity::Settings`] entity.
 pub const CIRCULATION_SETTINGS: i64 = 3;
+/// The id of the OPAC settings row as an [`AuditEntity::Settings`] entity.
+pub const OPAC_SETTINGS: i64 = 4;
 
 impl AuditEntity {
     /// Every kind, in number order.
@@ -369,6 +371,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::PatronLists(_) => Touched::Nothing(Untouched::PatronPrivate),
         WriteCommand::Appearance(_) => one(E::Settings, APPEARANCE),
         WriteCommand::AuthorTable(_) | WriteCommand::CatalogSettings(_) => one(E::Settings, CATALOG_SETTINGS),
+        WriteCommand::OpacRules(_) => one(E::Settings, OPAC_SETTINGS),
         WriteCommand::CirculationSettings(_) => one(E::Settings, CIRCULATION_SETTINGS),
         WriteCommand::Cover(command) => families::cover(command),
         WriteCommand::Subscriptions(command) => families::subscription(command, output),

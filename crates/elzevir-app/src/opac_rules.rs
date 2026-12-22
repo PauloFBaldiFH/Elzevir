@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The rules that hide copies from the public (docs/specs/catalog/opac-visibility.md,
+//! items 8 to 17). The database decides which Items and Instances they hide; this module
+//! says what a rule is and how the set is changed.
+
+use elzevir_domain::catalog::{BranchId, CollectionId, PolicyId, SublocationId};
+use serde::{Deserialize, Serialize};
+
+use crate::staff::StaffId;
+
+/// Most rules a library keeps (item 16).
+pub const MAX_RULES: usize = 200;
+
+/// A status of an Item that a rule reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RuleStatus {
+    /// Lost.
+    Lost,
+    /// Damaged.
+    Damaged,
+    /// Withdrawn.
+    Withdrawn,
+    /// Not for loan.
+    NotForLoan,
+    /// Restricted.
+    Restricted,
+}
+
+/// One rule: the Items it hides from the public (item 8).
+///
+/// Koha: one field and one value of `OpacHiddenItems`, and `hidelostitems`
+/// (`Koha::Item::hidden_in_opac`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ItemRule {
+    /// Items with this status number, or with any number but 0 when `number` is `None`.
+    Status {
+        /// The status.
+        status: RuleStatus,
+        /// The number the library gave the status, never 0.
+        number: Option<i64>,
+    },
+    /// Items of this home branch.
+    HomeBranch(BranchId),
+    /// Items now at this branch.
+    HoldingBranch(BranchId),
+    /// Items of this shelving place.
+    Sublocation(SublocationId),
+    /// Items of this collection.
+    Collection(CollectionId),
+    /// Items of this circulation policy.
+    Policy(PolicyId),
+}
+
+/// The rules in force.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct OpacRules {
+    /// The rules, in a stable order; an Item is hidden when any of them matches it.
+    pub rules: Vec<ItemRule>,
+    /// Whether a record whose Items are all hidden is hidden too, as chosen; `None` until
+    /// the library chooses (item 10).
+    pub hide_emptied_records: Option<bool>,
+    /// The version, for an edit.
+    pub row_version: i64,
+}
+
+impl OpacRules {
+    /// Whether a record left without copies leaves the OPAC: the choice, else yes.
+    ///
+    /// Koha: `OpacHiddenItemsHidesRecord`, on by default.
+    #[must_use]
+    pub fn hides_emptied_records(&self) -> bool {
+        self.hide_emptied_records.unwrap_or(true)
+    }
+}
+
+/// A change to the rules (item 16).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum OpacRulesCommand {
+    /// Replaces the whole set; a rule given twice is kept once.
+    Save {
+        /// The rules.
+        rules: Vec<ItemRule>,
+        /// Whether a record left without copies is hidden; `None` leaves the default.
+        hide_emptied_records: Option<bool>,
+        /// The version the person read.
+        row_version: i64,
+    },
+}
+
+impl OpacRulesCommand {
+    /// The kind recorded in `audit_log`.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Save { .. } => "opac_rules.save",
+        }
+    }
+}
+
+/// Why a change to the rules was refused. Nothing was written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum OpacRulesRefusal {
+    /// Someone saved the rules since they were read.
+    #[error("the OPAC rules changed meanwhile")]
+    Stale,
+    /// More rules than the program keeps.
+    #[error("{given} rules given, at most {limit} are kept")]
+    TooMany {
+        /// Rules given.
+        given: usize,
+        /// The most kept.
+        limit: usize,
+    },
+    /// A rule names a branch, shelving place, collection or policy that does not exist.
+    #[error("a rule names a registration that does not exist: {0:?}")]
+    Unregistered(ItemRule),
+    /// Status 0 is a normal Item: a rule over it would hide what has nothing wrong.
+    #[error("status number 0 means no status: {0:?}")]
+    NoStatus(RuleStatus),
+}
+
+/// The rules could not be read or changed.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum OpacRulesError {
+    /// The change was refused.
+    #[error(transparent)]
+    Refused(#[from] OpacRulesRefusal),
+    /// The account may not change the rules.
+    #[error("not permitted")]
+    Denied,
+    /// The writer queue is full; try again.
+    #[error("the writer is busy")]
+    Busy,
+    /// Storage failed.
+    #[error("OPAC rules unavailable: {0}")]
+    Unavailable(String),
+}
+
+/// Port: the rules, read and changed. The store implements it.
+pub trait OpacRulesStore: Send + Sync {
+    /// The rules in force.
+    ///
+    /// # Errors
+    ///
+    /// [`OpacRulesError::Unavailable`] when storage fails.
+    fn opac_rules(&self) -> Result<OpacRules, OpacRulesError>;
+
+    /// Applies `command` as `actor`, waiting for the writer.
+    ///
+    /// # Errors
+    ///
+    /// [`OpacRulesError`] when it is refused or storage fails.
+    fn change_opac_rules(
+        &self,
+        actor: StaffId,
+        command: OpacRulesCommand,
+    ) -> Result<(), OpacRulesError>;
+}

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The stored records as the export reads them (docs/specs/catalog/command-line.md).
 
+use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
 
 use elzevir_app::catalog::{
@@ -74,6 +75,29 @@ impl RecordSource for ElzevirStore {
             .read(|c| preserved_cells(c, instance))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
+
+    fn hidden_items(&self, instance: InstanceId) -> Result<BTreeSet<usize>, CatalogReadError> {
+        self.readers()
+            .read(|c| hidden_items(c, instance))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+}
+
+/// The positions, in the order [`items`] reads them, of the Items the rules hide from the
+/// public (docs/specs/catalog/opac-visibility.md, item 11).
+fn hidden_items(c: &Connection, instance: InstanceId) -> rusqlite::Result<BTreeSet<usize>> {
+    let hidden = c
+        .prepare_cached(
+            "SELECT EXISTS (SELECT 1 FROM opac_hidden_items h WHERE h.id = items.id)
+             FROM items WHERE instance_id = ?1 ORDER BY id",
+        )?
+        .query_map([instance.0], |row| row.get::<_, bool>(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(hidden
+        .into_iter()
+        .enumerate()
+        .filter_map(|(position, hidden)| hidden.then_some(position))
+        .collect())
 }
 
 /// The stored records as one connection reads them: the writer's, inside its

@@ -439,8 +439,8 @@ pub struct CanvasFamily {
 
 /// The family of Instance `id` as the OPAC canvas draws it
 /// (docs/specs/opac/search-and-record.md, item 21): Instances hidden from the OPAC are
-/// left out, and so is a Work left with none, since a reader reaches a Work only through
-/// its Instances. At most [`CANVAS_WORKS`] Works are kept, in listing order around the
+/// left out, with the Items a rule hides, and so is a Work left with none, since a reader
+/// reaches a Work only through its Instances. At most [`CANVAS_WORKS`] Works are kept, in listing order around the
 /// record's own. `id` comes first in its Work, marked as found. Item pills carry no
 /// barcode or inventory number. `None` when the family
 /// does not exist or no longer holds `id` as a public Instance.
@@ -486,6 +486,9 @@ pub fn family<L: CatalogListing + ?Sized>(
     let mut family = family;
     for work in &mut family.works {
         work.instances.retain(|instance| !instance.opac_hidden);
+        for instance in &mut work.instances {
+            instance.items.retain(|item| !item.opac_hidden);
+        }
     }
     family.works.retain(|work| !work.instances.is_empty());
     let holds = family
@@ -522,7 +525,8 @@ fn canvas_window(own: usize, all: usize) -> std::ops::Range<usize> {
     end.saturating_sub(CANVAS_WORKS)..end
 }
 
-/// The record of one Instance, or `None` if it does not exist.
+/// The record of one Instance with the Items the public sees, or `None` if it does not
+/// exist or is hidden from the public.
 ///
 /// # Errors
 ///
@@ -531,14 +535,13 @@ pub fn record<C: CatalogReader + ?Sized>(
     catalog: &C,
     id: InstanceId,
 ) -> Result<Option<RecordPage>, OpacError> {
-    // A hidden Instance is not in the public catalogue (ocultar-no-opac.md, item 3).
-    let Some(instance) = catalog
-        .instance(id)?
-        .filter(|instance| !instance.opac_hidden)
-    else {
+    // A hidden Instance is not in the public catalogue, nor is a hidden Item of a public
+    // one (docs/specs/catalog/opac-visibility.md, items 6 and 11).
+    let Some(instance) = catalog.instance(id)?.filter(InstanceView::is_public) else {
         return Ok(None);
     };
-    let items = catalog.items(id)?;
+    let mut items = catalog.items(id)?;
+    items.retain(|item| !item.opac_hidden);
     Ok(Some(RecordPage { instance, items }))
 }
 

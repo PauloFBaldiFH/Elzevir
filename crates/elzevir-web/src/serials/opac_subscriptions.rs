@@ -146,7 +146,7 @@ fn read_issues(state: &AppState, id: InstanceId) -> Result<Option<Found>, ()> {
         .catalog
         .instance(id)
         .map_err(drop)?
-        .is_some_and(|instance| !instance.opac_hidden);
+        .is_some_and(|instance| instance.is_public());
     let Some(ports) = Ports::of(state).filter(|_| shown) else {
         return Ok(None);
     };

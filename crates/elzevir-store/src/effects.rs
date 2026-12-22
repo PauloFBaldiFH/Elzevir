@@ -152,7 +152,8 @@ where
 }
 
 /// [`OpacVisibility::hidden_after`], reading at most `window` effects before falling back
-/// to every hidden Instance.
+/// to every hidden Instance and every Instance with a hidden Item, whose document may
+/// still name it (docs/specs/catalog/opac-visibility.md, item 13).
 fn hidden_after(
     connection: &rusqlite::Connection,
     cursor: i64,
@@ -165,7 +166,10 @@ fn hidden_after(
     )?;
     let ids: Vec<i64> = if waiting > window {
         connection
-            .prepare_cached("SELECT id FROM instances WHERE opac_hidden = 1 ORDER BY id")?
+            .prepare_cached(
+                "SELECT id FROM opac_hidden_instances UNION
+                 SELECT instance_id FROM opac_hidden_items ORDER BY 1",
+            )?
             .query_map([], |row| row.get(0))?
             .collect::<Result<_, _>>()?
     } else {
@@ -173,7 +177,9 @@ fn hidden_after(
             .prepare_cached(
                 "SELECT DISTINCT i.id FROM effect_outbox o
                  JOIN instances i ON i.id = json_extract(o.payload, '$.instance')
-                 WHERE o.id > ?1 AND o.kind = ?2 AND i.opac_hidden = 1
+                 WHERE o.id > ?1 AND o.kind = ?2
+                   AND (json_extract(o.payload, '$.hid_copy') = 1
+                        OR EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = i.id))
                  ORDER BY i.id",
             )?
             .query_map(params![cursor, REINDEX_INSTANCE], |row| row.get(0))?

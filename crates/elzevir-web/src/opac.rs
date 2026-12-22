@@ -831,7 +831,7 @@ fn rendered_record(state: &AppState, id: InstanceId) -> Result<Option<Shown>, ()
     let cache = &state.inner.records;
     // The version is read before the record: if the record changes in between, the newer
     // body is kept under the older version and simply rendered again next time.
-    let Some(version) = catalog.record_version(id).map_err(drop)? else {
+    let Some(version) = catalog.public_version(id).map_err(drop)? else {
         return Ok(None);
     };
     let codes = catalog.codes().map_err(drop)?;

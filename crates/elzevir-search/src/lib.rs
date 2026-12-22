@@ -69,6 +69,14 @@ const MEMORY_PER_THREAD: usize = 32 * 1024 * 1024;
 /// Tantivy refuses more indexing threads than this.
 const MAX_THREADS: usize = 8;
 
+/// Who finds a document, in the field `opac_hidden` (docs/specs/catalog/
+/// opac-visibility.md, items 7 and 12): the staff and the public.
+const EVERYONE: u64 = 0;
+/// Only the staff.
+const STAFF_ONLY: u64 = 1;
+/// Only the public: the staff has a fuller document of the same Instance.
+const PUBLIC_ONLY: u64 = 2;
+
 /// The whole catalog's facet counts and the searcher generation they were counted in.
 type WholeCounts = (u64, Arc<FacetCounts>);
 
@@ -108,7 +116,7 @@ pub struct TantivyIndex {
 /// (docs/specs/catalog/opac-visibility.md, item 7).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Seen {
-    /// The staff see every document.
+    /// The staff see every Instance, each through its fuller document.
     Everything,
     /// The public: the documents the index marks hidden, and the Instances the database
     /// hides whose change the index may not hold yet.
@@ -284,7 +292,14 @@ impl TantivyIndex {
                 .hub
                 .map_or(id(source.work.0), |hub| id(hub.0) | HUB_FAMILY),
         );
-        document.add_u64(f.opac_hidden, u64::from(source.opac_hidden));
+        document.add_u64(
+            f.opac_hidden,
+            match (source.opac_hidden, source.public_only) {
+                (true, _) => STAFF_ONLY,
+                (false, true) => PUBLIC_ONLY,
+                (false, false) => EVERYONE,
+            },
+        );
         for host in &source.host_records {
             document.add_u64(f.host, id(host.0));
         }
@@ -647,15 +662,29 @@ impl TantivyIndex {
     }
 
     fn scoped(&self, query: Box<dyn Query>, seen: &Seen) -> Box<dyn Query> {
-        let Seen::Public(pending) = seen else {
-            return query;
+        let audience = |who| Term::from_field_u64(self.fields.opac_hidden, who);
+        let without = |who| -> (Occur, Box<dyn Query>) {
+            let term = TermQuery::new(audience(who), IndexRecordOption::Basic);
+            (Occur::MustNot, Box::new(term))
         };
-        let hidden = TermQuery::new(
-            Term::from_field_u64(self.fields.opac_hidden, 1),
-            IndexRecordOption::Basic,
-        );
+        let Seen::Public(pending) = seen else {
+            // Few catalogs have such documents; without any, the staff's searches keep
+            // the plain query. A count that fails counts as some.
+            let public_only = self
+                .reader
+                .searcher()
+                .doc_freq(&audience(PUBLIC_ONLY))
+                .unwrap_or(1);
+            if public_only == 0 {
+                return query;
+            }
+            return Box::new(BooleanQuery::new(vec![
+                (Occur::Must, query),
+                without(PUBLIC_ONLY),
+            ]));
+        };
         let mut clauses: Vec<(Occur, Box<dyn Query>)> =
-            vec![(Occur::Must, query), (Occur::MustNot, Box::new(hidden))];
+            vec![(Occur::Must, query), without(STAFF_ONLY)];
         if !pending.is_empty() {
             let pending = TermSetQuery::new(
                 pending
@@ -1127,6 +1156,7 @@ mod tests {
             available: false,
             year: Some("1998".to_owned()),
             opac_hidden: false,
+            public_only: false,
             item_statuses: Vec::new(),
             acquired: Vec::new(),
             shelf_key: None,

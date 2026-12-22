@@ -288,7 +288,7 @@ fn adding_an_item_moves_the_record_version_and_statuses_come_per_page() {
     setup(&store);
     let (_, first) = add_record(&store, "Dom Casmurro");
     let (_, second) = add_record(&store, "Quincas Borba");
-    let before = store.record_version(first).unwrap().unwrap();
+    let before = store.public_version(first).unwrap().unwrap();
     run(
         &store,
         CatalogCommand::AddItem(Box::new(item(first, "0001"))),
@@ -296,9 +296,9 @@ fn adding_an_item_moves_the_record_version_and_statuses_come_per_page() {
     .unwrap();
     let lost = changed(first, "0002", |data| data.status.lost = 1);
     run(&store, CatalogCommand::AddItem(Box::new(lost))).unwrap();
-    assert!(store.record_version(first).unwrap().unwrap() > before);
+    assert!(store.public_version(first).unwrap().unwrap() > before);
     assert_eq!(
-        store.record_version(InstanceId(second.0 + 1)).unwrap(),
+        store.public_version(InstanceId(second.0 + 1)).unwrap(),
         None
     );
 
