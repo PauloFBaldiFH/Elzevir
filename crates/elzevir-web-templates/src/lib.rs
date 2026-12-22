@@ -114,6 +114,7 @@ mod staff_late_orders;
 mod staff_library_lists;
 mod staff_notice_center;
 mod staff_notice_rules;
+mod staff_opac_rules;
 mod staff_order_file;
 mod staff_order_lines;
 mod staff_overdue_loans;
@@ -322,6 +323,7 @@ pub use staff_notice_rules::{
     NoticeLevelRow, NoticePreview, NoticePreviewCase, NoticePreviewMessage, NoticeRuleLine,
     NoticeTextForm, NoticeTextState, PrintedNotice, StaffNoticeRules, StaffPrintNotices,
 };
+pub use staff_opac_rules::{OpacRuleGroup, OpacRuleOption, OpacRulesPage};
 pub use staff_order_file::{
     OrderFileBatch, OrderFileChosen, OrderFileMade, OrderFileRecord, StaffOrderFile,
 };
