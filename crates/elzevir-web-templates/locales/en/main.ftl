@@ -7352,6 +7352,48 @@ delete-selection-left = { $count ->
 }
 history-block-deleted = Deleted: { $block }
 
+# Undoing a change (docs/specs/catalog/undo.md)
+undo-title = Undo a change
+undo-about = Changed by { $who } on { $when }.
+undo-kept = What goes back to what it was
+undo-more = { $count ->
+    [one] and 1 more
+   *[other] and { $count } more
+}
+undo-hint = Only what this change wrote goes back. What happened since, such as a loan, stays. The History shows both.
+undo-confirm = Undo
+undo-link = Undo…
+undo-redo = Redo
+undo-redo-link = Redo…
+undo-saved = Saved.
+undo-close = Close
+undo-working = Undoing…
+undo-failed = It could not be undone now. Try again, or open the History of the block.
+undo-underneath = What you typed here is kept. The block under it changed when you undid another change: open it again before you save.
+undo-nothing = There is nothing to undo here. This change was already undone, another came after it, or it is of a kind with its own way back.
+undo-done = { $count ->
+    [one] Undone. 1 block is as it was.
+   *[other] Undone. { $count } blocks are as they were.
+}
+undo-done-heading = Undone. The authority has its earlier heading in every Work that names it.
+undo-refused = Nothing was undone.
+undo-heading = Authority “{ $heading }”
+undo-the-authority = The authority
+undo-created = { $count ->
+    [one] 1 Item this change created stays in the catalog. Delete it if it should not exist.
+   *[other] { $count } Items this change created stay in the catalog. Delete them if they should not exist.
+}
+undo-left-changed = { $block } stays as it is: { $who } changed it on { $when }. See its History.
+undo-left-changed-unknown = { $block } stays as it is: it changed since. See its History.
+undo-left-gone = { $block } is no longer in the catalog. If it was deleted, look for it in the bin.
+undo-left-barcode = { $block } stays as it is: another Item has the barcode { $barcode } now.
+undo-left-branch = { $block } stays as it is: its earlier branch, “{ $name }”, no longer exists.
+undo-left-policy = { $block } stays as it is: its earlier circulation policy, “{ $name }”, no longer exists.
+undo-left-record = { $block } stays as it is: its earlier record, “{ $name }”, is not in the catalog.
+undo-left-heading-agent = Another agent is called “{ $heading }” now. If they are the same, merge the two.
+undo-left-heading-subject = Another subject is called “{ $heading }” now. If they are the same, merge the two.
+keys-block-undo = Undo what was just saved
+
 ## The bin (docs/specs/catalog/record-bin.md, section 6)
 bin-title = Bin
 bin-intro = What was deleted from the catalog, by deletion. Open one to restore it, whole or in part.
