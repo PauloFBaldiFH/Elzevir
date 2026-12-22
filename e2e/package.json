@@ -21,6 +21,7 @@
     "item-grid-batch": "node item-grid-batch.mjs",
     "pile-cataloging": "node pile-cataloging.mjs",
     "shelf-inventory": "node shelf-inventory.mjs",
+    "items-as-a-list": "node items-as-a-list.mjs",
     "call-number-apply": "node call-number-apply.mjs",
     "call-number-publish": "node call-number-publish.mjs",
     "report-blocks": "node report-blocks.mjs",

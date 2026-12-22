@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The Items of a search as a list (docs/specs/catalog/items-as-a-list.md; evolution roadmap
+// item W3-17): reached from the search of titles by keyboard, picked over two pages, sent to
+// the item batches and to the labels, a whole search sent as a batch, and the file.
+//
+// Usage: node items-as-a-list.mjs <elzevir binary> [browser ...]
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import * as playwright from "playwright";
+
+const [binary, ...names] = process.argv.slice(2);
+assert.ok(binary, "usage: node items-as-a-list.mjs <elzevir binary> [browser ...]");
+const browsers = names.length > 0 ? names : ["chromium", "firefox"];
+const password = "synthetic-staff-password";
+const LIST = "/equipe/acervo/exemplares";
+const BOOKS = 60;
+const barcode = (n) => `C${String(n).padStart(3, "0")}`;
+
+function marcRecord(n) {
+  const fields = [["001", `copy${n}\x1e`], ["245", `10\x1faSynthetic listed book ${n}\x1e`]];
+  let directory = "";
+  let body = "";
+  for (const [tag, data] of fields) {
+    directory += tag + String(Buffer.byteLength(data)).padStart(4, "0") + String(Buffer.byteLength(body)).padStart(5, "0");
+    body += data;
+  }
+  directory += "\x1e";
+  const base = 24 + Buffer.byteLength(directory);
+  const total = base + Buffer.byteLength(body) + 1;
+  return Buffer.from(`${String(total).padStart(5, "0")}nam a22${String(base).padStart(5, "0")} a 4500${directory}${body}\x1d`);
+}
+
+/** Sixty books with one copy each; the copies 5, 6 and 7 are damaged. */
+function library() {
+  const dir = mkdtempSync(join(tmpdir(), "elzevir-items-"));
+  writeFileSync(join(dir, "elzevir.lock"), "");
+  execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "ana", "--admin", "--cataloguing"], { env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password } });
+  writeFileSync(join(dir, "records.mrc"), Buffer.concat(Array.from({ length: BOOKS }, (_, at) => marcRecord(at + 1))));
+  execFileSync(binary, ["import", "--data-dir", dir, join(dir, "records.mrc")]);
+  const db = new DatabaseSync(join(dir, "elzevir.db"));
+  db.exec("INSERT INTO branches (id, name) VALUES (1, 'Branch 1'); INSERT INTO circulation_policies (id, name) VALUES (1, 'Policy 1')");
+  const add = db.prepare("INSERT INTO items (instance_id, barcode, home_branch, holding_branch, policy_id, damaged, price_cents) SELECT id, ?1, 1, 1, 1, ?2, ?3 FROM instances WHERE title = ?4");
+  for (let n = 1; n <= BOOKS; n += 1) add.run(barcode(n), n >= 5 && n <= 7 ? 1 : 0, n * 100, `Synthetic listed book ${n}`);
+  db.close();
+  return dir;
+}
+
+async function serve(dir) {
+  const server = spawn(binary, ["serve", "--data-dir", dir, "--listen", "127.0.0.1:0", "--insecure-cookies"]);
+  const base = await new Promise((resolve, reject) => {
+    let output = "";
+    const read = (chunk) => {
+      output += chunk;
+      const found = output.match(/listening on (http:\/\/\S+)/);
+      if (found) resolve(found[1]);
+    };
+    server.stdout.on("data", read);
+    server.stderr.on("data", read);
+    server.on("exit", (code) => reject(new Error(`server exited ${code}: ${output}`)));
+  });
+  return { server, base };
+}
+
+const count = (page) => page.locator(".items-found-count").textContent();
+const box = (page, n) => page.getByLabel(`Pick ${barcode(n)}`, { exact: true });
+
+for (const name of browsers) {
+  const dir = library();
+  const { server, base } = await serve(dir);
+  const browser = await playwright[name].launch();
+  try {
+    const context = await browser.newContext({ locale: "en-US", viewport: { width: 1280, height: 800 }, acceptDownloads: true });
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(`${base}/equipe/login`);
+    await page.fill("#login", "ana");
+    await page.fill("#password", password);
+    await page.click("form.login button[type=submit]");
+    await page.waitForURL(`${base}/equipe`);
+
+    // From the search of titles, by keyboard.
+    await page.goto(`${base}/equipe/acervo?q=synthetic`);
+    await page.locator("a.facet-items").focus();
+    await page.keyboard.press("Enter");
+    await page.waitForURL(/exemplares\?q=synthetic/);
+    assert.match(await page.locator(".items-found-status").textContent(), /60 items · page 1 of 2/, name);
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("name")), "q", `${name}: the words have the focus`);
+    const toBatch = page.locator('.items-found-actions button[type="submit"]').first();
+    assert.ok(await toBatch.isDisabled(), `${name}: nothing is picked yet`);
+
+    // Two on this page by keyboard, one on the next, and the order turned in between.
+    await box(page, 5).focus();
+    await page.keyboard.press("Space");
+    await box(page, 9).check();
+    assert.equal(await count(page), "2 picked", name);
+    await page.locator('nav a[rel="next"]').click();
+    await page.waitForURL(/pagina=2/);
+    assert.equal(await count(page), "2 picked", name);
+    await box(page, 55).check();
+    await page.locator("th a", { hasText: "Price" }).click();
+    await page.waitForURL(/ordem=price/);
+    assert.equal(await count(page), "3 picked", name);
+    assert.ok(await box(page, 5).isChecked(), `${name}: the pick is seen again in another order`);
+
+    // The item batches read the three, and nothing has changed yet.
+    await toBatch.click();
+    await page.waitForURL(/exemplares\/lote\?/);
+    const listed = (await page.locator('textarea[name="list"]').inputValue()).split("\n").sort();
+    assert.deepEqual(listed, [5, 9, 55].map(barcode), name);
+    await page.goBack();
+    assert.equal(await count(page), "3 picked", `${name}: going back keeps what was picked`);
+    await page.locator(".items-found-actions button", { hasText: "Print" }).click();
+    await page.waitForURL(/etiquetas\/impressao\?/);
+    assert.equal(new URL(page.url()).searchParams.getAll("item").length, 3, name);
+
+    // Another search starts with nothing picked, and goes whole to a batch and to a file.
+    await page.goto(`${base}${LIST}?f=item_status%3Adamaged`);
+    assert.ok(await page.locator(".items-found-count").isHidden(), name);
+    await page.locator(".items-found-page").check();
+    assert.equal(await count(page), "3 picked", name);
+    await page.locator(".items-found-clear").click();
+    assert.equal(await page.locator('td input[name="item"]:checked').count(), 0, name);
+    const [download] = await Promise.all([page.waitForEvent("download"), page.locator(".items-found-whole a[download]").click()]);
+    const rows = readFileSync(await download.path(), "utf8").trim().split("\r\n");
+    assert.equal(rows.length, 4, `${name}: ${rows.join(" / ")}`);
+    assert.match(rows[1], /^C005,.*,Damaged,,5\.00,$/, name);
+    await page.locator(".items-found-whole a").first().click();
+    await page.waitForURL(/exemplares\/lote\?/);
+    assert.equal(await page.locator('textarea[name="list"]').inputValue(), [5, 6, 7].map(barcode).join("\n"), name);
+    assert.deepEqual(errors, [], name);
+    console.log(`${name}: Items picked over two pages and two orders, and a whole search, reach the batches, the labels and the file`);
+  } finally {
+    await browser.close();
+    server.removeAllListeners("exit");
+    server.kill();
+    await once(server, "exit").catch(() => {});
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
