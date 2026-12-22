@@ -451,16 +451,7 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         }
         // Each Item that went, whose History starts again if it is restored (record-bin.md,
         // item 18).
-        CatalogCommand::DeleteItems(_) => {
-            let deleted = as_variant!(output, CatalogOutput::ItemsDeleted)
-                .into_iter()
-                .flat_map(|deleted| &deleted.items)
-                .filter(|outcome| {
-                    matches!(outcome.result, crate::item_deletion::DeletedResult::Deleted)
-                })
-                .map(|outcome| outcome.item.0);
-            records.ids(E::Item, deleted.collect::<Vec<_>>())
-        }
+        CatalogCommand::DeleteItems(_) => records.ids(E::Item, deleted_items(output)),
         // Each Item of the list that changed; a refused or unchanged one did not.
         CatalogCommand::ChangeItemList(_) => {
             let changed = as_variant!(output, CatalogOutput::ItemListChanged)
@@ -515,6 +506,16 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::ChangeRegistry(change) => return families::registry(change, output),
     };
     touches.or(Untouched::Run)
+}
+
+/// The Items a deletion of Items took.
+fn deleted_items(output: &CatalogOutput) -> Vec<i64> {
+    as_variant!(output, CatalogOutput::ItemsDeleted)
+        .into_iter()
+        .flat_map(|deleted| &deleted.items)
+        .filter(|outcome| matches!(outcome.result, crate::item_deletion::DeletedResult::Deleted))
+        .map(|outcome| outcome.item.0)
+        .collect()
 }
 
 fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
