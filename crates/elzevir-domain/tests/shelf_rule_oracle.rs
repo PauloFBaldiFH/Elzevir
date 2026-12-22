@@ -8,12 +8,17 @@ use elzevir_domain::shelf_rule::{PlaceGiven, PlaceHad, ShelfRule, Standing, afte
 
 const HOME: BranchId = BranchId(1);
 
+fn id(code: &str) -> SublocationId {
+    SublocationId(match code {
+        "A" => 1,
+        "B" => 2,
+        "CART" => 3,
+        _ => 4,
+    })
+}
+
 fn place(code: &str) -> Option<SublocationId> {
-    ["A", "B", "CART", "PROC"]
-        .iter()
-        .zip(1..)
-        .find(|(known, _)| **known == code)
-        .map(|(_, id)| SublocationId(id))
+    (code != "-").then(|| id(code))
 }
 
 const fn passes(code: &str) -> bool {
@@ -22,12 +27,13 @@ const fn passes(code: &str) -> bool {
 
 /// The location and the permanent location of Koha as where the Item stands here.
 fn standing(at: &str, own: &str) -> Standing {
-    match place(at) {
-        Some(at_place) if passes(at) => Standing::Passing {
-            at: at_place,
+    if passes(at) {
+        Standing::Passing {
+            at: id(at),
             own: place(own),
-        },
-        at => Standing::Own(at),
+        }
+    } else {
+        Standing::Own(place(at))
     }
 }
 
@@ -42,13 +48,13 @@ fn rules(moment: DeskMoment, written: &str) -> Vec<ShelfRule> {
             from: match from {
                 "_ALL_" => PlaceHad::Any,
                 "_BLANK_" => PlaceHad::Nowhere,
-                code => PlaceHad::At(place(code).unwrap()),
+                code => PlaceHad::At(id(code)),
             },
             to: match to {
                 "_BLANK_" => PlaceGiven::Nowhere,
                 "_PERM_" => PlaceGiven::Own,
-                code if passes(code) => PlaceGiven::Passing(place(code).unwrap()),
-                code => PlaceGiven::At(place(code).unwrap()),
+                code if passes(code) => PlaceGiven::Passing(id(code)),
+                code => PlaceGiven::At(id(code)),
             },
         })
         .collect()
