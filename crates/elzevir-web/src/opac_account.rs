@@ -111,6 +111,14 @@ pub(crate) struct AccountParams {
     aviso: Option<String>,
 }
 
+/// The patron's automatic renewal, on or off, when the library lets patrons change it.
+fn own_auto_renewal(policy: &elzevir_domain::policy::CirculationPolicy, on: bool) -> Option<bool> {
+    policy
+        .patrons_control_automatic_renewal()
+        .value
+        .then_some(on)
+}
+
 /// `GET /conta`: the patron's own account (spec, items 12 to 16).
 pub(crate) async fn account(
     State(state): State<AppState>,
@@ -153,9 +161,8 @@ pub(crate) async fn account(
         Ok(Ok(None)) => return Redirect::to("/conta/entrar").into_response(),
         Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
-    let policy = match crate::policy_in_force::read(&state).await {
-        Ok(policy) => policy,
-        Err(status) => return status.into_response(),
+    let Ok(policy) = crate::policy_in_force::read(&state).await else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let routing_lists = crate::serials::routing_patron::account_link(&state, patron).await;
     let t = &state.inner.i18n;
@@ -199,10 +206,7 @@ pub(crate) async fn account(
             crate::due_notices::Boxes::of(&state).await,
         ),
         has_email: account.has_email,
-        auto_renew: policy
-            .patrons_control_automatic_renewal()
-            .value
-            .then_some(account.auto_renew),
+        auto_renew: own_auto_renewal(&policy, account.auto_renew),
         guarantor_view: account.guarantor_view.map(|view| OpacGuarantorView {
             checkouts: view.checkouts,
             fines: view.fines,

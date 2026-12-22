@@ -266,7 +266,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AutomaticCheckinAutoFill` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `AutomaticConfirmTransfer` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `AutomaticItemReturn` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AutomaticRenewalPeriodBase` | `date_due` | **`[circulation] automatic_renewal_base`**. See docs/specs/circulation/automatic-renewal.md, item 6. |
+| `AutomaticRenewalPeriodBase` | `date_due` | Policy choice: `circulation.loans.automatic_renewal_base` of data/elzevir/policy-choices.json, in the group "Loans and due dates" (docs/specs/circulation/automatic-renewal.md, item 6), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `BatchCheckouts` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `BatchCheckoutsValidCategories` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `BlockReturnOfLostItems` | `0` | Fixed behavior: Koha default (0): check-in marks the lost item as found (lost-items.md, item 9). |
@@ -347,7 +347,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `LocalHoldsPriorityItemControl` | `holdingbranch` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `LocalHoldsPriorityPatronControl` | `PickupLibrary` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `LostChargesControl` | `ItemHomeLibrary` | Fixed behavior: Koha default (ItemHomeLibrary with holdingbranch): charge for loss at the branch where the item is (lost-items.md, item 4). |
-| `ManualRenewalPeriodBase` | `date_due` | **`[circulation] renewal_base`**. See docs/specs/circulation/renewal.md, item 5. |
+| `ManualRenewalPeriodBase` | `date_due` | Policy choice: `circulation.loans.renewal_base` of data/elzevir/policy-choices.json, in the group "Loans and due dates" (docs/specs/circulation/renewal.md, item 5), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `MarkLostItemsAsReturned` | `batchmod,moredetail,cronjob,additem,pendingreserves,onpaymen…` | Fixed behavior: Koha default for the job: charging for loss ends the loan. mark_returned in elzevir.toml does the same without charging (conta.md, item 22). |
 | `NoIssuesChargeGuarantees` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `NoIssuesChargeGuarantorsWithGuarantees` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
@@ -362,7 +362,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OPACHoldsIfAvailableAtPickupExceptions` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `OPACMandatoryHoldDates` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `OnSiteCheckoutAutoCheck` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `OnSiteCheckouts` | `0` | **`[circulation] on_site_checkouts`**. See docs/specs/circulation/checkout.md, item 19. |
+| `OnSiteCheckouts` | `0` | Policy choice: `circulation.loans.on_site_checkouts` of data/elzevir/policy-choices.json, in the group "Loans and due dates" (docs/specs/circulation/checkout.md, item 19), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `OnSiteCheckoutsForce` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `OverdueNoticeCalendar` | `0` | Policy choice: `circulation.closed_days.overdue_notice_calendar` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/notices.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `OverdueNoticeFrom` | `cron` | Fixed behavior: cron, the default. The notice comes from the checkout desk's branch (docs/specs/circulation/notices.md, item 6). |
@@ -377,7 +377,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `RandomizeHoldsQueueWeight` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `RealTimeHoldsQueue` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `RecallsMaxPickUpDelay` | `7` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `RecordLocalUseOnReturn` | `0` | **`[circulation] record_local_use`**. See docs/specs/circulation/check-in.md, item 10. |
+| `RecordLocalUseOnReturn` | `0` | Policy choice: `circulation.loans.record_local_use` of data/elzevir/policy-choices.json, in the group "Loans and due dates" (docs/specs/circulation/check-in.md, item 10), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `RecordStaffUserOnCheckout` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `RefundLostOnReturnControl` | `CheckinLibrary` | Fixed behavior: Koha default (CheckinLibrary): the rule comes from the branch that finds the item (lost-items.md, item 10). |
 | `RenewAccruingItemInOpac` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
@@ -772,17 +772,17 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `AllowPatronToControlAutorenewal` | `0` | **`[circulation] patrons_control_automatic_renewal`**. See docs/specs/circulation/automatic-renewal.md, item 16. |
+| `AllowPatronToControlAutorenewal` | `0` | Policy choice: `circulation.loans.patrons_control_automatic_renewal` of data/elzevir/policy-choices.json, in the group "Loans and due dates" (docs/specs/circulation/automatic-renewal.md, item 16), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `AllowStaffToSetCheckoutsVisibilityForGuarantor` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `AllowStaffToSetFinesVisibilityForGuarantor` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `AnonymizeLastBorrower` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `AnonymizeLastBorrowerDays` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `AutoApprovePatronProfileSettings` | `0` | **`[opac] approve_details`**. 1 becomes true. See docs/specs/opac/patron-account.md, item 50. |
 | `AutoEmailNewUser` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `AutoRenewalNotices` | `preferences` | **`[circulation] automatic_renewal_notices`**. See docs/specs/circulation/automatic-renewal.md, item 13. |
+| `AutoRenewalNotices` | `preferences` | Policy choice: `circulation.loans.automatic_renewal_notices` of data/elzevir/policy-choices.json, in the group "Loans and due dates" (docs/specs/circulation/automatic-renewal.md, item 13), set under Administration > Policy choices; the switch saves the value Koha had. `cron` becomes `never`, since Koha's daily run is not given `--send-notices`. |
 | `AutomaticEmailReceipts` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `BorrowerMandatoryField` | `surname\|cardnumber` | To be decided: Decide in the patron spec (Phase 2). |
-| `BorrowerRenewalPeriodBase` | `now` | **`[circulation] enrolment_renewal_base`**. now, dateexpiry and combination become now, expiry and combination. See docs/specs/circulation/patrons.md, item 27. |
+| `BorrowerRenewalPeriodBase` | `now` | Policy choice: `circulation.enrolment.enrolment_renewal_base` of data/elzevir/policy-choices.json, in the group "Enrolment" (docs/specs/circulation/patrons.md, item 27), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `BorrowerUnwantedField` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
 | `BorrowersTitles` | `Mr\|Mrs\|Miss\|Ms` | To be decided: Decide in the patron spec (Phase 2). |
 | `CardnumberLength` | (empty) | To be decided: Decide in the patron spec (Phase 2). |

@@ -1081,6 +1081,10 @@ fn the_ignored_statuses_are_checked_emptied_and_undone() {
 /// library's choices by group, a saved choice hides the file's, and the screens follow it
 /// without a restart.
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one journey over one server, each step on what the one before left"
+)]
 fn the_files_values_are_brought_by_group_and_hidden_by_a_saved_choice() {
     const ON_SITE: &str = "circulation.loans.on_site_checkouts";
     let data = tempfile::tempdir().unwrap();
