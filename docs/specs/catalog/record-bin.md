@@ -45,6 +45,7 @@
     | A list, a label batch, a suggestion, a serial issue or an order line is gone, or another entity has the external number | That link is left out |
 
     A number is trusted only while it still names the same thing: a registry row or an authority deleted since may have given its number to another.
+13a. **An image older than the linking entries.** One made before Elzevir read `760` to `787` as relations ([linking entries](linking-entries.md), item 11) does not hold them. The Instance reads them from its own source record as it comes back, so its MARC export does not lose the fields. An image made since keeps what the catalog said, removed relations included.
 14. **Holds cancelled by the deletion stay cancelled**, because their patrons may have been told. An order line that kept the number of the deleted record points to it again, and an Item goes back to its order line while the line has fewer Items than the copies it orders: a line received again since has others in their place.
 15. **Search and harvest.** The Instance is indexed again by the writer's effect. Its OAI-PMH date is that of the return.
 16. **Refusals.** Not in the bin (never deleted, already restored by someone else, or purged); description only, for now (item 21); an image written by a newer version; an Item whose Instance is not in the catalog; an Item whose branch or policy is gone. A refusal writes nothing.
