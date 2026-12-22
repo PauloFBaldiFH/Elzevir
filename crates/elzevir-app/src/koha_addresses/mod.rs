@@ -21,6 +21,8 @@ pub struct KohaPlaces {
     pub locations: BTreeMap<String, Vec<i64>>,
     /// Collection codes (`CCODE`).
     pub collections: BTreeMap<String, Vec<i64>>,
+    /// Item type codes (`itemtypes`), each with its circulation policy.
+    pub item_types: BTreeMap<String, Vec<i64>>,
 }
 
 /// A Koha search as Elzevir asks it: the rows, the filters, the years and the order.

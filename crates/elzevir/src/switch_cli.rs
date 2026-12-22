@@ -188,6 +188,12 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
             .map_err(|e| format!("locations and collections: {e}"))?,
     );
 
+    // After the names, and before the index, which has a document for what the public sees.
+    report.push(
+        crate::koha_opac_rules_cli::run(store, &read.config.report.hiding)
+            .map_err(|e| format!("what the public does not see: {e}"))?,
+    );
+
     let started = Instant::now();
     let indexed = build_index(store, &args.data_dir).map_err(|e| format!("index: {e}"))?;
     report.push(step("search index", started.elapsed()));
@@ -341,7 +347,7 @@ fn write_preferences(read: &Read, report: &mut Vec<String>) -> Result<SwitchRepo
         preferences: read.config.report.lines.clone(),
         ..SwitchReport::default()
     };
-    lists.read_by_the_switch();
+    lists.read_by_the_switch(&read.config.report.hiding);
     report.push(crate::koha_prefs_cli::report(
         &read.config.report,
         &lists.preferences,
