@@ -847,6 +847,25 @@ mod tests {
     }
 
     #[test]
+    fn every_option_of_every_choice_has_its_text_in_both_languages() {
+        use elzevir_data::policy_choice::ChoiceType;
+        for t in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
+            for choice in ChoiceKey::ALL {
+                let info = choice.info();
+                let mut keys = vec![info.question.to_owned(), info.search_words.to_owned()];
+                if let ChoiceType::Options { values, .. } | ChoiceType::OptionSet { values, .. } =
+                    info.value
+                {
+                    keys.extend(values.iter().map(|name| format!("{}-{name}", info.question)));
+                }
+                for key in keys {
+                    assert!(t.has(&key), "no text for {key}");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn the_undo_button_wins_over_the_radio() {
         let choice = Choice(ChoiceKey::ReturnBeforeExpiry);
         assert_eq!(

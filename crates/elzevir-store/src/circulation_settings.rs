@@ -186,12 +186,12 @@ const PATRON_FORM_COLUMNS: [(&str, &str); 2] = [
     (
         "patron_required_fields",
         "ALTER TABLE circulation_settings ADD COLUMN patron_required_fields TEXT
-             CHECK (length(patron_required_fields) <= 80)",
+             CHECK (length(patron_required_fields) <= 200)",
     ),
     (
         "patron_hidden_fields",
         "ALTER TABLE circulation_settings ADD COLUMN patron_hidden_fields TEXT
-             CHECK (length(patron_hidden_fields) <= 80)",
+             CHECK (length(patron_hidden_fields) <= 200)",
     ),
 ];
 
