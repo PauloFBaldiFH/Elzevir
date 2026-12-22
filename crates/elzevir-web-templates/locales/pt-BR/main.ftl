@@ -212,6 +212,7 @@ tool-import = Importar registros
 tool-holds-to-pull = Reservas a separar
 tool-holds-waiting = Reservas aguardando retirada
 tool-printed-notices = Avisos impressos
+tool-notice-center = Central de avisos
 tool-registries = Unidades e políticas
 tool-rules = Regras de circulação
 tool-koha-switch = Troca a partir do Koha
@@ -1323,6 +1324,81 @@ waiting-error-no-day = Escolha o novo último dia antes de mudá-lo.
 waiting-error-no-action = Escolha o que fazer com as reservas marcadas.
 waiting-error-none-ticked = Marque ao menos uma reserva antes.
 waiting-error-too-many = No máximo { $most } reservas de uma vez. Próximo passo: agir uma página por vez.
+notice-center-title = Central de avisos
+notice-center-intro = O que saiu para os leitores, por qual canal, e o que ainda espera. Os avisos em papel são impressos em:
+notice-center-of-patron = Somente os avisos de { $patron }.
+notice-center-one-patron = Somente os avisos de um leitor.
+notice-center-record = Ficha do leitor
+notice-center-everyone = Avisos de todos os leitores
+notice-center-runs = { $late ->
+    [0] Rodadas do dia: nenhuma deixou de rodar hoje.
+    [one] Rodadas do dia: 1 ainda não rodou hoje.
+   *[other] Rodadas do dia: { $late } ainda não rodaram hoje.
+}
+notice-center-run-overdue-notices = Avisos de atraso
+notice-center-run-due-notices = Avisos antes e no dia do vencimento
+notice-center-run-renewals = Renovações automáticas
+notice-center-run-fines = Multas
+notice-center-run-holds = Reservas vencidas
+notice-center-run-never = Nunca rodou.
+notice-center-run-off = Desligada nesta biblioteca: a reserva não retirada espera até a equipe cancelar. Quem cuida do servidor liga com expire_waiting na seção [circulation.holds] do elzevir.toml.
+notice-center-run-on = Rodou por último em { $date }.
+notice-center-run-queued = Rodou por último em { $date }: { $count ->
+    [0] nenhum aviso gerado.
+    [one] 1 aviso gerado.
+   *[other] { $count } avisos gerados.
+}
+notice-center-run-late = Não rodou hoje. O servidor tenta a cada hora enquanto está ligado: se a próxima hora passar e isto continuar, veja o registro do servidor.
+notice-center-no-mail = { $count ->
+    [one] 1 aviso por e-mail espera
+   *[other] { $count } avisos por e-mail esperam
+} porque este servidor não tem servidor de e-mail configurado. Nenhum se perde. Próximo passo: quem cuida do servidor preenche a seção [notices.email] do elzevir.toml.
+notice-center-states = Situações
+notice-center-every-state = Todos
+notice-center-to-send = A enviar
+notice-center-to-print = A imprimir
+notice-center-sent = Enviados
+notice-center-failed = Falharam
+notice-center-channel = Canal
+notice-center-every-channel = Todos os canais
+notice-center-by-email = E-mail
+notice-center-by-phone = Telefone
+notice-center-on-paper = Papel
+notice-center-show = Mostrar
+notice-center-range = Avisos { $first } a { $last } de { $total }, os mais novos primeiro.
+notice-center-empty = Nenhum aviso com estes filtros.
+notice-center-day = Gerado em
+notice-center-patron = Leitor
+notice-center-what = Aviso
+notice-center-branch = Biblioteca
+notice-center-state = Situação
+notice-center-is-to-send = A enviar
+notice-center-is-to-print = A imprimir
+notice-center-is-sent = Enviado
+notice-center-is-sent-on = Enviado em { $date }
+notice-center-is-failed = Falhou
+notice-center-is-failed-on = Falhou em { $date }
+notice-center-again = Enviar de novo
+notice-center-print-again = Imprimir de novo
+notice-center-resent = O aviso espera para sair de novo, para o endereço que está na ficha do leitor.
+notice-center-because-no-email = A ficha do leitor não tinha e-mail. Próximo passo: preencha o e-mail na ficha e envie de novo.
+notice-center-because-no-number = A ficha do leitor não tinha celular. Próximo passo: preencha o celular na ficha e envie de novo.
+notice-center-because-bad-address = O endereço “{ $to }” não pode ser lido. Próximo passo: corrija na ficha do leitor e envie de novo.
+notice-center-because-not-written = A mensagem não pôde ser escrita. Próximo passo: confira o texto deste aviso em Administração, Avisos, e envie de novo.
+notice-center-because-refused = O servidor de e-mail recusou o endereço “{ $to }”. Próximo passo: confira com o leitor, corrija a ficha e envie de novo.
+notice-center-because-refused-code = O servidor de e-mail recusou o endereço “{ $to }” (código { $code }). Próximo passo: confira com o leitor, corrija a ficha e envie de novo.
+notice-center-because-no-channel = A biblioteca não tinha canal de WhatsApp, SMS ou Telegram configurado. Próximo passo: quem cuida do servidor configura um, e então envie de novo.
+notice-center-because-not-taken = Nenhum canal de telefone aceitou o número “{ $to }”. Próximo passo: confira com o leitor, corrija a ficha e envie de novo.
+notice-center-because-unknown = O motivo não foi gravado (endereço “{ $to }”). Próximo passo: confira o endereço na ficha do leitor e envie de novo.
+notice-center-refused-gone = Este aviso não existe mais, ou o leitor dele foi anonimizado. Nada foi enviado.
+notice-center-refused-pending = Este aviso já espera para sair. Nada mudou.
+notice-center-refused-no-email = A ficha do leitor não tem e-mail, então o aviso não foi enviado de novo. Próximo passo: preencha o e-mail na ficha e envie de novo.
+notice-center-refused-no-number = A ficha do leitor não tem celular, então o aviso não foi enviado de novo. Próximo passo: preencha o celular na ficha e envie de novo.
+notice-center-pages = Páginas da lista
+notice-center-previous = Página anterior
+notice-center-next = Próxima página
+patron-notices-title = Avisos enviados
+patron-notices-all = Todos os avisos deste leitor, para ver e enviar de novo
 print-notices-title = Avisos impressos
 print-notices-empty = Nenhum aviso impresso esperando.
 print-notices-hint = Imprima esta página pelo navegador (um aviso por página) e depois marque os avisos como enviados. Só os avisos mostrados aqui são marcados.
@@ -2611,6 +2687,7 @@ trail-patrons-add = Cadastrado
 trail-patrons-update = Cadastro alterado:
 trail-patrons-update-whole = Cadastro alterado (sem cadastro anterior no histórico para comparar)
 trail-patrons-view = Cadastro aberto
+trail-patrons-view-notices = Visto na central de avisos
 trail-patrons-reveal-cpf = CPF mostrado
 trail-patrons-anonymize = Anonimizado
 trail-patrons-export = Dados exportados
@@ -2644,6 +2721,9 @@ trail-desk-exception = por exceção no balcão: { $reason }.
 trail-desk-exception-note = por exceção no balcão: { $reason } ({ $note }).
 trail-circ-returned-at-checkout = Devolvido { $barcode }, ao ser emprestado a outra pessoa
 trail-circ-checkin = Devolvido { $barcode }
+trail-return-date-box = com a data da caixa de devolução, { $date }.
+trail-return-date-given = com a data de devolução informada no balcão, { $date }.
+trail-return-date-terminal = com a data de devolução enviada pelo autoatendimento, { $date }.
 trail-circ-renew = Renovado { $barcode }
 trail-circ-pay = Pagamento recebido
 trail-circ-void = Crédito anulado
@@ -2659,6 +2739,8 @@ trail-circ-lift-restriction = Restrição retirada
 trail-circ-restrict = Restrição registrada pela equipe
 trail-circ-lift-manual-restriction = Restrição da equipe retirada
 trail-restricted-until = até { $date }.
+trail-circ-mark-notice = Um aviso não pôde ser enviado
+trail-circ-resend-notice = Um aviso posto para sair de novo
 trail-serial-alerts-change = Alertas de fascículo novo alterados
 trail-a-patron = um leitor
 trail-item-link = Histórico
@@ -2677,6 +2759,7 @@ trail-catalog-save-items = Alterado na grade de exemplares
 trail-catalog-change-item-list = Alterado por uma lista de códigos de barras
 trail-catalog-move-item = Movido para outro registro
 trail-catalog-delete-items = Exemplar apagado
+trail-catalog-delete-block = Apagado com o registro
 trail-catalog-restore = Restaurado da lixeira
 trail-acquisitions-receive-order-line = Recebido de um pedido
 trail-hold-about = Reserva número { $number } de { $patron }
@@ -2781,6 +2864,7 @@ trail-catalog-change-registry-contact = Contato alterado
 trail-catalog-change-registry-prefix = Prefixo do código de barras definido
 trail-catalog-change-registry-no-prefix = Prefixo do código de barras retirado
 trail-circ-set-rules = Regras de circulação alteradas
+trail-circ-set-starting-rules = Regra inicial da biblioteca nova gravada na instalação
 trail-circ-change-calendar = Calendário alterado
 trail-circ-set-transfer-limits = Limites de transferência alterados
 trail-circ-set-overdue-notice-rules = Regras de aviso de atraso alteradas
@@ -4337,6 +4421,26 @@ studio-instance = ID da instância bibliográfica
 studio-home = ID da unidade proprietária
 studio-holding = ID da unidade atual
 studio-withdrawn = Baixado (0 = não, 1 = sim)
+studio-entity-item = Exemplar
+studio-entity-instance = Instância
+studio-entity-work = Obra
+studio-field-last-seen = Visto pela última vez em
+studio-field-lost-status = Situação de perda
+studio-field-lost-on = Perdido desde
+studio-field-damaged-status = Situação de dano
+studio-field-damaged-on = Danificado desde
+studio-field-withdrawn-status = Situação de retirada
+studio-field-withdrawn-on = Retirado desde
+studio-field-not-for-loan-status = Motivo de não circular
+studio-field-classification-scheme = Esquema de classificação
+studio-entity-hub = Hub
+studio-entity-agent = Agente
+studio-entity-subject = Assunto
+studio-entity-branch = Unidade
+studio-field-branch-id = ID da unidade
+studio-field-agent-kind = Classe do agente
+studio-field-subject-kind = Classe do assunto
+studio-relation-primary-agent = Entrada principal
 studio-export = Baixar prévia
 studio-rerun = Cada download executa novamente o rascunho atual. Inclui até 100 linhas de resultado da amostra atual.
 studio-copy-sql = Copiar SQL
@@ -5118,6 +5222,20 @@ cords-none = Este bloco ainda não se relaciona com nada.
 cords-back = Voltar à família
 cords-failed = Não foi possível ler as relações. Tente de novo.
 cords-no-role = papel não informado
+cords-no-role-short = sem papel
+cords-role-give = Informar o papel
+cords-role-change = Mudar o papel
+cords-role-give-label = Informar o papel de { $name }
+cords-role-change-label = Mudar o papel de { $name }
+cords-role-field = Papel, como código ou termo de função
+cords-role-save = Salvar o papel
+cords-role-saved = O papel foi salvo.
+cords-role-empty = Nada foi salvo, porque o papel está vazio. Digite um ou escolha na lista.
+cords-role-too-long = Nada foi salvo: o papel tem { $length } caracteres e cabem no máximo { $max }. Encurte e salve de novo.
+cords-role-gone = Nada foi salvo, porque este nome já não contribui com a obra. A lista abaixo é a atual.
+cords-role-several = Nada foi salvo: este nome contribui com a obra { $count } vezes, e cada uma tem o seu papel. Informe os papéis no formulário da obra.
+cords-role-stale = Nada foi salvo, porque outra pessoa mudou esta obra depois que você abriu a lista. A lista abaixo é a atual; informe o papel de novo.
+cords-role-failed = Não foi possível salvar o papel. Tente de novo.
 cords-kind-item = Exemplar
 cords-expression-of = expressão de
 cords-main-entry-of = entrada principal de
@@ -5474,7 +5592,13 @@ call-profile-invalid = Confira o nome e a composição. Use campos distintos e i
 call-profile-stale = As configurações do catálogo mudaram. Recarregue e confira o perfil antes de tentar novamente.
 call-no-table = Sem tabela de autor instalada. Configure call_number.author_table em elzevir.toml para PHA ou Cutter-Sanborn, ou escolha letras ou nenhuma notação.
 call-no-class = A Obra salva não tem a classificação escolhida. Complete o registro ou escolha outro perfil.
-call-no-entry = Confira a entrada principal, o título e a cobertura da tabela ou digite o número manualmente.
+call-entry-gone = O colaborador escolhido para esta prévia não está mais no registro salvo. Reabra a grade e escolha a entrada de novo.
+call-entry-several = Mais de um colaborador serve como entrada, e a prévia não escolhe entre eles. Deixe uma só entrada principal na obra ou informe uma entrada local.
+call-entry-local = A entrada local está vazia ou tem mais de 256 caracteres. Digite o nome ou a palavra que deve ordenar.
+call-entry-heading = Os elementos do nome registrados não deixam nada para ordenar. Corrija o cabeçalho do colaborador na obra ou informe uma entrada local.
+call-entry-no-letter = “{ $text }” não começa com uma letra de A a Z, que a notação de autor exige. Informe uma entrada local, como o número por extenso ou o nome transliterado.
+call-entry-no-row = A tabela de autor não tem entrada para a inicial de “{ $text }”. Confira a tabela nas configurações do catálogo ou digite o número na célula.
+call-entry-no-mark = O título “{ $text }” não começa com uma letra de A a Z e por isso não dá marca de título. Escolha “Nenhuma” na marca de título desta prévia ou digite o número na célula.
 call-no-value = Um número proposto está vazio, longo demais ou inválido. Revise os campos e a composição.
 call-profile = Perfil de número de chamada
 call-volume = Volume
@@ -6285,6 +6409,84 @@ move-placeholder = Título ou autor
 move-choices = Encontrados
 move-choose = Escolha um dos encontrados abaixo.
 
+## Apagar um bloco (docs/specs/catalog/record-bin.md, seção 5)
+delete-block-button = Apagar…
+delete-block-label = Apagar este bloco e tudo o que está abaixo dele
+delete-block-title-hub = Apagar hub
+delete-block-title-work = Apagar obra
+delete-block-title-instance = Apagar instância
+delete-block-number-hub = hub { $id }
+delete-block-number-work = obra { $id }
+delete-block-number-instance = instância { $id }
+delete-block-number-item = exemplar { $id }
+delete-block-count-hub = { $count ->
+    [one] 1 hub
+   *[other] { $count } hubs
+}
+delete-block-count-work = { $count ->
+    [one] 1 obra
+   *[other] { $count } obras
+}
+delete-block-count-instance = { $count ->
+    [one] 1 instância
+   *[other] { $count } instâncias
+}
+delete-block-count-item = { $count ->
+    [one] 1 exemplar
+   *[other] { $count } exemplares
+}
+delete-block-going = Vai para a lixeira
+delete-block-holds = { $count ->
+    [one] 1 reserva é cancelada e não volta com a restauração.
+   *[other] { $count } reservas são canceladas e não voltam com a restauração.
+}
+delete-block-lists = { $count ->
+    [one] Sai de 1 lista e volta a ela com a restauração.
+   *[other] Sai de { $count } lugares em listas e volta a eles com a restauração.
+}
+delete-block-obstacles = { $count ->
+    [one] Ainda não dá para apagar: há 1 impedimento
+   *[other] Ainda não dá para apagar: há { $count } impedimentos
+}
+delete-block-more = { $count ->
+    [one] E mais 1.
+   *[other] E mais { $count }.
+}
+delete-block-item = Exemplar { $item } de { $title }
+delete-block-keep-work-linked = Outra descrição aponta para esta obra
+delete-block-keep-hub-linked = Outra descrição aponta para este hub
+delete-block-too-many = Isto apaga { $count } blocos e exemplares, e o limite de uma vez é { $max }. Apague uma obra de cada vez.
+delete-block-no-items-permission = Há exemplares aqui, e seu perfil não tem a permissão “{ $permission }”. Fale com quem cuida dos perfis da equipe.
+delete-block-open-loan = Abrir o exemplar na circulação
+delete-block-open-waiting = Ver as reservas aguardando retirada
+delete-block-open-holds = Ver as reservas a separar
+delete-block-open-transfers = Ver as transferências
+delete-block-open-subscription = Abrir a assinatura
+delete-block-open-order = Abrir a linha do pedido
+delete-block-open-deposit = Abrir o depósito
+delete-block-open-other = Abrir esse registro
+delete-block-work-emptied = Esta é a última instância da obra “{ $title }”. O que acontece com a obra?
+delete-block-hub-emptied = Esta é a última obra do hub “{ $title }”. O que acontece com o hub?
+delete-block-work-stays = A obra fica, sem instâncias
+delete-block-hub-stays = O hub fica, sem obras
+delete-block-work-goes = A obra vai junto
+delete-block-hub-goes = O hub vai junto
+delete-block-work-and-hub-go = A obra e o hub vão junto
+delete-block-work-kept = A obra não pode ir: “{ $title }” aponta para ela.
+delete-block-hub-kept = O hub não pode ir: “{ $title }” aponta para ele.
+delete-block-confirm = Apagar
+delete-block-changed = Algo mudou aqui desde que você abriu esta janela, e nada foi apagado. Leia de novo antes de apagar.
+delete-block-refused = Nada foi apagado. Veja abaixo o que impede agora.
+delete-block-gone = Este bloco não está mais no acervo. Outra pessoa pode tê-lo apagado.
+delete-block-failed = Não foi possível apagar. Tente de novo.
+delete-block-done = Foi para a lixeira
+delete-block-holds-cancelled = { $count ->
+    [one] 1 reserva cancelada
+   *[other] { $count } reservas canceladas
+}
+delete-block-above = Ficou no acervo: { $block }.
+history-block-deleted = Apagado: { $block }
+
 ## Desvincular uma autoridade de obras (docs/specs/catalog/authorities.md, itens 17 a 27)
 works-dialog = Obras
 works-dialog-label = Ver as obras que citam esta autoridade
@@ -6398,6 +6600,58 @@ authority-list-works = { $count ->
    *[other] { $count } obras
 }
 authority-list-pages = Páginas da lista
+authority-list-export = Exportar o que esta busca encontrou
+authority-export-title = Exportar autoridades
+authority-export-hint = Um arquivo com os nomes e os assuntos da biblioteca, suas formas variantes, suas ligações e seus identificadores. Nada muda no catálogo.
+authority-export-classes = Quais autoridades
+authority-export-person = Pessoas
+authority-export-family = Famílias
+authority-export-organization = Organizações
+authority-export-meeting = Eventos
+authority-export-title-class = Títulos
+authority-export-topic = Tópicos
+authority-export-place = Lugares
+authority-export-period = Períodos
+authority-export-genre-form = Gêneros e formas
+authority-export-found-agents = { $count ->
+    [one] O agente que “{ $query }” encontra.
+   *[other] Os { $count } agentes que “{ $query }” encontra.
+}
+authority-export-found-subjects = { $count ->
+    [one] O assunto que “{ $query }” encontra.
+   *[other] Os { $count } assuntos que “{ $query }” encontra.
+}
+authority-export-back = Voltar à lista
+authority-export-by-class = Escolher por classe
+authority-export-format = Formato
+authority-export-marc21 = MARC21 (ISO 2709)
+authority-export-marc21-hint = O arquivo que outros sistemas de biblioteca leem. A autoridade que veio como registro MARC mantém suas notas.
+authority-export-marcxml = MARCXML
+authority-export-marcxml-hint = Os mesmos registros em XML, sem o limite de tamanho do ISO 2709.
+authority-export-turtle = RDF (Turtle)
+authority-export-turtle-hint = Dados ligados em MADS/RDF, o vocabulário das autoridades da Biblioteca do Congresso dos EUA.
+authority-export-rdfxml = RDF (RDF/XML)
+authority-export-rdfxml-hint = Os mesmos dados ligados em XML.
+authority-export-agency = Código da instituição
+authority-export-agency-hint = O código MARC da biblioteca. Em MARC21 e MARCXML, ele numera as autoridades feitas aqui; as outras mantêm o número com que vieram.
+authority-export-submit = Exportar
+authority-export-no-class = Nenhuma classe foi escolhida, então não há o que exportar. Escolha ao menos uma.
+authority-export-bad-agency = “{ $code }” não pode ser um código de instituição: ele vai entre parênteses nos registros, por isso não pode ficar vazio nem ter parênteses. Corrija e exporte de novo.
+authority-export-none = A biblioteca não tem autoridade do que foi escolhido. Escolha outras classes ou outra busca.
+authority-export-busy = Já há duas exportações em andamento. Espere uma terminar e exporte de novo.
+authority-export-failed = O arquivo não pôde ser gravado. Veja se a pasta temporária do servidor tem espaço livre e exporte de novo.
+authority-export-left = { $count ->
+    [one] Uma autoridade não cabe neste formato:
+   *[other] { $count } autoridades não cabem neste formato:
+}
+authority-export-left-more = { $count ->
+    [one] E mais uma.
+   *[other] E mais { $count }.
+}
+authority-export-others = { $count ->
+    [one] Exportar a outra
+   *[other] Exportar as outras { $count }
+}
 authority-duplicates-gone = Uma destas autoridades não existe mais. Recarregue a lista.
 authority-duplicates-error = Só autoridades da mesma classe podem ser marcadas como diferentes.
 tool-authority-unused = Autoridades sem uso

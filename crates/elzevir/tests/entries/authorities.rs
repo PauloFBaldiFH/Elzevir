@@ -286,3 +286,172 @@ fn many_matches_come_in_pages_and_nothing_found_says_what_to_try() {
     assert!(empty.contains("Type the start of a name"), "{empty}");
     drop(server);
 }
+
+/// The body of an answer, after its headers.
+fn body_of(answer: &str) -> &str {
+    answer.split_once("\r\n\r\n").map_or("", |(_, body)| body)
+}
+
+const FILE: &str = "/equipe/acervo/autoridades/exportar/arquivo";
+
+/// Authority export, items 25 to 28: the hub and the list lead to the form, which exports
+/// every authority, some classes, or what the search found.
+#[test]
+fn the_authorities_go_out_whole_by_class_or_as_a_search_found_them() {
+    let data = tempfile::tempdir().unwrap();
+    with_authorities(data.path());
+    let (server, address) = start(data.path());
+    let cat = sign_in(address, "cat");
+    let get = |path: &str| request(address, "GET", path, &cat, "");
+    let hub = get("/equipe/modulo/autoridades");
+    assert!(
+        hub.contains(r#"href="/equipe/acervo/autoridades/exportar""#),
+        "{hub}"
+    );
+    let form = main_of(&get("/equipe/acervo/autoridades/exportar")).to_owned();
+    assert_eq!(form.matches(r#"name="tipo""#).count(), 9, "{form}");
+    assert_eq!(form.matches(" checked").count(), 10, "{form}");
+    assert!(
+        form.contains(r#"value="person" checked autofocus"#),
+        "{form}"
+    );
+    assert!(form.contains(r#"name="codigo" value="Elzevir""#), "{form}");
+
+    // One class, as RDF, named after the host asked.
+    let people = get(&format!("{FILE}?tipo=person&formato=turtle"));
+    assert_eq!(status(&people), "200", "{people}");
+    let head = people.to_ascii_lowercase();
+    assert!(head.contains("content-type: text/turtle"), "{people}");
+    assert!(
+        head.contains("content-disposition: attachment; filename=\"elzevir-authorities-20")
+            && head.contains(".ttl\""),
+        "{people}"
+    );
+    let resources = |answer: &str| body_of(answer).matches("madsrdf:Authority ;").count();
+    // The two people of the first record, the merged one inside its successor, and the 30.
+    assert_eq!(resources(&people), 32, "{people}");
+    assert!(people.contains("madsrdf:variantLabel \"Quintal, Iris\""));
+    assert!(!people.contains("Quaresmeiras"));
+    let topics = get(&format!("{FILE}?tipo=topic&formato=turtle"));
+    assert_eq!(resources(&topics), 1, "{topics}");
+
+    // What a search found: more than a page of the list, numbered by the code given.
+    let list = listed(address, &cat, "/equipe/acervo/autoridades?q=zan", "Zanetti");
+    let link = "/equipe/acervo/autoridades/exportar?q=zan&#38;classe=agentes";
+    assert!(list.contains(link), "{list}");
+    let found = main_of(&get(&link.replace("&#38;", "&"))).to_owned();
+    assert!(found.contains("The 30 agents that “zan” finds."), "{found}");
+    assert!(!found.contains(r#"name="tipo""#), "{found}");
+    let records = get(&format!(
+        "{FILE}?q=zan&classe=agentes&formato=marcxml&codigo=BR-Exemplo"
+    ));
+    let xml = body_of(&records);
+    assert_eq!(xml.matches("<record>").count(), 30, "{xml}");
+    let code = "<controlfield tag=\"003\">BR-Exemplo</controlfield>";
+    assert_eq!(xml.matches(code).count(), 30, "{xml}");
+    let subjects = get(&format!("{FILE}?q=qua&classe=assuntos&formato=marcxml"));
+    assert_eq!(body_of(&subjects).matches("<record>").count(), 1);
+    assert!(subjects.contains("Quaresmeiras"), "{subjects}");
+    drop(server);
+}
+
+/// Items 25 and 29: who may not catalogue gets the refusal page, and what cannot be
+/// exported is said on the form, with what was typed.
+#[test]
+fn an_export_that_cannot_be_made_says_why_before_any_file() {
+    let data = tempfile::tempdir().unwrap();
+    with_authorities(data.path());
+    let (server, address) = start(data.path());
+    let new = sign_in(address, "new");
+    let list = listed(address, &new, "/equipe/acervo/autoridades?q=zan", "Zanetti");
+    assert!(!list.contains("autoridades/exportar"), "{list}");
+    for path in ["/equipe/acervo/autoridades/exportar", FILE] {
+        let refused = request(address, "GET", path, &new, "");
+        assert_eq!(status(&refused), "403", "{refused}");
+        assert!(
+            refused.contains("Cataloguing") || refused.contains("Cataloging"),
+            "{refused}"
+        );
+        let anonymous = request(address, "GET", path, "", "");
+        assert_eq!(status(&anonymous), "303", "{anonymous}");
+    }
+    let cat = sign_in(address, "cat");
+    for (asked, said) in [
+        ("formato=marc21", "No class is chosen"),
+        (
+            "tipo=topic&codigo=%28BR%29",
+            "“(BR)” cannot be an organization code",
+        ),
+        ("tipo=topic&codigo=", "“” cannot be an organization code"),
+        ("tipo=meeting", "no authority of what was chosen"),
+        ("q=xyzzy&classe=agentes", "no authority of what was chosen"),
+    ] {
+        let answer = request(address, "GET", &format!("{FILE}?{asked}"), &cat, "");
+        assert_eq!(status(&answer), "422", "{asked}: {answer}");
+        let main = main_of(&answer);
+        assert!(main.contains(said), "{asked}: {main}");
+        assert!(main.contains(r#"role="alert""#), "{asked}: {main}");
+    }
+    // The form keeps what was chosen.
+    let kept = request(
+        address,
+        "GET",
+        &format!("{FILE}?tipo=topic&formato=rdfxml&codigo=%28BR%29"),
+        &cat,
+        "",
+    );
+    let main = main_of(&kept);
+    assert_eq!(main.matches(" checked").count(), 2, "{main}");
+    assert!(main.contains(r#"value="topic" checked"#), "{main}");
+    assert!(main.contains(r#"value="rdfxml" checked"#), "{main}");
+    // The focus goes to what has to be corrected.
+    assert!(
+        main.contains(r#"aria-invalid="true" autofocus"#) && main.matches("autofocus").count() == 1,
+        "{main}"
+    );
+    drop(server);
+}
+
+/// Item 29: a record whose stored original cannot be read is named before the file, and
+/// the others go out once that was seen; RDF does not need the original.
+#[test]
+fn what_cannot_go_out_is_named_before_the_others_are_exported() {
+    let data = tempfile::tempdir().unwrap();
+    with_authorities(data.path());
+    let database = data.path().join("elzevir.db");
+    rusqlite::Connection::open(database)
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO authority_documents(sha256, original) VALUES('d', x'00');
+             INSERT INTO authority_nodes(id, origin, agency, external_id, subject_id,
+                                         projection, subject_version)
+             SELECT 1, 'file', 'ORG', '7', id, '', row_version FROM subjects;
+             INSERT INTO authority_evidence VALUES(1, 'd', '', 0, 99, 'utf-8', '');",
+        )
+        .unwrap();
+    let (server, address) = start(data.path());
+    let cat = sign_in(address, "cat");
+    let get = |asked: &str| request(address, "GET", &format!("{FILE}?{asked}"), &cat, "");
+    let answer = get("tipo=topic&tipo=person&formato=marc21");
+    assert_eq!(status(&answer), "422", "{answer}");
+    let main = main_of(&answer);
+    assert!(
+        main.contains("One authority cannot go out in this format:"),
+        "{main}"
+    );
+    assert!(main.contains("<li>(ORG)7: "), "{main}");
+    assert!(
+        main.contains(r#"name="parcial" value="1">Export the other 32</button>"#),
+        "{main}"
+    );
+    let others = get("tipo=topic&tipo=person&formato=marcxml&parcial=1");
+    assert_eq!(status(&others), "200", "{others}");
+    assert_eq!(body_of(&others).matches("<record>").count(), 32);
+    // Nothing else to export: no button that would send an empty file.
+    let alone = get("tipo=topic&formato=marc21");
+    assert!(!alone.contains("parcial"), "{alone}");
+    let rdf = get("tipo=topic&formato=turtle");
+    assert_eq!(status(&rdf), "200", "{rdf}");
+    assert!(rdf.contains("\"Quaresmeiras\""), "{rdf}");
+    drop(server);
+}

@@ -2,6 +2,7 @@
 //! Interactive geometry recorded from visible widgets.
 
 mod button;
+pub(crate) mod page;
 pub(crate) use button::{Availability, Button, Variant};
 pub(crate) mod theme;
 
@@ -12,7 +13,7 @@ use ratatui::{
     widgets::{Paragraph, Widget},
 };
 
-use crate::{Messages, Mode, Panel, Section, ServerStatus};
+use crate::{Messages, Panel, Section};
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,7 +67,7 @@ pub(crate) struct Scene {
     pressed: Option<(Rect, Action)>,
     focused: Option<(Rect, Action)>,
     pub(crate) scroll_limit: u16,
-    pub(crate) access_page_height: u16,
+    pub(crate) page_height: u16,
     pub(crate) gallery: bool,
     pub(crate) sample: Option<bool>,
     pub(crate) desktop: bool,
@@ -235,12 +236,7 @@ impl Action {
             }
             Self::Sample(ok) => scene.sample = Some(ok),
             Self::Scroll(down) => {
-                let step = if panel.live_addresses() {
-                    scene.access_page_height
-                } else {
-                    area.height.saturating_sub(11)
-                }
-                .max(1);
+                let step = scene.page_height.max(1);
                 panel.scroll = if down {
                     panel.scroll.saturating_add(step).min(scene.scroll_limit)
                 } else {
@@ -276,139 +272,12 @@ impl Action {
                 }
             }
             Self::Choose(index, value) => {
-                if let Some(form) = &mut panel.form
-                    && let Some(field) = form.values.get_mut(index)
-                {
-                    value.clone_into(field);
-                    form.field = index;
+                if let Some(form) = &mut panel.form {
+                    form.choose(index, value);
                 }
             }
             Self::Submit => panel.submit_form(),
         }
-    }
-}
-
-pub(crate) fn header(
-    frame: &mut Frame,
-    area: Rect,
-    panel: &Panel,
-    messages: &Messages,
-    ascii: bool,
-) {
-    let snapshot = match &panel.mode {
-        Mode::Live(state) => state.snapshot.as_ref().filter(|_| state.age_seconds <= 5),
-        Mode::Demo => None,
-    };
-    let (status, colour, details) = match snapshot.map(|sample| &sample.status) {
-        _ if panel.inspection.is_some() => ("inspect-mode", theme::ACCENT, None),
-        Some(ServerStatus::Running(details)) => ("ui-online", theme::SUCCESS, Some(details)),
-        Some(ServerStatus::Degraded(details)) => {
-            ("panel-state-degraded", theme::WARNING, Some(details))
-        }
-        Some(ServerStatus::Stopped) => ("panel-state-stopped", theme::MUTED, None),
-        _ if matches!(panel.mode, Mode::Demo) => ("panel-simulated", theme::WARNING, None),
-        _ => ("panel-unknown", theme::MUTED, None),
-    };
-    let version = details.map_or(env!("CARGO_PKG_VERSION"), |d| d.version.as_str());
-    let mut parts = vec![
-        format!("{}Elzevir TUI  {version}", if ascii { "" } else { "🦀 " }),
-        label(messages.get(status), ascii),
-    ];
-    if let Some(details) = details {
-        parts.push(format!(
-            "SQLite {}",
-            crate::dashboard::component(details.database, messages)
-        ));
-        parts.push(format!(
-            "Tantivy {}",
-            crate::dashboard::component(details.indexer, messages)
-        ));
-        if area.width >= 120
-            && let Some(address) = snapshot
-                .and_then(|sample| sample.addresses.catalog.as_deref())
-                .filter(|a| a.len() + 65 < usize::from(area.width))
-        {
-            parts.push(address.to_owned());
-        }
-    }
-    if snapshot.is_some_and(|sample| sample.operations.update_available) {
-        parts.push(messages.get("ui-update-available"));
-    }
-    let title = crate::dashboard::text(&parts.join(if ascii { "  |  " } else { "  ·  " }));
-    frame.render_widget(
-        Paragraph::new(title).style(theme::surface().fg(colour).add_modifier(Modifier::BOLD)),
-        area,
-    );
-}
-
-pub(crate) fn action_bar(
-    frame: &mut Frame,
-    area: Rect,
-    panel: &Panel,
-    messages: &Messages,
-    scene: &mut Scene,
-    ascii: bool,
-) {
-    if !matches!(panel.mode, Mode::Live(_)) {
-        return;
-    }
-    if panel.inspection.is_some() {
-        return;
-    }
-    let contextual: &[(&str, char)] = match panel.section {
-        Section::Settings if panel.can_create_administrator() && panel.settings().is_some() => {
-            &[("ui-settings", 'c'), ("account-title", 'n')]
-        }
-        Section::Settings if panel.can_create_administrator() => &[("account-title", 'n')],
-        Section::Settings if panel.settings().is_some() => &[("ui-settings", 'c')],
-        Section::Dashboard => &[("panel-backup", 'b'), ("section-settings", 'g')],
-        Section::Diagnostics => &[("ui-verify", 'v'), ("ui-export", 'e')],
-        Section::Addresses => &[("desk-test-local", 'v')],
-        Section::Backup => &[
-            ("ui-new", 'n'),
-            ("ui-verify", 'v'),
-            ("transfer-tab", 'z'),
-            ("ui-config", 's'),
-        ],
-        Section::Updates => &[("ui-search", 'c'), ("ui-install", 'i'), ("ui-recover", 'r')],
-        // The service section has its own big buttons.
-        Section::Settings | Section::Restart => &[],
-    };
-    let controls: Vec<_> = contextual
-        .iter()
-        .copied()
-        .chain([("ui-refresh", 'f')])
-        .collect();
-    if controls.is_empty() {
-        return;
-    }
-    let per_row = if area.height > 1 {
-        controls.len().div_ceil(2)
-    } else {
-        controls.len()
-    };
-    for (line, row) in controls.chunks(per_row).enumerate() {
-        let buttons = row
-            .iter()
-            .copied()
-            .enumerate()
-            .map(|(index, (key, shortcut))| {
-                (
-                    format!("{} [{shortcut}]", label(messages.get(key), ascii)),
-                    Action::Key(KeyCode::Char(shortcut)),
-                    line == 0 && index == 0,
-                )
-            });
-        scene.buttons(
-            frame,
-            Rect::new(
-                area.x,
-                area.y + u16::try_from(line).unwrap_or_default(),
-                area.width,
-                1,
-            ),
-            buttons,
-        );
     }
 }
 

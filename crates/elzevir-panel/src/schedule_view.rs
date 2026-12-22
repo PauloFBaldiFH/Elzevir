@@ -20,11 +20,12 @@ pub(super) fn policy(panel: &Panel) -> Option<Operation> {
     let keep = ops.keep?;
     let (time, zone) = match ops.daily.as_deref() {
         Some(daily) => daily.split_once(' ')?,
-        None => ("", "UTC"),
+        None => ("", panel.zone()),
     };
     Some(Operation::Policy {
         keep: keep.to_string(),
         time: time.into(),
+        days: ops.days,
         zone: zone.into(),
     })
 }
@@ -46,7 +47,9 @@ pub(super) fn edit(panel: &mut Panel, id: u128, pause: bool) {
     else {
         return;
     };
-    let Some(policy) = plan.policy() else { return };
+    let Some(policy) = plan.policy(panel.zone()) else {
+        return;
+    };
     let mut form = Form::new(Operation::Cloud(policy));
     if pause
         && let Some(time) = form
@@ -98,7 +101,7 @@ pub(super) fn obsolete(panel: &Panel, op: &Operation) -> Option<&'static str> {
                 .filter(|s| online(s))
                 .and_then(|s| s.operations.cloud.as_ref())
                 .and_then(|c| c.plans.iter().find(|p| p.id == *id))
-                .and_then(CloudPlan::policy);
+                .and_then(|p| p.policy(panel.zone()));
             (current.as_ref() != Some(cloud)).then_some("schedule-plan-changed")
         }
         Operation::Cloud(CloudOperation::Plan { connection, .. }) if !connection.is_empty() => {
@@ -180,7 +183,7 @@ pub(super) fn draw(ui: &mut Controls<'_, '_>, area: Rect, panel: &Panel, ops: Op
                     row(inner(activity), 1 + u16::try_from(i).unwrap_or(0), 1),
                     format!(
                         "{}  ·  {}  ·  {}",
-                        text(&j.at),
+                        m.time(&j.at),
                         m.get(j.action),
                         m.get(j.state)
                     ),
@@ -210,9 +213,10 @@ fn local_schedule(ui: &mut Controls<'_, '_>, local: Rect, ops: Option<&Operation
         fyi(ui, row(d, 1, 2), "schedule-policy-unknown");
         return;
     };
-    let cadence = ops.daily.as_deref().map_or_else(
+    let schedule = ops.daily.as_deref().map(|v| ops.days.cadence(v, m));
+    let cadence = schedule.as_ref().map_or_else(
         || m.get("home-unscheduled"),
-        |v| m.values("op-daily", &[("value", text(v))]),
+        |v| m.values("op-daily", &[("value", v.clone())]),
     );
     let retention = m.values("op-retention", &[("value", keep.to_string())]);
     let first = if wide {
@@ -220,19 +224,28 @@ fn local_schedule(ui: &mut Controls<'_, '_>, local: Rect, ops: Option<&Operation
     } else {
         format!("{cadence}  ·  {retention}")
     };
-    let first = if ratatui::text::Line::from(first.as_str()).width() > usize::from(d.width) {
-        ops.daily.as_deref().map_or(first, text)
-    } else {
-        first
+    let fits = |s: &str| ratatui::text::Line::from(s).width() <= usize::from(d.width);
+    let mut y = 2;
+    let first = match (schedule, ops.daily.as_deref()) {
+        (Some(schedule), Some(daily)) if !fits(&first) => {
+            if fits(&schedule) {
+                schedule
+            } else {
+                line(ui.f, row(d, y, 1), ops.days.summary(m), theme::TEXT, true);
+                y += 1;
+                text(daily)
+            }
+        }
+        _ => first,
     };
     line(ui.f, row(d, 1, 1), first, theme::TEXT, true);
-    let mut y = 2;
+    if wide && ops.daily.is_some() && ops.days.list(m) != ops.days.summary(m) {
+        line(ui.f, row(d, y, 1), ops.days.list(m), theme::TEXT, false);
+        y += 1;
+    }
     if ops.daily.is_some() {
         let next = match ops.next_daily {
-            Some(crate::DailyRun::At(at)) => m.values(
-                "schedule-next",
-                &[("value", at.strftime("%F %R").to_string())],
-            ),
+            Some(crate::DailyRun::At(at)) => m.values("schedule-next", &[("value", m.wall(at))]),
             Some(crate::DailyRun::Due) => m.get("schedule-due"),
             None => m.get("schedule-next-unknown"),
         };
@@ -285,13 +298,13 @@ fn last_request(ui: &mut Controls<'_, '_>, area: Rect, ops: &Operations) -> u16 
     } else {
         theme::TEXT
     };
-    let full = format!("{summary} · {}", text(at));
+    let full = format!("{summary} · {}", ui.m.time(at));
     if ratatui::text::Line::from(full.as_str()).width() <= usize::from(area.width) {
         line(ui.f, row(area, 0, 1), full, colour, false);
         1
     } else {
         line(ui.f, row(area, 0, 1), summary, colour, false);
-        line(ui.f, row(area, 1, 1), text(at), theme::MUTED, false);
+        line(ui.f, row(area, 1, 1), ui.m.time(at), theme::MUTED, false);
         2
     }
 }
@@ -333,10 +346,10 @@ fn cloud_plans(ui: &mut Controls<'_, '_>, area: Rect, panel: &Panel, ops: Option
         let cadence = if candidate.previous_daily.is_some() {
             m.get("schedule-paused-zst")
         } else {
-            candidate
-                .daily
-                .as_deref()
-                .map_or_else(|| m.get("home-unscheduled"), text)
+            candidate.daily.as_deref().map_or_else(
+                || m.get("home-unscheduled"),
+                |daily| candidate.days.cadence(daily, m),
+            )
         };
         let label = format!(
             "{}{}  ·  {}",
@@ -468,7 +481,7 @@ pub(super) fn attempt_details(
     };
     (
         status,
-        Some(m.values(scope, &[("value", text(&attempt.at))])),
+        Some(m.values(scope, &[("value", m.time(&attempt.at))])),
     )
 }
 
@@ -529,6 +542,7 @@ mod tests {
             name: "Library".into(),
             keep: 7,
             daily: None,
+            days: crate::Weekdays::default(),
             previous_daily: None,
             retention_pending: false,
         }
@@ -550,7 +564,7 @@ mod tests {
         });
         panel.backups.page = crate::BackupPage::PlanConnection;
         crate::cloud_view::choose_connection(&mut panel, 1);
-        let op = CloudOperation::new_plan(format!("{:032x}", 1));
+        let op = CloudOperation::new_plan(format!("{:032x}", 1), "UTC");
         assert_eq!(panel.form.as_ref().unwrap().operation, Operation::Cloud(op));
         let cloud = live(&mut panel)
             .unwrap()

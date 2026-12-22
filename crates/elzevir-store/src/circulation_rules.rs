@@ -39,10 +39,11 @@ fn lift_restriction(
     }
 }
 
-/// Replaces the rules of a scope. Only the command refuses hidden kinds: the Koha migration
-/// calls [`set_rules`] directly and keeps their values (docs/specs/circulation/rules.md,
-/// item 19).
-fn set_offered_rules(connection: &Connection, change: &RuleChange) -> Applied {
+/// Saves the rules the staff sent, refusing the hidden kinds.
+///
+/// Only the command refuses them: the Koha migration calls `set_rules` directly and keeps
+/// their values (docs/specs/circulation/rules.md, item 19).
+fn set_rules_by_staff(connection: &Connection, change: &RuleChange) -> Applied {
     elzevir_app::circulation_rules::refuse_hidden(change).map_err(refused)?;
     set_rules(connection, change)
 }
@@ -52,7 +53,10 @@ fn set_offered_rules(connection: &Connection, change: &RuleChange) -> Applied {
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
     let (connection, policy) = (tx.connection(), tx.circulation_policy()?);
     match command {
-        CirculationCommand::SetRules(change) => set_offered_rules(connection, change),
+        CirculationCommand::SetRules(change) => set_rules_by_staff(connection, change),
+        CirculationCommand::SetStartingRules { values } => {
+            crate::starting_rules::set(connection, values)
+        }
         CirculationCommand::ChangeCalendar(change) => crate::calendar::change(connection, change),
         CirculationCommand::Checkout(request) => {
             crate::loans::checkout(connection, (request, tx.actor()), &policy)
@@ -134,6 +138,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             outcome,
             at,
         } => notices::mark(connection, *notice, *outcome, at),
+        CirculationCommand::ResendNotice { notice } => {
+            crate::notice_center::resend(connection, *notice)
+        }
         CirculationCommand::LiftRestriction { patron, kind } => {
             lift_restriction(connection, *patron, *kind)
         }

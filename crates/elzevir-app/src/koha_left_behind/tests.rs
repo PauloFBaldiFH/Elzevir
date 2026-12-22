@@ -134,7 +134,7 @@ fn a_list_of_values_the_switch_reads_is_not_left() {
         "CREATE TABLE `authorised_values` (`id` int, `category` varchar(32), \
          `authorised_value` varchar(80));\n\
          INSERT INTO `authorised_values` VALUES (1,'LOST','1'),(2,'BAIRRO','C'),\
-         (3,'BAIRRO','N'),(4,'CCODE','FIC'),(5,'SCHOOL','A');\n\
+         (3,'BAIRRO','N'),(4,'CCODE','FIC'),(5,'SCHOOL','A'),(6,'LOC','EST');\n\
          CREATE TABLE `borrower_attribute_types` (`code` varchar(64), \
          `authorised_value_category` varchar(32));\n\
          INSERT INTO `borrower_attribute_types` VALUES ('SCHOOL','SCHOOL'),('NOTE',NULL);",
@@ -143,7 +143,7 @@ fn a_list_of_values_the_switch_reads_is_not_left() {
         category: category.to_owned(),
         values,
     };
-    assert_eq!(left.lines, [list("BAIRRO", 2), list("CCODE", 1)]);
+    assert_eq!(left.lines, [list("BAIRRO", 2)]);
 }
 
 #[test]
@@ -270,13 +270,13 @@ fn a_plugin_and_its_tables_are_named() {
          CREATE TABLE `fictional_things` (`id` int);\n\
          INSERT INTO `fictional_things` VALUES (1),(2),(3);\n\
          CREATE TABLE `fictional_empty` (`id` int);\n\
-         CREATE TABLE `overduerules` (`overduerules_id` int);\n\
-         INSERT INTO `overduerules` VALUES (1),(2);",
+         CREATE TABLE `z3950servers` (`id` int);\n\
+         INSERT INTO `z3950servers` VALUES (1),(2);",
     );
     assert_eq!(
         left.lines,
         [
-            counted(Topic::OverdueTriggers, 2),
+            counted(Topic::RecordServers, 2),
             LeftLine::Plugin {
                 class: "Koha::Plugin::Fictional".to_owned()
             },
