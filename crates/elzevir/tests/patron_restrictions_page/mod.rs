@@ -5,8 +5,8 @@
 
 use std::net::SocketAddr;
 
-use elzevir_app::commands::WriteCommand;
-use elzevir_app::staff::{Permission, StaffCommand, hash_password};
+use elzevir_app::commands::{StaffCommand, WriteCommand};
+use elzevir_app::staff::{Permission, hash_password};
 
 use super::{assert_status, csrf, library, request, sign_in, start};
 use crate::store_access::{open, submit};
@@ -151,13 +151,13 @@ fn a_patron_is_restricted_with_a_type_a_reason_and_an_end_and_released_with_a_re
     let silent = post(address, &lift, &cir, &format!("csrf={token}&reason="));
     assert_status(&silent, 422);
     assert!(silent.contains("Write the reason"), "{silent}");
-    let lifted = post(
+    let answer = post(
         address,
         &lift,
         &cir,
         &format!("csrf={token}&reason=Pagou+o+livro"),
     );
-    assert_status(&lifted, 303);
+    assert_status(&answer, 303);
     let after = get(address, &format!("{page_path}?feito=retirada"), &cir);
     assert!(
         after.contains("Restriction lifted.") && after.contains("No restriction holds today."),
@@ -238,8 +238,8 @@ fn the_desk_alone_reads_why_and_neither_restricts_nor_lifts() {
             &format!("csrf={own}&reason=Nada&name=Nada"),
         );
         assert_status(&forced, 403);
-        let forged = post(address, &path, &cir, "csrf=forged&reason=Nada&name=Nada");
-        assert_status(&forged, 403);
+        let untrue = post(address, &path, &cir, "csrf=forged&reason=Nada&name=Nada");
+        assert_status(&untrue, 403);
     }
     assert_eq!(placed(&get(address, &page_path, &cir)), number);
     // Nobody's record.

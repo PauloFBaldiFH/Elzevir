@@ -47,6 +47,8 @@ Evolution roadmap item `W2-11`. The suspensions above come from a rule; these co
 
 `crates/elzevir-domain/tests/data/koha-suspensions-closed-days-oracle.tsv`: the oracle's `_calculate_new_debar_dt` for the 8 combinations of `finesCalendar`, `SuspensionsCalendar` and `CumulativeRestrictionPeriods` (item 13), for a patron with no suspension and one suspended until a closed day, over 8 pairs of due date and return on a fictional branch closed on Sundays and four dated days around the turn of the year (due on a closed day, two closed days in a row, returned on a closed day, grace). Recorded by `tools/koha-parity/suspensions_closed_days.pl` in a transaction rolled back, with `OVERRIDE_SYSPREF_*`; the replay (`policy_suspensions_oracle.rs`) agrees on all 128 lines.
 
+`crates/elzevir-store/tests/data/koha-manual-restrictions-oracle.tsv`: what `CanBookBeIssued` answers on the oracle for 14 patrons with one or two restrictions, of the staff, of a type the library made, and of the rules, ended or not (`tools/koha-parity/manual_restrictions.pl`; item 16). `the_staffs_restrictions_stop_what_koha_stops` gives the same answer in each.
+
 Items 14 to 21: `crates/elzevir-app/src/restrictions.rs` (texts and dates) and `crates/elzevir-store/tests/checkout_restrictions/mod.rs` (what a restriction stops and until when, two at once, lifting, the types, the merge, the anonymization).
 
 ## 4. Edge cases

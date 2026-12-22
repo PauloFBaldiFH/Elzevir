@@ -29,6 +29,8 @@ const PERSONAL_KEYS: &[&str] = &[
     "staff_note",
     "extra",
     "password_hash",
+    // The restrictions of a patron who came from Koha, with what the staff wrote.
+    "restrictions",
 ];
 
 /// Item 2: refused while the patron has loans or holds; else every personal field goes,

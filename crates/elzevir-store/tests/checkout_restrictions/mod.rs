@@ -399,3 +399,56 @@ fn after_a_merge_and_an_anonymization_no_text_about_the_person_is_left() {
         serde_json::from_str::<WriteCommand>(command).unwrap();
     }
 }
+
+/// What stops the checkout, as `tools/koha-parity/manual_restrictions.pl` recorded it on the
+/// oracle: the same restrictions stop it here, until the same day (item 16).
+#[test]
+fn the_staffs_restrictions_stop_what_koha_stops() {
+    let today = date(2026, 11, 12);
+    let recorded = include_str!("../data/koha-manual-restrictions-oracle.tsv");
+    let mut cases = 0;
+    for row in recorded.lines().filter(|row| !row.starts_with('#')) {
+        let (restrictions, stops) = row.split_once('\t').unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let library = lending(&dir);
+        let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+        for restriction in restrictions.split("; ") {
+            let (kind, days) = restriction.split_once(' ').unwrap();
+            // Straight into the table: a restriction that already ended is refused by the
+            // command (item 15), and one that ended since it was placed is not.
+            let kind = match kind {
+                "SUSPENSION" | "OVERDUES" => kind,
+                _ => "MANUAL",
+            };
+            let end = days
+                .parse::<i64>()
+                .ok()
+                .map(|days| (today + jiff::Span::new().days(days)).to_string());
+            connection
+                .execute(
+                    "INSERT INTO patron_restrictions (patron_id, kind, expires, created_at)
+                     VALUES (?1, ?2, ?3, ?4)",
+                    rusqlite::params![library.patron.0, kind, end, at(PLACED).to_string()],
+                )
+                .unwrap();
+        }
+        drop(connection);
+        let expected = match stops {
+            "-" => None,
+            "lifted" => Some(SuspensionEnd::WhenLifted),
+            days => Some(SuspensionEnd::Day(
+                today + jiff::Span::new().days(days.parse::<i64>().unwrap()),
+            )),
+        };
+        let lent = library.lend("0001", PLACED, false).map(|_| ());
+        assert_eq!(
+            lent,
+            expected.map_or(Ok(()), |end| Err(CheckoutRefusal::Impossible(vec![
+                Impossible::Suspended(end)
+            ]))),
+            "{restrictions}"
+        );
+        cases += 1;
+    }
+    assert_eq!(cases, 14);
+}
