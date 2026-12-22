@@ -724,7 +724,7 @@ pub trait CirculationSettingsStore: Send + Sync {
     /// [`CirculationSettingsError::Unavailable`] when storage fails.
     fn circulation_row(
         &self,
-    ) -> Result<elzevir_domain::policy::CirculationRow, CirculationSettingsError>;
+    ) -> Result<CirculationRow, CirculationSettingsError>;
 
     /// The policy in force now, from the same resolution the operations use, to show each
     /// value with its source (item 17).
