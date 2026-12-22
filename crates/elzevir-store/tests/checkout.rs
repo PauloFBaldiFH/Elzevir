@@ -2190,7 +2190,10 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
     // Someone else's loan is no loan at all.
     let bruno = library.another_patron("000200", library.central);
     assert_eq!(refusal(own(bruno)), RenewRefusal::NotOnLoan);
-    // A hold Bruno waits on blocks even the staff overriding the limits.
+    // A hold Bruno waits on blocks even the staff overriding the limits, and the record
+    // knows it before anyone tries.
+    let held = || library.store.loans_held_by_others(library.patron).unwrap();
+    assert_eq!(held(), []);
     library
         .hold(bruno, "0001", HoldLevel::Record, library.central)
         .unwrap();
@@ -2198,6 +2201,8 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
         library.renew("0001", at, true),
         Err(RenewRefusal::Refused(RenewalRefusal::OnHold))
     );
+    let loans = library.store.loans(library.patron).unwrap();
+    assert_eq!(held(), [loans[0].item]);
     // The patron is not logged as a staff member.
     assert_eq!(
         library.read::<Option<i64>>(

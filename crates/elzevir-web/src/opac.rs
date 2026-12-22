@@ -920,7 +920,11 @@ fn record_body<'a>(state: &'a AppState, page: &'a RecordPage) -> OpacRecordBody<
             .iter()
             .map(|(_, value)| &**value)
             .collect(),
-        languages: instance.languages.iter().map(String::as_str).collect(),
+        languages: instance
+            .languages
+            .iter()
+            .map(|code| crate::concepts::language(&state.inner.i18n, code))
+            .collect(),
         summary: instance.summary.as_deref(),
         audience: instance.audience.as_deref(),
         notes: notes(&instance.notes, |kind| kind != NoteKind::Contents)
