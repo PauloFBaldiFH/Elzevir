@@ -188,18 +188,27 @@ pub(crate) async fn item_grid(
             .unwrap_or_default();
         let tables = author_tables(settings.as_deref(), table)?;
         // A corrupt managed default section offers no suggestion rather than the file's.
-        let suggestion = match tables.section("").ok().flatten() {
-            Some(table) if profiles.is_empty() => stored_record(&*records, instance)
-                .map_err(drop)?
-                .and_then(|stored| suggest(&stored.record, table).ok()),
+        let table = tables.section("").ok().flatten();
+        let stored = if profiles.is_empty() && table.is_none() {
+            None
+        } else {
+            stored_record(&*records, instance).map_err(drop)?
+        };
+        let suggestion = match (&stored, table) {
+            (Some(stored), Some(table)) if profiles.is_empty() => {
+                suggest(&stored.record, table).ok()
+            }
             _ => None,
         };
-        Ok::<_, ()>((view, rows, codes, suggestion, profiles))
+        let people = stored
+            .map(|stored| elzevir_app::call_number::subject_people(&stored.record))
+            .unwrap_or_default();
+        Ok::<_, ()>((view, rows, codes, suggestion, profiles, people))
     })
     .await;
-    let (view, rows, codes, suggestion, profiles) = match read {
-        Ok(Ok((Some(view), rows, codes, suggestion, profiles))) => {
-            (view, rows, codes, suggestion, profiles)
+    let (view, rows, codes, suggestion, profiles, people) = match read {
+        Ok(Ok((Some(view), rows, codes, suggestion, profiles, people))) => {
+            (view, rows, codes, suggestion, profiles, people)
         }
         Ok(Ok((None, ..))) => return (StatusCode::NOT_FOUND, "no such record").into_response(),
         Ok(Err(())) | Err(_) => {
@@ -222,6 +231,7 @@ pub(crate) async fn item_grid(
             .into_iter()
             .map(|(_, heading)| heading)
             .collect(),
+        people,
         can_delete: session.identity.can(Permission::DeleteItems),
         can_label: crate::label_batches::keeps_batches(&state, &session),
         columns: COLUMNS,
@@ -343,6 +353,7 @@ fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reas
     use elzevir_app::call_number::{Article, EntrySource, Form, TitleUsed, TranslatorUsed};
     let mut said = vec![t.get(match reasons.source {
         EntrySource::Main => "call-why-main",
+        EntrySource::Subject => "call-why-subject",
         EntrySource::NoMain => "call-why-no-main",
         EntrySource::ProfileTitle => "call-why-profile-title",
         EntrySource::ChosenTitle => "call-why-chosen-title",
@@ -380,6 +391,9 @@ fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reas
     if let Some(used) = &reasons.language {
         said.push(about_language(t, used));
     }
+    if let Some(used) = &reasons.biography {
+        said.extend(about_biography(t, used));
+    }
     match &reasons.translator {
         Some(TranslatorUsed::Marked { heading, letters }) => said.push(t.get_texts(
             "call-why-translator",
@@ -389,6 +403,26 @@ fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reas
         None => {}
     }
     said.join(" ")
+}
+
+/// What the person reads about how a biography was filed (CN-09), if the entry does not
+/// say it all.
+fn about_biography(
+    t: &elzevir_web_templates::I18n,
+    used: &elzevir_app::call_number::BiographyUsed,
+) -> Option<String> {
+    use elzevir_app::call_number::BiographyUsed;
+    match used {
+        BiographyUsed::Subject { writer, .. } => writer
+            .as_ref()
+            .map(|writer| t.get_with("call-why-writer", "name", &shortened(writer))),
+        BiographyUsed::Own => Some(t.get("call-why-autobiography")),
+        BiographyUsed::Several(names) => {
+            let names = shortened(&names.join("; "));
+            Some(t.get_with("call-why-several-people", "names", &names))
+        }
+        BiographyUsed::NoPerson => Some(t.get("call-why-no-person")),
+    }
 }
 
 /// What the person reads about the language letters of a translation (CN-09).
@@ -800,12 +834,14 @@ mod tests {
                     title: None,
                     language: None,
                     translator: None,
+                    biography: None,
                 };
                 super::why(&t, &reasons)
             };
             let mut seen = std::collections::BTreeSet::new();
             for source in [
                 EntrySource::Main,
+                EntrySource::Subject,
                 EntrySource::NoMain,
                 EntrySource::ProfileTitle,
                 EntrySource::ChosenTitle,
@@ -847,6 +883,7 @@ mod tests {
                         title: Some(title),
                         language: None,
                         translator: None,
+                        biography: None,
                     },
                 );
                 assert!(text.contains("“Título um”"), "{text}");
@@ -892,6 +929,31 @@ mod tests {
     }
 
     #[test]
+    fn what_is_said_about_a_biography_reads_in_both_languages() {
+        use elzevir_app::call_number::BiographyUsed;
+        for t in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
+            let subject = |writer: Option<&str>| BiographyUsed::Subject {
+                person: "Souza, Ana".into(),
+                writer: writer.map(str::to_owned),
+            };
+            let people = vec!["Souza, Ana".to_owned(), "Lima, Rui".to_owned()];
+            let said = [
+                subject(Some("Braga, Eva")),
+                BiographyUsed::Several(people),
+                BiographyUsed::Own,
+                BiographyUsed::NoPerson,
+            ]
+            .map(|used| super::about_biography(&t, &used).unwrap());
+            assert!(said[0].contains("Braga, Eva"), "{said:?}");
+            assert!(said[1].contains("Souza, Ana; Lima, Rui"), "{said:?}");
+            let distinct: std::collections::BTreeSet<&String> = said.iter().collect();
+            assert_eq!(distinct.len(), said.len());
+            assert!(!said.iter().any(|text| text.contains("call-")), "{said:?}");
+            assert_eq!(super::about_biography(&t, &subject(None)), None);
+        }
+    }
+
+    #[test]
     fn the_translator_is_named_in_both_languages() {
         use elzevir_app::call_number::{EntrySource, Reasons, TranslatorUsed};
         for t in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
@@ -903,6 +965,7 @@ mod tests {
                     title: None,
                     language: None,
                     translator,
+                    biography: None,
                 };
                 super::why(&t, &reasons)
             };
