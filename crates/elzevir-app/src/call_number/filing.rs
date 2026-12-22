@@ -93,6 +93,10 @@ pub struct Adjustment {
     pub typed_title: Option<String>,
     /// The language letters of a translation. None keeps the profile's rule.
     pub language: Option<super::LanguageChoice>,
+    /// How many letters of the translator's name follow the language. Only the ways out of
+    /// a shared number set it.
+    #[serde(skip)]
+    pub translator: Option<usize>,
 }
 
 /// Filing text a person typed, unless it is empty, too long or has control characters.
