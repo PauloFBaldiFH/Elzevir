@@ -1135,7 +1135,9 @@ const MIGRATIONS: &[&str] = &[
     // 252: the patron form of the library (patron-form.md), two columns added by
     // `circulation_settings::add_patron_form_columns` when missing.
     "SELECT 1;",
-    // 253: the privacy policy (policy-choices.md, item 32); its column is added by
+    // 253: the last save of each block, to undo it (undo.md).
+    include_str!("last_saves.sql"),
+    // 254: the privacy policy (policy-choices.md, item 32); its column is added by
     // `circulation_settings::add_service_columns` when missing.
     include_str!("privacy_policy.sql"),
 ];
@@ -1264,7 +1266,7 @@ const PAYMENT_SEND_VERSION: i64 = 249;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
-const PRIVACY_POLICY_VERSION: i64 = 253;
+const PRIVACY_POLICY_VERSION: i64 = 254;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
