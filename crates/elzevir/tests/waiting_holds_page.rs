@@ -29,6 +29,7 @@ use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::ToSpan;
 use jiff::civil::{Date, date};
 
+mod hold_slip;
 mod waiting_holds_actions;
 mod waiting_holds_collect;
 mod waiting_holds_expiry;
