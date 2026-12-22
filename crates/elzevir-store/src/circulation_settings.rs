@@ -716,6 +716,29 @@ fn departure_impact(
     })
 }
 
+impl ElzevirStore {
+    /// The previews that need the policy in force and the moment, and those of the notices.
+    fn other_impact(
+        &self,
+        connection: &Connection,
+        choice: ChoiceKey,
+        value: ChoiceValue,
+        at: &jiff::Zoned,
+    ) -> rusqlite::Result<Option<Impact>> {
+        match (choice, value) {
+            (ChoiceKey::PatronChangesPickup, ChoiceValue::OptionSet(statuses)) => {
+                let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
+                let in_force = policy.patron_changes_pickup().value;
+                crate::hold_pickup::impact(connection, in_force, statuses).map(Some)
+            }
+            (ChoiceKey::NotifyBorrowerDeparture, ChoiceValue::WholeNumber(days)) => {
+                departure_impact(connection, &self.circulation, at.date(), days).map(Some)
+            }
+            _ => notice_impact(connection, choice, value, at.date()),
+        }
+    }
+}
+
 impl CirculationSettingsStore for ElzevirStore {
     fn circulation_row(&self) -> Result<CirculationRow, CirculationSettingsError> {
         self.readers()
@@ -817,23 +840,9 @@ impl CirculationSettingsStore for ElzevirStore {
                     .map(Some)
                     .map_err(|e| unavailable(&e))
             }
-            (ChoiceKey::NotifyBorrowerDeparture, ChoiceValue::WholeNumber(days)) => self
-                .readers()
-                .read(|connection| departure_impact(connection, &self.circulation, at.date(), days))
-                .map(Some)
-                .map_err(|e| unavailable(&e)),
-            (ChoiceKey::PatronChangesPickup, ChoiceValue::OptionSet(statuses)) => self
-                .readers()
-                .read(|connection| {
-                    let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
-                    let in_force = policy.patron_changes_pickup().value;
-                    crate::hold_pickup::impact(connection, in_force, statuses)
-                })
-                .map(Some)
-                .map_err(|e| unavailable(&e)),
             _ => self
                 .readers()
-                .read(|connection| notice_impact(connection, choice, value, at.date()))
+                .read(|connection| self.other_impact(connection, choice, value, at))
                 .map_err(|e| unavailable(&e)),
         }
     }
