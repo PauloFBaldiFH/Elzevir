@@ -984,6 +984,7 @@ fn web_app(
         work_lists: Arc::clone(store) as _,
     };
     let zone = config.time_zone.clone();
+    let days = zone.clone();
     let state = AppState::new(
         Arc::clone(store) as _,
         Arc::new(memory::AllocatorProbe),
@@ -1058,7 +1059,7 @@ fn web_app(
         Some(server) => state.with_sru(server),
         None => state,
     };
-    let state = ai.attach(state, store, instance);
+    let state = ai.attach(state, store, (data_dir, &days, instance));
     Ok(WebRuntime {
         router: elzevir_web::router(state.clone()),
         state,

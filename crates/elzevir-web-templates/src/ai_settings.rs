@@ -19,9 +19,9 @@ pub struct CaptureOption {
     pub seconds: u64,
 }
 
-/// One UTC day's institution-wide activity, stripped of audit identities.
+/// One day's institution-wide activity, stripped of audit identities.
 pub struct CaptureTotals {
-    /// Authorized operations.
+    /// Operations that may have reached the provider.
     pub used: u64,
     /// Configured allowance and remaining slots.
     pub allowance: Option<(u32, u64)>,

@@ -62,11 +62,7 @@ impl TransportError {
     pub const fn nothing_sent(self) -> bool {
         matches!(
             self,
-            Self::Configuration
-                | Self::Trust
-                | Self::Busy
-                | Self::Unreachable
-                | Self::NoModelList
+            Self::Configuration | Self::Trust | Self::Busy | Self::Unreachable | Self::NoModelList
         )
     }
 }

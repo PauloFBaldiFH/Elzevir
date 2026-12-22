@@ -594,10 +594,18 @@ fn additional_files(
             let relative = path
                 .strip_prefix(directory)
                 .map_err(|_| "author table must be inside the institution")?;
+            let resolved = scope
+                .canonicalize(relative)
+                .map_err(|_| "author table unavailable")?;
+            // The key of the AI provider enters no package, not even one with secrets
+            // (docs/specs/interface/assistant.md, item 2.3).
+            if resolved
+                .file_name()
+                .is_some_and(|name| name.eq_ignore_ascii_case(elzevir::ai_key::KEY_FILE))
+            {
+                return Err("author table points to a private backup input".to_owned());
+            }
             if !include_secrets {
-                let resolved = scope
-                    .canonicalize(relative)
-                    .map_err(|_| "author table unavailable")?;
                 let first = resolved
                     .iter()
                     .next()
@@ -1308,6 +1316,44 @@ mod account_certificate_tests {
                 .any(|entry| entry.name == "secrets/cf-cert.pem")
         );
         assert!(!allowed("secrets/cf-cert.pem"));
+    }
+    #[test]
+    fn no_backup_carries_the_key_of_the_ai_provider() {
+        let directory = tempfile::tempdir().unwrap();
+        let data = crate::open_store(directory.path()).unwrap();
+        elzevir::ai_key::KeyFile::of(directory.path())
+            .stage(
+                "https://api.example.org/v1/messages",
+                "fictional-key-0123456789",
+                jiff::Timestamp::UNIX_EPOCH,
+            )
+            .unwrap()
+            .publish()
+            .unwrap();
+        let output = directory.path().join("backup.age");
+        let back_up = || {
+            create(
+                directory.path(),
+                "config",
+                &output,
+                Some(data.store.readers()),
+            )
+        };
+        let manifest = back_up().unwrap();
+        assert!(!manifest.entries.is_empty());
+        assert!(!manifest.entries.iter().any(|e| e.name.contains("ai-key")));
+        assert!(!allowed("ai-key.json"));
+        // Not even when the configuration calls it the author table.
+        std::fs::remove_file(&output).unwrap();
+        std::fs::write(
+            directory.path().join("elzevir.toml"),
+            "[call_number]\nauthor_table = 'ai-key.json'\n",
+        )
+        .unwrap();
+        assert_eq!(
+            back_up().err().as_deref(),
+            Some("author table points to a private backup input")
+        );
     }
 }
 

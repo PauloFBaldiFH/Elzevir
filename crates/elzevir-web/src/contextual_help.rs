@@ -87,7 +87,7 @@ async fn procedure(
     let (text, label, href) = match topic {
         Topic::Search => ("help-search", "bar-advanced", advanced),
         Topic::Advanced => ("help-advanced", "bar-advanced", advanced),
-        Topic::Photos | Topic::Daily if state.photos.is_none() => {
+        Topic::Photos | Topic::Daily if !state.photos.is_open() => {
             return Err(StatusCode::NOT_FOUND);
         }
         Topic::Photos => ("help-photos", "staff-home-catalog", "/equipe/acervo"),

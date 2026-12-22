@@ -246,7 +246,7 @@ fn parallel_institutions_keep_staff_sessions_grants_and_allowances_separate() {
     }
     assert!(audit(a.path()).is_empty() && audit(b.path()).is_empty());
 
-    // A local decoder failure consumes just this institution's authorization.
+    // A local decoder failure is audited in just this institution and spends nothing.
     let pair = ["catalog.capture_authorized", "catalog.capture_finished"];
     assert_eq!(request(first, PHOTOS, &alice, &left, upload).status(), 503);
     assert_eq!(audit(a.path()), pair);
@@ -498,7 +498,17 @@ fn daily_limit_survives_restart_and_is_visible_only_to_administrators() {
         .replace("Fixture service", "Gateway")
         .replace("example/vision", "reader");
     let settings = format!("ai_daily_limit = 1\n{profile}");
-    for expected in [503, 429] {
+    // The photograph cannot be read, so nothing leaves the server, however often.
+    // Then one request leaves, and the only place of the day is taken across restarts.
+    for (expected, used, left, rows) in [
+        (503, 0, 1, 2),
+        (503, 0, 1, 4),
+        (429, 1, 0, 6),
+        (429, 1, 0, 6),
+    ] {
+        if rows == 6 && audit(dir.path()).len() == 4 {
+            one_request_that_left(dir.path());
+        }
         let (_server, address) = start(dir.path(), &settings, PIN, Some(SECRET));
         let session = login(address, "cataloger");
         let catalog = request(address, "/equipe/acervo", &session, "", None);
@@ -508,6 +518,7 @@ fn daily_limit_survives_restart_and_is_visible_only_to_administrators() {
         assert_eq!(response.status(), expected);
         if expected == 429 {
             assert_eq!(response.headers()["x-elzevir-limit"], "daily");
+            assert!(response.body().contains("(1)"), "{}", response.body());
         }
         assert_eq!(request(address, NEW, &session, "", None).status(), 200);
         assert_eq!(
@@ -517,11 +528,132 @@ fn daily_limit_survives_restart_and_is_visible_only_to_administrators() {
         let admin = login(address, "admin");
         let page = request(address, "/equipe/admin/ia", &admin, "", None);
         assert_eq!(page.status(), 200);
-        assert!(page.body().contains("data-daily-used>1<"));
+        assert!(page.body().contains(&format!("data-daily-used>{used}<")));
         assert!(page.body().contains("data-daily-limit>1<"));
-        assert!(page.body().contains("data-daily-remaining>0<"));
+        assert!(
+            page.body()
+                .contains(&format!("data-daily-remaining>{left}<"))
+        );
         assert!(!page.body().contains("provider_sha256"));
-        assert_eq!(audit(dir.path()).len(), 2);
+        assert_eq!(audit(dir.path()).len(), rows);
+    }
+}
+
+fn one_request_that_left(root: &Path) {
+    use elzevir_app::{
+        ai_center::AiLimits,
+        capture_usage::{Allowance, Day, Event, Operation, Outcome, Profile},
+        staff::StaffDirectory,
+    };
+    let store = open_store(root);
+    let scope = store.capture_institution().unwrap();
+    let who = store.by_login("cataloger").unwrap().unwrap().id;
+    let allowance = Allowance {
+        limits: AiLimits::default(),
+        day: Day::of(jiff::Timestamp::now(), &jiff::tz::TimeZone::UTC).unwrap(),
+    };
+    let authorization = store
+        .audit_capture(
+            who,
+            scope,
+            Event::Authorized {
+                profile: Profile::new("Gateway", "reader"),
+                operation: Operation::SuggestGaps,
+                allowance,
+            },
+        )
+        .unwrap();
+    let end = Event::Finished {
+        authorization,
+        outcome: Outcome::Failed,
+        usage: None,
+    };
+    store.audit_capture(who, scope, end).unwrap();
+    store.shutdown().unwrap();
+}
+
+fn open_store(root: &Path) -> ElzevirStore {
+    ElzevirStore::open(
+        &root.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap()
+}
+
+#[test]
+fn a_connection_set_on_the_screen_serves_unless_the_file_takes_the_decision() {
+    use elzevir::ai_key::KeyFile;
+    use elzevir_app::{
+        ai_center::{
+            AiCenterCommand, AiCenterStore as _, AiChange, AiConnection, AiDialect, AiProtocol,
+        },
+        staff::StaffDirectory,
+    };
+    let dir = institution();
+    let store = open_store(dir.path());
+    let admin = store.by_login("admin").unwrap().unwrap().id;
+    let model = || Some("example/vision".to_owned());
+    for (revision, change) in (0..).zip([
+        AiChange::Connect(AiConnection {
+            provider: "Fixture service".into(),
+            protocol: AiProtocol::AnthropicMessages,
+            endpoint: PIN.into(),
+        }),
+        AiChange::Models {
+            conversation: None,
+            photos: model(),
+            suggestions: None,
+        },
+        AiChange::Tested {
+            model: "example/vision".into(),
+            tools: false,
+            image: true,
+            dialect: AiDialect::OpenAi,
+        },
+        AiChange::Functions {
+            conversation: false,
+            photos: true,
+            suggestions: false,
+        },
+        AiChange::TurnOn,
+    ]) {
+        store
+            .change_ai(admin, AiCenterCommand { revision, change })
+            .unwrap();
+    }
+    store.shutdown().unwrap();
+    let now = jiff::Timestamp::now();
+    let save = |address| {
+        KeyFile::of(dir.path())
+            .stage(address, SECRET, now)
+            .unwrap()
+            .publish()
+            .unwrap();
+    };
+    save(PIN);
+    let limit = "ai_daily_limit = 5\n";
+    let veto = "[ai]\nenabled = false\n";
+    let mut warnings = 0;
+    for (starts, (settings, address, offered)) in (1..).zip([
+        ("", PIN, true),
+        (limit, PIN, true),
+        (veto, PIN, false),
+        ("", "https://elsewhere.example.org/v1/messages", false),
+    ]) {
+        save(address);
+        warnings += usize::from(address != PIN);
+        let (_server, address) = start(dir.path(), settings, PIN, None);
+        check_logs(dir.path(), starts, warnings);
+        let session = login(address, "cataloger");
+        let form = request(address, NEW, &session, "", None);
+        assert_eq!(form.status(), 200);
+        assert_eq!(form.body().contains("photo-open"), offered, "{settings}");
+        let catalog = request(address, "/equipe/acervo", &session, "", None);
+        let csrf = field(catalog.body(), r#"data-csrf=""#);
+        let expected = if offered { 503 } else { 404 };
+        let sent = request(address, PHOTOS, &session, csrf, Some(truncated_upload()));
+        assert_eq!(sent.status(), expected);
     }
 }
 

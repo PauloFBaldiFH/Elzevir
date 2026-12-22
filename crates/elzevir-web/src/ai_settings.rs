@@ -12,6 +12,7 @@ use axum::{
 };
 use elzevir_app::{
     ai_settings::{CaptureSettings, Selection, SettingsError},
+    capture_usage::Day,
     staff::Permission,
 };
 use elzevir_web_templates::{CaptureOption, CaptureTotals, StaffCaptureSettings};
@@ -97,8 +98,11 @@ pub(crate) async fn page(
         Err(response) => return *response,
     };
     let store = Arc::clone(&admin.store);
+    let Ok(day) = Day::of(jiff::Timestamp::now(), &state.inner.config.time_zone) else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
     let Ok((Ok(choice), usage)) =
-        tokio::task::spawn_blocking(move || (store.selection(), store.daily_usage())).await
+        tokio::task::spawn_blocking(move || (store.selection(), store.daily_usage(day))).await
     else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
@@ -120,14 +124,14 @@ pub(crate) async fn page(
         // Keep profile deactivation available even if an audit row cannot be read.
         usage_error: usage.is_err(),
         totals: usage.unwrap_or_default().map(|u| {
-            let used = u.photos + u.suggestions;
+            let used = (u.photos + u.suggestions).saturating_sub(u.not_sent);
             CaptureTotals {
                 used,
                 allowance: admin.limit.map(|n| (n, u64::from(n).saturating_sub(used))),
                 photos: u.photos,
                 suggestions: u.suggestions,
                 failed: u.failed,
-                unfinished: used.saturating_sub(u.finished),
+                unfinished: (u.photos + u.suggestions).saturating_sub(u.finished),
                 reported: u.reported,
                 tokens: (u.reported > 0).then_some((u.input_tokens, u.output_tokens)),
             }

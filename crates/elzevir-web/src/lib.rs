@@ -40,6 +40,7 @@ mod budget_line_move;
 mod budgets;
 mod calendar;
 mod capture_station;
+pub use capture_station::PhotoStation;
 mod card_batch_entries;
 mod card_batch_ways;
 mod card_batches;
@@ -419,7 +420,7 @@ impl Default for WebConfig {
 pub struct AppState {
     inner: Arc<Inner>,
     capture_settings: Option<Arc<ai_settings::Admin>>,
-    photos: Option<Arc<capture_station::Photos>>,
+    photos: PhotoStation,
     capture_writer: Option<Arc<dyn elzevir_app::capture_confirmation::CaptureWriter>>,
     repository: Option<repository::Access>,
     desk: Option<repository_staff::Desk>,
@@ -604,7 +605,7 @@ impl AppState {
         Self {
             imports: None,
             capture_settings: None,
-            photos: None,
+            photos: PhotoStation::default(),
             capture_writer: None,
             repository: None,
             desk: None,

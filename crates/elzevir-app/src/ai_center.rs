@@ -258,9 +258,7 @@ fn valid_address(address: &str) -> bool {
         && address
             .strip_prefix("https://")
             .is_some_and(|rest| !rest.is_empty() && !rest.starts_with('/'))
-        && !address
-            .chars()
-            .any(|c| c.is_control() || c.is_whitespace())
+        && !address.chars().any(|c| c.is_control() || c.is_whitespace())
 }
 
 impl AiUse {
@@ -524,7 +522,10 @@ mod tests {
     #[test]
     fn from_nothing_to_on_each_step_opens_the_next() {
         let nothing = AiSettings::default();
-        assert_eq!(change(&nothing, AiChange::TurnOn), Err(AiRefusal::NoProvider));
+        assert_eq!(
+            change(&nothing, AiChange::TurnOn),
+            Err(AiRefusal::NoProvider)
+        );
         let connected = change(
             &nothing,
             AiChange::Connect(connection("https://api.example.org/v1/chat/completions")),
