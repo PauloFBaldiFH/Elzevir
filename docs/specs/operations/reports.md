@@ -41,11 +41,14 @@ Access to fixed totals grants no access to individual circulation records.
 ### Individual open loans
 
 From **Reports**, circulation staff can select **Open loans at assigned branches**.
-Each page lists up to 50 active loans by issuing desk, item ID and due date.
+The page says how many there are and lists 50 at a time, the first due first, with the
+issuing desk, the barcode, the title and the due date. It names no patron.
 Choose **Show overdue loans** to include only currently open loans with a due date
 earlier than the selected day. The date defaults to today in the library’s time zone.
 **Days overdue** counts calendar days from the loan’s local due date to the selected
 day, including weekends and holidays. Pagination preserves the selected date.
+The desk's own list of the loans overdue at the active branch, which asks for no report
+branch, is [another screen](../circulation/overdue-list.md).
 
 The server checks the operator's staff and circulation permissions and joins the
 current branch assignments before paginating. Accounts start with zero assignments,
@@ -84,8 +87,8 @@ The three fixed aggregate reports retain their institution-wide scope.
 
 Under **Reports**, circulation staff can choose **Daily returns at assigned branches**.
 The selected day defaults to today in the institution’s time zone. The report uses
-the local date recorded at check-in and lists the item ID, receiving branch and
-timestamp for each return. For a cross-branch return, access follows the receiving
+the local date recorded at check-in and lists the receiving branch, the barcode, the title and
+the time for each return. For a cross-branch return, access follows the receiving
 desk. Each page checks current permissions and branch assignments, and displays
 up to 50 returns in return-record ID order. Returns remain countable after
 anonymization. The report never reads the patron ID.
