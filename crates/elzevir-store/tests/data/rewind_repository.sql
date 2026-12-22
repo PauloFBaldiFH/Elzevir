@@ -1,3 +1,5 @@
+-- Undo migration 249 (its columns go with `circulation_settings` below).
+DROP TABLE notice_placed_holds;
 -- Undo migration 248 (its columns go with `circulation_settings` below).
 DROP TABLE notice_payment_lines;
 DROP TABLE notice_payments;

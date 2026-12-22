@@ -435,6 +435,15 @@ pub enum Impact {
         /// How many of them get the reminder.
         told: u64,
     },
+    /// The message to the library that a hold was placed: the branches, and how many of them
+    /// have no e-mail address to receive it
+    /// (docs/specs/circulation/renewal-and-hold-placed-notices.md, item 5).
+    BranchesWithoutEmail {
+        /// How many branches.
+        branches: u64,
+        /// How many of them have no address.
+        without: u64,
+    },
     /// Overdue loans and renewals: the open loans whose renewal the overdues refuse now and
     /// with the value previewed, at the time of the preview.
     LoansNotRenewing {
@@ -552,6 +561,9 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         ChoiceKey::WelcomeEmail => boolean(policy.welcome_email()),
         ChoiceKey::PasswordChangeEmail => boolean(policy.password_change_email()),
         ChoiceKey::PaymentReceiptEmail => boolean(policy.payment_receipt_email()),
+        ChoiceKey::RenewalNotice => boolean(policy.renewal_notice()),
+        ChoiceKey::HoldPlacedPatronEmail => boolean(policy.hold_placed_patron_email()),
+        ChoiceKey::HoldPlacedLibraryEmail => boolean(policy.hold_placed_library_email()),
         ChoiceKey::DecreaseLoanHighHoldsDuration => {
             whole(policy.decrease_loan_high_holds_duration())
         }

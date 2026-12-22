@@ -181,6 +181,14 @@ pub struct CirculationRow {
     /// `circulation.account_messages.payment_receipt_email` (Koha:
     /// `AutomaticEmailReceipts`).
     pub payment_receipt_email: Option<bool>,
+    /// `circulation.renewal_notices.renewal_notice` (Koha: `RenewalSendNotice`).
+    pub renewal_notice: Option<bool>,
+    /// `circulation.hold_notices.hold_placed_patron_email` (Koha:
+    /// `EmailPatronWhenHoldIsPlaced`).
+    pub hold_placed_patron_email: Option<bool>,
+    /// `circulation.hold_notices.hold_placed_library_email` (Koha:
+    /// `emailLibrarianWhenHoldIsPlaced`).
+    pub hold_placed_library_email: Option<bool>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -212,6 +220,9 @@ impl CirculationRow {
         welcome_email: None,
         password_change_email: None,
         payment_receipt_email: None,
+        renewal_notice: None,
+        hold_placed_patron_email: None,
+        hold_placed_library_email: None,
         row_version: 0,
     };
 
@@ -287,6 +298,7 @@ pub struct CirculationPolicy {
     membership_expiry_days_notice: Resolved<u32>,
     hold_reminder_days: Resolved<u32>,
     account_messages: AccountMessageChoices,
+    event_notices: EventNoticeChoices,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -379,6 +391,34 @@ impl AccountMessageChoices {
             payment_receipt: saved_or_koha(
                 row.saved(row.payment_receipt_email),
                 koha_boolean(ChoiceKey::PaymentReceiptEmail),
+            ),
+        }
+    }
+}
+
+/// The notices of a renewal and of a hold placed, resolved: the institution row's values,
+/// else Koha's (docs/specs/circulation/renewal-and-hold-placed-notices.md, item 1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct EventNoticeChoices {
+    renewal: Resolved<bool>,
+    hold_placed_patron: Resolved<bool>,
+    hold_placed_library: Resolved<bool>,
+}
+
+impl EventNoticeChoices {
+    const fn resolve(row: &CirculationRow) -> Self {
+        Self {
+            renewal: saved_or_koha(
+                row.saved(row.renewal_notice),
+                koha_boolean(ChoiceKey::RenewalNotice),
+            ),
+            hold_placed_patron: saved_or_koha(
+                row.saved(row.hold_placed_patron_email),
+                koha_boolean(ChoiceKey::HoldPlacedPatronEmail),
+            ),
+            hold_placed_library: saved_or_koha(
+                row.saved(row.hold_placed_library_email),
+                koha_boolean(ChoiceKey::HoldPlacedLibraryEmail),
             ),
         }
     }
@@ -574,6 +614,7 @@ impl CirculationPolicy {
                 koha_whole_number(ChoiceKey::HoldReminderDays),
             ),
             account_messages: AccountMessageChoices::resolve(row),
+            event_notices: EventNoticeChoices::resolve(row),
             renewal_base: resolve(
                 file.renewal_base,
                 "[circulation] renewal_base",
@@ -777,6 +818,27 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn payment_receipt_email(&self) -> Resolved<bool> {
         self.account_messages.payment_receipt
+    }
+
+    /// Whether a renewal tells a patron who wants the checkout message (Koha:
+    /// `RenewalSendNotice`, off).
+    #[must_use]
+    pub const fn renewal_notice(&self) -> Resolved<bool> {
+        self.event_notices.renewal
+    }
+
+    /// Whether a hold placed is confirmed to its patron by e-mail (Koha:
+    /// `EmailPatronWhenHoldIsPlaced`, off).
+    #[must_use]
+    pub const fn hold_placed_patron_email(&self) -> Resolved<bool> {
+        self.event_notices.hold_placed_patron
+    }
+
+    /// Whether a hold placed is told by e-mail to its patron's branch (Koha:
+    /// `emailLibrarianWhenHoldIsPlaced`, off).
+    #[must_use]
+    pub const fn hold_placed_library_email(&self) -> Resolved<bool> {
+        self.event_notices.hold_placed_library
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).

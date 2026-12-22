@@ -109,6 +109,20 @@ pub struct CancelledHoldAbout {
     pub reason: String,
 }
 
+/// The hold a message that it was placed is about, as it was then
+/// (docs/specs/circulation/renewal-and-hold-placed-notices.md, items 4 to 6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlacedHoldAbout {
+    /// Whether the message goes to the patron's branch, and not to the patron.
+    pub to_library: bool,
+    /// The title the hold is for.
+    pub title: String,
+    /// The name of the pickup branch.
+    pub pickup: String,
+    /// The patron's card number, as it is now.
+    pub card: String,
+}
+
 /// What a notice is about.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NoticeAbout {
@@ -146,6 +160,11 @@ pub enum NoticeAbout {
     PasswordChange,
     /// A payment or a write-off was recorded (account-messages.md, item 5).
     Payment(PaymentAbout),
+    /// Items renewed, with their new due dates
+    /// (docs/specs/circulation/renewal-and-hold-placed-notices.md, item 2).
+    Renewed,
+    /// A hold was placed (renewal-and-hold-placed-notices.md, items 4 and 5).
+    HoldPlaced(PlacedHoldAbout),
 }
 
 /// A notice waiting to go out, by e-mail or on paper.

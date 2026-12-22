@@ -385,6 +385,13 @@
     impact preview: which patrons are told depends on what happens to
     their accounts from then on.
 
+32. **The group "Notices of renewals and new holds"** (evolution roadmap
+    item `W2-25`, PR 4; [its specification](../circulation/renewal-and-hold-placed-notices.md),
+    item 1). Its three yes-or-no choices come from `RenewalSendNotice`,
+    `EmailPatronWhenHoldIsPlaced` and `emailLibrarianWhenHoldIsPlaced`.
+    The last one has an impact preview: how many branches have no e-mail
+    address, and so would receive nothing.
+
 ## 2. Koha origins
 
 Koha keeps its preferences as rows of one key and value table,
