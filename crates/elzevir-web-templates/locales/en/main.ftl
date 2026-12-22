@@ -4233,6 +4233,7 @@ trail-subject-about = Subject authority { $name }
 trail-subject-gone = Subject authority number { $number }, deleted or merged into another
 trail-catalog-back = Back to the catalog
 trail-catalog-unlink-authority = Unlinked from records
+trail-catalog-name-in-work = Name corrected in one Work only
 trail-catalog-merge-authorities = Merged with another authority
 trail-catalog-mark-distinct-authorities = Marked as not a duplicate
 trail-catalog-delete-authorities = Deleted
@@ -7104,6 +7105,17 @@ unlink-stale = Someone else changed one of these Works. Reload the page and try 
 unlink-failed = The authority could not be unlinked. Try again.
 unlink-error-not-linked = A Work no longer names this authority. Reload the page.
 unlink-error-nothing = Choose a Work.
+in-work-button = Correct in one Work only…
+in-work-title = Correct the name in one Work only
+in-work-which = In which Work is the name wrong?
+in-work-name = Name in this Work
+in-work-stays = This Work goes to the authority with this name, which is created if there is none. The current authority and the other Works that name it do not change.
+in-work-identifiers = The identifiers this Work has for the current name (VIAF, LC and others) are removed, because they say who the other person or subject is.
+in-work-confirm = Correct only this Work
+in-work-stale = Someone else changed this Work. Reload the page and try again.
+in-work-failed = The name could not be corrected. Try again.
+in-work-error-same = This is already the authority's name. Type the name this Work should have; if two people share a name, add what tells them apart, such as their dates.
+in-work-error-several = More than one authority has this name, so nothing was changed. Open the Work and choose the right one from the suggestions of its contributions or subjects.
 
 ## Merging two authorities (docs/specs/catalog/authority-merge.md)
 merge-label = Merge this authority into another one

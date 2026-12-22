@@ -724,6 +724,7 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::UpdateAgent(_) => "catalog.update_agent",
         CatalogCommand::LinkAuthority(_) => "catalog.link_authority",
         CatalogCommand::UnlinkAuthority(_) => "catalog.unlink_authority",
+        CatalogCommand::NameInWork(_) => "catalog.name_in_work",
         CatalogCommand::MergeAuthorities(_) => "catalog.merge_authorities",
         CatalogCommand::MarkDistinct(_) => "catalog.mark_distinct_authorities",
         CatalogCommand::DeleteAuthorities(_) => "catalog.delete_authorities",
