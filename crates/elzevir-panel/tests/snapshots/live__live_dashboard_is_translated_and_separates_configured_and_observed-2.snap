@@ -2,33 +2,33 @@
 source: crates/elzevir-panel/tests/live.rs
 expression: "screen(&panel, \"pt-BR\")"
 ---
-  ELZEVIR      Central de administração                                                                Biblioteca de teste  * Em execução
+  ELZEVIR    Biblioteca de teste                                                                                                   * No ar
      1 Início             2 Saúde            3 Acesso             4 Backup            5 Versões           6 Serviço           7 Ajustes
   Visão geral da instalação
 
-   Servidor                          Proteção dos dados                Catálogo local                   Atualizações
-   * Em execução                     * Não lido                        * HTTP local sem teste           * Sem consulta recente
+   Servidor                          Proteção dos dados                Catálogo local                   Versão do Elzevir
+   * No ar                           * Sem informação                  * Acesso ainda não testado       * Sem consulta recente
 
 
    Recursos do computador                                              Proteção e serviço
-   CPU                                                         12.5%   Situação do backup local indisponível
-                                                                       Envio à nuvem: Não lido
-   RAM                                             1.0 GiB / 8.0 GiB
+   Processador                                                 12.5%   Situação do backup local indisponível
+                                                                       Envio à nuvem: Sem informação
+   Memória                                         1.0 GiB / 8.0 GiB
 
    Disco em uso                                  924.0 MiB / 1.0 GiB
                                                                           + Criar backup           Reiniciar              Parar
-   Elzevir · RSS Não lido / CPU Não lido de 1 núcleo
+   Elzevir · memória Sem informação · processador Sem informação de
    Banco de dados: 4.0 MiB
 
    Endereços e acesso
-   HTTP local sem teste
+   Acesso ainda não testado
    Endereço configurado: 127.0.0.1:0   |   Endereço em uso: 127.0.0.1:8080
    Catálogo local        http://127.0.0.1:8080/                                                                  Copiar       - Abrir
    Equipe local          http://127.0.0.1:8080/equipe                                                            Copiar       - Abrir
 
 
 
-         Central de backups                   Restaurar dados                 Endereços e acesso                      Ajustes
+         Central de backups                   Restaurar dados                       Acesso                            Ajustes
 
 
-  Clique para agir   ·   Tab para focar   ·   Esc para fechar   ·   Q para sair                                      - Subir     Descer
+  Tab, Enter · Esc volta · Ctrl+P seções · Q sai                                                                     - Subir     Descer

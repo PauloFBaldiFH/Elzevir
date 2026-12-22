@@ -212,7 +212,7 @@ fn footer(
                 crate::backup_center::go(crate::BackupPage::Overview),
             ),
             ("desk-restore", Action::Launch(Intent::Restore)),
-            ("desk-addresses", Action::Section(Section::Addresses)),
+            ("tab-access", Action::Section(Section::Addresses)),
             ("tab-settings", Action::Section(Section::Settings)),
         ]
     };
@@ -328,12 +328,12 @@ fn meters(page: &mut Page<'_, '_>, r: Rect, sample: Option<&Snapshot>) {
     let unknown = || page.m.get("panel-unknown");
     let rows = [
         (
-            "CPU",
+            "desk-cpu",
             cpu.map_or_else(unknown, |v| format!("{v:.1}%")),
             cpu.map(|v| cpu_cells(v, inner.width)),
         ),
         (
-            "RAM",
+            "desk-memory",
             ram.map_or_else(unknown, |(u, t)| format!("{} / {}", bytes(u), bytes(t))),
             ram.and_then(ratio),
         ),
@@ -348,11 +348,7 @@ fn meters(page: &mut Page<'_, '_>, r: Rect, sample: Option<&Snapshot>) {
     let start = if r.height >= 12 { 2 } else { 1 };
     for ((label, value, ratio), i) in rows.into_iter().zip(0u16..) {
         let y = start + 2 * i;
-        let name = if label == "desk-disk" {
-            page.m.get(label)
-        } else {
-            label.to_owned()
-        };
+        let name = page.m.get(label);
         let line = slice(inner, y, 1);
         page.line(line, Line::from(name).style(strong(theme::TEXT)));
         let v = page.visible(line);
@@ -481,11 +477,11 @@ fn addresses(page: &mut Page<'_, '_>, r: Rect, sample: Option<&Snapshot>, panel:
                     &[
                         (
                             "catalog",
-                            crate::address_view::check(m, s.addresses.catalog_test),
+                            m.get(crate::access_center::answer(s.addresses.catalog_test).0),
                         ),
                         (
                             "staff",
-                            crate::address_view::check(m, s.addresses.staff_test),
+                            m.get(crate::access_center::answer(s.addresses.staff_test).0),
                         ),
                     ],
                 )

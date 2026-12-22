@@ -53,7 +53,7 @@ def recover_first_use(binary, home, output, env, archive, password):
         capture(term, output, "preparar-destino-80x24")
         term.click("Criar", last=True)
         term.wait_for("Escolher cópia")
-        term.wait_for("Parado")
+        term.wait_for("Fora do ar")
         original = config.read_bytes()
         assert b"Destino vazio" in original and not runtime.exists()
         damaged = home / "incompleto.elzevir.zst"
@@ -135,7 +135,7 @@ def exercise(binary, root, output, baseline):
             recover_first_use(binary, root / "Nova coleção", output, env, archive, password)
         term = Terminal(binary, ["panel", "--config", config, "--lang", "pt-BR"], env)
         term.size(80, 24)
-        term.wait_for("Em execução")
+        term.wait_for("No ar")
         term.click("Central de backups")
         term.wait_for("Restaurar dados")
         if not baseline:
@@ -215,7 +215,7 @@ def exercise(binary, root, output, baseline):
         config.write_bytes(original.replace(b"Biblioteca Horizonte", b"Nome temporario"))
         term = Terminal(binary, ["panel", "--config", config, "--lang", "pt-BR"], env)
         term.size(80, 24)
-        term.wait_for("Parado")
+        term.wait_for("Fora do ar")
         term.click("Central de backups")
         term.click("Restaurar dados")
         term.click("Escolher cópia")

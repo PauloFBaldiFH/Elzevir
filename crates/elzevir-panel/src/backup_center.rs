@@ -693,7 +693,15 @@ fn catalogue(
             false,
         );
     } else {
-        line(ui.f, row(t, 1, 1), m.get("bc-columns"), theme::MUTED, true);
+        // The same widths as the rows below, after their selection mark.
+        let heading = format!(
+            "  {:20} {:>10}   {:22} {}",
+            m.get("mb-column-modified"),
+            m.get("bc-column-size"),
+            m.get("bc-column-copy"),
+            m.get("bc-column-export"),
+        );
+        line(ui.f, row(t, 1, 1), heading, theme::MUTED, true);
     }
     for (artifact, y) in entries.iter().skip(start).take(page).zip(2u16..) {
         if y >= table.height.saturating_sub(1) {

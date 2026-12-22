@@ -794,10 +794,10 @@ mod interaction_tests {
             );
             for (code, expected) in [
                 (KeyCode::Tab, "7  g  Settings"),
-                (KeyCode::Down, "1  d  Dashboard"),
+                (KeyCode::Down, "1  d  Home"),
                 (KeyCode::BackTab, "7  g  Settings"),
                 (KeyCode::Left, "6  r  Service"),
-                (KeyCode::Home, "1  d  Dashboard"),
+                (KeyCode::Home, "1  d  Home"),
                 (KeyCode::End, "7  g  Settings"),
                 (KeyCode::Up, "6  r  Service"),
                 (KeyCode::Right, "7  g  Settings"),
@@ -879,14 +879,17 @@ mod interaction_tests {
             .into();
         scene.press(disabled);
         assert_eq!(scene.release(disabled), None);
-        for key in ['f', 'm', 'i'] {
+        // Backwards from the end: the scroll control first, then only the available commands.
+        assert_eq!(scene.focus_next(false), Some(Action::Scroll(true)));
+        render(&mut scene);
+        for key in ['m', 'i'] {
             assert_eq!(
                 scene.focus_next(false),
                 Some(Action::Key(KeyCode::Char(key)))
             );
             let shown = render(&mut scene);
             if key == 'm' {
-                assert!(shown.contains("> Restart the computer [m]"));
+                assert!(shown.contains("> Restart PC [m]"));
             }
             if key == 'i' {
                 assert!(shown.contains("> Start [i]"));

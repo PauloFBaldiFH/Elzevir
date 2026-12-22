@@ -6,7 +6,6 @@ pub const WEBDAV_LIMIT: u64 = 8 * 1024 * 1024 * 1024;
 
 mod access_actions;
 mod access_center;
-mod address_view;
 mod addresses;
 mod backup_center;
 mod backup_options;
@@ -727,7 +726,12 @@ impl Panel {
             _ => return false,
         };
         if !self.service_unavailable(&operation) {
-            self.form = Some(Form::new(operation));
+            // A personal installation has no service whose name could matter.
+            let settled =
+                usize::from(!self.managed() && matches!(operation, Operation::Update { .. }));
+            let mut form = Form::new(operation);
+            form.settled = settled;
+            self.form = Some(form);
         }
         true
     }

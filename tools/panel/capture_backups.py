@@ -65,7 +65,7 @@ def run(binary, output, root):
         wait_for(lambda: (data / "elzevir-runtime.json").is_file(), "fixture server")
         term = Terminal(binary, ["panel", "--config", config, "--lang", "pt-BR"], env)
         term.size(160, 45)
-        term.wait_for("Em execução")
+        term.wait_for("No ar")
         term.click("Central de backups")
         term.wait_for("Cópias locais recentes")
         term.click("+ Criar backup")

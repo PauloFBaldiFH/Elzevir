@@ -226,6 +226,19 @@ pub(crate) fn feedback(panel: &Panel, m: &Messages) -> Option<String> {
     }
     let operations = &crate::backup_center::sample(panel)?.operations;
     let result = operations.result?;
+    // These pages show the progress of their own requests beside what was asked.
+    let shown_on_page = panel.section == crate::Section::Backup
+        && match panel.backups.page {
+            crate::BackupPage::Schedules
+            | crate::BackupPage::Connections
+            | crate::BackupPage::Providers
+            | crate::BackupPage::PlanConnection => true,
+            crate::BackupPage::Restore => operations.recovery_result.is_some(),
+            _ => false,
+        };
+    if result == "op-submitted" && shown_on_page {
+        return None;
+    }
     if result == "op-submitted"
         && let Some(job) = operations.jobs.first()
     {

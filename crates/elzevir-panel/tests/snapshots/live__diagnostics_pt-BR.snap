@@ -2,32 +2,33 @@
 source: crates/elzevir-panel/tests/live.rs
 expression: text
 ---
-Elzevir TUI  0.0.0  |  Online  |  SQLite OK  |  Tantivy OK  |  http://127.0.0.1:8080/
+  ELZEVIR    Biblioteca de teste                                                                                                   * No ar
      1 Início             2 Saúde            3 Acesso             4 Backup            5 Versões           6 Serviço           7 Ajustes
-+Seções--------------------++Diagnóstico---------------------------------------------------------------------++Instituição selecionada-----+
-|  d Painel de controle    ||Em execução                                                                     ||Biblioteca de teste         |
-|> x Diagnóstico           ||                                                                                ||                            |
-|  a Endereços e acesso    ||Banco: OK                                                                       ||Listener configurado        |
-|  b Backup e agendamentos ||Indexador: OK                                                                   ||127.0.0.1:0                 |
-|  u Atualizações          ||SQLite quick_check: OK                                                          ||                            |
-|  r Serviço               ||HTTP do catálogo (local): Falha                                                 ||Listener observado          |
-|  g Configurações         ||Espaço livre (bytes): 104857600                                                 ||127.0.0.1:8080              |
-|                          ||Verificação de espaço livre: OK                                                 ||                            |
-|                          ||Volume local: Não executado                                                     ||Última consulta: há 0       |
-|                          ||Acesso básico à pasta: Não executado                                            ||segundos                    |
-|                          ||Início das verificações (UTC): 2026-11-16T12:00:00Z                             ||                            |
-|                          ||Sincronização do relógio: não verificada                                        ||Observações somente de      |
-|                          ||Túnel: não verificado (etapa futura)                                            ||leitura                     |
-|                          ||Release mais nova: não verificada (etapa futura)                                ||                            |
-|                          ||v: verificar | e: verificar e exportar ZIP na pasta atual                       ||                            |
-|                          ||Nenhum arquivo de suporte solicitado.                                           ||                            |
-|                          ||                                                                                ||                            |
-|                          ||Eventos operacionais recentes (ao vivo)                                         ||                            |
-|                          ||2026-11-16T12:00:00Z INFO Servidor iniciado                                     ||                            |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          ||                                                                                ||                            |
-|                          |+--------------------------------------------------------------------------------++----------------------------+
-+--------------------------+            Verificar [v]                         Exportar [e]                         Atualizar [f]
-Tab/setas: navegar | f: atualizar | PgUp/PgDn: rolar | Ctrl+P: paleta | q/Ctrl+C: sair
+  1 itens precisam de atenção
+
+   Verificações                                                        Arquivo de suporte
+   * Banco de dados          Certo                                     Reúne o estado do servidor e os eventos recentes em um arquivo
+   * Busca do catálogo       Certo                                     ZIP, sem senhas nem dados de leitores. Envie-o a quem ajuda a sua
+   * Integridade do banco    Certo                                     biblioteca. O arquivo é salvo na pasta em que este painel foi
+   * Catálogo responde       Falhou                                    aberto.
+   * Pasta da biblioteca     Ainda não verificado
+   * Disco local             Ainda não verificado
+   * Espaço livre            100.0 MiB
+
+   Última verificação      16/11/2026 12:00
+
+
+   Eventos recentes
+   16/11/2026 12:00   Servidor ligado
+
+
+
+
+
+
+
+
+                           Verificar agora [v]                                            Salvar arquivo de suporte [e]
+
+
+  Tab, Enter · Esc volta · Ctrl+P seções · Q sai

@@ -9,7 +9,7 @@ use crate::{
 };
 use ratatui::text::Line;
 
-const fn answer(result: CheckResult) -> (&'static str, Option<bool>) {
+pub(crate) const fn answer(result: CheckResult) -> (&'static str, Option<bool>) {
     match result {
         CheckResult::Ok => ("access-answers", Some(true)),
         CheckResult::Failed => ("access-no-answer", Some(false)),

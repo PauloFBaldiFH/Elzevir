@@ -284,13 +284,13 @@ fn last_request(ui: &mut Controls<'_, '_>, area: Rect, ops: &Operations) -> u16 
     } else {
         theme::TEXT
     };
-    let full = format!("{summary} · {}", text(at));
+    let full = format!("{summary} · {}", ui.m.time(at));
     if ratatui::text::Line::from(full.as_str()).width() <= usize::from(area.width) {
         line(ui.f, row(area, 0, 1), full, colour, false);
         1
     } else {
         line(ui.f, row(area, 0, 1), summary, colour, false);
-        line(ui.f, row(area, 1, 1), text(at), theme::MUTED, false);
+        line(ui.f, row(area, 1, 1), ui.m.time(at), theme::MUTED, false);
         2
     }
 }
