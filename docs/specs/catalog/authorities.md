@@ -81,6 +81,19 @@ The Authorities scope of the top bar (interface §22 items 6 and 13; `Alt+A`) se
 40. **Nothing found** says so with the text typed and suggests fewer or shorter words. If the index cannot be read, the page says the search is unavailable (status 503) and keeps the field.
 41. Out of scope (W1-7): suggestions while typing in the bar (`W4-20`, after the measure `T-MED-04`); a search inside words, by a single field of the heading, or of the whole authority record (Koha's "contains", "main heading" and "entire record"); sorting by heading. The index is a word-start index, kept for the editor's suggestions; a "contains" search would need another index and the measure that `T-MED-04` makes first.
 
+### What a correction changes (evolution roadmap item W3-08)
+
+Correcting the heading of a shared authority changes every record that names it. The block says what that reaches before anything is saved.
+
+42. **The reach.** Under the approved sentence ("Saving changes 19 Works and 20 records."), the block says in how many Works the authority has each role, the most first: "18 as author · 1 as subject". A Work that names it in two roles counts in both, so the parts can add up to more than the Works. A contribution with no role says so. When an authority record joins an agent and a subject of the same name, both sides count, because the save writes both.
+43. **What else shows the name**, only when there is any: subscriptions still open, order lines still to be received, and the library's own lists with one of those records. They only read the name, and the save does not write them. They are counts, without links and without a word about who subscribed, ordered or keeps a list. Patrons' lists are private and are not counted.
+44. **A sample** of up to 5 of the Works, by title, each with its date and its roles, and, when there are more, a link to the catalog filtered by the heading.
+45. **The button says the reach**: "Correct in 19 Works". With no Work, it says "Done", as in every block.
+46. **The old form becomes a variant form**, so whoever searches for it still finds the records, now under the new heading; it goes after the variants the authority has, without repeating one, and a heading is never a variant of itself. "Forget the old form" in the block, for a typing mistake nobody will search for, stores no variant. This holds on both sides of item 42. Koha has no such step: the old heading is lost unless the cataloger types it as a `4XX` field (DEV-0014).
+47. **The reach counted is the reach saved.** The preview and the save choose the Works by the same statement. If the authority came to be named by more or fewer Works after the block was opened, the save is refused with both numbers and stores nothing, so nobody corrects 40 Works having read 19. A command sent without the number is not held to it.
+48. **Merging** shows the same reach for the authority that is removed, in the dialog of [authority merge](authority-merge.md), item 14: a merge moves only its own side's links, and the numbers of that dialog stay as they were; the roles and what else shows the name are added.
+49. Out of scope here: correcting the name in one Work only, which is the next step of W3-08; and the marks of other modules on the blocks.
+
 ## 2. Origin in Koha
 
 - `C4::AuthoritiesMarc::merge` propagates an authority change to bibliographic records linked by `$9`, in batches (`AuthorityMergeLimit`, above which it uses the `merge_authorities.pl` cron job). Here the agent is the row that records reference. Renaming changes one row, and only version updates and reindexing propagate.
@@ -93,4 +106,4 @@ The Authorities scope of the top bar (interface §22 items 6 and 13; `Alt+A`) se
 
 `livre`: interface and model. LCGFT labels (2.9e) are in the complete BIBFRAME spec, item 12. A dedicated place registry (the Instance's place is currently text) is deferred until after Phase 2.
 
-Tests: `crates/elzevir-app/src/authorities.rs` (rename and role validation), `crates/elzevir-store/tests/authority_works.rs` (the Works of an authority), `crates/elzevir/tests/opac.rs` (renaming an agent and a subject and linking in the real store: versions, position, rejections, OPAC page, search, and exported MARC), and `crates/elzevir-web/tests/staff_catalog.rs` (routes, permissions, scope, form, and rejections).
+Tests: `crates/elzevir-app/src/authorities.rs` (rename and role validation), `crates/elzevir-store/tests/authority_works.rs` (the Works of an authority), `crates/elzevir-store/tests/authority_impact.rs` (the reach told and the reach saved, for a hundred authorities in mixed roles), `crates/elzevir/tests/opac.rs` (renaming an agent and a subject and linking in the real store: versions, position, rejections, OPAC page, search, and exported MARC), and `crates/elzevir-web/tests/staff_catalog.rs` (routes, permissions, scope, form, and rejections).
