@@ -596,6 +596,7 @@ impl Policies {
 /// The value of `choice` in force under `policies`, with its source (item 17). Each choice
 /// names its getter, so a new one does not compile without it.
 #[must_use]
+#[expect(clippy::too_many_lines, reason = "one arm for each choice")]
 pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue> {
     let policy = &policies.circulation;
     match choice {
