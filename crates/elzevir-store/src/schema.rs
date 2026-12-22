@@ -1310,7 +1310,7 @@ const EVENT_NOTICES_VERSION: i64 = 260;
 const DESK_SEARCH_VERSION: i64 = 262;
 /// The migration of the failed notices that restrict, of the patron's change of pickup branch
 /// and of the notes about loans (W2-25 and W2-26).
-const PATRON_CHOICES_VERSION: i64 = 264;
+const PATRON_CHOICES_VERSION: i64 = 265;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
