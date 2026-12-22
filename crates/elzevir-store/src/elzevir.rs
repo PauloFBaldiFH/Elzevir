@@ -458,10 +458,7 @@ impl elzevir_app::staff::SignInJournal for ElzevirStore {
             .map_err(|failure| StaffDirectoryError(failure.to_string()))
     }
 
-    fn accepted(
-        &self,
-        signed_in: elzevir_app::staff::SignedIn,
-    ) -> Result<(), StaffDirectoryError> {
+    fn accepted(&self, signed_in: elzevir_app::staff::SignedIn) -> Result<(), StaffDirectoryError> {
         let recorded = self
             .policies_in_force()
             .map_err(|error| StaffDirectoryError(error.to_string()))?
