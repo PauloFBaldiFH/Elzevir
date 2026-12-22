@@ -127,7 +127,7 @@ Decided by Paulo on 2026-12-21, before the Microsoft Store release: what a patro
     | guarantor | the patron is the guarantor of another patron |
     | desk | a circulation command in the audit log that still names the patron |
 
-    What only describes the record is not movement and goes with it: additional fields, message preferences, the password and its recovery link, linked Telegram chats, the patron's own guarantors, and the note of where an import brought the record from.
+    What only describes the record is not movement and goes with it: additional fields, message preferences, the password and its recovery link, linked Telegram chats, the patron's own guarantors, the note of where an import brought the record from, and the values a batch changed ([changing many patrons](patron-batches.md), item 2).
 42. **Declared, not listed in code.** Each table of the declaration (item 22) with a column that references the patron says, in `movement`, which of those columns are movement and of which kind; the others go with the record. `codegen` refuses a table that does not say, so a table declared later blocks the deletion or goes with the record by decision, never by oversight. A table that follows another (`through`) says nothing: its rows exist only with the rows of the other.
 43. **In one transaction.** The check and the deletion are one command of the writer, so a loan made a moment before is seen, and a loan sent a moment after finds no patron. An anonymized patron and an unknown number are refused as unknown (item 16).
 44. **The audit log.** The logged commands that name the patron lose the personal fields, as in item 5 (card numbers and CPFs, current and former). The command itself logs only the patron's number and who did it.

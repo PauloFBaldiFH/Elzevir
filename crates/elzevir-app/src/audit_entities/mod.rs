@@ -575,6 +575,14 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         PatronCommand::Enrolment(command) => families::enrolment(command, output),
         PatronCommand::Details(command) => families::details(command),
         PatronCommand::Message(command) => one(E::Patron, command.patron().0),
+        PatronCommand::Batch(_) => as_variant!(output, PatronOutput::Batch).map_or(
+            Touched::Nothing(Untouched::Run),
+            |slice| {
+                Touches::default()
+                    .ids(E::Patron, slice.changed.iter().map(|id| id.0))
+                    .or(Untouched::Run)
+            },
+        ),
     }
 }
 

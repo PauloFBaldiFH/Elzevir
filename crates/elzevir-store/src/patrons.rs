@@ -136,6 +136,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::Message(command) => {
             crate::patron_messages::apply(tx.connection(), tx.actor(), command)?
         }
+        PatronCommand::Batch(command) => {
+            crate::patron_batches::apply(tx.connection(), tx.actor(), command)?
+        }
     };
     Ok(WriteOutput::Patrons(output))
 }

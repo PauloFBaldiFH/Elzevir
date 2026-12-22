@@ -668,6 +668,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::Enrolment(command) => command.kind(),
         PatronCommand::Details(command) => command.kind(),
         PatronCommand::Message(command) => command.kind(),
+        PatronCommand::Batch(command) => command.kind(),
     }
 }
 

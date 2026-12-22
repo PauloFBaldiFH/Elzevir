@@ -192,6 +192,9 @@ pub enum PatronCommand {
     Details(crate::patron_details::DetailsCommand),
     /// A message about or to the patron (docs/specs/circulation/patron-messages.md).
     Message(crate::patron_messages::MessageCommand),
+    /// One slice of a change of many patrons, or of its undoing
+    /// (docs/specs/circulation/patron-batches.md).
+    Batch(crate::patron_batches::PatronBatchCommand),
 }
 
 /// One change to the patron categories.
@@ -459,6 +462,8 @@ pub enum PatronOutput {
     Details(crate::patron_details::DetailsOutput),
     /// A message was written or ended, for this patron.
     Message(PatronId),
+    /// What one slice of a batch did.
+    Batch(crate::patron_batches::BatchSlice),
 }
 
 /// A field of the patron form, to name the one refused.
@@ -617,6 +622,19 @@ pub enum PatronRefusal {
     /// (docs/specs/opac/patron-account.md, item 40c).
     #[error("the registration no longer waits")]
     RegistrationNotWaiting,
+    /// A slice of a batch without patrons, or with more than
+    /// [`crate::patron_batches::SLICE`].
+    #[error("a slice of a batch has from 1 to 500 patrons")]
+    BatchSize,
+    /// No such batch of patrons.
+    #[error("no such batch")]
+    UnknownBatch,
+    /// The batch ended, or began to be undone, so it takes no more patrons.
+    #[error("the batch takes no more patrons")]
+    BatchEnded,
+    /// The batch was undone before (docs/specs/circulation/patron-batches.md, item 18).
+    #[error("the batch was already undone")]
+    BatchUndone,
 }
 
 impl PatronRefusal {
@@ -672,6 +690,10 @@ impl PatronRefusal {
             Self::UnknownMessage => "patron-error-unknown-message",
             Self::MessageEnded => "patron-error-message-ended",
             Self::RegistrationNotWaiting => "patron-error-registration-not-waiting",
+            Self::BatchSize => "patron-error-batch-size",
+            Self::UnknownBatch => "patron-error-unknown-batch",
+            Self::BatchEnded => "patron-error-batch-ended",
+            Self::BatchUndone => "patron-error-batch-undone",
         }
     }
 }

@@ -1108,6 +1108,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("hold_cancellation_notice.sql"),
     // 242: the messages about and to a patron (patron-messages.md).
     include_str!("patron_messages.sql"),
+    // 243: operations over many entities, by number (patron-batches.md).
+    include_str!("patron_batches.sql"),
 ];
 
 /// The migration that creates `match_keys`.

@@ -124,7 +124,7 @@ fn read_patrons(
 
 /// The patron each card number finds (item 34): the current card first, then a replaced
 /// one; anonymized patrons are never found.
-fn read_by_card(
+pub(crate) fn read_by_card(
     connection: &Connection,
     numbers: &[String],
 ) -> Result<Vec<Option<PatronId>>, rusqlite::Error> {

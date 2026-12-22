@@ -196,6 +196,15 @@
       "anonymize": "delete"
     },
     {
+      "table": "patron_batch_rows",
+      "links": ["patron_id"],
+      "personal": ["before", "after"],
+      "other": ["batch_id", "state"],
+      "export": ["batches"],
+      "movement": {},
+      "anonymize": "delete"
+    },
+    {
       "table": "patron_guarantors",
       "links": ["guarantee_id", "guarantor_id"],
       "personal": ["name"],
