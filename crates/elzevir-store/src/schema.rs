@@ -1127,30 +1127,32 @@ const MIGRATIONS: &[&str] = &[
     // 249: the name of the form a payment came from (account.md, item 37); the column and
     // its index are added by `accounts::add_send_id`.
     "",
-    // 250: the words staff find a patron by (patrons.md, item 47).
+    // 250: the AI Center (assistant.md, item 2.10).
+    include_str!("ai_center.sql"),
+    // 251: the words staff find a patron by (patrons.md, item 47).
     include_str!("patron_names.sql"),
-    // 251: restrictions placed by the staff (suspension.md, items 14 to 21).
+    // 252: restrictions placed by the staff (suspension.md, items 14 to 21).
     include_str!("manual_restrictions.sql"),
-    // 252: the permission to post manual charges and credits (account.md, item 38).
+    // 253: the permission to post manual charges and credits (account.md, item 38).
     include_str!("manual_charges.sql"),
-    // 253: the permissions to discount and to refund a charge (account.md, items 45 and 46).
+    // 254: the permissions to discount and to refund a charge (account.md, items 45 and 46).
     include_str!("charge_reductions.sql"),
-    // 254: the methods payments are received in (account.md, items 50 to 53); the column of
+    // 255: the methods payments are received in (account.md, items 50 to 53); the column of
     // the account lines is added by `patron_payment_methods::add_column`.
     include_str!("patron_payment_methods.sql"),
-    // 255: the choice to require a payment method (account.md, item 54), a column added by
+    // 256: the choice to require a payment method (account.md, item 54), a column added by
     // `circulation_settings::add_payment_method_column`.
     "",
-    // 256: the loan and enrolment choices that `elzevir.toml` could already set
+    // 257: the loan and enrolment choices that `elzevir.toml` could already set
     // (policy-choices.md, item 29), columns added by `circulation_settings::add_loan_columns`.
     "",
-    // 257: the choices about holds (policy-choices.md, item 31), columns added by
+    // 258: the choices about holds (policy-choices.md, item 31), columns added by
     // `circulation_settings::add_hold_columns`.
     "",
-    // 258: the checkout rows of the block matrix (desk-exceptions.md, items 21 to 24),
+    // 259: the checkout rows of the block matrix (desk-exceptions.md, items 21 to 24),
     // columns added by `circulation_settings::add_checkout_block_columns`.
     "",
-    // 259: the check-in rows of the block matrix (desk-exceptions.md, items 25 to 27),
+    // 260: the check-in rows of the block matrix (desk-exceptions.md, items 25 to 27),
     // columns added by `circulation_settings::add_checkin_block_columns`.
     "",
 ];
@@ -1277,17 +1279,17 @@ const ACCOUNT_MESSAGES_VERSION: i64 = 248;
 /// The migration that adds the name of the form a payment came from (W2-07).
 const PAYMENT_SEND_VERSION: i64 = 249;
 /// The migration that adds the method a payment was received in (W2-13).
-const PAYMENT_METHOD_VERSION: i64 = 254;
+const PAYMENT_METHOD_VERSION: i64 = 255;
 /// The migration that adds the choice to require it (W2-13).
-const REQUIRE_PAYMENT_METHOD_VERSION: i64 = 255;
+const REQUIRE_PAYMENT_METHOD_VERSION: i64 = 256;
 /// The migration that adds the loan and enrolment choices the file could set (W2-28).
-const LOAN_CHOICES_VERSION: i64 = 256;
+const LOAN_CHOICES_VERSION: i64 = 257;
 /// The migration that adds the choices about holds (W2-28).
-const HOLD_CHOICES_VERSION: i64 = 257;
+const HOLD_CHOICES_VERSION: i64 = 258;
 /// The migration that adds the checkout rows of the block matrix (W2-28).
-const CHECKOUT_BLOCKS_VERSION: i64 = 258;
+const CHECKOUT_BLOCKS_VERSION: i64 = 259;
 /// The migration that adds the check-in rows of the block matrix (W2-28).
-const CHECKIN_BLOCKS_VERSION: i64 = 259;
+const CHECKIN_BLOCKS_VERSION: i64 = 260;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.

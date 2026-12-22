@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The list of authorities no Work names, with Delete (docs/specs/catalog/authority-merge.md,
-//! items 23 to 27).
+//! items 23 to 27), and the headings without an authority record (items 50 to 53).
 
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::authority_unused::{AuthorityDeletion, DeletedAuthority};
@@ -168,4 +168,46 @@ async fn the_authorities_hub_links_the_list_for_catalogers() {
     let ana = signed_in(&app).await;
     let hub = body(send(&app, get("/equipe/modulo/autoridades", Some(&ana), None)).await).await;
     assert!(hub.contains(r#"href="/equipe/acervo/autoridades/sem-uso""#));
+}
+
+const UNRECORDED: &str = "/equipe/acervo/autoridades/sem-registro";
+
+#[tokio::test]
+async fn the_headings_without_a_record_are_listed_by_page_with_their_works_and_merge() {
+    let app = app();
+    let ana = signed_in(&app).await;
+    let page = body(send(&app, get(UNRECORDED, Some(&ana), None)).await).await;
+    assert!(page.contains("<h1>Headings without an authority record</h1>"));
+    assert!(page.contains("102 headings, page 1 of 2"));
+    assert!(page.contains("Botelho, Ana"));
+    assert!(page.contains("Agent · 9 Works"));
+    assert!(page.contains(r#"data-works="/equipe/acervo/autoridade/5/obras""#));
+    assert!(page.contains(r#"data-merge="/equipe/acervo/autoridade/5/fundir""#));
+    assert!(page.contains(r#"<a href="/equipe/acervo/autoridades/ligar">"#));
+    assert!(page.contains(r#"<a href="/equipe/acervo/autoridades/sem-registro?pagina=2">Next"#));
+    // A page past the end shows the last one, which has no next.
+    let last = body(
+        send(
+            &app,
+            get(&format!("{UNRECORDED}?pagina=9"), Some(&ana), None),
+        )
+        .await,
+    )
+    .await;
+    assert!(last.contains("102 headings, page 2 of 2"));
+    assert!(last.contains("Subject · lcsh · 1 Work"));
+    assert!(!last.contains("pagina=3"));
+    // The hub counts what the list holds.
+    let hub = body(send(&app, get("/equipe/modulo/autoridades", Some(&ana), None)).await).await;
+    assert!(hub.contains("102 headings without an authority record"));
+}
+
+#[tokio::test]
+async fn the_headings_without_a_record_need_the_cataloguing_permission() {
+    let app = app();
+    let outside = send(&app, get(UNRECORDED, None, None)).await;
+    assert_eq!(outside.status(), StatusCode::SEE_OTHER);
+    let bia = signed_in_as(&app, "bia").await;
+    let refused = send(&app, get(UNRECORDED, Some(&bia), None)).await;
+    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
 }
