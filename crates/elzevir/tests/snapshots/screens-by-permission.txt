@@ -110,6 +110,7 @@
 /equipe/periodicos/frequencias/nova: serial_settings
 /equipe/periodicos/padroes: serial_settings
 /equipe/periodicos/padroes/nova: serial_settings
+/equipe/periodicos/receber: receive_issues
 /equipe/periodicos/reclamacoes: claim_issues
 /equipe/periodicos/vencimentos: check_expiry
 /equipe/relatorios: everyone

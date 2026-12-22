@@ -8500,6 +8500,35 @@ issues-generate-bad-count = Mark 1 to 99 issues arrived.
 issue-receive = Receive issues
 receive-title = Receive issues of { $title }
 receive-issues-title = Receive issues
+cover-receive-title = Receive issues by the cover
+cover-field = Cover barcode or ISSN
+cover-receive = Receive
+cover-hint = Read one cover after another. The smaller code beside the barcode tells which issue it is; without it, you choose. If the cover has no barcode, type the ISSN.
+cover-results = Covers read
+cover-not-a-code = This is not a serial's cover code. Read the barcode that starts with 977, or type the ISSN.
+cover-no-subscription = No subscription has the ISSN { $issn }.
+cover-search-catalog = Search the catalog
+cover-subscription-closed = Not received: the subscription is closed. Open it to reopen or renew.
+cover-nothing-expected = Not received: the subscription expects no issue.
+cover-open-form = Open the receiving form
+cover-choose-first = Not received yet: choose the issue.
+cover-changed = Not received: the issue changed meanwhile. Read the cover again.
+cover-already = { $number } was already received.
+cover-received = { $number } received.
+cover-not-received = { $number } was not received.
+cover-next = Next expected: { $number }, { $day }.
+cover-items = { $count ->
+    [one] 1 Item made
+   *[other] { $count } Items made
+}
+cover-taken = No Item was made with the barcode { $barcode }, which another Item has.
+cover-alerts = { $count ->
+    [one] 1 patron asked to be told of new issues.
+   *[other] { $count } patrons asked to be told of new issues.
+}
+cover-choice-title = Which issue of { $title } is it?
+cover-choice-hint = Choose it, then press Enter in the empty field. Reading another cover leaves it for later.
+cover-choice-unmatched = The code beside the barcode matches none of the awaited issues.
 receive-intro = Change what arrived, what is late or missing, then save: the next expected issue is predicted for you.
 receive-none = No issue is expected or late. Add below an issue the subscription did not expect.
 receive-new = An issue the subscription did not expect

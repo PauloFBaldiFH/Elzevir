@@ -8492,6 +8492,35 @@ issues-generate-bad-count = Marque de 1 a 99 fascículos como recebidos.
 issue-receive = Receber fascículos
 receive-title = Receber fascículos de { $title }
 receive-issues-title = Receber fascículos
+cover-receive-title = Receber fascículos pela capa
+cover-field = Código de barras da capa ou ISSN
+cover-receive = Receber
+cover-hint = Leia uma capa depois da outra. O código menor, ao lado do código de barras, diz qual é o fascículo; sem ele, você escolhe. Se a capa não tem código de barras, digite o ISSN.
+cover-results = Capas lidas
+cover-not-a-code = Este não é o código da capa de um periódico. Leia o código de barras que começa com 977 ou digite o ISSN.
+cover-no-subscription = Nenhuma assinatura tem o ISSN { $issn }.
+cover-search-catalog = Buscar no catálogo
+cover-subscription-closed = Não recebido: a assinatura está encerrada. Abra a assinatura para reabrir ou renovar.
+cover-nothing-expected = Não recebido: a assinatura não espera nenhum fascículo.
+cover-open-form = Abrir o formulário de recebimento
+cover-choose-first = Ainda não recebido: escolha o fascículo.
+cover-changed = Não recebido: o fascículo mudou nesse meio-tempo. Leia a capa de novo.
+cover-already = { $number } já tinha sido recebido.
+cover-received = { $number } recebido.
+cover-not-received = { $number } não foi recebido.
+cover-next = Próximo esperado: { $number }, { $day }.
+cover-items = { $count ->
+    [one] 1 exemplar criado
+   *[other] { $count } exemplares criados
+}
+cover-taken = Nenhum exemplar foi criado com o código { $barcode }, que já é de outro.
+cover-alerts = { $count ->
+    [one] 1 leitor pediu aviso de fascículo novo.
+   *[other] { $count } leitores pediram aviso de fascículo novo.
+}
+cover-choice-title = Qual é o fascículo de { $title }?
+cover-choice-hint = Escolha e aperte Enter no campo vazio. Ler outra capa deixa para depois.
+cover-choice-unmatched = O código ao lado do código de barras não corresponde a nenhum fascículo aguardado.
 receive-intro = Altere o que chegou, o que atrasou ou falta e salve: o próximo fascículo esperado é previsto para você.
 receive-none = Nenhum fascículo esperado ou atrasado. Acrescente abaixo um fascículo que a assinatura não previa.
 receive-new = Fascículo não previsto
