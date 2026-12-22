@@ -502,7 +502,10 @@ fn record_links(state: &AppState, session: &ActiveSession, id: PatronId) -> [Opt
 /// What the record shows, read through the ports.
 type RecordRead = (
     elzevir_app::patrons::Patron,
-    Vec<elzevir_app::loans::PatronLoan>,
+    (
+        Vec<elzevir_app::loans::PatronLoan>,
+        Vec<elzevir_domain::catalog::ItemId>,
+    ),
     (
         Vec<elzevir_app::restrictions::HeldRestriction>,
         Vec<elzevir_domain::situation::SituationLine>,
@@ -531,6 +534,7 @@ fn read_record(
         return Ok(None);
     };
     let current = loans.loans(id).map_err(unavailable)?;
+    let held = loans.loans_held_by_others(id).map_err(unavailable)?;
     let suspended = loans.restrictions(id, day).map_err(unavailable)?;
     let owed = loans.owed(id).map_err(unavailable)?;
     let account = loans.account(id).map_err(unavailable)?;
@@ -548,7 +552,7 @@ fn read_record(
         .unwrap_or_default();
     Ok(Some((
         patron,
-        current,
+        (current, held),
         (suspended, situation),
         (owed, account, holds, reasons),
     )))
@@ -624,7 +628,7 @@ pub(crate) async fn page(
     let instant = moment.clone();
     let who = (actor, id, reveal_cpf);
     let read = blocking(move || read_record((&*patrons, &*loans), who, (day, at, &instant)));
-    let (patron, current, (suspended, situation), (owed, account, holds, reasons)) =
+    let (patron, (current, held), (suspended, situation), (owed, account, holds, reasons)) =
         match read.await {
             Ok(Some(read)) => read,
             Ok(None) => return StatusCode::NOT_FOUND.into_response(),
@@ -676,7 +680,7 @@ pub(crate) async fn page(
         section,
         keeps_history: patron.fields.reading_history == ReadingHistory::Kept,
         owed: (owed.0 > 0).then(|| t.get_with("patron-owes", "amount", &money(t, owed))),
-        loans: loan_lines(t, &current, &moment, outcome.lent.as_deref()),
+        loans: loan_lines(t, &current, &moment, (outcome.lent.as_deref(), &held)),
         desks,
         barcode: outcome.barcode,
         notices: outcome.notices,
@@ -692,6 +696,7 @@ pub(crate) async fn page(
         may_refund: session.identity.can(Permission::Refund),
         may_charge: session.identity.can(Permission::ManualCharges),
         account: account_rows(t, &account),
+        ready: crate::patron_holds::ready_lines(t, &holds, day),
         holds: crate::patron_holds::hold_rows(t, &holds),
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold,

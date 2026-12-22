@@ -165,6 +165,9 @@ pub struct StaffPatron<'a> {
     /// The routing lists that name the patron, for staff with the patrons permission
     /// (docs/specs/serials/routing-lists.md, item 18).
     pub routing_lists: Vec<crate::PatronRoutingRow>,
+    /// The holds ready for pickup, one line for each pickup branch
+    /// (docs/specs/circulation/patrons.md, item 47).
+    pub ready: Vec<String>,
     /// The patron's loans, the first due first.
     pub loans: Vec<LoanLine>,
     /// The branches the desk may be at, and the one it is at.
@@ -194,7 +197,26 @@ pub struct StaffPatron<'a> {
     pub on_site: Option<bool>,
 }
 
+/// Loans shown as cards with a cord; the Loans section lists the rest (interface §24.3,
+/// item 6).
+const LOAN_CARDS: usize = 12;
+
+/// The loans shown as cards: the most urgent, and the one just lent wherever it falls,
+/// since its cord is drawn.
+fn loan_cards(loans: &[LoanLine]) -> Vec<&LoanLine> {
+    loans
+        .iter()
+        .enumerate()
+        .filter(|(at, loan)| *at < LOAN_CARDS || loan.new)
+        .map(|(_, loan)| loan)
+        .collect()
+}
+
 impl StaffPatron<'_> {
+    fn cards(&self) -> Vec<&LoanLine> {
+        loan_cards(&self.loans)
+    }
+
     /// Whether a message was refused, so the focus goes to its text and not to the barcode.
     fn message_refused(&self) -> bool {
         self.messages
@@ -284,6 +306,12 @@ pub struct LoanLine {
     pub renewals_left: String,
     /// The automatic renewal, as shown, while it is on.
     pub auto_renewal: Option<String>,
+    /// How many days it is overdue, as shown, from the first whole day.
+    pub late_days: Option<String>,
+    /// Whether another patron's hold stops its renewal, so its cord is dashed.
+    pub held: bool,
+    /// Whether it is an on-site loan, so its cord is dotted.
+    pub on_site: bool,
     /// Whether it was just lent, so its cord is drawn.
     pub new: bool,
 }
@@ -1062,4 +1090,42 @@ pub struct SheetLineView {
     pub key: &'static str,
     /// The column it names.
     pub column: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn loan(item: i64, new: bool) -> LoanLine {
+        LoanLine {
+            barcode: item.to_string(),
+            title: String::new(),
+            item,
+            catalog_url: String::new(),
+            due: String::new(),
+            urgency: "ok",
+            place: String::new(),
+            renewals: None,
+            renewals_left: String::new(),
+            auto_renewal: None,
+            late_days: None,
+            held: false,
+            on_site: false,
+            new,
+        }
+    }
+
+    #[test]
+    fn twelve_loans_have_cards_and_so_does_the_one_just_lent() {
+        let items = |loans: &[LoanLine]| -> Vec<i64> {
+            loan_cards(loans).iter().map(|loan| loan.item).collect()
+        };
+        let few: Vec<LoanLine> = (1..=12).map(|item| loan(item, false)).collect();
+        assert_eq!(items(&few).len(), 12);
+        let many: Vec<LoanLine> = (1..=300).map(|item| loan(item, item == 200)).collect();
+        let shown: Vec<i64> = (1..=12).chain([200]).collect();
+        assert_eq!(items(&many), shown);
+        let known: Vec<LoanLine> = (1..=13).map(|item| loan(item, item == 3)).collect();
+        assert_eq!(items(&known), (1..=12).collect::<Vec<i64>>());
+    }
 }

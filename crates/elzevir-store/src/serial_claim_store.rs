@@ -34,11 +34,12 @@ const CANDIDATES: &str = "SELECT i.id, v.vendor_id
      JOIN subscriptions s ON s.id = i.subscription_id
      JOIN subscription_vendors v ON v.subscription_id = s.id
      JOIN instances n ON n.id = s.instance_id
+     JOIN works w ON w.id = n.work_id
      WHERE s.closed = 0
        AND i.status IN ('expected', 'late', 'claimed', 'missing', 'missing_never_received',
                         'missing_sold_out', 'missing_damaged', 'missing_lost')
        AND (?1 IS NULL OR v.vendor_id = ?1)
-     ORDER BY n.title COLLATE NOCASE, n.title, i.planned IS NULL, i.planned, i.id";
+     ORDER BY w.sort_key, n.title, i.planned IS NULL, i.planned, i.id";
 
 /// One candidate issue with what the page shows of it and its subscription.
 fn line(connection: &Connection, id: IssueId) -> rusqlite::Result<ClaimLine> {
