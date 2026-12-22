@@ -123,6 +123,21 @@
       "consumers": ["desk", "opac", "api", "sip2", "periodic_run"]
     },
     {
+      "key": "circulation.desk_blocks.restrict_failed_notices",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["RestrictPatronsWithFailedNotices"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-desk-blocks",
+      "question": "choice-restrict-failed-notices",
+      "search_words": "choice-restrict-failed-notices-search",
+      "permission": "money_policy",
+      "sensitivity": "patron_block",
+      "consumers": ["desk", "opac", "api", "sip2", "periodic_run"]
+    },
+    {
       "key": "circulation.closed_days.fines_calendar",
       "type": "options",
       "options": ["noFinesWhenClosed", "ignoreCalendar"],
@@ -290,6 +305,37 @@
       "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["desk", "sip2"]
+    },
+    {
+      "key": "circulation.holds.patron_changes_pickup",
+      "type": "option_set",
+      "options": ["pending", "intransit", "suspended"],
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": ["OPACAllowUserToChangeBranch"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds-and-loan-period",
+      "question": "choice-patron-changes-pickup",
+      "search_words": "choice-patron-changes-pickup-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac", "api"]
+    },
+    {
+      "key": "circulation.loans.patron_loan_notes",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["AllowCheckoutNotes"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds-and-loan-period",
+      "question": "choice-patron-loan-notes",
+      "search_words": "choice-patron-loan-notes-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac", "api"]
     },
     {
       "key": "circulation.hold_notices.hold_reminder_days",

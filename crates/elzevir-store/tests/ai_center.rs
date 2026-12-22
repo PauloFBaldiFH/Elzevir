@@ -154,7 +154,7 @@ fn questions_about_patrons_stop_when_the_provider_is_another() {
 
     // The step that brought the column runs again and changes nothing.
     let db = rusqlite::Connection::open(dir.path().join("library.db")).unwrap();
-    db.execute_batch("PRAGMA user_version = 271;").unwrap();
+    db.execute_batch("PRAGMA user_version = 272;").unwrap();
     drop(db);
     let store = open(&dir);
     assert!(store.ai_settings().unwrap().patrons);

@@ -26,6 +26,7 @@ pub mod fine;
 pub mod guarantor;
 pub mod high_holds;
 pub mod hold;
+pub mod hold_pickup;
 pub mod hold_queue;
 pub mod hold_reminder;
 pub mod holds_to_pull;
