@@ -20,7 +20,7 @@ use serde::Deserialize;
 
 use crate::circulation::open;
 use crate::patrons::{failed, full_name};
-use crate::trail_lines::Words;
+use crate::trail_lines::{Words, desks};
 use crate::{AppState, render};
 
 /// Query string of the page.
@@ -44,6 +44,8 @@ struct Read {
     page: TrailPage,
     earlier: Vec<Option<TrailEntry>>,
     batches: BTreeMap<i64, PartChange>,
+    /// The branches where the operations were made.
+    desks: BTreeMap<i64, String>,
 }
 
 /// `GET /equipe/leitores/{id}/historico`: the patron's History, for staff who may open
@@ -78,6 +80,7 @@ pub(crate) async fn history(
         let earlier = earlier_records(trail.as_ref(), id, &read.entries)?;
         Ok::<_, PatronDeskError>(Some(Read {
             patron,
+            desks: desks(trail.as_ref(), &read.entries).map_err(unavailable)?,
             page: read,
             earlier,
             batches: batches.map_or_else(
@@ -154,10 +157,11 @@ fn page_of(t: &I18n, id: PatronId, page: usize, read: Read) -> Response {
         page: trail,
         earlier,
         batches,
+        desks,
     } = read;
     let pages = trail.total.div_ceil(TRAIL_PAGE_SIZE).max(1);
     // The patron's own History: lines need not name them.
-    let words = Words::plain(t).with_batches(batches);
+    let words = Words::plain(t).naming_branches(desks).with_batches(batches);
     let lines = trail
         .entries
         .iter()

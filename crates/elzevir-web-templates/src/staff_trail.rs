@@ -44,6 +44,8 @@ pub struct TrailLine {
     pub when: String,
     /// Who: the staff login, or the words for no account.
     pub who: String,
+    /// The branch the operation was made at, when the log says it.
+    pub desk: Option<String>,
     /// What, in the words of the screen.
     pub what: String,
     /// For a change of a record, each part with what it was and became.
