@@ -440,6 +440,7 @@ fn patron(store: &ElzevirStore, card: &str) -> PatronCategoryId {
         surname: "Silva".to_owned(),
         first_name: Some("Ana".to_owned()),
         cpf: None,
+        external_id: None,
         date_of_birth: None,
         email: None,
         phone: None,
