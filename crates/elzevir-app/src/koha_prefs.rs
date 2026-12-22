@@ -979,6 +979,21 @@ fn notices(values: &mut Values) -> Option<Section> {
     (!settings.is_empty()).then(|| Section::new("notices", settings))
 }
 
+/// The `[circulation.holds]` of these preferences.
+fn holds(values: &mut Values) -> Option<Section> {
+    let mut holds = Vec::new();
+    if is_on(values.get("ExpireReservesMaxPickUpDelay")) {
+        values.place("ExpireReservesMaxPickUpDelay");
+        holds.push(("expire_waiting", Setting::Boolean(true)));
+    }
+    // On is the Elzevir's default too; only Koha's 0 is written.
+    if values.get("SuspendHoldsOpac").trim() == "0" {
+        values.place("SuspendHoldsOpac");
+        holds.push(("patrons_suspend", Setting::Boolean(false)));
+    }
+    (!holds.is_empty()).then(|| Section::new("circulation.holds", holds))
+}
+
 /// The `elzevir.toml` for these preferences (items 4 to 8).
 #[must_use]
 pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
@@ -992,19 +1007,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
     if let Some(settings) = long_overdue(&mut values) {
         sections.push(Section::new("circulation.long_overdue", settings));
     }
-    let mut holds = Vec::new();
-    if is_on(values.get("ExpireReservesMaxPickUpDelay")) {
-        values.place("ExpireReservesMaxPickUpDelay");
-        holds.push(("expire_waiting", Setting::Boolean(true)));
-    }
-    // On is the Elzevir's default too; only Koha's 0 is written.
-    if values.get("SuspendHoldsOpac").trim() == "0" {
-        values.place("SuspendHoldsOpac");
-        holds.push(("patrons_suspend", Setting::Boolean(false)));
-    }
-    if !holds.is_empty() {
-        sections.push(Section::new("circulation.holds", holds));
-    }
+    sections.extend(holds(&mut values));
     // Completing words is the Elzevir's default too; only Koha's 0 is written.
     if values.get("QueryAutoTruncate").trim() == "0" {
         values.place("QueryAutoTruncate");
