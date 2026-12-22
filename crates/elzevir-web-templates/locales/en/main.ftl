@@ -7375,7 +7375,7 @@ undo-done = { $count ->
     [one] Undone. 1 block is as it was.
    *[other] Undone. { $count } blocks are as they were.
 }
-undo-done-heading = Undone. The authority has its earlier heading in every Work that names it.
+undo-done-heading = Undone. The authority is as it was before that change, in every Work that names it.
 undo-refused = Nothing was undone.
 undo-heading = Authority “{ $heading }”
 undo-the-authority = The authority

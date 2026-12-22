@@ -7369,7 +7369,7 @@ undo-done = { $count ->
     [one] Desfeito. 1 bloco está como era.
    *[other] Desfeito. { $count } blocos estão como eram.
 }
-undo-done-heading = Desfeito. A autoridade tem de novo a forma anterior em todas as obras que a citam.
+undo-done-heading = Desfeito. A autoridade está como era antes dessa mudança, em todas as obras que a citam.
 undo-refused = Nada foi desfeito.
 undo-heading = Autoridade “{ $heading }”
 undo-the-authority = A autoridade

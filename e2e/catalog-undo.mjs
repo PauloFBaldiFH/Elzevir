@@ -137,7 +137,7 @@ async function check(name, browser, base, dir) {
   assert.equal(heading(), "Andrada, Lucia", `${name}: renamed`);
   const typed = await type("Caderno do mar", ".card-instance", "title", "Caderno do mar aberto");
   await notice.getByRole("button", { name: "Undo" }).click();
-  await says("The authority has its earlier heading");
+  await says("The authority is as it was before that change");
   assert.equal(heading(), author, `${name}: the heading went back`);
   assert.equal(await family("Caderno do rio").locator(".card-auth .field-value").first().textContent(), author, `${name}: shown in the block`);
   // What was typed is still there, and is saved as if nothing had happened.
