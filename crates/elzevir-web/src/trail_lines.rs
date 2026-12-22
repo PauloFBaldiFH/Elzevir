@@ -2,15 +2,36 @@
 //! The lines of a History in the words of the screen (docs/specs/catalog/history.md,
 //! sections 5 and 6), shared by the History pages of each entity.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
+use elzevir_app::audit_entities::AuditEntity;
+use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::item_status::StatusName;
 use elzevir_app::loans::ReturnDate;
-use elzevir_app::trail::{Part, PartChange, PatronPart, TrailEntry, VendorPart, What};
+use elzevir_app::trail::{Part, PartChange, PatronPart, TrailEntry, TrailReader, VendorPart, What};
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::catalog::Money;
 use elzevir_web_templates::{I18n, TrailChange, TrailLine};
+
+/// The names of the branches where the page's operations were made, by id. A branch that is
+/// gone has none, and its line gives its number.
+pub(crate) fn desks(
+    trail: &dyn TrailReader,
+    entries: &[TrailEntry],
+) -> Result<BTreeMap<i64, String>, CatalogReadError> {
+    let desks: BTreeSet<i64> = entries
+        .iter()
+        .filter_map(|entry| entry.desk().map(|desk| desk.0))
+        .collect();
+    let mut names = BTreeMap::new();
+    for desk in desks {
+        if let Some(name) = trail.name(AuditEntity::Branch, desk)? {
+            names.insert(desk, name);
+        }
+    }
+    Ok(names)
+}
 
 /// What a History page needs to put its lines in words.
 pub(crate) struct Words<'a> {
@@ -88,6 +109,7 @@ impl<'a> Words<'a> {
                 .actor
                 .clone()
                 .unwrap_or_else(|| t.get("trail-no-account")),
+            desk: entry.desk().map(|desk| self.branch(desk.0)),
             what,
             changes,
         }
