@@ -1,0 +1,10 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/hold_cancellation_notice.pl
+# notice	case	messages	transport	status	address	content
+notice	no letter, reason	0	-	-	-	-
+notice	letter, reason, queued	1	email	pending	no	Ana Ficticio|FICTCANP|Titulo ficticio|FICTCAN|FICTCAN
+notice	letter, reason, waiting	1	email	pending	no	Ana Ficticio|FICTCANP|Titulo ficticio|FICTCAN|FICTCAN
+notice	letter, reason, in transit	1	email	pending	no	Ana Ficticio|FICTCANP|Titulo ficticio|FICTCAN|FICTCAN
+notice	letter, no reason	0	-	-	-	-
+notice	letter, reason, no address	1	email	pending	no	Ana Ficticio|FICTCANP|Titulo ficticio|FICTCAN|FICTCAN
+notice	letter of the patron's branch	1	email	pending	no	Ana Ficticio|FICTCANP|Titulo ficticio|FICTCAN|FICTCAN
+notice	letter of the pickup branch	0	-	-	-	-
