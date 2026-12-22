@@ -3,7 +3,8 @@
 //! authorities.md, items 17 to 27).
 
 use elzevir_app::authority_unlink::{
-    AuthorityUnlink, LinkedAuthority, UnlinkingAuthority, UnlinkingKind, UnlinkingWork,
+    AuthorityUnlink, LinkedAuthority, UnlinkedWork, UnlinkingAuthority, UnlinkingKind,
+    UnlinkingWork,
 };
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::WriteRefusal;
@@ -64,48 +65,69 @@ pub(crate) fn unlink_authority(
         if works.contains(&asked.work) {
             continue;
         }
-        let current: Option<i64> = connection
-            .query_row(
-                "SELECT row_version FROM works WHERE id = ?1",
-                params![asked.work.0],
-                |row| row.get(0),
-            )
-            .optional()
-            .map_err(StoreError::from)?;
-        let Some(current) = current else {
-            return Err(refused(CatalogRefusal::UnknownWork(asked.work)));
-        };
-        if current != asked.version {
-            return Err(refused(CatalogRefusal::Stale {
-                read: asked.version,
-                current,
-            }));
-        }
-        let named = connection
-            .query_row(sql.named, params![asked.work.0, authority], |_| Ok(()))
-            .optional()
-            .map_err(StoreError::from)?
-            .is_some();
-        if !named {
-            return Err(refused(CatalogRefusal::NotLinked(asked.work)));
-        }
+        named_by(connection, unlink.authority, *asked)?;
         works.push(asked.work);
     }
     for work in &works {
         connection
             .execute(sql.remove, params![work.0, authority])
             .map_err(StoreError::from)?;
-        connection
-            .execute(
-                "UPDATE works SET row_version = row_version + 1 WHERE id = ?1",
-                params![work.0],
-            )
-            .map_err(StoreError::from)?;
-        for instance in instances(connection, *work)? {
-            record_changed(tx, instance)?;
-        }
+        changed(tx, *work)?;
     }
     Ok(CatalogOutput::AuthorityUnlinked { works })
+}
+
+/// Whether the Work can lose its links to `authority`: it is there, at the version the
+/// dialog read, and names it.
+pub(crate) fn named_by(
+    connection: &Connection,
+    authority: LinkedAuthority,
+    asked: UnlinkedWork,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let current: Option<i64> = connection
+        .query_row(
+            "SELECT row_version FROM works WHERE id = ?1",
+            params![asked.work.0],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(StoreError::from)?;
+    let Some(current) = current else {
+        return Err(refused(CatalogRefusal::UnknownWork(asked.work)));
+    };
+    if current != asked.version {
+        return Err(refused(CatalogRefusal::Stale {
+            read: asked.version,
+            current,
+        }));
+    }
+    let (sql, authority) = links(authority);
+    let named = connection
+        .query_row(sql.named, params![asked.work.0, authority], |_| Ok(()))
+        .optional()
+        .map_err(StoreError::from)?
+        .is_some();
+    if named {
+        Ok(())
+    } else {
+        Err(refused(CatalogRefusal::NotLinked(asked.work)))
+    }
+}
+
+/// The new version of a Work whose links changed; its Instances get theirs too.
+pub(crate) fn changed(tx: &WriteTx<'_>, work: WorkId) -> Result<i64, CommandFailed<WriteRefusal>> {
+    let connection = tx.connection();
+    let version = connection
+        .query_row(
+            "UPDATE works SET row_version = row_version + 1 WHERE id = ?1 RETURNING row_version",
+            params![work.0],
+            |row| row.get(0),
+        )
+        .map_err(StoreError::from)?;
+    for instance in instances(connection, work)? {
+        record_changed(tx, instance)?;
+    }
+    Ok(version)
 }
 
 fn instances(connection: &Connection, work: WorkId) -> Result<Vec<InstanceId>, StoreError> {

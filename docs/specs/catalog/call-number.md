@@ -598,3 +598,83 @@ Evidence (N2): the search agrees with a whole shelf put in order, as a property
 languages in `elzevir-web`; the running server, and saved Items unchanged, in
 `crates/elzevir/tests/catalog_settings_page/neighbors.rs`; Chromium and Firefox in
 `e2e/call-number-apply.mjs`.
+
+## 23. Ways out of a shared call number (CN-13 part 1)
+
+When the preview of **one** call number finds other books with it (section 7), it offers
+call numbers that no other book of the area has, each with its reason. The shared number
+stays chosen until the person picks another, and may be kept.
+
+1. The closest relation among the books that share the number decides what is offered:
+
+   | Shares with | Offered, in this order | Why |
+   | --- | --- | --- |
+   | Another edition of the same Work | The year of publication, when the layout does not show it | The book number keeps the editions together |
+   | Another Work of the same main author | More letters of the title | The author number keeps the author together |
+   | Another author | The whole number of the table, when the profile abbreviates it (PHA with two digits). One more digit in the author number. More letters of the title | One more digit is instruction 3 of the Cutter-Sanborn table ([open cases](call-number-open-cases.md), case 1) |
+
+   The same author means the same agent record. Two records with the same heading count as
+   two authors, as in section 7.
+2. The digits are tried in the order 5, 3, 7, 2, 4, 6, 8, 9. The sources of case 1 say to
+   avoid 0 and 1 and that 5 leaves room on both sides. The order of the others is ours.
+3. Each way offers at most one number: the first that no other book of the area has. The
+   check is the one of section 7. If it cannot run, nothing is offered as free.
+4. The number of a title entry may grow like an author's. A title entry has no title mark,
+   so longer marks are not offered for it. A number made of letters has no digit to add.
+5. The year goes after the class, the author portion and the edition, before the volume
+   and the copy. A record without a four-digit year does not offer it.
+6. Each option shows its own place on the shelf (section 22). The list does not judge
+   alphabetical order: when the new author files before the one already there, the extra
+   digit still files after, and the neighbors make that visible.
+7. When there is nothing to offer, the preview says so and asks to check the edition, the
+   year and the volume, or to keep the number and edit it in the grid. Elzevir never makes
+   up a suffix.
+8. Nothing is reserved. Two people previewing at the same time may be offered the same
+   number. A batch of two or more rows offers nothing, only the notices of section 7.
+9. "Apply to draft" writes the option chosen. As before, only a save changes an Item.
+
+Reuse of a number already on the shelf and the check on apply are section 24.
+
+Parity: `livre`. Evidence (N2): the rule for each relation, the digit order, abbreviated
+numbers and title entries in `call_number::alternatives` (`elzevir-app`); the running
+server in `crates/elzevir/tests/catalog_settings_page/neighbors.rs`; choosing and applying
+an option in `e2e/call-number-apply.mjs`, Chromium and Firefox.
+
+## 24. The number an author already has, and the check on apply (CN-13 part 2)
+
+Once a book was told apart by one more digit, the next book of the same author must follow
+it. Otherwise the author's books part on the shelf.
+
+1. The preview of one call number reads the call numbers the main author's Works already
+   have in the comparison area: every Item that is not withdrawn, of every Instance of
+   those Works, this one included. The same author means the same agent record.
+2. A number counts when it is of the same class, starts with the same letter, and its
+   digits are the ones the table prints, whole or followed by more. Any other number is
+   left alone: it may come from another table, and Elzevir does not guess.
+3. When the author's books use a number other than the generated one, that number is the
+   first option of section 23, even if no other book shares the generated one. The most
+   used number wins, then the shortest. The generated number stays chosen until the person
+   picks another.
+4. An author who also has the generated number is not asked again, unless a book of
+   another author shares it.
+5. When the author's number is offered, no new digit is: a second number would part the
+   author's books. Longer title marks are still offered.
+6. If another book has the author's number whole, the option goes on with the year when
+   that book is another edition of the same Work, or with more letters of the title when it
+   is another Work.
+7. This applies when the main entry of the Work gives the notation. A title entry, a local
+   entry or another person chosen for the preview has no number to follow.
+8. **On apply**, the server compares again each number that is about to enter the draft,
+   batches included. If more books have it than the preview said, nothing is applied, and
+   the message names the number and asks for a new preview. A number the preview could not
+   compare, or whose comparison is off, is not compared here either.
+
+This narrows the time in which two people can take the same number, and does not close it:
+a number is not reserved, two people may still save it, and the next preview of either book
+shows it as shared. A number typed or edited by hand in the grid is not compared.
+
+Parity: `livre`. Evidence (N2): the choice of the number and its follow-ups in
+`call_number::alternatives` (`elzevir-app`); the author's numbers by area in the store; the
+running server, with an author told apart before and a number taken after the preview, in
+`crates/elzevir/tests/catalog_settings_page/neighbors.rs`; a number taken while the preview
+is open in `e2e/call-number-apply.mjs`, Chromium and Firefox.

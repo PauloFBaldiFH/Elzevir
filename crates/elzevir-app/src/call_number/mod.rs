@@ -6,9 +6,11 @@ use elzevir_domain::call_number::{AuthorTable, MainEntry, NotationError};
 use elzevir_domain::catalog::AgentKind;
 
 use crate::catalog::NewRecord;
+mod alternatives;
 mod filing;
 pub mod preview;
 pub mod versions;
+pub use alternatives::{Alternative, Request, Way, first_free};
 pub use filing::{Adjustment, Corporate, Personal, TitleRule};
 mod profile;
 mod reason;
@@ -98,7 +100,7 @@ mod tests {
     use crate::catalog::{NewContribution, NewInstance};
     use elzevir_domain::statement::Description;
 
-    fn record(contributions: Vec<NewContribution>, edition: Option<&str>) -> NewRecord {
+    pub(super) fn record(contributions: Vec<NewContribution>, edition: Option<&str>) -> NewRecord {
         NewRecord {
             work_title: "Dom Casmurro".to_owned(),
             classification: Some("869.3".to_owned()),
@@ -121,7 +123,7 @@ mod tests {
         }
     }
 
-    fn agent(kind: AgentKind, heading: &str, primary: bool) -> NewContribution {
+    pub(super) fn agent(kind: AgentKind, heading: &str, primary: bool) -> NewContribution {
         NewContribution {
             kind,
             heading: heading.to_owned(),
