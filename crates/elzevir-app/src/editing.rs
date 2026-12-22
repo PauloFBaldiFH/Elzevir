@@ -79,6 +79,9 @@ pub enum Edit {
     /// An authority unlinked from Works (docs/specs/catalog/authorities.md, items 17 to
     /// 27).
     Unlink(Box<crate::authority_unlink::AuthorityUnlink>),
+    /// A name corrected in one Work only (docs/specs/catalog/authorities.md, items 49 to
+    /// 54).
+    NameInWork(Box<crate::authority_in_work::NameInWork>),
     /// Two authorities merged into one (docs/specs/catalog/authority-merge.md, items 1
     /// to 16).
     Merge(Box<crate::authority_merge::AuthorityMerge>),

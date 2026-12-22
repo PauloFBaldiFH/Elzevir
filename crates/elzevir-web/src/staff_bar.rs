@@ -79,6 +79,12 @@ pub(crate) fn waits_holds(state: &AppState, session: &ActiveSession) -> bool {
         && crate::waiting_holds::sees_waiting_holds(session)
 }
 
+/// Whether the operator may move a hold in the queue of its title, on a page the holds
+/// permission opens (docs/specs/circulation/holds.md, item 59).
+pub(crate) fn reorders_holds(state: &AppState, session: &ActiveSession) -> bool {
+    waits_holds(state, session) && session.identity.can(Permission::ReorderHolds)
+}
+
 pub(crate) fn catalogues(_: &AppState, session: &ActiveSession) -> bool {
     session.identity.can(Permission::Cataloguing)
 }

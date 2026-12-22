@@ -275,7 +275,7 @@ fn anonymizing_clears_what_was_written_and_keeps_the_amounts() {
     );
 }
 
-/// Migration 249 gives the permission to who could both receive and write off.
+/// Migration 252 gives the permission to who could both receive and write off.
 #[test]
 fn the_permission_goes_to_who_held_the_whole_of_fines() {
     let database = rusqlite::Connection::open_in_memory().unwrap();
