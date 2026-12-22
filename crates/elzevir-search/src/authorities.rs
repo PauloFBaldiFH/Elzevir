@@ -10,6 +10,7 @@ use std::sync::{Mutex, PoisonError};
 
 use elzevir_app::authority_search::{
     AuthorityBatch, AuthorityClass, AuthorityDocument, AuthorityIndex, FoundAuthority, FoundPage,
+    NamedAuthority,
 };
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::search::SearchError;
@@ -53,6 +54,10 @@ struct Fields {
     /// The heading's words joined by one space, to tell the headings that begin with the
     /// text typed.
     start: Field,
+    /// The heading, whole, as [`whole`] writes a name.
+    adopted: Field,
+    /// Each variant form with a word the heading does not have, whole.
+    see_from: Field,
     /// How many Works name it.
     works: Field,
 }
@@ -70,6 +75,8 @@ fn schema() -> (Schema, Fields) {
         id: builder.add_u64_field("id", INDEXED | STORED),
         words: builder.add_text_field("words", words),
         start: builder.add_text_field("start", STRING),
+        adopted: builder.add_text_field("adopted", STRING),
+        see_from: builder.add_text_field("see_from", STRING),
         works: builder.add_u64_field("works", FAST),
     };
     (builder.build(), fields)
@@ -171,7 +178,19 @@ impl TantivyAuthorities {
         for variant in &source.variants {
             document.add_text(fields.words, variant);
         }
-        document.add_text(fields.start, self.words(&source.heading).join(" "));
+        let heading = self.words(&source.heading);
+        document.add_text(fields.start, heading.join(" "));
+        for name in whole(&heading) {
+            document.add_text(fields.adopted, name);
+        }
+        for variant in &source.variants {
+            let words = self.words(variant);
+            if undated(&words).any(|word| !heading.contains(word)) {
+                for name in whole(&words) {
+                    document.add_text(fields.see_from, name);
+                }
+            }
+        }
         document.add_u64(fields.works, source.works);
         document
     }
@@ -417,6 +436,57 @@ impl AuthorityIndex for TantivyAuthorities {
             subjects,
         })
     }
+
+    fn named(
+        &self,
+        class: AuthorityClass,
+        text: &str,
+        limit: usize,
+    ) -> Result<Vec<NamedAuthority>, SearchError> {
+        let mut words = self.words(text);
+        if words.is_empty() || limit == 0 {
+            return Ok(Vec::new());
+        }
+        words.sort_unstable();
+        let typed = words.join(" ");
+        let searcher = self.reader.searcher();
+        let mut named = Vec::new();
+        for (field, adopted) in [(self.fields.adopted, true), (self.fields.see_from, false)] {
+            let query = TermQuery::new(
+                Term::from_field_text(field, &typed),
+                IndexRecordOption::Basic,
+            );
+            named.extend(
+                self.top(&searcher, class, Box::new(query), limit)?
+                    .into_iter()
+                    .map(|authority| NamedAuthority { authority, adopted }),
+            );
+        }
+        Ok(named)
+    }
+}
+
+/// The words of a name without the years of its dates; all of them when it has only years.
+fn undated(words: &[String]) -> impl Iterator<Item = &String> {
+    let year = |word: &String| word.len() == 4 && word.bytes().all(|byte| byte.is_ascii_digit());
+    let only_years = words.iter().all(year);
+    words.iter().filter(move |word| only_years || !year(word))
+}
+
+/// The ways to type a whole name: its words in alphabetical order, so that "Lia Ribeiro"
+/// is "Ribeiro, Lia", and the same without its years when it has any.
+fn whole(words: &[String]) -> Vec<String> {
+    let joined = |mut words: Vec<&str>| {
+        words.sort_unstable();
+        words.join(" ")
+    };
+    let mut names = vec![
+        joined(words.iter().map(String::as_str).collect()),
+        joined(undated(words).map(String::as_str).collect()),
+    ];
+    names.dedup();
+    names.retain(|name| !name.is_empty());
+    names
 }
 
 fn as_u64(count: usize) -> u64 {
@@ -623,6 +693,58 @@ mod tests {
         assert_eq!(agents(&index, "assis"), []);
         assert_eq!(agents(&index, "ribeiro"), [(2, true)]);
         assert_eq!(agents(&index, "ribeyro"), [(2, false)]);
+    }
+
+    #[test]
+    fn a_whole_variant_form_names_its_heading_and_a_part_or_the_heading_does_not() {
+        let index = TantivyAuthorities::in_memory().unwrap();
+        index
+            .apply(AuthorityBatch {
+                upserts: vec![
+                    agent(
+                        1,
+                        "Serra, Alba da, 1901-1977",
+                        &["Peixoto, Alba, 1901-", "Serra, Alba"],
+                        3,
+                    ),
+                    agent(2, "Peixoto, Alba", &["Lúcio, Alba"], 1),
+                    agent(3, "Lucio, Alba", &["Alba"], 2),
+                    agent(4, "1984", &["Mil novecentos"], 1),
+                ],
+                removals: vec![],
+                cursor: 1,
+            })
+            .unwrap();
+        let named = |text: &str| -> Vec<(i64, bool)> {
+            index
+                .named(AuthorityClass::Agent, text, 5)
+                .unwrap()
+                .into_iter()
+                .map(|named| (parts(named.authority).1, named.adopted))
+                .collect()
+        };
+        // In any order, with or without accents and the years; the heading that is the
+        // same text comes first.
+        for text in ["Peixoto, Alba", "alba peixoto", "ÁLBA PEIXOTO"] {
+            assert_eq!(named(text), [(2, true), (1, false)], "{text}");
+        }
+        assert_eq!(named("Peixoto, Alba, 1901-"), [(1, false)]);
+        assert_eq!(named("lucio alba"), [(3, true), (2, false)]);
+        // A form whose words the heading all has refers nobody.
+        assert_eq!(named("Serra, Alba"), []);
+        assert_eq!(named("Alba"), []);
+        assert_eq!(named("alba da serra"), [(1, true)]);
+        // Part of a form, more than it, and no words.
+        for text in ["Peixoto", "Alba Peixoto poeta", " ,; ", ""] {
+            assert_eq!(named(text), [], "{text}");
+        }
+        assert_eq!(named("1984"), [(4, true)]);
+        assert_eq!(
+            index
+                .named(AuthorityClass::Subject, "Peixoto, Alba", 5)
+                .unwrap(),
+            []
+        );
     }
 
     #[test]

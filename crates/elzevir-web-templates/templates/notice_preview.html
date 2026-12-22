@@ -1,0 +1,14 @@
+<section class="notice-preview" aria-labelledby="notice-preview">
+  <h4 id="notice-preview" tabindex="-1">{{ t.get("notices-preview-title") }}</h4>
+  <p class="form-hint">{{ t.get("notices-preview-hint") }}</p>
+  {% for case in preview.cases %}
+  {% if !case.missing.is_empty() %}<div class="notice-preview-missing"><p>{{ t.get("notices-preview-missing") }}</p><ul>{% for line in case.missing %}<li>{{ line }}</li>{% endfor %}</ul></div>{% endif %}
+  {% for message in case.messages %}
+  <article class="notice-preview-message">
+    <h5>{{ message.channel }}{% if let Some(length) = message.length %} <span class="form-hint{% if message.cut %} notice-preview-cut{% endif %}">{{ length }}</span>{% endif %}</h5>
+    {% if let Some(subject) = message.subject %}<p class="notice-preview-subject"><b>{{ t.get("notices-text-subject") }}:</b> {{ subject }}</p>{% endif %}
+    <p class="notice-preview-text">{{ message.text }}</p>
+  </article>
+  {% endfor %}
+  {% endfor %}
+</section>

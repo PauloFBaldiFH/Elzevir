@@ -19,6 +19,8 @@ use elzevir_app::koha_switch_report::{Outcome, SwitchReportReader};
 use elzevir_app::staff::{Permission, hash_password, with_split_out};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
+mod koha_switch_acceptance;
+
 /// Unknown names, enough to fill more than one page of "not brought".
 const LOCAL_PREFERENCES: usize = 55;
 
@@ -211,6 +213,19 @@ fn open_store(data: &Path) -> ElzevirStore {
     .unwrap()
 }
 
+/// A staff account with one permission besides the staff interface.
+fn account(store: &ElzevirStore, login: &str, permission: Permission) {
+    store
+        .submit(WriteCommand::Staff(StaffCommand::Create {
+            login: login.to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: with_split_out([Permission::StaffInterface, permission].into()),
+        }))
+        .unwrap()
+        .wait()
+        .unwrap();
+}
+
 fn recorded_entries(data: &Path) -> i64 {
     let connection = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
     connection
@@ -231,6 +246,7 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
     let data_arg = data.to_str().unwrap();
     let switch = elzevir(&[
         "switch-from-koha",
+        "--rehearsal",
         "--data-dir",
         data_arg,
         sql.to_str().unwrap(),
@@ -295,31 +311,14 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
         recorded.report.lines(Outcome::StoredWithoutEffect).count(),
         3
     );
-    store
-        .submit(WriteCommand::Staff(StaffCommand::Create {
-            login: "adm".to_owned(),
-            password_hash: hash_password("synthetic-password").unwrap(),
-            permissions: with_split_out([Permission::StaffInterface, Permission::System].into()),
-        }))
-        .unwrap()
-        .wait()
-        .unwrap();
-    store
-        .submit(WriteCommand::Staff(StaffCommand::Create {
-            login: "cir".to_owned(),
-            password_hash: hash_password("synthetic-password").unwrap(),
-            permissions: with_split_out(
-                [Permission::StaffInterface, Permission::OperateDesk].into(),
-            ),
-        }))
-        .unwrap()
-        .wait()
-        .unwrap();
+    account(&store, "adm", Permission::System);
+    account(&store, "cir", Permission::OperateDesk);
     store.shutdown().unwrap();
 
     // A second switch on the same directory is refused and records nothing.
     let again = elzevir(&[
         "switch-from-koha",
+        "--rehearsal",
         "--data-dir",
         data_arg,
         sql.to_str().unwrap(),
@@ -368,6 +367,7 @@ fn the_switch_leaves_none_of_the_rules_a_new_library_starts_with() {
     assert!(made.status.success(), "{}", text(&made.stderr));
     let switch = elzevir(&[
         "switch-from-koha",
+        "--rehearsal",
         "--data-dir",
         data_arg,
         sql.to_str().unwrap(),
@@ -407,16 +407,16 @@ fn the_switch_leaves_none_of_the_rules_a_new_library_starts_with() {
 fn the_report_ends_with_what_stays_in_koha(report: &str) {
     let (_, left) = report.split_once("== what stays in Koha\n").unwrap();
     for line in [
-        "to finish in Koha before the switch: none",
-        "to set up again in Elzevir (1): Elzevir has them, the switch does not bring them",
+        "To finish in Koha before the switch: none",
+        "To set up again in Elzevir (1): Elzevir has them, but the switch does not bring them: write them down and make them again.",
         "  Z39.50 and SRU servers to search records in: 2",
-        "saved SQL reports (2): none is brought; the last to run come first",
+        "Saved SQL reports (2): None is brought; the last to run come first. See whether Elzevir's reports answer the ones in use, and keep the results you need.",
         "  \"Loans of the month\": last run on 2026-11-30",
         "  \"Shelf check\": never run",
         "  circulation ODUE: 2 texts; write it in Administration > Notices",
-        "  members LOCAL_CARD: 1 texts; Elzevir has no such notice",
+        "  members LOCAL_CARD: 1 text; Elzevir has no such notice",
         "  files attached to patrons: 1",
-        "plugins: none",
+        "Plugins: none",
         "  koha_plugin_example_table: 3 rows",
     ] {
         assert!(
@@ -517,15 +517,7 @@ fn the_page_shows_the_lists(data: &Path) {
 fn without_a_switch_the_page_says_so() {
     let dir = tempfile::tempdir().unwrap();
     let store = open_store(dir.path());
-    store
-        .submit(WriteCommand::Staff(StaffCommand::Create {
-            login: "adm".to_owned(),
-            password_hash: hash_password("synthetic-password").unwrap(),
-            permissions: with_split_out([Permission::StaffInterface, Permission::System].into()),
-        }))
-        .unwrap()
-        .wait()
-        .unwrap();
+    account(&store, "adm", Permission::System);
     assert!(store.latest_switch_report().unwrap().is_none());
     store.shutdown().unwrap();
     let (_server, address) = start(dir.path());
@@ -533,5 +525,6 @@ fn without_a_switch_the_page_says_so() {
     let page = request(address, "GET", "/equipe/admin/troca-koha", &adm, "");
     assert!(page.starts_with("HTTP/1.0 200 "), "{page}");
     assert!(page.contains("No switch from Koha was recorded in this library."));
+    assert!(page.contains("elzevir report-koha-switch"));
     assert!(!page.contains("<table"));
 }
