@@ -44,6 +44,15 @@ Koha 26.05.06 has **916 system preferences**. Elzevir gives each one a **destina
 4. **`interface` names where the need is served.** If the need is not served today, it is `planejada` or `fora-v1`.
 5. **A delivered item wins.** An entry that an item already on `main` fixed changes only with that behavior.
 
+## Approved recommendations (Paulo, 2026-12-22)
+
+The review ended with four recommendations, and Paulo approved all of them:
+
+1. **More choices for the library.** `W2-28` (holds, lost items, patron blocks, desk, and staff session) and `W4-18` (the OPAC and the patron account, among others) take in the choices this review assigned to them. Those about money and patron blocks come first. `cargo xtask sysprefs-rate` lists them by card.
+2. **Reader comments, ratings, and tags** stay deferred until a library asks for them and says who will moderate.
+3. **Contracted outside services** (covers, reviews, e-books) and **self-service in the browser** stay deferred until a library in use has the contract or the need. SIP2 terminals are already served.
+4. **What protects the reader stays fixed:** the reading history only with each person's consent, no record of the links a reader opens, no social network buttons, a patron password of at least 8 characters with no expiry and no rule about symbols, and a lock after 5 wrong passwords that ends by itself after 15 minutes.
+
 ## The counting rule
 
 Paulo's directive of about 95% of Koha's functional richness is a direction, not a coverage target ([doc 03](03-reconstruction-strategy.md#standing-product-directives-paulo-2026-12-19)). The count below only says where the preferences stand, and `cargo xtask sysprefs-rate` computes it from the triage:
