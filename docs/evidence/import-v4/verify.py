@@ -187,7 +187,9 @@ def verify_native_koha(binary, keys, originals):
     with tempfile.TemporaryDirectory(prefix="elzevir-koha-") as directory:
         data = Path(directory)
         for command in ("switch-from-koha", "verify-koha"):
-            run = subprocess.run([binary, command, "--data-dir", data, dump],
+            # A throwaway directory: nobody reads and accepts the report before this switch.
+            rehearsal = ["--rehearsal"] if command == "switch-from-koha" else []
+            run = subprocess.run([binary, command, *rehearsal, "--data-dir", data, dump],
                                  capture_output=True, check=True)
             lines = run.stdout.decode("utf-8").splitlines()
             authorities = len(keys["auth_header"])
