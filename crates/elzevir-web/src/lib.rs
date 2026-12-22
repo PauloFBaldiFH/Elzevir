@@ -31,6 +31,7 @@ mod basket_groups;
 mod basket_order_mail;
 mod baskets;
 mod batch;
+mod bin_pages;
 mod block_deletion;
 mod block_matrix;
 mod board;
@@ -58,6 +59,7 @@ mod circulation;
 mod circulation_choices;
 mod circulation_rules;
 mod citation;
+mod concepts;
 mod content_blocks;
 mod content_history;
 mod content_media;
@@ -2201,6 +2203,7 @@ fn export_routes() -> Router<AppState> {
 fn block_routes() -> Router<AppState> {
     Router::new()
         .merge(block_deletion::routes())
+        .merge(bin_pages::routes())
         .merge(family_deletion::routes())
         .route(
             "/equipe/acervo/instancia/{id}/campos",

@@ -54,6 +54,7 @@ mod staff_authority_works;
 mod staff_bar;
 mod staff_basket_groups;
 mod staff_baskets;
+mod staff_bin;
 mod staff_block_deletion;
 mod staff_budget_copy;
 mod staff_budget_funds;
@@ -199,6 +200,9 @@ pub use staff_baskets::{
     BasketChoice, BasketClosing, BasketDeleting, BasketFact, BasketForm, BasketRow,
     BasketUsersForm, OrderVendorRow, StaffBasket, StaffCancelReasons, StaffOrderVendors,
     StaffVendorBaskets,
+};
+pub use staff_bin::{
+    BinBack, BinBlockView, BinDeletionPage, BinListPage, BinRestoredPage, BinRowView,
 };
 pub use staff_block_deletion::{
     BlockDeletedDialog, BlockDeletionDialog, EmptiedAnswer, EmptiedQuestion, FamiliesDeletedDialog,
@@ -373,6 +377,8 @@ const EN_MESSAGES: &str = include_str!("../locales/en/main.ftl");
 const PT_BR_MAIN: &str = include_str!("../locales/pt-BR/main.ftl");
 /// The labels of the BIBFRAME ontology, which publishes them in English only.
 const PT_BR_ONTOLOGY: &str = include_str!("../locales/pt-BR/ontology.ftl");
+/// The values of the Library of Congress vocabularies, published in English only.
+const PT_BR_VOCABULARIES: &str = include_str!("../locales/pt-BR/vocabularies.ftl");
 
 /// Interface texts for one language, and the library's brand they are shown under.
 pub struct I18n {
@@ -486,7 +492,7 @@ impl I18n {
     /// Reports invalid embedded Fluent resources.
     pub fn portuguese() -> Result<Self, I18nError> {
         let mut localized = Self::load(langid!("pt-BR"), EN_MESSAGES)?;
-        for source in [PT_BR_MAIN, PT_BR_ONTOLOGY] {
+        for source in [PT_BR_MAIN, PT_BR_ONTOLOGY, PT_BR_VOCABULARIES] {
             let resource =
                 FluentResource::try_new(source.to_owned()).map_err(|(_, errors)| I18nError {
                     lang: "pt-BR".into(),
@@ -526,6 +532,19 @@ impl I18n {
     #[must_use]
     pub fn ontology(&self, term: &str, english: &str) -> String {
         let key = format!("bf-{term}");
+        if self.bundle.has_message(&key) {
+            self.get(&key)
+        } else {
+            english.to_owned()
+        }
+    }
+
+    /// The name of the value `code` of a Library of Congress vocabulary in this language,
+    /// or `english`, the vocabulary's own, when the language has none
+    /// (docs/specs/catalog/complete-bibframe.md, item 27e).
+    #[must_use]
+    pub fn concept(&self, scheme: &str, code: &str, english: &str) -> String {
+        let key = format!("v-{scheme}-{code}");
         if self.bundle.has_message(&key) {
             self.get(&key)
         } else {
@@ -1111,7 +1130,7 @@ pub struct OpacRecordBody<'a> {
     /// Identifiers.
     pub identifiers: Vec<&'a str>,
     /// Language codes.
-    pub languages: Vec<&'a str>,
+    pub languages: Vec<String>,
     /// Summary.
     pub summary: Option<&'a str>,
     /// Target audience.
