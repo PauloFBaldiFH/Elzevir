@@ -1098,7 +1098,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("hold_cancellation_requests.sql"),
     // 238: the split of the administration permission (staff-profiles.md, item 43d).
     include_str!("administration_permissions.sql"),
-    // The reach of a staff account (staff-profiles.md, item 42a).
+    // 239: the default of the home carousel (cover-carousel.md, item 16).
+    include_str!("appearance_carousel_default.sql"),
+    // 241: the reach of a staff account (staff-profiles.md, item 42a).
     include_str!("staff_reach.sql"),
 ];
 
