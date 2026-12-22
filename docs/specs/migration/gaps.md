@@ -99,6 +99,6 @@ The principle: first, what stops the switch (G1 to G4); then what the public see
 
 ## 4. Out of this version
 
-- What the library has in Koha and no step of the switch brings (reports, overdue notice rules, plugins and the like). It is not a gap of the rehearsal: [What stays in Koha](koha-left-behind.md) counts it on each library's own dump.
+- What the library has in Koha and no step of the switch brings (reports, mail servers, plugins and the like). It is not a gap of the rehearsal: [What stays in Koha](koha-left-behind.md) counts it on each library's own dump.
 - Counting circulation, patron attributes, notices and staff accounts in production. This is a run on Paulo's machine, with a report of counts only.
 - The detailed plan of each phase, which is written in doc 03 before the phase starts, as the method requires.
