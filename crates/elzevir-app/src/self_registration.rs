@@ -184,7 +184,36 @@ pub struct RegistrationOffer {
     pub branches: Vec<(BranchId, String)>,
 }
 
-/// Self-registration as the OPAC writes it.
+/// How many registrations a page of the staff list shows (item 40a).
+pub const WAITING_PAGE: usize = 50;
+
+/// A patron in the category new patrons wait in, as the staff list shows them (item 40a).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WaitingPatron {
+    /// The patron.
+    pub patron: PatronId,
+    /// Surname.
+    pub surname: String,
+    /// Given name.
+    pub first_name: Option<String>,
+    /// Card number.
+    pub cardnumber: String,
+    /// Home branch.
+    pub branch: String,
+    /// The day they registered.
+    pub enrolled: Date,
+}
+
+/// One page of the registrations that wait, with how many there are in all.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct WaitingPage {
+    /// The page's patrons, the oldest registration first.
+    pub rows: Vec<WaitingPatron>,
+    /// How many wait in all.
+    pub total: u64,
+}
+
+/// Self-registration as the OPAC writes it and the staff read it.
 pub trait SelfRegistrations: Send + Sync {
     /// Enrols the person through the writer, with no staff actor (item 38).
     ///
@@ -231,6 +260,24 @@ pub trait SelfRegistrations: Send + Sync {
     /// # Errors
     /// [`PatronAccountError`] when storage fails.
     fn withdraw(&self, key_hash: String) -> Result<(), PatronAccountError>;
+
+    /// The patrons in `category`, the one new patrons wait in, at most [`WAITING_PAGE`]
+    /// after skipping `offset`, the oldest registration first (item 40a).
+    ///
+    /// # Errors
+    /// [`PatronAccountError`] when storage fails.
+    fn waiting_patrons(
+        &self,
+        category: PatronCategoryId,
+        offset: usize,
+    ) -> Result<WaitingPage, PatronAccountError>;
+
+    /// How many patrons [`Self::waiting_patrons`] lists in all, for the counts that open
+    /// the list (item 40b).
+    ///
+    /// # Errors
+    /// [`PatronAccountError`] when storage fails.
+    fn waiting_count(&self, category: PatronCategoryId) -> Result<u64, PatronAccountError>;
 }
 
 #[cfg(test)]

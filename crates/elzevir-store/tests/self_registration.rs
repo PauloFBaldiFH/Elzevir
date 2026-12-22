@@ -8,16 +8,19 @@
 )]
 
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
-use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::circulation_rules::CirculationCommand;
+use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::password_recovery::key_hash;
+use elzevir_app::patron_enrolment::{EnrolmentCommand, EnrolmentOutput};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, PatronRefusal, ReadingHistory,
     Retention, RetentionApplied, WaitingPatrons,
 };
-use elzevir_app::self_registration::{SelfRegistration, SelfRegistrations};
+use elzevir_app::self_registration::{SelfRegistration, SelfRegistrations, WAITING_PAGE};
 use elzevir_domain::catalog::BranchId;
-use elzevir_domain::patron::{Enrolment, PatronCategoryId};
-use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use elzevir_domain::due_notice::{DueNotice, DueNotices, Transports};
+use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
+use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::{Date, date};
 use jiff::{SignedDuration, Timestamp};
 use rusqlite::Connection;
@@ -384,4 +387,184 @@ fn waiting_patrons_go_after_their_days_unless_something_holds_them() {
         ),
         0
     );
+}
+
+fn accept(
+    library: &Library,
+    patron: PatronId,
+    category: PatronCategoryId,
+) -> Result<EnrolmentOutput, PatronRefusal> {
+    let command = EnrolmentCommand::AcceptRegistration {
+        patron,
+        waiting: library.waiting,
+        category,
+    };
+    match library
+        .store
+        .submit(WriteCommand::Patrons(PatronCommand::Enrolment(command)))
+        .unwrap()
+        .wait()
+    {
+        Ok(WriteOutput::Patrons(PatronOutput::Enrolment(output))) => Ok(output),
+        Err(CommandFailed::Rejected(WriteRefusal::Patrons(refusal))) => Err(refusal),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// Only the due date's message, by the transport given.
+fn on_due_date(by: Transports) -> DueNotices {
+    DueNotices {
+        due: Some(DueNotice { digest: false, by }),
+        ..DueNotices::default()
+    }
+}
+
+/// The transports of the patron's due date message, `email sms`.
+fn due_message(library: &Library, patron: PatronId) -> Option<String> {
+    Connection::open(library.dir.path().join("elzevir.db"))
+        .unwrap()
+        .query_row(
+            "SELECT max(email || ' ' || sms) FROM due_notice_preferences
+             WHERE patron_id = ?1 AND kind = 'DUE'",
+            [patron.0],
+            |row| row.get(0),
+        )
+        .unwrap()
+}
+
+#[test]
+fn staff_confirm_a_registration_into_a_category() {
+    let library = library();
+    let year = {
+        let WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(category))) = submit(
+            &library.store,
+            WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
+                name: "Estudante".to_owned(),
+                enrolment: Enrolment::Months(12),
+            })),
+        ) else {
+            panic!("no category");
+        };
+        category
+    };
+    let sms = Transports {
+        email: false,
+        sms: true,
+    };
+    for (category, by) in [(library.waiting, Transports::EMAIL), (year, sms)] {
+        submit(
+            &library.store,
+            WriteCommand::Circulation(CirculationCommand::SetDueNotices {
+                category,
+                notices: on_due_date(by),
+            }),
+        );
+    }
+    let enrol = |surname: &str| {
+        let typed = person(&library, surname, None);
+        library.store.register(typed).unwrap().unwrap()
+    };
+    let souza = enrol("Souza");
+    let lima = enrol("Lima");
+    // Lima chose no message at all; the choice stays.
+    submit(
+        &library.store,
+        WriteCommand::Patrons(PatronCommand::SetDueNotices {
+            patron: lima.patron,
+            notices: DueNotices::default(),
+        }),
+    );
+
+    // The waiting category and one that does not exist change nothing.
+    for wrong in [library.waiting, PatronCategoryId(9999)] {
+        assert_eq!(
+            accept(&library, souza.patron, wrong),
+            Err(PatronRefusal::UnknownCategory)
+        );
+    }
+    assert_eq!(library.store.waiting_count(library.waiting).unwrap(), 2);
+
+    assert_eq!(
+        accept(&library, souza.patron, year),
+        Ok(EnrolmentOutput::RegistrationAccepted {
+            patron: souza.patron,
+            expires: date(2027, 12, 5),
+        })
+    );
+    let (category, enrolled, expires, hash) = row(&library, &souza.cardnumber);
+    assert_eq!(category, year.0);
+    assert_eq!(
+        (enrolled.as_str(), expires.as_str()),
+        ("2026-12-05", "2027-12-05"),
+        "the new category's period, from the registration"
+    );
+    assert_eq!(
+        hash.as_deref(),
+        Some("$argon2id$synthetic"),
+        "the password stays"
+    );
+    assert_eq!(due_message(&library, souza.patron).as_deref(), Some("0 1"));
+
+    accept(&library, lima.patron, year).unwrap();
+    assert_eq!(due_message(&library, lima.patron), None);
+
+    // Someone already confirmed them; a patron who never was is unknown.
+    assert_eq!(
+        accept(&library, souza.patron, year),
+        Err(PatronRefusal::RegistrationNotWaiting)
+    );
+    assert_eq!(
+        accept(&library, PatronId(9999), year),
+        Err(PatronRefusal::UnknownPatron)
+    );
+    assert_eq!(library.store.waiting_count(library.waiting).unwrap(), 0);
+    assert_eq!(
+        count(
+            &library,
+            "SELECT count(*) FROM audit_log WHERE kind = 'patrons.accept_registration'"
+        ),
+        2,
+        "refusals leave no line"
+    );
+}
+
+#[test]
+fn the_list_and_its_count_show_the_same_registrations() {
+    let library = library();
+    let patrons = WAITING_PAGE + 2;
+    for number in 0..patrons {
+        let mut typed = person(&library, &format!("Sobrenome{number}"), None);
+        // The last one registered first.
+        typed.enrolled = if number + 1 == patrons {
+            date(2026, 12, 1)
+        } else {
+            date(2026, 12, 5)
+        };
+        library.store.register(typed).unwrap().unwrap();
+    }
+    let first = library.store.waiting_patrons(library.waiting, 0).unwrap();
+    assert_eq!(first.rows.len(), WAITING_PAGE);
+    assert_eq!(first.total, patrons as u64);
+    let oldest = first.rows.first().unwrap();
+    assert_eq!(oldest.surname, format!("Sobrenome{}", patrons - 1));
+    assert_eq!(oldest.branch, "Central");
+    assert_eq!(oldest.enrolled, date(2026, 12, 1));
+    let second = library
+        .store
+        .waiting_patrons(library.waiting, WAITING_PAGE)
+        .unwrap();
+    assert_eq!(second.rows.len(), 2);
+
+    // An anonymized patron is in neither, and Ana's category does not wait.
+    submit(
+        &library.store,
+        WriteCommand::Patrons(PatronCommand::Anonymize(oldest.patron)),
+    );
+    let after = library.store.waiting_patrons(library.waiting, 0).unwrap();
+    assert_eq!(after.total, patrons as u64 - 1);
+    assert_eq!(
+        library.store.waiting_count(library.waiting).unwrap(),
+        after.total
+    );
+    assert!(after.rows.iter().all(|row| row.surname != "Ávila"));
 }

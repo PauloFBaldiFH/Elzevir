@@ -98,3 +98,69 @@ pub struct BlockDeletedDialog<'a> {
     /// What happened, one line each.
     pub lines: Vec<String>,
 }
+
+/// The families of a selection that stay (item 32).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct KeptFamilies {
+    /// How many, as a sentence.
+    pub heading: String,
+    /// The first ones.
+    pub families: Vec<KeptFamily>,
+    /// How many more there are, as a sentence.
+    pub more: Option<String>,
+}
+
+/// A family that stays, with its first reason.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeptFamily {
+    /// Its title.
+    pub title: String,
+    /// The block or Item kept, when it is not the family's own title.
+    pub what: Option<String>,
+    /// Why.
+    pub reason: String,
+    /// The other block, when the reason is one.
+    pub other: Option<String>,
+    /// How many more reasons it has, as a sentence.
+    pub more: Option<String>,
+    /// Where it is solved, with the name of the link.
+    pub link: Option<(String, String)>,
+}
+
+/// The preview of deleting a selection of families (item 32).
+#[derive(Template)]
+#[template(path = "staff_family_deletion.html")]
+pub struct FamilyDeletionDialog<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The families that go, as JSON, sent back with the command.
+    pub families: String,
+    /// The families that are not in the catalog any more, as JSON: they leave the selection.
+    pub gone: String,
+    /// How many they are, as a sentence.
+    pub gone_text: Option<String>,
+    /// What goes to the bin, one line each.
+    pub going: Vec<String>,
+    /// What the deletion does besides.
+    pub also: Vec<String>,
+    /// The families that stay.
+    pub kept: KeptFamilies,
+    /// The button that names the count, when something goes.
+    pub confirm: Option<String>,
+}
+
+/// What became of the selection (item 34).
+#[derive(Template)]
+#[template(path = "staff_families_deleted.html")]
+pub struct FamiliesDeletedDialog<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The dialog's title.
+    pub heading: String,
+    /// The families that are not in the catalog any more, as JSON.
+    pub gone: String,
+    /// What happened, one line each.
+    pub lines: Vec<String>,
+    /// The families that stayed.
+    pub kept: KeptFamilies,
+}
