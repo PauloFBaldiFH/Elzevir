@@ -2,7 +2,7 @@
 
 > Status: v0, task 4.3. Based on [draft sources](draft-sources.md) (port, result per server, 20 records per page), the [capture station](capture-station.md), Z39.50-2003 (ANSI/NISO Z39.50, ASN.1 in the ASN1 annex), and the Bib-1 attribute set. Task criterion: **the same drafts as in 4.1 come from Z39.50 servers and are recorded as fixtures. The decoder has a fuzzing target**.
 
-Many libraries (National Library, Pergamum networks, other Koha installations) offer only Z39.50. This task puts a Z39.50 client behind the same `DraftSource` port as 4.1. The capture station (4.2) and `elzevir draft-search` list Z39.50 and SRU servers together in configuration order.
+Many libraries (National Library, Pergamum networks, other Koha installations) offer only Z39.50. This task puts a Z39.50 client behind the same `DraftSource` port as 4.1. The capture station (4.2) and `elzevir draft-search` list Z39.50 and SRU servers together in the order of the list.
 
 The task has two parts, each in its own PR:
 
@@ -41,7 +41,7 @@ The task has two parts, each in its own PR:
 
 ### Client (4.3b)
 
-15. Configuration in `elzevir.toml`, in the same `[[draft_sources]]` list:
+15. A Z39.50 server is in the same list as the SRU ones, in the database. `elzevir.toml` gives its first entries, in the same `[[draft_sources]]` list ([draft sources](draft-sources.md), item 16):
 
     ```toml
     [[draft_sources]]
@@ -67,7 +67,7 @@ The task has two parts, each in its own PR:
 22. Records that are not valid ISO 2709 or cannot be converted are skipped and counted, as with SRU.
 23. Networking stays outside the `elzevir-sources` crate. It receives a connection port (open a byte stream with a deadline), and the binary supplies the TCP connection.
 24. The TCP connection uses the remaining time for the exchange on the name lookup, the connection, and each read and write, and does not use TLS (library Z39.50 uses plain TCP).
-25. `elzevir draft-search` and the capture station list Z39.50 and SRU servers together in configuration order.
+25. `elzevir draft-search` and the capture station list Z39.50 and SRU servers together in the order of the list.
 26. End-to-end command test with a fake Z39.50 server on a local port, answering with recorded messages.
 27. The station log ([capture station](capture-station.md), item 15) works the same for Z39.50.
 

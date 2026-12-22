@@ -73,6 +73,8 @@ pub enum AuditEntity {
     /// One row of settings of the institution (ids [`CATALOG_SETTINGS`],
     /// [`APPEARANCE`], [`CIRCULATION_SETTINGS`], [`AI_CENTER`], [`OPAC_SETTINGS`]).
     Settings,
+    /// A server records are copied from.
+    SourceServer,
 }
 
 /// The id of the one [`AuditEntity::CirculationRules`] entity.
@@ -90,7 +92,7 @@ pub const OPAC_SETTINGS: i64 = 5;
 
 impl AuditEntity {
     /// Every kind, in number order.
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 24] = [
         Self::Hub,
         Self::Work,
         Self::Instance,
@@ -114,6 +116,7 @@ impl AuditEntity {
         Self::CirculationPolicy,
         Self::CirculationRules,
         Self::Settings,
+        Self::SourceServer,
     ];
 
     /// The number `audit_entities.entity_kind` stores. Hub to Item keep the numbers of
@@ -144,6 +147,7 @@ impl AuditEntity {
             Self::CirculationPolicy => 21,
             Self::CirculationRules => 22,
             Self::Settings => 23,
+            Self::SourceServer => 24,
         }
     }
 
@@ -387,6 +391,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::SerialAlerts(command) => families::serial_alert(command),
         WriteCommand::RoutingLists(command) => one(E::Subscription, command.subscription.0),
         WriteCommand::Vendors(command) => families::vendor(command, output),
+        WriteCommand::SourceServers(command) => families::source_server(command, output),
         WriteCommand::Baskets(command) => families::basket(command, output),
         WriteCommand::BasketGroups(command) => families::group(command),
         WriteCommand::OrderLines(command) => families::line(command, output),
