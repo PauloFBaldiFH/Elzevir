@@ -1135,6 +1135,13 @@ impl elzevir_app::items::ItemGridSource for ItemGrid {
         Ok(vec![Vec::new(); probes.len()])
     }
 
+    fn shelf_place(
+        &self,
+        _: &elzevir_app::call_number::ShelfQuery,
+    ) -> Result<elzevir_app::call_number::ShelfPlace, CatalogReadError> {
+        Ok(elzevir_app::call_number::ShelfPlace::Unknown)
+    }
+
     fn hub_title(
         &self,
         _: elzevir_domain::catalog::HubId,

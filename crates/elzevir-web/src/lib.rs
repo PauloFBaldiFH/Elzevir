@@ -221,6 +221,7 @@ mod security;
 mod see_references;
 mod serials;
 mod session;
+mod shelf_place;
 mod shipments;
 mod short_notices;
 mod sru;
@@ -257,7 +258,9 @@ use elzevir_app::memory::MemoryProbe;
 use elzevir_app::staff::StaffDirectory;
 use elzevir_web_templates::I18n;
 
-pub use access::{AccessError, AccessPolicy, normalize_hostname, restrict_access};
+pub use access::{
+    AccessError, AccessPolicy, encrypted_access, normalize_hostname, restrict_access,
+};
 pub use catalog::StaffPorts;
 pub use oai::{OaiEvent, OaiRepository};
 pub use opac::OpacPorts;
