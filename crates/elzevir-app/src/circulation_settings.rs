@@ -21,6 +21,8 @@ use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::opac_policy::{OpacPolicy, OpacRow};
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron_form::{FormField, FormFields};
+use elzevir_domain::patron_form::{FormField, FormFields};
+use elzevir_domain::patron_form::{FormField, FormFields};
 pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, CirculationRow, Resolved, Source};
 use elzevir_domain::renewal::OverduesBlockRenewing;
@@ -742,6 +744,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
             HighHoldsControl::koha_name,
         ),
         ChoiceKey::DecreaseLoanHighHoldsValue => whole(policy.decrease_loan_high_holds_value()),
+        ChoiceKey::ItemBarcodeFallbackSearch => boolean(policy.item_barcode_fallback_search()),
         ChoiceKey::MembershipExpiryDaysNotice => whole(policy.membership_expiry_days_notice()),
         ChoiceKey::HoldReminderDays => whole(policy.hold_reminder_days()),
         ChoiceKey::WelcomeEmail => boolean(policy.welcome_email()),

@@ -5,8 +5,8 @@ use super::biography::Life;
 use super::filing::{TitleRule, typed};
 use super::reason::{EntryIssue, Reasons, TitleUsed, filed_title};
 use super::{
-    Adjustment, AuthorTable, BiographyRule, Corporate, CriticismRule, LanguageMark, MainEntry,
-    NewRecord, Personal, TranslationIssue, TranslatorMark,
+    Adjustment, AuthorTable, BiographyRule, CompiledRule, Corporate, CriticismRule, LanguageMark,
+    MainEntry, NewRecord, Personal, TranslationIssue, TranslatorMark,
 };
 use elzevir_domain::call_number::{NotationError, name_key};
 use elzevir_domain::shelf_order::ShelfScheme;
@@ -109,6 +109,9 @@ pub struct Profile {
     /// Who criticism of an author's work stands under.
     #[serde(default, skip_serializing_if = "CriticismRule::is_default")]
     pub criticism: CriticismRule,
+    /// Where a collection stands when its main entry only organized it.
+    #[serde(default, skip_serializing_if = "CompiledRule::is_default")]
+    pub compiled: CompiledRule,
     /// Comparison area for the shelf warning.
     #[serde(default)]
     pub shelf: super::ShelfArea,
@@ -145,6 +148,7 @@ impl Default for Profile {
             translator: TranslatorMark::Never,
             biography: BiographyRule::Writer,
             criticism: CriticismRule::Critic,
+            compiled: CompiledRule::Organizer,
             shelf: super::ShelfArea::Branch,
             scope: String::new(),
             table_name: String::new(),

@@ -67,6 +67,11 @@
 18. The loans are read again when the form arrives. A marked barcode that is not on loan to this patron any more is named and left alone, so the form never reaches another patron's loan. When the system has no room for more commands, what was renewed stays renewed and the answer says how many loans were not tried.
 19. The answer says first how many loans were renewed until each new due date, then why each of the others was not, in the words of item 9 (fact and value, source, next step) with the title and barcode. Loans refused for the same reason share one line that names them all, so a debt that stops forty renewals is explained once. When nothing was renewed, the page is a refusal (422).
 
+### What a loan says, and the same answer everywhere (item `W2-17`)
+
+20. A loan on the patron record and on the patron's own account says how many renewals are left and, while it is too soon, the moment it can be renewed from (Koha: `GetSoonestRenewDate`, shown in the renewal column of the checkout table). It is the moment the renewal itself compares with (item 2, `too_soon`), read from the same rule, so the line and the refusal never disagree. Nothing is said when no rule sets it, when it has passed, when no renewal is left, or for an on-site loan. A hold of someone else and the last result of the [automatic renewal](automatic-renewal.md) (item 17) are told beside it.
+21. The same loan is refused for the same reason wherever the renewal is asked for: the header's Renewal scope, the patron record, the patron's own account, and a self-check terminal (SIP2 message `29`). All four send the same command to the same rules; only the words change, because the desk names the source and the next step, the patron is told what they can do, and the terminal gets Koha's message. Two checks come before the rules and are not reasons of the loan: a restriction in effect, which sends the patron to the desk ([patron account](../opac/patron-account.md)), and a terminal's blocked patron ([SIP2](sip2.md), item 28).
+
 ## 2. Origin in Koha
 
 - `C4::Circulation::CanBookBeRenewed`, `GetSoonestRenewDate`, `AddRenewal`, `GetRenewCount` (remaining renewals).

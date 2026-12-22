@@ -11,6 +11,7 @@ use elzevir_app::item_status::StatusName;
 use elzevir_app::loans::ReturnDate;
 use elzevir_app::trail::{Part, PartChange, PatronPart, TrailEntry, TrailReader, VendorPart, What};
 use elzevir_domain::account::PaymentKind;
+use elzevir_domain::catalog::Money;
 use elzevir_web_templates::{I18n, TrailChange, TrailLine};
 
 /// The names of the branches where the page's operations were made, by id. A branch that is
@@ -170,10 +171,7 @@ impl<'a> Words<'a> {
                 said(&[("state", if on { "on" } else { "off" })]),
                 Vec::new(),
             ),
-            What::Paid { kind, amount } => {
-                let amount = crate::circulation::money(t, amount);
-                (t.get_with(paid_key(kind), "amount", &amount), Vec::new())
-            }
+            What::Paid { kind, amount } => (paid_text(t, kind, amount), Vec::new()),
             What::Restricted { until, reason } => {
                 (restricted_text(t, said(&[]), until, &reason), Vec::new())
             }
@@ -202,6 +200,13 @@ impl<'a> Words<'a> {
                     None => (said(&[]), Vec::new()),
                 }
             }
+            What::HidFromPublic {
+                rules,
+                hides_emptied_records,
+            } => (
+                crate::opac_rules::said(t, rules, hides_emptied_records),
+                Vec::new(),
+            ),
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
             what @ (What::Reports { .. }
             | What::ActiveBranch { .. }
@@ -366,14 +371,15 @@ fn patron_part_label(part: PatronPart) -> &'static str {
     }
 }
 
-/// The sentence of a payment, by its kind.
-const fn paid_key(kind: PaymentKind) -> &'static str {
-    match kind {
+/// What the patron's account received, with the amount.
+fn paid_text(t: &I18n, kind: PaymentKind, amount: Money) -> String {
+    let kind = match kind {
         PaymentKind::Payment => "trail-paid-payment",
         PaymentKind::Writeoff => "trail-paid-writeoff",
         PaymentKind::Replacement => "trail-paid-replacement",
         PaymentKind::Compensation => "trail-paid-compensation",
-    }
+    };
+    t.get_with(kind, "amount", &crate::circulation::money(t, amount))
 }
 
 /// The line of a restriction the staff placed or lifted, `said`: until when it holds, and why

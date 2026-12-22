@@ -356,32 +356,6 @@ const CHECKOUT_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
-/// `circulation.debt.credits_lower_renewal_debt`.
-const CREDITS_LOWER_RENEWAL_DEBT: ChoiceInfo = ChoiceInfo {
-    key: "circulation.debt.credits_lower_renewal_debt",
-    domain: ChoiceDomain::Circulation,
-    column: "credits_lower_renewal_debt",
-    value: ChoiceType::Boolean { koha_default: true },
-    exceptions: NO_EXCEPTION,
-    koha_origin: &["FineNoRenewalsIncludeCredits"],
-    koha_job: None,
-    no_koha_origin: None,
-    effect: ChoiceEffect::Decides,
-    moment: Moment::NextOperations,
-    group: "choice-group-debt-and-fines",
-    question: "choice-credits-lower-renewal-debt",
-    search_words: "choice-credits-lower-renewal-debt-search",
-    permission: ChoicePermission::MoneyPolicy,
-    sensitivity: Sensitivity::PatronBlock,
-    consumers: &[
-        Channel::Desk,
-        Channel::Opac,
-        Channel::Api,
-        Channel::Sip2,
-        Channel::PeriodicRun,
-    ],
-};
-
 /// `circulation.debt.debt_blocks_automatic_renewal`.
 const DEBT_BLOCKS_AUTOMATIC_RENEWAL: ChoiceInfo = ChoiceInfo {
     key: "circulation.debt.debt_blocks_automatic_renewal",
@@ -897,6 +871,28 @@ const RESTRICTION_BLOCKS_RENEWING: ChoiceInfo = ChoiceInfo {
     ],
 };
 
+/// `circulation.desk_search.item_barcode_fallback_search`.
+const ITEM_BARCODE_FALLBACK_SEARCH: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_search.item_barcode_fallback_search",
+    domain: ChoiceDomain::Circulation,
+    column: "item_barcode_fallback_search",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["itemBarcodeFallbackSearch"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-search",
+    question: "choice-item-barcode-fallback-search",
+    search_words: "choice-item-barcode-fallback-search-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.due_date.return_before_expiry`.
 const RETURN_BEFORE_EXPIRY: ChoiceInfo = ChoiceInfo {
     key: "circulation.due_date.return_before_expiry",
@@ -946,29 +942,6 @@ const ENROLMENT_RENEWAL_BASE: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk],
-};
-
-/// `circulation.enrolment.expired_patron_may_not`.
-const EXPIRED_PATRON_MAY_NOT: ChoiceInfo = ChoiceInfo {
-    key: "circulation.enrolment.expired_patron_may_not",
-    domain: ChoiceDomain::Circulation,
-    column: "expired_patron_may_not",
-    value: ChoiceType::OptionSet {
-        values: &["hold", "renew"],
-        koha_default: &[],
-    },
-    exceptions: NO_EXCEPTION,
-    koha_origin: &["BlockExpiredPatronOpacActions"],
-    koha_job: None,
-    no_koha_origin: None,
-    effect: ChoiceEffect::Decides,
-    moment: Moment::NextOperations,
-    group: "choice-group-enrolment",
-    question: "choice-expired-patron-may-not",
-    search_words: "choice-expired-patron-may-not-search",
-    permission: ChoicePermission::MoneyPolicy,
-    sensitivity: Sensitivity::PatronBlock,
-    consumers: &[Channel::Opac, Channel::Api, Channel::PeriodicRun],
 };
 
 /// `circulation.enrolment.membership_expiry_days_notice`.
@@ -1751,27 +1724,6 @@ const RECORD_LOCAL_USE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
-/// `circulation.loans.renew_when_fine_is_paid`.
-const RENEW_WHEN_FINE_IS_PAID: ChoiceInfo = ChoiceInfo {
-    key: "circulation.loans.renew_when_fine_is_paid",
-    domain: ChoiceDomain::Circulation,
-    column: "renew_when_fine_is_paid",
-    value: ChoiceType::Boolean {
-        koha_default: false,
-    },
-    exceptions: NO_EXCEPTION,
-    koha_origin: &["RenewAccruingItemWhenPaid"],
-    koha_job: None,
-    effect: ChoiceEffect::Decides,
-    moment: Moment::NextOperations,
-    group: "choice-group-loans-and-due-dates",
-    question: "choice-renew-when-fine-is-paid",
-    search_words: "choice-renew-when-fine-is-paid-search",
-    permission: ChoicePermission::CirculationPolicy,
-    sensitivity: Sensitivity::Ordinary,
-    consumers: &[Channel::Desk],
-};
-
 /// `circulation.loans.renewal_base`.
 const RENEWAL_BASE: ChoiceInfo = ChoiceInfo {
     key: "circulation.loans.renewal_base",
@@ -1793,26 +1745,6 @@ const RENEWAL_BASE: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
-};
-
-/// `circulation.loans.staff_set_automatic_renewal`.
-const STAFF_SET_AUTOMATIC_RENEWAL: ChoiceInfo = ChoiceInfo {
-    key: "circulation.loans.staff_set_automatic_renewal",
-    domain: ChoiceDomain::Circulation,
-    column: "staff_set_automatic_renewal",
-    value: ChoiceType::Boolean { koha_default: true },
-    exceptions: NO_EXCEPTION,
-    koha_origin: &["AllowSetAutomaticRenewal"],
-    koha_job: None,
-    no_koha_origin: None,
-    effect: ChoiceEffect::Decides,
-    moment: Moment::NextOperations,
-    group: "choice-group-loans-and-due-dates",
-    question: "choice-staff-set-automatic-renewal",
-    search_words: "choice-staff-set-automatic-renewal-search",
-    permission: ChoicePermission::CirculationPolicy,
-    sensitivity: Sensitivity::Ordinary,
-    consumers: &[Channel::Desk],
 };
 
 /// `circulation.printed_notices.email_overdues_no_email`.
@@ -2087,8 +2019,6 @@ pub enum ChoiceKey {
     ChargeLostItems,
     /// `circulation.debt.checkout_debt_limit`.
     CheckoutDebtLimit,
-    /// `circulation.debt.credits_lower_renewal_debt`.
-    CreditsLowerRenewalDebt,
     /// `circulation.debt.debt_blocks_automatic_renewal`.
     DebtBlocksAutomaticRenewal,
     /// `circulation.debt.forgive_lost_item_fine`.
@@ -2135,12 +2065,12 @@ pub enum ChoiceKey {
     OverduesBlockRenewing,
     /// `circulation.desk_blocks.restriction_blocks_renewing`.
     RestrictionBlocksRenewing,
+    /// `circulation.desk_search.item_barcode_fallback_search`.
+    ItemBarcodeFallbackSearch,
     /// `circulation.due_date.return_before_expiry`.
     ReturnBeforeExpiry,
     /// `circulation.enrolment.enrolment_renewal_base`.
     EnrolmentRenewalBase,
-    /// `circulation.enrolment.expired_patron_may_not`.
-    ExpiredPatronMayNot,
     /// `circulation.enrolment.membership_expiry_days_notice`.
     MembershipExpiryDaysNotice,
     /// `circulation.enrolment.patron_hidden_fields`.
@@ -2211,12 +2141,8 @@ pub enum ChoiceKey {
     PatronsControlAutomaticRenewal,
     /// `circulation.loans.record_local_use`.
     RecordLocalUse,
-    /// `circulation.loans.renew_when_fine_is_paid`.
-    RenewWhenFineIsPaid,
     /// `circulation.loans.renewal_base`.
     RenewalBase,
-    /// `circulation.loans.staff_set_automatic_renewal`.
-    StaffSetAutomaticRenewal,
     /// `circulation.printed_notices.email_overdues_no_email`.
     EmailOverduesNoEmail,
     /// `circulation.printed_notices.print_notices_max_lines`.
@@ -2258,7 +2184,6 @@ impl ChoiceKey {
         Self::AutoUseCredits,
         Self::ChargeLostItems,
         Self::CheckoutDebtLimit,
-        Self::CreditsLowerRenewalDebt,
         Self::DebtBlocksAutomaticRenewal,
         Self::ForgiveLostItemFine,
         Self::HoldDebtLimit,
@@ -2282,9 +2207,9 @@ impl ChoiceKey {
         Self::OverduesBlockCheckout,
         Self::OverduesBlockRenewing,
         Self::RestrictionBlocksRenewing,
+        Self::ItemBarcodeFallbackSearch,
         Self::ReturnBeforeExpiry,
         Self::EnrolmentRenewalBase,
-        Self::ExpiredPatronMayNot,
         Self::MembershipExpiryDaysNotice,
         Self::PatronHiddenFields,
         Self::PatronRequiredFields,
@@ -2320,9 +2245,7 @@ impl ChoiceKey {
         Self::OnSiteCheckouts,
         Self::PatronsControlAutomaticRenewal,
         Self::RecordLocalUse,
-        Self::RenewWhenFineIsPaid,
         Self::RenewalBase,
-        Self::StaffSetAutomaticRenewal,
         Self::EmailOverduesNoEmail,
         Self::PrintNoticesMaxLines,
         Self::RenewalNotice,
@@ -2354,7 +2277,6 @@ impl ChoiceKey {
             Self::AutoUseCredits => &AUTO_USE_CREDITS,
             Self::ChargeLostItems => &CHARGE_LOST_ITEMS,
             Self::CheckoutDebtLimit => &CHECKOUT_DEBT_LIMIT,
-            Self::CreditsLowerRenewalDebt => &CREDITS_LOWER_RENEWAL_DEBT,
             Self::DebtBlocksAutomaticRenewal => &DEBT_BLOCKS_AUTOMATIC_RENEWAL,
             Self::ForgiveLostItemFine => &FORGIVE_LOST_ITEM_FINE,
             Self::HoldDebtLimit => &HOLD_DEBT_LIMIT,
@@ -2378,9 +2300,9 @@ impl ChoiceKey {
             Self::OverduesBlockCheckout => &OVERDUES_BLOCK_CHECKOUT,
             Self::OverduesBlockRenewing => &OVERDUES_BLOCK_RENEWING,
             Self::RestrictionBlocksRenewing => &RESTRICTION_BLOCKS_RENEWING,
+            Self::ItemBarcodeFallbackSearch => &ITEM_BARCODE_FALLBACK_SEARCH,
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
             Self::EnrolmentRenewalBase => &ENROLMENT_RENEWAL_BASE,
-            Self::ExpiredPatronMayNot => &EXPIRED_PATRON_MAY_NOT,
             Self::MembershipExpiryDaysNotice => &MEMBERSHIP_EXPIRY_DAYS_NOTICE,
             Self::PatronHiddenFields => &PATRON_HIDDEN_FIELDS,
             Self::PatronRequiredFields => &PATRON_REQUIRED_FIELDS,
@@ -2416,9 +2338,7 @@ impl ChoiceKey {
             Self::OnSiteCheckouts => &ON_SITE_CHECKOUTS,
             Self::PatronsControlAutomaticRenewal => &PATRONS_CONTROL_AUTOMATIC_RENEWAL,
             Self::RecordLocalUse => &RECORD_LOCAL_USE,
-            Self::RenewWhenFineIsPaid => &RENEW_WHEN_FINE_IS_PAID,
             Self::RenewalBase => &RENEWAL_BASE,
-            Self::StaffSetAutomaticRenewal => &STAFF_SET_AUTOMATIC_RENEWAL,
             Self::EmailOverduesNoEmail => &EMAIL_OVERDUES_NO_EMAIL,
             Self::PrintNoticesMaxLines => &PRINT_NOTICES_MAX_LINES,
             Self::RenewalNotice => &RENEWAL_NOTICE,
