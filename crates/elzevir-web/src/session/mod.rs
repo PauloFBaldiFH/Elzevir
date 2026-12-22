@@ -12,6 +12,7 @@ use std::collections::BTreeSet;
 
 use elzevir_app::staff::{Permission, StaffId, StaffIdentity};
 use elzevir_domain::patron::PatronId;
+use jiff::civil::Date;
 
 use crate::security::random_token;
 
@@ -58,6 +59,8 @@ struct Session<T> {
     /// The patron being served, for a staff session with a service in progress. It is kept
     /// here alone: the browser never receives it.
     serving: Option<PatronId>,
+    /// The due date kept for the readings of that service (checkout.md, item 35).
+    kept_due: Option<Date>,
     last_seen: Instant,
     capture: Option<Box<capture::Held>>,
     correction: PendingCorrection,
@@ -78,6 +81,8 @@ pub(crate) struct Live<T> {
     /// The patron being served (interface §24.4, item 5). No page may show it outside the
     /// patron's own record.
     pub(crate) serving: Option<PatronId>,
+    /// The due date kept for the readings of that service.
+    pub(crate) kept_due: Option<Date>,
 }
 
 /// A live staff session.
@@ -116,6 +121,7 @@ impl<T: Clone> SessionStore<T> {
                 csrf,
                 branch,
                 serving: None,
+                kept_due: None,
                 last_seen: now,
                 capture: None,
                 correction: None,
@@ -149,6 +155,7 @@ impl<T: Clone> SessionStore<T> {
             csrf: session.csrf.clone(),
             branch: session.branch,
             serving: session.serving,
+            kept_due: session.kept_due.filter(|_| session.serving.is_some()),
         })
     }
 
@@ -210,7 +217,29 @@ impl Sessions {
             && session.last_seen.elapsed() < self.idle
             && session.identity == *operator
         {
+            if session.serving != patron {
+                session.kept_due = None;
+            }
             session.serving = patron;
+        }
+    }
+
+    /// Keeps `due` for the next readings of the service of `patron`, or stops keeping one
+    /// (checkout.md, item 35). It goes with that service: nothing changes when the session
+    /// serves someone else.
+    pub(crate) fn keep_due(
+        &self,
+        id: &str,
+        operator: &StaffIdentity,
+        patron: PatronId,
+        due: Option<Date>,
+    ) {
+        let mut active = self.lock();
+        if let Some(session) = active.get_mut(id)
+            && session.identity == *operator
+            && session.serving == Some(patron)
+        {
+            session.kept_due = due;
         }
     }
 
@@ -312,6 +341,7 @@ mod operational_tests {
                 csrf: "fictional-csrf".to_owned(),
                 branch: None,
                 serving: None,
+                kept_due: None,
                 last_seen: now,
                 capture: None,
                 correction: None,
@@ -370,6 +400,29 @@ mod operational_tests {
         sessions.follow(&[(StaffId(1), without)]);
         sessions.follow(&[(StaffId(1), desk.permissions)]);
         assert_eq!(serving(&here), None);
+    }
+
+    #[test]
+    fn a_kept_due_date_goes_with_its_service() {
+        let sessions = Sessions::new(Duration::from_hours(8));
+        let desk = operator(&[Permission::StaffInterface, Permission::OperateDesk]);
+        let id = sessions.start(desk.clone()).unwrap();
+        let start = Instant::now();
+        let kept = |at: Duration| sessions.touch_at(&id, start + at).unwrap().kept_due;
+        let due = Some(jiff::civil::date(2027, 1, 15));
+        sessions.serve(&id, &desk, Some(PatronId(7)));
+        sessions.keep_due(&id, &desk, PatronId(7), due);
+        // The same patron's record opened again keeps it; another patron's drops it.
+        sessions.serve(&id, &desk, Some(PatronId(7)));
+        assert_eq!(kept(Duration::ZERO), due);
+        sessions.serve(&id, &desk, Some(PatronId(8)));
+        sessions.keep_due(&id, &desk, PatronId(7), due);
+        assert_eq!(kept(Duration::ZERO), None);
+        // The quiet time that ends the service drops it too, even for the same patron.
+        sessions.keep_due(&id, &desk, PatronId(8), due);
+        assert_eq!(kept(Duration::from_mins(16)), None);
+        sessions.serve(&id, &desk, Some(PatronId(8)));
+        assert_eq!(kept(Duration::from_mins(17)), None);
     }
 
     fn held() -> Box<HeldReview> {

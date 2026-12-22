@@ -123,6 +123,10 @@ pub(crate) fn receives_payments(state: &AppState, session: &ActiveSession) -> bo
     circulates(state, session) && session.identity.can(Permission::ReceivePayments)
 }
 
+pub(crate) fn chooses_due_date(state: &AppState, session: &ActiveSession) -> bool {
+    circulates(state, session) && session.identity.can(Permission::ChooseDueDate)
+}
+
 pub(crate) fn manages_patrons(state: &AppState, session: &ActiveSession) -> bool {
     state.patrons.is_some() && session.identity.can(Permission::EditPatrons)
 }

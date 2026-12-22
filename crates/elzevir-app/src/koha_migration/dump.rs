@@ -735,7 +735,8 @@ const TRANSFERS: &[&str] = &[
 ];
 
 /// The preferences the switch reads from `systempreferences`; the others are
-/// `import-koha-prefs`' (transfers.md, item 14; guarantors.md, item 15).
+/// `import-koha-prefs`' (transfers.md, item 14; guarantors.md, item 15;
+/// staff-profiles.md, item 41).
 pub(super) const READ_PREFERENCES: &[&str] = &[
     "UseBranchTransferLimits",
     "BranchTransferLimitsType",
@@ -746,6 +747,7 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "LocalCoverImages",
     "OPACLocalCoverImages",
     "DefaultClassificationSource",
+    "SpecifyDueDate",
 ];
 
 impl Table {

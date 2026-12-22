@@ -1,3 +1,6 @@
+-- Undo migration 234 (the permission to choose the due date).
+DELETE FROM staff_permissions WHERE permission = 'choose_due_date';
+DELETE FROM staff_profile_permissions WHERE permission = 'choose_due_date';
 -- Undo migration 233 (the split of the patrons permission): the broad permission goes
 -- back to whoever holds any of its parts.
 INSERT OR IGNORE INTO staff_permissions (staff_id, permission)

@@ -190,6 +190,7 @@ fn lend(
             // A terminal never opens a desk exception (desk-exceptions.md, item 3).
             exception: None,
             keep_loan_period: false,
+            chosen_due: None,
             at: now.clone(),
         })
     };

@@ -7,6 +7,7 @@
 //! checkin). Holds, transfers, lost and withdrawn Items come with their tasks.
 
 use jiff::Zoned;
+use jiff::civil::Date;
 
 use crate::due_date::{DueDateContext, DueDateError, calc_date_due};
 use crate::fine::{Fine, FineContext, calc_fine};
@@ -147,6 +148,36 @@ pub fn checkout_due(at: &Zoned, context: &DueDateContext<'_>) -> Result<Zoned, D
     to_minute(&calc_date_due(at, false, context)?)
 }
 
+/// When a loan made at `at` is due by the day the desk chose: 23:59 of that day, in `at`'s
+/// time zone, whatever the calendar, the loan period or the patron's expiry say
+/// (docs/specs/circulation/checkout.md, items 33 and 34).
+///
+/// # Errors
+///
+/// [`ChosenDueError::Past`] for a day before the checkout, which Koha only asks to confirm.
+///
+/// Koha: `circ/circulation.pl` (`duedatespec`, given to `AddIssue`, which then skips
+/// `CalcDateDue`)
+pub fn chosen_due(day: Date, at: &Zoned) -> Result<Zoned, ChosenDueError> {
+    if day < at.date() {
+        return Err(ChosenDueError::Past);
+    }
+    day.at(23, 59, 0, 0)
+        .to_zoned(at.time_zone().clone())
+        .map_err(|_| ChosenDueError::OutOfRange)
+}
+
+/// Why a chosen day gives no due date.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum ChosenDueError {
+    /// The day is before the checkout.
+    #[error("the chosen day is before the checkout")]
+    Past,
+    /// The time does not exist that day.
+    #[error("the chosen day is out of range")]
+    OutOfRange,
+}
+
 /// When an on-site loan made at `at` is due: 23:59 of the same day, in `at`'s time zone,
 /// without the loan rules, the calendar or the patron's expiry
 /// (docs/specs/circulation/checkout.md, item 20).
@@ -209,6 +240,26 @@ mod tests {
     use crate::due_date::{ConsiderLibraryHours, DaysMode, LengthUnit, LibraryHours, LoanRule};
     use crate::fine::{FineRule, FinesCalendar};
     use jiff::civil::date;
+
+    /// The day chosen ends at 23:59, today included; a day before is refused even by one
+    /// minute past midnight, and one the clock does not have is out of range.
+    #[test]
+    fn a_chosen_day_ends_at_its_last_minute() {
+        let lent: Zoned = "2026-12-15T00:01:00-03:00[America/Sao_Paulo]"
+            .parse()
+            .unwrap();
+        let day = |day: &str| chosen_due(day.parse().unwrap(), &lent);
+        assert_eq!(
+            day("2026-12-15").unwrap().to_string(),
+            "2026-12-15T23:59:00-03:00[America/Sao_Paulo]"
+        );
+        assert_eq!(
+            day("2027-03-07").unwrap().to_string(),
+            "2027-03-07T23:59:00-03:00[America/Sao_Paulo]"
+        );
+        assert_eq!(day("2026-12-14"), Err(ChosenDueError::Past));
+        assert_eq!(day("9999-12-31"), Err(ChosenDueError::OutOfRange));
+    }
 
     #[test]
     fn an_on_site_loan_is_due_at_the_end_of_its_day() {

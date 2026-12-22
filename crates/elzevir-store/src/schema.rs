@@ -1085,6 +1085,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("circulation_permissions.sql"),
     // 233: the split of the patrons permission (staff-profiles.md, item 43b).
     include_str!("patron_permissions.sql"),
+    // 234: the permission to choose the due date of a loan (staff-profiles.md, item 41).
+    include_str!("choose_due_date.sql"),
 ];
 
 /// The migration that creates `match_keys`.

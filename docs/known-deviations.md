@@ -150,3 +150,16 @@ date: 2026-12-21
 ```
 
 Koha takes any return date `AddReturn` is given. Its desk's date picker offers only past dates, but the server does not check: a date in the future charges the fine up to that date (17.00 for a return date 22 days late, recorded on the oracle), and a date before the checkout closes the loan before it began, with no fine. Elzevir refuses both, with nothing written: `ReturnedInFuture` with the date given and `ReturnedBeforeCheckout` with the day of the checkout. Every other recorded case gives Koha's fine, check-in date and suspension (`crates/elzevir-store/tests/data/koha-backdated-returns-oracle.tsv`; [check-in](specs/circulation/check-in.md), item 20).
+
+## DEV-0010: A chosen due date is refused in the past and needs an exception after the loan period
+
+```deviation
+id: DEV-0010
+area: circulacao
+koha: circ/circulation.pl, C4::Circulation::CanBookBeIssued, C4::Circulation::AddIssue
+scenarios: crates/elzevir-store/tests/checkout_policy_choices/chosen_due.rs
+decided_by: Paulo (roadmap card W2-16 for the ceiling, approved on 2026-12-19); refusing a past date is proposed by the patron record lane and awaits his confirmation
+date: 2026-12-22
+```
+
+With `SpecifyDueDate` on, any Koha desk account may type any due date: a date before today is only asked to be confirmed, and a date years after the loan period is accepted without a question. Elzevir takes the same date as Koha in every recorded case from the checkout on (`crates/elzevir-store/tests/data/koha-chosen-due-dates-oracle.tsv`), but refuses a day before the checkout, because the loan would be overdue from its first minute and would count for the patron's suspension or fine, and asks for a desk exception with its reason after the loan period. Choosing a date is also a permission of its own ([checkout](specs/circulation/checkout.md), items 33 to 37).

@@ -39,6 +39,7 @@ fn lent_and_damaged(data: &Path, ana: i64) -> i64 {
             confirmed: false,
             exception: None,
             keep_loan_period: false,
+            chosen_due: None,
             at: at("2026-03-02T10:00:00"),
         })),
     );

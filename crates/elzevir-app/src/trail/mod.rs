@@ -227,6 +227,9 @@ pub enum What {
         /// The desk exception a checkout or a renewal went through, with its reason and
         /// note (docs/specs/circulation/desk-exceptions.md, items 14 and 17).
         exception: Option<crate::desk_exceptions::DeskException>,
+        /// The due date the desk asked for in place of the loan period's (checkout.md,
+        /// item 37).
+        chosen_due: Option<jiff::civil::Date>,
     },
     /// Money was taken or credited on account lines.
     Paid {
@@ -310,6 +313,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         barcode: barcode.cloned(),
         patron,
         exception: None,
+        chosen_due: None,
     };
     let done = |barcode: Option<&String>| named(barcode, None);
     let Ok(command) = serde_json::from_str::<WriteCommand>(&entry.command) else {
@@ -389,6 +393,7 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
         barcode: barcode.cloned(),
         patron,
         exception: None,
+        chosen_due: None,
     };
     let done = |barcode: Option<&String>| named(barcode, None);
     match circulation {
@@ -397,6 +402,8 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             barcode: Some(request.barcode.clone()),
             patron: Some(request.patron.0),
             exception: request.exception.clone(),
+            // An on-site loan ends today whatever the field said.
+            chosen_due: request.chosen_due.filter(|_| !request.on_site),
         },
         CirculationCommand::Checkin(request) => done(Some(&request.barcode)),
         CirculationCommand::Renew(request) => What::Done {
@@ -404,6 +411,7 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             barcode: Some(request.barcode.clone()),
             patron: request.by_patron.map(|p| p.0),
             exception: request.exception.clone(),
+            chosen_due: None,
         },
         CirculationCommand::PlaceHold(request) => {
             named(Some(&request.barcode), Some(request.patron.0))

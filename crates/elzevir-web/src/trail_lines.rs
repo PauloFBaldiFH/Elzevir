@@ -115,6 +115,7 @@ impl<'a> Words<'a> {
                 barcode,
                 patron,
                 exception,
+                chosen_due,
                 ..
             } => {
                 let named = patron
@@ -124,13 +125,7 @@ impl<'a> Words<'a> {
                     ("barcode", barcode.as_deref().unwrap_or("")),
                     ("patron", &named),
                 ]);
-                match exception {
-                    Some(exception) => (
-                        format!("{sentence} {}", exception_text(t, exception)),
-                        Vec::new(),
-                    ),
-                    None => (sentence, Vec::new()),
-                }
+                (done_text(t, sentence, chosen_due, exception), Vec::new())
             }
             What::Turned { on, .. } => (
                 said(&[("state", if on { "on" } else { "off" })]),
@@ -294,6 +289,24 @@ fn patron_part_label(part: PatronPart) -> &'static str {
         PatronPart::ReadingHistory => "patron-reading-history",
         PatronPart::AdditionalFields => "trail-additional-fields",
     }
+}
+
+/// A checkout's or a renewal's line, with the due date the desk asked for (checkout.md,
+/// item 37) and the exception it went through.
+fn done_text(
+    t: &I18n,
+    sentence: String,
+    chosen_due: Option<jiff::civil::Date>,
+    exception: Option<DeskException>,
+) -> String {
+    let due = chosen_due
+        .map(|due| t.get_with("trail-chosen-due", "date", &crate::patrons::shown(t, due)));
+    let exception = exception.map(|exception| exception_text(t, exception));
+    [Some(sentence), due, exception]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// The words a line that went through a desk exception ends with (desk-exceptions.md,

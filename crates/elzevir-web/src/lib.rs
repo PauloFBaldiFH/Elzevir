@@ -50,6 +50,7 @@ mod carousel_settings;
 mod catalog;
 mod catalog_settings;
 mod checkout_slip;
+mod chosen_due;
 mod circulation;
 mod circulation_choices;
 mod circulation_rules;

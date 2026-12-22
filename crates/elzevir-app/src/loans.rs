@@ -48,6 +48,10 @@ pub struct CheckoutRequest {
     /// OPAC never send it (docs/specs/circulation/high-holds.md, item 13).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub keep_loan_period: bool,
+    /// The day the desk chose for the Item to come back (Koha: `duedatespec`); SIP2 and
+    /// the OPAC never send it (docs/specs/circulation/checkout.md, item 33).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chosen_due: Option<Date>,
     /// When, in the library's time zone.
     pub at: Zoned,
 }
@@ -89,6 +93,13 @@ pub enum CheckoutRefusal {
     /// The exception's reason was refused (items 12 and 13).
     #[error(transparent)]
     ExceptionReason(crate::desk_exceptions::DeskExceptionRefusal),
+    /// The chosen due date is before the checkout.
+    #[error("the chosen due date is before the checkout")]
+    DueDatePast,
+    /// The account that chose the due date lacks the permission for it: the server refuses
+    /// it whatever the page showed (checkout.md, item 36).
+    #[error("only an account with the permission chooses the due date")]
+    DueDateNotPermitted,
     /// The Item is on loan; returning and renewing come with task 3.5.
     #[error("the item is on loan")]
     OnLoan,
@@ -109,6 +120,8 @@ impl CheckoutRefusal {
             Self::NeedsException(_) => "checkout-error-needs-exception",
             Self::ExceptionNotPermitted(_) => "checkout-error-exception-not-permitted",
             Self::ExceptionReason(refusal) => refusal.message_key(),
+            Self::DueDatePast => "checkout-error-due-past",
+            Self::DueDateNotPermitted => "checkout-error-due-not-permitted",
             Self::OnLoan => "checkout-error-on-loan",
             Self::NoDueDate => "checkout-error-no-due-date",
         }

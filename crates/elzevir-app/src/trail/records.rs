@@ -128,6 +128,7 @@ pub(super) fn registry(kind: &str, change: &RegistryChange) -> What {
         barcode: None,
         patron: None,
         exception: None,
+        chosen_due: None,
     };
     match change {
         RegistryChange::Create { name, .. } => What::Named {

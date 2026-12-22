@@ -22,7 +22,8 @@ const KOHA_HASH: &str = "$2a$08$KBCwKxOzLha2MUDgW0PjXeL8PLapJrHH7Qyn8x/oWtvIYu16
 
 /// Staff 1 superlibrarian, 2 and 3 at the desk by sub-permissions, 4 with circulation but
 /// no staff interface, 5 an e-mail as login, 6 no login, 7 with the login `admin`, 8 a
-/// patron. Only `catalogue` (4) opens the staff interface.
+/// patron. Only `catalogue` (4) opens the staff interface. `SpecifyDueDate` is on, as Koha
+/// ships it.
 fn dump() -> String {
     format!(
         "CREATE TABLE `borrowers` (`borrowernumber` int, `cardnumber` varchar(32), \
@@ -42,6 +43,8 @@ INSERT INTO `user_permissions` VALUES
  (2,1,'circulate_remaining_permissions'),(2,6,'place_holds'),
  (3,1,'circulate_remaining_permissions'),(3,6,'place_holds'),
  (3,10,'remaining_permissions');
+CREATE TABLE `systempreferences` (`variable` varchar(50), `value` mediumtext);
+INSERT INTO `systempreferences` VALUES ('SpecifyDueDate','1');
 "
     )
 }
@@ -159,6 +162,7 @@ fn koha_staff_become_accounts_that_follow_profiles() {
         Permission::ManageRestrictions,
         Permission::CirculationBackOffice,
         Permission::DeskException,
+        Permission::ChooseDueDate,
         Permission::Holds,
     ]
     .into();

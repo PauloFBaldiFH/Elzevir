@@ -34,6 +34,7 @@ use elzevir_web_templates::{
 use jiff::Zoned;
 use serde::Deserialize;
 
+use crate::chosen_due::ChosenDue;
 use crate::patron_account::account_rows;
 use crate::patron_card::{ZoomScreen, header, loan_line, zoom};
 use crate::patrons::{failed, full_name, shown, today};
@@ -74,6 +75,9 @@ pub(crate) struct Outcome {
     /// The Item that waits for confirmation and whose due date is told first
     /// (checkout.md, item 31).
     pub(crate) awaiting: Option<String>,
+    /// What the answer to a checkout leaves in the "Return by" field; without one, the
+    /// field shows what the service keeps (checkout.md, item 35).
+    pub(crate) chosen_due: Option<ChosenDue>,
 }
 
 impl Outcome {
@@ -614,6 +618,21 @@ fn due_told(t: &I18n, [usual, awaited]: [Option<DuePreview>; 2]) -> [Option<Stri
     ]
 }
 
+/// The record read off the async workers, or the answer without it.
+fn opened(
+    read: Result<
+        Result<Option<RecordRead>, elzevir_app::patrons::PatronDeskError>,
+        tokio::task::JoinError,
+    >,
+) -> Result<RecordRead, Box<Response>> {
+    match read {
+        Ok(Ok(Some(read))) => Ok(read),
+        Ok(Ok(None)) => Err(Box::new(StatusCode::NOT_FOUND.into_response())),
+        Ok(Err(error)) => Err(Box::new(failed(&error))),
+        Err(_) => Err(Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response())),
+    }
+}
+
 pub(crate) async fn page(
     state: &AppState,
     session: &ActiveSession,
@@ -623,9 +642,8 @@ pub(crate) async fn page(
     outcome: Outcome,
 ) -> Response {
     let (actor, reveal_cpf) = (session.identity.id, outcome.reveal_cpf);
-    let day = today(state);
     let at = desk_at(state, session, outcome.desk).await;
-    let moment = now(state);
+    let (day, moment) = (today(state), now(state));
     let (instant, awaiting) = (moment.clone(), outcome.awaiting);
     let read = tokio::task::spawn_blocking(move || {
         read_record(
@@ -637,14 +655,13 @@ pub(crate) async fn page(
     })
     .await;
     let (patron, (current, held), (suspended, situation, dues), (owed, account, holds, reasons)) =
-        match read {
-            Ok(Ok(Some(read))) => read,
-            Ok(Ok(None)) => return StatusCode::NOT_FOUND.into_response(),
-            Ok(Err(error)) => return failed(&error),
-            Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        match opened(read) {
+            Ok(read) => read,
+            Err(response) => return *response,
         };
     // The record is open: this patron is the service in progress (interface §24.4, item 5).
     crate::service::serve(state, session, headers, Some(id));
+    let chosen_due = crate::chosen_due::field(state, session, headers, (id, outcome.chosen_due));
     // The patron's own branch stands in only without branches to read.
     let desks = match desks(state, at.or(Some(patron.fields.branch))).await {
         Ok(desks) => desks,
@@ -692,6 +709,7 @@ pub(crate) async fn page(
         desks,
         due_preview,
         due_awaiting,
+        chosen_due,
         barcode: outcome.barcode,
         notices: outcome.notices,
         confirm: outcome.confirm,
@@ -788,6 +806,12 @@ pub(crate) struct CirculationForm {
     /// "Keep the loan period" at a confirmation (Koha: `override_high_holds_tmp`).
     #[serde(default)]
     keep_loan_period: Option<String>,
+    /// The "Return by" field, empty for the loan period (checkout.md, item 33).
+    #[serde(default)]
+    due: String,
+    /// "Keep for this service".
+    #[serde(default)]
+    keep_due: Option<String>,
 }
 
 impl CirculationForm {
@@ -825,7 +849,7 @@ fn desk_command(
     form: &CirculationForm,
     (patron, desk): (PatronId, BranchId),
     at: Zoned,
-    on_site: bool,
+    (on_site, chosen_due): (bool, Option<jiff::civil::Date>),
 ) -> Option<CirculationCommand> {
     Some(match form.op.split_once(':') {
         None if form.op == "lend" => CirculationCommand::Checkout(CheckoutRequest {
@@ -836,6 +860,7 @@ fn desk_command(
             confirmed: false,
             exception: None,
             keep_loan_period: false,
+            chosen_due,
             at,
         }),
         // The confirmation carries the refused code, so the field is free for the next
@@ -848,6 +873,7 @@ fn desk_command(
             confirmed: true,
             exception: None,
             keep_loan_period: form.keep_loan_period.is_some(),
+            chosen_due,
             at,
         }),
         // The exception confirms too: it is asked only of what needs confirming.
@@ -859,6 +885,7 @@ fn desk_command(
             confirmed: true,
             exception: Some(form.exception()),
             keep_loan_period: form.keep_loan_period.is_some(),
+            chosen_due,
             at,
         }),
         // The exception passes the overdue row only (desk-exceptions.md, item 17).
@@ -930,8 +957,12 @@ async fn refused_at_the_desk(
     form.code().trim().clone_into(&mut outcome.barcode);
     outcome.on_site = on_site;
     outcome.keep_offer = asks_shorter_loan(refusal);
-    // A shorter loan says its own dates, and an on-site loan ends today.
-    let regular = !(on_site || outcome.keep_offer);
+    // A shorter loan says its own dates, a chosen date is in its field, and an on-site loan
+    // ends today.
+    let chosen = outcome
+        .chosen_due
+        .is_some_and(|chosen| chosen.day.is_some());
+    let regular = !(on_site || outcome.keep_offer || chosen);
     outcome.awaiting = (regular && lends_once_confirmed(refusal)).then(|| outcome.barcode.clone());
     match pending {
         Pending::Confirm => outcome.confirm = true,
@@ -966,7 +997,10 @@ pub(crate) async fn circulate(
     let desk = BranchId(form.desk);
     let at = now(&state);
     let on_site = state.inner.config.on_site_checkouts && form.on_site.is_some();
-    let Some(command) = desk_command(&form, (patron, desk), at, on_site) else {
+    let Some(chosen) = ChosenDue::posted(&form.due, form.keep_due.is_some()) else {
+        return (StatusCode::BAD_REQUEST, "invalid due date").into_response();
+    };
+    let Some(command) = desk_command(&form, (patron, desk), at, (on_site, chosen.day)) else {
         return (StatusCode::BAD_REQUEST, "unknown action").into_response();
     };
     let actor = session.identity.id;
@@ -976,12 +1010,14 @@ pub(crate) async fn circulate(
     let mut outcome = Outcome {
         desk: Some(desk),
         section: params.section(),
+        chosen_due: Some(chosen),
         ..Outcome::default()
     };
     match done {
         Ok(Ok(CirculationOutput::CheckedOut(lent))) => {
             outcome.notices = lent_notices(t, form.code().trim(), &lent);
             outcome.lent = Some(form.code().trim().to_owned());
+            outcome.chosen_due = Some(chosen.after_checkout());
         }
         Ok(Ok(CirculationOutput::Renewed(renewed))) => outcome.notices.push(ok(t.get_with(
             "renew-done",
