@@ -114,6 +114,8 @@ pub(crate) enum Count {
     /// Serials: open subscriptions ending in the next 30 days or already past; the line
     /// opens the worklist with that period filled in.
     ExpiringSubscriptions,
+    /// Groups of authorities with the same identifier (`authority_duplicates`).
+    SharedIdentifiers,
     /// Authorities: agents and subjects no Work uses.
     UnusedAuthorities,
     /// Catalog: deletions past the period the bin keeps them; the line opens the bin with

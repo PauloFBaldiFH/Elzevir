@@ -177,6 +177,7 @@ pub fn koha_permissions(
                 chooses_due_date && sub(CIRCULATE, "circulate_remaining_permissions")
             }
             Permission::Holds => sub(RESERVE_FOR_OTHERS, "place_holds"),
+            Permission::ReorderHolds => sub(RESERVE_FOR_OTHERS, "modify_holds_priority"),
             Permission::ReceivePayments => {
                 sub(UPDATE_CHARGES, "remaining_permissions") && sub(BORROWERS, "edit_borrowers")
             }

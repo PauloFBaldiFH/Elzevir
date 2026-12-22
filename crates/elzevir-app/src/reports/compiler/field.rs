@@ -3,6 +3,7 @@
 
 use elzevir_domain::catalog::{IdentifierKind, WorkRelationKind};
 
+use super::Statement;
 use super::joins::{Builder, From, Reached};
 use crate::reports::definition::Reach;
 use crate::reports::model::{CodeList, FixedList, Kind, Pick, Rows, Source};
@@ -140,11 +141,7 @@ impl Builder<'_> {
         let CodeList {
             table, key, label, ..
         } = list;
-        let only = match list.only {
-            Some((which, Pick::Text(value))) => format!(" AND {names}.{which} = '{value}'"),
-            Some((which, Pick::Number(value))) => format!(" AND {names}.{which} = {value}"),
-            None => String::new(),
-        };
+        let only = only(list, &names).map_or_else(String::new, |only| format!(" AND {only}"));
         let name = format!(
             "SELECT {names}.{label} FROM {table} {names} WHERE {names}.{key} = {column}{only}"
         );
@@ -201,6 +198,34 @@ impl Builder<'_> {
             format!("(SELECT count(*) FROM {tables} WHERE {belongs})")
         }
     }
+}
+
+/// Every value of a list of the library with its name, but a name a field shows as missing.
+#[must_use]
+pub fn names(list: CodeList) -> Statement {
+    let CodeList {
+        table, key, label, ..
+    } = list;
+    let conditions: Vec<_> = only(list, "n")
+        .into_iter()
+        .chain((list.like).map(|pattern| format!("n.{label} GLOB '{pattern}'")))
+        .collect();
+    let mut sql = format!("SELECT n.{key}, n.{label} FROM {table} n");
+    if !conditions.is_empty() {
+        sql = format!("{sql} WHERE {}", conditions.join(" AND "));
+    }
+    Statement {
+        sql,
+        values: Vec::new(),
+    }
+}
+
+/// What picks this list out of its table, read as `names`.
+fn only(list: CodeList, names: &str) -> Option<String> {
+    list.only.map(|(which, value)| match value {
+        Pick::Text(value) => format!("{names}.{which} = '{value}'"),
+        Pick::Number(value) => format!("{names}.{which} = {value}"),
+    })
 }
 
 /// The numbers of a list that have a term of BIBFRAME, for the lists that show it.

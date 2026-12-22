@@ -250,6 +250,9 @@ async fn count(
             .await
             .map(|(count, href)| (count, Some(href))),
         Count::UnusedAuthorities => own(crate::authority_unused::opening_count(state).await),
+        Count::SharedIdentifiers => crate::authority_duplicates::identifier_count(state)
+            .await
+            .map(|(count, href)| (count, Some(href))),
         Count::PastBin => crate::bin_period::pending(state).await,
         Count::StagedBatches => own(crate::importing::library_count(state, session).await),
         Count::AuthorityImports => {
@@ -317,6 +320,7 @@ mod tests {
             Count::LateOrderLines,
             Count::ExpiringSubscriptions,
             Count::UnusedAuthorities,
+            Count::SharedIdentifiers,
             Count::PastBin,
             Count::StagedBatches,
             Count::AuthorityImports,
