@@ -1,0 +1,8 @@
+{# A record withdrawn from the catalog: nothing says what it was (docs/specs/catalog/record-bin.md, item 57). #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-withdrawn-title") }}{% endblock %}
+{% block content %}
+<h1>{{ t.get("opac-withdrawn-title") }}</h1>
+<p>{{ t.get("opac-withdrawn-text") }}</p>
+<p><a href="/">{{ t.get("opac-not-found-back") }}</a></p>
+{% endblock %}

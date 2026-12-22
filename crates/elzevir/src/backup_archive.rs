@@ -565,6 +565,31 @@ fn output_id(output: &Path) -> Result<String, String> {
         .map_or_else(identifier, |id| Ok(id.to_owned()))
 }
 
+/// Whether a file named by the configuration is one that this package does not take.
+///
+/// The key of the AI provider enters no package, not even one with secrets
+/// (docs/specs/interface/assistant.md, item 2.3).
+fn private_input(resolved: &Path, include_secrets: bool) -> bool {
+    let is = |part: &std::ffi::OsStr, names: &[&str]| {
+        names.iter().any(|name| part.eq_ignore_ascii_case(name))
+    };
+    let secrets = [
+        "secrets",
+        "webdav-credentials",
+        "backup.key",
+        "https",
+        "tunnel",
+    ];
+    resolved
+        .file_name()
+        .is_some_and(|name| is(name, &[elzevir::ai_key::KEY_FILE]))
+        || !include_secrets
+            && resolved
+                .iter()
+                .next()
+                .is_some_and(|part| is(part, &secrets))
+}
+
 fn additional_files(
     directory: &Path,
     scope: &cap_std::fs::Dir,
@@ -606,25 +631,11 @@ fn additional_files(
             let relative = path
                 .strip_prefix(directory)
                 .map_err(|_| "author table must be inside the institution")?;
-            if !include_secrets {
-                let resolved = scope
-                    .canonicalize(relative)
-                    .map_err(|_| "author table unavailable")?;
-                let first = resolved
-                    .iter()
-                    .next()
-                    .and_then(|part| part.to_str())
-                    .unwrap_or_default();
-                let private = [
-                    "secrets",
-                    "webdav-credentials",
-                    "backup.key",
-                    "https",
-                    "tunnel",
-                ];
-                if private.iter().any(|name| first.eq_ignore_ascii_case(name)) {
-                    return Err("author table points to a private backup input".to_owned());
-                }
+            let resolved = scope
+                .canonicalize(relative)
+                .map_err(|_| "author table unavailable")?;
+            if private_input(&resolved, include_secrets) {
+                return Err("author table points to a private backup input".to_owned());
             }
             scoped_file(scope, relative)?;
             files.push(("author-table.txt".to_owned(), path));
@@ -1324,6 +1335,44 @@ mod account_certificate_tests {
                 .any(|entry| entry.name == "secrets/cf-cert.pem")
         );
         assert!(!allowed("secrets/cf-cert.pem"));
+    }
+    #[test]
+    fn no_backup_carries_the_key_of_the_ai_provider() {
+        let directory = tempfile::tempdir().unwrap();
+        let data = crate::open_store(directory.path()).unwrap();
+        elzevir::ai_key::KeyFile::of(directory.path())
+            .stage(
+                "https://api.example.org/v1/messages",
+                "fictional-key-0123456789",
+                jiff::Timestamp::UNIX_EPOCH,
+            )
+            .unwrap()
+            .publish()
+            .unwrap();
+        let output = directory.path().join("backup.age");
+        let back_up = || {
+            create(
+                directory.path(),
+                "config",
+                &output,
+                Some(data.store.readers()),
+            )
+        };
+        let manifest = back_up().unwrap();
+        assert!(!manifest.entries.is_empty());
+        assert!(!manifest.entries.iter().any(|e| e.name.contains("ai-key")));
+        assert!(!allowed("ai-key.json"));
+        // Not even when the configuration calls it the author table.
+        std::fs::remove_file(&output).unwrap();
+        std::fs::write(
+            directory.path().join("elzevir.toml"),
+            "[call_number]\nauthor_table = 'ai-key.json'\n",
+        )
+        .unwrap();
+        assert_eq!(
+            back_up().err().as_deref(),
+            Some("author table points to a private backup input")
+        );
     }
 }
 

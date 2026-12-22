@@ -207,7 +207,7 @@ fn a_session_searches_presents_and_closes() {
         vec![
             init_request("1.0"),
             search("Biblios"),
-            present_request(1, 12).unwrap(),
+            present_request(1, 12),
             close_request(),
         ],
         None,

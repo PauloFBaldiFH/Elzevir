@@ -6,6 +6,10 @@
 use std::net::SocketAddr;
 use std::path::Path;
 
+use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
+use elzevir_app::commands::WriteCommand;
+use elzevir_domain::circulation_rules::RuleScopeKey;
+
 use super::super::{late_return, open, send, store_access, value_of};
 use super::{assert_status, csrf, library, request, selected_desk, sign_in, start, stock};
 
@@ -66,6 +70,19 @@ fn count(data: &Path, query: &str) -> i64 {
     db.query_row(query, [], |row| row.get(0)).unwrap()
 }
 
+/// Lets every loan be renewed once.
+fn one_renewal(data: &Path) {
+    let store = open(data);
+    store_access::submit(
+        &store,
+        WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
+            scope: RuleScopeKey::default(),
+            values: vec![("renewalsallowed".to_owned(), Some("1".to_owned()))],
+        })),
+    );
+    store.shutdown().unwrap();
+}
+
 /// `minutes` before now, as the store reads a moment.
 pub(super) fn before(minutes: i64) -> String {
     jiff::Timestamp::now()
@@ -81,6 +98,7 @@ fn reloading_after_an_operation_on_the_record_never_repeats_it() {
     let data = tempfile::tempdir().unwrap();
     let ana = library(data.path());
     stock(data.path());
+    one_renewal(data.path());
     let (server, address) = start(data.path());
     let record = format!("/equipe/leitores/{ana}");
     let desk = Desk::at(address, &record);
@@ -129,6 +147,7 @@ fn reloading_the_desks_never_repeats_the_reading() {
     let data = tempfile::tempdir().unwrap();
     let ana = library(data.path());
     stock(data.path());
+    one_renewal(data.path());
     let store = open(data.path());
     store_access::lend_first_item(&store, ana, &before(60));
     store.shutdown().unwrap();
