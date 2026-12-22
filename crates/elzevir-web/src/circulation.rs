@@ -15,7 +15,8 @@ use elzevir_app::circulation_rules::{
 use elzevir_app::desk_exceptions::{DeskException, ExceptionReasonId, GivenReason};
 use elzevir_app::item_status::LostFound;
 use elzevir_app::loans::{
-    CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanDesk, RenewRefusal, RenewRequest,
+    CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanDesk, RenewRefusal,
+    RenewRequest,
 };
 use elzevir_app::patrons::{PatronCommand, PatronDesk, ReadingHistory};
 use elzevir_app::staff::{Permission, StaffId};
@@ -825,6 +826,29 @@ fn desk_command(
     })
 }
 
+/// The notices of a checkout: the due date, then each alert.
+fn checkout_notices(t: &I18n, barcode: &str, lent: &CheckedOut) -> Vec<Notice> {
+    let done = ok(t.get_texts(
+        "checkout-done",
+        &[("date", &due_text(t, &lent.due)), ("barcode", barcode)],
+    ));
+    let alerts = lent.alerts.iter().map(|alert| {
+        ok(match alert {
+            Alert::Lost(_) => t.get("checkout-alert-lost"),
+            Alert::LoanShortened(shortened) => {
+                shortened_text(t, "checkout-alert-shortened", shortened)
+            }
+            Alert::LoanNotShortened(shortened) => {
+                shortened_text(t, "checkout-alert-not-shortened", shortened)
+            }
+            Alert::ReturnedFromAnother => t.get("checkout-alert-returned"),
+            // The library chose to warn only below the limit (desk-exceptions.md, item 9).
+            Alert::Debt(owed) => t.get_with("checkout-alert-debt", "amount", &money(t, owed.owed)),
+        })
+    });
+    std::iter::once(done).chain(alerts).collect()
+}
+
 /// `POST /equipe/leitores/{id}/circulacao`: lends, confirms, renews or returns, and shows
 /// the record again with what happened. A button of a section names it in the address, so
 /// the answer stays there.
@@ -844,6 +868,11 @@ pub(crate) async fn circulate(
     }
     let patron = PatronId(id);
     let desk = BranchId(form.desk);
+    if let Err(refusal) =
+        crate::active_branch::within_reach(&state, &session, desk, Permission::OperateDesk).await
+    {
+        return refusal;
+    }
     let at = now(&state);
     let on_site = state.inner.config.on_site_checkouts && form.on_site.is_some();
     let Some(command) = desk_command(&form, (patron, desk), at, on_site) else {
@@ -860,30 +889,7 @@ pub(crate) async fn circulate(
     };
     match done {
         Ok(Ok(CirculationOutput::CheckedOut(lent))) => {
-            outcome.notices.push(ok(t.get_texts(
-                "checkout-done",
-                &[
-                    ("date", &due_text(t, &lent.due)),
-                    ("barcode", form.code().trim()),
-                ],
-            )));
-            outcome.notices.extend(lent.alerts.iter().map(|alert| {
-                ok(match alert {
-                    Alert::Lost(_) => t.get("checkout-alert-lost"),
-                    Alert::LoanShortened(shortened) => {
-                        shortened_text(t, "checkout-alert-shortened", shortened)
-                    }
-                    Alert::LoanNotShortened(shortened) => {
-                        shortened_text(t, "checkout-alert-not-shortened", shortened)
-                    }
-                    Alert::ReturnedFromAnother => t.get("checkout-alert-returned"),
-                    // The library chose to warn only below the limit (desk-exceptions.md,
-                    // item 9).
-                    Alert::Debt(owed) => {
-                        t.get_with("checkout-alert-debt", "amount", &money(t, owed.owed))
-                    }
-                })
-            }));
+            outcome.notices = checkout_notices(t, form.code().trim(), &lent);
             outcome.lent = Some(form.code().trim().to_owned());
         }
         Ok(Ok(CirculationOutput::Renewed(renewed))) => outcome.notices.push(ok(t.get_with(
@@ -1137,7 +1143,13 @@ pub(crate) async fn check_in(
     if !tokens_match(&session.csrf, &form.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let at = (BranchId(form.desk), returns);
+    let desk = BranchId(form.desk);
+    if let Err(refusal) =
+        crate::active_branch::within_reach(&state, &session, desk, Permission::OperateDesk).await
+    {
+        return refusal;
+    }
+    let at = (desk, returns);
     check_in_code(&state, &session, loans, &form.barcode, at).await
 }
 

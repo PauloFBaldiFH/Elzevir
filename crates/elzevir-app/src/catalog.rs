@@ -111,6 +111,9 @@ pub enum CatalogCommand {
     /// Brings back everything one command deleted (docs/specs/catalog/record-bin.md,
     /// item 36).
     RestoreDeletion(crate::record_bin::RestoreDeletion),
+    /// Deletes for good what one deletion still has in the bin
+    /// (docs/specs/catalog/record-bin.md, item 42).
+    PurgeDeletion(crate::record_bin::PurgeDeletion),
     /// Creates, fills, empties or deletes a saved list of families
     /// (docs/specs/catalog/batch.md, part c).
     ChangeSavedList(crate::worklist::SavedListChange),
@@ -498,6 +501,30 @@ impl HubLink {
     }
 }
 
+/// How many characters of each title of a record do not count when titles are put in order,
+/// as somebody
+/// said: `0` for none, `None` when nobody did
+/// ([title order](../../../docs/specs/catalog/title-order.md), item 2).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TitleCounts {
+    /// Of the Work's preferred title.
+    pub work: Option<u8>,
+    /// Of the title of the Hub the record names (`HubLink::Titled`).
+    pub hub: Option<u8>,
+    /// Of the Instance's title.
+    pub instance: Option<u8>,
+}
+
+impl TitleCounts {
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "serde gives the field by reference"
+    )]
+    fn is_silent(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 /// A new Work with its first Instance.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NewRecord {
@@ -767,6 +794,9 @@ pub struct NewInstance {
     pub reviewed: Option<Box<crate::matching::MatchScope>>,
     /// Title as on the publication.
     pub title: String,
+    /// The characters of the record's titles that do not count in their order.
+    #[serde(default, skip_serializing_if = "TitleCounts::is_silent")]
+    pub nonsort: TitleCounts,
     /// The Instance's classes and statements (bibframe-completo.md, item 10h).
     #[serde(default)]
     pub description: Description,
@@ -1177,6 +1207,9 @@ pub enum CatalogOutput {
     /// An entity came back from the bin, with what came along and what no longer fits
     /// (docs/specs/catalog/record-bin.md, item 13).
     Restored(crate::record_bin::Restored),
+    /// What a deletion had in the bin went for good (docs/specs/catalog/record-bin.md, item
+    /// 42).
+    Purged(crate::record_bin::Purged),
     /// A block went to the bin with everything under it.
     BlockDeleted(crate::block_deletion::DeletedBlock),
     /// A saved list changed (docs/specs/catalog/batch.md, item 21).
@@ -1291,6 +1324,9 @@ pub enum CatalogRefusal {
     /// Nothing came back from the bin (docs/specs/catalog/record-bin.md, item 16).
     #[error("restore refused: {0}")]
     Restore(crate::record_bin::RestoreRefusal),
+    /// Nothing of the bin was deleted for good (docs/specs/catalog/record-bin.md, item 43).
+    #[error("purge refused: {0}")]
+    Purge(crate::record_bin::PurgeRefusal),
     /// The block was not deleted (docs/specs/catalog/record-bin.md, items 24 to 28).
     #[error("deletion refused: {0}")]
     Deletion(crate::block_deletion::DeletionRefusal),
@@ -1426,6 +1462,9 @@ pub struct InstanceView {
     pub work_version: i64,
     /// The Work's preferred title.
     pub work_title: String,
+    /// Where the Work's title stands in a list, without its initial article
+    /// ([title order](../../../docs/specs/catalog/title-order.md)).
+    pub title_key: String,
     /// The Work's Hub, if any.
     pub hub: Option<HubId>,
     /// The content and carrier its description gives.
