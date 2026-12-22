@@ -4,6 +4,7 @@
 //! given back.
 
 use elzevir_app::item_status::NoRefund;
+use elzevir_domain::patron::PatronCategoryId;
 use jiff::ToSpan;
 
 use super::*;
