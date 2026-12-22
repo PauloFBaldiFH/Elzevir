@@ -24,6 +24,7 @@
   <div class="grid-tools call-tools" data-unmatched="{{ t.get("call-unmatched") }}" data-manual="{{ t.get("call-explicit") }}" data-empty="{{ t.get("call-empty") }}" data-changed="{{ t.get("call-changed") }}" data-entry="{{ t.get("items-suggested-entry") }}">
     <label>{{ t.get("call-profile") }}<select class="call-profile-name">{% if has_scopes %}<option value="">{{ t.get("call-auto") }}</option>{% endif %}{% for name in profiles %}<option>{{ name }}</option>{% endfor %}</select></label>
     <label>{{ t.get("call-volume") }}<input class="call-volume" maxlength="32"></label>
+    <label title="{{ t.get("call-volume-each-hint") }}"><input type="checkbox" class="call-volume-each"> {{ t.get("call-volume-each") }}</label>
     <details class="call-adjust" data-filing="{{ t.get("filing-used") }}">
       <summary>{{ t.get("filing-adjust") }}</summary>
       <p class="form-hint">{{ t.get("filing-hint") }}</p>

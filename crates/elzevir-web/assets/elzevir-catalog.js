@@ -2889,6 +2889,7 @@ class ItemGridElement extends HTMLElement {
         language: languageChoice,
       },
       volume: tools.querySelector(".call-volume").value,
+      volume_each: tools.querySelector(".call-volume-each").checked,
       choice: choices.hidden ? "" : choices.querySelector("select").value,
       rows: before.map(([, copy, inventory, home, collection], i) => ({
         copy, inventory, home, collection, item: Number(targets[i].dataset.id) || null,
