@@ -1,0 +1,25 @@
+<form method="dialog" class="move-form in-work-form" data-endpoint="{{ endpoint }}" data-stale="{{ t.get("in-work-stale") }}" data-failed="{{ t.get("in-work-failed") }}">
+  <h2 id="move-title">{{ t.get("in-work-title") }}</h2>
+  <p class="move-item"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ icon }}"></use></svg> <span class="move-title">{{ heading }}</span> <span class="muted">· {{ t.get(kind_key) }}</span></p>
+  {% if works.is_empty() %}
+  <p class="move-problem">{{ t.get("unlink-none") }}</p>
+  {% else %}
+  <fieldset class="unlink-works">
+    <legend>{{ t.get("in-work-which") }}</legend>
+    {% for work in works %}
+    <label class="unlink-work"><input type="radio" name="work" value="{{ work.id }}" data-version="{{ work.version }}"{% if self.single() %} checked{% endif %}><span><span class="move-title">{{ work.title }}</span> <span class="muted">· {{ work.how }} · {{ self.work_text(work) }}</span></span></label>
+    {% endfor %}
+  </fieldset>
+  <div class="series-name">
+    <label for="in-work-name">{{ t.get("in-work-name") }}</label>
+    <input id="in-work-name" type="text" name="heading" value="{{ typed }}" maxlength="2000" autocomplete="off" required{% if self.single() %} autofocus{% endif %}>
+  </div>
+  <p class="muted">{{ t.get("in-work-stays") }}</p>
+  <p class="muted">{{ t.get("in-work-identifiers") }}</p>
+  {% endif %}
+  <p class="move-problem" role="alert"></p>
+  <div class="move-actions">
+    <button type="submit" class="quiet" value="cancel" formnovalidate>{{ t.get("move-cancel") }}</button>
+    <button type="button" class="move-confirm"{% if !self.single() %} disabled{% endif %}>{{ t.get("in-work-confirm") }}</button>
+  </div>
+</form>

@@ -18,6 +18,7 @@ mod authorities;
 mod authority_duplicates;
 mod authority_exporting;
 mod authority_impact;
+mod authority_in_work;
 mod authority_linking;
 mod authority_list;
 mod authority_merge;
@@ -95,6 +96,7 @@ mod funds;
 mod generated;
 mod history;
 mod hold_history;
+mod hold_queue;
 mod hold_reasons;
 mod hold_slip;
 mod holds_to_pull;
@@ -2289,6 +2291,11 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-pages.js", get(assets::pages_script))
         .route("/static/elzevir-markdown.js", get(assets::markdown_script))
         .route("/static/elzevir-reports.js", get(assets::report_script))
+        .route(
+            "/static/elzevir-report-blocks.js",
+            get(assets::report_blocks_script),
+        )
+        .route("/static/blockly/{file}", get(assets::blockly))
         .route("/static/elzevir-import.js", get(assets::import_script))
         .route("/static/elzevir-card.js", get(assets::card_script))
         .route(
@@ -2431,6 +2438,14 @@ fn authority_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/assunto/{id}/desvincular",
             get(authority_unlink::subject_dialog).post(authority_unlink::unlink_subject),
+        )
+        .route(
+            "/equipe/acervo/autoridade/{id}/so-esta-obra",
+            get(authority_in_work::agent_dialog).post(authority_in_work::name_agent),
+        )
+        .route(
+            "/equipe/acervo/assunto/{id}/so-esta-obra",
+            get(authority_in_work::subject_dialog).post(authority_in_work::name_subject),
         )
         .route(
             "/equipe/acervo/autoridade/{id}/fundir",

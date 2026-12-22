@@ -227,7 +227,7 @@ fn stay_and_gone(one: &Link, other: &Link) -> (Link, Link) {
 
 /// The contributions of `work` naming `from` name `into`, in place; one that doubles a
 /// contribution of `into` in the same role goes (items 3 and 4).
-fn merge_contributions(
+pub(crate) fn merge_contributions(
     connection: &Connection,
     work: WorkId,
     from: i64,
@@ -310,7 +310,7 @@ fn merge_contributions(
 
 /// The subject entries of `work` naming `from` name `into`, in place; one that doubles an
 /// entry of `into` goes (items 3 and 4).
-fn merge_subjects(
+pub(crate) fn merge_subjects(
     connection: &Connection,
     work: WorkId,
     from: i64,

@@ -1882,3 +1882,50 @@ document.addEventListener("submit", async (event) => {
     if (forms.some(form => form !== leaving && changed(form))) event.preventDefault();
   });
 })();
+
+// The hold queue of a title (docs/specs/circulation/holds.md, item 60): Alt+Up and Alt+Down
+// take the hold chosen one row up or down and fill in the new position. Nothing is saved
+// until the reason is written and the form sent; choosing another hold puts the rows back.
+(() => {
+  "use strict";
+  const form = document.querySelector("form[data-hold-queue]");
+  const body = form?.querySelector("tbody");
+  const field = form?.elements.namedItem("posicao");
+  const said = form?.querySelector("[data-queue-said]");
+  if (!body || !field || !said) return;
+  const radioOf = row => row.querySelector("input[name=reserva]");
+  const saved = [...body.rows];
+  const positions = saved.map(row => radioOf(row).dataset.position);
+  let preview = "";
+  const number = () => [...body.rows].forEach((row, at) => { row.cells[1].textContent = positions[at]; });
+
+  form.addEventListener("change", event => {
+    if (event.target.name !== "reserva" || !preview) return;
+    body.append(...saved);
+    number();
+    if (field.value === preview) field.value = "";
+    preview = "";
+    said.textContent = "";
+    event.target.focus();
+  });
+
+  form.addEventListener("keydown", event => {
+    if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    const radio = event.target;
+    if (radio.name !== "reserva") return;
+    event.preventDefault();
+    radio.checked = true;
+    const row = radio.closest("tr");
+    const other = event.key === "ArrowUp" ? row.previousElementSibling : row.nextElementSibling;
+    if (!other) return;
+    if (event.key === "ArrowUp") other.before(row);
+    else other.after(row);
+    number();
+    radio.focus();
+    const to = positions[[...body.rows].indexOf(row)];
+    preview = to === radio.dataset.position ? "" : to;
+    field.value = preview;
+    said.textContent = preview && said.dataset.text.replace("{position}", to);
+  });
+})();
