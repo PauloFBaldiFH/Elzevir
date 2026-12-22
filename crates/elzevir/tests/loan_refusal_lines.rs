@@ -603,7 +603,8 @@ fn the_desk_confirms_a_shorter_loan_or_keeps_the_period() {
         "{asked}"
     );
     assert!(
-        asked.contains("decreaseLoanHighHolds")
+        asked.contains("should a new loan of it be shorter?”")
+            && !asked.contains("decreaseLoanHighHolds")
             && asked.contains("Next: confirm to lend for the shorter period, or tick “Keep the loan period” before confirming."),
         "{asked}"
     );

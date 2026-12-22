@@ -307,6 +307,10 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::BasketGroups => acquisitions_command(permission),
         Permission::DeleteItems => delete_command(),
         Permission::DeleteRecords => restore_command(),
+        // A deletion that is not in the bin (record-bin.md, item 43).
+        Permission::PurgeBin => WriteCommand::Catalog(CatalogCommand::PurgeDeletion(
+            elzevir_app::record_bin::PurgeDeletion { deletion: 1 },
+        )),
         // The report permissions guard reads, tested with the report studio; checking
         // expiry guards the expiry worklist (renewal-and-expiry.md, item 14).
         // The desk exception is checked with the checkout it allows (desk-exceptions.md).
