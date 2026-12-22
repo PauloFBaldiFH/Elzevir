@@ -151,8 +151,10 @@ sentence that kept tunnels out of scope.
 | 8 | [Updates from GitHub](specs/operations/distribution.md#personal-installation-update) | Install from the panel in every installation, each step in view, return to the previous version when the new one fails |
 | 9 | [Google Drive](specs/operations/cloud.md#google-drive) | A link that the person opens to allow it, without requiring `rclone` |
 | 10 | [Backups of another computer](specs/operations/cloud.md#backups-of-another-computer) | A new computer finds the backups of the lost one in the remote folder |
-| 11 | Names under `elzevir.app` | Only after Paulo decides |
-| 12 | Final audit | Both systems, SSH, sizes and people |
+| 11 | [One page for the cloud](specs/operations/cloud.md#the-cloud-page), first findings of the audit | The built-in services come first and `rclone` is one optional button; Home names the next step of protection |
+| 12 | [Time zone of the library](specs/operations/panel-screens.md#3-time) | Chosen in Settings, for a server whose clock is in another zone |
+| 13 | Names under `elzevir.app` | Only after Paulo decides |
+| 14 | Final audit | Both systems, SSH, sizes and people |
 
 Limits that hold in every step:
 
