@@ -114,7 +114,7 @@ Errors carry no content.
 
 | Reply | Error |
 | --- | --- |
-| Truncated or malformed JSON, wrong role, repeated key or call identifier, arguments that are not an object, no text and no call, calls announced and absent or present and not announced | Invalid reply |
+| Truncated or malformed JSON, wrong role, a repeated field in the envelope or message, a repeated call identifier, arguments that are not an object, no text and no call, calls announced and absent or present and not announced | Invalid reply |
 | A tool that is not in the dialogue's list | Unknown tool |
 | Over a size or count limit | Too large |
 | Output limit reached, paused or otherwise unfinished, including a call in it | Incomplete |
