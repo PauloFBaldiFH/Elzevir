@@ -116,6 +116,7 @@ mod staff_library_lists;
 mod staff_navigation;
 mod staff_notice_center;
 mod staff_notice_rules;
+mod staff_opac_rules;
 mod staff_order_file;
 mod staff_order_lines;
 mod staff_overdue_loans;
@@ -330,6 +331,7 @@ pub use staff_notice_rules::{
     NoticeLevelRow, NoticePreview, NoticePreviewCase, NoticePreviewMessage, NoticeRuleLine,
     NoticeTextForm, NoticeTextState, PrintedNotice, StaffNoticeRules, StaffPrintNotices,
 };
+pub use staff_opac_rules::{OpacRuleGroup, OpacRuleOption, OpacRulesPage};
 pub use staff_order_file::{
     OrderFileBatch, OrderFileChosen, OrderFileMade, OrderFileRecord, StaffOrderFile,
 };
@@ -343,9 +345,9 @@ pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSea
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, AutomaticRenewalBox, CategoryLine, CodeList,
-    DeleteSection, DeskOption, DuplicateRow, DuplicatesView, EntryTyped, ExtraInput, FieldRule,
-    FirstCategoryView, GuarantorRow, HoldExceptionForm, HoldHistoryRow, HoldRow,
-    HoldSuspensionAction, ListedCode, LoanLine, Notice, PasswordSection, PatronFieldForm,
+    DeleteSection, DeskFound, DeskFoundItem, DeskOption, DuplicateRow, DuplicatesView, EntryTyped,
+    ExtraInput, FieldRule, FirstCategoryView, GuarantorRow, HoldExceptionForm, HoldHistoryRow,
+    HoldRow, HoldSuspensionAction, ListedCode, LoanLine, Notice, PasswordSection, PatronFieldForm,
     PatronFormRules, PatronFormValues, PatronHeader, PatronLine, ReductionTyped, RestrictionLift,
     RestrictionRow, RestrictionTyped, SheetChoices, SheetLineView, SheetResult, SituationAction,
     SituationRow, SlipLine, SlipSection, StaffChargeReduction, StaffCheckin, StaffCheckoutSlip,

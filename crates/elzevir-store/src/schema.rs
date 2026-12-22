@@ -1157,80 +1157,85 @@ const MIGRATIONS: &[&str] = &[
     include_str!("hold_placed_notices.sql"),
     // 261: the words staff find a patron by (patrons.md, item 52).
     include_str!("patron_names.sql"),
-    // 262: restrictions placed by the staff (suspension.md, items 14 to 21).
+    // 262: the choice of searching the catalog from the barcode box (desk-search.md), a
+    // column added by `circulation_settings::add_desk_search_column` when missing.
+    "SELECT 1;",
+    // 263: where the new Items of a branch start (items.md, item 44).
+    include_str!("branch_new_item_places.sql"),
+    // 264: restrictions placed by the staff (suspension.md, items 14 to 21).
     include_str!("manual_restrictions.sql"),
-    // 263: the permission to post manual charges and credits (account.md, item 38).
+    // 265: the permission to post manual charges and credits (account.md, item 38).
     include_str!("manual_charges.sql"),
-    // 264: the permissions to discount and to refund a charge (account.md, items 45 and 46).
+    // 266: the permissions to discount and to refund a charge (account.md, items 45 and 46).
     include_str!("charge_reductions.sql"),
-    // 265: the methods payments are received in (account.md, items 50 to 53); the column of
+    // 267: the methods payments are received in (account.md, items 50 to 53); the column of
     // the account lines is added by `patron_payment_methods::add_column`.
     include_str!("patron_payment_methods.sql"),
-    // 266: the choice to require a payment method (account.md, item 54), a column added by
+    // 268: the choice to require a payment method (account.md, item 54), a column added by
     // `circulation_settings::add_payment_method_column`.
     "",
-    // 267: the loan and enrolment choices that `elzevir.toml` could already set
+    // 269: the loan and enrolment choices that `elzevir.toml` could already set
     // (policy-choices.md, item 29), columns added by `circulation_settings::add_loan_columns`.
     "",
-    // 268: the choices about holds (policy-choices.md, item 31), columns added by
+    // 270: the choices about holds (policy-choices.md, item 31), columns added by
     // `circulation_settings::add_hold_columns`.
     "",
-    // 269: the checkout rows of the block matrix (desk-exceptions.md, items 21 to 24),
+    // 271: the checkout rows of the block matrix (desk-exceptions.md, items 21 to 24),
     // columns added by `circulation_settings::add_checkout_block_columns`.
     "",
-    // 270: the check-in rows of the block matrix (desk-exceptions.md, items 25 to 27),
+    // 272: the check-in rows of the block matrix (desk-exceptions.md, items 25 to 27),
     // columns added by `circulation_settings::add_checkin_block_columns`.
     "",
-    // 271: the patron rows of the block matrix (desk-exceptions.md, items 28 to 30),
+    // 273: the patron rows of the block matrix (desk-exceptions.md, items 28 to 30),
     // columns added by `circulation_settings::add_patron_block_columns`.
     "",
-    // 272: the row of an Item on loan to another patron (desk-exceptions.md, item 31), a
+    // 274: the row of an Item on loan to another patron (desk-exceptions.md, item 31), a
     // column added by `circulation_settings::add_auto_return_column`.
     "",
-    // 273: the choices about the patron's account in the OPAC (policy-choices.md, item 36).
+    // 275: the choices about the patron's account in the OPAC (policy-choices.md, item 36).
     include_str!("opac_account_settings.sql"),
-    // 274: the choices about the money of a lost Item (lost-items.md, items 4 and 16),
+    // 276: the choices about the money of a lost Item (lost-items.md, items 4 and 16),
     // columns added by `circulation_settings::add_lost_item_columns`.
     "",
-    // 275: whether credits pay by themselves (account.md, item 40), a column added by
+    // 277: whether credits pay by themselves (account.md, item 40), a column added by
     // `circulation_settings::add_auto_credits_column`.
     "",
-    // 276: the row of a title already on loan to the patron (desk-exceptions.md, item 33), a
+    // 278: the row of a title already on loan to the patron (desk-exceptions.md, item 33), a
     // column added by `circulation_settings::add_several_copies_column`.
     "",
-    // 277: holds filled at check-in (docs/specs/circulation/holds.md, item 14a), a column
+    // 279: holds filled at check-in (docs/specs/circulation/holds.md, item 14a), a column
     // added by `circulation_settings::add_fill_holds_column`.
     "",
-    // 278: what may be held (docs/specs/circulation/holds.md, item 6a), columns added by
+    // 280: what may be held (docs/specs/circulation/holds.md, item 6a), columns added by
     // `circulation_settings::add_hold_subject_columns`.
     "",
-    // 279: the choices about staff accounts (policy-choices.md, item 42).
+    // 281: the choices about staff accounts (policy-choices.md, item 42).
     include_str!("staff_settings.sql"),
-    // 280: closed days in the pickup of a hold (policy-choices.md, item 43), added by
+    // 282: closed days in the pickup of a hold (policy-choices.md, item 43), added by
     // `circulation_settings::add_hold_closed_days_columns`.
     "",
-    // 281: the end of an overdue restriction and the automatic renewal of who owes (policy-choices.md, item 44), added by
+    // 283: the end of an overdue restriction and the automatic renewal of who owes (policy-choices.md, item 44), added by
     // `circulation_settings::add_overdue_ends_columns`.
     "",
-    // 282: renewing a loan whose holds other copies can fill (policy-choices.md, item 45), added by
+    // 284: renewing a loan whose holds other copies can fill (policy-choices.md, item 45), added by
     // `circulation_settings::add_renew_with_copies_columns`.
     "",
-    // 283: what keeps an Item from being withdrawn (policy-choices.md, item 46), added by
+    // 285: what keeps an Item from being withdrawn (policy-choices.md, item 46), added by
     // `circulation_settings::add_block_withdrawing_columns`.
     "",
-    // 284: lending an Item held for another patron (policy-choices.md, item 47), added by
+    // 286: lending an Item held for another patron (policy-choices.md, item 47), added by
     // `circulation_settings::add_held_items_columns`.
     "",
-    // 285: wrong passwords before a wait and the staff session's length (policy-choices.md,
+    // 287: wrong passwords before a wait and the staff session's length (policy-choices.md,
     // item 48), added by `circulation_settings::add_sign_in_columns`.
     "",
-    // 286: the patron categories that the long overdue run leaves alone (account.md, item
+    // 288: the patron categories that the long overdue run leaves alone (account.md, item
     // 25a), added by `circulation_settings::add_long_overdue_column`.
     "",
-    // 287: what is done to a scanned barcode (policy-choices.md, item 49), added by
+    // 289: what is done to a scanned barcode (policy-choices.md, item 49), added by
     // `circulation_settings::add_barcode_filter_column`.
     "",
-    // 288: what a circulation policy says of its lost Items (lost-items.md, item 4a).
+    // 290: what a circulation policy says of its lost Items (lost-items.md, item 4a).
     "CREATE TABLE IF NOT EXISTS policy_loss_charges (
          policy_id           INTEGER PRIMARY KEY
              REFERENCES circulation_policies (id) ON DELETE CASCADE,
@@ -1238,48 +1243,48 @@ const MIGRATIONS: &[&str] = &[
          fee_note            TEXT CHECK (length(fee_note) BETWEEN 1 AND 255),
          CHECK (default_price_cents IS NOT NULL OR fee_note IS NOT NULL)
      ) STRICT;",
-    // 289: the "not for loan" status an Item gets at the desk (lost-items.md, item 2a).
+    // 291: the "not for loan" status an Item gets at the desk (lost-items.md, item 2a).
     include_str!("desk_status_rules.sql"),
-    // 290: the pickup branch a hold starts with (policy-choices.md, item 50), added by
+    // 292: the pickup branch a hold starts with (policy-choices.md, item 50), added by
     // `circulation_settings::add_default_pickup_column`.
     "",
-    // 291: the day a hold ends by itself (holds.md, item 9a), added by
+    // 293: the day a hold ends by itself (holds.md, item 9a), added by
     // `circulation_settings::add_hold_end_columns`.
     "",
-    // 292: the holds for a later day (holds.md, item 3b), added by
+    // 294: the holds for a later day (holds.md, item 3b), added by
     // `circulation_settings::add_later_hold_columns`.
     "",
-    // 293: the enrolment that ended and the credits in the renewal debt (policy-choices.md,
+    // 295: the enrolment that ended and the credits in the renewal debt (policy-choices.md,
     // item 53), added by `circulation_settings::add_expired_patron_columns`.
     "",
-    // 294: whether the desk marks one loan to renew itself (policy-choices.md, item 54), added
+    // 296: whether the desk marks one loan to renew itself (policy-choices.md, item 54), added
     // by `circulation_settings::add_staff_set_automatic_column`.
     "",
-    // 295: whether paying the fine renews the loan (policy-choices.md, item 55), added by
+    // 297: whether paying the fine renews the loan (policy-choices.md, item 55), added by
     // `circulation_settings::add_renew_when_paid_column`.
     "",
-    // 296: picking a hold up where the title is on the shelf (policy-choices.md, item 56),
+    // 298: picking a hold up where the title is on the shelf (policy-choices.md, item 56),
     // columns added by `shelf_pickup::add_columns`.
     "",
-    // 297: the note of a hold and whether patrons write one (holds.md, item 7a), added by
+    // 299: the note of a hold and whether patrons write one (holds.md, item 7a), added by
     // `circulation_settings::add_hold_note_columns`.
     "",
-    // 298: the statuses whose Items fill no hold (holds.md, item 13).
+    // 300: the statuses whose Items fill no hold (holds.md, item 13).
     include_str!("statuses_without_holds.sql"),
-    // 299: where an Item is kept once it passes the desk (lost-items.md, item 2b).
+    // 301: where an Item is kept once it passes the desk (lost-items.md, item 2b).
     include_str!("shelf_rules.sql"),
-    // 300: whether a hold filled at a terminal waits for the staff (policy-choices.md, item 58),
+    // 302: whether a hold filled at a terminal waits for the staff (policy-choices.md, item 58),
     // added by `circulation_settings::add_terminal_holds_column`.
     "",
-    // 301: what an Item has when its loan is not renewed (renewal.md, item 9b).
+    // 303: what an Item has when its loan is not renewed (renewal.md, item 9b).
     include_str!("items_without_renewal.sql"),
-    // 302: whether the staff may place a hold against the rules (policy-choices.md, item 59),
+    // 304: whether the staff may place a hold against the rules (policy-choices.md, item 59),
     // added by `circulation_settings::add_hold_override_column`.
     "",
-    // 303: whether the Item of an expired hold goes to the next one (policy-choices.md, item 60),
+    // 305: whether the Item of an expired hold goes to the next one (policy-choices.md, item 60),
     // added by `circulation_settings::add_pass_on_columns`.
     "",
-    // 304: whether the slip of a hold is printed at once (policy-choices.md, item 61),
+    // 306: whether the slip of a hold is printed at once (policy-choices.md, item 61),
     // added by `circulation_settings::add_print_slip_column`.
     "",
 ];
@@ -1416,73 +1421,75 @@ const EXTERNAL_ID_VERSION: i64 = 259;
 /// The migration of the notices of a renewal and of a hold placed, and of the choices about
 /// printed overdue notices (W2-25).
 const EVENT_NOTICES_VERSION: i64 = 260;
+/// The migration that adds the column of the group "Search at the desk" (W2-10).
+const DESK_SEARCH_VERSION: i64 = 262;
 /// The migration that adds the method a payment was received in (W2-13).
-const PAYMENT_METHOD_VERSION: i64 = 265;
+const PAYMENT_METHOD_VERSION: i64 = 267;
 /// The migration that adds the choice to require it (W2-13).
-const REQUIRE_PAYMENT_METHOD_VERSION: i64 = 266;
+const REQUIRE_PAYMENT_METHOD_VERSION: i64 = 268;
 /// The migration that adds the loan and enrolment choices the file could set (W2-28).
-const LOAN_CHOICES_VERSION: i64 = 267;
+const LOAN_CHOICES_VERSION: i64 = 269;
 /// The migration that adds the choices about holds (W2-28).
-const HOLD_CHOICES_VERSION: i64 = 268;
+const HOLD_CHOICES_VERSION: i64 = 270;
 /// The migration that adds the checkout rows of the block matrix (W2-28).
-const CHECKOUT_BLOCKS_VERSION: i64 = 269;
+const CHECKOUT_BLOCKS_VERSION: i64 = 271;
 /// The migration that adds the check-in rows of the block matrix (W2-28).
-const CHECKIN_BLOCKS_VERSION: i64 = 270;
+const CHECKIN_BLOCKS_VERSION: i64 = 272;
 /// The migration that adds the patron rows of the block matrix (W2-28).
-const PATRON_BLOCKS_VERSION: i64 = 271;
+const PATRON_BLOCKS_VERSION: i64 = 273;
 /// The migration that adds the row of an Item on loan to another patron (W2-28).
-const AUTO_RETURN_VERSION: i64 = 272;
+const AUTO_RETURN_VERSION: i64 = 274;
 /// The migration that adds the choices about the money of a lost Item (W2-28).
-const LOST_ITEM_CHOICES_VERSION: i64 = 274;
+const LOST_ITEM_CHOICES_VERSION: i64 = 276;
 /// The migration that adds whether credits pay by themselves (W2-28).
-const AUTO_CREDITS_VERSION: i64 = 275;
+const AUTO_CREDITS_VERSION: i64 = 277;
 /// The migration that adds the row of a title already on loan to the patron (W2-28).
-const SEVERAL_COPIES_VERSION: i64 = 276;
+const SEVERAL_COPIES_VERSION: i64 = 278;
 /// The migration that adds the choice of holds filled at check-in (W2-28).
-const FILL_HOLDS_VERSION: i64 = 277;
+const FILL_HOLDS_VERSION: i64 = 279;
 /// The migration that adds the choices of what may be held (W2-28).
-const HOLD_SUBJECTS_VERSION: i64 = 278;
+const HOLD_SUBJECTS_VERSION: i64 = 280;
 /// The migration that adds closed days in the pickup of a hold.
-const HOLD_CLOSED_DAYS_VERSION: i64 = 280;
+const HOLD_CLOSED_DAYS_VERSION: i64 = 282;
 /// The migration that adds the end of an overdue restriction and the automatic renewal of who owes.
-const OVERDUE_ENDS_VERSION: i64 = 281;
+const OVERDUE_ENDS_VERSION: i64 = 283;
 /// The migration that adds renewing a loan whose holds other copies can fill.
-const RENEW_WITH_COPIES_VERSION: i64 = 282;
+const RENEW_WITH_COPIES_VERSION: i64 = 284;
 /// The migration that adds what keeps an Item from being withdrawn.
-const BLOCK_WITHDRAWING_VERSION: i64 = 283;
+const BLOCK_WITHDRAWING_VERSION: i64 = 285;
 /// The migration that adds lending an Item held for another patron.
-const HELD_ITEMS_VERSION: i64 = 284;
+const HELD_ITEMS_VERSION: i64 = 286;
 /// The migration that adds the wrong passwords before a wait and the staff session's length.
-const SIGN_IN_LIMITS_VERSION: i64 = 285;
+const SIGN_IN_LIMITS_VERSION: i64 = 287;
 /// The migration that lets the long overdue run leave a patron category alone.
-const LONG_OVERDUE_CATEGORIES_VERSION: i64 = 286;
+const LONG_OVERDUE_CATEGORIES_VERSION: i64 = 288;
 /// The migration that adds what is done to a scanned barcode.
-const BARCODE_FILTER_VERSION: i64 = 287;
+const BARCODE_FILTER_VERSION: i64 = 289;
 /// The migration that adds the pickup branch a hold starts with.
-const DEFAULT_PICKUP_VERSION: i64 = 290;
+const DEFAULT_PICKUP_VERSION: i64 = 292;
 /// The migration that adds the day a hold ends by itself.
-const HOLD_END_VERSION: i64 = 291;
+const HOLD_END_VERSION: i64 = 293;
 /// The migration that adds the holds for a later day.
-const LATER_HOLDS_VERSION: i64 = 292;
+const LATER_HOLDS_VERSION: i64 = 294;
 
 /// The migration that adds the choices about an ended enrolment and unused credits.
-const EXPIRED_PATRON_VERSION: i64 = 293;
+const EXPIRED_PATRON_VERSION: i64 = 295;
 /// The migration that adds the choice of marking one loan to renew itself.
-const STAFF_SET_AUTOMATIC_VERSION: i64 = 294;
+const STAFF_SET_AUTOMATIC_VERSION: i64 = 296;
 /// The migration that adds the choice of renewing a loan whose fine is paid.
-const RENEW_WHEN_PAID_VERSION: i64 = 295;
+const RENEW_WHEN_PAID_VERSION: i64 = 297;
 /// The migration that adds the choice of picking a hold up where the title is on the shelf.
-const SHELF_PICKUP_VERSION: i64 = 296;
+const SHELF_PICKUP_VERSION: i64 = 298;
 /// The migration that adds the note of a hold.
-const HOLD_NOTES_VERSION: i64 = 297;
+const HOLD_NOTES_VERSION: i64 = 299;
 /// The migration that adds whether a hold filled at a terminal waits for the staff.
-const TERMINAL_HOLDS_VERSION: i64 = 300;
+const TERMINAL_HOLDS_VERSION: i64 = 302;
 /// The migration that adds whether the staff may place a hold against the rules.
-const HOLD_OVERRIDE_VERSION: i64 = 302;
+const HOLD_OVERRIDE_VERSION: i64 = 304;
 /// The migration that adds whether the Item of an expired hold goes to the next one.
-const PASS_ON_VERSION: i64 = 303;
+const PASS_ON_VERSION: i64 = 305;
 /// The migration that adds whether the slip of a hold is printed at once.
-const PRINT_SLIP_VERSION: i64 = 304;
+const PRINT_SLIP_VERSION: i64 = 306;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1724,6 +1731,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         EVENT_NOTICES_VERSION => {
             crate::circulation_settings::add_event_notice_columns(connection)?;
         }
+        DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
         PAYMENT_METHOD_VERSION => crate::patron_payment_methods::add_column(connection)?,
         REQUIRE_PAYMENT_METHOD_VERSION => {
             crate::circulation_settings::add_payment_method_column(connection)?;

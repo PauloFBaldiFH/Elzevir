@@ -919,6 +919,28 @@ const RESTRICTION_BLOCKS_RENEWING: ChoiceInfo = ChoiceInfo {
     ],
 };
 
+/// `circulation.desk_search.item_barcode_fallback_search`.
+const ITEM_BARCODE_FALLBACK_SEARCH: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_search.item_barcode_fallback_search",
+    domain: ChoiceDomain::Circulation,
+    column: "item_barcode_fallback_search",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["itemBarcodeFallbackSearch"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-search",
+    question: "choice-item-barcode-fallback-search",
+    search_words: "choice-item-barcode-fallback-search-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.due_date.return_before_expiry`.
 const RETURN_BEFORE_EXPIRY: ChoiceInfo = ChoiceInfo {
     key: "circulation.due_date.return_before_expiry",
@@ -2228,6 +2250,8 @@ pub enum ChoiceKey {
     OverduesBlockRenewing,
     /// `circulation.desk_blocks.restriction_blocks_renewing`.
     RestrictionBlocksRenewing,
+    /// `circulation.desk_search.item_barcode_fallback_search`.
+    ItemBarcodeFallbackSearch,
     /// `circulation.due_date.return_before_expiry`.
     ReturnBeforeExpiry,
     /// `circulation.enrolment.enrolment_renewal_base`.
@@ -2342,7 +2366,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 94] = [
+    pub const ALL: [Self; 95] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -2382,6 +2406,7 @@ impl ChoiceKey {
         Self::OverduesBlockCheckout,
         Self::OverduesBlockRenewing,
         Self::RestrictionBlocksRenewing,
+        Self::ItemBarcodeFallbackSearch,
         Self::ReturnBeforeExpiry,
         Self::EnrolmentRenewalBase,
         Self::ExpiredPatronMayNot,
@@ -2482,6 +2507,7 @@ impl ChoiceKey {
             Self::OverduesBlockCheckout => &OVERDUES_BLOCK_CHECKOUT,
             Self::OverduesBlockRenewing => &OVERDUES_BLOCK_RENEWING,
             Self::RestrictionBlocksRenewing => &RESTRICTION_BLOCKS_RENEWING,
+            Self::ItemBarcodeFallbackSearch => &ITEM_BARCODE_FALLBACK_SEARCH,
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
             Self::EnrolmentRenewalBase => &ENROLMENT_RENEWAL_BASE,
             Self::ExpiredPatronMayNot => &EXPIRED_PATRON_MAY_NOT,

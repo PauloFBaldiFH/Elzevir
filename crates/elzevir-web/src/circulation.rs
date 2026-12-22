@@ -71,6 +71,8 @@ pub(crate) struct Outcome {
     pub(crate) exception_focus: bool,
     /// The on-site box stays ticked while a checkout waits for confirmation.
     pub(crate) on_site: bool,
+    /// What the catalog has for a code no Item has (desk-search.md).
+    pub(crate) found: Option<elzevir_web_templates::DeskFound>,
     /// Whether the box that marks the loan to renew itself stays ticked.
     pub(crate) automatic_renewal: bool,
     /// The note typed for a hold that was refused.
@@ -399,6 +401,7 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .merge(history_routes())
         .merge(enrolment_routes())
         .merge(hold_routes())
+        .merge(restriction_routes())
         .merge(account_routes())
         .merge(status_routes())
         .route("/equipe/leitores/{id}", get(record))
@@ -427,23 +430,6 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route(
             "/equipe/leitores/{id}/mensagens",
             post(crate::patron_messages::change),
-        )
-        .route(
-            "/equipe/leitores/{id}/restricoes",
-            get(crate::patron_restrictions::restrictions)
-                .post(crate::patron_holds::lift_restriction),
-        )
-        .route(
-            "/equipe/leitores/{id}/restricoes/nova",
-            post(crate::patron_restrictions::place),
-        )
-        .route(
-            "/equipe/leitores/{id}/restricoes/{restriction}/retirar",
-            post(crate::patron_restrictions::lift),
-        )
-        .route(
-            "/equipe/circulacao/restricoes",
-            get(crate::patron_restrictions::types).post(crate::patron_restrictions::change_type),
         )
         .route(
             "/equipe/circulacao/devolucao",
@@ -485,6 +471,29 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route(
             "/equipe/circulacao/exemplar/{id}",
             get(crate::pill_loans::to_patron),
+        )
+}
+
+/// The restrictions of a patron, and the types the library keeps.
+fn restriction_routes() -> axum::Router<AppState> {
+    use axum::routing::{get, post};
+    axum::Router::new()
+        .route(
+            "/equipe/leitores/{id}/restricoes",
+            get(crate::patron_restrictions::restrictions)
+                .post(crate::patron_holds::lift_restriction),
+        )
+        .route(
+            "/equipe/leitores/{id}/restricoes/nova",
+            post(crate::patron_restrictions::place),
+        )
+        .route(
+            "/equipe/leitores/{id}/restricoes/{restriction}/retirar",
+            post(crate::patron_restrictions::lift),
+        )
+        .route(
+            "/equipe/circulacao/restricoes",
+            get(crate::patron_restrictions::types).post(crate::patron_restrictions::change_type),
         )
 }
 
@@ -904,6 +913,8 @@ pub(crate) async fn page(
         keep_offer: outcome.keep_offer,
         exception: outcome.exception,
         exception_op: outcome.exception_op,
+        takes_words: crate::desk_search::chosen(state).await,
+        found: outcome.found,
         exception_focus: outcome.exception_focus,
         on_site: policy.on_site_checkouts().value.then_some(outcome.on_site),
         automatic_renewal: automatic_box(&policy, patron.auto_renew, outcome.automatic_renewal),
@@ -1050,17 +1061,21 @@ fn desk_command(
     on_site: bool,
 ) -> Option<CirculationCommand> {
     Some(match form.op.split_once(':') {
-        None if form.op == "lend" => CirculationCommand::Checkout(CheckoutRequest {
-            patron,
-            barcode: form.barcode.clone(),
-            desk,
-            on_site,
-            confirmed: false,
-            exception: None,
-            keep_loan_period: false,
-            automatic_renewal: form.automatic_renewal.is_some(),
-            at,
-        }),
+        // An Item of the list the catalog search offers has its own code (desk-search.md,
+        // item 5); the field's is read otherwise.
+        lend @ (None | Some(("lend", _))) if lend.is_some() || form.op == "lend" => {
+            CirculationCommand::Checkout(CheckoutRequest {
+                patron,
+                barcode: form.code().to_owned(),
+                desk,
+                on_site,
+                confirmed: false,
+                exception: None,
+                keep_loan_period: false,
+                automatic_renewal: form.automatic_renewal.is_some(),
+                at,
+            })
+        }
         // The confirmation carries the refused code, so the field is free for the next
         // reading (docs/specs/catalog/barcode-scan.md, item 13).
         Some(("confirm", barcode)) => CirculationCommand::Checkout(CheckoutRequest {
@@ -1358,6 +1373,8 @@ async fn refused_checkout(
         ..Outcome::default()
     };
     let Some(pending) = pending(refusal) else {
+        outcome.found = crate::desk_search::offer(state, refusal, &code).await;
+        outcome.on_site = on_site && outcome.found.is_some();
         return Ok(outcome);
     };
     outcome.barcode = code;
