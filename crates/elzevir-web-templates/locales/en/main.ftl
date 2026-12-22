@@ -210,6 +210,10 @@ hub-pending-patron-imports = { $count ->
     [one] 1 patron registration batch to review
    *[other] { $count } patron registration batches to review
 }
+hub-pending-self-registrations = { $count ->
+    [one] 1 registration from the public catalog
+   *[other] { $count } registrations from the public catalog
+}
 hub-pending-detail-requests = { $count ->
     [one] 1 request to change details
    *[other] { $count } requests to change details
@@ -790,6 +794,16 @@ browse-pages = Pages of headings
 browse-previous = Previous
 browse-next = Next
 did-you-mean = Did you mean:
+see-reference = You searched for “{ $typed }”; see
+see-reference-adopted = “{ $typed }” is also a heading of its own:
+see-reference-agent = ({ $count ->
+    [one] author, 1 title
+   *[other] author, { $count } titles
+})
+see-reference-subject = ({ $count ->
+    [one] subject, 1 title
+   *[other] subject, { $count } titles
+})
 search-op-and = and
 search-op-or = or
 search-op-not = not
@@ -1692,6 +1706,26 @@ opac-details-cleared = (cleared)
 opac-details-sent = Your changes went to the library, which checks them before they show.
 opac-details-saved = Your details were saved.
 opac-details-unchanged = You changed nothing.
+patron-entries-title = Entries waiting for staff
+registrations-title = Registrations from the public catalog
+registrations-hint = Check who the person is, choose the category and confirm. The enrolment then follows that category, from the day of the registration.
+registrations-none = No registration waits.
+registrations-found = { $count ->
+    [one] 1 registration waits.
+   *[other] { $count } registrations wait.
+}
+registrations-found-page = Registrations { $first } to { $last } of { $total }, the oldest first.
+registrations-pages = Pages of registrations
+registrations-registered = Registered on { $date }
+registrations-choose = Choose a category
+registrations-category-of = Category of { $name }
+registrations-accept = Confirm registration
+registrations-accept-name = Confirm registration of { $name }
+registrations-no-category = There is no other patron category yet. Create one to confirm registrations.
+registrations-link = { $count ->
+    [one] One registration from the public catalog waits.
+   *[other] { $count } registrations from the public catalog wait.
+}
 detail-requests-title = Requests to change details
 detail-requests-none = No patron asked to change their details.
 detail-requests-field = Field
@@ -1823,6 +1857,7 @@ patron-error-same-cardnumber = The patron already has this card number.
 patron-error-no-cardholder = No patron has or had this card number.
 patron-error-merge-itself = This is the card number of this record.
 patron-error-no-detail-request = This patron has no request waiting.
+patron-error-registration-not-waiting = This registration no longer waits: someone has already confirmed it.
 patron-error-cpf-taken = Another patron already has this ID number.
 patron-error-unknown-category = That category no longer exists.
 patron-error-unknown-branch = That branch no longer exists.
@@ -3582,6 +3617,7 @@ trail-patrons-set-guarantor-view = What guarantors see changed
 trail-patrons-set-guarantors = Guarantors changed
 trail-patrons-self-register = Registered on the OPAC
 trail-patrons-confirm-registration = Registration on the OPAC confirmed
+trail-patrons-accept-registration = Registration on the OPAC accepted by staff
 trail-patrons-start-password-recovery = Password recovery started
 trail-patrons-recover-password = Password chosen through recovery
 trail-patrons-withdraw-password-recovery = Password recovery withdrawn
@@ -6128,6 +6164,34 @@ delete-block-holds-cancelled = { $count ->
    *[other] { $count } holds cancelled
 }
 delete-block-above = { $block } stayed in the catalog.
+delete-selection-title = Delete the selected families
+delete-selection-confirm = { $count ->
+    [one] Delete 1 family
+   *[other] Delete { $count } families
+}
+delete-selection-kept = { $count ->
+    [one] 1 family stays
+   *[other] { $count } families stay
+}
+delete-selection-gone = { $count ->
+    [one] 1 selected family is no longer in the catalog.
+   *[other] { $count } selected families are no longer in the catalog.
+}
+delete-selection-changed = It changed since you selected it. Reload the page before you delete it.
+delete-selection-busy = Deleting…
+delete-selection-done = { $count ->
+    [0] No family was deleted
+    [one] 1 family sent to the bin
+   *[other] { $count } families sent to the bin
+}
+delete-selection-stayed = { $count ->
+    [one] 1 family stayed, and is still selected
+   *[other] { $count } families stayed, and are still selected
+}
+delete-selection-left = { $count ->
+    [one] The catalog stopped answering: 1 family was not tried, and is still selected.
+   *[other] The catalog stopped answering: { $count } families were not tried, and are still selected.
+}
 history-block-deleted = Deleted: { $block }
 
 ## Unlinking an authority from Works (docs/specs/catalog/authorities.md, items 17 to 27)
