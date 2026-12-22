@@ -214,6 +214,7 @@ fn the_desk_is_the_one_the_command_holds() {
         desk: BranchId(5),
         at: at.clone(),
         returned: None,
+        fill_hold: false,
     });
     assert_eq!(desk(back), Some(BranchId(5)));
     let paid = CirculationCommand::Pay(crate::accounts::PaymentRequest {
