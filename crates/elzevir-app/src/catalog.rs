@@ -115,6 +115,8 @@ pub enum CatalogCommand {
     /// Deletes for good what one deletion still has in the bin
     /// (docs/specs/catalog/record-bin.md, item 42).
     PurgeDeletion(crate::record_bin::PurgeDeletion),
+    /// Writes back what a save of blocks changed (docs/specs/catalog/undo.md, item 7).
+    UndoSave(crate::undo::UndoSave),
     /// Creates, fills, empties or deletes a saved list of families
     /// (docs/specs/catalog/batch.md, part c).
     ChangeSavedList(crate::worklist::SavedListChange),
@@ -1259,6 +1261,8 @@ pub enum CatalogOutput {
     /// What a deletion had in the bin went for good (docs/specs/catalog/record-bin.md, item
     /// 42).
     Purged(crate::record_bin::Purged),
+    /// What a save changed went back (docs/specs/catalog/undo.md).
+    Undone(crate::undo::Undone),
     /// A block went to the bin with everything under it.
     BlockDeleted(crate::block_deletion::DeletedBlock),
     /// A saved list changed (docs/specs/catalog/batch.md, item 21).
@@ -1376,6 +1380,9 @@ pub enum CatalogRefusal {
     /// Nothing of the bin was deleted for good (docs/specs/catalog/record-bin.md, item 43).
     #[error("purge refused: {0}")]
     Purge(crate::record_bin::PurgeRefusal),
+    /// Nothing of a save can go back (docs/specs/catalog/undo.md, item 15).
+    #[error(transparent)]
+    Undo(crate::undo::UndoRefusal),
     /// The block was not deleted (docs/specs/catalog/record-bin.md, items 24 to 28).
     #[error("deletion refused: {0}")]
     Deletion(crate::block_deletion::DeletionRefusal),
