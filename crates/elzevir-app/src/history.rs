@@ -16,6 +16,15 @@ use crate::commands::WriteCommand;
 /// Most entries a history shows; older ones are left out.
 pub const HISTORY_LIMIT: usize = 100;
 
+/// `blocks`, and the records of the Items among them.
+fn with_records(blocks: &[EntityRef], records: &[InstanceId]) -> Vec<EntityRef> {
+    let records = records.iter().map(|record| EntityRef {
+        entity: EntityKind::Instance,
+        id: record.0,
+    });
+    blocks.iter().copied().chain(records).collect()
+}
+
 /// The entities a catalog command touched, given what it returned: the ones whose
 /// history it belongs to.
 #[must_use]
@@ -86,12 +95,9 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
             .collect(),
         // Everything that went for good, and the records its Items had (record-bin.md, item
         // 46).
-        CatalogOutput::Purged(purged) => purged
-            .blocks
-            .iter()
-            .copied()
-            .chain(purged.records.iter().map(|i| instance(i.0)))
-            .collect(),
+        CatalogOutput::Purged(purged) => with_records(&purged.blocks, &purged.records),
+        // Every block that went back, and the records of the Items (undo.md, item 16).
+        CatalogOutput::Undone(undone) => with_records(&undone.blocks, &undone.records),
         // Everything that went, and the block above that stayed (record-bin.md, item 31).
         CatalogOutput::BlockDeleted(deleted) => deleted
             .entities()
@@ -258,6 +264,8 @@ pub enum Change {
     /// These Items of it, by barcode, else accession number, else number, went for good from
     /// the bin (docs/specs/catalog/record-bin.md, item 46).
     ItemsPurged(Vec<String>),
+    /// The change another entry of the log made was undone (undo.md, item 16).
+    Undone,
     /// It moved an Item from one Instance to another (docs/specs/catalog/moving.md).
     ItemMoved,
     /// It moved an Instance from one Work to another (docs/specs/catalog/moving.md, §4).
@@ -369,6 +377,7 @@ fn change_of(command: &WriteCommand) -> Change {
         },
         CatalogCommand::RestoreDeletion(_) => Change::DeletionRestored,
         CatalogCommand::PurgeDeletion(_) => Change::ItemsPurged(Vec::new()),
+        CatalogCommand::UndoSave(_) => Change::Undone,
         CatalogCommand::MoveItem(_) => Change::ItemMoved,
         CatalogCommand::MoveInstance(_) => Change::InstanceMoved,
         _ => Change::Other,

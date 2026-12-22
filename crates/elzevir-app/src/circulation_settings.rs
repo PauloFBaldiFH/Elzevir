@@ -209,6 +209,7 @@ pub const fn choice_permission(choice: ChoiceKey) -> Permission {
     match choice.info().permission {
         ChoicePermission::CirculationPolicy => Permission::CirculationPolicy,
         ChoicePermission::MoneyPolicy => Permission::MoneyPolicy,
+        ChoicePermission::PrivacyPolicy => Permission::PrivacyPolicy,
         ChoicePermission::CatalogPolicy => Permission::CatalogPolicy,
     }
 }
@@ -381,6 +382,10 @@ pub enum CirculationSettingsError {
 /// counts what the next operations will meet; what was recorded does not change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Impact {
+    /// The time a service in progress lasts without activity: no service is counted, since
+    /// each lives in its own session and is written nowhere
+    /// (docs/specs/operations/policy-choices.md, item 32).
+    NextServices,
     /// `ReturnBeforeExpiry` turned on: the open loans due after their patron's enrolment
     /// ends, whose next renewal will stop at that end.
     LoansPastEnrolment {
@@ -576,6 +581,10 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         }
         ChoiceKey::PatronRequiredFields => form_fields(policy.patron_required_fields()),
         ChoiceKey::PatronHiddenFields => form_fields(policy.patron_hidden_fields()),
+        ChoiceKey::ServiceIdle => {
+            let resolved = policy.service_idle();
+            named(resolved.value.name(), resolved.source)
+        }
         ChoiceKey::UpdateExpiryDateOnCategoryChange => {
             let resolved = policy.update_expiry_date_on_category_change();
             named(resolved.value.koha_name(), resolved.source)

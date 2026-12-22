@@ -3,8 +3,10 @@
 
 use elzevir_ai::provider::{
     ProviderError,
-    transport::{Check, ModelList, Probe, TransportError},
+    dialogue::{Dialogue, Step},
+    transport::{Check, ModelList, Probe, Progress, TransportError},
 };
+use elzevir_app::own_ai_key::OwnAiKeys as _;
 use elzevir_app::{
     ai_center::AiLimits,
     ai_control::{AiCause, AiCheck},
@@ -49,6 +51,16 @@ impl Provider for Simulated {
             dialect: ChatDialect::Compatible,
         };
         Box::pin(std::future::ready(probe))
+    }
+
+    fn converse<'a>(
+        &'a self,
+        _: &'a HttpsProvider,
+        _: &'a mut Dialogue,
+        _: &'a mut (dyn FnMut(Progress<'_>) + Send),
+    ) -> Waiting<'a, Result<Step, TransportError>> {
+        // The conversation itself is tested by its page.
+        Box::pin(std::future::ready(Err(ProviderError::InvalidReply.into())))
     }
 }
 
@@ -186,12 +198,12 @@ fn center(folder: &Path, store: Arc<ElzevirStore>, simulated: &Simulated) -> AiC
     AiCenter::new(
         folder,
         store,
-        PhotoStation::default(),
+        (PhotoStation::default(), AssistantStation::default()),
         Quota {
             file: None,
             zone: jiff::tz::TimeZone::UTC,
         },
-        Box::new(simulated.clone()),
+        Arc::new(simulated.clone()),
     )
 }
 
@@ -461,4 +473,57 @@ fn a_second_test_waits_for_the_first() {
     library.prepare();
     let _running = library.center.0.asking.try_lock().unwrap();
     assert_eq!(library.test(), Err(AiControlError::Busy));
+}
+
+#[test]
+fn a_damaged_key_of_a_person_stops_only_that_person() {
+    const ANA: StaffId = StaffId(3);
+    let library = Library::new();
+    library.turn_on();
+    let db = rusqlite::Connection::open(library.dir.path().join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "INSERT INTO staff_accounts (id,login,password_hash) VALUES (3,'ana','fixture');
+         INSERT INTO staff_permissions VALUES (3,'staff_interface'),(3,'assistant');",
+    )
+    .unwrap();
+    library.change(AiChange::OwnKeys(true)).unwrap();
+    let center = &library.center;
+    let revision = || center.own(ANA).unwrap().own.settings.revision;
+    let connect =
+        |address: &str, key| center.connect_own(ANA, revision(), connection(address), key, false);
+    connect(ADDRESS, Some(OTHER_KEY)).unwrap();
+    center
+        .choose_own(ANA, revision(), "example/model".into())
+        .unwrap();
+    wait(center.test_own(ANA)).unwrap();
+    let own = center.own(ANA).unwrap();
+    assert_eq!(own.own.serving(), Some("example/model"));
+    // Each file has its own key, and a new address asks for its own.
+    let stored = center.0.file_of(&own.own).unwrap();
+    let key = || {
+        stored
+            .read()
+            .map(|key| key.map(|key| key.for_address(ADDRESS).map(str::to_owned)))
+    };
+    assert_eq!(key().unwrap(), Some(Some(OTHER_KEY.to_owned())));
+    let elsewhere = "https://elsewhere.example.org/v1/messages";
+    assert_eq!(connect(elsewhere, None), Err(AiControlError::NoKey));
+    assert_eq!(
+        connect("https://127.0.0.1/v1/messages", Some(KEY)),
+        Err(refused(AiRefusal::InvalidAddress))
+    );
+
+    let name = format!("{}.json", own.own.key_file.unwrap());
+    let file = library.dir.path().join(crate::ai_key::OWN_KEYS).join(name);
+    std::fs::write(file, "damaged").unwrap();
+    assert_eq!(center.apply(), Ok(AiState::On));
+    assert!(library.open());
+    assert_eq!(center.own(ANA).unwrap().key, KeyShown::Unusable);
+    connect(ADDRESS, Some(KEY)).unwrap();
+    assert!(matches!(
+        center.own(ANA).unwrap().key,
+        KeyShown::Saved { .. }
+    ));
+    let left = std::fs::read_dir(library.dir.path().join(crate::ai_key::OWN_KEYS)).unwrap();
+    assert_eq!(left.count(), 1, "the file replaced is erased");
 }

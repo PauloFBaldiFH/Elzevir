@@ -28,6 +28,8 @@ used, and a person applies it or types another.
 | 4. Family (`Andrada (Família)`) | Looks up the family name | No source names the case. Cutter files a book by the heading adopted for the catalog [C, note to the table], and this is that heading | **Practice**, by extension |
 | 5. Compound surname (`Castelo Branco, Camilo`) | Looks up the whole surname | Brazilian texts look up its first word: `B662i` for Boa Morte [S, p. 11; F; T]. All three repeat one example, so they count as one source. The whole surname gives the same row in that example, and it differs only where a table has a row between the two words | **Practice.** The profile does not offer the first word alone |
 | 6. Name with a particle (`Andrade, Carlos Drummond de`, `La Fontaine, Jean de`) | Follows the order of the heading: A and L. A leading prefix joins the next word | The cataloging code sets the order per language, and UCS joins the prefix [U, 6]; only a prefix that is part of the name counts [S, p. 11] | **Rule** |
+| 17. Biography (a book on Einstein by Harvey Brown) | New profiles use the person the book is about, with the initial of the writer: `E358b`. Profiles saved before use the main entry, and any profile can change it | The person, with the initial of the writer [S, pp. 9 and 16; F, p. 20; N, 5.3.2] | **Practice**, with no dissent |
+| 18. Autobiography | With the rule of case 17: the person, without a mark, before the biographies | No mark, or `a` with a number for the next ones [S, p. 16]; no mark, then a letter of the title [N, 5.3.1] | **Practice.** UFES gives both forms and an example with the title's letter |
 
 ## Organizations and events
 
@@ -50,15 +52,16 @@ the year belongs to roadmap item CN-10, and the preview can leave the mark out.
 | 12. Title in digits, no author (`100 dias entre céu e mar`) | No suggestion until a person types how the title is read | Write the number in words, in the language of the book: UCS [U, 8], IFRO [I, 090.b], Conte [T], and the usual practice for UFES [S, p. 8]. NLM uses `Z999` [N, 4.1.5], and the Library of Congress files digits before letters [L, G 100, 14] | **Practice.** The reading depends on the language, so a person types it |
 | 13. Title in digits, with an author (`1984`) | The same: `mil novecentos e oitenta e quatro` gives `m`. The title mark may also be left out | IFRO marks `1968` with `m` [I, 090.b]. The UFES text itself prefers no mark [S, p. 8] | **Practice** |
 | 14. The Bible and other sacred texts | Follows the cataloged main entry and the profile's title rule. No special rule | The heading is the uniform title `Bíblia` in ALA 1949, AACR2 and RDA 6.23 [B, pp. 170-172]. NLM looks up a uniform title that is the main entry, with no title mark [N, 4.1.6]. UFES uses the translator for sacred texts only [S, p. 17] | **Rule** on the heading. Decided below on telling many Bibles apart |
-| 15. Translation | New profiles start with the original title and a letter for the language, after a point: `S544s.P`. Profiles saved before keep the title of the book in hand, and any profile can change it | The original title, plus the initial of the language as a capital: Cutter [C, 10], who writes it against the mark (`G599fE`), NLM [N, 4.1.7], Illinois [Y] and, for UFES, most Brazilian libraries [S, p. 14]. Of 16 federal universities that described their practice, 6 use the original title and no two do it the same way [R, table 2]. Lehnus lets a library treat books in the national language as originals [S, p. 15] | **Practice**, for the original title. See below |
+| 15. Translation | New profiles start with the original title and a letter for the language, after a point, then the initial of the translator: `S544s.Pl`. Profiles saved before keep the title of the book in hand, and any profile can change it | The original title, plus the initial of the language as a capital: Cutter [C, 10], who writes it against the mark (`G599fE`), NLM [N, 4.1.7], Illinois [Y] and, for UFES, most Brazilian libraries [S, p. 14]. Of 16 federal universities that described their practice, 6 use the original title and no two do it the same way [R, table 2]. Lehnus lets a library treat books in the national language as originals [S, p. 15] | **Practice**, for the original title. See below |
 
 **What is ours in case 15.** The sources agree on the letter and differ on what stands
 before it: nothing in Cutter, a point in UFES, a colon in Illinois. New profiles start with
 the point, which UFES gives as the use of most Brazilian libraries. The letter is the
 initial of the language's name in Portuguese or English. Where two languages share an
 initial the starting list uses two letters for one of them (`I` for English and `It` for
-Italian in Portuguese), which no source settles. UFES and Cutter add the initial of the
-translator when there is more than one translation; Elzevir does not yet. The original title
+Italian in Portuguese), which no source settles. Cutter adds the initial of
+the translator only when there are several translations, and UFES in every one. New profiles
+follow UFES, and any profile can keep it for a shared number. The original title
 is missing from many records: the title of the Work is then used, as Illinois does, and the
 preview says so (section 25 of the specification).
 

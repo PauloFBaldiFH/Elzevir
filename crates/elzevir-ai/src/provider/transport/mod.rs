@@ -168,6 +168,12 @@ impl HttpsProvider {
         })
     }
 
+    /// The protocol a dialogue for this provider needs.
+    #[must_use]
+    pub const fn protocol(&self) -> Protocol {
+        self.protocol
+    }
+
     /// Speaks to a Chat Completions server in the given dialect.
     #[must_use]
     pub fn with_chat_dialect(mut self, dialect: ChatDialect) -> Self {

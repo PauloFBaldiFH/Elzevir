@@ -200,6 +200,7 @@ fn script(patron: PatronId) -> Vec<WriteCommand> {
             desk: elzevir_domain::catalog::BranchId(1),
             at: at("2026-03-10T10:00:00"),
             returned: None,
+            at_desk: false,
         })),
         WriteCommand::Patrons(PatronCommand::View(patron)),
     ]

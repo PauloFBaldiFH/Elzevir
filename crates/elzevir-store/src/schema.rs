@@ -1135,29 +1135,40 @@ const MIGRATIONS: &[&str] = &[
     // 252: the patron form of the library (patron-form.md), two columns added by
     // `circulation_settings::add_patron_form_columns` when missing.
     "SELECT 1;",
-    // 253: the opening hours of each branch by weekday (calendar.md, item 15).
+    // 253: the last save of each block, to undo it (undo.md).
+    include_str!("last_saves.sql"),
+    // 254: the privacy policy (policy-choices.md, item 32); its column is added by
+    // `circulation_settings::add_service_columns` when missing.
+    include_str!("privacy_policy.sql"),
+    // 255: the search-only terms of authorities (authorities.md, items 56 to 64).
+    include_str!("authority_search_terms.sql"),
+    // 256: each staff account's own navigation (personal-navigation.md, item 8).
+    include_str!("staff_navigation.sql"),
+    // 257: the AI key of each person (assistant.md, item 2.11).
+    include_str!("ai_own_keys.sql"),
+    // 258: the opening hours of each branch by weekday (calendar.md, item 15).
     include_str!("opening_hours.sql"),
-    // 254: the patron's external identifier (patrons.md, item 47); its column and index are
+    // 259: the patron's external identifier (patrons.md, item 47); its column and index are
     // added by `patrons::add_external_id` when missing.
     include_str!("external_id.sql"),
-    // 255: how many days before its end an enrolment is marked (expiry-notices.md, item 11)
+    // 260: how many days before its end an enrolment is marked (expiry-notices.md, item 11)
     // and the length of the card numbers (patrons.md, item 52), three columns added by
     // `circulation_settings::add_departure_columns` when missing.
     "SELECT 1;",
-    // 256: the guarantor's fields copied into a dependent's form (guarantors.md, item 17),
+    // 261: the guarantor's fields copied into a dependent's form (guarantors.md, item 17),
     // one column added by `circulation_settings::add_dependent_column` when missing.
     "SELECT 1;",
-    // 257: what a change of category gives the patron (patrons.md, item 57), two columns
+    // 262: what a change of category gives the patron (patrons.md, item 57), two columns
     // added by `circulation_settings::add_category_move_columns` when missing.
     "SELECT 1;",
-    // 258: the age limits of a registration (patrons.md, item 62), two columns added by
+    // 263: the age limits of a registration (patrons.md, item 62), two columns added by
     // `circulation_settings::add_age_columns` when missing.
     "SELECT 1;",
-    // 259: the name a patron uses in place of the first name (patrons.md, item 67), a column
+    // 264: the name a patron uses in place of the first name (patrons.md, item 67), a column
     // added by `patrons::add_preferred_name`, and whether a search shows both, one added by
     // `circulation_settings::add_first_name_column`, each when missing.
     "SELECT 1;",
-    // 260: a patron's second e-mail address (patrons.md, item 74), a column added by
+    // 265: a patron's second e-mail address (patrons.md, item 74), a column added by
     // `patrons::add_second_email`, and which of the two the notices go to, one added by
     // `circulation_settings::add_notice_email_column`, each when missing.
     "SELECT 1;",
@@ -1286,21 +1297,25 @@ const ACCOUNT_MESSAGES_VERSION: i64 = 248;
 const PAYMENT_SEND_VERSION: i64 = 249;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
+/// The migration of the privacy policy (W2-05).
+const PRIVACY_POLICY_VERSION: i64 = 254;
+/// The migration that lets a library accept the AI keys of its people.
+const OWN_KEYS_VERSION: i64 = 257;
 /// The migration that adds the patron's external identifier.
-const EXTERNAL_ID_VERSION: i64 = 254;
+const EXTERNAL_ID_VERSION: i64 = 259;
 /// Migration that adds the days of the warning that an enrolment is about to end and the
 /// length of the card numbers.
-const DEPARTURE_VERSION: i64 = 255;
+const DEPARTURE_VERSION: i64 = 260;
 /// Migration that adds the choice of the dependents' form.
-const DEPENDENT_VERSION: i64 = 256;
+const DEPENDENT_VERSION: i64 = 261;
 /// Migration that adds the choices of a change of category.
-const CATEGORY_MOVE_VERSION: i64 = 257;
+const CATEGORY_MOVE_VERSION: i64 = 262;
 /// Migration that adds the age limits of a registration.
-const AGE_LIMIT_VERSION: i64 = 258;
+const AGE_LIMIT_VERSION: i64 = 263;
 /// The migration that adds the preferred name of a patron.
-const PREFERRED_NAME_VERSION: i64 = 259;
+const PREFERRED_NAME_VERSION: i64 = 264;
 /// The migration that adds the second e-mail address of a patron.
-const SECOND_EMAIL_VERSION: i64 = 260;
+const SECOND_EMAIL_VERSION: i64 = 265;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1536,6 +1551,8 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
+        PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
+        OWN_KEYS_VERSION => crate::own_ai_key::add_choice_column(connection)?,
         EXTERNAL_ID_VERSION => crate::patrons::add_external_id(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
         DEPENDENT_VERSION => crate::circulation_settings::add_dependent_column(connection)?,

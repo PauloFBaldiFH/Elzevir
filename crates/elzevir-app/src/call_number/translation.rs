@@ -55,6 +55,44 @@ impl LanguageMark {
     }
 }
 
+/// Whether the initial of the translator follows the language, as Cutter's eleventh
+/// instruction does to tell apart several translations into one language.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TranslatorMark {
+    /// Only as a way out of a shared number.
+    #[default]
+    Never,
+    /// In every translation with a recorded translator.
+    Always,
+}
+
+impl TranslatorMark {
+    /// Whether a saved profile may leave the rule out, as profiles from before it do.
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "serde's skip_serializing_if passes a reference"
+    )]
+    pub(super) fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// What the preview says about the translator.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum TranslatorUsed {
+    /// The letters of this translator, the first one recorded.
+    Marked {
+        /// The heading.
+        heading: String,
+        /// The letters.
+        letters: String,
+    },
+    /// The profile asks for the initial, and the record has no translator with a name in
+    /// letters from A to Z.
+    Missing,
+}
+
 /// A choice about the language letters made for one preview.
 #[derive(Clone, Debug, Eq, PartialEq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -156,6 +194,37 @@ fn letters_by_language(list: &str) -> Option<BTreeMap<&str, &str>> {
     Some(found)
 }
 
+/// The first `count` letters of the first translator of `record`, with the heading.
+fn translator(record: &NewRecord, count: usize) -> Option<(&str, String)> {
+    const TERMS: [&str; 7] = [
+        "trad",
+        "translator",
+        "tradutor",
+        "tradutora",
+        "tradutor(a)",
+        "traductor",
+        "traductora",
+    ];
+    let is_translator = |c: &&crate::catalog::NewContribution| {
+        [&c.role, &c.role_term].into_iter().flatten().any(|role| {
+            let role = role.trim().trim_end_matches('.').to_lowercase();
+            role == "trl" || TERMS.contains(&role.as_str())
+        })
+    };
+    let heading = record
+        .contributions
+        .iter()
+        .find(is_translator)?
+        .heading
+        .as_str();
+    let letters: String = name_key(heading)
+        .chars()
+        .filter(char::is_ascii_alphabetic)
+        .take(count)
+        .collect();
+    (!letters.is_empty()).then_some((heading, letters))
+}
+
 /// The title proper: the subtitle follows ` : ` and the statement ` / `.
 fn proper(title: &str) -> &str {
     title.split([':', '/']).next().unwrap_or_default()
@@ -184,6 +253,36 @@ impl Profile {
     pub fn valid_languages(&self) -> bool {
         letters_by_language(&self.language_letters)
             .is_some_and(|list| self.translation.is_default() || !list.is_empty())
+    }
+
+    /// The letters after the language ones and what to say about them, both empty when the
+    /// number has no language or nothing asks for the translator.
+    pub(super) fn translator_mark(
+        &self,
+        record: &NewRecord,
+        adjustment: &Adjustment,
+        language: Option<&LanguageUsed>,
+    ) -> (String, Option<TranslatorUsed>) {
+        let marked = matches!(
+            language,
+            Some(LanguageUsed::Marked { .. } | LanguageUsed::Typed(_))
+        );
+        let always = usize::from(!self.translator.is_default());
+        let count = adjustment.translator.unwrap_or(always);
+        if !marked || count == 0 {
+            return (String::new(), None);
+        }
+        match translator(record, count) {
+            Some((heading, letters)) => {
+                let heading = heading.to_owned();
+                let used = TranslatorUsed::Marked {
+                    heading,
+                    letters: letters.clone(),
+                };
+                (letters, Some(used))
+            }
+            None => (String::new(), Some(TranslatorUsed::Missing)),
+        }
     }
 
     /// What stands after the author portion of `record`, empty for none, and what to say
@@ -404,6 +503,67 @@ mod tests {
         let none = profile(LanguageMark::None);
         let shown = run(&none, &book(&["por"], &[]), typed).unwrap();
         assert_eq!(shown.0, "SHEa.P");
+    }
+
+    #[test]
+    fn the_translator_follows_the_language_when_the_profile_asks() {
+        let p = Profile {
+            translator: TranslatorMark::Always,
+            ..profile(LanguageMark::Point)
+        };
+        let by = |p: &Profile, book: &NewRecord, count| {
+            let adjustment = Adjustment {
+                translator: count,
+                ..Adjustment::default()
+            };
+            let base = p.adjusted(book, None, "", &adjustment).unwrap();
+            let used = base.reasons.as_ref().and_then(|r| r.translator.clone());
+            (base.compose("", "", "").unwrap(), used)
+        };
+        let marked = |heading: &str, letters: &str| {
+            Some(TranslatorUsed::Marked {
+                heading: heading.into(),
+                letters: letters.into(),
+            })
+        };
+        let mut book = book(&["por"], &["eng"]);
+        assert_eq!(
+            by(&p, &book, None),
+            ("SHEa.P".into(), Some(TranslatorUsed::Missing))
+        );
+        let lemos = "Lemos, A. B. Pinheiro de";
+        for role in ["trl", "tradutor", "Tradutora", "translator", "trad."] {
+            let mut translator = agent(AgentKind::Person, lemos, false);
+            translator.role = Some(role.into());
+            book.contributions.truncate(1);
+            book.contributions.push(translator);
+            assert_eq!(
+                by(&p, &book, None),
+                ("SHEa.Pl".into(), marked(lemos, "l")),
+                "{role}"
+            );
+        }
+        // The first translator recorded counts, and another role never does.
+        let mut second = agent(AgentKind::Person, "Abreu, Rui", false);
+        second.role = Some("trl".into());
+        book.contributions.push(second);
+        assert_eq!(by(&p, &book, None).1, marked(lemos, "l"));
+        for contribution in &mut book.contributions {
+            contribution.role = Some("edt".into());
+        }
+        assert_eq!(by(&p, &book, None).1, Some(TranslatorUsed::Missing));
+        book.contributions[1].role_term = Some("Tradutor".into());
+        assert_eq!(
+            by(&p, &book, Some(3)),
+            ("SHEa.Plem".into(), marked(lemos, "lem"))
+        );
+        // Without the rule only a way out of a shared number asks for it.
+        let never = profile(LanguageMark::Point);
+        assert_eq!(by(&never, &book, None), ("SHEa.P".into(), None));
+        assert_eq!(by(&never, &book, Some(1)).0, "SHEa.Pl");
+        // A number without a language has no translator either.
+        book.work_description.statements.clear();
+        assert_eq!(by(&p, &book, Some(1)), ("SHEa".into(), None));
     }
 
     #[test]

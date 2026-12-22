@@ -2,6 +2,8 @@
 //! A saved report that asks something runs from a plain form
 //! (docs/specs/operations/reports.md, "Report questions").
 
+mod files;
+
 use std::fmt::Write as _;
 use std::net::SocketAddr;
 
@@ -39,17 +41,21 @@ fn by_barcodes() -> Value {
 
 /// 1,200 Items, C0001 to C1200, every fourth one in the second branch.
 fn stacks(db: &rusqlite::Connection) {
-    db.execute_batch(
+    shelve(db, 1200);
+}
+
+fn shelve(db: &rusqlite::Connection, items: usize) {
+    db.execute_batch(&format!(
         "INSERT INTO branches (id, name) VALUES (71, 'East'), (72, 'West');
          INSERT INTO circulation_policies (id, name) VALUES (71, 'Shelf');
          INSERT INTO works (id, title) VALUES (71, 'Tales <of> the sea');
          INSERT INTO instances (id, work_id, title) VALUES (71, 71, 'Tales');
-         WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1200)
+         WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < {items})
          INSERT INTO items (id, instance_id, barcode, home_branch, holding_branch, policy_id,
                             lost, last_seen, price_cents)
          SELECT 7000 + i, 71, printf('C%04d', i), CASE WHEN i % 4 THEN 71 ELSE 72 END, 71, 71,
-                i = 2, '2026-01-05', 1050 FROM n;",
-    )
+                i = 2, '2026-01-05', 1050 FROM n;"
+    ))
     .unwrap();
 }
 
@@ -104,19 +110,21 @@ fn a_saved_report_asks_and_runs_with_a_plain_form() {
     let lines = run(addr, &sender, &path, &answers);
     assert_status(&lines, 200);
     assert!(lines.contains("cache-control: no-store"));
-    assert!(lines.contains("The first 200 of 750 lines."));
-    assert_eq!(lines.matches("<td>East</td>").count(), 200);
+    assert!(lines.contains("750 lines in the whole report. Page 1 of 15."));
+    assert_eq!(lines.matches("<td>East</td>").count(), 50);
     assert!(!lines.contains("<td>West</td>") && !lines.contains("<td>C0204</td>"));
     assert!(lines.contains(
         "<td>C0201</td><td>Tales &#60;of&#62; the sea</td><td>East</td><td>10.50</td>\
          <td>2026-01-05</td><td>No</td>"
     ));
-    assert!(lines.contains(r#"<th scope="col">Home branch · "#));
+    assert!(lines.contains(">Home branch · Name</button></th>"));
     // The answers stay, to be changed and run again.
     assert!(lines.contains("C1200") && lines.contains(r#"value="71" checked"#));
     let both = "q.codes=C0002%0AC0004&q.branch=71&q.branch=72&q.since=2026-02-01&q.price=0";
     let two = run(addr, &sender, &path, both);
-    assert!(two.contains("2 lines, the whole report.") && two.contains("<td>Yes</td>"));
+    assert!(
+        two.contains("2 lines in the whole report. Page 1 of 1.") && two.contains("<td>Yes</td>")
+    );
     let none = run(addr, &sender, &path, &both.replace("C000", "D000"));
     assert!(none.contains("No line passes the filter"));
 
@@ -230,4 +238,73 @@ fn a_report_of_version_2_is_kept_shared_and_opened_where_it_runs() {
     assert_status(&page, 200);
     assert!(page.contains("<td>East</td><td>900</td>"));
     assert_status(&get(&recipient, "/1/rodar"), 404);
+}
+
+#[test]
+fn every_line_is_reached_by_pages_and_a_column_sorts_the_whole_report() {
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    stacks(&db);
+    let (_server, addr) = start(data.path());
+    let sender = sign_in(addr, "sender");
+    let west = json!({
+        "version": 2, "entity": "item", "questions": [{"name": "branch"}],
+        "show": {"rows": {
+            "columns": [{"field": "barcode"}, {"field": "lost"}], "order": [{"by": "id"}]
+        }},
+        "filter": {"where": {"field": "home_branch.id", "is": {"equal": {"question": "branch"}}}}
+    });
+    assert_status(&import(addr, &sender, "West", &west), 303);
+    let path = format!("{STUDIO}/1/rodar");
+    let page = |view: &str| {
+        let page = run(addr, &sender, &path, &format!("q.branch=72&{view}"));
+        assert_status(&page, 200);
+        page
+    };
+    let barcodes = |page: &str| -> Vec<String> {
+        let cells = page.split("<tr><td>").skip(1);
+        cells.map(|cell| cell.chars().take(5).collect()).collect()
+    };
+
+    let mut seen = Vec::new();
+    for number in 1..=3 {
+        let lines = page(&format!("size=100&page={number}"));
+        assert!(lines.contains(&format!(
+            "300 lines in the whole report. Page {number} of 3."
+        )));
+        assert_eq!(lines.contains(">Previous page</button>"), number > 1);
+        assert_eq!(lines.contains(">Next page</button>"), number < 3);
+        seen.extend(barcodes(&lines));
+    }
+    let every: Vec<_> = (1..=300).map(|i| format!("C{:04}", i * 4)).collect();
+    assert_eq!(seen, every);
+
+    // The page asks for the next one with the answers it ran with and the same order.
+    let last = page("size=20&sort=-1");
+    assert_eq!(barcodes(&last)[..2], ["C1200", "C1196"]);
+    assert!(last.contains(r#"aria-sort="descending"><button name="sort" value="1">Barcode"#));
+    assert!(last.contains(r#"<input type="hidden" name="q.branch" value="72">"#));
+    assert!(last.contains(r#"<input type="hidden" name="sort" value="-1">"#));
+    assert!(last.contains("<option selected>20</option>"));
+    // Every line ties, so they follow the author's order.
+    assert_eq!(barcodes(&page("sort=2"))[..2], ["C0004", "C0008"]);
+    // Past the end is the last page, and what the page does not offer is what it starts with.
+    let past = page("size=200&page=9");
+    assert!(past.contains("Page 2 of 2.") && barcodes(&past).len() == 100);
+    let odd = page("size=7&page=x&sort=9");
+    assert!(odd.contains("Page 1 of 6.") && !odd.contains("aria-sort"));
+
+    let mut first = west;
+    first["limit"] = 5.into();
+    assert_status(&import(addr, &sender, "First five", &first), 303);
+    let five = run(
+        addr,
+        &sender,
+        &format!("{STUDIO}/2/rodar"),
+        "q.branch=72&sort=-1",
+    );
+    assert_eq!(barcodes(&five)[..2], ["C0004", "C0008"]);
+    assert!(
+        five.contains("5 lines in the whole report.") && !five.contains(r#"<button name="sort""#)
+    );
 }

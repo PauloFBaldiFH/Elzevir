@@ -260,7 +260,7 @@ fn the_migration_keeps_the_patrons_and_trims_the_log() {
                INSERT INTO audit_log (kind, command) VALUES
                    ('patrons.migrate_koha_attributes',
                     '{"Patrons":{"MigrateKohaAttributes":{"types":[],"values":[{"borrowernumber":1,"code":"ESCOLA","value":"Escola A"},{"borrowernumber":2,"code":"ESCOLA","value":"Escola B"}]}}}');
-               PRAGMA user_version = 253;"#,
+               PRAGMA user_version = 258;"#,
         )
         .unwrap();
     let library = Library {
