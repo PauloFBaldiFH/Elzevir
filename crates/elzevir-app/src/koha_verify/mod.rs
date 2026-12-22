@@ -98,6 +98,9 @@ pub struct Footprint {
     /// The additional fields that came from Koha's attribute types, by `code`, and how many
     /// values each holds.
     pub attributes: BTreeMap<String, usize>,
+    /// The type whose values became the external identifiers, and how many patrons have one
+    /// (patron-attributes.md, item 17a).
+    pub external_id: Option<(String, usize)>,
     /// The status names, by kind and number (lost-items.md, item 18).
     pub status_names: BTreeMap<(StatusKind, i64), String>,
     /// The purchase suggestions, by `suggestionid` (suggestions.md, item 29).

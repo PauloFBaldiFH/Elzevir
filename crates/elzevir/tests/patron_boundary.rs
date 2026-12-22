@@ -87,6 +87,7 @@ fn library() -> tempfile::TempDir {
             cardnumber: "Z000123".to_owned(),
             surname: "Quintanilha".to_owned(),
             first_name: Some("Zebedeu".to_owned()),
+            external_id: None,
             cpf: Some(Cpf::parse("529.982.247-25").unwrap()),
             date_of_birth: None,
             email: Some("zebedeu@example.org".to_owned()),

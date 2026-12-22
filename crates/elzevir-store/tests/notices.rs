@@ -175,6 +175,7 @@ impl Library {
                 cardnumber: cardnumber.to_owned(),
                 surname: "Silva".to_owned(),
                 first_name: None,
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: email.map(str::to_owned),

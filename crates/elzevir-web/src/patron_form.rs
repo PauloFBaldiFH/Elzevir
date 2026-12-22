@@ -47,6 +47,7 @@ pub(crate) struct PatronForm {
     surname: String,
     first_name: String,
     cpf: String,
+    external_id: String,
     date_of_birth: String,
     email: String,
     phone: String,
@@ -86,6 +87,7 @@ impl PatronForm {
                 "surname" => form.surname = value,
                 "first_name" => form.first_name = value,
                 "cpf" => form.cpf = value,
+                "external_id" => form.external_id = value,
                 "date_of_birth" => form.date_of_birth = value,
                 "email" => form.email = value,
                 "phone" => form.phone = value,
@@ -148,6 +150,7 @@ impl PatronForm {
             cardnumber: self.cardnumber.clone(),
             surname: self.surname.clone(),
             first_name: text(&self.first_name),
+            external_id: text(&self.external_id),
             cpf,
             date_of_birth: date(&self.date_of_birth, PatronField::DateOfBirth)?,
             email: text(&self.email),
@@ -186,6 +189,7 @@ impl PatronForm {
             match field {
                 FormField::FirstName => fields.first_name.clone_from(&stored.first_name),
                 FormField::Cpf => fields.cpf.clone_from(&stored.cpf),
+                FormField::ExternalId => fields.external_id.clone_from(&stored.external_id),
                 FormField::DateOfBirth => fields.date_of_birth = stored.date_of_birth,
                 FormField::Email => fields.email.clone_from(&stored.email),
                 FormField::Phone => fields.phone.clone_from(&stored.phone),
@@ -202,6 +206,7 @@ impl PatronForm {
             surname: self.surname.clone(),
             first_name: self.first_name.clone(),
             cpf: self.cpf.clone(),
+            external_id: self.external_id.clone(),
             date_of_birth: self.date_of_birth.clone(),
             email: self.email.clone(),
             phone: self.phone.clone(),
@@ -262,6 +267,7 @@ pub(crate) fn stored_values(patron: &Patron) -> PatronFormValues {
             .as_ref()
             .map(|cpf| cpf.digits().to_owned())
             .unwrap_or_default(),
+        external_id: fields.external_id.clone().unwrap_or_default(),
         date_of_birth: day(fields.date_of_birth),
         email: fields.email.clone().unwrap_or_default(),
         phone: fields.phone.clone().unwrap_or_default(),
@@ -464,6 +470,7 @@ const fn status_of(refusal: PatronRefusal) -> StatusCode {
     match refusal {
         PatronRefusal::CardnumberTaken
         | PatronRefusal::CpfTaken
+        | PatronRefusal::ExternalIdTaken
         | PatronRefusal::Stale
         | PatronRefusal::BadExtra(_, ExtraProblem::Taken) => StatusCode::CONFLICT,
         _ => StatusCode::UNPROCESSABLE_ENTITY,

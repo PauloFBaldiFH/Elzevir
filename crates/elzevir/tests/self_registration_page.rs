@@ -120,6 +120,7 @@ fn library(data: &Path) {
             cardnumber: "000123".to_owned(),
             surname: "Silva".to_owned(),
             first_name: Some("Ana".to_owned()),
+            external_id: None,
             cpf: None,
             date_of_birth: None,
             email: None,

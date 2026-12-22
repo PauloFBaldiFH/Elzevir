@@ -83,6 +83,7 @@ fn library(data: &Path) -> Library {
             cardnumber: "00012345".to_owned(),
             surname: "Souza".to_owned(),
             first_name: Some("Bia".to_owned()),
+            external_id: None,
             cpf: None,
             date_of_birth: None,
             email: None,
@@ -218,6 +219,70 @@ fn the_desk_form_follows_the_library() {
     assert!(page.contains("value=\"3333-4444\""), "{page}");
     assert!(page.contains("Prefere contato por telefone"), "{page}");
     assert!(page.contains("value=\"bia@example.org\""), "{page}");
+    drop(server);
+}
+
+/// patrons.md, items 47 and 49: the external identifier on the form, on the record, in the
+/// search and in the history, and the refusal of a number another patron has.
+#[test]
+fn the_external_identifier_is_kept_shown_and_found() {
+    let data = tempfile::tempdir().unwrap();
+    let library = library(data.path());
+    let (server, address) = start(data.path());
+    let (staff, csrf) = sign_in(address, "ana", PASSWORD);
+    let get = |path: &str| request(address, "GET", path, &staff, "");
+    let post = |path: &str, version: &str, typed: &str| {
+        let body = format!(
+            "csrf={csrf}&row_version={version}&op=save&branch={}&category={}&{typed}",
+            library.branch, library.category
+        );
+        request(address, "POST", path, &format!("{staff}{FORM}"), &body)
+    };
+    let record = format!("/equipe/leitores/{}", library.patron.0);
+    let edit = format!("{record}/editar");
+    let page = get(&edit);
+    assert!(!required(&page, "external_id"), "{page}");
+    assert!(page.contains("External identifier"), "{page}");
+    let version = between(&page, "name=\"row_version\" value=\"", '"').to_owned();
+    let saved = post(
+        &edit,
+        &version,
+        "cardnumber=00012345&surname=Souza&first_name=Bia&external_id=RA+2026%2F7",
+    );
+    assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
+    let page = get(&record);
+    let identification = between(&page, "<dt>External identifier</dt><dd>", '<');
+    assert_eq!(identification, "RA 2026/7");
+    // One match opens the record or lists it: either way the page names the patron.
+    let page = get("/equipe/leitores?q=RA+2026%2F7");
+    assert!(page.contains(&record), "{page}");
+    let page = get(&format!("{record}/historico"));
+    assert!(page.contains("External identifier"), "{page}");
+
+    let new = "/equipe/leitores/novo";
+    let person = "cardnumber=2&surname=Lima&first_name=Ana&external_id=";
+    let refused = post(new, "0", &format!("{person}RA+2026%2F7"));
+    assert!(refused.starts_with("HTTP/1.0 409 "), "{refused}");
+    assert!(
+        refused.contains("already has this external identifier"),
+        "{refused}"
+    );
+    assert!(refused.contains("value=\"RA 2026/7\""), "{refused}");
+    let refused = post(new, "0", &format!("{person}{}", "9".repeat(65)));
+    assert!(refused.starts_with("HTTP/1.0 422 "), "{refused}");
+    assert!(refused.contains("up to 64 characters"), "{refused}");
+
+    choose(
+        address,
+        (&staff, &csrf),
+        "patron_required_fields",
+        &["external_id"],
+    );
+    let refused = post(new, "0", person);
+    assert!(
+        refused.contains("requires the external identifier"),
+        "{refused}"
+    );
     drop(server);
 }
 

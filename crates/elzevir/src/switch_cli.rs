@@ -65,6 +65,11 @@ pub(crate) struct SwitchFromKohaArgs {
     /// `REAL=BRL`; repeat it for each (docs/specs/acquisitions/budgets.md, item 7).
     #[arg(long = "currency", value_name = "NAME=CODE")]
     currencies: Vec<String>,
+    /// The code of the Koha patron attribute type whose values are the patrons' external
+    /// identifiers, such as a school's enrolment number
+    /// (docs/specs/circulation/patron-attributes.md, item 17a).
+    #[arg(long, value_name = "CODE")]
+    external_id_attribute: Option<String>,
 }
 
 /// Everything read from the dump before the first write (item 4).
@@ -363,7 +368,11 @@ fn read_all(args: &SwitchFromKohaArgs) -> Result<Read, String> {
     let zone = loaded.time_zone;
     let catalog = read_database_catalog(open(&args.dump)?).map_err(dumped)?;
     let today = jiff::Timestamp::now().to_zoned(zone.clone()).date();
-    let plan = plan_with(open(&args.dump)?, today, &zone, &loaded.numbers).map_err(dumped)?;
+    let mut plan = plan_with(open(&args.dump)?, today, &zone, &loaded.numbers).map_err(dumped)?;
+    crate::koha_attributes_cli::choose_external_id(
+        &mut plan,
+        args.external_id_attribute.as_deref(),
+    )?;
     let left_behind = read_left_behind(open(&args.dump)?).map_err(dumped)?;
     Ok(Read {
         config,

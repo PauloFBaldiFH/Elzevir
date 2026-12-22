@@ -606,6 +606,8 @@ pub struct PatronFormRules {
     pub first_name: FieldRule,
     /// The ID number (CPF).
     pub cpf: FieldRule,
+    /// The number another institution gave the person.
+    pub external_id: FieldRule,
     /// Date of birth.
     pub date_of_birth: FieldRule,
     /// E-mail address.
@@ -686,6 +688,8 @@ pub struct PatronFormValues {
     pub first_name: String,
     /// CPF, whole: only this form shows it.
     pub cpf: String,
+    /// The number another institution gave the person.
+    pub external_id: String,
     /// Date of birth, `YYYY-MM-DD`.
     pub date_of_birth: String,
     /// E-mail address.

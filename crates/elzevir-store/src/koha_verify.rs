@@ -46,6 +46,7 @@ impl crate::ElzevirStore {
                 holidays: holidays(connection)?,
                 hours: hours(connection)?,
                 attributes: attributes(connection)?,
+                external_id: external_id(connection)?,
                 status_names: status_names(connection)?,
                 suggestions: suggestions(connection)?,
                 currencies: crate::currencies::koha_currencies(connection)?,
@@ -413,6 +414,24 @@ fn attributes(connection: &Connection) -> rusqlite::Result<BTreeMap<String, usiz
         ))
     })?;
     rows.collect()
+}
+
+/// The type whose values became external identifiers, and how many patrons have one
+/// (patron-attributes.md, item 17a).
+fn external_id(connection: &Connection) -> rusqlite::Result<Option<(String, usize)>> {
+    connection
+        .query_row(
+            "SELECT code, (SELECT count(*) FROM patrons WHERE external_id IS NOT NULL)
+             FROM koha_external_id_type",
+            [],
+            |row| {
+                Ok((
+                    row.get(0)?,
+                    usize::try_from(row.get::<_, i64>(1)?).unwrap_or(0),
+                ))
+            },
+        )
+        .optional()
 }
 
 /// The status names, by kind and number (docs/specs/circulation/lost-items.md, item 18).

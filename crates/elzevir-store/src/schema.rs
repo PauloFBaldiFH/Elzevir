@@ -1101,6 +1101,9 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 239: the opening hours of each branch by weekday (calendar.md, item 15).
     include_str!("opening_hours.sql"),
+    // 240: the patron's external identifier (patrons.md, item 47); its column and index are
+    // added by `patrons::add_external_id` when missing.
+    include_str!("external_id.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1214,6 +1217,8 @@ const BACKGROUND_VERSION: i64 = 235;
 const ENROLMENT_NOTICE_VERSION: i64 = 236;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 238;
+/// The migration that adds the patron's external identifier.
+const EXTERNAL_ID_VERSION: i64 = 240;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1439,6 +1444,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         BACKGROUND_VERSION => crate::appearance::add_background_columns(connection)?,
         ENROLMENT_NOTICE_VERSION => crate::circulation_settings::add_enrolment_columns(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
+        EXTERNAL_ID_VERSION => crate::patrons::add_external_id(connection)?,
         _ => {}
     }
     Ok(())

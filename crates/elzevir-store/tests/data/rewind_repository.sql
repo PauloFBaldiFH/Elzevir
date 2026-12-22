@@ -1,3 +1,7 @@
+-- Undo migration 240 (`koha_external_id_type`; its audit entries are data only).
+DROP TABLE koha_external_id_type;
+DROP INDEX patrons_by_external_id;
+ALTER TABLE patrons DROP COLUMN external_id;
 -- Undo migration 239 (`opening_hours`).
 DROP TABLE opening_hours;
 -- Undo migration 238 (its columns go with `circulation_settings` below).

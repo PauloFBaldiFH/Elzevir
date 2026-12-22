@@ -397,6 +397,55 @@ fn koha_news_come_once_and_the_report_has_no_text() {
 }
 
 #[test]
+fn a_koha_attribute_type_gives_the_external_identifiers() {
+    // docs/specs/circulation/patron-attributes.md, item 17a.
+    let dir = tempfile::tempdir().unwrap();
+    let data = path(dir.path(), "data");
+    let sql = path(dir.path(), "koha.sql");
+    let dump = [
+        include_str!("../../elzevir-app/tests/data/koha-patrons.sql"),
+        include_str!("../../elzevir-app/tests/data/koha-attributes.sql"),
+    ];
+    std::fs::write(&sql, dump.join("\n")).unwrap();
+    let migrate = |code: &str| {
+        let option = ["--external-id-attribute", code];
+        elzevir(&[
+            "migrate-koha",
+            "--data-dir",
+            &data,
+            option[0],
+            option[1],
+            &sql,
+        ])
+    };
+    let refused = migrate("MATRICULA");
+    assert!(!refused.status.success());
+    let said = text(&refused.stderr);
+    assert!(
+        said.contains(
+            "no patron attribute type with this code (it has: TURNO, ESCOLA, FORM, VAZIO)"
+        ),
+        "{said}"
+    );
+    let done = migrate("ESCOLA");
+    assert!(done.status.success(), "{}", text(&done.stderr));
+    let report = text(&done.stdout);
+    for line in [
+        // The refused run wrote nothing: every field is new here.
+        "patron attributes: 3 fields created (2 options), 0 already migrated, 0 types left out \
+         for a taken name",
+        "external identifiers: 1 given from attribute type ESCOLA",
+        "  ESCOLA: 1 unique value another patron holds",
+    ] {
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line} not in\n{report}"
+        );
+    }
+    assert!(!report.contains("Escola A"), "a value in the report");
+}
+
+#[test]
 fn koha_preferences_become_an_elzevir_toml() {
     // docs/specs/migration/koha-preferences.md: a whole-database dump, with a table the
     // importer skips.

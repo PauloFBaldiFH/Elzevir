@@ -313,6 +313,7 @@ impl KohaPatron {
             cardnumber: self.cardnumber.clone(),
             surname: self.surname.clone(),
             first_name: self.first_name.clone(),
+            external_id: None,
             cpf: None,
             date_of_birth: self.date_of_birth,
             email: self.email.clone(),
@@ -339,7 +340,10 @@ impl KohaPatron {
             PatronField::Address => self.address = None,
             PatronField::Expires => self.expires = None,
             PatronField::StaffNote => self.staff_note = None,
-            PatronField::Cardnumber | PatronField::Surname | PatronField::Cpf => return false,
+            PatronField::Cardnumber
+            | PatronField::Surname
+            | PatronField::Cpf
+            | PatronField::ExternalId => return false,
         }
         true
     }
@@ -532,6 +536,9 @@ pub struct KohaPlan {
     pub hours_left: Vec<(String, HoursLeftover)>,
     /// The patron attribute types (patron-attributes.md, item 16).
     pub attribute_types: Vec<KohaFieldType>,
+    /// The `code` of the type the library named as the external identifier
+    /// ([`KohaPlan::choose_external_id`]).
+    pub external_id_type: Option<String>,
     /// The values the patrons hold.
     pub attribute_values: Vec<KohaAttributeValue>,
     /// What reading the attributes left out or changed.
@@ -1019,6 +1026,7 @@ const fn field_name(field: PatronField) -> &'static str {
         PatronField::Surname => "surname",
         PatronField::FirstName => "first_name",
         PatronField::Cpf => "cpf",
+        PatronField::ExternalId => "external_id",
         PatronField::DateOfBirth => "date_of_birth",
         PatronField::Email => "email",
         PatronField::Phone => "phone",

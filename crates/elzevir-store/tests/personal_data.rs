@@ -60,6 +60,7 @@ fn library() -> (tempfile::TempDir, ElzevirStore, PatronId) {
             cardnumber: "0042".to_owned(),
             surname: "Quintanilha".to_owned(),
             first_name: Some("Zebedeu".to_owned()),
+            external_id: None,
             cpf: Some(Cpf::parse("52998224725").unwrap()),
             date_of_birth: Some(date(1990, 5, 1)),
             email: Some("zebedeu@example.org".to_owned()),
