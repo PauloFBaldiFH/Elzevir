@@ -104,6 +104,7 @@
 /equipe/modulo/relatorios: everyone
 /equipe/modulo/repositorio: cataloguing
 /equipe/mural/nova: everyone
+/equipe/navegacao: everyone
 /equipe/periodicos/assinaturas: create_subscriptions edit_subscriptions delete_subscriptions receive_issues renew_subscriptions check_expiry routing_lists
 /equipe/periodicos/assinaturas/nova: create_subscriptions
 /equipe/periodicos/frequencias: serial_settings

@@ -262,6 +262,7 @@ mod serial_alerts;
 mod shelf;
 mod situation;
 mod staff_accounts;
+mod staff_navigation;
 mod staff_profiles;
 mod starting_rules;
 mod statements;

@@ -169,6 +169,31 @@ hub-print = Print
 hub-records-and-policy = Records and policy
 hub-to-administration = More records and policy under Administration
 hub-others = Other hubs
+nav-title = My navigation
+nav-intro = What your account shows first, on any computer. It changes nothing for anyone else and gives no permission.
+nav-pins = Pinned screens
+nav-pins-hint = They come first on the home, in the menu and on the system map. A letter opens the screen with Alt from any staff screen.
+nav-pin-screen = Pinned screen { $number }
+nav-pin-letter = Letter of pinned screen { $number }
+nav-pin-none = No screen
+nav-letter-none = No letter
+nav-hubs = Order of the modules
+nav-hubs-hint = The modules follow these numbers, from the lowest to the highest. Two with the same number keep their usual order.
+nav-save = Save my navigation
+nav-reset = Back to the standard
+nav-back = Back to the home
+nav-saved = Your navigation was saved.
+nav-changed = Your navigation was saved in another window after this page opened. What you chose is still here: save again to put it in place of the other.
+nav-left-out = { $count ->
+    [one] One pinned screen is not listed, because your account may not open it now. Saving here removes it.
+   *[other] { $count } pinned screens are not listed, because your account may not open them now. Saving here removes them.
+}
+nav-too-many = { $count } screens were chosen, and an account pins up to { $limit }. Leave some out and save again.
+nav-screen-twice = “{ $screen }” was chosen twice. Keep it on one line and save again.
+nav-screen-unknown = “{ $screen }” cannot be pinned: it does not exist or your account may not open it. Choose another screen and save again.
+nav-letter-twice = Alt+{ $letter } was given to two screens. Give one of them another letter and save again.
+nav-letter-unknown = Alt+{ $letter } is not free for pinned screens. Choose one of the letters offered and save again.
+nav-letter-alone = Alt+{ $letter } is on a line without a screen. Choose the screen it opens, or leave the letter out, and save again.
 map-title = System map
 map-filter = Find a screen by its name or what it is for
 map-filter-button = Find
@@ -261,6 +286,7 @@ tool-calendar = Library calendar
 home-mural = Notice board
 home-new-note = + New note
 home-modules = Main modules
+home-customize = Customize
 home-show-all = Show all
 home-welcome-kind = Institutional
 home-welcome-text = Welcome to Elzevir! Use the top bar to search the catalog, find patrons, check items in or renew them. Customize your screen to fit the library's routine.
@@ -4519,6 +4545,7 @@ trail-staff-set-active = { $state ->
 }
 trail-staff-report-branch-granted = { $login } now sees the loan reports of { $branch }
 trail-staff-report-branch-revoked = { $login } no longer sees the loan reports of { $branch }
+trail-staff-navigation = Own navigation changed
 trail-staff-active-branch = Active branch changed to { $branch }
 trail-staff-set-reach = Permissions limited to these branches: { $branches }
 trail-staff-set-reach-everywhere = Permissions hold at every branch

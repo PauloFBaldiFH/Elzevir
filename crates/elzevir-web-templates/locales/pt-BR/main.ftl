@@ -162,6 +162,31 @@ hub-print = Impressão
 hub-records-and-policy = Cadastros e política
 hub-to-administration = Mais cadastros e política na Administração
 hub-others = Outros módulos
+nav-title = Minha navegação
+nav-intro = O que a sua conta mostra primeiro, em qualquer computador. Não muda nada para as outras pessoas e não dá permissão nenhuma.
+nav-pins = Telas fixadas
+nav-pins-hint = Elas vêm primeiro na tela inicial, no menu e no mapa do sistema. Uma letra abre a tela com Alt, de qualquer tela da equipe.
+nav-pin-screen = Tela fixada { $number }
+nav-pin-letter = Letra da tela fixada { $number }
+nav-pin-none = Nenhuma tela
+nav-letter-none = Sem letra
+nav-hubs = Ordem dos módulos
+nav-hubs-hint = Os módulos seguem estes números, do menor para o maior. Dois com o mesmo número mantêm a ordem de sempre.
+nav-save = Salvar minha navegação
+nav-reset = Voltar ao padrão
+nav-back = Voltar à tela inicial
+nav-saved = Sua navegação foi salva.
+nav-changed = Sua navegação foi salva em outra janela depois que esta página abriu. O que você escolheu continua aqui: salve de novo para pôr no lugar da outra.
+nav-left-out = { $count ->
+    [one] Uma tela fixada não aparece, porque sua conta não pode abri-la agora. Salvar aqui a retira.
+   *[other] { $count } telas fixadas não aparecem, porque sua conta não pode abri-las agora. Salvar aqui as retira.
+}
+nav-too-many = Foram escolhidas { $count } telas, e uma conta fixa até { $limit }. Tire algumas e salve de novo.
+nav-screen-twice = “{ $screen }” foi escolhida duas vezes. Deixe em uma linha só e salve de novo.
+nav-screen-unknown = “{ $screen }” não pode ser fixada: não existe ou sua conta não pode abri-la. Escolha outra tela e salve de novo.
+nav-letter-twice = Alt+{ $letter } foi dado a duas telas. Dê outra letra a uma delas e salve de novo.
+nav-letter-unknown = Alt+{ $letter } não está livre para telas fixadas. Escolha uma das letras oferecidas e salve de novo.
+nav-letter-alone = Alt+{ $letter } está em uma linha sem tela. Escolha a tela que ela abre, ou tire a letra, e salve de novo.
 map-title = Mapa do sistema
 map-filter = Ache uma tela pelo nome ou pelo que ela faz
 map-filter-button = Procurar
@@ -254,6 +279,7 @@ tool-calendar = Calendário da biblioteca
 home-mural = Mural de recados
 home-new-note = + Nova nota
 home-modules = Módulos principais
+home-customize = Personalizar
 home-show-all = Mostrar todos
 home-welcome-kind = Institucional
 home-welcome-text = Bem-vindo ao Elzevir! Use a barra superior para consultar o acervo, pesquisar leitores, realizar devoluções ou renovações. Personalize sua tela conforme a rotina da biblioteca.
@@ -3239,6 +3265,7 @@ trail-staff-set-active = { $state ->
 }
 trail-staff-report-branch-granted = { $login } passa a ver os relatórios de empréstimos de { $branch }
 trail-staff-report-branch-revoked = { $login } deixa de ver os relatórios de empréstimos de { $branch }
+trail-staff-navigation = Navegação própria alterada
 trail-staff-active-branch = Unidade ativa trocada para { $branch }
 trail-staff-set-reach = Permissões limitadas a estas unidades: { $branches }
 trail-staff-set-reach-everywhere = Permissões valem em todas as unidades

@@ -252,7 +252,7 @@ pub(crate) fn add_service_columns(connection: &Connection) -> rusqlite::Result<(
     add_missing(connection, &SERVICE_COLUMNS)
 }
 
-/// The notices of a renewal and of a hold placed (migration 256;
+/// The notices of a renewal and of a hold placed (migration 257;
 /// renewal-and-hold-placed-notices.md, item 1): whether the library sends each; empty means
 /// Koha's value.
 const EVENT_NOTICE_COLUMNS: [(&str, &str); 3] = [
@@ -273,7 +273,7 @@ const EVENT_NOTICE_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// The printed overdue notices (migration 256; notices.md, items 33a and 33d): the most
+/// The printed overdue notices (migration 257; notices.md, items 33a and 33d): the most
 /// Items one lists, and whether the library is told by e-mail of those that wait on paper
 /// for want of an address; empty means Koha's value.
 const PRINTED_NOTICE_COLUMNS: [(&str, &str); 2] = [
@@ -289,7 +289,7 @@ const PRINTED_NOTICE_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 256: adds the columns of the notices of a renewal and of a hold placed, and of
+/// Migration 257: adds the columns of the notices of a renewal and of a hold placed, and of
 /// the printed notices, that the row lacks.
 pub(crate) fn add_event_notice_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &EVENT_NOTICE_COLUMNS)?;
