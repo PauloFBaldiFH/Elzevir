@@ -15,6 +15,7 @@ mod schedule_view;
 mod webdav_view;
 pub use backup_center::{BackupCenter, BackupPage};
 mod cloud;
+mod cloud_folder;
 mod cloud_view;
 mod dashboard;
 pub use backup_options::{BackupOptions, BackupProfile, BackupScope};
@@ -57,6 +58,7 @@ mod update_view;
 mod view;
 mod weekdays;
 mod worker;
+mod zone_view;
 
 pub use addresses::{AddressBook, StaffAccess};
 pub use diagnostics::{
@@ -378,6 +380,7 @@ impl Panel {
                 return;
             }
             BackupPage::PlanConnection | BackupPage::Providers => BackupPage::Connections,
+            BackupPage::Connections => BackupPage::Cloud,
             _ => BackupPage::Overview,
         };
         self.backups.offset = 0;
@@ -502,6 +505,21 @@ impl Panel {
                     ServerStatus::Running(_) | ServerStatus::Degraded(_)
                 )
             })
+    }
+
+    /// Asks for an operation that needs no confirmation.
+    fn request(&mut self, operation: Operation) {
+        self.diagnostics.requested = Some(ObservationRequest::Operate(operation));
+        self.diagnostics.pending = true;
+    }
+
+    /// The form of what the library says about itself: its data, or its time zone.
+    fn library_setting(&self, key: char) -> Option<Operation> {
+        if key == 'z' {
+            zone_view::operation(self)
+        } else {
+            self.settings()
+        }
     }
 
     /// The settings form, filled with the values read when the panel opened;
@@ -764,10 +782,12 @@ impl Panel {
                 self.diagnostics.account_requested = true;
                 return true;
             }
-            (Section::Restart | Section::Settings, 'c') => match self.settings() {
-                Some(operation) => operation,
-                None => return false,
-            },
+            (Section::Restart | Section::Settings, 'c') | (Section::Settings, 'z') => {
+                match self.library_setting(key) {
+                    Some(operation) => operation,
+                    None => return false,
+                }
+            }
             (Section::Restart, 'i') if !self.managed() => Operation::Server(ServerAction::Start),
             (Section::Restart, 'p') if !self.managed() => Operation::Server(ServerAction::Stop),
             (Section::Restart, 't') if !self.managed() => Operation::Server(ServerAction::Restart),
@@ -779,10 +799,7 @@ impl Panel {
                 Some(PublicationAction::Retry) => {
                     // Nothing becomes public by trying again, so there is nothing to confirm.
                     self.access_notice = None;
-                    self.diagnostics.requested = Some(ObservationRequest::Operate(
-                        Operation::Publication(PublicationAction::Retry),
-                    ));
-                    self.diagnostics.pending = true;
+                    self.request(Operation::Publication(PublicationAction::Retry));
                     return true;
                 }
                 Some(action) => Operation::Publication(action),
@@ -791,8 +808,7 @@ impl Panel {
             (Section::Updates, 'c') => Operation::CheckUpdates,
             (Section::Updates, 'a') if update_view::program(self) == ProgramState::Replaced => {
                 // Nothing changes in the library, so there is nothing to confirm.
-                self.diagnostics.requested = Some(ObservationRequest::Operate(Operation::Reopen));
-                self.diagnostics.pending = true;
+                self.request(Operation::Reopen);
                 return true;
             }
             (Section::Updates, 'r') if update_view::program(self) == ProgramState::Unfinished => {
@@ -839,7 +855,7 @@ impl Panel {
             self.scroll = 0;
             return;
         }
-        if self.review_publication() || google_view::review(self) {
+        if self.review_publication() || google_view::review(self) || zone_view::review(self) {
             return;
         }
         if let Some(form) = &mut self.form {
@@ -971,6 +987,9 @@ impl Panel {
     }
 
     fn handle_form_key(&mut self, key: &ratatui::crossterm::event::KeyEvent) -> bool {
+        if zone_view::key(self, key) {
+            return true;
+        }
         let Some(form) = &mut self.form else {
             return false;
         };
