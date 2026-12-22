@@ -270,6 +270,33 @@ const fn exception_or_block(allowed: bool) -> MatrixAnswer {
     }
 }
 
+/// A row whose answer holds for every loan the situation finds.
+const fn row(
+    situation: MatrixSituation,
+    answer: MatrixAnswer,
+    offered: &'static [MatrixAnswer],
+    choice: crate::circulation_settings::ChoiceKey,
+    source: elzevir_domain::policy::Source,
+) -> MatrixRow {
+    MatrixRow {
+        situation,
+        answer,
+        offered,
+        choice,
+        source,
+        reach: None,
+    }
+}
+
+/// The answer of a check-in row: it refuses the return, or takes it and says so.
+const fn block_or_warning(blocks: bool) -> MatrixAnswer {
+    if blocks {
+        MatrixAnswer::Blocks
+    } else {
+        MatrixAnswer::OnlyWarns
+    }
+}
+
 /// The rows of the block matrix, read from the policy in force (item 19). The answers are
 /// those the desk gives: the server applies the same choices at the desk, and the OPAC and
 /// SIP2 never open an exception (item 3).
@@ -287,58 +314,53 @@ pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) ->
     let withdrawn = policy.block_withdrawn_returns();
     let lost_back = policy.block_lost_returns();
     [
-        MatrixRow {
-            situation: MatrixSituation::DebtOverLimit,
-            answer: exception_or_block(over.value),
-            offered: &[MatrixAnswer::Blocks, MatrixAnswer::NeedsException],
-            choice: ChoiceKey::AllowFineOverride,
-            source: over.source,
-            reach: None,
-        },
-        MatrixRow {
-            situation: MatrixSituation::DebtUnderLimit,
-            answer: if under.value {
+        row(
+            MatrixSituation::DebtOverLimit,
+            exception_or_block(over.value),
+            &[MatrixAnswer::Blocks, MatrixAnswer::NeedsException],
+            ChoiceKey::AllowFineOverride,
+            over.source,
+        ),
+        row(
+            MatrixSituation::DebtUnderLimit,
+            if under.value {
                 MatrixAnswer::AsksToConfirm
             } else {
                 MatrixAnswer::OnlyWarns
             },
-            offered: &[MatrixAnswer::AsksToConfirm, MatrixAnswer::OnlyWarns],
-            choice: ChoiceKey::AllFinesNeedOverride,
-            source: under.source,
-            reach: None,
-        },
-        MatrixRow {
-            situation: MatrixSituation::LoanLimit,
-            answer: exception_or_block(limit.value),
-            offered: &[MatrixAnswer::NeedsException, MatrixAnswer::Blocks],
-            choice: ChoiceKey::AllowTooManyOverride,
-            source: limit.source,
-            reach: None,
-        },
-        MatrixRow {
-            situation: MatrixSituation::NotForLoan,
-            answer: exception_or_block(not_for_loan.value),
-            offered: &[MatrixAnswer::Blocks, MatrixAnswer::NeedsException],
-            choice: ChoiceKey::AllowNotForLoanOverride,
-            source: not_for_loan.source,
-            reach: None,
-        },
-        MatrixRow {
-            situation: MatrixSituation::LostItem,
-            answer: match lost.value {
+            &[MatrixAnswer::AsksToConfirm, MatrixAnswer::OnlyWarns],
+            ChoiceKey::AllFinesNeedOverride,
+            under.source,
+        ),
+        row(
+            MatrixSituation::LoanLimit,
+            exception_or_block(limit.value),
+            &[MatrixAnswer::NeedsException, MatrixAnswer::Blocks],
+            ChoiceKey::AllowTooManyOverride,
+            limit.source,
+        ),
+        row(
+            MatrixSituation::NotForLoan,
+            exception_or_block(not_for_loan.value),
+            &[MatrixAnswer::Blocks, MatrixAnswer::NeedsException],
+            ChoiceKey::AllowNotForLoanOverride,
+            not_for_loan.source,
+        ),
+        row(
+            MatrixSituation::LostItem,
+            match lost.value {
                 LostItemCheckout::Confirm => MatrixAnswer::AsksToConfirm,
                 LostItemCheckout::Alert => MatrixAnswer::OnlyWarns,
                 LostItemCheckout::Nothing => MatrixAnswer::Allows,
             },
-            offered: &[
+            &[
                 MatrixAnswer::OnlyWarns,
                 MatrixAnswer::AsksToConfirm,
                 MatrixAnswer::Allows,
             ],
-            choice: ChoiceKey::LostItemCheckout,
-            source: lost.source,
-            reach: None,
-        },
+            ChoiceKey::LostItemCheckout,
+            lost.source,
+        ),
         MatrixRow {
             situation: MatrixSituation::OverdueAtRenewal,
             answer: match overdue.value {
@@ -352,30 +374,20 @@ pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) ->
             source: overdue.source,
             reach: Some(overdue.value),
         },
-        MatrixRow {
-            situation: MatrixSituation::WithdrawnAtCheckin,
-            answer: if withdrawn.value {
-                MatrixAnswer::Blocks
-            } else {
-                MatrixAnswer::OnlyWarns
-            },
-            offered: &[MatrixAnswer::Blocks, MatrixAnswer::OnlyWarns],
-            choice: ChoiceKey::BlockWithdrawnReturns,
-            source: withdrawn.source,
-            reach: None,
-        },
-        MatrixRow {
-            situation: MatrixSituation::LostAtCheckin,
-            answer: if lost_back.value {
-                MatrixAnswer::Blocks
-            } else {
-                MatrixAnswer::OnlyWarns
-            },
-            offered: &[MatrixAnswer::OnlyWarns, MatrixAnswer::Blocks],
-            choice: ChoiceKey::BlockLostReturns,
-            source: lost_back.source,
-            reach: None,
-        },
+        row(
+            MatrixSituation::WithdrawnAtCheckin,
+            block_or_warning(withdrawn.value),
+            &[MatrixAnswer::Blocks, MatrixAnswer::OnlyWarns],
+            ChoiceKey::BlockWithdrawnReturns,
+            withdrawn.source,
+        ),
+        row(
+            MatrixSituation::LostAtCheckin,
+            block_or_warning(lost_back.value),
+            &[MatrixAnswer::OnlyWarns, MatrixAnswer::Blocks],
+            ChoiceKey::BlockLostReturns,
+            lost_back.source,
+        ),
     ]
 }
 
