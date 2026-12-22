@@ -1,15 +1,19 @@
--- Undo migration 270 (its choice goes with `circulation_settings` below).
+-- Undo migration 271 (its choice goes with `circulation_settings` below).
 ALTER TABLE patrons DROP COLUMN second_email;
--- Undo migration 269 (its choice goes with `circulation_settings` below).
+-- Undo migration 270 (its choice goes with `circulation_settings` below).
 DROP TRIGGER patron_names_changed;
 DROP VIEW patron_name_words;
 -- The other triggers name the view, and SQLite reads them when a column goes.
 CREATE VIEW patron_name_words AS SELECT id AS patron_id, surname AS name, '' AS fields FROM patrons;
 ALTER TABLE patrons DROP COLUMN preferred_name;
+-- Undo migration 269 (its columns go with `circulation_settings` below).
 -- Undo migration 268 (its columns go with `circulation_settings` below).
--- Undo migration 267 (its columns go with `circulation_settings` below).
--- Undo migration 266 (its column goes with `circulation_settings` below).
--- Undo migration 265 (its columns go with `circulation_settings` below).
+-- Undo migration 267 (its column goes with `circulation_settings` below).
+-- Undo migration 266 (its columns go with `circulation_settings` below).
+-- Undo migration 265 (the identifiers a library gives to an authority or takes from it).
+DROP TABLE authority_withdrawn_identifiers;
+DROP TABLE agent_own_identifiers;
+DROP TABLE subject_own_identifiers;
 -- Undo migration 264 (the permission to choose the due date).
 DELETE FROM staff_permissions WHERE permission = 'choose_due_date';
 DELETE FROM staff_profile_permissions WHERE permission = 'choose_due_date';

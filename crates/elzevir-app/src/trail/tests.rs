@@ -372,19 +372,19 @@ fn an_authority_edit_names_the_heading_it_got_and_the_one_an_earlier_edit_left()
     let second = entry(2, &rename("Assis, Machado de, 1839-1908"));
     assert_eq!(
         describe(&second, Some(&first)),
-        What::Renamed {
+        What::Authority(AuthorityEdited {
             was: Some("Assis, Machado".to_owned()),
-            became: "Assis, Machado de, 1839-1908".to_owned(),
-            terms: None,
-        }
+            became: Some("Assis, Machado de, 1839-1908".to_owned()),
+            ..AuthorityEdited::default()
+        })
     );
     assert_eq!(
         describe(&first, None),
-        What::Renamed {
+        What::Authority(AuthorityEdited {
             was: None,
-            became: "Assis, Machado".to_owned(),
-            terms: None,
-        }
+            became: Some("Assis, Machado".to_owned()),
+            ..AuthorityEdited::default()
+        })
     );
     // Search-only terms alone are not a rename, and the next edit still finds no heading.
     let terms = entry(
@@ -402,14 +402,17 @@ fn an_authority_edit_names_the_heading_it_got_and_the_one_an_earlier_edit_left()
     );
     assert_eq!(
         describe(&terms, Some(&second)),
-        What::SearchTerms(vec!["Machadinho".to_owned()])
+        What::Authority(AuthorityEdited {
+            terms: Some(vec!["Machadinho".to_owned()]),
+            ..AuthorityEdited::default()
+        })
     );
     assert_eq!(
         describe(&second, Some(&terms)),
-        What::Renamed {
+        What::Authority(AuthorityEdited {
             was: None,
-            became: "Assis, Machado de, 1839-1908".to_owned(),
-            terms: None,
-        }
+            became: Some("Assis, Machado de, 1839-1908".to_owned()),
+            ..AuthorityEdited::default()
+        })
     );
 }

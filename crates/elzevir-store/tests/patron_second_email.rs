@@ -328,11 +328,11 @@ fn the_migration_adds_the_columns() {
     back(
         "ALTER TABLE patrons DROP COLUMN second_email;
          ALTER TABLE circulation_settings DROP COLUMN notice_email;
-         PRAGMA user_version = 269;",
+         PRAGMA user_version = 270;",
     )
     .unwrap();
     drop(open(&dir));
-    back("PRAGMA user_version = 269;").unwrap();
+    back("PRAGMA user_version = 270;").unwrap();
     let library = Library {
         store: open(&dir),
         dir,

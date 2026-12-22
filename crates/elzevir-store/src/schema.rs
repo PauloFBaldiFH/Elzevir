@@ -1164,24 +1164,27 @@ const MIGRATIONS: &[&str] = &[
     include_str!("branch_new_item_places.sql"),
     // 264: the permission to choose the due date of a loan (staff-profiles.md, item 41).
     include_str!("choose_due_date.sql"),
-    // 265: how many days before its end an enrolment is marked (expiry-notices.md, item 11)
+    // 265: the identifiers a library gives or takes from an authority (authorities.md,
+    // items 65 to 73).
+    include_str!("authority_own_identifiers.sql"),
+    // 266: how many days before its end an enrolment is marked (expiry-notices.md, item 11)
     // and the length of the card numbers (patrons.md, item 53), three columns added by
     // `circulation_settings::add_departure_columns` when missing.
     "SELECT 1;",
-    // 266: the guarantor's fields copied into a dependent's form (guarantors.md, item 17),
+    // 267: the guarantor's fields copied into a dependent's form (guarantors.md, item 17),
     // one column added by `circulation_settings::add_dependent_column` when missing.
     "SELECT 1;",
-    // 267: what a change of category gives the patron (patrons.md, item 58), two columns
+    // 268: what a change of category gives the patron (patrons.md, item 58), two columns
     // added by `circulation_settings::add_category_move_columns` when missing.
     "SELECT 1;",
-    // 268: the age limits of a registration (patrons.md, item 63), two columns added by
+    // 269: the age limits of a registration (patrons.md, item 63), two columns added by
     // `circulation_settings::add_age_columns` when missing.
     "SELECT 1;",
-    // 269: the name a patron uses in place of the first name (patrons.md, item 68), a column
+    // 270: the name a patron uses in place of the first name (patrons.md, item 68), a column
     // added by `patrons::add_preferred_name`, and whether a search shows both, one added by
     // `circulation_settings::add_first_name_column`, each when missing.
     "SELECT 1;",
-    // 270: a patron's second e-mail address (patrons.md, item 75), a column added by
+    // 271: a patron's second e-mail address (patrons.md, item 75), a column added by
     // `patrons::add_second_email`, and which of the two the notices go to, one added by
     // `circulation_settings::add_notice_email_column`, each when missing.
     "SELECT 1;",
@@ -1323,17 +1326,17 @@ const EVENT_NOTICES_VERSION: i64 = 260;
 const DESK_SEARCH_VERSION: i64 = 262;
 /// Migration that adds the days of the warning that an enrolment is about to end and the
 /// length of the card numbers.
-const DEPARTURE_VERSION: i64 = 265;
+const DEPARTURE_VERSION: i64 = 266;
 /// Migration that adds the choice of the dependents' form.
-const DEPENDENT_VERSION: i64 = 266;
+const DEPENDENT_VERSION: i64 = 267;
 /// Migration that adds the choices of a change of category.
-const CATEGORY_MOVE_VERSION: i64 = 267;
+const CATEGORY_MOVE_VERSION: i64 = 268;
 /// Migration that adds the age limits of a registration.
-const AGE_LIMIT_VERSION: i64 = 268;
+const AGE_LIMIT_VERSION: i64 = 269;
 /// The migration that adds the preferred name of a patron.
-const PREFERRED_NAME_VERSION: i64 = 269;
+const PREFERRED_NAME_VERSION: i64 = 270;
 /// The migration that adds the second e-mail address of a patron.
-const SECOND_EMAIL_VERSION: i64 = 270;
+const SECOND_EMAIL_VERSION: i64 = 271;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
