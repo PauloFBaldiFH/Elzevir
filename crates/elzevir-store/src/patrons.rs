@@ -53,16 +53,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
             crate::patron_fields::check_required(tx.connection(), fields)?;
             add(tx.connection(), fields)?
         }
-        PatronCommand::Update(update) => {
-            check_form(tx.connection(), &update.fields, &FormField::ALL)?;
-            check_card(
-                tx.connection(),
-                &update.fields.cardnumber,
-                Some(update.patron),
-            )?;
-            crate::patron_fields::check_required(tx.connection(), &update.fields)?;
-            update_patron(tx.connection(), update)?
-        }
+        PatronCommand::Update(update) => edit(tx.connection(), update)?,
         PatronCommand::SetGuarantors { .. } | PatronCommand::SetRelationships(_) => {
             crate::guarantors::apply(tx.connection(), command)?
         }
@@ -146,6 +137,18 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         }
     };
     Ok(WriteOutput::Patrons(output))
+}
+
+/// Replaces a patron's details after the checks of the form, the card number and the fields
+/// the library requires.
+fn edit(
+    connection: &Connection,
+    update: &PatronUpdate,
+) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    check_form(connection, &update.fields, &FormField::ALL)?;
+    check_card(connection, &update.fields.cardnumber, Some(update.patron))?;
+    crate::patron_fields::check_required(connection, &update.fields)?;
+    update_patron(connection, update)
 }
 
 /// Refuses a record without a field the library requires, among those `asked`
