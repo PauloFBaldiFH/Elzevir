@@ -520,7 +520,17 @@ fn fill_field(panel: &mut Panel, outcome: Outcome) {
         Outcome::Cancelled => return,
         Outcome::Cloud => {
             panel.form = None;
-            panel.backups.page = crate::BackupPage::Connections;
+            // Files of rclone plans are listed on their own page.
+            let plans = panel
+                .cloud_view()
+                .is_some_and(|view| !view.plans.is_empty());
+            let folder = crate::backup_center::sample(panel)
+                .is_some_and(|s| s.operations.object_destination.is_some());
+            panel.backups.page = if plans && !folder {
+                crate::BackupPage::Connections
+            } else {
+                crate::BackupPage::Cloud
+            };
             panel.backups.offset = 0;
             panel.cloud_tab = 2;
             panel.scroll = 0;

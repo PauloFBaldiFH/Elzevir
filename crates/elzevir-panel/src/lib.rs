@@ -15,6 +15,7 @@ mod schedule_view;
 mod webdav_view;
 pub use backup_center::{BackupCenter, BackupPage};
 mod cloud;
+mod cloud_folder;
 mod cloud_view;
 mod dashboard;
 pub use backup_options::{BackupOptions, BackupProfile, BackupScope};
@@ -378,6 +379,7 @@ impl Panel {
                 return;
             }
             BackupPage::PlanConnection | BackupPage::Providers => BackupPage::Connections,
+            BackupPage::Connections => BackupPage::Cloud,
             _ => BackupPage::Overview,
         };
         self.backups.offset = 0;

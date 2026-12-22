@@ -69,6 +69,23 @@ pub(crate) fn open_backup(args: OpenArgs, no_self_update: bool) -> Result<(), St
     crate::panel_startup::open(&input, false, false, no_self_update, Some(file))
 }
 
+/// What to say of a choice the server has already kept. No job follows it.
+fn saved(operation: &elzevir_panel::Operation) -> Option<&'static str> {
+    use elzevir_panel::Operation;
+    match operation {
+        Operation::Policy { time, .. } if time.is_empty() => Some("schedule-off"),
+        Operation::Policy { .. } => Some("schedule-saved"),
+        Operation::Cloud(elzevir_panel::CloudOperation::DailyWebdav { enabled, .. }) => {
+            Some(if *enabled {
+                "folder-auto-started"
+            } else {
+                "folder-auto-stopped"
+            })
+        }
+        _ => None,
+    }
+}
+
 fn institution(settings: &crate::server_config::Settings, config: Option<&Path>) -> Institution {
     Institution {
         name: settings.institution_name.clone(),
@@ -707,7 +724,9 @@ impl Collector {
                 Err(error) if matches!(operation, elzevir_panel::Operation::Publication(_)) => {
                     publication::refusal(&error)
                 }
-                Ok(()) => publication::accepted(operation).unwrap_or("op-submitted"),
+                Ok(()) => publication::accepted(operation)
+                    .or_else(|| saved(operation))
+                    .unwrap_or("op-submitted"),
                 Err(error) if error.starts_with("B1:") => "broker-unsupported",
                 Err(_) => "op-refused",
             });

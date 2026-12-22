@@ -661,8 +661,9 @@ impl Form {
             && let Some(raw) = self.values.first()
         {
             let resolved = self.checks[0].resolved(raw);
-            let path = resolved.as_deref().unwrap_or(raw);
-            if BackupFormat::from_path(std::path::Path::new(path)) == BackupFormat::Zstandard {
+            let path = std::path::Path::new(resolved.as_deref().unwrap_or(raw));
+            // Only an old encrypted file has a key; a path still being typed asks for none.
+            if path.extension().is_none_or(|kind| kind != "age") {
                 return 1;
             }
         }

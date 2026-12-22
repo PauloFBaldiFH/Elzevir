@@ -666,7 +666,10 @@ fn restore_hint(panel: &Panel) -> &'static str {
 }
 
 fn source_header(form: &crate::Form, messages: &Messages, header: &mut Vec<Line<'static>>) {
-    header.push(Line::from(messages.get(if form.field_count() == 1 {
+    let chosen = form.values.first().is_some_and(|path| !path.is_empty());
+    header.push(Line::from(messages.get(if !chosen {
+        "restore-select-source"
+    } else if form.field_count() == 1 {
         "bc-keyless"
     } else {
         "restore-keys"

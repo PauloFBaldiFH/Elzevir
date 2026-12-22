@@ -51,6 +51,10 @@ section to Home. It never sends, confirms or stops anything. `Q` leaves the pane
 - A field that does not apply is not shown. In a personal installation, installing a version does not ask for
   the name of a system service.
 - Opening and cancelling a dialog changes nothing.
+- A choice among a few options marks the chosen one with `(*)` and the others with `( )`, in the first setup too. Options
+  whose names do not fit side by side are listed one per line, never cut.
+- The recovery key of old `.age` backups appears only where it can be used: the field after such a file is chosen, and
+  the command to export it in a library that has one.
 
 ## 6. What each section answers
 
@@ -59,10 +63,15 @@ section to Home. It never sends, confirms or stops anything. `Q` leaves the pane
 | Home | Is the library running and protected? | Create a backup, restart, stop, test access |
 | Health | Is something wrong, and what do I send to who helps me? | Check now, save the support file |
 | Access | On which address does it open, and for whom? | Test local access, copy and open each address, publish, change, try again, unpublish |
-| Backup | Which copies exist and when is the next one? | See [operations-panel.md](operations-panel.md) |
+| Backup | Which copies exist and when is the next one? | See [operations-panel.md](operations-panel.md) and, for Cloud, [cloud.md](cloud.md#the-cloud-page) |
 | Updates | Is there a newer version? | Search, install, reopen the panel in the version just installed, recover an installation that stopped halfway, get rclone, update the tunnel's program when it is in use |
 | Service | Is the server running, and who starts it? | Start, stop, restart, restart the computer |
 | Settings | What is this library's name, address and language? | Edit, create another administrator |
+
+Home also names the next step while the library is not protected: first turn on the automatic backup, then keep a copy
+outside this computer ([cloud.md](cloud.md#the-cloud-page)). It is one button beside the title, it needs the server
+running to appear, and it disappears when both are done. The schedule opened from it already suggests every day at 18:00;
+nothing is saved before the person confirms.
 
 The Updates section shows only what the moment allows. The panel asks GitHub once when it opens, and again when the
 operator searches. Install asks for one confirmation, with the number of the version. During the installation the

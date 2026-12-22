@@ -278,7 +278,8 @@ fn escape_goes_one_step_back_until_the_start() {
         (BackupPage::Result, BackupPage::Overview),
         (BackupPage::Restore, BackupPage::Overview),
         (BackupPage::Schedules, BackupPage::Overview),
-        (BackupPage::Connections, BackupPage::Overview),
+        (BackupPage::Cloud, BackupPage::Overview),
+        (BackupPage::Connections, BackupPage::Cloud),
         (BackupPage::PlanConnection, BackupPage::Connections),
     ] {
         panel.section = Section::Backup;

@@ -149,6 +149,17 @@ pub(crate) fn draw(frame: &mut Frame, panel: &Panel, m: &Messages, ascii: bool, 
             .style(Style::new().fg(theme::TEXT).add_modifier(Modifier::BOLD)),
         heading,
     );
+    if let Some((label, command)) = next_step(panel, sample) {
+        let label = m.get(label);
+        let title = Line::from(m.get("desk-title")).width();
+        let width = u16::try_from(Line::from(label.as_str()).width() + 4).unwrap_or(u16::MAX);
+        if usize::from(heading.width) >= title + 2 + usize::from(width) {
+            let at = Rect::new(heading.right() - width, heading.y, width, 1);
+            Button::new(label, Action::Backup(command), Variant::Primary)
+                .available(ready(true, panel.diagnostics.pending))
+                .draw(frame, at, scene);
+        }
+    }
     let bar_h = page::bar_height(area);
     let quick = Rect::new(outer.x, area.bottom() - bar_h - 2, outer.width, bar_h);
     let view = Rect::new(
@@ -216,6 +227,35 @@ pub(crate) fn draw(frame: &mut Frame, panel: &Panel, m: &Messages, ascii: bool, 
         commands(frame, scene, panel, state, m, quick);
     }
     page::message_line(frame, scene, panel, m, offset);
+}
+
+/// What still leaves the library unprotected, one thing at a time and the simplest first.
+fn next_step(
+    panel: &Panel,
+    sample: Option<&Snapshot>,
+) -> Option<(&'static str, crate::backup_center::Command)> {
+    use crate::{BackupPage, backup_center::Command};
+    if panel.inspection.is_some() {
+        return None;
+    }
+    let sample = sample.filter(|s| {
+        matches!(
+            s.status,
+            ServerStatus::Running(_) | ServerStatus::Degraded(_)
+        )
+    })?;
+    let ops = &sample.operations;
+    ops.keep?;
+    let cloud = ops.cloud.as_ref()?;
+    // A plan of the optional rclone makes its own backup and sends it.
+    let planned = cloud.plans.iter().any(|plan| plan.daily.is_some());
+    if ops.daily.is_none() && !planned {
+        Some(("home-step-schedule", Command::FirstSchedule))
+    } else if ops.object_destination.is_none() && cloud.plans.is_empty() {
+        Some(("home-step-cloud", Command::Page(BackupPage::Cloud)))
+    } else {
+        None
+    }
 }
 
 fn inspection_links(
