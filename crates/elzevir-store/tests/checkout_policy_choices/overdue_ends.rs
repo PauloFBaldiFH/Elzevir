@@ -4,7 +4,7 @@
 //! item 5a).
 
 use elzevir_app::circulation_rules::OverdueNoticeRule;
-use elzevir_app::circulation_settings::OptionName;
+use elzevir_app::circulation_settings::{MoneyLimit, OptionName};
 use elzevir_domain::notice::{NoticeLevel, OverdueLevel, Transports};
 use elzevir_domain::patron::PatronCategoryId;
 
@@ -126,6 +126,14 @@ fn the_automatic_renewal_refuses_who_owes_when_the_library_chose_so() {
             &library,
             Choice(ChoiceKey::DebtBlocksAutomaticRenewal),
             ChoiceValue::Boolean(on),
+            Some("board decision"),
+        )
+        .unwrap();
+        // The debt would stop the loan itself.
+        save_money(
+            &library,
+            Choice(ChoiceKey::CheckoutDebtLimit),
+            ChoiceValue::MoneyLimit(MoneyLimit::NoLimit),
             Some("board decision"),
         )
         .unwrap();
