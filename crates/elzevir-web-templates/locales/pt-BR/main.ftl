@@ -2068,6 +2068,7 @@ checkout-title = Emprestar
 checkout-barcode = Código de barras do exemplar
 checkout-lend = Emprestar
 checkout-on-site = No local, devolve hoje
+loan-renews-from = renova a partir de { $date }
 loan-on-site = No local: devolve hoje, sem renovação
 checkout-confirm = Confirmar e emprestar
 checkout-keep-loan-period = Manter o prazo

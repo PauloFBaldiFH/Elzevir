@@ -236,6 +236,23 @@ pub(crate) fn patron_line(t: &I18n, row: PatronRow, now: &Zoned) -> PatronLine {
     }
 }
 
+/// How many renewals a loan has left and, while it is too soon, from when it renews: the
+/// same words on the patron record and on the OPAC
+/// (docs/specs/circulation/renewal.md, item 20).
+pub(crate) fn renewals_left(t: &I18n, loan: &PatronLoan, now: &Zoned) -> String {
+    let left = t.get_numbers(
+        "opac-renewals-left",
+        &[("count", u64::from(loan.renewals_left))],
+    );
+    match loan.opens_for_renewal(now) {
+        Some(from) => format!(
+            "{left}, {}",
+            t.get_with("loan-renews-from", "date", &due_text(t, from))
+        ),
+        None => left,
+    }
+}
+
 /// One loan card.
 pub(crate) fn loan_line(
     t: &I18n,
@@ -270,10 +287,7 @@ pub(crate) fn loan_line(
         renewals_left: if loan.on_site {
             t.get("loan-on-site")
         } else {
-            t.get_numbers(
-                "opac-renewals-left",
-                &[("count", u64::from(loan.renewals_left))],
-            )
+            renewals_left(t, loan, now)
         },
         auto_renewal: loan
             .auto_renewal

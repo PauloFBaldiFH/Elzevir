@@ -3156,6 +3156,7 @@ checkout-title = Lend
 checkout-barcode = Item barcode
 checkout-lend = Lend
 checkout-on-site = On site, due today
+loan-renews-from = renews from { $date }
 loan-on-site = On site: due today, not renewed
 checkout-confirm = Confirm and lend
 checkout-keep-loan-period = Keep the loan period
