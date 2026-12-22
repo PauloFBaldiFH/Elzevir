@@ -238,8 +238,19 @@ pub(crate) fn patron_line(t: &I18n, row: PatronRow, now: &Zoned) -> PatronLine {
     }
 }
 
+/// The loan cards; `lent` is the barcode this answer has just lent.
+pub(crate) fn loan_lines(
+    t: &I18n,
+    loans: &[PatronLoan],
+    now: &Zoned,
+    lent: Option<&str>,
+) -> Vec<LoanLine> {
+    let line = |loan| loan_line(t, loan, now, lent);
+    loans.iter().map(line).collect()
+}
+
 /// One loan card.
-pub(crate) fn loan_line(t: &I18n, loan: &PatronLoan, now: &Zoned, lent: Option<&str>) -> LoanLine {
+fn loan_line(t: &I18n, loan: &PatronLoan, now: &Zoned, lent: Option<&str>) -> LoanLine {
     let date = due_text(t, &loan.due);
     let (urgency, key) = match loan.urgency(now) {
         LoanUrgency::Overdue => ("late", "loan-due-late"),
