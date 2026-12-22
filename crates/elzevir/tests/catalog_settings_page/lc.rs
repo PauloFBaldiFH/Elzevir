@@ -24,7 +24,7 @@ fn a_library_without_an_author_table_gets_the_cutter_of_the_library_of_congress(
     for (title, class, book, author) in BOOKS {
         let mut class = format!(" 4\x1fa{class}");
         if !book.is_empty() {
-            class.push_str(&format!("\x1fb{book}"));
+            class = format!("{class}\x1fb{book}");
         }
         let heading = format!("1 \x1fa{author}");
         let title = format!("10\x1fa{title}");
