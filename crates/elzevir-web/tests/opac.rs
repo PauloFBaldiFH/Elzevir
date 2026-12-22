@@ -69,6 +69,7 @@ fn view(id: i64, title: &str) -> InstanceView {
         relations: Vec::new(),
         title: title.to_owned(),
         other_titles: Vec::new(),
+        chain_titles: Vec::new(),
         series: None,
         series_titles: Vec::new(),
         place: None,
