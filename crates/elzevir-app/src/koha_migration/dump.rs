@@ -304,6 +304,10 @@ pub(super) enum Table {
     MessageTransports,
     /// `branch_transfer_limits` (transfers.md, item 14).
     TransferLimits,
+    /// `overduerules` (koha-cutover.md, item 7d).
+    OverdueRules,
+    /// `overduerules_transport_types`, how each level goes out.
+    OverdueTransports,
     /// `systempreferences`, only the two that say how the transfer limits apply.
     Preferences,
     /// `class_sources`, for the call number split of label layouts (labels.md, item 77).
@@ -764,8 +768,10 @@ impl Table {
                 "enrolmentperioddate",
                 "category_type",
                 "can_be_guarantee",
+                "overduenoticerequired",
                 "noissueschargeguarantees",
                 "noissueschargeguarantorswithguarantees",
+                "enforce_expiry_notice",
             ],
             Self::Borrowers => BORROWER_COLUMNS,
             Self::Debarments => &["borrowernumber", "type", "expiration", "created"],
@@ -820,6 +826,23 @@ impl Table {
             }
             Self::SpecialHolidays => SPECIAL_HOLIDAYS,
             Self::TransferLimits => &["limitid", "tobranch", "frombranch", "itemtype", "ccode"],
+            Self::OverdueRules => &[
+                "overduerules_id",
+                "branchcode",
+                "categorycode",
+                "delay1",
+                "letter1",
+                "debarred1",
+                "delay2",
+                "letter2",
+                "debarred2",
+                "delay3",
+                "letter3",
+                "debarred3",
+            ],
+            Self::OverdueTransports => {
+                &["overduerules_id", "letternumber", "message_transport_type"]
+            }
             Self::Preferences => &["variable", "value"],
             Self::Transfers => TRANSFERS,
             Self::UserPermissions => &["borrowernumber", "module_bit", "code"],
@@ -934,6 +957,8 @@ impl Table {
             Self::Branches
                 | Self::Categories
                 | Self::Rules
+                | Self::OverdueRules
+                | Self::OverdueTransports
                 | Self::RepeatableHolidays
                 | Self::AttributeTypes
                 | Self::AttributeTypeBranches
@@ -977,6 +1002,7 @@ impl Table {
             Self::Reserves | Self::OldReserves => "reserve_id",
             Self::Statistics => "type",
             Self::TransferLimits => "limitid",
+            Self::OverdueRules | Self::OverdueTransports => "overduerules_id",
             Self::Preferences => "variable",
             Self::Transfers => "branchtransfer_id",
             Self::AccountLines => "accountlines_id",
@@ -1147,6 +1173,8 @@ impl Target for KohaTables {
             "old_reserves" => Some(Table::OldReserves),
             "statistics" => Some(Table::Statistics),
             "branch_transfer_limits" => Some(Table::TransferLimits),
+            "overduerules" => Some(Table::OverdueRules),
+            "overduerules_transport_types" => Some(Table::OverdueTransports),
             "systempreferences" => Some(Table::Preferences),
             "branchtransfers" => Some(Table::Transfers),
             "user_permissions" => Some(Table::UserPermissions),

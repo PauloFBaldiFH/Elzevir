@@ -1,5 +1,13 @@
 # Provider text exchange
 
+> Status (Paulo, 2026-12-21, [ADR 0028](../../adr/0028-one-assistant-with-typed-tools.md)):
+> this document describes the single exchange that capture uses on
+> `main`. Stage E2 of that ADR adds turns, tool calls, reading by events,
+> model listing and a connection probe to the same two protocols, and
+> stage E3 changes how a profile and its key are provisioned
+> ([assistant](../interface/assistant.md#2-configuration-the-ai-center)).
+> Each stage updates this document before its code.
+
 IA2a defines the non-streaming text exchange used before a catalog proposal can
 reach [native validation](ai-proposals.md). It can also carry other text tasks.
 The calling application selects the protocol, supplies trusted instructions and

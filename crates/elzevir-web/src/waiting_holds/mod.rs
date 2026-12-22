@@ -285,7 +285,10 @@ fn row_view(t: &I18n, hold: WaitingHold) -> WaitingRowView {
     WaitingRowView {
         hold: hold.hold.0,
         patron: full_name(&hold.surname, hold.first_name.as_deref()),
-        patron_url: format!("/equipe/leitores/{}#holds-title", hold.patron.0),
+        patron_url: format!(
+            "/equipe/leitores/{}?secao=reservas#holds-title",
+            hold.patron.0
+        ),
         title: hold.title,
         barcode: hold.barcode.unwrap_or_else(|| "—".to_owned()),
         pickup: hold.pickup,
