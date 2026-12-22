@@ -114,6 +114,13 @@ pub struct Entity {
 }
 
 impl Entity {
+    /// The column relations and lists refer to. An entity with a longer key is an entry of a
+    /// list, and nothing refers to it.
+    #[must_use]
+    pub fn identifier(&self) -> &'static str {
+        self.key.first().copied().unwrap_or("id")
+    }
+
     /// The field of this name, if the entity declares it.
     #[must_use]
     pub fn field(&self, name: &str) -> Option<&'static Field> {
