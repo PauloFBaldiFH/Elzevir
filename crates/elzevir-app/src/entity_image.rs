@@ -399,6 +399,11 @@ pub struct InstanceImage {
     pub notes: Vec<NewNote>,
     /// Its classes and statements.
     pub description: Description,
+    /// Whether the model already read the linking entries of its source record when the
+    /// image was taken (docs/specs/catalog/linking-entries.md, item 11). One that did not
+    /// say reads them on the way back.
+    #[serde(default)]
+    pub linking_entries_read: bool,
     /// The keys that match it in an import.
     pub match_keys: Vec<MatchKeyImage>,
     /// The installations it came from.
