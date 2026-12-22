@@ -4,21 +4,24 @@
 use std::{sync::Arc, time::Duration};
 
 use reqwest::{
-    Client, ClientBuilder, Url,
+    Client, ClientBuilder, RequestBuilder, Response, Url,
     header::{AUTHORIZATION, CONTENT_ENCODING, CONTENT_TYPE, HeaderName, HeaderValue},
 };
 use rustls::{ClientConfig, RootCertStore};
 use thiserror::Error;
 use tokio::sync::Semaphore;
 
-use super::{
-    MAX_ENVELOPE_BYTES, Protocol, ProviderError, TextReply, check_status,
-    dialogue::{Dialogue, MAX_REPLY_BYTES, Step},
-};
+use super::{ChatDialect, MAX_ENVELOPE_BYTES, Protocol, ProviderError, TextReply, check_status};
 
+mod dialogue;
 mod dns;
+mod models;
 mod photos;
+mod probe;
+pub use dialogue::Progress;
+pub use models::ModelList;
 pub use photos::PhotoError;
+pub use probe::{Check, Probe};
 #[cfg(test)]
 mod tests;
 
@@ -40,6 +43,9 @@ pub enum TransportError {
     /// DNS, address policy, TLS or HTTP I/O failed.
     #[error("secure provider connection failed")]
     Connection,
+    /// The approved endpoint has no known place for a list of models.
+    #[error("provider has no known model list")]
+    NoModelList,
     /// The request or response failed protocol validation.
     #[error(transparent)]
     Protocol(#[from] ProviderError),
@@ -47,12 +53,16 @@ pub enum TransportError {
 
 /// Share one instance across requests for the same institution. It owns the
 /// approved destination and its secret and deliberately has no Debug implementation.
+/// A clone shares the destination and every limit on simultaneous exchanges.
+#[derive(Clone)]
 pub struct HttpsProvider {
     protocol: Protocol,
     endpoint: Url,
     credential: HeaderValue,
     client: Client,
     slot: Arc<Semaphore>,
+    lanes: dialogue::Lanes,
+    dialect: ChatDialect,
     vision_model: Option<String>,
     timeout: Duration,
 }
@@ -135,9 +145,18 @@ impl HttpsProvider {
             credential,
             client,
             slot: Arc::new(Semaphore::new(1)),
+            lanes: dialogue::Lanes::new(),
+            dialect: ChatDialect::default(),
             vision_model: None,
             timeout,
         })
+    }
+
+    /// Speaks to a Chat Completions server in the given dialect.
+    #[must_use]
+    pub fn with_chat_dialect(mut self, dialect: ChatDialect) -> Self {
+        self.dialect = dialect;
+        self
     }
 
     /// Sends one text request. Dropping the future cancels the local exchange
@@ -154,44 +173,32 @@ impl HttpsProvider {
         output_tokens: u32,
     ) -> Result<TextReply, TransportError> {
         let _permit = self.slot.try_acquire().map_err(|_| TransportError::Busy)?;
-        let bytes = self
-            .protocol
-            .text_request(model, instructions, evidence, output_tokens)?;
+        let bytes = self.protocol.encode_text(
+            self.dialect,
+            model,
+            instructions,
+            evidence,
+            output_tokens,
+        )?;
         self.send(bytes).await
     }
 
-    /// Sends the request a dialogue is waiting on and adds the reply to it.
-    /// It shares the institution slot with the other exchanges. A failure or a
-    /// dropped future leaves the dialogue as it was.
-    ///
-    /// # Errors
-    ///
-    /// Reports contention, deadline, secure transport or protocol failure, and
-    /// refuses a dialogue of the other protocol.
-    pub async fn converse(&self, dialogue: &mut Dialogue) -> Result<Step, TransportError> {
-        if dialogue.protocol() != self.protocol {
-            return Err(ProviderError::InvalidRequest.into());
-        }
-        let _permit = self.slot.try_acquire().map_err(|_| TransportError::Busy)?;
-        let (status, body) = self.exchange(dialogue.request()?, MAX_REPLY_BYTES).await?;
-        Ok(dialogue.receive(status, &body)?)
-    }
-
     async fn send(&self, bytes: Vec<u8>) -> Result<TextReply, TransportError> {
-        let (status, body) = self.exchange(bytes, MAX_ENVELOPE_BYTES).await?;
-        Ok(self.protocol.text_reply(status, &body)?)
+        let response = self.exchange(self.post(bytes)).await?;
+        let body = read_whole(response, MAX_ENVELOPE_BYTES).await?;
+        Ok(self.protocol.text_reply(200, &body)?)
     }
 
-    // The body of an unsuccessful response is never read.
-    async fn exchange(
-        &self,
-        bytes: Vec<u8>,
-        reply_limit: usize,
-    ) -> Result<(u16, Vec<u8>), TransportError> {
-        let mut request = self
-            .client
+    fn post(&self, body: Vec<u8>) -> RequestBuilder {
+        self.client
             .post(self.endpoint.clone())
-            .header(CONTENT_TYPE, "application/json");
+            .header(CONTENT_TYPE, "application/json")
+            .body(body)
+    }
+
+    // A successful response with its body unread. Any other status is an error,
+    // whose body is never read.
+    async fn exchange(&self, mut request: RequestBuilder) -> Result<Response, TransportError> {
         let header = match self.protocol {
             Protocol::ChatCompletions => AUTHORIZATION,
             Protocol::AnthropicMessages => {
@@ -199,14 +206,12 @@ impl HttpsProvider {
                 HeaderName::from_static("x-api-key")
             }
         };
-        let mut response = request
+        let response = request
             .header(header, self.credential.clone())
-            .body(bytes)
             .send()
             .await
             .map_err(|error| io_error(&error))?;
-        let status = response.status().as_u16();
-        check_status(status)?;
+        check_status(response.status().as_u16())?;
         if response
             .headers()
             .get_all(CONTENT_ENCODING)
@@ -215,21 +220,22 @@ impl HttpsProvider {
         {
             return Err(ProviderError::UnsupportedContent.into());
         }
-        if response
-            .content_length()
-            .is_some_and(|n| n > reply_limit as u64)
-        {
+        Ok(response)
+    }
+}
+
+async fn read_whole(mut response: Response, limit: usize) -> Result<Vec<u8>, TransportError> {
+    if response.content_length().is_some_and(|n| n > limit as u64) {
+        return Err(ProviderError::TooLarge.into());
+    }
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|error| io_error(&error))? {
+        if chunk.len() > limit - body.len() {
             return Err(ProviderError::TooLarge.into());
         }
-        let mut body = Vec::new();
-        while let Some(chunk) = response.chunk().await.map_err(|error| io_error(&error))? {
-            if chunk.len() > reply_limit - body.len() {
-                return Err(ProviderError::TooLarge.into());
-            }
-            body.extend_from_slice(&chunk);
-        }
-        Ok((status, body))
+        body.extend_from_slice(&chunk);
     }
+    Ok(body)
 }
 
 fn builder(roots: RootCertStore, timeout: Duration) -> Result<ClientBuilder, TransportError> {

@@ -1933,6 +1933,7 @@ rules-not-scoped-branch = Not set per branch.
 rules-not-scoped-category = Not set per patron category.
 rules-not-scoped-policy = Not set per circulation policy.
 rules-save = Save the rules
+policy-locked = Only an account with the “{ $permission }” permission changes this.
 rules-saved = Saved.
 rules-group-loans = Loans
 rules-group-renewals = Renewals
@@ -2307,7 +2308,7 @@ waiting-intro = Holds set aside on the shelf of their pickup branch. Tick holds 
 waiting-branch = Pickup at
 waiting-every-branch = Every branch
 waiting-show = Show
-waiting-counts = Last day today: { $today }. Waiting: { $waiting }. Past the pickup day: { $past }. In all: { $total }.
+waiting-counts = Last day today: { $today }. Waiting: { $waiting }. Past the pickup day: { $past }. Patron asked to cancel: { $asked }. In all: { $total }.
 waiting-range = Holds { $first } to { $last } of { $total }.
 waiting-empty = No hold is waiting for pickup.
 waiting-due-today = Last day today ({ $count })
@@ -2316,6 +2317,8 @@ waiting-waiting = Waiting ({ $count })
 waiting-waiting-hint = Still within the pickup period.
 waiting-past = Past the pickup day, to collect ({ $count })
 waiting-past-hint = The last day has passed. Take the Item off the hold shelf and read its barcode above, which cancels the hold; when waiting holds expire, the hourly run cancels it.
+waiting-asked = Patron asked to cancel, to collect ({ $count })
+waiting-asked-hint = Take the Item off the hold shelf and read its barcode above, or check it in: either cancels the hold and says where the Item goes.
 waiting-last-day = Last day
 waiting-patron = Patron
 waiting-hold-title = Title
@@ -2330,7 +2333,7 @@ waiting-to-pull = Holds to pull
 # Actions on the holds ticked on the list (docs/specs/circulation/holds.md, items 32 to 35).
 waiting-collect = Collect past holds by barcode
 waiting-collect-button = Collect
-waiting-collect-hint = Read each Item past its pickup day as you take it off the hold shelf: its hold is cancelled and the line says where the Item goes.
+waiting-collect-hint = Read each Item past its pickup day, or whose patron asked to cancel, as you take it off the hold shelf: its hold is cancelled and the line says where the Item goes.
 waiting-collect-next-here = { $barcode }: hold cancelled. Another hold waits for this Item at { $branch }. Next: keep it and check it in to set it aside.
 waiting-collect-next-away = { $barcode }: hold cancelled. Another hold asks for this Item at { $branch }. Next: keep it and check it in to send it there.
 waiting-collect-transfer = { $barcode }: hold cancelled. Next: send the Item to { $branch }, its home branch; the transfer is recorded.
@@ -3368,9 +3371,9 @@ loan-next-pay = Next: receive a payment in the patron's account.
 loan-next-return-loan = Next: return a loan first.
 loan-next-confirm-limit = Next: confirm to lend past the limit, or return a loan first.
 loan-next-change-rule = The rule is changed under Administration › Circulation rules.
-loan-next-ask-rule = Only an account with the Administration permission changes this rule.
+loan-next-ask-rule = Only an account with the Circulation policy permission changes this rule.
 loan-next-change-choice = The choice is changed under Administration › Policy choices.
-loan-next-ask-choice = Only an account with the Administration permission changes this choice.
+loan-next-ask-choice = Only an account with the Money and patron blocks permission changes this choice.
 loan-next-item-status = Next: change the item's status in the catalog.
 loan-next-renew-instead = Next: renew the loan instead.
 loan-next-confirm-or-check-in = Next: confirm to return it and lend it here, or check it in first.
@@ -3708,6 +3711,7 @@ trail-catalog-save-items = Changed in the Items grid
 trail-catalog-change-item-list = Changed in a list of barcodes
 trail-catalog-move-item = Moved to another record
 trail-catalog-delete-items = Item deleted
+trail-catalog-delete-block = Deleted with its record
 trail-catalog-restore = Restored from the bin
 trail-acquisitions-receive-order-line = Received from an order
 trail-hold-about = Hold number { $number } of { $patron }
@@ -3909,6 +3913,7 @@ holds-pickup-label = Pick up at
 holds-place = Place hold
 hold-placed = Hold placed, place { $position } in the queue.
 hold-cancelled = Hold cancelled.
+checkin-hold-cancelled-on-request = The hold that waited for this Item was cancelled, as its patron had asked.
 checkin-hold-reserved = It fills a hold to pick up at { $branch }.
 checkin-hold-in-transit = It was sent for a hold to pick up at { $branch }.
 checkin-hold-waiting = It is already waiting here for its hold.
@@ -3918,6 +3923,7 @@ hold-set-aside-transit = Send it to { $branch } for the hold.
 hold-error-wrong-item = This item cannot fill this hold.
 hold-error-item-on-loan = This item was lent in the meantime, so the hold was not set aside and keeps its place in the queue. The next return of the item offers the hold again.
 holds-waiting = Waiting until { $date }
+holds-asked-to-cancel = the patron asked to cancel; check the Item in to end the hold
 holds-in-transit = In transit to the pickup branch
 hold-error-unknown-branch = No such pickup branch.
 hold-error-unknown-hold = This patron has no such hold.
@@ -3939,6 +3945,7 @@ hold-error-other-on-shelf = An item of this record is on the shelf, and the rule
 hold-error-item-choice-not-allowed = The rule “Item-level holds in the OPAC” here is “N”: the patron holds the next item available only. Hold the record, or change the rule under Administration, Circulation rules.
 hold-error-item-choice-required = The rule “Item-level holds in the OPAC” here is “F”: the patron must choose the item. Hold one item, or change the rule under Administration, Circulation rules.
 hold-error-set-aside = The item is set aside for the patron; only the desk can cancel it now.
+hold-error-not-set-aside = The hold is in the queue, not waiting for pickup, so it can be cancelled at once.
 
 ## Overdue notices by e-mail (docs/specs/circulation/notices.md)
 
@@ -4182,6 +4189,10 @@ home-pending-holds = { $count ->
     [one] 1 hold on the shelf
    *[other] { $count } holds on the shelf
 }
+home-pending-cancellations = { $count ->
+    [one] 1 patron asked to cancel a waiting hold
+   *[other] { $count } waiting holds whose patrons asked to cancel
+}
 home-pending-notices = { $count ->
     [one] 1 notice to print
    *[other] { $count } notices to print
@@ -4339,6 +4350,10 @@ opac-hold-cancelled = Hold cancelled.
 opac-hold-suspended = Hold suspended. It keeps its place in the queue.
 opac-hold-resumed = Hold resumed.
 opac-hold-suspend-set-aside = This item is already set aside for you, so the hold cannot be suspended.
+opac-hold-ask-cancel = Ask to cancel
+opac-hold-asked = You asked to cancel this hold. It ends when the library takes the item off the hold shelf.
+opac-hold-cancel-asked = Request made. The hold ends when the library takes the item off the hold shelf.
+opac-hold-back-in-queue = This hold went back to the queue; you can cancel it now.
 opac-hold-set-aside = This item is already set aside for you; to cancel, please ask at the library desk.
 opac-hold-unavailable = This record cannot be held online.
 opac-hold-pickup = The item cannot be picked up at that library; choose another.
@@ -5937,7 +5952,12 @@ staff-profile-in-use = Accounts still follow this profile: { $count }. Give them
 staff-profile-gone = That profile or account no longer exists.
 staff-profile-last-administrator = No account would keep the staff profiles and accounts permission with access to the staff interface.
 staff-permission-staff_interface = Staff interface
-staff-permission-administration = Administration
+staff-permission-system = System: Koha switch report and previous copies
+staff-permission-circulation_policy = Circulation policy: loan, renewal and hold rules, calendar and transfer limits
+staff-permission-money_policy = Money and patron blocks: fines, fees, suspensions, debt limits and exception reasons
+staff-permission-notices_policy = Notices: their texts and when they go out
+staff-permission-catalog_policy = Catalog policy: automatic barcodes, call number profiles and author tables
+staff-permission-opac_appearance = Portal and appearance: how the portal looks, public notes and the capture station
 staff-permission-cataloguing = Cataloging
 staff-permission-public_lists = Library lists in the OPAC
 staff-permission-operate_desk = Operate the desk: lend, take back and renew
@@ -6125,6 +6145,84 @@ staff-work-empty = No Instance yet. Drop an Instance here or add one.
 move-placeholder = Title or author
 move-choices = Found
 move-choose = Choose one of those found below.
+
+## Deleting a block (docs/specs/catalog/record-bin.md, section 5)
+delete-block-button = Delete…
+delete-block-label = Delete this block and everything under it
+delete-block-title-hub = Delete Hub
+delete-block-title-work = Delete Work
+delete-block-title-instance = Delete Instance
+delete-block-number-hub = Hub { $id }
+delete-block-number-work = Work { $id }
+delete-block-number-instance = Instance { $id }
+delete-block-number-item = Item { $id }
+delete-block-count-hub = { $count ->
+    [one] 1 Hub
+   *[other] { $count } Hubs
+}
+delete-block-count-work = { $count ->
+    [one] 1 Work
+   *[other] { $count } Works
+}
+delete-block-count-instance = { $count ->
+    [one] 1 Instance
+   *[other] { $count } Instances
+}
+delete-block-count-item = { $count ->
+    [one] 1 Item
+   *[other] { $count } Items
+}
+delete-block-going = Goes to the bin
+delete-block-holds = { $count ->
+    [one] 1 hold is cancelled, and does not come back with a restore.
+   *[other] { $count } holds are cancelled, and do not come back with a restore.
+}
+delete-block-lists = { $count ->
+    [one] It leaves 1 place in a list, which comes back with a restore.
+   *[other] It leaves { $count } places in lists, which come back with a restore.
+}
+delete-block-obstacles = { $count ->
+    [one] It cannot be deleted yet: 1 thing stands in the way
+   *[other] It cannot be deleted yet: { $count } things stand in the way
+}
+delete-block-more = { $count ->
+    [one] And 1 more.
+   *[other] And { $count } more.
+}
+delete-block-item = Item { $item } of { $title }
+delete-block-keep-work-linked = Another description links to this Work
+delete-block-keep-hub-linked = Another description links to this Hub
+delete-block-too-many = This deletes { $count } blocks and Items, and one deletion takes at most { $max }. Delete the Works one at a time.
+delete-block-no-items-permission = It has Items, and your profile does not have the permission “{ $permission }”. Ask whoever manages the staff profiles.
+delete-block-open-loan = Open the Item in circulation
+delete-block-open-waiting = See the holds waiting for pickup
+delete-block-open-holds = See the holds to pull
+delete-block-open-transfers = See the transfers
+delete-block-open-subscription = Open the subscription
+delete-block-open-order = Open the order line
+delete-block-open-deposit = Open the deposit
+delete-block-open-other = Open that record
+delete-block-work-emptied = This is the last Instance of the Work “{ $title }”. What happens to the Work?
+delete-block-hub-emptied = This is the last Work of the Hub “{ $title }”. What happens to the Hub?
+delete-block-work-stays = The Work stays, without Instances
+delete-block-hub-stays = The Hub stays, without Works
+delete-block-work-goes = The Work goes too
+delete-block-hub-goes = The Hub goes too
+delete-block-work-and-hub-go = The Work and its Hub go too
+delete-block-work-kept = The Work cannot go: “{ $title }” links to it.
+delete-block-hub-kept = The Hub cannot go: “{ $title }” links to it.
+delete-block-confirm = Delete
+delete-block-changed = Something here changed since you opened this window, and nothing was deleted. Read it again before you delete.
+delete-block-refused = Nothing was deleted. See below what stands in the way now.
+delete-block-gone = This block is no longer in the catalog. Someone else may have deleted it.
+delete-block-failed = It could not be deleted. Try again.
+delete-block-done = Sent to the bin
+delete-block-holds-cancelled = { $count ->
+    [one] 1 hold cancelled
+   *[other] { $count } holds cancelled
+}
+delete-block-above = { $block } stayed in the catalog.
+history-block-deleted = Deleted: { $block }
 
 ## Unlinking an authority from Works (docs/specs/catalog/authorities.md, items 17 to 27)
 works-dialog = Works

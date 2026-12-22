@@ -2,7 +2,7 @@
 #![no_main]
 
 use elzevir_ai::provider::{
-    Protocol,
+    ChatDialect, Protocol,
     dialogue::{Dialogue, MAX_REPLY_BYTES, Setup, Step},
     tools::{Tool, ToolOutput},
 };
@@ -25,9 +25,9 @@ fuzz_target!(|bytes: &[u8]| {
         )
         .unwrap();
         dialogue.ask("question").unwrap();
-        let before = dialogue.request().unwrap();
+        let before = dialogue.request(ChatDialect::OpenAi).unwrap();
         match dialogue.receive(200, bytes) {
-            Err(_) => assert_eq!(dialogue.request().unwrap(), before),
+            Err(_) => assert_eq!(dialogue.request(ChatDialect::OpenAi).unwrap(), before),
             Ok(Step::Answer { text, .. }) => {
                 assert!(bytes.len() <= MAX_REPLY_BYTES && !text.trim().is_empty());
                 dialogue.ask("next").unwrap();
@@ -50,7 +50,7 @@ fuzz_target!(|bytes: &[u8]| {
 
 // Escaping can take a long reply over the request limit, which is a refusal too.
 fn replays(dialogue: &Dialogue) {
-    if let Ok(body) = dialogue.request() {
+    if let Ok(body) = dialogue.request(ChatDialect::OpenAi) {
         let body: Value = serde_json::from_slice(&body).unwrap();
         assert!(body["messages"].as_array().unwrap().len() >= 3);
     }
