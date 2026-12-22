@@ -15,7 +15,7 @@ use crate::{CommandFailed, StoreError};
 type Failed = CommandFailed<WriteRefusal>;
 
 /// What moves as it is, by table (item 33).
-const MOVED: [&str; 11] = [
+const MOVED: [&str; 13] = [
     "UPDATE loans SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE holds SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE account_lines SET patron_id = ?1 WHERE patron_id = ?2",
@@ -27,6 +27,9 @@ const MOVED: [&str; 11] = [
     "UPDATE patron_messages SET patron_id = ?1 WHERE patron_id = ?2",
     // Card batch entries, in place (docs/specs/circulation/patron-cards.md, item 33).
     crate::card_batches::MERGED,
+    // A request to erase the person's data that waits (patron-account.md, item 83).
+    crate::patron_erasure::MERGED[0],
+    crate::patron_erasure::MERGED[1],
     // The Koha number of the record that goes leads to the one kept, at the edge.
     "UPDATE koha_keys SET local_id = ?1 WHERE kind = 2 AND local_id = ?2",
 ];
@@ -34,12 +37,13 @@ const MOVED: [&str; 11] = [
 /// What goes with the record (item 34): links to guarantors on both sides, as Koha's
 /// `borrower_relationships` cascade; its own preferences, password link, chats and request
 /// to change its details.
-const DROPPED: [&str; 6] = [
+const DROPPED: [&str; 7] = [
     "DELETE FROM patron_guarantors WHERE guarantee_id = ?1 OR guarantor_id = ?1",
     "DELETE FROM due_notice_preferences WHERE patron_id = ?1",
     "DELETE FROM patron_password_recovery WHERE patron_id = ?1",
     "DELETE FROM telegram_links WHERE patron_id = ?1",
     "DELETE FROM patron_detail_requests WHERE patron_id = ?1",
+    "DELETE FROM patron_erasure_requests WHERE patron_id = ?1",
     "DELETE FROM patrons WHERE id = ?1",
 ];
 

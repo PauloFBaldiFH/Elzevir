@@ -9,6 +9,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::loans::ScheduledRenewal;
 use elzevir_app::notices::{NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, PendingNotice};
+use elzevir_domain::account::PaymentKind;
 use elzevir_domain::auto_renewal::{AutoRenewal, AutoRenewalRefusal};
 use elzevir_domain::notice::NoticeLevel;
 use elzevir_domain::notice_text::{NoticeText, NoticeTextKind, fill};
@@ -17,7 +18,8 @@ use elzevir_web_templates::{I18n, PrintedNotice, StaffPrintNotices};
 use jiff::tz::TimeZone;
 use serde::Deserialize;
 
-use crate::circulation::{now, open};
+use crate::account_messages::payment_lines;
+use crate::circulation::{money, now, open};
 use crate::patrons::shown;
 use crate::security::tokens_match;
 use crate::{AppState, render};
@@ -41,8 +43,12 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
         | NoticeAbout::Checkin
         | NoticeAbout::Suggestion(_)
         | NoticeAbout::SerialIssue(_)
+        | NoticeAbout::HoldReminder(_)
         | NoticeAbout::EnrolmentEnding(_)
-        | NoticeAbout::HoldCancelled(_) => "notice-overdue-item",
+        | NoticeAbout::HoldCancelled(_)
+        | NoticeAbout::Welcome(_)
+        | NoticeAbout::PasswordChange
+        | NoticeAbout::Payment(_) => "notice-overdue-item",
     };
     let item_line = |item: &NoticeItem| match &item.due {
         Some(due) => {
@@ -97,6 +103,15 @@ pub(crate) const fn notice_kind(about: &NoticeAbout) -> NoticeTextKind {
         NoticeAbout::SerialIssue(_) => NoticeTextKind::SerialAlert,
         NoticeAbout::EnrolmentEnding(_) => NoticeTextKind::EnrolmentEnding,
         NoticeAbout::HoldCancelled(_) => NoticeTextKind::HoldCancelled,
+        NoticeAbout::HoldReminder(_) => NoticeTextKind::HoldReminder,
+        NoticeAbout::Welcome(_) => NoticeTextKind::Welcome,
+        NoticeAbout::PasswordChange => NoticeTextKind::PasswordChange,
+        NoticeAbout::Payment(about) => match about.kind {
+            PaymentKind::Writeoff => NoticeTextKind::Writeoff,
+            PaymentKind::Payment | PaymentKind::Replacement | PaymentKind::Compensation => {
+                NoticeTextKind::Payment
+            }
+        },
     }
 }
 
@@ -104,7 +119,8 @@ pub(crate) const fn notice_kind(about: &NoticeAbout) -> NoticeTextKind {
 /// a hold or of an enrolment, a suggestion's title, author and reason, the last two said as not given when
 /// empty (docs/specs/acquisitions/suggestions.md, item 24), and a serial issue's title,
 /// number, published date, said as not given when unknown, and branch
-/// (docs/specs/serials/history-and-alerts.md, item 27).
+/// (docs/specs/serials/history-and-alerts.md, item 27); the card number of a welcome, and
+/// the amount and the debits of a payment (docs/specs/circulation/account-messages.md).
 pub(crate) fn values_of(
     t: &I18n,
     notice: &PendingNotice,
@@ -116,7 +132,9 @@ pub(crate) fn values_of(
         ("items", items.to_owned()),
     ];
     match &notice.about {
-        NoticeAbout::HoldWaiting(day) | NoticeAbout::EnrolmentEnding(day) => {
+        NoticeAbout::HoldWaiting(day)
+        | NoticeAbout::HoldReminder(day)
+        | NoticeAbout::EnrolmentEnding(day) => {
             values.push(("date", shown(t, *day)));
         }
         NoticeAbout::Suggestion(about) => {
@@ -145,6 +163,11 @@ pub(crate) fn values_of(
         NoticeAbout::HoldCancelled(about) => {
             values.push(("title", about.title.clone()));
             values.push(("reason", about.reason.clone()));
+        }
+        NoticeAbout::Welcome(card) => values.push(("card", card.clone())),
+        NoticeAbout::Payment(about) => {
+            values.push(("amount", money(t, about.amount)));
+            values.push(("lines", payment_lines(t, about)));
         }
         _ => values.push(("date", String::new())),
     }
@@ -205,6 +228,13 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
         }
         NoticeTextKind::Hold => ("notice-hold-subject", "notice-hold-body"),
         NoticeTextKind::EnrolmentEnding => ("notice-expiry-subject", "notice-expiry-body"),
+        NoticeTextKind::HoldReminder => {
+            ("notice-hold-reminder-subject", "notice-hold-reminder-body")
+        }
+        NoticeTextKind::Welcome => ("notice-welcome-subject", "notice-welcome-body"),
+        NoticeTextKind::PasswordChange => ("notice-password-subject", "notice-password-body"),
+        NoticeTextKind::Payment => ("notice-payment-subject", "notice-payment-body"),
+        NoticeTextKind::Writeoff => ("notice-writeoff-subject", "notice-writeoff-body"),
         NoticeTextKind::Advance => ("notice-advance-subject", "notice-advance-body"),
         NoticeTextKind::Due => ("notice-due-subject", "notice-due-body"),
         NoticeTextKind::AutoRenewal => ("notice-renewal-subject", "notice-renewal-body"),
@@ -219,14 +249,16 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
         NoticeTextKind::SerialAlert => return built_in_serial_alert_text(t),
         NoticeTextKind::HoldCancelled => return built_in_hold_cancelled_text(t),
     };
-    let placeholders =
-        ["name", "library", "items", "date"].map(|name| (name, format!("{{{name}}}")));
+    let placeholders = [
+        "name", "library", "items", "date", "card", "amount", "lines",
+    ]
+    .map(|name| (name, format!("{{{name}}}")));
     let values: Vec<(&str, &str)> = placeholders
         .iter()
         .map(|(name, value)| (*name, value.as_str()))
         .collect();
     NoticeText {
-        subject: t.get_with(subject_key, "library", "{library}"),
+        subject: t.get_texts(subject_key, &values),
         body: t.get_texts(body_key, &values),
     }
 }

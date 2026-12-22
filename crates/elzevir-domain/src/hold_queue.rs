@@ -88,6 +88,24 @@ pub fn move_in_queue(
     Ok(QueueMoved { order, passed })
 }
 
+/// Holds for each Item in circulation above which a queue calls for more Items
+/// (docs/specs/circulation/holds.md, item 61). `W4-01` makes it a choice of the library.
+///
+/// Koha: `HoldRatioDefault`
+pub const HOLDS_PER_ITEM: u32 = 3;
+
+/// How many Items, besides the `copies` in circulation, bring a queue of `queued` holds
+/// down to [`HOLDS_PER_ITEM`] for each; `None` when it is there already.
+///
+/// Koha: `circ/reserveratios.pl` (`copies_to_buy`)
+#[must_use]
+pub fn items_to_buy(queued: u32, copies: u32) -> Option<u32> {
+    queued
+        .div_ceil(HOLDS_PER_ITEM)
+        .checked_sub(copies)
+        .filter(|more| *more > 0)
+}
+
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
@@ -139,6 +157,21 @@ mod tests {
             move_in_queue(&[], HoldId(99), 1, 2),
             Err(QueueMoveRefusal::NotInQueue)
         );
+    }
+
+    #[test]
+    fn a_queue_past_three_holds_for_each_item_calls_for_more() {
+        for (queued, copies, more) in [
+            (0, 0, None),
+            (1, 0, Some(1)),
+            (3, 1, None),
+            (4, 1, Some(1)),
+            (7, 1, Some(2)),
+            (6, 2, None),
+            (3, 5, None),
+        ] {
+            assert_eq!(items_to_buy(queued, copies), more, "{queued} for {copies}");
+        }
     }
 
     proptest! {
