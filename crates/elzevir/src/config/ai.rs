@@ -273,7 +273,9 @@ fn read(directory: &Path) -> Result<Option<Profile>, Failure> {
     let text = super::read_limited(&path, super::MAX_CONFIG).map_err(|_| Failure::Configuration)?;
     let config = super::parse(text.as_deref().unwrap_or_default(), &path)
         .map_err(|_| Failure::Configuration)?;
-    Ok(config.ai)
+    // Alternatives alone also take the decision from the screen, with the default off.
+    let alternatives = !config.ai_profiles.is_empty();
+    Ok(config.ai.or_else(|| alternatives.then(Profile::default)))
 }
 
 /// Return only local readiness. No service probes, DNS lookups or exchanges.

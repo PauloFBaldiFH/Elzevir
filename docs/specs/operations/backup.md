@@ -49,6 +49,11 @@ To manage the account or DNS after recovery, the operator signs in to
 Cloudflare again. The manifest rejects the reserved filename, including
 case variants.
 
+The key of the AI provider (`ai-key.json`) never enters a package, not even
+one with secrets or one whose configuration calls it the author table. After
+a restore an administrator types it again
+([assistant.md](../interface/assistant.md), item 2.3).
+
 File staging uses a private process temporary directory outside the
 service-writable directory. Auxiliary files are opened using capabilities
 relative to the institution. Links cannot escape that directory. Move an

@@ -125,6 +125,7 @@ fn institution() -> tempfile::TempDir {
         ("cataloger", Permission::Cataloguing),
         ("desk", Permission::OperateDesk),
         ("admin", Permission::OpacAppearance),
+        ("system", Permission::System),
     ] {
         store
             .submit(WriteCommand::Staff(StaffCommand::Create {
@@ -592,7 +593,7 @@ fn a_connection_set_on_the_screen_serves_unless_the_file_takes_the_decision() {
     };
     let dir = institution();
     let store = open_store(dir.path());
-    let admin = store.by_login("admin").unwrap().unwrap().id;
+    let system = store.by_login("system").unwrap().unwrap().id;
     let model = || Some("example/vision".to_owned());
     for (revision, change) in (0..).zip([
         AiChange::Connect(AiConnection {
@@ -619,7 +620,7 @@ fn a_connection_set_on_the_screen_serves_unless_the_file_takes_the_decision() {
         AiChange::TurnOn,
     ]) {
         store
-            .change_ai(admin, AiCenterCommand { revision, change })
+            .change_ai(system, AiCenterCommand { revision, change })
             .unwrap();
     }
     store.shutdown().unwrap();

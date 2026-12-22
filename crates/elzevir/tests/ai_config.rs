@@ -46,8 +46,13 @@ fn a_key_saved_on_the_screen_is_reported_by_its_state_only() {
     );
     std::fs::write(dir.path().join("ai-key.json"), "fictional").unwrap();
     assert_eq!(report()["key"], "key_file_malformed");
-    std::fs::write(dir.path().join("elzevir.toml"), "[ai]\nenabled = false\n").unwrap();
-    assert_eq!(report()["ai"], "disabled");
+    for table in [
+        "[ai]\nenabled = false\n",
+        "[[ai_profiles]]\nenabled = false\n",
+    ] {
+        std::fs::write(dir.path().join("elzevir.toml"), table).unwrap();
+        assert_eq!(report()["ai"], "disabled", "{table}");
+    }
 }
 
 const ENDPOINT: &str = "https://never-contact.example.org/v1/messages";
