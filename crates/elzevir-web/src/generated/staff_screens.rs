@@ -873,7 +873,7 @@ pub(crate) static SCREENS: [Screen; 196] = [
     },
     Screen {
         route: "/equipe/leitores/alteracoes",
-        name_key: "detail-requests-title",
+        name_key: "patron-entries-title",
         hub: "patrons",
         kind: "worklist",
         from: None,
@@ -2307,6 +2307,13 @@ pub(crate) const PENDING: [PendingEntry; 12] = [
         hub: "circulation",
         count: Count::NoticesToPrint,
         allowed: crate::staff_bar::circulates,
+    },
+    PendingEntry {
+        route: "/equipe/leitores/alteracoes",
+        text_key: "hub-pending-self-registrations",
+        hub: "patrons",
+        count: Count::SelfRegistrations,
+        allowed: crate::patron_details::reviews_requests,
     },
     PendingEntry {
         route: "/equipe/leitores/alteracoes",

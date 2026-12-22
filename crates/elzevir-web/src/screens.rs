@@ -96,6 +96,8 @@ pub(crate) enum Count {
     WaitingHolds,
     /// Circulation: notices to print.
     NoticesToPrint,
+    /// Patrons: registrations made on the OPAC that wait for the staff.
+    SelfRegistrations,
     /// Patrons: requests to change details.
     DetailRequests,
     /// Acquisitions: purchase suggestions waiting on the pending tab.
