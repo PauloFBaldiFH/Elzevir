@@ -3,8 +3,8 @@
 > Status (Paulo, 2026-12-21, [ADR 0028](../../adr/0028-one-assistant-with-typed-tools.md)):
 > the local procedures below stay as the help of the
 > [assistant](assistant.md) when no provider is configured. The catalog
-> chat by fixed phrases receives no new phrase family and leaves when
-> stage E4 passes its scenario suite.
+> chat by fixed phrases (IA5d) left when stage E4 passed its scenario
+> suite: conversation is the assistant's.
 
 The staff bar opens a local procedure for the current task on click or
 Alt+I. Opening help never sends an image, a field value, a search term,
@@ -124,35 +124,3 @@ dialog. Edits and mode changes cancel pending work and clear the status.
 Closing or navigating discards the request. Delayed replies cannot
 replace a newer result, end a newer wait or affect a reopened dialog.
 A current denial still follows the session change rules above.
-
-## Catalog conversation (IA5d)
-
-From search or advanced help, choose **Catalog chat**. Keep the guided
-form intact when switching. Focus the chat input. Nothing leaves the
-dialog until the operator sends a message. State that this is a local
-public catalog lookup, ask for clues only and give a working example.
-
-- Start with literal [remembered words](../catalog/guided-discovery.md)
-  or ask `Do you have books about winter?` or `Tem livros sobre inverno?`.
-  A final question mark is optional. With active clues, add words with
-  `and wind` or `e vento`. Reject missing context, ambiguous continuations,
-  filters and unsupported input. Do not silently start over or relax terms.
-- Offer up to three numbered Works with the same OPAC links, first credit
-  and per-word evidence as remembered words. A reply such as `the second
-  one` or `o segundo` selects only from the immediately preceding list.
-  Repeat the public search and verify the ordered Work and Instance pairs.
-  Invalidate a changed list. A reference never authorizes a lookup by ID.
-- Show accepted operator messages, the active clues and only the latest
-  answer. A failed refinement or no match leaves earlier clues available.
-  Never reuse stale links. Clear the input on success. Allow correction,
-  stopping a request and starting over. Clear chat on exit, navigation,
-  detected access loss or five minutes of inactivity. Ignore late replies.
-  Another tab, a reopened dialog and a new session start empty.
-- POST `/equipe/ia/conversa` accepts up to 4096 bytes of JSON. Treat all
-  context as untrusted. Recheck the same staff identity and CSRF as
-  remembered words before and after each lookup. Send no transcript,
-  result labels, page context or account data. Respond with no-store.
-  Each message is at most 256 characters. The combined search keeps the
-  existing six-word limit, one public search and twelve-hit review budget.
-  Never persist a conversation or contact a provider. The ordinary record
-  route enforces public visibility again when opened.
