@@ -232,6 +232,9 @@ same text the privacy policy carries.
 2. The three parts of the page are the steps, in order, and each one done
    is marked. The third points to the daily limits. At its end AI is on.
 3. Leaving before the end leaves AI off, and what was saved stays.
+4. After each answer the focus is on the line that says what happened.
+   Leaving with a key, an address, a model or a limit typed and not saved
+   asks first.
 
 ### 2.9 History and permission
 
@@ -243,8 +246,8 @@ same text the privacy policy carries.
    the assistant, in stage E4, because until then it would allow nothing.
 3. The choices of the AI Center do not enter the choice registry of
    [policy-choices.md](../operations/policy-choices.md). That registry holds
-   circulation and money choices, with their Koha origin, permission and
-   exceptions, and an entry would have none of them. The AI Center is their
+   choices of circulation, money and the catalog, with their Koha origin,
+   permission and exceptions, and an entry would have none of them. The AI Center is their
    surface: each choice says there what it does, and the registry of screens
    finds both pages by word.
 

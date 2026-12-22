@@ -1,0 +1,258 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+use std::path::PathBuf;
+use std::time::Duration;
+
+use elzevir_app::reports::compiler::{CompileError, Given};
+use elzevir_app::reports::definition::{Checked, open};
+use elzevir_app::reports::model::{BRANCHES, EntityId, Kind, Pick};
+use elzevir_app::reports::run::{Asked, DEADLINE, MAX_PAGE, Narrow, ReportPage, RunError};
+use elzevir_app::reports::studio::Cell;
+use elzevir_app::staff::StaffId;
+use rusqlite::Connection;
+use serde_json::{Value, json};
+
+use super::run::{choices, page, page_with};
+
+const AUTHOR: StaffId = StaffId(7);
+
+struct Library {
+    _dir: tempfile::TempDir,
+    path: PathBuf,
+    writer: Connection,
+}
+
+/// A library with this many Hubs and one account that may open the Studio.
+fn library(hubs: u32) -> Library {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("run.db");
+    let writer = crate::schema::open_writer(&path).unwrap();
+    writer
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                (7, 'author', 'x'), (8, 'desk', 'x');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                (7, 'staff_interface'), (7, 'report_studio'), (8, 'staff_interface');",
+        )
+        .unwrap();
+    writer
+        .execute(
+            "WITH RECURSIVE n(id) AS (SELECT 1 UNION ALL SELECT id+1 FROM n WHERE id<?1)
+             INSERT INTO hubs (id, title) SELECT id, 'Hub ' || id FROM n",
+            [hubs],
+        )
+        .unwrap();
+    Library {
+        _dir: dir,
+        path,
+        writer,
+    }
+}
+
+impl Library {
+    fn reader(&self) -> Connection {
+        crate::schema::open_reader(&self.path).unwrap()
+    }
+}
+
+fn hubs() -> Checked {
+    let body = json!({
+        "version": 2, "entity": "hub",
+        "show": {"rows": {"columns": [{"field": "id"}, {"field": "title"}]}}
+    });
+    open(&body.to_string()).unwrap()
+}
+
+const fn asked(report: &Checked, skip: u64, most: u64) -> Asked<'_> {
+    Asked {
+        report,
+        answers: &[],
+        skip,
+        most,
+    }
+}
+
+#[test]
+fn a_page_comes_with_the_total_of_the_whole() {
+    let library = library(450);
+    let report = hubs();
+    let run = |skip, most| {
+        page(
+            &mut library.reader(),
+            AUTHOR,
+            asked(&report, skip, most),
+            DEADLINE,
+        )
+        .unwrap()
+    };
+    assert_eq!(
+        run(448, 20),
+        ReportPage {
+            lines: [449, 450]
+                .map(|id| vec![
+                    Some(Cell::Integer(id)),
+                    Some(Cell::Text(format!("Hub {id}")))
+                ])
+                .to_vec(),
+            total: 450
+        }
+    );
+    let ceiling = usize::try_from(MAX_PAGE).unwrap();
+    assert_eq!(run(0, u64::MAX).lines.len(), ceiling);
+    let beyond = run(900, 20);
+    assert_eq!((beyond.lines.len(), beyond.total), (0, 450));
+}
+
+#[test]
+fn a_write_between_the_page_and_its_total_does_not_make_them_disagree() {
+    let library = library(3);
+    let report = hubs();
+    let write = || {
+        library
+            .writer
+            .execute("INSERT INTO hubs (title) VALUES ('Written meanwhile')", [])
+            .unwrap();
+    };
+    let before = page_with(
+        &mut library.reader(),
+        AUTHOR,
+        asked(&report, 0, 20),
+        DEADLINE,
+        write,
+    )
+    .unwrap();
+    assert_eq!((before.lines.len(), before.total), (3, 3));
+    let after = page(
+        &mut library.reader(),
+        AUTHOR,
+        asked(&report, 0, 20),
+        DEADLINE,
+    )
+    .unwrap();
+    assert_eq!((after.lines.len(), after.total), (4, 4));
+}
+
+#[test]
+fn a_run_over_the_deadline_stops_and_says_what_to_narrow() {
+    let library = library(20_000);
+    let mut body = json!({
+        "version": 2, "entity": "hub",
+        "show": {"rows": {"columns": [{"field": "title"}],
+                          "order": [{"by": "title", "descending": true}]}}
+    });
+    let mut slow = |filter: Option<Value>| {
+        if let Some(filter) = filter {
+            body["filter"] = filter;
+        }
+        let report = open(&body.to_string()).unwrap();
+        page(
+            &mut library.reader(),
+            AUTHOR,
+            asked(&report, 0, 20),
+            Duration::ZERO,
+        )
+        .unwrap_err()
+    };
+    let refused = |advice| RunError::TooSlow {
+        limit: Duration::ZERO,
+        advice,
+    };
+    assert_eq!(slow(None), refused(Narrow::AddFilter));
+    let title = json!({"where": {"field": "title", "is": {"not_equal": {"text": "x"}}}});
+    assert_eq!(slow(Some(title)), refused(Narrow::TightenFilter));
+}
+
+#[test]
+fn an_account_is_checked_each_time_it_runs_a_report() {
+    let library = library(1);
+    let report = hubs();
+    let run = |operator| {
+        page(
+            &mut library.reader(),
+            StaffId(operator),
+            asked(&report, 0, 20),
+            DEADLINE,
+        )
+    };
+    assert!(run(7).is_ok());
+    // Without the Studio, and without an account.
+    assert_eq!(run(8), Err(RunError::NotAllowed));
+    assert_eq!(run(9), Err(RunError::NotAllowed));
+    library
+        .writer
+        .execute("INSERT INTO disabled_staff (staff_id) VALUES (7)", [])
+        .unwrap();
+    assert_eq!(run(7), Err(RunError::NotAllowed));
+}
+
+#[test]
+fn an_answer_that_does_not_fit_is_refused_before_anything_is_read() {
+    let library = library(1);
+    let report = open(
+        &json!({
+            "version": 2, "entity": "hub", "questions": [{"name": "hub"}],
+            "show": {"rows": {"columns": [{"field": "id"}]}},
+            "filter": {"where": {"field": "id", "is": {"equal": {"question": "hub"}}}}
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let run = |answer| {
+        let answers = [vec![answer]];
+        let asked = Asked {
+            answers: &answers,
+            ..asked(&report, 0, 20)
+        };
+        page(&mut library.reader(), AUTHOR, asked, DEADLINE)
+    };
+    assert_eq!(run(Given::Number(1)).unwrap().total, 1);
+    assert_eq!(
+        run(Given::Text("1".into())),
+        Err(RunError::Refused(CompileError::WrongAnswer("hub".into())))
+    );
+}
+
+#[test]
+fn every_list_of_the_model_offers_its_names_in_order() {
+    let library = library(0);
+    library
+        .writer
+        .execute_batch(
+            "INSERT INTO branches (id, name) VALUES
+                (901, 'Zona Sul'), (902, 'Água Branca'), (903, 'bairro');
+             INSERT INTO item_status_names (kind, number, label) VALUES
+                ('lost', 71, 'Long overdue'), ('damaged', 71, 'Torn');
+             INSERT INTO terms (id, vocabulary, code, label) VALUES
+                (9001, 1, 'zxx', 'Aaa'), (9002, 1, 'not a code', 'Aab'), (9003, 2, 'zzz', 'Aac');",
+        )
+        .unwrap();
+    let reader = library.reader();
+    let ids = |list| -> Vec<i64> {
+        let offered = choices(&reader, list).unwrap();
+        offered.into_iter().map(|(id, _)| id).collect()
+    };
+    let of = |ids: Vec<i64>, some: &[i64]| -> Vec<i64> {
+        ids.into_iter().filter(|id| some.contains(id)).collect()
+    };
+    // Accents and capitals do not count: Água Branca, bairro, Zona Sul.
+    assert_eq!(of(ids(BRANCHES), &[901, 902, 903]), [902, 903, 901]);
+
+    let mut seen = 0;
+    for field in EntityId::ALL.iter().flat_map(|id| id.entity().fields) {
+        let Kind::Coded(list) = field.kind else {
+            continue;
+        };
+        seen += 1;
+        let offered = ids(list);
+        match list.only {
+            Some((_, Pick::Text("lost"))) => assert_eq!(offered, [71]),
+            Some((_, Pick::Number(1))) if list.like.is_some() => {
+                assert_eq!(of(offered, &[9001, 9002, 9003]), [9001]);
+            }
+            Some((_, Pick::Number(1))) => {
+                assert_eq!(of(offered, &[9001, 9002, 9003]), [9001, 9002]);
+            }
+            _ => {}
+        }
+    }
+    assert!(seen > 8, "{seen} lists");
+}

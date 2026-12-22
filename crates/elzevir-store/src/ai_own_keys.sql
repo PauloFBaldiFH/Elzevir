@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 244: the provider that each person uses with a key of their own
+-- 251: the provider that each person uses with a key of their own
 -- (docs/specs/interface/assistant.md, item 2.11). The key stays in a file of the server,
 -- whose drawn name is here, so a restored database pairs nobody with another's key.
 ALTER TABLE ai_center ADD COLUMN own_keys INTEGER NOT NULL DEFAULT 0 CHECK (own_keys IN (0, 1));

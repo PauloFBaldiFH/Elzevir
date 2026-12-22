@@ -8,22 +8,21 @@ use crate::Weekdays;
 pub enum Operation {
     /// Cloud configuration through the limited service worker.
     Cloud(crate::CloudOperation),
+    /// Publishing on the internet with the server's own HTTPS.
+    Publication(crate::PublicationAction),
     /// Install or update the verified official rclone binary.
     InstallRclone,
     /// Fetch metadata for the latest official release.
     CheckUpdates,
-    /// Recover an interrupted update using its private operator journal.
-    RecoverUpdate {
-        /// Installed executable path; empty selects the current executable.
-        executable: String,
-    },
-    /// Install a pinned release through the managed service.
+    /// Finish or undo the update of this program that stopped halfway.
+    RecoverUpdate,
+    /// Install a release of this program.
     Update {
-        /// Version tag or latest.
+        /// Version tag, or `latest` when no release was observed yet.
         version: String,
-        /// Managed service name.
-        name: String,
     },
+    /// Leave this panel for the one of the version just installed.
+    Reopen,
     /// Start, stop or restart the background server of a personal
     /// installation, which has no service manager.
     Server(ServerAction),
@@ -103,7 +102,7 @@ impl Operation {
                 | Self::Restart { .. }
                 | Self::Reboot
                 | Self::Update { .. }
-                | Self::RecoverUpdate { .. }
+                | Self::RecoverUpdate
         )
     }
 
@@ -112,9 +111,11 @@ impl Operation {
     pub const fn key(&self) -> &'static str {
         match self {
             Self::Cloud(action) => action.key(),
+            Self::Publication(action) => action.key(),
             Self::InstallRclone => "op-install-rclone",
             Self::CheckUpdates => "op-update-check",
-            Self::RecoverUpdate { .. } => "op-update-recover",
+            Self::RecoverUpdate => "op-update-recover",
+            Self::Reopen => "version-reopen",
             Self::Update { .. } => "op-update",
             Self::Server(action) => action.key(),
             Self::Settings { .. } => "op-settings",
@@ -394,12 +395,59 @@ pub struct Operations {
     pub latest: Option<String>,
     /// The available release is newer than the installed program.
     pub update_available: bool,
+    /// What is happening to the program itself.
+    pub program: ProgramState,
     /// Bounded plain-text official release notes.
     pub release_notes: Option<String>,
     /// Worker-validated loopback URL for an active rclone authorization.
     pub cloud_authorization_uri: Option<String>,
+    /// The publication, absent when no running server reports one.
+    pub publication: Option<crate::Publication>,
     /// Safe cloud connection metadata.
     pub cloud: Option<crate::CloudView>,
+}
+
+/// What is happening to the installed program.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ProgramState {
+    /// This panel runs the installed version.
+    #[default]
+    Settled,
+    /// An update is at work, in this step.
+    Updating(UpdateStep),
+    /// An update stopped halfway and nobody is finishing it.
+    Unfinished,
+    /// Another version was installed after this panel opened.
+    Replaced,
+    /// A package manager or the desktop window updates this program.
+    Elsewhere,
+}
+
+/// The steps of an update, in order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UpdateStep {
+    /// The release is being downloaded and checked.
+    Downloading,
+    /// The library stopped for the backup.
+    Copying,
+    /// The new version takes the place of the old one.
+    Exchanging,
+    /// The new version starts and must answer.
+    Starting,
+    /// It did not work; the previous version and its data come back.
+    Returning,
+}
+
+impl UpdateStep {
+    pub(crate) const fn key(self) -> &'static str {
+        match self {
+            Self::Downloading => "version-downloading",
+            Self::Copying => "version-copying",
+            Self::Exchanging => "version-exchanging",
+            Self::Starting => "version-starting",
+            Self::Returning => "version-returning",
+        }
+    }
 }
 
 /// Bounded editing and confirmation, without access to operating-system resources.
@@ -415,8 +463,6 @@ pub struct Form {
     pub(crate) checks: [crate::restore_paths::Checked; 2],
     /// Localized paste feedback.
     pub(crate) notice: Option<&'static str>,
-    /// Last fields that keep their value without being asked.
-    pub(crate) settled: usize,
     /// Translation keys for the fields.
     pub labels: Vec<&'static str>,
 }
@@ -428,7 +474,26 @@ pub(crate) const DAYS: &str = "op-days";
 #[must_use]
 pub(crate) fn choices(label: &str) -> Option<&'static [(&'static str, &'static str)]> {
     match label {
+        crate::publication::DECISION => {
+            Some(&[("back", "restore-back"), ("publish", "publish-start")])
+        }
+        crate::publication::REACH => Some(&[
+            ("catalog", "publish-reach-catalog"),
+            ("all", "publish-reach-all"),
+        ]),
         "restore-decision" => Some(&[("back", "restore-back"), ("apply", "restore-apply")]),
+        crate::publication::ROUTE => Some(&[
+            ("direct", "publish-route-direct"),
+            ("tunnel", "publish-route-tunnel"),
+        ]),
+        crate::cloud::KIND => Some(&[
+            ("google", "storage-google"),
+            ("s3", "storage-s3"),
+            ("webdav", "storage-webdav"),
+        ]),
+        crate::cloud::GOOGLE_DAILY => {
+            Some(&[("yes", "google-daily-yes"), ("no", "google-daily-no")])
+        }
         "backup-scope" => Some(&[("full", "backup-full"), ("database", "backup-db")]),
         "backup-compression" => Some(&[
             ("fast", "backup-fast"),
@@ -465,6 +530,52 @@ impl Form {
             value.clone_into(field);
         }
         self.field = index;
+        if matches!(
+            self.labels.get(index),
+            Some(&(crate::cloud::KIND | crate::publication::ROUTE))
+        ) {
+            self.follow_kind();
+            self.field = 1;
+        }
+    }
+
+    /// Asks the fields of the kind of remote folder, or of the way to the internet, that was
+    /// just chosen.
+    pub(crate) fn follow_kind(&mut self) {
+        if let Operation::Publication(crate::PublicationAction::Edit(draft)) = &self.operation {
+            if let Some(draft) = crate::publication::follow_route(draft, &self.values) {
+                *self = Self::new(Operation::Publication(crate::PublicationAction::Edit(
+                    draft,
+                )));
+                self.field = 0;
+            }
+            return;
+        }
+        let Operation::Cloud(action) = &self.operation else {
+            return;
+        };
+        let Some((asked, replaces)) = action.folder_kind() else {
+            return;
+        };
+        if let Some(chosen) = self.values.first().filter(|kind| *kind != asked) {
+            let action = crate::CloudOperation::configure(chosen, replaces.map(str::to_owned));
+            *self = Self::new(Operation::Cloud(action));
+        }
+    }
+
+    /// The first field of a remote folder that still needs an answer.
+    pub(crate) fn missing_folder_field(&self) -> Option<usize> {
+        if !matches!(&self.operation, Operation::Cloud(action) if action.folder_kind().is_some()) {
+            return None;
+        }
+        self.labels
+            .iter()
+            .zip(&self.values)
+            .position(|(label, value)| match *label {
+                "dav-url" | "s3-url" => !value.trim().starts_with("https://"),
+                "s3-region" => false,
+                _ => value.trim().is_empty(),
+            })
     }
 
     /// Creates the fields appropriate for one explicit action.
@@ -472,13 +583,7 @@ impl Form {
     pub fn new(operation: Operation) -> Self {
         let (labels, values) = match &operation {
             Operation::Cloud(action) => action.fields(),
-            Operation::Update { version, name } => (
-                vec!["op-version", "op-service"],
-                vec![version.clone(), name.clone()],
-            ),
-            Operation::RecoverUpdate { executable } => {
-                (vec!["op-executable"], vec![executable.clone()])
-            }
+            Operation::Publication(action) => action.fields(),
             Operation::Restart { name } => (vec!["op-service"], vec![name.clone()]),
             Operation::Settings {
                 name,
@@ -491,6 +596,9 @@ impl Form {
             Operation::Server(_)
             | Operation::InstallRclone
             | Operation::CheckUpdates
+            | Operation::RecoverUpdate
+            | Operation::Update { .. }
+            | Operation::Reopen
             | Operation::Reboot
             | Operation::VerifyArtifact(_)
             | Operation::VerifyLatest => (vec![], vec![]),
@@ -532,16 +640,18 @@ impl Form {
                 vec![keep.clone(), time.clone(), days.digits(), zone.clone()],
             ),
         };
-        let field = usize::from(
-            matches!(&operation, Operation::Restore { input, key } if !input.is_empty() && key.is_empty()),
-        );
+        let field = usize::from(match &operation {
+            Operation::Restore { input, key } => !input.is_empty() && key.is_empty(),
+            // The way that needs no other company is already chosen; the name is what is missing.
+            Operation::Publication(crate::PublicationAction::Edit(_)) => true,
+            _ => false,
+        });
         Self {
             operation,
             field,
             target_page: 0,
             checks: Default::default(),
             notice: None,
-            settled: 0,
             values,
             labels,
         }
@@ -556,7 +666,21 @@ impl Form {
                 return 1;
             }
         }
-        self.labels.len().saturating_sub(self.settled)
+        self.labels.len()
+    }
+
+    /// Whether `Enter` is the primary button here, and not the way to the next field.
+    pub(crate) fn enter_submits(&self) -> bool {
+        use crate::{CloudOperation, PublicationAction};
+        let last = self.field + 1 >= self.field_count();
+        match &self.operation {
+            Operation::ApplyRestore(_)
+            | Operation::Cloud(CloudOperation::AnswerGoogle { .. })
+            | Operation::Publication(PublicationAction::Publish(_)) => true,
+            Operation::Cloud(CloudOperation::AuthorizeGoogle { .. })
+            | Operation::Publication(PublicationAction::Edit(_)) => last,
+            _ => false,
+        }
     }
 
     pub(crate) fn paste(&mut self, value: &str) {
@@ -566,6 +690,31 @@ impl Form {
         let Some(field) = self.values.get_mut(self.field) else {
             return;
         };
+        if self.labels.get(self.field) == Some(&crate::publication::CODE) {
+            // People copy the whole command, sometimes with line breaks.
+            let kept = crate::publication::code(value).unwrap_or(value);
+            if kept.chars().count() <= 512 && !kept.chars().any(char::is_control) {
+                kept.clone_into(field);
+                self.notice = None;
+            } else {
+                self.notice = Some("publish-code-invalid");
+            }
+            return;
+        }
+        if matches!(
+            self.operation,
+            Operation::Cloud(crate::CloudOperation::AuthorizeGoogle { .. })
+        ) {
+            // The page copies each part with spaces or line breaks; the file has both parts.
+            if let Some((id, secret)) = crate::cloud::google_file(value) {
+                self.values = vec![id, secret];
+                self.field = 1;
+            } else if value.len() <= 512 {
+                *field = value.split_whitespace().collect();
+            }
+            self.notice = None;
+            return;
+        }
         let recovery_folder = matches!(
             self.operation,
             Operation::Cloud(crate::CloudOperation::RecoverObject { .. })
@@ -591,6 +740,7 @@ impl Form {
             && field.chars().count() + value.chars().count() <= 512
         {
             field.push_str(value);
+            self.notice = None;
         }
     }
     pub(crate) fn restore_files(&self) -> Option<(String, String)> {
@@ -617,23 +767,24 @@ impl Form {
         if let Operation::Cloud(action) = self.operation {
             return Some(Operation::Cloud(action.finish(self.values)?));
         }
+        if let Operation::Publication(action) = self.operation {
+            return Some(Operation::Publication(action.finish(&self.values)?));
+        }
         if matches!(self.operation, Operation::Restore { .. }) {
             let (input, key) = self.restore_files()?;
             return Some(Operation::Restore { input, key });
         }
         let mut values = self.values.into_iter();
         Some(match self.operation {
-            Operation::Cloud(_) | Operation::Restore { .. } => return None,
+            Operation::Cloud(_) | Operation::Publication(_) | Operation::Restore { .. } => {
+                return None;
+            }
             Operation::Server(action) => Operation::Server(action),
             Operation::InstallRclone => Operation::InstallRclone,
             Operation::CheckUpdates => Operation::CheckUpdates,
-            Operation::RecoverUpdate { .. } => Operation::RecoverUpdate {
-                executable: values.next()?,
-            },
-            Operation::Update { .. } => Operation::Update {
-                version: values.next()?,
-                name: values.next()?,
-            },
+            Operation::RecoverUpdate => Operation::RecoverUpdate,
+            Operation::Update { version } => Operation::Update { version },
+            Operation::Reopen => Operation::Reopen,
             Operation::Restart { .. } => Operation::Restart {
                 name: values.next()?,
             },

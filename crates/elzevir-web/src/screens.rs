@@ -107,6 +107,8 @@ pub(crate) enum Count {
     SelfRegistrations,
     /// Patrons: requests to change details.
     DetailRequests,
+    /// Patrons: requests to erase data.
+    ErasureRequests,
     /// Acquisitions: purchase suggestions waiting on the pending tab.
     PendingSuggestions,
     /// Acquisitions: late order lines.
@@ -114,8 +116,13 @@ pub(crate) enum Count {
     /// Serials: open subscriptions ending in the next 30 days or already past; the line
     /// opens the worklist with that period filled in.
     ExpiringSubscriptions,
+    /// Groups of authorities with the same identifier (`authority_duplicates`).
+    SharedIdentifiers,
     /// Authorities: agents and subjects no Work uses.
     UnusedAuthorities,
+    /// Catalog: deletions past the period the bin keeps them; the line opens the bin with
+    /// only them.
+    PastBin,
     /// Catalog: every operator's staged import batches.
     StagedBatches,
     /// Authorities: the operator's own authority import batches.

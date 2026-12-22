@@ -22,6 +22,9 @@ pub struct StaffAccountPage<'a> {
     pub profile: String,
     /// Whether it is enabled, in words.
     pub standing: String,
+    /// Where the account's permissions hold; `None` in an institution with one branch or
+    /// none, where there is nothing to choose (item 42a).
+    pub reach: Option<ReachView>,
     /// What the report branches change, and how many are granted.
     pub scope: String,
     /// Set when the account lacks circulation, which the report pages ask (item 32).
@@ -34,6 +37,19 @@ pub struct StaffAccountPage<'a> {
     pub revoking: Vec<String>,
     /// What the last change did.
     pub notices: Vec<Notice>,
+}
+
+/// Where the account's permissions hold, and the form that changes it (item 42a).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReachView {
+    /// Where they hold now, in words.
+    pub now: String,
+    /// Whether the account is limited to some branches.
+    pub limited: bool,
+    /// Every branch, by name, ticked when it is in the reach.
+    pub branches: Vec<BranchBox>,
+    /// Set on the session's own account, which cannot change it: why.
+    pub own: Option<String>,
 }
 
 /// One branch and whether the account holds it.

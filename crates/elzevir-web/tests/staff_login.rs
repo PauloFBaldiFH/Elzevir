@@ -163,6 +163,30 @@ async fn opac_home_renders_in_english_with_security_headers() {
     assert!(html.contains("Library catalog"));
 }
 
+/// The library of the block editor (docs/specs/operations/reports.md, "Block editor",
+/// items 1 to 3).
+#[tokio::test]
+async fn the_block_editor_files_are_served_with_their_types() {
+    let app = app();
+    for (path, kind) in [
+        ("blockly/blockly-13.5.1.min.js", "text/javascript"),
+        ("blockly/blockly.css", "text/css"),
+        ("blockly/dropdown-arrow.svg", "image/svg+xml"),
+        ("blockly/sprites.svg", "image/svg+xml"),
+        ("blockly/handclosed.cur", "image/vnd.microsoft.icon"),
+        ("blockly/handdelete.cur", "image/vnd.microsoft.icon"),
+        ("blockly/LICENSE", "text/plain"),
+        ("elzevir-report-blocks.js", "text/javascript"),
+    ] {
+        let response = send(&app, get(&format!("/static/{path}"), None)).await;
+        assert_eq!(response.status(), StatusCode::OK, "{path}");
+        let sent = response.headers()[header::CONTENT_TYPE].to_str().unwrap();
+        assert!(sent.starts_with(kind), "{path}: {sent}");
+    }
+    let unknown = send(&app, get("/static/blockly/media.js", None)).await;
+    assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
+}
+
 #[tokio::test]
 async fn static_assets_are_served() {
     let app = app();

@@ -86,6 +86,7 @@ pub(crate) fn upload(jobs: &[Job], binding: &str, now: jiff::Timestamp) -> Optio
                 | StorageFailure::Integrity
                 | StorageFailure::RemoteDenied
                 | StorageFailure::UploadLimit
+                | StorageFailure::RemoteFull
         )
     ) {
         return None;
@@ -217,6 +218,7 @@ mod tests {
             StorageFailure::Occupied,
             StorageFailure::Integrity,
             StorageFailure::UploadLimit,
+            StorageFailure::RemoteFull,
         ] {
             jobs[1].storage_failure = Some(refusal);
             assert_eq!(upload(&jobs, &folder, now), None);

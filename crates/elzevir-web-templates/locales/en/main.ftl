@@ -51,6 +51,7 @@ keys-block-new = New family
 keys-block-save = Save the block, or the grid's batch
 keys-grid-copy = In the item grid, copy the cell above
 keys-block-reorder = Move the chip or the row up or down
+keys-queue-move = Move the hold chosen up or down in the queue
 keys-form-groups = In a form, go to the previous or next group of fields
 keys-form-find = In a form, go to a field by its name
 keys-zoom = Compact or full view
@@ -130,6 +131,7 @@ active-branch-change = Active branch: change where this session works
 active-branch-choose = Work at:
 active-branch-refused-title = The branch was not changed
 active-branch-unknown = Branch number { $number } does not exist; it may have just been deleted.
+active-branch-beyond-reach = This account does not work at { $branch }.
 active-branch-stays = This session stays at { $branch }.
 active-branch-choose-again = Choose another branch in the header, or go back to the screen you were on.
 active-branch-back = Back to the screen you were on
@@ -193,9 +195,17 @@ hub-pending-late-order-lines = { $count ->
     [one] 1 late order line
    *[other] { $count } late order lines
 }
+hub-pending-shared-identifiers = { $count ->
+    [one] 1 group of authorities with the same identifier
+   *[other] { $count } groups of authorities with the same identifier
+}
 hub-pending-unused-authorities = { $count ->
     [one] 1 authority no Work names
    *[other] { $count } authorities no Work names
+}
+hub-pending-past-bin = { $count ->
+    [one] Bin: 1 deletion past its period
+   *[other] Bin: { $count } deletions past their period
 }
 hub-pending-staged-batches = { $count ->
     [one] 1 import batch staged
@@ -217,9 +227,14 @@ hub-pending-detail-requests = { $count ->
     [one] 1 request to change details
    *[other] { $count } requests to change details
 }
+hub-pending-erasure-requests = { $count ->
+    [one] 1 request to erase data
+   *[other] { $count } requests to erase data
+}
 tool-import = Import records
 tool-holds-to-pull = Holds to pull
 tool-holds-waiting = Holds waiting for pickup
+tool-hold-queues = Hold queues by title
 tool-printed-notices = Printed notices
 tool-notice-center = Notice center
 tool-registries = Branches and policies
@@ -933,6 +948,35 @@ cords-adapted-as = adapted as
 cords-has-part = has the part
 cords-has-supplement = has the supplement
 cords-continued-by = continued by
+cords-link-continuationof = continuation of
+cords-link-continuedinpart = continues in part
+cords-link-replacementof = supersedes
+cords-link-replacementinpartof = supersedes in part
+cords-link-mergerof = formed by the merger of
+cords-link-absorptionof = absorbed
+cords-link-absorptioninpartof = absorbed in part
+cords-link-separatedfrom = separated from
+cords-link-precededby = preceded by
+cords-link-continuedby = continued by
+cords-link-continuedinpartby = continued in part by
+cords-link-replacedby = superseded by
+cords-link-replacedinpartby = superseded in part by
+cords-link-mergedtoform = merged to form
+cords-link-absorbedby = absorbed by
+cords-link-absorbedinpartby = absorbed in part by
+cords-link-splitinto = split into
+cords-link-succeededby = succeeded by
+cords-link-translationof = translation of
+cords-link-translatedas = translated as
+cords-link-supplement = has the supplement
+cords-link-supplementto = supplement to
+cords-link-otherphysicalformat = in another format
+cords-link-issuedwith = issued with
+cords-link-otheredition = other edition
+cords-link-datasource = data source
+cords-link-relatedwork = related work
+title-history = Title history
+title-history-here = this title
 staff-column-hub = Hub
 staff-catalog-columns = Columns shown
 staff-row-shape = { $works ->
@@ -959,6 +1003,37 @@ authority-reach = Saving changes { $works ->
     [one] one record
    *[other] { $instances } records
 }.
+authority-reach-changed = This name was in { $read ->
+    [one] one Work
+   *[other] { $read } Works
+} when the block was opened and is now in { $current ->
+    [one] one Work
+   *[other] { $current } Works
+}. Nothing was saved. Open the block again to see what changed, then correct it.
+authority-correct = { $works ->
+    [0] Done
+    [one] Correct in 1 Work
+   *[other] Correct in { $works } Works
+}
+authority-drop-old = Forget the old form. Otherwise it becomes a variant form, and a search for it still finds the records.
+impact-role = { $works } as { $role }
+impact-no-role = { $works } with no role
+impact-subject = { $works } as subject
+impact-elsewhere = Also shown by
+impact-subscriptions = { $count ->
+    [one] 1 open subscription
+   *[other] { $count } open subscriptions
+}
+impact-orders = { $count ->
+    [one] 1 open order
+   *[other] { $count } open orders
+}
+impact-lists = { $count ->
+    [one] 1 library list
+   *[other] { $count } library lists
+}
+impact-sample = Some of the Works
+impact-more = See all { $works } in the catalog
 authority-identifiers = Also identified in
 link-authority = Authority
 link-authority-label = Link an authority, stored or new, to the Work in focus
@@ -1009,6 +1084,9 @@ staff-fields-work = Work
 staff-fields-instance = Instance
 staff-fields-items = Items
 staff-fields-preferred-title = Preferred title
+staff-fields-title-order = In lists, order the title by
+staff-title-order-automatic = Automatic: “{ $title }”
+staff-title-order-from = From “{ $title }”
 staff-summary-other-titles = Other titles
 staff-summary-origin-date = Origin date
 staff-summary-content = Content
@@ -1091,6 +1169,7 @@ staff-relation-work = Work { $id }
 
 ## Editing refusals
 edit-error-title-empty = The title cannot be empty.
+edit-error-title-order = The title changed, and it has no word there. Choose the word again after saving the title.
 edit-error-heading-empty = The authorized name cannot be empty.
 edit-error-heading-taken = Another agent already has this name; joining the two is a merge.
 edit-error-subject-taken = Another subject of this kind and thesaurus already has this heading; joining the two is a merge.
@@ -1127,6 +1206,8 @@ history-list-items = Items changed in a batch (list)
 history-items-deleted = Items deleted: { $items }
 history-restored = Restored from the bin
 history-item-restored = Item restored from the bin
+history-deletion-restored = Everything deleted together restored from the bin
+history-items-purged = Items deleted for good from the bin: { $items }
 history-item-moved = Item moved to another record
 history-other = Other change
 edit-done-hint = Ctrl+Enter
@@ -1242,6 +1323,26 @@ shelf-agent = Another Work shares a primary agent. Review the title mark.
 shelf-work = Another Work. Review the classification and authorized entry.
 shelf-instance = Another Instance of this Work. Review edition, year and volume.
 shelf-count = Matching Instances
+alternatives-heading = Another book has this number. Choose another one, or keep it:
+alternatives-none = Another book has this number, and Elzevir found no other one to suggest. Check the edition, year and volume, or keep the number and edit it in the grid.
+alternatives-author = This author already has another number on this shelf. Choose it, or keep the generated one:
+alternative-keep = Keep the shared number
+alternative-keep-generated = Keep the generated number
+alternative-established = The number this author already has on the shelf
+alternative-whole-number = The whole number of the author table, which this profile shortens
+alternative-extra-digit = One more digit in the author number
+alternative-longer-mark = More letters of the title
+alternative-year = With the year of publication
+neighbors-heading = Place on the shelf · { $area }
+neighbors-here = This number
+neighbors-first = Nothing before: it would be the first one
+neighbors-last = Nothing after: it would be the last one
+neighbors-unknown = Elzevir cannot tell the place of this number: it does not follow the classification, or the classification has no known shelf order. Check the shelf.
+neighbors-failed = The shelf could not be read. Check it before saving.
+neighbors-unread = { $count ->
+    [one] 1 saved Item is not in this comparison, because its call number does not follow this classification.
+   *[other] { $count } saved Items are not in this comparison, because their call numbers do not follow this classification.
+}
 call-scheme = Classification (primary, ddc, udc, lcc or source code)
 call-table-source = Author table for lookup
 call-table-default = Default table
@@ -1259,6 +1360,7 @@ call-digits-help = Use these options with a local table. Short PHA changes A848d
 call-pha-invalid = The entry has more than three digits. Check the table and PHA profile.
 filing-personal = People and families
 filing-corporate = Organizations and meetings
+filing-corporate-help = The first name element is the usual choice: a unit files by the name of its institution, a government body by the country or city, and an event by its name, without number and year.
 filing-recorded = Heading as recorded
 filing-base = First name element, excluding structured additions
 filing-surname = Up to the first comma, keeping compound surnames
@@ -1272,6 +1374,8 @@ filing-title = Title
 filing-which-title = Title that files
 filing-title-instance = Instance title
 filing-title-preferred = Preferred title of the Work
+filing-title-typed = Type how the title is read
+filing-title-text = Title as it is read
 filing-title-help = Used for a title entry and for the title mark. The preferred title is the uniform title of the Work's Hub or, without one, the Work's own title. It keeps the translations of a Work together.
 filing-local = Enter a local heading
 filing-used = Filing entry
@@ -1302,12 +1406,13 @@ call-no-table = No author table installed. Set call_number.author_table in elzev
 call-no-class = The saved Work lacks the selected classification. Complete it or choose another profile.
 call-entry-gone = The contributor chosen for this preview is no longer in the saved record. Reopen the grid and choose the entry again.
 call-entry-several = More than one contributor fits as the entry, and the preview does not choose between them. Keep one main entry in the Work, or enter a local heading.
+call-entry-typed-title = The typed title is empty or longer than 256 characters. Type the title as it is read.
 call-entry-local = The local heading is empty or longer than 256 characters. Type the name or word to file under.
 call-entry-heading = The recorded name elements leave nothing to file. Correct the contributor's heading in the Work, or enter a local heading.
 call-entry-uniform = The uniform title of the Work could not be read. Preview again, or choose the Instance title for this preview.
-call-entry-no-letter = “{ $text }” does not start with a letter from A to Z, which author notation needs. Enter a local heading, such as the number written out or the transliterated name.
+call-entry-no-letter = “{ $text }” does not start with a letter from A to Z, which author notation needs. Enter a local heading, such as the number written out or the name in Latin letters (libraries usually follow the ALA-LC romanization tables).
 call-entry-no-row = The author table has no entry for the initial of “{ $text }”. Check the table in Catalog settings, or type the number in the cell.
-call-entry-no-mark = The title “{ $text }” does not start with a letter from A to Z, so it gives no title mark. Choose “None” as the title mark for this preview, or type the number in the cell.
+call-entry-no-mark = The title “{ $text }” does not start with a letter from A to Z, so it gives no title mark. Under “Title that files”, type how the title is read, with the number in words, or choose “None” as the title mark for this preview.
 call-no-value = A proposed number is empty, too long or invalid. Review the fields and layout.
 call-profile = Call number profile
 call-volume = Volume
@@ -1317,6 +1422,7 @@ call-choose = Choose a classification, then generate again
 call-empty = Select a row or add an item. Only empty cells are included in a batch.
 call-changed = The grid changed. Generate a fresh preview.
 call-preview-stale = The author table or the call number profile changed after this preview. Nothing was applied. Generate a fresh preview.
+call-preview-taken = Another book got the number { $number } after this preview. Nothing was applied. Generate it again.
 call-table-unverified = The author table section this profile uses failed verification, so no call number was generated. Ask an administrator to check the author table history.
 call-apply = Apply to draft
 call-cancel = Cancel
@@ -1336,6 +1442,7 @@ call-why-first-word = Only the first word was used, by the profile's rule.
 call-why-article = The initial article “{ $word }” of the title was left out, by the Work's language.
 call-why-article-uniform = The first word of the uniform title, “{ $word }”, was counted, but it may be an initial article. Check the uniform title.
 call-why-uniform = The title used is the uniform title, “{ $title }”.
+call-why-typed-title = The title used is the one typed for this preview, “{ $title }”.
 call-why-work-title = The title used is the Work's title, “{ $title }”, because the Work has no uniform title.
 call-why-article-unsure = The title's first word “{ $word }” was counted, but it may be an initial article. Check the Work's language.
 items-column-home-branch = Home branch
@@ -1740,6 +1847,28 @@ registrations-link = { $count ->
 }
 detail-requests-title = Requests to change details
 detail-requests-none = No patron asked to change their details.
+erasure-requests-title = Requests to erase data
+erasure-requests-none = No patron asked to have their data erased.
+erasure-requests-obstacles = It cannot be done yet: the patron still has { $loans ->
+    [0] { $holds ->
+        [one] 1 hold
+       *[other] { $holds } holds
+    }
+    [one] { $holds ->
+        [0] 1 item on loan
+        [one] 1 item on loan and 1 hold
+       *[other] 1 item on loan and { $holds } holds
+    }
+   *[other] { $holds ->
+        [0] { $loans } items on loan
+        [one] { $loans } items on loan and 1 hold
+       *[other] { $loans } items on loan and { $holds } holds
+    }
+}. Settle that first.
+erasure-requests-owed = The patron owes { $amount }. The debt stays on the account, without the patron.
+erasure-requests-reason = Why it is declined (the patron reads it)
+erasure-requests-decline = Decline
+erasure-requests-declined = The request was declined. The patron reads the reason on their Privacy page.
 detail-requests-field = Field
 detail-requests-now = Now
 detail-requests-asked = Asked
@@ -1750,6 +1879,10 @@ detail-requests-denied = The request was denied and deleted.
 detail-requests-link = { $count ->
     [one] One patron asked to change their details.
    *[other] { $count } patrons asked to change their details.
+}
+erasure-requests-link = { $count ->
+    [one] One patron asked to have their data erased.
+   *[other] { $count } patrons asked to have their data erased.
 }
 patron-cpf = ID number
 patron-cpf-show = Show ID number
@@ -1803,6 +1936,17 @@ patron-list-open = Open record
 patron-record-name = Patron record
 loan-due-late = Overdue · { $date }
 loan-due-soon = Due soon · { $date }
+loan-due-today = Due today · { $date }
+loan-due-tomorrow = Due tomorrow · { $date }
+loan-late-days = { $count ->
+    [one] One day overdue
+   *[other] { $count } days overdue
+}
+loan-held = Held for another patron: not renewed
+loans-more = { $count ->
+    [one] One more loan
+   *[other] { $count } more loans
+}
 loan-due-ok = Due { $date }
 checkout-placeholder = Scan or type the item barcode to lend…
 zoom-label = Zoom
@@ -1873,6 +2017,7 @@ patron-error-message-text = Write a message of 1 to 2,000 characters.
 patron-error-unknown-message = This patron has no such message.
 patron-error-message-ended = This message already ended; the record shows when, under the earlier messages.
 patron-error-registration-not-waiting = This registration no longer waits: someone has already confirmed it.
+patron-error-erasure-answer = Write why the request is declined, in up to 500 characters.
 patron-error-cpf-taken = Another patron already has this ID number.
 patron-error-unknown-category = That category no longer exists.
 patron-error-unknown-branch = That branch no longer exists.
@@ -1880,6 +2025,7 @@ patron-error-unknown = That patron no longer exists.
 patron-error-stale = Someone changed this patron while you were editing. Open it again.
 patron-error-has-loans = The patron still has items on loan. Check them in first.
 patron-error-has-holds = The patron still has holds. Cancel them first.
+patron-error-has-movement = The record was not deleted, because it has movement. See below what it has.
 patron-export-title = Patron's data
 patron-export-hint = Downloads, as a JSON file, everything kept about this patron: the record, loans, holds, account, notices and when the record was opened. The download is logged.
 patron-export = Download data
@@ -1889,6 +2035,23 @@ patron-anonymize-confirm = I understand this cannot be undone
 patron-anonymize = Anonymize patron
 patron-anonymize-unconfirmed = Tick the box to confirm.
 patron-anonymized = The patron was anonymized.
+patron-delete-title = Delete a record made by mistake
+patron-delete-hint = Use this only for a record that should never have existed, such as a person registered twice or a test. Nothing ever happened with this record, so it can go completely: the patron's details, guarantors and message choices, here and in the audit log. The card number and the ID number can be used again. It cannot be undone.
+patron-delete = Delete record
+patron-delete-movement = This record cannot be deleted. Deleting is only for a record made by mistake, with which nothing ever happened, and no setting changes this data protection rule. This record has:
+patron-delete-movement-next = To take the person's details off the record, use Anonymize. The loans and the account stay, without a name.
+patron-deleted = The record was deleted.
+patron-movement-loans = loans, open or returned
+patron-movement-holds = holds, active or ended
+patron-movement-account = lines on the account
+patron-movement-restrictions = suspensions or blocks
+patron-movement-notices = notices sent or waiting to go
+patron-movement-messages = messages on the record
+patron-movement-requests = requests by the patron: a purchase suggestion, a change of details, erasing their data or a new-issue alert
+patron-movement-cards = a replaced card or a card in a print batch
+patron-movement-lists = lists: on the OPAC or for routing serial issues
+patron-movement-guarantor = other patrons who have this one as guarantor
+patron-movement-desk = desk operations in the audit log
 patron-new = New patron
 patron-edit = Edit patron
 patron-surname = Surname
@@ -2294,6 +2457,15 @@ choice-decrease-loan-high-holds-ignore-statuses-damaged = Damaged
 choice-decrease-loan-high-holds-ignore-statuses-itemlost = Lost
 choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Withdrawn
 choice-decrease-loan-high-holds-ignore-statuses-notforloan = Not for loan
+choice-hold-reminder-days = How many days before the last day for pickup does a patron get a reminder of a hold still waiting? Zero sends no reminder.
+choice-hold-reminder-days-search = hold, holds, reminder, pickup, waiting, last day, notice, days, HOLD_REMINDER
+choice-group-account-messages = Messages about the account
+choice-welcome-email = Does a new patron get a welcome e-mail?
+choice-welcome-email-search = welcome, new patron, registration, e-mail, message, AutoEmailNewUser
+choice-password-change-email = Is a patron told by e-mail that the password of their account changed?
+choice-password-change-email-search = password, change, account, security, e-mail, message, NotifyPasswordChange
+choice-payment-receipt-email = Does a payment or a write-off send its receipt by e-mail?
+choice-payment-receipt-email-search = payment, write-off, receipt, fees, fines, e-mail, message, AutomaticEmailReceipts
 choice-group-enrolment = Enrolment
 choice-membership-expiry-days-notice = How many days before an enrolment ends does its notice go to the patron? Zero sends no notice.
 choice-membership-expiry-days-notice-search = enrolment, membership, expiry, end, notice, days, renew, MembershipExpiryDaysNotice
@@ -2313,6 +2485,8 @@ choice-preview-not-renewing =
     Open loans whose renewal the overdues refuse: { $now } now, { $after } with "{ $value }". Counted at this moment; only the next renewals change.
 choice-preview-expiry-notice =
     Enrolments that end on { $date }, the day the run would look at today: { $ending }. Patrons it would tell: { $told }. The others did not ask for this notice, and their category does not require it.
+choice-preview-hold-reminder =
+    Holds whose last day for pickup is { $date }, the day the run would look at today: { $holds }, of { $patrons } patrons. Patrons it would remind: { $told }. The others did not ask for this reminder.
 choice-yes = Yes
 choice-no = No
 choice-unsaved = nothing saved (the file or Koha's default)
@@ -2321,6 +2495,7 @@ choice-source-koha = In force: { $value }, Koha's default. The library saved no 
 choice-source-file = In force: { $value }, from elzevir.toml ({ $key }). The library saved no value.
 choice-source-institution = In force: { $value }, saved by the library (version { $version } of the choices).
 choice-origin = Comes from the Koha preference { $names }.
+choice-origin-script = In Koha, an option of the script { $script }, not a preference.
 choice-channel-desk = at the desk
 choice-channel-opac = in the OPAC
 choice-channel-api = in the API
@@ -2435,6 +2610,11 @@ notices-text-due = Notice on the due date
 notices-text-renewal = Automatic renewal notice
 notices-text-hold = Hold waiting notice
 notices-text-hold-cancellation = Hold cancelled by the library
+notices-text-hold-reminder = Reminder of a hold still waiting
+notices-text-welcome = Welcome to a new patron
+notices-text-password-change = Warning that the password changed
+notices-text-account-payment = Receipt of a payment
+notices-text-account-writeoff = Receipt of a write-off
 notices-text-membership-expiry = Notice that an enrolment is about to end
 notices-text-checkout = Checkout notice
 notices-text-checkin = Return notice
@@ -2570,6 +2750,8 @@ hold-slip-printed = Printed on { $moment }
 hold-slip-none = This hold has no Item set aside: it was picked up, cancelled or went back to the queue. Look for it on the list of holds waiting for pickup.
 hold-slip-link = Slip
 hold-slip-link-row = Hold slip of { $title }
+holds-queue-link = See the queue
+holds-queue-link-row = See the hold queue of { $title }
 hold-slip-print = Print the hold slip
 # The loans overdue at the active branch (docs/specs/circulation/overdue-list.md).
 overdue-title = Loans overdue
@@ -2637,6 +2819,74 @@ waiting-error-no-day = Choose the new last day before changing it.
 waiting-error-no-action = Choose what to do with the ticked holds.
 waiting-error-none-ticked = Tick at least one hold first.
 waiting-error-too-many = At most { $most } holds at once. Next: act on one page at a time.
+queues-title = Hold queues by title
+queues-intro = Titles with holds that still wait for an Item. Open one to see who is in which position.
+queues-summary = { $count ->
+    [0] No title has holds in its queue.
+    [one] One title has holds in its queue.
+   *[other] { $count } titles have holds in their queue.
+}
+queues-range = Titles { $first } to { $last } of { $total }.
+queues-order = Order by
+queues-order-longest = longest queue
+queues-order-per-copy = most holds for each Item
+queues-order-oldest = oldest hold
+queues-holds = Holds in the queue
+queues-copies = Items in circulation
+queues-oldest = Oldest hold
+queue-title = Hold queue of “{ $title }”
+queue-back = Hold queues by title
+queue-summary = { $holds ->
+    [0] No hold in the queue
+    [one] One hold in the queue
+   *[other] { $holds } holds in the queue
+} for { $copies ->
+    [0] no Item in circulation.
+    [one] one Item in circulation.
+   *[other] { $copies } Items in circulation.
+}
+queue-copies = Items of the title
+queue-branch = Branch
+queue-on-shelf = On the shelf
+queue-out = On loan, set aside or on order
+queue-out-of-circulation = Lost, withdrawn or not for loan
+queue-set-aside = Already set aside ({ $count })
+queue-set-aside-hint = These holds have their Item and left the queue, so they have no position to change.
+queue-line = Queue
+queue-empty = No hold in the queue here.
+queue-range = Holds { $first } to { $last } of { $total }.
+queue-read-only = You can read this queue. Moving a hold needs the permission “{ $permission }”, given on the staff profiles page.
+queue-choose = Choose
+queue-choose-row = Position { $position }, { $patron }: choose this hold to move
+queue-position = Position
+queue-since = Placed on
+queue-wants = Asks for
+queue-any-item = Any Item
+queue-one-item = Only { $barcode }
+queue-one-item-unmarked = One Item, without a barcode
+queue-state = Status
+queue-queued = In the queue
+queue-suspended = Suspended
+queue-suspended-until = Suspended until { $date }
+queue-waiting = Waiting for pickup
+queue-in-transit = On its way to the pickup branch
+queue-history = History
+queue-history-row = History of the hold of { $patron }
+queue-move = Move the hold chosen
+queue-new-position = New position
+queue-reason = Reason
+queue-move-button = Move the hold
+queue-move-hint = Alt+↑ and Alt+↓ move the hold chosen in the list; write the reason and confirm. The reason stays in the History of the holds: do not write private details of the patron.
+queue-move-pending = Position { "{position}" }, not saved yet. Write the reason and confirm.
+queue-moved = The hold went from position { $from } to position { $to }. The holds between them shifted by one.
+queue-error-none-chosen = Choose the hold to move first.
+queue-error-bad-position = Type the new position as a whole number, such as 1.
+queue-error-not-in-queue = This hold is no longer in the queue, so nothing changed: it was set aside, picked up or cancelled in the meantime. Next: check the queue below.
+queue-error-elsewhere = The queue changed since this page was opened, and the hold is now in position { $value }, so nothing changed. Next: check the queue below and confirm again.
+queue-error-same-position = The hold already is in position { $value }, so nothing changed. Next: type another position.
+queue-error-no-position = The queue ends at position { $value }, so nothing changed. Next: type a position from 1 to { $value }.
+queue-error-no-reason = Moving a hold needs a reason, so nothing changed. Next: write why.
+queue-error-long-reason = The reason has more than { $value } characters, so nothing changed. Next: shorten it.
 notice-center-title = Notice center
 notice-center-intro = What went out to patrons, by which channel, and what still waits. Notices on paper are printed at:
 notice-center-of-patron = Notices to { $patron } only.
@@ -2651,10 +2901,13 @@ notice-center-runs = { $late ->
 notice-center-run-overdue-notices = Overdue notices
 notice-center-run-due-notices = Notices before and on the due date
 notice-center-run-renewals = Automatic renewals
+notice-center-run-expiry-notices = Notices of enrolments about to end
+notice-center-run-hold-reminders = Reminders of holds still waiting
 notice-center-run-fines = Fines
 notice-center-run-holds = Expired holds
 notice-center-run-never = Has never run.
 notice-center-run-off = Off in this library: a hold not picked up waits until the staff cancel it. Whoever looks after the server turns it on with expire_waiting in the [circulation.holds] section of elzevir.toml.
+notice-center-run-off-choice = Off in this library: the number of days is zero. Whoever administers the library turns it on under Administration, Policy choices.
 notice-center-run-on = Last ran on { $date }.
 notice-center-run-queued = Last ran on { $date }: { $count ->
     [0] no notice queued.
@@ -2708,6 +2961,7 @@ notice-center-refused-pending = This notice already waits to go out. Nothing cha
 notice-center-refused-forgotten = This notice of a cancelled hold already went out, and the system does not keep its title and reason after that. Nothing was sent again. Next: contact the patron if needed.
 notice-center-refused-no-email = The patron record has no e-mail address, so the notice was not sent again. Next: add one to the record and send again.
 notice-center-refused-no-number = The patron record has no mobile number, so the notice was not sent again. Next: add one to the record and send again.
+notice-center-refused-not-waiting = No hold of this reminder still waits until the day it tells: it was picked up, cancelled or given another last day. Nothing was sent. Next: see the holds waiting for pickup.
 notice-center-pages = Pages of the list
 notice-center-previous = Previous page
 notice-center-next = Next page
@@ -3633,9 +3887,11 @@ checkout-confirm-high-holds = { $holds ->
 # (docs/specs/circulation/checkout.md, items 24 to 29).
 loan-source-rule = Source: the circulation rule “{ $rule }”, { $value }, set for { $branch } · { $category } · { $policy }.
 loan-source-no-rule = Source: no circulation rule “{ $rule }” covers this branch, patron category and policy, so the value is 0.
-loan-source-koha-default = Source: Koha's default for { $setting }; the library set no other value.
-loan-source-file = Source: { $setting }, set in elzevir.toml by { $key }.
-loan-source-institution = Source: { $setting }, the library's choice (version { $version } of the choices).
+loan-setting-choice = the policy choice “{ $question }”
+loan-setting-lost-item = the handling of a lost item at checkout
+loan-source-koha-default = Source: { $setting }, at Koha's default; the library saved no other value.
+loan-source-file = Source: { $setting }, with the value elzevir.toml gives in { $key }.
+loan-source-institution = Source: { $setting }, with the value the library saved (version { $version } of the choices).
 loan-source-category-guarantees = Source: the patron category's limit for what guarantees owe.
 loan-source-category-family = Source: the patron category's limit for what the family owes.
 loan-source-restriction = Source: a restriction on the patron's record.
@@ -3673,6 +3929,19 @@ loan-next-return-overdue-or-ask = Next: return the overdue loans first, or ask s
 loan-next-return-for-hold = Next: return the item so it can fill the hold.
 loan-next-renew-from = Next: renew from { $date }.
 patron-situation-title = Situation
+patron-ready-until = { $count ->
+    [one] One hold ready for pickup at { $branch }, until { $date }.
+   *[other] { $count } holds ready for pickup at { $branch }, the first until { $date }.
+}
+patron-ready-past = { $count ->
+    [one] One hold still set aside at { $branch }: its last pickup day was { $date }.
+   *[other] { $count } holds still set aside at { $branch }: the first pickup day to pass was { $date }.
+}
+patron-ready-open = { $count ->
+    [one] One hold ready for pickup at { $branch }.
+   *[other] { $count } holds ready for pickup at { $branch }.
+}
+patron-ready-see = See the holds
 patron-situation-clear = In good standing: nothing stops lending, renewing or placing holds.
 patron-situation-why = Why?
 patron-situation-stops-checkout = Stops checkouts
@@ -3851,6 +4120,12 @@ account-error-already-void = That credit is void already; reload the record.
 account-error-note-too-long = The note may have up to 1,000 characters.
 account-error-not-voidable = Only a credit of this patron can be voided; reload the record.
 account-receipt-action = Receipt
+account-receipt-open = Open the receipt
+# The same payment form sent twice (reloading the page, two clicks): nothing is recorded again.
+account-already-recorded = Already recorded: { $amount }, on { $day } at { $time }. Nothing was recorded again.
+# A payment form that was already used, sent with another amount or another action.
+account-form-used = This form had already recorded { $amount }, on { $day } at { $time }, so what you asked for now was not recorded. Check the account below and, if it is still needed, fill it in again.
+account-error-form-used = This form had already been recorded; reload the record.
 receipt-title = { $what } receipt
 receipt-received = Received with thanks from { $name }
 receipt-for = { $what } for { $name }
@@ -3939,6 +4214,7 @@ trail-patrons-view = Record opened
 trail-patrons-view-notices = Seen in the notice center
 trail-patrons-reveal-cpf = ID number shown
 trail-patrons-anonymize = Anonymized
+trail-patrons-delete = Record deleted
 trail-patrons-export = Data exported
 trail-patrons-set-password = Password changed
 trail-patrons-change-own-password = Password changed by the patron
@@ -3969,6 +4245,10 @@ trail-patrons-deny-details = Change of details denied
 trail-patrons-write-message = Message written
 trail-patrons-close-message = Message ended
 trail-patrons-read-message = Message read by the patron
+trail-patrons-ask-erasure = Erasure of data requested by the patron
+trail-patrons-withdraw-erasure = Request to erase data withdrawn by the patron
+trail-patrons-approve-erasure = Anonymized at the patron's request
+trail-patrons-decline-erasure = Request to erase data declined
 trail-circ-checkout = Lent { $barcode }
 trail-desk-exception = through a desk exception: { $reason }.
 trail-desk-exception-note = through a desk exception: { $reason } ({ $note }).
@@ -3982,6 +4262,8 @@ trail-circ-void = Credit voided
 trail-circ-place-hold = Hold placed on { $barcode }
 trail-circ-cancel-hold = Hold cancelled
 trail-circ-suspend-hold = Hold suspended or resumed
+trail-circ-move-hold = The hold went from position { $from } to position { $to } of the queue. Reason: { $reason }
+trail-circ-move-hold-other = Another hold of the title went from position { $from } to position { $to } and passed this one. Reason: { $reason }
 trail-circ-lift-restriction = Restriction lifted
 trail-circ-mark-notice = A notice failed to go out
 trail-circ-resend-notice = A notice put to go out again
@@ -4005,6 +4287,8 @@ trail-catalog-move-item = Moved to another record
 trail-catalog-delete-items = Item deleted
 trail-catalog-delete-block = Deleted with its record
 trail-catalog-restore = Restored from the bin
+trail-catalog-restore-deletion = Restored from the bin with everything deleted together
+trail-catalog-purge-deletion = Deleted for good from the bin
 trail-acquisitions-receive-order-line = Received from an order
 trail-hold-about = Hold number { $number } of { $patron }
 trail-line-about = Account line number { $number } of { $patron }
@@ -4024,6 +4308,7 @@ trail-subject-about = Subject authority { $name }
 trail-subject-gone = Subject authority number { $number }, deleted or merged into another
 trail-catalog-back = Back to the catalog
 trail-catalog-unlink-authority = Unlinked from records
+trail-catalog-name-in-work = Name corrected in one Work only
 trail-catalog-merge-authorities = Merged with another authority
 trail-catalog-mark-distinct-authorities = Marked as not a duplicate
 trail-catalog-delete-authorities = Deleted
@@ -4091,6 +4376,8 @@ trail-staff-set-active = { $state ->
 trail-staff-report-branch-granted = { $login } now sees the loan reports of { $branch }
 trail-staff-report-branch-revoked = { $login } no longer sees the loan reports of { $branch }
 trail-staff-active-branch = Active branch changed to { $branch }
+trail-staff-set-reach = Permissions limited to these branches: { $branches }
+trail-staff-set-reach-everywhere = Permissions hold at every branch
 trail-reports-category = Report category updated
 trail-reports-share = Report sharing updated
 trail-reports-favorite = Report favorite updated
@@ -4127,6 +4414,7 @@ trail-patrons-set-category-guarantee = Guarantor rules changed
 trail-circ-set-due-notices = Due date notices changed
 trail-catalog-settings-profile = Call number profile changed
 trail-catalog-settings-save = Catalog settings saved
+trail-catalog-settings-choose = Choice saved: { $choices }
 trail-author-table-publish = Author table section published
 trail-author-table-rollback = Author table section rolled back to an earlier version
 trail-circulation-settings-save = Choice saved: { $choices }
@@ -4279,6 +4567,54 @@ notice-hold-cancelled-body =
     Reason: { $reason }
 
     { $library }
+notice-hold-reminder-subject = Your hold still waits at { $library } until { $date }
+notice-hold-reminder-body =
+    Dear { $name },
+
+    These holds are still waiting for you at { $library }, until { $date }:
+
+    { $items }
+
+    After that day they may go to another patron. If you do not need them any more, please tell the library.
+
+    { $library }
+notice-welcome-subject = Welcome to { $library }
+notice-welcome-body =
+    Dear { $name },
+
+    You are now a patron of { $library }. Your card number is { $card }.
+
+    If you have any question about your account, please contact the library.
+
+    { $library }
+notice-password-subject = The password of your account at { $library } changed
+notice-password-body =
+    Dear { $name },
+
+    The password of your account at { $library } has been changed.
+
+    If you did not change it or ask for the change, please contact the library.
+
+    { $library }
+notice-payment-subject = Your payment at { $library }
+notice-payment-body =
+    Dear { $name },
+
+    We received your payment of { $amount }. It went to:
+
+    { $lines }
+
+    { $library }
+notice-writeoff-subject = Charges written off at { $library }
+notice-writeoff-body =
+    Dear { $name },
+
+    { $library } wrote off { $amount } of what you owed. It went to:
+
+    { $lines }
+
+    { $library }
+notice-payment-line = - { $what }: { $paid } paid, { $remaining } left
 notice-expiry-subject = Your enrolment at { $library } is about to end
 notice-expiry-body =
     Dear { $name },
@@ -4357,6 +4693,7 @@ notice-renewal-owing = you owe more than the library allows.
 notice-renewal-on-hold = another patron has a hold on it.
 notice-mobile-overdue = { $library }: overdue items: { $items }.
 notice-mobile-hold = { $library }: your hold { $items } is waiting for you until { $date }.
+notice-mobile-hold-reminder = { $library }: your hold { $items } still waits for you, until { $date }.
 notice-mobile-expiry = { $library }: your enrolment ends on { $date }. Renew it to keep borrowing.
 notice-mobile-advance = { $library }: due soon: { $items }.
 notice-mobile-due = { $library }: due today: { $items }.
@@ -4454,6 +4791,7 @@ due-notices-checkin = E-mail at each return
 due-notices-suggestion = E-mail with the library's answer to each purchase suggestion
 due-notices-serial = E-mail when a new issue arrives of a periodical with an alert asked for
 due-notices-expiry = E-mail when the enrolment is about to end
+due-notices-hold-reminder = E-mail to remind of a hold not picked up yet
 due-notices-mobile = Message to the phone
 auto-renew-patron = Renew this patron's loans automatically
 auto-renew-own = Renew my loans automatically
@@ -4548,6 +4886,8 @@ opac-privacy-kept-notice-items = Items named in your notices
 opac-privacy-kept-notice-suggestions = Decisions on purchase suggestions in your notices
 opac-privacy-kept-notice-serial-issues = New issues named in your alerts
 opac-privacy-kept-notice-cancelled-holds = Cancelled holds named in your notices
+opac-privacy-kept-notice-payments = Payments named in your receipts by e-mail
+opac-privacy-kept-notice-payment-lines = Charges listed in your receipts by e-mail
 opac-privacy-kept-message-preferences = Your choices of messages
 opac-privacy-kept-messages = Messages to you and about you
 opac-privacy-kept-telegram-links = Telegram chats linked to you
@@ -4559,6 +4899,7 @@ opac-privacy-kept-card-batches = Card batches that name you
 opac-privacy-kept-guarantors = Your guarantors
 opac-privacy-kept-guarantees = Patrons you are the guarantor of
 opac-privacy-kept-detail-request = Your request to change your details, waiting
+opac-privacy-kept-erasure-request = Your request to erase your data
 opac-privacy-kept-password-recovery = A link to choose a password, waiting
 opac-privacy-kept-origins = Systems your record came from
 opac-privacy-kept-record-access = Times library staff opened your record
@@ -4594,6 +4935,35 @@ opac-privacy-download-hint = A file with everything the library keeps about you,
 opac-privacy-password = Password
 opac-privacy-download = Download my data
 opac-privacy-wrong-password = The password is not right.
+opac-privacy-correct-title = Correct my data
+opac-privacy-correct = Ask to change my details
+opac-privacy-correct-desk = If something on your record is wrong, ask the library to correct it at the desk.
+opac-privacy-erase-title = Erase my data
+opac-privacy-erase-hint = You can ask the library to remove your name, card number, ID number, contacts and access to this account for good. The items you returned, your ended holds, and your debts and payments stay without your name. A member of the library staff answers the request.
+opac-privacy-erase-password-hint = Type your password, since someone else may use this computer.
+opac-privacy-erase-obstacles = The library can only do it once nothing is open. You still have { $loans ->
+    [0] { $holds ->
+        [one] 1 hold
+       *[other] { $holds } holds
+    }
+    [one] { $holds ->
+        [0] 1 item on loan
+        [one] 1 item on loan and 1 hold
+       *[other] 1 item on loan and { $holds } holds
+    }
+   *[other] { $holds ->
+        [0] { $loans } items on loan
+        [one] { $loans } items on loan and 1 hold
+       *[other] { $loans } items on loan and { $holds } holds
+    }
+}.
+opac-privacy-erase-owed = You owe { $amount }. It does not prevent the request, and the debt stays in the library's financial record.
+opac-privacy-erase = Ask to erase my data
+opac-privacy-erase-asked = Your request was sent to the library.
+opac-privacy-erase-waiting = You asked on { $date }. The request waits for the library's answer.
+opac-privacy-erase-withdraw = Withdraw the request
+opac-privacy-erase-withdrawn = You withdrew the request. Your data stay as they are.
+opac-privacy-erase-declined = On { $date } the library declined your request for this reason:
 opac-privacy-program-title = About the program
 opac-privacy-program-hint = This page is about what your library keeps. What the Elzevir program connects to over the internet, such as the services book covers come from, is in its own policy.
 opac-privacy-forget-title = Forget my history
@@ -6294,12 +6664,13 @@ staff-permission-desk_exception = Desk exceptions: go past a rule that the block
 staff-permission-see_patrons = See patrons: find them and open their records
 staff-permission-edit_patrons = Register and edit patrons
 staff-permission-merge_patrons = Merge patrons (cannot be undone)
-staff-permission-anonymize_patrons = Anonymize patrons (cannot be undone)
+staff-permission-anonymize_patrons = Anonymize and delete patrons (cannot be undone)
 staff-permission-patron_privacy = Patron privacy: export their data
 staff-permission-report_studio = Report studio
 staff-permission-report_sql = Report SQL
 staff-permission-report_export = Report export
 staff-permission-holds = Holds for patrons
+staff-permission-reorder_holds = Reorder a hold queue
 staff-permission-receive_payments = Receive payments and settle debts
 staff-permission-write_off = Write off debts and void credits
 staff-permission-staff_accounts = Staff profiles and accounts
@@ -6320,6 +6691,7 @@ staff-permission-contracts = Vendors' contracts
 staff-permission-labels_and_cards = Labels and patron cards: sheets, printers and designs
 staff-permission-delete_items = Delete Items, one at a time or from a list
 staff-permission-delete_records = Delete Instances, Works and Hubs, and restore what was deleted
+staff-permission-purge_bin = Delete for good what is in the bin (cannot be undone)
 staff-permission-budgets = Budgets and closing the year
 staff-permission-funds = Funds one may use
 staff-permission-all_funds = Every fund, whoever it names
@@ -6349,12 +6721,13 @@ staff-permission-about-desk_exception = At checkout and renewal, goes ahead wher
 staff-permission-about-see_patrons = Opens Patrons and Card batches and shows personal data. Changes nothing.
 staff-permission-about-edit_patrons = New patron, the edit form, Patron categories, Additional patron fields, the spreadsheet import, enrolment renewal and the requests waiting for staff. Shows and changes personal data.
 staff-permission-about-merge_patrons = On the patron's record, joins two records of the same person into one. Risk: it cannot be undone.
-staff-permission-about-anonymize_patrons = On the patron's edit form, erases who the person is and keeps only numbers for statistics. Risk: the data cannot be recovered.
+staff-permission-about-anonymize_patrons = On the patron's edit form, erases who the person is and keeps only numbers for statistics, or deletes a record made by mistake, with which nothing ever happened. Risk: the data cannot be recovered.
 staff-permission-about-patron_privacy = On the patron's edit form, downloads everything the library keeps about the person. Risk: the file leaves the system with personal data.
 staff-permission-about-report_studio = Opens Report Studio and its templates, over the whole institution's inventory.
 staff-permission-about-report_sql = In Report Studio, writes the query of a report in SQL. It only reads. Goes together with the studio.
 staff-permission-about-report_export = In Report Studio, downloads the rows of a report as a file. Goes together with the studio.
-staff-permission-about-holds = Opens Holds waiting for pickup, and places, cancels and suspends holds on the patron's record.
+staff-permission-about-holds = Opens Holds waiting for pickup and Hold queues by title, and places, cancels and suspends holds on the patron's record.
+staff-permission-about-reorder_holds = On the hold queue of a title, moves a hold to another position, with a reason that stays in the History. Goes together with Holds for patrons, which opens the queue.
 staff-permission-about-receive_payments = On the patron's account, records a payment, or settles a debt by replacement or compensation. It does not forgive debts.
 staff-permission-about-write_off = On the patron's account, forgives a debt or voids a credit. Risk: the library gives up money it was owed.
 staff-permission-about-staff_accounts = Opens Staff profiles: accounts, passwords and what each person may do. Risk: whoever has it can give any other permission.
@@ -6375,6 +6748,7 @@ staff-permission-about-contracts = On a vendor's page, adds, changes and deletes
 staff-permission-about-labels_and_cards = Opens the sheets, printer adjustments, designs and images of labels and cards. Printing Item labels needs cataloging.
 staff-permission-about-delete_items = Deletes an Item in the catalog, or many in Item batches. Goes together with cataloging. Deleted Items go to the bin, from which this permission also restores them.
 staff-permission-about-delete_records = Deletes a whole record from the catalog, with its Items, and restores from the bin what was deleted. Goes together with cataloging.
+staff-permission-about-purge_bin = Deletes for good what is in the bin of the catalog. Goes together with deleting records. Risk: the records cannot be recovered.
 staff-permission-about-budgets = Opens Budgets: adds, changes, locks and deletes them, and closes the year.
 staff-permission-about-funds = On a budget's page, adds, changes and deletes the funds that name this person or nobody.
 staff-permission-about-all_funds = On a budget's page, uses and changes every fund, also those that name someone else.
@@ -6423,6 +6797,22 @@ staff-account-login-taken = Another account already uses the login “{ $name }�
 staff-account-title = Staff account
 staff-account-open = Open the account { $login }
 staff-account-page-history = History of this account
+staff-reach = Branches where this account works
+staff-reach-hint = The permissions of the profile hold only at these branches: the account chooses among them in the header, and lending, returning, receiving payments and sending transfers are refused at any other. What belongs to no branch, such as the catalog, does not change.
+staff-reach-everywhere = Every branch, the ones created later too
+staff-reach-only = Only the branches ticked below
+staff-reach-branches = Branches
+staff-reach-save = Save where it works
+staff-reach-saved = Saved where this account works.
+staff-reach-now-everywhere = Works at every branch.
+staff-reach-holds-at = Works at: { $branches }.
+staff-reach-nowhere = Works at no branch: the ones it had were deleted.
+staff-reach-own = This is your own account: another account that manages staff accounts changes where it works.
+staff-reach-empty = Tick at least one branch, or choose every branch. To stop an account from working anywhere, disable it.
+staff-reach-branch-gone = A branch on the form no longer exists; nothing was changed. Tick the branches again.
+staff-reach-refused-title = Not at this branch
+staff-reach-refused = This account has the permission "{ $permission }", and not at { $branch }. Nothing was changed.
+staff-reach-who-changes = Change the branch in the header and do it again, or ask whoever manages staff accounts to add this one.
 staff-report-branches = Report branches
 staff-report-branches-scope = This account sees individual loans and returns only at the ticked branches. Granted now: { $count }.
 staff-report-branches-no-circulation = Report branches take effect only with the circulation permission, which this account does not have.
@@ -6634,6 +7024,159 @@ delete-selection-left = { $count ->
 }
 history-block-deleted = Deleted: { $block }
 
+## The bin (docs/specs/catalog/record-bin.md, section 6)
+bin-title = Bin
+bin-intro = What was deleted from the catalog, by deletion. Open one to restore it, whole or in part.
+bin-search = Title, barcode or number
+bin-from = Deleted from
+bin-to = Deleted to
+bin-filter = Search
+bin-total = { $count ->
+    [0] Nothing in the bin for this search
+    [one] 1 deletion, the newest first
+   *[other] { $count } deletions, the newest first
+}
+bin-what = What was deleted
+bin-left = In the bin
+bin-when = When
+bin-who = Who
+bin-pages = Pages of the bin
+bin-others = { $count ->
+    [one] and 1 more
+   *[other] and { $count } more
+}
+bin-description-only = Description only: it was deleted before the bin kept everything
+bin-unknown-who = Unknown
+bin-back = Back to the bin
+bin-deletion-title = Deletion
+bin-deletion-about = Deleted on { $when } by { $who }.
+bin-deletion-left = In the bin: { $counts }
+bin-restore-all = Restore everything
+bin-restore-all-hint = Everything below returns under the same numbers, with the links the blocks had to each other. A block restored alone returns without its links to the ones that stay in the bin.
+bin-restore-one = Restore
+bin-restore-label = Restore: { $title }
+bin-item = Item { $item }
+bin-no-permission = To restore it, your profile needs the permission “{ $permission }”. Ask whoever manages the staff profiles.
+bin-restored-title = Restored
+bin-restored-nothing = Nothing of this deletion is in the bin. It was already restored, or deleted for good.
+bin-items-back = { $count ->
+    [one] 1 Item is back.
+   *[other] { $count } Items are back.
+}
+bin-unfit = What could not return as it was
+bin-rest = See what is still in the bin
+bin-refused-gone = { $block } is no longer in the bin. Nothing was restored.
+bin-refused-description = Only the description of { $block } was kept. Nothing was restored.
+bin-refused-newer = A newer version of Elzevir deleted { $block }. Update this one to restore it. Nothing was restored.
+bin-refused-record = The Item belongs to { $block }, which is not in the catalog. Restore the Instance first.
+bin-refused-work = { $block }, of this Instance, is not in the catalog nor in the bin. Nothing was restored.
+bin-refused-changed = This deletion changed since you opened the page, and nothing was restored. See below what is in the bin now.
+bin-missing-branch = Its branch, “{ $name }”, no longer exists. Create a branch with this name and restore the Item again.
+bin-missing-policy = Its circulation policy, “{ $name }”, no longer exists. Create a policy with this name and restore the Item again.
+bin-missing-record = Its record, “{ $name }”, is not in the catalog. Restore the record first.
+bin-unfit-barcode = { $block } returned without the barcode { $barcode }, which { $holder } has now.
+bin-unfit-merged = “{ $was }” was merged into “{ $now }”, which is linked instead.
+bin-unfit-authority = The authority “{ $name }” had been deleted. One with the same heading is linked, without its variant forms.
+bin-unfit-hub = Hub { $number } no longer exists. The Work returned without it.
+bin-unfit-work = The relation to Work { $number } was left out: it is not in the catalog.
+bin-unfit-statement = A statement of the property { $property } was left out: what it named is not in the catalog, or the property no longer exists.
+bin-unfit-class = The class { $class } was left out: it no longer exists in the ontology.
+bin-unfit-sublocation = { $block } returned without its shelving place, “{ $name }”, which no longer exists.
+bin-unfit-collection = { $block } returned without its collection, “{ $name }”, which no longer exists.
+bin-unfit-item = Item { $item } stayed in the bin. { $why }
+bin-unfit-list = It did not return to a list that no longer exists.
+bin-unfit-label-batch = It did not return to a batch of labels that no longer exists.
+bin-unfit-suggestion = It no longer answers a purchase suggestion that changed.
+bin-unfit-issue = An Item no longer belongs to a serial issue that changed.
+bin-unfit-order-line = An Item did not return to its order line, which changed or already has all its Items.
+bin-unfit-external-number = Its number in the system it came from belongs to another record now.
+bin-purge-link = Delete for good…
+bin-purge-title = Delete for good
+bin-purge-warning = Nobody will be able to bring this back, not even an administrator: only a backup made before today would have it.
+bin-purge-stays = The number, the title and the barcodes stay written down, because past loans and orders name them, and the number is never given to another record.
+bin-purge-confirm = Delete for good
+bin-purge-needed = { $count ->
+    [one] This cannot go yet: 1 block deleted another time could not come back without it.
+   *[other] This cannot go yet: { $count } blocks deleted another time could not come back without it.
+}
+bin-purge-needed-by = “{ $name }” ({ $by }) needs { $block }.
+bin-purge-needed-open = Restore it or delete it for good first
+bin-purge-needed-more = { $count ->
+    [one] and 1 more
+   *[other] and { $count } more
+}
+bin-purge-back = Back
+bin-purged-title = Deleted for good
+bin-purged = Gone from the bin: { $counts }
+
+## How long the bin keeps what was deleted (docs/specs/catalog/record-bin.md, items 47 to 51)
+bin-period-title = How long the bin keeps
+bin-period-intro = What was deleted from the catalog waits in the bin. After this period it is listed for someone to look at, in the bin and on the Catalog page. Nothing is deleted for good by itself unless the library asks for it below.
+choice-bin-days = For how long does the bin keep what was deleted, before listing it for review?
+choice-bin-days-search = bin, trash, deleted, days, period, retention, review, purge, cleanup_database, deleted-catalog
+choice-channel-catalog = in the catalog
+bin-period-option-for-ever = For ever: nothing is listed for review
+bin-period-option-days = For a number of days
+bin-period-number = Days
+bin-period-for-ever = for ever
+bin-period-days = { $count ->
+    [one] 1 day
+   *[other] { $count } days
+}
+bin-period-unsaved = nothing saved (for ever, as in Koha)
+bin-period-source-default = In force: { $value }, as in a new Koha. The library saved no period.
+bin-period-source-library = In force: { $value }, saved by the library.
+bin-period-past-now = { $count ->
+    [0] No deletion is past it now.
+    [one] 1 deletion is past it now.
+   *[other] { $count } deletions are past it now.
+}
+bin-period-past-now-none = Nothing is ever past it.
+bin-period-preview = { $count ->
+    [0] With this period, no deletion would be listed for review today.
+    [one] With this period, 1 deletion would be listed for review today.
+   *[other] With this period, { $count } deletions would be listed for review today.
+}
+bin-period-preview-none = Kept for ever, no deletion would be listed for review.
+bin-period-origin = In Koha this is the option --deleted-catalog of the job cleanup_database.pl, which deletes for good. Here the period only lists, unless the library turns the automatic deletion on.
+bin-period-saved = Period saved. It counts from the day of each deletion, for what is already in the bin too.
+bin-period-reset-done = Back to the default: the bin keeps everything for ever.
+bin-period-error-days = Type a whole number of days from 1 to { $most }, or choose “For ever”. Nothing was saved.
+bin-period-error-stale = Someone saved the catalog settings after you opened this page. The page now shows what is saved; choose again if needed.
+bin-period-open = See the bin
+bin-period-kept = Kept in the bin before review: { $value }.
+bin-period-past = { $count ->
+    [one] 1 deletion is past the period.
+   *[other] { $count } deletions are past the period.
+}
+bin-period-change = Change the period
+bin-period-kept-then-purged = Kept in the bin, then deleted for good by itself: { $value }.
+choice-bin-auto-purge = Delete for good, by itself, what is past the period?
+choice-bin-auto-purge-search = bin, trash, deleted, purge, automatic, for good, retention, cleanup_database, deleted-catalog
+bin-auto-purge-option-no = No: it waits in the list for someone to look at it
+bin-auto-purge-option-yes = Yes: once a day, what is past the period is deleted for good
+bin-auto-purge-warning = Nobody will be able to bring back what is deleted for good. It starts one day after the last change on this page, so that there is time to undo.
+bin-auto-purge-on = Saved. From tomorrow on, what is past the period is deleted for good once a day.
+bin-auto-purge-off = Saved. What is past the period waits for someone to look at it.
+bin-past-title = Delete for good what is past the period
+bin-past-link = Delete for good what is past the period…
+bin-past-look = Look at the list first
+bin-past-total = { $count ->
+    [0] No deletion past the period can be deleted for good now.
+    [one] 1 deletion past the period can be deleted for good.
+   *[other] { $count } deletions past the period can be deleted for good.
+}
+bin-past-slice = { $count } go each time, the oldest first.
+bin-past-description-only = { $count ->
+    [one] 1 other line was deleted before the bin existed, has only a description and stays.
+   *[other] { $count } other lines were deleted before the bin existed, have only a description and stay.
+}
+bin-past-needed = { $count ->
+    [one] 1 deletion stayed, because another one in the bin needs it. Open it from the list to see which.
+   *[other] { $count } deletions stayed, because others in the bin need them. Open each one from the list to see which.
+}
+bin-past-stopped = It stopped before the end because the system was busy or could not write. What is counted above is gone; the rest is still in the bin. Try again.
+
 ## Unlinking an authority from Works (docs/specs/catalog/authorities.md, items 17 to 27)
 works-dialog = Works
 works-dialog-label = See the Works that name this authority
@@ -6667,6 +7210,17 @@ unlink-stale = Someone else changed one of these Works. Reload the page and try 
 unlink-failed = The authority could not be unlinked. Try again.
 unlink-error-not-linked = A Work no longer names this authority. Reload the page.
 unlink-error-nothing = Choose a Work.
+in-work-button = Correct in one Work only…
+in-work-title = Correct the name in one Work only
+in-work-which = In which Work is the name wrong?
+in-work-name = Name in this Work
+in-work-stays = This Work goes to the authority with this name, which is created if there is none. The current authority and the other Works that name it do not change.
+in-work-identifiers = The identifiers this Work has for the current name (VIAF, LC and others) are removed, because they say who the other person or subject is.
+in-work-confirm = Correct only this Work
+in-work-stale = Someone else changed this Work. Reload the page and try again.
+in-work-failed = The name could not be corrected. Try again.
+in-work-error-same = This is already the authority's name. Type the name this Work should have; if two people share a name, add what tells them apart, such as their dates.
+in-work-error-several = More than one authority has this name, so nothing was changed. Open the Work and choose the right one from the suggestions of its contributions or subjects.
 
 ## Merging two authorities (docs/specs/catalog/authority-merge.md)
 merge-label = Merge this authority into another one
@@ -6677,6 +7231,12 @@ merge-choose = Choose the authority to keep below.
 merge-none-chosen = None chosen yet
 merge-find-label = Authority to keep
 merge-placeholder = Heading or variant
+merge-likely = { $count ->
+    [one] 1 likely duplicate of this authority:
+   *[other] { $count } likely duplicates of this authority:
+}
+merge-likely-more = { $count } likely duplicates of this authority. The { $shown } most used:
+merge-likely-none = No likely duplicate of this authority. Search for the one to keep.
 merge-works = { $count ->
     [one] 1 Work
    *[other] { $count } Works
@@ -6716,6 +7276,9 @@ merge-with-it = Merge with it…
 tool-authority-duplicates = Duplicate authorities
 authority-duplicates-title = Likely duplicate authorities
 authority-duplicates-hint = Authorities of one class whose headings match once case, accents and final punctuation are ignored, or that carry the same identifier. Merge them into the most used one, or mark the ones that are not the same.
+authority-duplicates-views = Which duplicates
+authority-duplicates-view-all = All
+authority-duplicates-view-identifier = Same identifier
 authority-duplicates-none = No likely duplicates.
 authority-duplicates-total = { $count ->
     [one] { $count } group
@@ -7681,6 +8244,7 @@ subscription-preview-comes-out = Does not come out
 subscription-preview-skip-issue = { $number } does not come out
 subscription-preview-incomplete = The issues show here once the prediction is filled in.
 subscription-page-back = All subscriptions
+subscription-continued = This title continues as
 subscription-page-expected = Next expected issue
 subscription-page-none-expected = No issue is expected.
 subscription-page-delivery = Where issues go
@@ -9489,6 +10053,15 @@ instance-orders-total = { $count ->
 }
 instance-orders-none = No order line buys this record.
 instance-orders-line = Line
+staff-instance-loans = { $count ->
+    [one] 1 on loan
+   *[other] { $count } on loan
+}
+staff-instance-holds = { $count ->
+    [one] 1 hold
+   *[other] { $count } holds
+}
+staff-instance-holds-label = See the hold queue of this title
 staff-instance-subscriptions = { $count ->
     [one] Subscription (1)
    *[other] Subscriptions ({ $count })

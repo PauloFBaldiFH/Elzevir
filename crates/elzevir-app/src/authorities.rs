@@ -98,6 +98,18 @@ pub trait AuthorityReader: Send + Sync {
         authority: crate::authority_unlink::LinkedAuthority,
     ) -> Result<Option<crate::authority_works::AuthorityWorks>, CatalogReadError>;
 
+    /// What an operation of `scope` on the authority changes and what else shows its name
+    /// (authorities.md, items 42 to 49); `None` when the authority does not exist.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn impact(
+        &self,
+        authority: crate::authority_unlink::LinkedAuthority,
+        scope: crate::authority_impact::ImpactScope,
+    ) -> Result<Option<crate::authority_impact::AuthorityImpact>, CatalogReadError>;
+
     /// How many Works name both authorities of `pair`: those that keep one link where
     /// they had two (authority-merge.md, items 4 and 14).
     ///
@@ -128,6 +140,31 @@ pub trait AuthorityReader: Send + Sync {
     ///
     /// When storage fails.
     fn duplicate_input(
+        &self,
+    ) -> Result<crate::authority_duplicates::DuplicateInput, CatalogReadError>;
+
+    /// The groups of likely duplicates ([`crate::authority_duplicates::groups`]). Every
+    /// heading of the catalog is compared, so a store may keep the answer until a command
+    /// that may change it.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn duplicate_groups(
+        &self,
+    ) -> Result<Vec<crate::authority_duplicates::DuplicateGroup>, CatalogReadError> {
+        self.duplicate_input()
+            .map(|input| crate::authority_duplicates::groups(&input))
+    }
+
+    /// The part of [`AuthorityReader::duplicate_input`] that tells which authorities carry
+    /// one identifier: their rows alone, so it is read in the time a hub page has
+    /// (authority-merge.md, items 47 and 48).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn shared_identifiers(
         &self,
     ) -> Result<crate::authority_duplicates::DuplicateInput, CatalogReadError>;
 
@@ -167,6 +204,7 @@ pub fn validate_agent_changes(changes: &mut [AgentChange]) -> Result<(), Vec<Fie
                 }
                 *heading = trimmed.to_owned();
             }
+            AgentChange::DropOldForm(_) => {}
         }
     }
     if errors.is_empty() {

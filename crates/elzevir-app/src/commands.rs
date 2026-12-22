@@ -8,6 +8,7 @@ use crate::reports::studio::LibraryChange;
 use std::collections::BTreeSet;
 
 use elzevir_domain::account::PaymentKind;
+use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
 use serde::{Deserialize, Serialize};
 
@@ -316,6 +317,9 @@ enum AuditPayload<'a> {
         #[serde(skip_serializing_if = "Option::is_none")]
         message: Option<crate::patron_messages::PatronMessageId>,
     },
+    Erasure {
+        patron: PatronId,
+    },
     /// The patron, the list and the kind of change, never the list's name or its records
     /// (lists.md, item 20).
     PatronList {
@@ -528,6 +532,15 @@ pub enum WriteRefusal {
     /// (docs/specs/operations/staff-profiles.md, item 11).
     #[error("this staff account lacks the `{}` permission", .0.as_str())]
     NotPermitted(Permission),
+    /// The staff account holds the permission, and not at the branch of the operation
+    /// (docs/specs/operations/staff-profiles.md, item 42).
+    #[error("this staff account holds the `{}` permission, and not at branch {}", permission.as_str(), branch.0)]
+    OutOfReach {
+        /// What the operation needs.
+        permission: Permission,
+        /// Where it was tried.
+        branch: BranchId,
+    },
     /// The login is already taken.
     #[error("login `{0}` is already in use")]
     LoginTaken(String),
@@ -656,6 +669,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::View(_) => "patrons.view",
         PatronCommand::RevealCpf(_) => "patrons.reveal_cpf",
         PatronCommand::ViewWaitingHolds { .. } => "patrons.view_waiting_holds",
+        PatronCommand::ViewHoldQueue { .. } => "patrons.view_hold_queue",
         PatronCommand::ViewNotices { .. } => "patrons.view_notices",
         PatronCommand::SetPassword { .. } => "patrons.set_password",
         PatronCommand::ChangeOwnPassword { .. } => "patrons.change_own_password",
@@ -667,6 +681,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::SetRelationships(_) => "patrons.set_relationships",
         PatronCommand::SetGuarantorView { .. } => "patrons.set_guarantor_view",
         PatronCommand::Anonymize(_) => "patrons.anonymize",
+        PatronCommand::Delete(_) => "patrons.delete",
         PatronCommand::Export(_) => "patrons.export",
         PatronCommand::ApplyRetention { .. } => "patrons.apply_retention",
         PatronCommand::MigrateKoha(_) => "patrons.migrate_koha",
@@ -684,7 +699,58 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::RegistrationRequest(request) => request.kind(),
         PatronCommand::Enrolment(command) => command.kind(),
         PatronCommand::Details(command) => command.kind(),
+        PatronCommand::Erasure(command) => command.kind(),
         PatronCommand::Message(command) => command.kind(),
+    }
+}
+
+/// [`WriteCommand::kind`] of a command of the catalog.
+const fn catalog_kind(command: &CatalogCommand) -> &'static str {
+    match command {
+        CatalogCommand::CreateBranch { .. } => "catalog.create_branch",
+        CatalogCommand::CreatePolicy { .. } => "catalog.create_policy",
+        CatalogCommand::CreateHub { .. } => "catalog.create_hub",
+        CatalogCommand::AddRecord(_) => "catalog.add_record",
+        CatalogCommand::AddPart(_) => "catalog.add_part",
+        CatalogCommand::AddItem(_) => "catalog.add_item",
+        CatalogCommand::ImportRecord(_) => "catalog.import_record",
+        CatalogCommand::ReplaceRecord { .. } => "catalog.replace_record",
+        CatalogCommand::UpdateWork(_) => "catalog.update_work",
+        CatalogCommand::ConfirmIdentifiers(_) => "catalog.confirm_identifiers",
+        CatalogCommand::ConfirmIdentifier(_) => "catalog.confirm_identifier",
+        CatalogCommand::UpdateInstance(_) => "catalog.update_instance",
+        CatalogCommand::AddInstance(_) => "catalog.add_instance",
+        CatalogCommand::AddExpression(_) => "catalog.add_expression",
+        CatalogCommand::AddRelatedWork(_) => "catalog.add_related_work",
+        CatalogCommand::SaveItems(_) => "catalog.save_items",
+        CatalogCommand::MoveItem(_) => "catalog.move_item",
+        CatalogCommand::MoveInstance(_) => "catalog.move_instance",
+        CatalogCommand::ChangeItems(_) => "catalog.change_items",
+        CatalogCommand::ChangeItemList(_) => "catalog.change_item_list",
+        CatalogCommand::DeleteItems(_) => "catalog.delete_items",
+        CatalogCommand::DeleteBlock(_) => "catalog.delete_block",
+        CatalogCommand::Restore(_) => "catalog.restore",
+        CatalogCommand::RestoreDeletion(_) => "catalog.restore_deletion",
+        CatalogCommand::PurgeDeletion(_) => "catalog.purge_deletion",
+        CatalogCommand::ChangeSavedList(_) => "catalog.change_saved_list",
+        CatalogCommand::ChangeSavedSearch(_) => "catalog.change_saved_search",
+        CatalogCommand::NameCodes(_) => "catalog.name_codes",
+        CatalogCommand::NameKohaPlaces(_) => "catalog.name_koha_places",
+        CatalogCommand::ChangeRegistry(_) => "catalog.change_registry",
+        CatalogCommand::SetTypeTranslations(_) => "catalog.set_type_translations",
+        CatalogCommand::SetStatements(_) => "catalog.set_statements",
+        CatalogCommand::EditStatements(_) => "catalog.edit_statements",
+        CatalogCommand::UpdateAgent(_) => "catalog.update_agent",
+        CatalogCommand::LinkAuthority(_) => "catalog.link_authority",
+        CatalogCommand::UnlinkAuthority(_) => "catalog.unlink_authority",
+        CatalogCommand::NameInWork(_) => "catalog.name_in_work",
+        CatalogCommand::MergeAuthorities(_) => "catalog.merge_authorities",
+        CatalogCommand::MarkDistinct(_) => "catalog.mark_distinct_authorities",
+        CatalogCommand::DeleteAuthorities(_) => "catalog.delete_authorities",
+        CatalogCommand::LinkToRecords(_) => "catalog.link_to_authority_records",
+        CatalogCommand::HubToSeries(_) => "catalog.hub_to_series",
+        CatalogCommand::UpdateSubject(_) => "catalog.update_subject",
+        CatalogCommand::Inventory(_) => "catalog.inventory",
     }
 }
 
@@ -910,7 +976,6 @@ impl WriteCommand {
 
     /// Short, stable name for the audit log.
     #[must_use]
-    #[expect(clippy::too_many_lines, reason = "one line for each command")]
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::RecordReportRun(_, _) => "reports.run",
@@ -941,49 +1006,7 @@ impl WriteCommand {
             Self::ConfirmCapture(_) => "catalog.confirm_capture",
             Self::Repository(cmd) => cmd.kind(),
             Self::Staff(command) => staff_kind(command),
-            Self::Catalog(CatalogCommand::CreateBranch { .. }) => "catalog.create_branch",
-            Self::Catalog(CatalogCommand::CreatePolicy { .. }) => "catalog.create_policy",
-            Self::Catalog(CatalogCommand::CreateHub { .. }) => "catalog.create_hub",
-            Self::Catalog(CatalogCommand::AddRecord(_)) => "catalog.add_record",
-            Self::Catalog(CatalogCommand::AddPart(_)) => "catalog.add_part",
-            Self::Catalog(CatalogCommand::AddItem(_)) => "catalog.add_item",
-            Self::Catalog(CatalogCommand::ImportRecord(_)) => "catalog.import_record",
-            Self::Catalog(CatalogCommand::ReplaceRecord { .. }) => "catalog.replace_record",
-            Self::Catalog(CatalogCommand::UpdateWork(_)) => "catalog.update_work",
-            Self::Catalog(CatalogCommand::ConfirmIdentifiers(_)) => "catalog.confirm_identifiers",
-            Self::Catalog(CatalogCommand::ConfirmIdentifier(_)) => "catalog.confirm_identifier",
-            Self::Catalog(CatalogCommand::UpdateInstance(_)) => "catalog.update_instance",
-            Self::Catalog(CatalogCommand::AddInstance(_)) => "catalog.add_instance",
-            Self::Catalog(CatalogCommand::AddExpression(_)) => "catalog.add_expression",
-            Self::Catalog(CatalogCommand::AddRelatedWork(_)) => "catalog.add_related_work",
-            Self::Catalog(CatalogCommand::SaveItems(_)) => "catalog.save_items",
-            Self::Catalog(CatalogCommand::MoveItem(_)) => "catalog.move_item",
-            Self::Catalog(CatalogCommand::MoveInstance(_)) => "catalog.move_instance",
-            Self::Catalog(CatalogCommand::ChangeItems(_)) => "catalog.change_items",
-            Self::Catalog(CatalogCommand::ChangeItemList(_)) => "catalog.change_item_list",
-            Self::Catalog(CatalogCommand::DeleteItems(_)) => "catalog.delete_items",
-            Self::Catalog(CatalogCommand::DeleteBlock(_)) => "catalog.delete_block",
-            Self::Catalog(CatalogCommand::Restore(_)) => "catalog.restore",
-            Self::Catalog(CatalogCommand::ChangeSavedList(_)) => "catalog.change_saved_list",
-            Self::Catalog(CatalogCommand::ChangeSavedSearch(_)) => "catalog.change_saved_search",
-            Self::Catalog(CatalogCommand::NameCodes(_)) => "catalog.name_codes",
-            Self::Catalog(CatalogCommand::NameKohaPlaces(_)) => "catalog.name_koha_places",
-            Self::Catalog(CatalogCommand::ChangeRegistry(_)) => "catalog.change_registry",
-            Self::Catalog(CatalogCommand::SetTypeTranslations(_)) => {
-                "catalog.set_type_translations"
-            }
-            Self::Catalog(CatalogCommand::SetStatements(_)) => "catalog.set_statements",
-            Self::Catalog(CatalogCommand::EditStatements(_)) => "catalog.edit_statements",
-            Self::Catalog(CatalogCommand::UpdateAgent(_)) => "catalog.update_agent",
-            Self::Catalog(CatalogCommand::LinkAuthority(_)) => "catalog.link_authority",
-            Self::Catalog(CatalogCommand::UnlinkAuthority(_)) => "catalog.unlink_authority",
-            Self::Catalog(CatalogCommand::MergeAuthorities(_)) => "catalog.merge_authorities",
-            Self::Catalog(CatalogCommand::MarkDistinct(_)) => "catalog.mark_distinct_authorities",
-            Self::Catalog(CatalogCommand::DeleteAuthorities(_)) => "catalog.delete_authorities",
-            Self::Catalog(CatalogCommand::LinkToRecords(_)) => "catalog.link_to_authority_records",
-            Self::Catalog(CatalogCommand::HubToSeries(_)) => "catalog.hub_to_series",
-            Self::Catalog(CatalogCommand::UpdateSubject(_)) => "catalog.update_subject",
-            Self::Catalog(CatalogCommand::Inventory(_)) => "catalog.inventory",
+            Self::Catalog(command) => catalog_kind(command),
             Self::Patrons(command) => patron_kind(command),
             Self::Circulation(command) => command.kind(),
             Self::Board(command) => board_kind(command),
@@ -1128,6 +1151,18 @@ impl WriteCommand {
             | Self::ImportRegistrations(_)
             | Self::ImportRecipe(_)
             | Self::CancelImportBatch(_) => Permission::Cataloguing,
+        }
+    }
+
+    /// The branch where the work of this command happens, for the reach of the account that
+    /// sends it (docs/specs/operations/staff-profiles.md, item 42a): the desk of a loan, of
+    /// a payment or of a transfer, and the branch a session moves to. `None` for work that belongs to no branch.
+    #[must_use]
+    pub const fn branch(&self) -> Option<BranchId> {
+        match self {
+            Self::Circulation(command) => command.desk(),
+            Self::Staff(StaffCommand::ActiveBranch(change)) => Some(BranchId(change.to)),
+            _ => None,
         }
     }
 
@@ -1288,6 +1323,10 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
                 message,
             }
         }
+        // Never the reason for declining (patron-account.md, item 83).
+        PatronCommand::Erasure(command) => AuditPayload::Erasure {
+            patron: command.patron(),
+        },
         // Without names: an outside guarantor is personal data (guarantors.md, item 8).
         PatronCommand::SetGuarantors { patron, guarantors } => AuditPayload::Guarantors {
             guarantee: *patron,
@@ -1346,6 +1385,8 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::SuspendHold(_)
         | CirculationCommand::ActOnWaitingHolds(_)
         | CirculationCommand::CollectWaitingHold(_) => Permission::Holds,
+        // Koha: `reserveforothers.modify_holds_priority`.
+        CirculationCommand::MoveHold(_) => Permission::ReorderHolds,
         // Koha: `updatecharges.writeoff` to write off, and to void a credit, which takes
         // back what was received.
         CirculationCommand::Pay(PaymentRequest {
@@ -1379,7 +1420,9 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::ReadTelegram { .. }
         | CirculationCommand::QueueOverdueNotices { .. }
         | CirculationCommand::QueueDueNotices { .. }
-        | CirculationCommand::QueueExpiryNotices { .. } => Permission::NoticesPolicy,
+        | CirculationCommand::QueueExpiryNotices { .. }
+        | CirculationCommand::QueueHoldReminders { .. }
+        | CirculationCommand::QueueAccountMessage { .. } => Permission::NoticesPolicy,
     }
 }
 
@@ -1395,16 +1438,20 @@ const fn patron_permission(command: &PatronCommand) -> Permission {
         | PatronCommand::RevealCpf(_)
         | PatronCommand::ViewNotices { .. }
         | PatronCommand::Message(_) => Permission::OperateDesk,
-        // The list of waiting holds exists to act on them (holds.md, item 30).
-        PatronCommand::ViewWaitingHolds { .. } => Permission::Holds,
+        // The lists of holds exist to act on them (holds.md, items 30 and 59).
+        PatronCommand::ViewWaitingHolds { .. } | PatronCommand::ViewHoldQueue { .. } => {
+            Permission::Holds
+        }
         // Koha: `borrowers.merge_borrowers`; merging cannot be undone (item 41).
         PatronCommand::Enrolment(crate::patron_enrolment::EnrolmentCommand::Merge { .. }) => {
             Permission::MergePatrons
         }
         // Koha: `borrowers.delete_borrowers` and `tools.delete_anonymize_patrons`.
-        PatronCommand::Anonymize(_) | PatronCommand::ApplyRetention { .. } => {
-            Permission::AnonymizePatrons
-        }
+        // Answering a patron who asks for it is the same act (lgpd.md, item 49).
+        PatronCommand::Anonymize(_)
+        | PatronCommand::Delete(_)
+        | PatronCommand::ApplyRetention { .. }
+        | PatronCommand::Erasure(_) => Permission::AnonymizePatrons,
         // Koha: `borrowers.view_checkout_history`, the data the export carries.
         PatronCommand::Export(_) => Permission::PatronPrivacy,
         // Koha: `borrowers.edit_borrowers`.
@@ -1420,6 +1467,8 @@ const fn catalog_permission(command: &CatalogCommand) -> Permission {
         // Koha: `editcatalogue.edit_catalogue` (record-bin.md, item 29).
         CatalogCommand::DeleteBlock(_) => Permission::DeleteRecords,
         CatalogCommand::Restore(restore) => restore.permission(),
+        CatalogCommand::RestoreDeletion(restore) => restore.permission(),
+        CatalogCommand::PurgeDeletion(_) => Permission::PurgeBin,
         _ => Permission::Cataloguing,
     }
 }
@@ -1539,7 +1588,7 @@ mod tests {
 
     #[test]
     fn restoring_needs_the_permission_of_deleting() {
-        use crate::record_bin::{Restore, RestoredItems};
+        use crate::record_bin::{Restore, RestoreDeletion, RestoredItems};
         let restore = |entity| {
             WriteCommand::Catalog(CatalogCommand::Restore(Restore {
                 entity: elzevir_domain::statement::EntityRef { entity, id: 1 },
@@ -1553,6 +1602,14 @@ mod tests {
             restore(EntityKind::Item).permission(),
             Permission::DeleteItems
         );
+        let whole = |records| {
+            WriteCommand::Catalog(CatalogCommand::RestoreDeletion(RestoreDeletion {
+                deletion: 1,
+                records,
+            }))
+        };
+        assert_eq!(whole(true).permission(), Permission::DeleteRecords);
+        assert_eq!(whole(false).permission(), Permission::DeleteItems);
     }
 
     #[test]

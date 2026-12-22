@@ -15,6 +15,7 @@ mod background;
 mod backup_archive;
 mod backup_cli;
 mod backup_retries;
+mod bin_purge_run;
 mod cancellation;
 mod catalog_cli;
 mod cloud;
@@ -105,6 +106,8 @@ mod previous_copies;
 mod private_record;
 mod private_temp;
 mod process_runner;
+mod publish_cli;
+mod publishing;
 mod pull_koha_cli;
 mod release;
 mod repository_cli;
@@ -196,6 +199,8 @@ enum Command {
     Start(server_config::ServeArgs),
     /// Initializes a new institution and its first administrator.
     Init(init::InitArgs),
+    /// Opens a backup file in the panel, to review it before any restore.
+    Open(panel_cli::OpenArgs),
     /// Reports local server status without opening its database.
     Status(status::StatusArgs),
     /// Native administrative terminal panel.
@@ -204,6 +209,8 @@ enum Command {
     Diagnose(diagnostics::DiagnoseArgs),
     /// Configured and observed local addresses.
     Addresses(addresses::AddressArgs),
+    /// Publish the library on the internet with its own HTTPS.
+    Publish(publish_cli::Args),
     /// Manage backups. New backups use unencrypted Zstandard files.
     Backup(backup_cli::BackupArgs),
     /// Store or retrieve a file in an explicitly configured `WebDAV` folder.
@@ -343,8 +350,10 @@ fn main() -> ExitCode {
         Command::Init(args) => init::run(&args),
         Command::Status(args) => status::run(args),
         Command::Panel(args) => panel_cli::run(args, no_self_update),
+        Command::Open(args) => panel_cli::open_backup(args, no_self_update),
         Command::Diagnose(args) => diagnostics::run(args),
         Command::Addresses(args) => addresses::run(args),
+        Command::Publish(args) => publish_cli::run(args),
         Command::Service(args) => service::run(args),
         Command::Storage(args) => object_storage::run(args),
         Command::Backup(args) => backup_cli::run(args),
@@ -916,6 +925,8 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
     state
         .with_covers(Arc::clone(store) as _)
         .with_hosts(Arc::clone(store) as _)
+        .with_links(Arc::clone(store) as _)
+        .with_record_use(Arc::clone(store) as _)
         .with_cords(Arc::clone(store) as _)
         .with_appearance(Arc::clone(store) as _)
         .with_catalog_settings(Arc::clone(store) as _)
@@ -939,6 +950,17 @@ fn web_imports(
         history_days,
         retention,
     })
+}
+
+/// What a patron's account has in the OPAC and what the staff answer about it.
+fn with_patron_account(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
+    state
+        .with_patron_accounts(Arc::clone(store) as _)
+        .with_detail_requests(Arc::clone(store) as _)
+        .with_patron_messages(Arc::clone(store) as _)
+        .with_erasure_requests(Arc::clone(store) as _)
+        .with_own_passwords(Arc::clone(store) as _)
+        .with_account_messages(Arc::clone(store) as _)
 }
 
 /// The acquisitions' registries and orders (docs/specs/acquisitions/).
@@ -1029,7 +1051,8 @@ fn web_app(
     .with_authority_lookup(found_authorities)
     .with_authority_export(Arc::clone(store) as _);
     let printer = Arc::new(printer);
-    let state = with_acquisitions(with_catalog_extras(state, store), store)
+    let state = with_patron_account(with_catalog_extras(state, store), store);
+    let state = with_acquisitions(state, store)
         .with_serial_settings(Arc::clone(store) as _)
         .with_subscriptions(Arc::clone(store), subscriptions)
         .with_staff_profiles(Arc::clone(store) as _)
@@ -1037,10 +1060,6 @@ fn web_app(
         .with_active_branches(Arc::clone(store) as _)
         .with_trail(Arc::clone(store) as _)
         .with_pending(Arc::clone(store) as _)
-        .with_patron_accounts(Arc::clone(store) as _)
-        .with_detail_requests(Arc::clone(store) as _)
-        .with_patron_messages(Arc::clone(store) as _)
-        .with_own_passwords(Arc::clone(store) as _)
         .with_printer(Arc::clone(&printer) as _)
         .with_label_printer(printer)
         .with_reports(Arc::clone(store) as _);
@@ -1220,6 +1239,11 @@ impl Background {
             instance.to_owned(),
             control.receiver(),
         )));
+        runs.push(runtime.spawn(bin_purge_run::run(
+            Arc::clone(store),
+            instance.to_owned(),
+            control.receiver(),
+        )));
         if let Some(mail) = self.mail {
             runs.push(runtime.spawn(notice_mail::run(
                 Arc::clone(store),
@@ -1383,6 +1407,24 @@ fn serve_controlled(
     result
 }
 
+/// Serves the staff area on its own address, when it has one.
+async fn serve_staff(
+    binding: Option<(tokio::net::TcpListener, elzevir_web::AccessPolicy)>,
+    app: axum::Router,
+    stop: tokio::sync::watch::Receiver<bool>,
+) -> std::io::Result<()> {
+    let Some((listener, policy)) = binding else {
+        return Ok(());
+    };
+    axum::serve(
+        listener,
+        elzevir_web::restrict_access(app, policy)
+            .into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(wait_shutdown(stop))
+    .await
+}
+
 async fn run_http(
     settings: &server_config::Settings,
     control: &shutdown::Control,
@@ -1435,33 +1477,32 @@ async fn run_http(
         .route("/health", axum::routing::get(health::endpoint))
         .with_state(Arc::clone(&probe));
     let receiver = control.receiver();
+    let (publisher, publication) = publishing::prepare(
+        data_dir.clone(),
+        settings.staff.clone(),
+        app.clone(),
+        probe.instance().to_owned(),
+    );
     let admin_server = admin::serve(
         admin_listener,
         Arc::clone(&probe),
-        operations,
+        (operations, publication),
         web.state,
         control.clone(),
     );
     let health_server = axum::serve(health_listener, health_app)
         .with_graceful_shutdown(wait_shutdown(receiver.clone()))
         .into_future();
-    let staff_app = app.clone();
-    let staff_server = async move {
-        if let Some((listener, _, policy)) = staff_binding {
-            axum::serve(
+    let staff_server = serve_staff(
+        staff_binding.map(|(listener, _, policy)| {
+            (
                 listener,
-                elzevir_web::restrict_access(
-                    staff_app,
-                    policy.with_listener_addresses(address, staff_address),
-                )
-                .into_make_service_with_connect_info::<SocketAddr>(),
+                policy.with_listener_addresses(address, staff_address),
             )
-            .with_graceful_shutdown(wait_shutdown(receiver))
-            .await
-        } else {
-            Ok(())
-        }
-    };
+        }),
+        app.clone(),
+        receiver,
+    );
     logging::emit(probe.instance(), logging::Event::ServerStarted);
     println!("elzevir: listening on http://{address}");
     println!("elzevir: health on http://{health_address}/health");
@@ -1476,7 +1517,12 @@ async fn run_http(
         ready()?;
     }
     let servers = async {
-        tokio::try_join!(server, staff_server, health_server, admin_server)
+        // Publishing never fails the local server: its problems show in its own state.
+        let publisher = async {
+            publisher.run(control.receiver()).await;
+            Ok(())
+        };
+        tokio::try_join!(server, staff_server, health_server, admin_server, publisher)
             .map(drop)
             .map_err(|_| "server listener failed".to_owned())
     };

@@ -3,6 +3,7 @@
 //! the logged commands that touched it, a page at a time, each described in the
 //! language of the screen, and for a changed record, what each part was and became.
 
+use elzevir_domain::catalog::BranchId;
 use serde_json::Value;
 
 use crate::audit_entities::AuditEntity;
@@ -36,6 +37,27 @@ pub struct TrailEntry {
     pub actor: Option<String>,
     /// The command, as the log keeps it.
     pub command: String,
+}
+
+impl TrailEntry {
+    /// The branch the command was given at, when the log says it: the desk of a checkout, a
+    /// check-in, a renewal, a transfer, a payment, a void or an Item set aside. `None` for a
+    /// command that holds no desk, one given without a desk (the OPAC, the API) and one this
+    /// build does not know. It is never taken from the patron's or the Item's branch
+    /// (docs/specs/catalog/history.md, section 5, item 8).
+    #[must_use]
+    pub fn desk(&self) -> Option<BranchId> {
+        // Read by field and not as a whole command: the line of an ended loan or hold lost its
+        // patron and keeps its desk (docs/specs/circulation/lgpd.md, item 36).
+        let command: Value = serde_json::from_str(&self.command).ok()?;
+        let (name, request) = command.get("Circulation")?.as_object()?.iter().next()?;
+        let field = match name.as_str() {
+            "Checkout" | "Checkin" | "Renew" | "Pay" | "VoidCredit" | "SetHoldAside" => "desk",
+            "Transfer" => "from",
+            _ => return None,
+        };
+        request.get(field)?.as_i64().map(BranchId)
+    }
 }
 
 /// A page of a trail, newest first.
@@ -252,6 +274,17 @@ pub enum What {
         /// The number it got.
         to: i64,
     },
+    /// A hold moved in the queue of its title (docs/specs/circulation/holds.md, item 58).
+    MovedInQueue {
+        /// Which hold: the History of a hold it passed shows the line too.
+        hold: i64,
+        /// The position it had.
+        from: u32,
+        /// The position it got.
+        to: u32,
+        /// Why.
+        reason: String,
+    },
     /// A choice turned on or off.
     Turned {
         /// The command kind.
@@ -285,6 +318,12 @@ pub enum What {
         /// The branch's number.
         branch: i64,
     },
+    /// The branches where an account's permissions hold were set (staff-profiles.md,
+    /// item 42a).
+    Reach {
+        /// The branches' numbers; `None` is every branch.
+        branches: Option<Vec<i64>>,
+    },
     /// Policy choices were saved (`Some`) or emptied back to the file or Koha's default
     /// (`None`), in the order the command gives them (policy-choices.md, item 21).
     Chose {
@@ -298,6 +337,9 @@ pub enum What {
         /// The reason the change gave, if any (item 23).
         reason: Option<String>,
     },
+    /// A policy choice of the catalog was saved, or emptied back to Koha's default
+    /// (policy-choices.md, item 30).
+    ChoseForCatalog(crate::catalog_settings::CatalogChoice),
     /// An authority's heading was set: to `became`, from `was` when an earlier edit in
     /// the trail set it.
     Renamed {
@@ -376,6 +418,16 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             kind: entry.kind.clone(),
             on: *active,
         },
+        WriteCommand::Staff(crate::commands::StaffCommand::Profile(
+            crate::staff_profiles::ProfileCommand::SetReach { reach, .. },
+        )) => What::Reach {
+            branches: match reach {
+                crate::staff_profiles::Reach::Everywhere => None,
+                crate::staff_profiles::Reach::Only(branches) => {
+                    Some(branches.iter().map(|branch| branch.0).collect())
+                }
+            },
+        },
         WriteCommand::Staff(crate::commands::StaffCommand::SetReportBranch {
             login,
             branch,
@@ -389,6 +441,9 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             What::ActiveBranch { branch: change.to }
         }
         WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
+        WriteCommand::CatalogSettings(
+            crate::catalog_settings::CatalogSettingsCommand::Choose { choice, .. },
+        ) => What::ChoseForCatalog(*choice),
         _ => done(None),
     }
 }
@@ -510,6 +565,12 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
         CirculationCommand::Pay(payment) => What::Paid {
             kind: payment.kind,
             amount: payment.amount,
+        },
+        CirculationCommand::MoveHold(change) => What::MovedInQueue {
+            hold: change.hold.0,
+            from: change.from,
+            to: change.to,
+            reason: change.reason.trim().to_owned(),
         },
         CirculationCommand::SetItemStatus(change) => What::Status {
             status: change.kind,
