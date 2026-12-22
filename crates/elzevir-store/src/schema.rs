@@ -1127,6 +1127,8 @@ const MIGRATIONS: &[&str] = &[
     // 249: the name of the form a payment came from (account.md, item 37); the column and
     // its index are added by `accounts::add_send_id`.
     "",
+    // 250: the AI Center (assistant.md, item 2.10).
+    include_str!("ai_center.sql"),
 ];
 
 /// The migration that creates `match_keys`.

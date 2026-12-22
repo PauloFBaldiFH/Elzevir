@@ -363,6 +363,9 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         exception: None,
     };
     let done = |barcode: Option<&String>| named(barcode, None);
+    if let Some(line) = ai_line(entry) {
+        return line;
+    }
     let Ok(command) = serde_json::from_str::<WriteCommand>(&entry.command) else {
         return without_patron(entry);
     };
@@ -443,6 +446,43 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         ) => What::ChoseForCatalog(*choice),
         _ => done(None),
     }
+}
+
+/// The line of a change of the AI Center, which names the provider, the models or the
+/// functions. These commands are written and never read back as commands.
+fn ai_line(entry: &TrailEntry) -> Option<What> {
+    let part = entry.kind.strip_prefix("ai.")?;
+    let command = serde_json::from_str::<Value>(&entry.command).ok()?;
+    let change = command.get("AiCenter")?.get("change")?.get(part)?;
+    let text = |field: &str| change.get(field).and_then(Value::as_str);
+    let on = |field: &str| change.get(field).and_then(Value::as_bool) == Some(true);
+    let name = match part {
+        "connect" => text("provider")?.to_owned(),
+        "tested" => text("model")?.to_owned(),
+        "models" => ["conversation", "photos", "suggestions"]
+            .into_iter()
+            .filter_map(text)
+            .collect::<Vec<_>>()
+            .join(" · "),
+        "functions" => {
+            let which = match (on("photos"), on("suggestions")) {
+                (false, _) => "none",
+                (true, false) => "photos",
+                (true, true) => "photos_suggestions",
+            };
+            return Some(What::Done {
+                kind: format!("{}.{which}", entry.kind),
+                barcode: None,
+                patron: None,
+                exception: None,
+            });
+        }
+        _ => return None,
+    };
+    Some(What::Named {
+        kind: entry.kind.clone(),
+        name,
+    })
 }
 
 /// A moment to the minute, as a line shows it: a terminal sends its own clock's time with
