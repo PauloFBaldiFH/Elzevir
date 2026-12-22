@@ -63,6 +63,9 @@ pub struct StaffBar<'a> {
     /// The return date the Check-in scope works with; absent without that scope or without
     /// a branch to return at.
     pub returns: Option<ReturnWhen>,
+    /// The most codes a list pasted into the field may have
+    /// (docs/specs/catalog/barcode-scan.md, items 22 and 27).
+    pub code_limit: usize,
 }
 
 /// How a check-in desk dates its readings (docs/specs/circulation/check-in.md, item 22).
@@ -296,6 +299,18 @@ impl StaffBar<'_> {
     #[must_use]
     pub fn strip_failed(&self) -> String {
         self.t.get_with("bar-strip-failed", "code", "{code}")
+    }
+
+    /// The line for a pasted list with too many codes, with `{count}` for how many.
+    #[must_use]
+    pub fn strip_over(&self) -> String {
+        self.t.get_texts(
+            "bar-strip-over",
+            &[
+                ("count", "{count}"),
+                ("limit", &self.code_limit.to_string()),
+            ],
+        )
     }
 
     /// The branch the session is at.
