@@ -65,6 +65,16 @@ pub enum ServerStatus {
     Unavailable,
 }
 
+impl ServerStatus {
+    /// The address where the server answers now.
+    pub(crate) fn listen(&self) -> Option<SocketAddr> {
+        match self {
+            Self::Running(details) | Self::Degraded(details) => details.listen,
+            Self::Stopped | Self::Unavailable => None,
+        }
+    }
+}
+
 /// Read-only filesystem observations; missing measurements stay missing.
 #[derive(Debug, Clone, Default)]
 pub struct Storage {
