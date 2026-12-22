@@ -14,6 +14,7 @@ use elzevir_app::koha_migration::{
     KohaMigrated, KohaPlan, Leftover, TransferLeftover, plan_with,
 };
 use elzevir_app::patrons::{PatronCommand, PatronOutput};
+use elzevir_app::restrictions::MAX_REASON_CHARS;
 
 use elzevir_store::ElzevirStore;
 

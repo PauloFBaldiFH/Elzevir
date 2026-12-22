@@ -5,7 +5,9 @@
 
 use elzevir_app::circulation_rules::DueNoticeOwner;
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::koha_migration::{KohaBatch, KohaBranch, KohaCategory, KohaMigrated, KohaPatron};
+use elzevir_app::koha_migration::{
+    KohaBatch, KohaBranch, KohaCategory, KohaMigrated, KohaPatron, KohaRestrictionKind,
+};
 use elzevir_app::patrons::{CategoryChange, PatronOutput, checked_category};
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::due_notice::DueNotices;
@@ -238,6 +240,13 @@ fn add_patron(
     done.passwords += set_password(connection, id.0, patron, "1")?;
     add_guarantee(connection, id.0, patron)?;
     for restriction in &patron.restrictions {
+        let (kind, type_name, comment) = match &restriction.kind {
+            KohaRestrictionKind::Suspension => ("SUSPENSION", None, None),
+            KohaRestrictionKind::Overdues => ("OVERDUES", None, None),
+            KohaRestrictionKind::Manual { type_name, comment } => {
+                ("MANUAL", type_name.as_deref(), comment.as_deref())
+            }
+        };
         connection
             .execute(
                 "INSERT INTO patron_restrictions
@@ -245,11 +254,11 @@ fn add_patron(
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
                 params![
                     id.0,
-                    restriction.kind.as_str(),
+                    kind,
                     restriction.expires.map(|day| day.to_string()),
                     restriction.created_at,
-                    restriction.type_name,
-                    restriction.comment
+                    type_name,
+                    comment,
                 ],
             )
             .map_err(StoreError::from)?;

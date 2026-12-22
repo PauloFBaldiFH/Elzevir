@@ -4,12 +4,11 @@
 
 use std::collections::BTreeMap;
 
-use elzevir_domain::suspension::RestrictionKind;
 use jiff::civil::{Date, DateTime};
 use jiff::tz::TimeZone;
 
 use super::dump::Row;
-use super::{KohaPlan, KohaRestriction, date, number, text};
+use super::{KohaPlan, KohaRestriction, KohaRestrictionKind, date, number, text};
 use crate::restrictions::{MAX_REASON_CHARS, MAX_TYPE_CHARS};
 
 /// Koha's type for a restriction the staff placed without choosing another.
@@ -68,9 +67,9 @@ pub(super) fn read(
     zone: &TimeZone,
     plan: &mut KohaPlan,
 ) -> BTreeMap<u64, Vec<KohaRestriction>> {
-    // Per patron and rule: the end (`None` without one) and the earliest creation.
-    let mut rules: BTreeMap<(u64, &'static str), (RestrictionKind, Option<Date>, DateTime)> =
-        BTreeMap::new();
+    // Per patron and rule (whether it is the overdue notices'): the end (`None` without one)
+    // and the earliest creation.
+    let mut rules: BTreeMap<(u64, bool), (Option<Date>, DateTime)> = BTreeMap::new();
     let mut placed: Vec<(u64, DateTime, KohaRestriction)> = Vec::new();
     let midnight = today.to_datetime(jiff::civil::Time::midnight());
     let in_zone = |at: DateTime| {
@@ -93,9 +92,9 @@ pub(super) fn read(
             .and_then(|at| at.to_zoned(TimeZone::UTC).ok())
             .map_or(midnight, |at| at.with_time_zone(zone.clone()).datetime());
         let code = text(row, "type");
-        let kind = match code.as_deref() {
-            Some("OVERDUES") => RestrictionKind::Overdues,
-            Some("SUSPENSION") => RestrictionKind::Suspension,
+        let by_notices = match code.as_deref() {
+            Some("OVERDUES") => true,
+            Some("SUSPENSION") => false,
             _ => {
                 let comment = text(row, "comment");
                 let kept = comment
@@ -112,33 +111,36 @@ pub(super) fn read(
                     patron,
                     created,
                     KohaRestriction {
-                        kind: RestrictionKind::Manual,
+                        kind: KohaRestrictionKind::Manual {
+                            type_name: types.name(code.as_deref()),
+                            comment: kept.map(str::to_owned),
+                        },
                         expires,
                         created_at: in_zone(created),
-                        type_name: types.name(code.as_deref()),
-                        comment: kept.map(str::to_owned),
                     },
                 ));
                 continue;
             }
         };
         rules
-            .entry((patron, kind.as_str()))
-            .and_modify(|(_, end, earliest)| {
+            .entry((patron, by_notices))
+            .and_modify(|(end, earliest)| {
                 // Koha: `UpdateBorrowerDebarmentFlags`; no end wins, else the latest.
                 *end = end.zip(expires).map(|(a, b)| a.max(b));
                 *earliest = (*earliest).min(created);
             })
-            .or_insert((kind, expires, created));
+            .or_insert((expires, created));
     }
     let mut patrons: BTreeMap<u64, Vec<KohaRestriction>> = BTreeMap::new();
-    for ((patron, _), (kind, expires, created)) in rules {
+    for ((patron, by_notices), (expires, created)) in rules {
         patrons.entry(patron).or_default().push(KohaRestriction {
-            kind,
+            kind: if by_notices {
+                KohaRestrictionKind::Overdues
+            } else {
+                KohaRestrictionKind::Suspension
+            },
             expires,
             created_at: in_zone(created),
-            type_name: None,
-            comment: None,
         });
     }
     placed.sort_by_key(|(_, created, _)| *created);

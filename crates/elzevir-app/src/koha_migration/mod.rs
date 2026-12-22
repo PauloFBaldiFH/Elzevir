@@ -11,7 +11,6 @@ use elzevir_domain::due_notice::DueNotices;
 use elzevir_domain::guarantor::GuarantorView;
 use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults, NumberKind};
 use elzevir_domain::patron::{Enrolment, MAX_ENROLMENT_MONTHS, PatronCategoryId};
-use elzevir_domain::suspension::RestrictionKind;
 use jiff::civil::{Date, DateTime};
 use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
@@ -115,7 +114,6 @@ pub use currencies::{
 };
 pub use due_notices::DueNoticesRead;
 use dump::{KohaTables, Row, Table};
-use restrictions::RestrictionTypes;
 pub use dump::{LEFT_OUT_COLUMNS, MAX_KOHA_ROWS};
 pub use ended_holds::{KohaEndedHold, KohaHoldEnd};
 pub use guarantors::{
@@ -148,6 +146,7 @@ pub use print_settings::{
     KohaAdjustment, KohaPrintBatch, KohaProfileRow, KohaSheet, KohaTemplateRow, KohaUnit, LeftOut,
     LeftOutRow, PrintSettingsRead, profile_column, template_column,
 };
+use restrictions::RestrictionTypes;
 pub use rules::{
     KohaRule, KohaRulesBatch, KohaRulesMigrated, RuleLeftover, checked as checked_rule,
 };
@@ -227,22 +226,32 @@ pub struct KohaCategory {
     pub expiry_notice: bool,
 }
 
+/// What restricted a migrated patron.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum KohaRestrictionKind {
+    /// A late return.
+    Suspension,
+    /// An overdue notice.
+    Overdues,
+    /// The staff, or a Koha process Elzevir has no rule for (item 14).
+    Manual {
+        /// The name of its type, when it had one other than Koha's `MANUAL`.
+        type_name: Option<String>,
+        /// Koha's comment, which the staff and the patron read.
+        comment: Option<String>,
+    },
+}
+
 /// A restriction of a migrated patron: one of each rule, and every one the staff placed
-/// (items 14 to 15).
+/// (items 14 and 15).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KohaRestriction {
     /// Its kind.
-    pub kind: RestrictionKind,
+    pub kind: KohaRestrictionKind,
     /// Its last day; `None` until the staff lift it.
     pub expires: Option<Date>,
     /// When the earliest Koha restriction it joins was created, in the library's zone.
     pub created_at: String,
-    /// The name of its type, on one the staff placed.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub type_name: Option<String>,
-    /// Koha's comment, on one the staff placed. The staff and the patron read it, as in Koha.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub comment: Option<String>,
 }
 
 /// A Koha patron, ready for the writer: every field already follows the Elzevir's rules.
