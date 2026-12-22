@@ -156,7 +156,7 @@ Task 2.17b changes the branch, policy, location and collection of every Item of 
 - `Koha::Items::batch_update` (per Item, `modified` only when a value differs, `LostItem` with `batchmod`, `mark_items_returned`), `t/db_dependent/Koha/Items/BatchUpdate.t`.
 - `Koha::BackgroundJob::BatchDeleteItem` (`safe_delete` per Item, then `DelBiblio` for the records left empty when asked), `Koha::Item::safe_to_delete` and `t/db_dependent/Koha/Item.t` (the reasons and their order), `C4::Biblio::DelBiblio`.
 - `cataloguing/additem.pl` ("Add multiple copies", at most 1,000, skipping taken barcodes, copy number incremented) and `C4::Barcodes::next_value` and `parse`.
-- Permissions `tools.items_batchmod`, `tools.items_batchdel` and `tools.items_batchmod_restricted` (`installer/data/mysql/mandatory/userflags.sql`).
+- Permissions `tools.items_batchmod`, `tools.items_batchdel`, `tools.items_batchmod_restricted` and `editcatalogue.edit_items_restricted` (`installer/data/mysql/mandatory/userflags.sql`).
 
 ## 4. Parity
 
@@ -171,7 +171,6 @@ Parity is required for which Items a batch changes, the reasons a deletion is re
 - Koha deletes an Item in transit; Elzevir refuses it (item 24).
 - Koha deletes a record with subscriptions in a batch when asked; Elzevir keeps it, as Koha's record page does (item 31). Elzevir also keeps a host, a part, a record with a deposit and a record another entity links to (item 31): Koha's host and part links are `773` text that stays behind, and Koha has no repository or statements.
 - `BarcodeSeparators`, `MaxItemsToProcessForBatchMod`, `MaxItemsToDisplayForBatchMod` and `MaxItemsToDisplayForBatchDel` are fixed at their Koha defaults (`\s\r\n`, 1,000, all of them shown).
-- Koha's restricted batch modification (`items_batchmod_restricted` with `SubfieldsToAllowForRestrictedBatchmod`) is out of this version. Elzevir's staff profiles give or withhold the whole tool.
 
 ## 6. Out of this version
 
