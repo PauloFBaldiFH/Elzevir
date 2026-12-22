@@ -621,6 +621,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             | Edit::Restore(_)
             | Edit::RestoreDeletion(_)
             | Edit::PurgeDeletion(_)
+            | Edit::UndoSave(_)
             | Edit::DeleteItems(_) => 1,
         };
         check_revision(read)?;
@@ -1698,6 +1699,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             CatalogOutput::Restored(elzevir_app::record_bin::Restored::default())
         }
         Edit::PurgeDeletion(_) => CatalogOutput::Purged(elzevir_app::record_bin::Purged::default()),
+        Edit::UndoSave(_) => CatalogOutput::Undone(elzevir_app::undo::Undone::default()),
         Edit::Registry(_) => CatalogOutput::RegistryChanged(None),
         Edit::Statements(edit) => CatalogOutput::StatementsSet {
             subject: edit.subject,
