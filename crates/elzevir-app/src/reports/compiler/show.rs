@@ -324,23 +324,21 @@ impl Builder<'_> {
         let value = self.field(&mut rows, across).held();
         let columns: Vec<_> = std::iter::once(value).chain(rows.key()).collect();
         let names: Vec<_> = (1..columns.len()).map(|key| format!("k{key}")).collect();
-        let mut with = format!(
-            "WITH {ACROSS}(value, {}) AS MATERIALIZED (SELECT {} {})",
+        let mut set_down = vec![format!(
+            "{ACROSS}(value, {}) AS MATERIALIZED (SELECT {} {})",
             names.join(", "),
             columns.join(", "),
             self.passing(&mut rows, report)
-        );
+        )];
         if !wholes.is_empty() {
-            let names: Vec<_> = (1..=wholes.len())
-                .map(|whole| format!("w{whole}"))
-                .collect();
-            with += &format!(
-                ",\n{WHOLE}({}) AS MATERIALIZED (SELECT {})",
+            let names: Vec<_> = (1..=wholes.len()).map(|at| format!("w{at}")).collect();
+            set_down.push(format!(
+                "{WHOLE}({}) AS MATERIALIZED (SELECT {})",
                 names.join(", "),
                 wholes.join(", ")
-            );
+            ));
         }
-        with.push('\n');
+        let with = format!("WITH {}\n", set_down.join(",\n"));
         from.led_by(ACROSS);
         let within = from
             .within()
