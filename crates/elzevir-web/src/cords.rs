@@ -25,7 +25,7 @@ use elzevir_web_templates::{
 use serde::Deserialize;
 
 use crate::catalog::signal;
-use crate::editing::{family_page, hub_page};
+use crate::editing::family_page;
 use crate::icons::{agent_icon, signal_icon, subject_icon};
 use crate::record_fields::relation_key;
 use crate::record_form::subject_names;
@@ -497,11 +497,7 @@ fn target(cord: &Cord) -> Option<CordTarget> {
 
 /// The listing page that starts at `family`, with it open and the focus on `block`.
 fn address(family: &CordFamily, block: Block) -> String {
-    let page = match family.head {
-        FamilyHead::Hub(hub) => hub_page(&family.title, hub),
-        FamilyHead::Work(work) => family_page(&family.title, work),
-    };
-    format!("{page}/{}", block.name())
+    format!("{}/{}", family_page(family.head), block.name())
 }
 
 /// The fragment of a block of the canvas: its family, then its name.

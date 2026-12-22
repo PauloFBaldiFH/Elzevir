@@ -1,3 +1,12 @@
+-- Undo migration 244 (the reach of a staff account).
+DROP TABLE IF EXISTS staff_reach_branches;
+DROP TABLE IF EXISTS staff_reach;
+-- Undo migration 243 (titles in order without their article).
+DROP INDEX hubs_by_title;
+ALTER TABLE hubs DROP COLUMN title_key;
+ALTER TABLE hubs DROP COLUMN nonsort;
+ALTER TABLE instances DROP COLUMN nonsort;
+ALTER TABLE works DROP COLUMN nonsort;
 -- Undo migration 242 (`patron_messages`).
 DROP TABLE patron_messages;
 -- Undo migration 241 (what the notice of a cancelled hold says).
