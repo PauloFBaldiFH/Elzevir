@@ -19,8 +19,8 @@ use std::time::{Duration, Instant};
 /// # Errors
 /// Fails if translations cannot load or the terminal cannot be used or restored.
 pub fn run(language: &str, ascii: bool) -> Result<(), PanelError> {
-    let messages = prepare(language)?;
-    terminal(&messages, ascii, Panel::default(), None, || false)
+    let mut messages = prepare(language)?;
+    terminal(&mut messages, ascii, Panel::default(), None, || false)
 }
 
 /// Runs the read-only dashboard with one background observation source.
@@ -50,15 +50,12 @@ pub fn run_live_until(
     stopping: impl Fn() -> bool,
 ) -> Result<(), PanelError> {
     let mut messages = prepare(language)?;
-    if let Some(zone) = institution.time_zone.clone() {
-        messages = messages.in_zone(zone);
-    }
     let worker = Worker::start(source)?;
     let mut panel = Panel::live(institution);
     if let Some(path) = backup {
         panel.open_backup(path);
     }
-    terminal(&messages, ascii, panel, Some(&worker), stopping)
+    terminal(&mut messages, ascii, panel, Some(&worker), stopping)
 }
 
 /// Checks and applies the backup chosen on a new installation.
@@ -79,7 +76,7 @@ pub fn inspect_installation(
     restore: Option<RestoreSource>,
     restored: impl Fn() -> bool,
 ) -> Result<Option<crate::InspectionAction>, PanelError> {
-    let messages = prepare(language)?;
+    let mut messages = prepare(language)?;
     let worker = restore.map(Worker::start).transpose()?;
     let mut panel = Panel::live(Institution::default());
     panel.inspection = Some(inspection);
@@ -89,7 +86,7 @@ pub fn inspect_installation(
     with_terminal(|terminal| {
         interact(
             terminal,
-            &messages,
+            &mut messages,
             ascii,
             &mut panel,
             worker.as_ref(),
@@ -108,7 +105,7 @@ pub(crate) fn prepare(language: &str) -> Result<Messages, PanelError> {
 }
 
 fn terminal(
-    messages: &Messages,
+    messages: &mut Messages,
     ascii: bool,
     mut panel: Panel,
     worker: Option<&Worker>,
@@ -201,7 +198,7 @@ fn observe(
         && let Mode::Live(state) = &mut panel.mode
     {
         let review = new_restore_review(state.snapshot.as_ref(), &snapshot);
-        if let Some(institution) = &snapshot.operations.restored_institution {
+        if let Some(institution) = &snapshot.operations.reread_institution {
             state.institution.clone_from(institution);
         }
         state.snapshot = Some(snapshot);
@@ -219,6 +216,7 @@ fn observe(
             panel.backups.waiting_ack = false;
             *action_sequence = None;
         }
+        crate::restore_view::resume_check(panel);
         // Only now is the last answer known, and no typing is lost before the window is back.
         crate::google_view::follow(panel);
     }
@@ -238,8 +236,23 @@ fn observe(
     panel.refresh_requested = false;
 }
 
+/// Whether the restore form is open and still has no file.
+fn asks_for_a_backup(panel: &Panel) -> bool {
+    panel.form.as_ref().is_some_and(|form| {
+        matches!(form.operation, crate::Operation::Restore { .. })
+            && form.values.first().is_some_and(String::is_empty)
+    })
+}
+
 /// Opens the explorer that a form is, reads its folders and closes it with the form.
-fn poll_explorer(panel: &Panel, explorer: &mut Option<Explorer>) {
+/// `asked` says whether the form of the previous turn already asked for a backup file.
+fn poll_explorer(panel: &mut Panel, explorer: &mut Option<Explorer>, asked: &mut bool) {
+    let asking = asks_for_a_backup(panel);
+    if asking && !*asked && explorer.is_none() {
+        // Choosing is all there is to do in an empty form, so the list comes first.
+        *explorer = Explorer::choose(panel, Purpose::Archive, None);
+    }
+    *asked = asking;
     if Explorer::active(panel) {
         if explorer.is_none() {
             *explorer = Explorer::start(panel);
@@ -274,7 +287,7 @@ const TICK: Duration = Duration::from_millis(150);
 
 fn interact(
     mut terminal: ratatui::DefaultTerminal,
-    messages: &Messages,
+    messages: &mut Messages,
     ascii: bool,
     panel: &mut Panel,
     worker: Option<&Worker>,
@@ -290,14 +303,18 @@ fn interact(
     let mut observed_at: Option<Instant> = None;
     let mut action_sequence = None;
     let mut path_probe = crate::restore_paths::Probe::default();
+    let mut asked = false;
     let mut last_tick = Instant::now();
     while !panel.quit && !stopping() {
         if let Some(worker) = worker {
             observe(panel, worker, &mut observed_at, &mut action_sequence);
         }
-        poll_explorer(panel, &mut explorer);
+        messages.follow(panel);
+        poll_explorer(panel, &mut explorer, &mut asked);
         access.poll(panel);
-        path_probe.poll(panel.form.as_mut());
+        if path_probe.poll(panel.form.as_mut()) {
+            panel.submit_form();
+        }
         let layer = (
             terminal.size()?,
             panel.section,
@@ -517,10 +534,26 @@ fn mouse_action(
 /// Takes the operator's choice back to the form that asked for it.
 fn fill_field(panel: &mut Panel, outcome: Outcome) {
     let mut path = match outcome {
-        Outcome::Cancelled => return,
+        Outcome::Cancelled => {
+            // Without a file there is nothing to go back to in the restore form.
+            if asks_for_a_backup(panel) {
+                panel.form = None;
+            }
+            return;
+        }
         Outcome::Cloud => {
             panel.form = None;
-            panel.backups.page = crate::BackupPage::Connections;
+            // Files of rclone plans are listed on their own page.
+            let plans = panel
+                .cloud_view()
+                .is_some_and(|view| !view.plans.is_empty());
+            let folder = crate::backup_center::sample(panel)
+                .is_some_and(|s| s.operations.object_destination.is_some());
+            panel.backups.page = if plans && !folder {
+                crate::BackupPage::Connections
+            } else {
+                crate::BackupPage::Cloud
+            };
             panel.backups.offset = 0;
             panel.cloud_tab = 2;
             panel.scroll = 0;
@@ -539,6 +572,10 @@ fn fill_field(panel: &mut Panel, outcome: Outcome) {
         form.field = 0;
         form.notice = None;
     }
+    form.check_when_readable = form.field == 0
+        && matches!(form.operation, crate::Operation::Restore { .. })
+        && crate::BackupFormat::from_path(std::path::Path::new(&path))
+            == crate::BackupFormat::Zstandard;
     if let Some(value) = form.values.get_mut(form.field) {
         *value = path;
         form.field += 1;
@@ -993,6 +1030,56 @@ mod field_explorer {
     }
 
     #[test]
+    fn choosing_a_backup_starts_in_the_list_and_checks_the_file_that_was_picked() {
+        let root = tempfile::tempdir().unwrap();
+        let file = root.path().join("library.elzevir.zst");
+        std::fs::write(&file, b"x").unwrap();
+        let path = file.to_str().unwrap().to_owned();
+        let (mut panel, _) = opened(root.path(), restore("", ""));
+        let (mut explorer, mut asked) = (None, false);
+        super::poll_explorer(&mut panel, &mut explorer, &mut asked);
+        assert!(explorer.is_some(), "the list is the first step");
+        // Leaving the list without a file leaves nothing open behind it.
+        explorer = None;
+        fill_field(&mut panel, Outcome::Cancelled);
+        assert!(panel.form.is_none());
+        super::poll_explorer(&mut panel, &mut explorer, &mut asked);
+        assert!(explorer.is_none());
+
+        let checked = |panel: &mut Panel| {
+            let mut probe = crate::restore_paths::Probe::default();
+            for _ in 0..200 {
+                if probe.poll(panel.form.as_mut()) {
+                    panel.submit_form();
+                    break;
+                }
+                if panel
+                    .form
+                    .as_ref()
+                    .is_some_and(|f| f.checks[0].status(&f.values[0]) == "restore-readable")
+                {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            panel.diagnostics.requested.take()
+        };
+        panel.form = Some(Form::new(restore("", "")));
+        super::poll_explorer(&mut panel, &mut explorer, &mut asked);
+        assert!(explorer.is_some());
+        fill_field(&mut panel, Outcome::Chosen(path.clone()));
+        assert_eq!(
+            checked(&mut panel),
+            Some(crate::ObservationRequest::Operate(restore(&path, "")))
+        );
+        // A file that came from the desktop still waits for the button.
+        panel.diagnostics.pending = false;
+        panel.form = Some(Form::new(restore(&path, "")));
+        assert_eq!(checked(&mut panel), None);
+        assert!(panel.form.is_some());
+    }
+
+    #[test]
     fn tab_goes_on_from_the_field_the_operator_is_in() {
         let mut panel = Panel::live(Institution::default());
         panel.form = Some(Form::new(Operation::Cloud(CloudOperation::configure(
@@ -1301,7 +1388,7 @@ mod field_explorer {
         file("z-new.ZST", 0);
         file("legacy.age", 180_000);
         file("notes.txt", 0);
-        for (lang, all) in [("en", "All files"), ("pt-BR", "Todos os arquivos")] {
+        for (lang, all) in [("en", "Show all"), ("pt-BR", "Mostrar tudo")] {
             let (mut panel, mut explorer) = opened(root.path(), restore("", ""));
             let (shown, mut scene) = screen(&panel, &mut explorer, lang, (80, 24));
             let at = |name| {

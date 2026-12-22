@@ -167,6 +167,7 @@ fn library(data: &Path) {
         // One part of the administration permission each (staff-profiles.md, item 43d).
         ("policy", &[Permission::CirculationPolicy]),
         ("money", &[Permission::MoneyPolicy]),
+        ("privacy", &[Permission::PrivacyPolicy]),
     ] {
         let created = store
             .submit(WriteCommand::Staff(StaffCommand::Create {
@@ -385,6 +386,8 @@ fn each_choice_is_changed_with_its_own_permission() {
     for (login, own, other, holder, reasons) in [
         ("policy", KEY, HOLD_LIMIT, "“Money and patron blocks: ", 403),
         ("money", HOLD_LIMIT, KEY, "“Circulation policy: ", 200),
+        ("privacy", SERVICE_IDLE, KEY, "“Circulation policy: ", 403),
+        ("policy", KEY, SERVICE_IDLE, "“Privacy policy: ", 403),
     ] {
         let cookie = sign_in(address, login);
         let page = request(address, "GET", PAGE, &cookie, "");
@@ -769,6 +772,78 @@ fn a_choice_from_a_list_offers_its_words_and_refuses_any_other() {
         &get("/equipe/admin/escolhas/historico"),
         &["Only the renewal of the overdue loan itself Reason: board decision"],
     );
+    drop(server);
+}
+
+const SERVICE_IDLE: &str = "circulation.service.service_idle";
+
+/// A choice Koha does not have: the screen calls its default Elzevir's own and says why
+/// there is no Koha preference, the preview tells which services it reaches, saving asks for
+/// no reason, and the undo takes it back (policy-choices.md, item 32).
+#[test]
+fn the_service_time_is_elzevirs_own_choice() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let cookie = sign_in(address, "privacy");
+    let get = |path: &str| request(address, "GET", path, &cookie, "");
+    let page = get(PAGE);
+    let own = |page: &str| {
+        page.split_once(&format!("name=\"choice\" value=\"{SERVICE_IDLE}\""))
+            .unwrap()
+            .1
+            .split_once("</form>")
+            .unwrap()
+            .0
+            .to_owned()
+    };
+    assert_says(
+        &own(&page),
+        &[
+            "value=\"minutes_15\" checked",
+            "value=\"minutes_60\"",
+            "In force: 15 minutes, Elzevir",
+            "Koha has no preference for this",
+        ],
+    );
+    assert!(!own(&page).contains("Koha&#39;s default"), "{}", own(&page));
+    let send = |version: &str, fields: &[(&str, &str)]| {
+        let token = csrf(&page);
+        let mut all = vec![
+            ("csrf", token.as_str()),
+            ("row_version", version),
+            ("choice", SERVICE_IDLE),
+        ];
+        all.extend_from_slice(fields);
+        post(address, &cookie, PAGE, &all)
+    };
+    let previewed = send("1", &[("action", "preview"), ("value", "minutes_5")]);
+    assert_status(&previewed, 200);
+    assert_says(
+        &own(&previewed),
+        &[
+            "With 5 minutes: applies from the next record opened",
+            "In force: 15 minutes",
+        ],
+    );
+    // No time outside the list: a service that never ends is not offered.
+    for value in ["minutes_0", "minutes_600", ""] {
+        assert_status(&send("1", &[("action", "save"), ("value", value)]), 400);
+    }
+    assert_status(
+        &send("1", &[("action", "save"), ("value", "minutes_5")]),
+        303,
+    );
+    assert_says(
+        &own(&get(PAGE)),
+        &[
+            "In force: 5 minutes, saved by the library",
+            "value=\"reset:\"",
+        ],
+    );
+    assert_says(&get("/equipe/admin/escolhas/historico"), &["5 minutes"]);
+    assert_status(&send("2", &[("undo", "reset:")]), 303);
+    assert_says(&own(&get(PAGE)), &["In force: 15 minutes, Elzevir"]);
     drop(server);
 }
 
