@@ -159,7 +159,8 @@ fn library(data: &Path) -> i64 {
             branch,
             category,
             enrolled: date(2026, 1, 31),
-            expires: None,
+            // Never past, whatever the day the test runs on.
+            expires: Some(date(2099, 12, 31)),
             staff_note: None,
             reading_history: ReadingHistory::NotKept,
             extra: Vec::new(),
@@ -1948,7 +1949,7 @@ fn the_patron_reads_the_account_and_renews_a_loan_through_the_api() {
     assert!(head.contains("cache-control: no-store"));
     assert_eq!(
         (&body["name"], &body["card"], &body["expires"]),
-        (&"Ana Silva".into(), &"000123".into(), &"2027-01-31".into())
+        (&"Ana Silva".into(), &"000123".into(), &"2099-12-31".into())
     );
     assert!(!body.to_string().contains("529"), "no CPF: {body}");
     let debts = "/api/v1/patron/debts";
