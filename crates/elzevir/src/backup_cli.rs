@@ -674,6 +674,20 @@ fn restore_with(
     })
 }
 
+/// Fills the empty institution in `directory`, which keeps no previous copy.
+pub(crate) fn restore_into(archive: archive::Extracted, directory: &Path) -> Result<(), String> {
+    restore_inner(
+        prepare(archive, directory, true)?,
+        directory,
+        None,
+        rebuild,
+        false,
+        &mut false,
+        None,
+    )
+    .map(drop)
+}
+
 pub(crate) fn restore_rollback(
     input: &Path,
     key: &Path,

@@ -93,6 +93,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::DeleteItems(deletion) => crate::item_deletion::delete_items(tx, deletion)?,
         CatalogCommand::DeleteBlock(deletion) => crate::block_deletion::delete(tx, deletion)?,
         CatalogCommand::Restore(restore) => crate::record_bin::restore(tx, restore)?,
+        CatalogCommand::RestoreDeletion(restore) => {
+            crate::record_bin::restore_deletion(tx, *restore)?
+        }
         CatalogCommand::ChangeSavedList(change) => {
             crate::saved_lists::change_saved_list(tx, change)?
         }
@@ -1532,6 +1535,24 @@ impl CatalogReader for ElzevirStore {
     ) -> Result<Option<elzevir_app::block_deletion::DeletionPreview>, CatalogReadError> {
         self.readers()
             .read(|c| crate::block_deletion::preview(c, block))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn deletions(
+        &self,
+        query: &elzevir_app::bin_listing::BinQuery,
+    ) -> Result<elzevir_app::bin_listing::BinPage, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::record_bin::deletions(c, query))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn deletion(
+        &self,
+        deletion: i64,
+    ) -> Result<Option<elzevir_app::bin_listing::BinDeletion>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::record_bin::deletion(c, deletion))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 

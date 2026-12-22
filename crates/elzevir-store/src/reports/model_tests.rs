@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use elzevir_app::reports::model::{Entity, EntityId, Kind, Link, Scope};
+use elzevir_app::reports::model::{Entity, EntityId, FixedList, Kind, Link, Scope, Source};
 use rusqlite::Connection;
 
 /// Columns no report field offers, each with why.
@@ -82,22 +82,32 @@ fn the_model_names_the_schema_as_it_is() {
                 .get(column)
                 .unwrap_or_else(|| panic!("{} has no column {column}", entity.table))
         };
-        assert!(at(entity.key).key, "{} is not the key", entity.key);
+        let key = key(&stored);
+        assert_eq!(key, sorted(entity.key), "{}", entity.name);
         if let Scope::GrantedBranch(column) = entity.scope {
             at(column);
         }
         for field in entity.fields {
             let name = format!("{}.{}", entity.name, field.name);
-            let column = at(field.column);
+            let Source::Column(source) = field.source else {
+                // Computed, so it always has a value; `flaws` checks what it follows.
+                assert!(!field.optional, "{name}");
+                continue;
+            };
+            let column = at(source);
             let kept_as = match field.kind {
                 Kind::Text | Kind::Date => "TEXT",
-                Kind::Identifier | Kind::Money | Kind::YesNo | Kind::Coded(_) | Kind::Fixed(_) => {
-                    "INTEGER"
-                }
+                Kind::Identifier
+                | Kind::Number
+                | Kind::Money
+                | Kind::YesNo
+                | Kind::Coded(_)
+                | Kind::Fixed(_) => "INTEGER",
             };
             assert_eq!(column.stored, kept_as, "{name}");
-            assert_eq!(field.kind == Kind::Identifier, column.key, "{name}");
-            let zero_is_missing = match field.kind {
+            let identifies = key == [source];
+            assert_eq!(field.kind == Kind::Identifier, identifies, "{name}");
+            let can_be_missing = match field.kind {
                 Kind::Coded(list) => {
                     let names = columns(&db, list.table);
                     assert!(names.contains_key(list.key), "{name}: {list:?}");
@@ -105,15 +115,12 @@ fn the_model_names_the_schema_as_it_is() {
                     if let Some((column, _)) = list.only {
                         assert!(names.contains_key(column), "{name}: {list:?}");
                     }
-                    list.zero_is_missing
+                    list.zero_is_missing || list.like.is_some()
                 }
+                Kind::Fixed(FixedList::IdentifierClass | FixedList::WorkRelationProperty) => true,
                 _ => false,
             };
-            assert_eq!(
-                field.optional,
-                !column.required || zero_is_missing,
-                "{name}"
-            );
+            assert_eq!(field.optional, !column.required || can_be_missing, "{name}");
         }
         for relation in entity.relations {
             let name = format!("{}.{}", entity.name, relation.name);
@@ -126,11 +133,8 @@ fn the_model_names_the_schema_as_it_is() {
                 Link::First(first) => {
                     // The two columns are the primary key, so one row comes first.
                     let joining = columns(&db, first.table);
-                    let key: Vec<_> = (joining.iter())
-                        .filter(|(_, column)| column.key)
-                        .map(|(name, _)| name.as_str())
-                        .collect();
-                    assert_eq!(key, sorted([first.from, first.order]), "{name}");
+                    let from = sorted(&[first.from, first.order]);
+                    assert_eq!(self::key(&joining), from, "{name}");
                     assert!(joining.contains_key(first.flag), "{name}");
                     assert!(references(&db, first.table, first.from, entity), "{name}");
                     assert!(references(&db, first.table, first.to, target), "{name}");
@@ -138,12 +142,26 @@ fn the_model_names_the_schema_as_it_is() {
                 }
             }
         }
+        for many in entity.many {
+            let table = many.target.entity().table;
+            let name = format!("{}.{}", entity.name, many.name);
+            assert!(references(&db, table, many.column, entity), "{name}");
+        }
     }
 }
 
-fn sorted(mut names: [&str; 2]) -> [&str; 2] {
+fn sorted<'a>(names: &[&'a str]) -> Vec<&'a str> {
+    let mut names = names.to_vec();
     names.sort_unstable();
     names
+}
+
+/// The columns of the primary key, by name.
+fn key(columns: &BTreeMap<String, Column>) -> Vec<&str> {
+    (columns.iter())
+        .filter(|(_, column)| column.key)
+        .map(|(name, _)| name.as_str())
+        .collect()
 }
 
 /// Whether a foreign key leads from this column to the entity.
@@ -151,7 +169,7 @@ fn references(db: &Connection, table: &str, column: &str, target: &Entity) -> bo
     db.query_row(
         "SELECT EXISTS (SELECT 1 FROM pragma_foreign_key_list(?1)
          WHERE \"from\" = ?2 AND \"table\" = ?3 AND \"to\" = ?4)",
-        [table, column, target.table, target.key],
+        [table, column, target.table, target.key[0]],
         |row| row.get(0),
     )
     .unwrap()
@@ -166,7 +184,8 @@ fn a_column_a_report_cannot_read_has_a_reason() {
     for id in EntityId::ALL {
         let entity = id.entity();
         for column in columns(&db, entity.table).into_keys() {
-            let offered = entity.fields.iter().any(|field| field.column == column)
+            let offered = (entity.fields.iter())
+                .any(|field| matches!(field.source, Source::Column(source) if source == column))
                 || entity
                     .relations
                     .iter()

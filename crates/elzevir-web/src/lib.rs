@@ -31,6 +31,7 @@ mod basket_groups;
 mod basket_order_mail;
 mod baskets;
 mod batch;
+mod bin_pages;
 mod block_deletion;
 mod block_matrix;
 mod board;
@@ -52,6 +53,7 @@ mod card_summary;
 mod carousel_settings;
 mod catalog;
 mod catalog_settings;
+mod checkin_line;
 mod checkout_slip;
 mod circulation;
 mod circulation_choices;
@@ -2198,6 +2200,7 @@ fn export_routes() -> Router<AppState> {
 fn block_routes() -> Router<AppState> {
     Router::new()
         .merge(block_deletion::routes())
+        .merge(bin_pages::routes())
         .merge(family_deletion::routes())
         .route(
             "/equipe/acervo/instancia/{id}/campos",
@@ -2257,6 +2260,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/htmx.min.js", get(assets::htmx))
         .route("/static/elzevir-catalog.js", get(assets::catalog_script))
         .route("/static/elzevir-cords.js", get(assets::cords_script))
+        .route("/static/elzevir-form.js", get(assets::form_script))
         .route("/static/elzevir-advanced.js", get(assets::advanced_script))
         .route("/static/elzevir-pages.js", get(assets::pages_script))
         .route("/static/elzevir-markdown.js", get(assets::markdown_script))

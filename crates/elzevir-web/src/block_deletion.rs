@@ -271,7 +271,7 @@ pub(crate) fn count(n: usize) -> u64 {
 }
 
 /// The kind as Fluent keys name it.
-const fn kind_name(kind: EntityKind) -> &'static str {
+pub(crate) const fn kind_name(kind: EntityKind) -> &'static str {
     match kind {
         EntityKind::Hub => "hub",
         EntityKind::Work => "work",
