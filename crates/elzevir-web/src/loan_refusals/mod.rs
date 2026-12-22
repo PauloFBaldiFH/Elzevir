@@ -265,6 +265,26 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
             ),
             next_for_choice(t, "loan-next-confirm-shortened", sources),
         ),
+        Confirm::DuePast(chosen) => line(
+            t.get_with("checkout-confirm-due-past", "chosen", &due_text(t, chosen)),
+            t.get("loan-source-chosen-date"),
+            t.get("loan-next-confirm-past-date"),
+        ),
+        Confirm::DueBeyond { chosen, period } => line(
+            t.get_texts(
+                "checkout-confirm-due-beyond",
+                &[
+                    ("chosen", &due_text(t, chosen)),
+                    ("period", &due_text(t, period)),
+                ],
+            ),
+            t.get("loan-source-loan-period"),
+            t.get(if sources.may_open_exception {
+                "loan-next-open-exception-or-sooner"
+            } else {
+                "loan-next-ask-exception-or-sooner"
+            }),
+        ),
         Confirm::Held(held) => line(
             t.get(match held {
                 HeldFor::Waiting => "checkout-confirm-held-waiting",
