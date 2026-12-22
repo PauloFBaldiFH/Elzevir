@@ -230,6 +230,7 @@ impl Library {
     fn hold(&self, patron: PatronId, barcode: &str, on: u8) -> HoldId {
         let CirculationOutput::HoldPlaced(placed) =
             self.circulate(CirculationCommand::PlaceHold(HoldRequest {
+                exception: None,
                 patron,
                 barcode: barcode.to_owned(),
                 level: HoldLevel::Item,

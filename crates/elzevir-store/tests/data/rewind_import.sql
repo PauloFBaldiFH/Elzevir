@@ -1,3 +1,5 @@
+-- Undo migration 293 (whether the staff may place a hold against the rules).
+ALTER TABLE circulation_settings DROP COLUMN allow_hold_policy_override;
 -- Undo migration 292 (what an Item has when its loan is not renewed).
 DROP TABLE items_without_renewal;
 -- Undo migration 291 (whether a hold filled at a terminal waits for the staff).

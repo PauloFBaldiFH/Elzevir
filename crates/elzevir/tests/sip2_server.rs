@@ -567,6 +567,7 @@ fn a_checkin_with_a_hold_waiting_sets_it_aside_and_names_who_asked() {
     submit(
         &setup.store,
         WriteCommand::Circulation(CirculationCommand::PlaceHold(HoldRequest {
+            exception: None,
             patron: setup.other,
             barcode: "1001".to_owned(),
             level: HoldLevel::Item,
@@ -660,6 +661,7 @@ fn a_hold_filled_at_a_terminal_waits_for_the_staff_when_the_library_chose_so() {
         )
         .unwrap();
         let hold = HoldRequest {
+            exception: None,
             patron: setup.other,
             barcode: "1001".to_owned(),
             level: HoldLevel::Item,

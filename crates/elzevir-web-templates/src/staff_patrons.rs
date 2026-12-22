@@ -157,6 +157,8 @@ pub struct StaffPatron<'a> {
     pub may_hold: bool,
     /// The note typed for a hold that was refused, kept in the form.
     pub hold_note: String,
+    /// The hold the rules refuse and a desk exception would place.
+    pub hold_exception: Option<HoldExceptionForm>,
     /// Whether a hold may enter the queue on a later day (holds.md, item 3b).
     pub hold_later: bool,
     /// The entry of the pickup list the library's choice starts with, by value and name,
@@ -262,6 +264,16 @@ impl StaffPatron<'_> {
             .as_ref()
             .is_some_and(|messages| messages.draft.open)
     }
+}
+
+/// The form that places a hold against the rules through a desk exception
+/// (docs/specs/circulation/desk-exceptions.md, item 37).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct HoldExceptionForm {
+    /// What was asked of the hold, field by field, to ask it again.
+    pub kept: Vec<(String, String)>,
+    /// The reasons the library offers, by id and name.
+    pub reasons: Vec<(i64, String)>,
 }
 
 /// The list of codes of the patron's record (docs/specs/catalog/barcode-scan.md, items 21

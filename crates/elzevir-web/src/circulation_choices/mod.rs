@@ -422,6 +422,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::AllowFineOverride => row.allow_fine_override.is_some(),
         ChoiceKey::AllFinesNeedOverride => row.all_fines_need_override.is_some(),
         ChoiceKey::AllowTooManyOverride => row.allow_too_many_override.is_some(),
+        ChoiceKey::AllowHoldPolicyOverride => row.allow_hold_policy_override.is_some(),
         ChoiceKey::AllowNotForLoanOverride => row.allow_not_for_loan_override.is_some(),
         ChoiceKey::LostItemCheckout => row.lost_item_checkout.is_some(),
         ChoiceKey::AutoReturnCheckedOut => row.auto_return_checked_out.is_some(),

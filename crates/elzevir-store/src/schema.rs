@@ -1250,6 +1250,9 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 292: what an Item has when its loan is not renewed (renewal.md, item 9b).
     include_str!("items_without_renewal.sql"),
+    // 293: whether the staff may place a hold against the rules (policy-choices.md, item 59),
+    // added by `circulation_settings::add_hold_override_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1434,6 +1437,8 @@ const SHELF_PICKUP_VERSION: i64 = 287;
 const HOLD_NOTES_VERSION: i64 = 288;
 /// The migration that adds whether a hold filled at a terminal waits for the staff.
 const TERMINAL_HOLDS_VERSION: i64 = 291;
+/// The migration that adds whether the staff may place a hold against the rules.
+const HOLD_OVERRIDE_VERSION: i64 = 293;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1742,6 +1747,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         TERMINAL_HOLDS_VERSION => {
             crate::circulation_settings::add_terminal_holds_column(connection)?;
         }
+        HOLD_OVERRIDE_VERSION => crate::circulation_settings::add_hold_override_column(connection)?,
         _ => {}
     }
     Ok(())

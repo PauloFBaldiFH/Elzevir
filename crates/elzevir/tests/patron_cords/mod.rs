@@ -23,6 +23,7 @@ fn hold(store: &ElzevirStore, patron: PatronId, barcode: &str, desk: BranchId) {
     circulate(
         store,
         CirculationCommand::PlaceHold(HoldRequest {
+            exception: None,
             patron,
             barcode: barcode.to_owned(),
             level: HoldLevel::Item,

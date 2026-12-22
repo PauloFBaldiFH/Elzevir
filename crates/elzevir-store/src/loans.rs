@@ -8,7 +8,6 @@ use elzevir_app::loans::{
     CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanId, RecentLoan,
     checked_barcode,
 };
-use elzevir_app::staff::Permission;
 use elzevir_domain::calendar::Calendar;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkout::{
@@ -336,11 +335,7 @@ fn check_exception(
     let Some(exception) = &request.exception else {
         return Err(refused(CheckoutRefusal::NeedsException(confirm.to_vec())));
     };
-    if let Some(actor) = actor
-        && let crate::staff_profiles::Standing::Active(granted) =
-            crate::staff_profiles::standing(connection, actor)?
-        && !granted.contains(&Permission::DeskException)
-    {
+    if !crate::desk_exceptions::may_open(connection, actor)? {
         return Err(refused(CheckoutRefusal::ExceptionNotPermitted(
             confirm.to_vec(),
         )));

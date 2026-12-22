@@ -366,6 +366,21 @@
       "consumers": ["desk", "sip2"]
     },
     {
+      "key": "circulation.desk_blocks.allow_hold_policy_override",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["AllowHoldPolicyOverride"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-desk-blocks",
+      "question": "choice-allow-hold-policy-override",
+      "search_words": "choice-allow-hold-policy-override-search",
+      "permission": "money_policy",
+      "sensitivity": "patron_block",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.desk_blocks.lost_item_checkout",
       "type": "options",
       "options": ["confirm", "alert", "nothing"],

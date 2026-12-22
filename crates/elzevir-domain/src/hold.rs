@@ -702,6 +702,19 @@ pub fn check_hold(
     Err(last)
 }
 
+/// Whether the staff may place, through a desk exception, a hold that [`check_hold`]
+/// refused: any but a second hold of the patron on the same Item. A patron never does.
+///
+/// Koha: `reserve/request.pl` and `reserve/placerequest.pl` (`AllowHoldPolicyOverride`).
+#[must_use]
+pub fn passes_by_exception(facts: &HoldRequestFacts<'_>, target: HoldTarget) -> bool {
+    let held_already = match target {
+        HoldTarget::Item(id) => facts.holds.iter().any(|hold| hold.item == Some(id)),
+        HoldTarget::Record => false,
+    };
+    facts.placer == HoldPlacer::Staff && !held_already
+}
+
 /// The patron may not choose an Item whose `opacitemholds` is "N".
 fn check_choice(
     facts: &HoldRequestFacts<'_>,

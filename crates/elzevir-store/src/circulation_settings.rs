@@ -751,6 +751,19 @@ pub(crate) fn add_terminal_holds_column(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &TERMINAL_HOLDS_COLUMNS)
 }
 
+/// Whether the staff may place a hold against the rules (migration 293; policy-choices.md,
+/// item 59), empty at first.
+const HOLD_OVERRIDE_COLUMNS: [(&str, &str); 1] = [(
+    "allow_hold_policy_override",
+    "ALTER TABLE circulation_settings ADD COLUMN allow_hold_policy_override INTEGER
+         CHECK (allow_hold_policy_override IN (0, 1))",
+)];
+
+/// Migration 293: adds the column of the choice above.
+pub(crate) fn add_hold_override_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HOLD_OVERRIDE_COLUMNS)
+}
+
 /// Adds the column `name` to the holds with `statement`, unless it is already there.
 fn add_hold_column(connection: &Connection, name: &str, statement: &str) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -841,6 +854,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::AllowFineOverride => "allow_fine_override",
         ChoiceKey::AllFinesNeedOverride => "all_fines_need_override",
         ChoiceKey::AllowTooManyOverride => "allow_too_many_override",
+        ChoiceKey::AllowHoldPolicyOverride => "allow_hold_policy_override",
         ChoiceKey::AllowNotForLoanOverride => "allow_not_for_loan_override",
         ChoiceKey::LostItemCheckout => "lost_item_checkout",
         ChoiceKey::AutoReturnCheckedOut => "auto_return_checked_out",

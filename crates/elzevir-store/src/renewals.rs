@@ -6,7 +6,6 @@ use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::loans::{RenewRefusal, RenewRequest, Renewed, checked_barcode};
 use elzevir_app::patrons::{PatronOutput, PatronRefusal};
-use elzevir_app::staff::Permission;
 use elzevir_domain::account::{CreditType, DebitType, OverdueStatus};
 use elzevir_domain::auto_renewal::{AutoRenewal, RunResult, auto_renewal};
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
@@ -285,11 +284,7 @@ fn check_exception(
     if !request.override_limit && request.exception.is_none() {
         return Ok(());
     }
-    if let Some(actor) = actor
-        && let crate::staff_profiles::Standing::Active(granted) =
-            crate::staff_profiles::standing(connection, actor)?
-        && !granted.contains(&Permission::DeskException)
-    {
+    if !crate::desk_exceptions::may_open(connection, actor)? {
         return Err(refused(RenewRefusal::ExceptionNotPermitted));
     }
     let Some(exception) = &request.exception else {

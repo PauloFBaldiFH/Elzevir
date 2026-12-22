@@ -748,6 +748,13 @@
     `circulation.holds.terminal_holds_wait` (Koha: `HoldsNeedProcessingSIP`,
     off), empty at first. It has no key in the file, and the switch from Koha
     saves it. Its effect is in [holds](../circulation/holds.md), item 14b.
+59. **A hold the rules refuse, in the group "Desk blocks and exceptions"**
+    (evolution roadmap item `W2-28`, thirty-sixth group). Migration 293 adds
+    `circulation.desk_blocks.allow_hold_policy_override` (Koha:
+    `AllowHoldPolicyOverride`, off), empty at first. It has no key in the
+    file, a change needs its reason, and the switch from Koha saves it. Its
+    effect and its proof are in
+    [desk exceptions](../circulation/desk-exceptions.md), items 37 and 38.
 
 ## 2. Koha origins
 

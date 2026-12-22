@@ -117,6 +117,8 @@ const fn refusal_key(refusal: &HoldRefused) -> &'static str {
         // The list of waiting holds and the order of a queue are the desk's too.
         | HoldRefused::Move(_)
         | HoldRefused::MoveReason(_)
+        // Only the staff open an exception.
+        | HoldRefused::Exception(_)
         | HoldRefused::TooManyAtOnce { .. }
         | HoldRefused::NoWaitingHold
         | HoldRefused::NotPastLastDay(_) => "opac-hold-unavailable",
@@ -428,6 +430,7 @@ async fn place_hold(
         );
     };
     let command = CirculationCommand::PlaceHold(HoldRequest {
+        exception: None,
         patron: session.identity.id,
         barcode,
         level,

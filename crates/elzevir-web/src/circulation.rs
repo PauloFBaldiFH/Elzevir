@@ -30,9 +30,9 @@ use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_web_templates::{
-    AsideForm, AutomaticRenewalBox, CodeList, DeskOption, I18n, MessagesPanel, Notice, NoticeRow,
-    PatronAlertRow, PatronRoutingRow, PatronSection, ReadingLine, ReturnWhen, StaffCheckin,
-    StaffPatron,
+    AsideForm, AutomaticRenewalBox, CodeList, DeskOption, HoldExceptionForm, I18n, MessagesPanel,
+    Notice, NoticeRow, PatronAlertRow, PatronRoutingRow, PatronSection, ReadingLine, ReturnWhen,
+    StaffCheckin, StaffPatron,
 };
 use jiff::Zoned;
 use serde::Deserialize;
@@ -75,6 +75,9 @@ pub(crate) struct Outcome {
     pub(crate) automatic_renewal: bool,
     /// The note typed for a hold that was refused.
     pub(crate) hold_note: String,
+    /// The hold the rules refuse and a desk exception would place (desk-exceptions.md,
+    /// item 37).
+    pub(crate) hold_exception: Option<HoldExceptionForm>,
     pub(crate) desk: Option<BranchId>,
     /// The barcode just lent, whose cord is drawn.
     pub(crate) lent: Option<String>,
@@ -915,6 +918,7 @@ pub(crate) async fn page(
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold,
         hold_note: outcome.hold_note,
+        hold_exception: outcome.hold_exception,
         hold_later: policy.holds_for_later_day().value,
         pickup_of_item: crate::patron_holds::pickup_of_item(policy.default_pickup().value)
             .map(|(value, name)| (value, t.get(name))),
@@ -1012,24 +1016,29 @@ impl CirculationForm {
             .map_or(self.barcode.as_str(), |(_, code)| code)
     }
 
-    /// The exception as posted. A reason that does not read as `{id}|{name}` is one the
-    /// register does not offer, so the server refuses it (desk-exceptions.md, item 12).
+    /// The exception as posted.
     fn exception(&self) -> DeskException {
-        let reason = match self.exception_reason.split_once('|') {
-            Some((id, name)) => Some(GivenReason {
-                id: ExceptionReasonId(id.trim().parse().unwrap_or(0)),
-                name: name.to_owned(),
-            }),
-            None if self.exception_reason.trim().is_empty() => None,
-            None => Some(GivenReason {
-                id: ExceptionReasonId(0),
-                name: self.exception_reason.clone(),
-            }),
-        };
-        DeskException {
-            reason,
-            note: self.exception_note.trim().to_owned(),
-        }
+        posted_exception(&self.exception_reason, &self.exception_note)
+    }
+}
+
+/// The exception of a form's two fields. A reason that does not read as `{id}|{name}` is
+/// one the register does not offer, so the server refuses it (desk-exceptions.md, item 12).
+pub(crate) fn posted_exception(reason: &str, note: &str) -> DeskException {
+    let reason = match reason.split_once('|') {
+        Some((id, name)) => Some(GivenReason {
+            id: ExceptionReasonId(id.trim().parse().unwrap_or(0)),
+            name: name.to_owned(),
+        }),
+        None if reason.trim().is_empty() => None,
+        None => Some(GivenReason {
+            id: ExceptionReasonId(0),
+            name: reason.to_owned(),
+        }),
+    };
+    DeskException {
+        reason,
+        note: note.trim().to_owned(),
     }
 }
 
@@ -1436,7 +1445,7 @@ pub(crate) fn pending(refusal: &CirculationRefusal) -> Option<Pending> {
 
 /// The reasons the library offers for an exception, by id and name; retired ones are left
 /// out (desk-exceptions.md, item 6).
-async fn offered_reasons(state: &AppState) -> Result<Vec<(i64, String)>, Response> {
+pub(crate) async fn offered_reasons(state: &AppState) -> Result<Vec<(i64, String)>, Response> {
     let Some(store) = state.circulation_settings.clone() else {
         return Ok(Vec::new());
     };

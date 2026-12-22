@@ -5,6 +5,7 @@
 use elzevir_app::desk_exceptions::{
     ExceptionReason, ExceptionReasonChange, ExceptionReasonId, ExceptionReasonRefusal,
 };
+use elzevir_app::staff::Permission;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::StoreError;
@@ -60,6 +61,20 @@ pub(crate) fn change(
         Err(ExceptionReasonRefusal::Unknown)
     } else {
         Ok(())
+    })
+}
+
+/// Whether the account may open a desk exception (desk-exceptions.md, item 11). No account
+/// is the code itself (tests, the command line), as for every command.
+pub(crate) fn may_open(connection: &Connection, actor: Option<i64>) -> Result<bool, StoreError> {
+    let Some(actor) = actor else {
+        return Ok(true);
+    };
+    Ok(match crate::staff_profiles::standing(connection, actor)? {
+        crate::staff_profiles::Standing::Active(granted) => {
+            granted.contains(&Permission::DeskException)
+        }
+        _ => true,
     })
 }
 

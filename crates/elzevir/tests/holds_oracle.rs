@@ -116,6 +116,7 @@ fn place(
     match submit(
         &library.store,
         WriteCommand::Circulation(CirculationCommand::PlaceHold(HoldRequest {
+            exception: None,
             patron: library.patron,
             barcode: barcode.to_owned(),
             level,

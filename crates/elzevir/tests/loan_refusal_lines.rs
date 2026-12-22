@@ -602,6 +602,7 @@ fn three_waiting(data: &Path) {
             &store,
             WriteCommand::Circulation(CirculationCommand::PlaceHold(
                 elzevir_app::holds::HoldRequest {
+                    exception: None,
                     patron,
                     barcode: "0001".to_owned(),
                     level: elzevir_app::holds::HoldLevel::Record,

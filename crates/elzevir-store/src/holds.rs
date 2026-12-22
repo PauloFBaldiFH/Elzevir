@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::holds::{
-    CheckinHold, HoldAside, HoldCancellation, HoldId, HoldLevel, HoldPlaced, HoldRefused,
-    HoldRequest, PatronHold, SetAside, Suspension,
+    CheckinHold, HoldAside, HoldCancellation, HoldExceptionRefusal, HoldId, HoldLevel, HoldPlaced,
+    HoldRefused, HoldRequest, PatronHold, SetAside, Suspension,
 };
 use elzevir_app::loans::checked_barcode;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money, PolicyId};
@@ -18,7 +18,7 @@ use elzevir_domain::hold::{
     CurrentHold, Found, HoldChoices, HoldItem, HoldMatch, HoldPatron, HoldRequestFacts, HoldShelf,
     HoldTarget, QueueState, QueuedHold, ShelvedItem, TransferLimit, WaitingPatron, check_hold,
     expires_despite_closed_days, hold_for_item, holdable_ignoring_counts, kept_from_holds,
-    last_pickup_day, others_fill_queue, pickup_days,
+    last_pickup_day, others_fill_queue, passes_by_exception, pickup_days,
 };
 use elzevir_domain::hold_days::{check_days, state_in_queue};
 use elzevir_domain::hold_end::{past_end, queue_end, waiting_end};
@@ -310,13 +310,41 @@ fn day_and_note(
     Ok((starts, note))
 }
 
+/// Refuses the hold the rules do not allow, unless the library lets the staff place it
+/// through a desk exception and the request carries one with its reason
+/// (docs/specs/circulation/desk-exceptions.md, item 37).
+fn check_rules(
+    connection: &Connection,
+    (request, actor): (&HoldRequest, Option<i64>),
+    (facts, target): (&HoldRequestFacts<'_>, HoldTarget),
+    policy: &CirculationPolicy,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let Err(refusal) = check_hold(facts, target, request.pickup, &policy.hold(facts.placer)) else {
+        return Ok(());
+    };
+    if !policy.allow_hold_policy_override().value || !passes_by_exception(facts, target) {
+        return Err(refused(HoldRefused::Rules(refusal)));
+    }
+    let exception = |refusal| refused(HoldRefused::Exception(refusal));
+    if !crate::desk_exceptions::may_open(connection, actor)? {
+        return Err(exception(HoldExceptionRefusal::NotPermitted(refusal)));
+    }
+    let Some(given) = &request.exception else {
+        return Err(exception(HoldExceptionRefusal::Needed(refusal)));
+    };
+    let offered = crate::desk_exceptions::all(connection).map_err(storage)?;
+    given
+        .check(&offered)
+        .map_err(|refusal| exception(HoldExceptionRefusal::Reason(refusal)))
+}
+
 /// Applies `circ.place_hold`: checks the hold as Koha's REST API does and puts it at the end
 /// of the Instance's queue.
 ///
 /// Koha: `Koha::REST::V1::Holds::add`, `C4::Reserves::CalculatePriority`, `AddReserve`.
 pub(crate) fn place_hold(
     connection: &Connection,
-    request: &HoldRequest,
+    (request, actor): (&HoldRequest, Option<i64>),
     policy: &CirculationPolicy,
 ) -> Applied {
     let today = request.at.date();
@@ -370,9 +398,7 @@ pub(crate) fn place_hold(
             .map_err(storage)?,
         closed: &closed,
     };
-    let settings = policy.hold(placer);
-    check_hold(&facts, target, request.pickup, &settings)
-        .map_err(|refusal| refused(HoldRefused::Rules(refusal)))?;
+    check_rules(connection, (request, actor), (&facts, target), policy)?;
     let queued: i64 = connection
         .query_row(
             "SELECT count(*) FROM holds WHERE instance_id = ?1 AND found IS NULL",

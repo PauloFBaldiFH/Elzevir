@@ -462,6 +462,8 @@ const fn hold_reason(refusal: &HoldRefused) -> &'static str {
         // The list of waiting holds and the order of a queue are the desk's too.
         | HoldRefused::Move(_)
         | HoldRefused::MoveReason(_)
+        // Only the staff open an exception.
+        | HoldRefused::Exception(_)
         | HoldRefused::TooManyAtOnce { .. }
         | HoldRefused::NoWaitingHold
         | HoldRefused::NotPastLastDay(_) => "unavailable",
@@ -546,6 +548,7 @@ pub(crate) async fn place_hold(
             return Ok(Some(Err("unavailable")));
         };
         let command = CirculationCommand::PlaceHold(HoldRequest {
+            exception: None,
             patron,
             barcode,
             level,

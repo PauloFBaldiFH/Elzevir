@@ -620,6 +620,7 @@ fn a_hold_placed_before_the_rule_stays_and_its_record_is_no_longer_linked() {
     )));
     library.run(WriteCommand::Circulation(CirculationCommand::PlaceHold(
         HoldRequest {
+            exception: None,
             patron,
             barcode: "E1".to_owned(),
             level: HoldLevel::Record,

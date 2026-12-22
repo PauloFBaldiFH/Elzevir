@@ -163,6 +163,9 @@ pub struct CirculationRow {
     pub all_fines_need_override: Option<bool>,
     /// `circulation.desk_blocks.allow_too_many_override` (Koha: `AllowTooManyOverride`).
     pub allow_too_many_override: Option<bool>,
+    /// `circulation.desk_blocks.allow_hold_policy_override` (Koha:
+    /// `AllowHoldPolicyOverride`).
+    pub allow_hold_policy_override: Option<bool>,
     /// `circulation.desk_blocks.allow_not_for_loan_override` (Koha:
     /// `AllowNotForLoanOverride`).
     pub allow_not_for_loan_override: Option<bool>,
@@ -340,6 +343,7 @@ impl CirculationRow {
         allow_fine_override: None,
         all_fines_need_override: None,
         allow_too_many_override: None,
+        allow_hold_policy_override: None,
         allow_not_for_loan_override: None,
         lost_item_checkout: None,
         auto_return_checked_out: None,
@@ -473,6 +477,7 @@ pub struct CirculationPolicy {
     allow_fine_override: Resolved<bool>,
     all_fines_need_override: Resolved<bool>,
     allow_too_many_override: Resolved<bool>,
+    allow_hold_policy_override: Resolved<bool>,
     allow_not_for_loan_override: Resolved<bool>,
     lost_item_checkout: Resolved<LostItemCheckout>,
     auto_return_checked_out: Resolved<bool>,
@@ -946,6 +951,10 @@ impl CirculationPolicy {
                 row.saved(row.allow_too_many_override),
                 koha_boolean(ChoiceKey::AllowTooManyOverride),
             ),
+            allow_hold_policy_override: saved_or_koha(
+                row.saved(row.allow_hold_policy_override),
+                koha_boolean(ChoiceKey::AllowHoldPolicyOverride),
+            ),
             allow_not_for_loan_override: saved_or_koha(
                 row.saved(row.allow_not_for_loan_override),
                 koha_boolean(ChoiceKey::AllowNotForLoanOverride),
@@ -1229,6 +1238,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn allow_too_many_override(&self) -> Resolved<bool> {
         self.allow_too_many_override
+    }
+
+    /// Whether the staff may place, through an exception, a hold the rules refuse (Koha:
+    /// `AllowHoldPolicyOverride`, off).
+    #[must_use]
+    pub const fn allow_hold_policy_override(&self) -> Resolved<bool> {
+        self.allow_hold_policy_override
     }
 
     /// Whether the desk may lend an Item not for loan through an exception (Koha:

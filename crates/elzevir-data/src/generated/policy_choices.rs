@@ -594,6 +594,27 @@ const ALLOW_HELD_ITEM_CHECKOUT: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.desk_blocks.allow_hold_policy_override`.
+const ALLOW_HOLD_POLICY_OVERRIDE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.allow_hold_policy_override",
+    domain: ChoiceDomain::Circulation,
+    column: "allow_hold_policy_override",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowHoldPolicyOverride"],
+    koha_job: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-allow-hold-policy-override",
+    search_words: "choice-allow-hold-policy-override-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.desk_blocks.allow_not_for_loan_override`.
 const ALLOW_NOT_FOR_LOAN_OVERRIDE: ChoiceInfo = ChoiceInfo {
     key: "circulation.desk_blocks.allow_not_for_loan_override",
@@ -1846,6 +1867,8 @@ pub enum ChoiceKey {
     AllowFineOverride,
     /// `circulation.desk_blocks.allow_held_item_checkout`.
     AllowHeldItemCheckout,
+    /// `circulation.desk_blocks.allow_hold_policy_override`.
+    AllowHoldPolicyOverride,
     /// `circulation.desk_blocks.allow_not_for_loan_override`.
     AllowNotForLoanOverride,
     /// `circulation.desk_blocks.allow_several_copies`.
@@ -1964,7 +1987,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 83] = [
+    pub const ALL: [Self; 84] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -1991,6 +2014,7 @@ impl ChoiceKey {
         Self::AllFinesNeedOverride,
         Self::AllowFineOverride,
         Self::AllowHeldItemCheckout,
+        Self::AllowHoldPolicyOverride,
         Self::AllowNotForLoanOverride,
         Self::AllowSeveralCopies,
         Self::AllowTooManyOverride,
@@ -2080,6 +2104,7 @@ impl ChoiceKey {
             Self::AllFinesNeedOverride => &ALL_FINES_NEED_OVERRIDE,
             Self::AllowFineOverride => &ALLOW_FINE_OVERRIDE,
             Self::AllowHeldItemCheckout => &ALLOW_HELD_ITEM_CHECKOUT,
+            Self::AllowHoldPolicyOverride => &ALLOW_HOLD_POLICY_OVERRIDE,
             Self::AllowNotForLoanOverride => &ALLOW_NOT_FOR_LOAN_OVERRIDE,
             Self::AllowSeveralCopies => &ALLOW_SEVERAL_COPIES,
             Self::AllowTooManyOverride => &ALLOW_TOO_MANY_OVERRIDE,

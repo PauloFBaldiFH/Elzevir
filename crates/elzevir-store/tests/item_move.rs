@@ -189,6 +189,7 @@ fn library(dir: &tempfile::TempDir) -> Library {
 impl Library {
     fn hold(&self, barcode: &str, level: HoldLevel) {
         let request = HoldRequest {
+            exception: None,
             patron: self.patron,
             barcode: barcode.to_owned(),
             level,

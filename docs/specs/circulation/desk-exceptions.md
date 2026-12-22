@@ -330,6 +330,39 @@ becomes data.
     after `CanBookBeIssued` answers, so there is no function to record: the
     row closes at N2, with the reasons themselves already proved by the
     recorded checkouts ([checkout](checkout.md)).
+37. **A hold the rules refuse** (evolution roadmap item `W2-28`). The choice
+    `circulation.desk_blocks.allow_hold_policy_override` (Koha:
+    `AllowHoldPolicyOverride`, default no) decides whether the staff may
+    place a hold against the rules of [holds](holds.md), items 4 to 6: a
+    limit, an Item or a patron the rules leave out, an Item on the shelf, a
+    pickup branch that does not serve it. Off, it **blocks**; on, it **needs
+    an exception**.
+    - The exception passes over whatever the rules refuse, except a second
+      hold of the patron on the same Item, as Koha's staff page does
+      (`reserve/request.pl`: "it should override EVERY restriction ... with
+      the exception of itemAlreadyOnHold"). A barcode, a patron or a branch
+      that does not exist, and days or a note that are not taken, are still
+      refused: they are not rules.
+    - The refusal says the rule, that the library lets an exception place
+      the hold, and the next step. An account with the permission finds, in
+      the hold section, a form with the reason (item 12) and "Open the
+      exception and place the hold", which keeps what was asked; the others
+      read whom to ask. In Koha any account that places holds goes past the
+      rules with a confirmation of the browser.
+    - The exception goes into the audit entry of the hold, and the History
+      of the patron, of the Item and of the hold shows it (item 14).
+    - The OPAC, the API and SIP2 never open one (item 3).
+38. **Proof against the oracle.** `tools/koha-parity/hold_override.pl` asks
+    Koha's own `POST /api/v1/holds` for a hold with nothing against it, with
+    no holds allowed, for an expired, a restricted and an indebted patron, at
+    a branch that is no pickup location, and on an Item the patron already
+    holds, with the preference at each value and with and without
+    `x-koha-override`, in one transaction that is undone (32 lines, recorded
+    on Koha 26.05.06 on 2026-12-22, in `koha-hold-override-oracle.tsv`). The
+    store test replays the refusals the staff also meet here. One line
+    differs on purpose: the API lets the second hold on the same Item
+    through, and Koha's staff page, which this desk follows, does not. Exit
+    class: N3 for the row, N2 for the form.
 
 ## 2. Out of scope
 
