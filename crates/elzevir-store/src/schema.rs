@@ -1160,7 +1160,11 @@ const MIGRATIONS: &[&str] = &[
     // 262: the choice of searching the catalog from the barcode box (desk-search.md), a
     // column added by `circulation_settings::add_desk_search_column` when missing.
     "SELECT 1;",
-    // 263: the identifiers a library gives or takes from an authority (authorities.md,
+    // 263: where the new Items of a branch start (items.md, item 44).
+    include_str!("branch_new_item_places.sql"),
+    // 264: the permission to choose the due date of a loan (staff-profiles.md, item 41).
+    include_str!("choose_due_date.sql"),
+    // 265: the identifiers a library gives or takes from an authority (authorities.md,
     // items 65 to 73).
     include_str!("authority_own_identifiers.sql"),
 ];

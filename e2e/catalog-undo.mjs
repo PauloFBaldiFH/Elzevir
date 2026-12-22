@@ -9,6 +9,7 @@
 // Usage: node catalog-undo.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -246,6 +247,8 @@ for (const name of browsers) {
   } finally {
     await browser.close();
     server.kill();
+    // It writes the index until it ends.
+    await once(server, "exit");
     rmSync(dir, { recursive: true, force: true });
   }
 }

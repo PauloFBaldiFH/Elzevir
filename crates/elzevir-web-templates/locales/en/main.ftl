@@ -61,6 +61,7 @@ keys-record-section = Previous or next section of the record, from an empty fiel
 keys-record-loan = Choose the next or previous loan, from any field
 keys-record-mark = Mark or unmark the chosen loan
 keys-record-renew = Renew the marked loans; without marks, the chosen one, or all
+keys-record-due = Choose the due date of the next checkout
 keys-record-pay = Go to the payment in the Account section
 keys-record-slip = Open the checkout slip
 keys-choose-merge = Merge: choose the authority to keep with the arrows, then Enter. Esc cancels.
@@ -1664,6 +1665,9 @@ registries-email = E-mail
 registries-url = Web page
 registries-barcode-prefix = Barcode prefix
 registries-barcode-prefix-hint = 1 to 10 letters or digits, without accents or spaces, that start this branch's barcodes when automatic barcodes use the branch, year and month format. Leave it empty for none.
+registries-new-item-place = Location of new items
+registries-new-item-place-none = None: each new item gets its own
+registries-new-item-place-hint = A new item saved without a location goes to this one, such as "Processing". A location given to the item wins, and items already saved do not change.
 registries-saved = Saved.
 registries-error-name = Give a name of at most 256 characters; contact fields take at most 512.
 registries-error-taken = Another row of this list already has this name.
@@ -2072,6 +2076,10 @@ loan-due-ok = Due { $date }
 checkout-placeholder = Scan or type the item barcode to lend…
 checkout-due-preview = { $policy }: due { $date }
 checkout-due-awaiting = Due { $date }
+checkout-choose-due = Return by another date
+checkout-due-day = Return by
+checkout-keep-due = Keep for this service
+checkout-due-in-force = This date is in force, not the loan period.
 checkout-placeholder-words = Scan the item barcode to lend, or type words of the title…
 desk-search-title = Items found in the catalog for “{ $text }”
 desk-search-none = Nothing in the catalog has “{ $text }” either.
@@ -2303,6 +2311,7 @@ koha-switch-step-covers = Read by the switch for the covers.
 koha-switch-step-label-templates = Read by the switch for the label templates.
 koha-switch-step-authority-records = Read by the switch for the authority records.
 koha-switch-step-appearance = Read by the switch for the library's name.
+koha-switch-step-new-items = Read by the switch for the location where the new items of each branch start.
 koha-switch-step-fine-values = Read by the switch: fine values come only when Koha charges fines (production).
 koha-switch-step-general-rule = Read by the switch: it became the circulation rule for any branch, category and circulation policy, where no rule had a value.
 koha-switch-no-field = Kept in [koha_legacy]: Elzevir does not have the setting for it yet.
@@ -3252,6 +3261,7 @@ checkout-error-needs-confirmation = This checkout needs your confirmation.
 checkout-error-needs-exception = This checkout needs a desk exception with its reason; a confirmation alone does not let it through.
 checkout-error-exception-not-permitted = This account does not have the Desk exceptions permission, so the exception was not opened and nothing was lent.
 checkout-error-on-loan = This item is on loan. Return it first.
+checkout-error-due-not-permitted = This account does not have the Choose the due date permission. Clear the date, or ask an account that has it.
 # The same Item read again for the same patron moments after the checkout.
 checkout-already-done = { $barcode } had already been lent to this patron at { $time }, due { $date }. Nothing was recorded again.
 checkout-error-no-due-date = No due date can be found: the calendar has no open day.
@@ -4114,6 +4124,8 @@ checkout-confirm-high-holds = { $holds ->
     [one] 1 day
    *[other] { $days } days
   }, until { $date }.
+checkout-confirm-due-past = The date chosen, { $chosen }, is before today, so the loan starts overdue.
+checkout-confirm-due-beyond = The date chosen, { $chosen }, is after the loan period, which ends { $period }.
 # Where the value of a refused checkout or renewal comes from, and what resolves it
 # (docs/specs/circulation/checkout.md, items 24 to 29).
 loan-source-rule = Source: the circulation rule “{ $rule }”, { $value }, set for { $branch } · { $category } · { $policy }.
@@ -4129,6 +4141,8 @@ loan-source-restriction = Source: a restriction on the patron's record.
 loan-source-patron-record = Source: the enrolment date on the patron's record.
 loan-source-item = Source: the item's status in the catalog.
 loan-source-loan = Source: the item's current loan.
+loan-source-chosen-date = It comes from the date in “Return by another date”.
+loan-source-loan-period = It comes from the loan period and the calendar of this policy.
 loan-source-hold = Source: the hold queue.
 loan-source-see-limit = Source: the loan limit on the next line.
 loan-source-on-site = Source: an on-site loan is due at the end of the day it was lent.
@@ -4147,9 +4161,12 @@ loan-next-renew-instead = Next: renew the loan instead.
 loan-next-check-in-first = Next: check it in first, then lend it here.
 loan-next-confirm-or-pay = Next: confirm to lend anyway, or receive a payment first.
 loan-next-open-exception-or-pay = Next: open a desk exception with its reason to lend anyway, or receive a payment first.
+loan-next-open-exception-or-sooner = Open a desk exception, or choose an earlier date.
 loan-next-ask-exception-or-pay = Next: receive a payment first, or ask someone with the Desk exceptions permission to open an exception.
+loan-next-ask-exception-or-sooner = An account with the Desk exceptions permission can open it; or choose an earlier date.
 loan-next-confirm = Next: confirm to lend anyway.
 loan-next-confirm-or-status = Next: confirm to lend anyway, or change the item's status in the catalog.
+loan-next-confirm-past-date = Next: confirm to lend until that date, such as for a loan written on paper before, or choose another date.
 loan-next-confirm-found = Next: confirm to lend it; the loan marks it found.
 loan-next-confirm-shortened = Next: confirm to lend for the shorter period, or tick “Keep the loan period” before confirming.
 loan-next-confirm-or-leave = Next: confirm to lend it anyway, or leave it for the hold.
@@ -4484,6 +4501,7 @@ trail-patrons-withdraw-erasure = Request to erase data withdrawn by the patron
 trail-patrons-approve-erasure = Anonymized at the patron's request
 trail-patrons-decline-erasure = Request to erase data declined
 trail-circ-checkout = Lent { $barcode }
+trail-chosen-due = with the due date { $date } asked for at the desk
 trail-desk-exception = through a desk exception: { $reason }.
 trail-desk-exception-note = through a desk exception: { $reason } ({ $note }).
 trail-circ-checkin = Returned { $barcode }
@@ -4631,6 +4649,8 @@ trail-catalog-change-registry-delete = Deleted
 trail-catalog-change-registry-contact = Contact details changed
 trail-catalog-change-registry-prefix = Barcode prefix set
 trail-catalog-change-registry-no-prefix = Barcode prefix removed
+trail-catalog-change-registry-new-item-place = Location of new items set
+trail-catalog-change-registry-no-new-item-place = Location of new items removed
 trail-circ-set-rules = Circulation rules changed
 trail-circ-set-starting-rules = Starting rule of the new library written by the installation
 trail-circ-change-calendar = Calendar changed
@@ -4643,6 +4663,15 @@ trail-rules-about = Circulation rules
 trail-rules-back = Back to the circulation rules
 trail-catalog-settings-about = Catalog settings
 trail-catalog-settings-back = Back to the catalog settings
+trail-opac-rules-about = What the public does not see
+trail-opac-rules-back = Back to the rules
+trail-opac-rules-save = { $count ->
+        [0] Rules saved: nothing is hidden by rule.
+        [one] Rules saved: { $count } rule.
+       *[other] Rules saved: { $count } rules.
+    }
+trail-opac-rules-emptied-leave = A record left without items leaves the OPAC.
+trail-opac-rules-emptied-stay = A record left without items stays in the OPAC.
 trail-choices-about = Policy choices
 trail-choices-back = Back to the policy choices
 trail-appearance-about = Appearance of the portal
@@ -6988,6 +7017,7 @@ staff-permission-operate_desk = Operate the desk: lend, take back and renew
 staff-permission-manage_restrictions = Manage restrictions: lift a suspension
 staff-permission-circulation_back_office = Circulation back office: transfers, holds to set aside and Item statuses
 staff-permission-desk_exception = Desk exceptions: go past a rule that the block matrix sends to an exception, giving a reason
+staff-permission-choose_due_date = Choose the due date: lend with a due date other than the loan period's; after it, a desk exception is also needed
 staff-permission-see_patrons = See patrons: find them and open their records
 staff-permission-edit_patrons = Register and edit patrons
 staff-permission-merge_patrons = Merge patrons (cannot be undone)
@@ -7038,7 +7068,7 @@ staff-permission-about-circulation_policy = Opens Circulation rules, Policy choi
 staff-permission-about-money_policy = In Circulation rules and Policy choices, changes what is charged and what stops a patron; also the block matrix and the reasons for an exception. Risk: a wrong value charges or blocks patrons.
 staff-permission-about-privacy_policy = In Policy choices, changes the privacy choices, such as how long a service in progress at the desk lasts without activity. Shows no patron.
 staff-permission-about-notices_policy = Opens Notices, under Administration. Risk: the texts go to patrons as they are written there.
-staff-permission-about-catalog_policy = Opens Catalog settings. The barcodes and call numbers of new Items follow them.
+staff-permission-about-catalog_policy = Opens Catalog settings. The barcodes and call numbers of new Items follow them. Also says what the public does not see.
 staff-permission-about-opac_appearance = Opens Appearance and AI for cataloging, and writes public notes. Whoever visits the portal sees the change at once.
 staff-permission-about-cataloguing = Add, edit and import records, Items and authorities; the inventory; branches and policies; label batches. Deleting Items is a permission of its own.
 staff-permission-about-public_lists = Opens Library lists: create, fill, publish and delete them. The portal shows the published ones to everyone.
@@ -7046,6 +7076,7 @@ staff-permission-about-operate_desk = Opens Return, Renewal, Printed notices and
 staff-permission-about-manage_restrictions = On the patron's record, lifts a suspension before its end. Goes together with the desk.
 staff-permission-about-circulation_back_office = Opens Holds to pull, Transfers, Item status and the reasons for cancelling a hold. It lends nothing.
 staff-permission-about-desk_exception = At checkout and renewal, goes ahead where the rules would refuse. Each exception is logged with its reason. Risk: it goes past the library's limits.
+staff-permission-about-choose_due_date = At checkout, chooses a due date other than the loan period's. A date after the loan period also needs desk exception. Each choice is logged.
 staff-permission-about-see_patrons = Opens Patrons and Card batches and shows personal data. Changes nothing.
 staff-permission-about-edit_patrons = New patron, the edit form, Patron categories, Additional patron fields, the spreadsheet import, enrolment renewal and the requests waiting for staff. Shows and changes personal data.
 staff-permission-about-merge_patrons = On the patron's record, joins two records of the same person into one. Risk: it cannot be undone.
@@ -8242,6 +8273,56 @@ catalog-settings-save = Save
 catalog-settings-saved = Catalog settings saved.
 catalog-settings-error-stale = Someone changed the catalog settings meanwhile. Review them and save again.
 catalog-settings-error-format = Choose one of the formats.
+
+# What the public does not see by rule (docs/specs/catalog/opac-visibility.md, items 18 to 21).
+opac-rules-title = What the public does not see
+opac-rules-intro = Items that match any rule marked here leave the OPAC, the API and the search by other libraries. The staff still sees and circulates them.
+opac-rules-now-none = No rule hides anything now.
+opac-rules-now = The rules saved hide { $copies ->
+        [one] { $copies } item
+       *[other] { $copies } items
+    } now, and { $records ->
+        [0] no record leaves the OPAC
+        [one] { $records } record leaves the OPAC
+       *[other] { $records } records leave the OPAC
+    } with them.
+opac-rules-preview = Preview, not saved: the rules marked below hide { $copies ->
+        [one] { $copies } item
+       *[other] { $copies } items
+    }, and { $records ->
+        [0] no record leaves the OPAC
+        [one] { $records } record leaves the OPAC
+       *[other] { $records } records leave the OPAC
+    } with them.
+opac-rules-hide = Hide the items that are
+opac-rules-group-status = Lost, damaged or in another situation
+opac-rules-group-policy = Of a circulation policy
+opac-rules-group-collection = In a collection
+opac-rules-group-sublocation = In a shelving location
+opac-rules-group-home = Of a home branch
+opac-rules-group-holding = Now at a branch
+opac-rules-marked = { $count ->
+        [one] ({ $count } marked)
+       *[other] ({ $count } marked)
+    }
+opac-rules-copies = { $count ->
+        [0] no item
+        [one] { $count } item
+       *[other] { $count } items
+    }
+opac-rules-any = { $status }, whatever the reason
+opac-rules-one-status = { $status }: { $name }
+opac-rules-emptied = When all the items of a record are hidden
+opac-rules-emptied-leaves = The record leaves the OPAC too
+opac-rules-emptied-stays = The record stays, without items
+opac-rules-emptied-default = This is the default, the same as in Koha.
+opac-rules-emptied-library = The library chose this.
+opac-rules-emptied-hint = A record with a published file or an address to read it online never leaves.
+opac-rules-saved = Rules saved. They are already in force.
+opac-rules-error-stale = Nothing was saved: someone changed these rules meanwhile. Your marks are still here; the numbers above are of the rules saved now. Save again to replace them.
+opac-rules-error-too-many = Nothing was saved: { $given } rules are marked and the library keeps at most { $limit }. Unmark some and save again.
+opac-rules-error-unregistered = Nothing was saved: a branch, shelving location, collection or circulation policy you marked was deleted meanwhile. It is no longer in the list; save again.
+opac-rules-error-no-status = Nothing was saved: number 0 of “{ $status }” means an item with nothing wrong. Mark another number.
 
 ## The library's appearance (docs/specs/interface/appearance.md).
 tool-appearance = Appearance

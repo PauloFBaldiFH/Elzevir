@@ -13,6 +13,7 @@ use elzevir_app::trail::{
     AuthorityEdited, Part, PartChange, PatronPart, TrailEntry, TrailReader, VendorPart, What,
 };
 use elzevir_domain::account::PaymentKind;
+use elzevir_domain::catalog::Money;
 use elzevir_web_templates::{I18n, TrailChange, TrailLine};
 
 /// The names of the branches where the page's operations were made, by id. A branch that is
@@ -150,6 +151,7 @@ impl<'a> Words<'a> {
                 barcode,
                 patron,
                 exception,
+                chosen_due,
                 ..
             } => {
                 let named = patron
@@ -159,11 +161,7 @@ impl<'a> Words<'a> {
                     ("barcode", barcode.as_deref().unwrap_or("")),
                     ("patron", &named),
                 ]);
-                let line = match exception {
-                    Some(exception) => format!("{sentence} {}", exception_text(t, exception)),
-                    None => sentence,
-                };
-                (line, Vec::new())
+                (done_text(t, sentence, chosen_due, exception), Vec::new())
             }
             What::Returned { barcode, date } => {
                 let line = said(&[("barcode", &barcode)]);
@@ -173,18 +171,7 @@ impl<'a> Words<'a> {
                 said(&[("state", if on { "on" } else { "off" })]),
                 Vec::new(),
             ),
-            What::Paid { kind, amount } => {
-                let kind = match kind {
-                    PaymentKind::Payment => "trail-paid-payment",
-                    PaymentKind::Writeoff => "trail-paid-writeoff",
-                    PaymentKind::Replacement => "trail-paid-replacement",
-                    PaymentKind::Compensation => "trail-paid-compensation",
-                };
-                (
-                    t.get_with(kind, "amount", &crate::circulation::money(t, amount)),
-                    Vec::new(),
-                )
-            }
+            What::Paid { kind, amount } => (paid_text(t, kind, amount), Vec::new()),
             What::Status { status, from, to } => {
                 let label = |number| crate::item_status::label(t, &self.statuses, status, number);
                 (
@@ -210,6 +197,13 @@ impl<'a> Words<'a> {
                     None => (said(&[]), Vec::new()),
                 }
             }
+            What::HidFromPublic {
+                rules,
+                hides_emptied_records,
+            } => (
+                crate::opac_rules::said(t, rules, hides_emptied_records),
+                Vec::new(),
+            ),
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
             what @ (What::Reports { .. }
             | What::ActiveBranch { .. }
@@ -218,15 +212,9 @@ impl<'a> Words<'a> {
             What::Chose {
                 choices, reason, ..
             } => {
-                let mut line = said(&[(
-                    "choices",
-                    &crate::circulation_choices::said_all(t, &choices),
-                )]);
-                if let Some(reason) = reason {
-                    line.push(' ');
-                    line.push_str(&t.get_with("choice-reason-said", "reason", &reason));
-                }
-                (line, Vec::new())
+                let choices = crate::circulation_choices::said_all(t, &choices);
+                let line = said(&[("choices", &choices)]);
+                (with_reason(t, line, reason.as_deref()), Vec::new())
             }
             What::ChoseForCatalog(choice) => (
                 said(&[("choices", &crate::bin_period::said(t, choice))]),
@@ -352,6 +340,46 @@ fn patron_part_label(part: PatronPart) -> &'static str {
         PatronPart::ReadingHistory => "patron-reading-history",
         PatronPart::AdditionalFields => "trail-additional-fields",
     }
+}
+
+/// What was received, forgiven or charged back, and how much.
+fn paid_text(t: &I18n, kind: PaymentKind, amount: Money) -> String {
+    let kind = match kind {
+        PaymentKind::Payment => "trail-paid-payment",
+        PaymentKind::Writeoff => "trail-paid-writeoff",
+        PaymentKind::Replacement => "trail-paid-replacement",
+        PaymentKind::Compensation => "trail-paid-compensation",
+    };
+    t.get_with(kind, "amount", &crate::circulation::money(t, amount))
+}
+
+/// The line of a policy choice, with why when a reason was given.
+fn with_reason(t: &I18n, line: String, reason: Option<&str>) -> String {
+    match reason {
+        Some(reason) => format!(
+            "{line} {}",
+            t.get_with("choice-reason-said", "reason", reason)
+        ),
+        None => line,
+    }
+}
+
+/// A checkout's or a renewal's line, with the due date the desk asked for (checkout.md,
+/// item 37) and the exception it went through.
+fn done_text(
+    t: &I18n,
+    sentence: String,
+    chosen_due: Option<jiff::civil::Date>,
+    exception: Option<DeskException>,
+) -> String {
+    let due = chosen_due
+        .map(|due| t.get_with("trail-chosen-due", "date", &crate::patrons::shown(t, due)));
+    let exception = exception.map(|exception| exception_text(t, exception));
+    [Some(sentence), due, exception]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// The words a line that went through a desk exception ends with (desk-exceptions.md,

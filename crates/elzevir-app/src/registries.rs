@@ -2,7 +2,8 @@
 //! The registries a library keeps for its Items: branches with their contact data,
 //! the shelving places and collections of each branch, and circulation policies
 //! (docs/specs/catalog/complete-bibframe.md, items 23a to 23d and 23f), and the barcode
-//! prefix of each branch (docs/specs/catalog/automatic-barcodes.md, item 6).
+//! prefix of each branch (docs/specs/catalog/automatic-barcodes.md, item 6) and where its
+//! new Items start (docs/specs/catalog/items.md, items 44 to 47).
 
 use elzevir_domain::barcode_format::BarcodePrefix;
 use elzevir_domain::catalog::{BranchId, CollectionId, PolicyId, SublocationId};
@@ -86,6 +87,20 @@ pub enum RegistryChange {
         /// The prefix as typed, or `None` to remove it.
         prefix: Option<String>,
     },
+    /// Sets or removes the shelving place where the new Items of a branch start
+    /// (docs/specs/catalog/items.md, item 44).
+    NewItemPlace {
+        /// The branch.
+        branch: BranchId,
+        /// One of its shelving places, or `None` for no first place.
+        place: Option<SublocationId>,
+    },
+    /// The switch: Koha's `NewItemsDefaultLocation`, one code for every branch (items.md,
+    /// item 47).
+    KohaNewItemPlace {
+        /// The `LOC` code.
+        code: String,
+    },
 }
 
 /// Why a registry change was refused.
@@ -152,7 +167,10 @@ pub fn checked(change: RegistryChange) -> Result<RegistryChange, RegistryRefusal
             entry,
             name: name(typed)?,
         },
-        RegistryChange::Delete(entry) => RegistryChange::Delete(entry),
+        change @ (RegistryChange::Delete(_) | RegistryChange::NewItemPlace { .. }) => change,
+        RegistryChange::KohaNewItemPlace { code } => {
+            RegistryChange::KohaNewItemPlace { code: name(code)? }
+        }
         RegistryChange::Contact { branch, contact } => RegistryChange::Contact {
             branch,
             contact: BranchContact {
