@@ -8564,6 +8564,7 @@ cover-field = Cover barcode or ISSN
 cover-receive = Receive
 cover-hint = Read one cover after another. The smaller code beside the barcode tells which issue it is; without it, you choose. If the cover has no barcode, type the ISSN.
 cover-results = Covers read
+cover-count = In this sequence: { $done } received, { $asking } to choose, { $refused } not received.
 cover-not-a-code = This is not a serial's cover code. Read the barcode that starts with 977, or type the ISSN.
 cover-no-subscription = No subscription has the ISSN { $issn }.
 cover-search-catalog = Search the catalog
@@ -8586,7 +8587,7 @@ cover-alerts = { $count ->
    *[other] { $count } patrons asked to be told of new issues.
 }
 cover-choice-title = Which issue of { $title } is it?
-cover-choice-hint = Choose it, then press Enter in the empty field. Reading another cover leaves it for later.
+cover-choice-hint = Up and down arrows choose, Enter receives, Esc leaves it. Reading another cover leaves it too.
 cover-choice-unmatched = The code beside the barcode matches none of the awaited issues.
 receive-intro = Change what arrived, what is late or missing, then save: the next expected issue is predicted for you.
 receive-none = No issue is expected or late. Add below an issue the subscription did not expect.
