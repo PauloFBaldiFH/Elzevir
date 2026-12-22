@@ -70,12 +70,8 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         }
         CirculationCommand::Pay(request) => accounts::pay(connection, request, &policy),
         CirculationCommand::VoidCredit(request) => accounts::void(connection, request),
-        CirculationCommand::PostManual(entry) => {
-            accounts::post_manual(connection, entry, policy.auto_use_credits().value)
-        }
-        CirculationCommand::ReduceCharge(request) => {
-            account_reductions::reduce(connection, request)
-        }
+        CirculationCommand::PostManual(entry) => accounts::post_manual(connection, entry, &policy),
+        CirculationCommand::ReduceCharge(change) => account_reductions::reduce(connection, change),
         CirculationCommand::UseCredits(request) => accounts::use_credits(connection, request),
         CirculationCommand::ChangePaymentMethod(change) => {
             crate::patron_payment_methods::change(connection, change)
