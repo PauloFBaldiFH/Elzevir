@@ -66,7 +66,7 @@ impl CatalogReader for Catalog {
             .map(|(_, view, _)| view.work_title.clone()))
     }
 
-    fn record_version(&self, id: InstanceId) -> Result<Option<i64>, CatalogReadError> {
+    fn public_version(&self, id: InstanceId) -> Result<Option<i64>, CatalogReadError> {
         Ok(self
             .records
             .lock()
@@ -170,6 +170,13 @@ impl CatalogReader for Catalog {
         &self,
         _: i64,
     ) -> Result<Option<elzevir_app::bin_listing::BinDeletion>, CatalogReadError> {
+        Ok(None)
+    }
+
+    fn described(
+        &self,
+        _: elzevir_domain::statement::EntityRef,
+    ) -> Result<Option<elzevir_app::bin_listing::DescribedBlock>, CatalogReadError> {
         Ok(None)
     }
 

@@ -266,6 +266,14 @@ fn only_marked_staff_pages_show_a_patron() {
         marked.iter().any(|(marked, _)| marked == route)
     };
     let (session, _) = sign_in(address, "all", "synthetic-password");
+    // With the patron being served, every page has the way back to them and nothing else
+    // (interface §24.4, item 5, condition 1).
+    let html = format!("{session}Accept: text/html\r\n");
+    let record = request(address, "GET", "/equipe/leitores/1", &html, "");
+    assert!(record.contains("Quintanilha"));
+    let catalog = request(address, "GET", "/equipe/acervo", &html, "");
+    assert!(catalog.contains("service-back"));
+    assert!(!catalog.contains("/equipe/leitores/1"));
     let showing = naming_the_patron(address, &session, &addresses);
     // The probe sees the patron where it should, so its silence elsewhere means something.
     for expected in [

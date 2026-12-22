@@ -40,6 +40,7 @@ use crate::patron_card::{ZoomScreen, header, loan_lines, zoom};
 use crate::patrons::{failed, full_name, shown, today};
 use crate::return_when::{Resolved, ReturnChoice, refused_date, returned_line};
 use crate::security::tokens_match;
+use crate::service::CardRead;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
 
@@ -407,6 +408,9 @@ pub(crate) fn open_for(
 pub(crate) struct RecordParams {
     /// `1` right after the patron was registered (patrons.md, item 18a).
     novo: Option<String>,
+    /// `trocado` when reading this patron's card ended the service before (interface §24.4,
+    /// item 5).
+    atendimento: Option<String>,
     /// The page of the ended messages (patron-messages.md, item 5).
     mensagens: Option<String>,
     /// The section to open, by its name in the address (interface §24.2, item 8).
@@ -439,6 +443,11 @@ pub(crate) async fn record(
                 outcome
                     .notices
                     .push(ok(state.inner.i18n.get("patron-registered")));
+            }
+            if params.atendimento.as_deref() == Some("trocado") {
+                outcome
+                    .notices
+                    .push(ok(state.inner.i18n.get("service-changed")));
             }
             page(
                 &state,
@@ -600,6 +609,8 @@ pub(crate) async fn page(
             Ok(Err(error)) => return failed(&error),
             Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
         };
+    // The record is open: this patron is the service in progress (interface §24.4, item 5).
+    crate::service::serve(state, session, headers, Some(id));
     // The patron's own branch stands in only without branches to read.
     let desks = match desks(state, at.or(Some(patron.fields.branch))).await {
         Ok(desks) => desks,
@@ -626,6 +637,7 @@ pub(crate) async fn page(
         PatronSection::History | PatronSection::Registration => true,
     });
     let t = &state.inner.i18n;
+    let on_sites = state.inner.config.on_site_checkouts;
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
     let status = status_of(&outcome.notices);
     let last_day = patron.fields.expires;
@@ -660,11 +672,7 @@ pub(crate) async fn page(
         keep_offer: outcome.keep_offer,
         exception: outcome.exception,
         exception_op: outcome.exception_op,
-        on_site: state
-            .inner
-            .config
-            .on_site_checkouts
-            .then_some(outcome.on_site),
+        on_site: on_sites.then_some(outcome.on_site),
         account: account_rows(t, &account),
         ready: crate::patron_holds::ready_lines(t, &holds, day),
         holds: crate::patron_holds::hold_rows(t, &holds),
@@ -867,6 +875,41 @@ fn checkout_notices(t: &I18n, barcode: &str, lent: &CheckedOut) -> Vec<Notice> {
     std::iter::once(done).chain(alerts).collect()
 }
 
+/// Whether nothing in the collection has the code read, so it may be a patron's card.
+const fn is_unknown_code(refusal: &CirculationRefusal) -> bool {
+    matches!(
+        refusal,
+        CirculationRefusal::Checkout(CheckoutRefusal::UnknownBarcode)
+    )
+}
+
+/// Leaves on the page why the desk refused, and what can still open it.
+async fn refused_at_the_desk(
+    state: &AppState,
+    session: &ActiveSession,
+    (form, on_site): (&CirculationForm, bool),
+    refusal: &CirculationRefusal,
+    outcome: &mut Outcome,
+) -> Result<(), Box<Response>> {
+    outcome.notices = crate::loan_refusals::explained(state, session, refusal).await;
+    let Some(pending) = pending(refusal) else {
+        return Ok(());
+    };
+    form.code().trim().clone_into(&mut outcome.barcode);
+    outcome.on_site = on_site;
+    outcome.keep_offer = asks_shorter_loan(refusal);
+    match pending {
+        Pending::Confirm => outcome.confirm = true,
+        Pending::Exception(op) if session.identity.can(Permission::DeskException) => {
+            outcome.exception_op = op;
+            outcome.exception = Some(offered_reasons(state).await.map_err(Box::new)?);
+        }
+        // The lines say who can open it; no button the server would refuse.
+        Pending::Exception(_) => {}
+    }
+    Ok(())
+}
+
 /// `POST /equipe/leitores/{id}/circulacao`: lends, confirms, renews or returns, and shows
 /// the record again with what happened. A button of a section names it in the address, so
 /// the answer stays there.
@@ -926,23 +969,25 @@ pub(crate) async fn circulate(
         }
         Ok(Ok(_)) => {}
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
-            outcome.notices = crate::loan_refusals::explained(&state, &session, &refusal).await;
-            if let Some(pending) = pending(&refusal) {
-                outcome.barcode = form.code().trim().to_owned();
-                outcome.on_site = on_site;
-                outcome.keep_offer = asks_shorter_loan(&refusal);
-                match pending {
-                    Pending::Confirm => outcome.confirm = true,
-                    Pending::Exception(op) if session.identity.can(Permission::DeskException) => {
-                        outcome.exception_op = op;
-                        outcome.exception = Some(match offered_reasons(&state).await {
-                            Ok(reasons) => reasons,
-                            Err(response) => return response,
-                        });
-                    }
-                    // The lines say who can open it; no button the server would refuse.
-                    Pending::Exception(_) => {}
+            let card = if form.op == "lend" && is_unknown_code(&refusal) {
+                crate::service::read_card(&patrons, actor, (patron, &form.barcode)).await
+            } else {
+                Ok(CardRead::Unknown)
+            };
+            let answered = match card {
+                Ok(CardRead::Unknown) => {
+                    refused_at_the_desk(&state, &session, (&form, on_site), &refusal, &mut outcome)
+                        .await
                 }
+                Ok(CardRead::Served) => {
+                    outcome.notices.push(ok(t.get("service-same-card")));
+                    Ok(())
+                }
+                Ok(CardRead::Next(next)) => return next,
+                Err(response) => Err(response),
+            };
+            if let Err(response) = answered {
+                return *response;
             }
         }
         Ok(Err(CirculationDeskError::Busy)) => {

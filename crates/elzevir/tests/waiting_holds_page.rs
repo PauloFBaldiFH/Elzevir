@@ -320,6 +320,14 @@ fn library(data: &Path) -> Vec<i64> {
                 Permission::ReorderHolds,
             ],
         ),
+        (
+            "compra",
+            vec![
+                Permission::OperateDesk,
+                Permission::Holds,
+                Permission::PurchaseSuggestions,
+            ],
+        ),
     ] {
         submit(
             &store,
