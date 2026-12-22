@@ -1,7 +1,7 @@
-# RS1-05, questions asked at run time
+# RS1-06, the result: pages, sorting, and files
 
-- **Goal:** a saved report with questions runs with JavaScript off; a pasted list of 1,000 barcodes is bound; an answer of the wrong type is refused at its field.
-- **Done:** all of it: `elzevir_app::reports::questions`, `crates/elzevir-web/src/report_studio/{questions,lines}.rs`, `report_run.html`, "Report questions" in the specification, `crates/elzevir/tests/report_questions/`. Opened in a browser with and without JavaScript, in pt-BR.
-- **Next:** open after RS1-04 is on `main`, in two pull requests (the reading of answers; the page); full checks; remove this file. Then RS1-06.
-- **Decisions:** until the block editor writes version 2, the way in is the definition file. The page shows the first 200 lines and the total; paging, sorting, and export are `RS1-06`.
-- **How to check:** `cargo test -p elzevir-app --lib reports`, `cargo test -p elzevir-store --lib reports::run`, `cargo test -p elzevir --test patrons report_`.
+- **Goal:** exact, paged, sortable, and exported whole in five formats; 300,000 rows with flat memory.
+- **Done:** pages and sorting on `/equipe/relatorios/estudio/{id}/rodar` ("Report result" in the specification); `Checked::sorted`; `report_studio/lines.rs::View`.
+- **Next:** the streamed export (second pull request).
+- **Decisions:** the page and order travel in the form, not in the address, because the answers cannot be there. A report with a limit or a summary has no sorting headings.
+- **How to check:** `cargo test -p elzevir --test patrons report_questions`.
