@@ -786,6 +786,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         | CirculationCommand::QueueDueNotices { .. }
         | CirculationCommand::QueueExpiryNotices { .. }
         | CirculationCommand::QueueHoldReminders { .. }
+        | CirculationCommand::MarkOverdueReport { .. }
         | CirculationCommand::QueueAccountMessage { .. }
         | CirculationCommand::AutoRenew { .. } => Touched::Nothing(Untouched::Run),
         CirculationCommand::ChangeStatusName(_)

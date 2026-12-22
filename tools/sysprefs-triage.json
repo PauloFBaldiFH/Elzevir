@@ -84,9 +84,9 @@
       "nota": "Each record found outside opens as a whole draft before it is accepted, so no column is needed to recognize it (draft-sources.md)."
     },
     "AddressForFailedOverdueNotices": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "An overdue notice of a patron without an e-mail address is printed (notices.md, item 12), and the notice center lists what failed, with the reason (items 41 to 44). A message to the staff about it comes with the rest of the card."
+      "destino": "config",
+      "campo": "[notices] overdue_report_to",
+      "nota": "See docs/specs/circulation/notices.md, item 33e."
     },
     "AddressFormat": {
       "destino": "planejada",
@@ -1175,9 +1175,8 @@
       "nota": "A patron has one e-mail address (patrons.md, item 4), so there is nothing to choose between. A second address, such as the one from work or of the family, comes with the fields of the library's form."
     },
     "emailLibrarianWhenHoldIsPlaced": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "The work list of holds to pull tells staff (holds-to-pull.md), and no message goes to them. An e-mail to the branch comes with the missing notices."
+      "destino": "escolha",
+      "nota": "`circulation.hold_notices.hold_placed_library_email` of data/elzevir/policy-choices.json, in the group \"Notices of renewals and new holds\" (docs/specs/circulation/renewal-and-hold-placed-notices.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "EmailNoticeCSS": {
       "destino": "plataforma",
@@ -1188,9 +1187,8 @@
       "nota": "They are styles for notices written in HTML. A notice is plain text that the library edits (notices.md, item 35), which every mail program and telephone shows, and no message loads a file from outside."
     },
     "EmailOverduesNoEmail": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "An overdue notice of a patron without an e-mail address is printed (notices.md, item 12), and the notice center lists what failed, with the reason (items 41 to 44). A message to the staff about it comes with the rest of the card."
+      "destino": "escolha",
+      "nota": "`circulation.printed_notices.email_overdues_no_email` of data/elzevir/policy-choices.json, in the group \"Printed notices\" (docs/specs/circulation/notices.md, item 33d), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "EmailPatronRegistrations": {
       "destino": "planejada",
@@ -1198,9 +1196,8 @@
       "nota": "The registrations that wait are in one list for the staff, counted on the pages where they look (patron-account.md, items 40a and 40b). A message to an address when one arrives comes with the rest of the card."
     },
     "EmailPatronWhenHoldIsPlaced": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "The OPAC confirms on the screen, and a notice goes when the item is ready. The confirmation by e-mail comes with the missing notices."
+      "destino": "escolha",
+      "nota": "`circulation.hold_notices.hold_placed_patron_email` of data/elzevir/policy-choices.json, in the group \"Notices of renewals and new holds\" (docs/specs/circulation/renewal-and-hold-placed-notices.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "EmailPurchaseSuggestions": {
       "destino": "planejada",
@@ -3048,9 +3045,8 @@
       "nota": "They are styles for notices written in HTML. A notice is plain text that the library edits (notices.md, item 35), which every mail program and telephone shows, and no message loads a file from outside."
     },
     "PrintNoticesMaxLines": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "A printed overdue notice lists every item. A limit of lines, for a preprinted form, comes with the texts of the notices."
+      "destino": "escolha",
+      "nota": "`circulation.printed_notices.print_notices_max_lines` of data/elzevir/policy-choices.json, in the group \"Printed notices\" (docs/specs/circulation/notices.md, item 33a), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "PrintNoticeStylesheet": {
       "destino": "plataforma",
@@ -3191,9 +3187,8 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "RenewalSendNotice": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "A renewal at the desk sends no message, as in Koha by default (message-preferences.md, item 12). It is one of the missing notices of this card."
+      "destino": "escolha",
+      "nota": "`circulation.renewal_notices.renewal_notice` of data/elzevir/policy-choices.json, in the group \"Notices of renewals and new holds\" (docs/specs/circulation/renewal-and-hold-placed-notices.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "RenewSerialAddsSuggestion": {
       "destino": "config",

@@ -1426,18 +1426,28 @@ impl elzevir_app::history::HistoryReader for History {
             })));
         Ok(vec![
             LoggedCommand {
+                seq: 7,
                 at: Some("2026-11-16T15:32:22Z".to_owned()),
                 actor: Some("ana".to_owned()),
                 command: serde_json::to_string(&edit).unwrap_or_default(),
                 deleted_items: Vec::new(),
             },
             LoggedCommand {
+                seq: 3,
                 at: None,
                 actor: None,
                 command: r#"{"Catalog":{"ImportRecord":{}}}"#.to_owned(),
                 deleted_items: Vec::new(),
             },
         ])
+    }
+
+    fn last_save(&self, _: &[elzevir_app::undo::Saved]) -> Result<Option<i64>, CatalogReadError> {
+        Ok(Some(7))
+    }
+
+    fn save(&self, _: i64) -> Result<Option<elzevir_app::undo::KeptSave>, CatalogReadError> {
+        Ok(None)
     }
 }
 

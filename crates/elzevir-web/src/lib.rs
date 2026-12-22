@@ -262,6 +262,7 @@ mod system_map;
 mod trail_lines;
 mod transfer_limits;
 mod transfers;
+mod undoing;
 mod vendor_contracts;
 mod vendor_purchasing;
 mod vendors;
@@ -287,7 +288,7 @@ pub use access::{
 pub use catalog::StaffPorts;
 pub use oai::{OaiEvent, OaiRepository};
 pub use opac::OpacPorts;
-pub use print_notices::notice_text;
+pub use print_notices::{notice_text, overdue_report_text};
 pub use serials::patterns::late_numbering;
 pub use session::Sessions;
 pub use session::capture::{CaptureApprovalError, CapturePreview, CaptureRevision};
@@ -2359,6 +2360,7 @@ fn block_routes() -> Router<AppState> {
     Router::new()
         .merge(block_deletion::routes())
         .merge(bin_pages::routes())
+        .merge(undoing::routes())
         .merge(family_deletion::routes())
         .route(
             "/equipe/acervo/instancia/{id}/campos",
@@ -2419,6 +2421,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-catalog.js", get(assets::catalog_script))
         .route("/static/elzevir-cords.js", get(assets::cords_script))
         .route("/static/elzevir-pile.js", get(assets::pile_script))
+        .route("/static/elzevir-covers.js", get(assets::covers_script))
         .route("/static/elzevir-form.js", get(assets::form_script))
         .route("/static/elzevir-advanced.js", get(assets::advanced_script))
         .route("/static/elzevir-pages.js", get(assets::pages_script))
@@ -2431,6 +2434,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/blockly/{file}", get(assets::blockly))
         .route("/static/elzevir-import.js", get(assets::import_script))
         .route("/static/elzevir-card.js", get(assets::card_script))
+        .route("/static/elzevir-undo.js", get(assets::undo_script))
         .route(
             "/static/elzevir-library-lists.js",
             get(assets::library_lists_script),

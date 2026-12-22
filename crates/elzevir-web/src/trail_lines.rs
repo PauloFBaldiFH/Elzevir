@@ -121,6 +121,7 @@ impl<'a> Words<'a> {
             desk: entry.desk().map(|desk| self.branch(desk.0)),
             what,
             changes,
+            undo: None,
         }
     }
 

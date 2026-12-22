@@ -24,6 +24,7 @@
    - `restrictions`, `notices`, and `notice_items`: suspensions and blocks, generated notices, and the items in each notice;
    - `suggestions` and `notice_suggestions`: the patron's purchase suggestions, and what each decision notice kept of its suggestion ([suggestions](../acquisitions/suggestions.md), items 24 and 26);
    - `notice_payments` and `notice_payment_lines`: what each payment receipt sent by e-mail says ([messages about the account](account-messages.md), item 5);
+   - `notice_placed_holds`: the title and the pickup branch of a hold just placed, until its message goes ([notices of a renewal and of a hold placed](renewal-and-hold-placed-notices.md), item 6);
    - `former_cards`: the numbers of the patron's replaced cards, with the day of each replacement ([patrons](patrons.md), item 30);
    - `detail_request`: the patron's request to change their details that waits, with the fields asked and when ([patron account](../opac/patron-account.md), item 52);
    - `erasure_request`: the patron's request to erase their data, with the day asked and the library's answer ([patron account](../opac/patron-account.md), item 83);
@@ -149,6 +150,10 @@ Decided by Paulo on 2026-12-21, before the Microsoft Store release: what a patro
 52. **The browser learns only that there is one.** The header's "Back to the service" button is the same for every patron. The staff route behind it finds the patron through the session, asks for the record's own permission, and the opening that follows is logged as any other. The question "Lend to …?" inside an Item's checkout box is the one place where the patron's name shows on a catalog screen: the patron side answers it at that moment, to who may open the record, logs it as an opening, and the page drops it when the box closes.
 53. **It ends** when the operator ends the service, opens another patron, signs out, or loses the desk permission; when the session ends; when the patron is anonymized, merged or deleted; and after the time without a request of that session that the library chose, 15 minutes until it chooses ([policy choices](../operations/policy-choices.md), item 32). Two sessions of the same account never share it.
 54. **An end by a gesture is logged (W2-05, PR 3).** "End service", `Esc` twice, and reading the next patron's card in the checkout field each write one entry, `patrons.end_service`, with the account and the patron whose service ended; it shows in that patron's History as "Service ended". Reading the next card also logs the opening of the next record, so the change leaves two entries. The ends nobody asked for (the time without activity, signing out, an anonymized, merged or deleted patron) are not logged. The entry is not an opening, so it does not count in the openings of item 34.
+
+### The index of names
+
+40. **An anonymized patron leaves the index of names (evolution roadmap item W2-08).** The search by name reads a text index inside the database ([patrons](patrons.md), item 52). Anonymizing, merging away or deleting a patron takes them out of it in the same transaction, and the words leave the index's own pages at once (`secure-delete`), not when a later compaction reaches them: a test looks for the name in the raw pages of the index. The declaration of item 22 covers the tables with a column that references a patron; the index has none, so this item and its test cover it. The index is made only of what the `patrons` and `patron_field_values` tables hold, so it adds nothing to the patron's copy (item 9).
 
 ## 2. Origin in Koha
 
