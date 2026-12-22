@@ -102,6 +102,7 @@ mod staff_notice_center;
 mod staff_notice_rules;
 mod staff_order_file;
 mod staff_order_lines;
+mod staff_overdue_loans;
 mod staff_patrons;
 mod staff_print_images;
 mod staff_print_settings;
@@ -295,6 +296,7 @@ pub use staff_order_lines::{
     TransferBasket, TransferVendor,
 };
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
+pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, ChosenDueField, DeskOption,
     DuplicateRow, DuplicatesView, ExtraInput, FirstCategoryView, GuarantorRow, HoldHistoryRow,
