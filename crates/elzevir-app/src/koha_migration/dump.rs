@@ -269,6 +269,8 @@ pub(super) enum Table {
     Categories,
     Borrowers,
     Debarments,
+    /// `restriction_types`, for the names of the restrictions (koha-patrons.md, item 14a).
+    RestrictionTypes,
     Items,
     Issues,
     Reserves,
@@ -748,6 +750,9 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "LocalCoverImages",
     "OPACLocalCoverImages",
     "DefaultClassificationSource",
+    "finesMode",
+    "useDaysMode",
+    "ReservesMaxPickUpDelay",
 ];
 
 impl Table {
@@ -768,7 +773,8 @@ impl Table {
                 "enforce_expiry_notice",
             ],
             Self::Borrowers => BORROWER_COLUMNS,
-            Self::Debarments => &["borrowernumber", "type", "expiration", "created"],
+            Self::Debarments => &["borrowernumber", "type", "expiration", "created", "comment"],
+            Self::RestrictionTypes => &["code", "display_text", "is_system"],
             Self::Items => &[
                 "itemnumber",
                 "barcode",
@@ -982,7 +988,7 @@ impl Table {
             Self::Preferences => "variable",
             Self::Transfers => "branchtransfer_id",
             Self::AccountLines => "accountlines_id",
-            Self::AttributeTypes => "code",
+            Self::AttributeTypes | Self::RestrictionTypes => "code",
             Self::AttributeTypeBranches => "bat_code",
             Self::Currencies => "currency",
             Self::MessageAttributes => "message_attribute_id",
@@ -1140,6 +1146,7 @@ impl Target for KohaTables {
             "categories" => Some(Table::Categories),
             "borrowers" => Some(Table::Borrowers),
             "borrower_debarments" => Some(Table::Debarments),
+            "restriction_types" => Some(Table::RestrictionTypes),
             "items" => Some(Table::Items),
             "issues" => Some(Table::Issues),
             "reserves" => Some(Table::Reserves),

@@ -180,7 +180,6 @@ impl LeftTables {
                 }
             }
             Table::ChargeTypes
-            | Table::RestrictionTypes
             | Table::RecordSources
             | Table::MessageQueue
             | Table::ReturnClaims
@@ -274,7 +273,6 @@ fn topic_of(table: Table, cells: &Cells) -> Option<Topic> {
     let the_library_made = !cells.is_on("is_system");
     match table {
         Table::ChargeTypes => the_library_made.then_some(Topic::ChargeTypes),
-        Table::RestrictionTypes => the_library_made.then_some(Topic::RestrictionTypes),
         Table::RecordSources => the_library_made.then_some(Topic::RecordSources),
         Table::MessageQueue => Some(if cells.text("status") == "pending" {
             Topic::UnsentNotices
@@ -375,7 +373,7 @@ const fn columns(table: Table) -> &'static [&'static str] {
         Table::Frameworks => &["frameworkcode", "frameworktext"],
         Table::FrameworkFields => &["tagfield", "mandatory", "frameworkcode"],
         Table::FrameworkSubfields => &["tagfield", "tagsubfield", "mandatory", "frameworkcode"],
-        Table::ChargeTypes | Table::RestrictionTypes | Table::RecordSources => &["is_system"],
+        Table::ChargeTypes | Table::RecordSources => &["is_system"],
         Table::MessageQueue => &["status"],
         Table::ReturnClaims => &["resolution"],
         Table::Statistics => &["type"],

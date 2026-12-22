@@ -153,7 +153,6 @@ const fn topic_text(topic: Topic) -> &'static str {
         Topic::RotatingCollections => "rotating collections",
         Topic::CashRegisters => "cash registers",
         Topic::ChargeTypes => "kinds of charge and credit the library made",
-        Topic::RestrictionTypes => "kinds of restriction the library made",
         Topic::PatronLists => "lists of patrons",
         Topic::PatronMessages => "messages left on patron records",
         Topic::Tags => "tags given by patrons",

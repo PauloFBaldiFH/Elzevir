@@ -7,7 +7,7 @@ use elzevir_data::{KohaSyspref, RuleKind, SysprefDestination};
 use elzevir_domain::circulation_rules::{AbsentModule, PendingRule, RuleEffect, rule_effect};
 use serde::{Deserialize, Serialize};
 
-use crate::koha_migration::{KohaRule, RuleLeftover};
+use crate::koha_migration::{KohaPlan, KohaRule, RuleLeftover};
 
 /// Most lines of one list on a page.
 pub const LINES_PER_PAGE: usize = 50;
@@ -44,10 +44,14 @@ pub enum SwitchStep {
     AuthorityRecords,
     /// The library's name (appearance.md, item 8).
     Appearance,
+    /// The fine values of the circulation rules (koha-cutover.md, item 7c).
+    FineValues,
+    /// The circulation rule for any branch, category and item type (item 7c).
+    GeneralRule,
 }
 
 /// The preferences a step of the switch reads, and the step.
-const READ_BY_THE_SWITCH: [(&str, SwitchStep); 11] = [
+const READ_BY_THE_SWITCH: [(&str, SwitchStep); 14] = [
     ("UseBranchTransferLimits", SwitchStep::TransferLimits),
     ("BranchTransferLimitsType", SwitchStep::TransferLimits),
     ("ChildNeedsGuarantor", SwitchStep::Guarantors),
@@ -62,6 +66,9 @@ const READ_BY_THE_SWITCH: [(&str, SwitchStep); 11] = [
     ("DefaultClassificationSource", SwitchStep::LabelTemplates),
     ("MARCOrgCode", SwitchStep::AuthorityRecords),
     ("LibraryName", SwitchStep::Appearance),
+    ("finesMode", SwitchStep::FineValues),
+    ("useDaysMode", SwitchStep::GeneralRule),
+    ("ReservesMaxPickUpDelay", SwitchStep::GeneralRule),
 ];
 
 /// What became of one preference that differs from Koha's default, with its reason.
@@ -245,13 +252,9 @@ impl SwitchReport {
 
     /// Adds the circulation rules: those read and offered to the writer, those the reading
     /// left out and those the writer left out (koha-cutover.md, items 7a and 11a).
-    pub fn add_rules(
-        &mut self,
-        read: &[KohaRule],
-        left_at_reading: &[(u64, RuleLeftover)],
-        left_at_writing: &[(u64, RuleLeftover)],
-    ) {
-        let mut lines: Vec<RuleLine> = read
+    pub fn add_rules(&mut self, plan: &KohaPlan, left_at_writing: &[(u64, RuleLeftover)]) {
+        let mut lines: Vec<RuleLine> = plan
+            .rules
             .iter()
             .map(|rule| {
                 let left = left_at_writing.iter().find(|(id, _)| *id == rule.id);
@@ -264,7 +267,12 @@ impl SwitchReport {
                 }
             })
             .collect();
-        lines.extend(left_at_reading.iter().map(|(id, why)| RuleLine {
+        lines.extend(plan.fines_off.iter().map(|rule| RuleLine {
+            id: rule.id,
+            rule: Some(rule.clone()),
+            fate: RuleFate::Left(RuleLeftover::FinesOff),
+        }));
+        lines.extend(plan.rules_left.iter().map(|(id, why)| RuleLine {
             id: *id,
             rule: None,
             fate: RuleFate::Left(*why),

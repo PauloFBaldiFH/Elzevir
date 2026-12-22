@@ -127,8 +127,6 @@ topics! {
         CashRegisters,
         /// Kinds of charge and of credit the library made.
         ChargeTypes,
-        /// Kinds of restriction the library made.
-        RestrictionTypes,
         /// Lists of patrons.
         PatronLists,
         /// Messages left on patron records at the desk.
@@ -287,7 +285,6 @@ pub(super) enum Table {
     FrameworkFields,
     FrameworkSubfields,
     ChargeTypes,
-    RestrictionTypes,
     RecordSources,
     MessageQueue,
     ReturnClaims,
@@ -355,6 +352,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "printers_profile"
         | "repeatable_holidays"
         | "reserves"
+        | "restriction_types"
         | "search_filters"
         | "serial"
         | "serialitems"
@@ -385,7 +383,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "marc_tag_structure" => Place::Read(Table::FrameworkFields),
         "marc_subfield_structure" => Place::Read(Table::FrameworkSubfields),
         "account_credit_types" | "account_debit_types" => Place::Read(Table::ChargeTypes),
-        "restriction_types" => Place::Read(Table::RestrictionTypes),
         "record_sources" => Place::Read(Table::RecordSources),
         "message_queue" => Place::Read(Table::MessageQueue),
         "return_claims" => Place::Read(Table::ReturnClaims),

@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::patrons::{PatronOutput, PatronRefusal};
+use elzevir_app::patrons::{HistoryPart, PatronOutput, PatronRefusal};
 use elzevir_data::personal_data::PERSONAL_TABLES;
 use elzevir_domain::patron::PatronId;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -29,6 +29,8 @@ const PERSONAL_KEYS: &[&str] = &[
     "staff_note",
     "extra",
     "password_hash",
+    // The restrictions of a patron who came from Koha, with what the staff wrote.
+    "restrictions",
 ];
 
 /// Item 2: refused while the patron has loans or holds; else every personal field goes,
@@ -72,6 +74,8 @@ pub(crate) fn anonymize(
     scrub_audit_log(connection, identifiers)?;
     crate::manual_restrictions::scrub_history(connection, patron).map_err(StoreError::from)?;
     crate::accounts::scrub_history(connection, patron).map_err(StoreError::from)?;
+    // Item 35: their loans and holds in the log, all ended by now.
+    crate::patron_loan_log::forget(connection, patron, HistoryPart::All)?;
     // The tables whose treatment the declaration of personal data decides alone (items 22
     // to 27): the history and the ended holds stay without the patron (item 3), a notice
     // keeps what it was about and not where it went (item 4), and the rest goes.

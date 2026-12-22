@@ -205,6 +205,24 @@ fn the_authority_file_is_exported_by_class_and_format() {
     assert_eq!(xml.matches(code).count(), count(&some));
     assert!(!xml.contains("tag=\"100\"") && !xml.contains("tag=\"150\""));
 
+    // The same authorities as MADS/RDF, whose IRIs need a base.
+    let rdf = [
+        "export-authorities",
+        "--data-dir",
+        &data,
+        "--format",
+        "turtle",
+    ];
+    let refused = elzevir(&rdf);
+    assert!(!refused.status.success());
+    assert!(text(&refused.stderr).contains("--iri-base"));
+    let base = ["--iri-base", "https://biblioteca.example/bibframe"];
+    let turtle = elzevir(&[&rdf[..], &base[..]].concat());
+    assert!(turtle.status.success(), "{}", text(&turtle.stderr));
+    assert_eq!(count(&turtle), count(&whole));
+    let named = "\n<https://biblioteca.example/bibframe/authorities/";
+    assert_eq!(text(&turtle.stdout).matches(named).count(), count(&whole));
+
     // A code no `$0` could quote is refused before the file is touched.
     let refused = elzevir(&[
         "export-authorities",
@@ -285,7 +303,8 @@ fn a_koha_dump_brings_its_patrons_once() {
          the profile limit), 0 left out for a login in use, 0 without Koha's staff interface, \
          0 without a login, 0 with a login the Elzevir does not accept",
         "staff profiles: 1 created, 0 existing used",
-        "restrictions: 2 migrated, 1 already ended",
+        "restrictions: 5 migrated, 1 already ended",
+        "restriction types: 1 added to the register; 0 comments cut to 500 characters",
         "OPAC passwords: 1 migrated, 1 in a format older than bcrypt left out",
         "  email: 1",
         "  userid: 2",
