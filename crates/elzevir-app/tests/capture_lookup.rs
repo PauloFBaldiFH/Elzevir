@@ -104,6 +104,7 @@ impl DraftSource for Sources {
                 outcome: SourceOutcome::Found {
                     total: 45,
                     skipped: 1,
+                    missing: 4,
                     drafts,
                 },
             },
@@ -135,12 +136,13 @@ fn the_first_page_keeps_each_sources_evidence_and_failures() {
     let SourceOutcome::Found {
         total,
         skipped,
+        missing,
         drafts,
     } = &north.outcome
     else {
         panic!("missing page")
     };
-    assert_eq!((*total, *skipped), (45, 1));
+    assert_eq!((*total, *skipped, *missing), (45, 1, 4));
     assert_eq!(
         drafts.iter().map(|d| d.evidence).collect::<Vec<_>>(),
         [
