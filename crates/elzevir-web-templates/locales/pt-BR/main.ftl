@@ -661,6 +661,17 @@ patron-list-open = Abrir ficha
 patron-record-name = Ficha do leitor
 loan-due-late = Atrasado · { $date }
 loan-due-soon = Vence logo · { $date }
+loan-due-today = Vence hoje · { $date }
+loan-due-tomorrow = Vence amanhã · { $date }
+loan-late-days = { $count ->
+    [one] Um dia de atraso
+   *[other] { $count } dias de atraso
+}
+loan-held = Reservado por outro leitor: não renova
+loans-more = { $count ->
+    [one] Mais um empréstimo
+   *[other] Mais { $count } empréstimos
+}
 loan-due-ok = Dev. { $date }
 checkout-placeholder = Bipe ou digite o código de barras para emprestar…
 zoom-label = Zoom
@@ -2640,6 +2651,19 @@ loan-next-return-overdue-or-ask = Próximo passo: devolver antes os empréstimos
 loan-next-return-for-hold = Próximo passo: devolver o exemplar para que ele atenda à reserva.
 loan-next-renew-from = Próximo passo: renovar a partir de { $date }.
 patron-situation-title = Situação
+patron-ready-until = { $count ->
+    [one] Uma reserva pronta para retirar em { $branch }, até { $date }.
+   *[other] { $count } reservas prontas para retirar em { $branch }, a primeira até { $date }.
+}
+patron-ready-past = { $count ->
+    [one] Uma reserva ainda separada em { $branch }: o último dia para retirar foi { $date }.
+   *[other] { $count } reservas ainda separadas em { $branch }: o primeiro prazo a passar foi { $date }.
+}
+patron-ready-open = { $count ->
+    [one] Uma reserva pronta para retirar em { $branch }.
+   *[other] { $count } reservas prontas para retirar em { $branch }.
+}
+patron-ready-see = Ver as reservas
 patron-situation-clear = Em dia: nada impede emprestar, renovar ou reservar.
 patron-situation-why = Por quê?
 patron-situation-stops-checkout = Impede emprestar
@@ -5625,6 +5649,33 @@ cords-adapted-as = adaptada como
 cords-has-part = tem a parte
 cords-has-supplement = tem o suplemento
 cords-continued-by = continuada por
+cords-link-continuationof = continuação de
+cords-link-continuedinpart = continua em parte
+cords-link-replacementof = substitui
+cords-link-replacementinpartof = substitui em parte
+cords-link-mergerof = formada pela fusão de
+cords-link-absorptionof = absorveu
+cords-link-absorptioninpartof = absorveu em parte
+cords-link-separatedfrom = separada de
+cords-link-precededby = precedida por
+cords-link-continuedby = continuada por
+cords-link-continuedinpartby = continuada em parte por
+cords-link-replacedby = substituída por
+cords-link-replacedinpartby = substituída em parte por
+cords-link-mergedtoform = fundida para formar
+cords-link-absorbedby = absorvida por
+cords-link-absorbedinpartby = absorvida em parte por
+cords-link-splitinto = dividida em
+cords-link-succeededby = sucedida por
+cords-link-translationof = tradução de
+cords-link-translatedas = traduzida como
+cords-link-supplement = tem o suplemento
+cords-link-supplementto = suplemento de
+cords-link-otherphysicalformat = em outro formato
+cords-link-issuedwith = publicada com
+cords-link-otheredition = outra edição
+cords-link-datasource = fonte dos dados
+cords-link-relatedwork = obra relacionada
 staff-column-hub = Hub
 staff-catalog-columns = Colunas exibidas
 staff-row-shape = { $works ->

@@ -8,13 +8,17 @@
 )]
 
 use elzevir_app::catalog::{
-    CatalogCommand, CatalogOutput, InstanceChange, InstanceUpdate, WorkChange, WorkUpdate,
+    CatalogCommand, CatalogOutput, CatalogReader, InstanceChange, InstanceUpdate, WorkChange,
+    WorkUpdate,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::export::{RecordFormat, export_record};
 use elzevir_app::import::{ImportOptions, import_marc21};
-use elzevir_app::listing::{FamilyHead, ListingPage, browse, browse_at};
+use elzevir_app::listing::{FamilyHead, ListingPage, browse, browse_at, sort_key};
+use elzevir_app::rdf::{IriBase, RdfFormat, export_rdf, read_turtle, records_from};
+use elzevir_app::search::document_of;
 use elzevir_domain::catalog::{HubId, InstanceId, WorkId};
-use elzevir_marc::{Field, Record, Subfield, Tag};
+use elzevir_marc::{Field, Limits, Record, RecordRef, Subfield, Tag};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
 /// The schema before migration 243.
@@ -314,4 +318,87 @@ fn the_listing_starts_at_a_family_by_its_number() {
     // It is not there any more: the listing from the start.
     assert_eq!(from(FamilyHead::Work(WorkId(999))), PRINTED);
     assert_eq!(from(FamilyHead::Hub(HubId(1))), PRINTED);
+}
+
+/// The `bf:Title` counts of the Work and of the Instance, in that order, and the second
+/// indicator of the `245`.
+fn exported(library: &Library, title: &str) -> (Vec<Option<u8>>, char) {
+    let instance = InstanceId(library.number(&format!(
+        "SELECT i.id FROM instances i JOIN works w ON w.id = i.work_id WHERE w.title = '{title}'"
+    )));
+    let base = IriBase::new("https://biblioteca.example/bibframe");
+    let text = export_rdf(&library.store, instance, RdfFormat::Turtle, &base)
+        .unwrap()
+        .unwrap();
+    let read = records_from(&read_turtle(&text).unwrap(), &base);
+    let counts = read.first().unwrap().record.instance.nonsort;
+    let marc = export_record(
+        &library.store,
+        instance,
+        RecordFormat::Marc21,
+        &Limits::default(),
+    )
+    .unwrap()
+    .unwrap();
+    let marc = Record::from_ref(&RecordRef::parse(&marc, &Limits::default()).unwrap());
+    let indicator = marc
+        .fields
+        .iter()
+        .find_map(|field| match field {
+            Field::Data {
+                tag, indicators, ..
+            } if tag.as_bytes() == b"245" => Some(char::from(indicators[1])),
+            _ => None,
+        })
+        .unwrap();
+    (vec![counts.work, counts.instance], indicator)
+}
+
+#[test]
+fn the_export_says_how_many_characters_a_list_ignores() {
+    let library = Library::of(&SHELF);
+    let given = |count| vec![count, count];
+    // The record of the source goes out as it came in; RDF says what the lists do.
+    assert_eq!(exported(&library, "O cortiço"), (given(Some(2)), '2'));
+    assert_eq!(exported(&library, "The garden"), (given(Some(4)), '0'));
+    assert_eq!(
+        exported(&library, "Seminário de crédito"),
+        (given(None), '3')
+    );
+    assert_eq!(exported(&library, "Dom Casmurro"), (given(None), '0'));
+    // An edited title is counted again, by the articles of its language.
+    let edit = |from: &str, to: &str| {
+        let instance = library.number(&format!("SELECT id FROM instances WHERE title = '{from}'"));
+        library.run(CatalogCommand::UpdateInstance(Box::new(InstanceUpdate {
+            instance: InstanceId(instance),
+            row_version: library.number(&format!(
+                "SELECT row_version FROM instances WHERE id = {instance}"
+            )),
+            changes: vec![InstanceChange::Title(to.to_owned())],
+        })));
+    };
+    edit("Dom Casmurro", "Um dom");
+    assert_eq!(
+        exported(&library, "Dom Casmurro"),
+        (vec![None, Some(3)], '3')
+    );
+    edit("O cortiço", "Cortiço");
+    assert_eq!(exported(&library, "O cortiço"), (vec![Some(2), None], '0'));
+}
+
+#[test]
+fn the_index_takes_the_key_of_the_store() {
+    let library = Library::of(&SHELF);
+    let key = |title: &str| {
+        let instance = library.number(&format!("SELECT id FROM instances WHERE title = '{title}'"));
+        let view = library
+            .store
+            .instance(InstanceId(instance))
+            .unwrap()
+            .unwrap();
+        document_of(&view, &[]).title_key
+    };
+    assert_eq!(key("O cortiço"), "cortico");
+    assert_eq!(key("Il nome della rosa"), "nome della rosa");
+    assert_eq!(key("O pioneers!"), sort_key("O pioneers!"));
 }
