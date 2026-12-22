@@ -8,7 +8,7 @@ use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::hold_reasons::CancellationReason;
 use elzevir_app::holds::{HoldHistory, PatronHold};
 use elzevir_app::loans::{
-    LoanDesk, PatronLoan, RecentLoan, RenewRequest, Renewed, ScheduledRenewal,
+    DuePreview, LoanDesk, PatronLoan, RecentLoan, RenewRequest, Renewed, ScheduledRenewal,
 };
 use elzevir_app::restrictions::{HeldRestriction, RestrictionType};
 use elzevir_app::staff::StaffId;
@@ -156,6 +156,21 @@ impl LoanDesk for ElzevirStore {
             .read(|c| {
                 let policy = crate::policy::circulation_policy(c, &self.circulation)?;
                 crate::situation::read(c, patron, branch, (now, &policy))
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn due_preview(
+        &self,
+        patron: PatronId,
+        branch: BranchId,
+        barcode: Option<&str>,
+        now: &Zoned,
+    ) -> Result<Option<DuePreview>, CirculationDeskError> {
+        self.readers()
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::due_preview::read(c, (patron, branch), barcode, (now, &policy))
             })
             .map_err(|error| unavailable(&error))
     }

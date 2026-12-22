@@ -49,6 +49,7 @@ mod local_uses;
 mod long_overdue;
 mod loss_charges;
 mod messages;
+mod messages;
 mod order_claims;
 mod order_lines;
 mod overdue_rules;

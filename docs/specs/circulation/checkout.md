@@ -94,7 +94,13 @@
 | Any debt (to confirm) | Owes the amount | The choice of confirming any debt, from its source (item 26) | Confirm, or receive a payment |
 | Not for loan, withdrawn, restricted | The Item's status | The Item's record | Change the Item's status in the catalog |
 | Lost (to confirm) | The Item is lost | The choice of the lost Item at checkout, from its source (item 26) | Confirm: lending marks it found |
-| On loan to another patron, already with this patron, held for another patron | The fact | The loan or the hold | Confirm, or return the Item first; for this patron, renew instead |
+| On loan to another patron, already with this patron, held for another patron | The fact | The loan or the hold | Check it in first; for this patron, renew instead; for a hold, confirm |
+
+### The due date before the checkout (item `W2-16`)
+
+30. **Before any reading**, the patron record shows beside the checkout field the due date a checkout would give now: "(policy): due (date)". The policy is the one of most of the latest 200 loans of the library or, before the first loan, of most of its first 200 Items; the rules and the calendar are those of the desk's branch, and the patron's category and expiry count as in the checkout. It is information and refuses nothing. With "on site" ticked it is not shown, since that loan ends today (item 20).
+31. **An Item that waits for confirmation or a desk exception** shows its own due date beside its barcode, by its own policy and the branch that holds it (item 13), so the staff confirm knowing the date. When what it asks to confirm is a shorter loan, that line already says both dates ([high holds](high-holds.md)) and this one is left out. Neither is it shown for an Item on loan, which is renewed or returned first.
+32. The date told and the date given come from the same functions (item 10, [due date](due-date.md)). Nothing is shown when the period gives no date, or when there is no Item yet. Koha shows the date only after the checkout, or before it when the staff typed one (`SpecifyDueDate`); choosing the date comes in the item's next pull request.
 
 ## 2. Origin in Koha
 

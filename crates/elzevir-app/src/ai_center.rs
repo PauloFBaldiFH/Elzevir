@@ -12,8 +12,9 @@ pub const MAX_ENDPOINT: usize = 2048;
 /// Longest name of a provider or a model, in bytes.
 pub const MAX_NAME: usize = 256;
 
-/// The three uses of a model, each turned on or off by the library.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+/// The three uses of a model, each turned on or off by the library, in the order the
+/// screens list them.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AiFunction {
     /// Questions about the catalog and the system.
