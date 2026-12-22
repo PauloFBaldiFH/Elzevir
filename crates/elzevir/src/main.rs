@@ -1062,6 +1062,7 @@ fn web_app(
         .with_staff_profiles(Arc::clone(store) as _)
         .with_sign_in_journal(Arc::clone(store) as _)
         .with_active_branches(Arc::clone(store) as _)
+        .with_staff_navigations(Arc::clone(store) as _)
         .with_trail(Arc::clone(store) as _)
         .with_pending(Arc::clone(store) as _)
         .with_printer(Arc::clone(&printer) as _)
@@ -1339,10 +1340,9 @@ fn serve_controlled(
             },
             Arc::clone(&probe),
         )?;
-        let sources = Arc::new(source_directory::Directory::open(
-            Arc::clone(&store) as _,
-            loaded.draft_sources.clone(),
-        )?);
+        let file = loaded.draft_sources.clone();
+        let sources = source_directory::Directory::open(Arc::clone(&store) as _, file)?;
+        let sources = Arc::new(sources);
         let background = Background::from(&loaded);
         let catalog = public_catalog(&store, settings);
         let (oai, sru) = public_services(&loaded, &catalog, &index, &instance);
@@ -1388,12 +1388,9 @@ fn serve_controlled(
         }
         drop(indexer);
         drop(listeners);
-        // The protocol servers' records hold the store too.
-        drop(catalog);
-        // So does the list of servers.
-        drop(sources);
-        // So does the index, which asks it what the public may not see.
-        drop(index);
+        // The protocol servers' records, the list of servers and the index, which asks what the
+        // public may not see, hold the store too.
+        drop((catalog, sources, index));
         // Runtime drop waits for blocking reads; keep the institution lock until all
         // readers are gone and the existing writer has reported its final checkpoint.
         drop(runtime);

@@ -239,8 +239,7 @@ pub trait ReportReader: Send + Sync {
     fn visit_report(
         &self,
         operator: crate::staff::StaffId,
-        report: &definition::Checked,
-        answers: &[Vec<compiler::Given>],
+        filled: compiler::Filled<'_>,
         visit: &mut dyn FnMut(Vec<Option<studio::Cell>>) -> std::ops::ControlFlow<()>,
     ) -> Result<(), run::RunError>;
 

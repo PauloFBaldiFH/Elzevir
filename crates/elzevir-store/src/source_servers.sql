@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 254: the list of servers records are copied from
+-- 257: the list of servers records are copied from
 -- (docs/specs/catalog/copy-cataloging.md, section 1). A number is never given again once a
 -- server is removed (`AUTOINCREMENT`), so no server starts with the History of another.
 CREATE TABLE IF NOT EXISTS source_servers (

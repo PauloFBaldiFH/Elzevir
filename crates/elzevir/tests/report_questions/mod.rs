@@ -308,3 +308,45 @@ fn every_line_is_reached_by_pages_and_a_column_sorts_the_whole_report() {
         five.contains("5 lines in the whole report.") && !five.contains(r#"<button name="sort""#)
     );
 }
+
+#[test]
+fn a_shelf_list_finds_and_sorts_texts_as_the_library_reads_them() {
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    shelve(&db, 5);
+    db.execute_batch(
+        "UPDATE works SET title = 'Ações do mar', classification = '869.2';
+         UPDATE items SET call_number = '869.3 A1' WHERE id = 7001;
+         UPDATE items SET call_number = '869.12' WHERE id = 7002;
+         UPDATE items SET last_seen = '9999-01-01' WHERE id = 7004;
+         UPDATE items SET last_seen = NULL WHERE id = 7005;",
+    )
+    .unwrap();
+    let shelf = "call_number|instance.work.classification";
+    let list = json!({
+        "version": 2, "entity": "item", "questions": [{"name": "title"}],
+        "show": {"rows": {
+            "columns": [{"field": "barcode"}, {"field": shelf}], "order": [{"by": shelf}]
+        }},
+        "filter": {"all": [
+            {"where": {"field": "instance.work.title", "is": {"starts_with": {"question": "title"}}}},
+            {"where": {"field": "last_seen", "is": {"less": {"year": 100}}}}
+        ]}
+    });
+    let (_server, addr) = start(data.path());
+    let sender = sign_in(addr, "sender");
+    assert_status(&import(addr, &sender, "Shelf", &list), 303);
+    let path = format!("{STUDIO}/1/rodar");
+    let lines = run(addr, &sender, &path, "q.title=acoes");
+    assert!(lines.contains(">Call number, or Work · Classification</button></th>"));
+    let place = |barcode: &str, shelf: &str| {
+        lines
+            .find(&format!("<td>{barcode}</td><td>{shelf}</td>"))
+            .unwrap_or_else(|| panic!("{barcode} at {shelf}: {lines}"))
+    };
+    assert!(place("C0002", "869.12") < place("C0003", "869.2"));
+    assert!(place("C0003", "869.2") < place("C0001", "869.3 A1"));
+    assert!(lines.contains("3 lines in the whole report."));
+    let none = run(addr, &sender, &path, "q.title=mar");
+    assert!(none.contains("No line passes the filter"));
+}

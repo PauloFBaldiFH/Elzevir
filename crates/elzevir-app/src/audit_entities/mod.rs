@@ -419,6 +419,7 @@ fn staff(command: &StaffCommand, output: &WriteOutput) -> Touched {
             .id(E::StaffAccount, change.staff.0)
             .id(E::Branch, change.to)
             .or(Untouched::Run),
+        StaffCommand::Navigation(saved) => one(E::StaffAccount, saved.staff.0),
     }
 }
 
@@ -458,7 +459,6 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::Restore(_)
         | CatalogCommand::RestoreDeletion(_)
         | CatalogCommand::PurgeDeletion(_)
-        | CatalogCommand::UndoSave(_)
         | CatalogCommand::ConfirmIdentifier(_)
         | CatalogCommand::ConfirmIdentifiers(_)
         | CatalogCommand::MoveInstance(_)
@@ -479,6 +479,13 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::MoveItem(moved) => records.id(E::Item, moved.item.0),
         CatalogCommand::UpdateAgent(update) => records.id(E::Agent, update.agent.0),
         CatalogCommand::UpdateSubject(update) => records.id(E::Subject, update.subject.0),
+        // An authority that has its earlier heading again (undo.md, item 22).
+        CatalogCommand::UndoSave(_) => {
+            match as_variant!(output, CatalogOutput::Undone).and_then(|undone| undone.authority) {
+                Some(authority) => records.authority(&authority),
+                None => records,
+            }
+        }
         CatalogCommand::LinkAuthority(link) => records.id(E::Work, link.work.0),
         CatalogCommand::UnlinkAuthority(unlink) => records.authority(&unlink.authority),
         CatalogCommand::NameInWork(change) => records

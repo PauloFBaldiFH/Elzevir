@@ -1137,7 +1137,14 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 253: the last save of each block, to undo it (undo.md).
     include_str!("last_saves.sql"),
-    // 254: the list of servers records are copied from (copy-cataloging.md, section 1).
+    // 254: the privacy policy (policy-choices.md, item 32); its column is added by
+    // `circulation_settings::add_service_columns` when missing.
+    include_str!("privacy_policy.sql"),
+    // 255: the search-only terms of authorities (authorities.md, items 56 to 64).
+    include_str!("authority_search_terms.sql"),
+    // 256: each staff account's own navigation (personal-navigation.md, item 8).
+    include_str!("staff_navigation.sql"),
+    // 257: the list of servers records are copied from (copy-cataloging.md, section 1).
     include_str!("source_servers.sql"),
 ];
 
@@ -1264,6 +1271,8 @@ const ACCOUNT_MESSAGES_VERSION: i64 = 248;
 const PAYMENT_SEND_VERSION: i64 = 249;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
+/// The migration of the privacy policy (W2-05).
+const PRIVACY_POLICY_VERSION: i64 = 254;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1499,6 +1508,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
+        PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
         _ => {}
     }
     Ok(())

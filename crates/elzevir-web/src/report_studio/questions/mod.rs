@@ -10,7 +10,7 @@ use axum::extract::rejection::FormRejection;
 use axum::extract::{Form, Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::reports::compiler::{CompileError, Given};
+use elzevir_app::reports::compiler::{CompileError, Filled, Given};
 use elzevir_app::reports::definition::{self, Answer, Asked, Checked, Choice, Question};
 use elzevir_app::reports::questions::{MAX_VALUES, Mistake, read};
 use elzevir_app::reports::run::{self, Narrow, ReportPage, RunError};
@@ -283,13 +283,17 @@ impl Opened {
         let (view, report) = self.sorted(view);
         let reader = Arc::clone(&self.reader);
         let operator = self.operator;
+        let today = crate::patrons::today(state);
         let ran = tokio::task::spawn_blocking(move || {
             let _slot = slot;
             let page = |view: View| {
                 let (skip, most) = view.window();
                 let asked = run::Asked {
-                    report: &report,
-                    answers: &answers,
+                    filled: Filled {
+                        report: &report,
+                        answers: &answers,
+                        today,
+                    },
                     skip,
                     most,
                 };
