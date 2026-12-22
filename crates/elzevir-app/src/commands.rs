@@ -8,6 +8,7 @@ use crate::reports::studio::LibraryChange;
 use std::collections::BTreeSet;
 
 use elzevir_domain::account::PaymentKind;
+use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
 use serde::{Deserialize, Serialize};
 
@@ -510,6 +511,15 @@ pub enum WriteRefusal {
     /// (docs/specs/operations/staff-profiles.md, item 11).
     #[error("this staff account lacks the `{}` permission", .0.as_str())]
     NotPermitted(Permission),
+    /// The staff account holds the permission, and not at the branch of the operation
+    /// (docs/specs/operations/staff-profiles.md, item 42).
+    #[error("this staff account holds the `{}` permission, and not at branch {}", permission.as_str(), branch.0)]
+    OutOfReach {
+        /// What the operation needs.
+        permission: Permission,
+        /// Where it was tried.
+        branch: BranchId,
+    },
     /// The login is already taken.
     #[error("login `{0}` is already in use")]
     LoginTaken(String),
@@ -1109,6 +1119,18 @@ impl WriteCommand {
             | Self::ImportRegistrations(_)
             | Self::ImportRecipe(_)
             | Self::CancelImportBatch(_) => Permission::Cataloguing,
+        }
+    }
+
+    /// The branch where the work of this command happens, for the reach of the account that
+    /// sends it (docs/specs/operations/staff-profiles.md, item 42a): the desk of a loan, of
+    /// a payment or of a transfer, and the branch a session moves to. `None` for work that belongs to no branch.
+    #[must_use]
+    pub const fn branch(&self) -> Option<BranchId> {
+        match self {
+            Self::Circulation(command) => command.desk(),
+            Self::Staff(StaffCommand::ActiveBranch(change)) => Some(BranchId(change.to)),
+            _ => None,
         }
     }
 
