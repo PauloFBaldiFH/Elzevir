@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use serde_json::{Value, json};
 
 use super::{
-    Protocol, ProviderError, Usage, check_status, response,
+    ChatDialect, OutputLimit, Protocol, ProviderError, Usage, check_status, response,
     tools::{Tool, ToolCall, ToolOutput, encode_outputs},
     valid_model,
 };
@@ -129,13 +129,13 @@ impl Dialogue {
         Ok(())
     }
 
-    /// Encodes the request the provider has to answer now.
+    /// Encodes the request the provider has to answer now, by events.
     ///
     /// # Errors
     ///
     /// Refuses when no reply is due, and when the history exceeds the byte cap.
     /// In the second case discard the turn, forget older ones and ask again.
-    pub fn request(&self) -> Result<Vec<u8>, ProviderError> {
+    pub fn request(&self, dialect: ChatDialect) -> Result<Vec<u8>, ProviderError> {
         #[derive(serde::Serialize)]
         struct Body<'a> {
             model: &'a str,
@@ -146,24 +146,24 @@ impl Dialogue {
             #[serde(skip_serializing_if = "Vec::is_empty")]
             tools: Vec<Value>,
             #[serde(skip_serializing_if = "Option::is_none")]
-            max_tokens: Option<u32>,
-            #[serde(skip_serializing_if = "Option::is_none")]
-            max_completion_tokens: Option<u32>,
+            stream_options: Option<Value>,
+            #[serde(flatten)]
+            limit: OutputLimit,
         }
 
         if !matches!(self.waiting, Waiting::Reply) {
             return Err(ProviderError::InvalidRequest);
         }
-        let limit = Some(self.setup.output_tokens);
         let instructions = self.setup.instructions.as_str();
         let as_message = json!({"role":"system","content":instructions});
-        let (system, first, max_tokens, max_completion_tokens) = match self.protocol {
-            Protocol::ChatCompletions => (None, Some(&as_message), None, limit),
-            Protocol::AnthropicMessages => (Some(instructions), None, limit, None),
+        let (system, first) = match self.protocol {
+            Protocol::ChatCompletions => (None, Some(&as_message)),
+            Protocol::AnthropicMessages => (Some(instructions), None),
         };
+        let counts = self.protocol == Protocol::ChatCompletions && dialect == ChatDialect::OpenAi;
         let body = serde_json::to_vec(&Body {
             model: &self.setup.model,
-            stream: false,
+            stream: true,
             system,
             messages: first.into_iter().chain(&self.messages).collect(),
             tools: self
@@ -172,8 +172,8 @@ impl Dialogue {
                 .iter()
                 .map(|tool| tool.encode(self.protocol))
                 .collect(),
-            max_tokens,
-            max_completion_tokens,
+            stream_options: counts.then(|| json!({"include_usage":true})),
+            limit: OutputLimit::new(self.protocol, dialect, self.setup.output_tokens),
         })
         .map_err(|_| ProviderError::InvalidRequest)?;
         if body.len() > MAX_REQUEST_BYTES {
@@ -182,7 +182,8 @@ impl Dialogue {
         Ok(body)
     }
 
-    /// Reads the provider's reply to [`Self::request`] and adds it to the history.
+    /// Reads the provider's whole reply to [`Self::request`] and adds it to the
+    /// history. An [`super::events::EventReader`] makes one out of a stream.
     /// A refused reply adds nothing, so the same request can be sent again.
     ///
     /// # Errors
