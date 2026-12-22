@@ -43,10 +43,13 @@ mod opac_item_holds;
 mod operate_by_code;
 mod overdue_list;
 mod part_history;
+mod patron_deletion;
 mod patron_history;
+mod payment_sent_again;
 mod refusal_pages;
 mod report_favorites;
 mod store_access;
+mod title_history;
 
 struct Server(Child);
 
@@ -151,7 +154,8 @@ fn library(data: &Path) -> i64 {
             branch,
             category,
             enrolled: date(2026, 1, 31),
-            expires: None,
+            // Never past, whatever the day the test runs on.
+            expires: Some(date(2099, 12, 31)),
             staff_note: None,
             reading_history: ReadingHistory::NotKept,
             extra: Vec::new(),
@@ -919,13 +923,9 @@ fn the_account_shows_the_fine_and_takes_payments_write_offs_and_settlements() {
     let form = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
     let action = format!("{record}/conta");
     let post = |body: &str| {
-        request(
-            address,
-            "POST",
-            &action,
-            &form,
-            &format!("csrf={token}&desk={desk}&{body}"),
-        )
+        let send = value_of(&request(address, "GET", &record, &cir, ""), "send");
+        let body = format!("csrf={token}&desk={desk}&send={send}&{body}");
+        request(address, "POST", &action, &form, &body)
     };
     assert_status(&post("op=pay&amount=abc"), 422);
     let over = post(&format!("op=pay&amount=6&line={line}"));
@@ -1943,7 +1943,7 @@ fn the_patron_reads_the_account_and_renews_a_loan_through_the_api() {
     assert!(head.contains("cache-control: no-store"));
     assert_eq!(
         (&body["name"], &body["card"], &body["expires"]),
-        (&"Ana Silva".into(), &"000123".into(), &"2027-01-31".into())
+        (&"Ana Silva".into(), &"000123".into(), &"2099-12-31".into())
     );
     assert!(!body.to_string().contains("529"), "no CPF: {body}");
     let debts = "/api/v1/patron/debts";

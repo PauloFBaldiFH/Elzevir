@@ -8,7 +8,7 @@
 )]
 
 use elzevir_app::accounts::{
-    AccountLineId, Paid, PayRefusal, PaymentRequest, VoidRefusal, VoidRequest, Voided,
+    AccountLineId, Paid, PayRefusal, PaymentRequest, SendId, VoidRefusal, VoidRequest, Voided,
 };
 use elzevir_app::calendar::{CalendarAction, CalendarChange, HolidayText};
 use elzevir_app::catalog::{
@@ -732,6 +732,7 @@ fn a_loan_is_renewed_within_its_count_and_not_too_soon() {
             patron: library.patron,
             due: due("2026-12-03T23:59:00-03:00"),
             renewals: 1,
+            fine: None,
         }
     );
     let many = library.renew("0001", "2026-12-01T10:00:00-03:00", false);
@@ -882,6 +883,16 @@ fn pay(
     amount: i64,
     lines: &[i64],
 ) -> Result<Paid, PayRefusal> {
+    pay_from(library, kind, amount, lines, None)
+}
+
+fn pay_from(
+    library: &Library,
+    kind: PaymentKind,
+    amount: i64,
+    lines: &[i64],
+    send: Option<&str>,
+) -> Result<Paid, PayRefusal> {
     let at: Zoned = "2026-12-22T10:00:00-03:00[America/Sao_Paulo]"
         .parse()
         .unwrap();
@@ -894,6 +905,7 @@ fn pay(
             lines: lines.iter().copied().map(AccountLineId).collect(),
             desk: library.central,
             at,
+            send: send.map(|name| SendId::parse(name).unwrap()),
         })),
     ) {
         Ok(WriteOutput::Circulation(CirculationOutput::Paid(done))) => Ok(done),
@@ -1070,6 +1082,7 @@ fn void(library: &Library, line: i64, note: Option<&str>) -> Result<Voided, Void
 }
 
 /// docs/specs/circulation/account.md, items 28 to 31 and edge cases 8 to 10.
+mod checkout_payments;
 mod checkout_policy_choices;
 mod checkout_voids;
 
@@ -2189,7 +2202,10 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
     // Someone else's loan is no loan at all.
     let bruno = library.another_patron("000200", library.central);
     assert_eq!(refusal(own(bruno)), RenewRefusal::NotOnLoan);
-    // A hold Bruno waits on blocks even the staff overriding the limits.
+    // A hold Bruno waits on blocks even the staff overriding the limits, and the record
+    // knows it before anyone tries.
+    let held = || library.store.loans_held_by_others(library.patron).unwrap();
+    assert_eq!(held(), []);
     library
         .hold(bruno, "0001", HoldLevel::Record, library.central)
         .unwrap();
@@ -2197,6 +2213,8 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
         library.renew("0001", at, true),
         Err(RenewRefusal::Refused(RenewalRefusal::OnHold))
     );
+    let loans = library.store.loans(library.patron).unwrap();
+    assert_eq!(held(), [loans[0].item]);
     // The patron is not logged as a staff member.
     assert_eq!(
         library.read::<Option<i64>>(

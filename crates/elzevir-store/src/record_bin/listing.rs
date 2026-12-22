@@ -105,6 +105,28 @@ pub(crate) fn deletions(connection: &Connection, query: &BinQuery) -> rusqlite::
     Ok(BinPage { rows, total, page })
 }
 
+/// The deletions with an image in the bin, deleted on `until` or before, the oldest first
+/// (item 52).
+pub(crate) fn past_deletions(
+    connection: &Connection,
+    until: jiff::civil::Date,
+) -> rusqlite::Result<Vec<i64>> {
+    connection
+        .prepare_cached(
+            "SELECT audit_seq FROM deleted_hubs
+              WHERE image IS NOT NULL AND purged_at IS NULL AND substr(deleted_at, 1, 10) <= ?1
+             UNION SELECT audit_seq FROM deleted_works
+              WHERE image IS NOT NULL AND purged_at IS NULL AND substr(deleted_at, 1, 10) <= ?1
+             UNION SELECT audit_seq FROM deleted_instances
+              WHERE image IS NOT NULL AND purged_at IS NULL AND substr(deleted_at, 1, 10) <= ?1
+             UNION SELECT audit_seq FROM deleted_items
+              WHERE image IS NOT NULL AND purged_at IS NULL AND substr(deleted_at, 1, 10) <= ?1
+             ORDER BY 1",
+        )?
+        .query_map(params![until.to_string()], |row| row.get(0))?
+        .collect()
+}
+
 /// Adds a block to the line of its deletion.
 fn gather(
     row: &Row<'_>,
@@ -194,6 +216,7 @@ pub(crate) fn deletion(
                 by: login(connection, row.get(7)?)?,
                 blocks: vec![block],
                 records: Vec::new(),
+                needed: Vec::new(),
             });
         }
     }
@@ -206,6 +229,7 @@ pub(crate) fn deletion(
             )?
             .query_map(params![deletion], |row| Ok(InstanceId(row.get(0)?)))?
             .collect::<Result<_, _>>()?;
+        found.needed = super::purge::needed(connection, deletion)?;
     }
     Ok(found)
 }

@@ -92,6 +92,7 @@ impl TantivyIndex {
 
 #[cfg(test)]
 mod tests {
+    use elzevir_app::listing::sort_key;
     use elzevir_app::search::SearchIndex;
 
     use super::*;
@@ -109,6 +110,7 @@ mod tests {
         let titled = |instance, title: &str| {
             let mut document = document(instance, instance, None, &["por"], &[]);
             title.clone_into(&mut document.work_title);
+            document.title_key = sort_key(title);
             title.clone_into(&mut document.title);
             document
         };

@@ -13,7 +13,10 @@ use elzevir_app::purchase_suggestions::{
     SuggestionFields, SuggestionForm as ShownFields, SuggestionRefusal, checked_fields, identical,
 };
 use elzevir_app::staff::Permission;
+use elzevir_app::suggestion_catalog::queue_suggestion;
 use elzevir_app::suggestion_cost::{CostRead, SuggestionCost};
+use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::hold_queue::items_to_buy;
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
     Notice, ReasonListView, StaffSuggestionForm, StaffSuggestionReasons, SuggestionDuplicate,
@@ -22,8 +25,10 @@ use elzevir_web_templates::{
 use serde::Deserialize;
 
 use crate::circulation::{ok, refused};
-use crate::opac_suggestions::{TypedSuggestion, choices, duplicate, inputs, refusal_text};
-use crate::patrons::{full_name, today};
+use crate::opac_suggestions::{
+    TypedSuggestion, choices, duplicate, inputs, record_of, refusal_text,
+};
+use crate::patrons::{full_name, shown, today};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
@@ -159,17 +164,20 @@ pub(crate) async fn change(
     reasons_page(&state, &session, suggestions, notices).await
 }
 
-/// Query string of the staff form: the patron's record it comes from, or the notice of the
-/// last save.
+/// Query string of the staff form: the patron's record or the hold queue it comes from, or
+/// the notice of the last save.
 #[derive(Deserialize)]
 pub(crate) struct StaffFormParams {
     leitor: Option<i64>,
+    fila: Option<i64>,
     aviso: Option<String>,
 }
 
 /// What the staff form shows besides the fields.
 struct StaffPage {
     fields: SuggestionFields,
+    /// The Instance it is suggested from (item 12a).
+    record: Option<InstanceId>,
     card: String,
     holder: Option<CardHolder>,
     notice: Option<Notice>,
@@ -201,6 +209,7 @@ async fn staff_page(
         t,
         csrf: &session.csrf,
         notice: page.notice,
+        record: page.record.map(|record| record.0),
         card: page.card,
         holder: page.holder.map(|holder| SuggestionHolder {
             name: full_name(&holder.surname, holder.first_name.as_deref()),
@@ -246,7 +255,35 @@ async fn holder_of(
     }
 }
 
-/// `GET /equipe/aquisicao/sugestoes/nova` (item 12).
+/// The fields read from the hold queue of `instance` (item 12a); `Err` with the answer
+/// when there is no such title.
+async fn from_queue(state: &AppState, instance: InstanceId) -> Result<SuggestionFields, Response> {
+    let Some(loans) = state.loans.clone() else {
+        return Err(StatusCode::NOT_FOUND.into_response());
+    };
+    let catalog = Arc::clone(&state.inner.opac.catalog);
+    let read = tokio::task::spawn_blocking(move || {
+        let queue = loans.title_queue(instance).ok()?;
+        Some(queue.zip(catalog.instance(instance).ok()?))
+    })
+    .await;
+    match read {
+        Ok(Some(Some((queue, view)))) => {
+            let t = &state.inner.i18n;
+            let (holds, copies) = (queue.queued(), queue.in_circulation());
+            let note = t.get_numbers_and_texts(
+                "staff-suggestion-queue-note",
+                &[("holds", u64::from(holds)), ("copies", u64::from(copies))],
+                &[("date", &shown(t, today(state)))],
+            );
+            Ok(queue_suggestion(&view, items_to_buy(holds, copies), note))
+        }
+        Ok(Some(None)) => Err(StatusCode::NOT_FOUND.into_response()),
+        Ok(None) | Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
+    }
+}
+
+/// `GET /equipe/aquisicao/sugestoes/nova` (items 12 and 12a).
 pub(crate) async fn new_form(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -264,12 +301,19 @@ pub(crate) async fn new_form(
         Ok(found) => found.ok().flatten(),
         Err(response) => return response,
     };
+    let record = params.fila.map(InstanceId);
+    let mut fields = match record {
+        Some(instance) => match from_queue(&state, instance).await {
+            Ok(fields) => fields,
+            Err(response) => return response,
+        },
+        None => SuggestionFields::default(),
+    };
+    fields.branch = holder.as_ref().map(|holder| holder.branch);
     let t = &state.inner.i18n;
     let page = StaffPage {
-        fields: SuggestionFields {
-            branch: holder.as_ref().map(|holder| holder.branch),
-            ..SuggestionFields::default()
-        },
+        fields,
+        record,
         card,
         holder,
         notice: (params.aviso.as_deref() == Some("salva"))
@@ -331,11 +375,15 @@ pub(crate) async fn create(
     if !tokens_match(&session.csrf, &form.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
+    let Ok(record) = record_of(form.registro.as_deref()) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
     let card = form.cartao.clone().unwrap_or_default();
     let (typed, unreadable) = form.typed();
     let t = &state.inner.i18n;
     let refused_page = |fields, holder, refusal| StaffPage {
         fields,
+        record,
         card: card.clone(),
         holder,
         notice: Some(refused(refusal_text(t, refusal))),
@@ -369,12 +417,14 @@ pub(crate) async fn create(
     fields.branch = fields
         .branch
         .or(holder.as_ref().map(|holder| holder.branch));
-    if form.confirmar.is_none() {
+    // From a record, the library knows that it has the title (item 12a).
+    if record.is_none() && form.confirmar.is_none() {
         match duplicate(&state, &fields).await {
             Ok(None) => {}
             Ok(Some(found)) => {
                 let page = StaffPage {
                     fields,
+                    record,
                     card,
                     holder,
                     notice: None,
@@ -390,7 +440,7 @@ pub(crate) async fn create(
     let new = NewSuggestion {
         patron: holder.as_ref().map(|holder| holder.patron),
         fields: fields.clone(),
-        instance: None,
+        instance: record,
         today: today(&state),
         limits: None,
         cost: new_cost,

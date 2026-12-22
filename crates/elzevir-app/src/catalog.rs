@@ -111,6 +111,9 @@ pub enum CatalogCommand {
     /// Brings back everything one command deleted (docs/specs/catalog/record-bin.md,
     /// item 36).
     RestoreDeletion(crate::record_bin::RestoreDeletion),
+    /// Deletes for good what one deletion still has in the bin
+    /// (docs/specs/catalog/record-bin.md, item 42).
+    PurgeDeletion(crate::record_bin::PurgeDeletion),
     /// Creates, fills, empties or deletes a saved list of families
     /// (docs/specs/catalog/batch.md, part c).
     ChangeSavedList(crate::worklist::SavedListChange),
@@ -144,6 +147,9 @@ pub enum CatalogCommand {
     /// Unlinks an agent or a subject from Works still at their `row_version`; the
     /// authority stays (docs/specs/catalog/authorities.md, items 17 to 27).
     UnlinkAuthority(Box<crate::authority_unlink::AuthorityUnlink>),
+    /// Corrects a name in one Work only, which names another authority from then on
+    /// (docs/specs/catalog/authorities.md, items 49 to 54).
+    NameInWork(Box<crate::authority_in_work::NameInWork>),
     /// Merges two agents or two subjects of the same class, both still at their
     /// `row_version`: the links of one move to the other, which keeps its heading as a
     /// variant (docs/specs/catalog/authority-merge.md, items 1 to 12).
@@ -178,6 +184,10 @@ pub struct SubjectUpdate {
     /// What changes, in order; a later change of the same part wins. A subject's parts
     /// are an agent's, so [`AgentChange`] names them.
     pub changes: Vec<AgentChange>,
+    /// How many Works the editor was told the edit changes; a save that would change
+    /// another number is refused (authorities.md, item 47). `None` does not ask.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub works: Option<usize>,
 }
 
 /// An authority linked to a Work in one role.
@@ -238,6 +248,10 @@ pub struct AgentUpdate {
     pub row_version: i64,
     /// What changes, in order; a later change of the same part wins.
     pub changes: Vec<AgentChange>,
+    /// How many Works the editor was told the edit changes; a save that would change
+    /// another number is refused (authorities.md, item 47). `None` does not ask.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub works: Option<usize>,
 }
 
 /// One part of an agent that an edit replaces.
@@ -245,6 +259,9 @@ pub struct AgentUpdate {
 pub enum AgentChange {
     /// The authorized heading, such as `Assis, Machado de, 1839-1908`.
     Heading(String),
+    /// Whether the heading replaced is forgotten. It becomes a variant form otherwise, so
+    /// a search for it still finds the records (authorities.md, item 46).
+    DropOldForm(bool),
 }
 
 /// The statements of some properties of one entity, each property replaced whole.
@@ -328,6 +345,8 @@ pub struct WorkUpdate {
 pub enum WorkChange {
     /// Preferred title.
     Title(String),
+    /// The word its title is put in order by (title-order.md, items 17 to 20).
+    TitleOrder(TitleStart),
     /// The Work's subclasses, replaced whole, in order (bibframe-completo.md, item 14).
     Classes(Vec<ClassChoice>),
     /// Classification number and its scheme code.
@@ -357,6 +376,38 @@ pub enum WorkChange {
         /// Its statements, in order.
         statements: Vec<Statement>,
     },
+}
+
+/// Where a cataloguer says the order of a title starts. A form sends it as `auto` or as the
+/// number of characters before the word.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub enum TitleStart {
+    /// Nobody says: after the initial article of the language.
+    Automatic,
+    /// After this many characters, `0` for the first letter.
+    After(u8),
+}
+
+impl TryFrom<String> for TitleStart {
+    type Error = std::num::ParseIntError;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        if text == "auto" {
+            Ok(Self::Automatic)
+        } else {
+            text.parse().map(Self::After)
+        }
+    }
+}
+
+impl From<TitleStart> for String {
+    fn from(start: TitleStart) -> Self {
+        match start {
+            TitleStart::Automatic => "auto".to_owned(),
+            TitleStart::After(count) => count.to_string(),
+        }
+    }
 }
 
 /// One class chosen in a form: a row of its classes field.
@@ -495,6 +546,30 @@ impl HubLink {
             Self::Stored(hub) => Some(*hub),
             Self::Titled(_) => None,
         }
+    }
+}
+
+/// How many characters of each title of a record do not count when titles are put in order,
+/// as somebody
+/// said: `0` for none, `None` when nobody did
+/// ([title order](../../../docs/specs/catalog/title-order.md), item 2).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TitleCounts {
+    /// Of the Work's preferred title.
+    pub work: Option<u8>,
+    /// Of the title of the Hub the record names (`HubLink::Titled`).
+    pub hub: Option<u8>,
+    /// Of the Instance's title.
+    pub instance: Option<u8>,
+}
+
+impl TitleCounts {
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "serde gives the field by reference"
+    )]
+    fn is_silent(&self) -> bool {
+        *self == Self::default()
     }
 }
 
@@ -767,6 +842,9 @@ pub struct NewInstance {
     pub reviewed: Option<Box<crate::matching::MatchScope>>,
     /// Title as on the publication.
     pub title: String,
+    /// The characters of the record's titles that do not count in their order.
+    #[serde(default, skip_serializing_if = "TitleCounts::is_silent")]
+    pub nonsort: TitleCounts,
     /// The Instance's classes and statements (bibframe-completo.md, item 10h).
     #[serde(default)]
     pub description: Description,
@@ -1177,6 +1255,9 @@ pub enum CatalogOutput {
     /// An entity came back from the bin, with what came along and what no longer fits
     /// (docs/specs/catalog/record-bin.md, item 13).
     Restored(crate::record_bin::Restored),
+    /// What a deletion had in the bin went for good (docs/specs/catalog/record-bin.md, item
+    /// 42).
+    Purged(crate::record_bin::Purged),
     /// A block went to the bin with everything under it.
     BlockDeleted(crate::block_deletion::DeletedBlock),
     /// A saved list changed (docs/specs/catalog/batch.md, item 21).
@@ -1291,6 +1372,9 @@ pub enum CatalogRefusal {
     /// Nothing came back from the bin (docs/specs/catalog/record-bin.md, item 16).
     #[error("restore refused: {0}")]
     Restore(crate::record_bin::RestoreRefusal),
+    /// Nothing of the bin was deleted for good (docs/specs/catalog/record-bin.md, item 43).
+    #[error("purge refused: {0}")]
+    Purge(crate::record_bin::PurgeRefusal),
     /// The block was not deleted (docs/specs/catalog/record-bin.md, items 24 to 28).
     #[error("deletion refused: {0}")]
     Deletion(crate::block_deletion::DeletionRefusal),
@@ -1363,16 +1447,34 @@ pub enum CatalogRefusal {
         /// The subject that has it.
         other: SubjectId,
     },
+    /// The order of a title was asked to start where none of its words does.
+    #[error("no word of the title starts after {0} characters")]
+    NotAWordOfTheTitle(u8),
     /// The new heading has a different number of subdivisions than the typed ones the
     /// subject keeps; they are changed in the Work's form.
     #[error("the heading `{0}` does not keep the subject's subdivisions")]
     SubdivisionsChanged(String),
+    /// The edit of an authority would change another number of Works than the editor was
+    /// told.
+    #[error("the edit was to change {read} Works and would change {current}")]
+    ReachChanged {
+        /// The Works the editor was told.
+        read: usize,
+        /// The Works the edit would change now.
+        current: usize,
+    },
     /// The Work does not name the authority being unlinked.
     #[error("work {} does not name this authority", .0.0)]
     NotLinked(WorkId),
     /// An unlink named no Work.
     #[error("no work to unlink the authority from")]
     NothingToUnlink,
+    /// The name typed for one Work is the authority's own.
+    #[error("the authority is already named `{0}`")]
+    SameName(String),
+    /// More than one other authority has the name typed for one Work.
+    #[error("more than one authority is named `{0}`")]
+    SeveralNamed(String),
     /// A merge named the same authority twice.
     #[error("an authority cannot be merged into itself")]
     MergeIntoItself,
@@ -1426,6 +1528,9 @@ pub struct InstanceView {
     pub work_version: i64,
     /// The Work's preferred title.
     pub work_title: String,
+    /// Where the Work's title stands in a list, without its initial article
+    /// ([title order](../../../docs/specs/catalog/title-order.md)).
+    pub title_key: String,
     /// The Work's Hub, if any.
     pub hub: Option<HubId>,
     /// The content and carrier its description gives.
@@ -1701,6 +1806,15 @@ pub trait CatalogReader: Send + Sync {
     /// When storage fails or holds a value this build does not understand.
     fn instance(&self, id: InstanceId) -> Result<Option<InstanceView>, CatalogReadError>;
 
+    /// Whether `id` left the catalog while the OPAC showed it, so that its address says it
+    /// was withdrawn (docs/specs/catalog/record-bin.md, item 57). One hidden from the OPAC
+    /// when it was deleted, one that came back and one that never was are not.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn withdrawn(&self, id: InstanceId) -> Result<bool, CatalogReadError>;
+
     /// The Items of an Instance, in creation order.
     ///
     /// # Errors
@@ -1837,6 +1951,15 @@ pub trait CatalogReader: Send + Sync {
         &self,
         query: &crate::bin_listing::BinQuery,
     ) -> Result<crate::bin_listing::BinPage, CatalogReadError>;
+
+    /// The deletions with something in the bin that can be purged, deleted on `until` or
+    /// before, the oldest first, by their entries in the audit log
+    /// (docs/specs/catalog/record-bin.md, item 52).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn past_deletions(&self, until: Date) -> Result<Vec<i64>, CatalogReadError>;
 
     /// What is left in the bin of one deletion, by its entry in the audit log
     /// (docs/specs/catalog/record-bin.md, item 38). `None` when nothing is.
