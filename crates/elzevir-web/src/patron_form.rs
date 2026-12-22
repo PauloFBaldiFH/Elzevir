@@ -352,8 +352,10 @@ async fn form_page_with(
     let extra_fields = extra_inputs(fields, &categories, &page.values);
     let boxes = crate::due_notices::Boxes::of(state).await;
     let form = crate::patron_form_rules::in_force(state).await;
+    let card_length = crate::patron_form_rules::card_length(state).await;
     let mut response = render(&StaffPatronForm {
         extra_fields,
+        card_length,
         t: &state.inner.i18n,
         csrf: &session.csrf,
         action: page.action,

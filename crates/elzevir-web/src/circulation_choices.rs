@@ -369,6 +369,8 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::DecreaseLoanHighHoldsDuration => row.decrease_loan_high_holds_duration.is_some(),
         ChoiceKey::MembershipExpiryDaysNotice => row.membership_expiry_days_notice.is_some(),
         ChoiceKey::NotifyBorrowerDeparture => row.notify_borrower_departure.is_some(),
+        ChoiceKey::CardnumberShortest => row.cardnumber_shortest.is_some(),
+        ChoiceKey::CardnumberLongest => row.cardnumber_longest.is_some(),
         ChoiceKey::PatronRequiredFields => row.patron_required_fields.is_some(),
         ChoiceKey::PatronHiddenFields => row.patron_hidden_fields.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {

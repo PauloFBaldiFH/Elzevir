@@ -200,16 +200,29 @@ pub(crate) fn add_patron_form_columns(connection: &Connection) -> rusqlite::Resu
     add_missing(connection, &PATRON_FORM_COLUMNS)
 }
 
-/// The warning that an enrolment is about to end (expiry-notices.md, item 11): how many
-/// days before; empty means Koha's default.
-const DEPARTURE_COLUMNS: [(&str, &str); 1] = [(
-    "notify_borrower_departure",
-    "ALTER TABLE circulation_settings ADD COLUMN notify_borrower_departure INTEGER
-         CHECK (notify_borrower_departure BETWEEN 0 AND 4294967295)",
-)];
+/// The days before the end of an enrolment its warning starts (expiry-notices.md, item 11)
+/// and the length of the card numbers (patrons.md, item 52); empty means Koha's default.
+const DEPARTURE_COLUMNS: [(&str, &str); 3] = [
+    (
+        "notify_borrower_departure",
+        "ALTER TABLE circulation_settings ADD COLUMN notify_borrower_departure INTEGER
+             CHECK (notify_borrower_departure BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "cardnumber_shortest",
+        "ALTER TABLE circulation_settings ADD COLUMN cardnumber_shortest INTEGER
+             CHECK (cardnumber_shortest BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "cardnumber_longest",
+        "ALTER TABLE circulation_settings ADD COLUMN cardnumber_longest INTEGER
+             CHECK (cardnumber_longest BETWEEN 0 AND 4294967295)",
+    ),
+];
 
-/// Migration 241: adds the column of the warning when the row lacks it.
-pub(crate) fn add_departure_column(connection: &Connection) -> rusqlite::Result<()> {
+/// Migration 241: adds each column of the warning and of the card numbers that the row
+/// lacks.
+pub(crate) fn add_departure_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &DEPARTURE_COLUMNS)
 }
 
@@ -281,6 +294,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::DecreaseLoanHighHoldsDuration => "decrease_loan_high_holds_duration",
         ChoiceKey::MembershipExpiryDaysNotice => "membership_expiry_days_notice",
         ChoiceKey::NotifyBorrowerDeparture => "notify_borrower_departure",
+        ChoiceKey::CardnumberShortest => "cardnumber_shortest",
+        ChoiceKey::CardnumberLongest => "cardnumber_longest",
         ChoiceKey::PatronRequiredFields => "patron_required_fields",
         ChoiceKey::PatronHiddenFields => "patron_hidden_fields",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {

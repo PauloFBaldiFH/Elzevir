@@ -673,9 +673,8 @@
       "nota": "Koha reads it only with separate branches. The rule \"holds allowed from\" already limits holds by branch and policy (holds.md, item 4.6)."
     },
     "CardnumberLength": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "A card number has up to 32 characters (patrons.md, item 4). A fixed length, which catches a scan cut short, comes with the library's own form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.cardnumber_shortest` and `circulation.enrolment.cardnumber_longest` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 52), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "CardnumberLog": {
       "destino": "fixo",

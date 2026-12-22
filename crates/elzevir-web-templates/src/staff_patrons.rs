@@ -122,6 +122,8 @@ pub struct StaffPatron<'a> {
     pub situation: Vec<SituationRow>,
     /// The warning that the enrolment is about to end.
     pub ending: Option<EnrolmentEnding>,
+    /// The length of the library's card numbers, said beside the new card's field.
+    pub card_length: Option<String>,
     /// The messages about and to the patron (docs/specs/circulation/patron-messages.md);
     /// `None` without a store for them.
     pub messages: Option<crate::MessagesPanel>,
@@ -561,6 +563,8 @@ pub struct StaffPatronForm<'a> {
     pub values: PatronFormValues,
     /// The fields the library requires and leaves out.
     pub rules: PatronFormRules,
+    /// The length of the library's card numbers, said beside the field when it chose one.
+    pub card_length: Option<String>,
     /// Branches to choose from: id and name.
     pub branches: Vec<(i64, String)>,
     /// Categories to choose from: id and name.

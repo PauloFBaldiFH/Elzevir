@@ -574,6 +574,10 @@ pub enum PatronRefusal {
     /// Another patron has this card number.
     #[error("another patron has this card number")]
     CardnumberTaken,
+    /// The card number has not the length the library chose
+    /// (docs/specs/circulation/patrons.md, item 53).
+    #[error("the card number has not the length of the library's")]
+    CardnumberLength,
     /// Another patron has this CPF.
     #[error("another patron has this CPF")]
     CpfTaken,
@@ -716,6 +720,7 @@ impl PatronRefusal {
             Self::CategoryNameTaken => "patron-error-category-taken",
             Self::CategoryInUse => "patron-error-category-in-use",
             Self::CardnumberTaken => "patron-error-cardnumber-taken",
+            Self::CardnumberLength => "patron-error-cardnumber-length",
             Self::CpfTaken => "patron-error-cpf-taken",
             Self::ExternalIdTaken => "patron-error-external-id-taken",
             Self::UnknownCategory => "patron-error-unknown-category",

@@ -222,6 +222,67 @@ fn the_desk_form_follows_the_library() {
     drop(server);
 }
 
+/// patrons.md, items 52 and 53: the forms say the length of the card numbers once the
+/// library chose one, and a scan cut short is refused with what was typed.
+#[test]
+fn the_forms_say_the_length_of_the_card_numbers() {
+    let data = tempfile::tempdir().unwrap();
+    let library = library(data.path());
+    let (server, address) = start(data.path());
+    let (staff, csrf) = sign_in(address, "ana", PASSWORD);
+    let new = "/equipe/leitores/novo";
+    let record = format!("/equipe/leitores/{}", library.patron.0);
+    let page = |path: &str| request(address, "GET", path, &staff, "");
+    let choose = |key: &str, length: u32| {
+        let version = between(&page(CHOICES), "name=\"row_version\" value=\"", '"').to_owned();
+        let body = format!(
+            "csrf={csrf}&row_version={version}&action=save&value=number&amount={length}\
+             &choice=circulation.enrolment.{key}"
+        );
+        let saved = request(address, "POST", CHOICES, &format!("{staff}{FORM}"), &body);
+        assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
+    };
+    let said = |text: &str| {
+        for path in [new, &record] {
+            let page = page(path);
+            assert_eq!(
+                page.contains("The library&#39;s card numbers have")
+                    || page.contains("The library's card numbers have"),
+                !text.is_empty(),
+                "{path}: {page}"
+            );
+            assert!(page.contains(text), "{path}: {page}");
+        }
+    };
+    said("");
+    choose("cardnumber_shortest", 8);
+    said("at least 8 characters");
+    choose("cardnumber_longest", 10);
+    said("from 8 to 10 characters");
+    choose("cardnumber_shortest", 0);
+    said("at most 10 characters");
+    choose("cardnumber_shortest", 10);
+    said("have 10 characters");
+
+    let refused = request(
+        address,
+        "POST",
+        new,
+        &format!("{staff}{FORM}"),
+        &format!(
+            "csrf={csrf}&row_version=0&op=save&branch={}&category={}&cardnumber=2000&surname=Lima",
+            library.branch, library.category
+        ),
+    );
+    assert!(refused.starts_with("HTTP/1.0 422 "), "{refused}");
+    assert!(
+        refused.contains("Check that the scan is whole"),
+        "{refused}"
+    );
+    assert!(refused.contains("value=\"2000\""), "{refused}");
+    drop(server);
+}
+
 /// patrons.md, items 47 and 49: the external identifier on the form, on the record, in the
 /// search and in the history, and the refusal of a number another patron has.
 #[test]

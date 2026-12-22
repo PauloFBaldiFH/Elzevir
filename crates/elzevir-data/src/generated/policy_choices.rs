@@ -39,6 +39,10 @@ pub enum ChoiceKey {
     OverduesBlockRenewing,
     /// `circulation.due_date.return_before_expiry`.
     ReturnBeforeExpiry,
+    /// `circulation.enrolment.cardnumber_longest`.
+    CardnumberLongest,
+    /// `circulation.enrolment.cardnumber_shortest`.
+    CardnumberShortest,
     /// `circulation.enrolment.membership_expiry_days_notice`.
     MembershipExpiryDaysNotice,
     /// `circulation.enrolment.notify_borrower_departure`.
@@ -359,6 +363,42 @@ const RETURN_BEFORE_EXPIRY: ChoiceInfo = ChoiceInfo {
     ],
 };
 
+/// `circulation.enrolment.cardnumber_longest`.
+const CARDNUMBER_LONGEST: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.cardnumber_longest",
+    domain: ChoiceDomain::Circulation,
+    column: "cardnumber_longest",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CardnumberLength"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-cardnumber-longest",
+    search_words: "choice-cardnumber-longest-search",
+    permission: "administration",
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `circulation.enrolment.cardnumber_shortest`.
+const CARDNUMBER_SHORTEST: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.cardnumber_shortest",
+    domain: ChoiceDomain::Circulation,
+    column: "cardnumber_shortest",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CardnumberLength"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-cardnumber-shortest",
+    search_words: "choice-cardnumber-shortest-search",
+    permission: "administration",
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
 /// `circulation.enrolment.membership_expiry_days_notice`.
 const MEMBERSHIP_EXPIRY_DAYS_NOTICE: ChoiceInfo = ChoiceInfo {
     key: "circulation.enrolment.membership_expiry_days_notice",
@@ -555,7 +595,7 @@ const DECREASE_LOAN_HIGH_HOLDS_VALUE: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 25] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::FinesCalendar,
@@ -570,6 +610,8 @@ impl ChoiceKey {
         Self::AllowFineOverride,
         Self::OverduesBlockRenewing,
         Self::ReturnBeforeExpiry,
+        Self::CardnumberLongest,
+        Self::CardnumberShortest,
         Self::MembershipExpiryDaysNotice,
         Self::NotifyBorrowerDeparture,
         Self::PatronHiddenFields,
@@ -599,6 +641,8 @@ impl ChoiceKey {
             Self::AllowFineOverride => &ALLOW_FINE_OVERRIDE,
             Self::OverduesBlockRenewing => &OVERDUES_BLOCK_RENEWING,
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
+            Self::CardnumberLongest => &CARDNUMBER_LONGEST,
+            Self::CardnumberShortest => &CARDNUMBER_SHORTEST,
             Self::MembershipExpiryDaysNotice => &MEMBERSHIP_EXPIRY_DAYS_NOTICE,
             Self::NotifyBorrowerDeparture => &NOTIFY_BORROWER_DEPARTURE,
             Self::PatronHiddenFields => &PATRON_HIDDEN_FIELDS,
@@ -635,6 +679,8 @@ impl ChoiceKey {
             "circulation.desk_blocks.allow_fine_override" => Some(Self::AllowFineOverride),
             "circulation.desk_blocks.overdues_block_renewing" => Some(Self::OverduesBlockRenewing),
             "circulation.due_date.return_before_expiry" => Some(Self::ReturnBeforeExpiry),
+            "circulation.enrolment.cardnumber_longest" => Some(Self::CardnumberLongest),
+            "circulation.enrolment.cardnumber_shortest" => Some(Self::CardnumberShortest),
             "circulation.enrolment.membership_expiry_days_notice" => {
                 Some(Self::MembershipExpiryDaysNotice)
             }

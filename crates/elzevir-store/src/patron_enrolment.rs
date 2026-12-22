@@ -158,6 +158,7 @@ fn replace_card(
             if held(connection, typed, patron)? {
                 return Err(refused(PatronRefusal::CardnumberTaken));
             }
+            crate::patrons::check_card(connection, typed, Some(patron))?;
             typed.to_owned()
         }
         None => next_cardnumber(connection)?,
@@ -197,8 +198,9 @@ pub(crate) fn held(
         .is_some())
 }
 
-/// The card number after the largest one made only of digits, current or former
-/// (docs/specs/opac/patron-account.md, item 38; patrons.md, item 30).
+/// The card number after the largest one made only of digits, current or former, with the
+/// zeros that give it the library's length (docs/specs/opac/patron-account.md, item 38;
+/// patrons.md, items 30 and 55).
 pub(crate) fn next_cardnumber(connection: &Connection) -> Result<String, Failed> {
     let largest: Option<i64> = connection
         .query_row(
@@ -213,6 +215,7 @@ pub(crate) fn next_cardnumber(connection: &Connection) -> Result<String, Failed>
         )
         .map_err(StoreError::from)?;
     // A digits-only number past `i64::MAX` reads as `i64::MAX`, which has no successor.
-    elzevir_app::self_registration::next_cardnumber(largest)
-        .ok_or(refused(PatronRefusal::NoCardnumber))
+    let next = elzevir_app::self_registration::next_cardnumber(largest)
+        .ok_or(refused(PatronRefusal::NoCardnumber))?;
+    Ok(crate::policy::card_length(connection)?.filled(&next))
 }

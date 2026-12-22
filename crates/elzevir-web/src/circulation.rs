@@ -662,6 +662,7 @@ pub(crate) async fn page(
         csrf: &session.csrf,
         situation,
         ending,
+        card_length: crate::patron_form_rules::card_length(state).await,
         messages,
         sections,
         section,

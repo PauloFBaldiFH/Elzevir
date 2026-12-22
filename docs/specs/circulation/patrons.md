@@ -116,6 +116,14 @@
 50. **Personal data.** It goes in the copy of the patron's data and leaves with anonymization, from the record and from every command of `audit_log` that names the patron ([LGPD](lgpd.md), items 2 and 5). It is not one of the numbers those commands are found by, since the card number beside it already is. Anonymizing frees it for another patron. A merge keeps the external identifier of the record kept, as it does with the CPF.
 51. **From Koha.** Koha has no such column. A library that keeps the number in an additional field names the field at the switch ([additional patron fields](patron-attributes.md), item 17a).
 
+### The length of the card number (`W2-24`)
+
+52. **Two choices** in the group "Enrolment" of [policy choices](../operations/policy-choices.md): `circulation.enrolment.cardnumber_shortest` and `circulation.enrolment.cardnumber_longest`, the fewest and the most characters of the library's card numbers. Zero, the value of a new library, sets no limit beyond the 32 of the record. The same number in both asks for exactly that many. When the fewest is above the most, the most holds for both, as in Koha.
+53. **A number of another length is refused** where it is typed: a new patron at the desk, a number changed on the edit form, the number of a replaced card, and a line of the [patron spreadsheet](patron-sheet.md) (Koha's key `invalid_cardnumber`). It catches a scan cut short, which would otherwise become the card of the patron. The fields say the length the library chose, and the refusal keeps what was typed.
+54. **A patron on file keeps the number they have.** Editing another field of a patron whose card has another length goes through.
+55. **A number the system gives** (the next number, for a replaced card and for a registration on the portal) gets zeros before it up to the fewest characters. One already past the most goes as it is, since there is no other to give.
+56. **From Koha** come both choices, from `CardnumberLength`: one number for both, or two around a comma, with either left out. As Koha does, one number above 32 and any other text set no limit. Patrons brought from Koha or by the first import keep their numbers whatever the length.
+
 ## 2. Origin in Koha
 
 - `categories` and `borrowers` tables (`reference/koha/installer/data/mysql/kohastructure.sql`).
@@ -143,6 +151,7 @@
 - Koha keeps a merged record in `deletedborrowers` and frees its card number; here the record is deleted, `audit_log` keeps the merge, and the number stays taken by the person (item 34). Koha's merge page can also copy chosen fields of the merged record into the kept one; here the staff edit the kept record. Koha refuses to merge into or from a `protected` patron; there are no protected patrons here.
 - Koha lets a patron renew their own enrolment on the OPAC where the category allows it (`is_eligible_for_self_renewal`). That is outside this version.
 - Koha keeps reading history by default (`privacy = 1`). Elzevir keeps it only with consent.
+- Koha refuses to save any change to a patron whose card has not the length of `CardnumberLength`; here only a number being typed is checked (item 54). Koha gives the next number without zeros, so its own number may break the length; here it is filled (item 55).
 
 ## 6. LGPD
 

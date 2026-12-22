@@ -1153,6 +1153,33 @@ fn form_fields(
     OptionSet::of(chosen.map(FormField::name)).map(ChoiceValue::OptionSet)
 }
 
+/// The shortest and the longest card number of Koha's `CardnumberLength`, zero for no limit:
+/// one number for both, or two around a comma with either left out. Koha sets no limit from
+/// one number longer than the column or from any other text (patrons.md, item 56).
+///
+/// Koha: `Koha::Policy::Patrons::Cardnumber::get_valid_length`.
+#[must_use]
+pub fn koha_card_length(text: &str) -> (u32, u32) {
+    let digits = |text: &str| text.bytes().all(|byte| byte.is_ascii_digit());
+    let number = |text: &str| text.parse::<u32>().unwrap_or(0);
+    let Some((before, after)) = text.split_once(',') else {
+        let both = if digits(text) { number(text) } else { 0 };
+        let both = if both > elzevir_domain::patron::LONGEST_CARD_NUMBER {
+            0
+        } else {
+            both
+        };
+        return (both, both);
+    };
+    let start = before
+        .rfind(|c: char| !c.is_ascii_digit())
+        .map_or(before, |at| before.get(at + 1..).unwrap_or(""));
+    let end = after
+        .find(|c: char| !c.is_ascii_digit())
+        .map_or(after, |at| after.get(..at).unwrap_or(""));
+    (number(start), number(end))
+}
+
 /// The value Koha applies for `choice` when its preference holds `text`, or `None` when
 /// the type cannot take it, such as a negative amount: the report then says it was not
 /// brought (policy-choices.md, items 22 and 23).
@@ -1168,6 +1195,12 @@ fn koha_choice_value(
     match choice {
         ChoiceKey::PatronRequiredFields => return form_fields(text, |fed| fed.iter().any(|c| c.1)),
         ChoiceKey::PatronHiddenFields => return form_fields(text, |fed| fed.iter().all(|c| c.1)),
+        ChoiceKey::CardnumberShortest => {
+            return Some(ChoiceValue::WholeNumber(koha_card_length(text).0));
+        }
+        ChoiceKey::CardnumberLongest => {
+            return Some(ChoiceValue::WholeNumber(koha_card_length(text).1));
+        }
         _ => {}
     }
     match choice.info().value {

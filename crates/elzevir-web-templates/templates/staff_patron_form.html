@@ -18,7 +18,8 @@
 <form method="post" action="{{ action }}" class="registry-contact">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="row_version" value="{{ row_version }}">
-  <label>{{ t.get("patron-cardnumber") }} <input type="text" name="cardnumber" value="{{ values.cardnumber }}" maxlength="32" required autofocus></label>
+  <label>{{ t.get("patron-cardnumber") }} <input type="text" name="cardnumber" value="{{ values.cardnumber }}" maxlength="32" required autofocus{% if card_length.is_some() %} aria-describedby="card-length"{% endif %}></label>{% if let Some(text) = card_length %}
+  <small id="card-length">{{ text }}</small>{% endif %}
   <label>{{ t.get("patron-surname") }} <input type="text" name="surname" value="{{ values.surname }}" maxlength="256" required></label>
   {% if rules.first_name.shown() %}<label>{{ t.get("patron-first-name") }} <input type="text" name="first_name" value="{{ values.first_name }}" maxlength="256"{% if rules.first_name.required() %} required{% endif %}></label>{% endif %}
   {% if rules.cpf.shown() %}<label>{{ t.get("patron-cpf") }} <input type="text" name="cpf" value="{{ values.cpf }}" maxlength="14" inputmode="numeric" autocomplete="off"{% if rules.cpf.required() %} required{% endif %}></label>{% endif %}

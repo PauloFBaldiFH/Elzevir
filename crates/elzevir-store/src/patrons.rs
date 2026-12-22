@@ -49,11 +49,17 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         }
         PatronCommand::Add(fields) => {
             check_form(tx.connection(), fields, &FormField::ALL)?;
+            check_card(tx.connection(), &fields.cardnumber, None)?;
             crate::patron_fields::check_required(tx.connection(), fields)?;
             add(tx.connection(), fields)?
         }
         PatronCommand::Update(update) => {
             check_form(tx.connection(), &update.fields, &FormField::ALL)?;
+            check_card(
+                tx.connection(),
+                &update.fields.cardnumber,
+                Some(update.patron),
+            )?;
             crate::patron_fields::check_required(tx.connection(), &update.fields)?;
             update_patron(tx.connection(), update)?
         }
@@ -151,6 +157,39 @@ pub(crate) fn check_form(
 ) -> Result<(), CommandFailed<WriteRefusal>> {
     let form = crate::policy::patron_form(connection)?;
     elzevir_app::patrons::check_form(fields, form, asked).map_err(refused)
+}
+
+/// Refuses a card number typed for `patron`, or for a new one, that has not the length of
+/// the library's; the number the patron already has stays (patrons.md, items 53 and 54).
+///
+/// Koha: `Koha::Policy::Patrons::Cardnumber::is_valid`.
+pub(crate) fn check_card(
+    connection: &Connection,
+    cardnumber: &str,
+    patron: Option<PatronId>,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let cardnumber = cardnumber.trim();
+    if crate::policy::card_length(connection)?.takes(cardnumber) {
+        return Ok(());
+    }
+    let kept = match patron {
+        Some(patron) => connection
+            .query_row(
+                "SELECT cardnumber = ?2 FROM patrons WHERE id = ?1",
+                params![patron.0, cardnumber],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(StoreError::from)?
+            // Whoever is not on file is refused as such, by the write itself.
+            .unwrap_or(true),
+        None => false,
+    };
+    if kept {
+        Ok(())
+    } else {
+        Err(refused(PatronRefusal::CardnumberLength))
+    }
 }
 
 fn set_reading_history(

@@ -60,4 +60,4 @@ Some days before a patron's enrolment ends, the library tells the patron, who ca
 
 Rules read in Koha's source and its test `t/db_dependent/Koha/Patrons.t` (`search_upcoming_membership_expires`, whose cases are edge cases 1 and 4). Exit class N2: `crates/elzevir-domain/src/expiry_notice.rs`, `crates/elzevir-store/tests/expiry_notices.rs` and `crates/elzevir/tests/expiry_notices_page.rs`.
 
-The warning (items 11 to 14) closes at N3: 28 cases recorded on Koha 26.05.06 by `tools/koha-parity/enrolment_departure.pl` in `crates/elzevir/tests/data/koha-enrolment-departure-oracle.tsv`, four values of the preference by seven distances to the last day, for the desk and for the terminal, compared by `crates/elzevir/tests/enrolment_ending.rs`.
+The warning (items 11 to 14) closes at N3: 28 cases recorded on Koha 26.05.06 by `tools/koha-parity/enrolment_departure.pl` in `crates/elzevir/tests/data/koha-enrolment-departure-oracle.tsv`, four values of the preference by seven distances to the last day, for the desk and for the terminal, compared by `crates/elzevir/tests/enrolment_choices.rs`.

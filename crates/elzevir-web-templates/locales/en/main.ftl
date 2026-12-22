@@ -1855,6 +1855,14 @@ patron-required-other = The library's patron form requires this field. Fill it i
 patron-error-category = Give the category a name of at most 256 characters and either 1 to 999 months or a fixed date.
 patron-error-category-taken = Another category already has this name.
 patron-error-category-in-use = Patrons, rules or fields use this category, so it stays. Move them first.
+patron-error-cardnumber-length = This card number has not the length of the library's card numbers, written beside the field. Check that the scan is whole. The length is chosen under Administration > Policy choices.
+patron-card-length-exact = { $shortest ->
+    [one] The library's card numbers have 1 character.
+   *[other] The library's card numbers have { $shortest } characters.
+}
+patron-card-length-range = The library's card numbers have from { $shortest } to { $longest } characters.
+patron-card-length-least = The library's card numbers have at least { $shortest } characters.
+patron-card-length-most = The library's card numbers have at most { $longest } characters.
 patron-error-cardnumber-taken = Another patron already has this card number.
 patron-error-same-cardnumber = The patron already has this card number.
 patron-error-no-cardholder = No patron has or had this card number.
@@ -2083,6 +2091,10 @@ choice-membership-expiry-days-notice = How many days before an enrolment ends do
 choice-membership-expiry-days-notice-search = enrolment, membership, expiry, end, notice, days, renew, MembershipExpiryDaysNotice
 choice-notify-borrower-departure = How many days before an enrolment ends do the patron's record, their account and the self-check terminal warn about it? Zero never warns.
 choice-notify-borrower-departure-search = enrolment, membership, expiry, end, warning, days, renew, desk, portal, self-check, NotifyBorrowerDeparture
+choice-cardnumber-shortest = What is the fewest characters a card number may have? Zero sets no limit.
+choice-cardnumber-shortest-search = card, number, length, size, digits, barcode, short, scan, CardnumberLength
+choice-cardnumber-longest = What is the most characters a card number may have? Zero sets no limit but the 32 of the record.
+choice-cardnumber-longest-search = card, number, length, size, digits, barcode, long, scan, CardnumberLength
 choice-patron-required-fields = Which fields must every patron have? The card number, the surname, the branch and the category are always required.
 choice-patron-required-fields-search = patron form, registration, fields, required, mandatory, spreadsheet, BorrowerMandatoryField
 choice-patron-required-fields-first_name = First name

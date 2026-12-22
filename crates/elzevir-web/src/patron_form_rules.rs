@@ -2,6 +2,7 @@
 //! The library's patron form on the pages that ask it: the desk, the portal registration
 //! and the portal details (docs/specs/circulation/patron-form.md).
 
+use elzevir_domain::patron::LONGEST_CARD_NUMBER;
 use elzevir_domain::patron_form::{FormField, PatronForm};
 use elzevir_web_templates::{FieldRule, PatronFormRules};
 
@@ -19,6 +20,36 @@ pub(crate) async fn in_force(state: &AppState) -> PatronForm {
         .and_then(Result::ok)
         .map(|policy| policy.patron_form())
         .unwrap_or_default()
+}
+
+/// What the forms say beside a card number: the length the library chose, or nothing when it
+/// chose none (docs/specs/circulation/patrons.md, item 53).
+pub(crate) async fn card_length(state: &AppState) -> Option<String> {
+    let settings = state.circulation_settings.clone()?;
+    let policy = tokio::task::spawn_blocking(move || settings.policy_in_force())
+        .await
+        .ok()?
+        .ok()?;
+    let t = &state.inner.i18n;
+    let said = |key: &str, shortest: u32, longest: u32| {
+        t.get_numbers(
+            key,
+            &[("shortest", shortest.into()), ("longest", longest.into())],
+        )
+    };
+    match policy.card_length().range() {
+        (0 | 1, LONGEST_CARD_NUMBER) => None,
+        (shortest, longest) if shortest == longest => {
+            Some(said("patron-card-length-exact", shortest, longest))
+        }
+        (0 | 1, longest) => Some(said("patron-card-length-most", 1, longest)),
+        (shortest, LONGEST_CARD_NUMBER) => Some(said(
+            "patron-card-length-least",
+            shortest,
+            LONGEST_CARD_NUMBER,
+        )),
+        (shortest, longest) => Some(said("patron-card-length-range", shortest, longest)),
+    }
 }
 
 /// The form as the templates draw it.

@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The warning that an enrolment is about to end, against the cases recorded on Koha
-//! (docs/specs/circulation/expiry-notices.md, items 11 to 14; recorder:
-//! `tools/koha-parity/enrolment_departure.pl`).
+//! Two choices of the group "Enrolment" against the cases recorded on Koha: the warning
+//! that an enrolment is about to end (docs/specs/circulation/expiry-notices.md, items 11 to
+//! 14; recorder: `tools/koha-parity/enrolment_departure.pl`) and the length of the card
+//! numbers (docs/specs/circulation/patrons.md, items 52 to 56; recorder:
+//! `tools/koha-parity/card_number_length.pl`).
 
-use elzevir_domain::patron::{enrolment_ends_soon, is_expired, terminal_tells_enrolment_end};
+use elzevir_app::koha_prefs::koha_card_length;
+use elzevir_domain::patron::{
+    CardLength, enrolment_ends_soon, is_expired, terminal_tells_enrolment_end,
+};
 use jiff::ToSpan as _;
 use jiff::civil::date;
 
@@ -59,4 +64,43 @@ fn a_number_past_the_calendar_warns_of_every_enrolment_not_ended() {
         assert!(terminal_tells_enrolment_end(ends, today, u32::MAX));
     }
     assert!(!enrolment_ends_soon(date(2026, 12, 21), today, u32::MAX));
+}
+
+/// Item 56: each form of `CardnumberLength` gives the lengths Koha takes, once brought as
+/// the two choices.
+#[test]
+fn every_recorded_card_length_gives_the_same_range() {
+    let mut cases = 0;
+    for line in include_str!("data/koha-card-length-oracle.tsv").lines() {
+        if line.starts_with('#') {
+            continue;
+        }
+        let [preference, shortest, longest] = line
+            .split('\t')
+            .collect::<Vec<_>>()
+            .try_into()
+            .unwrap_or_else(|_| panic!("{line}"));
+        let (from, to) = koha_card_length(preference.trim_matches('|'));
+        let length = CardLength::new(from, to);
+        assert_eq!(
+            length.range(),
+            (shortest.parse().unwrap(), longest.parse().unwrap()),
+            "{line}"
+        );
+        cases += 1;
+    }
+    assert_eq!(cases, 21);
+}
+
+/// Item 55: the zeros take a number the system gives to the shortest length, no further.
+#[test]
+fn a_number_the_system_gives_is_filled() {
+    for ((from, to), number, given) in [
+        ((0, 0), "7", "7"),
+        ((8, 8), "7", "00000007"),
+        ((4, 8), "12345", "12345"),
+        ((0, 3), "12345", "12345"),
+    ] {
+        assert_eq!(CardLength::new(from, to).filled(number), given);
+    }
 }

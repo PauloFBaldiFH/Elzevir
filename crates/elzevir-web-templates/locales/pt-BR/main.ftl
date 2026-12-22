@@ -721,6 +721,14 @@ patron-required-other = O formulário de leitor da biblioteca exige este campo. 
 patron-error-category = Dê à categoria um nome de até 256 caracteres e de 1 a 999 meses ou uma data fixa.
 patron-error-category-taken = Outra categoria já tem esse nome.
 patron-error-category-in-use = Leitores, regras ou campos usam esta categoria, por isso ela fica. Mude-os antes.
+patron-error-cardnumber-length = Esta carteirinha não tem o tamanho das carteirinhas da biblioteca, escrito ao lado do campo. Confira se a leitura saiu inteira. O tamanho é escolhido em Administração > Escolhas de política.
+patron-card-length-exact = { $shortest ->
+    [one] As carteirinhas da biblioteca têm 1 caractere.
+   *[other] As carteirinhas da biblioteca têm { $shortest } caracteres.
+}
+patron-card-length-range = As carteirinhas da biblioteca têm de { $shortest } a { $longest } caracteres.
+patron-card-length-least = As carteirinhas da biblioteca têm no mínimo { $shortest } caracteres.
+patron-card-length-most = As carteirinhas da biblioteca têm no máximo { $longest } caracteres.
 patron-error-cardnumber-taken = Outro leitor já tem essa carteirinha.
 patron-error-same-cardnumber = O leitor já tem essa carteirinha.
 patron-error-no-cardholder = Nenhum leitor tem ou teve essa carteirinha.
@@ -955,6 +963,10 @@ choice-membership-expiry-days-notice = Quantos dias antes do fim da inscrição 
 choice-membership-expiry-days-notice-search = inscrição, validade, vencimento, fim, aviso, dias, renovar, MembershipExpiryDaysNotice
 choice-notify-borrower-departure = Quantos dias antes do fim da inscrição o cadastro do leitor, a conta dele e o autoatendimento avisam? Zero nunca avisa.
 choice-notify-borrower-departure-search = inscrição, validade, vencimento, fim, alerta, aviso, dias, renovar, balcão, portal, autoatendimento, NotifyBorrowerDeparture
+choice-cardnumber-shortest = Qual o mínimo de caracteres de uma carteirinha? Zero não limita.
+choice-cardnumber-shortest-search = carteirinha, número, tamanho, comprimento, dígitos, código de barras, mínimo, leitura, CardnumberLength
+choice-cardnumber-longest = Qual o máximo de caracteres de uma carteirinha? Zero deixa só o limite de 32 do cadastro.
+choice-cardnumber-longest-search = carteirinha, número, tamanho, comprimento, dígitos, código de barras, máximo, leitura, CardnumberLength
 choice-patron-required-fields = Quais campos todo leitor precisa ter? Carteirinha, sobrenome, unidade e categoria são sempre obrigatórios.
 choice-patron-required-fields-search = formulário de leitor, cadastro, campos, obrigatório, planilha, BorrowerMandatoryField
 choice-patron-required-fields-first_name = Nome

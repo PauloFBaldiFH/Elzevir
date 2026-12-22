@@ -284,7 +284,8 @@
   <legend class="visually-hidden">{{ t.get("patron-enrolment-title") }}</legend>
   <button type="submit" formaction="/equipe/leitores/{{ id }}/matricula" formnovalidate>{{ t.get("patron-enrolment-renew") }}</button>
   <label for="new-cardnumber">{{ t.get("patron-card-new") }}</label>
-  <input type="text" id="new-cardnumber" name="new_cardnumber" maxlength="32" autocomplete="off" placeholder="{{ t.get("patron-card-next") }}">
+  <input type="text" id="new-cardnumber" name="new_cardnumber" maxlength="32" autocomplete="off" placeholder="{{ t.get("patron-card-next") }}"{% if card_length.is_some() %} aria-describedby="new-card-length"{% endif %}>{% if let Some(text) = card_length %}
+  <small id="new-card-length">{{ text }}</small>{% endif %}
   <button type="submit" formaction="/equipe/leitores/{{ id }}/carteirinha" formnovalidate>{{ t.get("patron-card-replace") }}</button>
 </fieldset>{% endif %}
 {% if may_merge %}<fieldset class="patron-enrolment patron-merge">

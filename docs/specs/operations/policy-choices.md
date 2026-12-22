@@ -356,7 +356,10 @@
     default), is how many days before the end the record, the patron's
     account and the terminal warn about it (the same document, items 11 to
     15); its preview counts who has the warning now and would have it.
-    Migration 241 adds the column.
+    `cardnumber_shortest` and `cardnumber_longest` both come from
+    `CardnumberLength` ([patrons](../circulation/patrons.md), items 52 to
+    56) and have no preview: no number on file changes. Migration 241 adds
+    the three columns.
     PR 4 adds [the library's patron form](../circulation/patron-form.md): two
     sets of patron fields, `patron_required_fields` and
     `patron_hidden_fields`, from `BorrowerMandatoryField` and

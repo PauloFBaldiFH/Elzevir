@@ -322,6 +322,36 @@
       "consumers": ["desk", "opac", "sip2"]
     },
     {
+      "key": "circulation.enrolment.cardnumber_shortest",
+      "type": "whole_number",
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": ["CardnumberLength"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-enrolment",
+      "question": "choice-cardnumber-shortest",
+      "search_words": "choice-cardnumber-shortest-search",
+      "permission": "administration",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac"]
+    },
+    {
+      "key": "circulation.enrolment.cardnumber_longest",
+      "type": "whole_number",
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": ["CardnumberLength"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-enrolment",
+      "question": "choice-cardnumber-longest",
+      "search_words": "choice-cardnumber-longest-search",
+      "permission": "administration",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac"]
+    },
+    {
       "key": "circulation.enrolment.patron_required_fields",
       "type": "option_set",
       "options": ["first_name", "cpf", "external_id", "date_of_birth", "email", "phone", "address", "staff_note"],

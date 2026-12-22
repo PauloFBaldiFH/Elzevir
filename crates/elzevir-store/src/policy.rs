@@ -10,6 +10,7 @@ use elzevir_app::policy::CirculationPolicies;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
+use elzevir_domain::patron::CardLength;
 use elzevir_domain::patron_form::{FormFields, PatronForm};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
@@ -28,6 +29,11 @@ pub(crate) fn circulation_policy(
         file,
         &circulation_row(connection)?,
     ))
+}
+
+/// The length of the library's card numbers, read with the writer's connection.
+pub(crate) fn card_length(connection: &Connection) -> Result<CardLength, crate::StoreError> {
+    Ok(circulation_policy(connection, &CirculationFile::default())?.card_length())
 }
 
 /// The library's patron form (docs/specs/circulation/patron-form.md), which only the
@@ -50,7 +56,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     decrease_loan_high_holds_control, decrease_loan_high_holds_value,
                     decrease_loan_high_holds_duration, decrease_loan_high_holds_ignore_statuses,
                     membership_expiry_days_notice, patron_required_fields,
-                    patron_hidden_fields, notify_borrower_departure
+                    patron_hidden_fields, notify_borrower_departure,
+                    cardnumber_shortest, cardnumber_longest
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -118,6 +125,12 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .map(FormFields::from_names),
                     notify_borrower_departure: row
                         .get::<_, Option<i64>>(23)?
+                        .and_then(|saved| u32::try_from(saved).ok()),
+                    cardnumber_shortest: row
+                        .get::<_, Option<i64>>(24)?
+                        .and_then(|saved| u32::try_from(saved).ok()),
+                    cardnumber_longest: row
+                        .get::<_, Option<i64>>(25)?
                         .and_then(|saved| u32::try_from(saved).ok()),
                 })
             },

@@ -26,6 +26,7 @@ use crate::fine::{FineSettings, FinesCalendar};
 use crate::high_holds::{HighHoldsControl, HighHoldsSettings, IgnoredStatuses};
 use crate::hold::HoldSettings;
 use crate::notice::NoticeSettings;
+use crate::patron::CardLength;
 use crate::patron::EnrolmentRenewalBase;
 use crate::patron_form::{FormFields, PatronForm};
 use crate::renewal::{NoRenewalBeforePrecision, OverduesBlockRenewing, RenewalSettings};
@@ -175,6 +176,10 @@ pub struct CirculationRow {
     /// `circulation.enrolment.notify_borrower_departure` (Koha:
     /// `NotifyBorrowerDeparture`).
     pub notify_borrower_departure: Option<u32>,
+    /// `circulation.enrolment.cardnumber_shortest` (Koha: `CardnumberLength`).
+    pub cardnumber_shortest: Option<u32>,
+    /// `circulation.enrolment.cardnumber_longest` (Koha: `CardnumberLength`).
+    pub cardnumber_longest: Option<u32>,
     /// `circulation.enrolment.patron_required_fields` (Koha: `BorrowerMandatoryField`).
     pub patron_required_fields: Option<FormFields>,
     /// `circulation.enrolment.patron_hidden_fields` (Koha: `BorrowerUnwantedField`).
@@ -207,6 +212,8 @@ impl CirculationRow {
         decrease_loan_high_holds_ignore_statuses: None,
         membership_expiry_days_notice: None,
         notify_borrower_departure: None,
+        cardnumber_shortest: None,
+        cardnumber_longest: None,
         patron_required_fields: None,
         patron_hidden_fields: None,
         row_version: 0,
@@ -283,6 +290,8 @@ pub struct CirculationPolicy {
     high_holds: HighHoldsChoices,
     membership_expiry_days_notice: Resolved<u32>,
     notify_borrower_departure: Resolved<u32>,
+    cardnumber_shortest: Resolved<u32>,
+    cardnumber_longest: Resolved<u32>,
     patron_required_fields: Resolved<FormFields>,
     patron_hidden_fields: Resolved<FormFields>,
     renewal_base: Resolved<RenewalBase>,
@@ -543,6 +552,14 @@ impl CirculationPolicy {
                 row.saved(row.notify_borrower_departure),
                 koha_whole_number(ChoiceKey::NotifyBorrowerDeparture),
             ),
+            cardnumber_shortest: saved_or_koha(
+                row.saved(row.cardnumber_shortest),
+                koha_whole_number(ChoiceKey::CardnumberShortest),
+            ),
+            cardnumber_longest: saved_or_koha(
+                row.saved(row.cardnumber_longest),
+                koha_whole_number(ChoiceKey::CardnumberLongest),
+            ),
             // Koha requires the card number and the surname, which every patron has.
             patron_required_fields: saved_or_koha(
                 row.saved(row.patron_required_fields),
@@ -735,6 +752,29 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn notify_borrower_departure(&self) -> Resolved<u32> {
         self.notify_borrower_departure
+    }
+
+    /// The fewest characters of a card number; zero for no limit (Koha:
+    /// `CardnumberLength`).
+    #[must_use]
+    pub const fn cardnumber_shortest(&self) -> Resolved<u32> {
+        self.cardnumber_shortest
+    }
+
+    /// The most characters of a card number; zero for no limit (Koha:
+    /// `CardnumberLength`).
+    #[must_use]
+    pub const fn cardnumber_longest(&self) -> Resolved<u32> {
+        self.cardnumber_longest
+    }
+
+    /// The length of the library's card numbers, from the two choices.
+    #[must_use]
+    pub const fn card_length(&self) -> CardLength {
+        CardLength::new(
+            self.cardnumber_shortest.value,
+            self.cardnumber_longest.value,
+        )
     }
 
     /// The patron fields the library requires (Koha: `BorrowerMandatoryField`).

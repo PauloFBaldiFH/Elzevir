@@ -520,6 +520,8 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         ChoiceKey::DecreaseLoanHighHoldsValue => whole(policy.decrease_loan_high_holds_value()),
         ChoiceKey::MembershipExpiryDaysNotice => whole(policy.membership_expiry_days_notice()),
         ChoiceKey::NotifyBorrowerDeparture => whole(policy.notify_borrower_departure()),
+        ChoiceKey::CardnumberShortest => whole(policy.cardnumber_shortest()),
+        ChoiceKey::CardnumberLongest => whole(policy.cardnumber_longest()),
         ChoiceKey::PatronRequiredFields => form_fields(policy.patron_required_fields()),
         ChoiceKey::PatronHiddenFields => form_fields(policy.patron_hidden_fields()),
         ChoiceKey::DecreaseLoanHighHoldsDuration => {
