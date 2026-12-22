@@ -119,9 +119,13 @@ pub(crate) async fn holds_to_pull(
         Err(response) => return *response,
     };
     let now = today(&state);
+    let counted = match crate::policy_in_force::read(&state).await {
+        Ok(policy) => PullFilter::opening(now, policy.holds_counted_until(now)),
+        Err(status) => return status.into_response(),
+    };
     let (Some(first), Some(last), Some(chosen)) = (
-        day(params.de.as_deref(), PullFilter::opening(now).first),
-        day(params.ate.as_deref(), now),
+        day(params.de.as_deref(), counted.first),
+        day(params.ate.as_deref(), counted.last),
         branch(params.biblioteca.as_deref()).ok(),
     ) else {
         return (StatusCode::BAD_REQUEST, "bad filter").into_response();

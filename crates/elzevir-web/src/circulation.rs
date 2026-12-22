@@ -768,6 +768,7 @@ pub(crate) async fn page(
         holds: crate::patron_holds::hold_rows(t, &holds),
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold,
+        hold_later: policy.holds_for_later_day().value,
         pickup_of_item: crate::patron_holds::pickup_of_item(policy.default_pickup().value)
             .map(|(value, name)| (value, t.get(name))),
         sent_notices,

@@ -26,6 +26,7 @@ use crate::due_date::{ConsiderLibraryHours, DueDateContext, LibraryHours, LoanRu
 use crate::fine::{FineSettings, FinesCalendar};
 use crate::high_holds::{HighHoldsControl, HighHoldsSettings, IgnoredStatuses};
 use crate::hold::{HoldPickup, HoldSettings};
+use crate::hold_days::{HoldDaysRules, RequiredHoldDays, counted_until};
 use crate::hold_end::{DefaultHoldEnd, HoldEndUnit};
 use crate::lost_item::LostSettings;
 use crate::notice::{NoticeSettings, OverdueRestrictionEnd};
@@ -210,6 +211,16 @@ pub struct CirculationRow {
     pub default_hold_end_after: Option<u32>,
     /// `circulation.holds.default_end_unit` (Koha: `DefaultHoldExpirationdateUnitOfTime`).
     pub default_hold_end_unit: Option<HoldEndUnit>,
+    /// `circulation.holds.later_day` (Koha: `AllowHoldDateInFuture`).
+    pub holds_for_later_day: Option<bool>,
+    /// `circulation.holds.patrons_choose_later_day` (Koha: `OPACAllowHoldDateInFuture`).
+    pub patrons_choose_later_day: Option<bool>,
+    /// `circulation.holds.required_days` (Koha: `OPACMandatoryHoldDates`).
+    pub required_hold_days: Option<RequiredHoldDays>,
+    /// `circulation.holds.count_days_ahead` (Koha: `ConfirmFutureHolds`).
+    pub count_holds_days_ahead: Option<u32>,
+    /// `circulation.holds.later_day_blocks_renewal` (Koha: `FutureHoldsBlockRenewals`).
+    pub later_day_blocks_renewal: Option<bool>,
     /// `circulation.desk_blocks.block_withdrawing_when` (Koha:
     /// `PreventWithdrawingItemsStatus`).
     pub block_withdrawing_when: Option<WithdrawalBlocks>,
@@ -323,6 +334,11 @@ impl CirculationRow {
         default_hold_end: None,
         default_hold_end_after: None,
         default_hold_end_unit: None,
+        holds_for_later_day: None,
+        patrons_choose_later_day: None,
+        required_hold_days: None,
+        count_holds_days_ahead: None,
+        later_day_blocks_renewal: None,
         block_withdrawing_when: None,
         overdue_restriction_end: None,
         auto_use_credits: None,
@@ -438,6 +454,11 @@ pub struct CirculationPolicy {
     default_hold_end: Resolved<bool>,
     default_hold_end_after: Resolved<u32>,
     default_hold_end_unit: Resolved<HoldEndUnit>,
+    holds_for_later_day: Resolved<bool>,
+    patrons_choose_later_day: Resolved<bool>,
+    required_hold_days: Resolved<RequiredHoldDays>,
+    count_holds_days_ahead: Resolved<u32>,
+    later_day_blocks_renewal: Resolved<bool>,
     block_withdrawing_when: Resolved<WithdrawalBlocks>,
     overdue_restriction_end: Resolved<OverdueRestrictionEnd>,
     overdues_block_checkout: Resolved<OverduesBlockCheckout>,
@@ -699,6 +720,22 @@ const fn koha_hold_end_unit() -> HoldEndUnit {
     }
 }
 
+/// The value a new Koha installation has for `OPACMandatoryHoldDates`, from the registry.
+const fn koha_required_hold_days() -> RequiredHoldDays {
+    match ChoiceKey::RequiredDays.info().value {
+        ChoiceType::Options { koha_default, .. } => {
+            match RequiredHoldDays::from_name(koha_default) {
+                Some(value) => value,
+                None => RequiredHoldDays::None,
+            }
+        }
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => RequiredHoldDays::None,
+    }
+}
+
 /// The value a new Koha installation has for `itemBarcodeInputFilter`, from the registry.
 const fn koha_barcode_filter() -> BarcodeFilter {
     match ChoiceKey::BarcodeFilter.info().value {
@@ -919,6 +956,26 @@ impl CirculationPolicy {
             default_hold_end_unit: saved_or_koha(
                 row.saved(row.default_hold_end_unit),
                 koha_hold_end_unit(),
+            ),
+            holds_for_later_day: saved_or_koha(
+                row.saved(row.holds_for_later_day),
+                koha_boolean(ChoiceKey::LaterDay),
+            ),
+            patrons_choose_later_day: saved_or_koha(
+                row.saved(row.patrons_choose_later_day),
+                koha_boolean(ChoiceKey::PatronsChooseLaterDay),
+            ),
+            required_hold_days: saved_or_koha(
+                row.saved(row.required_hold_days),
+                koha_required_hold_days(),
+            ),
+            count_holds_days_ahead: saved_or_koha(
+                row.saved(row.count_holds_days_ahead),
+                koha_whole_number(ChoiceKey::CountDaysAhead),
+            ),
+            later_day_blocks_renewal: saved_or_koha(
+                row.saved(row.later_day_blocks_renewal),
+                koha_boolean(ChoiceKey::LaterDayBlocksRenewal),
             ),
             allow_held_item_checkout: saved_or_koha(
                 row.saved(row.allow_held_item_checkout),
@@ -1388,6 +1445,83 @@ impl CirculationPolicy {
             after: self.default_hold_end_after.value,
             unit: self.default_hold_end_unit.value,
         })
+    }
+
+    /// Whether the staff may place a hold that enters the queue on a later day (Koha:
+    /// `AllowHoldDateInFuture`, off).
+    #[must_use]
+    pub const fn holds_for_later_day(&self) -> Resolved<bool> {
+        self.holds_for_later_day
+    }
+
+    /// Whether patrons may too, where the staff may (Koha: `OPACAllowHoldDateInFuture`, off).
+    #[must_use]
+    pub const fn patrons_choose_later_day(&self) -> Resolved<bool> {
+        self.patrons_choose_later_day
+    }
+
+    /// The days a patron must give (Koha: `OPACMandatoryHoldDates`, none).
+    #[must_use]
+    pub const fn required_hold_days(&self) -> Resolved<RequiredHoldDays> {
+        self.required_hold_days
+    }
+
+    /// How many days before its first day a hold already counts at check-in, at the checkout
+    /// to its own patron and on the list of holds to pull (Koha: `ConfirmFutureHolds`, 0).
+    #[must_use]
+    pub const fn count_holds_days_ahead(&self) -> Resolved<u32> {
+        self.count_holds_days_ahead
+    }
+
+    /// Whether a hold on the very Item also stops its renewal that many days ahead (Koha:
+    /// `FutureHoldsBlockRenewals`, off).
+    #[must_use]
+    pub const fn later_day_blocks_renewal(&self) -> Resolved<bool> {
+        self.later_day_blocks_renewal
+    }
+
+    /// What `placer` may and must say about the days of a hold
+    /// (docs/specs/circulation/holds.md, items 3b and 9a).
+    #[must_use]
+    pub const fn hold_days(&self, placer: HoldPlacer) -> HoldDaysRules {
+        let staff = self.holds_for_later_day.value;
+        match placer {
+            HoldPlacer::Staff => HoldDaysRules {
+                may_start_later: staff,
+                start_required: false,
+                end_required: false,
+            },
+            HoldPlacer::Patron => {
+                let may_start_later = staff && self.patrons_choose_later_day.value;
+                let required = self.required_hold_days.value;
+                HoldDaysRules {
+                    may_start_later,
+                    start_required: may_start_later
+                        && matches!(required, RequiredHoldDays::Start | RequiredHoldDays::Both),
+                    end_required: matches!(
+                        required,
+                        RequiredHoldDays::End | RequiredHoldDays::Both
+                    ),
+                }
+            }
+        }
+    }
+
+    /// The last first day a hold may have to count at the desk on `today`.
+    #[must_use]
+    pub fn holds_counted_until(&self, today: Date) -> Date {
+        counted_until(today, self.count_holds_days_ahead.value)
+    }
+
+    /// The same for a hold on the very Item being renewed. A hold on any Item of the record
+    /// counts from its first day on, whatever this choice, as in Koha.
+    #[must_use]
+    pub fn renewal_holds_until(&self, today: Date) -> Date {
+        if self.later_day_blocks_renewal.value {
+            self.holds_counted_until(today)
+        } else {
+            today
+        }
     }
 
     /// What keeps an Item from being withdrawn (Koha: `PreventWithdrawingItemsStatus`,

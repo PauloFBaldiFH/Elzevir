@@ -2,11 +2,12 @@
 //! The day a hold ends by itself, in the queue and waiting to be picked up
 //! (docs/specs/circulation/holds.md, items 9a and 18).
 
+use elzevir_domain::hold_days::HoldDaysRefusal;
 use jiff::civil::Date;
 
 use super::*;
 
-fn choose(library: &Library, choice: ChoiceKey, value: ChoiceValue) {
+pub(super) fn choose(library: &Library, choice: ChoiceKey, value: ChoiceValue) {
     change(
         library,
         CirculationSettingsCommand::Save {
@@ -33,7 +34,7 @@ fn expire(library: &Library, at: &str) -> usize {
 }
 
 /// A library that takes holds, with `items` Items of one record.
-fn taking_holds(dir: &tempfile::TempDir) -> Library {
+pub(super) fn taking_holds(dir: &tempfile::TempDir) -> Library {
     let library = library(dir);
     library.rules(&[("reservesallowed", "9"), ("holds_pickup_period", "3")]);
     library.item("0001", ItemStatus::default());
@@ -83,7 +84,7 @@ fn a_hold_in_the_queue_ends_by_itself() {
     let dir = tempfile::tempdir().unwrap();
     let library = taking_holds(&dir);
     let place = |card: &str, until: Option<Date>| {
-        *library.wanted_until.lock().unwrap() = until;
+        library.hold_days.lock().unwrap().1 = until;
         let patron = library.another_patron(card, library.central);
         library.hold(patron, "0001", HoldLevel::Record, library.annex)
     };
@@ -105,7 +106,9 @@ fn a_hold_in_the_queue_ends_by_itself() {
     place("000204", Some(date(2026, 11, 20))).unwrap();
     assert_eq!(
         place("000205", Some(date(2026, 11, 19))),
-        Err(HoldRefused::LastDayPast(date(2026, 11, 19)))
+        Err(HoldRefused::Days(HoldDaysRefusal::LastDayPast(date(
+            2026, 11, 19
+        ))))
     );
     assert_eq!(
         days(&library),
@@ -144,7 +147,7 @@ fn a_waiting_hold_ends_at_the_first_of_its_days() {
             ChoiceKey::DefaultEndUnit,
             ChoiceValue::Option(OptionName("months")),
         );
-        *library.wanted_until.lock().unwrap() = asked;
+        library.hold_days.lock().unwrap().1 = asked;
         let hold = library
             .hold(library.patron, "0001", HoldLevel::Record, library.annex)
             .unwrap()

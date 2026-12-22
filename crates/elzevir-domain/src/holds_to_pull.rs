@@ -79,13 +79,14 @@ impl PullFilter {
     pub const DAYS_BACK: i8 = 2;
 
     /// The filter the list opens with on `today`: every branch, from [`Self::DAYS_BACK`]
-    /// days before through today. The count of the hub page reads the same rows
-    /// (interface §22 item 19).
+    /// days before through `last`, today or the last first day of a hold that counts already
+    /// (`CirculationPolicy::holds_counted_until`). The count of the hub page reads the same
+    /// rows (interface §22 item 19).
     #[must_use]
-    pub fn opening(today: Date) -> Self {
+    pub fn opening(today: Date, last: Date) -> Self {
         Self {
             first: today.saturating_sub(jiff::Span::new().days(Self::DAYS_BACK)),
-            last: today,
+            last,
             branch: None,
         }
     }

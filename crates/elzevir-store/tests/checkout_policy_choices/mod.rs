@@ -28,6 +28,7 @@ mod file_values;
 mod held_items;
 mod high_holds;
 mod hold_closed_days;
+mod hold_days;
 mod hold_end;
 mod hold_subjects;
 mod holds;

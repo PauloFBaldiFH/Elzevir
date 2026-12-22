@@ -23,7 +23,7 @@
       "table": "holds",
       "links": ["patron_id"],
       "personal": [],
-      "other": ["id", "instance_id", "item_id", "pickup_id", "priority", "placed_on", "created_at", "item_level", "found", "waiting_since", "expires_on", "suspended", "suspended_until", "wanted_until"],
+      "other": ["id", "instance_id", "item_id", "pickup_id", "priority", "placed_on", "created_at", "item_level", "found", "waiting_since", "expires_on", "suspended", "suspended_until", "wanted_until", "starts_on"],
       "export": ["holds"],
       "anonymize": "refused",
       "why": "A patron with an active hold is not anonymized (item 2)."

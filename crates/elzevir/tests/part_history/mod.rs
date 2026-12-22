@@ -54,6 +54,7 @@ fn held_and_paid(data: &Path, ana: i64) -> (i64, i64, i64) {
             barcode: "0001".to_owned(),
             level: HoldLevel::Record,
             pickup: BranchId(1),
+            from: None,
             until: None,
             at: at("2026-11-20T10:00:00"),
             by_patron: false,

@@ -96,6 +96,8 @@ pub enum ChoiceKey {
     DecreaseLoanHighHoldsIgnoreStatuses,
     /// `circulation.high_holds.decrease_loan_high_holds_value`.
     DecreaseLoanHighHoldsValue,
+    /// `circulation.holds.count_days_ahead`.
+    CountDaysAhead,
     /// `circulation.holds.default_end`.
     DefaultEnd,
     /// `circulation.holds.default_end_after`.
@@ -112,10 +114,18 @@ pub enum ChoiceKey {
     HoldsOnDamagedItems,
     /// `circulation.holds.holds_on_own_loans`.
     HoldsOnOwnLoans,
+    /// `circulation.holds.later_day`.
+    LaterDay,
+    /// `circulation.holds.later_day_blocks_renewal`.
+    LaterDayBlocksRenewal,
+    /// `circulation.holds.patrons_choose_later_day`.
+    PatronsChooseLaterDay,
     /// `circulation.holds.patrons_suspend_holds`.
     PatronsSuspendHolds,
     /// `circulation.holds.renew_when_copies_fill_holds`.
     RenewWhenCopiesFillHolds,
+    /// `circulation.holds.required_days`.
+    RequiredDays,
     /// `circulation.holds.total_holds_limit`.
     TotalHoldsLimit,
     /// `circulation.loans.automatic_renewal_base`.
@@ -999,6 +1009,24 @@ const DECREASE_LOAN_HIGH_HOLDS_VALUE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
+/// `circulation.holds.count_days_ahead`.
+const COUNT_DAYS_AHEAD: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.count_days_ahead",
+    domain: ChoiceDomain::Circulation,
+    column: "count_days_ahead",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ConfirmFutureHolds"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-count-days-ahead",
+    search_words: "choice-count-days-ahead-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
 /// `circulation.holds.default_end`.
 const DEFAULT_END: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.default_end",
@@ -1155,6 +1183,66 @@ const HOLDS_ON_OWN_LOANS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
 };
 
+/// `circulation.holds.later_day`.
+const LATER_DAY: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.later_day",
+    domain: ChoiceDomain::Circulation,
+    column: "later_day",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowHoldDateInFuture"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-later-day",
+    search_words: "choice-later-day-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+};
+
+/// `circulation.holds.later_day_blocks_renewal`.
+const LATER_DAY_BLOCKS_RENEWAL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.later_day_blocks_renewal",
+    domain: ChoiceDomain::Circulation,
+    column: "later_day_blocks_renewal",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["FutureHoldsBlockRenewals"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-later-day-blocks-renewal",
+    search_words: "choice-later-day-blocks-renewal-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
+};
+
+/// `circulation.holds.patrons_choose_later_day`.
+const PATRONS_CHOOSE_LATER_DAY: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.patrons_choose_later_day",
+    domain: ChoiceDomain::Circulation,
+    column: "patrons_choose_later_day",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACAllowHoldDateInFuture"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-patrons-choose-later-day",
+    search_words: "choice-patrons-choose-later-day-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
 /// `circulation.holds.patrons_suspend_holds`.
 const PATRONS_SUSPEND_HOLDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.patrons_suspend_holds",
@@ -1197,6 +1285,27 @@ const RENEW_WHEN_COPIES_FILL_HOLDS: ChoiceInfo = ChoiceInfo {
         Channel::Sip2,
         Channel::PeriodicRun,
     ],
+};
+
+/// `circulation.holds.required_days`.
+const REQUIRED_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.required_days",
+    domain: ChoiceDomain::Circulation,
+    column: "required_days",
+    value: ChoiceType::Options {
+        values: &["OFF", "start", "end", "both"],
+        koha_default: "OFF",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACMandatoryHoldDates"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-required-days",
+    search_words: "choice-required-days-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
 };
 
 /// `circulation.holds.total_holds_limit`.
@@ -1493,7 +1602,7 @@ const WRONG_PASSWORDS_BEFORE_WAIT: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 67] = [
+    pub const ALL: [Self; 72] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::ExpireHoldsOnClosedDays,
@@ -1536,6 +1645,7 @@ impl ChoiceKey {
         Self::DecreaseLoanHighHoldsDuration,
         Self::DecreaseLoanHighHoldsIgnoreStatuses,
         Self::DecreaseLoanHighHoldsValue,
+        Self::CountDaysAhead,
         Self::DefaultEnd,
         Self::DefaultEndAfter,
         Self::DefaultEndUnit,
@@ -1544,8 +1654,12 @@ impl ChoiceKey {
         Self::FillHoldsAtCheckin,
         Self::HoldsOnDamagedItems,
         Self::HoldsOnOwnLoans,
+        Self::LaterDay,
+        Self::LaterDayBlocksRenewal,
+        Self::PatronsChooseLaterDay,
         Self::PatronsSuspendHolds,
         Self::RenewWhenCopiesFillHolds,
+        Self::RequiredDays,
         Self::TotalHoldsLimit,
         Self::AutomaticRenewalBase,
         Self::AutomaticRenewalNotices,
@@ -1609,6 +1723,7 @@ impl ChoiceKey {
             Self::DecreaseLoanHighHoldsDuration => &DECREASE_LOAN_HIGH_HOLDS_DURATION,
             Self::DecreaseLoanHighHoldsIgnoreStatuses => &DECREASE_LOAN_HIGH_HOLDS_IGNORE_STATUSES,
             Self::DecreaseLoanHighHoldsValue => &DECREASE_LOAN_HIGH_HOLDS_VALUE,
+            Self::CountDaysAhead => &COUNT_DAYS_AHEAD,
             Self::DefaultEnd => &DEFAULT_END,
             Self::DefaultEndAfter => &DEFAULT_END_AFTER,
             Self::DefaultEndUnit => &DEFAULT_END_UNIT,
@@ -1617,8 +1732,12 @@ impl ChoiceKey {
             Self::FillHoldsAtCheckin => &FILL_HOLDS_AT_CHECKIN,
             Self::HoldsOnDamagedItems => &HOLDS_ON_DAMAGED_ITEMS,
             Self::HoldsOnOwnLoans => &HOLDS_ON_OWN_LOANS,
+            Self::LaterDay => &LATER_DAY,
+            Self::LaterDayBlocksRenewal => &LATER_DAY_BLOCKS_RENEWAL,
+            Self::PatronsChooseLaterDay => &PATRONS_CHOOSE_LATER_DAY,
             Self::PatronsSuspendHolds => &PATRONS_SUSPEND_HOLDS,
             Self::RenewWhenCopiesFillHolds => &RENEW_WHEN_COPIES_FILL_HOLDS,
+            Self::RequiredDays => &REQUIRED_DAYS,
             Self::TotalHoldsLimit => &TOTAL_HOLDS_LIMIT,
             Self::AutomaticRenewalBase => &AUTOMATIC_RENEWAL_BASE,
             Self::AutomaticRenewalNotices => &AUTOMATIC_RENEWAL_NOTICES,
@@ -1707,6 +1826,7 @@ impl ChoiceKey {
             "circulation.high_holds.decrease_loan_high_holds_value" => {
                 Some(Self::DecreaseLoanHighHoldsValue)
             }
+            "circulation.holds.count_days_ahead" => Some(Self::CountDaysAhead),
             "circulation.holds.default_end" => Some(Self::DefaultEnd),
             "circulation.holds.default_end_after" => Some(Self::DefaultEndAfter),
             "circulation.holds.default_end_unit" => Some(Self::DefaultEndUnit),
@@ -1715,10 +1835,14 @@ impl ChoiceKey {
             "circulation.holds.fill_holds_at_checkin" => Some(Self::FillHoldsAtCheckin),
             "circulation.holds.holds_on_damaged_items" => Some(Self::HoldsOnDamagedItems),
             "circulation.holds.holds_on_own_loans" => Some(Self::HoldsOnOwnLoans),
+            "circulation.holds.later_day" => Some(Self::LaterDay),
+            "circulation.holds.later_day_blocks_renewal" => Some(Self::LaterDayBlocksRenewal),
+            "circulation.holds.patrons_choose_later_day" => Some(Self::PatronsChooseLaterDay),
             "circulation.holds.patrons_suspend_holds" => Some(Self::PatronsSuspendHolds),
             "circulation.holds.renew_when_copies_fill_holds" => {
                 Some(Self::RenewWhenCopiesFillHolds)
             }
+            "circulation.holds.required_days" => Some(Self::RequiredDays),
             "circulation.holds.total_holds_limit" => Some(Self::TotalHoldsLimit),
             "circulation.loans.automatic_renewal_base" => Some(Self::AutomaticRenewalBase),
             "circulation.loans.automatic_renewal_notices" => Some(Self::AutomaticRenewalNotices),

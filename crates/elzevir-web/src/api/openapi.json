@@ -1947,6 +1947,7 @@
               "restricted",
               "unavailable",
               "pickup",
+              "first_day",
               "last_day",
               "unknown_hold",
               "set_aside",
@@ -2217,6 +2218,7 @@
           "title",
           "pickup",
           "placed_on",
+          "starts_on",
           "status",
           "position",
           "expires_on",
@@ -2237,6 +2239,12 @@
           "placed_on": {
             "type": "string",
             "format": "date"
+          },
+          "starts_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The day it enters the queue, when that was asked for; until then no Item fills it."
           },
           "status": {
             "type": "string",
@@ -2297,6 +2305,12 @@
             "type": "integer",
             "nullable": true,
             "description": "The Item chosen, for an Item hold; absent or null for the next Item available."
+          },
+          "first_day": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The day the hold enters the queue, today or later, where the library lets patrons choose it; absent or null for today."
           },
           "last_day": {
             "type": "string",

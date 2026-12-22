@@ -16,6 +16,7 @@ use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
 use elzevir_domain::hold::HoldPickup;
+use elzevir_domain::hold_days::RequiredHoldDays;
 use elzevir_domain::hold_end::HoldEndUnit;
 use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::opac_policy::OpacRow;
@@ -150,7 +151,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     allow_held_item_checkout,
                     barcode_filter,
                     default_pickup,
-                    default_hold_end, default_hold_end_after, default_hold_end_unit
+                    default_hold_end, default_hold_end_after, default_hold_end_unit,
+                    holds_for_later_day, patrons_choose_later_day, required_hold_days,
+                    count_holds_days_ahead, later_day_blocks_renewal
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -224,6 +227,11 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     default_hold_end: flag(row, 58)?,
                     default_hold_end_after: number(row, 59)?,
                     default_hold_end_unit: named(row, 60, HoldEndUnit::from_koha)?,
+                    holds_for_later_day: flag(row, 61)?,
+                    patrons_choose_later_day: flag(row, 62)?,
+                    required_hold_days: named(row, 63, RequiredHoldDays::from_name)?,
+                    count_holds_days_ahead: number(row, 64)?,
+                    later_day_blocks_renewal: flag(row, 65)?,
                 })
             },
         )

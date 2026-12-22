@@ -29,13 +29,20 @@ use crate::circulation::{Outcome, checkin_page, now, ok, open, page, refusal_not
 use crate::patrons::shown;
 use crate::security::tokens_match;
 
-/// "until D", for a hold not yet waiting that ends by itself (holds.md, item 9a); a waiting
-/// one says its last day where it stands.
-pub(crate) fn ends(t: &I18n, hold: &PatronHold) -> Option<String> {
-    let last = hold
-        .expires_on
-        .filter(|_| hold.found != Some(Found::Waiting))?;
-    Some(t.get_with("holds-ends", "date", &shown(t, last)))
+/// "from D" and "until D", for a hold not yet waiting that has a first day or ends by itself
+/// (holds.md, items 3b and 9a); a waiting one says its last day where it stands.
+pub(crate) fn days(t: &I18n, hold: &PatronHold) -> Option<String> {
+    if hold.found == Some(Found::Waiting) {
+        return None;
+    }
+    let first = hold.starts_on.map(|day| ("holds-starts", day));
+    let last = hold.expires_on.map(|day| ("holds-ends", day));
+    let words: Vec<String> = [first, last]
+        .into_iter()
+        .flatten()
+        .map(|(key, day)| t.get_with(key, "date", &shown(t, day)))
+        .collect();
+    (!words.is_empty()).then(|| words.join(" · "))
 }
 
 /// The patron's holds as shown.
@@ -47,7 +54,7 @@ pub(crate) fn hold_rows(t: &I18n, holds: &[PatronHold]) -> Vec<HoldRow> {
             title: hold.title.clone(),
             barcode: hold.barcode.clone(),
             pickup: hold.pickup.clone(),
-            ends: ends(t, hold),
+            days: days(t, hold),
             day: shown(t, hold.placed_on),
             status: if hold.giving_up == GivingUp::Asked {
                 format!("{} · {}", status(t, hold), t.get("holds-asked-to-cancel"))
@@ -222,7 +229,7 @@ enum Asked {
         barcode: String,
         level: HoldLevel,
         pickup: Pickup,
-        until: Option<Date>,
+        days: (Option<Date>, Option<Date>),
     },
     Cancel(HoldId, Option<CancellationReasonId>),
     Suspension(HoldId, SuspensionChange),
@@ -233,7 +240,7 @@ enum Asked {
 fn read_form(fields: Vec<(String, String)>) -> Option<(String, Option<BranchId>, Asked)> {
     let (mut csrf, mut desk, mut op) = (String::new(), None, None);
     let (mut barcode, mut level, mut pickup) = (String::new(), None, None);
-    let mut last_day = None;
+    let (mut first_day, mut last_day) = (None, None);
     let mut reason = None;
     let mut until: Vec<(i64, String)> = Vec::new();
     for (name, value) in fields {
@@ -249,7 +256,8 @@ fn read_form(fields: Vec<(String, String)>) -> Option<(String, Option<BranchId>,
             "level" if value == "record" => level = Some(HoldLevel::Record),
             "pickup" => pickup = Pickup::read(&value),
             // The browser sends an empty date when none was chosen.
-            "last-day" if value.trim().is_empty() => {}
+            "first-day" | "last-day" if value.trim().is_empty() => {}
+            "first-day" => first_day = Some(value.trim().parse::<Date>().ok()?),
             "last-day" => last_day = Some(value.trim().parse::<Date>().ok()?),
             // The empty choice is a cancellation without a reason.
             "reason" if value.is_empty() => {}
@@ -263,7 +271,7 @@ fn read_form(fields: Vec<(String, String)>) -> Option<(String, Option<BranchId>,
             barcode,
             level: level?,
             pickup: pickup?,
-            until: last_day,
+            days: (first_day, last_day),
         },
         other => match other.split_once(':')? {
             ("cancel", hold) => Asked::Cancel(HoldId(hold.parse().ok()?), reason),
@@ -319,7 +327,7 @@ pub(crate) async fn change(
             barcode,
             level,
             pickup,
-            until,
+            days: (from, until),
         } => {
             let Ok(pickup) = pickup.branch(&state, &barcode, desk).await else {
                 return StatusCode::SERVICE_UNAVAILABLE.into_response();
@@ -329,6 +337,7 @@ pub(crate) async fn change(
                 barcode,
                 level,
                 pickup,
+                from,
                 until,
                 at,
                 by_patron: false,

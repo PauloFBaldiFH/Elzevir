@@ -228,3 +228,16 @@ date: 2026-12-22
 ```
 
 Koha installs `DefaultHoldExpirationdatePeriod` as 0, so a library that only turns `DefaultHoldExpirationdate` on has every new hold cancelled the day after it was placed, unless a day was asked for. An empty period means no end date there. In Elzevir zero is no end date too, and the library writes a time to give one. The other 145 recorded cases are the same as Koha's ([holds](specs/circulation/holds.md), item 9a).
+
+## DEV-0021: An Item set aside before its hold's first day is not lent to someone else
+
+```deviation
+id: DEV-0021
+area: circulacao
+koha: C4::Reserves::_Findgroupreserve
+scenarios: crates/elzevir-domain/tests/data/koha-future-holds-oracle.tsv
+decided_by: PENDING
+date: 2026-12-22
+```
+
+With `ConfirmFutureHolds`, Koha sets an Item aside at check-in some days before the first day of a hold. `CheckReserves` at the checkout looks no day ahead, so until that day it does not see the hold though the Item waits on the shelf for its patron, and lends it to anyone with no warning. In Elzevir an Item set aside is its patron's at every desk, whatever the day. This is 14 of the 138 recorded cases; the other 124 are the same as Koha's ([holds](specs/circulation/holds.md), item 3b).

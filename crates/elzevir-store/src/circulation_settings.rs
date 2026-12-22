@@ -593,13 +593,62 @@ const HOLD_END_COLUMNS: [(&str, &str); 3] = [
 /// was asked for (holds.md, item 9a). No hold of before has one.
 pub(crate) fn add_hold_end_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &HOLD_END_COLUMNS)?;
+    add_hold_day(
+        connection,
+        "wanted_until",
+        "ALTER TABLE holds ADD COLUMN wanted_until TEXT",
+    )
+}
+
+/// The holds for a later day (migration 274; policy-choices.md, item 52), empty at first.
+const LATER_HOLD_COLUMNS: [(&str, &str); 5] = [
+    (
+        "holds_for_later_day",
+        "ALTER TABLE circulation_settings ADD COLUMN holds_for_later_day INTEGER
+             CHECK (holds_for_later_day IN (0, 1))",
+    ),
+    (
+        "patrons_choose_later_day",
+        "ALTER TABLE circulation_settings ADD COLUMN patrons_choose_later_day INTEGER
+             CHECK (patrons_choose_later_day IN (0, 1))",
+    ),
+    (
+        "required_hold_days",
+        "ALTER TABLE circulation_settings ADD COLUMN required_hold_days TEXT
+             CHECK (required_hold_days IN ('OFF', 'start', 'end', 'both'))",
+    ),
+    (
+        "count_holds_days_ahead",
+        "ALTER TABLE circulation_settings ADD COLUMN count_holds_days_ahead INTEGER
+             CHECK (count_holds_days_ahead BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "later_day_blocks_renewal",
+        "ALTER TABLE circulation_settings ADD COLUMN later_day_blocks_renewal INTEGER
+             CHECK (later_day_blocks_renewal IN (0, 1))",
+    ),
+];
+
+/// Migration 274: adds the columns of the choices above, and to each hold the day it enters
+/// the queue (holds.md, item 3b). Every hold of before is in it already.
+pub(crate) fn add_later_hold_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &LATER_HOLD_COLUMNS)?;
+    add_hold_day(
+        connection,
+        "starts_on",
+        "ALTER TABLE holds ADD COLUMN starts_on TEXT",
+    )
+}
+
+/// Adds the day `name` to the holds with `statement`, unless it is already there.
+fn add_hold_day(connection: &Connection, name: &str, statement: &str) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
-        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('holds') WHERE name = 'wanted_until')",
-        [],
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('holds') WHERE name = ?1)",
+        [name],
         |row| row.get(0),
     )?;
     if !present {
-        connection.execute_batch("ALTER TABLE holds ADD COLUMN wanted_until TEXT")?;
+        connection.execute_batch(statement)?;
     }
     Ok(())
 }
@@ -699,6 +748,11 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::DefaultEnd => "default_hold_end",
         ChoiceKey::DefaultEndAfter => "default_hold_end_after",
         ChoiceKey::DefaultEndUnit => "default_hold_end_unit",
+        ChoiceKey::LaterDay => "holds_for_later_day",
+        ChoiceKey::PatronsChooseLaterDay => "patrons_choose_later_day",
+        ChoiceKey::RequiredDays => "required_hold_days",
+        ChoiceKey::CountDaysAhead => "count_holds_days_ahead",
+        ChoiceKey::LaterDayBlocksRenewal => "later_day_blocks_renewal",
         ChoiceKey::BlockWithdrawingWhen => "block_withdrawing_when",
         ChoiceKey::OverdueRestrictionEnd => "overdue_restriction_end",
         ChoiceKey::PatronDetails => "patron_details",

@@ -167,12 +167,13 @@ pub(crate) fn open_transfer(
         .optional()
 }
 
-/// The hold the Item answers once it is at `at`; none when it is withdrawn.
+/// The hold the Item answers once it is at `at`, of those that start by `until`; none when it
+/// is withdrawn.
 pub(crate) fn hold_answered(
     connection: &Connection,
     rules: &[CirculationRule],
     item: &Item,
-    (at, policy): (BranchId, &CirculationPolicy),
+    (at, until, policy): (BranchId, Date, &CirculationPolicy),
 ) -> rusqlite::Result<Option<CheckinHold>> {
     if item.withdrawn != 0 {
         return Ok(None);
@@ -186,7 +187,7 @@ pub(crate) fn hold_answered(
         },
         instance: item.instance,
     };
-    hold_at_checkin(connection, rules, &there, policy)
+    hold_at_checkin(connection, rules, &there, (until, policy))
 }
 
 /// The `returnbranch` rule of the Item's home branch and policy.
@@ -403,8 +404,9 @@ pub(crate) fn checkin_with(
     let status =
         crate::desk_statuses::pass(connection, DeskMoment::CheckIn, item.id).map_err(storage)?;
     // Koha looks for the hold once the Item is at the desk's branch.
-    let hold =
-        hold_answered(connection, &rules, &item, (request.desk, circulation)).map_err(storage)?;
+    let until = circulation.holds_counted_until(request.at.date());
+    let there = (request.desk, until, circulation);
+    let hold = hold_answered(connection, &rules, &item, there).map_err(storage)?;
     let policy = return_policy(&rules, &item);
     let return_to = return_branch(policy, request.desk, item.home, item.holding);
     let return_blocked =

@@ -70,8 +70,8 @@ struct Library {
     annex: BranchId,
     patron: PatronId,
     instance: InstanceId,
-    /// The last day the next holds are asked for (holds.md, item 9a).
-    wanted_until: Mutex<Option<jiff::civil::Date>>,
+    /// The first and the last day the next holds are asked for (holds.md, items 3b and 9a).
+    hold_days: Mutex<(Option<jiff::civil::Date>, Option<jiff::civil::Date>)>,
 }
 
 fn library(dir: &tempfile::TempDir) -> Library {
@@ -176,7 +176,7 @@ fn library_with(dir: &tempfile::TempDir, circulation: CirculationFile) -> Librar
         annex,
         patron,
         instance,
-        wanted_until: Mutex::new(None),
+        hold_days: Mutex::new((None, None)),
     };
     // Items on the shelf may be held, as at the oracle's MAIN (holds.md, item 4.8).
     library.rules(&[("onshelfholds", "1")]);
@@ -358,6 +358,7 @@ impl Library {
         let at: Zoned = "2026-11-20T10:00:00-03:00[America/Sao_Paulo]"
             .parse()
             .unwrap();
+        let (from, until) = *self.hold_days.lock().unwrap();
         match submit(
             &self.store,
             WriteCommand::Circulation(CirculationCommand::PlaceHold(HoldRequest {
@@ -365,7 +366,8 @@ impl Library {
                 barcode: barcode.to_owned(),
                 level,
                 pickup,
-                until: *self.wanted_until.lock().unwrap(),
+                from,
+                until,
                 at,
                 by_patron,
             })),

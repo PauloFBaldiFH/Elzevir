@@ -3,6 +3,7 @@
 
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::hold::{Found, HoldMatch, HoldRefusal};
+use elzevir_domain::hold_days::HoldDaysRefusal;
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -30,6 +31,9 @@ pub struct HoldRequest {
     pub level: HoldLevel,
     /// Where it is picked up.
     pub pickup: BranchId,
+    /// The day it enters the queue, when one was given (holds.md, item 3b).
+    #[serde(default)]
+    pub from: Option<Date>,
     /// The last day the patron still wants it, when one was given (holds.md, item 9a).
     #[serde(default)]
     pub until: Option<Date>,
@@ -195,9 +199,9 @@ pub enum HoldRefused {
     /// The pickup branch does not exist.
     #[error("no such branch")]
     UnknownBranch,
-    /// The last day asked for has already gone by (holds.md, item 9a).
-    #[error("the last day {0} is in the past")]
-    LastDayPast(Date),
+    /// The days asked for are not taken (holds.md, items 3b and 9a).
+    #[error(transparent)]
+    Days(HoldDaysRefusal),
     /// The patron has no such hold.
     #[error("no such hold")]
     UnknownHold,
@@ -247,7 +251,14 @@ impl HoldRefused {
         match self {
             Self::UnknownPatron => "checkout-error-unknown-patron",
             Self::UnknownBarcode => "checkout-error-unknown-barcode",
-            Self::LastDayPast(_) => "checkout-error-hold-last-day",
+            Self::Days(refusal) => match refusal {
+                HoldDaysRefusal::LastDayPast(_) => "checkout-error-hold-last-day",
+                HoldDaysRefusal::FirstDayPast(_) => "hold-error-first-day-past",
+                HoldDaysRefusal::LaterDayNotAllowed => "hold-error-later-day-not-allowed",
+                HoldDaysRefusal::LastBeforeFirst { .. } => "hold-error-last-before-first",
+                HoldDaysRefusal::FirstDayMissing => "hold-error-first-day-missing",
+                HoldDaysRefusal::LastDayMissing => "hold-error-last-day-missing",
+            },
             Self::UnknownBranch => "hold-error-unknown-branch",
             Self::UnknownHold => "hold-error-unknown-hold",
             Self::UnknownReason => "hold-reason-error-unknown",
@@ -301,6 +312,8 @@ pub struct PatronHold {
     pub pickup: String,
     /// The day it was placed.
     pub placed_on: Date,
+    /// The day it enters the queue, when that was asked for (holds.md, item 3b).
+    pub starts_on: Option<Date>,
     /// Its place in the queue; 0 when set aside.
     pub priority: u32,
     /// Set aside for the patron, or not yet.

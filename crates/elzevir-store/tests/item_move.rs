@@ -193,6 +193,7 @@ impl Library {
             barcode: barcode.to_owned(),
             level,
             pickup: self.branch,
+            from: None,
             until: None,
             at: AT.parse().unwrap(),
             by_patron: false,

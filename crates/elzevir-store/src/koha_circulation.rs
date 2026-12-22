@@ -229,8 +229,8 @@ fn add_hold(connection: &Connection, hold: &KohaHold) -> Result<Found<bool>, Sto
     connection.execute(
         "INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, priority, placed_on,
                             created_at, item_level, found, waiting_since, expires_on,
-                            suspended, suspended_until, wanted_until)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+                            suspended, suspended_until, wanted_until, starts_on)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
         params![
             patron,
             instance,
@@ -248,7 +248,8 @@ fn add_hold(connection: &Connection, hold: &KohaHold) -> Result<Found<bool>, Sto
                 Some(Suspension::Until(day)) => Some(day.to_string()),
                 Some(Suspension::Indefinite) | None => None,
             },
-            hold.wanted_until.map(|day| day.to_string())
+            hold.wanted_until.map(|day| day.to_string()),
+            hold.starts_on.map(|day| day.to_string())
         ],
     )?;
     if let Some(at) = &hold.cancellation_requested_at {

@@ -170,7 +170,7 @@ fn title_on_loan(connection: &Connection, item: &Item, patron: PatronId) -> rusq
 /// The Item as the holds see it, and the hold it answers where it is now.
 fn item_hold(
     connection: &Connection,
-    (rules, policy): (&[CirculationRule], &CirculationPolicy),
+    (rules, today, policy): (&[CirculationRule], Date, &CirculationPolicy),
     item: &Item,
 ) -> rusqlite::Result<(HoldItem, Option<ItemHold>)> {
     let hold_item = HoldItem {
@@ -179,7 +179,13 @@ fn item_hold(
         holding: item.holding_branch,
         policy: item.policy,
     };
-    let answered = hold_for_checkout(connection, rules, &hold_item, item.instance, policy)?;
+    let answered = hold_for_checkout(
+        connection,
+        rules,
+        &hold_item,
+        item.instance,
+        (today, policy),
+    )?;
     Ok((hold_item, answered))
 }
 
@@ -455,7 +461,8 @@ pub(crate) fn checkout(
     let rules = read_rules(connection).map_err(storage)?;
     let loans = current_loans(connection, request.patron).map_err(storage)?;
     let (owed, suspended, overdue) = standing(connection, request).map_err(storage)?;
-    let (hold_item, answered) = item_hold(connection, (&rules, policy), &item).map_err(storage)?;
+    let (hold_item, answered) =
+        item_hold(connection, (&rules, request.at.date(), policy), &item).map_err(storage)?;
     let query = LimitQuery {
         branch: item.holding_branch,
         category,
@@ -525,7 +532,10 @@ pub(crate) fn checkout(
         (&hold_item, item.instance),
         request.patron,
         answered,
-        &request.at.to_string(),
+        (
+            &request.at.to_string(),
+            policy.holds_counted_until(request.at.date()),
+        ),
     )
     .map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::CheckedOut(

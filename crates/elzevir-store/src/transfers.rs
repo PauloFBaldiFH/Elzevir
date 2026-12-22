@@ -122,7 +122,8 @@ pub(crate) fn transfer(
         },
         instance: item.instance,
     };
-    let hold = hold_at_checkin(connection, &rules, &at_desk, policy).map_err(storage)?;
+    let hold = hold_at_checkin(connection, &rules, &at_desk, (request.at.date(), policy))
+        .map_err(storage)?;
     let outcome = match hold {
         Some(found) if !request.ignore_hold => TransferOutcome::HoldFound(found),
         ignored => {

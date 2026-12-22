@@ -154,9 +154,8 @@
       "nota": "`circulation.desk_blocks.allow_held_item_checkout` of data/elzevir/policy-choices.json (docs/specs/circulation/desk-exceptions.md, item 36), set under Administration."
     },
     "AllowHoldDateInFuture": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A hold enters the queue the day it is placed (holds.md, section 6). Holds for a later day become a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.later_day` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 3b), set under Administration."
     },
     "AllowHoldItemTypeSelection": {
       "destino": "planejada",
@@ -803,9 +802,8 @@
       "nota": "Parts are listed by title, Koha's default (parts-and-host.md, item 20). The parts of a journal issue or of a set read better by page or number, so the order becomes a choice of the group \"Catalog and search\"."
     },
     "ConfirmFutureHolds": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "It says how many days before its date a future hold may take an item, so it comes with holds for a later day."
+      "destino": "escolha",
+      "nota": "`circulation.holds.count_days_ahead` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 3b), set under Administration."
     },
     "ConsiderHeadingUse": {
       "destino": "planejada",
@@ -1377,9 +1375,8 @@
       "nota": "External enrichment services (covers, reviews) are deferred until after v1."
     },
     "FutureHoldsBlockRenewals": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "It says how many days before its date a future hold stops a renewal, so it comes with holds for a later day."
+      "destino": "escolha",
+      "nota": "`circulation.holds.later_day_blocks_renewal` of data/elzevir/policy-choices.json (docs/specs/circulation/renewal.md, item 2b), set under Administration."
     },
     "GenerateAuthorityField667": {
       "destino": "plataforma",
@@ -2153,9 +2150,8 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "OPACAllowHoldDateInFuture": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "It lets patrons, and not only staff, choose the later day, so it comes with holds for a later day."
+      "destino": "escolha",
+      "nota": "`circulation.holds.patrons_choose_later_day` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 3b), set under Administration."
     },
     "OpacAllowPublicListCreation": {
       "destino": "fixo",
@@ -2367,9 +2363,8 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "OPACMandatoryHoldDates": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "The hold form in the OPAC asks for no dates. Requiring them only makes sense once holds have a start and an end day, in the same group."
+      "destino": "escolha",
+      "nota": "`circulation.holds.required_days` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 3b), set under Administration."
     },
     "OpacMaxItemsToDisplay": {
       "destino": "revisar",

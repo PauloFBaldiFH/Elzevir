@@ -427,6 +427,28 @@ fn holds_come_in_queue_order() {
     assert_eq!(plan.repeated_cancellation_requests, 1);
 }
 
+/// Koha keeps the first day of a hold for a later day in the place of the day it was placed,
+/// so the day the row last changed tells the two apart (koha-circulation.md, item 4).
+#[test]
+fn a_hold_for_a_later_day_comes_with_its_first_day() {
+    let first = |dump: &str| {
+        let plan = read(dump.as_bytes());
+        let hold = plan.holds.iter().find(|hold| hold.reserve_id == 1).unwrap();
+        (hold.placed_on, hold.starts_on)
+    };
+    let dump = std::str::from_utf8(DUMP).unwrap();
+    assert_eq!(first(dump), (date(2026, 11, 10), None));
+    let changed_before = dump.replacen(
+        "1,NULL,'2026-11-10 10:00:00'",
+        "1,NULL,'2026-11-05 10:00:00'",
+        1,
+    );
+    assert_eq!(
+        first(&changed_before),
+        (date(2026, 11, 5), Some(date(2026, 11, 10)))
+    );
+}
+
 #[test]
 fn circulation_goes_in_batches_of_its_own() {
     let plan = read(DUMP);

@@ -88,6 +88,8 @@ pub struct KohaHold {
     pub pickup: String,
     /// `reservedate`.
     pub placed_on: Date,
+    /// The day it enters the queue, when Koha had it for a later day (holds.md, item 3b).
+    pub starts_on: Option<Date>,
     /// When it was placed, in the library's zone (`reservedate` at midnight).
     pub created_at: String,
     /// Where it stands.
@@ -314,7 +316,12 @@ fn hold(
     zone: &TimeZone,
     plan: &mut KohaPlan,
 ) -> Option<KohaHold> {
-    let placed_on = date(text(row, "reservedate").as_deref())?;
+    let first_day = date(text(row, "reservedate").as_deref())?;
+    // Koha keeps only the first day. A hold last changed before it was asked for that later
+    // day, and the change is the nearest there is to the day it was placed.
+    let changed_on = date(text(row, "timestamp").as_deref()).filter(|day| *day < first_day);
+    let placed_on = changed_on.unwrap_or(first_day);
+    let starts_on = changed_on.map(|_| first_day);
     let ends_on = date(text(row, "expirationdate").as_deref());
     let state = match text(row, "found").as_deref() {
         None => {
@@ -358,6 +365,7 @@ fn hold(
             .ok()?
             .to_string(),
         placed_on,
+        starts_on,
         state,
         ends_on: ends_on.filter(|_| !matches!(state, KohaHoldState::Waiting { .. })),
         wanted_until: date(text(row, "patron_expiration_date").as_deref()),

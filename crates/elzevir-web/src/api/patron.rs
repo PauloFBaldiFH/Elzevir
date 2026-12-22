@@ -28,6 +28,7 @@ use elzevir_app::patrons::ReadingHistory;
 use elzevir_app::restrictions::{HeldRestriction, RestrictionCause};
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::hold::{Found, HoldRefusal};
+use elzevir_domain::hold_days::HoldDaysRefusal;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
 use jiff::civil::Date;
@@ -372,6 +373,7 @@ struct HoldJson {
     title: String,
     pickup: String,
     placed_on: String,
+    starts_on: Option<String>,
     status: &'static str,
     position: u32,
     expires_on: Option<String>,
@@ -386,6 +388,7 @@ fn hold_json(hold: PatronHold) -> HoldJson {
         title: hold.title,
         pickup: hold.pickup,
         placed_on: hold.placed_on.to_string(),
+        starts_on: hold.starts_on.map(|day| day.to_string()),
         status: match hold.found {
             Some(Found::Waiting) => "waiting",
             Some(Found::InTransit) => "in_transit",
@@ -426,6 +429,9 @@ pub(crate) struct HoldBody {
     /// The Item chosen; absent for the next Item available (`opacitemholds`).
     #[serde(default)]
     item: Option<i64>,
+    /// The day it enters the queue (holds.md, item 3b).
+    #[serde(default)]
+    first_day: Option<Date>,
     /// The last day the patron still wants it (holds.md, item 9a).
     #[serde(default)]
     last_day: Option<Date>,
@@ -449,7 +455,16 @@ const fn hold_reason(refusal: &HoldRefused) -> &'static str {
         | HoldRefused::TooManyAtOnce { .. }
         | HoldRefused::NoWaitingHold
         | HoldRefused::NotPastLastDay(_) => "unavailable",
-        HoldRefused::LastDayPast(_) => "last_day",
+        HoldRefused::Days(
+            HoldDaysRefusal::LastDayPast(_)
+            | HoldDaysRefusal::LastBeforeFirst { .. }
+            | HoldDaysRefusal::LastDayMissing,
+        ) => "last_day",
+        HoldRefused::Days(
+            HoldDaysRefusal::FirstDayPast(_)
+            | HoldDaysRefusal::LaterDayNotAllowed
+            | HoldDaysRefusal::FirstDayMissing,
+        ) => "first_day",
         HoldRefused::UnknownBranch
         | HoldRefused::Rules(HoldRefusal::PickupNotValid | HoldRefusal::CannotBeTransferred) => {
             "pickup"
@@ -522,6 +537,7 @@ pub(crate) async fn place_hold(
             barcode,
             level,
             pickup: BranchId(body.pickup),
+            from: body.first_day,
             until: body.last_day,
             at,
             by_patron: true,

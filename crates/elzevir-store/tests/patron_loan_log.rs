@@ -232,6 +232,7 @@ impl Library {
                 barcode: barcode.to_owned(),
                 level: HoldLevel::Item,
                 pickup: DESK,
+                from: None,
                 until: None,
                 at: day(on),
                 by_patron: false,

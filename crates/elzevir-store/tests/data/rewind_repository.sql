@@ -1,3 +1,10 @@
+-- Undo migration 274 (the holds for a later day).
+ALTER TABLE circulation_settings DROP COLUMN holds_for_later_day;
+ALTER TABLE circulation_settings DROP COLUMN patrons_choose_later_day;
+ALTER TABLE circulation_settings DROP COLUMN required_hold_days;
+ALTER TABLE circulation_settings DROP COLUMN count_holds_days_ahead;
+ALTER TABLE circulation_settings DROP COLUMN later_day_blocks_renewal;
+ALTER TABLE holds DROP COLUMN starts_on;
 -- Undo migration 273 (the day a hold ends by itself).
 ALTER TABLE circulation_settings DROP COLUMN default_hold_end;
 ALTER TABLE circulation_settings DROP COLUMN default_hold_end_after;

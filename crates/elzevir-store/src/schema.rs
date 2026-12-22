@@ -1200,6 +1200,9 @@ const MIGRATIONS: &[&str] = &[
     // 273: the day a hold ends by itself (holds.md, item 9a), added by
     // `circulation_settings::add_hold_end_columns`.
     "",
+    // 274: the holds for a later day (holds.md, item 3b), added by
+    // `circulation_settings::add_later_hold_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1361,6 +1364,8 @@ const BARCODE_FILTER_VERSION: i64 = 269;
 const DEFAULT_PICKUP_VERSION: i64 = 272;
 /// The migration that adds the day a hold ends by itself.
 const HOLD_END_VERSION: i64 = 273;
+/// The migration that adds the holds for a later day.
+const LATER_HOLDS_VERSION: i64 = 274;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1646,6 +1651,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_default_pickup_column(connection)?;
         }
         HOLD_END_VERSION => crate::circulation_settings::add_hold_end_columns(connection)?,
+        LATER_HOLDS_VERSION => crate::circulation_settings::add_later_hold_columns(connection)?,
         _ => {}
     }
     Ok(())
