@@ -8,7 +8,7 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::call_number::{ShelfArea, ShelfProbe, Tables, suggest};
+use elzevir_app::call_number::{ShelfArea, ShelfProbe, ShelfQuery, Tables, suggest};
 use elzevir_app::catalog::{CodeLists, HubLink, Named, Place};
 use elzevir_app::editing::Edit;
 use elzevir_app::export::stored_record;
@@ -17,7 +17,9 @@ use elzevir_app::items::{
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::barcode::AutoBarcode;
-use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, Money, PolicyId, SublocationId};
+use elzevir_domain::catalog::{
+    BranchId, CollectionId, InstanceId, ItemId, Money, PolicyId, SublocationId,
+};
 use elzevir_web_templates::{
     GridCell, GridColumn, GridList, GridOption, GridRow, ItemGrid, SuggestedCallNumber,
 };
@@ -299,6 +301,9 @@ struct PreviewRow {
     collection: String,
     copy: String,
     inventory: String,
+    /// The saved Item of the row, or nothing for a new one.
+    #[serde(default)]
+    item: Option<i64>,
 }
 
 impl PreviewRow {
@@ -324,7 +329,7 @@ impl PreviewRow {
 
 /// What the person reads about how the entry was chosen (CN-08).
 fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reasons) -> String {
-    use elzevir_app::call_number::{Article, EntrySource, Form, Preferred};
+    use elzevir_app::call_number::{Article, EntrySource, Form, TitleUsed};
     let mut said = vec![t.get(match reasons.source {
         EntrySource::Main => "call-why-main",
         EntrySource::NoMain => "call-why-no-main",
@@ -346,17 +351,18 @@ fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reas
         let (key, word) = match article {
             Article::Skipped(word) => ("call-why-article", word),
             // The Work's language says nothing about a uniform title's.
-            Article::Unsure(word) if matches!(reasons.title, Some(Preferred::Uniform(_))) => {
+            Article::Unsure(word) if matches!(reasons.title, Some(TitleUsed::Uniform(_))) => {
                 ("call-why-article-uniform", word)
             }
             Article::Unsure(word) => ("call-why-article-unsure", word),
         };
         said.push(t.get_with(key, "word", word));
     }
-    if let Some(preferred) = &reasons.title {
-        let (key, title) = match preferred {
-            Preferred::Uniform(title) => ("call-why-uniform", title),
-            Preferred::Work(title) => ("call-why-work-title", title),
+    if let Some(used) = &reasons.title {
+        let (key, title) = match used {
+            TitleUsed::Uniform(title) => ("call-why-uniform", title),
+            TitleUsed::Work(title) => ("call-why-work-title", title),
+            TitleUsed::Typed(title) => ("call-why-typed-title", title),
         };
         said.push(t.get_with(key, "title", &shortened(title)));
     }
@@ -383,6 +389,7 @@ fn no_entry(
         EntryIssue::Gone => return t.get("call-entry-gone"),
         EntryIssue::Several => return t.get("call-entry-several"),
         EntryIssue::Local => return t.get("call-entry-local"),
+        EntryIssue::TypedTitle => return t.get("call-entry-typed-title"),
         EntryIssue::Heading => return t.get("call-entry-heading"),
         EntryIssue::Uniform => return t.get("call-entry-uniform"),
         EntryIssue::NoLetter(text) => ("call-entry-no-letter", text),
@@ -436,7 +443,24 @@ impl Preview {
                 }
             };
             let value = base.compose(&row.copy, &row.inventory, &self.volume)?;
-            let check = row.shelf_probe(profile.shelf, &value).map(|probe| {
+            let probe = row.shelf_probe(profile.shelf, &value);
+            // Rows of a batch would be read against a shelf that lacks the others.
+            let place = if let ([_], Ok(area)) = (&*self.rows, &probe) {
+                let query = ShelfQuery {
+                    // Letter case places a work mark; the check for shared numbers ignores it.
+                    area: ShelfProbe {
+                        number: value.clone(),
+                        ..area.clone()
+                    },
+                    scheme: profile.shelf_scheme(record),
+                    item: row.item.map(ItemId),
+                };
+                let found = items.shelf_place(&query).ok();
+                Some(crate::shelf_place::place(t, profile.shelf, &value, found))
+            } else {
+                None
+            };
+            let check = probe.map(|probe| {
                 *positions.entry(probe.clone()).or_insert_with(|| {
                     checks.push(probe);
                     checks.len() - 1
@@ -446,7 +470,7 @@ impl Preview {
             sources.push(
                 json!({"name":name,"filing":base.filing,"entry":base.entry,"shelf":profile.shelf,
                 "why":base.reasons.as_ref().map(|reasons| why(t, reasons)),
-                "check":check.as_ref().ok(), "skipped":check.err()}),
+                "check":check.as_ref().ok(), "skipped":check.err(), "place":place}),
             );
         }
         let matches = if checks.is_empty() {
@@ -619,7 +643,7 @@ mod tests {
 
     #[test]
     fn every_reason_of_a_preview_reads_in_both_languages() {
-        use elzevir_app::call_number::{Article, EntrySource, Form, Preferred, Reasons};
+        use elzevir_app::call_number::{Article, EntrySource, Form, Reasons, TitleUsed};
         let portuguese = I18n::portuguese().unwrap();
         for t in [I18n::english().unwrap(), portuguese] {
             let said = |source, form, article| {
@@ -658,11 +682,12 @@ mod tests {
                 assert!(seen.insert(text));
             }
             for (article, title) in [
-                (None, Preferred::Uniform("Título um".into())),
-                (None, Preferred::Work("Título um".into())),
+                (None, TitleUsed::Uniform("Título um".into())),
+                (None, TitleUsed::Work("Título um".into())),
+                (None, TitleUsed::Typed("Título um".into())),
                 (
                     Some(Article::Unsure("The".into())),
-                    Preferred::Uniform("Título um".into()),
+                    TitleUsed::Uniform("Título um".into()),
                 ),
             ] {
                 let text = super::why(
@@ -691,6 +716,7 @@ mod tests {
                 EntryIssue::Gone,
                 EntryIssue::Several,
                 EntryIssue::Local,
+                EntryIssue::TypedTitle,
                 EntryIssue::Heading,
                 EntryIssue::Uniform,
             ] {

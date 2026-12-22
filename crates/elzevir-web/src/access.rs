@@ -4,7 +4,7 @@
 use axum::{
     Router,
     extract::{ConnectInfo, Request, State},
-    http::{StatusCode, header, uri::Authority},
+    http::{HeaderValue, StatusCode, header, uri::Authority},
     middleware::{Next, from_fn_with_state},
     response::{IntoResponse, Redirect, Response},
 };
@@ -176,7 +176,9 @@ fn request_host(request: &Request) -> Result<String, AccessError> {
     Ok(host)
 }
 
-async fn enforce(State(policy): State<AccessPolicy>, request: Request, next: Next) -> Response {
+async fn enforce(State(policy): State<AccessPolicy>, mut request: Request, next: Next) -> Response {
+    // Only the server's own encrypted listener may state it, further inside.
+    request.headers_mut().remove(ENCRYPTED);
     let path = request.uri().path();
     let staff = path == "/equipe" || path.starts_with("/equipe/");
     let asset = path.starts_with("/static/");
@@ -281,6 +283,45 @@ fn same_host_redirect(request: &Request, address: SocketAddr) -> Response {
         return StatusCode::BAD_REQUEST.into_response();
     }
     redirect(request, host, address.port())
+}
+
+/// Marks, inside the server only, a request that arrived through its own HTTPS.
+const ENCRYPTED: header::HeaderName = header::HeaderName::from_static("x-elzevir-encrypted");
+
+/// Whether this request arrived through the server's own HTTPS.
+pub(crate) fn encrypted(headers: &header::HeaderMap) -> bool {
+    headers.contains_key(ENCRYPTED)
+}
+
+/// Prepares the application for the server's own HTTPS listener: only the published `names`
+/// answer, cookies never travel without encryption and the server writes `https` links.
+/// [`restrict_access`] goes around it (docs/specs/operations/publishing.md, §1, item 7).
+pub fn encrypted_access(router: Router, names: &[String]) -> Router {
+    router.layer(from_fn_with_state(names.to_vec(), published))
+}
+
+async fn published(State(names): State<Vec<String>>, mut request: Request, next: Next) -> Response {
+    if !request_host(&request).is_ok_and(|host| names.contains(&host)) {
+        return StatusCode::MISDIRECTED_REQUEST.into_response();
+    }
+    request
+        .headers_mut()
+        .insert(ENCRYPTED, HeaderValue::from_static("1"));
+    let mut response = next.run(request).await;
+    if let header::Entry::Occupied(mut cookies) = response.headers_mut().entry(header::SET_COOKIE) {
+        for cookie in cookies.iter_mut() {
+            let secure = cookie.to_str().ok().and_then(|text| {
+                let marked = text
+                    .split(';')
+                    .any(|part| part.trim().eq_ignore_ascii_case("secure"));
+                (!marked).then(|| HeaderValue::from_str(&format!("{text}; Secure")).ok())?
+            });
+            if let Some(secure) = secure {
+                *cookie = secure;
+            }
+        }
+    }
+    response
 }
 
 /// Applies listener boundaries and security headers before route handlers.

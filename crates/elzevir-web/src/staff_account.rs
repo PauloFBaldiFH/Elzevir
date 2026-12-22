@@ -11,10 +11,10 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{
-    ProfileError, ProfileRefusal, ReportBranch, StaffMember, StaffProfiles,
+    ProfileCommand, ProfileError, ProfileRefusal, Reach, ReportBranch, StaffMember, StaffProfiles,
 };
 use elzevir_domain::catalog::BranchId;
-use elzevir_web_templates::{BranchBox, Notice, StaffAccountPage};
+use elzevir_web_templates::{BranchBox, Notice, ReachView, StaffAccountPage};
 use serde::Deserialize;
 
 use crate::circulation::{ok, refused};
@@ -25,6 +25,8 @@ use crate::{AppState, I18n, render};
 /// Query string of the page: what the last change did.
 #[derive(Deserialize)]
 pub(crate) struct AccountParams {
+    #[serde(default)]
+    feito: Option<String>,
     concedidas: Option<u64>,
     revogadas: Option<u64>,
 }
@@ -52,6 +54,9 @@ pub(crate) async fn page(
     };
     let t = &state.inner.i18n;
     let notices = match (params.concedidas, params.revogadas) {
+        (None, None) if params.feito.as_deref() == Some("alcance") => {
+            vec![ok(t.get("staff-reach-saved"))]
+        }
         (None, None) => Vec::new(),
         (granted, revoked) => vec![ok(saved(t, granted.unwrap_or(0), revoked.unwrap_or(0)))],
     };
@@ -88,8 +93,10 @@ async fn show(
     staff: StaffId,
     shown: Shown,
 ) -> Response {
-    let names = Arc::clone(&profiles);
-    let Ok(Ok(profile_list)) = tokio::task::spawn_blocking(move || names.profiles()).await else {
+    let reader = Arc::clone(&profiles);
+    let read_both =
+        tokio::task::spawn_blocking(move || Ok((reader.profiles()?, reader.reach(staff)?))).await;
+    let Ok(Ok((profile_list, reach))) = read_both.map(|read: Result<_, ProfileError>| read) else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let (member, branches) = match read(profiles, staff).await {
@@ -117,6 +124,7 @@ async fn show(
         } else {
             "staff-account-inactive"
         }),
+        reach: reach_view(t, &reach, &branches, session.identity.id == member.id),
         scope: t.get_with("staff-report-branches-scope", "count", &granted.to_string()),
         without_circulation: (!member.permissions.contains(&Permission::OperateDesk))
             .then(|| t.get("staff-report-branches-no-circulation")),
@@ -139,6 +147,111 @@ async fn show(
         *response.status_mut() = shown.status;
     }
     response
+}
+
+/// Where the account works and the form that changes it; `None` when the institution has one
+/// branch or none and the account is not limited, so there is nothing to choose (item 42a).
+fn reach_view(t: &I18n, reach: &Reach, branches: &[ReportBranch], own: bool) -> Option<ReachView> {
+    let limited = *reach != Reach::Everywhere;
+    if branches.len() < 2 && !limited {
+        return None;
+    }
+    let held: Vec<&str> = branches
+        .iter()
+        .filter(|branch| limited && reach.covers(branch.id))
+        .map(|branch| branch.name.as_str())
+        .collect();
+    Some(ReachView {
+        now: if !limited {
+            t.get("staff-reach-now-everywhere")
+        } else if held.is_empty() {
+            t.get("staff-reach-nowhere")
+        } else {
+            t.get_with("staff-reach-holds-at", "branches", &held.join(", "))
+        },
+        limited,
+        branches: branches
+            .iter()
+            .map(|branch| BranchBox {
+                id: branch.id.0,
+                name: branch.name.clone(),
+                ticked: limited && reach.covers(branch.id),
+            })
+            .collect(),
+        own: own.then(|| t.get("staff-reach-own")),
+    })
+}
+
+/// The reach a form asks for, with its token; `None` when it is malformed.
+fn read_reach(fields: &[(String, String)]) -> Option<(String, Reach)> {
+    let (mut csrf, mut only) = (None, None);
+    let mut ticked = BTreeSet::new();
+    for (name, value) in fields {
+        match (name.as_str(), value.as_str()) {
+            ("csrf", _) => csrf = Some(value.clone()),
+            ("reach", "everywhere") => only = Some(false),
+            ("reach", "only") => only = Some(true),
+            ("branch", _) => {
+                ticked.insert(BranchId(value.parse().ok()?));
+            }
+            _ => return None,
+        }
+    }
+    let reach = if only? {
+        Reach::Only(ticked)
+    } else {
+        Reach::Everywhere
+    };
+    Some((csrf?, reach))
+}
+
+/// `POST /equipe/admin/perfis/contas/{id}/alcance`: sets the branches where the account
+/// works (item 42a). It takes effect at once: the next page of an open session offers only
+/// them, and the writer asks the reach of every command.
+pub(crate) async fn change_reach(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(fields): Form<Vec<(String, String)>>,
+) -> Response {
+    let (session, profiles) = match crate::staff_profiles::open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let Some((csrf, reach)) = read_reach(&fields) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    if !tokens_match(&session.csrf, &csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let staff = StaffId(id);
+    let (writer, actor) = (Arc::clone(&profiles), session.identity.id);
+    let command = ProfileCommand::SetReach { staff, reach };
+    let saved = tokio::task::spawn_blocking(move || writer.change(actor, command)).await;
+    let t = &state.inner.i18n;
+    match saved {
+        Ok(Ok(_)) => Redirect::to(&format!(
+            "/equipe/admin/perfis/contas/{id}?feito=alcance#reach"
+        ))
+        .into_response(),
+        Ok(Err(ProfileError::Refused(ProfileRefusal::UnknownAccount))) => {
+            StatusCode::NOT_FOUND.into_response()
+        }
+        Ok(Err(ProfileError::Refused(refusal))) => {
+            let shown = Shown {
+                ticked: None,
+                revoking: Vec::new(),
+                notices: vec![refused(t.get(match refusal {
+                    // The whole form is one change: nothing of it was saved.
+                    ProfileRefusal::UnknownBranch => "staff-reach-branch-gone",
+                    _ => refusal.message_key(),
+                }))],
+                status: StatusCode::CONFLICT,
+            };
+            show(&state, &session, profiles, staff, shown).await
+        }
+        Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
 }
 
 /// What the form asks: the token, the ticked branches and whether a revocation is confirmed.

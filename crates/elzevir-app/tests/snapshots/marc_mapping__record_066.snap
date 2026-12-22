@@ -1058,6 +1058,10 @@ subjects:
     identifiers: []
 instance:
   title: Os fundamentos da física
+  nonsort:
+    work: 3
+    hub: ~
+    instance: 3
   description:
     classes: []
     statements:
