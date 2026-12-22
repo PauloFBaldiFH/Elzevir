@@ -278,7 +278,7 @@ impl Sessions {
     pub(crate) fn serve(&self, id: &str, operator: &StaffIdentity, patron: Option<PatronId>) {
         let mut active = self.lock();
         if let Some(session) = active.get_mut(id)
-            && session.last_seen.elapsed() < self.idle
+            && session.last_seen.elapsed() < self.idle()
             && session.identity == *operator
         {
             session.serving = patron;
