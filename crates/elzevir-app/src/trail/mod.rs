@@ -443,14 +443,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         },
         WriteCommand::Staff(crate::commands::StaffCommand::Profile(
             crate::staff_profiles::ProfileCommand::SetReach { reach, .. },
-        )) => What::Reach {
-            branches: match reach {
-                crate::staff_profiles::Reach::Everywhere => None,
-                crate::staff_profiles::Reach::Only(branches) => {
-                    Some(branches.iter().map(|branch| branch.0).collect())
-                }
-            },
-        },
+        )) => reach_line(reach),
         WriteCommand::Staff(crate::commands::StaffCommand::SetReportBranch {
             login,
             branch,
@@ -478,6 +471,18 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             crate::catalog_settings::CatalogSettingsCommand::Choose { choice, .. },
         ) => What::ChoseForCatalog(*choice),
         _ => done(None),
+    }
+}
+
+/// The line of a change of the branches an account reaches.
+fn reach_line(reach: &crate::staff_profiles::Reach) -> What {
+    What::Reach {
+        branches: match reach {
+            crate::staff_profiles::Reach::Everywhere => None,
+            crate::staff_profiles::Reach::Only(branches) => {
+                Some(branches.iter().map(|branch| branch.0).collect())
+            }
+        },
     }
 }
 
