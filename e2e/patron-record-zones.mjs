@@ -178,6 +178,13 @@ const loans = (dir) => rows(dir, "SELECT count(*) AS loans FROM loans WHERE patr
 async function open(browser, base, login, card) {
   const context = await browser.newContext({ locale: "en-US" });
   const page = await context.newPage();
+  // The pages about a patron as they arrive, with what each tells the browser to keep.
+  const records = [];
+  page.on("response", (answer) => {
+    const { pathname } = new URL(answer.url());
+    if (!answer.request().isNavigationRequest() || !pathname.startsWith("/equipe/leitores/")) return;
+    records.push({ pathname, method: answer.request().method(), keep: answer.headers()["cache-control"] ?? "" });
+  });
   await page.goto(`${base}/equipe/login`);
   await page.fill("#login", login);
   await page.fill("#password", password);
@@ -187,7 +194,7 @@ async function open(browser, base, login, card) {
   await scan(page, card);
   await page.waitForURL(/\/equipe\/leitores\/\d+$/);
   await ready(page, `${login}: the record opened`);
-  return { context, page };
+  return { context, page, records };
 }
 
 /** The line of the Situation about the debt, with its value, limit, source and next step. */
@@ -354,7 +361,7 @@ async function check(name, browser, base, dir) {
   await desk.context.close();
 
   // Step 3, with the permission: the exception asks for its reason, then lends.
-  const { context, page } = await open(browser, base, "senior", OWING.card);
+  const { context, page, records } = await open(browser, base, "senior", OWING.card);
   await refusedAsListed(page, first, `${name}, senior`);
   await until(page, async () => (await focus(page)).id === "exception-note", "the focus in the exception's reason");
   await page.click(`button[value='except:${first}']`);
@@ -417,7 +424,7 @@ async function check(name, browser, base, dir) {
   const reasons = rows(dir, "SELECT seq FROM audit_log WHERE kind = 'circ.checkout' AND command LIKE '%Exam week%'");
   assert.equal(reasons.length, 1, `${name}: the exception's reason is in its audit entry`);
   await endOfService(name, page);
-  await signedOut(name, page);
+  await signedOut(name, page, records);
   await context.close();
   await history(name, browser, base);
 }
@@ -460,20 +467,39 @@ async function endOfService(name, page) {
   assert.ok(!html.includes(EXPIRED.surname) && !html.includes("service-back"), `${name}: nothing of the patron is left`);
 }
 
-/** Step 8. After signing out, "back" finds no patron. */
-async function signedOut(name, page) {
+/** The page once it has arrived, or nothing when the browser has none to give. */
+async function arrived(page) {
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    try {
+      await page.waitForLoadState("load", { timeout: 1000 });
+      return await page.content();
+    } catch {
+      await page.waitForTimeout(25);
+    }
+  }
+  return null;
+}
+
+/** Step 8. After signing out, "back" finds no patron: no page about one may be kept, and
+ * what comes back does not have them. */
+async function signedOut(name, page, records) {
+  assert.ok(records.length > 0, `${name}: the pages about a patron were seen`);
+  for (const { pathname, keep } of records) assert.match(keep, /no-store/, `${name}: ${pathname} is kept by no browser`);
+  const sent = new Set(records.filter(({ method }) => method === "POST").map(({ pathname }) => pathname));
   await page.click("#staff-bar .user-chip");
   await page.click("#staff-bar form[action='/equipe/logout'] button");
   await page.waitForURL(/\/equipe\/login$/);
   for (let step = 1; step <= 4; step++) {
     await page.goBack().catch(() => {});
-    // Going back can lead on to the sign-in page, which cuts the step short: the page is read
-    // once it has arrived, since a page still on its way has no content to give.
-    const arrived = async () => {
-      await page.waitForLoadState("load");
-      return page.content();
-    };
-    const html = await until(page, arrived, `the page after "back" ${step}`);
+    const html = await arrived(page);
+    if (html === null) {
+      // The answer to a form is not kept and not asked for again: Firefox puts a page of its
+      // own in its place, which a script cannot read.
+      const { pathname } = new URL(page.url());
+      assert.ok(sent.has(pathname), `${name}: "back" ${step} gives no page at ${pathname}`);
+      continue;
+    }
     for (const patron of [OWING, EXPIRED]) {
       const shown = html.includes(patron.surname) || html.includes(patron.card);
       assert.ok(!shown, `${name}: "back" ${step} shows a patron at ${page.url()}`);
