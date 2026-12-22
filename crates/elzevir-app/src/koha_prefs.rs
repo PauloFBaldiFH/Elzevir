@@ -1191,6 +1191,24 @@ fn form_fields(
     OptionSet::of(chosen.map(FormField::name)).map(ChoiceValue::OptionSet)
 }
 
+/// The fields of `StatisticsFields`, whose names Koha joins by bars. Empty is Koha's default.
+/// A name that is none of the fields that group Items brings nothing at all, so the report
+/// shows what the page would lack (docs/specs/circulation/loan-counts.md, item 6).
+///
+/// Koha: `C4::Members::Statistics::get_fields`
+fn loan_count_fields(text: &str) -> Option<crate::circulation_settings::ChoiceValue> {
+    use crate::circulation_settings::{ChoiceValue, OptionSet};
+    use elzevir_domain::loan_counts::LoanCountField;
+    let text = if text.is_empty() {
+        "location|itype|ccode"
+    } else {
+        text
+    };
+    let fields: Option<Vec<LoanCountField>> =
+        text.split('|').map(LoanCountField::from_koha).collect();
+    OptionSet::of(fields?.into_iter().map(LoanCountField::koha_name)).map(ChoiceValue::OptionSet)
+}
+
 /// The value Koha applies for `choice` when its preference holds `text`, or `None` when
 /// the type cannot take it, such as a negative amount: the report then says it was not
 /// brought (policy-choices.md, items 22 and 23).
@@ -1210,6 +1228,7 @@ fn koha_choice_value(
             return elzevir_domain::policy_consent::PolicyConsent::from_koha(text)
                 .map(|value| ChoiceValue::Option(OptionName(value.name())));
         }
+        ChoiceKey::LoanCountFields => return loan_count_fields(text),
         // Koha's 0 closes at the next run, the day after the answer; here zero is never
         // (privacy-policy-consent.md, item 19).
         ChoiceKey::UnsubscribeReflectionDays if text == "0" => {
@@ -1684,6 +1703,32 @@ mod tests {
         let default = prefs_config(&preferences(&[("maxoutstanding", "5")]));
         assert!(default.report.lines.is_empty());
         assert_eq!(default.report.at_default, 1);
+    }
+
+    /// loan-counts.md, item 6: the fields come whole or stay in the report, and an empty
+    /// preference is Koha's default.
+    #[test]
+    fn the_fields_of_the_loan_counts_come_whole_or_not_at_all() {
+        use crate::circulation_settings::{ChoiceKey, ChoiceValue};
+        let read = |text: &str| match koha_choice_value(ChoiceKey::LoanCountFields, text) {
+            Some(ChoiceValue::OptionSet(set)) => Some(set.names()),
+            Some(other) => panic!("not a set: {other:?}"),
+            None => None,
+        };
+        assert_eq!(read("homebranch|ccode"), Some(vec!["ccode", "homebranch"]));
+        assert_eq!(read(""), Some(vec!["location", "itype", "ccode"]));
+        assert_eq!(read("location|barcode"), None);
+        let config = prefs_config(&preferences(&[("StatisticsFields", "location|barcode")]));
+        assert!(config.report.policy_choices.is_empty());
+        assert!(
+            config
+                .report
+                .lines
+                .iter()
+                .any(|line| line.name == "StatisticsFields"),
+            "{:?}",
+            config.report.lines
+        );
     }
 
     /// patron-form.md, item 9: any column of a field makes it required; only every one of

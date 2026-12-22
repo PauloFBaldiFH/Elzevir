@@ -1172,6 +1172,9 @@ const MIGRATIONS: &[&str] = &[
     // (patron-account.md, items 84 to 90): the two columns
     // `staff_set_passwords::add_columns` adds when missing.
     "",
+    // 264: the fields that split the loan counts of the patron record (loan-counts.md, item
+    // 5), the column `circulation_settings::add_loan_counts_column` adds when missing.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1314,6 +1317,8 @@ const PATRON_CHOICES_VERSION: i64 = 261;
 const POLICY_ANSWERS_VERSION: i64 = 262;
 /// The migration of the passwords the staff set (W2-26).
 const STAFF_PASSWORDS_VERSION: i64 = 263;
+/// The migration of the loan counts of the patron record (W2-26).
+const LOAN_COUNTS_VERSION: i64 = 264;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1566,6 +1571,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         POLICY_ANSWERS_VERSION => crate::account_closing::add_columns(connection)?,
         STAFF_PASSWORDS_VERSION => crate::staff_set_passwords::add_columns(connection)?,
+        LOAN_COUNTS_VERSION => crate::circulation_settings::add_loan_counts_column(connection)?,
         _ => {}
     }
     Ok(())

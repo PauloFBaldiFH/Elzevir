@@ -362,6 +362,19 @@ pub(crate) fn add_staff_password_column(connection: &Connection) -> rusqlite::Re
     )
 }
 
+/// Adds the fields that split the loan counts (loan-counts.md, item 5), Koha's names joined
+/// by commas, when the row lacks them (schema.rs, `LOAN_COUNTS_VERSION`).
+pub(crate) fn add_loan_counts_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(
+        connection,
+        &[(
+            "loan_count_fields",
+            "ALTER TABLE circulation_settings ADD COLUMN loan_count_fields TEXT
+             CHECK (length(loan_count_fields) <= 64)",
+        )],
+    )
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -447,6 +460,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PolicyConsent => "policy_consent",
         ChoiceKey::UnsubscribeReflectionDays => "unsubscribe_reflection_days",
         ChoiceKey::ChangeStaffPassword => "change_staff_password",
+        ChoiceKey::LoanCountFields => "loan_count_fields",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             "decrease_loan_high_holds_ignore_statuses"
         }

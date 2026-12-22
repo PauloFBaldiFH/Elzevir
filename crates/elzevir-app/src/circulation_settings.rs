@@ -8,6 +8,7 @@ pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{ChoiceDomain, ChoicePermission, ChoiceType, Sensitivity};
 use elzevir_domain::high_holds::IgnoredStatus;
 use elzevir_domain::hold_pickup::MovableStatus;
+use elzevir_domain::loan_counts::LoanCountField;
 use elzevir_domain::patron_form::{FormField, FormFields};
 pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, Resolved, Source};
@@ -633,6 +634,13 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         }
         ChoiceKey::UnsubscribeReflectionDays => whole(policy.unsubscribe_reflection_days()),
         ChoiceKey::ChangeStaffPassword => boolean(policy.change_staff_password()),
+        ChoiceKey::LoanCountFields => {
+            let resolved = policy.loan_count_fields();
+            set_of(
+                resolved.value.iter().map(LoanCountField::koha_name),
+                resolved.source,
+            )
+        }
         ChoiceKey::PatronChangesPickup => {
             let resolved = policy.patron_changes_pickup();
             set_of(

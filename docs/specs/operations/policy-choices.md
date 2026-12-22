@@ -371,6 +371,13 @@
     leaves the notes already written to the staff. Its migration adds its
     column.
 
+26b. **A second choice in the group "Loans and due dates"** (item `W2-26`):
+    `circulation.loans.loan_count_fields` (Koha: `StatisticsFields`), the
+    fields that split the loan counts of the patron record
+    ([loan counts](../circulation/loan-counts.md), items 5 and 6). Koha joins
+    the names by bars, and an empty preference is its default. It has no
+    impact preview: it changes how a page counts.
+
 27. **The group "Enrolment"** (evolution roadmap item `W2-24`, PR 1;
     [the notice that an enrolment is about to end](../circulation/expiry-notices.md),
     items 1 and 8). Its choice, `membership_expiry_days_notice`, comes from

@@ -614,6 +614,18 @@ pub trait LoanDesk: Send + Sync {
         patron: PatronId,
     ) -> Result<crate::holds::HoldHistory, CirculationDeskError>;
 
+    /// How many loans the patron had, took, brought back and has `today`, by the fields the
+    /// library chose (docs/specs/circulation/loan-counts.md).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn loan_counts(
+        &self,
+        patron: PatronId,
+        today: Date,
+    ) -> Result<elzevir_domain::loan_counts::LoanCounts, CirculationDeskError>;
+
     /// The Items on the shelves that fill holds in the queue
     /// (docs/specs/circulation/holds-to-pull.md), in shelf order.
     ///

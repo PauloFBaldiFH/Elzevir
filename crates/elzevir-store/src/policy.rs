@@ -11,6 +11,7 @@ use elzevir_domain::catalog::Money;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
 use elzevir_domain::hold_pickup::MovableStatuses;
+use elzevir_domain::loan_counts::LoanCountFields;
 use elzevir_domain::patron_form::{FormFields, PatronForm};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::policy_consent::PolicyConsent;
@@ -71,7 +72,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     renewal_notice, hold_placed_patron_email, hold_placed_library_email,
                     print_notices_max_lines, email_overdues_no_email,
                     restrict_failed_notices, patron_changes_pickup, patron_loan_notes,
-                    policy_consent, unsubscribe_reflection_days, change_staff_password
+                    policy_consent, unsubscribe_reflection_days, change_staff_password,
+                    loan_count_fields
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -143,6 +145,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     policy_consent: text(row, 36)?.as_deref().and_then(PolicyConsent::from_name),
                     unsubscribe_reflection_days: whole(row, 37)?,
                     change_staff_password: row.get(38)?,
+                    loan_count_fields: text(row, 39)?.as_deref().map(LoanCountFields::from_text),
                 })
             },
         )

@@ -12,16 +12,21 @@ use elzevir_app::catalog::{
     CatalogCommand, CatalogOutput, CatalogReader, InstanceChange, InstanceUpdate, ItemData,
     NewContribution, NewInstance, NewItem, NewRecord, RecordItems,
 };
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, OptionSet,
+};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::item_deletion::ItemDeletion;
+use elzevir_app::loans::LoanDesk;
 use elzevir_app::patron_account::{
     HISTORY_PAGE, HistoryAsk, HistoryOrder, HoldEnd, PatronAccounts, ReadingHistoryPage,
 };
 use elzevir_app::patrons::{
     CategoryChange, HistoryPart, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
-use elzevir_domain::catalog::{AgentKind, InstanceId};
+use elzevir_domain::catalog::{AgentKind, InstanceId, ItemId};
+use elzevir_domain::loan_counts::{DayCounts, LoanCountFields};
 use elzevir_domain::patron::{Enrolment, PatronId};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
@@ -179,6 +184,10 @@ impl Library {
                 rusqlite::params![item, patron.map(|id| id.0), issued, returned],
             )
             .unwrap();
+    }
+
+    fn database(&self) -> rusqlite::Connection {
+        rusqlite::Connection::open(self.dir.path().join("elzevir.db")).unwrap()
     }
 
     fn history(&self, patron: PatronId, ask: HistoryAsk) -> Option<ReadingHistoryPage> {
@@ -380,8 +389,7 @@ fn a_hidden_record_has_no_link_and_a_deleted_item_keeps_its_title() {
             changes: vec![InstanceChange::OpacHidden(true)],
         }))),
     );
-    let mut deletion =
-        ItemDeletion::new(vec![elzevir_domain::catalog::ItemId(library.abelha.1)]).unwrap();
+    let mut deletion = ItemDeletion::new(vec![ItemId(library.abelha.1)]).unwrap();
     deletion.delete_empty = true;
     submit(
         &library.store,
@@ -628,4 +636,86 @@ fn ended_holds_show_under_consent_the_latest_placed_first() {
         .forget_history(library.ana, HistoryPart::Holds)
         .unwrap();
     assert_eq!(read(library.ana, 1, None).unwrap().total, 0);
+}
+
+/// loan-counts.md, items 2 to 5: the day's counts of a patron take their open loans and
+/// what they returned today, by the fields the library chose.
+#[test]
+fn the_loan_counts_of_the_day_follow_the_fields_the_library_chose() {
+    let library = library();
+    let today = date(2026, 11, 12);
+    let lend = |patron: PatronId, item: i64, issued: &str| {
+        library
+            .database()
+            .execute(
+                "INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site)
+                 VALUES (?1, ?2, 1, ?3 || 'T23:30:00-03:00[America/Sao_Paulo]', '2026-12-01', 0)",
+                rusqlite::params![item, patron.0, issued],
+            )
+            .unwrap();
+    };
+    let ana = Some(library.ana);
+    library
+        .database()
+        .execute_batch(
+            "INSERT INTO collections (id, branch_id, name) VALUES (71, 1, 'Literatura');
+             UPDATE items SET collection_id = 71;",
+        )
+        .unwrap();
+    // Taken before today and back today; taken and back today; back on another day.
+    library.returned(ana, library.zebra.1, "2026-10-01", "2026-11-12");
+    library.returned(ana, library.abelha.1, "2026-11-12", "2026-11-12");
+    library.returned(ana, library.mapa.1, "2026-10-01", "2026-11-11");
+    lend(library.ana, library.abelha.1, "2026-11-12");
+    lend(library.ana, library.mapa.1, "2026-11-11");
+    // Bruno keeps no history: the return kept no patron.
+    library.returned(None, library.zebra.1, "2026-10-01", "2026-11-12");
+
+    let day = |before, lent, returned, now| DayCounts {
+        before,
+        lent,
+        returned,
+        now,
+    };
+    let named = |name: &str| Some(name.to_owned());
+    let counts = library.store.loan_counts(library.ana, today).unwrap();
+    // Koha's default: location, circulation policy and collection.
+    assert_eq!(
+        counts.lines,
+        [(
+            vec![None, named("Livros"), named("Literatura")],
+            day(2, 2, 2, 2)
+        )]
+    );
+    assert_eq!(counts.total, day(2, 2, 2, 2));
+    let bruno = library.store.loan_counts(library.bruno, today).unwrap();
+    assert_eq!((bruno.lines, bruno.total), (vec![], day(0, 0, 0, 0)));
+
+    let choose = |fields: &str| {
+        submit(
+            &library.store,
+            WriteCommand::CirculationSettings(CirculationSettingsCommand::MigrateKoha {
+                values: vec![(
+                    Choice(ChoiceKey::LoanCountFields),
+                    ChoiceValue::OptionSet(OptionSet::from_text(fields).unwrap()),
+                )],
+            }),
+        );
+        library.store.loan_counts(library.ana, today).unwrap()
+    };
+    let by_branch = choose("holdingbranch");
+    assert_eq!(by_branch.lines, [(vec![named("Central")], day(2, 2, 2, 2))]);
+    let whole = choose("");
+    assert_eq!(whole.fields, LoanCountFields::NONE);
+    assert_eq!(whole.total, day(2, 2, 2, 2));
+
+    // An Item deleted after its return counts with what it was.
+    submit(
+        &library.store,
+        WriteCommand::Catalog(CatalogCommand::DeleteItems(
+            ItemDeletion::new(vec![ItemId(library.zebra.1)]).unwrap(),
+        )),
+    );
+    let after = choose("ccode");
+    assert_eq!(after.lines, [(vec![named("Literatura")], day(2, 2, 2, 2))]);
 }

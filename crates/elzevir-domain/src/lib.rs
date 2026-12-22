@@ -35,6 +35,7 @@ pub mod item_note;
 pub mod label_design;
 pub mod labels;
 pub mod length;
+pub mod loan_counts;
 pub mod long_overdue;
 pub mod lost_item;
 pub mod mobile_number;

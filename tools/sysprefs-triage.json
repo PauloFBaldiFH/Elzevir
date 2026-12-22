@@ -3639,9 +3639,8 @@
       "nota": "It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers."
     },
     "StatisticsFields": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "The patron record has no tab of counts. The card brings the full account of the patron, and the counts by policy, location and collection depend on the reading history they agreed to keep."
+      "destino": "escolha",
+      "nota": "`circulation.loans.loan_count_fields` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/loan-counts.md), set under Administration > Policy choices. The switch saves the fields Koha had when they are among the five that group Items; one that names another column of the Item stays in the report."
     },
     "StockRotation": {
       "destino": "fora-v1",

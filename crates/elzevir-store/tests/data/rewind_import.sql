@@ -1,3 +1,4 @@
+-- Undo migration 264 (its column goes with `circulation_settings` below).
 -- Undo migration 263 (its other column goes with `circulation_settings` below).
 ALTER TABLE patrons DROP COLUMN password_set_by_staff;
 -- Undo migration 262 (its columns go with `patron_erasure_requests` and
