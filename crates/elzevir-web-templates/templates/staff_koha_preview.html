@@ -1,0 +1,52 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("koha-switch-title") }}{% endblock %}
+{% block content %}
+<div class="registries koha-switch">
+<h1>{{ t.get("koha-before-title") }}</h1>
+{% if let Some(refused) = refused %}<p class="codes-alert codes-refused" role="alert">{{ refused }}</p>{% endif %}
+<p class="form-hint">{{ t.get("koha-before-intro") }}</p>
+<p class="muted">{{ made }}</p>
+{% for group in groups %}
+<section>
+<h2>{{ group.heading }}</h2>
+<ul>{% for example in group.examples %}<li>{{ example }}</li>{% endfor %}</ul>
+{% if let Some((url, text)) = group.all %}<p><a href="{{ url }}">{{ text }}</a></p>{% endif %}
+<p>{{ group.advice }}</p>
+</section>
+{% endfor %}
+{% if !empty.is_empty() %}<p class="form-hint">{{ t.get_with("koha-before-empty", "groups", empty) }}</p>{% endif %}
+<section>
+<h2>{{ t.get("koha-before-gaps") }}</h2>
+<table class="koha-switch-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("koha-before-gap-point") }}</th>
+    <th scope="col">{{ t.get("koha-before-gap-state") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for gap in gaps %}
+    <tr><td>{{ gap.point }}</td><td>{{ gap.state }}{% if let Some(note) = gap.note %}. {{ note }}{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</section>
+<section id="aceite">
+<h2>{{ t.get("koha-before-accept-title") }}</h2>
+{% if let Some(accepted) = accepted %}
+<p role="status">{{ accepted }}</p>
+{% if !switched %}<p>{{ t.get("koha-before-next") }}</p>{% endif %}
+{% else if !switched %}
+<p>{{ t.get("koha-before-waiting") }}</p>
+<form method="post" action="/equipe/admin/troca-koha/aceite">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="relatorio" value="{{ report }}">
+  <input type="hidden" name="copia" value="{{ dump }}">
+  <p>{{ t.get("koha-before-accept-text") }}</p>
+  <button type="submit">{{ t.get("koha-before-accept") }}</button>
+</form>
+{% else %}
+<p>{{ t.get("koha-before-never-accepted") }}</p>
+{% endif %}
+</section>
+{% if switched %}<p><a href="/equipe/admin/troca-koha">{{ t.get("koha-before-after") }}</a></p>{% endif %}
+</div>
+{% endblock %}
