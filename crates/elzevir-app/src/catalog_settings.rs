@@ -19,6 +19,8 @@ pub enum CatalogChoice {
     /// How long the bin keeps what was deleted before it is listed for review
     /// (docs/specs/catalog/record-bin.md, item 47).
     BinDays(Option<BinPeriod>),
+    /// Whether what is past that period is deleted for good by itself (item 55).
+    BinAutoPurge(bool),
 }
 
 impl CatalogChoice {
@@ -27,6 +29,7 @@ impl CatalogChoice {
     pub const fn key(self) -> CatalogChoiceKey {
         match self {
             Self::BinDays(_) => CatalogChoiceKey::BinDays,
+            Self::BinAutoPurge(_) => CatalogChoiceKey::BinAutoPurge,
         }
     }
 
@@ -35,6 +38,7 @@ impl CatalogChoice {
     pub const fn unsaved(key: CatalogChoiceKey) -> Self {
         match key {
             CatalogChoiceKey::BinDays => Self::BinDays(None),
+            CatalogChoiceKey::BinAutoPurge => Self::BinAutoPurge(false),
         }
     }
 }
@@ -84,6 +88,8 @@ pub struct CatalogSettings {
     pub auto_barcode: Option<AutoBarcode>,
     /// How long the bin keeps what was deleted; `None` until the library chooses.
     pub bin_period: Option<BinPeriod>,
+    /// Whether what is past the period is deleted for good by itself.
+    pub bin_auto_purge: bool,
     /// Its version, for an edit.
     pub row_version: i64,
 }

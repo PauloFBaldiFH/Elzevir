@@ -131,7 +131,10 @@ mod staff_waiting_holds;
 pub use advanced_panel::{
     AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow, PanelSaving,
 };
-pub use ai_settings::{CaptureOption, CaptureTotals, StaffCaptureSettings};
+pub use ai_settings::{
+    AiModelTest, AiPresetShown, AiStepShown, AiTestShown, AiUsageLine, AiUseShown, CaptureOption,
+    CaptureTotals, StaffAiCenter, StaffAiUsage, StaffCaptureSettings,
+};
 pub use appearance::{CarouselGroup, StaffAppearance};
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use catalog_settings::{
@@ -208,10 +211,10 @@ pub use staff_baskets::{
     StaffVendorBaskets,
 };
 pub use staff_bin::{
-    BinBack, BinBlockView, BinDeletionPage, BinListPage, BinNeededView, BinPeriodView,
+    BinBack, BinBlockView, BinDeletionPage, BinListPage, BinNeededView, BinPastPage, BinPeriodView,
     BinPurgePage, BinPurgedPage, BinRestoredPage, BinRowView,
 };
-pub use staff_bin_period::BinPeriodPage;
+pub use staff_bin_period::{AutoPurgeView, BinPeriodPage};
 pub use staff_block_deletion::{
     BlockDeletedDialog, BlockDeletionDialog, EmptiedAnswer, EmptiedQuestion, FamiliesDeletedDialog,
     FamilyDeletionDialog, KeptFamilies, KeptFamily, ObstacleLine,

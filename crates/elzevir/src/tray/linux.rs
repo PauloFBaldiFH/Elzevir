@@ -129,7 +129,7 @@ pub(super) fn open_panel() {
     {
         return;
     }
-    let Ok(executable) = std::env::current_exe() else {
+    let Ok(executable) = crate::installation::program() else {
         return;
     };
     for (terminal, separator) in TERMINALS {

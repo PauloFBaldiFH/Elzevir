@@ -87,13 +87,13 @@ async fn procedure(
     let (text, label, href) = match topic {
         Topic::Search => ("help-search", "bar-advanced", advanced),
         Topic::Advanced => ("help-advanced", "bar-advanced", advanced),
-        Topic::Photos | Topic::Daily if state.photos.is_none() => {
+        Topic::Photos | Topic::Daily if !state.photos.is_open() => {
             return Err(StatusCode::NOT_FOUND);
         }
         Topic::Photos => ("help-photos", "staff-home-catalog", "/equipe/acervo"),
         Topic::Daily => ("help-daily", "staff-home-catalog", "/equipe/acervo"),
         Topic::Settings if state.capture_settings.is_none() => return Err(StatusCode::NOT_FOUND),
-        Topic::Settings => ("help-settings", "ai-settings-title", "/equipe/admin/ia"),
+        Topic::Settings => ("help-settings", "ai-center-title", "/equipe/admin/ia"),
         Topic::CirculationReport(ReportStep::Request) => (
             "help-report-request",
             "studio-circulation-editor",
