@@ -12,7 +12,7 @@ use elzevir_app::staff::{Permission, hash_password, with_split_out};
 use super::bin_pages::{BIN, delete_record, stocked};
 use crate::{assert_status, csrf, open, request, sign_in, start, submit};
 
-const PAGE: &str = "/equipe/admin/lixeira";
+pub(super) const PAGE: &str = "/equipe/admin/lixeira";
 const CATALOG: &str = "/equipe/modulo/catalogo";
 
 /// A library whose only record was deleted 40 days ago, and who administers it and may
@@ -37,6 +37,11 @@ fn aged(data: &Path) {
     );
     store.shutdown().unwrap();
     delete_record(data);
+    age(data);
+}
+
+/// Dates everything in the bin 40 days ago.
+pub(super) fn age(data: &Path) {
     let connection = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
     for table in ["deleted_works", "deleted_instances", "deleted_items"] {
         connection
@@ -57,7 +62,7 @@ fn version(page: &str) -> String {
 }
 
 /// Posts the form, over the version the page shows now.
-fn choose(address: SocketAddr, session: &str, fields: &str) -> String {
+pub(super) fn choose(address: SocketAddr, session: &str, fields: &str) -> String {
     let shown = request(address, "GET", PAGE, session, "");
     send(address, session, csrf(&shown), &version(&shown), fields)
 }
@@ -72,7 +77,7 @@ fn send(address: SocketAddr, session: &str, token: &str, version: &str, fields: 
     )
 }
 
-fn says(page: &str, texts: &[&str]) {
+pub(super) fn says(page: &str, texts: &[&str]) {
     for said in texts {
         assert!(page.contains(said), "{said}: {page}");
     }
@@ -230,6 +235,58 @@ fn the_period_is_refused_undone_and_told_in_the_history() {
             "4 entries, page 1 of 1, newest first.",
             "before listing it for review? 90 days",
             "before listing it for review? nothing saved (for ever, as in Koha)",
+        ],
+    );
+    drop(server);
+}
+
+#[test]
+fn deleting_for_good_by_itself_is_a_choice_that_can_be_undone() {
+    let data = tempfile::tempdir().unwrap();
+    aged(data.path());
+    let (server, address) = start(data.path());
+    let adm = sign_in(address, "adm");
+    let shown = request(address, "GET", PAGE, &adm, "");
+    says(
+        &shown,
+        &[
+            "name=\"sozinha\" value=\"nao\" checked",
+            "It starts one day after the last change on this page",
+        ],
+    );
+    assert!(!shown.contains("desfazer-sozinha"), "{shown}");
+    for wrong in ["acao=salvar-sozinha", "acao=desfazer-sozinha"] {
+        assert_status(&choose(address, &adm, wrong), 400);
+    }
+    choose(address, &adm, "guarda=dias&dias=30&acao=salvar");
+    let on = choose(address, &adm, "sozinha=sim&acao=salvar-sozinha");
+    assert_status(&on, 303);
+    says(&on, &["feito=sozinha"]);
+    says(
+        &request(address, "GET", &format!("{PAGE}?feito=sozinha"), &adm, ""),
+        &[
+            "From tomorrow on, what is past the period is deleted for good once a day.",
+            "name=\"sozinha\" value=\"sim\" checked",
+            "from No to Yes.",
+            // The period and its own last change are as they were.
+            "In force: 30 days, saved by the library.",
+            "(for ever, as in Koha) to 30 days.",
+        ],
+    );
+    says(
+        &request(address, "GET", BIN, &adm, ""),
+        &["Kept in the bin, then deleted for good by itself: 30 days."],
+    );
+    let off = choose(address, &adm, "acao=desfazer-sozinha");
+    says(&off, &["feito=revisao"]);
+    let bin = request(address, "GET", BIN, &adm, "");
+    says(&bin, &["Kept in the bin before review: 30 days."]);
+    says(
+        &request(address, "GET", "/equipe/admin/catalogo/historico", &adm, ""),
+        &[
+            "3 entries",
+            "by itself, what is past the period? Yes",
+            "by itself, what is past the period? No",
         ],
     );
     drop(server);
