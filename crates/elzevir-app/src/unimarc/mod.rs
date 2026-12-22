@@ -7,11 +7,12 @@
 mod charset;
 mod coded;
 mod fields;
+mod links;
 #[cfg(test)]
 mod tests;
 
 pub(crate) use charset::{declare_utf8, decode, recognizes};
-use elzevir_marc::{Field, Record};
+use elzevir_marc::{Field, Limits, Record, RecordRef};
 
 /// Control fields both families share: the record number and the last change.
 const SHARED_CONTROL: [&[u8; 3]; 2] = [b"001", b"005"];
@@ -38,6 +39,39 @@ pub fn to_marc21(record: &Record) -> Record {
         leader: coded::marc21_leader(&record.leader, coded.aacr),
         fields,
     }
+}
+
+/// `projection`, the MARC21 projection kept with a UNIMARC record, with the linking entries
+/// of `original` that the version that made it did not read
+/// (docs/specs/catalog/linking-entries.md, item 11); `None` when there is none to add. A
+/// `488` is left out: it was already read, as a `740`.
+#[must_use]
+pub fn with_links(projection: &[u8], original: &[u8]) -> Option<Vec<u8>> {
+    let read = |bytes: &[u8]| {
+        let parsed = RecordRef::parse(bytes, &Limits::default()).ok()?;
+        Some(Record::from_ref(&parsed))
+    };
+    let mut original = read(original)?;
+    decode(&mut original).ok()?;
+    let mut projection = read(projection)?;
+    let links: Vec<Field> = to_marc21(&original)
+        .fields
+        .into_iter()
+        .filter(|field| {
+            let tag = *field.tag().as_bytes();
+            links::is_link(tag) && tag != *b"787" && !projection.fields.contains(field)
+        })
+        .collect();
+    if links.is_empty() {
+        return None;
+    }
+    projection.fields.extend(links);
+    projection
+        .fields
+        .sort_by_key(|field| *field.tag().as_bytes());
+    let mut out = Vec::new();
+    projection.write_iso2709(&mut out).ok()?;
+    Some(out)
 }
 
 /// `record`, a UTF-8 MARC21 record, as UNIMARC; fields UNIMARC has no place for are left

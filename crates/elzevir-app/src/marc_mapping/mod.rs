@@ -19,6 +19,7 @@ mod form;
 mod hosts;
 mod instance;
 pub(crate) mod items;
+mod links;
 mod local_authorities;
 pub use local_authorities::LocalOccurrence;
 mod locators;
@@ -271,7 +272,20 @@ pub fn source_provision(source: &[u8]) -> Option<(Vec<Statement>, Vec<Statement>
 pub fn source_relations(source: &[u8]) -> Option<(Vec<Statement>, Vec<Statement>)> {
     let parsed = RecordRef::parse(source, &Limits::default()).ok()?;
     let record = Record::from_ref(&parsed);
-    Some((relations::of_work(&Marc(&record)), Vec::new()))
+    Some((
+        relations::of_owner(&Marc(&record), titles::Owner::Work),
+        Vec::new(),
+    ))
+}
+
+/// The linking entries (`760` to `787`, but `773`, `774` and `775`) of a stored source
+/// record, for records stored before the model had them
+/// (docs/specs/catalog/linking-entries.md, item 11).
+#[must_use]
+pub fn source_links(source: &[u8]) -> Option<(Vec<Statement>, Vec<Statement>)> {
+    let parsed = RecordRef::parse(source, &Limits::default()).ok()?;
+    let record = Record::from_ref(&parsed);
+    Some(links::of_record(&Marc(&record)))
 }
 
 /// The host entries (`773`) of a stored source record, for records stored before the
