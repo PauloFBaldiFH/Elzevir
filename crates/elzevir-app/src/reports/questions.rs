@@ -112,6 +112,7 @@ mod tests {
             answer: field_of(field).kind.answer(),
             several,
             field: field_of(field),
+            through: None,
             choice: None,
         }
     }
