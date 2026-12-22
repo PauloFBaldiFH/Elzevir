@@ -303,10 +303,18 @@ fn history_routes() -> axum::Router<AppState> {
         .merge(crate::entity_trail::routes())
 }
 
-/// The enrolment and the account of a patron, from their record.
-fn enrolment_and_account_routes() -> axum::Router<AppState> {
+/// The circulation routes.
+pub(crate) fn routes() -> axum::Router<AppState> {
     use axum::routing::{get, post};
     axum::Router::new()
+        .merge(history_routes())
+        .route("/equipe/leitores/{id}", get(record))
+        .route("/equipe/leitores/{id}/circulacao", post(circulate))
+        .route(
+            "/equipe/leitores/{id}/emprestimos",
+            post(crate::patron_loans::renew),
+        )
+        .route("/equipe/leitores/{id}/cpf", post(reveal_cpf))
         .route(
             "/equipe/leitores/{id}/matricula",
             post(crate::patron_enrolment::renew),
@@ -327,21 +335,6 @@ fn enrolment_and_account_routes() -> axum::Router<AppState> {
             "/equipe/leitores/{id}/conta/{line}/recibo",
             get(crate::credit_receipt::print),
         )
-}
-
-/// The circulation routes.
-pub(crate) fn routes() -> axum::Router<AppState> {
-    use axum::routing::{get, post};
-    axum::Router::new()
-        .merge(history_routes())
-        .merge(enrolment_and_account_routes())
-        .route("/equipe/leitores/{id}", get(record))
-        .route("/equipe/leitores/{id}/circulacao", post(circulate))
-        .route(
-            "/equipe/leitores/{id}/emprestimos",
-            post(crate::patron_loans::renew),
-        )
-        .route("/equipe/leitores/{id}/cpf", post(reveal_cpf))
         .route(
             "/equipe/circulacao/motivos",
             get(crate::hold_reasons::reasons).post(crate::hold_reasons::change),
