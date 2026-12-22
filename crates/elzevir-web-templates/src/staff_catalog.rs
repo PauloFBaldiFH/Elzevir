@@ -4,7 +4,7 @@
 use askama::Template;
 
 use crate::advanced_panel::AdvancedPanel;
-use crate::{Badge, GridOption, HeadingsView, I18n, Suggestion};
+use crate::{Badge, GridOption, HeadingsView, I18n, Suggestion, TitleHolding};
 
 /// The listing page, or only its rows for the next page.
 #[derive(Template)]
@@ -30,6 +30,9 @@ pub struct StaffCatalog<'a> {
     /// Whether the person keeps the library's lists, and so may add to them from an
     /// Instance's card or the selection (docs/specs/opac/lists.md, item 10).
     pub list_adding: ListAdding,
+    /// Whether the person places holds from an Instance's card or the selection
+    /// (docs/specs/circulation/holds.md, item 62).
+    pub title_holding: TitleHolding,
     /// The query, empty when browsing.
     pub query: &'a str,
     /// Records found, for a search.

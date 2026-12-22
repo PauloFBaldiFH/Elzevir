@@ -65,6 +65,7 @@ mod report_favorites;
 mod report_questions;
 mod several_titles;
 mod shelf_pickup;
+mod staff_title_holds;
 mod store_access;
 mod title_history;
 

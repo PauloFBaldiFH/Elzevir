@@ -236,7 +236,7 @@ pub(crate) async fn set_aside(
 
 /// The pickup branch the hold form asked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Pickup {
+pub(crate) enum Pickup {
     /// This one.
     Branch(BranchId),
     /// The one of the Item, which only its barcode tells: its home, or where it is.
@@ -254,7 +254,7 @@ pub(crate) const fn pickup_of_item(choice: HoldPickup) -> Option<(&'static str, 
 
 impl Pickup {
     /// Reads the field: a branch, or one of the values of [`pickup_of_item`].
-    fn read(value: &str) -> Option<Self> {
+    pub(crate) fn read(value: &str) -> Option<Self> {
         match HoldPickup::from_koha(value) {
             Some(HoldPickup::Desk) => None,
             Some(of_item) => Some(Self::OfItem(of_item)),
@@ -264,7 +264,7 @@ impl Pickup {
 
     /// The branch, reading the Item where it comes from it. An unknown barcode has none:
     /// `desk` stands in, and placing the hold refuses the barcode.
-    async fn branch(
+    pub(crate) async fn branch(
         self,
         state: &AppState,
         barcode: &str,

@@ -821,7 +821,7 @@
     `circulation.holds.several_titles` (Koha: `DisplayMultiPlaceHold`, on),
     empty at first. It has no key in the file, and the switch from Koha saves
     it. Its effect is in [the patron's account](../opac/patron-account.md),
-    item 23b.
+    item 23b, and in [holds](../circulation/holds.md), items 62 to 66.
 
 ## 2. Koha origins
 

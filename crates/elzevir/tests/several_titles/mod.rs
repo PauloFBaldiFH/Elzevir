@@ -14,7 +14,7 @@ const BUTTON: &str = "formaction=\"/conta/reservar\"";
 
 /// Four records: 1 "Dom Casmurro" with one Item, 2 and 3 with one Item each, and 4 with
 /// none. Each patron may keep two holds.
-fn four_titles(data: &Path) -> i64 {
+pub(super) fn four_titles(data: &Path) -> i64 {
     let ana = library(data);
     stock(data);
     let store = open(data);

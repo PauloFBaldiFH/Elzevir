@@ -267,6 +267,7 @@ mod suggestion_cost;
 mod suggestion_page;
 mod suggestion_worklist;
 mod system_map;
+mod title_holds;
 mod trail_lines;
 mod transfer_limits;
 mod transfers;

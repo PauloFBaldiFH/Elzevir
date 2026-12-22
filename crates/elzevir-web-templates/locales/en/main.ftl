@@ -5076,6 +5076,33 @@ holds-note-of = Note: { $note }
 holds-starts = from { $date }
 holds-ends = until { $date }
 holds-place = Place hold
+title-holds = Place holds on titles
+title-holds-back = Back to the catalog
+title-holds-none = Select the titles in the catalog or in a library list, and choose “Place holds on the selected”.
+title-holds-titles = Titles
+title-holds-patron = Patron
+title-holds-patron-hint = Card number, ID number or name.
+title-holds-for = Who are the holds for?
+title-holds-place = Place the holds
+title-holds-selection = Place holds on the selected
+title-holds-one = Place hold
+title-holds-one-label = Place a hold on this instance for a patron
+title-holds-record = Open the patron’s record, with the holds
+title-holds-placed = { $count ->
+    [one] { $count } hold placed.
+   *[other] { $count } holds placed.
+}
+title-holds-some = { $count ->
+    [0] No hold was placed. See why beside each title.
+    [one] { $count } hold placed. The titles below were left out; see why beside each one.
+   *[other] { $count } holds placed. The titles below were left out; see why beside each one.
+}
+title-holds-pick = Choose which patron the holds are for.
+title-holds-patron-missing = Type the patron’s card number or name.
+title-holds-patron-unknown = No patron was found with these words. Check them, or search on the Patrons page.
+title-holds-no-item = This title has no item with a barcode, so there is nothing to hold.
+title-holds-one-at-a-time = The library chose to place holds on one title at a time, under “Holds” in Policy choices. Open each title and place its hold there.
+title-holds-too-many = Select at most { $most } titles at a time.
 hold-placed = Hold placed, place { $position } in the queue.
 hold-cancelled = Hold cancelled.
 checkin-hold-cancelled-on-request = The hold that waited for this Item was cancelled, as its patron had asked.

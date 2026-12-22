@@ -132,6 +132,7 @@ mod staff_serials;
 mod staff_subscription_form;
 mod staff_subscription_history;
 mod staff_subscription_renew;
+mod staff_title_holds;
 mod staff_trail;
 mod staff_transfers;
 mod staff_vendors;
@@ -392,6 +393,7 @@ pub use staff_subscription_form::{
 };
 pub use staff_subscription_history::StaffSubscriptionHistory;
 pub use staff_subscription_renew::{RenewSuggestionFields, StaffSubscriptionRenew};
+pub use staff_title_holds::{PatronPick, StaffTitleHolds, TitleHolding};
 pub use staff_trail::{StaffEntityTrail, StaffPatronTrail, TrailChange, TrailLine};
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
 pub use staff_vendors::{
@@ -1535,6 +1537,7 @@ mod tests {
             include_str!("../templates/staff_waiting_holds.html"),
             include_str!("../templates/staff_hold_queues.html"),
             include_str!("../templates/staff_hold_queue.html"),
+            include_str!("../templates/staff_title_holds.html"),
             include_str!("../templates/staff_notice_center.html"),
             include_str!("../templates/staff_notice_rules.html"),
             include_str!("../templates/staff_print_notices.html"),
@@ -1545,6 +1548,8 @@ mod tests {
             include_str!("../templates/opac_login.html"),
             include_str!("../templates/opac_account.html"),
             include_str!("../templates/opac_hold.html"),
+            include_str!("../templates/opac_several_holds.html"),
+            include_str!("../templates/opac_picked.html"),
             include_str!("../templates/zoom_toggle.html"),
         ];
         let mut missing = Vec::new();

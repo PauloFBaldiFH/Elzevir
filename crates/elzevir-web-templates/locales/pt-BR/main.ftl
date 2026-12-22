@@ -3768,6 +3768,33 @@ holds-note-of = Observação: { $note }
 holds-starts = a partir de { $date }
 holds-ends = até { $date }
 holds-place = Reservar
+title-holds = Reservar títulos
+title-holds-back = Voltar ao acervo
+title-holds-none = Selecione os títulos no acervo ou em uma lista da biblioteca e escolha “Reservar os selecionados”.
+title-holds-titles = Títulos
+title-holds-patron = Leitor
+title-holds-patron-hint = Número do cartão, CPF ou nome.
+title-holds-for = Para quem são as reservas?
+title-holds-place = Fazer as reservas
+title-holds-selection = Reservar os selecionados
+title-holds-one = Reservar
+title-holds-one-label = Reservar esta instância para um leitor
+title-holds-record = Abrir a ficha do leitor, nas reservas
+title-holds-placed = { $count ->
+    [one] { $count } reserva feita.
+   *[other] { $count } reservas feitas.
+}
+title-holds-some = { $count ->
+    [0] Nenhuma reserva foi feita. Veja o motivo ao lado de cada título.
+    [one] { $count } reserva feita. Os títulos abaixo ficaram de fora; veja o motivo ao lado de cada um.
+   *[other] { $count } reservas feitas. Os títulos abaixo ficaram de fora; veja o motivo ao lado de cada um.
+}
+title-holds-pick = Escolha para qual leitor são as reservas.
+title-holds-patron-missing = Digite o número do cartão ou o nome do leitor.
+title-holds-patron-unknown = Nenhum leitor foi encontrado com essas palavras. Confira o que digitou ou procure na página Leitores.
+title-holds-no-item = Este título não tem exemplar com código de barras, então não há o que reservar.
+title-holds-one-at-a-time = A biblioteca escolheu reservar um título por vez, em “Reservas”, na página Escolhas de política. Abra cada título e faça a reserva ali.
+title-holds-too-many = Selecione no máximo { $most } títulos por vez.
 hold-placed = Reserva feita, { $position }º na fila.
 hold-cancelled = Reserva cancelada.
 checkin-hold-cancelled-on-request = A reserva que aguardava este exemplar foi cancelada, como o leitor havia pedido.

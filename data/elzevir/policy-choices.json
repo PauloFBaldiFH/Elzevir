@@ -959,7 +959,7 @@
       "search_words": "choice-several-titles-search",
       "permission": "circulation_policy",
       "sensitivity": "ordinary",
-      "consumers": ["opac"]
+      "consumers": ["desk", "opac"]
     },
     {
       "key": "circulation.holds.print_slip_when_set_aside",

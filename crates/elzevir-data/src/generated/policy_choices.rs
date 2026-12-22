@@ -1681,7 +1681,7 @@ const SEVERAL_TITLES: ChoiceInfo = ChoiceInfo {
     search_words: "choice-several-titles-search",
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
-    consumers: &[Channel::Opac],
+    consumers: &[Channel::Desk, Channel::Opac],
 };
 
 /// `circulation.holds.terminal_holds_wait`.
