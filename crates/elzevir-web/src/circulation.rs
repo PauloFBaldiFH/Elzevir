@@ -394,6 +394,24 @@ fn enrolment_routes() -> axum::Router<AppState> {
         )
 }
 
+/// The statuses of an Item, their names and what the desk changes by itself.
+fn status_routes() -> axum::Router<AppState> {
+    use axum::routing::{get, post};
+    axum::Router::new()
+        .route(
+            "/equipe/circulacao/exemplar",
+            get(crate::item_status::item_status).post(crate::item_status::change_status),
+        )
+        .route(
+            "/equipe/circulacao/situacoes",
+            get(crate::item_status::status_names).post(crate::item_status::change_name),
+        )
+        .route(
+            "/equipe/circulacao/situacoes/balcao",
+            post(crate::desk_statuses::change),
+        )
+}
+
 /// The circulation routes.
 pub(crate) fn routes() -> axum::Router<AppState> {
     use axum::routing::{get, post};
@@ -401,6 +419,7 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .merge(history_routes())
         .merge(enrolment_routes())
         .merge(account_routes())
+        .merge(status_routes())
         .route("/equipe/leitores/{id}", get(record))
         .route("/equipe/leitores/{id}/circulacao", post(circulate))
         .route(
@@ -448,18 +467,6 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route(
             "/equipe/circulacao/renovacao",
             get(crate::renewal_desk::desk).post(crate::renewal_desk::renew),
-        )
-        .route(
-            "/equipe/circulacao/exemplar",
-            get(crate::item_status::item_status).post(crate::item_status::change_status),
-        )
-        .route(
-            "/equipe/circulacao/situacoes",
-            get(crate::item_status::status_names).post(crate::item_status::change_name),
-        )
-        .route(
-            "/equipe/circulacao/situacoes/balcao",
-            post(crate::desk_statuses::change),
         )
         .route(
             "/equipe/circulacao/limites",
