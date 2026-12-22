@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The same reading made twice at the desk (docs/specs/catalog/barcode-scan.md, item 21).
+//! The same reading made twice at the desk (docs/specs/catalog/barcode-scan.md, item 30).
 
 use jiff::{SignedDuration, Zoned};
 

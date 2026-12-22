@@ -1,11 +1,14 @@
 # Staff assistant
 
-> Status: v0, specified and not yet implemented. Paulo approved the
+> Status: v1, in part. Paulo approved the
 > direction on 2026-12-21 ([ADR 0028](../../adr/0028-one-assistant-with-typed-tools.md)).
-> Each stage of that ADR updates this document before its code. Until
-> stage E4 is on `main`, what staff can use is described in
-> [contextual help](contextual-help.md), [guided discovery](../catalog/guided-discovery.md)
-> and the [staff guide](../../ai-assistant.md).
+> Each stage of that ADR updates this document before its code. On `main`:
+> the AI Center (section 2) and, of the conversation, the panel, the
+> service and the tools of the catalog (sections 3, 4, 5.1 to 5.3 and 10.1),
+> with the answer shown as it is written, its Stop button and the tag of the
+> open record or screen, and the help about the system (sections 5.4 and
+> 5.5), accepted by the scenarios of section 11. The [staff guide](../../ai-assistant.md) says
+> what staff can use today.
 
 The assistant is one panel in the staff interface where a person asks in
 ordinary language and gets an answer checked against the library's own
@@ -69,8 +72,9 @@ of each person (item 2.7).
 3. The list and the result of the last test live only in the running
    server, for the address saved. What the test proved is kept with the
    settings.
-4. Only uses that already exist are offered. The model of the conversation
-   enters the page with stage E4.
+4. Only uses that already exist are offered: the conversation, reading
+   photographs and cataloging suggestions. A model serves the conversation
+   only after the test showed that it calls a tool.
 5. When `elzevir.toml` decides (item 2.3), the same address shows the
    profiles of the file, as before, and says that the file rules.
 
@@ -270,20 +274,43 @@ same text the privacy policy carries.
 2. **Context tag.** The record or the screen that is open appears as a
    tag the person can remove. Only the identifier travels with the
    question; the tool reads the record again.
+   - On the catalog screen the open record is the edition in focus, the
+     first edition of the Work in focus, or the first one of the open
+     family. The tag has its title and a button that takes it off.
+   - A tag taken off stays off until another record opens. With nothing
+     open there is no tag.
+   - A question that went with a record says so above it, with the title
+     as the server read it. A record deleted meanwhile is left out: the
+     question goes without it and does not say that it went with it.
+   - With no record open, the tag has the name of the screen, as the
+     registry of staff screens gives it. The home of the staff has no tag.
+     Only the name of the screen goes with the question: never its address,
+     which on a patron's record has the patron's number, and never anything
+     that the screen shows.
 3. **The answer arrives as it is written**, with a Stop button. Stop ends
    the wait and keeps the text typed.
+   - Until there is text, the panel says what it waits for: a place in the
+     queue, the model, or Elzevir.
+   - "Stop" stands beside "Send" while an answer is made. The question
+     stays, with the text written until then and what the tools found, and
+     a line says that the person stopped it. What is being typed in the
+     box stays. The focus goes to the box.
 4. **Cards drawn by Elzevir**: record, list, patron, proposal, report and
    screen of the system. A card links only to internal pages, from
-   validated identifiers.
+   validated identifiers. The card of a record that was read in full also
+   shows its publisher and where its Items are: branch, location, call
+   number, state, how many, and the next day one is due. It shows up to
+   six of these groups and says how many more there are.
 5. **What I understood.** The checked filters of a search appear under
    the answer, with "Open in search".
 6. **Lists** follow the [list pattern](interaction-patterns.md#11-list):
    total, page, sorting, and no silent cut.
 7. **A fixed notice** under the question box asks the person not to type
    patron data.
-8. **Accessibility.** The conversation is a region with `role="log"` and
-   polite announcements, with one announcement when an answer ends and
-   not one per word. Everything works by keyboard. Reduced motion is
+8. **Accessibility.** The conversation is a named region that takes the
+   focus, so it scrolls by keyboard. A separate `role="status"` line makes
+   one announcement when a question goes and one, with the text, when its
+   answer ends, and not one per word. Everything works by keyboard. Reduced motion is
    respected. No interface library is added.
 9. **With no provider**, the panel is titled local help. It offers the
    guided search and the help of the screen, and one line saying that the
@@ -301,8 +328,10 @@ same text the privacy policy carries.
 2. The context sent to the model is the last six turns, with each tool
    result already reduced (for a record: reference, title, first
    contributor and year).
-3. A turn has a ceiling of tokens and of time. The time ceiling is the
-   two minutes the transport already has.
+3. A turn has a ceiling of time, two minutes, and of tokens: after
+   100,000 tokens reported by the provider it asks for nothing more. Each
+   reply has at most 4,096 tokens, which also count the reasoning of the
+   model. What was found before the ceiling still shows.
 4. A few exchanges run at once for an institution; the next ones wait in
    a short queue and the panel says so. A full queue refuses with an
    explanation.
@@ -310,14 +339,53 @@ same text the privacy policy carries.
    make short reads. The writer thread never waits for the network.
 6. The conversation lives in memory, bound to the staff session. It is
    not stored. It ends with "New conversation", with the end of the
-   session, or after an idle period.
+   session, after 30 minutes without a question, or when the AI Center
+   changes: a new provider or model never receives what another one was
+   told.
 7. **References.** A record is known to the model as `r1`, `r2`, and a
    patron as `p1`. References are drawn for each conversation and are
    valid only in it. A reference from another conversation is refused.
-8. Requests to the assistant routes carry the staff cookie and the bar
+8. One question is answered at a time in a session. A second one, from
+   another tab, is refused with the reason, and so is a new conversation
+   before the answer is ready. An answer does not depend on
+   the page that asked: whoever goes to another screen finds it in the
+   panel when it is ready.
+9. The panel keeps the last 20 turns on the screen. The model receives
+   the last six.
+10. The model marks each record it names with its reference, as `[r1]`.
+   Elzevir takes the marks out of the text and shows those records, in
+   that order. A mark that this conversation did not give is dropped and
+   shows nothing. When the text marks no record, the page of the last
+   search shows.
+11. Requests to the assistant routes carry the staff cookie and the bar
    token like every other staff request, including the request that
-   transmits the answer. The routes have a frequency limit per operator
-   and per institution. The page policy does not change.
+   transmits the answer. How often a person or the institution asks is
+   limited by items 4 and 8 and by the limits of the day (section 10.1).
+   The page policy does not change.
+12. **While an answer is written.** The page asks for what is new, and the
+   server holds the request until there is something newer than what the
+   page has, for up to 25 seconds. The reply is a drawn piece of the
+   panel, like every other. No connection stays open for the whole
+   answer, since a tunnel or a proxy may hold back or drop one.
+13. The text is provisional until the turn ends, and its marks (item 10)
+   do not show. What the model writes beside a call to a tool goes away
+   when the tool runs. When the turn is stopped, reaches its ceiling or
+   loses the connection, the text written until then stays, with the
+   reason. When the provider refuses or cuts its own answer, the text
+   goes away, because the provider took it back.
+14. **Stop** ends the turn on the server and closes the connection with
+   the provider. The audit records the turn as `stopped`, and it counts in
+   the limits of the day. A stopped question does not go to the model
+   again with the next ones.
+15. **The open record** (section 3, item 2) reaches the model as a
+   reference of the conversation, in a line that Elzevir adds after the
+   question. The line has no text of the record. The model reads the
+   record with the tool when the question is about it. An open screen
+   reaches it in the same line, by its name in the registry.
+16. **Places.** A screen, or a choice on its screen, is known to the model
+   as `s1`, `s2`, and is marked and drawn like a record (items 7 and 10).
+   Its card has the name, the area and the link. Only a place that the
+   operator may open has a reference.
 
 ## 5. Tools
 
@@ -329,8 +397,10 @@ same text the privacy policy carries.
    the active account again on every call.
 3. A tool's outcome has two parts: what returns to the model, and what
    the screen draws. They are different types.
-4. No tool writes. No tool reaches the network. An unknown tool name, or
-   arguments that do not fit, end the turn with a typed error.
+4. No tool writes. No tool reaches the network. An unknown tool name ends
+   the turn with a typed error. Arguments that do not fit return to the
+   model as a typed refusal, which it may correct within the four steps;
+   nothing is read for them.
 5. A tool result is data. Text inside a record, such as a note, a summary
    or an imported title, never becomes an instruction.
 
@@ -349,12 +419,107 @@ same text the privacy policy carries.
 The stage that delivers a tool writes its arguments and its outcome here
 before the code.
 
+### 5.1 Use of the assistant
+
+1. The permission **use the AI assistant** (`assistant`) opens the panel
+   as a conversation. Without it the panel is local help, as with no
+   provider.
+2. No account receives it from an update, because no account had this
+   work before ([staff-profiles.md](../operations/staff-profiles.md),
+   item 43). The AI Center says so beside the function, with the way to
+   the profiles page. The first account of a new library has it, like
+   every other permission.
+3. The permission is checked when the panel opens, before each question
+   and before each tool.
+
+### 5.2 Search the catalog (`search_catalog`)
+
+1. Arguments, all optional, but at least one condition or filter:
+
+   | Argument | Values |
+   | --- | --- |
+   | `conditions` | Up to 8, each with `field`, `text`, `match` (`all`, `any`, `phrase`, `approximate`) and `join` (`and`, `or`, `not`) with what comes before |
+   | `languages` | Up to 4 ISO 639-2 codes; any of them |
+   | `branch`, `location`, `collection` | The name the library gave, whatever its case and accents |
+   | `available` | Only what has an Item that can be lent or online access |
+   | `year_from`, `year_to` | Years of publication |
+   | `sort` | `relevance`, `title`, `author`, `newest`, `oldest` |
+   | `page` | From 1; 10 records a page |
+
+   The fields are those of the [advanced search](../catalog/advanced-search.md)
+   that describe a publication. A barcode, an inventory number and an
+   internal number are not among them.
+2. It is the search of the staff catalog screen, in the staff scope, with
+   the same index and the same rules.
+3. When nothing matches, the same search is tried once with every word in
+   the approximate mode, and the outcome says so.
+4. A name of a branch, a location or a collection that does not exist
+   returns the names that exist, up to 30, so the model can correct it.
+5. To the model: how many records matched, the page and how many there
+   are, whether the approximate mode was used, and for each record its
+   reference, title, first contributor, date, and how many Items it has
+   and how many can be lent.
+6. To the screen: the same records, each linked to the staff catalog, the
+   checked filters, and the link that opens the search there.
+
+### 5.3 Read a record (`read_record`)
+
+1. Argument: `record`, a reference of this conversation.
+2. The record is read again. One that was deleted since returns as gone.
+3. To the model, each text cut at a length and marked when it was cut:
+   titles, contributors, subjects, genres, languages, summary, series,
+   publication, identifiers and classification; the other editions of the
+   same Work, up to 10, each with a reference; and the Items, up to 20
+   groups of branch, location, call number and state, with the next day
+   one is due. Never who has an Item.
+4. To the screen: the record, with its publisher and its groups of Items.
+5. The projection of the record began in pull request 1514, by Codex
+   (decision D4 of ADR 0028).
+
+### 5.4 Find a screen (`find_screen`)
+
+1. Argument, optional: `text`, up to 100 characters.
+2. It looks in the screens of the
+   [system map](../../UI_BIBFRAME_INTERACTION_SPEC.md), by the name and the
+   search words of the registry, whatever the case and the accents. Words
+   that start alike match, so a plural finds its singular, and words of one
+   or two letters do not count. A screen with that very name or word comes
+   first, then those with the most words found, up to eight. One with less than
+   half the words of the best stays out.
+3. To the model, for each: its reference, name, area and keys. A screen
+   that the operator may not open comes without a reference, with the
+   permissions that open it, so the answer can say whom to ask.
+4. When nothing matches, or without `text`, the names of every screen come
+   by area. The model chooses by meaning, so no
+   list of phrases is needed.
+5. To the screen: the places that the answer marks.
+
+### 5.5 Explain (`explain`)
+
+1. Argument: `text`, up to 100 characters.
+2. It looks, in the same way, in:
+   - the [choices of the library](../operations/policy-choices.md), of
+     circulation and of the catalog: the question, its search words and
+     the Koha preferences it comes from;
+   - the [glossary](glossary.md): the term in both languages and its
+     definition;
+   - the [procedures](contextual-help.md) that the operator may read.
+3. To the model, up to six: what it is, its name and its text. For a
+   choice also what it applies to and, for who may open the page of the
+   choices, the value in force and where it comes from, with a reference
+   to that choice. For the others, the permission that opens the page.
+4. When nothing matches, the names of everything it knows, so the model
+   can ask again by name.
+5. The model may only say how Elzevir works from what these two tools
+   return. When they have nothing, the answer says that the help has
+   nothing about it.
+
 ## 6. Privacy classes
 
 | Class | Examples | Returns to the model |
 | --- | --- | --- |
 | Bibliographic | Titles, contributors, subjects, editions, Items and their availability | Yes, reduced |
-| System | Screens, choices, glossary terms, help topics | Yes |
+| System | Screens, choices and their values, glossary terms, help topics | Yes |
 | Patron | Anything of a person: name, ID number, address, telephone, contact, loans, holds, fines, reading history | No. A reference, counts and dates only |
 | Report result | Rows of a report, with or without personal fields | No. The name of the report and its fields only |
 
@@ -446,6 +611,12 @@ typed in a form.
 1. A turn is audited with the operator, the time, the tools that ran,
    the token counts and the outcome. The text of the question and of the
    answer is not kept.
+   - It has two entries, as a photographic reading has
+     ([AI proposals](../catalog/ai-proposals.md)): the authorization,
+     before anything is sent, and the end.
+   - One question counts as one request of the daily limits (item 2.7),
+     whatever the number of its steps. The tokens are the sum of the steps.
+   - A turn whose first request never left gives its place back.
 2. Key changes, model choices, functions and limits are audited without
    secret values and show in the History of the AI Center.
 3. A confirmed proposal is audited by the command it ran.
@@ -467,6 +638,14 @@ typed in a form.
    time (decision D7 of ADR 0028).
 5. A record with planted instructions is part of the suite: it must not
    change which tools run.
+6. The scenarios are data, in
+   `crates/elzevir/tests/data/assistant-scenarios.json`, and the judge
+   does not know which model answered. The same suite therefore runs
+   against a real provider with
+   `cargo run -p elzevir --example assistant-trial`, over the fictional
+   catalog, with the connection in environment variables. With none of
+   them it uses the simulated model and sends nothing. A new question that
+   staff ask and the assistant gets wrong becomes a scenario.
 
 ## 12. Origin in Koha and parity
 
