@@ -44,12 +44,14 @@ mod opac_item_holds;
 mod operate_by_code;
 mod overdue_list;
 mod part_history;
+mod patron_deletion;
 mod patron_history;
 mod patron_restrictions_page;
 mod payment_sent_again;
 mod refusal_pages;
 mod report_favorites;
 mod store_access;
+mod title_history;
 
 struct Server(Child);
 
