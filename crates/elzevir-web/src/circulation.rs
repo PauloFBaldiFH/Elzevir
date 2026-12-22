@@ -1373,7 +1373,8 @@ pub(crate) async fn checked_in(
             if let (Some(first), Some(dated)) = (line.notices.first_mut(), dated) {
                 *first = dated;
             }
-            notices.extend(crate::desk_statuses::moved_notice(state, back.status).await);
+            let moved = crate::desk_statuses::moved_notice(state, back.status).await;
+            line.notices.extend(moved);
             line.next = Some(next_step(t, &back, &names, (desk, sets_aside, item.marked)).text);
             line.title = item.title;
         }
