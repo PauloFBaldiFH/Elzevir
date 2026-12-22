@@ -15,15 +15,23 @@
 )]
 
 use std::io::Write;
+use std::ops::ControlFlow;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use elzevir_app::reports::ReportReader;
+use elzevir_app::reports::compiler::{Filled, Given};
+use elzevir_app::reports::definition::open;
+use elzevir_app::reports::run::Asked;
 use elzevir_app::reports::studio::Definition;
+use elzevir_app::staff::StaffId;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use rusqlite::types::Value;
 use rusqlite::{Connection, OpenFlags};
+
+#[path = "../src/reports/corpus.rs"]
+mod corpus;
 
 /// Branches of the fictional network.
 const BRANCHES: i64 = 20;
@@ -260,6 +268,174 @@ fn report_engine_cost() {
         writer_beside_reads(&path, items);
         with_issue_day_index(&path, items);
     }
+}
+
+/// What the compiler emits, through the store: a page of 50 with its total, in one snapshot,
+/// with the account checked, as the page of a report asks for it. Then a whole report as a
+/// file reads it.
+#[test]
+#[ignore = "measurement: run with --release -- --ignored --nocapture"]
+fn emitted_report_cost() {
+    for items in sizes() {
+        let data = tempfile::tempdir().unwrap();
+        let path = data.path().join("elzevir.db");
+        ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler)
+            .unwrap()
+            .shutdown()
+            .unwrap();
+        seed(&path, items);
+        Connection::open(&path)
+            .unwrap()
+            .execute_batch(
+                "INSERT INTO staff_accounts (id, login, password_hash) VALUES (7, 'author', 'x');
+                 INSERT INTO staff_permissions (staff_id, permission) VALUES
+                    (7, 'staff_interface'), (7, 'report_studio'), (7, 'report_export'),
+                    (7, 'cataloguing');",
+            )
+            .unwrap();
+        let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+        for (name, body, answers) in emitted() {
+            emitted_page(&store, items, name, &body, &answers);
+        }
+        emitted_file(&store, items);
+        store.shutdown().unwrap();
+    }
+}
+
+fn emitted() -> Vec<(&'static str, serde_json::Value, Vec<Given>)> {
+    let text = |text: &str| Given::Text(text.to_owned());
+    let list = |entity: &str, filter: serde_json::Value| {
+        serde_json::json!({
+            "version": 2, "entity": entity, "filter": filter,
+            "show": {"rows": {"columns": [{"field": "id"}, {"field": "title"}],
+                              "order": [{"by": "title"}]}}
+        })
+    };
+    let summary = |entity: &str, group: &str, measure: serde_json::Value| {
+        serde_json::json!({
+            "version": 2, "entity": entity,
+            "show": {"summary": {"groups": [{"field": group}], "measures": [{"of": measure}]}}
+        })
+    };
+    vec![
+        ("C-01, every Item", corpus::c_01(), vec![]),
+        (
+            "C-02, a range of record numbers",
+            corpus::c_02(),
+            vec![Given::Number(1_000), Given::Number(1_999)],
+        ),
+        ("C-07, withdrawn Items", corpus::c_07(), vec![]),
+        ("C-13, Items with no barcode", corpus::c_13(), vec![]),
+        (
+            "C-14, Items not seen since a day",
+            corpus::c_14(),
+            vec![Given::Day(jiff::civil::date(2026, 6, 1))],
+        ),
+        ("C-17, every Item in full", corpus::c_17(), vec![]),
+        (
+            "C-21, a range of call numbers",
+            corpus::c_21(),
+            vec![text("869.3 M10000"), text("869.3 M10999")],
+        ),
+        (
+            "C-23, between two years",
+            corpus::c_23(),
+            vec![Given::Number(1990), Given::Number(1994)],
+        ),
+        (
+            "Instances whose title contains a text",
+            list(
+                "instance",
+                serde_json::json!({"where": {"field": "title", "is": {"contains": {"text": "medída 00001"}}}}),
+            ),
+            vec![],
+        ),
+        (
+            "Items by branch",
+            summary(
+                "item",
+                "home_branch.name",
+                serde_json::json!({"count": "id"}),
+            ),
+            vec![],
+        ),
+        (
+            "Items of Works, by whether the Work has any",
+            summary(
+                "work",
+                "has_items",
+                serde_json::json!({"sum": "item_count"}),
+            ),
+            vec![],
+        ),
+        (
+            "Instances by publisher",
+            summary("instance", "publisher", serde_json::json!({"count": "id"})),
+            vec![],
+        ),
+    ]
+}
+
+fn emitted_page(
+    store: &ElzevirStore,
+    items: i64,
+    name: &str,
+    body: &serde_json::Value,
+    answers: &[Given],
+) {
+    let report_of = open(&body.to_string()).unwrap();
+    let answers: Vec<_> = answers.iter().map(|given| vec![given.clone()]).collect();
+    let mut times = Vec::new();
+    let mut total = 0;
+    let mut runs = 21;
+    while times.len() < runs {
+        let asked = Asked {
+            filled: Filled {
+                report: &report_of,
+                answers: &answers,
+                today: jiff::civil::date(2026, 12, 21),
+            },
+            skip: 0,
+            most: 50,
+        };
+        let start = Instant::now();
+        match store.run_report(StaffId(7), asked) {
+            Ok(page) => total = page.total,
+            Err(refused) => {
+                println!("R1\tpage\titems={items}\t{name}\trefused: {refused:?}");
+                return;
+            }
+        }
+        let elapsed = start.elapsed();
+        if elapsed > Duration::from_millis(500) {
+            runs = 5;
+        }
+        times.push(elapsed);
+    }
+    let total = usize::try_from(total).unwrap();
+    report("emitted", items, name, total, times);
+}
+
+fn emitted_file(store: &ElzevirStore, items: i64) {
+    let whole = open(&corpus::c_01().to_string()).unwrap();
+    let filled = Filled {
+        report: &whole,
+        answers: &[],
+        today: jiff::civil::date(2026, 12, 21),
+    };
+    let mut lines = 0;
+    let start = Instant::now();
+    let read = store.visit_report(StaffId(7), filled, &mut |_| {
+        lines += 1;
+        ControlFlow::Continue(())
+    });
+    let elapsed = start.elapsed();
+    match read {
+        Ok(()) => assert_eq!(lines, items),
+        Err(refused) => println!("R1\tfile\titems={items}\trefused: {refused:?}"),
+    }
+    let lines = usize::try_from(lines).unwrap();
+    report("emitted", items, "C-01, every line", lines, vec![elapsed]);
 }
 
 fn read_only(path: &Path) -> Connection {
