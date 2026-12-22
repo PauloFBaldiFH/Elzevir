@@ -570,14 +570,12 @@
       "nota": "No second question: closing a basket has its own button with its effect written beside it, and reopening undoes it."
     },
     "BatchCheckouts": {
-      "destino": "planejada",
-      "item": "W2-18",
-      "nota": "One barcode at a time today. The card lets the same field take a list of barcodes, for a class or a box of books."
+      "destino": "interface",
+      "nota": "The patron record takes a list of up to 100 barcodes, one per line, at any time: each code goes through the same checks as one read alone, so there is nothing to turn on (barcode-scan.md, items 21 to 26)."
     },
     "BatchCheckoutsValidCategories": {
-      "destino": "planejada",
-      "item": "W2-18",
-      "nota": "It limits lists of barcodes to some patron categories. Whether a library needs that limit is decided with the list itself; the loan limits of each category apply to every item either way."
+      "destino": "interface",
+      "nota": "Koha hides the batch tab from the other categories, whose Items can still be lent one by one, so the preference protects no rule. The loan rules of the patron's category apply to every code of the list (barcode-scan.md, item 24)."
     },
     "BiblioDefaultView": {
       "destino": "interface",
@@ -3218,9 +3216,9 @@
       "nota": "Rental fees come with this card, which states the fee before charging it."
     },
     "ReplytoDefault": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "Notices to patrons leave from one address and have no separate one for answers or returned mail (notices.md, item 18). Purchase orders and claims to vendors already have theirs."
+      "destino": "config",
+      "campo": "[notices] email_reply_to",
+      "nota": "See docs/specs/circulation/notices.md, item 18a."
     },
     "ReportsExportFormatODS": {
       "destino": "interface",
@@ -3336,9 +3334,9 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "ReturnpathDefault": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "Notices to patrons leave from one address and have no separate one for answers or returned mail (notices.md, item 18). Purchase orders and claims to vendors already have theirs."
+      "destino": "config",
+      "campo": "[notices] email_return_path",
+      "nota": "See docs/specs/circulation/notices.md, item 18b."
     },
     "RisExportAdditionalFields": {
       "destino": "plataforma",
