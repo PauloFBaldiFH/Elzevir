@@ -691,6 +691,9 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
         Ok(Err(EditFailed::Refused(CatalogRefusal::ReachChanged { read, current }))) => {
             reach_changed(state, read, current)
         }
+        Ok(Err(EditFailed::Refused(CatalogRefusal::SearchTermIsAName { term, name }))) => {
+            search_term_taken(state, &term, &name)
+        }
         Ok(Err(EditFailed::Refused(refusal))) => match field_refusal(&refusal) {
             Some((field, message_key)) => invalid(state, &[FieldError { field, message_key }]),
             None => (StatusCode::UNPROCESSABLE_ENTITY, refusal.to_string()).into_response(),
@@ -753,6 +756,25 @@ fn reach_changed(state: &AppState, read: usize, current: usize) -> Response {
                 .inner
                 .i18n
                 .get_numbers(key, &[("read", count(read)), ("current", count(current))]),
+            row: None,
+        }],
+        merge: None,
+    };
+    (StatusCode::UNPROCESSABLE_ENTITY, Json(invalid)).into_response()
+}
+
+/// A search-only term refused because the search already finds the authority by it
+/// (docs/specs/catalog/authorities.md, item 59): the message names both.
+fn search_term_taken(state: &AppState, term: &str, name: &str) -> Response {
+    let key = "edit-error-search-term-name";
+    let invalid = Invalid {
+        errors: vec![FieldMessage {
+            field: "search-terms",
+            key,
+            message: state
+                .inner
+                .i18n
+                .get_texts(key, &[("term", term), ("name", name)]),
             row: None,
         }],
         merge: None,
