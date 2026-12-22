@@ -126,7 +126,7 @@ fn nothing_selected(state: &AppState) -> Response {
         csrf: "",
         titles: Vec::new(),
         placed: None,
-        error: Some(t.get("opac-holds-none")),
+        error: Some(t.get("opac-holds-none-picked")),
         pickups: Vec::new(),
         today: String::new(),
         first_day: None,
