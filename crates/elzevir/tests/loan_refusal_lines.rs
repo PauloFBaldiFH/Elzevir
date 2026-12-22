@@ -285,6 +285,7 @@ fn library(data: &Path) -> i64 {
 /// a desk exception.
 fn several_loans(data: &Path, patron: i64) {
     use elzevir_app::patrons::PatronDesk as _;
+    use elzevir_domain::patron::PatronId;
     let store = ElzevirStore::open(
         &data.join("elzevir.db"),
         &StoreConfig::default(),
