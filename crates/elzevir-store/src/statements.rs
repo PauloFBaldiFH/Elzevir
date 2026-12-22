@@ -28,7 +28,7 @@ pub(crate) const fn kind_number(kind: EntityKind) -> i64 {
     }
 }
 
-fn kind_of(number: i64) -> Result<EntityKind, StoreError> {
+pub(crate) fn kind_of(number: i64) -> Result<EntityKind, StoreError> {
     match number {
         1 => Ok(EntityKind::Hub),
         2 => Ok(EntityKind::Work),

@@ -37,9 +37,9 @@ use elzevir_app::suggestions::AuthoritySuggestions;
 use elzevir_app::worklist::{self, SavedList, WorkList, WorkListQuery, WorkListReader};
 use elzevir_domain::catalog::{AgentKind, InstanceId};
 use elzevir_web_templates::{
-    AuthorityLine, BatchChoices, CompactMeta, Cord, FacetStrip, FamilyLine, HeadingsView, HubLine,
-    I18n, InstanceLine, ListAdding, PillLine, ScanLine, SignalCountLine, StaffCatalog, WorkLine,
-    url_encode,
+    AuthorityLine, BatchChoices, BlockDeleting, CompactMeta, Cord, FacetStrip, FamilyLine,
+    HeadingsView, HubLine, I18n, InstanceLine, ListAdding, PillLine, ScanLine, SignalCountLine,
+    StaffCatalog, WorkLine, url_encode,
 };
 use serde::Deserialize;
 
@@ -546,6 +546,11 @@ pub(crate) async fn catalog(
         t: &state.inner.i18n,
         csrf: &session.csrf,
         can_catalogue,
+        block_deleting: if session.identity.can(Permission::DeleteRecords) {
+            BlockDeleting::Offered
+        } else {
+            BlockDeleting::Hidden
+        },
         can_circulate,
         can_subscribe: state.subscriptions.is_some()
             && session.identity.can(Permission::CreateSubscriptions),

@@ -22,6 +22,7 @@ pub mod basket_groups;
 pub mod basket_mail;
 pub mod baskets;
 pub mod batch;
+pub mod block_deletion;
 pub mod board;
 pub mod browse;
 pub mod budgets;
