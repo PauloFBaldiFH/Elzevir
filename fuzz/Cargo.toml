@@ -143,6 +143,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "ai_events"
+path = "fuzz_targets/ai_events.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "guided_report"
 path = "fuzz_targets/guided_report.rs"
 test = false
