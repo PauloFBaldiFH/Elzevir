@@ -1118,6 +1118,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("links.sql"),
     // 246: the patron form of the library (patron-form.md), two columns added by
     // `circulation_settings::add_patron_form_columns` when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
