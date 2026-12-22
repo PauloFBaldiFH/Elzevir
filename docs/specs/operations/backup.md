@@ -66,7 +66,9 @@ operator can select a larger private volume for restore through `TMPDIR`
 
 The local artifact catalog is separate from the history of 64 jobs. This
 allows retention of up to 365 copies to retain ownership of older files when
-the history screen is truncated. Unregistered files are left alone. Cloud
+the history screen is truncated. `elzevir backup now` registers its copy in
+it also when the server is stopped, so the panel lists that copy and the
+retention counts it. Unregistered files are left alone. Cloud
 plans and their remote ownership catalog travel inside the backup.
 After restore, cloud schedules remain disabled until explicitly reviewed.
 
