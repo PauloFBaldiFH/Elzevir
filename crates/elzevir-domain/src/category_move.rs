@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What happens to a patron's end of enrolment and notices when the staff move them to
-//! another category (docs/specs/circulation/patrons.md, items 57 to 61).
+//! another category (docs/specs/circulation/patrons.md, items 58 to 62).
 
 /// What the library does with a value the category gives, when a patron's category changes
 /// (Koha: `UpdateExpiryDateOnCategoryChange` and `UpdateMessagingPrefsOnCategoryChange`).

@@ -1451,6 +1451,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::QueueDueNotices { .. }
         | CirculationCommand::QueueExpiryNotices { .. }
         | CirculationCommand::QueueHoldReminders { .. }
+        | CirculationCommand::MarkOverdueReport { .. }
         | CirculationCommand::QueueAccountMessage { .. } => Permission::NoticesPolicy,
     }
 }

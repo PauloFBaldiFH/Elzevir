@@ -344,7 +344,7 @@ fn a_line_without_a_required_field_is_refused() {
     assert_eq!(why.key(), ("missing_criticals", "email"));
 }
 
-/// patrons.md, items 53 to 55: a card number of another length is refused where it is
+/// patrons.md, items 54 to 56: a card number of another length is refused where it is
 /// typed, a patron on file keeps theirs, and the numbers the system gives are filled.
 #[test]
 fn a_card_number_has_the_length_of_the_library() {
@@ -417,7 +417,7 @@ fn a_card_number_has_the_length_of_the_library() {
     );
 }
 
-/// patrons.md, items 63 to 65: who is past the age limit on the day of the enrolment is
+/// patrons.md, items 64 to 66: who is past the age limit on the day of the enrolment is
 /// refused at the desk and on the portal, each with its limit, and a patron on file is
 /// checked again only when the date of birth changes.
 #[test]

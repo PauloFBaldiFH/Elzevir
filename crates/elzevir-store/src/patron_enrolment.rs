@@ -201,7 +201,7 @@ pub(crate) fn held(
 
 /// The card number after the largest one made only of digits, current or former, with the
 /// zeros that give it the library's length (docs/specs/opac/patron-account.md, item 38;
-/// patrons.md, items 30 and 55).
+/// patrons.md, items 30 and 56).
 pub(crate) fn next_cardnumber(connection: &Connection) -> Result<String, Failed> {
     let largest: Option<i64> = connection
         .query_row(

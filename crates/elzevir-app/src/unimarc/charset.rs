@@ -8,6 +8,18 @@ use elzevir_marc::{Field, Record, iso5426_to_utf8};
 #[error("unsupported UNIMARC character set")]
 pub(crate) struct UnsupportedEncoding;
 
+/// How the characters of a UNIMARC record are read.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum UnimarcCharset {
+    /// As `100 $a/26-29` declares.
+    #[default]
+    Declared,
+    /// UTF-8, whatever the record declares.
+    Utf8,
+    /// ISO 5426, whatever the record declares.
+    Iso5426,
+}
+
 /// Whether `record` is UNIMARC: it has a `200` (title) and no `245`.
 pub(crate) fn recognizes(record: &Record) -> bool {
     record.fields.iter().any(|f| f.tag().as_bytes() == b"200")
@@ -22,6 +34,19 @@ pub(crate) fn recognizes(record: &Record) -> bool {
 ///
 /// [`UnsupportedEncoding`] for any other set, or for undeclared bytes that are not UTF-8.
 pub(crate) fn decode(record: &mut Record) -> Result<(String, String), UnsupportedEncoding> {
+    decode_as(record, UnimarcCharset::Declared)
+}
+
+/// [`decode`], reading the characters as `charset` says instead of what `100` declares.
+/// The declaration is still returned.
+///
+/// # Errors
+///
+/// [`UnsupportedEncoding`] as in [`decode`], or when UTF-8 is chosen and the bytes are not.
+pub(crate) fn decode_as(
+    record: &mut Record,
+    charset: UnimarcCharset,
+) -> Result<(String, String), UnsupportedEncoding> {
     let code = record.fields.iter().find_map(|f| match f {
         Field::Data { tag, subfields, .. } if tag.as_bytes() == b"100" => {
             subfields.iter().find(|s| s.code == b'a')?.value.get(26..30)
@@ -34,16 +59,25 @@ pub(crate) fn decode(record: &mut Record) -> Result<(String, String), Unsupporte
             .iter()
             .all(|s| std::str::from_utf8(&s.value).is_ok()),
     });
-    let legacy = match code {
-        Some(v)
-            if v.chunks_exact(2)
-                .all(|c| matches!(c, b"01" | b"03" | b"  "))
-                && v.chunks_exact(2).any(|c| c == b"03") =>
-        {
-            true
+    let legacy = match charset {
+        UnimarcCharset::Iso5426 => true,
+        UnimarcCharset::Utf8 => {
+            if !valid_utf8 {
+                return Err(UnsupportedEncoding);
+            }
+            false
         }
-        Some(b"50  " | b"    ") | None if valid_utf8 => false,
-        _ => return Err(UnsupportedEncoding),
+        UnimarcCharset::Declared => match code {
+            Some(v)
+                if v.chunks_exact(2)
+                    .all(|c| matches!(c, b"01" | b"03" | b"  "))
+                    && v.chunks_exact(2).any(|c| c == b"03") =>
+            {
+                true
+            }
+            Some(b"50  " | b"    ") | None if valid_utf8 => false,
+            _ => return Err(UnsupportedEncoding),
+        },
     };
     let declared = code.map_or_else(
         || "undeclared".into(),
@@ -63,6 +97,8 @@ pub(crate) fn decode(record: &mut Record) -> Result<(String, String), Unsupporte
                 }
             }
         }
+    }
+    if legacy || charset != UnimarcCharset::Declared {
         declare_utf8(record);
     }
     record.leader[9] = b'a';

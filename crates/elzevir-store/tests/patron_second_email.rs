@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A patron's second e-mail address and which one the notices go to, through the real store
-//! (docs/specs/circulation/patrons.md, items 74 to 80).
+//! (docs/specs/circulation/patrons.md, items 75 to 81).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -180,7 +180,7 @@ impl Library {
     }
 }
 
-/// Item 74.
+/// Item 75.
 #[test]
 fn the_second_address_is_another_one_and_follows_the_rule_of_the_first() {
     let library = library();
@@ -204,7 +204,7 @@ fn the_second_address_is_another_one_and_follows_the_rule_of_the_first() {
     }
 }
 
-/// Items 75 to 77 and edge cases 13 and 14: the notice goes where the choice says, prints
+/// Items 76 to 78 and edge cases 12 and 13: the notice goes where the choice says, prints
 /// when it finds no address, and the record says the same.
 #[test]
 fn the_notices_go_to_the_address_of_the_choice() {
@@ -248,7 +248,7 @@ fn the_notices_go_to_the_address_of_the_choice() {
     }
 }
 
-/// Item 78 and edge case 15.
+/// Item 79 and edge case 14.
 #[test]
 fn a_forgotten_password_finds_the_patron_by_either_address() {
     let library = library();
@@ -328,11 +328,11 @@ fn the_migration_adds_the_columns() {
     back(
         "ALTER TABLE patrons DROP COLUMN second_email;
          ALTER TABLE circulation_settings DROP COLUMN notice_email;
-         PRAGMA user_version = 264;",
+         PRAGMA user_version = 266;",
     )
     .unwrap();
     drop(open(&dir));
-    back("PRAGMA user_version = 264;").unwrap();
+    back("PRAGMA user_version = 266;").unwrap();
     let library = Library {
         store: open(&dir),
         dir,

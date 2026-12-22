@@ -20,7 +20,7 @@ pub struct SelfRegistration {
     pub surname: String,
     /// Given name.
     pub first_name: String,
-    /// The name the person uses in place of the given name (patrons.md, item 67).
+    /// The name the person uses in place of the given name (patrons.md, item 68).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preferred_name: Option<String>,
     /// Date of birth.
@@ -54,7 +54,7 @@ impl SelfRegistration {
             cpf: None,
             date_of_birth: self.date_of_birth,
             email: self.email.clone(),
-            // Asked in the patron's details, not here (patrons.md, item 74).
+            // Asked in the patron's details, not here (patrons.md, item 75).
             second_email: None,
             phone: self.phone.clone(),
             mobile_number: None,

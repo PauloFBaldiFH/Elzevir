@@ -51,7 +51,7 @@ pub(crate) fn apply(
 }
 
 /// Refuses a registration without a field the library requires, among those the portal
-/// asks, and of who is past its age limit (patrons.md, item 64). A registration kept until its e-mail is confirmed was checked when it was typed:
+/// asks, and of who is past its age limit (patrons.md, item 65). A registration kept until its e-mail is confirmed was checked when it was typed:
 /// the person cannot mend it from the link.
 pub(crate) fn check_form(
     connection: &Connection,
@@ -168,7 +168,7 @@ fn possible_duplicate(
             first_name: first_name.as_deref(),
             date_of_birth: born.and_then(|text| text.parse::<Date>().ok()),
         };
-        // The person may have typed either name (patrons.md, item 71).
+        // The person may have typed either name (patrons.md, item 72).
         let preferred: Option<String> = row.get(3)?;
         let called = preferred.as_deref().map(|name| Known {
             first_name: Some(name),

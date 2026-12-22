@@ -826,7 +826,7 @@ fn long_backup_names_keep_their_end_through_selection_and_review() {
         file,
         created: "2026-12-14".into(),
         scope: BackupScope::Full,
-        schema: 1,
+        library: Some("Biblioteca Horizonte".into()),
         managed: false,
     };
     if let Mode::Live(state) = &mut panel.mode {
@@ -886,7 +886,7 @@ fn assisted_restore_review_defaults_to_back_and_requires_a_choice() {
         file: "biblioteca.age".into(),
         created: "2026-11-20T22:30:00Z".into(),
         scope: BackupScope::Database,
-        schema: 1,
+        library: Some("Biblioteca Horizonte".into()),
         managed: false,
     };
     for format in [
@@ -932,8 +932,8 @@ fn assisted_restore_review_defaults_to_back_and_requires_a_choice() {
     }
     for height in [18, 24] {
         for (lang, impact, choice) in [
-            ("en", "Database only", "Back"),
-            ("pt-BR", "Somente banco", "Voltar"),
+            ("en", "Only the data comes back", "Back"),
+            ("pt-BR", "Só os dados voltam", "Voltar"),
         ] {
             let shown = sized_screen(&panel, lang, 80, height);
             for label in ["biblioteca.age", impact, choice] {
@@ -1333,7 +1333,7 @@ fn restore_source_offers_both_pickers_and_personal_review_cannot_launch_a_swap()
         file: "chosen.elzevir.zst".into(),
         created: "2026-01-01".into(),
         scope: BackupScope::Full,
-        schema: 1,
+        library: Some("Biblioteca Horizonte".into()),
         managed: true,
     };
     panel.form = Some(Form::new(Operation::ApplyRestore(review)));
@@ -1346,14 +1346,8 @@ fn restore_source_offers_both_pickers_and_personal_review_cannot_launch_a_swap()
                     .get("restore-reauthorize-cloud")
             )
         );
-        assert!(view.contains("elzevir backup restore --help"));
-        assert!(
-            view.contains(
-                &Messages::new(language)
-                    .unwrap()
-                    .get("restore-personal-reopen")
-            )
-        );
+        assert!(view.contains(&Messages::new(language).unwrap().get("restore-personal")));
+        assert!(!view.contains("elzevir backup"), "{view}");
     }
     panel.form.as_mut().unwrap().values[0] = "apply".into();
     panel.submit_form();
@@ -1374,7 +1368,7 @@ fn stopped_personal_restore_requires_a_fresh_matching_review_and_explicit_choice
         file: "saved.elzevir.zst".into(),
         created: "2026-12-14".into(),
         scope: BackupScope::Full,
-        schema: 1,
+        library: Some("Biblioteca Horizonte".into()),
         managed: false,
     };
     let form = || Form::new(Operation::ApplyRestore(review.clone()));
@@ -1511,12 +1505,12 @@ fn check_downloaded_restore(suffix: &str) {
     };
     key(&mut panel, ']');
     key(&mut panel, ']');
-    assert!(screen(&panel, "en").contains("Validate downloaded copy"));
+    assert!(screen(&panel, "en").contains("Check downloaded backup"));
     key(&mut panel, 'O');
     let form = sized_screen(&panel, "en", 80, 24);
     assert_eq!(form.contains("Browse key"), suffix == "age", "{form}");
     assert_eq!(
-        form.contains("without a key"),
+        form.contains("checks the file first"),
         suffix == "elzevir.zst",
         "{form}"
     );
@@ -1541,7 +1535,7 @@ fn check_downloaded_restore(suffix: &str) {
             .unwrap()
             .folder = "another".into();
     }
-    assert!(!screen(&panel, "en").contains("Validate downloaded copy"));
+    assert!(!screen(&panel, "en").contains("Check downloaded backup"));
     key(&mut panel, 'O');
     assert!(panel.form.is_none() && panel.diagnostics.requested.is_none());
 }
@@ -2268,7 +2262,7 @@ fn first_use_confirms_the_checked_backup_and_does_not_leave_while_it_restores() 
         id: "0190".into(),
         created: "2026-12-20T12:00:00Z".into(),
         scope,
-        schema: 1,
+        library: Some("Biblioteca Horizonte".into()),
         managed: false,
         file: "library.elzevir.zst".into(),
     };
@@ -2358,5 +2352,28 @@ fn first_use_restore_is_unavailable_for_managed_running_or_incomplete_installati
         assert!(!sized_screen(&panel, "en", 80, 24).contains("1. Choose"));
         assert!(!panel.quit && panel.inspection_action.is_none());
         assert!(panel.form.is_none() && panel.diagnostics.requested.is_none());
+    }
+}
+
+#[test]
+fn a_library_without_a_copy_is_not_asked_to_select_one() {
+    use elzevir_panel::{LocalBackup, Section};
+    for (lang, empty, select) in [
+        ("en", "first backup will appear here", "Select a copy"),
+        (
+            "pt-BR",
+            "primeiro backup vai aparecer aqui",
+            "Selecione uma cópia",
+        ),
+    ] {
+        let mut panel = connected();
+        panel.section = Section::Backup;
+        if let Mode::Live(state) = &mut panel.mode {
+            let ops = &mut state.snapshot.as_mut().unwrap().operations;
+            ops.local_backup = LocalBackup::Empty;
+            ops.artifacts.clear();
+        }
+        let shown = sized_screen(&panel, lang, 120, 40);
+        assert!(shown.contains(empty) && !shown.contains(select), "{shown}");
     }
 }

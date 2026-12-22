@@ -147,7 +147,7 @@ fn edit(
     crate::patron_fields::check_required(connection, &update.fields)?;
     let output = update_patron(connection, update)?;
     if update.category_notices {
-        // Item 58: the new category's in place of the patron's.
+        // Item 59: the new category's in place of the patron's.
         crate::due_notices::start_from_category(connection, update.patron, update.fields.category)
             .map_err(StoreError::from)?;
     }
@@ -166,7 +166,7 @@ pub(crate) fn check_form(
 }
 
 /// Refuses a card number typed for `patron`, or for a new one, that has not the length of
-/// the library's; the number the patron already has stays (patrons.md, items 53 and 54).
+/// the library's; the number the patron already has stays (patrons.md, items 54 and 55).
 ///
 /// Koha: `Koha::Policy::Patrons::Cardnumber::is_valid`.
 pub(crate) fn check_card(
@@ -199,7 +199,7 @@ pub(crate) fn check_card(
 }
 
 /// Refuses who is past the library's age limit on the day of their enrolment; a patron on
-/// file keeps the date of birth they have (patrons.md, items 63 and 65).
+/// file keeps the date of birth they have (patrons.md, items 64 and 66).
 ///
 /// Koha: `members/memberentry.pl`, `ERROR_age_out_of_range`.
 fn check_age(
@@ -523,20 +523,21 @@ pub(crate) fn add_external_id(connection: &Connection) -> rusqlite::Result<()> {
     )
 }
 
-/// Migration of patrons.md, item 67: the column when missing.
+/// Migration of the preferred name (patrons.md, item 68): the column when missing, and the
+/// index of names that reads it.
 pub(crate) fn add_preferred_name(connection: &Connection) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
         "SELECT EXISTS (SELECT 1 FROM pragma_table_info('patrons') WHERE name = 'preferred_name')",
         [],
         |row| row.get(0),
     )?;
-    if present {
-        return Ok(());
+    if !present {
+        connection.execute_batch("ALTER TABLE patrons ADD COLUMN preferred_name TEXT;")?;
     }
-    connection.execute_batch("ALTER TABLE patrons ADD COLUMN preferred_name TEXT;")
+    connection.execute_batch(include_str!("preferred_name.sql"))
 }
 
-/// Migration of patrons.md, item 74: the column when missing.
+/// Migration of patrons.md, item 75: the column when missing.
 pub(crate) fn add_second_email(connection: &Connection) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
         "SELECT EXISTS (SELECT 1 FROM pragma_table_info('patrons') WHERE name = 'second_email')",

@@ -258,14 +258,14 @@ pub struct KohaPatron {
     pub surname: String,
     /// First name.
     pub first_name: Option<String>,
-    /// The name the person uses, when Koha has another than the first name (patrons.md, item 73).
+    /// The name the person uses, when Koha has another than the first name (patrons.md, item 74).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preferred_name: Option<String>,
     /// Date of birth.
     pub date_of_birth: Option<Date>,
     /// E-mail address.
     pub email: Option<String>,
-    /// `emailpro`, the second address (patrons.md, item 80).
+    /// `emailpro`, the second address (patrons.md, item 81).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub second_email: Option<String>,
     /// Phone number.

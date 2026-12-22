@@ -9,7 +9,7 @@ use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
 use rusqlite::{Connection, params};
 
-/// Which of a patron's two e-mail addresses the notices go to (patrons.md, item 75), from
+/// Which of a patron's two e-mail addresses the notices go to (patrons.md, item 76), from
 /// the institution row: `elzevir.toml` has no key for it.
 pub(crate) fn notice_email(connection: &Connection) -> rusqlite::Result<NoticeEmail> {
     let row = crate::policy::circulation_row(connection)?;

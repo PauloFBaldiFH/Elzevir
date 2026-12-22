@@ -129,7 +129,7 @@ fn moment(seconds: i64) -> rusqlite::Result<Timestamp> {
 
 impl PasswordRecoveries for ElzevirStore {
     fn targets(&self, key: &RecoveryKey) -> Result<Vec<RecoveryTarget>, PatronAccountError> {
-        // Neither follows the choice of the notices' address (patrons.md, item 78).
+        // Neither follows the choice of the notices' address (patrons.md, item 79).
         const BY_CARD: &str = "SELECT p.id, p.cardnumber,
                     coalesce(nullif(trim(p.email), ''), p.second_email), r.asked_at
              FROM patrons p

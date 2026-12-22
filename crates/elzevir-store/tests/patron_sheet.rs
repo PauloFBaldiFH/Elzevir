@@ -301,7 +301,7 @@ fn the_external_identifier_comes_from_the_file_and_matches() {
     }
 }
 
-/// docs/specs/circulation/patrons.md, item 74: `emailpro` is the second address, and does not
+/// docs/specs/circulation/patrons.md, item 75: `emailpro` is the second address, and does not
 /// stand in for the first.
 #[test]
 fn the_second_address_comes_from_the_file() {
@@ -339,7 +339,7 @@ fn the_second_address_comes_from_the_file() {
     );
 }
 
-/// docs/specs/circulation/patrons.md, item 72: Koha's column, blank for none.
+/// docs/specs/circulation/patrons.md, item 73: Koha's column, blank for none.
 #[test]
 fn the_preferred_name_comes_from_the_file() {
     let (dir, store) = migrated();
