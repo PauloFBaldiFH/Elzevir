@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The appearance page through the running server, and the brand every page shows
-//! (docs/specs/interface/appearance.md, items 1 to 7).
+//! (docs/specs/interface/appearance.md, items 1 to 7 and 15 to 21).
 #![expect(
     clippy::unwrap_used,
     reason = "integration helpers fail the test on error"
@@ -191,6 +191,11 @@ fn raw(address: SocketAddr, head: &str, body: &[u8]) -> Vec<u8> {
 
 /// Sends `image` as the logo in `session` with `csrf`; answers the whole response.
 fn upload(address: SocketAddr, session: &str, csrf: &str, image: &[u8]) -> String {
+    upload_to(address, "logo", session, csrf, image)
+}
+
+/// Sends `image` to the form at `part` of the page; answers the whole response.
+fn upload_to(address: SocketAddr, part: &str, session: &str, csrf: &str, image: &[u8]) -> String {
     let mut body = format!(
         "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"csrf\"\r\n\r\n{csrf}\r\n\
          --{BOUNDARY}\r\nContent-Disposition: form-data; name=\"image\"; filename=\"foto.png\"\r\n\
@@ -200,7 +205,7 @@ fn upload(address: SocketAddr, session: &str, csrf: &str, image: &[u8]) -> Strin
     body.extend_from_slice(image);
     body.extend_from_slice(format!("\r\n--{BOUNDARY}--\r\n").as_bytes());
     let head = format!(
-        "POST /equipe/admin/aparencia/logo HTTP/1.0\r\nHost: localhost\r\n{session}\
+        "POST /equipe/admin/aparencia/{part} HTTP/1.0\r\nHost: localhost\r\n{session}\
          Content-Type: multipart/form-data; boundary={BOUNDARY}\r\n"
     );
     String::from_utf8_lossy(&raw(address, &head, &body)).into_owned()
@@ -522,4 +527,170 @@ fn the_home_carousel_is_set_on_the_appearance_page() {
     let form = request(address, "GET", PAGE, &admin, "");
     assert!(form.contains("no longer published"), "{form}");
     assert!(form.contains("<option value=\"novidades\" selected>New titles</option>"));
+}
+
+/// A plain PNG of `width` by `height` pixels.
+fn picture(width: u32, height: u32) -> Vec<u8> {
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    image::RgbImage::from_pixel(width, height, image::Rgb([20, 90, 160]))
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .unwrap();
+    bytes.into_inner()
+}
+
+/// The size of the image the server serves at `path`.
+fn served_size(address: SocketAddr, path: &str) -> (u32, u32) {
+    let head = format!("GET {path} HTTP/1.0\r\nHost: localhost\r\n");
+    let response = raw(address, &head, b"");
+    let body = response
+        .windows(4)
+        .position(|window| window == b"\r\n\r\n")
+        .unwrap()
+        + 4;
+    let picture = image::load_from_memory(response.get(body..).unwrap()).unwrap();
+    image::GenericImageView::dimensions(&picture)
+}
+
+#[test]
+fn a_background_is_chosen_sent_and_deleted() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let form = request(address, "GET", PAGE, &admin, "");
+    let token = csrf(&form);
+    assert!(form.contains("value=\"dots\" checked"), "{form}");
+    assert!(!form.contains("value=\"own\""), "{form}");
+    let home = || request(address, "GET", "/", "", "");
+    assert!(home().contains(" data-backdrop=\"dots\">"), "{}", home());
+
+    let choose = |token: &str, version: &str, background: &str| {
+        let fields = [
+            ("csrf", token),
+            ("row_version", version),
+            ("background", background),
+        ];
+        post(address, &admin, &format!("{PAGE}/fundo"), &fields)
+    };
+    assert_status(&choose("forged", "1", "waves"), 403);
+    for (background, message) in [
+        ("comic", "Choose a background from the list"),
+        ("own", "keeps no background image"),
+    ] {
+        let refused = choose(&token, "1", background);
+        assert_status(&refused, 422);
+        assert!(refused.contains(message), "{refused}");
+    }
+    let saved = choose(&token, "1", "waves");
+    assert_status(&saved, 303);
+    assert!(saved.contains("?feito=fundo"), "{saved}");
+    let page = home();
+    assert!(
+        page.contains("data-accent=\"teal\" data-backdrop=\"waves\" data-sheet>"),
+        "{page}"
+    );
+    let drawing = request(address, "GET", "/static/backdrops/waves-a.svg", "", "");
+    assert_status(&drawing, 200);
+    assert!(drawing.contains("image/svg+xml"), "{drawing}");
+    assert_status(
+        &request(address, "GET", "/static/backdrops/other.svg", "", ""),
+        404,
+    );
+    // A stale form keeps what was chosen.
+    let stale = choose(&token, "1", "tiles");
+    assert_status(&stale, 422);
+    assert!(stale.contains("value=\"tiles\" checked"), "{stale}");
+
+    // The library's own image, redrawn within 1920 pixels (items 16 and 17).
+    let send = |token: &str, image: &[u8]| upload_to(address, "fundo/imagem", &admin, token, image);
+    assert_status(&send("forged", &picture(700, 700)), 403);
+    let small = send(&token, &picture(900, 599));
+    assert_status(&small, 422);
+    assert!(small.contains("900 × 599 pixels"), "{small}");
+    let svg = send(&token, b"<svg onload=\"alert(1)\"/>");
+    assert_status(&svg, 422);
+    assert!(svg.contains("PNG, JPEG, GIF or WebP"), "{svg}");
+    let big = send(&token, &vec![0; 12 * 1024 * 1024 + 1]);
+    assert_status(&big, 413);
+    assert!(big.contains("larger than 12 MiB"), "{big}");
+    assert_status(&send(&token, &picture(2400, 1200)), 303);
+    let page = home();
+    assert!(page.contains("data-backdrop=\"own\" data-sheet>"), "{page}");
+    assert!(
+        page.contains("<img class=\"page-backdrop\" src=\"/media/1\" alt=\"\">"),
+        "{page}"
+    );
+    assert_eq!(served_size(address, "/media/1"), (1920, 960));
+    // The staff pages keep their dots (item 15).
+    for path in ["/equipe", "/equipe/login"] {
+        let staff = request(address, "GET", path, &admin, "");
+        assert!(!staff.contains("page-backdrop"), "{staff}");
+        assert!(!staff.contains("data-sheet"), "{staff}");
+    }
+    let form = request(address, "GET", PAGE, &admin, "");
+    assert!(form.contains("value=\"own\" checked"), "{form}");
+
+    let gone = post(
+        address,
+        &admin,
+        &format!("{PAGE}/fundo/imagem/remover"),
+        &[("csrf", &token)],
+    );
+    assert_status(&gone, 303);
+    assert!(home().contains("data-backdrop=\"waves\""), "{}", home());
+    let history = request(address, "GET", &format!("{PAGE}/historico"), &admin, "");
+    for said in [
+        "OPAC background chosen",
+        "OPAC background image replaced",
+        "OPAC background image deleted",
+    ] {
+        assert!(history.contains(said), "{history}");
+    }
+}
+
+#[test]
+fn the_browser_icon_is_apart_from_the_logo() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let editor = sign_in(address, "editor");
+    let token = csrf(&request(address, "GET", PAGE, &admin, ""));
+    assert_status(&upload(address, &admin, &token, PNG), 303);
+    let icon = |session: &str, token: &str, image: &[u8]| {
+        upload_to(address, "icone", session, token, image)
+    };
+    assert_status(&icon(&editor, "any", &picture(64, 64)), 403);
+    let small = icon(&admin, &token, &picture(15, 10));
+    assert_status(&small, 422);
+    assert!(small.contains("15 × 10 pixels"), "{small}");
+    assert_status(&icon(&admin, &token, &picture(800, 200)), 303);
+    assert_eq!(served_size(address, "/media/2"), (256, 256));
+    // Both interfaces take the icon, and the bar keeps the logo (edge case 18).
+    for path in ["/", "/equipe"] {
+        let page = request(address, "GET", path, &admin, "");
+        assert!(
+            page.contains("<link rel=\"icon\" href=\"/media/2\">"),
+            "{page}"
+        );
+        assert!(
+            page.contains("class=\"brand-logo\" src=\"/media/1\""),
+            "{page}"
+        );
+    }
+    let removed = post(
+        address,
+        &admin,
+        &format!("{PAGE}/icone/remover"),
+        &[("csrf", &token)],
+    );
+    assert_status(&removed, 303);
+    let page = request(address, "GET", "/", "", "");
+    assert!(
+        page.contains("<link rel=\"icon\" href=\"/media/1\">"),
+        "{page}"
+    );
+    let history = request(address, "GET", &format!("{PAGE}/historico"), &admin, "");
+    assert!(history.contains("Browser icon replaced"), "{history}");
+    assert!(history.contains("Browser icon deleted"), "{history}");
 }
