@@ -32,7 +32,7 @@ fn renamed_with_a_rule(data: &std::path::Path) -> i64 {
             permissions: with_split_out(
                 [
                     Permission::StaffInterface,
-                    Permission::Administration,
+                    Permission::System,
                     Permission::EditPatrons,
                 ]
                 .into(),

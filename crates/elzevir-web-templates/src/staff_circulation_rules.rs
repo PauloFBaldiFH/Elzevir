@@ -88,6 +88,8 @@ pub struct RuleRow {
     pub stored_only: bool,
     /// Why this scope cannot set it, as shown; `None` when it can.
     pub not_scoped: Option<String>,
+    /// Why this account cannot set it, as shown; `None` when it can.
+    pub locked: Option<String>,
     /// The value that applies here, as shown.
     pub effective: String,
     /// Where that value comes from, as shown.

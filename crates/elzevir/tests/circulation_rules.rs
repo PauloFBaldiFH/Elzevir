@@ -17,7 +17,7 @@ use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
 use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::patrons::{CategoryChange, PatronCommand, PatronOutput};
-use elzevir_app::staff::{Permission, hash_password};
+use elzevir_app::staff::{Permission, hash_password, with_split_out};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::patron::Enrolment;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
@@ -93,7 +93,10 @@ fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
 fn library(data: &Path) -> (i64, i64, i64) {
     let store = open(data);
     for (login, permission) in [
-        ("adm", Permission::Administration),
+        ("adm", Permission::System),
+        // One part of the administration permission each (staff-profiles.md, item 43d).
+        ("pol", Permission::CirculationPolicy),
+        ("mon", Permission::MoneyPolicy),
         ("cat", Permission::Cataloguing),
     ] {
         submit(
@@ -101,7 +104,7 @@ fn library(data: &Path) -> (i64, i64, i64) {
             WriteCommand::Staff(StaffCommand::Create {
                 login: login.to_owned(),
                 password_hash: hash_password("synthetic-password").unwrap(),
-                permissions: [Permission::StaffInterface, permission].into(),
+                permissions: with_split_out([Permission::StaffInterface, permission].into()),
             }),
         );
     }
@@ -293,6 +296,72 @@ fn rules_are_changed_by_scope_and_say_where_their_value_comes_from() {
         .unwrap();
     // One from the setup, one from the screen.
     assert_eq!(changes, 2);
+}
+
+/// Each part of the administration permission changes its own rules: a period needs the
+/// circulation policy, a fine the policy of money and patron blocks, and the page shows the
+/// other's value with who may change it (staff-profiles.md, item 43d).
+#[test]
+fn a_rule_that_charges_needs_the_money_permission_and_the_others_do_not() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    for (login, own, value, other, holder) in [
+        (
+            "pol",
+            "issuelength",
+            "14",
+            "fine",
+            "Money and patron blocks",
+        ),
+        ("mon", "fine", "0.50", "issuelength", "Circulation policy"),
+    ] {
+        let cookie = sign_in(address, login);
+        let page = request(address, "GET", "/equipe/admin/regras", &cookie, "");
+        assert_status(&page, 200);
+        assert!(page.contains(&format!("name=\"v.{own}\"")), "{page}");
+        assert!(!page.contains(&format!("name=\"v.{other}\"")), "{page}");
+        assert!(
+            page.contains(&format!("Only an account with the “{holder}")),
+            "{page}"
+        );
+        let headers = format!("{cookie}Content-Type: application/x-www-form-urlencoded\r\n");
+        let post = |fields: &str| {
+            request(
+                address,
+                "POST",
+                "/equipe/admin/regras",
+                &headers,
+                &format!("csrf={}&branch=0&category=0&policy=0&{fields}", csrf(&page)),
+            )
+        };
+        // A form made by hand with the other's rule is refused whole.
+        assert_status(&post(&format!("v.{own}={value}&v.{other}=3")), 403);
+        assert_status(&post(&format!("v.{own}={value}")), 303);
+        // The calendar and the notices are not for the money permission, nor the notices
+        // for the circulation policy.
+        let open = |path: &str| request(address, "GET", path, &cookie, "");
+        let calendar = if login == "pol" { 200 } else { 403 };
+        assert_status(&open("/equipe/admin/calendario"), calendar);
+        assert_status(&open("/equipe/admin/avisos"), 403);
+        assert_status(&open("/equipe/admin/troca-koha"), 403);
+        assert_status(&open("/equipe/admin/regras/historico"), 200);
+    }
+    drop(server);
+    let stored = |kind: &str| {
+        open(data.path())
+            .readers()
+            .read(|c| {
+                c.query_row(
+                    "SELECT value FROM circulation_rules WHERE kind = ?1",
+                    [kind],
+                    |row| row.get::<_, String>(0),
+                )
+            })
+            .unwrap()
+    };
+    assert_eq!(stored("issuelength"), "14");
+    assert_eq!(stored("fine"), "0.50");
 }
 
 fn count(data: &Path, sql: &str) -> i64 {

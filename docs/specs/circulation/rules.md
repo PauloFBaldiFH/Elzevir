@@ -8,7 +8,7 @@
 2. There is at most one rule per kind and scope. The value is text up to 32 characters, and **empty text is a value**. A more specific empty rule hides a number from a less specific rule.
 3. **Resolution.** The effective rule for a branch, category, and policy is selected from rules with a scope that covers the request. A rule dimension covers the request when it is "any" or equals the requested value. If the request says "any," only rules with "any" in that dimension qualify. Among covering rules, a specific branch takes precedence, then a specific category, then a specific policy. Thus a branch rule for any patron and any policy takes precedence over an all-branches rule for the exact category and policy.
 4. Resolution returns the rule itself with its scope, indicating where the value came from. It is a pure domain function (`effective_rule`) and the only one that resolves rules.
-5. **Writes** use `circ.set_rules` with administration permission (Koha: `manage_circ_rules`). The command accepts one scope and several kinds with their values, and writes all or nothing:
+5. **Writes** use `circ.set_rules` with the circulation policy permission, and with money and patron blocks for a rule that charges or suspends, so a command with both kinds needs both ([staff profiles](../operations/staff-profiles.md), item 43d) (Koha: `manage_circ_rules` for all). The command accepts one scope and several kinds with their values, and writes all or nothing:
    - a value replaces the previous one;
    - no value deletes the rule;
    - an empty value deletes the rule when the kind cannot be blank (`can_be_blank` false);
@@ -21,7 +21,7 @@
 
 ### Screen (`/equipe/admin/regras`)
 
-8. The screen requires administration permission, as does the command. Without it, return 403.
+8. The screen opens with either permission of item 5, and each rule has its field only for the account that may change it; for another account it shows the value that applies and the name of the permission. With neither permission, or for a form that sends a rule the account may not change, return 403.
 9. **Overview.** One row per scope with rules, ordered by branch, category, and policy ("any" first), with registry names, five main kinds (loan period, simultaneous checkouts, renewals, fines, holds), and the number of rules in the scope. Each row opens its scope.
 10. **Scope.** Three lists select branch, patron category, and policy, each with "any." For the selected scope, each kind appears in a row in the groups checkout, renewal, fines and suspension, holds, check-in, recalls, bookings, and article requests, with:
     - the stored value for this scope, which can be edited;
