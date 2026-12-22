@@ -1,6 +1,7 @@
--- Undo migration 264 (its columns go with `circulation_settings` below).
--- Undo migration 263 (its column goes with `circulation_settings` below).
--- Undo migration 262 (its columns go with `circulation_settings` below).
+-- Undo migration 265 (its columns go with `circulation_settings` below).
+-- Undo migration 264 (its column goes with `circulation_settings` below).
+-- Undo migration 263 (its columns go with `circulation_settings` below).
+-- Undo migration 262 (its column goes with `circulation_settings` below).
 -- Undo migration 261 (the words staff find a patron by).
 DROP TRIGGER IF EXISTS patron_names_added;
 DROP TRIGGER IF EXISTS patron_names_changed;

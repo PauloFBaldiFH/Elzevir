@@ -1157,14 +1157,17 @@ const MIGRATIONS: &[&str] = &[
     include_str!("hold_placed_notices.sql"),
     // 261: the words staff find a patron by (patrons.md, item 52).
     include_str!("patron_names.sql"),
-    // 262: how many days before its end an enrolment is marked (expiry-notices.md, item 11)
+    // 262: the choice of searching the catalog from the barcode box (desk-search.md), a
+    // column added by `circulation_settings::add_desk_search_column` when missing.
+    "SELECT 1;",
+    // 263: how many days before its end an enrolment is marked (expiry-notices.md, item 11)
     // and the length of the card numbers (patrons.md, item 53), three columns added by
     // `circulation_settings::add_departure_columns` when missing.
     "SELECT 1;",
-    // 263: the guarantor's fields copied into a dependent's form (guarantors.md, item 17),
+    // 264: the guarantor's fields copied into a dependent's form (guarantors.md, item 17),
     // one column added by `circulation_settings::add_dependent_column` when missing.
     "SELECT 1;",
-    // 264: what a change of category gives the patron (patrons.md, item 58), two columns
+    // 265: what a change of category gives the patron (patrons.md, item 58), two columns
     // added by `circulation_settings::add_category_move_columns` when missing.
     "SELECT 1;",
 ];
@@ -1301,13 +1304,15 @@ const EXTERNAL_ID_VERSION: i64 = 259;
 /// The migration of the notices of a renewal and of a hold placed, and of the choices about
 /// printed overdue notices (W2-25).
 const EVENT_NOTICES_VERSION: i64 = 260;
+/// The migration that adds the column of the group "Search at the desk" (W2-10).
+const DESK_SEARCH_VERSION: i64 = 262;
 /// Migration that adds the days of the warning that an enrolment is about to end and the
 /// length of the card numbers.
-const DEPARTURE_VERSION: i64 = 262;
+const DEPARTURE_VERSION: i64 = 263;
 /// Migration that adds the choice of the dependents' form.
-const DEPENDENT_VERSION: i64 = 263;
+const DEPENDENT_VERSION: i64 = 264;
 /// Migration that adds the choices of a change of category.
-const CATEGORY_MOVE_VERSION: i64 = 264;
+const CATEGORY_MOVE_VERSION: i64 = 265;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1549,6 +1554,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         EVENT_NOTICES_VERSION => {
             crate::circulation_settings::add_event_notice_columns(connection)?;
         }
+        DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
         DEPENDENT_VERSION => crate::circulation_settings::add_dependent_column(connection)?,
         CATEGORY_MOVE_VERSION => {
