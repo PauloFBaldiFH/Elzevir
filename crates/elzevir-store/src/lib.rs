@@ -233,6 +233,7 @@ mod readers;
 mod receipts;
 mod record_bin;
 mod record_lists;
+mod record_use;
 mod registries;
 mod renewals;
 mod reports;
