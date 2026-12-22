@@ -19,10 +19,11 @@ use elzevir_store::ElzevirStore;
 use elzevir_web::notice_text;
 use elzevir_web_templates::I18n;
 use jiff::tz::TimeZone;
+use lettre::address::Envelope;
 use lettre::message::header::ContentType;
 use lettre::message::{Mailbox, Mailboxes};
 use lettre::transport::smtp::authentication::Credentials;
-use lettre::{Message, SmtpTransport, Transport};
+use lettre::{Address, Message, SmtpTransport, Transport};
 
 use crate::logging::{self, Event};
 
@@ -56,6 +57,12 @@ pub(crate) struct MailSettings {
     pub(crate) security: Security,
     /// The user and the password, when the server asks for them.
     pub(crate) credentials: Option<(String, String)>,
+    /// Where answers go when a message has no reply address of its own; the sender when
+    /// absent (docs/specs/circulation/notices.md, item 18a).
+    pub(crate) reply_to: Option<Mailbox>,
+    /// Where the servers on the way return what they could not deliver; the sender when
+    /// absent (item 18b).
+    pub(crate) return_path: Option<Address>,
 }
 
 impl std::fmt::Debug for MailSettings {
@@ -67,6 +74,8 @@ impl std::fmt::Debug for MailSettings {
             .field("port", &self.port)
             .field("security", &self.security)
             .field("user", &self.credentials.as_ref().map(|(user, _)| user))
+            .field("reply_to", &self.reply_to)
+            .field("return_path", &self.return_path)
             .finish_non_exhaustive()
     }
 }
@@ -87,6 +96,26 @@ impl MailSettings {
         }
         .build())
     }
+
+    /// Sends `message`; the address it is returned to, when set, goes to the server only,
+    /// not into the message.
+    ///
+    /// Koha: `Koha::Email::send_or_die`
+    fn send(
+        &self,
+        transport: &SmtpTransport,
+        message: &Message,
+    ) -> Result<(), lettre::transport::smtp::Error> {
+        let envelope = self.return_path.clone().and_then(|path| {
+            // Only a message to nobody has no envelope, and a message is built with `To`.
+            Envelope::new(Some(path), message.envelope().to().to_vec()).ok()
+        });
+        match envelope {
+            Some(envelope) => transport.send_raw(&envelope, &message.formatted()),
+            None => transport.send(message),
+        }
+        .map(|_| ())
+    }
 }
 
 /// The mail server for a message that cannot wait for the queue: the link of a password
@@ -103,16 +132,19 @@ impl MailNow for MailAtOnce {
     fn send_now(&self, to: &str, subject: &str, body: &str) -> Result<(), MailNowError> {
         let sent = (|| {
             let to = to.parse::<Mailbox>().map_err(|e| e.to_string())?;
-            let message = Message::builder()
+            let mut builder = Message::builder()
                 .from(self.settings.from.clone())
                 .to(to)
                 .subject(subject)
-                .header(ContentType::TEXT_PLAIN)
-                .body(body.to_owned())
-                .map_err(|e| e.to_string())?;
+                .header(ContentType::TEXT_PLAIN);
+            if let Some(reply_to) = &self.settings.reply_to {
+                builder = builder.reply_to(reply_to.clone());
+            }
+            let message = builder.body(body.to_owned()).map_err(|e| e.to_string())?;
             let transport = self.settings.transport().map_err(|e| e.to_string())?;
-            transport.send(&message).map_err(|e| e.to_string())?;
-            Ok(())
+            self.settings
+                .send(&transport, &message)
+                .map_err(|e| e.to_string())
         })();
         sent.map_err(|reason: String| {
             logging::emit(&self.instance, self.failed);
@@ -154,7 +186,7 @@ impl RecoveryMail {
 pub(crate) struct VendorMailer {
     /// The mail server, its sender already the claims' or the orders' one.
     pub(crate) settings: MailSettings,
-    /// Where vendors' replies go.
+    /// Where vendors' replies go; the library's reply address when absent.
     pub(crate) reply_to: Option<Mailbox>,
     /// The instance named in the log.
     pub(crate) instance: String,
@@ -216,14 +248,15 @@ impl VendorMailer {
         let sent = (|| {
             let message = vendor_message(
                 &self.settings.from,
-                self.reply_to.as_ref(),
+                self.reply_to.as_ref().or(self.settings.reply_to.as_ref()),
                 (to, copies),
                 subject,
                 body,
             )?;
             let transport = self.settings.transport().map_err(|e| e.to_string())?;
-            transport.send(&message).map_err(|e| e.to_string())?;
-            Ok(())
+            self.settings
+                .send(&transport, &message)
+                .map_err(|e| e.to_string())
         })();
         sent.map_err(|reason: String| {
             logging::emit(&self.instance, self.failed);
@@ -315,14 +348,15 @@ fn deliver(
         .reply_to
         .as_deref()
         .and_then(|address| address.parse::<Mailbox>().ok())
+        .or_else(|| settings.reply_to.clone())
     {
         builder = builder.reply_to(reply_to);
     }
     let Ok(message) = builder.body(body) else {
         return failed(NoticeFailure::NotWritten);
     };
-    match transport.send(&message) {
-        Ok(_) => Delivery::Done(NoticeOutcome::Sent),
+    match settings.send(transport, &message) {
+        Ok(()) => Delivery::Done(NoticeOutcome::Sent),
         Err(error) if error.is_permanent() => failed(NoticeFailure::Refused {
             code: error.status().map(u16::from),
         }),
@@ -581,7 +615,7 @@ mod tests {
     }
 
     /// A mail server that answers one session, refusing the recipient when `refuse` is set,
-    /// and hands back what it was given.
+    /// and hands back what it was given: who from, who to and the message.
     fn mail_server(refuse: bool) -> (u16, std::thread::JoinHandle<String>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
@@ -594,6 +628,9 @@ mod tests {
             let mut line = String::new();
             while reader.read_line(&mut line).unwrap() > 0 {
                 let command = line.to_ascii_uppercase();
+                if command.starts_with("MAIL FROM") || command.starts_with("RCPT TO") {
+                    seen.push_str(&line);
+                }
                 let answer: &[u8] = if command.starts_with("EHLO") {
                     b"250-localhost\r\n250 8BITMIME\r\n"
                 } else if command.starts_with("RCPT") && refuse {
@@ -630,7 +667,99 @@ mod tests {
             port,
             security: Security::None,
             credentials: None,
+            reply_to: None,
+            return_path: None,
         }
+    }
+
+    /// Gives `text` to `lettre`'s reader of addresses.
+    fn address<A: std::str::FromStr>(text: &str) -> Option<A> {
+        text.parse().ok()
+    }
+
+    #[test]
+    fn a_branch_without_an_address_answers_at_the_librarys() {
+        let library = |port| MailSettings {
+            reply_to: address("Atendimento <atendimento@example.org>"),
+            return_path: address("devolvidos@example.org"),
+            ..settings(port)
+        };
+        let sent = |notice: &PendingNotice| {
+            let (port, server) = mail_server(false);
+            let settings = library(port);
+            let transport = settings.transport().unwrap();
+            let text = ("Subject".to_owned(), "Body".to_owned());
+            assert_eq!(
+                deliver(&transport, &settings, text, notice),
+                Delivery::Done(NoticeOutcome::Sent)
+            );
+            drop(transport);
+            server.join().unwrap()
+        };
+        let seen = sent(&notice());
+        assert!(seen.contains("Reply-To: central@example.org"), "{seen}");
+        for reply_to in [None, Some("central at example.org".to_owned())] {
+            let seen = sent(&PendingNotice {
+                reply_to,
+                ..notice()
+            });
+            assert!(
+                seen.contains("Reply-To: Atendimento <atendimento@example.org>"),
+                "{seen}"
+            );
+            assert!(
+                seen.contains("MAIL FROM:<devolvidos@example.org>"),
+                "{seen}"
+            );
+            assert!(seen.contains("RCPT TO:<ana@example.org>"), "{seen}");
+            // The patron sees the library's address, not the one of returned mail.
+            let (_, message) = seen.split_once("From: ").unwrap();
+            assert!(message.starts_with("Biblioteca <biblioteca@example.org>"));
+            assert!(!message.contains("devolvidos@"), "{seen}");
+        }
+    }
+
+    #[test]
+    fn what_goes_at_once_uses_the_librarys_reply_and_return_addresses() {
+        let (port, server) = mail_server(false);
+        let mail = MailAtOnce {
+            settings: MailSettings {
+                reply_to: address("atendimento@example.org"),
+                return_path: address("devolvidos@example.org"),
+                ..settings(port)
+            },
+            instance: "test".to_owned(),
+            failed: Event::RecoveryMailFailed,
+        };
+        mail.send_now("ana@example.org", "Subject", "Body").unwrap();
+        let seen = server.join().unwrap();
+        assert!(seen.contains("Reply-To: atendimento@example.org"), "{seen}");
+        assert!(
+            seen.contains("MAIL FROM:<devolvidos@example.org>"),
+            "{seen}"
+        );
+
+        let (port, server) = mail_server(false);
+        let mailer = VendorMailer {
+            settings: MailSettings {
+                reply_to: address("atendimento@example.org"),
+                ..settings(port)
+            },
+            reply_to: None,
+            instance: "test".to_owned(),
+            failed: Event::OrderMailFailed,
+        };
+        let vendor = Recipient {
+            name: String::new(),
+            email: "vendas@livraria.example".to_owned(),
+        };
+        mailer.send(&vendor, &[], "Subject", "Body").unwrap();
+        let seen = server.join().unwrap();
+        assert!(seen.contains("Reply-To: atendimento@example.org"), "{seen}");
+        assert!(
+            seen.contains("MAIL FROM:<biblioteca@example.org>"),
+            "{seen}"
+        );
     }
 
     #[test]

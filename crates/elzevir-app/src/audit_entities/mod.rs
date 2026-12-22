@@ -312,8 +312,11 @@ fn one(entity: AuditEntity, id: i64) -> Touched {
 pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
     use AuditEntity as E;
     match command {
-        WriteCommand::SelectCapture(_) | WriteCommand::AiCenter(_) => one(E::Settings, AI_CENTER),
+        WriteCommand::SelectCapture(_) | WriteCommand::AiCenter(_) | WriteCommand::OwnAi(_) => {
+            one(E::Settings, AI_CENTER)
+        }
         WriteCommand::CaptureUsage(..)
+        | WriteCommand::AssistantTurn(..)
         | WriteCommand::Repository(_)
         // A previous copy is a folder beside the institution, not an entity with a
         // history; the audit row names it (backup.md, "The previous copy").
@@ -413,6 +416,7 @@ fn staff(command: &StaffCommand, output: &WriteOutput) -> Touched {
             .id(E::StaffAccount, change.staff.0)
             .id(E::Branch, change.to)
             .or(Untouched::Run),
+        StaffCommand::Navigation(saved) => one(E::StaffAccount, saved.staff.0),
     }
 }
 
@@ -452,6 +456,7 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::Restore(_)
         | CatalogCommand::RestoreDeletion(_)
         | CatalogCommand::PurgeDeletion(_)
+        | CatalogCommand::UndoSave(_)
         | CatalogCommand::ConfirmIdentifier(_)
         | CatalogCommand::ConfirmIdentifiers(_)
         | CatalogCommand::MoveInstance(_)

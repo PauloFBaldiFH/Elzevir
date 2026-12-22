@@ -3,7 +3,8 @@
 //! joins the saved choices with the key file and puts every change in force at once.
 
 use std::{
-    path::Path,
+    collections::BTreeMap,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::Duration,
 };
@@ -20,18 +21,22 @@ use elzevir_app::{
     ai_control::{
         AiControl, AiControlError, AiListing, AiState, AiTest, AiView, KeyShown, Waiting,
     },
+    assistant::host::Destination,
     staff::StaffId,
 };
 use elzevir_store::ElzevirStore;
-use elzevir_web::PhotoStation;
+use elzevir_web::{AssistantStation, PhotoStation};
 use jiff::Timestamp;
 
 use crate::{
     ai_key::{KeyError, KeyFile},
+    assistant_host::Host,
     capture_provider::{CaptureProvider, Quota},
 };
 
 mod asking;
+mod own;
+pub(crate) use asking::failure;
 pub use asking::{Internet, Provider};
 
 #[cfg(test)]
@@ -54,11 +59,13 @@ impl From<KeyError> for AiControlError {
 pub struct AiCenter(Arc<Parts>);
 
 struct Parts {
+    folder: PathBuf,
     key: KeyFile,
     store: Arc<ElzevirStore>,
     station: PhotoStation,
+    assistant: AssistantStation,
     quota: Quota,
-    provider: Box<dyn Provider>,
+    provider: Arc<dyn Provider>,
     // The key file and the database change together, one administrator at a time.
     now: Mutex<Now>,
     // One connection test at a time: each one may be billed.
@@ -72,6 +79,7 @@ struct Now {
     address: String,
     listing: Option<AiListing>,
     test: Option<AiTest>,
+    own: BTreeMap<StaffId, own::Known>,
 }
 
 impl AiCenter {
@@ -80,14 +88,16 @@ impl AiCenter {
     pub fn new(
         folder: &Path,
         store: Arc<ElzevirStore>,
-        station: PhotoStation,
+        (station, assistant): (PhotoStation, AssistantStation),
         quota: Quota,
-        provider: Box<dyn Provider>,
+        provider: Arc<dyn Provider>,
     ) -> Self {
         Self(Arc::new(Parts {
+            folder: folder.to_owned(),
             key: KeyFile::of(folder),
             store,
             station,
+            assistant,
             quota,
             provider,
             now: Mutex::default(),
@@ -100,7 +110,11 @@ impl AiCenter {
     /// # Errors
     /// Says what kept AI from starting.
     pub fn apply(&self) -> Result<AiState, AiControlError> {
-        self.0.apply(&mut self.0.alone())
+        let mut now = self.0.alone();
+        // A key of a person that cannot be used does not keep the library's from serving.
+        let own = self.0.apply_own();
+        let state = self.0.apply(&mut now)?;
+        own.map(|()| state)
     }
 }
 
@@ -114,6 +128,7 @@ impl Parts {
         let result = self.open();
         if !matches!(result, Ok(AiState::On)) {
             self.station.close();
+            self.assistant.close();
         }
         now.state = *result.as_ref().unwrap_or(&AiState::Failed);
         result
@@ -131,6 +146,24 @@ impl Parts {
             return Ok(AiState::KeyForAnotherAddress);
         };
         let client = client(connection, settings.dialect, key)?;
+        // Opening it again ends the conversations: another provider or model must not
+        // receive what this one was told.
+        if let Some(model) = settings.serving(AiFunction::Conversation) {
+            let host = Host::new(
+                (client.clone(), Arc::clone(&self.provider)),
+                Destination {
+                    provider: connection.provider.clone(),
+                    model: model.to_owned(),
+                    own_key: false,
+                },
+                Arc::clone(&self.store),
+                self.quota.clone(),
+            )
+            .map_err(|_| AiControlError::NotStarted)?;
+            self.assistant.open(Arc::new(host));
+        } else {
+            self.assistant.close();
+        }
         if let Some(photos) = settings.serving(AiFunction::Photos) {
             CaptureProvider::new(
                 client,
@@ -254,6 +287,16 @@ impl Parts {
             }
             // The limits are read at each request, so the readers in service can stay.
             AiChange::Limits(_) => return self.save(actor, revision, change),
+            AiChange::OwnKeys(_) => {
+                let settings = self.save(actor, revision, change)?;
+                self.apply_own()?;
+                return Ok(settings);
+            }
+            AiChange::TurnOff => {
+                let settings = self.saving(&mut now, || self.save(actor, revision, change))?;
+                self.apply_own()?;
+                return Ok(settings);
+            }
             _ => {}
         }
         self.saving(&mut now, || self.save(actor, revision, change))
@@ -264,23 +307,27 @@ impl Parts {
         let settings = self.store.ai_settings()?;
         let address = settings.connection.as_ref().map(|c| c.endpoint.as_str());
         let known = address == Some(now.address.as_str());
-        let key = match self.key.read() {
-            Ok(None) => KeyShown::None,
-            Ok(Some(key)) => KeyShown::Saved {
-                ending: key.ending().map(str::to_owned),
-                saved_at: key.saved_at(),
-                in_use: address.is_some_and(|address| key.for_address(address).is_some()),
-            },
-            Err(_) => KeyShown::Unusable,
-        };
         Ok(AiView {
-            key,
+            key: shown(&self.key, address),
             state: now.state,
             file_limit: self.quota.file,
             listing: now.listing.clone().filter(|_| known),
             test: now.test.clone().filter(|_| known),
             settings,
         })
+    }
+}
+
+/// What the owner of a key may know of it, given the address it would go to.
+fn shown(file: &KeyFile, address: Option<&str>) -> KeyShown {
+    match file.read() {
+        Ok(None) => KeyShown::None,
+        Ok(Some(key)) => KeyShown::Saved {
+            ending: key.ending().map(str::to_owned),
+            saved_at: key.saved_at(),
+            in_use: address.is_some_and(|address| key.for_address(address).is_some()),
+        },
+        Err(_) => KeyShown::Unusable,
     }
 }
 

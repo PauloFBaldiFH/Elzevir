@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Resolve local filing choices independently of the Work's access points.
 
+use super::biography::{self, Life};
 use super::reason::{EntryIssue, EntrySource, Form, TitleUsed};
 use super::{AgentKind, Issue, MainEntry, Mark, Method, NewRecord, Profile};
-use crate::catalog::{HubLink, NewContribution};
+use crate::catalog::{HubLink, NamePart};
 use serde::{Deserialize, Serialize};
 
 /// Personal and family headings are already in catalog order.
@@ -81,7 +82,8 @@ impl TitleRule {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Adjustment {
-    /// Empty for the profile, title, local, or agent: followed by a saved heading.
+    /// Empty for the profile, title, local, or agent: or subject: followed by a saved
+    /// heading.
     pub source: String,
     /// Filing text for the local option.
     pub local: String,
@@ -93,6 +95,10 @@ pub struct Adjustment {
     pub typed_title: Option<String>,
     /// The language letters of a translation. None keeps the profile's rule.
     pub language: Option<super::LanguageChoice>,
+    /// How many letters of the translator's name follow the language. Only the ways out of
+    /// a shared number set it.
+    #[serde(skip)]
+    pub translator: Option<usize>,
 }
 
 /// Filing text a person typed, unless it is empty, too long or has control characters.
@@ -102,17 +108,16 @@ pub(super) fn typed(text: &str) -> Option<&str> {
         .then_some(text)
 }
 
-fn base(c: &NewContribution) -> Result<&str, Issue> {
-    let Some(part) = c.name_parts.first() else {
-        return Ok(c.heading.trim());
+/// The first structured element of `heading`, whose parts start at `parts`.
+fn base<'a>(heading: &'a str, parts: &[NamePart]) -> Result<&'a str, Issue> {
+    let Some(part) = parts.first() else {
+        return Ok(heading.trim());
     };
-    let (byte, _) = c
-        .heading
+    let (byte, _) = heading
         .char_indices()
         .nth(part.start)
         .ok_or(EntryIssue::Heading)?;
-    let first = c
-        .heading
+    let first = heading
         .get(..byte)
         .ok_or(EntryIssue::Heading)?
         .trim_end_matches([' ', ',', '.', ':', ';']);
@@ -122,12 +127,47 @@ fn base(c: &NewContribution) -> Result<&str, Issue> {
     Ok(first)
 }
 
+/// A rule that stops at the first element has nothing to stop at without elements.
+fn element(parts: &[NamePart]) -> Form {
+    if parts.is_empty() {
+        Form::Unstructured
+    } else {
+        Form::Element
+    }
+}
+
 impl Profile {
+    /// How much of a person's `heading` files.
+    fn person<'a>(
+        &self,
+        heading: &'a str,
+        parts: &[NamePart],
+    ) -> Result<(MainEntry<'a>, Form), Issue> {
+        let (name, form) = match self.personal {
+            Personal::Recorded => (heading, Form::Whole),
+            Personal::Base => (base(heading, parts)?, element(parts)),
+            Personal::Surname => (
+                base(heading, parts)?
+                    .split(',')
+                    .next()
+                    .ok_or(EntryIssue::Heading)?
+                    .trim(),
+                Form::Surname,
+            ),
+        };
+        Ok((MainEntry::Person(name), form))
+    }
+
     pub(super) fn filing<'a>(
         &self,
         record: &'a NewRecord,
         adjustment: &'a Adjustment,
+        life: &Life<'a>,
     ) -> Result<(MainEntry<'a>, EntrySource, Option<Form>), Issue> {
+        if let Life::Of(subject, _) = life {
+            let (entry, form) = self.person(biography::name(subject), &subject.name_parts)?;
+            return Ok((entry, EntrySource::Subject, Some(form)));
+        }
         let selected = match adjustment.source.as_str() {
             "local" => {
                 let name = typed(&adjustment.local).ok_or(EntryIssue::Local)?;
@@ -159,30 +199,16 @@ impl Profile {
         } else {
             EntrySource::Main
         };
-        // A rule that stops at the first element has nothing to stop at without elements.
-        let element = if c.name_parts.is_empty() {
-            Form::Unstructured
-        } else {
-            Form::Element
-        };
         if matches!(c.kind, AgentKind::Person | AgentKind::Family) {
-            let (name, form) = match self.personal {
-                Personal::Recorded => (c.heading.as_str(), Form::Whole),
-                Personal::Base => (base(c)?, element),
-                Personal::Surname => (
-                    base(c)?
-                        .split(',')
-                        .next()
-                        .ok_or(EntryIssue::Heading)?
-                        .trim(),
-                    Form::Surname,
-                ),
-            };
-            return Ok((MainEntry::Person(name), source, Some(form)));
+            let (entry, form) = self.person(&c.heading, &c.name_parts)?;
+            return Ok((entry, source, Some(form)));
         }
         let (entry, form) = match self.corporate {
             Corporate::First => (MainEntry::Corporate(&c.heading), Form::FirstWord),
-            Corporate::Base => (MainEntry::Filing(base(c)?), element),
+            Corporate::Base => (
+                MainEntry::Filing(base(&c.heading, &c.name_parts)?),
+                element(&c.name_parts),
+            ),
             Corporate::Full => (MainEntry::Filing(&c.heading), Form::Whole),
         };
         Ok((entry, source, Some(form)))

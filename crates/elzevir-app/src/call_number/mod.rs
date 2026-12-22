@@ -7,10 +7,12 @@ use elzevir_domain::catalog::AgentKind;
 
 use crate::catalog::NewRecord;
 mod alternatives;
+mod biography;
 mod filing;
 pub mod preview;
 pub mod versions;
 pub use alternatives::{Alternative, Request, Way, first_free};
+pub use biography::{BiographyRule, BiographyUsed, subject_people};
 pub use filing::{Adjustment, Corporate, Personal, TitleRule};
 mod profile;
 mod reason;
@@ -25,7 +27,9 @@ pub use shelf::{
     Neighbors, ShelfArea, ShelfItem, ShelfKind, ShelfMatch, ShelfPlace, ShelfProbe, ShelfQuery,
 };
 pub use tables::{Managed, Origin, Tables, Unverified};
-pub use translation::{LanguageChoice, LanguageMark, LanguageUsed, TranslationIssue};
+pub use translation::{
+    LanguageChoice, LanguageMark, LanguageUsed, TranslationIssue, TranslatorMark, TranslatorUsed,
+};
 
 /// A suggested call number.
 #[derive(Debug, Clone, PartialEq, Eq)]

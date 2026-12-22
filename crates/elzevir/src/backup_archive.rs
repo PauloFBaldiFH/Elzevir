@@ -567,12 +567,13 @@ fn output_id(output: &Path) -> Result<String, String> {
 
 /// Whether a file named by the configuration is one that this package does not take.
 ///
-/// The key of the AI provider enters no package, not even one with secrets
-/// (docs/specs/interface/assistant.md, item 2.3).
+/// A key of the AI provider, the library's or a person's, enters no package, not
+/// even one with secrets (docs/specs/interface/assistant.md, item 2.3).
 fn private_input(resolved: &Path, include_secrets: bool) -> bool {
     let is = |part: &std::ffi::OsStr, names: &[&str]| {
         names.iter().any(|name| part.eq_ignore_ascii_case(name))
     };
+    let keys = [elzevir::ai_key::KEY_FILE, elzevir::ai_key::OWN_KEYS];
     let secrets = [
         "secrets",
         "webdav-credentials",
@@ -580,9 +581,7 @@ fn private_input(resolved: &Path, include_secrets: bool) -> bool {
         "https",
         "tunnel",
     ];
-    resolved
-        .file_name()
-        .is_some_and(|name| is(name, &[elzevir::ai_key::KEY_FILE]))
+    resolved.iter().any(|part| is(part, &keys))
         || !include_secrets
             && resolved
                 .iter()
@@ -1349,6 +1348,16 @@ mod account_certificate_tests {
             .unwrap()
             .publish()
             .unwrap();
+        let own = elzevir::ai_key::KeyFile::draw(directory.path()).unwrap();
+        elzevir::ai_key::KeyFile::own(directory.path(), &own)
+            .stage(
+                "https://api.example.org/v1/messages",
+                "another-fictional-key-9876",
+                jiff::Timestamp::UNIX_EPOCH,
+            )
+            .unwrap()
+            .publish()
+            .unwrap();
         let output = directory.path().join("backup.age");
         let back_up = || {
             create(
@@ -1360,19 +1369,22 @@ mod account_certificate_tests {
         };
         let manifest = back_up().unwrap();
         assert!(!manifest.entries.is_empty());
+        assert!(!allowed(&format!("ai-keys/{own}.json")));
         assert!(!manifest.entries.iter().any(|e| e.name.contains("ai-key")));
         assert!(!allowed("ai-key.json"));
         // Not even when the configuration calls it the author table.
         std::fs::remove_file(&output).unwrap();
-        std::fs::write(
-            directory.path().join("elzevir.toml"),
-            "[call_number]\nauthor_table = 'ai-key.json'\n",
-        )
-        .unwrap();
-        assert_eq!(
-            back_up().err().as_deref(),
-            Some("author table points to a private backup input")
-        );
+        for file in ["ai-key.json".to_owned(), format!("ai-keys/{own}.json")] {
+            std::fs::write(
+                directory.path().join("elzevir.toml"),
+                format!("[call_number]\nauthor_table = '{file}'\n"),
+            )
+            .unwrap();
+            assert_eq!(
+                back_up().err().as_deref(),
+                Some("author table points to a private backup input")
+            );
+        }
     }
 }
 

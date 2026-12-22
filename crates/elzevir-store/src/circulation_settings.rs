@@ -240,7 +240,7 @@ const FOLDED_COLUMN: [(&str, &str); 1] = [(
          CHECK (length(patron_folded_fields) <= 200)",
 )];
 
-/// Migration 261: adds the column of the folded fields when the row lacks it.
+/// Migration 266: adds the column of the folded fields when the row lacks it.
 pub(crate) fn add_folded_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &FOLDED_COLUMN)
 }
@@ -248,6 +248,20 @@ pub(crate) fn add_folded_column(connection: &Connection) -> rusqlite::Result<()>
 /// Migration 252: adds each column of the patron form that the row lacks.
 pub(crate) fn add_patron_form_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PATRON_FORM_COLUMNS)
+}
+
+/// The group "Privacy" (policy-choices.md, item 32): how long a service in
+/// progress lasts without activity, by the choice's own name; empty means the default.
+const SERVICE_COLUMNS: [(&str, &str); 1] = [(
+    "service_idle",
+    "ALTER TABLE circulation_settings ADD COLUMN service_idle TEXT
+         CHECK (service_idle IN
+             ('minutes_5', 'minutes_10', 'minutes_15', 'minutes_30', 'minutes_60'))",
+)];
+
+/// The migration of the privacy policy adds each column of the group "Privacy" that the row lacks.
+pub(crate) fn add_service_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &SERVICE_COLUMNS)
 }
 
 /// The days before the end of an enrolment its warning starts (expiry-notices.md, item 11)
@@ -270,7 +284,7 @@ const DEPARTURE_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// Migration 255: adds each column of the warning and of the card numbers that the row
+/// Migration 260: adds each column of the warning and of the card numbers that the row
 /// lacks.
 pub(crate) fn add_departure_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &DEPARTURE_COLUMNS)
@@ -284,7 +298,7 @@ const DEPENDENT_COLUMNS: [(&str, &str); 1] = [(
          CHECK (length(dependent_prefill_fields) <= 40)",
 )];
 
-/// Migration 256: adds the column of the dependents' form when the row lacks it.
+/// Migration 261: adds the column of the dependents' form when the row lacks it.
 pub(crate) fn add_dependent_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &DEPENDENT_COLUMNS)
 }
@@ -305,7 +319,7 @@ const CATEGORY_MOVE_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 257: adds each column of a change of category that the row lacks.
+/// Migration 262: adds each column of a change of category that the row lacks.
 pub(crate) fn add_category_move_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &CATEGORY_MOVE_COLUMNS)
 }
@@ -326,7 +340,7 @@ const AGE_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 258: adds each column of the age limits that the row lacks.
+/// Migration 263: adds each column of the age limits that the row lacks.
 pub(crate) fn add_age_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &AGE_COLUMNS)
 }
@@ -339,7 +353,7 @@ const FIRST_NAME_COLUMN: [(&str, &str); 1] = [(
          CHECK (show_patron_first_name IN (0, 1))",
 )];
 
-/// Migration 259: adds that column when the row lacks it.
+/// Migration 264: adds that column when the row lacks it.
 pub(crate) fn add_first_name_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &FIRST_NAME_COLUMN)
 }
@@ -353,7 +367,7 @@ const NOTICE_EMAIL_COLUMN: [(&str, &str); 1] = [(
                 ('first_then_second', 'second_then_first', 'first', 'second', 'both'))",
 )];
 
-/// Migration 260: adds that column when the row lacks it.
+/// Migration 265: adds that column when the row lacks it.
 pub(crate) fn add_notice_email_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &NOTICE_EMAIL_COLUMN)
 }
@@ -440,6 +454,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::NoticeEmail => "notice_email",
         ChoiceKey::PatronRequiredFields => "patron_required_fields",
         ChoiceKey::PatronHiddenFields => "patron_hidden_fields",
+        ChoiceKey::ServiceIdle => "service_idle",
         ChoiceKey::PatronFoldedFields => "patron_folded_fields",
         ChoiceKey::DependentPrefillFields => "dependent_prefill_fields",
         ChoiceKey::UpdateExpiryDateOnCategoryChange => "update_expiry_date_on_category_change",
@@ -749,6 +764,7 @@ impl CirculationSettingsStore for ElzevirStore {
                 .readers()
                 .read(|connection| crate::hold_reminders::impact(connection, at.date(), days))
                 .map_err(|e| unavailable(&e)),
+            (ChoiceKey::ServiceIdle, ChoiceValue::Option(_)) => Ok(Some(Impact::NextServices)),
             (ChoiceKey::NotifyBorrowerDeparture, ChoiceValue::WholeNumber(days)) => self
                 .readers()
                 .read(|connection| departure_impact(connection, &self.circulation, at.date(), days))

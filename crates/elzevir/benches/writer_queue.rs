@@ -231,6 +231,7 @@ fn checkin(library: &Library, barcode: &str) -> WriteCommand {
         desk: library.desk,
         at: now(),
         returned: None,
+        at_desk: false,
     }))
 }
 

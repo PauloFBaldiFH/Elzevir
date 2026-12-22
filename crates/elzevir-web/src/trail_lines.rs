@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::desk_exceptions::DeskException;
-use elzevir_app::item_status::StatusName;
+use elzevir_app::item_status::{StatusKind, StatusName};
 use elzevir_app::loans::ReturnDate;
 use elzevir_app::trail::{Part, PartChange, PatronPart, TrailEntry, TrailReader, VendorPart, What};
 use elzevir_domain::account::PaymentKind;
@@ -191,20 +191,7 @@ impl<'a> Words<'a> {
                     Vec::new(),
                 )
             }
-            What::Status { status, from, to } => {
-                let label = |number| crate::item_status::label(t, &self.statuses, status, number);
-                (
-                    t.get_texts(
-                        "trail-item-status",
-                        &[
-                            ("status", &t.get(crate::item_status::generic_key(status))),
-                            ("was", &label(from)),
-                            ("became", &label(to)),
-                        ],
-                    ),
-                    Vec::new(),
-                )
-            }
+            What::Status { status, from, to } => (self.of_status(status, from, to), Vec::new()),
             What::Changed(parts) => (
                 said(&[]),
                 parts.iter().map(|part| change(t, part)).collect(),
@@ -242,8 +229,28 @@ impl<'a> Words<'a> {
                 said(&[("choices", &crate::bin_period::said(t, choice))]),
                 Vec::new(),
             ),
-            What::Renamed { was, became } => (self.renamed(was.as_deref(), &became), Vec::new()),
+            What::Renamed { was, became, terms } => (
+                self.renamed(was.as_deref(), &became, terms.as_deref()),
+                Vec::new(),
+            ),
+            What::SearchTerms(terms) => (search_terms(t, &terms), Vec::new()),
         }
+    }
+
+    /// A status of an Item, before and after, by the names the library gives them.
+    fn of_status(&self, status: StatusKind, from: i64, to: i64) -> String {
+        let label = |number| crate::item_status::label(self.t, &self.statuses, status, number);
+        self.t.get_texts(
+            "trail-item-status",
+            &[
+                (
+                    "status",
+                    &self.t.get(crate::item_status::generic_key(status)),
+                ),
+                ("was", &label(from)),
+                ("became", &label(to)),
+            ],
+        )
     }
 
     /// What a batch changed in the patron; its undoing goes the other way.
@@ -263,14 +270,20 @@ impl<'a> Words<'a> {
             .collect()
     }
 
-    /// A heading and, when the trail knows it, the one it replaced.
-    fn renamed(&self, was: Option<&str>, became: &str) -> String {
-        match was {
+    /// A heading and, when the trail knows it, the one it replaced; then the search-only
+    /// terms the same edit left.
+    fn renamed(&self, was: Option<&str>, became: &str, terms: Option<&[String]>) -> String {
+        let mut line = match was {
             Some(was) => self
                 .t
                 .get_texts("trail-heading-changed", &[("was", was), ("became", became)]),
             None => self.t.get_with("trail-heading-set", "became", became),
+        };
+        if let Some(terms) = terms {
+            line.push_str(". ");
+            line.push_str(&search_terms(self.t, terms));
         }
+        line
     }
 
     /// A branch by its name, or by its number once it is gone.
@@ -420,4 +433,13 @@ fn return_date_text(t: &I18n, date: &ReturnDate) -> String {
     };
     let at = date.moment().datetime();
     t.get_with(key, "date", &crate::return_when::moment(t, at))
+}
+
+/// What an edit of an authority says of its search-only terms (authorities.md, item 62).
+fn search_terms(t: &I18n, terms: &[String]) -> String {
+    if terms.is_empty() {
+        t.get("trail-search-terms-none")
+    } else {
+        t.get_with("trail-search-terms", "terms", &terms.join("; "))
+    }
 }

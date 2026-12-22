@@ -2,6 +2,8 @@
 //! Asks the questions of a saved report and runs it on the report engine
 //! (docs/specs/operations/reports.md, "Report questions" and "Report run").
 
+mod files;
+
 use std::sync::Arc;
 
 use axum::extract::rejection::FormRejection;
@@ -11,12 +13,13 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::compiler::{CompileError, Given};
 use elzevir_app::reports::definition::{self, Answer, Asked, Checked, Choice, Question};
 use elzevir_app::reports::questions::{MAX_VALUES, Mistake, read};
-use elzevir_app::reports::run::{self, MAX_PAGE, Narrow, ReportPage, RunError};
-use elzevir_app::reports::studio::{Draft, Operation, PreviewError, Run, RunRevision};
+use elzevir_app::reports::run::{self, Narrow, ReportPage, RunError};
+use elzevir_app::reports::studio::{Download, Draft, Operation, PreviewError, Run, RunRevision};
 use elzevir_app::reports::{ReportError, ReportReader};
-use elzevir_app::staff::StaffId;
+use elzevir_app::staff::{Permission, StaffId};
 use elzevir_web_templates::{I18n, ReportAnswer, ReportQuestion, ReportRun};
 
+use super::lines::View;
 use super::{access, lines};
 use crate::budgets::decimal_mark;
 use crate::security::tokens_match;
@@ -90,6 +93,7 @@ pub(super) async fn run_received(
 struct Opened {
     session: ActiveSession,
     operator: StaffId,
+    can_export: bool,
     reader: Arc<dyn ReportReader>,
     saved: Saved,
     draft: Draft,
@@ -151,6 +155,7 @@ async fn open(
     Ok(Opened {
         session,
         operator,
+        can_export: account.permissions.contains(&Permission::ReportExport),
         reader,
         saved,
         draft,
@@ -177,7 +182,7 @@ enum Outcome {
     /// What is wrong with each answer, when any is.
     Mistaken(Vec<Option<Mistake>>),
     Refused(String),
-    Ran(ReportPage),
+    Ran(View, ReportPage),
 }
 
 async fn answer(
@@ -210,8 +215,13 @@ async fn answer(
             return opened.page(&state, StatusCode::UNPROCESSABLE_ENTITY, &typed, outcome);
         }
     };
-    let (status, outcome) = opened.run(&state, answers).await;
-    if status == StatusCode::OK && !opened.record().await {
+    let field = |name| values(&typed, name).next();
+    let view = View::read(field("page"), field("size"), field("sort"));
+    if let Some(format) = field("format") {
+        return opened.download(&state, &typed, answers, view, format).await;
+    }
+    let (status, outcome) = opened.run(&state, answers, view).await;
+    if status == StatusCode::OK && !opened.record(Operation::Browse, None).await {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     }
     opened.page(&state, status, &typed, outcome)
@@ -253,27 +263,47 @@ impl Opened {
         }
     }
 
-    async fn run(&self, state: &AppState, answers: Vec<Vec<Given>>) -> (StatusCode, Outcome) {
+    /// The report in the order asked for, and the view without an order it does not take.
+    fn sorted(&self, mut view: View) -> (View, Arc<Checked>) {
+        let sorted = view.sorted(&self.report).map(Arc::new);
+        (view, sorted.unwrap_or_else(|| Arc::clone(&self.report)))
+    }
+
+    async fn run(
+        &self,
+        state: &AppState,
+        answers: Vec<Vec<Given>>,
+        view: View,
+    ) -> (StatusCode, Outcome) {
         let t = &state.inner.i18n;
         let Ok(slot) = Arc::clone(&state.inner.report_slots).try_acquire_owned() else {
             let busy = Outcome::Refused(t.get("studio-run-busy"));
             return (StatusCode::TOO_MANY_REQUESTS, busy);
         };
-        let (reader, report) = (Arc::clone(&self.reader), Arc::clone(&self.report));
+        let (view, report) = self.sorted(view);
+        let reader = Arc::clone(&self.reader);
         let operator = self.operator;
         let ran = tokio::task::spawn_blocking(move || {
             let _slot = slot;
-            let asked = run::Asked {
-                report: &report,
-                answers: &answers,
-                skip: 0,
-                most: MAX_PAGE,
+            let page = |view: View| {
+                let (skip, most) = view.window();
+                let asked = run::Asked {
+                    report: &report,
+                    answers: &answers,
+                    skip,
+                    most,
+                };
+                reader.run_report(operator, asked)
             };
-            reader.run_report(operator, asked)
+            let first = page(view)?;
+            match view.within(first.total) {
+                Some(last) => Ok((last, page(last)?)),
+                None => Ok((view, first)),
+            }
         })
         .await;
         match ran {
-            Ok(Ok(page)) => (StatusCode::OK, Outcome::Ran(page)),
+            Ok(Ok((view, page))) => (StatusCode::OK, Outcome::Ran(view, page)),
             Ok(Err(error)) => {
                 let (status, why) = refusal(t, &error);
                 (status, Outcome::Refused(why))
@@ -285,14 +315,14 @@ impl Opened {
         }
     }
 
-    /// Notes that the report ran, without its answers. Lines are shown only once it is noted.
-    async fn record(&self) -> bool {
+    /// Notes that the report ran, without its answers. Its lines leave only once it is noted.
+    async fn record(&self, operation: Operation, download: Option<Download>) -> bool {
         let reader = Arc::clone(&self.reader);
         let operator = self.operator;
         let run = Run {
             sql: false,
-            operation: Operation::Browse,
-            download: None,
+            operation,
+            download,
             saved: match self.saved {
                 Saved::Own(report_id) => Some(RunRevision {
                     report_id,
@@ -318,7 +348,15 @@ impl Opened {
             Outcome::NotAsked => (Vec::new(), None, None),
             Outcome::Mistaken(mistakes) => (mistakes, None, None),
             Outcome::Refused(why) => (Vec::new(), Some(why), None),
-            Outcome::Ran(page) => (Vec::new(), None, Some(lines::shown(t, &self.report, page))),
+            Outcome::Ran(view, page) => {
+                let answers = typed
+                    .iter()
+                    .filter(|(name, _)| name.starts_with("q."))
+                    .cloned()
+                    .collect();
+                let shown = lines::shown(t, &self.report, view, page, answers);
+                (Vec::new(), None, Some(shown))
+            }
         };
         let first_wrong = mistakes.iter().position(Option::is_some);
         let focused = match (&refusal, &result) {
@@ -350,6 +388,7 @@ impl Opened {
             questions,
             refusal,
             result,
+            csv: self.can_export.then(|| files::csv_options(t, typed)),
         };
         (status, [(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
     }
