@@ -573,19 +573,19 @@ pub(crate) fn add_default_pickup_column(connection: &Connection) -> rusqlite::Re
 /// policy-choices.md, item 51), empty at first.
 const HOLD_END_COLUMNS: [(&str, &str); 3] = [
     (
-        "default_hold_end",
-        "ALTER TABLE circulation_settings ADD COLUMN default_hold_end INTEGER
-             CHECK (default_hold_end IN (0, 1))",
+        "default_end",
+        "ALTER TABLE circulation_settings ADD COLUMN default_end INTEGER
+             CHECK (default_end IN (0, 1))",
     ),
     (
-        "default_hold_end_after",
-        "ALTER TABLE circulation_settings ADD COLUMN default_hold_end_after INTEGER
-             CHECK (default_hold_end_after BETWEEN 0 AND 4294967295)",
+        "default_end_after",
+        "ALTER TABLE circulation_settings ADD COLUMN default_end_after INTEGER
+             CHECK (default_end_after BETWEEN 0 AND 4294967295)",
     ),
     (
-        "default_hold_end_unit",
-        "ALTER TABLE circulation_settings ADD COLUMN default_hold_end_unit TEXT
-             CHECK (default_hold_end_unit IN ('days', 'weeks', 'months', 'years'))",
+        "default_end_unit",
+        "ALTER TABLE circulation_settings ADD COLUMN default_end_unit TEXT
+             CHECK (default_end_unit IN ('days', 'weeks', 'months', 'years'))",
     ),
 ];
 
@@ -696,9 +696,9 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::AllowHeldItemCheckout => "allow_held_item_checkout",
         ChoiceKey::BarcodeFilter => "barcode_filter",
         ChoiceKey::DefaultPickup => "default_pickup",
-        ChoiceKey::DefaultEnd => "default_hold_end",
-        ChoiceKey::DefaultEndAfter => "default_hold_end_after",
-        ChoiceKey::DefaultEndUnit => "default_hold_end_unit",
+        ChoiceKey::DefaultEnd => "default_end",
+        ChoiceKey::DefaultEndAfter => "default_end_after",
+        ChoiceKey::DefaultEndUnit => "default_end_unit",
         ChoiceKey::BlockWithdrawingWhen => "block_withdrawing_when",
         ChoiceKey::OverdueRestrictionEnd => "overdue_restriction_end",
         ChoiceKey::PatronDetails => "patron_details",

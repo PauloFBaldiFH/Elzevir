@@ -150,7 +150,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     allow_held_item_checkout,
                     barcode_filter,
                     default_pickup,
-                    default_hold_end, default_hold_end_after, default_hold_end_unit
+                    default_end, default_end_after, default_end_unit
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
