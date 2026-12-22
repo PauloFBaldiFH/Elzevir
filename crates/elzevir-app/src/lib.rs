@@ -138,6 +138,7 @@ pub mod order_receipts;
 pub mod order_record;
 pub mod order_transfers;
 pub mod overdue_loans;
+pub mod own_ai_key;
 pub mod own_data;
 pub mod own_password;
 pub mod page_address;

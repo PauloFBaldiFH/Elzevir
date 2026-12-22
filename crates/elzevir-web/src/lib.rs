@@ -184,6 +184,7 @@ mod order_line_subscription;
 mod order_line_transfer;
 mod order_receipt_form;
 mod overdue_loans;
+mod own_key;
 mod own_list_adding;
 mod own_list_invitation;
 mod own_lists;
@@ -284,7 +285,7 @@ pub use access::{
 pub use catalog::StaffPorts;
 pub use oai::{OaiEvent, OaiRepository};
 pub use opac::OpacPorts;
-pub use print_notices::notice_text;
+pub use print_notices::{notice_text, overdue_report_text};
 pub use serials::patterns::late_numbering;
 pub use session::Sessions;
 pub use session::capture::{CaptureApprovalError, CapturePreview, CaptureRevision};
@@ -2440,6 +2441,7 @@ fn admin_routes() -> Router<AppState> {
                 .layer(axum::extract::DefaultBodyLimit::max(1024)),
         )
         .merge(ai_center::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
+        .merge(own_key::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
         .merge(serial_routes())
         .merge(serials::cover::routes())
         .route("/equipe/admin", get(hub_pages::administration))

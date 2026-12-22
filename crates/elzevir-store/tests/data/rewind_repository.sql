@@ -1,4 +1,4 @@
--- Undo migration 257 (the words staff find a patron by).
+-- Undo migration 259 (the words staff find a patron by).
 DROP TRIGGER IF EXISTS patron_names_added;
 DROP TRIGGER IF EXISTS patron_names_changed;
 DROP TRIGGER IF EXISTS patron_names_removed;
@@ -9,6 +9,10 @@ DROP TRIGGER IF EXISTS patron_names_option_renamed;
 DROP TRIGGER IF EXISTS patron_names_field_changed;
 DROP VIEW IF EXISTS patron_name_words;
 DROP TABLE IF EXISTS patron_names;
+-- Undo migration 258 (its columns go with `circulation_settings` below).
+DROP TABLE notice_placed_holds;
+-- Undo migration 257 (the AI key of each person; its column goes with `ai_center`).
+DROP TABLE ai_own_keys;
 -- Undo migration 256 (each account's own navigation).
 DROP TABLE staff_hub_order;
 DROP TABLE staff_pins;
