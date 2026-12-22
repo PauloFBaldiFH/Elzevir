@@ -1122,6 +1122,22 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::personal_nav::offered,
     },
     Screen {
+        route: "/equipe/ia/minha-chave",
+        name_key: "own-key-title",
+        hub: "home",
+        kind: "operation",
+        from: None,
+        words: &[
+            "intelligence",
+            "provider",
+            "personal",
+            "inteligência",
+            "provedor",
+            "pessoal",
+        ],
+        allowed: crate::own_key::offered,
+    },
+    Screen {
         route: "/equipe/mapa",
         name_key: "map-title",
         hub: "home",
