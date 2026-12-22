@@ -163,3 +163,42 @@ date: 2026-12-21
 ```
 
 Koha stores one row each time a patron asks to cancel a waiting hold, so a request sent twice (a repeated API call) gives the hold two. Its check-in then meets the hold twice, and the second cancellation stops the check-in with an error, as seen on the oracle (`tools/koha-parity/hold_cancellation_requests.pl`; the recording keeps the two rows, case "asked twice"). Elzevir keeps the first request and answers the second one the same way, so the check-in works. The switch from Koha does the same: a hold with repeated requests comes with the first one, and the report counts the others. Koha's SIP2 server also writes the fixed English text "Cancelled by SIP" as the cancellation reason; Elzevir's reasons are the library's own list, and no one chose one here, so the ended hold has none, as when the desk checks the Item in ([holds](specs/circulation/holds.md), items 43 and 44).
+
+## DEV-0011: An exported authority names its links by `$0`, not by Koha's `$9`
+
+```deviation
+id: DEV-0011
+area: marc
+koha: Koha::Exporter::Record::export
+scenarios: crates/elzevir-store/tests/authority_export_koha/mod.rs
+decided_by: Paulo
+date: 2026-12-21
+```
+
+Koha exports the stored authority as it is, so a `5XX` linked to another authority keeps `$9` with its `authid`. That number means something only inside the Koha that wrote it, and Koha gives the authorities new numbers when it imports the file. Elzevir writes `$0` with the agency and the number of the record the link leads to, as MARC21 defines it, and drops a `$9` whose number no authority has, keeping its heading as text. Whoever reads the file can follow the links ([exporting authorities](specs/catalog/authority-export.md), item 12).
+
+## DEV-0012: An exported authority always has its agency in `003`
+
+```deviation
+id: DEV-0012
+area: marc
+koha: C4::AuthoritiesMarc::AddAuthority, Koha::Exporter::Record::export
+scenarios: crates/elzevir-store/tests/authority_export_koha/mod.rs
+decided_by: Paulo
+date: 2026-12-21
+```
+
+Koha writes `003` from `MARCOrgCode` when it saves an authority, and an empty `003` when that preference is empty. The `$0` of DEV-0011 needs an agency, so Elzevir fills the empty `003` with the agency the record got when it came in ([authority merge](specs/catalog/authority-merge.md), item 37). A `003` that has a value goes out as it is ([exporting authorities](specs/catalog/authority-export.md), items 7 and 11).
+
+## DEV-0013: A link in an exported authority shows the current heading
+
+```deviation
+id: DEV-0013
+area: marc
+koha: C4::AuthoritiesMarc::ModAuthority, C4::AuthoritiesMarc::merge
+scenarios: crates/elzevir-store/tests/authority_export_koha/mod.rs
+decided_by: Paulo
+date: 2026-12-21
+```
+
+When an authority is renamed, Koha corrects the bibliographic records linked to it and leaves the old heading in the `5XX` of other authorities, until someone edits each. In Elzevir the link names the authority and not its text, so the exported `5XX` has the heading in use ([exporting authorities](specs/catalog/authority-export.md), item 11). The renamed record itself goes out byte for byte as Koha's.
