@@ -50,6 +50,19 @@ The same test, run again on the same container class, with the fix:
 
 Both pages are now well inside the budget. The pull list still came out empty in the seeded library, as before the fix, so these numbers are the cost of reading the queue and the held Instances' Items, not of drawing many rows; a library where thousands of holds can be pulled at once draws one row per Instance, which this test does not measure.
 
+## The list of overdue loans
+
+The desk's list of overdue loans ([specification](../specs/circulation/overdue-list.md)) reads with the count, and the Circulation hub page now makes that count too. The same test, on 2026-12-22, with half of the loans overdue:
+
+| Page | No open loan | 10,000 open loans | 100,000 open loans |
+|---|---|---|---|
+| Overdue loans, first due first | 0.8 / 1.3 | 3.3 / 8.0 | 24.5 / **26.6** |
+| Overdue loans, by title | 0.5 / 1.0 | 6.9 / 10.7 | 61.1 / **68.2** |
+| Circulation hub page | 1.0 / 2.4 | 5.3 / 7.8 | 45.7 / **51.2** |
+| Staff home | 1.0 / 2.8 | 3.1 / 5.6 | 25.4 / 31.3 |
+
+All are inside the budget. The order by title sorts every overdue loan of the branch before it takes a page, so it grows with them.
+
 ## What this decides for `W1-5b`
 
 | Pending count | Decision |

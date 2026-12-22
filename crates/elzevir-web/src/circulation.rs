@@ -303,53 +303,10 @@ fn history_routes() -> axum::Router<AppState> {
         .merge(crate::entity_trail::routes())
 }
 
-/// The routes of holds: their reasons, those of one patron, and the lists at the desk.
-fn hold_routes() -> axum::Router<AppState> {
-    use axum::routing::{get, post};
+/// The actions on a patron's enrolment and card.
+fn enrolment_routes() -> axum::Router<AppState> {
+    use axum::routing::post;
     axum::Router::new()
-        .route(
-            "/equipe/circulacao/motivos",
-            get(crate::hold_reasons::reasons).post(crate::hold_reasons::change),
-        )
-        .route(
-            "/equipe/leitores/{id}/reservas",
-            post(crate::patron_holds::change),
-        )
-        .route(
-            "/equipe/leitores/{id}/reservas/historico",
-            get(crate::hold_history::history),
-        )
-        .route(
-            "/equipe/circulacao/separar",
-            get(crate::holds_to_pull::holds_to_pull),
-        )
-        .route(
-            "/equipe/circulacao/reservas/{hold}/papeleta",
-            get(crate::hold_slip::slip),
-        )
-        .route(
-            crate::waiting_holds::PATH,
-            get(crate::waiting_holds::waiting_holds).post(crate::waiting_holds::act),
-        )
-        .route(
-            "/equipe/circulacao/devolucao/reserva",
-            post(crate::patron_holds::set_aside),
-        )
-}
-
-/// The circulation routes.
-pub(crate) fn routes() -> axum::Router<AppState> {
-    use axum::routing::{get, post};
-    axum::Router::new()
-        .merge(history_routes())
-        .merge(hold_routes())
-        .route("/equipe/leitores/{id}", get(record))
-        .route("/equipe/leitores/{id}/circulacao", post(circulate))
-        .route(
-            "/equipe/leitores/{id}/emprestimos",
-            post(crate::patron_loans::renew),
-        )
-        .route("/equipe/leitores/{id}/cpf", post(reveal_cpf))
         .route(
             "/equipe/leitores/{id}/matricula",
             post(crate::patron_enrolment::renew),
@@ -362,6 +319,21 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             "/equipe/leitores/{id}/mesclar",
             post(crate::patron_enrolment::merge),
         )
+}
+
+/// The circulation routes.
+pub(crate) fn routes() -> axum::Router<AppState> {
+    use axum::routing::{get, post};
+    axum::Router::new()
+        .merge(history_routes())
+        .merge(enrolment_routes())
+        .route("/equipe/leitores/{id}", get(record))
+        .route("/equipe/leitores/{id}/circulacao", post(circulate))
+        .route(
+            "/equipe/leitores/{id}/emprestimos",
+            post(crate::patron_loans::renew),
+        )
+        .route("/equipe/leitores/{id}/cpf", post(reveal_cpf))
         .route(
             "/equipe/leitores/{id}/conta",
             post(crate::patron_account::pay),
@@ -369,6 +341,18 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route(
             "/equipe/leitores/{id}/conta/{line}/recibo",
             get(crate::credit_receipt::print),
+        )
+        .route(
+            "/equipe/circulacao/motivos",
+            get(crate::hold_reasons::reasons).post(crate::hold_reasons::change),
+        )
+        .route(
+            "/equipe/leitores/{id}/reservas",
+            post(crate::patron_holds::change),
+        )
+        .route(
+            "/equipe/leitores/{id}/reservas/historico",
+            get(crate::hold_history::history),
         )
         .route(
             "/equipe/leitores/{id}/recibo",
@@ -403,12 +387,32 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::transfers::transfers).post(crate::transfers::change),
         )
         .route(
+            "/equipe/circulacao/separar",
+            get(crate::holds_to_pull::holds_to_pull),
+        )
+        .route(
+            "/equipe/circulacao/reservas/{hold}/papeleta",
+            get(crate::hold_slip::slip),
+        )
+        .route(
+            crate::waiting_holds::PATH,
+            get(crate::waiting_holds::waiting_holds).post(crate::waiting_holds::act),
+        )
+        .route(
+            "/equipe/circulacao/atrasados",
+            get(crate::overdue_loans::list),
+        )
+        .route(
             "/equipe/circulacao/avisos",
             get(crate::print_notices::print_notices).post(crate::print_notices::mark_printed),
         )
         .route(
             crate::notice_center::PATH,
             get(crate::notice_center::center).post(crate::notice_center::resend),
+        )
+        .route(
+            "/equipe/circulacao/devolucao/reserva",
+            post(crate::patron_holds::set_aside),
         )
         .route("/equipe/acervo/emprestar", post(crate::pill_loans::lend))
         .route(
