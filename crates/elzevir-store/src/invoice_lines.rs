@@ -43,9 +43,10 @@ pub(crate) fn invoice_lines(
          JOIN baskets b ON b.id = l.basket_id
          JOIN funds f ON f.id = l.fund_id
          LEFT JOIN instances i ON i.id = l.instance_id
+         LEFT JOIN works w ON w.id = i.work_id
          LEFT JOIN deleted_instances d ON d.id = l.deleted_instance_id
          WHERE r.invoice_id = ?1
-         ORDER BY l.basket_id, coalesce(i.title, d.title, ''), l.id",
+         ORDER BY l.basket_id, coalesce(w.sort_key, lower(d.title), ''), i.title, l.id",
     )?;
     statement.query_map([invoice.0], invoice_line)?.collect()
 }
@@ -119,10 +120,11 @@ pub(crate) fn awaiting_lines(
          JOIN baskets b ON b.id = l.basket_id
          JOIN funds f ON f.id = l.fund_id
          LEFT JOIN instances i ON i.id = l.instance_id
+         LEFT JOIN works w ON w.id = i.work_id
          WHERE b.vendor_id = ?1
            AND l.received < l.quantity
            AND (l.status IN ('ordered', 'partial') OR (b.standing AND l.status = 'new'))
-         ORDER BY l.basket_id, coalesce(i.title, ''), l.id",
+         ORDER BY l.basket_id, coalesce(w.sort_key, ''), i.title, l.id",
     )?;
     statement
         .query_map(
