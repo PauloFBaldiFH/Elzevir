@@ -94,7 +94,10 @@ fn named(
     let Some(add_on) = add_on else {
         return Naming::No;
     };
-    let date = issue.published.or(issue.planned);
+    // Receiving writes the day it was done over the planned date (item 29).
+    let date = issue
+        .published
+        .or(issue.planned.filter(|_| !here(issue.state)));
     let near = date.is_none_or(|date| {
         // Two valid dates are always days apart.
         date.since(today)
