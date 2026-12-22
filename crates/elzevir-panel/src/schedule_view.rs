@@ -68,11 +68,7 @@ fn daily_action(panel: &Panel) -> Option<Operation> {
     let ops = &sample(panel).filter(|s| online(s))?.operations;
     ops.keep?;
     let Some((destination, binding)) = ops.object_destination.clone() else {
-        return Some(Operation::Cloud(CloudOperation::ConfigureWebdav {
-            endpoint: String::new(),
-            username: String::new(),
-            password: zeroize::Zeroizing::default(),
-        }));
+        return Some(Operation::Cloud(CloudOperation::configure("google", None)));
     };
     Some(Operation::Cloud(CloudOperation::DailyWebdav {
         destination,
@@ -90,11 +86,43 @@ pub(super) fn review_daily(panel: &mut Panel) {
     }
 }
 
+/// Asks for another remote folder in the place of the one in use.
+pub(super) fn replace_folder(panel: &mut Panel) {
+    if panel.diagnostics.pending || !crate::cloud_view::worker_available(panel) {
+        return;
+    }
+    let Some(binding) = destination(panel) else {
+        return;
+    };
+    panel.form = Some(Form::new(Operation::Cloud(CloudOperation::configure(
+        "google",
+        Some(binding.to_owned()),
+    ))));
+    panel.access_notice = None;
+}
+
+fn destination(panel: &Panel) -> Option<&str> {
+    sample(panel)
+        .filter(|s| online(s))?
+        .operations
+        .object_destination
+        .as_ref()
+        .map(|(_, binding)| binding.as_str())
+}
+
 pub(super) fn obsolete(panel: &Panel, op: &Operation) -> Option<&'static str> {
+    if let Operation::Cloud(action) = op
+        && let Some(same) = action.still_replaces(destination(panel))
+    {
+        let known = sample(panel).is_some_and(|s| online(s) && s.operations.keep.is_some());
+        return (!known || !same).then_some("dav-changed");
+    }
     match op {
-        Operation::Cloud(
-            CloudOperation::DailyWebdav { .. } | CloudOperation::ConfigureWebdav { .. },
-        ) if daily_action(panel).as_ref() != Some(op) => Some("dav-changed"),
+        Operation::Cloud(CloudOperation::DailyWebdav { .. })
+            if daily_action(panel).as_ref() != Some(op) =>
+        {
+            Some("dav-changed")
+        }
         Operation::Policy { .. } if policy(panel).as_ref() != Some(op) => Some("schedule-reopen"),
         Operation::Cloud(cloud @ CloudOperation::Plan { id, .. }) if !id.is_empty() => {
             let current = sample(panel)
@@ -599,7 +627,9 @@ mod tests {
             .operations
             .keep = Some(7);
         review_daily(&mut panel);
+        panel.form.as_mut().unwrap().choose(0, "webdav");
         panel.form.as_mut().unwrap().values = vec![
+            "webdav".into(),
             "http://example.org/files".into(),
             "library".into(),
             "fixture".into(),
@@ -607,7 +637,7 @@ mod tests {
         panel.submit_form();
         assert_eq!(panel.form.as_ref().unwrap().notice, Some("dav-required"));
         assert!(panel.diagnostics.requested.is_none());
-        panel.form.as_mut().unwrap().values[0] = "https://example.org/files".into();
+        panel.form.as_mut().unwrap().values[1] = "https://example.org/files".into();
         live(&mut panel)
             .unwrap()
             .snapshot
@@ -615,6 +645,70 @@ mod tests {
             .unwrap()
             .operations
             .object_destination = Some(("Other".into(), "other".into()));
+        panel.submit_form();
+        assert_eq!(panel.access_notice, Some("dav-changed"));
+        assert!(panel.diagnostics.requested.is_none());
+    }
+
+    const ID: &str = "1234567890-fictional.apps.googleusercontent.com";
+
+    #[test]
+    fn a_google_link_is_asked_for_with_the_daily_choice_and_the_folder_it_replaces() {
+        let mut panel = observed(CloudView::default());
+        let operations = |panel: &mut Panel, folder: Option<(String, String)>| {
+            let sample = live(panel).unwrap().snapshot.as_mut().unwrap();
+            sample.operations.keep = Some(7);
+            sample.operations.object_destination = folder;
+        };
+        let asked = |panel: &mut Panel| match panel.diagnostics.requested.take() {
+            Some(crate::ObservationRequest::Operate(Operation::Cloud(action))) => action,
+            _ => panic!("nothing was asked"),
+        };
+        operations(&mut panel, None);
+        replace_folder(&mut panel);
+        assert!(panel.form.is_none(), "there is no folder to replace");
+        let with_code = |panel: &mut Panel| {
+            panel.submit_form();
+            assert!(
+                panel.diagnostics.requested.is_none(),
+                "the code comes first"
+            );
+            panel.form.as_mut().unwrap().values = vec![ID.into(), "fictional".into()];
+            panel.submit_form();
+        };
+        review_daily(&mut panel);
+        with_code(&mut panel);
+        assert_eq!(
+            asked(&mut panel),
+            CloudOperation::AuthorizeGoogle {
+                id: ID.into(),
+                secret: "fictional".to_owned().into(),
+                daily: true,
+                replaces: None
+            }
+        );
+        panel.diagnostics.pending = false;
+        operations(&mut panel, Some(("Drive".into(), "first".into())));
+        replace_folder(&mut panel);
+        let form = panel.form.as_mut().unwrap();
+        form.choose(1, "no");
+        // Going through another service keeps the folder that was reviewed.
+        form.choose(0, "s3");
+        form.choose(0, "google");
+        form.choose(1, "no");
+        with_code(&mut panel);
+        assert_eq!(
+            asked(&mut panel),
+            CloudOperation::AuthorizeGoogle {
+                id: ID.into(),
+                secret: "fictional".to_owned().into(),
+                daily: false,
+                replaces: Some("first".into())
+            }
+        );
+        panel.diagnostics.pending = false;
+        replace_folder(&mut panel);
+        operations(&mut panel, Some(("Other".into(), "second".into())));
         panel.submit_form();
         assert_eq!(panel.access_notice, Some("dav-changed"));
         assert!(panel.diagnostics.requested.is_none());

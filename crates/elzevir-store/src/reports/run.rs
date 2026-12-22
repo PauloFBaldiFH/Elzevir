@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Runs a compiled report (docs/specs/operations/reports.md, "Report run").
+
+use std::time::{Duration, Instant};
+
+use elzevir_app::reports::compiler::{Access, Bound, Statement, compile, names};
+use elzevir_app::reports::model::CodeList;
+use elzevir_app::reports::projections::STUDIO;
+use elzevir_app::reports::run::{Asked, MAX_PAGE, Narrow, ReportPage, RunError};
+use elzevir_app::reports::search_text;
+use elzevir_app::reports::studio::Cell;
+use elzevir_app::staff::StaffId;
+use elzevir_domain::catalog::BranchId;
+use rusqlite::types::{ToSqlOutput, Value, ValueRef};
+use rusqlite::{Connection, ErrorCode, ToSql, params_from_iter};
+
+use crate::staff_profiles::{Standing, standing};
+
+/// The caller owns this dedicated reader, so its deadline cannot affect pooled reads.
+pub(super) fn page(
+    db: &mut Connection,
+    operator: StaffId,
+    asked: Asked<'_>,
+    limit: Duration,
+) -> Result<ReportPage, RunError> {
+    page_with(db, operator, asked, limit, || ())
+}
+
+/// `between` runs after the page is read and before its total: a test writes there.
+pub(super) fn page_with(
+    db: &mut Connection,
+    operator: StaffId,
+    asked: Asked<'_>,
+    limit: Duration,
+    between: impl FnOnce(),
+) -> Result<ReportPage, RunError> {
+    let failed = |error: rusqlite::Error| {
+        if error.sqlite_error_code() == Some(ErrorCode::OperationInterrupted) {
+            RunError::TooSlow {
+                limit,
+                advice: Narrow::of(asked.report),
+            }
+        } else {
+            RunError::Unavailable(error.to_string())
+        }
+    };
+    let deadline = Instant::now() + limit;
+    db.progress_handler(4096, Some(move || Instant::now() >= deadline))
+        .map_err(failed)?;
+    // What the account may read, the page, and the total are of one instant.
+    let tx = db.transaction().map_err(failed)?;
+    let standing =
+        standing(&tx, operator.0).map_err(|error| RunError::Unavailable(error.to_string()))?;
+    let Standing::Active(permissions) = standing else {
+        return Err(RunError::NotAllowed);
+    };
+    if !STUDIO.iter().all(|needed| permissions.contains(needed)) {
+        return Err(RunError::NotAllowed);
+    }
+    let branches: Vec<BranchId> = super::circulation::branches(&tx, operator)
+        .map_err(failed)?
+        .into_iter()
+        .map(|(branch, _)| branch)
+        .collect();
+    let access = Access {
+        branches: &branches,
+        permissions: &permissions,
+    };
+    let query = compile(asked.report, asked.answers, access)?;
+    let lines = read(&tx, &query.lines(asked.skip, asked.most.min(MAX_PAGE))).map_err(failed)?;
+    between();
+    let total = tx
+        .prepare(&query.total().sql)
+        .and_then(|mut total| {
+            total.query_row(params_from_iter(bound(query.total())), |row| row.get(0))
+        })
+        .map_err(failed)?;
+    Ok(ReportPage {
+        lines,
+        total: super::count(total),
+    })
+}
+
+/// A list of the library in the order a person looks for a name in it.
+pub(super) fn choices(db: &Connection, list: CodeList) -> rusqlite::Result<Vec<(i64, String)>> {
+    let mut choices: Vec<(i64, String)> = db
+        .prepare(&names(list).sql)?
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    choices.sort_by_cached_key(|(number, name)| (search_text(name), *number));
+    Ok(choices)
+}
+
+fn read(db: &Connection, statement: &Statement) -> rusqlite::Result<Vec<Vec<Option<Cell>>>> {
+    let mut prepared = db.prepare(&statement.sql)?;
+    let width = prepared.column_count();
+    prepared
+        .query_map(params_from_iter(bound(statement)), |row| {
+            (0..width).map(|at| cell(row.get(at)?)).collect()
+        })?
+        .collect()
+}
+
+fn cell(value: Value) -> rusqlite::Result<Option<Cell>> {
+    Ok(Some(match value {
+        Value::Null => return Ok(None),
+        Value::Integer(number) => Cell::Integer(number),
+        Value::Real(number) => Cell::Real(number),
+        Value::Text(text) => Cell::Text(text),
+        // No column of the report model holds one.
+        Value::Blob(_) => return Err(rusqlite::Error::InvalidQuery),
+    }))
+}
+
+struct Parameter<'a>(&'a Bound);
+
+impl ToSql for Parameter<'_> {
+    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
+        Ok(ToSqlOutput::Borrowed(match self.0 {
+            Bound::Integer(number) => ValueRef::Integer(*number),
+            Bound::Text(text) => ValueRef::Text(text.as_bytes()),
+        }))
+    }
+}
+
+fn bound(statement: &Statement) -> impl Iterator<Item = Parameter<'_>> {
+    statement.values.iter().map(Parameter)
+}

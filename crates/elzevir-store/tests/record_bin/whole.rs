@@ -210,6 +210,14 @@ const FATES: &[(&str, Fate)] = &[
         Computed("SELECT * FROM part_keys WHERE host_id = {instance} ORDER BY 2, 3"),
     ),
     (
+        "work_link_keys",
+        Computed("SELECT * FROM work_link_keys WHERE owner_id = {work} ORDER BY 2, 3"),
+    ),
+    (
+        "instance_link_keys",
+        Computed("SELECT * FROM instance_link_keys WHERE owner_id = {instance} ORDER BY 2, 3"),
+    ),
+    (
         "instance_hosts",
         Elsewhere("a record with a host in the catalog is not deleted"),
     ),

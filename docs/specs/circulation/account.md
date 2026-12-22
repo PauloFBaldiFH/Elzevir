@@ -17,7 +17,7 @@
 11. The amount must exceed zero and cannot exceed what is owed on selected debits, or all debits if none are selected (Koha: `error_over` in `paycollect.pl`). A selected debit with nothing left to pay rejects the request.
 12. The payment becomes a credit for the negative amount, with a `CREATE` movement. It pays selected debits first, oldest to newest, and any remainder goes to other debits, also oldest to newest, as with Koha `pay`. Each debit takes what is owed as long as credit lasts. Each application leaves an `APPLY` movement for the negative amount.
 13. The response gives how much was paid or written off and what the patron still owes. The record lists account entries newest to oldest with date, type, item barcode, amount, and outstanding balance.
-14. **Daily fines.** The running server recalculates fines on overdue loans at startup and then hourly (Koha runs `fines.pl` by cron, usually daily). For each overdue loan with an item that is not lost, the fine is calculated up to the current time and posted or adjusted as in item 5. It stays `UNRETURNED` and continues growing until check-in closes it (item 7).
+14. **Daily fines.** The running server recalculates fines on overdue loans at startup and then hourly (Koha runs `fines.pl` by cron, usually daily). For each overdue loan with an item that is not lost, the fine is calculated up to the current time and posted or adjusted as in item 5. It stays `UNRETURNED` and continues growing until check-in closes it (item 7) or a renewal does ([renewal](renewal.md), item 6a).
 15. Running more than once in a day changes nothing. A fine only changes when its amount in cents changes. Hourly runs therefore charge the same as daily ones, with only hourly loans updated sooner.
 16. A fine is not recalculated on a day when the branch is closed (`ChargeFinesOnClosedDays` off, the default). Rules, calendar, and branch are those in item 4.
 17. Loans are scanned by patron and, within each patron, in checkout order (Koha `Getoverdues` sorts by patron). This determines which fine hits the `MaxFine` cap.
@@ -92,7 +92,7 @@ The categories, branches, and types filtered by `longoverdue.pl` options do not 
 
 ## 6. Outside this part
 
-- Payment type, cash register, and receipt by e-mail (`RequirePaymentType`, `UseCashRegisters`, `AutomaticEmailReceipts`). The payment type (cash, card, Pix, other) comes with evolution roadmap item `W2-13` (decision F-12); the cash register and point of sale stay out of scope (Block B). Also out: change, and credit payout (`payout`, `OVERPAYMENT`). The printed receipt is in [receipts](receipts.md).
+- Payment type and cash register (`RequirePaymentType`, `UseCashRegisters`). The payment type (cash, card, Pix, other) comes with evolution roadmap item `W2-13` (decision F-12); the cash register and point of sale stay out of scope (Block B). Also out: change, and credit payout (`payout`, `OVERPAYMENT`). The printed receipt is in [receipts](receipts.md), and the receipt by e-mail (`AutomaticEmailReceipts`) in [messages about the account](account-messages.md).
 - Cancelling a charge (`CANCELLATION`), refunds (`REFUND`), and discounts (`DISCOUNT`).
 - The note of a line coming from Koha: the switch does not bring notes.
 - A note on a payment or settlement (only a void takes one), and the Item a replacement brought.

@@ -15,7 +15,8 @@ use elzevir_app::circulation_rules::{
 use elzevir_app::desk_exceptions::{DeskException, ExceptionReasonId, GivenReason};
 use elzevir_app::item_status::LostFound;
 use elzevir_app::loans::{
-    CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanDesk, RenewRefusal, RenewRequest,
+    CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanDesk, RenewRefusal,
+    RenewRequest,
 };
 use elzevir_app::patrons::{PatronCommand, PatronDesk, ReadingHistory};
 use elzevir_app::staff::{Permission, StaffId};
@@ -177,6 +178,11 @@ pub(crate) fn found_notices(t: &I18n, found: &LostFound) -> Vec<Notice> {
     notices
 }
 
+/// The line about the overdue fine a late return, or the renewal of a late loan, charged.
+pub(crate) fn fined(t: &I18n, fine: Option<Money>) -> Option<Notice> {
+    fine.map(|fine| refused(t.get_with("checkin-fined", "amount", &money(t, fine))))
+}
+
 /// The branches with their names, and the one the desk is at.
 pub(crate) async fn desks(
     state: &AppState,
@@ -256,12 +262,29 @@ fn enrolment_routes() -> axum::Router<AppState> {
         )
 }
 
+/// The work lists of holds: those waiting for pickup, with their slips, and the queues by
+/// title.
+fn hold_routes() -> axum::Router<AppState> {
+    use axum::routing::get;
+    axum::Router::new()
+        .route(
+            "/equipe/circulacao/reservas/{hold}/papeleta",
+            get(crate::hold_slip::slip),
+        )
+        .route(
+            crate::waiting_holds::PATH,
+            get(crate::waiting_holds::waiting_holds).post(crate::waiting_holds::act),
+        )
+        .merge(crate::hold_queue::routes())
+}
+
 /// The circulation routes.
 pub(crate) fn routes() -> axum::Router<AppState> {
     use axum::routing::{get, post};
     axum::Router::new()
         .merge(history_routes())
         .merge(enrolment_routes())
+        .merge(hold_routes())
         .route("/equipe/leitores/{id}", get(record))
         .route("/equipe/leitores/{id}/circulacao", post(circulate))
         .route(
@@ -328,14 +351,6 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route(
             "/equipe/circulacao/separar",
             get(crate::holds_to_pull::holds_to_pull),
-        )
-        .route(
-            "/equipe/circulacao/reservas/{hold}/papeleta",
-            get(crate::hold_slip::slip),
-        )
-        .route(
-            crate::waiting_holds::PATH,
-            get(crate::waiting_holds::waiting_holds).post(crate::waiting_holds::act),
         )
         .route(
             "/equipe/circulacao/atrasados",
@@ -457,7 +472,10 @@ fn record_links(state: &AppState, session: &ActiveSession, id: PatronId) -> [Opt
 /// What the record shows, read through the ports.
 type RecordRead = (
     elzevir_app::patrons::Patron,
-    Vec<elzevir_app::loans::PatronLoan>,
+    (
+        Vec<elzevir_app::loans::PatronLoan>,
+        Vec<elzevir_domain::catalog::ItemId>,
+    ),
     (
         Vec<(elzevir_domain::suspension::RestrictionKind, SuspensionEnd)>,
         Vec<elzevir_domain::situation::SituationLine>,
@@ -486,6 +504,7 @@ fn read_record(
         return Ok(None);
     };
     let current = loans.loans(id).map_err(unavailable)?;
+    let held = loans.loans_held_by_others(id).map_err(unavailable)?;
     let suspended = loans.restrictions(id, day).map_err(unavailable)?;
     let owed = loans.owed(id).map_err(unavailable)?;
     let account = loans.account(id).map_err(unavailable)?;
@@ -503,7 +522,7 @@ fn read_record(
         .unwrap_or_default();
     Ok(Some((
         patron,
-        current,
+        (current, held),
         (suspended, situation),
         (owed, account, holds, reasons),
     )))
@@ -572,12 +591,13 @@ pub(crate) async fn page(
         )
     })
     .await;
-    let (patron, current, (suspended, situation), (owed, account, holds, reasons)) = match read {
-        Ok(Ok(Some(read))) => read,
-        Ok(Ok(None)) => return StatusCode::NOT_FOUND.into_response(),
-        Ok(Err(error)) => return failed(&error),
-        Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
-    };
+    let (patron, (current, held), (suspended, situation), (owed, account, holds, reasons)) =
+        match read {
+            Ok(Ok(Some(read))) => read,
+            Ok(Ok(None)) => return StatusCode::NOT_FOUND.into_response(),
+            Ok(Err(error)) => return failed(&error),
+            Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        };
     // The patron's own branch stands in only without branches to read.
     let desks = match desks(state, at.or(Some(patron.fields.branch))).await {
         Ok(desks) => desks,
@@ -627,7 +647,7 @@ pub(crate) async fn page(
         owed: (owed.0 > 0).then(|| t.get_with("patron-owes", "amount", &money(t, owed))),
         loans: current
             .iter()
-            .map(|loan| loan_line(t, loan, &moment, outcome.lent.as_deref()))
+            .map(|loan| loan_line(t, loan, &moment, (outcome.lent.as_deref(), &held)))
             .collect(),
         desks,
         barcode: outcome.barcode,
@@ -642,6 +662,7 @@ pub(crate) async fn page(
             .on_site_checkouts
             .then_some(outcome.on_site),
         account: account_rows(t, &account),
+        ready: crate::patron_holds::ready_lines(t, &holds, day),
         holds: crate::patron_holds::hold_rows(t, &holds),
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold,
@@ -819,6 +840,29 @@ fn desk_command(
     })
 }
 
+/// The notices of a checkout: the due date, then each alert.
+fn checkout_notices(t: &I18n, barcode: &str, lent: &CheckedOut) -> Vec<Notice> {
+    let done = ok(t.get_texts(
+        "checkout-done",
+        &[("date", &due_text(t, &lent.due)), ("barcode", barcode)],
+    ));
+    let alerts = lent.alerts.iter().map(|alert| {
+        ok(match alert {
+            Alert::Lost(_) => t.get("checkout-alert-lost"),
+            Alert::LoanShortened(shortened) => {
+                shortened_text(t, "checkout-alert-shortened", shortened)
+            }
+            Alert::LoanNotShortened(shortened) => {
+                shortened_text(t, "checkout-alert-not-shortened", shortened)
+            }
+            Alert::ReturnedFromAnother => t.get("checkout-alert-returned"),
+            // The library chose to warn only below the limit (desk-exceptions.md, item 9).
+            Alert::Debt(owed) => t.get_with("checkout-alert-debt", "amount", &money(t, owed.owed)),
+        })
+    });
+    std::iter::once(done).chain(alerts).collect()
+}
+
 /// `POST /equipe/leitores/{id}/circulacao`: lends, confirms, renews or returns, and shows
 /// the record again with what happened. A button of a section names it in the address, so
 /// the answer stays there.
@@ -838,6 +882,11 @@ pub(crate) async fn circulate(
     }
     let patron = PatronId(id);
     let desk = BranchId(form.desk);
+    if let Err(refusal) =
+        crate::active_branch::within_reach(&state, &session, desk, Permission::OperateDesk).await
+    {
+        return refusal;
+    }
     let at = now(&state);
     let on_site = state.inner.config.on_site_checkouts && form.on_site.is_some();
     let Some(command) = desk_command(&form, (patron, desk), at, on_site) else {
@@ -854,37 +903,15 @@ pub(crate) async fn circulate(
     };
     match done {
         Ok(Ok(CirculationOutput::CheckedOut(lent))) => {
-            outcome.notices.push(ok(t.get_texts(
-                "checkout-done",
-                &[
-                    ("date", &due_text(t, &lent.due)),
-                    ("barcode", form.code().trim()),
-                ],
-            )));
-            outcome.notices.extend(lent.alerts.iter().map(|alert| {
-                ok(match alert {
-                    Alert::Lost(_) => t.get("checkout-alert-lost"),
-                    Alert::LoanShortened(shortened) => {
-                        shortened_text(t, "checkout-alert-shortened", shortened)
-                    }
-                    Alert::LoanNotShortened(shortened) => {
-                        shortened_text(t, "checkout-alert-not-shortened", shortened)
-                    }
-                    Alert::ReturnedFromAnother => t.get("checkout-alert-returned"),
-                    // The library chose to warn only below the limit (desk-exceptions.md,
-                    // item 9).
-                    Alert::Debt(owed) => {
-                        t.get_with("checkout-alert-debt", "amount", &money(t, owed.owed))
-                    }
-                })
-            }));
+            outcome.notices = checkout_notices(t, form.code().trim(), &lent);
             outcome.lent = Some(form.code().trim().to_owned());
         }
-        Ok(Ok(CirculationOutput::Renewed(renewed))) => outcome.notices.push(ok(t.get_with(
-            "renew-done",
-            "date",
-            &due_text(t, &renewed.due),
-        ))),
+        Ok(Ok(CirculationOutput::Renewed(renewed))) => {
+            let until = due_text(t, &renewed.due);
+            let done = ok(t.get_with("renew-done", "date", &until));
+            outcome.notices.push(done);
+            outcome.notices.extend(fined(t, renewed.fine));
+        }
         Ok(Ok(CirculationOutput::CheckedIn(back))) => {
             let barcode = form.op.split_once(':').map_or("", |(_, barcode)| barcode);
             let names = match desks(&state, None).await {
@@ -1131,7 +1158,13 @@ pub(crate) async fn check_in(
     if !tokens_match(&session.csrf, &form.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let at = (BranchId(form.desk), returns);
+    let desk = BranchId(form.desk);
+    if let Err(refusal) =
+        crate::active_branch::within_reach(&state, &session, desk, Permission::OperateDesk).await
+    {
+        return refusal;
+    }
+    let at = (desk, returns);
     check_in_code(&state, &session, loans, &form.barcode, at).await
 }
 

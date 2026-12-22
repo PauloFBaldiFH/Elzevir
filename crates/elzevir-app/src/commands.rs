@@ -8,6 +8,7 @@ use crate::reports::studio::LibraryChange;
 use std::collections::BTreeSet;
 
 use elzevir_domain::account::PaymentKind;
+use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
 use serde::{Deserialize, Serialize};
 
@@ -309,6 +310,9 @@ enum AuditPayload<'a> {
         #[serde(skip_serializing_if = "Option::is_none")]
         message: Option<crate::patron_messages::PatronMessageId>,
     },
+    Erasure {
+        patron: PatronId,
+    },
     /// The patron, the list and the kind of change, never the list's name or its records
     /// (lists.md, item 20).
     PatronList {
@@ -516,6 +520,15 @@ pub enum WriteRefusal {
     /// (docs/specs/operations/staff-profiles.md, item 11).
     #[error("this staff account lacks the `{}` permission", .0.as_str())]
     NotPermitted(Permission),
+    /// The staff account holds the permission, and not at the branch of the operation
+    /// (docs/specs/operations/staff-profiles.md, item 42).
+    #[error("this staff account holds the `{}` permission, and not at branch {}", permission.as_str(), branch.0)]
+    OutOfReach {
+        /// What the operation needs.
+        permission: Permission,
+        /// Where it was tried.
+        branch: BranchId,
+    },
     /// The login is already taken.
     #[error("login `{0}` is already in use")]
     LoginTaken(String),
@@ -647,6 +660,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::View(_) => "patrons.view",
         PatronCommand::RevealCpf(_) => "patrons.reveal_cpf",
         PatronCommand::ViewWaitingHolds { .. } => "patrons.view_waiting_holds",
+        PatronCommand::ViewHoldQueue { .. } => "patrons.view_hold_queue",
         PatronCommand::ViewNotices { .. } => "patrons.view_notices",
         PatronCommand::SetPassword { .. } => "patrons.set_password",
         PatronCommand::ChangeOwnPassword { .. } => "patrons.change_own_password",
@@ -658,6 +672,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::SetRelationships(_) => "patrons.set_relationships",
         PatronCommand::SetGuarantorView { .. } => "patrons.set_guarantor_view",
         PatronCommand::Anonymize(_) => "patrons.anonymize",
+        PatronCommand::Delete(_) => "patrons.delete",
         PatronCommand::Export(_) => "patrons.export",
         PatronCommand::ApplyRetention { .. } => "patrons.apply_retention",
         PatronCommand::MigrateKoha(_) => "patrons.migrate_koha",
@@ -675,6 +690,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::RegistrationRequest(request) => request.kind(),
         PatronCommand::Enrolment(command) => command.kind(),
         PatronCommand::Details(command) => command.kind(),
+        PatronCommand::Erasure(command) => command.kind(),
         PatronCommand::Message(command) => command.kind(),
     }
 }
@@ -706,6 +722,7 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::DeleteBlock(_) => "catalog.delete_block",
         CatalogCommand::Restore(_) => "catalog.restore",
         CatalogCommand::RestoreDeletion(_) => "catalog.restore_deletion",
+        CatalogCommand::PurgeDeletion(_) => "catalog.purge_deletion",
         CatalogCommand::ChangeSavedList(_) => "catalog.change_saved_list",
         CatalogCommand::ChangeSavedSearch(_) => "catalog.change_saved_search",
         CatalogCommand::NameCodes(_) => "catalog.name_codes",
@@ -717,6 +734,7 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::UpdateAgent(_) => "catalog.update_agent",
         CatalogCommand::LinkAuthority(_) => "catalog.link_authority",
         CatalogCommand::UnlinkAuthority(_) => "catalog.unlink_authority",
+        CatalogCommand::NameInWork(_) => "catalog.name_in_work",
         CatalogCommand::MergeAuthorities(_) => "catalog.merge_authorities",
         CatalogCommand::MarkDistinct(_) => "catalog.mark_distinct_authorities",
         CatalogCommand::DeleteAuthorities(_) => "catalog.delete_authorities",
@@ -1124,6 +1142,18 @@ impl WriteCommand {
         }
     }
 
+    /// The branch where the work of this command happens, for the reach of the account that
+    /// sends it (docs/specs/operations/staff-profiles.md, item 42a): the desk of a loan, of
+    /// a payment or of a transfer, and the branch a session moves to. `None` for work that belongs to no branch.
+    #[must_use]
+    pub const fn branch(&self) -> Option<BranchId> {
+        match self {
+            Self::Circulation(command) => command.desk(),
+            Self::Staff(StaffCommand::ActiveBranch(change)) => Some(BranchId(change.to)),
+            _ => None,
+        }
+    }
+
     /// The permission that a staff member holding `granted` lacks for this command, which
     /// a refusal names: a change of rules may need two (staff-profiles.md, item 43d).
     #[must_use]
@@ -1281,6 +1311,10 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
                 message,
             }
         }
+        // Never the reason for declining (patron-account.md, item 83).
+        PatronCommand::Erasure(command) => AuditPayload::Erasure {
+            patron: command.patron(),
+        },
         // Without names: an outside guarantor is personal data (guarantors.md, item 8).
         PatronCommand::SetGuarantors { patron, guarantors } => AuditPayload::Guarantors {
             guarantee: *patron,
@@ -1339,6 +1373,8 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::SuspendHold(_)
         | CirculationCommand::ActOnWaitingHolds(_)
         | CirculationCommand::CollectWaitingHold(_) => Permission::Holds,
+        // Koha: `reserveforothers.modify_holds_priority`.
+        CirculationCommand::MoveHold(_) => Permission::ReorderHolds,
         // Koha: `updatecharges.writeoff` to write off, and to void a credit, which takes
         // back what was received.
         CirculationCommand::Pay(PaymentRequest {
@@ -1372,7 +1408,9 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::ReadTelegram { .. }
         | CirculationCommand::QueueOverdueNotices { .. }
         | CirculationCommand::QueueDueNotices { .. }
-        | CirculationCommand::QueueExpiryNotices { .. } => Permission::NoticesPolicy,
+        | CirculationCommand::QueueExpiryNotices { .. }
+        | CirculationCommand::QueueHoldReminders { .. }
+        | CirculationCommand::QueueAccountMessage { .. } => Permission::NoticesPolicy,
     }
 }
 
@@ -1388,16 +1426,20 @@ const fn patron_permission(command: &PatronCommand) -> Permission {
         | PatronCommand::RevealCpf(_)
         | PatronCommand::ViewNotices { .. }
         | PatronCommand::Message(_) => Permission::OperateDesk,
-        // The list of waiting holds exists to act on them (holds.md, item 30).
-        PatronCommand::ViewWaitingHolds { .. } => Permission::Holds,
+        // The lists of holds exist to act on them (holds.md, items 30 and 59).
+        PatronCommand::ViewWaitingHolds { .. } | PatronCommand::ViewHoldQueue { .. } => {
+            Permission::Holds
+        }
         // Koha: `borrowers.merge_borrowers`; merging cannot be undone (item 41).
         PatronCommand::Enrolment(crate::patron_enrolment::EnrolmentCommand::Merge { .. }) => {
             Permission::MergePatrons
         }
         // Koha: `borrowers.delete_borrowers` and `tools.delete_anonymize_patrons`.
-        PatronCommand::Anonymize(_) | PatronCommand::ApplyRetention { .. } => {
-            Permission::AnonymizePatrons
-        }
+        // Answering a patron who asks for it is the same act (lgpd.md, item 49).
+        PatronCommand::Anonymize(_)
+        | PatronCommand::Delete(_)
+        | PatronCommand::ApplyRetention { .. }
+        | PatronCommand::Erasure(_) => Permission::AnonymizePatrons,
         // Koha: `borrowers.view_checkout_history`, the data the export carries.
         PatronCommand::Export(_) => Permission::PatronPrivacy,
         // Koha: `borrowers.edit_borrowers`.
@@ -1414,6 +1456,7 @@ const fn catalog_permission(command: &CatalogCommand) -> Permission {
         CatalogCommand::DeleteBlock(_) => Permission::DeleteRecords,
         CatalogCommand::Restore(restore) => restore.permission(),
         CatalogCommand::RestoreDeletion(restore) => restore.permission(),
+        CatalogCommand::PurgeDeletion(_) => Permission::PurgeBin,
         _ => Permission::Cataloguing,
     }
 }

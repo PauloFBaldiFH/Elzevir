@@ -9,7 +9,7 @@ use elzevir_app::entity_image::{
     EntityImage, HubImage, ImageError, ImportActivity, InstanceImage, ItemImage, Named, SavedPlace,
     WorkImage,
 };
-use elzevir_app::listing::sort_key;
+use elzevir_app::listing::{filing_key, sort_key};
 use elzevir_app::record_bin::{
     MissingLink, MissingPlace, Restore, RestoreDeletion, RestoreRefusal, Restored, RestoredItems,
     Unfit,
@@ -196,7 +196,7 @@ pub(crate) fn restore_deletion(
 }
 
 /// What of `deletion` is in the bin with an image, from the Hubs to the Items.
-fn in_bin(connection: &Connection, deletion: i64) -> Result<Vec<EntityRef>, StoreError> {
+pub(super) fn in_bin(connection: &Connection, deletion: i64) -> Result<Vec<EntityRef>, StoreError> {
     let mut found = Vec::new();
     for kind in [
         EntityKind::Hub,
@@ -299,11 +299,14 @@ fn leave_bin(connection: &Connection, entity: EntityRef) -> Result<(), StoreErro
 fn restore_hub(connection: &Connection, hub: &HubImage, progress: &mut Progress) -> Checked<()> {
     connection
         .execute_cached(
-            "INSERT INTO hubs (id, title, row_version, sort_key) VALUES (?1, ?2, ?3, ?4)",
+            "INSERT INTO hubs (id, title, row_version, nonsort, sort_key, title_key)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![
                 hub.id.0,
                 hub.title,
                 hub.row_version + 1,
+                hub.nonsort,
+                filing_key::<&str>(&hub.title, hub.nonsort, &[]),
                 sort_key(&hub.title)
             ],
         )
@@ -358,8 +361,8 @@ fn restore_work(
     connection
         .execute_cached(
             "INSERT INTO works (id, title, hub_id, classification, classification_scheme,
-                                summary, audience, sort_key, row_version)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                                summary, audience, sort_key, row_version, nonsort)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             params![
                 id,
                 work.title,
@@ -368,8 +371,9 @@ fn restore_work(
                 scheme,
                 work.summary,
                 work.audience,
-                sort_key(&work.title),
-                work.row_version + 1
+                filing_key(&work.title, work.nonsort, &work.languages),
+                work.row_version + 1,
+                work.nonsort
             ],
         )
         .map_err(storage)?;
@@ -474,8 +478,8 @@ fn restore_instance(
     connection
         .execute_cached(
             "INSERT INTO instances (id, work_id, title, edition, place, publisher, date, extent,
-                                    series, opac_hidden, row_version)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                                    series, opac_hidden, row_version, nonsort)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
             params![
                 id,
                 instance.work.0,
@@ -487,7 +491,8 @@ fn restore_instance(
                 instance.extent,
                 instance.series,
                 instance.opac_hidden,
-                instance.row_version + 1
+                instance.row_version + 1,
+                instance.nonsort
             ],
         )
         .map_err(storage)?;

@@ -26,7 +26,7 @@ The authority file is the library's own work: names told apart, variant forms ga
 
 11. **From its original.** A record with a MARC21 original (ISO 2709, MARCXML, mnemonic text or a row of Koha's `auth_header`) keeps its fields, in their order, notes and fields Elzevir does not read included, and only what differs from the model is rewritten:
     - the `1XX`, when the authority was renamed: the heading's subfields are written again and the others stay;
-    - a `4XX` more for each variant form the authority gained (from merges, [authority merge](authority-merge.md), item 5), after the ones it has;
+    - a `4XX` more for each variant form the authority gained (from merges, [authority merge](authority-merge.md), item 5, or the old form of a corrected heading, [authorities](authorities.md), item 46), after the ones it has;
     - each `5XX` that is a link: `$0` holds the key of the record it leads to, and the heading follows that authority when it was changed here;
     - `008/11` and `040 $f`, when the subject gained a thesaurus;
     - `001`, `003` and the leader's coding (UTF-8), when they differ.
@@ -69,7 +69,7 @@ The authority file is the library's own work: names told apart, variant forms ga
     - `035 $a` with its agency, such as `(DLC)n 79021164`, names a record of another file. The record's own key (item 10) is not repeated.
     - `024 7_` with `$2 uri` or a web address in `$a` is that address: of the entity itself when the field has `$1`, else of a record.
     - `024 7_` with `$2` `viaf`, `wikidata`, `isni`, `orcid` or `gnd` is a number of that dataset, kept as its address: `49225309` of VIAF is `http://viaf.org/viaf/49225309`. The first four identify the entity itself and `gnd` a record.
-32. **One spelling.** An address of those five datasets is kept in one form, whatever the scheme, the `www.` and the final slash it came with.
+32. **One spelling.** An address of those five datasets is kept in one form, whatever the scheme, the `www.` and the final slash it came with, and two identifiers are compared in that form.
 33. **What is not read** stays in the original and counts among the fields not projected: a number that its dataset does not write (a letter in a VIAF number, an ISNI or ORCID whose check character is wrong), a source Elzevir does not know, `024 8_`, a control number without its agency, a cancelled one (`$z`), and a field that says more than the number (`$q`, `$c`, `$d`). UNIMARC authorities keep theirs in the original.
 34. **An identifier links, and never stops an import.** A heading of the catalog, from the same installation, whose `$0` or `$1` is an identifier of one record takes that record's authority, whichever came first ([universal import](universal-import-v4.md)), as it does by the record's key. When two records carry the identifier, when the heading is of another class, or when its identifiers name different records, the heading stays as typed. Only a record's own key still refuses a use that does not fit it. Two records with one identifier both come in: they are likely one ([authority merge](authority-merge.md), item 17).
 35. **An authority imported before this version** is still recognized as unchanged, and does not gain the identifiers of its fields by being imported again.

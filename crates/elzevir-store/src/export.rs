@@ -6,7 +6,7 @@ use std::num::NonZeroUsize;
 
 use elzevir_app::catalog::{
     AuthorityLink, CatalogReadError, HubLink, ItemData, ItemNotes, NewContribution, NewIdentifier,
-    NewInstance, NewNote, NewRecord, NewSubject, NewWorkRelation,
+    NewInstance, NewNote, NewRecord, NewSubject, NewWorkRelation, TitleCounts,
 };
 use elzevir_app::export::{
     ExportedDeposit, ExportedFile, HoldingsSummary, InstanceLinks, RecordSource, StoredRecord,
@@ -337,6 +337,7 @@ struct Head {
     summary: Option<String>,
     audience: Option<String>,
     opac_hidden: bool,
+    nonsort: TitleCounts,
 }
 
 impl Head {
@@ -358,6 +359,12 @@ impl Head {
             summary: row.get(13)?,
             audience: row.get(14)?,
             opac_hidden: row.get(15)?,
+            // A stored Hub is named by its identifier: its title is not exported.
+            nonsort: TitleCounts {
+                work: row.get(16)?,
+                hub: None,
+                instance: row.get(17)?,
+            },
         })
     }
 }
@@ -370,7 +377,7 @@ pub(crate) fn records_after(
     let mut statement = c.prepare_cached(
         "SELECT instances.id, works.id, instances.title, edition, place, publisher, date,
                 extent, series, works.title, works.hub_id, works.classification, terms.code, works.summary, works.audience,
-                instances.opac_hidden
+                instances.opac_hidden, works.nonsort, instances.nonsort
          FROM instances
          JOIN works ON works.id = instances.work_id
          LEFT JOIN terms ON terms.id = works.classification_scheme
@@ -421,6 +428,7 @@ fn stored(c: &Connection, head: Head) -> Result<StoredRecord, ReadFailure> {
                 }),
             ).optional()?,
             title: head.title,
+            nonsort: head.nonsort,
             description: read_description(c, subject(EntityKind::Instance, head.instance))?,
             edition: head.edition,
             place: head.place,
