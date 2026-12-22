@@ -70,7 +70,7 @@
     Koha: `Koha::Account::Line::reduce` with `REFUND`, then `payout` unless the refund is an account credit.
 47. **How much may be given back.** What was given for the charge, less the refunds already made of it, by the staff or by finding the lost Item (`LOST_FOUND`, `PROCESSING_FOUND`), and never more than its amount less every discount and refund (Koha: "Combined reduction"). What the library let go is not something given: write-offs, forgiven amounts, discounts and cancellations do not count. A void credit counts for nothing.
 48. A payout, a void and a credit take neither discount nor refund. A discount or a refund is voided like any credit (item 28): the charge owes again what the discount took, and a payout owes again what was handed, because the patron has the money.
-49. Both have pages of their own, `/equipe/leitores/{id}/conta/{line}/desconto` and `.../reembolso`, which name the charge, its amount and what may still be discounted or given back; the refund starts with the whole amount. They follow items 39 (the patron reads the reason), 41 and 42. A discount keeps the state of a fine still growing: the fine goes on growing from its amount, and the discount stays ([DEV-0016](../../known-deviations.md)).
+49. Both have pages of their own, `/equipe/leitores/{id}/conta/{line}/desconto` and `.../reembolso`, which name the charge, its amount and what may still be discounted or given back; the refund starts with the whole amount. They follow items 39 (the patron reads the reason), 41 and 42. A discount keeps the state of a fine still growing: the fine goes on growing from its amount, and the discount stays ([DEV-0017](../../known-deviations.md)).
 
 ## 2. Origin in Koha
 
@@ -109,7 +109,7 @@
 14. **Use credits** pressed twice: the second finds nothing to use and is refused.
 15. The barcode of an Item in the bin or deleted: refused (Koha takes the barcode of a deleted item and keeps no link to it).
 16. A charge of 10.00, a discount of 2.00, a payment of 8.00 and a refund of 8.00 handed to the patron: nothing is owed, no credit waits, and the account has five lines.
-17. A refund of a charge only written off: refused, because nobody gave anything for it (Koha gives it: [DEV-0017](../../known-deviations.md)).
+17. A refund of a charge only written off: refused, because nobody gave anything for it (Koha gives it: [DEV-0018](../../known-deviations.md)).
 18. A refund handed to the patron of a charge that still owes at least the amount: posted, and the charge keeps what it owes (Koha puts the refund on the charge and then stops with an error, because nothing is left to pay out).
 
 ## 5. Configuration
