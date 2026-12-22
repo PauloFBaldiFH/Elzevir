@@ -149,6 +149,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "report_compiler"
+path = "fuzz_targets/report_compiler.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "guided_discovery"
 path = "fuzz_targets/guided_discovery.rs"
 test = false
