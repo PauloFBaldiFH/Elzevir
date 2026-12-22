@@ -100,7 +100,7 @@ In the form each day is a mark. It answers to a click and to the keys 1
 command line, `operations policy` and `cloud plan` accept
 `--days monday,wednesday,friday`.
 
-Schedules lets an operator enable or pause the daily WebDAV copy for an
+Schedules and the [Cloud page](cloud.md#the-cloud-page) let an operator enable or pause the daily copy for an
 already authorized folder. Confirmation shows the account and folder. Changes
 to the destination or its daily setting invalidate an open review. Pausing
 leaves local scheduling and manual copies available.
