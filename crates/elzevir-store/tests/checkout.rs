@@ -569,6 +569,7 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
     assert_eq!(
         back,
         CheckedIn {
+            note: None,
             patron: Some(library.patron),
             loan: LoanOutcome::Ended { overdue: false },
             returned: None,

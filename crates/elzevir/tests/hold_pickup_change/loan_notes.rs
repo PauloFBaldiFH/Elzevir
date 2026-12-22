@@ -50,6 +50,12 @@ fn post(address: SocketAddr, who: &str, path: &str, body: &str) -> String {
     request(address, "POST", path, &headers, body)
 }
 
+/// The attribute's value that follows `marker` in the page.
+fn value_after<'a>(page: &'a str, marker: &str) -> &'a str {
+    let (_, rest) = page.split_once(marker).unwrap();
+    rest.split_once('"').unwrap().0
+}
+
 /// Items 2, 4, 5, 7 and 12: the patron writes, the staff read and mark, and the check-in
 /// tells.
 #[test]
@@ -95,7 +101,12 @@ fn a_note_goes_from_the_patrons_account_to_the_desk() {
 
     // The hub counts it, the list has it, and who only edits patrons does not read it.
     let cir = sign_in(address, "cir");
-    let hub = request(address, "GET", "/equipe/circulacao", &cir, "");
+    // The hub counts at the branch of the session, which opens at the annex.
+    let hub = request(address, "GET", "/equipe/modulo/circulacao", &cir, "");
+    assert!(!hub.contains("on a loan not seen"), "{hub}");
+    let body = format!("csrf={}&unidade=1&volta=/equipe", csrf(&hub));
+    assert_status(&post(address, &cir, "/equipe/unidade", &body), 303);
+    let hub = request(address, "GET", "/equipe/modulo/circulacao", &cir, "");
     assert!(hub.contains("1 patron’s note on a loan not seen"), "{hub}");
     let lei = sign_in(address, "lei");
     assert_status(&request(address, "GET", LIST, &lei, ""), 403);
@@ -109,7 +120,7 @@ fn a_note_goes_from_the_patrons_account_to_the_desk() {
         "{list}"
     );
     let staff = csrf(&list).to_owned();
-    let mark = after(&list, "name=\"nota\" value=\"").to_owned();
+    let mark = value_after(&list, "name=\"nota\" value=\"").to_owned();
     let nothing = post(address, &cir, LIST, &format!("csrf={staff}&acao=vista"));
     assert_status(&nothing, 422);
     assert!(nothing.contains("Choose at least one note."), "{nothing}");
