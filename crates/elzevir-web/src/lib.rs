@@ -298,9 +298,6 @@ pub struct WebConfig {
     /// The server sends the e-mail notices: `[notices.email]` is set
     /// (docs/specs/circulation/notices.md, item 47).
     pub notices_by_email: bool,
-    /// The hourly run cancels the holds past their last pickup day, `expire_waiting` in
-    /// `[circulation.holds]` (docs/specs/circulation/holds.md, item 18).
-    pub expires_waiting_holds: bool,
     /// Whether a new expected issue takes the note of the issue received before it
     /// (docs/specs/serials/receiving.md, item 20; Koha: `PreserveSerialNotes`).
     pub carry_notes: bool,
@@ -377,7 +374,6 @@ impl Default for WebConfig {
             anonymize_expired_days: None,
             suggestions_days: None,
             notices_by_email: false,
-            expires_waiting_holds: false,
             carry_notes: true,
             previous_issue_loanable: false,
             renewal_adds_suggestion: false,

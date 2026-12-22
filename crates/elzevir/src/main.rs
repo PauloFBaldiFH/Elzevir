@@ -842,7 +842,6 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         anonymize_expired_days: loaded.retention.anonymize_expired_days,
         suggestions_days: loaded.retention.suggestions_days,
         notices_by_email: loaded.mail.is_some(),
-        expires_waiting_holds: policy.expire_waiting_holds().value,
         carry_notes: loaded.carry_notes,
         previous_issue_loanable: loaded.previous_issue_loanable,
         renewal_adds_suggestion: loaded.renewal_adds_suggestion,
