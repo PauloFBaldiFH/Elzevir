@@ -1318,6 +1318,15 @@ pub struct OpacNotFound<'a> {
     pub t: &'a I18n,
 }
 
+/// The page for a record that was withdrawn from the catalog
+/// (docs/specs/catalog/record-bin.md, item 57).
+#[derive(Template)]
+#[template(path = "opac_withdrawn.html")]
+pub struct OpacWithdrawn<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+}
+
 /// Percent-encodes `text` for a query string: unreserved characters stay, everything else
 /// becomes `%XX` per UTF-8 byte.
 #[must_use]
