@@ -12,13 +12,14 @@ CREATE TABLE IF NOT EXISTS inventory_sessions (
 ) STRICT;
 -- `key` names the reading on the device that made it, so a reading sent again after the
 -- network dropped is stored once. `in_place` says whether it counts as a neighbour for the
--- order of the next one; `problems` is the list the answer gave.
+-- order of the next one; `problems` is the list the answer gave. `item_id` is history: it
+-- keeps the number of a deleted Item, so one restored from the bin is still read.
 CREATE TABLE IF NOT EXISTS inventory_readings (
     session_id INTEGER NOT NULL REFERENCES inventory_sessions (id) ON DELETE CASCADE,
     number     INTEGER NOT NULL,
     key        TEXT NOT NULL,
     barcode    TEXT NOT NULL,
-    item_id    INTEGER REFERENCES items (id) ON DELETE SET NULL,
+    item_id    INTEGER,
     read_by    INTEGER,
     read_at    TEXT NOT NULL,
     in_place   INTEGER NOT NULL CHECK (in_place IN (0, 1)),
