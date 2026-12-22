@@ -2,13 +2,14 @@
 //! A block report as its author wrote it, format version 2
 //! (docs/specs/operations/reports.md, "Report definition"; ADR 0027, decision 3).
 //!
-//! [`Definition::read`] is the only way to a [`Checked`] definition, whose names are all
-//! declarations of the report model. The compiler takes nothing else, so a name the author
+//! [`open`] reads a definition of either format. It and [`Definition::read`] are the only ways
+//! to a [`Checked`] definition, whose names are all declarations of the report model. The compiler takes nothing else, so a name the author
 //! typed cannot reach a statement.
 
 mod check;
 #[cfg(test)]
 mod tests;
+mod version_1;
 
 use std::num::NonZeroU32;
 
@@ -17,6 +18,7 @@ use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 pub use check::{Answer, Asked, Checked, Flaw, Part, ReadError};
+pub use version_1::{OpenError, Unconverted, convert, open};
 
 use super::model::{EntityId, Field, Many, Relation};
 
@@ -49,7 +51,7 @@ impl From<Version2> for u8 {
     }
 }
 
-/// A report: one row per entity, or per entity that passes the filter.
+/// A report: what it shows of the rows of an entity that pass its filter.
 ///
 /// `F` is how a field is named: a [`Path`] as written, or a [`Reach`] once checked. `M` is
 /// the same for the links to many rows, found as a [`ReachMany`].
@@ -67,17 +69,76 @@ pub struct Definition<F = Path, M = Path> {
     /// What is asked each time the report runs, in the order it is asked.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub questions: Vec<Question>,
-    /// What is shown, in order.
-    pub columns: Vec<Column<F>>,
-    /// Which rows are shown. Absent for all.
+    /// The rows themselves, or what they add up to.
+    pub show: Show<F>,
+    /// Which rows count. Absent for all.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filter: Option<Filter<F, M>>,
+    /// The first lines of the result only. Absent for all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<NonZeroU32>,
+}
+
+/// What one line of the result is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Show<F = Path> {
+    /// One row of the entity.
+    Rows(Rows<F>),
+    /// The rows that are alike in the groups.
+    Summary(Summary<F>),
+}
+
+/// The columns of each row, and how rows are sorted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, bound(deserialize = "F: Deserialize<'de>"))]
+pub struct Rows<F = Path> {
+    /// What is shown, in order.
+    pub columns: Vec<Column<F>>,
     /// What rows are sorted by. Rows that tie, or all of them, follow the entity's key.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub order: Vec<Order<F>>,
-    /// The first rows only. Absent for all.
+}
+
+/// The groups rows fall into, and what is measured in each. Lines follow the groups, smallest
+/// first, and rows with no value come before the others as a group of their own.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, bound(deserialize = "F: Deserialize<'de>"))]
+pub struct Summary<F = Path> {
+    /// What the rows of a line have in common, shown first. Absent for one line with all.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<Column<F>>,
+    /// What is measured, in order.
+    pub measures: Vec<Measure<F>>,
+}
+
+/// One measure of a summary.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Measure<F = Path> {
+    /// What it measures.
+    pub of: Measurement<F>,
+    /// Its heading, in the author's words. Absent for the name of the measurement.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub limit: Option<NonZeroU32>,
+    pub title: Option<String>,
+}
+
+/// A measurement over the rows of a line that have a value in one field.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Measurement<F = Path> {
+    /// How many rows have a value.
+    Count(F),
+    /// How many different values there are.
+    Distinct(F),
+    /// The values added up. Absent when no row has one, as every measurement below.
+    Sum(F),
+    /// Their mean.
+    Average(F),
+    /// The smallest or earliest.
+    Least(F),
+    /// The largest or latest.
+    Greatest(F),
 }
 
 /// A field as a definition names it: the relations that lead to it from the entity of the
