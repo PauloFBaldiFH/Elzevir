@@ -1,0 +1,9 @@
+{# The return date of a check-in desk (docs/specs/circulation/check-in.md, items 22 to 27), in `when`: a colored band while it is not now. The states are the radio buttons' own, so it needs no script; the script adds F6 and keeps the desk's and the header's the same. #}<fieldset class="return-when" data-return-when>
+  <legend class="visually-hidden">{{ t.get("return-when") }}</legend>
+  <input type="hidden" name="devolvido_dia" value="{{ when.today }}">
+  <label><input type="radio" name="devolvido" value="agora" autocomplete="off" aria-keyshortcuts="F6"{% if when.is("agora") %} checked{% endif %}><span>{{ t.get("return-when-now") }}</span></label>
+  <label><input type="radio" name="devolvido" value="caixa" autocomplete="off" aria-keyshortcuts="F6"{% if when.is("caixa") %} checked{% endif %}{% if when.box_date.is_none() %} disabled{% endif %}><span>{% if let Some(day) = when.box_date %}{{ t.get_with("return-when-box", "date", day) }}{% else %}{{ t.get("return-when-box-closed") }}{% endif %}</span></label>
+  <label><input type="radio" name="devolvido" value="data" autocomplete="off" aria-keyshortcuts="F6"{% if when.is("data") %} checked{% endif %}><span>{{ t.get("return-when-given") }}</span></label>
+  <span class="return-given"><input type="date" name="devolvido_data" value="{{ when.date }}" max="{{ when.today }}" autocomplete="off" aria-label="{{ t.get("return-when-date") }}"> <input type="time" name="devolvido_hora" value="{{ when.time }}" autocomplete="off" aria-label="{{ t.get("return-when-time") }}" title="{{ t.get("return-when-time") }}"></span>
+  <strong class="return-on">{{ t.get("return-when-on") }}</strong>
+</fieldset>
