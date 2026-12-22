@@ -198,6 +198,8 @@ pub struct Job {
 pub struct RestoreReview {
     /// One-use handle bound to the operator session.
     pub token: String,
+    /// Name of the library in the backup, when the backup holds its settings.
+    pub library: Option<String>,
     /// Archive identity.
     pub id: String,
     /// Format verified while opening the archive.
@@ -206,8 +208,6 @@ pub struct RestoreReview {
     pub file: String,
     /// Manifest timestamp.
     pub created: String,
-    /// Schema of the snapshot database.
-    pub schema: i64,
     /// Authenticated backup scope.
     pub scope: crate::BackupScope,
     /// The personal installation was stopped and bound to its configuration at validation.
@@ -473,6 +473,8 @@ pub struct Form {
     /// Current restore path check for each input.
     pub(crate) target_page: usize,
     pub(crate) checks: [crate::restore_paths::Checked; 2],
+    /// The backup was picked in the list, so it is checked as soon as it proves readable.
+    pub(crate) check_when_readable: bool,
     /// Localized paste feedback.
     pub(crate) notice: Option<&'static str>,
     /// Translation keys for the fields.
@@ -666,6 +668,7 @@ impl Form {
             field,
             target_page: 0,
             checks: Default::default(),
+            check_when_readable: false,
             notice: None,
             values,
             labels,
