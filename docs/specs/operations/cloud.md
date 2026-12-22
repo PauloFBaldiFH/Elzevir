@@ -175,6 +175,43 @@ from the command line, with the file that Google offers. Without the file, the
 saved code authorizes again. `e2e/google-drive.py` checks the command line and
 the panel with a server that stands for Google. The real Google was not used.
 
+### Backups of another computer
+
+The names of the objects are digests, which say nothing to a computer that did
+not send them. So each send of a backup also writes a small label beside it:
+
+`elzevir-copy-v1.<UTC time>.<backup ID>.<zst or age>.<sha256>.txt`
+
+The name holds everything that a recovery needs. Listing the folder is enough,
+and Elzevir opens no file to learn what it is. The text inside tells a person
+which files belong to that backup, and holds neither the library's name nor any
+of its data. The label is written after the backup is verified and has its
+receipt. A label that fails does not undo the send: the next send writes it,
+together with those of the copies that an earlier version sent from this
+computer.
+
+"Look in the remote folder", in Backup, Restore, lists the folder in use and
+keeps a receipt of each backup that this computer did not know, up to the 100
+newest. The same look happens once when a folder is authorized. Then recovery
+works as for a copy sent from here, the check of the digest included. A receipt
+already here is never replaced, and a name that does not fit the form above is
+ignored. The look downloads and changes nothing in the folder. Copies that an
+earlier version sent, and that no computer labelled since, cannot be
+identified: the panel says that it found no backup.
+
+On a new computer: create a library, authorize the same account and folder,
+recover the backup to a folder of the computer, stop the service and restore
+it. Google Drive needs the same client ID, because Google shows to a code only
+the files that it created. The person finds the ID in the same page of their
+account, where [a new secret can be added to it](https://support.google.com/cloud/answer/15549257):
+Google shows each secret only once. When a look in a Google Drive finds nothing,
+the panel says so. A restore leaves the remote
+folder without its password or permission, so authorize it again afterwards;
+until then a send or a recovery says that the access was refused.
+
+`elzevir storage find` does the same from the command line and lists the date
+and the ID of each backup, for `elzevir storage recover`.
+
 OpenDAL copies up to 8 MiB retain their original SHA-256 object name.
 Larger files up to 8 GiB use ordered 8 MiB objects named
 `<sha256>.v1.<zero-based index>`. After reading the parts back in order and

@@ -316,6 +316,33 @@ fn staff_list_search_and_filter_subscriptions() {
     assert_status(&get(address, "", "/equipe/periodicos/assinaturas"), 303);
 }
 
+/// docs/specs/catalog/barcode-scan.md, item 4.4: the catalog's one field reads the code on
+/// a magazine's cover.
+#[test]
+fn the_catalog_box_finds_a_serial_by_its_cover() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "assinaturas");
+    let deadline = Instant::now() + Duration::from_mins(1);
+    // The cover with the add-on of an issue, as a reader sends it.
+    let page = loop {
+        let page = get(address, &session, "/equipe/acervo?q=977003472800305");
+        if page.contains("Revista Fictícia de Letras") || Instant::now() > deadline {
+            break page;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    assert_status(&page, 200);
+    assert!(page.contains("Revista Fictícia de Letras"), "{page}");
+    assert!(!page.contains("Boletim Imaginário"), "{page}");
+    // The box keeps what was read.
+    assert!(page.contains("value=\"977003472800305\""), "{page}");
+    // A code read in halves is not taken for the cover.
+    let half = get(address, &session, "/equipe/acervo?q=97700347280030");
+    assert!(!half.contains("Revista Fictícia de Letras"), "{half}");
+}
+
 #[test]
 fn a_subscription_page_shows_its_terms_and_preview() {
     let data = tempfile::tempdir().unwrap();

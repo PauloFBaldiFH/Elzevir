@@ -91,6 +91,8 @@ pub struct Adjustment {
     pub title: Option<TitleRule>,
     /// The title as it is read, typed in place of any recorded title.
     pub typed_title: Option<String>,
+    /// The language letters of a translation. None keeps the profile's rule.
+    pub language: Option<super::LanguageChoice>,
 }
 
 /// Filing text a person typed, unless it is empty, too long or has control characters.
