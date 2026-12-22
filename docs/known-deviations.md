@@ -242,10 +242,10 @@ date: 2026-12-22
 
 With `SpecifyDueDate` on, any Koha desk account may type any due date, and a date years after the loan period is accepted without a question. Elzevir takes the same date as Koha in every recorded case (`crates/elzevir-store/tests/data/koha-chosen-due-dates-oracle.tsv`), a day before the checkout included, which both ask to confirm, but after the loan period it asks for a desk exception with its reason. Choosing a date is also a permission of its own ([checkout](specs/circulation/checkout.md), items 33 to 37).
 
-## DEV-0016: A discount on a fine still growing does not start a second fine
+## DEV-0017: A discount on a fine still growing does not start a second fine
 
 ```deviation
-id: DEV-0016
+id: DEV-0017
 area: multas
 koha: Koha::Account::Line::reduce, C4::Overdues::UpdateFine
 scenarios: crates/elzevir-store/tests/checkout_reductions/mod.rs
@@ -255,10 +255,10 @@ date: 2026-12-21
 
 Koha writes `DISCOUNTED` or `REFUNDED` over the state of the charge. `UpdateFine` looks for the growing fine of a loan by its state `UNRETURNED`, so after a discount it finds none and charges the whole fine again in a new line, as seen on the oracle (`tools/koha-parity/manual_account.pl`: a fine of 2.00, a discount of 1.00 and one more day leave 4.00 owed for a fine of 3.00). Elzevir keeps the state of the charge. The fine goes on growing from its own amount and the discount stays ([account](specs/circulation/account.md), item 49). For a charge that no longer grows, the amounts are the same as Koha's.
 
-## DEV-0017: A refund gives back only what somebody gave, and works on a charge partly paid
+## DEV-0018: A refund gives back only what somebody gave, and works on a charge partly paid
 
 ```deviation
-id: DEV-0017
+id: DEV-0018
 area: multas
 koha: Koha::Account::Line::reduce, Koha::Account::Line::payout, members/boraccount.pl
 scenarios: crates/elzevir-store/tests/checkout_reductions/mod.rs
