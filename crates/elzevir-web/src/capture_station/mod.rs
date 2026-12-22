@@ -12,12 +12,13 @@ use axum::{
 use elzevir_app::capture_confirmation::{
     ApprovalTicket, CaptureWriter, Confirmation, DispatchError, PrepareError,
 };
+use elzevir_app::capture_usage::LimitOf;
 use elzevir_web_templates::{I18n, StaffCapture};
 use serde::Deserialize;
 use std::sync::Arc;
 
 mod photos;
-pub(crate) use photos::Photos;
+pub use photos::PhotoStation;
 
 const ROOT: &str = "/equipe/acervo/captura";
 impl AppState {
@@ -112,10 +113,17 @@ fn failed(t: &I18n, e: &CaptureApprovalError) -> Response {
         CaptureApprovalError::Invalid(_) | CaptureApprovalError::Unreadable => {
             StatusCode::UNPROCESSABLE_ENTITY.into_response()
         }
-        CaptureApprovalError::DailyLimit => (
+        CaptureApprovalError::DailyLimit(reached) => (
             StatusCode::TOO_MANY_REQUESTS,
             [("x-elzevir-limit", "daily")],
-            t.get("capture-photos-limit"),
+            t.get_with(
+                match reached.of {
+                    LimitOf::Institution => "capture-limit-institution",
+                    LimitOf::Operator => "capture-limit-operator",
+                },
+                "limit",
+                &reached.limit.to_string(),
+            ),
         )
             .into_response(),
         CaptureApprovalError::Unavailable => StatusCode::SERVICE_UNAVAILABLE.into_response(),

@@ -256,7 +256,7 @@ fn list(
     Ok(xml)
 }
 
-/// A whole record; hidden or broken, only its deleted header.
+/// A whole record; hidden, deleted or broken, only its deleted header.
 fn record(
     settings: &OaiSettings,
     catalog: &dyn OaiCatalog,
@@ -265,7 +265,7 @@ fn record(
     broken: &mut Vec<i64>,
 ) -> Result<String, Failure> {
     let deleted = || format!("<record>{}</record>", deleted_header(settings, header));
-    if header.hidden {
+    if header.deleted {
         return Ok(deleted());
     }
     let marc = match super::marc(catalog, header.instance) {
@@ -331,7 +331,7 @@ fn identifier(settings: &OaiSettings, header: &OaiHeader) -> String {
 }
 
 fn header_xml(settings: &OaiSettings, header: &OaiHeader) -> String {
-    if header.hidden {
+    if header.deleted {
         return deleted_header(settings, header);
     }
     format!(

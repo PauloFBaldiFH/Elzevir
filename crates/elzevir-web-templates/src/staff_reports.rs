@@ -266,7 +266,7 @@ pub struct ReportStudio<'a> {
     /// Most recent Studio responses, newest first.
     pub runs: Vec<StudioRun>,
     /// Owner's saved definitions.
-    pub library: Vec<(i64, String, i64, String, String, bool, String)>,
+    pub library: Vec<StudioSaved>,
     /// Interface language.
     pub t: &'a I18n,
     /// Session token.
@@ -301,6 +301,10 @@ pub struct ReportStudio<'a> {
     pub result: Option<StudioResult>,
 }
 
+/// A saved definition: ID, title, current revision, authoring mode, UTC save time, whether it
+/// is a favorite, category, and whether the editor of this page opens it.
+pub type StudioSaved = (i64, String, i64, String, String, bool, String, bool);
+
 /// Read-only revision history of a saved report.
 #[derive(Template)]
 #[template(path = "report_history.html")]
@@ -323,6 +327,8 @@ pub struct ReportHistory<'a> {
     pub latest_revision: i64,
     /// Saved definition at this revision.
     pub body: &'a str,
+    /// Whether the block editor opens this revision, to change or copy it.
+    pub edited_here: bool,
     /// Revision number, mode and UTC save time.
     pub revisions: &'a [(i64, String, String)],
 }

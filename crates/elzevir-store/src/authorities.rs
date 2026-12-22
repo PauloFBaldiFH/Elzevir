@@ -658,6 +658,23 @@ impl AuthorityReader for ElzevirStore {
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
+    fn unrecorded_count(
+        &self,
+    ) -> Result<elzevir_app::authority_unrecorded::UnrecordedCount, CatalogReadError> {
+        self.readers()
+            .read(crate::authority_unrecorded::count)
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn unrecorded(
+        &self,
+        page: usize,
+    ) -> Result<Vec<elzevir_app::authority_unrecorded::UnrecordedHeading>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::authority_unrecorded::page(c, page))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
     fn link_input(&self) -> Result<elzevir_app::authority_linking::LinkInput, CatalogReadError> {
         self.readers()
             .read(crate::authority_linking::link_input)
