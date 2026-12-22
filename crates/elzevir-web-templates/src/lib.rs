@@ -43,6 +43,7 @@ mod opac_subscriptions;
 mod patron_details;
 mod purchase_suggestions;
 mod staff_authority_duplicates;
+mod staff_authority_export;
 mod staff_authority_linking;
 mod staff_authority_list;
 mod staff_authority_merge;
@@ -52,6 +53,7 @@ mod staff_authority_works;
 mod staff_bar;
 mod staff_basket_groups;
 mod staff_baskets;
+mod staff_block_deletion;
 mod staff_budget_copy;
 mod staff_budget_funds;
 mod staff_budget_move;
@@ -73,6 +75,7 @@ mod staff_order_search;
 mod staff_refusal;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
+mod patron_sections;
 mod staff_account;
 mod staff_card_batches;
 mod staff_card_designs;
@@ -94,6 +97,7 @@ mod staff_label_print;
 mod staff_label_range;
 mod staff_late_orders;
 mod staff_library_lists;
+mod staff_notice_center;
 mod staff_notice_rules;
 mod staff_order_file;
 mod staff_order_lines;
@@ -156,6 +160,7 @@ pub use opac_subscriptions::{
     OpacIssueRow, OpacIssueSummary, OpacIssueYear, OpacSerialIssues, OpacSubscriptionView,
 };
 pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetailRequests};
+pub use patron_sections::PatronSection;
 pub use purchase_suggestions::{
     FundGroup, OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView,
     StaffSuggestionEdit, StaffSuggestionForm, StaffSuggestionReasons, StaffSuggestions,
@@ -166,6 +171,7 @@ pub use staff_account::{BranchBox, StaffAccountPage};
 pub use staff_authority_duplicates::{
     AuthorityDuplicatesPage, DuplicateGroupView, DuplicateMemberView,
 };
+pub use staff_authority_export::{AuthorityExportPage, ExportChoice, FoundAuthorities, LeftOut};
 pub use staff_authority_linking::{AmbiguousView, AuthorityLinkingPage, LinkView};
 pub use staff_authority_list::{AuthorityListPage, AuthorityRow, AuthorityTab};
 pub use staff_authority_merge::{AuthorityMergeDialog, MergeSide, MergeSwap};
@@ -184,6 +190,9 @@ pub use staff_baskets::{
     BasketChoice, BasketClosing, BasketDeleting, BasketFact, BasketForm, BasketRow,
     BasketUsersForm, OrderVendorRow, StaffBasket, StaffCancelReasons, StaffOrderVendors,
     StaffVendorBaskets,
+};
+pub use staff_block_deletion::{
+    BlockDeletedDialog, BlockDeletionDialog, EmptiedAnswer, EmptiedQuestion, ObstacleLine,
 };
 pub use staff_budget_copy::{BudgetCopyForm, StaffBudgetCopy};
 pub use staff_budget_funds::{
@@ -204,15 +213,17 @@ pub use staff_card_dialog::{CardDialog, CardView};
 pub use staff_card_print::StaffCardPrint;
 pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
-    ActiveFilter, AuthorityLine, BatchChoices, CompactMeta, Cord, DepositSegment, DigitalFiles,
-    FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine, ListAdding,
-    PillInstance, PillLine, SavedListLink, SavedSearchLink, ScanLine, SignalCountLine,
+    ActiveFilter, AuthorityLine, BatchChoices, BlockDeleting, CompactMeta, Cord, DepositSegment,
+    DigitalFiles, FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine,
+    ListAdding, PillInstance, PillLine, SavedListLink, SavedSearchLink, ScanLine, SignalCountLine,
     StaffCatalog, StaffItemPill, WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
     Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
 };
-pub use staff_cords::{CordLineView, CordListView, CordTarget, StaffCords, StaffCordsDialog};
+pub use staff_cords::{
+    CordLineView, CordListView, CordNotice, CordRoleForm, CordTarget, StaffCords, StaffCordsDialog,
+};
 pub use staff_currencies::{CurrencyChoice, CurrencyForm, CurrencyRow, StaffCurrencies};
 pub use staff_detail_lines::{
     DetailCell, DetailLine, DetailLineFragment, DetailPicker, DetailValue,
@@ -263,6 +274,7 @@ pub use staff_library_lists::{
     LibraryListChoice, LibraryListEntryRow, LibraryListOption, LibraryListRow, ListSortChoice,
     StaffLibraryList, StaffLibraryLists,
 };
+pub use staff_notice_center::{NoticeRow, NoticeTab, RunRow, StaffNoticeCenter};
 pub use staff_notice_rules::{
     NoticeLevelRow, NoticeRuleLine, NoticeTextForm, PrintedNotice, StaffNoticeRules,
     StaffPrintNotices,
@@ -1395,6 +1407,7 @@ mod tests {
             include_str!("../templates/staff_circulation_rules.html"),
             include_str!("../templates/staff_koha_switch.html"),
             include_str!("../templates/staff_waiting_holds.html"),
+            include_str!("../templates/staff_notice_center.html"),
             include_str!("../templates/staff_notice_rules.html"),
             include_str!("../templates/staff_print_notices.html"),
             include_str!("../templates/staff_calendar.html"),

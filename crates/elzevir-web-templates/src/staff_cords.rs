@@ -27,6 +27,36 @@ pub struct CordListView {
     pub lines: Vec<CordLineView>,
     /// The canvas with the block, when a family shows it.
     pub family: Option<String>,
+    /// The form token, for who may give a role; `None` for who only reads.
+    pub csrf: Option<String>,
+    /// What the role just sent did, or why the list was read again.
+    pub notice: Option<CordNotice>,
+}
+
+/// What the list says about the role just sent (item 18).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CordNotice {
+    /// It was stored.
+    Done(String),
+    /// It was not, and why.
+    Refused(String),
+}
+
+/// The form of a contribution's line that gives its role (item 17).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CordRoleForm {
+    /// The Work.
+    pub work: i64,
+    /// The agent.
+    pub agent: i64,
+    /// The Work's version the line was read at.
+    pub version: i64,
+    /// What the field starts with: the role stored, or what was typed and refused.
+    pub typed: String,
+    /// Whether the line has a role already.
+    pub given: bool,
+    /// Why what was typed was refused; the form is open then.
+    pub problem: Option<String>,
 }
 
 /// One relation, as the list says it.
@@ -44,6 +74,8 @@ pub struct CordLineView {
     pub lacks_role: bool,
     /// Where it leads; `None` for what the record only describes.
     pub to: Option<CordTarget>,
+    /// The form that gives its role, for a contribution and for who may catalogue.
+    pub role: Option<CordRoleForm>,
 }
 
 /// Where a line leads.
@@ -54,6 +86,29 @@ pub struct CordTarget {
     /// Its block and the head of its family on the canvas, such as `obra-12` and `w12`;
     /// `None` when it is a page of its own.
     pub block: Option<(String, String)>,
+}
+
+impl CordRoleForm {
+    /// The words of the action: give a role, or change the one given.
+    #[must_use]
+    pub const fn action_key(&self) -> &'static str {
+        if self.given {
+            "cords-role-change"
+        } else {
+            "cords-role-give"
+        }
+    }
+
+    /// The action with whose role it is, for who does not see the line above it.
+    #[must_use]
+    pub fn label(&self, t: &I18n, name: &str) -> String {
+        let key = if self.given {
+            "cords-role-change-label"
+        } else {
+            "cords-role-give-label"
+        };
+        t.get_with(key, "name", name)
+    }
 }
 
 impl CordListView {

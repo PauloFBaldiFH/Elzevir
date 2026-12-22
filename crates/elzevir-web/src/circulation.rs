@@ -18,7 +18,7 @@ use elzevir_app::loans::{
     CheckedIn, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanDesk, RenewRefusal,
     RenewRequest,
 };
-use elzevir_app::patrons::{PatronCommand, PatronDesk};
+use elzevir_app::patrons::{PatronCommand, PatronDesk, ReadingHistory};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
@@ -29,7 +29,7 @@ use elzevir_domain::patron::{PatronId, is_expired};
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_web_templates::{
-    AsideForm, DeskOption, I18n, Notice, ReturnWhen, StaffCheckin, StaffPatron,
+    AsideForm, DeskOption, I18n, Notice, PatronSection, ReturnWhen, StaffCheckin, StaffPatron,
 };
 use jiff::Zoned;
 use serde::Deserialize;
@@ -68,6 +68,20 @@ pub(crate) struct Outcome {
     pub(crate) lent: Option<String>,
     /// The staff asked for the whole CPF, which is logged before it is shown (§18.4).
     pub(crate) reveal_cpf: bool,
+    /// The section of the third zone the answer opens: the one asked for by address, or
+    /// the one the action belongs to (interface §24.2, item 8).
+    pub(crate) section: Option<PatronSection>,
+}
+
+impl Outcome {
+    /// The answer to an action of `section`, at the desk the form named.
+    pub(crate) fn of(section: PatronSection, desk: Option<BranchId>) -> Self {
+        Self {
+            desk,
+            section: Some(section),
+            ..Self::default()
+        }
+    }
 }
 
 pub(crate) fn now(state: &AppState) -> Zoned {
@@ -374,6 +388,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::print_notices::print_notices).post(crate::print_notices::mark_printed),
         )
         .route(
+            crate::notice_center::PATH,
+            get(crate::notice_center::center).post(crate::notice_center::resend),
+        )
+        .route(
             "/equipe/circulacao/devolucao/reserva",
             post(crate::patron_holds::set_aside),
         )
@@ -414,6 +432,8 @@ pub(crate) fn open_for(
 pub(crate) struct RecordParams {
     /// `1` right after the patron was registered (patrons.md, item 18a).
     novo: Option<String>,
+    /// The section to open, by its name in the address (interface §24.2, item 8).
+    secao: Option<String>,
 }
 
 /// `GET /equipe/leitores/{id}`: the record, only with the circulation permission, and every
@@ -426,7 +446,10 @@ pub(crate) async fn record(
 ) -> Response {
     match open(&state, &headers) {
         Ok((session, patrons, loans)) => {
-            let mut outcome = Outcome::default();
+            let mut outcome = Outcome {
+                section: params.secao.as_deref().and_then(PatronSection::from_slug),
+                ..Outcome::default()
+            };
             if params.novo.as_deref() == Some("1") {
                 outcome
                     .notices
@@ -518,6 +541,34 @@ fn read_record(
     )))
 }
 
+/// The zoom the record opens in, its sections and the open one. A section asked for shows
+/// only in the full view, so it opens that view; one the record does not have, or none
+/// asked for, leaves Registration open (interface §24.2, item 8).
+fn sections(
+    headers: &HeaderMap,
+    asked: Option<PatronSection>,
+    (holds, account, notices): (bool, bool, bool),
+) -> (&'static str, Vec<PatronSection>, PatronSection) {
+    let present = PatronSection::present(holds, account, notices);
+    let open = asked.filter(|section| present.contains(section));
+    let zoom = if open.is_some() {
+        "full"
+    } else {
+        zoom(headers, ZoomScreen::PatronRecord)
+    };
+    (zoom, present, open.unwrap_or(PatronSection::Registration))
+}
+
+/// The status the record answers with, from what is said above it. Only a refusal comes
+/// first; an action that went through may still ask for attention.
+fn status_of(notices: &[Notice]) -> StatusCode {
+    if notices.first().is_some_and(|notice| notice.refused) {
+        StatusCode::UNPROCESSABLE_ENTITY
+    } else {
+        StatusCode::OK
+    }
+}
+
 pub(crate) async fn page(
     state: &AppState,
     session: &ActiveSession,
@@ -552,14 +603,21 @@ pub(crate) async fn page(
         Err(response) => return response,
     };
     let serial_alerts = crate::serials::staff_alerts::patron_rows(state, session, id).await;
+    let routing_lists = crate::serials::routing_patron::patron_rows(state, session, id).await;
+    let sent_notices = crate::notice_center::patron_rows(state, id).await;
+    let may_hold = session.identity.can(Permission::Holds);
+    let (zoom, sections, section) = sections(
+        headers,
+        outcome.section,
+        (
+            may_hold || !holds.is_empty(),
+            !account.is_empty(),
+            !(sent_notices.is_empty() && serial_alerts.is_empty() && routing_lists.is_empty()),
+        ),
+    );
     let t = &state.inner.i18n;
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
-    // Only a refusal comes first; an action that went through may still ask for attention.
-    let status = if outcome.notices.first().is_some_and(|notice| notice.refused) {
-        StatusCode::UNPROCESSABLE_ENTITY
-    } else {
-        StatusCode::OK
-    };
+    let status = status_of(&outcome.notices);
     let expired = patron
         .fields
         .expires
@@ -569,7 +627,7 @@ pub(crate) async fn page(
         t,
         name: full_name(&patron.fields.surname, patron.fields.first_name.as_deref()),
         header: header(t, &patron, &current, &moment, (owed, expired, reveal_cpf)),
-        zoom: zoom(headers, ZoomScreen::PatronRecord),
+        zoom,
         edit_url,
         suggest_url,
         card_batch_url,
@@ -577,6 +635,9 @@ pub(crate) async fn page(
         id: id.0,
         csrf: &session.csrf,
         situation,
+        sections,
+        section,
+        keeps_history: patron.fields.reading_history == ReadingHistory::Kept,
         owed: (owed.0 > 0).then(|| t.get_with("patron-owes", "amount", &money(t, owed))),
         loans: current
             .iter()
@@ -597,12 +658,13 @@ pub(crate) async fn page(
         account: account_rows(t, &account),
         holds: crate::patron_holds::hold_rows(t, &holds),
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
-        may_hold: session.identity.can(Permission::Holds),
+        may_hold,
+        sent_notices,
         may_pay: session.identity.can(Permission::ReceivePayments),
         may_write_off: session.identity.can(Permission::WriteOff),
         may_merge: session.identity.can(Permission::MergePatrons),
         serial_alerts,
-        routing_lists: crate::serials::routing_patron::patron_rows(state, session, id).await,
+        routing_lists,
     });
     if response.status() == StatusCode::OK {
         *response.status_mut() = status;
@@ -637,9 +699,8 @@ pub(crate) async fn reveal_cpf(
         return StatusCode::FORBIDDEN.into_response();
     }
     let outcome = Outcome {
-        desk: form.desk.map(BranchId),
         reveal_cpf: true,
-        ..Outcome::default()
+        ..Outcome::of(PatronSection::Registration, form.desk.map(BranchId))
     };
     page(
         &state,
