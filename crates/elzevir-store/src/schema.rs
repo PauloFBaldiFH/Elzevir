@@ -1171,14 +1171,16 @@ const MIGRATIONS: &[&str] = &[
     include_str!("manual_restrictions.sql"),
     // 267: the list of servers records are copied from (copy-cataloging.md, section 1).
     include_str!("source_servers.sql"),
-    // 268: how many days before its end an enrolment is marked (expiry-notices.md, item 11)
+    // 268: the register of batches and the merges of records (record-merge.md).
+    include_str!("record_merges.sql"),
+    // 269: how many days before its end an enrolment is marked (expiry-notices.md, item 11)
     // and the length of the card numbers (patrons.md, item 53), three columns added by
     // `circulation_settings::add_departure_columns` when missing.
     "SELECT 1;",
-    // 269: the guarantor's fields copied into a dependent's form (guarantors.md, item 17),
+    // 270: the guarantor's fields copied into a dependent's form (guarantors.md, item 17),
     // one column added by `circulation_settings::add_dependent_column` when missing.
     "SELECT 1;",
-    // 270: what a change of category gives the patron (patrons.md, item 58), two columns
+    // 271: what a change of category gives the patron (patrons.md, item 58), two columns
     // added by `circulation_settings::add_category_move_columns` when missing.
     "SELECT 1;",
 ];
@@ -1319,13 +1321,15 @@ const EVENT_NOTICES_VERSION: i64 = 260;
 const DESK_SEARCH_VERSION: i64 = 262;
 /// Migration that adds the days of the warning that an enrolment is about to end and the
 /// length of the card numbers.
-const DEPARTURE_VERSION: i64 = 268;
+const DEPARTURE_VERSION: i64 = 269;
 /// Migration that adds the choice of the dependents' form.
-const DEPENDENT_VERSION: i64 = 269;
+const DEPENDENT_VERSION: i64 = 270;
 /// Migration that adds the choices of a change of category.
-const CATEGORY_MOVE_VERSION: i64 = 270;
+const CATEGORY_MOVE_VERSION: i64 = 271;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
+/// Migration that creates the register of batches and of merges.
+pub(crate) const MERGES_VERSION: i64 = 268;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
 const CLASSES_VERSION: i64 = 12;
 

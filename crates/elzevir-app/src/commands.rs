@@ -760,6 +760,8 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::RestoreDeletion(_) => "catalog.restore_deletion",
         CatalogCommand::PurgeDeletion(_) => "catalog.purge_deletion",
         CatalogCommand::UndoSave(_) => "catalog.undo_save",
+        CatalogCommand::MergeInstances(_) => "catalog.merge_instances",
+        CatalogCommand::UndoMerge(_) => "catalog.undo_merge",
         CatalogCommand::ChangeSavedList(_) => "catalog.change_saved_list",
         CatalogCommand::ChangeSavedSearch(_) => "catalog.change_saved_search",
         CatalogCommand::NameCodes(_) => "catalog.name_codes",
@@ -1519,6 +1521,10 @@ const fn catalog_permission(command: &CatalogCommand) -> Permission {
         CatalogCommand::Restore(restore) => restore.permission(),
         CatalogCommand::RestoreDeletion(restore) => restore.permission(),
         CatalogCommand::PurgeDeletion(_) => Permission::PurgeBin,
+        // Koha: `editcatalogue.edit_catalogue` (record-merge.md, item 18).
+        CatalogCommand::MergeInstances(_) | CatalogCommand::UndoMerge(_) => {
+            Permission::MergeRecords
+        }
         _ => Permission::Cataloguing,
     }
 }

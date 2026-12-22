@@ -217,6 +217,15 @@ pub(crate) fn add(
     Ok(CoverId(connection.last_insert_rowid()))
 }
 
+/// Numbers the covers of `instance` again, in their order, after some left it.
+pub(crate) fn close_gaps(connection: &Connection, instance: InstanceId) -> rusqlite::Result<()> {
+    let order = connection
+        .prepare_cached("SELECT id FROM covers WHERE instance_id = ?1 ORDER BY position")?
+        .query_map(params![instance.0], |row| row.get(0).map(CoverId))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    renumber(connection, instance, &order)
+}
+
 /// Gives the covers of `instance` the positions 1, 2, … of `order`. The positions are
 /// turned negative first, since `(instance_id, position)` is unique at every row.
 fn renumber(

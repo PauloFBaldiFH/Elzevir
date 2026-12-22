@@ -156,9 +156,9 @@ pub fn koha_permissions(
             Permission::ReceiveOrders => sub(ACQUISITION, "order_receive"),
             Permission::DeleteBaskets => sub(ACQUISITION, "delete_baskets"),
             Permission::BasketGroups => sub(ACQUISITION, "group_manage"),
-            // Koha deletes a record with the permission that edits it (record-bin.md,
-            // item 17).
-            Permission::Cataloguing | Permission::DeleteRecords => {
+            // Koha deletes a record, and merges two, with the permission that edits them
+            // (record-bin.md, item 17; record-merge.md, item 18).
+            Permission::Cataloguing | Permission::DeleteRecords | Permission::MergeRecords => {
                 sub(EDIT_CATALOGUE, "edit_catalogue")
             }
             // Koha purges on the server, with no permission of its own (record-bin.md, item
