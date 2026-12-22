@@ -157,3 +157,22 @@ pub struct StaffCoverReceiving<'a> {
     /// The answer to the reading just made.
     pub answer: CoverAnswer,
 }
+
+impl StaffCoverReceiving<'_> {
+    /// The count of the sequence, with places the script fills.
+    fn count(&self) -> String {
+        self.t.get_texts(
+            "cover-count",
+            &[
+                ("done", "{done}"),
+                ("asking", "{asking}"),
+                ("refused", "{refused}"),
+            ],
+        )
+    }
+
+    /// The line of a reading the server did not answer, with a place for its code.
+    fn failed(&self) -> String {
+        self.t.get_with("bar-strip-failed", "code", "{code}")
+    }
+}

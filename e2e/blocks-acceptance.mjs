@@ -352,6 +352,8 @@ async function check(name, browser, base, dir) {
   await own.fill(ONE_NAME);
   await other.keyboard.press("Enter");
   await until(other, async () => (await one.count()) === 0, `${name}: one Work: corrected`);
+  // The page is read again, and still offers to undo it (undo.md, item 24).
+  await until(other, () => other.locator(".undo-notice [data-action=undo-save]").isVisible(), `${name}: one Work: offers Undo`);
   const moved = [...versions(dir)].filter(([record, version]) => known.get(record) !== version);
   assert.equal(moved.length, 1, `${name}: one Work: no other changes`);
   await found("1880", 1, "the public catalog finds the one Work by its author");
