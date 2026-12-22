@@ -98,6 +98,7 @@ impl Shelf<'_> {
                     Way::Established => "alternative-established",
                     Way::WholeNumber => "alternative-whole-number",
                     Way::ExtraDigit => "alternative-extra-digit",
+                    Way::Translator => "alternative-translator",
                     Way::LongerMark => "alternative-longer-mark",
                     Way::Year => "alternative-year",
                 }),
