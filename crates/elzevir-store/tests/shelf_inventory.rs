@@ -13,13 +13,14 @@ use elzevir_app::commands::WriteCommand;
 use elzevir_app::export::item_codes;
 use elzevir_app::import::{ImportOptions, import_marc21};
 use elzevir_app::inventory::{InventoryArea, InventoryFilters};
+use elzevir_app::item_status::StatusKind;
 use elzevir_app::shelf_inventory::{
     ShelfCounts, ShelfInventories, ShelfInventoryCommand, ShelfInventoryError,
     ShelfInventoryOutput, ShelfInventoryRefusal, ShelfPlan, ShelfReading, ShelfScan,
     ShelfSessionId,
 };
 use elzevir_app::staff::StaffId;
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, PolicyId};
 use elzevir_domain::inventory::InventoryProblem::{
     CheckedOut, OutOfOrder, SetAside, UnknownBarcode, WasLost, Withdrawn, WrongPlace,
 };
@@ -367,4 +368,107 @@ fn a_shelf_in_another_order_has_no_book_out_of_it() {
         let (reading, _) = scan(&store, ANA, session, (barcode, barcode)).unwrap();
         assert_eq!(reading.problems, problems, "{barcode}");
     }
+}
+
+/// Items 27 and 28: what is missing, in shelf order and with what the record already says,
+/// and what needs attention, in reading order.
+#[test]
+fn a_session_lists_what_is_missing_and_what_needs_attention() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = library(&dir);
+    let session = opened(&store, plan(shelf(&dir)));
+    for barcode in ["L8", "L0", "L5", "L1"] {
+        scan(&store, ANA, session, (barcode, barcode)).unwrap();
+    }
+    let missing = |offset, limit| {
+        store
+            .shelf_missing(session, offset, limit)
+            .unwrap()
+            .unwrap()
+    };
+    let all = missing(0, 100);
+    let found: Vec<_> = all
+        .lines
+        .iter()
+        .map(|book| {
+            let barcode = book.barcode.as_deref().unwrap();
+            (barcode, book.on_loan, book.waiting, book.statuses.clone())
+        })
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("L2", false, false, vec![]),
+            ("L3", false, false, vec![(StatusKind::Lost, 1)]),
+            ("L4", false, false, vec![(StatusKind::Withdrawn, 1)]),
+            ("L6", true, false, vec![]),
+            ("L7", false, true, vec![]),
+        ]
+    );
+    let page = missing(1, 2);
+    assert_eq!((page.total, page.lines), (5, all.lines[1..3].to_vec()));
+    let attention = |offset| store.shelf_attention(session, offset, 1).unwrap().unwrap();
+    let (first, second) = (attention(0), attention(1));
+    assert_eq!((first.total, second.total), (2, 2));
+    assert_eq!(first.lines[0].reading.barcode, "L0");
+    assert_eq!(first.lines[0].by.as_deref(), Some("ana"));
+    assert_eq!(second.lines[0].reading.problems, [WrongPlace]);
+    let nobody = ShelfSessionId(99);
+    assert!(store.shelf_missing(nobody, 0, 1).unwrap().is_none());
+    assert!(store.shelf_attention(nobody, 0, 1).unwrap().is_none());
+}
+
+/// Item 4: what the shelf expects follows the marks of the form.
+#[test]
+fn the_marks_say_which_books_are_expected() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = library(&dir);
+    let branch = shelf(&dir);
+    let policy: i64 = store
+        .readers()
+        .read(|c| {
+            c.query_row(
+                "SELECT policy_id FROM items WHERE barcode = 'L0'",
+                [],
+                |r| r.get(0),
+            )
+        })
+        .unwrap();
+    let expected = |filters| {
+        let mut wanted = plan(branch);
+        wanted.filters = filters;
+        let session = opened(&store, wanted);
+        let list = store.shelf_missing(session, 0, 100).unwrap().unwrap();
+        let barcodes = list.lines.into_iter().map(|book| book.barcode.unwrap());
+        barcodes.collect::<Vec<_>>()
+    };
+    let none = |kind| (kind, 0);
+    assert_eq!(
+        expected(InventoryFilters {
+            skip_on_loan: true,
+            skip_waiting_holds: true,
+            ..InventoryFilters::default()
+        }),
+        ["L0", "L1", "L2", "L3", "L4", "L8"]
+    );
+    assert_eq!(
+        expected(InventoryFilters {
+            statuses: vec![none(StatusKind::Lost), none(StatusKind::Withdrawn)],
+            ..InventoryFilters::default()
+        }),
+        ["L0", "L1", "L2", "L6", "L7", "L8"]
+    );
+    assert_eq!(
+        expected(InventoryFilters {
+            statuses: vec![(StatusKind::Lost, 1), (StatusKind::Lost, 2)],
+            ..InventoryFilters::default()
+        }),
+        ["L3"]
+    );
+    let of = |policy| InventoryFilters {
+        policies: vec![PolicyId(policy)],
+        ..InventoryFilters::default()
+    };
+    assert!(expected(of(policy)).contains(&"L0".to_owned()));
+    assert!(expected(of(policy + 1000)).is_empty());
 }

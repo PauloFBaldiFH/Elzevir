@@ -101,11 +101,11 @@ No librarian has approved these examples. They come from published rules, read o
 
 ## 4. What it does not change
 
-- **Koha's sort key stays where it is.** The inventory and the sort by call number in search
-  use Koha's Dewey key for every scheme ([inventory](inventory.md), item 9). That key drops
-  the signs of the UDC and compares volumes as text, so `v. 10` comes before `v. 2`. Those
-  places keep Koha's key: inventory is checked against Koha, and changing what a saved
-  sort means is a decision of its own, not a side effect of the neighbors.
+- **Koha's sort key stays in the search.** The sort by call number uses Koha's Dewey key for
+  every scheme ([inventory](inventory.md), item 9). That key drops the signs of the UDC and
+  compares volumes as text, so `v. 10` comes before `v. 2`. Changing what a saved sort means
+  is a decision of its own, not a side effect of the neighbors. The inventory used that key
+  until W3-17 and follows this order since, so that a shelf has only one.
 - No saved call number is read, changed or renumbered. There is no migration.
 
 ## 5. Parity

@@ -1491,6 +1491,27 @@ fn a_session_at_the_shelf_answers_each_reading() {
     let body = "csrf=x&key=d&barcode=0001&parte=1";
     assert_status(&request(address, "POST", &reading, signed_out, body), 401);
     assert_status(&request(address, "POST", &reading, &form, body), 403);
+    // What is missing and what needs attention, as a page and as a file.
+    let needs = request(address, "GET", &format!("{session}/atencao"), &cat, "");
+    assert!(
+        needs.contains("One reading") && needs.contains("<td>ZZZ</td>") && !needs.contains("0001"),
+        "{needs}"
+    );
+    let missing = request(address, "GET", &format!("{session}/faltantes"), &cat, "");
+    assert_status(&missing, 200);
+    assert!(!missing.contains("0001"), "{missing}");
+    let file = format!("{session}/atencao?formato=csv");
+    let file = request(address, "GET", &file, &cat, "");
+    assert!(
+        file.contains("content-type: text/csv") && file.contains("\r\nZZZ,,,no Item has this"),
+        "{file}"
+    );
+    let unknown = format!("{path}/99/faltantes");
+    assert_status(&request(address, "GET", &unknown, &cat, ""), 404);
+    assert_status(
+        &request(address, "GET", &format!("{session}/atencao"), &cir, ""),
+        403,
+    );
     let ended = post(&format!("{session}/encerrar"), "");
     assert_status(&ended, 303);
     let late = post(&reading, "key=e&barcode=0001&parte=1");
