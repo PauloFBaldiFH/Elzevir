@@ -1847,7 +1847,7 @@ mod tests {
                 .policy_choices
                 .iter()
                 .find(|(choice, _)| choice.0.key() == "circulation.enrolment.notice_email")
-                .map(|(_, value)| value.clone())
+                .map(|(_, value)| *value)
         };
         let named = |name| {
             Some(crate::circulation_settings::ChoiceValue::Option(

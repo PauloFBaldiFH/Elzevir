@@ -895,10 +895,10 @@ pub fn checked_patron(fields: PatronFields) -> Result<PatronFields, PatronRefusa
         .map_err(|()| bad(PatronField::PreferredName))?
         .filter(|name| Some(name) != first_name.as_ref());
     let external_id = checked_external_id(fields.external_id.as_deref())?;
-    let email = checked_email(fields.email.as_deref()).ok_or(bad(PatronField::Email))?;
+    let email = checked_email(fields.email.as_deref()).map_err(|()| bad(PatronField::Email))?;
     // One address typed twice is one address (patrons.md, item 74).
     let second_email = checked_email(fields.second_email.as_deref())
-        .ok_or(bad(PatronField::SecondEmail))?
+        .map_err(|()| bad(PatronField::SecondEmail))?
         .filter(|second| {
             email
                 .as_ref()
@@ -931,16 +931,16 @@ pub fn checked_patron(fields: PatronFields) -> Result<PatronFields, PatronRefusa
     })
 }
 
-/// An e-mail address as stored, trimmed, and none when empty; `None` when it is too long or
-/// has no `@` between two texts.
-fn checked_email(email: Option<&str>) -> Option<Option<String>> {
-    let email = optional(email, MAX_EMAIL).ok()?;
+/// An e-mail address as stored, trimmed, and none when empty; an error when it is too
+/// long or has no `@` between two texts.
+fn checked_email(email: Option<&str>) -> Result<Option<String>, ()> {
+    let email = optional(email, MAX_EMAIL)?;
     let whole = email.as_deref().is_none_or(|email| {
         email
             .split_once('@')
             .is_some_and(|(user, host)| !user.is_empty() && !host.is_empty())
     });
-    whole.then_some(email)
+    whole.then_some(email).ok_or(())
 }
 
 /// The external identifier as stored: trimmed, and none when empty.

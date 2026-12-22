@@ -881,7 +881,11 @@ mod tests {
                 if let ChoiceType::Options { values, .. } | ChoiceType::OptionSet { values, .. } =
                     info.value
                 {
-                    keys.extend(values.iter().map(|name| format!("{}-{name}", info.question)));
+                    keys.extend(
+                        values
+                            .iter()
+                            .map(|name| format!("{}-{name}", info.question)),
+                    );
                 }
                 for key in keys {
                     assert!(t.has(&key), "no text for {key}");
