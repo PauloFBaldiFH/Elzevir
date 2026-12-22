@@ -132,9 +132,6 @@ fn confirm_reasons() -> Vec<Confirm> {
 fn renewal_reasons() -> Vec<RenewalRefusal> {
     vec![
         RenewalRefusal::OnSite,
-        RenewalRefusal::LeftOut {
-            by: NoRenewal::Collection(Some(CollectionId(4))),
-        },
         RenewalRefusal::TooMany {
             renewals: 1,
             rule: Some(Box::new(CirculationRule {
@@ -166,6 +163,9 @@ fn renewal_reasons() -> Vec<RenewalRefusal> {
                 scope: RuleScopeKey::default(),
                 value: "3".to_owned(),
             }),
+        },
+        RenewalRefusal::LeftOut {
+            by: NoRenewal::Collection(Some(CollectionId(4))),
         },
     ]
 }
