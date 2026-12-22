@@ -178,6 +178,7 @@ impl Library {
         submit(
             &self.store,
             WriteCommand::Circulation(CirculationCommand::Pay(PaymentRequest {
+                send: None,
                 patron,
                 kind,
                 amount: Money(amount),

@@ -8,7 +8,7 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 204] = [
+pub(crate) static SCREENS: [Screen; 206] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -294,6 +294,15 @@ pub(crate) static SCREENS: [Screen; 204] = [
         from: None,
         words: &[],
         allowed: crate::catalog_settings::offered,
+    },
+    Screen {
+        route: "/equipe/admin/ia/historico",
+        name_key: "history-heading",
+        hub: "administration",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::ai_settings::offered,
     },
     Screen {
         route: "/equipe/admin/escolhas/historico",
@@ -1756,12 +1765,38 @@ pub(crate) static SCREENS: [Screen; 204] = [
         allowed: crate::staff_bar::sets_calendar,
     },
     Screen {
-        route: "/equipe/admin/ia",
-        name_key: "ai-settings-title",
+        route: "/equipe/admin/ia/uso",
+        name_key: "ai-use-title",
         hub: "administration",
         kind: "policy",
         from: None,
-        words: &[],
+        words: &[
+            "intelligence",
+            "tokens",
+            "limit",
+            "spending",
+            "inteligência",
+            "limite",
+            "gasto",
+        ],
+        allowed: crate::ai_settings::offered,
+    },
+    Screen {
+        route: "/equipe/admin/ia",
+        name_key: "ai-center-title",
+        hub: "administration",
+        kind: "policy",
+        from: None,
+        words: &[
+            "intelligence",
+            "provider",
+            "key",
+            "model",
+            "inteligência",
+            "provedor",
+            "chave",
+            "modelo",
+        ],
         allowed: crate::ai_settings::offered,
     },
     Screen {
@@ -2369,7 +2404,7 @@ pub(crate) const HUBS: [HubEntry; 10] = [
 ];
 
 /// The keys of single screens, for the keyboard help of each (§13, §22 item 6).
-pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 25] = [
+pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 26] = [
     ScreenKeyEntry {
         screen: "/equipe/acervo",
         keys: "↑ ↓",
@@ -2520,6 +2555,12 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 25] = [
         label_key: "keys-zoom",
         allowed: crate::staff_bar::circulates,
     },
+    ScreenKeyEntry {
+        screen: "/equipe/leitores/{id}",
+        keys: "Esc Esc",
+        label_key: "service-end",
+        allowed: crate::staff_bar::circulates,
+    },
 ];
 
 /// The lines of the hub pages' "Pending" sections (§22 item 19).
@@ -2647,7 +2688,7 @@ pub(crate) const PENDING: [PendingEntry; 17] = [
 
 /// The staff routes whose answers may show a patron's name, card number or ID
 /// number (lgpd.md, item 28): screens, then support routes.
-pub(crate) const PATRON_DATA_ROUTES: [&str; 24] = [
+pub(crate) const PATRON_DATA_ROUTES: [&str; 25] = [
     "/equipe/circulacao/devolucao",
     "/equipe/circulacao/separar",
     "/equipe/circulacao/aguardando",
@@ -2669,6 +2710,7 @@ pub(crate) const PATRON_DATA_ROUTES: [&str; 24] = [
     "/equipe/periodicos/assinaturas/{id}/circulacao",
     "/equipe/importar/leitores/{id}",
     "/equipe/periodicos/assinaturas/{id}/circulacao/guia",
+    "/equipe/atendimento/emprestar",
     "/equipe/circulacao/reservas/{hold}/papeleta",
     "/equipe/leitores/{id}/recibo",
     "/equipe/leitores/{id}/conta/{line}/recibo",
