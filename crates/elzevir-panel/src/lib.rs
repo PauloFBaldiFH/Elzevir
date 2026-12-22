@@ -27,6 +27,7 @@ mod diagnostic_view;
 mod diagnostics;
 mod live;
 mod messages;
+mod network_view;
 mod operation_view;
 mod operations;
 mod overview;
@@ -69,6 +70,7 @@ pub use live::{
     Component, Details, Host, Institution, LiveState, Mode, ServerStatus, Snapshot, Storage,
 };
 pub use messages::Messages;
+pub use network_view::reach as network_reach;
 pub use operations::{
     BackupArtifact, BackupFormat, DailyRun, FailedBackup, Form, Job, LocalBackup, Operation,
     Operations, PlanAttempt, ProgramState, RestoreReview, ServerAction, UpdateStep, WebdavAttempt,
@@ -513,12 +515,12 @@ impl Panel {
         self.diagnostics.pending = true;
     }
 
-    /// The form of what the library says about itself: its data, or its time zone.
+    /// The form of what the library says about itself: its data, its time zone or who opens it.
     fn library_setting(&self, key: char) -> Option<Operation> {
-        if key == 'z' {
-            zone_view::operation(self)
-        } else {
-            self.settings()
+        match key {
+            'z' => zone_view::operation(self),
+            'r' => network_view::operation(self),
+            _ => self.settings(),
         }
     }
 
@@ -782,12 +784,12 @@ impl Panel {
                 self.diagnostics.account_requested = true;
                 return true;
             }
-            (Section::Restart | Section::Settings, 'c') | (Section::Settings, 'z') => {
-                match self.library_setting(key) {
-                    Some(operation) => operation,
-                    None => return false,
-                }
-            }
+            (Section::Restart | Section::Settings, 'c')
+            | (Section::Settings, 'z')
+            | (Section::Addresses, 'r') => match self.library_setting(key) {
+                Some(operation) => operation,
+                None => return false,
+            },
             (Section::Restart, 'i') if !self.managed() => Operation::Server(ServerAction::Start),
             (Section::Restart, 'p') if !self.managed() => Operation::Server(ServerAction::Stop),
             (Section::Restart, 't') if !self.managed() => Operation::Server(ServerAction::Restart),
