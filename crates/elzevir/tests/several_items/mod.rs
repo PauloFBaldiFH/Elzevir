@@ -6,6 +6,7 @@ use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore as _,
 };
 
+use super::staff_title_holds::done;
 use super::*;
 
 const STAFF: &str = "/equipe/circulacao/reservar";
@@ -194,7 +195,7 @@ fn the_staff_choose_one_item_or_the_next_one_when_the_library_does_not_let_sever
     let two = format!("&exemplar={}&exemplar={}", items[0], items[1]);
     assert_status(&post(&two), 400);
     assert_eq!(item_holds(data.path(), ana), 0);
-    let one = post(&format!("&exemplar={}", items[1]));
+    let one = done(address, &staff, &post(&format!("&exemplar={}", items[1])));
     assert!(one.contains("1 hold placed."), "{one}");
     assert_eq!(item_holds(data.path(), ana), 1);
 }
