@@ -1153,7 +1153,7 @@ pub(crate) fn expire_holds(
         end_hold(connection, *hold, &ended_at, ("CANCELLED", None)).map_err(storage)?;
         fix_priority(connection, *instance).map_err(storage)?;
     }
-    // Every hold past its day ended first, so none of them takes an Item (DEV-0025).
+    // Every hold past its day ended first, so none of them takes an Item (DEV-0026).
     let mut passed_on = Vec::new();
     for (item, at_branch) in freed {
         passed_on.extend(pass_on(connection, item, (at_branch, at), policy)?);
