@@ -361,7 +361,13 @@
     through the API ([patron account](../opac/patron-account.md), item 25b).
     Its preview counts the holds there are now that their patrons may move,
     with the value in force and with the one previewed. Migration 253 adds
-    its column.
+    its column. The same item adds `circulation.loans.patron_loan_notes`
+    (Koha: `AllowCheckoutNotes`, default no): whether patrons write notes
+    about their loans, on the OPAC and through the API
+    ([notes about loans](../circulation/loan-notes.md), item 1). It has no
+    preview, since what patrons will write is not known; turning it off
+    leaves the notes already written to the staff. Migration 254 adds its
+    column.
 
 27. **The group "Enrolment"** (evolution roadmap item `W2-24`, PR 1;
     [the notice that an enrolment is about to end](../circulation/expiry-notices.md),

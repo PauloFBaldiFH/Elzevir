@@ -64,6 +64,7 @@
     - **Refusals.** A hold that waits, and one in a state the library did not choose, return to `/conta` with the reason and the next step, which is the desk. A branch that does not serve shows the page again with the reason (status 422). Another patron's hold or a missing one makes no change and says nothing.
     - **History.** The write shows in the History of the hold and of the patron, with the branch chosen, and leaves with the other lines of the hold when it ends ([LGPD](../circulation/lgpd.md), items 35 to 39).
     - **Proof.** `koha-hold-pickup-change.tsv`, recorded on the oracle by `tools/koha-parity/hold_pickup_change.pl`: the states, the branches and what the hold keeps, with no difference.
+25c. **A note about a loan** (Koha: `AllowCheckoutNotes`; W2-26). While the library takes them, each of the patron's own loans shows the note they wrote and the link to write or change it, at `/conta/emprestimos/{item}/nota`. The rules, the staff's list and the message to the branch are in [notes about loans](../circulation/loan-notes.md).
 26. **Reading history.** `/conta` says whether the library keeps the items the patron checks in and offers a button to change that. `POST /conta/historico` with the token saves the choice via `patrons.set_reading_history`, increases the patron's `row_version`, and has no staff actor in `audit_log`.
 27. The choice applies to future check-ins. Stopping retention does not erase history already kept, as in Koha (`opac-privacy.pl`, `OPACPrivacy` preference). Deleting old history comes later.
 

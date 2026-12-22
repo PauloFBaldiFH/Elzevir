@@ -128,7 +128,7 @@ Paulo approved on 2026-12-19 (decision F-10 of the v7.5 audit) that the permissi
     | | **open a desk exception** | Confirm a checkout or renewal that the block matrix sends to an exception, with a mandatory reason and an `audit_log` entry. Created by `W1-8c` (decision E5), before this split, from circulation | `force_checkout`, `override_renewals` |
     | | **choose the due date** | Lend with a due date other than the policy's, within its ceiling; beyond the ceiling it also needs the desk exception. With its item, `W2-16` | — (Koha's `SpecifyDueDate` is a preference for every account) |
     | | **manage restrictions** | Lift a suspension, and place and lift a manual restriction (with its item, `W2-11`) | `manage_restrictions` |
-    | | **back office of circulation** | Send and receive transfers, set an Item aside for its hold, mark Item statuses, and keep the lists of statuses and of hold cancellation reasons | `circulate_remaining_permissions` |
+    | | **back office of circulation** | Send and receive transfers, set an Item aside for its hold, mark Item statuses, read the notes patrons write about their loans, and keep the lists of statuses and of hold cancellation reasons | `circulate_remaining_permissions` |
     | holds | **place and change holds** (unchanged) | Place, cancel and suspend a patron's holds; the list of holds awaiting pickup; the hold queues by title | `reserveforothers.place_holds` |
     | | **reorder a hold queue** | Move a hold in the queue of a title, with a reason. With its item, `W2-21` | `reserveforothers.modify_holds_priority` |
     | fines | **receive a payment** | Payment, and settlement by replacement or compensation | `updatecharges.remaining_permissions` |
