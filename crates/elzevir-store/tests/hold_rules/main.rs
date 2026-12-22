@@ -31,6 +31,7 @@ use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 
+mod cancellation_notice;
 mod cancellation_requests;
 mod high_holds;
 mod on_shelf;

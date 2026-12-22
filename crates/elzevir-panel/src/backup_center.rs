@@ -660,7 +660,10 @@ fn summary(ui: &mut Controls<'_, '_>, r: Rect, ops: Option<&Operations>, picked:
     for ((title, value, color), tile) in [
         ("bc-local-result", m.get(local.0), local.1),
         remote_tile,
-        ("bc-schedule", policy, theme::TEXT),
+        match ops.filter(|o| o.failed_backup.is_some()) {
+            Some(_) => ("bc-schedule", m.get("desk-backup-failed"), theme::WARNING),
+            None => ("bc-schedule", policy, theme::TEXT),
+        },
     ]
     .into_iter()
     .zip(tiles)
