@@ -25,11 +25,11 @@
 /equipe/admin/escolhas/motivos: money_policy
 /equipe/admin/ia: opac_appearance
 /equipe/admin/perfis: staff_accounts
+/equipe/admin/qualidade: catalog_policy
+/equipe/admin/qualidade/historico: catalog_policy
 /equipe/admin/regras: circulation_policy money_policy
 /equipe/admin/regras/historico: circulation_policy money_policy
 /equipe/admin/troca-koha: system
-/equipe/admin/qualidade: catalog_policy
-/equipe/admin/qualidade/historico: catalog_policy
 /equipe/admin/visibilidade: catalog_policy
 /equipe/admin/visibilidade/historico: catalog_policy
 /equipe/aquisicao/cestas: orders all_orders
