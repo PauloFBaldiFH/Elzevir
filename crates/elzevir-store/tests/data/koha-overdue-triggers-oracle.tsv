@@ -1,0 +1,30 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/overdue_triggers.pl
+# category	code	overduenoticerequired
+# rule	id	branch	category	delay1	letter1	debarred1	delay2	letter2	debarred2	delay3	letter3	debarred3	methods1	methods2	methods3
+# notice	branch	category	e-mail	days late	level and method	restricted
+category	FICTX	1
+category	FICTY	1
+category	FICTZ	0
+rule	1	*	FICTX	3	FICT1	0	7	FICT2	1	14	FICT3	1	email	email,print	print
+rule	2	*	FICTY	5	FICT1	0	10	-	1	15	FICT3	0	email	email	-
+rule	3	*	FICTZ	3	FICT1	1	-	-	0	-	-	0	email	-	-
+rule	4	FICTA	FICTX	4	FICT1	1	8	FICT2	0	-	-	0	-	print	-
+rule	5	FICTB	FICTZ	2	FICT1	1	-	-	0	-	-	0	print	-	-
+rule	6	FICTC	FICTX	-	-	0	6	FICT2	1	-	-	0	-	print	-
+rule	7	FICTD	FICTX	9	FICT1	0	12	FICT2	1	-	-	0	email,sms	sms	-
+notice	FICTC	FICTX	yes	3	1:email	no
+notice	FICTC	FICTX	no	3	1:print	no
+notice	FICTA	FICTX	yes	4	1:email	yes
+notice	FICTA	FICTX	no	4	1:print	yes
+notice	FICTC	FICTY	yes	5	1:email	no
+notice	FICTC	FICTY	no	5	1:print	no
+notice	FICTC	FICTX	yes	7	2:print	yes
+notice	FICTC	FICTX	no	7	2:print	yes
+notice	FICTA	FICTX	yes	8	2:print	no
+notice	FICTA	FICTX	no	8	2:print	no
+notice	FICTD	FICTX	yes	9	1:email,1:sms	no
+notice	FICTD	FICTX	no	9	1:print,1:sms	no
+notice	FICTD	FICTX	yes	12	2:sms	yes
+notice	FICTD	FICTX	no	12	2:sms	yes
+notice	FICTC	FICTX	yes	14	3:print	yes
+notice	FICTC	FICTX	no	14	3:print	yes

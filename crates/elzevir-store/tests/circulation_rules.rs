@@ -215,7 +215,7 @@ fn hidden_kinds_are_refused_by_the_command_and_kept_by_the_migration() {
                     name: "recalls_allowed".to_owned(),
                     value: "3".to_owned(),
                 }],
-                transfer_limits: Vec::new(),
+                ..KohaRulesBatch::default()
             }),
         )))
         .unwrap()
@@ -233,4 +233,97 @@ fn hidden_kinds_are_refused_by_the_command_and_kept_by_the_migration() {
         .collect();
     assert!(kept.contains(&(RuleKind::RecallsAllowed, "3".to_owned())));
     assert!(kept.contains(&(RuleKind::HoldFee, "2.50".to_owned())));
+}
+
+/// The starting rules go into a library without rules only, and the Koha migration takes
+/// out the ones nobody saved since (docs/specs/circulation/rules.md, items 22 and 24).
+#[test]
+fn starting_rules_reach_only_a_new_library_and_leave_with_the_koha_migration() {
+    use elzevir_app::koha_migration::{KohaRule, KohaRulesBatch, KohaRulesMigrated};
+    use elzevir_app::patrons::{PatronCommand, PatronOutput};
+    use elzevir_domain::starting_rules::StartingRules;
+    let start = |store: &ElzevirStore| {
+        let command = CirculationCommand::starting(&StartingRules::GENERAL);
+        match store
+            .submit(WriteCommand::Circulation(command))
+            .unwrap()
+            .wait()
+            .unwrap()
+        {
+            WriteOutput::Circulation(CirculationOutput::RulesSet { stored, removed }) => {
+                (stored, removed)
+            }
+            other => panic!("{other:?}"),
+        }
+    };
+    let any = RuleScopeKey::default();
+
+    // A library with a rule of its own, wherever it applies, is left as it is.
+    let dir = tempfile::tempdir().unwrap();
+    let (existing, branch, _) = library(&dir);
+    let at_branch = RuleScopeKey {
+        branch: Some(branch),
+        ..any
+    };
+    set(&existing, at_branch, &[("issuelength", Some("7"))]).unwrap();
+    assert_eq!(start(&existing), (0, 0));
+    assert_eq!(existing.rules().unwrap().len(), 1);
+
+    let dir = tempfile::tempdir().unwrap();
+    let (store, branch, _) = library(&dir);
+    let at_branch = RuleScopeKey {
+        branch: Some(branch),
+        ..any
+    };
+    assert_eq!(start(&store), (8, 0));
+    // The staff save one kind and come back to its starting value, change another, and
+    // write a third for one branch, which does not make the general one theirs.
+    set(&store, any, &[("renewalsallowed", Some("9"))]).unwrap();
+    set(&store, any, &[("renewalsallowed", Some("3"))]).unwrap();
+    set(&store, any, &[("maxissueqty", Some("8"))]).unwrap();
+    set(&store, at_branch, &[("reservesallowed", Some("2"))]).unwrap();
+    let koha = |store: &ElzevirStore| match store
+        .submit(WriteCommand::Patrons(PatronCommand::MigrateKohaRules(
+            Box::new(KohaRulesBatch {
+                rules: vec![KohaRule {
+                    id: 1,
+                    branch: None,
+                    category: None,
+                    item_type: None,
+                    name: "issuelength".to_owned(),
+                    value: "21".to_owned(),
+                }],
+                ..KohaRulesBatch::default()
+            }),
+        )))
+        .unwrap()
+        .wait()
+        .unwrap()
+    {
+        WriteOutput::Patrons(PatronOutput::KohaRulesMigrated(done)) => done,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(
+        koha(&store),
+        KohaRulesMigrated {
+            rules: 1,
+            starting_rules_removed: 6,
+            ..KohaRulesMigrated::default()
+        }
+    );
+    let mut kept: Vec<(&str, bool, String)> = store
+        .rules()
+        .unwrap()
+        .into_iter()
+        .map(|rule| (rule.kind.koha_name(), rule.scope == any, rule.value))
+        .collect();
+    kept.sort();
+    let expected = [
+        ("issuelength", true, "21"),
+        ("maxissueqty", true, "8"),
+        ("renewalsallowed", true, "3"),
+        ("reservesallowed", false, "2"),
+    ]
+    .map(|(kind, general, value)| (kind, general, value.to_owned()));
+    assert_eq!(kept, expected);
 }

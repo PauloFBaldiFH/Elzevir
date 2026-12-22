@@ -13,6 +13,7 @@
 </form>
 {% if !tabs.is_empty() %}<nav class="authority-tabs" aria-label="{{ t.get("authority-list-classes") }}">{% for tab in tabs %}<a href="{{ tab.href }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.text }}</a>{% endfor %}</nav>{% endif %}
 <p id="authority-total" class="muted" role="status">{{ status }}</p>
+{% if let Some(export) = export %}<p><a href="{{ export }}">{{ t.get("authority-list-export") }}</a></p>{% endif %}
 {% if !rows.is_empty() %}
 <ul class="authority-list">
   {% for row in rows %}

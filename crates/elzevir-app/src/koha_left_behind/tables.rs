@@ -89,8 +89,6 @@ topics! {
         OpenReturnClaims,
     }
     SetUpAgain {
-        /// When each overdue notice is sent, by branch and patron category.
-        OverdueTriggers,
         /// The Z39.50 and SRU servers records are searched in.
         RecordServers,
         /// The mail servers set on Koha's screens.
@@ -351,6 +349,8 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "message_attributes"
         | "old_issues"
         | "old_reserves"
+        | "overduerules"
+        | "overduerules_transport_types"
         | "printers_profile"
         | "repeatable_holidays"
         | "reserves"
@@ -491,7 +491,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "oai_sets_biblios"
         | "oai_sets_descriptions"
         | "oai_sets_mappings"
-        | "overduerules_transport_types"
         | "patron_list_patrons"
         | "preservation_processing_attributes"
         | "preservation_processing_attributes_items"
@@ -517,7 +516,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "pending_offline_operations" => counted(Topic::OfflineOperations),
         "borrower_modifications" => counted(Topic::PatronChanges),
 
-        "overduerules" => counted(Topic::OverdueTriggers),
         "z3950servers" => counted(Topic::RecordServers),
         "smtp_servers" => counted(Topic::MailServers),
         "sip_accounts" => counted(Topic::SipAccounts),

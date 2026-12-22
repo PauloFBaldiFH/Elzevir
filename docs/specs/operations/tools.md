@@ -1,5 +1,9 @@
 # Optional tools and integrations — P5/P6/P7/P9/P10/P11
 
+> The parts about `cloudflared`, tunnels, the free address, the QR code and the Cloudflare login are **not in the
+> product**: that code was removed. What remains is `rclone`, for the cloud plans that already use it. See the
+> [roadmap](../../operations-panel-roadmap.md) for what replaces them.
+
 Installing `cloudflared` or `rclone` requires explicit operator
 action. Each install looks up the official release once, pins its tag, and
 selects exactly the asset for the host architecture. It requires the asset's
