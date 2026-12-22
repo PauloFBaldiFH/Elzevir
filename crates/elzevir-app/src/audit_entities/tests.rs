@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use elzevir_domain::catalog::{BranchId, PolicyId};
+use elzevir_domain::catalog::{BranchId, ItemId, PolicyId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use jiff::Zoned;
