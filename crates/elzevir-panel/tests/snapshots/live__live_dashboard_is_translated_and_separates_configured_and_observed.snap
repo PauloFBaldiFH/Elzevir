@@ -2,33 +2,33 @@
 source: crates/elzevir-panel/tests/live.rs
 expression: "screen(&panel, \"en\")"
 ---
-  ELZEVIR      Administration center                                                                       Biblioteca de teste  * Running
+  ELZEVIR    Biblioteca de teste                                                                                                 * Running
       1 Home             2 Health            3 Access             4 Backup            5 Updates           6 Service          7 Settings
   Installation overview
 
-   Server                            Data protection                   Local catalog                    Updates
-   * Running                         * Not read                        * Local HTTP not tested          * No release check
+   Server                            Data protection                   Local catalog                    Elzevir release
+   * Running                         * No information                  * Not tested yet                 * No release check
 
 
    Computer resources                                                  Protection and service
-   CPU                                                         12.5%   Local backup status unavailable
-                                                                       Cloud transfer: Not read
-   RAM                                             1.0 GiB / 8.0 GiB
+   Processor                                                   12.5%   Local backup status unavailable
+                                                                       Cloud transfer: No information
+   Memory                                          1.0 GiB / 8.0 GiB
 
    Disk in use                                   924.0 MiB / 1.0 GiB
-                                                                          + Create backup           Restart               Stop
-   Elzevir · RSS Not read / CPU Not read of 1 core
+
+   Elzevir · memory: No information · processor: No information
    Database: 4.0 MiB
 
    Addresses and access
-   Local HTTP not tested
-   Configured listener: 127.0.0.1:0   |   Active listener: 127.0.0.1:8080
+   Not tested yet
+   Configured address: 127.0.0.1:0   |   Address in use: 127.0.0.1:8080
    Local catalog         http://127.0.0.1:8080/                                                                   Copy        - Open
    Local staff           http://127.0.0.1:8080/equipe                                                             Copy        - Open
 
 
 
-            Backup center                      Restore data                  Addresses and access                    Settings
+           + Create backup                     Restore data                         Restart                            Stop
 
 
-  Click an action   ·   Tab to focus   ·   Esc to close   ·   Q to quit                                            - Scroll up Scroll down
+  Tab, Enter · Esc back · Ctrl+P sections · Q quit                                                                 - Scroll up Scroll down

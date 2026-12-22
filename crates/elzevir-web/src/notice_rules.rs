@@ -247,13 +247,14 @@ pub(crate) async fn set_due_notices(
     let (Some(names), Some(stored)) = (names(&state).await, stored(&book).await) else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
+    let boxes = crate::due_notices::Boxes::of(&state).await;
     let mut changes = Vec::new();
     for (category, _) in &names.categories {
         let Some(wanted) = crate::due_notices::read_fields(
             &fields,
             &format!(".{}", category.0),
             due_notices_of(&stored, *category),
-            crate::due_notices::Boxes::of(&state),
+            boxes,
         ) else {
             let shown = Shown {
                 branch: None,
@@ -318,6 +319,7 @@ async fn page(
             .map_or(&[][..], |rule| rule.levels.as_slice());
         fields_of(levels)
     });
+    let boxes = crate::due_notices::Boxes::of(state).await;
     let mut response = render(&StaffNoticeRules {
         t,
         csrf: &session.csrf,
@@ -363,11 +365,7 @@ async fn page(
                 let notices = due_notices_of(&stored, *id);
                 (
                     name.clone(),
-                    crate::due_notices::form_of(
-                        notices,
-                        format!(".{}", id.0),
-                        crate::due_notices::Boxes::of(state),
-                    ),
+                    crate::due_notices::form_of(notices, format!(".{}", id.0), boxes),
                 )
             })
             .collect(),

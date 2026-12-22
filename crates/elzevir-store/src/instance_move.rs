@@ -60,7 +60,7 @@ pub(crate) fn move_instance(
         if related(connection, from).map_err(StoreError::from)? {
             return Err(refused(CatalogRefusal::WorkStillRelated(from)));
         }
-        remove_work(connection, from)?
+        remove_work(tx, from)?
     } else {
         Removed::Nothing
     };
@@ -107,15 +107,17 @@ fn related(connection: &Connection, work: WorkId) -> Result<bool, rusqlite::Erro
         .is_some())
 }
 
-/// Deletes the emptied Work, and its Hub when no other Work is left in it (item 15). The
-/// Work's own rows cascade; its statements, classes and saved-list places are keyed by
+/// Deletes the emptied Work, and its Hub when no other Work is left in it, each in the bin
+/// first (item 15; record-bin.md, item 8). The Work's own rows cascade; its statements, classes and saved-list places are keyed by
 /// kind and id, so they go by hand. Authorities stay: other Works share them.
-fn remove_work(connection: &Connection, work: WorkId) -> Result<Removed, StoreError> {
+fn remove_work(tx: &WriteTx<'_>, work: WorkId) -> Result<Removed, StoreError> {
+    let connection = tx.connection();
     let hub: Option<i64> = connection.query_row(
         "SELECT hub_id FROM works WHERE id = ?1",
         params![work.0],
         |row| row.get(0),
     )?;
+    crate::record_bin::keep_work(tx, work)?;
     forget(
         connection,
         EntityKind::Work,
@@ -129,6 +131,7 @@ fn remove_work(connection: &Connection, work: WorkId) -> Result<Removed, StoreEr
     if exists(connection, "SELECT 1 FROM works WHERE hub_id = ?1", hub)? {
         return Ok(Removed::Work);
     }
+    crate::record_bin::keep_hub(tx, HubId(hub))?;
     forget(connection, EntityKind::Hub, hub, &format!("h{hub}"))?;
     connection.execute("DELETE FROM hubs WHERE id = ?1", params![hub])?;
     Ok(Removed::WorkAndHub(HubId(hub)))
@@ -170,9 +173,10 @@ pub(crate) fn forget_description(
 }
 
 /// Deletes a Work that has no Instance left and that no other Work relates to (item 21),
-/// with its statements, classes and saved-list places; its Hub stays, even without Works
-/// (item-batches.md, item 32). Whether it went.
-pub(crate) fn remove_lone_work(connection: &Connection, work: WorkId) -> Result<bool, StoreError> {
+/// with its statements, classes and saved-list places, all in the bin first; its Hub stays,
+/// even without Works (item-batches.md, item 32). Whether it went.
+pub(crate) fn remove_lone_work(tx: &WriteTx<'_>, work: WorkId) -> Result<bool, StoreError> {
+    let connection = tx.connection();
     if exists(
         connection,
         "SELECT 1 FROM instances WHERE work_id = ?1",
@@ -181,6 +185,7 @@ pub(crate) fn remove_lone_work(connection: &Connection, work: WorkId) -> Result<
     {
         return Ok(false);
     }
+    crate::record_bin::keep_work(tx, work)?;
     forget(
         connection,
         EntityKind::Work,

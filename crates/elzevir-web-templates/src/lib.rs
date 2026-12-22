@@ -43,6 +43,7 @@ mod opac_subscriptions;
 mod patron_details;
 mod purchase_suggestions;
 mod staff_authority_duplicates;
+mod staff_authority_export;
 mod staff_authority_linking;
 mod staff_authority_list;
 mod staff_authority_merge;
@@ -73,6 +74,7 @@ mod staff_order_search;
 mod staff_refusal;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
+mod patron_sections;
 mod staff_account;
 mod staff_card_batches;
 mod staff_card_designs;
@@ -156,6 +158,7 @@ pub use opac_subscriptions::{
     OpacIssueRow, OpacIssueSummary, OpacIssueYear, OpacSerialIssues, OpacSubscriptionView,
 };
 pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetailRequests};
+pub use patron_sections::PatronSection;
 pub use purchase_suggestions::{
     FundGroup, OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView,
     StaffSuggestionEdit, StaffSuggestionForm, StaffSuggestionReasons, StaffSuggestions,
@@ -166,6 +169,7 @@ pub use staff_account::{BranchBox, StaffAccountPage};
 pub use staff_authority_duplicates::{
     AuthorityDuplicatesPage, DuplicateGroupView, DuplicateMemberView,
 };
+pub use staff_authority_export::{AuthorityExportPage, ExportChoice, FoundAuthorities, LeftOut};
 pub use staff_authority_linking::{AmbiguousView, AuthorityLinkingPage, LinkView};
 pub use staff_authority_list::{AuthorityListPage, AuthorityRow, AuthorityTab};
 pub use staff_authority_merge::{AuthorityMergeDialog, MergeSide, MergeSwap};
@@ -212,7 +216,9 @@ pub use staff_catalog::{
 pub use staff_circulation_rules::{
     Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
 };
-pub use staff_cords::{CordLineView, CordListView, CordTarget, StaffCords, StaffCordsDialog};
+pub use staff_cords::{
+    CordLineView, CordListView, CordNotice, CordRoleForm, CordTarget, StaffCords, StaffCordsDialog,
+};
 pub use staff_currencies::{CurrencyChoice, CurrencyForm, CurrencyRow, StaffCurrencies};
 pub use staff_detail_lines::{
     DetailCell, DetailLine, DetailLineFragment, DetailPicker, DetailValue,
@@ -392,6 +398,24 @@ pub struct Brand {
     pub logo: Option<String>,
     /// The OPAC's accent, as `data-accent` names it.
     pub accent: &'static str,
+    /// The browser icon's address, if set; the logo stands in for it.
+    pub icon: Option<String>,
+    /// The OPAC's background, as `data-backdrop` names it.
+    pub backdrop: &'static str,
+    /// The address of the library's own background image, when the OPAC shows it.
+    pub backdrop_image: Option<String>,
+    /// Whether the content of the OPAC pages needs a sheet of its own over the background
+    /// (docs/specs/interface/appearance.md, item 18).
+    pub sheet: bool,
+}
+
+impl Brand {
+    /// The image of the browser tab: the icon, or else the logo
+    /// (docs/specs/interface/appearance.md, item 19).
+    #[must_use]
+    pub fn tab_icon(&self) -> Option<&str> {
+        self.icon.as_deref().or(self.logo.as_deref())
+    }
 }
 
 impl Default for Brand {
@@ -400,6 +424,10 @@ impl Default for Brand {
             name: None,
             logo: None,
             accent: "teal",
+            icon: None,
+            backdrop: "dots",
+            backdrop_image: None,
+            sheet: false,
         }
     }
 }

@@ -22,7 +22,17 @@ const PATRONS: &str = include_str!("../../elzevir-app/tests/data/koha-patrons.sq
 const NOTICES: &str = include_str!("../../elzevir-app/tests/data/koha-due-notices.sql");
 
 fn the_plan() -> KohaPlan {
-    let dump = format!("{PATRONS}\n{NOTICES}");
+    // The adults' category requires the notice of the enrolment that ends
+    // (expiry-notices.md, item 9).
+    let patrons = PATRONS
+        .replace(
+            "  PRIMARY KEY (`categorycode`)",
+            "  `enforce_expiry_notice` tinyint(1) NOT NULL DEFAULT 0,\n  PRIMARY KEY (`categorycode`)",
+        )
+        .replace("'A','default'),", "'A','default',1),")
+        .replace("'C','never'),", "'C','never',0),")
+        .replace("'I','default');", "'I','default',0);");
+    let dump = format!("{patrons}\n{NOTICES}");
     plan(
         dump.as_bytes(),
         date(2026, 12, 3),
@@ -112,6 +122,7 @@ fn preferences_by_e_mail_and_sms_come_and_replace_the_category_copy() {
         advance: Some(AdvanceNotice::email(3, false)),
         due: Some(DueNotice::email(true)),
         renewal: None,
+        expiry: Some(DueNotice::email(false)),
         ..for_all
     };
     every_category_has(&store, adult);
@@ -145,6 +156,11 @@ fn preferences_by_e_mail_and_sms_come_and_replace_the_category_copy() {
                 by: SMS,
             }),
             checkout: Some(DueNotice {
+                digest: false,
+                by: SMS
+            }),
+            // The expiry has no digest in Koha, whatever the row says.
+            expiry: Some(DueNotice {
                 digest: false,
                 by: SMS
             }),
@@ -187,6 +203,27 @@ fn preferences_by_e_mail_and_sms_come_and_replace_the_category_copy() {
             Unexplained::Field("borrower_message_preferences")
         )]
     );
+}
+
+/// `enforce_expiry_notice` comes with the category (expiry-notices.md, item 9).
+#[test]
+fn a_category_that_requires_the_expiry_notice_still_does() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    migrate(&store, &the_plan());
+    let required: Vec<String> = store
+        .categories()
+        .unwrap()
+        .into_iter()
+        .filter(|category| category.expiry_notice)
+        .map(|category| category.name)
+        .collect();
+    assert_eq!(required, ["Adulto"]);
 }
 
 /// Koha's `smsalertnumber` comes complete, goes out in the export and goes away with

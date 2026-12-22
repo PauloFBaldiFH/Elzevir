@@ -80,7 +80,7 @@ fn every_preference_off_its_default_is_in_exactly_one_list_with_its_reason() {
     ));
     assert_eq!(fate(lines, "dateformat"), PreferenceFate::NoFieldYet);
     // `import-koha-prefs` alone has no step that reads it.
-    assert_eq!(fate(lines, "MARCOrgCode"), PreferenceFate::ToDecide);
+    assert_eq!(fate(lines, "MARCOrgCode"), PreferenceFate::NoFieldYet);
     // At Koha's default: counted, in no list.
     assert!(lines.iter().all(|line| line.name != "maxoutstanding"));
     assert_eq!(report.at_default, 1);

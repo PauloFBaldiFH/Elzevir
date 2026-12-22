@@ -47,6 +47,9 @@ keys-grid-copy = In the item grid, copy the cell above
 keys-block-reorder = Move the chip or the row up or down
 keys-zoom = Compact or full view
 keys-block-escape = Close what is open, then return to the list; an edit is never dropped in silence
+keys-record-section = Previous or next section of the record, from an empty field
+keys-record-pay = Go to the payment in the Account section
+keys-record-slip = Open the checkout slip
 keys-choose-merge = Merge: choose the authority to keep with the arrows, then Enter. Esc cancels.
 keys-choose-move = Move: choose where with the arrows, then Enter. Esc cancels.
 keys-choose-none = No block on this screen can receive it. Open the family it goes to, then press M again.
@@ -886,6 +889,20 @@ cords-none = This block is not related to anything yet.
 cords-back = Back to the family
 cords-failed = The relationships could not be read. Try again.
 cords-no-role = role not given
+cords-no-role-short = no role
+cords-role-give = Give the role
+cords-role-change = Change the role
+cords-role-give-label = Give the role of { $name }
+cords-role-change-label = Change the role of { $name }
+cords-role-field = Role, as a relator code or term
+cords-role-save = Save the role
+cords-role-saved = The role was saved.
+cords-role-empty = Nothing was saved, because the role is empty. Type one or choose it from the list.
+cords-role-too-long = Nothing was saved: the role has { $length } characters and at most { $max } fit. Shorten it and save again.
+cords-role-gone = Nothing was saved, because this name is no longer a contributor of the Work. The list below is the current one.
+cords-role-several = Nothing was saved: this name is a contributor of the Work { $count } times, and each has its own role. Give them in the Work's form.
+cords-role-stale = Nothing was saved, because someone else changed this Work after you opened the list. The list below is the current one; give the role again.
+cords-role-failed = The role could not be saved. Try again.
 cords-kind-item = Item
 cords-expression-of = expression of
 cords-main-entry-of = main entry of
@@ -1094,6 +1111,8 @@ history-items = { $count ->
 history-batch-items = Items changed in a batch
 history-list-items = Items changed in a batch (list)
 history-items-deleted = Items deleted: { $items }
+history-restored = Restored from the bin
+history-item-restored = Item restored from the bin
 history-item-moved = Item moved to another record
 history-other = Other change
 edit-done-hint = Ctrl+Enter
@@ -1258,7 +1277,13 @@ call-profile-invalid = Check the name and layout. Use distinct fields and includ
 call-profile-stale = Catalog settings have changed. Reload and review the profile before trying again.
 call-no-table = No author table installed. Set call_number.author_table in elzevir.toml for PHA or Cutter-Sanborn, or choose letters or no notation.
 call-no-class = The saved Work lacks the selected classification. Complete it or choose another profile.
-call-no-entry = Check the main entry, title and table coverage, or enter the number manually.
+call-entry-gone = The contributor chosen for this preview is no longer in the saved record. Reopen the grid and choose the entry again.
+call-entry-several = More than one contributor fits as the entry, and the preview does not choose between them. Keep one main entry in the Work, or enter a local heading.
+call-entry-local = The local heading is empty or longer than 256 characters. Type the name or word to file under.
+call-entry-heading = The recorded name elements leave nothing to file. Correct the contributor's heading in the Work, or enter a local heading.
+call-entry-no-letter = “{ $text }” does not start with a letter from A to Z, which author notation needs. Enter a local heading, such as the number written out or the transliterated name.
+call-entry-no-row = The author table has no entry for the initial of “{ $text }”. Check the table in Catalog settings, or type the number in the cell.
+call-entry-no-mark = The title “{ $text }” does not start with a letter from A to Z, so it gives no title mark. Choose “None” as the title mark for this preview, or type the number in the cell.
 call-no-value = A proposed number is empty, too long or invalid. Review the fields and layout.
 call-profile = Call number profile
 call-volume = Volume
@@ -1698,6 +1723,13 @@ patron-status-overdue = { $count ->
 patron-status-owes = Owes { $amount }
 patron-status-expired = Enrolment over
 patron-status-clear = In good standing
+patron-sections = Sections of the patron record
+patron-section-notices = Notices
+patron-section-registration = Registration
+patron-history-all = Everything recorded about this patron
+patron-history-all-hint = Who opened and changed the record, loans, payments and exceptions. Opening it is recorded.
+patron-section-holds-kept = Kept, because the patron agreed to keep a reading history.
+patron-section-holds-not-kept = Not kept: this patron did not agree to keep a reading history.
 patron-group-contact = Contact
 patron-group-usage = Library use
 patron-group-identity = Identification
@@ -2211,6 +2243,9 @@ choice-decrease-loan-high-holds-ignore-statuses-damaged = Damaged
 choice-decrease-loan-high-holds-ignore-statuses-itemlost = Lost
 choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Withdrawn
 choice-decrease-loan-high-holds-ignore-statuses-notforloan = Not for loan
+choice-group-enrolment = Enrolment
+choice-membership-expiry-days-notice = How many days before an enrolment ends does its notice go to the patron? Zero sends no notice.
+choice-membership-expiry-days-notice-search = enrolment, membership, expiry, end, notice, days, renew, MembershipExpiryDaysNotice
 choice-no-limit = No limit
 choice-limit-of = Limit of
 choice-number = Number
@@ -2225,6 +2260,8 @@ choice-preview-fine-cap =
     Patrons whose overdue fines already reach the cap: { $now } now, { $after } with { $value }; their fines stop growing. Fines already charged do not change.
 choice-preview-not-renewing =
     Open loans whose renewal the overdues refuse: { $now } now, { $after } with "{ $value }". Counted at this moment; only the next renewals change.
+choice-preview-expiry-notice =
+    Enrolments that end on { $date }, the day the run would look at today: { $ending }. Patrons it would tell: { $told }. The others did not ask for this notice, and their category does not require it.
 choice-yes = Yes
 choice-no = No
 choice-unsaved = nothing saved (the file or Koha's default)
@@ -2346,6 +2383,7 @@ notices-text-advance = Notice before the due date
 notices-text-due = Notice on the due date
 notices-text-renewal = Automatic renewal notice
 notices-text-hold = Hold waiting notice
+notices-text-membership-expiry = Notice that an enrolment is about to end
 notices-text-checkout = Checkout notice
 notices-text-checkin = Return notice
 notices-text-suggestion-accepted = Purchase suggestion accepted
@@ -3686,6 +3724,9 @@ trail-circ-checkout = Lent { $barcode }
 trail-desk-exception = through a desk exception: { $reason }.
 trail-desk-exception-note = through a desk exception: { $reason } ({ $note }).
 trail-circ-checkin = Returned { $barcode }
+trail-return-date-box = with the return box's date, { $date }.
+trail-return-date-given = with the return date given at the desk, { $date }.
+trail-return-date-terminal = with the return date the self-check terminal sent, { $date }.
 trail-circ-renew = Renewed { $barcode }
 trail-circ-pay = Payment taken
 trail-circ-void = Credit voided
@@ -3710,6 +3751,8 @@ trail-catalog-add-item = Item added
 trail-catalog-save-items = Changed in the Items grid
 trail-catalog-change-item-list = Changed in a list of barcodes
 trail-catalog-move-item = Moved to another record
+trail-catalog-delete-items = Item deleted
+trail-catalog-restore = Restored from the bin
 trail-acquisitions-receive-order-line = Received from an order
 trail-hold-about = Hold number { $number } of { $patron }
 trail-line-about = Account line number { $number } of { $patron }
@@ -3843,6 +3886,11 @@ trail-circulation-settings-retire-exception-reason = Desk exception reason retir
 trail-appearance-save = Appearance saved
 trail-appearance-logo = Logo replaced
 trail-appearance-remove-logo = Logo deleted
+trail-appearance-background = OPAC background chosen
+trail-appearance-background-image = OPAC background image replaced
+trail-appearance-remove-background-image = OPAC background image deleted
+trail-appearance-icon = Browser icon replaced
+trail-appearance-remove-icon = Browser icon deleted
 trail-appearance-carousel = Carousel changed
 trail-subscriptions-create = Subscription created
 trail-subscriptions-edit = Subscription changed
@@ -3964,6 +4012,15 @@ notice-hold-body =
 
     { $library }
 notice-hold-item = - { $title } ({ $barcode })
+notice-expiry-subject = Your enrolment at { $library } is about to end
+notice-expiry-body =
+    Dear { $name },
+
+    Your enrolment at { $library } ends on { $date }.
+
+    Come to the library to renew it and keep borrowing.
+
+    { $library }
 notice-advance-subject = Items due soon at { $library }
 notice-advance-body =
     Dear { $name },
@@ -4033,6 +4090,7 @@ notice-renewal-owing = you owe more than the library allows.
 notice-renewal-on-hold = another patron has a hold on it.
 notice-mobile-overdue = { $library }: overdue items: { $items }.
 notice-mobile-hold = { $library }: your hold { $items } is waiting for you until { $date }.
+notice-mobile-expiry = { $library }: your enrolment ends on { $date }. Renew it to keep borrowing.
 notice-mobile-advance = { $library }: due soon: { $items }.
 notice-mobile-due = { $library }: due today: { $items }.
 notice-mobile-renewal = { $library }: automatic renewal: { $items }.
@@ -4128,6 +4186,7 @@ due-notices-checkout = E-mail at each checkout and renewal at the desk
 due-notices-checkin = E-mail at each return
 due-notices-suggestion = E-mail with the library's answer to each purchase suggestion
 due-notices-serial = E-mail when a new issue arrives of a periodical with an alert asked for
+due-notices-expiry = E-mail when the enrolment is about to end
 due-notices-mobile = Message to the phone
 auto-renew-patron = Renew this patron's loans automatically
 auto-renew-own = Renew my loans automatically
@@ -5273,6 +5332,18 @@ studio-instance = Instance ID
 studio-home = Owning branch ID
 studio-holding = Holding branch ID
 studio-withdrawn = Withdrawn (0 = no, 1 = yes)
+studio-entity-item = Item
+studio-entity-instance = Instance
+studio-entity-work = Work
+studio-field-last-seen = Last seen on
+studio-field-lost-status = Lost status
+studio-field-lost-on = Lost since
+studio-field-damaged-status = Damaged status
+studio-field-damaged-on = Damaged since
+studio-field-withdrawn-status = Withdrawal status
+studio-field-withdrawn-on = Withdrawn since
+studio-field-not-for-loan-status = Not for loan status
+studio-field-classification-scheme = Classification scheme
 studio-export = Download preview
 studio-rerun = Each download runs the current draft again. It includes up to 100 result rows from the current sample.
 studio-copy-sql = Copy SQL
@@ -5929,6 +6000,7 @@ staff-permission-vendors = Vendors and their contacts
 staff-permission-contracts = Vendors' contracts
 staff-permission-labels_and_cards = Labels and patron cards: sheets, printers and designs
 staff-permission-delete_items = Delete Items, one at a time or from a list
+staff-permission-delete_records = Delete Instances, Works and Hubs, and restore what was deleted
 staff-permission-budgets = Budgets and closing the year
 staff-permission-funds = Funds one may use
 staff-permission-all_funds = Every fund, whoever it names
@@ -6009,6 +6081,7 @@ guarantee-rule-required = Required
 guarantee-may-guarantee = May be guarantors
 guarantee-limit-guarantees = Guarantees' debt limit
 guarantee-limit-family = Family debt limit
+patron-category-expiry-notice = Always tell these patrons that their enrolment is about to end
 guarantor-view-title = What the guarantors see
 guarantor-view-staff-hint = The guarantors who are patrons see these on their own OPAC account.
 guarantor-view-checkouts = Current loans
@@ -6194,6 +6267,58 @@ authority-list-works = { $count ->
    *[other] { $count } Works
 }
 authority-list-pages = Pages of the list
+authority-list-export = Export what this search found
+authority-export-title = Export authorities
+authority-export-hint = One file with the names and the subjects of the library, their variant forms, their links and their identifiers. Nothing in the catalog changes.
+authority-export-classes = Which authorities
+authority-export-person = People
+authority-export-family = Families
+authority-export-organization = Organizations
+authority-export-meeting = Meetings
+authority-export-title-class = Titles
+authority-export-topic = Topics
+authority-export-place = Places
+authority-export-period = Periods
+authority-export-genre-form = Genres and forms
+authority-export-found-agents = { $count ->
+    [one] The agent that “{ $query }” finds.
+   *[other] The { $count } agents that “{ $query }” finds.
+}
+authority-export-found-subjects = { $count ->
+    [one] The subject that “{ $query }” finds.
+   *[other] The { $count } subjects that “{ $query }” finds.
+}
+authority-export-back = Back to the list
+authority-export-by-class = Choose by class
+authority-export-format = Format
+authority-export-marc21 = MARC21 (ISO 2709)
+authority-export-marc21-hint = The file other library systems read. An authority that came as a MARC record keeps its notes.
+authority-export-marcxml = MARCXML
+authority-export-marcxml-hint = The same records as XML, without the size limit of ISO 2709.
+authority-export-turtle = RDF (Turtle)
+authority-export-turtle-hint = Linked data in MADS/RDF, the vocabulary of the Library of Congress authorities.
+authority-export-rdfxml = RDF (RDF/XML)
+authority-export-rdfxml-hint = The same linked data as XML.
+authority-export-agency = Organization code
+authority-export-agency-hint = The library's MARC code. In MARC21 and MARCXML it numbers the authorities made here; the others keep the number they came with.
+authority-export-submit = Export
+authority-export-no-class = No class is chosen, so there is nothing to export. Choose at least one.
+authority-export-bad-agency = “{ $code }” cannot be an organization code: it goes between parentheses in the records, so it cannot be empty or have parentheses. Correct it and export again.
+authority-export-none = The library has no authority of what was chosen. Choose other classes or another search.
+authority-export-busy = Two exports are already under way. Wait for one to end and export again.
+authority-export-failed = The file could not be written. See whether the server's temporary folder has free space and export again.
+authority-export-left = { $count ->
+    [one] One authority cannot go out in this format:
+   *[other] { $count } authorities cannot go out in this format:
+}
+authority-export-left-more = { $count ->
+    [one] And one more.
+   *[other] And { $count } more.
+}
+authority-export-others = { $count ->
+    [one] Export the other one
+   *[other] Export the other { $count }
+}
 authority-duplicates-gone = One of these authorities no longer exists. Reload the list.
 authority-duplicates-error = Only authorities of one class can be marked as not the same.
 tool-authority-unused = Unused authorities
@@ -6387,7 +6512,7 @@ catalog-settings-error-format = Choose one of the formats.
 ## The library's appearance (docs/specs/interface/appearance.md).
 tool-appearance = Appearance
 appearance-title = Appearance
-appearance-intro = The library's name, logo and color, as patrons see them on the OPAC.
+appearance-intro = The library's name, logo, color and background, as patrons see them on the OPAC.
 appearance-preview = How the OPAC bar looks
 appearance-sample-link = A link
 appearance-name = Library name
@@ -6409,7 +6534,7 @@ appearance-logo = Logo
 appearance-logo-current = Current logo
 appearance-logo-none = No logo yet: the bars show the name.
 appearance-logo-send = Send logo
-appearance-logo-hint = PNG, JPEG, GIF or WebP up to 1 MiB, shown at most 40 pixels high. It is also the browser tab's icon.
+appearance-logo-hint = PNG, JPEG, GIF or WebP up to 1 MiB, shown at most 40 pixels high. Without an icon of its own, the browser tab shows it too.
 appearance-logo-remove = Delete logo
 appearance-logo-saved = Logo saved.
 appearance-logo-removed = Logo deleted.
@@ -6420,6 +6545,48 @@ appearance-error-stale = Someone changed the appearance meanwhile. Review it and
 appearance-error-logo-big = The logo is larger than 1 MiB.
 appearance-error-logo-kind = The logo must be a PNG, JPEG, GIF or WebP image.
 appearance-error-images-full = The library already keeps 10,000 images.
+appearance-icon = Browser icon
+appearance-icon-current = Current browser icon
+appearance-icon-none = No icon yet: the browser tab shows Elzevir's.
+appearance-icon-logo = No icon yet: the browser tab shows the logo.
+appearance-icon-send = Send icon
+appearance-icon-hint = The small picture in the browser tab, on the OPAC and the staff pages. PNG, JPEG, GIF or WebP up to 5 MiB; a square drawing with few details reads best. It is made smaller by itself.
+appearance-icon-remove = Delete icon
+appearance-icon-saved = Browser icon saved.
+appearance-icon-removed = Browser icon deleted.
+appearance-background = OPAC background
+appearance-background-intro = The drawings take the OPAC color. The text of the pages stays on a plain sheet, so it reads well over any of them.
+appearance-background-dots = Dots
+appearance-background-plain = Plain
+appearance-background-waves = Waves
+appearance-background-shelf = Bookshelf
+appearance-background-reading = Reading
+appearance-background-letters = Letters
+appearance-background-leaves = Leaves
+appearance-background-stars = Constellations
+appearance-background-hills = Mountains
+appearance-background-tiles = Tiles
+appearance-background-contours = Contour lines
+appearance-background-aurora = Aurora
+appearance-background-confetti = Confetti
+appearance-background-image = Your image
+appearance-background-save = Save background
+appearance-background-saved = Background saved.
+appearance-background-own = Your own background
+appearance-background-send = Send background
+appearance-background-hint = A PNG, JPEG, GIF or WebP picture up to 12 MiB, with at least 600 pixels on its shorter side. A photo from a phone works: it is made smaller by itself, and the place where it was taken is not published.
+appearance-background-remove = Delete background image
+appearance-background-image-saved = Background image saved and in use.
+appearance-background-image-removed = Background image deleted. The drawing chosen before is in use.
+appearance-error-background = Choose a background from the list.
+appearance-error-background-none = The library keeps no background image. Send one or choose a drawing.
+appearance-error-background-big = The background is larger than 12 MiB. Send a smaller picture.
+appearance-error-background-small = The background has { $width } × { $height } pixels, and the shorter side needs at least 600. Send a larger picture.
+appearance-error-icon-big = The icon is larger than 5 MiB. Send a smaller picture.
+appearance-error-icon-small = The icon has { $width } × { $height } pixels, and the longer side needs at least 16. Send a larger picture.
+appearance-error-picture-kind = The file must be a PNG, JPEG, GIF or WebP image.
+appearance-error-picture-damaged = The image is damaged and cannot be read. Save it again or send another.
+appearance-error-picture-pixels = The image has { $width } × { $height } pixels. The most is 10,000 on a side and 40 million in all. Send a smaller picture.
 appearance-carousel = Home carousel
 appearance-carousel-intro = Covers of new titles or of a published list on the OPAC home. Only titles shown on the OPAC, with a cover from a source and a copy that is not lost or withdrawn, appear.
 appearance-carousel-model = Model
