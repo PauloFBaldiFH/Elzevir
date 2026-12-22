@@ -310,7 +310,11 @@ mod tests {
                         values,
                         koha_default,
                     } => {
-                        assert_eq!(preference.default, koha_default, "{}", choice.key());
+                        // Koha may install an empty value that the registry names, which
+                        // the code generator checks (`koha_empty`).
+                        if !preference.default.is_empty() || values.contains(&"") {
+                            assert_eq!(preference.default, koha_default, "{}", choice.key());
+                        }
                         assert!(values.contains(&koha_default), "{}", choice.key());
                     }
                     ChoiceType::WholeNumber { koha_default } => assert_eq!(

@@ -257,6 +257,7 @@ fn rows_are_told_apart_by_what_they_say() {
             counted(Topic::SentNotices, 2),
             counted(Topic::Statistics, 2),
             counted(Topic::EndedTransfers, 1),
+            counted(Topic::PatronConsents, 1),
         ]
     );
 }
