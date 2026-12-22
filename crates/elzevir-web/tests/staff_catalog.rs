@@ -2006,80 +2006,6 @@ async fn a_cataloguer_creates_a_family_or_an_instance_from_the_screen() {
 }
 
 #[tokio::test]
-async fn the_new_record_forms_start_blank_or_carry_over_the_previous_record() {
-    let app = app();
-    let bia = signed_in_as(&app, "bia").await;
-    let listing = body(send(&app, get("/equipe/acervo", Some(&bia), None)).await).await;
-    assert!(!listing.contains(r#"data-action="new-family""#));
-    let refused = send(&app, get("/equipe/acervo/nova", Some(&bia), None)).await;
-    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
-
-    let ana = signed_in(&app).await;
-    let listing = body(send(&app, get("/equipe/acervo", Some(&ana), None)).await).await;
-    assert!(listing.contains(r#"data-action="new-family""#));
-    assert!(listing.contains(r#"data-action="new-instance" data-from="10""#));
-
-    let blank = body(send(&app, get("/equipe/acervo/nova", Some(&ana), None)).await).await;
-    assert!(blank.contains(r#"data-endpoint="/equipe/acervo/nova" data-create="family""#));
-    assert!(blank.contains(r#"data-part="work""#) && blank.contains(r#"data-part="instance""#));
-    // A blank family starts as a printed book, each class with its icon.
-    assert!(
-        blank.contains(r#"<option value="Text" data-icon="content-text" selected>Text</option>"#)
-    );
-    assert!(
-        blank.contains(
-            r#"<option value="Print" data-icon="carrier-print" selected>Printed</option>"#
-        )
-    );
-    assert!(blank.contains(r#"<svg class="select-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#content-text"></use></svg>"#));
-    assert!(!blank.contains("data-inherited"));
-
-    let next = body(send(&app, get("/equipe/acervo/nova?from=10", Some(&ana), None)).await).await;
-    // Language and classes carry over, marked; title and contributors do not.
-    assert!(next.contains(r#"data-change="Languages" data-error="languages" data-inherited"#));
-    assert!(next.contains(r#"data-change="Classes" data-error="classes" data-inherited"#));
-    assert!(next.contains("from the previous record"));
-    assert!(!next.contains("Dom Casmurro") && !next.contains("Assis, Machado de"));
-
-    let instance = body(
-        send(
-            &app,
-            get("/equipe/acervo/instancia/10/nova", Some(&ana), None),
-        )
-        .await,
-    )
-    .await;
-    assert!(
-        instance
-            .contains(r#"data-endpoint="/equipe/acervo/obra/1/instancias" data-create="instance""#)
-    );
-    assert!(instance.contains(r#"value="Dom Casmurro""#));
-    assert!(!instance.contains("9788535910667"));
-    assert!(!instance.contains("256 p."));
-
-    // "Like this" copies the Instance but its identifiers (item 22).
-    assert!(listing.contains(r#"data-action="copy-instance" data-from="10""#));
-    let copy = body(
-        send(
-            &app,
-            get(
-                "/equipe/acervo/instancia/10/nova?copiar=1",
-                Some(&ana),
-                None,
-            ),
-        )
-        .await,
-    )
-    .await;
-    assert!(
-        copy.contains(r#"data-endpoint="/equipe/acervo/obra/1/instancias" data-create="instance""#)
-    );
-    assert!(copy.contains("New Instance like this one"));
-    assert!(copy.contains(r#"value="Dom Casmurro""#) && copy.contains("256 p."));
-    assert!(!copy.contains("9788535910667"));
-}
-
-#[tokio::test]
 async fn a_batch_of_items_is_refused_cell_by_cell_or_saved_whole() {
     let app = app();
     let uri = "/equipe/acervo/instancia/10/exemplares";
@@ -2985,6 +2911,8 @@ mod authority_linking;
 mod duplicate_authorities;
 #[path = "staff_catalog/merging.rs"]
 mod merging;
+#[path = "staff_catalog/new_record.rs"]
+mod new_record;
 #[path = "staff_catalog/parts_and_host.rs"]
 mod parts_and_host;
 #[path = "staff_catalog/saved_searches.rs"]

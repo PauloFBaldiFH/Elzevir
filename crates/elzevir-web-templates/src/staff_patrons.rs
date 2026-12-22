@@ -123,6 +123,9 @@ pub struct StaffPatron<'a> {
     /// each line with its reason and its action (docs/specs/circulation/patrons.md, items
     /// 37 to 46); empty when the patron is in good standing.
     pub situation: Vec<SituationRow>,
+    /// The messages about and to the patron (docs/specs/circulation/patron-messages.md);
+    /// `None` without a store for them.
+    pub messages: Option<crate::MessagesPanel>,
     /// The sections of the third zone, in order (interface §24.2, item 8).
     pub sections: Vec<PatronSection>,
     /// The section that is open.
@@ -205,6 +208,13 @@ fn loan_cards(loans: &[LoanLine]) -> Vec<&LoanLine> {
 impl StaffPatron<'_> {
     fn cards(&self) -> Vec<&LoanLine> {
         loan_cards(&self.loans)
+    }
+
+    /// Whether a message was refused, so the focus goes to its text and not to the barcode.
+    fn message_refused(&self) -> bool {
+        self.messages
+            .as_ref()
+            .is_some_and(|messages| messages.draft.open)
     }
 }
 
