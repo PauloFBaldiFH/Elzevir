@@ -6,6 +6,7 @@
 //! `elzevir-app` ports; it never opens the database.
 
 mod access;
+mod account_messages;
 mod active_branch;
 mod advanced_panel;
 mod ai_settings;
@@ -18,6 +19,7 @@ mod authorities;
 mod authority_duplicates;
 mod authority_exporting;
 mod authority_impact;
+mod authority_in_work;
 mod authority_linking;
 mod authority_list;
 mod authority_merge;
@@ -94,6 +96,7 @@ mod funds;
 mod generated;
 mod history;
 mod hold_history;
+mod hold_queue;
 mod hold_reasons;
 mod hold_slip;
 mod holds_to_pull;
@@ -180,6 +183,7 @@ mod patron_card;
 mod patron_cards;
 mod patron_details;
 mod patron_enrolment;
+mod patron_erasure;
 mod patron_fields;
 mod patron_form;
 mod patron_guarantors;
@@ -538,7 +542,9 @@ pub struct AppState {
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
     details: Option<Arc<dyn elzevir_app::patron_details::DetailRequests>>,
     messages: Option<Arc<dyn elzevir_app::patron_messages::PatronMessages>>,
+    erasures: Option<Arc<dyn elzevir_app::patron_erasure::ErasureRequests>>,
     own_passwords: Option<Arc<dyn elzevir_app::own_password::OwnPasswords>>,
+    account_messages: Option<Arc<dyn elzevir_app::account_messages::AccountMessages>>,
     drafts: Option<Arc<draft_station::Drafts>>,
     authority_sources: Option<Arc<dyn elzevir_app::authority_sources::AuthoritySource>>,
     /// The list the top bar's Authorities scope opens (authorities.md, item 33).
@@ -686,7 +692,9 @@ impl AppState {
             accounts: None,
             details: None,
             messages: None,
+            erasures: None,
             own_passwords: None,
+            account_messages: None,
             drafts: None,
             authority_sources: None,
             authority_lookup: None,
@@ -1300,6 +1308,18 @@ impl AppState {
         self
     }
 
+    /// Connects the patrons' requests to erase their data
+    /// (docs/specs/opac/patron-account.md, items 79 to 83). Without them the Privacy page
+    /// does not offer it and the staff list has none.
+    #[must_use]
+    pub fn with_erasure_requests(
+        mut self,
+        erasures: Arc<dyn elzevir_app::patron_erasure::ErasureRequests>,
+    ) -> Self {
+        self.erasures = Some(erasures);
+        self
+    }
+
     /// Connects the signed-in patrons' own passwords
     /// (docs/specs/opac/patron-account.md, items 59 to 63). Without them
     /// `/conta/senha/trocar` answers 404.
@@ -1309,6 +1329,17 @@ impl AppState {
         passwords: Arc<dyn elzevir_app::own_password::OwnPasswords>,
     ) -> Self {
         self.own_passwords = Some(passwords);
+        self
+    }
+
+    /// Connects the messages about a patron's account
+    /// (docs/specs/circulation/account-messages.md). Without them none is queued.
+    #[must_use]
+    pub fn with_account_messages(
+        mut self,
+        messages: Arc<dyn elzevir_app::account_messages::AccountMessages>,
+    ) -> Self {
+        self.account_messages = Some(messages);
         self
     }
 }
@@ -1624,11 +1655,7 @@ fn patron_routes() -> Router<AppState> {
             "/conta/dados",
             get(patron_details::own_details).post(patron_details::ask_details),
         )
-        .route("/equipe/leitores/alteracoes", get(patron_details::requests))
-        .route(
-            "/equipe/leitores/{id}/alteracoes",
-            post(patron_details::answer),
-        )
+        .merge(patron_details::staff_routes())
         .route(
             "/conta/entrar",
             get(patron_login::login_form).post(patron_login::log_in_patron),
@@ -2288,6 +2315,11 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-pages.js", get(assets::pages_script))
         .route("/static/elzevir-markdown.js", get(assets::markdown_script))
         .route("/static/elzevir-reports.js", get(assets::report_script))
+        .route(
+            "/static/elzevir-report-blocks.js",
+            get(assets::report_blocks_script),
+        )
+        .route("/static/blockly/{file}", get(assets::blockly))
         .route("/static/elzevir-import.js", get(assets::import_script))
         .route("/static/elzevir-card.js", get(assets::card_script))
         .route(
@@ -2430,6 +2462,14 @@ fn authority_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/assunto/{id}/desvincular",
             get(authority_unlink::subject_dialog).post(authority_unlink::unlink_subject),
+        )
+        .route(
+            "/equipe/acervo/autoridade/{id}/so-esta-obra",
+            get(authority_in_work::agent_dialog).post(authority_in_work::name_agent),
+        )
+        .route(
+            "/equipe/acervo/assunto/{id}/so-esta-obra",
+            get(authority_in_work::subject_dialog).post(authority_in_work::name_subject),
         )
         .route(
             "/equipe/acervo/autoridade/{id}/fundir",
