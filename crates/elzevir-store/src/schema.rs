@@ -1098,20 +1098,26 @@ const MIGRATIONS: &[&str] = &[
     include_str!("hold_cancellation_requests.sql"),
     // 238: the split of the administration permission (staff-profiles.md, item 43d).
     include_str!("administration_permissions.sql"),
-    // 239: the reach of a staff account (staff-profiles.md, item 42a).
+    // 239: the default of the home carousel (cover-carousel.md, item 16).
+    include_str!("appearance_carousel_default.sql"),
+    // 240: the linking entries (`760` to `787`) of the kept source records
+    // (docs/specs/catalog/linking-entries.md, item 11); data only, filled by
+    // `linking_entries::backfill`.
+    "SELECT 1;",
+    // 241: the reach of a staff account (staff-profiles.md, item 42a).
     include_str!("staff_reach.sql"),
-    // 240: the name of the form a payment came from (account.md, item 37); the column and
+    // 242: the name of the form a payment came from (account.md, item 37); the column and
     // its index are added by `accounts::add_send_id`.
     "",
-    // 241: the words staff find a patron by (patrons.md, item 47).
+    // 243: the words staff find a patron by (patrons.md, item 47).
     include_str!("patron_names.sql"),
-    // 242: restrictions placed by the staff (suspension.md, items 14 to 21).
+    // 244: restrictions placed by the staff (suspension.md, items 14 to 21).
     include_str!("manual_restrictions.sql"),
-    // 243: the permission to post manual charges and credits (account.md, item 38).
+    // 245: the permission to post manual charges and credits (account.md, item 38).
     include_str!("manual_charges.sql"),
-    // 244: the permissions to discount and to refund a charge (account.md, items 45 and 46).
+    // 246: the permissions to discount and to refund a charge (account.md, items 45 and 46).
     include_str!("charge_reductions.sql"),
-    // 245: the methods payments are received in (account.md, items 50 to 53); the column of
+    // 247: the methods payments are received in (account.md, items 50 to 53); the column of
     // the account lines is added by `patron_payment_methods::add_column`.
     include_str!("patron_payment_methods.sql"),
 ];
@@ -1225,10 +1231,12 @@ const CATALOG_BIN_VERSION: i64 = 234;
 const BACKGROUND_VERSION: i64 = 235;
 /// The migration of the notice that an enrolment is about to end (W2-24).
 const ENROLMENT_NOTICE_VERSION: i64 = 236;
+/// The migration that reads the linking entries of the stored source records (W3-11).
+const LINKING_ENTRIES_VERSION: i64 = 240;
 /// The migration that adds the name of the form a payment came from (W2-07).
-const PAYMENT_SEND_VERSION: i64 = 240;
+const PAYMENT_SEND_VERSION: i64 = 242;
 /// The migration that adds the method a payment was received in (W2-13).
-const PAYMENT_METHOD_VERSION: i64 = 245;
+const PAYMENT_METHOD_VERSION: i64 = 247;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1441,8 +1449,8 @@ fn apply_migrations(
     Ok(())
 }
 
-/// The columns a migration adds in code, each when missing, since a rebuilt schema may
-/// already have them.
+/// What a migration does in code: the columns it adds, each when missing, since a rebuilt
+/// schema may already have them, and the stored records it reads again.
 fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
     match version {
         DEBT_CHOICES_VERSION => crate::circulation_settings::add_debt_columns(connection)?,
@@ -1453,6 +1461,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         CATALOG_BIN_VERSION => crate::record_bin::add_columns(connection)?,
         BACKGROUND_VERSION => crate::appearance::add_background_columns(connection)?,
         ENROLMENT_NOTICE_VERSION => crate::circulation_settings::add_enrolment_columns(connection)?,
+        LINKING_ENTRIES_VERSION => crate::linking_entries::backfill(connection)?,
         PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
         PAYMENT_METHOD_VERSION => crate::patron_payment_methods::add_column(connection)?,
         _ => {}
@@ -1951,7 +1960,7 @@ fn legacy_description(
     Ok((work_description, instance_description))
 }
 
-fn describe(
+pub(crate) fn describe(
     connection: &Connection,
     entity: EntityKind,
     id: i64,
