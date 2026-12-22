@@ -68,6 +68,8 @@ pub struct Reasons {
     pub article: Option<Article>,
     /// The title used, when it took part and is not the Instance's.
     pub title: Option<TitleUsed>,
+    /// The language letters of a translation, when there is something to say about them.
+    pub language: Option<super::LanguageUsed>,
 }
 
 /// Why a heading or title gives no safe entry. Each one needs a person's decision, so a

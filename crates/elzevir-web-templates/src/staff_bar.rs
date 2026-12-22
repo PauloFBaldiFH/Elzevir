@@ -45,6 +45,9 @@ pub struct StaffBar<'a> {
     pub lists: bool,
     /// What the AI button opens.
     pub ai_button: AiButton,
+    /// The way back to the service in progress, when the session has one: the same address
+    /// whoever the patron is (interface §24.4, item 5).
+    pub service: Option<&'static str>,
     /// The keyboard help: the keys this operator may use, scopes first (§22 item 6).
     pub keys: Vec<BarKey>,
     /// The keys of the screen the header is drawn on, under the header's own (§13).

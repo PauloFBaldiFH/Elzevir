@@ -28,6 +28,7 @@ mod authority_list;
 mod authority_merge;
 mod authority_station;
 mod authority_unlink;
+mod authority_unrecorded;
 mod authority_unused;
 mod authority_works;
 mod bar_strip;
@@ -37,6 +38,7 @@ mod basket_groups;
 mod basket_order_mail;
 mod baskets;
 mod batch;
+mod bin_described;
 mod bin_pages;
 mod bin_past;
 mod bin_period;
@@ -234,6 +236,7 @@ mod screens;
 mod security;
 mod see_references;
 mod serials;
+mod service;
 mod session;
 mod shelf_place;
 mod shipments;
@@ -1633,6 +1636,7 @@ fn staff_session_routes() -> Router<AppState> {
         .route("/equipe/login", get(staff::login_form).post(staff::log_in))
         .route("/equipe/logout", post(staff::log_out))
         .route("/equipe/unidade", post(active_branch::change))
+        .merge(service::routes())
         .route("/equipe/ia/ajuda/{topic}", get(contextual_help::help))
         .route(
             "/equipe/ia/pesquisa",
@@ -2527,6 +2531,10 @@ fn authority_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/autoridades/duplicadas",
             get(authority_duplicates::list).post(authority_duplicates::mark_distinct),
+        )
+        .route(
+            "/equipe/acervo/autoridades/sem-registro",
+            get(authority_unrecorded::list),
         )
         .route(
             "/equipe/acervo/autoridades/sem-uso",

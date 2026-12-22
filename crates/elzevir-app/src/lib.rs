@@ -23,6 +23,7 @@ pub mod authority_merge;
 pub mod authority_search;
 pub mod authority_sources;
 pub mod authority_unlink;
+pub mod authority_unrecorded;
 pub mod authority_unused;
 pub mod authority_works;
 pub mod backdrop;

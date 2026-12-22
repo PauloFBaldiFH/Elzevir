@@ -48,6 +48,7 @@ fn build(ticket: ApprovalTicket) -> Result<Confirmation, PrepareError> {
             outcome: SourceOutcome::Found {
                 total: 1,
                 skipped: 0,
+                missing: 0,
                 drafts: vec![SourceCandidate {
                     origin: "sru:North".into(),
                     summary: DraftSummary::default(),
