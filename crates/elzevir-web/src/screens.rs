@@ -90,6 +90,8 @@ pub(crate) struct ScreenKeyEntry {
 pub(crate) enum Count {
     /// Circulation: rows of the list of holds to pull.
     HoldsToPull,
+    /// Circulation: loans overdue at the active branch.
+    OverdueLoans,
     /// Circulation: holds waiting for pickup.
     WaitingHolds,
     /// Circulation: notices to print.
