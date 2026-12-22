@@ -94,7 +94,7 @@ Item: `W1-2`.
 2. The screen says who saved before and when, and shows the difference field by field.
 3. It offers "keep mine", "take theirs" and, when the fields do not collide, "join".
 4. When the "other person" is the same account sending the same request again, the screen says the operation was already done.
-5. An operation that was done answers with a redirect to its page, so reloading never sends it again ([operating by code](../catalog/barcode-scan.md), items 21 and 22).
+5. An operation that was done answers with a redirect to its page, so reloading never sends it again ([operating by code](../catalog/barcode-scan.md), items 30 and 31).
 
 Items: `W1-2` (the repeated confirmation), `W2-07`.
 
@@ -118,6 +118,7 @@ This holds for every screen that receives scans in sequence: the top bar, the pa
 7. The server answers within the performance budget of the roadmap.
 8. Success and refusal differ by icon, text, and color, and by sound when the account turned it on.
 9. The screen works without script, with one page per scan.
+10. A list of codes, one per line, is the same as reading them one by one: one result line per code, in the order of the list; a refusal does not stop the next code; the limit is said before anything is done; and a paste alone does nothing until `Enter` ([barcode-scan.md](../catalog/barcode-scan.md), items 21 to 29).
 
 Check: the browser scripts in `e2e/` with a simulated scanner, including scans in a burst. Items: `W1-19` (rules 1 to 4), `W2-01` (the complete form, with the result strip), `W2-18`, `W3-17`, `W3-20`, `W3-22`.
 

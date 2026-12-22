@@ -158,7 +158,7 @@ fn a_legacy_record_leaves_in_utf8() {
 fn an_edited_record_goes_through_the_table_and_keeps_unread_fields() {
     let dir = tempfile::tempdir().unwrap();
     let store = imported(&dir, &book());
-    let row_version = store.record_version(InstanceId(1)).unwrap().unwrap();
+    let row_version = store.public_version(InstanceId(1)).unwrap().unwrap();
     store
         .submit(WriteCommand::Catalog(CatalogCommand::UpdateInstance(
             Box::new(InstanceUpdate {
