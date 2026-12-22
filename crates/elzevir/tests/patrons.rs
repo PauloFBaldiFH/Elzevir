@@ -43,11 +43,13 @@ mod opac_item_holds;
 mod operate_by_code;
 mod overdue_list;
 mod part_history;
+mod patron_deletion;
 mod patron_history;
 mod refusal_pages;
 mod report_favorites;
 mod report_questions;
 mod store_access;
+mod title_history;
 
 struct Server(Child);
 
@@ -2793,7 +2795,7 @@ fn check_preview_csv_options(addr: SocketAddr, path: &str, form: &str, token: &s
         ("&csv_semicolon=true", "", ";"),
         ("&csv_bom=true", "\u{feff}", ","),
     ] {
-        let sent = format!("csrf={token}&format=csv{options}");
+        let sent = format!("csrf={token}&format=csv&size=50{options}");
         let response = request(addr, "POST", path, form, &sent);
         assert_status(&response, 200);
         let (_, body) = response.split_once("\r\n\r\n").unwrap();

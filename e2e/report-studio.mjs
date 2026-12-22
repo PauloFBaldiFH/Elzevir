@@ -46,7 +46,7 @@ try {
   await page.getByRole("link", {name:"Report Studio"}).click();
   await page.waitForURL("**/equipe/relatorios/estudio");
   const title = process.env.ELZEVIR_REPORT_NAME || "Available inventory sample";
-  const definition = page.locator('input[name="definition"]');
+  const definition = page.locator('#report-editor input[name="definition"]');
   const v1Fields = ["item_id", "instance_id", "home_branch_id", "holding_branch_id", "withdrawn"];
   assert.deepEqual(await page.locator("[data-field]").evaluateAll(nodes => nodes.map(el => el.dataset.field)), v1Fields);
   assert.equal(await page.locator("[data-presence]").count(), 0);
@@ -182,7 +182,6 @@ try {
     assert.ok((await page.locator("#studio-sql").inputValue()).includes("FROM "+entity.toLowerCase()+"_holdings_v1"));
     await page.locator('button[value="to_blocks"]').press("Enter");
     assert.deepEqual(JSON.parse(await definition.inputValue()),original);
-    await page.locator('button[value="count"]').press("Enter");
     const data = await wholeReport();
     assert.equal(new Set(data.rows.map(row => row[0])).size,data.rows.length);
     for (const [id,parent,third,items,withdrawn,present] of data.rows) {
@@ -209,6 +208,7 @@ try {
         work.withdrawn -= withdrawn;
       }
     }
+    await page.locator('button[value="count"]').press("Enter");
     for (const [flag,name] of ["Without Items","With Items"].entries()) {
       const count = data.rows.filter(row => row[5] === flag).length;
       assert.equal(await page.getByRole("meter",{name,exact:true}).getAttribute("value"),String(count));
@@ -439,6 +439,7 @@ try {
     assert.equal(body.rows.length,total);
     assert.equal(new Set(body.rows.map(row => row[0])).size,total);
     if (source === "instances_v1") {
+      await page.locator('button[value="count"]').press("Enter");
       for (const [label, flag] of [["Without Items", 0], ["With Items", 1]]) {
         const chart = page.getByRole("meter", {name:label, exact:true});
         assert.equal(Number(await chart.getAttribute("value")), body.rows.filter(row => row[3] === flag).length);
@@ -650,7 +651,7 @@ try {
     assert.deepEqual(await page.locator("[data-field]").evaluateAll(nodes => nodes.map(el => el.dataset.field)), columns);
     await page.locator('button[value="to_sql"]').press("Enter");
     assert.ok((await page.locator("#studio-sql").inputValue()).endsWith("FROM " + source + "\nORDER BY " + columns[0]));
-    assert.ok((await page.locator("[data-sql] .form-hint").innerText()).split(/[^a-z0-9_]/).includes(source));
+    assert.ok((await page.locator("[data-sql] .form-hint").first().innerText()).split(/[^a-z0-9_]/).includes(source));
     await page.locator('button[value="to_blocks"]').press("Enter");
     assert.deepEqual(JSON.parse(await definition.inputValue()), blocks);
     await page.locator('button[value="count"]').press("Enter");
@@ -749,13 +750,13 @@ try {
   assert.equal(bibliographic.version, 2);
   assert.deepEqual(bibliographic.columns, ["item_id","instance_id","work_id","hub_id"]);
   const exportedBibliography = await wholeReport();
-  assert.deepEqual(exportedBibliography.columns, ["Item ID", "Instance · Instance ID", "Instance · Work · Work ID", "Instance · Work · Hub · Hub ID"]);
+  assert.deepEqual(exportedBibliography.columns, ["Item ID", "Instance · Instance ID", "Work · Work ID", "Hub · Hub ID"]);
   assert.equal(exportedBibliography.rows.length, new Set(exportedBibliography.rows.map(row => row[0])).size);
   await page.locator('button[value="to_sql"]').click();
   assert.match(await page.locator("#studio-sql").inputValue(), /FROM inventory_v2/);
   await page.locator('button[value="to_blocks"]').click();
   assert.deepEqual(JSON.parse(await definition.inputValue()), bibliographic);
-  await page.locator('input[name="name"]').fill("BIBFRAME " + crypto.randomUUID());
+  await page.locator('#report-editor input[name="name"]').fill("BIBFRAME " + crypto.randomUUID());
   await page.locator('button[value="save"]').click();
   await page.waitForURL(/\?id=\d+$/);
   assert.deepEqual(JSON.parse(await definition.inputValue()), bibliographic);
@@ -822,43 +823,35 @@ try {
   assert.equal(await branchChoice.inputValue(), "1");
   await page.getByRole("button", {name:"Items by owning branch"}).click();
   assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {equal:"home_branch_id"});
-  await page.getByRole("button", {name:"Run preview"}).click();
-  await page.waitForSelector("#preview-title");
-  for (const branch of await page.locator(".studio-table tbody td:nth-child(3)").allTextContents()) {
+  await runReport();
+  for (const branch of await page.locator("#report-lines tbody td:nth-child(3)").allTextContents()) {
     assert.equal(branch, "1");
   }
-  await page.getByText("CSV options", {exact:true}).click();
-  await page.getByLabel("Use a semicolon separator").check();
-  await page.getByLabel("Include a UTF-8 byte order mark (BOM)").check();
-  await page.locator('input[name="value"]').fill("-1");
+  await page.locator('#report-editor input[name="value"]').fill("-1");
   await page.getByRole("button", {name:"Count all matching items"}).click();
   assert.equal(await page.getByRole("status").filter({hasText:"Matching items:"}).innerText(), "Matching items: 0");
   for (const name of ["Not withdrawn", "Withdrawn"]) {
     assert.equal(await page.getByRole("meter", {name, exact:true}).getAttribute("value"), "0");
   }
   assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {equal:"home_branch_id"});
-  assert.equal(await page.locator('input[name="value"]').inputValue(), "-1");
-  const expectedCsv = "\uFEFF" + JSON.parse(await definition.inputValue()).columns.join(";") + "\r\n";
-  for (const action of ["csv", "full_csv"]) {
-    const download = page.waitForEvent("download");
-    await page.locator('button[value="' + action + '"]').click();
-    assert.equal(await readFile(await (await download).path(), "utf8"), expectedCsv);
-  }
+  assert.equal(await page.locator('#report-editor input[name="value"]').inputValue(), "-1");
+  await runReport();
+  assert.match(await page.locator("#report-lines [role=status]").innerText(), /No line passes the filter/);
+  assert.equal(await page.locator("#report-lines-form").count(), 0);
   await newReport.click();
   await templates.click();
   await page.getByRole("combobox", {name:"Branch", exact:true}).selectOption("1");
   await page.getByRole("button", {name:"Items by holding branch"}).click();
   assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {equal:"holding_branch_id"});
-  await page.getByRole("button", {name:"Run preview"}).click();
-  await page.waitForSelector("#preview-title");
-  for (const branch of await page.locator(".studio-table tbody td:nth-child(4)").allTextContents()) {
+  await runReport();
+  for (const branch of await page.locator("#report-lines tbody td:nth-child(4)").allTextContents()) {
     assert.equal(branch, "1");
   }
   await newReport.click();
   await templates.click();
   await page.getByRole("link", {name:"Withdrawn items"}).click();
-  assert.equal(await page.locator('select[name="mode"]').inputValue(), "sql");
-  await page.getByRole("button", {name:"Run preview"}).click();
+  assert.equal(await page.locator('#report-editor select[name="mode"]').inputValue(), "sql");
+  await page.getByRole("button", {name:"Run report"}).click();
   await page.waitForSelector("#preview-title");
   await page.locator('button[value="to_blocks"]').press("Enter");
   assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {is_yes:"withdrawn"});
@@ -890,9 +883,9 @@ try {
   assert.match(await page.locator("#studio-sql").inputValue(), /WHERE \(withdrawn = 0\) AND \(home_branch_id = :value\)/);
   await page.locator('button[value="to_blocks"]').press("Enter");
   assert.deepEqual(JSON.parse(await definition.inputValue()).filter, byBranch);
-  await page.locator('select[name="mode"]').selectOption("sql");
+  await page.locator('#report-editor select[name="mode"]').selectOption("sql");
   await page.locator("#studio-sql").fill("SELECT count(*) AS item_id, sum(item_id) AS withdrawn FROM inventory_v1 WHERE item_id < 0");
-  await page.getByRole("button", {name:"Run preview"}).click();
+  await page.getByRole("button", {name:"Run report"}).click();
   await page.getByRole("columnheader", {name:"withdrawn", exact:true}).waitFor();
   assert.deepEqual(await page.locator(".studio-table thead th").allTextContents(), ["item_id","withdrawn"]);
   assert.deepEqual(await page.locator(".studio-table tbody td").allTextContents(), ["0","NULL"]);
@@ -1003,7 +996,7 @@ try {
   await page.locator('[id="socket-1.2.1"]').click();
   assert.deepEqual(JSON.parse(await definition.inputValue()).filter.and[1].not, {less_or_equal:"item_id"});
   await shot("blocks");
-  await page.locator('input[name="name"]').fill(title);
+  await page.locator('#report-editor input[name="name"]').fill(title);
   await page.locator('button[value="save"]').click();
   await page.waitForURL(/\?id=\d+/);
   assert.ok(JSON.parse(await definition.inputValue()).filter.and[1].not);
@@ -1034,7 +1027,7 @@ try {
   assert.match(await outdated.textContent(), /previous run/);
   await page.locator("#studio-undo").press("Enter");
   assert.equal(await outdated.textContent(), "");
-  await page.locator('select[name="mode"]').selectOption("sql");
+  await page.locator('#report-editor select[name="mode"]').selectOption("sql");
   await page.locator("#studio-sql").scrollIntoViewIfNeeded();
   await page.emulateMedia({ colorScheme:"dark" });
   await page.locator("#studio-sql").fill("SELECT home_branch_id,\n  count(*) FROM inventory_v1 GROUP BY home_branch_id ORDER BY home_branch_id");
@@ -1057,7 +1050,7 @@ try {
     assert.ok(await plainPage.locator("#studio-template-search").isHidden());
     assert.deepEqual(await plainPage.locator("#studio-templates :is(a,button):visible").allTextContents(), offeredTemplates);
     await plainPage.goto(base + "/equipe/relatorios/estudio");
-    await plainPage.locator('select[name="mode"]').selectOption("sql");
+    await plainPage.locator('#report-editor select[name="mode"]').selectOption("sql");
     await plainPage.locator("#studio-sql").fill(originalSql);
     await plainPage.locator('button[value="to_blocks"]').click();
     await plainPage.getByRole("link", {name:"Line 2, column 3", exact:true}).click();
@@ -1091,17 +1084,17 @@ try {
   assert.equal(file.suggestedFilename(), "report-definition.json");
   const historyUrl = page.url();
   await page.getByRole("link", {name:"Make a copy"}).click();
-  assert.equal(await page.locator('input[name="name"]').inputValue(), "");
+  assert.equal(await page.locator('#report-editor input[name="name"]').inputValue(), "");
   assert.deepEqual(JSON.parse(await definition.inputValue()), oldBlocks);
   const copyName = "Circulação " + crypto.randomUUID();
-  await page.locator('input[name="name"]').fill(copyName);
+  await page.locator('#report-editor input[name="name"]').fill(copyName);
   await page.locator('button[value="save"]').click();
   await page.waitForURL(/\?id=\d+$/);
-  assert.equal(await page.locator('input[name="revision"]').inputValue(), "1");
-  assert.equal(await page.locator('input[name="name"]').inputValue(), copyName);
+  assert.equal(await page.locator('#report-editor input[name="revision"]').inputValue(), "1");
+  assert.equal(await page.locator('#report-editor input[name="name"]').inputValue(), copyName);
   await page.goto(historyUrl);
   await page.getByRole("link", {name:"Open current report"}).click();
-  assert.equal(await page.locator('input[name="revision"]').inputValue(), "2");
+  assert.equal(await page.locator('#report-editor input[name="revision"]').inputValue(), "2");
   assert.equal(await page.locator("#studio-sql").inputValue(), savedSql);
   await page.locator('button[value="html"]').press("Enter");
   await page.waitForSelector("#preview-title");
@@ -1256,11 +1249,11 @@ try {
   await page.getByRole("button", {name:"Open as draft"}).click();
   assert.deepEqual(JSON.parse(await definition.inputValue()), oldBlocks);
   assert.equal(await page.locator('input[name="id"]').inputValue(), "0");
-  assert.equal(await page.locator('input[name="name"]').inputValue(), title);
-  await page.locator('input[name="name"]').fill("Imported " + crypto.randomUUID());
+  assert.equal(await page.locator('#report-editor input[name="name"]').inputValue(), title);
+  await page.locator('#report-editor input[name="name"]').fill("Imported " + crypto.randomUUID());
   await page.locator('button[value="save"]').click();
   await page.waitForURL(/\?id=\d+$/);
-  assert.equal(await page.locator('input[name="revision"]').inputValue(), "1");
+  assert.equal(await page.locator('#report-editor input[name="revision"]').inputValue(), "1");
   const importedData = await wholeReport();
   assert.ok(importedData.rows.every(row => row.length === oldBlocks.columns.length));
   assert.deepEqual((await summaryCells()).map(row => row.length ? Number(row[0]) : null),
@@ -1272,10 +1265,9 @@ try {
   await stale.goto(page.url());
   const reportId = await page.locator('#report-editor [name="id"]').inputValue();
   assert.equal(await page.locator('#report-editor [name="revision"]').inputValue(), "2");
-  assert.equal(await page.locator('input[name="name"]').inputValue(), title);
+  assert.equal(await page.locator('#report-editor input[name="name"]').inputValue(), title);
   assert.deepEqual(JSON.parse(await definition.inputValue()), oldBlocks);
-  await page.getByRole("button", {name:"Run preview"}).click();
-  await page.waitForSelector("#preview-title");
+  await runReport();
   assert.ok(await page.getByText("Editing from revision", {exact:false}).isVisible());
   await page.locator('button[value="save"]').click();
   await page.waitForURL(base + "/equipe/relatorios/estudio?id=" + reportId);
@@ -1318,7 +1310,7 @@ try {
     "SELECT " + headers.join(", ") + "\nFROM inventory_v1\nWHERE withdrawn = :value");
   await page.locator('button[value="to_blocks"]').press("Enter");
   assert.deepEqual(JSON.parse(await definition.inputValue()), summary);
-  await page.locator('input[name="name"]').fill(title + " counts");
+  await page.locator('#report-editor input[name="name"]').fill(title + " counts");
   await page.locator('button[value="save"]').press("Enter");
   await page.waitForURL(/\?id=\d+$/);
   const savedSummary = await page.request.get(page.url());
@@ -1510,7 +1502,7 @@ try {
   await page.locator('button[value="to_sql"]').press("Enter");
   assert.equal(await draft.inputValue(), "SELECT COUNT(work_id), AVG(item_count), MAX(item_count)\nFROM work_holdings_v1");
   await page.locator('button[value="to_blocks"]').press("Enter");
-  await page.locator('input[name="name"]').fill("Mixed holdings");
+  await page.locator('#report-editor input[name="name"]').fill(title + " mixed");
   await page.locator('button[value="save"]').click();
   await page.waitForURL(/\?id=\d+/);
   await page.reload();
@@ -1549,7 +1541,9 @@ try {
   assert.deepEqual(JSON.parse(await definition.inputValue()), overview);
   await grouping.selectOption("has_items");
   const groupedWorks = await wholeReport();
-  assert.deepEqual(await summaryCells(), groupedWorks.rows.map(([flag,...values]) =>
+  // The mean, the sixth cell, is rounded on the page and whole in the file.
+  const withoutMean = rows => rows.map(row => row.filter((_, i) => i !== 5));
+  assert.deepEqual(withoutMean(await summaryCells()), withoutMean(groupedWorks.rows).map(([flag,...values]) =>
     [flag ? "Yes" : "No", ...values.map(String)]));
   await page.locator('button[value="to_sql"]').press("Enter");
   await page.locator('button[value="html"]').press("Enter");
@@ -1604,7 +1598,10 @@ try {
     await page.goto(studio + "/modelo?template=" + template);
     await output.selectOption("present");
     await grouping.selectOption(field);
-    for (const [name] of (await wholeReport()).rows) assert.ok(labels.includes(name), name);
+    for (const [name] of (await wholeReport()).rows) {
+      // An unknown code is shown as it is.
+      assert.ok(labels.includes(name) || Number(name) > labels.length, String(name));
+    }
   }
   assert.deepEqual(errors, []);
   console.log("report studio: keyboard and drag composition, undo/redo, private save, reopen, SQL, preview, download passed");

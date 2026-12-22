@@ -30,7 +30,11 @@ mod operations;
 mod overview;
 mod port;
 mod provider_picker;
+mod publication;
 pub use port::{MIN_PORT, PortForm, PortStep, Refusal, choose_port};
+pub use publication::{
+    Publication, PublicationAction, PublicationDraft, PublicationPhase, PublicationProblem,
+};
 mod entry_labels;
 mod inspection;
 mod restore_paths;
@@ -763,6 +767,19 @@ impl Panel {
                 name: "elzevir".to_owned(),
             },
             (Section::Restart, 'm') => Operation::Reboot,
+            (Section::Addresses, 'i' | 'p' | 't') => match publication::shortcut(self, key) {
+                Some(PublicationAction::Retry) => {
+                    // Nothing becomes public by trying again, so there is nothing to confirm.
+                    self.access_notice = None;
+                    self.diagnostics.requested = Some(ObservationRequest::Operate(
+                        Operation::Publication(PublicationAction::Retry),
+                    ));
+                    self.diagnostics.pending = true;
+                    return true;
+                }
+                Some(action) => Operation::Publication(action),
+                None => return false,
+            },
             (Section::Updates, 'c') => Operation::CheckUpdates,
             (Section::Updates, 'r') => Operation::RecoverUpdate {
                 executable: String::new(),
@@ -809,15 +826,17 @@ impl Panel {
             self.scroll = 0;
             return;
         }
+        if self.review_publication() {
+            return;
+        }
         if let Some(form) = &mut self.form {
-            if matches!(
-                form.operation,
-                Operation::Cloud(CloudOperation::ConfigureWebdav { .. })
-            ) && let Some(index) = form.values.iter().enumerate().position(|(i, value)| {
-                value.is_empty() || (i == 0 && !value.trim().starts_with("https://"))
-            }) {
+            if let Some(index) = form.missing_folder_field() {
                 form.field = index;
-                form.notice = Some("dav-required");
+                form.notice = Some(if form.labels.contains(&"s3-url") {
+                    "s3-required"
+                } else {
+                    "dav-required"
+                });
                 return;
             }
             if matches!(
@@ -849,6 +868,10 @@ impl Panel {
             return;
         }
         let operation = self.form.take().and_then(Form::finish);
+        if matches!(operation, Some(Operation::Publication(_))) {
+            // What the operator has just asked for is at the top of the section.
+            self.scroll = 0;
+        }
         if matches!(
             operation,
             Some(Operation::Restore { .. } | Operation::ApplyRestore(_))
@@ -867,6 +890,34 @@ impl Panel {
         }
         self.diagnostics.requested = operation.map(ObservationRequest::Operate);
         self.diagnostics.pending = self.diagnostics.requested.is_some();
+    }
+
+    /// Goes from the publication form to its review and back; nothing is sent by either step.
+    fn review_publication(&mut self) -> bool {
+        let Some(form) = &mut self.form else {
+            return false;
+        };
+        let Operation::Publication(action) = &form.operation else {
+            return false;
+        };
+        let next = match action {
+            PublicationAction::Edit(draft) => match publication::review(draft, &form.values) {
+                Ok(draft) => PublicationAction::Publish(draft),
+                Err((field, notice)) => {
+                    form.field = field;
+                    form.notice = Some(notice);
+                    return true;
+                }
+            },
+            PublicationAction::Publish(draft)
+                if form.values.first().is_none_or(|value| value != "publish") =>
+            {
+                PublicationAction::Edit(draft.clone())
+            }
+            _ => return false,
+        };
+        self.form = Some(Form::new(Operation::Publication(next)));
+        true
     }
 
     fn handle_form(&mut self, event: &Event) -> bool {
@@ -914,7 +965,13 @@ impl Panel {
             form.target_page = cycle(form.target_page, count, key.code == KeyCode::PageDown);
             return true;
         }
-        if matches!(form.operation, Operation::ApplyRestore(_)) && key.code == KeyCode::Enter {
+        let last = form.field + 1 >= form.field_count();
+        if key.code == KeyCode::Enter
+            && (matches!(form.operation, Operation::ApplyRestore(_))
+                || matches!(&form.operation, Operation::Publication(action)
+                    if matches!(action, PublicationAction::Publish(_))
+                        || (last && matches!(action, PublicationAction::Edit(_)))))
+        {
             self.submit_form();
             return true;
         }
@@ -961,6 +1018,7 @@ impl Panel {
                 };
                 if let Some((choice, _)) = choices.get(next) {
                     (*choice).clone_into(value);
+                    form.follow_kind();
                 }
             } else if matches!(key.code, KeyCode::Enter | KeyCode::Tab) {
                 form.field += 1;

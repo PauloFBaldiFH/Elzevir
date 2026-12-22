@@ -613,7 +613,7 @@ Blocks over the catalog run on the whole collection, from the editor as from the
 5. **What a value looks like.** As in "Report result", 12: names, not codes. A summary by owning or holding branch shows the number of the branch, as the author chose, and its name beside it, also in the file.
 6. **After an edit**, the lines say they belong to the run before, and their buttons wait until the blocks and the parameter are as they were. Running again starts at the first page.
 7. **Limits and refusals** are those of a run: 5 seconds for a page, 60 for a file, two jobs at a time, and the reason on the page with the draft untouched. The count is a run too.
-8. **What stays on a sample.** A report written in SQL, whose first 1,000 rows are copied apart ([ADR 0009](../../adr/0009-operator-sql-sandbox.md)); the page says so, and its files are of that preview.
+8. **What stays on a sample.** A report written in SQL, whose first 1,000 rows are copied apart ([ADR 0009](../../adr/0009-report-studio.md)); the page says so, and its files are of that preview.
 
 ## Reporting Studio • first analytical surface
 
