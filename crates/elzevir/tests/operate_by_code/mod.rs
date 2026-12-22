@@ -56,7 +56,7 @@ fn a_code_refused_pending_confirmation_leaves_the_field() {
     let again = post("lend", "0001");
     assert_status(&again, 422);
     assert!(
-        again.contains(r#"pending-code"><span>0001</span> <button type="submit" name="op" value="confirm:0001">Confirm and lend</button>"#)
+        again.contains(r#"pending-code"><span class="pending-barcode">0001</span> <button type="submit" name="op" value="confirm:0001">Confirm and lend</button>"#)
             && again.contains(r#"name="barcode" maxlength="64" autocomplete="off" autofocus data-scan"#),
         "{again}"
     );

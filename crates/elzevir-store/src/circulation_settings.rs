@@ -218,7 +218,7 @@ pub(crate) fn add_account_message_columns(connection: &Connection) -> rusqlite::
     add_missing(connection, &ACCOUNT_MESSAGE_COLUMNS)
 }
 
-/// Whether a payment states its method (migration 256; account.md, item 54); empty means
+/// Whether a payment states its method (migration 257; account.md, item 54); empty means
 /// Koha's default, no.
 const PAYMENT_METHOD_COLUMN: [(&str, &str); 1] = [(
     "require_payment_method",
@@ -226,13 +226,13 @@ const PAYMENT_METHOD_COLUMN: [(&str, &str); 1] = [(
          CHECK (require_payment_method IN (0, 1))",
 )];
 
-/// Migration 256: adds the column of the choice to require a payment method.
+/// Migration 257: adds the column of the choice to require a payment method.
 pub(crate) fn add_payment_method_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PAYMENT_METHOD_COLUMN)
 }
 
 /// The choices that `elzevir.toml` could already set of the groups "Loans and due dates" and
-/// "Enrolment" (migration 257; policy-choices.md, item 29), one column each: Koha's name of
+/// "Enrolment" (migration 258; policy-choices.md, item 29), one column each: Koha's name of
 /// the value, or yes and no; empty means the file or Koha's default still gives the value.
 const LOAN_COLUMNS: [(&str, &str); 7] = [
     (
@@ -272,7 +272,7 @@ const LOAN_COLUMNS: [(&str, &str); 7] = [
     ),
 ];
 
-/// Migration 257: adds each column of the choices the file could already set.
+/// Migration 258: adds each column of the choices the file could already set.
 pub(crate) fn add_loan_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &LOAN_COLUMNS)
 }

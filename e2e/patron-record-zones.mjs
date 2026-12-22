@@ -356,6 +356,8 @@ async function check(name, browser, base, dir) {
 
   // Steps 1 and 2, without the exception permission: the Situation and the refusal agree.
   const desk = await open(browser, base, "desk", OWING.card);
+  // The due date is told before any reading.
+  assert.match(await desk.page.locator("#checkout-due").textContent(), /^Livro: due \d{4}-\d\d-\d\d$/, `${name}: the due date before the checkout`);
   await refusedAsListed(desk.page, first, `${name}, desk`);
   assert.equal(await desk.page.locator("button[value^='except:']").count(), 0, `${name}: no exception button`);
   const forged = await desk.page.evaluate(async (code) => {
@@ -373,6 +375,7 @@ async function check(name, browser, base, dir) {
   const { context, page, records } = await open(browser, base, "senior", OWING.card);
   await refusedAsListed(page, first, `${name}, senior`);
   await until(page, async () => (await focus(page)).id === "exception-note", "the focus in the exception's reason");
+  assert.match(await page.locator(".desk-exception .due-awaiting").textContent(), /^Due \d{4}-\d\d-\d\d$/, `${name}: the due date of the Item that waits`);
   await page.click(`button[value='except:${first}']`);
   await until(page, async () => (await notices(page)).some((text) => /Write the reason/.test(text)), "the reason asked for");
   assert.equal(loans(dir), 0, `${name}: no exception without its reason`);
