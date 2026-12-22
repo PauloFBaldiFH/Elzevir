@@ -91,8 +91,6 @@ topics! {
         OfflineOperations,
         /// Changes and registrations patrons asked for, waiting for the staff.
         PatronChanges,
-        /// Cancellations of waiting holds patrons asked for.
-        HoldCancellationRequests,
         /// Notices written and not sent yet.
         UnsentNotices,
         /// Late or missing materials patrons say they returned, still open.
@@ -355,6 +353,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "creator_layouts"
         | "creator_templates"
         | "currency"
+        | "hold_cancellation_requests"
         | "issues"
         | "items"
         | "itemtypes"
@@ -527,7 +526,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
 
         "pending_offline_operations" => counted(Topic::OfflineOperations),
         "borrower_modifications" => counted(Topic::PatronChanges),
-        "hold_cancellation_requests" => counted(Topic::HoldCancellationRequests),
 
         "z3950servers" => counted(Topic::RecordServers),
         "smtp_servers" => counted(Topic::MailServers),

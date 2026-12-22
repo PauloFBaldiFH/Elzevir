@@ -80,7 +80,7 @@ impl Library {
         let data = dir.path().join("data");
         std::fs::create_dir(&data).unwrap();
         let store = open_store(&data);
-        account(&store, "adm", Permission::Administration);
+        account(&store, "adm", Permission::System);
         account(&store, "cir", Permission::OperateDesk);
         store.shutdown().unwrap();
         Self {

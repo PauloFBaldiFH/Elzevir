@@ -5,7 +5,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use elzevir_app::catalog::CatalogCommand;
+use elzevir_app::block_deletion::{BlockDeletion, EmptiedAbove};
+use elzevir_app::catalog::{CatalogCommand, CatalogReader};
 use elzevir_app::instance_move::{EmptiedWork, InstanceMove};
 use elzevir_app::record_bin::Restored;
 use elzevir_domain::catalog::{HubId, InstanceId, ItemId, WorkId};
@@ -524,6 +525,44 @@ fn a_record_with_everything_filled_comes_back_row_by_row() {
             "{table}"
         );
     }
+}
+
+/// The acceptance of `W3-02`, from the block's own deletion: the same number, the same
+/// authorities, the same place in the family.
+#[test]
+fn a_block_deleted_with_its_family_comes_back_row_by_row() {
+    let library = Library::new();
+    let full = library.full;
+    // The subscription and the order line keep the record, and stay in its place.
+    library.write(
+        "DELETE FROM serial_items; DELETE FROM subscriptions;
+         UPDATE order_lines SET status = 'cancelled';",
+    );
+    let before = snapshot(&library);
+    let read = versions(&library);
+    let instance = at(EntityKind::Instance, full.instance);
+    let preview = library.store.deletion_preview(instance).unwrap().unwrap();
+    assert_eq!(preview.obstacles, []);
+    assert_eq!((preview.items, preview.emptied.len()), (2, 2));
+    library
+        .run(CatalogCommand::DeleteBlock(BlockDeletion {
+            block: instance,
+            read: preview.read,
+            with_items: true,
+            emptied: Some(EmptiedAbove::Hub),
+        }))
+        .unwrap();
+    assert!(snapshot(&library)["hubs"].is_empty());
+
+    let restored = library.restore(instance);
+    assert_eq!(restored.hub, Some(HubId(full.hub)));
+    assert_eq!(restored.unfit, []);
+    assert_same(&snapshot(&library), &before);
+    assert_newer(
+        &versions(&library),
+        &read,
+        &["hub", "work", "instance", "item", "plain"],
+    );
 }
 
 #[test]

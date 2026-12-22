@@ -28,7 +28,7 @@ The switch brings a library's records, patrons, circulation, serials and acquisi
 
    | Group | What is in it | What the library does |
    |---|---|---|
-   | To finish in Koha before the switch | offline operations not processed, patron changes waiting for approval, requested cancellations of waiting holds, notices not sent, open return claims | finish them in Koha |
+   | To finish in Koha before the switch | offline operations not processed, patron changes waiting for approval, notices not sent, open return claims | finish them in Koha |
    | To set up again in Elzevir | Z39.50 and SRU servers, mail servers, SIP2 accounts | make them again |
    | Not in this version of Elzevir | interlibrary loans, course reserves, recalls, bookings, clubs, tags, desks, OAI-PMH sets and the other subjects of modules and settings Elzevir does not have | consult them in the Koha copy kept |
    | Saved SQL reports | each report of `saved_sql`, and how many definitions the guided reports have | keep the ones in use |

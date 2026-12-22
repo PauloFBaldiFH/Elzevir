@@ -311,7 +311,7 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
         recorded.report.lines(Outcome::StoredWithoutEffect).count(),
         3
     );
-    account(&store, "adm", Permission::Administration);
+    account(&store, "adm", Permission::System);
     account(&store, "cir", Permission::OperateDesk);
     store.shutdown().unwrap();
 
@@ -500,14 +500,15 @@ fn the_page_shows_the_lists(data: &Path) {
     // No preference value reaches the page.
     assert!(!first.contains("three years") && !second.contains("fictional"));
 
-    // Without the administration permission the page does not open.
+    // Without the system permission the page does not open.
     let cir = sign_in(address, "cir");
     let browser = format!("{cir}Accept: text/html\r\n");
     let refused = request(address, "GET", "/equipe/admin/troca-koha", &browser, "");
     assert!(refused.starts_with("HTTP/1.0 403 "), "{refused}");
     // The refusal page names the permission (interaction question 7).
     assert!(
-        refused.contains("does not have the permission") && refused.contains("“Administration”"),
+        refused.contains("does not have the permission")
+            && refused.contains("“System: Koha switch report and previous copies”"),
         "{refused}"
     );
 }
@@ -516,7 +517,7 @@ fn the_page_shows_the_lists(data: &Path) {
 fn without_a_switch_the_page_says_so() {
     let dir = tempfile::tempdir().unwrap();
     let store = open_store(dir.path());
-    account(&store, "adm", Permission::Administration);
+    account(&store, "adm", Permission::System);
     assert!(store.latest_switch_report().unwrap().is_none());
     store.shutdown().unwrap();
     let (_server, address) = start(dir.path());

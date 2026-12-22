@@ -2717,7 +2717,7 @@ fn a_calendar_suggestion_is_private_editable_and_never_saves_itself() {
     let editor = sign_in(address, "editor");
     assert!(!get(&editor, listing).contains("closure_branch"));
     assert_status(&get(&editor, url), 403);
-    db.execute("INSERT INTO staff_permissions SELECT id,'administration' FROM staff_accounts WHERE login='editor'",[]).unwrap();
+    db.execute("INSERT INTO staff_permissions SELECT id,'circulation_policy' FROM staff_accounts WHERE login='editor'",[]).unwrap();
     let editor = sign_in(address, "editor");
     assert!(get(&editor, listing).contains("closure_branch"));
     let count = || {
@@ -2770,7 +2770,7 @@ fn a_calendar_suggestion_is_private_editable_and_never_saves_itself() {
     assert_status(&post(address, &editor, listing, &fields), 303);
     assert_eq!(count(), 1);
     db.execute(
-        "DELETE FROM staff_permissions WHERE permission='administration'",
+        "DELETE FROM staff_permissions WHERE permission='circulation_policy'",
         [],
     )
     .unwrap();

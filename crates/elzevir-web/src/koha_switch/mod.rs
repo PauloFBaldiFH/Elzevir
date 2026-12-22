@@ -79,7 +79,7 @@ fn list_url(outcome: Outcome, page: usize) -> String {
     }
 }
 
-/// `GET /equipe/admin/troca-koha`, with the administration permission.
+/// `GET /equipe/admin/troca-koha`, with the system permission.
 pub(crate) async fn page(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -88,8 +88,8 @@ pub(crate) async fn page(
     let Some(session) = current_session(&state, &headers) else {
         return Redirect::to("/equipe/login").into_response();
     };
-    if !session.identity.can(Permission::Administration) {
-        return crate::refusal::lacks(&[Permission::Administration]);
+    if !session.identity.can(Permission::System) {
+        return crate::refusal::lacks(&[Permission::System]);
     }
     let recorded = match latest_switch(&state).await {
         Ok(recorded) => recorded,

@@ -102,6 +102,9 @@ pub enum CatalogCommand {
     /// Deletes the Items of a list, each Item checked alone, keeping each in
     /// `deleted_items` (docs/specs/catalog/item-batches.md, part b1).
     DeleteItems(crate::item_deletion::ItemDeletion),
+    /// Deletes a Hub, a Work or an Instance with everything under it, all in the bin
+    /// (docs/specs/catalog/record-bin.md, section 5).
+    DeleteBlock(crate::block_deletion::BlockDeletion),
     /// Brings a deleted Hub, Work, Instance or Item back from the bin, under the same
     /// number (docs/specs/catalog/record-bin.md, item 11).
     Restore(crate::record_bin::Restore),
@@ -1171,6 +1174,8 @@ pub enum CatalogOutput {
     /// An entity came back from the bin, with what came along and what no longer fits
     /// (docs/specs/catalog/record-bin.md, item 13).
     Restored(crate::record_bin::Restored),
+    /// A block went to the bin with everything under it.
+    BlockDeleted(crate::block_deletion::DeletedBlock),
     /// A saved list changed (docs/specs/catalog/batch.md, item 21).
     SavedListChanged(crate::worklist::SavedListId),
     /// A saved search changed (docs/specs/catalog/advanced-search.md, item 56).
@@ -1283,6 +1288,9 @@ pub enum CatalogRefusal {
     /// Nothing came back from the bin (docs/specs/catalog/record-bin.md, item 16).
     #[error("restore refused: {0}")]
     Restore(crate::record_bin::RestoreRefusal),
+    /// The block was not deleted (docs/specs/catalog/record-bin.md, items 24 to 28).
+    #[error("deletion refused: {0}")]
+    Deletion(crate::block_deletion::DeletionRefusal),
     /// An inventory without a barcode to read and without the list of the expected Items.
     #[error("the inventory read no barcode")]
     NoBarcodes,
@@ -1784,6 +1792,18 @@ pub trait CatalogReader: Send + Sync {
         &self,
         id: InstanceId,
     ) -> Result<Option<crate::instance_move::MovingInstance>, CatalogReadError>;
+
+    /// What deleting a Hub, a Work or an Instance would take, and what stands in the way
+    /// (docs/specs/catalog/record-bin.md, items 24 to 28). `None` when it is not in the
+    /// catalog, or is an Item.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn deletion_preview(
+        &self,
+        block: EntityRef,
+    ) -> Result<Option<crate::block_deletion::DeletionPreview>, CatalogReadError>;
 
     /// A Hub as the series dialog shows it (docs/specs/catalog/series.md, item 5). `None`
     /// when there is no such Hub.

@@ -33,7 +33,7 @@ The switch prints what it applied, kept without effect and did not bring when it
 
 ### On the page
 
-10. **Administration > Switch from Koha** (`/equipe/admin/troca-koha`, the same permission as before) shows the report while no switch is recorded: when it was made, about which copy, the groups, the points of the rehearsal and whether it was accepted. After the switch, the page opens on the lists of what was done, with a link to the report read before (`?relatorio=antes`).
+10. **Administration > Switch from Koha** (`/equipe/admin/troca-koha`, with the `system` permission, for the page and for the acceptance) shows the report while no switch is recorded: when it was made, about which copy, the groups, the points of the rehearsal and whether it was accepted. After the switch, the page opens on the lists of what was done, with a link to the report read before (`?relatorio=antes`).
 11. Each group with more than three lines links to its own list (`?grupo=...`), 50 lines to a page, with the total.
 12. Without a report and without a switch the page says how to make one.
 

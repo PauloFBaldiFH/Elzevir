@@ -368,7 +368,7 @@ fn main() -> ExitCode {
             &data_dir,
             &login,
             [
-                (admin, Permission::Administration),
+                (admin, Permission::System),
                 (cataloguing, Permission::Cataloguing),
                 (circulation, Permission::OperateDesk),
                 (patrons, Permission::EditPatrons),
