@@ -228,6 +228,7 @@ impl Library {
             desk: DESK,
             at: day(on),
             returned: None,
+            at_desk: false,
         }));
     }
 
