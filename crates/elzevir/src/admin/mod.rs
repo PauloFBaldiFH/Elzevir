@@ -58,9 +58,14 @@ enum Command {
     /// Publish on the internet as the operator confirmed, or stop with `None`.
     Publish {
         settings: Option<crate::publishing::Settings>,
+        /// The code of the library's tunnel, when it is new.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        token: Option<crate::publishing::Token>,
     },
-    /// Try the certificate again now.
+    /// Try to publish again now.
     RetryPublication,
+    /// Stop using Cloudflare's program for a moment, so that it can be replaced.
+    ReleaseConnector,
     /// Ordered shutdown, for a server running in the background.
     Stop,
     /// Record that the operator's tools removed a restore's previous copy; the server
@@ -223,11 +228,11 @@ async fn handle(
             view: publication.view(),
         },
         Some(Request {
-            command: Command::Publish { settings },
+            command: Command::Publish { settings, token },
             ..
         }) => operation_result(
             publication
-                .change(settings)
+                .change(settings, token)
                 .await
                 .map(|view| Outcome::Publication { view }),
         ),
@@ -237,6 +242,15 @@ async fn handle(
         }) => operation_result(
             publication
                 .retry()
+                .await
+                .map(|view| Outcome::Publication { view }),
+        ),
+        Some(Request {
+            command: Command::ReleaseConnector,
+            ..
+        }) => operation_result(
+            publication
+                .release()
                 .await
                 .map(|view| Outcome::Publication { view }),
         ),
@@ -348,11 +362,17 @@ pub(crate) fn publication(info: &RuntimeInfo) -> Result<crate::publishing::View,
 pub(crate) fn publish(
     info: &RuntimeInfo,
     settings: Option<crate::publishing::Settings>,
+    token: Option<crate::publishing::Token>,
 ) -> Result<crate::publishing::View, String> {
-    publication_view(call(info, Command::Publish { settings })?)
+    publication_view(call(info, Command::Publish { settings, token })?)
 }
 
-/// Asks a running server to try the certificate again now.
+/// Asks a running server to leave Cloudflare's program for a moment.
+pub(crate) fn release_connector(info: &RuntimeInfo) -> Result<(), String> {
+    publication_view(call(info, Command::ReleaseConnector)?).map(drop)
+}
+
+/// Asks a running server to try to publish again now.
 pub(crate) fn retry_publication(info: &RuntimeInfo) -> Result<crate::publishing::View, String> {
     publication_view(call(info, Command::RetryPublication)?)
 }
@@ -380,11 +400,12 @@ pub(crate) fn diagnose(info: &RuntimeInfo) -> Result<Integrity, String> {
 }
 
 fn call(info: &RuntimeInfo, command: Command) -> Result<Outcome, String> {
-    let deadline = if matches!(command, Command::CreateAdministrator { .. }) {
-        ACCOUNT_DEADLINE
-    } else {
-        DEADLINE
-    };
+    let slow = matches!(
+        command,
+        // Ending Cloudflare's program waits for the visits in progress.
+        Command::CreateAdministrator { .. } | Command::ReleaseConnector | Command::RetryPublication
+    );
+    let deadline = if slow { ACCOUNT_DEADLINE } else { DEADLINE };
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
