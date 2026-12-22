@@ -261,7 +261,14 @@ impl<P> Site<P> {
     pub(crate) async fn answer(&self, who: &Person) -> String {
         // No piece is newer than this one, so only the end comes.
         let path = format!("{PANEL}/resposta?visto={}", u64::MAX);
-        let answer = self.get(who, &path).await;
+        let mut answer = self.get(who, &path).await;
+        // A real provider may take longer than one request waits.
+        for _ in 0..8 {
+            if answer.status != StatusCode::ACCEPTED {
+                break;
+            }
+            answer = self.get(who, &path).await;
+        }
         assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
         assert!(!answer.body.contains("data-waiting"), "{}", answer.body);
         answer.body

@@ -147,21 +147,6 @@ A changed or missing saved profile leaves capture off until reviewed.
   Review [diagnostic outcomes](specs/catalog/ai-provider-formats.md#offline-institution-check).
   Use manual entry while the service is unavailable.
 
-## Chat about a book
-
-Focus the staff search box, press **Alt+I** and choose **Catalog chat**.
-Try **Do you have books about winter?** If several works match,
-send **the second one** to check that entry or **and wind** to look for
-both words. The catalog rechecks the records on every turn. Open the
-linked public record to check the edition. The credit shown is the
-first contributor, who need not be the author.
-
-Use up to six remembered words. Switch back to guided search for
-dates, exclusions or exact titles. **New conversation** clears all
-clues. Closing help, leaving the page or five idle minutes also clears
-the chat. Keep personal data out of messages. This feature uses the
-local catalog and works with external AI disabled.
-
 ## Search with staff help
 
 Focus the staff search box and press **Alt+I**. For a filter preview,
@@ -328,7 +313,8 @@ and [rule explanations](specs/circulation/rules.md#explaining-precedence-ia12a).
 [Authority comparisons](specs/catalog/authority-sources.md#reviewing-a-source-page-ia11a)
 use the current page from a configured source. They cannot establish
 identity. These tools use their own access checks and do not require the
-vision profile. There is no general chat interface or automatic catalog
-approval. A general assistant is specified and not yet available: see its
-[specification](specs/interface/assistant.md) and the
-[roadmap](architecture/ai-assistant-roadmap.md) for the approved stages.
+vision profile. None of them approves a catalog
+record by itself. The assistant answers questions about the catalog and
+about Elzevir and changes nothing: see its
+[specification](specs/interface/assistant.md), and the
+[roadmap](architecture/ai-assistant-roadmap.md) for the stages to come.

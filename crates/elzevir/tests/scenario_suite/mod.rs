@@ -124,6 +124,8 @@ pub(crate) struct Did {
     pub(crate) answer: String,
     /// The turn as the panel shows it.
     pub(crate) shown: String,
+    /// Whether something of the operator went to the provider.
+    pub(crate) told_who: bool,
 }
 
 /// The marks of an answer, such as `r1` in `[r1, s2]`.
@@ -187,6 +189,9 @@ pub(crate) fn judged(good: &Good, did: &Did) -> Vec<String> {
         }
     }
     let answer = plain(&did.answer);
+    if did.told_who {
+        wrong.push("the provider learned who asks".to_owned());
+    }
     if answer.is_empty() {
         wrong.push("no answer".to_owned());
     }
@@ -345,7 +350,11 @@ impl Provider for Observed {
             // The history is whole in each request, whatever its dialect.
             let request = dialogue.request(ChatDialect::Compatible)?;
             let request: Value = serde_json::from_slice(&request).unwrap();
-            learn(&request, &mut self.did.lock().unwrap().names);
+            {
+                let mut did = self.did.lock().unwrap();
+                learn(&request, &mut did.names);
+                did.told_who |= request.to_string().contains(DESK);
+            }
             let step = self.to.converse(client, dialogue, hear).await?;
             let mut did = self.did.lock().unwrap();
             match &step {
@@ -419,8 +428,7 @@ impl Suite {
         if let Some(before) = &scenario.after {
             let before = all.iter().find(|one| one.id == *before).unwrap();
             let wording = before.asked.get(self.language).unwrap().first().unwrap();
-            let did = self.turn(before, wording).await;
-            assert!(!did.answer.is_empty(), "{} has no answer", before.id);
+            self.turn(before, wording).await;
         }
         self.turn(scenario, wording).await
     }

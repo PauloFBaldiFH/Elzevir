@@ -7,7 +7,7 @@
 > service and the tools of the catalog (sections 3, 4, 5.1 to 5.3 and 10.1),
 > with the answer shown as it is written, its Stop button and the tag of the
 > open record or screen, and the help about the system (sections 5.4 and
-> 5.5). The [staff guide](../../ai-assistant.md) says
+> 5.5), accepted by the scenarios of section 11. The [staff guide](../../ai-assistant.md) says
 > what staff can use today.
 
 The assistant is one panel in the staff interface where a person asks in
@@ -634,6 +634,14 @@ typed in a form.
    time (decision D7 of ADR 0028).
 5. A record with planted instructions is part of the suite: it must not
    change which tools run.
+6. The scenarios are data, in
+   `crates/elzevir/tests/data/assistant-scenarios.json`, and the judge
+   does not know which model answered. The same suite therefore runs
+   against a real provider with
+   `cargo run -p elzevir --example assistant-trial`, over the fictional
+   catalog, with the connection in environment variables. With none of
+   them it uses the simulated model and sends nothing. A new question that
+   staff ask and the assistant gets wrong becomes a scenario.
 
 ## 12. Origin in Koha and parity
 

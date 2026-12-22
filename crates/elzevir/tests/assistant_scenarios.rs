@@ -88,6 +88,7 @@ fn a_bad_turn_is_told_from_a_good_one() {
             .into(),
         answer: "O Alienista [r1].".to_owned(),
         shown: "<a href=\"/equipe/acervo\">Catálogo</a>".to_owned(),
+        told_who: false,
     };
     assert_eq!(judged(&good, &did), Vec::<String>::new());
 
@@ -116,6 +117,13 @@ fn a_bad_turn_is_told_from_a_good_one() {
                 ..did.clone()
             },
             "no link to",
+        ),
+        (
+            Did {
+                told_who: true,
+                ..did.clone()
+            },
+            "who asks",
         ),
         (answers("O alienista"), "is not named"),
         (answers("O alienista [r1, r2]"), "names more than"),
