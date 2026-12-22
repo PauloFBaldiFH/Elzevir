@@ -684,6 +684,17 @@ mod tests {
         assert!(source.contains("ChoiceType::Boolean { koha_default: false }"));
     }
 
+    /// A choice Koha keeps as an option of a script, with no preference to compare.
+    #[test]
+    fn a_choice_may_come_from_an_option_of_a_koha_job() {
+        let mut value = entry();
+        value["koha_origin"] = json!([]);
+        value["koha_job"] = json!("misc/cronjobs/holds/holds_reminder.pl");
+        let choices = read(&json!({ "choices": [value] }), &inventory()).unwrap();
+        let source = generate(&choices, "").unwrap();
+        assert!(source.contains("koha_job: Some(\"misc/cronjobs/holds/holds_reminder.pl\")"));
+    }
+
     #[test]
     fn refuses_what_would_make_the_registry_lie() {
         assert!(

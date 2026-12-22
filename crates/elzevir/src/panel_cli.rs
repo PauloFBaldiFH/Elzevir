@@ -7,6 +7,10 @@ use elzevir_panel::{
 };
 use std::{
     path::{Path, PathBuf},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     time::Instant,
 };
 
@@ -90,6 +94,8 @@ pub(crate) fn connected(
 ) -> Result<(), String> {
     let institution = institution(settings, config.as_deref());
     let mut collector = Collector::new(settings.data_dir.clone());
+    let reopen = Arc::clone(&collector.reopen);
+    let next = program::Next::new(settings, config.as_deref(), ascii);
     collector.config = config;
     collector.no_self_update = no_self_update;
     // Without a thread the panel shows no release news; the panel itself still works.
@@ -103,22 +109,28 @@ pub(crate) fn connected(
         institution,
         backup,
         move |request| collector.collect(&request),
-        || false,
+        || reopen.load(Ordering::Relaxed),
     )
-    .map_err(|error| error.to_string())
+    .map_err(|error| error.to_string())?;
+    if reopen.load(Ordering::Relaxed) {
+        next.open()
+    } else {
+        Ok(())
+    }
 }
 
 /// Whether this program belongs to an installation run by the system's
 /// service manager (`install.sh`/`install.ps1` with service options).
 pub(crate) fn managed() -> bool {
-    std::env::current_exe()
-        .ok()
-        .and_then(|executable| crate::installation::record_path(&executable).ok())
-        .is_some_and(|record| std::fs::symlink_metadata(record).is_ok())
+    crate::installation::program().is_ok_and(|program| crate::installation::managed(&program))
 }
 
 #[path = "panel_publication.rs"]
 mod publication;
+pub(crate) use publication::update_connector;
+
+#[path = "panel_program.rs"]
+mod program;
 
 struct PreparedRestore {
     review: elzevir_panel::RestoreReview,
@@ -170,6 +182,9 @@ struct Collector {
     latest: Option<crate::release::Latest>,
     release_check: Option<std::thread::JoinHandle<Result<crate::release::Latest, String>>>,
     no_self_update: bool,
+    program: program::Program,
+    /// Asks the panel to close and give its place to the installed version.
+    reopen: Arc<AtomicBool>,
 }
 
 impl Collector {
@@ -192,6 +207,8 @@ impl Collector {
             latest: None,
             release_check: None,
             no_self_update: false,
+            program: program::Program::observe(),
+            reopen: Arc::default(),
         }
     }
 
@@ -216,7 +233,7 @@ impl Collector {
             operations.result = Some(job.state);
             if job.state == "op-completed" {
                 operations.restored_institution = self.config.as_deref().and_then(|config| {
-                    let executable = std::env::current_exe().ok()?;
+                    let executable = crate::installation::program().ok()?;
                     let settings = crate::personal_update::require_personal(
                         &executable,
                         &self.directory,
@@ -385,12 +402,13 @@ impl Collector {
         result.cloud = crate::cloud::view(&self.directory).ok();
         // Client-side jobs are separate from the daemon that they may need to stop.
         self.host_history(&mut result);
+        result.program = self.program.state(&result.jobs, self.no_self_update);
         // Observation failure is represented as missing policy/history, never fake success.
         let Ok(info) = crate::runtime_info::read(&self.directory.join(crate::runtime_info::NAME))
         else {
             return result;
         };
-        result.publication = publication::observe(&info);
+        result.publication = publication::observe(&info, &self.directory);
         let Ok(view) = crate::admin::operations(&info) else {
             return result;
         };
@@ -521,6 +539,10 @@ impl Collector {
                             crate::managed_restore::BEFORE => "restore-before",
                             crate::managed_restore::RECOVERED => "restore-recovered",
                             crate::managed_restore::PENDING => "restore-pending",
+                            "undone" => "op-undone",
+                            "unfinished" => "op-unfinished",
+                            "unreachable" => "op-unreachable",
+                            "denied" => "op-denied",
                             "unsupported" => "broker-unsupported",
                             _ => "op-failed",
                         },
@@ -767,6 +789,10 @@ impl Collector {
         if let Operation::Publication(action) = operation {
             return publication::request(&self.directory, action);
         }
+        if matches!(operation, Operation::Reopen) {
+            self.reopen.store(true, Ordering::Relaxed);
+            return Ok(());
+        }
         if let Operation::Server(action) = operation {
             return self.server(*action);
         }
@@ -883,7 +909,8 @@ impl Collector {
             | Operation::Restart { .. }
             | Operation::Reboot
             | Operation::Update { .. }
-            | Operation::RecoverUpdate { .. }
+            | Operation::RecoverUpdate
+            | Operation::Reopen
             | Operation::CheckUpdates
             | Operation::InstallRclone => {
                 return Err("invalid host operation dispatch".to_owned());
@@ -908,8 +935,8 @@ impl Collector {
             crate::background::stop(&self.directory)?;
         }
         if matches!(action, ServerAction::Start | ServerAction::Restart) {
-            let executable =
-                std::env::current_exe().map_err(|_| "cannot locate the elzevir executable")?;
+            let executable = crate::installation::program()
+                .map_err(|_| "cannot locate the elzevir executable")?;
             let config = self
                 .config
                 .clone()
@@ -984,51 +1011,16 @@ impl Collector {
             Operation::InstallRclone => Some(crate::host_jobs::Task::InstallTool {
                 tool: crate::managed_tools::Tool::Rclone,
             }),
-            Operation::Update { version, name } => {
-                let executable =
-                    std::env::current_exe().map_err(|_| "update executable unavailable")?;
-                crate::personal_update::allowed(&executable, self.no_self_update)?;
-                Some(crate::host_jobs::Task::Update {
-                    config: self
-                        .config
-                        .as_ref()
-                        .ok_or("update requires a configuration file")?
-                        .canonicalize()
-                        .map_err(|_| "configuration unavailable")?,
-                    name: name.clone(),
-                    version: version.clone(),
-                    package: None,
-                    checksums: None,
-                    executable,
-                })
-            }
-            Operation::RecoverUpdate { executable } => {
-                let executable = if executable.trim().is_empty() {
-                    std::env::current_exe().map_err(|_| "recovery executable unavailable")?
-                } else {
-                    executable.into()
-                };
-                let journal = crate::update_journal::Journal::load(&executable)?;
-                let selected = self
-                    .directory
-                    .canonicalize()
-                    .map_err(|_| "selected institution unavailable")?;
-                let config = self
-                    .config
-                    .as_ref()
-                    .ok_or("update recovery requires a configuration file")?;
-                if journal.directory != selected
-                    || crate::installation::absolute(config)? != journal.config
-                {
-                    return Err(
-                        "update recovery belongs to another selected institution".to_owned()
-                    );
-                }
-                Some(crate::host_jobs::Task::RecoverUpdate {
-                    executable: journal.executable,
-                    config: journal.config,
-                })
-            }
+            Operation::Update { version } => Some(self.program.update(
+                &self.directory,
+                self.config.as_deref(),
+                version,
+                self.no_self_update,
+            )?),
+            Operation::RecoverUpdate => Some(
+                self.program
+                    .recover(&self.directory, self.config.as_deref())?,
+            ),
             Operation::Restart { name } => {
                 Some(crate::host_jobs::Task::Restart { name: name.clone() })
             }
