@@ -9,7 +9,7 @@ When cataloging a book the library does not have yet, the cataloger wants to sta
 ### Port
 
 1. The application layer defines the `DraftSource` port. It receives a query and a page and returns an outcome for each server:
-   - **matches**: the total reported by the server and the drafts for the page;
+   - **matches**: the total reported by the server, the drafts for the page, how many of its records were unreadable, and how many the server announced and did not send;
    - **no response**: the server did not respond within its timeout, or the connection failed;
    - **refused**: the server returned a diagnostic (unsupported query, unknown index), with the text from the server.
 2. A draft is a MARC21 record read by Elzevir's MARCXML reader (with its limits), along with its origin, `sru:<nome do servidor>`. This task does not save the draft anywhere. It exists only in the response.
@@ -32,6 +32,7 @@ When cataloging a book the library does not have yet, the cataloger wants to sta
 
 11. The request is `GET <url>?operation=searchRetrieve&version=<versão>&query=<CQL>&startRecord=<n>&maximumRecords=20&recordSchema=<esquema>`, with URL-encoded values. Default version `1.2` (`2.0` is also accepted), default schema `marcxml`. The record arrives as XML rather than escaped text: `recordPacking=xml` in 1.2 and `recordXMLEscaping=xml` in 2.0.
 12. Only `http` and `https`. The server URL comes from configuration, never from the browser.
+12a. A server may cap a response below the 20 records asked for. Elzevir then asks for the rest of the page (`startRecord` after the last record received, `maximumRecords` with what is missing) until the page is whole, all within the server's time limit. It stops when a response brings no record, fails, or repeats the page from its start. What already came is kept, and the rest is counted as not sent.
 13. Response reads are bounded: a body of at most 8 MiB, no more than 20 accepted records per response, and each record goes through the MARCXML reader with its limits.
 14. Extract `numberOfRecords`, the `recordData` elements containing the MARC21 record (`marc:record` or unprefixed `record`), and `diagnostics` from the response. A diagnostic becomes **refused** with the server message (up to 300 characters). Invalid MARC21 records are skipped and counted, and other records continue.
 15. An HTTP status outside 2xx becomes **refused** with the status code. A network error or timeout becomes **no response**.
@@ -68,7 +69,7 @@ When cataloging a book the library does not have yet, the cataloger wants to sta
 
 ### Command-line diagnostics
 
-23. `elzevir draft-search --data-dir <dir> [--isbn] [--issn] [--title] [--author] [--any] [--page]` queries enabled servers in `elzevir.toml` and prints, per server, the total and one line per draft (title, author, edition, publication, ISBNs), "no response," or "refused" with the message. This lets the library check its servers before cataloging. If no server is configured, the command exits with an error and says so.
+23. `elzevir draft-search --data-dir <dir> [--isbn] [--issn] [--title] [--author] [--any] [--page]` queries enabled servers in `elzevir.toml` and prints, per server, the total and one line per draft (title, author, edition, publication, ISBNs), how many records were unreadable or not sent, "no response," or "refused" with the message. This lets the library check its servers before cataloging. If no server is configured, the command exits with an error and says so.
 24. The HTTP transport uses system certificates and accepts `http` only because the library configured it. It follows up to 3 redirects and reads at most 8 MiB.
 
 ## 2. Origin in Koha

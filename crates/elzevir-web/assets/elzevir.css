@@ -2455,6 +2455,20 @@ main:has(.opac-serial-issues) { max-width: 72rem; }
 /* News and pages (docs/specs/interface/news-and-pages.md, items 8 and 9). */
 main:has(.contents-admin) { max-width: 72rem; }
 main:has(.content-form) { max-width: 52rem; }
+/* The AI Center: the address fields only for a provider outside the list
+   (docs/specs/interface/assistant.md, item 2.2). */
+.ai-center section { margin-top: 26px; }
+.ai-center h2 { font-size: 1.1rem; margin: 0 0 8px; letter-spacing: normal; text-transform: none; }
+.ai-center label:has(+ input, + select) { font-weight: 600; margin-top: 6px; }
+.ai-center input[type=password] { padding: 8px 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: inherit; min-width: 0; }
+.ai-center-other { display: grid; gap: 6px; border: 1px solid var(--elzevir-color-border); border-radius: 9px; }
+.ai-center-provider:has(#ai-preset option:checked:not([value=other])) .ai-center-other { display: none; }
+.ai-center-remove { margin-top: 12px; }
+.ai-step-done { margin-left: 6px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--elzevir-color-border-strong); font-size: 0.75rem; font-weight: 600; color: var(--elzevir-color-muted); }
+.ai-diagnosis { margin-top: 26px; }
+.ai-diagnosis dd { overflow-wrap: anywhere; }
+.ai-periods { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; }
+.ai-periods [aria-current] { font-weight: 700; text-decoration: none; }
 .contents-admin { margin: 0 auto; }
 .contents-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .contents-head h1 { margin: 0; }
@@ -3421,7 +3435,7 @@ main:has(.print-sheet-layout) { max-width: 84rem; }
   .currency-table th, .currency-table td { display: block; padding: 0; border: 0; }
   .currency-table tbody th { grid-column: 1 / -1; }
   .currency-table .currency-rate { text-align: left; }
-  .basket-lines td[data-label]::before, .fund-use-table td[data-label]::before { content: attr(data-label) ": "; color: var(--elzevir-color-muted); font-size: 0.85rem; }
+  .basket-lines td[data-label]::before, .fund-use-table td[data-label]::before, .ai-center .currency-table td[data-label]::before { content: attr(data-label) ": "; color: var(--elzevir-color-muted); font-size: 0.85rem; }
   .basket-totals caption, .basket-totals tfoot { display: block; }
   .basket-totals tfoot th, .basket-totals tfoot td { border-top: 0; }
   .basket-totals tfoot tr { border-top: 1px solid var(--elzevir-color-border-strong); }

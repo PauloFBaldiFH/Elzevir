@@ -8,7 +8,7 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 203] = [
+pub(crate) static SCREENS: [Screen; 206] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -294,6 +294,15 @@ pub(crate) static SCREENS: [Screen; 203] = [
         from: None,
         words: &[],
         allowed: crate::catalog_settings::offered,
+    },
+    Screen {
+        route: "/equipe/admin/ia/historico",
+        name_key: "history-heading",
+        hub: "administration",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::ai_settings::offered,
     },
     Screen {
         route: "/equipe/admin/escolhas/historico",
@@ -738,6 +747,15 @@ pub(crate) static SCREENS: [Screen; 203] = [
     Screen {
         route: "/equipe/acervo/autoridades/duplicadas",
         name_key: "tool-authority-duplicates",
+        hub: "authorities",
+        kind: "worklist",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::catalogues,
+    },
+    Screen {
+        route: "/equipe/acervo/autoridades/sem-registro",
+        name_key: "tool-authority-unrecorded",
         hub: "authorities",
         kind: "worklist",
         from: None,
@@ -1747,12 +1765,38 @@ pub(crate) static SCREENS: [Screen; 203] = [
         allowed: crate::staff_bar::sets_calendar,
     },
     Screen {
-        route: "/equipe/admin/ia",
-        name_key: "ai-settings-title",
+        route: "/equipe/admin/ia/uso",
+        name_key: "ai-use-title",
         hub: "administration",
         kind: "policy",
         from: None,
-        words: &[],
+        words: &[
+            "intelligence",
+            "tokens",
+            "limit",
+            "spending",
+            "inteligência",
+            "limite",
+            "gasto",
+        ],
+        allowed: crate::ai_settings::offered,
+    },
+    Screen {
+        route: "/equipe/admin/ia",
+        name_key: "ai-center-title",
+        hub: "administration",
+        kind: "policy",
+        from: None,
+        words: &[
+            "intelligence",
+            "provider",
+            "key",
+            "model",
+            "inteligência",
+            "provedor",
+            "chave",
+            "modelo",
+        ],
         allowed: crate::ai_settings::offered,
     },
     Screen {
@@ -2520,7 +2564,7 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 26] = [
 ];
 
 /// The lines of the hub pages' "Pending" sections (§22 item 19).
-pub(crate) const PENDING: [PendingEntry; 16] = [
+pub(crate) const PENDING: [PendingEntry; 17] = [
     PendingEntry {
         route: "/equipe/circulacao/separar",
         text_key: "hub-pending-holds-to-pull",
@@ -2603,6 +2647,13 @@ pub(crate) const PENDING: [PendingEntry; 16] = [
         text_key: "hub-pending-shared-identifiers",
         hub: "authorities",
         count: Count::SharedIdentifiers,
+        allowed: crate::staff_bar::catalogues,
+    },
+    PendingEntry {
+        route: "/equipe/acervo/autoridades/sem-registro",
+        text_key: "hub-pending-unrecorded-headings",
+        hub: "authorities",
+        count: Count::UnrecordedHeadings,
         allowed: crate::staff_bar::catalogues,
     },
     PendingEntry {
