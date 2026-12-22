@@ -18,6 +18,7 @@ use elzevir_app::loans::{LoanDesk, RenewRefusal, RenewRequest};
 use elzevir_web_templates::{Notice, StaffRenewal};
 use serde::Deserialize;
 
+use crate::after_post::{self, Kept};
 use crate::circulation::{due_text, fined, now, ok, open, refused};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -38,7 +39,14 @@ pub(crate) async fn desk(
     Query(prefill): Query<Prefill>,
 ) -> Response {
     match open(&state, &headers) {
-        Ok((session, _, _)) => page(&state, &session, Answer::default(), prefill.codigo.trim()),
+        Ok((session, _, _)) => {
+            let left = after_post::take(&state, &headers, &session, after_post::RENEWAL_DESK);
+            let answer = match left {
+                Some(Kept::Renewal(answer)) => answer,
+                _ => Answer::default(),
+            };
+            page(&state, &session, answer, prefill.codigo.trim())
+        }
         Err(response) => *response,
     }
 }
@@ -65,7 +73,7 @@ pub(crate) async fn renew(
     if !tokens_match(&session.csrf, &form.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    renew_code(&state, &session, loans, &form.barcode).await
+    renew_code(&state, (&headers, &session), loans, &form.barcode).await
 }
 
 /// Renews the loan of the Item with `barcode` and answers with the desk, the field empty,
@@ -73,14 +81,26 @@ pub(crate) async fn renew(
 /// scripts (interface §22 item 2) both end here. No patron data is shown.
 pub(crate) async fn renew_code(
     state: &AppState,
-    session: &ActiveSession,
+    (headers, session): (&HeaderMap, &ActiveSession),
     loans: Arc<dyn LoanDesk>,
     barcode: &str,
 ) -> Response {
-    match renewed(state, session, loans, barcode).await {
-        Ok(answer) => page(state, session, answer, ""),
-        Err(response) => response,
+    let mut answer = match renewed(state, session, loans, barcode).await {
+        Ok(answer) => answer,
+        Err(response) => return response,
+    };
+    // Once renewed, the desk itself says it, opened again, so reloading never renews twice
+    // (docs/specs/catalog/barcode-scan.md, item 31); a refusal shows the desk at once.
+    if !answer.refused() {
+        let page_of = (after_post::RENEWAL_DESK, after_post::RENEWAL_DESK);
+        let kept = Kept::Renewal(answer);
+        answer = match after_post::see_other(state, (headers, session), page_of, kept) {
+            Ok(response) => return response,
+            Err(Kept::Renewal(back)) => back,
+            Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        };
     }
+    page(state, session, answer, "")
 }
 
 /// Renews the loan of the Item with `barcode` and says what happened, as the desk shows it
@@ -159,6 +179,11 @@ impl Answer {
     fn line(notice: Notice) -> Self {
         Self::from(vec![notice])
     }
+
+    /// Whether nothing was renewed: the first line says so.
+    fn refused(&self) -> bool {
+        self.notices.first().is_some_and(|notice| notice.refused)
+    }
 }
 
 impl From<Vec<Notice>> for Answer {
@@ -172,7 +197,7 @@ impl From<Vec<Notice>> for Answer {
 
 /// The desk; a refusal answers 422, so a script sees it without reading the page.
 fn page(state: &AppState, session: &ActiveSession, answer: Answer, barcode: &str) -> Response {
-    let refused = answer.notices.first().is_some_and(|notice| notice.refused);
+    let refused = answer.refused();
     let mut response = render(&StaffRenewal {
         t: &state.inner.i18n,
         csrf: &session.csrf,

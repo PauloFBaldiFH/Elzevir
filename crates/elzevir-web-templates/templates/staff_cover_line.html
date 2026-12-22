@@ -1,0 +1,10 @@
+{# One reading of a cover (docs/specs/serials/receiving.md, item 41); `line` is it. #}
+<li class="strip-line cover-line" data-outcome="{{ line.outcome.name() }}">
+  <span class="cover-sign" aria-hidden="true">{{ line.outcome.sign() }}</span>
+  <span class="strip-code">{{ line.code }}</span>
+  {% if let Some((title, url)) = line.title %}<cite class="strip-title"><a href="{{ url }}">{{ title }}</a></cite>{% endif %}
+  <strong>{{ line.text }}</strong>
+  {% if let Some(next) = line.next %}<span class="strip-next">{{ next }}</span>{% endif %}
+  {% for detail in line.details %}<span>{{ detail }}</span>{% endfor %}
+  {% for (url, text) in line.links %}<a class="strip-action" href="{{ url }}">{{ text }}</a>{% endfor %}
+</li>
