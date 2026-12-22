@@ -2,6 +2,8 @@
 //! Why a preview filed the entry and the title the way it did (CN-08). The reasons are
 //! facts of one preview for a person to check, never stored and never a new rule.
 
+use elzevir_domain::initial_articles::{RULED, articles, split};
+
 /// Where the entry comes from.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EntrySource {
@@ -68,9 +70,6 @@ pub struct Reasons {
     pub title: Option<TitleUsed>,
 }
 
-/// Languages with a rule for initial articles, by one of their codes.
-const RULED: [&str; 5] = ["por", "eng", "fra", "spa", "deu"];
-
 /// Why a heading or title gives no safe entry. Each one needs a person's decision, so a
 /// preview never guesses past it.
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
@@ -102,32 +101,6 @@ pub enum EntryIssue {
     /// The title gives no letter for the title mark.
     #[error("{0:?} gives no title mark")]
     NoMark(String),
-}
-
-/// The initial articles of `language`, or `None` for a language without a rule here.
-fn articles(language: &str) -> Option<&'static [&'static str]> {
-    Some(match language {
-        "por" | "pt" | "pt-BR" => &["o", "a", "os", "as", "um", "uma", "uns", "umas"],
-        "eng" | "en" => &["a", "an", "the"],
-        "fra" | "fre" | "fr" => &["l'", "le", "la", "les", "un", "une", "des"],
-        "spa" | "es" => &["el", "la", "los", "las", "un", "una", "unos", "unas"],
-        "deu" | "ger" | "de" => &["der", "die", "das", "ein", "eine"],
-        _ => return None,
-    })
-}
-
-/// The article `title` starts with, as written, and the title after it.
-fn split<'a>(title: &'a str, articles: &[&str]) -> Option<(&'a str, &'a str)> {
-    if articles.contains(&"l'")
-        && let Some((start, rest)) = title.split_once(['\'', '’'])
-        && start.eq_ignore_ascii_case("l")
-    {
-        return Some((start, rest.trim_start()));
-    }
-    title
-        .split_once(char::is_whitespace)
-        .filter(|(first, _)| articles.contains(&first.to_lowercase().as_str()))
-        .map(|(first, rest)| (first, rest.trim_start()))
 }
 
 /// The title as it files, without an initial article of its recorded language, and what

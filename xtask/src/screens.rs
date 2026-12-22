@@ -80,6 +80,9 @@ pub(crate) struct Hub {
     /// The icon with which the home and the menu show the hub.
     pub(crate) icon: String,
     pub(crate) tone: String,
+    /// The search scope the bar starts with on the hub's screens; `None` when the hub has
+    /// no search of its own (§22 item 7).
+    pub(crate) scope: Option<String>,
     /// The access test of the hub's page, which decides whom the hub is shown to.
     pub(crate) access: String,
 }
@@ -93,6 +96,8 @@ pub(crate) struct Entry {
     pub(crate) label: String,
     pub(crate) icon: String,
     pub(crate) tone: String,
+    /// The hub whose work it is: its screen's, unless the entry names another.
+    pub(crate) hub: String,
 }
 
 /// A search scope of the bar.
@@ -105,6 +110,8 @@ pub(crate) struct Scope {
     /// screen reader check (§22 item 18).
     pub(crate) shortcut: Option<char>,
     pub(crate) operation: bool,
+    /// The only hub on whose screens the bar offers it; `None` for a scope of every screen.
+    pub(crate) only_in: Option<String>,
 }
 
 /// A route that is not a screen of its own: a fragment, a dialog, a file or a field check
@@ -336,6 +343,11 @@ fn entry(value: &Value, at: &str, screens: &[Screen]) -> Result<Entry, String> {
         })
         .transpose()?;
     let access = own_access.unwrap_or_else(|| target.access.clone());
+    let hub = if value.get("hub").is_some() {
+        one_of(value, "hub", at, &HUBS)?
+    } else {
+        target.hub.clone()
+    };
     let screen = (route.clone(), query);
     Ok(Entry {
         screen,
@@ -343,6 +355,7 @@ fn entry(value: &Value, at: &str, screens: &[Screen]) -> Result<Entry, String> {
         label,
         icon,
         tone,
+        hub,
     })
 }
 
@@ -363,6 +376,14 @@ fn scope(value: &Value, index: usize, screens: &[Screen]) -> Result<Scope, Strin
         None
     };
     let parameter = text(value, "parameter", &at)?.to_owned();
+    let only_in = value.get("hub").map(|_| entry.hub.clone());
+    if only_in.is_some() && shortcut.is_some() {
+        // A letter that works on some screens only would be announced without effect on the
+        // others (§22 item 6).
+        return Err(format!(
+            "{JSON}: {at}: a scope of one hub takes no shortcut"
+        ));
+    }
     Ok(Scope {
         key: text(value, "key", &at)?.to_owned(),
         entry,
@@ -373,7 +394,41 @@ fn scope(value: &Value, index: usize, screens: &[Screen]) -> Result<Scope, Strin
             .get("operation")
             .and_then(Value::as_bool)
             .unwrap_or(false),
+        only_in,
     })
+}
+
+/// Each hub starts the bar in a search scope the bar offers there, and a scope of one hub is
+/// that hub's. An operation is chosen by a screen or by the operator: a hub never starts in
+/// one, or a stray reading would act (§22 item 7).
+fn scopes_of_hubs(hubs: &[Hub], scopes: &[Scope]) -> Result<(), String> {
+    for hub in hubs {
+        let Some(key) = &hub.scope else { continue };
+        let fits = scopes.iter().any(|scope| {
+            &scope.key == key
+                && !scope.operation
+                && scope.only_in.as_ref().is_none_or(|only| only == &hub.key)
+        });
+        if !fits {
+            return Err(format!(
+                "{JSON}: the hub {:?} starts in {key:?}, which is not a search scope of its screens",
+                hub.key
+            ));
+        }
+    }
+    for scope in scopes {
+        let Some(only) = &scope.only_in else { continue };
+        if !hubs
+            .iter()
+            .any(|hub| &hub.key == only && hub.scope.as_ref() == Some(&scope.key))
+        {
+            return Err(format!(
+                "{JSON}: the scope {:?} belongs to the hub {only:?}, which does not start in it",
+                scope.key
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// A key of the header, checked: `/`, `?`, `F6` (the Check-in scope's), or `Alt+` and an upper-case reserved letter,
@@ -420,6 +475,10 @@ fn hubs(json: &Value, screens: &[Screen]) -> Result<Vec<Hub>, String> {
                 name: text(value, "name", &at)?.to_owned(),
                 icon: text(value, "icon", &at)?.to_owned(),
                 tone: one_of(value, "tone", &at, &TONES)?,
+                scope: value
+                    .get("scope")
+                    .map(|_| text(value, "scope", &at).map(str::to_owned))
+                    .transpose()?,
                 access: String::new(),
             })
         })
@@ -653,8 +712,10 @@ pub(crate) fn read(json: &Value) -> Result<Registry, String> {
             .collect::<Result<Vec<_>, _>>()
     };
     let new = list("new")?;
+    let hubs = hubs(json, &screens)?;
+    scopes_of_hubs(&hubs, &scopes)?;
     Ok(Registry {
-        hubs: hubs(json, &screens)?,
+        hubs,
         pending: pending(json, &screens)?,
         support,
         new,
@@ -703,7 +764,7 @@ pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String,
         writeln!(
             out,
             "    ScopeEntry {{ key: {:?}, label_key: {:?}, hint_key: {:?}, icon: {:?}, tone: {:?}, \
-             shortcut: {:?}, target: {target}, operation: {}, allowed: crate::{} }},",
+             shortcut: {:?}, target: {target}, operation: {}, only_in: {:?}, allowed: crate::{} }},",
             scope.key,
             scope.entry.label,
             scope.hint,
@@ -711,6 +772,7 @@ pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String,
             scope.entry.tone,
             scope.shortcut,
             scope.operation,
+            scope.only_in,
             scope.entry.access
         )
         .map_err(error)?;
@@ -730,8 +792,8 @@ pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String,
         };
         writeln!(
             out,
-            "    LinkEntry {{ label_key: {:?}, icon: {:?}, tone: {:?}, href: {href}, allowed: crate::{} }},",
-            entry.label, entry.icon, entry.tone, entry.access
+            "    LinkEntry {{ label_key: {:?}, icon: {:?}, tone: {:?}, href: {href}, hub: {:?}, allowed: crate::{} }},",
+            entry.label, entry.icon, entry.tone, entry.hub, entry.access
         )
         .map_err(error)?;
     }
@@ -786,8 +848,8 @@ fn write_modules(out: &mut String, hubs: &[Hub]) -> std::fmt::Result {
     for hub in hubs {
         writeln!(
             out,
-            "    LinkEntry {{ label_key: {:?}, icon: {:?}, tone: {:?}, href: {:?}, allowed: crate::{} }},",
-            hub.name, hub.icon, hub.tone, hub.route, hub.access
+            "    LinkEntry {{ label_key: {:?}, icon: {:?}, tone: {:?}, href: {:?}, hub: {:?}, allowed: crate::{} }},",
+            hub.name, hub.icon, hub.tone, hub.route, hub.key, hub.access
         )?;
     }
     out.push_str("];\n");
@@ -805,8 +867,8 @@ fn write_hubs(out: &mut String, hubs: &[Hub]) -> std::fmt::Result {
     for hub in hubs {
         writeln!(
             out,
-            "    HubEntry {{ key: {:?}, route: {:?}, name_key: {:?}, tone: {:?} }},",
-            hub.key, hub.route, hub.name, hub.tone
+            "    HubEntry {{ key: {:?}, route: {:?}, name_key: {:?}, tone: {:?}, scope: {:?} }},",
+            hub.key, hub.route, hub.name, hub.tone, hub.scope
         )?;
     }
     out.push_str("];\n");
@@ -964,6 +1026,38 @@ mod tests {
                 .err()
                 .unwrap()
                 .contains("exactly its own")
+        );
+    }
+
+    /// The committed registry with one change, which the rules on hubs and scopes refuse
+    /// (§22 item 7).
+    #[test]
+    fn a_hub_starts_in_a_search_scope_of_its_own_screens() {
+        let committed = include_str!("../../data/elzevir/staff-screens.json");
+        let with = |from: &str, to: &str| {
+            assert_eq!(committed.matches(from).count(), 1, "{from}");
+            read(&serde_json::from_str(&committed.replace(from, to)).unwrap())
+                .err()
+                .unwrap_or_default()
+        };
+        assert!(read(&serde_json::from_str(committed).unwrap()).is_ok());
+        let serials = r#""tone": "catalog", "scope": "assinaturas" }"#;
+        // An operation, a scope that does not exist, one of another hub, and none.
+        for scope in ["devolucao", "nada", "pedidos"] {
+            let to = serials.replace("assinaturas", scope);
+            assert!(
+                with(serials, &to).contains("is not a search scope of its screens"),
+                "{scope}"
+            );
+        }
+        assert!(
+            with(serials, r#""tone": "catalog" }"#).contains("does not start in it"),
+            "none"
+        );
+        let own = r#""key": "assinaturas", "hub": "serials","#;
+        assert!(
+            with(own, &format!(r#"{own} "shortcut": "w","#)).contains("takes no shortcut"),
+            "shortcut"
         );
     }
 
