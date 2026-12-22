@@ -5,7 +5,7 @@ use super::filing::{TitleRule, typed};
 use super::reason::{EntryIssue, Reasons, TitleUsed, filed_title};
 use super::{
     Adjustment, AuthorTable, Corporate, LanguageMark, MainEntry, NewRecord, Personal,
-    TranslationIssue,
+    TranslationIssue, TranslatorMark,
 };
 use elzevir_domain::call_number::{NotationError, name_key};
 use elzevir_domain::shelf_order::ShelfScheme;
@@ -99,6 +99,9 @@ pub struct Profile {
     /// languages in the library's own language, so no list fits every library.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub language_letters: String,
+    /// Whether the translator's initial follows the language.
+    #[serde(default, skip_serializing_if = "TranslatorMark::is_default")]
+    pub translator: TranslatorMark,
     /// Comparison area for the shelf warning.
     #[serde(default)]
     pub shelf: super::ShelfArea,
@@ -132,6 +135,7 @@ impl Default for Profile {
             title: TitleRule::Instance,
             translation: LanguageMark::None,
             language_letters: String::new(),
+            translator: TranslatorMark::Never,
             shelf: super::ShelfArea::Branch,
             scope: String::new(),
             table_name: String::new(),
@@ -404,9 +408,12 @@ impl Profile {
         let filed = if parts.iter().any(|p| p.key == "notation") && self.method != Method::None {
             let mut filed = self.notation(record, section, adjustment)?;
             let (letters, used) = self.language_mark(record, adjustment)?;
+            let (initial, by) = self.translator_mark(record, adjustment, used.as_ref());
             filed.notation.push_str(&letters);
+            filed.notation.push_str(&initial);
             if let Some(reasons) = &mut filed.reasons {
                 reasons.language = used;
+                reasons.translator = by;
             }
             filed
         } else {
@@ -500,6 +507,7 @@ impl Profile {
             article: article.filter(|_| titled),
             title: used.filter(|_| titled),
             language: None,
+            translator: None,
         });
         if self.method == Method::Letters {
             let letters: String = name_key(name)

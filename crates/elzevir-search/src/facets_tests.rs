@@ -6,8 +6,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_app::search::{
-    AVAILABLE, FACET_VALUES, Facet, Filter, ITEM_STATUSES, IndexBatch, SearchDocument, SearchIndex,
-    SearchQuery, SearchScope,
+    AVAILABLE, FACET_VALUES, Facet, Filter, Finders, ITEM_STATUSES, IndexBatch, SearchDocument,
+    SearchIndex, SearchQuery, SearchScope,
 };
 use elzevir_domain::catalog::{HubId, InstanceId, WorkId};
 
@@ -85,7 +85,7 @@ fn instance(number: i64, sequence: &mut Sequence) -> SearchDocument {
     }
     made.year = (sequence.next(10) > 0).then(|| (1950 + sequence.skewed(60)).to_string());
     made.available = sequence.next(2) == 0;
-    made.opac_hidden = number % 11 == 0;
+    made.finders = Finders::of(number % 11 == 0);
     made.item_statuses = ITEM_STATUSES
         .into_iter()
         .filter(|_| sequence.next(6) == 0)
@@ -183,7 +183,7 @@ fn read(facet: Facet, scope: SearchScope) -> bool {
 
 /// Whether `document` is found by `asked`, with only the filters `keep` accepts.
 fn found(document: &SearchDocument, asked: &Asked, keep: impl Fn(Facet) -> bool) -> bool {
-    if asked.scope != SearchScope::Staff && document.opac_hidden {
+    if asked.scope != SearchScope::Staff && document.finders == Finders::Staff {
         return false;
     }
     if asked.rare && !document.title.contains("raro") {
