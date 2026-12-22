@@ -45,6 +45,9 @@ pub enum WriteCommand {
     /// Audit an institution's authorized assistance, accepted only in process.
     #[serde(skip)]
     CaptureUsage([u8; 16], Box<crate::capture_usage::Event>),
+    /// Audit one phase of a turn of the assistant, accepted only in process.
+    #[serde(skip)]
+    AssistantTurn([u8; 16], Box<crate::assistant::audit::TurnEvent>),
     /// Reviewed staff capture, accepted only in process.
     #[serde(skip)]
     ConfirmCapture(Box<crate::capture_confirmation::Confirmation>),
@@ -238,6 +241,7 @@ pub enum StaffCommand {
 #[serde(untagged)]
 enum AuditPayload<'a> {
     CaptureUsage(&'a crate::capture_usage::Event),
+    AssistantTurn(&'a crate::assistant::audit::TurnEvent),
     Capture {
         #[serde(flatten)]
         origins: &'a serde_json::Value,
@@ -350,7 +354,7 @@ pub enum WriteOutput {
     CaptureSettings,
     /// The settings of the AI Center after a change.
     AiCenter(Box<crate::ai_center::AiSettings>),
-    /// Sequence of the committed capture audit event.
+    /// Sequence of the committed audit event of a use of AI.
     CaptureUsage(i64),
     /// Native family created by staff capture.
     Capture(crate::capture_confirmation::CreatedFamily),
@@ -919,6 +923,7 @@ impl WriteCommand {
                 }
             }
             Self::CaptureUsage(_, event) => AuditPayload::CaptureUsage(event),
+            Self::AssistantTurn(_, event) => AuditPayload::AssistantTurn(event),
             Self::ConfirmCapture(c) => AuditPayload::Capture {
                 origins: c.origins(),
                 assistance: c.assistance(),
@@ -1001,6 +1006,7 @@ impl WriteCommand {
             Self::SelectCapture(_) => "ai.select_capture",
             Self::AiCenter(command) => command.change.kind(),
             Self::CaptureUsage(_, event) => event.kind(),
+            Self::AssistantTurn(_, event) => event.kind(),
             Self::ConfirmCapture(_) => "catalog.confirm_capture",
             Self::Repository(cmd) => cmd.kind(),
             Self::Staff(command) => staff_kind(command),
@@ -1125,6 +1131,7 @@ impl WriteCommand {
             // Koha: `manage_sysprefs` for how the portal looks.
             Self::Board(_) | Self::Appearance(_) => Permission::OpacAppearance,
             Self::CirculationSettings(command) => command.permission(),
+            Self::AssistantTurn(_, _) => Permission::Assistant,
             // Koha: `parameters_remaining_permissions`. The installation's own work comes
             // with no staff member.
             Self::KohaSwitchReported(_)
