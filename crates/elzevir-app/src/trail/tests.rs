@@ -223,6 +223,7 @@ fn the_desk_is_the_one_the_command_holds() {
         desk: BranchId(6),
         at: at.clone(),
         send: None,
+        method: None,
     });
     assert_eq!(desk(paid), Some(BranchId(6)));
     let voided = CirculationCommand::VoidCredit(crate::accounts::VoidRequest {
