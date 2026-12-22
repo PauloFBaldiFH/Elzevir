@@ -116,8 +116,7 @@ fn inventory_report_migration_and_snapshot_keep_private_revisions() {
     {
         let db = rusqlite::Connection::open(&path).unwrap();
         db.execute_batch(
-            "DROP TRIGGER opac_rules_item_changed; DROP TRIGGER opac_rules_item_added; DROP TRIGGER opac_rules_item_moved; DROP TRIGGER opac_rules_item_removed; DROP TRIGGER opac_rules_deposit_changed; DROP TRIGGER opac_rules_branch_removed; DROP TRIGGER opac_rules_sublocation_removed; DROP TRIGGER opac_rules_collection_removed; DROP TRIGGER opac_rules_policy_removed; DROP VIEW opac_hidden_instances; DROP VIEW opac_hidden_items; DROP TABLE opac_copy_changes; DROP TABLE opac_settings; DROP TABLE opac_item_rules;
-             DROP TABLE disabled_staff; DROP TABLE staff_profile_members; DROP TABLE staff_profile_permissions;
+            "DROP TRIGGER opac_rules_item_changed; DROP TRIGGER opac_rules_item_added; DROP TRIGGER opac_rules_item_moved; DROP TRIGGER opac_rules_item_removed; DROP TRIGGER opac_rules_deposit_changed; DROP TRIGGER opac_rules_branch_removed; DROP TRIGGER opac_rules_sublocation_removed; DROP TRIGGER opac_rules_collection_removed; DROP TRIGGER opac_rules_policy_removed; DROP VIEW opac_hidden_instances; DROP VIEW opac_hidden_items; DROP TABLE opac_copy_changes; DROP TABLE opac_settings; DROP TABLE opac_item_rules; DROP TABLE disabled_staff; DROP TABLE staff_profile_members; DROP TABLE staff_profile_permissions;
              DROP TABLE staff_profiles; DROP TABLE transfer_limits;
              DROP TABLE local_uses;
              DROP INDEX ended_holds_by_patron;

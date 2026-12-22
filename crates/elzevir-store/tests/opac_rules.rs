@@ -37,6 +37,9 @@ use elzevir_marc::Limits;
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 
+/// A copy by its barcode, and what sets it apart.
+type Copy<'a> = (&'a str, fn(&mut ItemData));
+
 struct Library {
     _dir: tempfile::TempDir,
     database: std::path::PathBuf,
@@ -102,16 +105,11 @@ impl Library {
 
     /// A fictional record with one Item for each of `items`: the barcode, then what makes
     /// it differ from a common copy of the central branch.
-    fn record(&self, title: &str, items: &[(&str, fn(&mut ItemData))]) -> InstanceId {
+    fn record(&self, title: &str, items: &[Copy<'_>]) -> InstanceId {
         self.described(title, Description::default(), items)
     }
 
-    fn described(
-        &self,
-        title: &str,
-        description: Description,
-        items: &[(&str, fn(&mut ItemData))],
-    ) -> InstanceId {
+    fn described(&self, title: &str, description: Description, items: &[Copy<'_>]) -> InstanceId {
         let WriteOutput::Catalog(CatalogOutput::Record { instance, .. }) = self.run(
             WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(NewRecord {
                 work_title: title.to_owned(),
@@ -505,10 +503,13 @@ fn harvesters_learn_of_a_record_a_rule_hides_or_shows() {
             .unwrap();
     };
     let moved = |instance: InstanceId| {
-        library.text(&format!(
-            "SELECT changed_at FROM instance_datestamps WHERE instance_id = {}",
-            instance.0
-        )) > "2001".to_owned()
+        library
+            .text(&format!(
+                "SELECT changed_at FROM instance_datestamps WHERE instance_id = {}",
+                instance.0
+            ))
+            .as_str()
+            > "2001"
     };
     let hidden = |instance| library.store.header(instance).unwrap().unwrap().hidden;
     age();

@@ -104,7 +104,7 @@ fn pages_go_forward_and_back_by_key() {
 #[test]
 fn hidden_and_removed_instances_leave_no_heading() {
     let mut hidden = titled(2, "Rio", &["Segredo"]);
-    hidden.opac_hidden = true;
+    hidden.finders = elzevir_app::search::Finders::Staff;
     let index = indexed(vec![
         titled(1, "Mar", &["Oceano"]),
         hidden,

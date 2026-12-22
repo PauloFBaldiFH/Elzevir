@@ -75,6 +75,26 @@ pub trait EffectLog: Send + Sync {
 #[error("cannot read the effect outbox: {0}")]
 pub struct EffectLogError(pub String);
 
+/// Who finds a document (docs/specs/catalog/opac-visibility.md, items 7 and 12).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Finders {
+    /// The staff and the public.
+    Everyone,
+    /// The staff alone: the public does not see the Instance, or has its own document.
+    Staff,
+    /// The public alone: the staff has a fuller document of the same Instance, with the
+    /// Items the public does not see.
+    Public,
+}
+
+impl Finders {
+    /// Who finds the one document of an Instance, `hidden` from the public or not.
+    #[must_use]
+    pub fn of(hidden: bool) -> Self {
+        if hidden { Self::Staff } else { Self::Everyone }
+    }
+}
+
 /// Everything the index knows about one Instance.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SearchDocument {
@@ -174,12 +194,8 @@ pub struct SearchDocument {
     pub acquired: Vec<u32>,
     /// The year of publication, read from the date.
     pub year: Option<String>,
-    /// Hidden from the public catalogue: only the staff finds it.
-    pub opac_hidden: bool,
-    /// The public's document of an Instance whose staff document names Items the public
-    /// does not see: the staff's searches pass over it (docs/specs/catalog/
-    /// opac-visibility.md, item 12).
-    pub public_only: bool,
+    /// Who finds it.
+    pub finders: Finders,
     /// Where the cover it shows comes from, if it has one from a source
     /// (docs/specs/opac/cover-carousel.md, item 1).
     pub cover: Option<crate::carousel::CoverOrigin>,
@@ -274,14 +290,14 @@ pub fn documents_of(instance: &InstanceView, items: &[ItemView]) -> Vec<SearchDo
     if !instance.is_public() || !items.iter().any(|item| item.opac_hidden) {
         return vec![whole];
     }
-    whole.opac_hidden = true;
+    whole.finders = Finders::Staff;
     let visible: Vec<ItemView> = items
         .iter()
         .filter(|item| !item.opac_hidden)
         .cloned()
         .collect();
     let mut public = document_of(instance, &visible);
-    public.public_only = true;
+    public.finders = Finders::Public;
     vec![whole, public]
 }
 
@@ -381,8 +397,7 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
                 .filter_map(|item| item.collection.map(|id| id.0)),
         ),
         year: instance.date.as_deref().and_then(year_of),
-        opac_hidden: !instance.is_public(),
-        public_only: false,
+        finders: Finders::of(!instance.is_public()),
         cover: instance.cover,
         // A copy on loan, on hold or in transit still counts: a reader can place a hold.
         usable: items
@@ -1269,9 +1284,11 @@ where
             match document? {
                 Some(mut documents) => {
                     let deposit = states.remove(&instance);
-                    let repository = deposits
-                        .remove(&instance)
-                        .filter(|_| documents.iter().any(|document| !document.opac_hidden));
+                    let repository = deposits.remove(&instance).filter(|_| {
+                        documents
+                            .iter()
+                            .any(|document| document.finders != Finders::Staff)
+                    });
                     for document in &mut documents {
                         document.deposit = deposit;
                         document.repository.clone_from(&repository);
