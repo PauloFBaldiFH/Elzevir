@@ -46,7 +46,7 @@ pub(crate) fn run(args: &ReportKohaSwitchArgs) -> Result<(), String> {
         preferences: settings.config.report.lines.clone(),
         ..SwitchReport::default()
     };
-    lists.read_by_the_switch();
+    lists.read_by_the_switch(&settings.config.report.hiding);
     // What the writer would leave out is only known at the switch (item 9).
     lists.add_rules(&plan, &[]);
     let preview = SwitchPreview {

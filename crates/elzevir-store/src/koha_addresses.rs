@@ -28,11 +28,11 @@ pub(crate) fn instance(
     Ok(id.map(InstanceId))
 }
 
-/// Each Koha code of a branch (kind 1), shelving location (kind 2) and collection (kind 3)
-/// with the rows it became.
+/// Each Koha code of a branch (kind 1), shelving location (kind 2), collection (kind 3) and
+/// item type (kind 4) with the rows it became.
 pub(crate) fn places(connection: &Connection) -> rusqlite::Result<KohaPlaces> {
     let mut statement = connection
-        .prepare_cached("SELECT kind, code, local_id FROM koha_codes WHERE kind IN (1, 2, 3) ORDER BY kind, code, local_id")?;
+        .prepare_cached("SELECT kind, code, local_id FROM koha_codes WHERE kind IN (1, 2, 3, 4) ORDER BY kind, code, local_id")?;
     let mut places = KohaPlaces::default();
     let mut rows = statement.query([])?;
     while let Some(row) = rows.next()? {
@@ -40,7 +40,8 @@ pub(crate) fn places(connection: &Connection) -> rusqlite::Result<KohaPlaces> {
         let codes: &mut BTreeMap<String, Vec<i64>> = match kind {
             1 => &mut places.branches,
             2 => &mut places.locations,
-            _ => &mut places.collections,
+            3 => &mut places.collections,
+            _ => &mut places.item_types,
         };
         codes.entry(row.get(1)?).or_default().push(row.get(2)?);
     }
