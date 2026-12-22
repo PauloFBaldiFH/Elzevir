@@ -80,6 +80,7 @@ const PAGES: &[(Permission, &[&[&str]])] = &[
         Permission::CatalogPolicy,
         &[&["3:manage_sysprefs", "3:manage_classifications"]],
     ),
+    (Permission::PrivacyPolicy, &[&["3:manage_sysprefs"]]),
     (Permission::OpacAppearance, &[&["3:manage_sysprefs"]]),
 ];
 

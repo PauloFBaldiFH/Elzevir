@@ -172,6 +172,63 @@ pub struct AiTestShown {
     pub models: Vec<AiModelTest>,
 }
 
+/// What the AI Center says of the keys that people have of their own.
+pub struct AiOwnKeys {
+    /// Whether the library accepts them.
+    pub offered: bool,
+    /// How many people have one, in a sentence.
+    pub count: String,
+}
+
+/// The page of a person's own key (docs/specs/interface/assistant.md, item 2.11). It has no
+/// field for the key saved.
+#[derive(Template)]
+#[template(path = "staff_own_key.html")]
+pub struct StaffOwnKey<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Session token.
+    pub csrf: &'a str,
+    /// Revision of what is shown.
+    pub revision: i64,
+    /// What was just done.
+    pub notice: Option<String>,
+    /// Why nothing was done.
+    pub refused: Option<String>,
+    /// Stable name of whose key answers this person.
+    pub state: &'static str,
+    /// The same, in a sentence.
+    pub state_text: String,
+    /// What to do about it.
+    pub state_next: Option<String>,
+    /// Whether this person may register a key here now.
+    pub offered: bool,
+    /// The key saved, by its end and its date.
+    pub key_text: Option<String>,
+    /// Providers offered.
+    pub presets: Vec<AiPresetShown>,
+    /// The provider picked, `other`, or empty.
+    pub picked: &'a str,
+    /// Name typed for another provider.
+    pub name: &'a str,
+    /// Address typed for another provider.
+    pub address: &'a str,
+    /// Protocol picked for another provider.
+    pub protocol: &'a str,
+    /// What the provider answered to the request for its models.
+    pub listing: Option<String>,
+    /// Whether there are a provider and a key for it.
+    pub ready: bool,
+    /// Names the provider listed.
+    pub names: Vec<String>,
+    /// The model chosen, or empty.
+    pub model: String,
+    /// What the test showed of it.
+    pub hint: String,
+    /// The last test.
+    pub test: Option<AiTestShown>,
+}
+
 /// The AI Center (docs/specs/interface/assistant.md, section 2). It has no field for a key.
 #[derive(Template)]
 #[template(path = "staff_ai_center.html")]
@@ -210,6 +267,10 @@ pub struct StaffAiCenter<'a> {
     pub address: &'a str,
     /// Protocol picked for another provider.
     pub protocol: &'a str,
+    /// Whose the first key is, as answered: `library`, `mine` or empty.
+    pub whose: &'a str,
+    /// The keys that people have of their own.
+    pub own: AiOwnKeys,
     /// What the provider answered to the request for its models.
     pub listing: Option<String>,
     /// Whether there are a provider and a key for it.

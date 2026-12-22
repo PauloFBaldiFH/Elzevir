@@ -4,8 +4,9 @@
 
 use elzevir_domain::calendar::{AnnualHoliday, Calendar, DatedEntry};
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::due_date::LibraryHours;
 use jiff::ToSpan;
-use jiff::civil::Date;
+use jiff::civil::{Date, Time};
 use serde::{Deserialize, Serialize};
 
 use crate::circulation_rules::{CirculationDeskError, CirculationOutput, CirculationRefusal};
@@ -36,6 +37,16 @@ pub struct CalendarChange {
     pub branch: BranchId,
     /// What changes.
     pub action: CalendarAction,
+}
+
+/// When a branch opens and closes on one weekday, to the minute. One of the two may be
+/// unknown, as in Koha.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DayHours {
+    /// When it opens.
+    pub opens: Option<Time>,
+    /// When it closes, after it opens.
+    pub closes: Option<Time>,
 }
 
 /// What a calendar change does.
@@ -77,8 +88,12 @@ pub enum CalendarAction {
         /// Last date.
         last: Date,
     },
-    /// Copies the calendar to another branch: every weekly and annual entry, and the dated
-    /// entries after `after`, each one the other branch does not have yet.
+    /// The opening hours of the whole week, Sunday first; a weekday without hours loses
+    /// the ones it had.
+    SetHours([Option<DayHours>; 7]),
+    /// Copies the calendar to another branch: every weekly and annual entry, the hours of
+    /// each weekday, and the dated entries after `after`, each one the other branch does not
+    /// have yet.
     ///
     /// Koha: `C4::Calendar::copy_to_branch`, with `after` as today.
     CopyTo {
@@ -179,6 +194,26 @@ pub fn checked_annual(holiday: AnnualHoliday) -> Result<AnnualHoliday, Circulati
     AnnualHoliday::new(holiday.month, holiday.day).ok_or(CirculationRefusal::BadDates)
 }
 
+/// The hours of the week, when no day closes before or as it opens.
+///
+/// # Errors
+///
+/// [`CirculationRefusal::BadHours`] with the first weekday that does not.
+pub fn checked_hours(
+    week: &[Option<DayHours>; 7],
+) -> Result<&[Option<DayHours>; 7], CirculationRefusal> {
+    for (weekday, day) in (0..).zip(week) {
+        if day.is_some_and(|day| {
+            day.opens
+                .zip(day.closes)
+                .is_some_and(|(opens, closes)| closes <= opens)
+        }) {
+            return Err(CirculationRefusal::BadHours { weekday });
+        }
+    }
+    Ok(week)
+}
+
 /// Each branch's calendar, for the due date and the fines, and for the calendar screen.
 pub trait CalendarBook: Send + Sync {
     /// The calendar of `branch`; every day is open in a branch without entries.
@@ -195,6 +230,13 @@ pub trait CalendarBook: Send + Sync {
     ///
     /// When storage fails.
     fn holidays(&self, branch: BranchId) -> Result<Vec<Holiday>, CirculationDeskError>;
+
+    /// The opening hours of `branch`; a weekday without hours on file is `None`.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn hours(&self, branch: BranchId) -> Result<LibraryHours, CirculationDeskError>;
 
     /// Runs `circ.change_calendar` as `actor`.
     ///

@@ -22,12 +22,13 @@ use elzevir_app::{
     staff_profiles::StaffMember,
 };
 use elzevir_web_templates::{
-    AiModelTest, AiPresetShown, AiStepShown, AiTestShown, AiUseShown, I18n, StaffAiCenter,
+    AiModelTest, AiOwnKeys, AiPresetShown, AiStepShown, AiTestShown, AiUseShown, I18n,
+    StaffAiCenter,
 };
 use serde::Deserialize;
 
 use crate::{
-    AppState, ai_settings, content_history::saved_text, render, security::tokens_match,
+    AppState, ai_settings, content_history::saved_text, own_key, render, security::tokens_match,
     session::ActiveSession, staff::current_session,
 };
 
@@ -57,6 +58,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/admin/ia/modelos", post(models))
         .route("/equipe/admin/ia/funcoes", post(functions))
         .route("/equipe/admin/ia/desligar", post(turn_off))
+        .route("/equipe/admin/ia/chaves-pessoais", post(own_keys))
 }
 
 type Opened = (ActiveSession, Arc<dyn AiControl>);
@@ -77,7 +79,7 @@ fn open(state: &AppState, headers: &HeaderMap, csrf: &str) -> Result<Opened, Box
     Ok((session, center))
 }
 
-async fn blocking<T: Send + 'static>(
+pub(crate) async fn blocking<T: Send + 'static>(
     center: &Arc<dyn AiControl>,
     work: impl FnOnce(&dyn AiControl) -> Result<T, AiControlError> + Send + 'static,
 ) -> Result<T, AiControlError> {
@@ -87,13 +89,62 @@ async fn blocking<T: Send + 'static>(
         .unwrap_or(Err(AiControlError::NotStarted))
 }
 
-/// What the person typed about another provider, given back when it is refused.
+/// What the person typed about a provider, given back when it is refused.
 #[derive(Default)]
-struct Typed {
-    preset: String,
-    name: String,
-    address: String,
-    protocol: String,
+pub(crate) struct Typed {
+    pub(crate) preset: String,
+    pub(crate) name: String,
+    pub(crate) address: String,
+    pub(crate) protocol: String,
+    /// Whose key it is, when the form asked: `library` or `mine`.
+    pub(crate) whose: String,
+}
+
+impl Typed {
+    /// What the form shows for a provider that is saved.
+    pub(crate) fn saved(connection: Option<&AiConnection>) -> Self {
+        let Some(connection) = connection else {
+            return Self::default();
+        };
+        match AiPreset::of(connection) {
+            Some(preset) => Self {
+                preset: preset.id.to_owned(),
+                ..Self::default()
+            },
+            None => Self {
+                preset: "other".to_owned(),
+                name: connection.provider.clone(),
+                address: connection.endpoint.clone(),
+                protocol: connection.protocol.as_str().to_owned(),
+                ..Self::default()
+            },
+        }
+    }
+
+    /// The provider picked, or the other one described.
+    pub(crate) fn connection(&self) -> Option<AiConnection> {
+        if let Some(preset) = AiPreset::named(&self.preset) {
+            return Some(preset.connection());
+        }
+        let protocol = AiProtocol::from_name(&self.protocol).filter(|_| self.preset == "other")?;
+        Some(AiConnection {
+            provider: self.name.trim().to_owned(),
+            protocol,
+            endpoint: self.address.clone(),
+        })
+    }
+}
+
+/// The providers offered by name.
+pub(crate) fn presets() -> Vec<AiPresetShown> {
+    PRESETS
+        .iter()
+        .map(|preset| AiPresetShown {
+            id: preset.id,
+            name: preset.name,
+            keys: preset.keys,
+        })
+        .collect()
 }
 
 /// The page, for `GET /equipe/admin/ia`.
@@ -111,6 +162,8 @@ pub(crate) async fn page(
         Some("ligada") => Some("ai-center-turned-on"),
         Some("desligada") => Some("ai-center-turned-off"),
         Some("removida") => Some("ai-center-key-removed"),
+        Some("sem-funcoes") => Some("ai-center-no-functions"),
+        Some("pessoais") => Some("ai-center-own-saved"),
         _ => None,
     };
     let notice = notice.map(|key| state.inner.i18n.get(key));
@@ -140,14 +193,17 @@ async fn show(
     notice: Option<String>,
     refused: Option<(String, Option<Typed>)>,
 ) -> Response {
-    let Ok(view) = blocking(center, |center| center.view()).await else {
+    let read = blocking(center, |center| Ok((center.view()?, center.own_keys()?)));
+    let Ok((view, own_keys)) = read.await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let limit = view.file_limit.or(view.settings.limits.institution);
     let (usage_error, totals) = ai_settings::usage(state, limit).await;
     let t = &state.inner.i18n;
     let (refused, typed) = refused.unzip();
-    let typed = typed.flatten().unwrap_or_else(|| saved(&view));
+    let typed = typed
+        .flatten()
+        .unwrap_or_else(|| Typed::saved(view.settings.connection.as_ref()));
     let (state_name, state_text, advice) = standing(t, &view);
     let ready = matches!(view.key, KeyShown::Saved { in_use: true, .. });
     let who = users(state).await;
@@ -176,14 +232,15 @@ async fn show(
         usage_error,
         totals,
         key_text: key_text(state, &view.key),
-        presets: PRESETS
-            .iter()
-            .map(|preset| AiPresetShown {
-                id: preset.id,
-                name: preset.name,
-                keys: preset.keys,
-            })
-            .collect(),
+        presets: presets(),
+        whose: &typed.whose,
+        own: AiOwnKeys {
+            offered: view.settings.own_keys,
+            count: t.get_numbers(
+                "ai-center-own-count",
+                &[("count", u64::try_from(own_keys).unwrap_or(u64::MAX))],
+            ),
+        },
         picked: &typed.preset,
         name: &typed.name,
         address: &typed.address,
@@ -233,6 +290,12 @@ fn diagnosis(state: &AppState, view: &AiView, limit: Option<u32>) -> Vec<(String
         let model = one.model.clone().unwrap_or_else(none);
         lines.push((id_of(function), format!("{model} · {}", t.get(on))));
     }
+    let own_keys = if settings.own_keys {
+        "ai-diagnosis-on"
+    } else {
+        "ai-diagnosis-off"
+    };
+    lines.push(("own-keys", t.get(own_keys)));
     lines.push(("limit", limit_text(limit)));
     lines.push(("limit-person", limit_text(settings.limits.operator)));
     if let Some(listing) = &view.listing {
@@ -242,24 +305,6 @@ fn diagnosis(state: &AppState, view: &AiView, limit: Option<u32>) -> Vec<(String
         .into_iter()
         .map(|(name, value)| (t.get(&format!("ai-diagnosis-{name}")), value))
         .collect()
-}
-
-fn saved(view: &AiView) -> Typed {
-    let Some(connection) = &view.settings.connection else {
-        return Typed::default();
-    };
-    match AiPreset::of(connection) {
-        Some(preset) => Typed {
-            preset: preset.id.to_owned(),
-            ..Typed::default()
-        },
-        None => Typed {
-            preset: "other".to_owned(),
-            name: connection.provider.clone(),
-            address: connection.endpoint.clone(),
-            protocol: connection.protocol.as_str().to_owned(),
-        },
-    }
 }
 
 fn standing(t: &I18n, view: &AiView) -> (&'static str, String, Option<String>) {
@@ -282,7 +327,7 @@ fn standing(t: &I18n, view: &AiView) -> (&'static str, String, Option<String>) {
     }
 }
 
-fn key_text(state: &AppState, key: &KeyShown) -> Option<String> {
+pub(crate) fn key_text(state: &AppState, key: &KeyShown) -> Option<String> {
     let t = &state.inner.i18n;
     match key {
         KeyShown::None => None,
@@ -317,7 +362,7 @@ fn cause_text(t: &I18n, failure: &AiFailure) -> String {
     })
 }
 
-fn listing_text(t: &I18n, listing: &AiListing) -> String {
+pub(crate) fn listing_text(t: &I18n, listing: &AiListing) -> String {
     match &listing.names {
         Ok(names) => t.get_with("ai-center-listed", "count", &names.len().to_string()),
         Err(failure) => t.get_with("ai-center-not-listed", "cause", &cause_text(t, failure)),
@@ -427,7 +472,7 @@ fn test_shown(state: &AppState, test: &AiTest) -> AiTestShown {
     }
 }
 
-fn model_test(t: &I18n, one: &AiTested) -> AiModelTest {
+pub(crate) fn model_test(t: &I18n, one: &AiTested) -> AiModelTest {
     let step = |name: &str, check: &AiCheck| {
         let (result, text, detail) = match check {
             AiCheck::Passed => ("passed", t.get(&format!("ai-step-{name}-passed")), None),
@@ -463,7 +508,7 @@ fn model_test(t: &I18n, one: &AiTested) -> AiModelTest {
     }
 }
 
-fn refusal(t: &I18n, error: &AiControlError) -> (StatusCode, String) {
+pub(crate) fn refusal(t: &I18n, error: &AiControlError) -> (StatusCode, String) {
     let unprocessable = |key| (StatusCode::UNPROCESSABLE_ENTITY, t.get(key));
     let unavailable = |key| (StatusCode::SERVICE_UNAVAILABLE, t.get(key));
     let function = |function: AiFunction| t.get(use_label(function));
@@ -489,6 +534,7 @@ fn refusal(t: &I18n, error: &AiControlError) -> (StatusCode, String) {
             ),
             AiRefusal::SuggestionsNeedPhotos => unprocessable("ai-refused-need-photos"),
             AiRefusal::NoFunction => unprocessable("ai-refused-no-function"),
+            AiRefusal::OwnKeysNotOffered => (StatusCode::FORBIDDEN, t.get("own-key-not-offered")),
         },
         AiControlError::Settings(AiCenterError::Denied) => {
             (StatusCode::FORBIDDEN, t.get("ai-refused-denied"))
@@ -521,12 +567,14 @@ pub(crate) struct Provider {
     protocol: String,
     #[serde(default)]
     key: String,
+    #[serde(default)]
+    whose: String,
 }
 
 /// Whether a key may be typed over this connection (item 2.3). With secure cookies the
 /// browser sent this session over HTTPS or from the server's own machine. Without them only
 /// the server's own machine will do.
-fn private(state: &AppState, peer: Option<&ConnectInfo<SocketAddr>>) -> bool {
+pub(crate) fn private(state: &AppState, peer: Option<&ConnectInfo<SocketAddr>>) -> bool {
     state.inner.config.secure_cookies || peer.is_some_and(|peer| peer.0.ip().is_loopback())
 }
 
@@ -554,24 +602,41 @@ async fn connect(
         name: form.name,
         address: form.address.trim().to_owned(),
         protocol: form.protocol,
+        whose: form.whose,
     };
-    let connection = match AiPreset::named(&typed.preset) {
-        Some(preset) => Some(preset.connection()),
-        None if typed.preset == "other" => {
-            AiProtocol::from_name(&typed.protocol).map(|protocol| AiConnection {
-                provider: typed.name.trim().to_owned(),
-                protocol,
-                endpoint: typed.address.clone(),
-            })
-        }
-        None => None,
-    };
-    let Some(connection) = connection else {
+    let Some(connection) = typed.connection() else {
         let none = AiCenterError::Refused(AiRefusal::NoProvider).into();
         return refused(&state, &opened, &none, Some(typed)).await;
     };
     let (session, center) = &opened;
     let actor = session.identity.id;
+    // The first key says whose it is, and nothing answers for the person (item 2.11).
+    let first = blocking(center, |center| {
+        Ok(matches!(center.view()?.key, KeyShown::None))
+    });
+    let first = match first.await {
+        Ok(first) => first,
+        Err(error) => return refused(&state, &opened, &error, Some(typed)).await,
+    };
+    let may = session.identity.can(Permission::Assistant);
+    let (status, unanswered) = match (typed.whose.as_str(), first) {
+        ("mine", true) if may => {
+            return match own_key::first(session, center, connection, key).await {
+                Ok(response) => response,
+                Err(error) => refused(&state, &opened, &error, Some(typed)).await,
+            };
+        }
+        ("mine", true) => (StatusCode::FORBIDDEN, Some("own-key-refused-denied")),
+        // Saved by someone else since the page was drawn: it never becomes the library's.
+        ("mine", false) => (StatusCode::CONFLICT, Some("ai-refused-stale")),
+        ("library", _) | (_, false) => (StatusCode::OK, None),
+        _ => (StatusCode::UNPROCESSABLE_ENTITY, Some("ai-refused-whose")),
+    };
+    if let Some(message) = unanswered {
+        let message = state.inner.i18n.get(message);
+        let page = show(&state, session, center, None, Some((message, Some(typed)))).await;
+        return (status, page).into_response();
+    }
     let saved = blocking(center, move |center| {
         center.connect(actor, form.revision, connection, key.as_deref())
     })
@@ -676,7 +741,7 @@ async fn functions(
             return Ok(if after.enabled {
                 "funcoes"
             } else {
-                "desligada"
+                "sem-funcoes"
             });
         }
         center.change(actor, after.revision, AiChange::TurnOn)?;
@@ -714,6 +779,36 @@ async fn turn_off(
     .await;
     match saved {
         Ok(_) => done("desligada"),
+        Err(error) => refused(&state, &opened, &error, None).await,
+    }
+}
+
+#[derive(Deserialize)]
+pub(crate) struct OwnKeys {
+    csrf: String,
+    revision: i64,
+    offered: Option<String>,
+}
+
+/// `POST /equipe/admin/ia/chaves-pessoais`: lets people use keys of their own, or stops
+/// all of them (item 2.11).
+async fn own_keys(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(form): Form<OwnKeys>,
+) -> Response {
+    let opened = match open(&state, &headers, &form.csrf) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let (session, center) = &opened;
+    let actor = session.identity.id;
+    let change = AiChange::OwnKeys(form.offered.is_some());
+    let saved = blocking(center, move |center| {
+        center.change(actor, form.revision, change)
+    });
+    match saved.await {
+        Ok(_) => done("pessoais"),
         Err(error) => refused(&state, &opened, &error, None).await,
     }
 }

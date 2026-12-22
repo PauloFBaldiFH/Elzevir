@@ -35,6 +35,11 @@ pub(crate) struct MigrateKohaArgs {
     /// `REAL=BRL`; repeat it for each (docs/specs/acquisitions/budgets.md, item 7).
     #[arg(long = "currency", value_name = "NAME=CODE")]
     currencies: Vec<String>,
+    /// The code of the Koha patron attribute type whose values are the patrons' external
+    /// identifiers, such as a school's enrolment number
+    /// (docs/specs/circulation/patron-attributes.md, item 17a).
+    #[arg(long, value_name = "CODE")]
+    external_id_attribute: Option<String>,
 }
 
 /// Reads the dump, writes in batches and prints the report (items 1 to 18).
@@ -47,8 +52,12 @@ pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
     let zone = loaded.time_zone;
     let today = jiff::Timestamp::now().to_zoned(zone.clone()).date();
     let input = open(&args.dump)?;
-    let plan = plan_with(input, today, &zone, &loaded.numbers)
+    let mut plan = plan_with(input, today, &zone, &loaded.numbers)
         .map_err(|e| format!("{}: {e}", args.dump.display()))?;
+    crate::koha_attributes_cli::choose_external_id(
+        &mut plan,
+        args.external_id_attribute.as_deref(),
+    )?;
     let done = migrate_patrons(&data.store, &plan)?;
     let staff = crate::koha_staff_cli::migrate(&data.store, &plan)?;
     let attributes = crate::koha_attributes_cli::migrate(&data.store, &plan)?;

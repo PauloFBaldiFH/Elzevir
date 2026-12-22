@@ -82,6 +82,7 @@ impl DraftSource for Sources {
                 .chain(values.iter().map(|v| field(*b"020", v)))
                 .collect(),
             },
+            original: None,
             summary: DraftSummary {
                 title: "Title as printed".into(),
                 isbns: values.into_iter().map(str::to_owned).collect(),
