@@ -11,7 +11,10 @@ use rustls::{ClientConfig, RootCertStore};
 use thiserror::Error;
 use tokio::sync::Semaphore;
 
-use super::{MAX_ENVELOPE_BYTES, Protocol, ProviderError, TextReply};
+use super::{
+    MAX_ENVELOPE_BYTES, Protocol, ProviderError, TextReply, check_status,
+    dialogue::{Dialogue, MAX_REPLY_BYTES, Step},
+};
 
 mod dns;
 mod photos;
@@ -157,7 +160,34 @@ impl HttpsProvider {
         self.send(bytes).await
     }
 
+    /// Sends the request a dialogue is waiting on and adds the reply to it.
+    /// It shares the institution slot with the other exchanges. A failure or a
+    /// dropped future leaves the dialogue as it was.
+    ///
+    /// # Errors
+    ///
+    /// Reports contention, deadline, secure transport or protocol failure, and
+    /// refuses a dialogue of the other protocol.
+    pub async fn converse(&self, dialogue: &mut Dialogue) -> Result<Step, TransportError> {
+        if dialogue.protocol() != self.protocol {
+            return Err(ProviderError::InvalidRequest.into());
+        }
+        let _permit = self.slot.try_acquire().map_err(|_| TransportError::Busy)?;
+        let (status, body) = self.exchange(dialogue.request()?, MAX_REPLY_BYTES).await?;
+        Ok(dialogue.receive(status, &body)?)
+    }
+
     async fn send(&self, bytes: Vec<u8>) -> Result<TextReply, TransportError> {
+        let (status, body) = self.exchange(bytes, MAX_ENVELOPE_BYTES).await?;
+        Ok(self.protocol.text_reply(status, &body)?)
+    }
+
+    // The body of an unsuccessful response is never read.
+    async fn exchange(
+        &self,
+        bytes: Vec<u8>,
+        reply_limit: usize,
+    ) -> Result<(u16, Vec<u8>), TransportError> {
         let mut request = self
             .client
             .post(self.endpoint.clone())
@@ -175,10 +205,8 @@ impl HttpsProvider {
             .send()
             .await
             .map_err(|error| io_error(&error))?;
-        let status = response.status();
-        if !status.is_success() {
-            return Ok(self.protocol.text_reply(status.as_u16(), &[])?);
-        }
+        let status = response.status().as_u16();
+        check_status(status)?;
         if response
             .headers()
             .get_all(CONTENT_ENCODING)
@@ -189,18 +217,18 @@ impl HttpsProvider {
         }
         if response
             .content_length()
-            .is_some_and(|n| n > MAX_ENVELOPE_BYTES as u64)
+            .is_some_and(|n| n > reply_limit as u64)
         {
             return Err(ProviderError::TooLarge.into());
         }
         let mut body = Vec::new();
         while let Some(chunk) = response.chunk().await.map_err(|error| io_error(&error))? {
-            if chunk.len() > MAX_ENVELOPE_BYTES - body.len() {
+            if chunk.len() > reply_limit - body.len() {
                 return Err(ProviderError::TooLarge.into());
             }
             body.extend_from_slice(&chunk);
         }
-        Ok(self.protocol.text_reply(status.as_u16(), &body)?)
+        Ok((status, body))
     }
 }
 
