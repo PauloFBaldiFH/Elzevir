@@ -336,6 +336,7 @@ mod tests {
             (UPDATE_CHARGES, "remaining_permissions"),
             (REPORTS, "execute_reports"),
             (EDIT_CATALOGUE, "delete_all_items"),
+            (PARAMETERS, "manage_search_targets"),
         ]);
         // Edge case 11: fines need `borrowers.edit_borrowers` as well.
         assert_eq!(
@@ -347,6 +348,7 @@ mod tests {
                 Permission::DeskException,
                 Permission::Holds,
                 Permission::ReportExport,
+                Permission::CatalogServers,
             ]
             .into()
         );

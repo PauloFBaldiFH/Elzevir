@@ -281,22 +281,22 @@ pub enum SourceOutcome<D = Draft> {
 /// One server's answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SourceResult<D = Draft> {
-    /// The server's configured name.
+    /// The server's name in the library's list.
     pub source: String,
     /// What it answered.
     pub outcome: SourceOutcome<D>,
 }
 
-/// The sources configured for the institution, asked together.
+/// The servers in use in the library's list, asked together.
 pub trait DraftSource: Send + Sync {
-    /// Asks every enabled server for page `page` (from 1) of `query`, in parallel, and
-    /// answers in the configured order once each one answered or ran out of time.
+    /// Asks every server in use for page `page` (from 1) of `query`, in parallel, and
+    /// answers in the order of the list once each one answered or ran out of time.
     fn search(&self, query: &DraftQuery, page: u32) -> Vec<SourceResult>;
 
-    /// The enabled servers' names, in the configured order.
+    /// The names of the servers in use, in the order of the list.
     fn sources(&self) -> Vec<String>;
 
-    /// Asks server `index` (from 0, in the configured order) alone, so that a screen can
+    /// Asks server `index` (from 0, among those in use) alone, so that a screen can
     /// show each answer as it arrives (estacao-de-captura.md, item 4). `None` when there
     /// is no such server.
     fn search_one(&self, index: usize, query: &DraftQuery, page: u32) -> Option<SourceResult>;

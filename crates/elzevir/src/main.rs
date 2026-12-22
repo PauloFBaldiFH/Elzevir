@@ -243,9 +243,9 @@ enum Command {
     ExportAuthorities(authority_export_cli::ExportAuthoritiesArgs),
     /// Names branches, item types, locations and collections as a Koha names them.
     KohaCodes(koha_codes::KohaCodesArgs),
-    /// Asks the draft sources of `elzevir.toml` (SRU and Z39.50), to check them before cataloguing.
+    /// Asks the library's servers of records (SRU and Z39.50), to check them before cataloguing.
     DraftSearch(draft_search::DraftSearchArgs),
-    /// Asks the authority sources of `elzevir.toml` for a name of a class.
+    /// Asks the library's servers of authority records for a name of a class.
     AuthoritySearch(draft_search::AuthoritySearchArgs),
     /// Sets how this library's Koha item types translate into BIBFRAME on import.
     KohaTypes(catalog_cli::KohaTypesArgs),

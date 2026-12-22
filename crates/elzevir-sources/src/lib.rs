@@ -51,7 +51,7 @@ pub struct SruServer {
     pub fields: HashMap<DraftField, String>,
 }
 
-/// One draft server of the institution, SRU or Z39.50, in the configured order.
+/// One draft server of the institution, SRU or Z39.50, in the order of its list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DraftServer {
     /// An SRU server.
