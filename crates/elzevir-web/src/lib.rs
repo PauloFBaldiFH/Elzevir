@@ -175,6 +175,7 @@ mod opac_lists;
 mod opac_password_change;
 mod opac_privacy;
 mod opac_reading_history;
+mod opac_rules;
 mod opac_suggestions;
 mod order_cancel_reasons;
 mod order_file_page;
@@ -543,6 +544,7 @@ pub struct AppState {
     appearance: Option<Arc<dyn elzevir_app::appearance::AppearanceSettings>>,
     /// The catalog settings (docs/specs/catalog/automatic-barcodes.md, item 16).
     catalog_settings: Option<Arc<dyn elzevir_app::catalog_settings::CatalogSettingsStore>>,
+    opac_rules: Option<Arc<dyn elzevir_app::opac_rules::OpacRulesStore>>,
     /// The circulation choices (docs/specs/operations/policy-choices.md, items 17 to 21).
     circulation_settings:
         Option<Arc<dyn elzevir_app::circulation_settings::CirculationSettingsStore>>,
@@ -746,6 +748,7 @@ impl AppState {
             policy: security::policy(&config.cover_hosts),
             appearance: None,
             catalog_settings: None,
+            opac_rules: None,
             circulation_settings: None,
             serials: None,
             subscriptions: None,
@@ -1234,6 +1237,17 @@ impl AppState {
         settings: Arc<dyn elzevir_app::catalog_settings::CatalogSettingsStore>,
     ) -> Self {
         self.catalog_settings = Some(settings);
+        self
+    }
+
+    /// Connects the rules of what the public does not see (docs/specs/catalog/
+    /// opac-visibility.md, item 18). Without them, their page answers 404.
+    #[must_use]
+    pub fn with_opac_rules(
+        mut self,
+        rules: Arc<dyn elzevir_app::opac_rules::OpacRulesStore>,
+    ) -> Self {
+        self.opac_rules = Some(rules);
         self
     }
 
@@ -1829,6 +1843,10 @@ fn appearance_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/catalogo/tabela/reverter",
             post(author_tables::rollback),
+        )
+        .route(
+            "/equipe/admin/visibilidade",
+            get(opac_rules::form).post(opac_rules::change),
         )
         .route(
             "/equipe/admin/aparencia",

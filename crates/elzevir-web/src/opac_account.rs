@@ -357,10 +357,7 @@ fn loan_line(t: &I18n, loan: &PatronLoan, now: &Zoned) -> OpacLoan {
         title: loan.title.clone(),
         due: due_text(t, &loan.due),
         overdue: loan.due.timestamp() < now.timestamp(),
-        renewals_left: t.get_numbers(
-            "opac-renewals-left",
-            &[("count", u64::from(loan.renewals_left))],
-        ),
+        renewals_left: crate::patron_card::renewals_left(t, loan, now),
         renewable: !loan.on_site && loan.renewals_left > 0,
         auto_renewal: loan
             .auto_renewal
