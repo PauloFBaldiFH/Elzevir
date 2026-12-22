@@ -159,7 +159,10 @@ pub use opac_serial_alerts::{
 pub use opac_subscriptions::{
     OpacIssueRow, OpacIssueSummary, OpacIssueYear, OpacSerialIssues, OpacSubscriptionView,
 };
-pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetailRequests};
+pub use patron_details::{
+    DetailInput, DetailRequestView, OpacDetails, RegistrationView, RegistrationsView,
+    StaffDetailRequests,
+};
 pub use patron_sections::PatronSection;
 pub use purchase_suggestions::{
     FundGroup, OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView,
@@ -192,7 +195,8 @@ pub use staff_baskets::{
     StaffVendorBaskets,
 };
 pub use staff_block_deletion::{
-    BlockDeletedDialog, BlockDeletionDialog, EmptiedAnswer, EmptiedQuestion, ObstacleLine,
+    BlockDeletedDialog, BlockDeletionDialog, EmptiedAnswer, EmptiedQuestion, FamiliesDeletedDialog,
+    FamilyDeletionDialog, KeptFamilies, KeptFamily, ObstacleLine,
 };
 pub use staff_budget_copy::{BudgetCopyForm, StaffBudgetCopy};
 pub use staff_budget_funds::{
@@ -942,12 +946,28 @@ pub struct OpacResults<'a> {
     pub headings: Option<HeadingsView>,
     /// A corrected search, when this one found nothing (item 60).
     pub suggestion: Option<Suggestion>,
+    /// The headings to see, when the words are a variant form of them
+    /// (docs/specs/opac/search-and-record.md, item 27).
+    pub see: Vec<SeeLine>,
     /// The library's pages with the search's words, above the results
     /// (docs/specs/interface/page-builder.md, item 34).
     pub library_pages: Vec<FoundPage>,
     /// Whether the rows can be saved to a patron's lists (docs/specs/opac/lists.md,
     /// item 19).
     pub saving: bool,
+}
+
+/// "You searched for X; see Y" (docs/specs/opac/search-and-record.md, item 27).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SeeLine {
+    /// What was typed and that the heading is another.
+    pub said: String,
+    /// The adopted heading.
+    pub heading: String,
+    /// Its titles.
+    pub url: String,
+    /// Whether it is an author or a subject, and how many titles it has.
+    pub titles: String,
 }
 
 /// The advanced search panel of a page of OPAC results
