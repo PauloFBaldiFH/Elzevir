@@ -31,7 +31,7 @@ pub(crate) fn apply(
 ) -> Result<PatronOutput, Failed> {
     let slice = match command {
         PatronBatchCommand::Open { asked, change, at } => BatchSlice {
-            batch: open(connection, actor, *asked, change, *at)?,
+            batch: open(connection, actor, *asked, *change, *at)?,
             changed: Vec::new(),
             left: 0,
             finished: false,
@@ -46,7 +46,7 @@ pub(crate) fn apply(
                 return Err(refused(PatronRefusal::BatchSize));
             }
             let change = going_on(connection, *batch)?;
-            let changed = change_slice(connection, *batch, patrons, &change)?;
+            let changed = change_slice(connection, *batch, patrons, change)?;
             ended(connection, *batch, changed.len(), last.then_some(*at))?;
             BatchSlice {
                 batch: *batch,
@@ -65,11 +65,11 @@ fn open(
     connection: &Connection,
     actor: Option<i64>,
     asked: u32,
-    change: &PatronChange,
+    change: PatronChange,
     at: Timestamp,
 ) -> Result<BatchId, StoreError> {
     let change =
-        serde_json::to_string(change).map_err(|error| StoreError::Serialize(error.to_string()))?;
+        serde_json::to_string(&change).map_err(|error| StoreError::Serialize(error.to_string()))?;
     connection.execute(
         "INSERT INTO operation_batches (domain, change, author_id, started_at, asked)
          VALUES ('patrons', ?1, ?2, ?3, ?4)",
@@ -103,7 +103,7 @@ fn change_slice(
     connection: &Connection,
     batch: BatchId,
     patrons: &[PatronId],
-    change: &PatronChange,
+    change: PatronChange,
 ) -> Result<Vec<PatronId>, StoreError> {
     let mut read = connection
         .prepare_cached("SELECT expires FROM patrons WHERE id = ?1 AND anonymized_at IS NULL")?;
@@ -313,7 +313,7 @@ fn listed(
 fn preview(
     connection: &Connection,
     choice: &Choice,
-    change: &PatronChange,
+    change: PatronChange,
 ) -> rusqlite::Result<Result<Preview, ChoiceRefusal>> {
     let (patrons, not_found) = match choice {
         Choice::Cards(cards) => listed(connection, cards)?,
@@ -457,7 +457,7 @@ impl PatronBatches for ElzevirStore {
         change: &PatronChange,
     ) -> Result<Result<Preview, ChoiceRefusal>, PatronDeskError> {
         self.readers()
-            .read(|c| preview(c, choice, change))
+            .read(|c| preview(c, choice, *change))
             .map_err(unavailable)
     }
 

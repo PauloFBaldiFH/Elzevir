@@ -37,6 +37,14 @@ fn at(second: i64) -> Timestamp {
     Timestamp::from_second(1_780_000_000 + second).unwrap()
 }
 
+/// The patrons of the first category.
+fn pupils() -> Choice {
+    Choice::Filter(PatronFilter {
+        category: Some(PatronCategoryId(1)),
+        ..PatronFilter::default()
+    })
+}
+
 impl Library {
     /// A branch, two categories and `count` patrons, numbered from 1, whose enrolment ends
     /// on the last day of 2026; every fifth one already goes to the end of 2027.
@@ -97,15 +105,8 @@ impl Library {
             .unwrap()
     }
 
-    fn preview(&self, choice: &Choice, change: &PatronChange) -> Preview {
-        self.store.preview(choice, change).unwrap().unwrap()
-    }
-
-    fn pupils(&self) -> Choice {
-        Choice::Filter(PatronFilter {
-            category: Some(PatronCategoryId(1)),
-            ..PatronFilter::default()
-        })
+    fn preview(&self, choice: &Choice, change: PatronChange) -> Preview {
+        self.store.preview(choice, &change).unwrap().unwrap()
     }
 
     fn open(&self, asked: u32, change: PatronChange) -> BatchId {
@@ -135,7 +136,7 @@ impl Library {
 fn four_hundred_patrons_change_and_go_back_under_one_number() {
     let library = Library::with(500);
     let change = PatronChange::Expires(NEXT_YEAR);
-    let seen = library.preview(&library.pupils(), &change);
+    let seen = library.preview(&pupils(), change);
     assert_eq!((seen.changing.len(), seen.right), (400, 100));
     assert_eq!(seen.sample.len(), SAMPLE);
     let first = seen.sample.first().unwrap();
@@ -165,7 +166,7 @@ fn four_hundred_patrons_change_and_go_back_under_one_number() {
         ),
         400
     );
-    let again = library.preview(&library.pupils(), &change);
+    let again = library.preview(&pupils(), change);
     assert_eq!((again.changing.len(), again.right), (0, 500));
     let page = library.store.batch(batch, 8).unwrap().unwrap();
     assert_eq!(
@@ -205,7 +206,7 @@ fn four_hundred_patrons_change_and_go_back_under_one_number() {
 fn a_batch_goes_in_slices_and_one_that_stopped_can_be_undone() {
     let library = Library::with(1_300);
     let change = PatronChange::Expires(NEXT_YEAR);
-    let ids = library.preview(&library.pupils(), &change).changing;
+    let ids = library.preview(&pupils(), change).changing;
     assert_eq!(ids.len(), 1_040);
     let batch = change_all(&library.store, CLERK, &ids, change, at(0))
         .unwrap()
@@ -322,13 +323,13 @@ fn patrons_are_chosen_by_a_list_or_a_filter() {
         .unwrap();
     let change = PatronChange::Expires(NEXT_YEAR);
     let list = |cards: &[&str]| Choice::Cards(cards.iter().map(|c| (*c).to_owned()).collect());
-    let seen = library.preview(&list(&["C9", "OLD", "C7", "X1", "C10", "C14"]), &change);
+    let seen = library.preview(&list(&["C9", "OLD", "C7", "X1", "C10", "C14"]), change);
     assert_eq!(seen.changing, [PatronId(7), PatronId(9)]);
     assert_eq!(
         (seen.right, seen.not_found),
         (1, vec!["X1".to_owned(), "C14".to_owned()])
     );
-    let filter = |filter: PatronFilter| library.preview(&Choice::Filter(filter), &change).changing;
+    let filter = |filter: PatronFilter| library.preview(&Choice::Filter(filter), change).changing;
     assert_eq!(
         filter(PatronFilter {
             category: Some(PatronCategoryId(2)),
@@ -367,7 +368,7 @@ fn what_is_out_of_measure_is_refused() {
     let library = Library::with(MAX_PATRONS + 1);
     let change = PatronChange::Expires(NEXT_YEAR);
     assert_eq!(
-        library.store.preview(&library.pupils(), &change).unwrap(),
+        library.store.preview(&pupils(), &change).unwrap(),
         Err(ChoiceRefusal::TooMany(MAX_PATRONS + 1))
     );
     let batch = library.open(1, change);

@@ -417,15 +417,13 @@ async fn change(
         change_all(&*desk, actor, &preview.changing, change, Timestamp::now())
     })
     .await;
-    match done {
-        Ok(Ok(Some(batch))) => Redirect::to(&format!("{LIST}/{}?feito=1", batch.0)).into_response(),
-        // Slices that ended stay; the list says how many (item 4).
-        _ => {
-            let stopped = vec![t.get("patron-batch-stopped")];
-            let status = StatusCode::SERVICE_UNAVAILABLE;
-            new_page(&state, &opened, form.kept(), stopped, None, status).await
-        }
+    if let Ok(Ok(Some(batch))) = done {
+        return Redirect::to(&format!("{LIST}/{}?feito=1", batch.0)).into_response();
     }
+    // Slices that ended stay; the list says how many (item 4).
+    let stopped = vec![t.get("patron-batch-stopped")];
+    let status = StatusCode::SERVICE_UNAVAILABLE;
+    new_page(&state, &opened, form.kept(), stopped, None, status).await
 }
 
 fn preview_of(

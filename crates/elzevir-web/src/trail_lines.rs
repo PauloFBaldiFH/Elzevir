@@ -228,16 +228,7 @@ impl<'a> Words<'a> {
                 }
                 (line, Vec::new())
             }
-            What::Renamed { was, became } => (
-                match was {
-                    Some(was) => t.get_texts(
-                        "trail-heading-changed",
-                        &[("was", &was), ("became", &became)],
-                    ),
-                    None => t.get_with("trail-heading-set", "became", &became),
-                },
-                Vec::new(),
-            ),
+            What::Renamed { was, became } => (renamed(t, was.as_deref(), &became), Vec::new()),
         }
     }
 
@@ -375,4 +366,12 @@ fn return_date_text(t: &I18n, date: &ReturnDate) -> String {
     };
     let at = date.moment().datetime();
     t.get_with(key, "date", &crate::return_when::moment(t, at))
+}
+
+/// A heading that changed, or that got its first form.
+fn renamed(t: &I18n, was: Option<&str>, became: &str) -> String {
+    match was {
+        Some(was) => t.get_texts("trail-heading-changed", &[("was", was), ("became", became)]),
+        None => t.get_with("trail-heading-set", "became", became),
+    }
 }
