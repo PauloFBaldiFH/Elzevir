@@ -33,6 +33,8 @@ use elzevir_marc::{Field, Limits, Record, RecordRef};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 
+mod authority_export_koha;
+
 const EDITOR: i64 = 2;
 
 /// A library of its own, empty, with one cataloguer.
@@ -97,7 +99,7 @@ impl Library {
 
     fn koha(&self, rows: &[KohaAuthorityRow]) {
         let plan = koha_authorities(rows, Some("XX-Lib"));
-        assert!(plan.left.is_empty());
+        assert!(plan.left.is_empty(), "{:?}", plan.left);
         for batch in [
             KohaAuthorityBatch::Records {
                 origin: "koha".into(),
