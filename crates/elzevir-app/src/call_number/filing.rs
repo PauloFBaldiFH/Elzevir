@@ -78,7 +78,7 @@ impl TitleRule {
 }
 
 /// Explicit, unsaved choices for one grid preview.
-#[derive(Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Adjustment {
     /// Empty for the profile, title, local, or agent: followed by a saved heading.
