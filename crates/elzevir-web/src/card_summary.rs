@@ -14,6 +14,7 @@ use elzevir_domain::statement::{
 use elzevir_web_templates::{CardSummary, FieldValue, I18n, SummaryRow, SummaryShape};
 
 use crate::concepts;
+use crate::link_lines::{Reader, block_links};
 use crate::record_fields::{
     FieldsParams, Level, agent_key, identifier_key, joined, note_key, plain, read_record,
     related_titles, relation_values, subject_key, unknown_level,
@@ -140,7 +141,17 @@ pub(crate) async fn card_summary(
         Level::Work => work_rows(t, &record, &related_titles(&state, &record).await),
         Level::Instance => instance_rows(t, &record),
     };
-    render(&CardSummary { rows })
+    let reading = state.clone();
+    // Links that cannot be read leave the block with its fields.
+    let links =
+        tokio::task::spawn_blocking(move || block_links(&reading, InstanceId(id), Reader::Staff))
+            .await
+            .unwrap_or_default();
+    let links = match level {
+        Level::Work => links.work,
+        Level::Instance => links.instance,
+    };
+    render(&CardSummary { rows, links })
 }
 
 /// A row in the making: its rank, then the row.
@@ -364,6 +375,8 @@ fn statement_rows(t: &I18n, description: &Description, placed: &[Placed]) -> Vec
         .filter(|statement| {
             elzevir_app::hosts::described_host(statement).is_none()
                 && elzevir_app::hosts::described_part(statement).is_none()
+                // So have the links to other records (linking-entries.md, item 19).
+                && !elzevir_app::linking::is_link(statement)
         })
         // The publication has its own fields; production, distribution and manufacture
         // are statements.

@@ -1,0 +1,34 @@
+{# How long the bin keeps what was deleted (docs/specs/catalog/record-bin.md, items 47 to 49). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("bin-period-title") }}{% endblock %}
+{% block content %}
+<div class="content-form policy-choices bin-period">
+<h1>{{ t.get("bin-period-title") }}</h1>
+<p class="entity-history-link"><a href="/equipe/admin/catalogo/historico">{{ t.get("trail-item-link") }}</a></p>
+<p class="muted">{{ t.get("bin-period-intro") }}</p>
+{% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}</p>{% endif %}
+{% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert" id="bin-period-refused">{{ message }}</p>{% endif %}
+<form method="post" action="/equipe/admin/lixeira" class="policy-choice">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ row_version }}">
+  <fieldset aria-describedby="bin-period-source">
+    <legend>{{ t.get("choice-bin-days") }}</legend>
+    <label><input type="radio" name="guarda" value="sempre"{% if for_ever %} checked{% endif %}> {{ t.get("bin-period-option-for-ever") }}</label>
+    <label><input type="radio" name="guarda" value="dias"{% if !for_ever %} checked{% endif %}> {{ t.get("bin-period-option-days") }}</label>
+    <label>{{ t.get("bin-period-number") }} <input type="text" name="dias" inputmode="numeric" pattern="[0-9]*" maxlength="5" size="6" value="{{ days }}"{% if refused.is_some() %} aria-describedby="bin-period-refused"{% endif %}></label>
+  </fieldset>
+  <p class="form-hint" id="bin-period-source">{{ source }}{% if let Some(text) = past %} {{ text }}{% endif %}</p>
+  <p class="form-hint">{{ t.get("bin-period-origin") }}</p>
+  {% if let Some(text) = preview %}<p class="policy-choice-preview" role="status">{{ text }}</p>{% endif %}
+  <div class="form-actions">
+    <button type="submit" name="acao" value="salvar">{{ t.get("choices-save") }}</button>
+    <button type="submit" name="acao" value="previa">{{ t.get("choices-preview") }}</button>
+    {% if saved %}<button type="submit" name="acao" value="padrao">{{ t.get("choices-reset") }}</button>{% endif %}
+  </div>
+  {% if let Some(text) = last %}<p class="policy-choice-last">{{ text }}
+  <button type="submit" name="acao" value="desfazer">{{ t.get("choices-undo") }}</button></p>{% endif %}
+</form>
+{% if opens_bin %}<p><a href="/equipe/acervo/lixeira">{{ t.get("bin-period-open") }}</a></p>{% endif %}
+</div>
+{% endblock %}

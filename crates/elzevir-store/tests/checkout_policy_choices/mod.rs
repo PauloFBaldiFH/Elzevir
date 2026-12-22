@@ -116,6 +116,7 @@ fn every_choice_has_a_column_in_its_row_that_starts_empty() {
         let kept = match info.domain {
             ChoiceDomain::Circulation => &circulation,
             ChoiceDomain::Opac => &opac,
+            ChoiceDomain::Catalog => unreachable!("the catalog has an enumeration of its own"),
             ChoiceDomain::Staff => &staff,
         };
         assert!(kept.iter().any(|c| c == info.column), "{}", info.key);

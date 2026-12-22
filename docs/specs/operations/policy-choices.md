@@ -16,8 +16,9 @@
    ([rules](../circulation/rules.md)).
 2. The registry is the data file `data/elzevir/policy-choices.json`. It lists
    every choice. `cargo xtask codegen` validates it and writes
-   `crates/elzevir-data/src/generated/policy_choices.rs`: the enumeration
-   `ChoiceKey`, one variant per choice, `ChoiceKey::ALL` sorted by key,
+   `crates/elzevir-data/src/generated/policy_choices.rs`: one enumeration
+   per domain (`ChoiceKey` for circulation, `CatalogChoiceKey` for the
+   catalog, item 28), one variant per choice, `ChoiceKey::ALL` sorted by key,
    `ChoiceKey::info` and `ChoiceKey::from_key`. `cargo xtask codegen --check`
    fails when the generated file is stale. The types it fills are written by
    hand in `crates/elzevir-data/src/policy_choice.rs`.
@@ -28,13 +29,14 @@
    | `key` | The stable key `domain.group.column`, in `snake_case`. The domain names the settings row (`circulation` → `circulation_settings`), the last part is its column, unique across the registry. Audit entries and the switch from Koha use the key. |
    | `type`, `koha_default` | The type of the value and the value a new Koha installation has: `boolean` (Koha's `YesNo`, stored as `0` and `1`), `money_limit` (an amount or no limit, with Koha's default as Koha writes it, item 23), `options` (item 24), `whole_number` or `option_set` (item 26); a later group adds its types to `ChoiceType` first. |
    | `exceptions` | The levels (branch, patron category) allowed an exception. It stays empty until roadmap card `R-03` turns exceptions on (decision F-03). |
-   | `koha_origin` | The Koha preferences the choice comes from, at least one. |
+   | `koha_origin` | The Koha preferences the choice comes from, at least one, or none when `koha_job` is given. |
+   | `koha_job` | The option of a Koha scheduled job that decides it there, when it is no preference (item 28). |
    | `effect` | `decides`, `annotation`, `{"stored_without_effect": item}` or `{"hidden": item}`, where `item` is the roadmap card that gives the value an effect or brings its module. |
    | `moment` | When a saved value applies. Today only `next_operations`: the next operations, while what was recorded does not change. |
    | `group`, `question`, `search_words` | Fluent IDs of the screen's group, the question the choice answers and the words of the task search, in both languages. |
    | `permission` | The staff permission that changes it: `circulation_policy`, `money_policy` or `system` ([staff profiles](staff-profiles.md), item 43d). |
    | `sensitivity` | `ordinary`, `money` or `patron_block`; the last two require a reason and an impact preview when the value changes. |
-   | `consumers` | The channels whose operations it decides: `desk`, `opac`, `api`, `sip2`, `periodic_run`. |
+   | `consumers` | The channels whose operations it decides: `desk`, `opac`, `api`, `sip2`, `periodic_run`, `catalog` (the staff screens of the catalog). |
 
 4. Circulation rules and choices share one vocabulary of declared effects,
    `DeclaredEffect` in `elzevir-data`. A rule's effect stays the function
@@ -357,6 +359,25 @@
     notice. Its impact preview counts the patrons whose enrolment ends that
     many days from today, and how many of them the run would tell; a preview
     is asked with the moment the screen was opened, never the store's clock.
+28. **The domain "catalog"** (evolution roadmap item `W3-02`). Its row is
+    `catalog_settings`, which already holds the barcode format. Its choices
+    have an enumeration of their own, so the exhaustive matches of
+    circulation do not answer for them, nor the other way round. Its first
+    choice is `catalog.bin.bin_days`: how long the bin keeps a deletion
+    before listing it for review
+    ([the bin](../catalog/record-bin.md), items 47 to 51). In Koha it is no
+    preference, but the option `--deleted-catalog` of the job
+    `cleanup_database.pl`, which a new installation does not schedule: the
+    default is 0, for ever. The switch from Koha brings nothing for it,
+    because the dump does not say how the server's jobs are scheduled.
+29. **Its command and its screen.** `catalog_settings.choose` saves one
+    choice, or empties it, over the version of the row the person read, and
+    refuses a stale one like item 13. The screen is
+    `/equipe/admin/lixeira`, apart from the circulation choices, with the
+    same parts: the value in force with its source, the preview, the last
+    change with its undo.
+30. **Its History** is the catalog settings' (entity `Settings`, id 1), with
+    the lines of item 21.
 
 28. **`require_payment_method`** (evolution roadmap item `W2-13`;
     [the patron's account](../circulation/account.md), item 54), in the group
@@ -733,7 +754,8 @@ both values by the recording of item 22
 - two choices with the same last part, which would be two columns of one
   name;
 - a Koha origin that is not a preference of the pinned inventory
-  (`data/koha-<series>/sysprefs.json`), or no origin at all;
+  (`data/koha-<series>/sysprefs.json`), or neither an origin nor a
+  `koha_job`, or both;
 - a `koha_default` that differs from the default Koha installs for an origin;
 - a type it does not know;
 - a `whole_number` default that is neither empty nor digits;

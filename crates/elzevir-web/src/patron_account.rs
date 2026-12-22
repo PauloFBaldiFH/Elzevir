@@ -18,6 +18,7 @@ use elzevir_app::circulation_rules::{
 use elzevir_app::loans::LoanDesk;
 use elzevir_app::patron_payment_methods::PaymentMethodId;
 use elzevir_app::staff::{Permission, StaffId};
+use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_domain::account::{DebitType, PaymentKind};
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::patron::PatronId;
@@ -25,7 +26,7 @@ use elzevir_web_templates::{AccountRow, I18n, Notice, PatronSection};
 
 use crate::AppState;
 use crate::circulation::{Outcome, money, now, ok, open, page, refusal_notices, refused};
-use crate::loan_refusals::setting_source;
+use crate::loan_refusals::{Setting, setting_source};
 use crate::patron_loans::paid_renewals;
 use crate::patrons::shown;
 use crate::security::tokens_match;
@@ -210,7 +211,8 @@ fn method_required(t: &I18n, refusal: &PayRefusal) -> String {
     let key = refusal.message_key();
     match refusal {
         PayRefusal::MethodRequired { origin, .. } => {
-            let source = setting_source(t, "RequirePaymentType", *origin);
+            let source =
+                setting_source(t, Setting::Choice(ChoiceKey::RequirePaymentMethod), *origin);
             t.get_texts(key, &[("source", &source)])
         }
         _ => t.get(key),

@@ -5,7 +5,7 @@
     <div class="col-header">{{ t.get("staff-column-work") }}</div>
     <article class="card card-work" data-level="work" tabindex="0" data-node="w{{ work_id }}">
       <div class="card-top"><span class="entity-pill">{{ t.get("staff-badge-work") }}</span></div>
-      {{ work_fields|safe }}
+      {{ work_fields|safe }}{{ work_links|safe }}
     </article>
   </div>
   <div class="track track-editions">
@@ -21,7 +21,7 @@
             <span class="field-value title-main">{{ title }}</span>
           </div>
           {{ edition_fields|safe }}
-          {% include "opac_record_hosts.html" %}
+          {% include "opac_record_hosts.html" %}{{ edition_links|safe }}
         </div>
       </div>
     </article>
