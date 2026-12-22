@@ -301,21 +301,80 @@ const fn block_or_warning(blocks: bool) -> MatrixAnswer {
     }
 }
 
+/// The row of a lost Item at checkout.
+const fn lost_item_row(policy: &elzevir_domain::policy::CirculationPolicy) -> MatrixRow {
+    use crate::circulation_settings::ChoiceKey;
+    use elzevir_domain::checkout::LostItemCheckout;
+    let lost = policy.lost_item_checkout();
+    row(
+        MatrixSituation::LostItem,
+        match lost.value {
+            LostItemCheckout::Confirm => MatrixAnswer::AsksToConfirm,
+            LostItemCheckout::Alert => MatrixAnswer::OnlyWarns,
+            LostItemCheckout::Nothing => MatrixAnswer::Allows,
+        },
+        &[
+            MatrixAnswer::OnlyWarns,
+            MatrixAnswer::AsksToConfirm,
+            MatrixAnswer::Allows,
+        ],
+        ChoiceKey::LostItemCheckout,
+        lost.source,
+    )
+}
+
+/// The row of an overdue loan at renewal, with how far the choice reaches.
+const fn overdue_renewal_row(policy: &elzevir_domain::policy::CirculationPolicy) -> MatrixRow {
+    use crate::circulation_settings::ChoiceKey;
+    use elzevir_domain::renewal::OverduesBlockRenewing;
+    let overdue = policy.overdues_block_renewing();
+    MatrixRow {
+        situation: MatrixSituation::OverdueAtRenewal,
+        answer: match overdue.value {
+            OverduesBlockRenewing::Allow => MatrixAnswer::Allows,
+            OverduesBlockRenewing::Block | OverduesBlockRenewing::BlockItem => {
+                MatrixAnswer::NeedsException
+            }
+        },
+        offered: &[MatrixAnswer::Allows, MatrixAnswer::NeedsException],
+        choice: ChoiceKey::OverduesBlockRenewing,
+        source: overdue.source,
+        reach: Some(overdue.value),
+    }
+}
+
+/// The row of a patron with overdue loans at checkout.
+const fn overdue_checkout_row(policy: &elzevir_domain::policy::CirculationPolicy) -> MatrixRow {
+    use crate::circulation_settings::ChoiceKey;
+    use elzevir_domain::checkout::OverduesBlockCheckout;
+    let late = policy.overdues_block_checkout();
+    row(
+        MatrixSituation::OverdueAtCheckout,
+        match late.value {
+            OverduesBlockCheckout::Allow => MatrixAnswer::Allows,
+            OverduesBlockCheckout::Confirm => MatrixAnswer::AsksToConfirm,
+            OverduesBlockCheckout::Block => MatrixAnswer::Blocks,
+        },
+        &[
+            MatrixAnswer::Allows,
+            MatrixAnswer::AsksToConfirm,
+            MatrixAnswer::Blocks,
+        ],
+        ChoiceKey::OverduesBlockCheckout,
+        late.source,
+    )
+}
+
 /// The rows of the block matrix, read from the policy in force (item 19). The answers are
 /// those the desk gives: the server applies the same choices at the desk, and the OPAC and
 /// SIP2 never open an exception (item 3).
 #[must_use]
 pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) -> [MatrixRow; 10] {
     use crate::circulation_settings::ChoiceKey;
-    use elzevir_domain::checkout::{LostItemCheckout, OverduesBlockCheckout};
-    use elzevir_domain::renewal::OverduesBlockRenewing;
     let over = policy.allow_fine_override();
     let under = policy.all_fines_need_override();
     let limit = policy.allow_too_many_override();
     let not_for_loan = policy.allow_not_for_loan_override();
-    let lost = policy.lost_item_checkout();
-    let overdue = policy.overdues_block_renewing();
-    let late = policy.overdues_block_checkout();
     let restricted = policy.restriction_blocks_renewing();
     let withdrawn = policy.block_withdrawn_returns();
     let lost_back = policy.block_lost_returns();
@@ -352,49 +411,9 @@ pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) ->
             ChoiceKey::AllowNotForLoanOverride,
             not_for_loan.source,
         ),
-        row(
-            MatrixSituation::LostItem,
-            match lost.value {
-                LostItemCheckout::Confirm => MatrixAnswer::AsksToConfirm,
-                LostItemCheckout::Alert => MatrixAnswer::OnlyWarns,
-                LostItemCheckout::Nothing => MatrixAnswer::Allows,
-            },
-            &[
-                MatrixAnswer::OnlyWarns,
-                MatrixAnswer::AsksToConfirm,
-                MatrixAnswer::Allows,
-            ],
-            ChoiceKey::LostItemCheckout,
-            lost.source,
-        ),
-        MatrixRow {
-            situation: MatrixSituation::OverdueAtRenewal,
-            answer: match overdue.value {
-                OverduesBlockRenewing::Allow => MatrixAnswer::Allows,
-                OverduesBlockRenewing::Block | OverduesBlockRenewing::BlockItem => {
-                    MatrixAnswer::NeedsException
-                }
-            },
-            offered: &[MatrixAnswer::Allows, MatrixAnswer::NeedsException],
-            choice: ChoiceKey::OverduesBlockRenewing,
-            source: overdue.source,
-            reach: Some(overdue.value),
-        },
-        row(
-            MatrixSituation::OverdueAtCheckout,
-            match late.value {
-                OverduesBlockCheckout::Allow => MatrixAnswer::Allows,
-                OverduesBlockCheckout::Confirm => MatrixAnswer::AsksToConfirm,
-                OverduesBlockCheckout::Block => MatrixAnswer::Blocks,
-            },
-            &[
-                MatrixAnswer::Allows,
-                MatrixAnswer::AsksToConfirm,
-                MatrixAnswer::Blocks,
-            ],
-            ChoiceKey::OverduesBlockCheckout,
-            late.source,
-        ),
+        lost_item_row(policy),
+        overdue_renewal_row(policy),
+        overdue_checkout_row(policy),
         row(
             MatrixSituation::RestrictedAtRenewal,
             if restricted.value {

@@ -6,7 +6,7 @@ use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::loans::{CheckedOut, CheckoutRefusal, CheckoutRequest, LoanId, checked_barcode};
 use elzevir_app::staff::Permission;
 use elzevir_domain::calendar::Calendar;
-use elzevir_domain::catalog::{BranchId, ItemId, PolicyId};
+use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkout::{
     Alert, CheckoutCheck, CheckoutFacts, Confirm, CurrentLoan, HeldFor, ItemFacts, LimitQuery,
     LoanHolder, check_checkout, loan_rule, too_many,
@@ -18,6 +18,7 @@ use elzevir_domain::high_holds::{HighHolds, HighHoldsFacts, high_holds};
 use elzevir_domain::hold::{HoldItem, HoldMatch};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::policy::CirculationPolicy;
+use elzevir_domain::suspension::SuspensionEnd;
 use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -365,6 +366,19 @@ fn shorten(
     due
 }
 
+/// What the patron owes, the suspension that holds and how many loans are overdue, when the
+/// checkout is asked for.
+fn standing(
+    connection: &Connection,
+    request: &CheckoutRequest,
+) -> rusqlite::Result<(Money, Option<SuspensionEnd>, usize)> {
+    Ok((
+        owed(connection, request.patron)?,
+        restricted(connection, request.patron, request.at.date())?,
+        crate::situation::overdue_loans(connection, request.patron, &request.at)?,
+    ))
+}
+
 /// Applies `circ.checkout` inside the writer's transaction.
 ///
 /// The rules that apply are those of the Item's holding branch before the loan, the
@@ -396,8 +410,7 @@ pub(crate) fn checkout(
     item.facts.on_loan = holder(connection, item.id, request.patron).map_err(storage)?;
     let rules = read_rules(connection).map_err(storage)?;
     let loans = current_loans(connection, request.patron).map_err(storage)?;
-    let owed = owed(connection, request.patron).map_err(storage)?;
-    let suspended = restricted(connection, request.patron, request.at.date()).map_err(storage)?;
+    let (owed, suspended, overdue) = standing(connection, request).map_err(storage)?;
     let (hold_item, answered) = item_hold(connection, &rules, &item).map_err(storage)?;
     let query = LimitQuery {
         branch: item.holding_branch,
@@ -410,8 +423,7 @@ pub(crate) fn checkout(
     let mut check = check_checkout(
         &CheckoutFacts {
             suspended,
-            overdue: crate::situation::overdue_loans(connection, request.patron, &request.at)
-                .map_err(storage)?,
+            overdue,
             expired_on: (expires < request.at.date()).then_some(expires),
             owed,
             family: family_debt(connection, request.patron).map_err(storage)?,
