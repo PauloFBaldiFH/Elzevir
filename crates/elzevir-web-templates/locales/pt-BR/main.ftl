@@ -4953,11 +4953,12 @@ studio-run-full = Todas as linhas encontradas
 studio-run-report = Executar relatório
 studio-run-result = Resultado
 studio-run-none = Nenhuma linha passa pelo filtro deste relatório com estas respostas.
-studio-run-all-lines = { $total ->
-    [one] 1 linha, o relatório inteiro.
-   *[other] { $total } linhas, o relatório inteiro.
-}
-studio-run-first-lines = As primeiras { $shown } de { $total } linhas.
+studio-run-lines = { $total ->
+    [one] 1 linha
+   *[other] { $total } linhas
+} no relatório inteiro. Página { $page } de { $pages }.
+studio-lines-per-page = Linhas por página
+studio-lines-show = Mostrar
 studio-run-busy = Já há dois relatórios em execução. Espere um deles terminar e execute este de novo.
 studio-run-too-long = As respostas são longas demais para enviar de uma vez. Encurte a lista colada ou execute o relatório para uma parte dela por vez.
 studio-run-not-allowed = Sua conta não pode mais abrir o estúdio de relatórios, por isso o relatório não foi executado. Fale com quem cuida das contas da equipe.
