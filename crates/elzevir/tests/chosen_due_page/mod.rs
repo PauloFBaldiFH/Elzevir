@@ -95,6 +95,29 @@ fn the_date_is_chosen_only_with_the_permission_and_the_server_checks_it() {
     drop(server);
 }
 
+/// The date serves every code of a list, and waits with the ones that were not lent.
+#[test]
+fn the_date_serves_a_whole_list_of_codes() {
+    let data = tempfile::tempdir().unwrap();
+    let [patron, _] = choosing(data.path());
+    let (server, address) = start(data.path());
+    let soon = jiff::Zoned::now()
+        .checked_add(3.days())
+        .unwrap()
+        .date()
+        .to_string();
+    let until = format!("Lent until {soon}");
+    let at_desk = desk(address, patron, "due");
+    let list = at_desk("lend-list", &format!("&codes=0001%0D%0A0002&due={soon}"));
+    assert_eq!(list.matches(&until).count(), 1, "{list}");
+    assert!(list.contains("value=\"confirm:0002\""), "{list}");
+    assert_eq!(field(&list), Some((soon.clone(), false)));
+    let answer = at_desk("confirm%3A0002", &format!("&codes=0002&due={soon}"));
+    assert!(answer.contains(&until), "{answer}");
+    assert_eq!(field(&answer), Some((String::new(), false)));
+    drop(server);
+}
+
 #[test]
 fn a_kept_date_serves_the_next_readings_and_goes_with_the_next_patron() {
     let data = tempfile::tempdir().unwrap();

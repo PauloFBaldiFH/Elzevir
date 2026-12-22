@@ -21,6 +21,11 @@ pub use staff_repository::{
     StaffDeposit, StaffDepositCard, StaffDepositFile,
 };
 mod ai_settings;
+mod assistant;
+pub use assistant::{
+    AssistantHolding, AssistantLive, AssistantLog, AssistantPanel, AssistantPiece, AssistantPlace,
+    AssistantRead, AssistantRecord, AssistantSearch, AssistantTurn,
+};
 mod appearance;
 mod board;
 mod catalog_settings;
@@ -187,7 +192,7 @@ pub use purchase_suggestions::{
     SuggestedBy, SuggestionChoice, SuggestionCostFields, SuggestionDuplicate, SuggestionHolder,
     SuggestionInput, SuggestionInputKind, WorklistLine, WorklistReader, WorklistTab,
 };
-pub use report_run::{ReportAnswer, ReportQuestion, ReportRun, ReportRunLines};
+pub use report_run::{ReportAnswer, ReportHeading, ReportQuestion, ReportRun, ReportRunLines};
 pub use staff_account::{BranchBox, ReachView, StaffAccountPage};
 pub use staff_authority_duplicates::{
     AuthorityDuplicatesPage, DuplicateGroupView, DuplicateMemberView,
@@ -202,8 +207,8 @@ pub use staff_authority_unrecorded::{UnrecordedHeadingView, UnrecordedHeadingsPa
 pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{
-    BarBranch, BarKey, BarLink, BarScope, BarSearch, HubLink, HubSection, MapHub, ReadingLine,
-    ReturnMode, ReturnWhen, ScopeKind, StaffBar, StaffBarLine, StaffHub, StaffMap,
+    AiButton, BarBranch, BarKey, BarLink, BarScope, BarSearch, HubLink, HubSection, MapHub,
+    ReadingLine, ReturnMode, ReturnWhen, ScopeKind, StaffBar, StaffBarLine, StaffHub, StaffMap,
 };
 pub use staff_basket_groups::{
     BasketGroupForm, BasketGroupRow, GroupActions, GroupBasketLink, StaffBasketGroup,
@@ -329,14 +334,14 @@ pub use staff_order_lines::{
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
 pub use staff_patrons::{
-    AccountRow, AnonymizeSection, AsideForm, CategoryLine, ChosenDueField, DeleteSection,
+    AccountRow, AnonymizeSection, AsideForm, CategoryLine, ChosenDueField, CodeList, DeleteSection,
     DeskOption, DuplicateRow, DuplicatesView, ExtraInput, FieldRule, FirstCategoryView,
-    GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, LoanLine, Notice, PasswordSection,
-    PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader, PatronLine, RestrictionRow,
-    SheetChoices, SheetLineView, SheetResult, SituationAction, SituationRow, SlipLine, SlipSection,
-    StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffPatron, StaffPatronCategories,
-    StaffPatronFields, StaffPatronForm, StaffPatronGuarantors, StaffPatronSheet, StaffPatrons,
-    StaffRenewal, StatusChip,
+    GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, ListedCode, LoanLine, Notice,
+    PasswordSection, PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader, PatronLine,
+    RestrictionRow, SheetChoices, SheetLineView, SheetResult, SituationAction, SituationRow,
+    SlipLine, SlipSection, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffPatron,
+    StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors,
+    StaffPatronSheet, StaffPatrons, StaffRenewal, StatusChip,
 };
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
 pub use staff_print_settings::{

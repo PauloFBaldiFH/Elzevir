@@ -109,6 +109,8 @@ pub fn koha_permissions(
         .into_iter()
         .filter(|permission| match permission {
             Permission::StaffInterface => module(CATALOGUE),
+            // Koha has no such work, so only an account that may do everything gets it.
+            Permission::Assistant => module(SUPERLIBRARIAN),
             // The parts of the four permissions W2-06 split read the sub-permissions of
             // Koha's own pages (staff-profiles.md, item 48). A permission that covers the
             // work of more than one page needs what each of them asks, so that the switch
