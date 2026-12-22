@@ -387,8 +387,10 @@ fn statement_rows(t: &I18n, description: &Description, placed: &[Placed]) -> Vec
                 (*rank, t.get(key), *shape)
             } else {
                 others = others.saturating_add(1);
-                let label = elzevir_data::bibframe::property(property)
-                    .map_or_else(|| property.to_owned(), |known| known.label.to_owned());
+                let label = elzevir_data::bibframe::property(property).map_or_else(
+                    || property.to_owned(),
+                    |known| t.ontology(known.name, known.label),
+                );
                 (others, label, SummaryShape::Pair)
             };
             row(rank, label, values, shape)

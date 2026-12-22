@@ -1,0 +1,5 @@
+<ol class="form-index-groups">
+  {% for section in sections %}
+  <li><button type="button" class="form-index-group"><span>{% if let Some(heading_key) = section.heading_key %}{{ t.get(heading_key) }}{% endif %}</span><span class="form-index-filled"{% if !section.filled() %} hidden{% endif %}><span class="visually-hidden">{{ t.get("form-index-filled") }}</span></span></button></li>
+  {% endfor %}
+</ol>

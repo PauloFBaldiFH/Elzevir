@@ -33,6 +33,7 @@
 ### Account page
 
 12. `GET /conta` shows the patron's own name, card number, branch, category, and enrollment expiry. With no patron session, redirect to `/conta/entrar`.
+12a. **Messages.** The library's messages to the patron that they have not read come first, with "I have read it" ([patron messages](../circulation/patron-messages.md), item 4).
 13. **Loans (part b).** The page lists the patron's loans, earliest due first, with title, due date (time only when it is not end of day), "overdue" marker, renewal count, and item barcode, as in Koha (`opac-user.pl`).
 14. **Restrictions.** An effective suspension shows when it ends, or a notice to contact the library when only staff can lift it. An overdue restriction appears as a block for overdue items. A patron cannot lift a restriction.
 15. **Debts.** The page shows the total owed when applicable and account lines, newest first: date, type (overdue fine, lost item, fee, payment, write-off, with item barcode for a line tied to an item), amount, and balance. Payment is at the desk only.
