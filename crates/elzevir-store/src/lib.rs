@@ -53,6 +53,7 @@ mod basket_groups;
 mod baskets;
 mod batch;
 mod biblivre;
+mod block_deletion;
 mod board;
 mod budget_line_move;
 mod budgets;

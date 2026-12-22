@@ -2228,6 +2228,11 @@ main:has(.report-studio), main:has(.ready-reports) {max-width:80rem}
 .move-problem { min-height: 1.2em; margin: 8px 0 0; color: var(--elzevir-color-error); font-size: 0.85rem; }
 .move-holds { margin: 6px 0 0; color: var(--text-muted); font-size: 0.85rem; }
 .move-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+/* Deleting a block (docs/specs/catalog/record-bin.md, item 30). */
+.move-dialog:has(.delete-form) { max-height: min(90dvh, 44rem); overflow-y: auto; }
+.delete-form h3 { margin: 10px 0 4px; font-size: 0.9rem; }
+.delete-form ul { display: grid; gap: 4px; margin: 0; padding-left: 1.2rem; font-size: 0.88rem; }
+.delete-going p, .delete-withheld, .delete-done p { margin: 8px 0 0; font-size: 0.88rem; }
 /* Turning a Hub into a series (series.md, items 4 to 6). */
 .hub-warning { display: flex; gap: 6px; align-items: flex-start; margin: 8px 0 0; padding: 6px 8px; border-radius: 8px; background: var(--elzevir-color-warning-bg); color: var(--elzevir-color-warning-text); font-size: 0.78rem; line-height: 1.35; }
 .hub-warning .badge-icon { flex: none; width: 14px; height: 14px; margin-top: 1px; }

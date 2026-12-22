@@ -88,6 +88,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::ChangeItems(change) => crate::batch::change_items(tx, change)?,
         CatalogCommand::ChangeItemList(change) => crate::item_list::change_item_list(tx, change)?,
         CatalogCommand::DeleteItems(deletion) => crate::item_deletion::delete_items(tx, deletion)?,
+        CatalogCommand::DeleteBlock(deletion) => crate::block_deletion::delete(tx, deletion)?,
         CatalogCommand::Restore(restore) => crate::record_bin::restore(tx, restore)?,
         CatalogCommand::ChangeSavedList(change) => {
             crate::saved_lists::change_saved_list(tx, change)?
@@ -1483,6 +1484,15 @@ impl CatalogReader for ElzevirStore {
     ) -> Result<Option<elzevir_app::instance_move::MovingInstance>, CatalogReadError> {
         self.readers()
             .read(|c| crate::instance_move::moving_instance(c, id))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn deletion_preview(
+        &self,
+        block: EntityRef,
+    ) -> Result<Option<elzevir_app::block_deletion::DeletionPreview>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::block_deletion::preview(c, block))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 

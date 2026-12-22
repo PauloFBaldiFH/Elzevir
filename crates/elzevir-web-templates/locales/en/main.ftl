@@ -3622,6 +3622,7 @@ trail-catalog-save-items = Changed in the Items grid
 trail-catalog-change-item-list = Changed in a list of barcodes
 trail-catalog-move-item = Moved to another record
 trail-catalog-delete-items = Item deleted
+trail-catalog-delete-block = Deleted with its record
 trail-catalog-restore = Restored from the bin
 trail-acquisitions-receive-order-line = Received from an order
 trail-hold-about = Hold number { $number } of { $patron }
@@ -6031,6 +6032,84 @@ staff-work-empty = No Instance yet. Drop an Instance here or add one.
 move-placeholder = Title or author
 move-choices = Found
 move-choose = Choose one of those found below.
+
+## Deleting a block (docs/specs/catalog/record-bin.md, section 5)
+delete-block-button = Delete…
+delete-block-label = Delete this block and everything under it
+delete-block-title-hub = Delete Hub
+delete-block-title-work = Delete Work
+delete-block-title-instance = Delete Instance
+delete-block-number-hub = Hub { $id }
+delete-block-number-work = Work { $id }
+delete-block-number-instance = Instance { $id }
+delete-block-number-item = Item { $id }
+delete-block-count-hub = { $count ->
+    [one] 1 Hub
+   *[other] { $count } Hubs
+}
+delete-block-count-work = { $count ->
+    [one] 1 Work
+   *[other] { $count } Works
+}
+delete-block-count-instance = { $count ->
+    [one] 1 Instance
+   *[other] { $count } Instances
+}
+delete-block-count-item = { $count ->
+    [one] 1 Item
+   *[other] { $count } Items
+}
+delete-block-going = Goes to the bin
+delete-block-holds = { $count ->
+    [one] 1 hold is cancelled, and does not come back with a restore.
+   *[other] { $count } holds are cancelled, and do not come back with a restore.
+}
+delete-block-lists = { $count ->
+    [one] It leaves 1 place in a list, which comes back with a restore.
+   *[other] It leaves { $count } places in lists, which come back with a restore.
+}
+delete-block-obstacles = { $count ->
+    [one] It cannot be deleted yet: 1 thing stands in the way
+   *[other] It cannot be deleted yet: { $count } things stand in the way
+}
+delete-block-more = { $count ->
+    [one] And 1 more.
+   *[other] And { $count } more.
+}
+delete-block-item = Item { $item } of { $title }
+delete-block-keep-work-linked = Another description links to this Work
+delete-block-keep-hub-linked = Another description links to this Hub
+delete-block-too-many = This deletes { $count } blocks and Items, and one deletion takes at most { $max }. Delete the Works one at a time.
+delete-block-no-items-permission = It has Items, and your profile does not have the permission “{ $permission }”. Ask whoever manages the staff profiles.
+delete-block-open-loan = Open the Item in circulation
+delete-block-open-waiting = See the holds waiting for pickup
+delete-block-open-holds = See the holds to pull
+delete-block-open-transfers = See the transfers
+delete-block-open-subscription = Open the subscription
+delete-block-open-order = Open the order line
+delete-block-open-deposit = Open the deposit
+delete-block-open-other = Open that record
+delete-block-work-emptied = This is the last Instance of the Work “{ $title }”. What happens to the Work?
+delete-block-hub-emptied = This is the last Work of the Hub “{ $title }”. What happens to the Hub?
+delete-block-work-stays = The Work stays, without Instances
+delete-block-hub-stays = The Hub stays, without Works
+delete-block-work-goes = The Work goes too
+delete-block-hub-goes = The Hub goes too
+delete-block-work-and-hub-go = The Work and its Hub go too
+delete-block-work-kept = The Work cannot go: “{ $title }” links to it.
+delete-block-hub-kept = The Hub cannot go: “{ $title }” links to it.
+delete-block-confirm = Delete
+delete-block-changed = Something here changed since you opened this window, and nothing was deleted. Read it again before you delete.
+delete-block-refused = Nothing was deleted. See below what stands in the way now.
+delete-block-gone = This block is no longer in the catalog. Someone else may have deleted it.
+delete-block-failed = It could not be deleted. Try again.
+delete-block-done = Sent to the bin
+delete-block-holds-cancelled = { $count ->
+    [one] 1 hold cancelled
+   *[other] { $count } holds cancelled
+}
+delete-block-above = { $block } stayed in the catalog.
+history-block-deleted = Deleted: { $block }
 
 ## Unlinking an authority from Works (docs/specs/catalog/authorities.md, items 17 to 27)
 works-dialog = Works

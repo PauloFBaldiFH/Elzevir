@@ -53,25 +53,47 @@
 
 ## 4. What the next slices bring
 
-19. **Slice 2:** deleting a record from the block and from a selection, with the preview of what stands in the way and of what goes along (ADR 0026, decision 5).
-20. **Slice 3:** the "Deleted" screen in the Catalog hub, restoring from it, purging, and the retention as a choice of the library. The columns of that choice are in this item's migration; the choice shows, and takes effect, with the screen.
+19. **Slice 2** is section 5: deleting a block, with the preview of what stands in the way and of what goes along (ADR 0026, decision 5). Its second part deletes a selection of families.
+20. **Slice 3:** the "Deleted" screen in the Catalog hub, restoring from it (one entity, or a whole deletion with the links its blocks had to each other, which item 11 leaves out while the other block is in the bin), purging, and the retention as a choice of the library. The columns of that choice are in this item's migration; the choice shows, and takes effect, with the screen.
 21. **Slice 3** also restores the records of item 10: an Instance from its MARCXML, an Item from the columns of `deleted_items`, saying what was not kept.
 22. **Slice 4:** the public addresses of ADR 0026, decision 7 (410, OAI-PMH `deleted`, SRU and Z39.50). Until then a deleted record answers 404, as today.
 
-## 5. Source in Koha
+## 5. Deleting a block
+
+23. **The command.** `catalog.delete_block` deletes a Hub, a Work or an Instance with everything under it: a Hub with its Works, a Work with its Instances, an Instance with its Items. It is one transaction and one deletion (item 7), and it is whole or nothing: one obstacle keeps the whole block. Deleting only some Items stays with [item batches](item-batches.md).
+24. **What stands in the way** is read by the same function in the preview and in the writer, in this order, for each block:
+
+    | Block | Obstacle | Where it is solved |
+    |---|---|---|
+    | Item | The reasons of [item batches](item-batches.md), item 23: on loan, fills a hold, has holds, linked, the last Item for a hold, in transit | The Item's circulation page; the transfers for one in transit; the block that names it |
+    | Instance | The reasons of [item batches](item-batches.md), item 31: subscription, host or part, deposit, linked, order | The subscription, the other record, the deposit, the block that names it, the order line |
+    | Work | Another Work relates to it, or another block names it | That block |
+    | Hub | Another block names it | That block |
+
+    A link between two blocks that both go is no obstacle: a translation and its original leave together when their Hub does. "The last Item for a hold" is said once for each record, because all its Items go: a hold is cancelled only when the record has no Item that could still fill it.
+25. **What goes along.** The preview counts the Works, Instances and Items that go, the holds the deletion cancels (only a record without Items has them, item 24), and the places in lists of the library, of patrons and of the catalog. A place in a list comes back with the block (item 2); a cancelled hold does not (item 14). It says so.
+26. **The blocks left empty above.** When the Instance is the last of its Work, the person says what becomes of the Work, and of its Hub when that Work is the last of the Hub: they stay, the Work goes, or both go. The same for a Hub when a Work is deleted. No answer is chosen beforehand, and one that an outside link prevents (item 24) is disabled with the reason. A block that stays shows as today, without Instances or without Works, and can be deleted later by its own button.
+27. **What was read is what goes.** The command carries the version of every Hub, Work and Instance the preview read, whether Items go, and the answer of item 26. The writer refuses, changing nothing, when the block no longer exists (someone else deleted it), and when any of these differs: a version, a block more or less, or a block above that is now empty and was not asked about. The dialog then reads the preview again and says why. An Item added, moved or deleted since counts, because it raises the version of its Instance.
+28. **Limit.** At most 1,000 blocks and Items in one deletion, as in a list of Items. Above it the preview says the count and the limit, and asks to delete the Works one at a time.
+29. **Permission.** "Delete records", and "Delete Items" too when Items go. The button shows only with the first. Without the second, the preview of a block with Items says which permission is missing, and does not offer to delete.
+30. **The screen.** "Delete…" in the top bar of the Hub, Work and Instance blocks opens the dialog of item 25. With obstacles it lists them, the first 20 with the total, each with its link, and offers no deletion. After the deletion the same dialog says what went to the bin and what stayed, and closing it reads the listing again. The focus starts on Cancel: a deletion is never confirmed by the `Enter` that opened it. On a button or a link of a block, `Enter` is that button's, and focuses the column only on the block itself.
+31. **History.** The deletion is in the History of everything that went, for when it comes back, and of the Work or Hub that stayed above it, as "Deleted: Instance 12" (or Work, or Hub).
+
+## 6. Source in Koha
 
 - `Koha::Old::Biblio::restore` and `Koha::Old::Item::restore` (26.05): the rows go back from the deleted tables to the live ones under the same number, all the Items, some or none, skipping those of a library the person may not edit; the record is indexed again and the action logged. An Item whose record is not there is refused.
+- The record page (`cat-toolbar.inc`, `confirm_deletion` in `catalog.js`) refuses to delete a record with Items or subscriptions, and asks for confirmation with the count of its orders or holds. `Koha::BackgroundJob::BatchDeleteBiblio` deletes Items and record together, whole or nothing for each record: it refuses when an Item is on loan, and cancels every hold and order line. Here the Items go with the record as in the batch, but a hold an Item could still fill keeps the record, as `Koha::Item::safe_to_delete` does for the last Item, and so does an order line still waiting ([item batches](item-batches.md), item 31).
 - `C4::Biblio::DelBiblio` and `Koha::Item::move_to_deleted` are the deletion; `cleanup_database.pl --deleted-catalog` the purge.
 - Koha restores the MARC, the Items' columns and nothing else: lists, covers (`cover_images` go with the record) and orders are lost. Skipping the Items of branches a person may not edit comes with the reach of [staff profiles](../operations/staff-profiles.md), item 42.
 
-## 6. Parity
+## 7. Parity
 
 `livre`: not a parity area. The cancellation of holds is unchanged and stays as recorded on the oracle ([item batches](item-batches.md), item 39).
 
-## 7. Out of scope
+## 8. Out of scope
 
 - The bins of authorities, patrons and acquisitions.
 - The rows of Koha's `deletedbiblio` and `deleteditems`: they are the history of another system and do not come in the switch; the report for the library counts them (`W3-01`).
 - Undoing the last change of a block (`W3-03`) and merging (`W3-04`), which use the same image.
 
-Tests: `crates/elzevir-store/tests/record_bin.rs`, `crates/elzevir-app/src/entity_image.rs`.
+Tests: `crates/elzevir-store/tests/record_bin/`, `crates/elzevir-app/src/entity_image.rs`, `crates/elzevir-web/tests/staff_catalog/deleting_blocks.rs`, `crates/elzevir-web/src/block_deletion.rs`, `e2e/catalog-delete-block.mjs`.
