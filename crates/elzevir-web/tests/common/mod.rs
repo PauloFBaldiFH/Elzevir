@@ -42,6 +42,10 @@ impl CatalogReader for Catalog {
             .map(|(_, view, _)| view.clone()))
     }
 
+    fn withdrawn(&self, _: InstanceId) -> Result<bool, CatalogReadError> {
+        Ok(false)
+    }
+
     fn items(&self, instance: InstanceId) -> Result<Vec<ItemView>, CatalogReadError> {
         Ok(self
             .records

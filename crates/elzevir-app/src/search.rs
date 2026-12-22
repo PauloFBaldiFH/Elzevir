@@ -1494,6 +1494,10 @@ mod tests {
             }))
         }
 
+        fn withdrawn(&self, _: InstanceId) -> Result<bool, CatalogReadError> {
+            Ok(false)
+        }
+
         fn items(&self, _: InstanceId) -> Result<Vec<ItemView>, CatalogReadError> {
             Ok(Vec::new())
         }
