@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Store latency of the staff patron search at three library sizes
 //! (docs/specs/circulation/patrons.md, item 10; task W1-20). A card scan must cost the same
-//! in every size, and so must a name only one patron has (item 47; task W2-08); a name nobody
+//! in every size, and so must a name only one patron has (item 52; task W2-08); a name nobody
 //! has is then looked for inside the words, which reads every patron.
 
 use std::time::{Duration, Instant};

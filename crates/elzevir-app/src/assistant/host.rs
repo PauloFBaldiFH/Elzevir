@@ -14,6 +14,8 @@ pub struct Destination {
     pub provider: String,
     /// The model.
     pub model: String,
+    /// Whether the key is the person's own, and not the library's (item 2.11).
+    pub own_key: bool,
 }
 
 /// Why a question was not taken.

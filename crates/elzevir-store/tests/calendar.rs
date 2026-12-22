@@ -8,7 +8,7 @@
 )]
 
 use elzevir_app::calendar::{
-    CalendarAction, CalendarBook, CalendarChange, Holiday, HolidayText, HolidayWhen,
+    CalendarAction, CalendarBook, CalendarChange, DayHours, Holiday, HolidayText, HolidayWhen,
 };
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, CirculationRefusal};
@@ -16,8 +16,9 @@ use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::registries::{RegistryChange, RegistryEntry};
 use elzevir_domain::calendar::{AnnualHoliday, Calendar, DatedEntry};
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::due_date::OpeningHours;
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
-use jiff::civil::{Weekday, date};
+use jiff::civil::{Weekday, date, time};
 
 fn open(dir: &tempfile::TempDir) -> ElzevirStore {
     ElzevirStore::open(
@@ -346,4 +347,80 @@ fn a_copy_keeps_what_the_other_branch_has_and_the_past() {
         ),
         Err(CirculationRefusal::UnknownBranch)
     );
+}
+
+/// Opens at `opens` and closes at `closes`, whole hours.
+fn hours(opens: i8, closes: i8) -> DayHours {
+    DayHours {
+        opens: Some(time(opens, 0, 0, 0)),
+        closes: Some(time(closes, 0, 0, 0)),
+    }
+}
+
+fn read(day: Option<OpeningHours>) -> Option<(i8, i8)> {
+    day.map(|day| (day.open.unwrap().hour(), day.close.unwrap().hour()))
+}
+
+#[test]
+fn the_hours_of_the_week_are_saved_replaced_and_removed() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let central = branch(&store, "Central");
+    assert_eq!(store.hours(central).unwrap().0, [None; 7]);
+
+    let mut week = [None; 7];
+    week[1] = Some(hours(8, 18));
+    week[6] = Some(hours(9, 12));
+    let set = |week| change(&store, central, CalendarAction::SetHours(week));
+    assert_eq!(set(week), Ok(2));
+    let stored = store.hours(central).unwrap().0.map(read);
+    assert_eq!(
+        (stored[0], stored[1], stored[6]),
+        (None, Some((8, 18)), Some((9, 12)))
+    );
+    // The same week changes nothing; one day changed and one emptied are two.
+    assert_eq!(set(week), Ok(0));
+    week[1] = Some(hours(8, 20));
+    week[6] = None;
+    assert_eq!(set(week), Ok(2));
+    let stored = store.hours(central).unwrap().0.map(read);
+    assert_eq!((stored[1], stored[6]), (Some((8, 20)), None));
+
+    // A day that closes before it opens, or as it opens, writes nothing for any day.
+    for closes in [7, 8] {
+        let mut wrong = week;
+        wrong[2] = Some(hours(10, 12));
+        wrong[3] = Some(hours(8, closes));
+        assert_eq!(set(wrong), Err(CirculationRefusal::BadHours { weekday: 3 }));
+    }
+    assert_eq!(store.hours(central).unwrap().0.map(read), stored);
+}
+
+#[test]
+fn hours_do_not_open_a_closed_day_and_are_copied_where_missing() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let central = december(&store);
+    let before = store.calendar(central).unwrap();
+    change(
+        &store,
+        central,
+        CalendarAction::SetHours([Some(hours(8, 18)); 7]),
+    )
+    .unwrap();
+    // Sunday is closed every week, with hours or without.
+    assert_eq!(store.calendar(central).unwrap(), before);
+    assert!(before.is_closed(date(2026, 12, 6)));
+
+    let south = branch(&store, "South");
+    let mut own = [None; 7];
+    own[2] = Some(hours(13, 17));
+    change(&store, south, CalendarAction::SetHours(own)).unwrap();
+    let copy = CalendarAction::CopyTo {
+        to: south,
+        after: date(2030, 1, 1),
+    };
+    change(&store, central, copy).unwrap();
+    let copied = store.hours(south).unwrap().0.map(read);
+    assert_eq!((copied[1], copied[2]), (Some((8, 18)), Some((13, 17))));
 }

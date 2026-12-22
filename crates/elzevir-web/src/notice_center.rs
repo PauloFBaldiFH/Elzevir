@@ -293,7 +293,7 @@ async fn show(
     if read.ask.page != asked && !after_action {
         return Redirect::to(&url(&read.ask)).into_response();
     }
-    let (tells_expiry, reminds_of_holds) = crate::due_notices::days_chosen(state).await;
+    let (tells_expiry, reminds_of_holds, _) = crate::due_notices::messages_chosen(state).await;
     let on = Running {
         mails: state.inner.config.notices_by_email,
         expires_holds: state.inner.config.expires_waiting_holds,

@@ -830,6 +830,8 @@ pub struct StaffPatronForm<'a> {
     pub row_version: i64,
     /// The values in the fields.
     pub values: PatronFormValues,
+    /// The fields the library requires and leaves out.
+    pub rules: PatronFormRules,
     /// Branches to choose from: id and name.
     pub branches: Vec<(i64, String)>,
     /// Categories to choose from: id and name.
@@ -854,6 +856,53 @@ pub struct StaffPatronForm<'a> {
     pub first_category: Option<FirstCategoryView>,
     /// The patrons on file who may be the person typed (patrons.md, item 18c).
     pub duplicates: Option<DuplicatesView>,
+}
+
+/// How the library's patron form takes a field (docs/specs/circulation/patron-form.md).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum FieldRule {
+    /// Shown, and may stay empty.
+    #[default]
+    Optional,
+    /// Shown, and must be filled in.
+    Required,
+    /// Left out.
+    Hidden,
+}
+
+impl FieldRule {
+    /// Whether the form shows the field.
+    #[must_use]
+    pub const fn shown(&self) -> bool {
+        !matches!(self, Self::Hidden)
+    }
+
+    /// Whether the field must be filled in.
+    #[must_use]
+    pub const fn required(&self) -> bool {
+        matches!(self, Self::Required)
+    }
+}
+
+/// How the library's patron form takes each field it may require or leave out.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PatronFormRules {
+    /// First name.
+    pub first_name: FieldRule,
+    /// The ID number (CPF).
+    pub cpf: FieldRule,
+    /// The number another institution gave the person.
+    pub external_id: FieldRule,
+    /// Date of birth.
+    pub date_of_birth: FieldRule,
+    /// E-mail address.
+    pub email: FieldRule,
+    /// Phone number.
+    pub phone: FieldRule,
+    /// Postal address.
+    pub address: FieldRule,
+    /// Note only the staff sees.
+    pub staff_note: FieldRule,
 }
 
 /// The first patron category as typed on the new patron's form (patrons.md, item 18b).
@@ -937,6 +986,8 @@ pub struct PatronFormValues {
     pub first_name: String,
     /// CPF, whole: only this form shows it.
     pub cpf: String,
+    /// The number another institution gave the person.
+    pub external_id: String,
     /// Date of birth, `YYYY-MM-DD`.
     pub date_of_birth: String,
     /// E-mail address.

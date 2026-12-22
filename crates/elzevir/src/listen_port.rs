@@ -12,6 +12,11 @@ pub(crate) fn free(address: SocketAddr) -> bool {
     TcpListener::bind(address).is_ok()
 }
 
+/// The next port of this computer that is free after `address`'s.
+pub(crate) fn next_free(address: SocketAddr) -> Option<u16> {
+    suggest(address, free)
+}
+
 /// The first free port after `address`'s, so Enter in the dialog just works.
 fn suggest(address: SocketAddr, is_free: impl Fn(SocketAddr) -> bool) -> Option<u16> {
     let start = address.port().max(elzevir_panel::MIN_PORT - 1);

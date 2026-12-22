@@ -60,6 +60,9 @@ pub struct KohaAttributesBatch {
     pub types: Vec<KohaFieldType>,
     /// Values to give the migrated patrons.
     pub values: Vec<KohaAttributeValue>,
+    /// The `code` of the type whose values are the external identifiers (spec, item 17a).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub external_id: Option<String>,
 }
 
 /// Why a value does not come (spec, item 17).
@@ -90,6 +93,10 @@ pub struct KohaAttributesMigrated {
     pub values: usize,
     /// Values a former run already gave.
     pub already: usize,
+    /// External identifiers given (spec, item 17a); `already` and `left` count theirs too.
+    pub external_ids: usize,
+    /// Whether a former run made the type of the external identifiers a field, which it stays.
+    pub external_id_is_field: bool,
     /// Values left out, by field name and reason.
     pub left: BTreeMap<(String, ValueLeftover), usize>,
     /// Types left out because their name and code are both taken by other fields.
@@ -104,6 +111,8 @@ impl KohaAttributesMigrated {
         self.options += other.options;
         self.values += other.values;
         self.already += other.already;
+        self.external_ids += other.external_ids;
+        self.external_id_is_field |= other.external_id_is_field;
         for (key, count) in other.left {
             *self.left.entry(key).or_default() += count;
         }
@@ -256,6 +265,21 @@ fn field_type(
 }
 
 impl KohaPlan {
+    /// Makes the values of the type `code` the patrons' external identifiers instead of an
+    /// additional field (spec, item 17a).
+    ///
+    /// # Errors
+    ///
+    /// The codes the dump has, when `code` is none of them.
+    pub fn choose_external_id(&mut self, code: &str) -> Result<(), Vec<String>> {
+        let mut codes = self.attribute_types.iter().map(|kind| &kind.code);
+        if !codes.clone().any(|known| known == code) {
+            return Err(codes.by_ref().cloned().collect());
+        }
+        self.external_id_type = Some(code.to_owned());
+        Ok(())
+    }
+
     /// The writes of the attributes, at most [`VALUES_PER_COMMAND`] values each; the first
     /// carries the types, and there is one whenever there is a type.
     #[must_use]
@@ -267,10 +291,12 @@ impl KohaPlan {
         let mut batches = vec![KohaAttributesBatch {
             types: self.attribute_types.clone(),
             values: chunks.next().map(<[_]>::to_vec).unwrap_or_default(),
+            external_id: self.external_id_type.clone(),
         }];
         batches.extend(chunks.map(|values| KohaAttributesBatch {
             types: Vec::new(),
             values: values.to_vec(),
+            external_id: self.external_id_type.clone(),
         }));
         batches
     }

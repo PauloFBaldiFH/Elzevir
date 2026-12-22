@@ -185,9 +185,7 @@ def panel(binary, root, url, garage, env, output):
     term = None
 
     def fill(bucket):
-        term.click("Cópia remota", last=True)
-        term.wait_for("Pasta WebDAV")
-        term.click("Bucket S3")
+        term.click("Serviço S3")
         term.wait_for("ID da chave de acesso")
         for value in (url, bucket, garage.key, garage.secret, "garage"):
             term.send(b"\x1b[200~" + value.encode() + b"\x1b[201~")
@@ -202,9 +200,9 @@ def panel(binary, root, url, garage, env, output):
         term.size(80, 24)
         term.wait_for("No ar")
         term.send(b"4")
-        term.wait_for("Agendamentos")
-        term.click("Agendamentos", last=True)
-        term.wait_for("Cópia remota")
+        term.wait_for("Nuvem")
+        term.click("Nuvem")
+        term.wait_for("Serviço S3")
         fill("missing-bucket")
         capture(term, output, "conectar-s3-80x24")
         term.click("Confirmar", last=True)
@@ -222,7 +220,7 @@ def panel(binary, root, url, garage, env, output):
         wait_for(lambda: list((data / "backups").glob("*.elzevir.zst")), "local backup")
         archive, = (data / "backups").glob("*.elzevir.zst")
         term.size(120, 36)
-        term.click("Voltar à central")
+        term.click("Central de backups")
         term.wait_for("Backup verificado")
         term.click("Backup verificado", last=True)
         term.wait_for("Cópia remota · Sem recibo")
