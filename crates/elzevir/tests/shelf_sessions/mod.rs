@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The live inventory at the shelf through the running server.
 
-use super::*;
+use super::{assert_status, csrf, library, request, sign_in, start, stock};
 
 /// docs/specs/catalog/inventory.md, section 6: a session at the shelf answers each reading,
 /// to the script with a line alone and without it with the page.
