@@ -28,6 +28,8 @@ used, and a person applies it or types another.
 | 4. Family (`Andrada (Família)`) | Looks up the family name | No source names the case. Cutter files a book by the heading adopted for the catalog [C, note to the table], and this is that heading | **Practice**, by extension |
 | 5. Compound surname (`Castelo Branco, Camilo`) | Looks up the whole surname | Brazilian texts look up its first word: `B662i` for Boa Morte [S, p. 11; F; T]. All three repeat one example, so they count as one source. The whole surname gives the same row in that example, and it differs only where a table has a row between the two words | **Practice.** The profile does not offer the first word alone |
 | 6. Name with a particle (`Andrade, Carlos Drummond de`, `La Fontaine, Jean de`) | Follows the order of the heading: A and L. A leading prefix joins the next word | The cataloging code sets the order per language, and UCS joins the prefix [U, 6]; only a prefix that is part of the name counts [S, p. 11] | **Rule** |
+| 17. Biography (a book on Einstein by Harvey Brown) | New profiles use the person the book is about, with the initial of the writer: `E358b`. Profiles saved before use the main entry, and any profile can change it | The person, with the initial of the writer [S, pp. 9 and 16; F, p. 20; N, 5.3.2] | **Practice**, with no dissent |
+| 18. Autobiography | With the rule of case 17: the person, without a mark, before the biographies | No mark, or `a` with a number for the next ones [S, p. 16]; no mark, then a letter of the title [N, 5.3.1] | **Practice.** UFES gives both forms and an example with the title's letter |
 
 ## Organizations and events
 
