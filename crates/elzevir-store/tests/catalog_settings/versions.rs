@@ -215,7 +215,7 @@ fn only_administrators_can_publish_and_the_baseline_is_write_once() {
     assert!(matches!(
         store.submit_as(desk.0, first.clone()).unwrap().wait(),
         Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
-            Permission::Administration
+            Permission::CatalogPolicy
         )))
     ));
     let submit = |cmd| store.submit_as(actor.0, cmd).unwrap().wait();
@@ -535,10 +535,10 @@ fn the_declared_system_follows_its_version_and_older_schemas_stay_undeclared() {
     assert_eq!(selected(&store), None);
     store.shutdown().unwrap();
 
-    // The same library as migration 232 left it: no column, and still a valid image.
+    // The same library as migration 240 left it: no column, and still a valid image.
     let db = rusqlite::Connection::open(&path).unwrap();
     db.execute_batch(
-        "ALTER TABLE author_table_versions DROP COLUMN system; PRAGMA user_version=232;",
+        "ALTER TABLE author_table_versions DROP COLUMN system; PRAGMA user_version=240;",
     )
     .unwrap();
     drop(db);

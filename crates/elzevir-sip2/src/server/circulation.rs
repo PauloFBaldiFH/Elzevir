@@ -12,6 +12,7 @@ use elzevir_app::circulation_rules::{
 use elzevir_app::holds::HoldAside;
 use elzevir_app::loans::{
     CheckinRefusal, CheckinRequest, CheckoutRefusal, CheckoutRequest, RenewRefusal, RenewRequest,
+    ReturnDate,
 };
 use elzevir_app::self_check::SelfCheckItem;
 use elzevir_domain::catalog::BranchId;
@@ -345,6 +346,22 @@ const fn impossible_key(reason: &Impossible) -> &'static str {
     }
 }
 
+/// The return date a terminal sent (`YYYYMMDDZZZZHHMMSS`), in the library's time zone
+/// whatever zone it names, as Koha reads it; `None` when it sent none or no date.
+///
+/// Koha: `C4::SIP::ILS::Transaction::Checkin::do_checkin`, which fails on text that is no
+/// date and leaves the Item on loan.
+fn return_date(sent: &str, now: &Zoned) -> Option<Zoned> {
+    let (day, time) = (sent.get(..8)?, sent.get(12..18)?);
+    if sent.len() != 18 || !day.bytes().chain(time.bytes()).all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    DateTime::strptime("%Y%m%d%H%M%S", format!("{day}{time}"))
+        .ok()?
+        .to_zoned(now.time_zone().clone())
+        .ok()
+}
+
 /// `09`.
 pub(crate) fn checkin(
     session: &Session<'_>,
@@ -387,6 +404,7 @@ pub(crate) fn checkin(
         barcode: item.barcode.clone(),
         desk: session.terminal.unit,
         at: now.clone(),
+        returned: return_date(&asked.return_date, now).map(ReturnDate::Terminal),
     });
     match circulate(session, command)? {
         Ok(CirculationOutput::CheckedIn(done)) => {
@@ -649,5 +667,29 @@ mod tests {
             confirmation_refusal(&[shortened]),
             Ok(Some(koha.to_owned()))
         );
+    }
+
+    #[test]
+    fn a_terminals_return_date_is_read_in_the_librarys_time_zone() {
+        let now = "2026-12-21T19:16:00-03:00[America/Sao_Paulo]"
+            .parse()
+            .unwrap();
+        let read = |sent: &str| return_date(sent, &now).map(|at| at.to_string());
+        let noon = Some("2026-12-18T12:00:00-03:00[America/Sao_Paulo]".to_owned());
+        assert_eq!(read("20261218    120000"), noon);
+        // Koha takes the time as local in any zone.
+        assert_eq!(read("20261218   Z120000"), noon);
+        for none in [
+            "",
+            "20261218",
+            "20261218    1200",
+            "20261218    1200000",
+            "not a date at all!",
+            "20261332    120000",
+            "+0261218    120000",
+            "20261218   \u{e9}120000",
+        ] {
+            assert_eq!(read(none), None, "{none:?}");
+        }
     }
 }

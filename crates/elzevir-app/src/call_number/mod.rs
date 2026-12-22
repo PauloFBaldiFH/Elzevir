@@ -11,11 +11,13 @@ pub mod preview;
 pub mod versions;
 pub use filing::{Adjustment, Corporate, Personal};
 mod profile;
+mod reason;
 mod scope;
 mod shelf;
 mod system;
 mod tables;
 pub use profile::{Frequency, Issue, Mark, Method, Prepared, Profile, TableDigits};
+pub use reason::{Article, EntryIssue, EntrySource, Form, Reasons};
 pub use scope::{Scope, automatic_profile};
 pub use shelf::{ShelfArea, ShelfKind, ShelfMatch, ShelfProbe};
 pub use system::System;
@@ -147,6 +149,111 @@ mod tests {
             profile.prepare(&book, Some(&tables), ""),
             Err(Issue::Table)
         ));
+    }
+
+    #[test]
+    fn a_preview_says_where_the_entry_came_from_and_how_much_was_filed() {
+        let p = Profile::default();
+        let why = |p: &Profile, book: &NewRecord, source: &str| {
+            let adjustment = Adjustment {
+                source: source.into(),
+                local: "Assis".into(),
+                mark: None,
+            };
+            p.adjusted(book, Some(&table()), "", &adjustment)
+                .unwrap()
+                .reasons
+                .unwrap()
+        };
+        let person = agent(AgentKind::Person, "Assis, Machado de", true);
+        let editor = agent(AgentKind::Person, "Assunção, Rui", false);
+        let mut book = record(vec![person, editor], None);
+        for (source, entry, form) in [
+            ("", EntrySource::Main, Some(Form::Whole)),
+            ("title", EntrySource::ChosenTitle, None),
+            ("local", EntrySource::Local, None),
+            (
+                "agent:Assunção, Rui",
+                EntrySource::ChosenAgent,
+                Some(Form::Whole),
+            ),
+        ] {
+            let reasons = why(&p, &book, source);
+            assert_eq!((reasons.source, reasons.form), (entry, form), "{source}");
+        }
+        // The heading has no structured elements, so there is no first one to stop at.
+        let base = Profile {
+            personal: Personal::Base,
+            ..Profile::default()
+        };
+        assert_eq!(why(&base, &book, "").form, Some(Form::Unstructured));
+        // The article is said only when the title supplied something.
+        book.instance.title = "O dote".into();
+        let unsure = Some(Article::Unsure("O".into()));
+        assert_eq!(why(&p, &book, "").article, unsure);
+        let unmarked = Profile {
+            mark: Mark::None,
+            ..Profile::default()
+        };
+        assert_eq!(why(&unmarked, &book, "").article, None);
+        book.languages = vec!["por".into()];
+        let skipped = Some(Article::Skipped("O".into()));
+        assert_eq!(why(&unmarked, &book, "title").article, skipped);
+        let titled = Profile {
+            method: Method::Title,
+            ..Profile::default()
+        };
+        assert_eq!(why(&titled, &book, "").source, EntrySource::ProfileTitle);
+        // Without a main entry the title files, and an institution files by its first word.
+        book.contributions.clear();
+        assert_eq!(why(&p, &book, "").source, EntrySource::NoMain);
+        book.contributions = vec![agent(AgentKind::Organization, "Editora Garnier", true)];
+        assert_eq!(why(&p, &book, "").form, Some(Form::FirstWord));
+        // A layout without an author portion has nothing to explain.
+        let plain = Profile {
+            layout: "{class}".into(),
+            ..Profile::default()
+        };
+        assert!(plain.prepare(&book, None, "").unwrap().reasons.is_none());
+    }
+
+    #[test]
+    fn a_heading_or_title_without_a_usable_letter_says_which_text_and_why() {
+        let refusal = |method, title: &str, local: &str| {
+            let p = Profile {
+                method,
+                ..Profile::default()
+            };
+            let mut book = record(vec![agent(AgentKind::Person, "Assis, Ana", true)], None);
+            book.instance.title = title.into();
+            let adjustment = Adjustment {
+                source: if local.is_empty() { "" } else { "local" }.into(),
+                local: local.into(),
+                mark: None,
+            };
+            match p.adjusted(&book, Some(&table()), "", &adjustment) {
+                Err(Issue::Entry(issue)) => Some(issue),
+                Err(other) => panic!("{other}"),
+                Ok(_) => None,
+            }
+        };
+        let no_letter = |text: &str| Some(EntryIssue::NoLetter(text.into()));
+        let no_row = |text: &str| Some(EntryIssue::NoRow(text.into()));
+        let no_mark = |text: &str| Some(EntryIssue::NoMark(text.into()));
+        for (method, title, local, expected) in [
+            // A title in digits enters under them, or marks an author with them.
+            (Method::Title, "1984", "", no_letter("1984")),
+            (Method::Table, "1984", "", no_mark("1984")),
+            (Method::Table, "Война и мир", "", no_mark("Война и мир")),
+            (Method::Table, "Dom", "Толстой", no_letter("Толстой")),
+            (Method::Letters, "Dom", "Толстой", no_letter("Толстой")),
+            // The sample table has no entry in Q.
+            (Method::Table, "Dom", "Quintana", no_row("Quintana")),
+            (Method::Table, "Dom", "Assis", None),
+            (Method::Letters, "Dom", "Quintana", None),
+        ] {
+            assert_eq!(refusal(method, title, local), expected, "{title} {local}");
+        }
     }
 
     #[test]
@@ -384,15 +491,18 @@ mod tests {
         let author = agent(AgentKind::Person, "Assis, Ana", true);
         let book = record(vec![author.clone(), author], None);
         let p = Profile::default();
-        for source in ["", "agent:Assis, Ana", "agent:Absent", "local"] {
+        for (source, reason) in [
+            ("", EntryIssue::Several),
+            ("agent:Assis, Ana", EntryIssue::Several),
+            ("agent:Absent", EntryIssue::Gone),
+            ("local", EntryIssue::Local),
+        ] {
             let adjustment = Adjustment {
                 source: source.into(),
                 ..Adjustment::default()
             };
-            assert!(matches!(
-                p.adjusted(&book, Some(&table()), "", &adjustment),
-                Err(Issue::Entry)
-            ));
+            let refused = p.adjusted(&book, Some(&table()), "", &adjustment);
+            assert_eq!(refused.err(), Some(Issue::Entry(reason)), "{source}");
         }
         let local = Adjustment {
             source: "local".into(),

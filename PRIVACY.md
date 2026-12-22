@@ -1,0 +1,126 @@
+<p align="right"><strong>English</strong> · <a href="PRIVACY.pt-BR.md" lang="pt-BR">Português (Brasil)</a></p>
+
+# Elzevir privacy policy
+
+Version of 2026-12-21. It describes Elzevir as published in this repository.
+
+Elzevir is a library system that each library installs on its own computer or server. This policy keeps two things apart:
+
+- **What the author of Elzevir receives:** nothing about you, your library or its patrons. Elzevir has no usage statistics, no advertising, no automatic error reports and no account with the author.
+- **What a library keeps about its patrons:** it stays in that library's installation, under that library's control. The library answers for it, not the author.
+
+The exact connections Elzevir makes to the internet are listed below, including the ones that are on when you install it.
+
+## Who is who
+
+- **The author** is the person who publishes Elzevir, under the GitHub account [PauloFBaldiFH](https://github.com/PauloFBaldiFH). The author has no access to any installation or to its data.
+- **The library** is whoever installs and runs Elzevir. It decides which patron data to keep, why and for how long. Under Brazil's data protection law (LGPD, Law 13.709/2018), the library is the controller of that data.
+- **The patron** is the person who uses the library.
+
+If you are a patron and want to see, correct or erase your data, ask your library. The author cannot do it for you, because the author does not have your data.
+
+## What Elzevir stores in the library
+
+Everything below is stored in the installation's data folder, on the computer where the library runs Elzevir.
+
+| Data | What it holds |
+| --- | --- |
+| Patron record | Name, card number, ID number (CPF), date of birth, e-mail, phone, mobile number, address, guarantor, staff note and any additional fields the library creates. Most are optional. |
+| Library use | Current loans and holds, fines and payments, suspensions, purchase suggestions, lists, alerts and routing lists. |
+| Reading history | Returned loans and ended holds linked to the patron, **only if the patron chose to keep a reading history**. Otherwise they are kept without the patron's name. |
+| Messages | Notices sent to the patron, the address each one went to and, if the patron linked it, their Telegram chat. |
+| Staff | Each staff member's login, permissions and the changes they made. |
+| Change log | Who changed what and when. It includes each time staff opened a patron's record, and their loans and holds while they are open. Once a loan or hold ends, its lines lose the patron the next day, **unless the patron chose to keep a reading history**. It also keeps the network address of failed staff sign-ins. |
+| Passwords | Only a scrambled form (Argon2id hash) that does not reveal the password. |
+
+The daily technical logs hold events and counts, never names, searches or addresses of pages, and are kept for at most seven files.
+
+The library uses this data to lend items, manage holds and fines, send notices and keep its catalog. Elzevir does not use it for advertising or profiling and does not sell it.
+
+**Cookies.** Elzevir uses only the cookies needed to sign in and to protect forms. The browser also remembers display choices, such as the light or dark theme. There are no tracking cookies.
+
+## What leaves the library's computer
+
+"Library's choice" means the connection does not happen until the library sets it up or someone at the library asks for it.
+
+### On when you install it
+
+| Connection | What is sent | Who receives it | How to turn it off |
+| --- | --- | --- | --- |
+| **Update check**, when the panel opens, and 30 seconds after the desktop window opens and then once a day | A request for the list of versions. No library data. | GitHub, which sees the network address of the computer | There is no setting for this yet. If the network blocks `api.github.com`, Elzevir keeps working and only stops announcing updates. |
+| **Cover search**, made by the server ten minutes after it starts and then every hour | The ISBN of catalog records without a cover. For records without an ISBN: title, author, publisher and year. If the library wrote a contact address for these searches, that address too. Never anything about a patron. | Open Library and Internet Archive, Google Books, Amazon | In the library's `elzevir.toml`, section `[covers]`, write `sources = []` and restart Elzevir |
+| **Cover pictures from Google Books and Amazon**, loaded by the browser of whoever is viewing the catalog | The browser asks for the picture directly, so the company sees the viewer's network address and which cover was asked for. It does not receive the viewer's name, the search or the page. | Google and Amazon | In the same section, write `sources = ["open_library", "internet_archive"]`, whose covers the library's server keeps and delivers itself |
+
+### Library's choice
+
+| Connection | What is sent | Who receives it |
+| --- | --- | --- |
+| E-mail notices, password recovery and self-registration | The patron's name and e-mail address, titles and due dates, or the link to choose a password | The mail server the library chose |
+| WhatsApp and SMS notices | The patron's mobile number and the text of the notice | The gateway or provider the library chose |
+| Telegram notices | The patron's Telegram chat and the text of the notice, only after the patron shares their own contact with the library's bot | Telegram |
+| Orders and claims to vendors | The order's or claim's details, sent by staff | The vendor, through the library's mail server |
+| Copying records from other catalogs (Z39.50 and SRU) | The ISBN, title, author or other words that staff search for | The catalogs the library listed |
+| "Look for covers", on a record's covers page | The record's title and author. The staff member's browser also loads the pictures offered. | Open Library and Internet Archive |
+| Reading photos of a book with AI. **Off by default.** | Photos of the book's pages, without the file's hidden data (such as place and time). Optionally, the book's ISBN and the names of the missing fields. Only when staff press the button. | The AI service the library contracted |
+| Backups to the cloud or WebDAV | The full backup, **including patron data** | The storage service the library chose |
+| Installing an update, or the optional rclone tool | A download request | GitHub |
+| Reading names from an existing Koha | The Koha sign-in given by the library | The library's own Koha |
+
+Each of these companies treats what it receives under its own privacy policy.
+
+The Windows desktop window uses Microsoft Edge WebView2, a component of Windows. The installer downloads it from Microsoft if it is missing, and Microsoft's privacy statement applies to it.
+
+### What others can read from the library
+
+If the library publishes its catalog on the internet, anyone can read the public catalog through its pages, its API and the OAI-PMH, SRU and Z39.50 protocols. They carry records and items, not patron data. Patrons see their own data only after signing in. If the library connects self-check terminals (SIP2), those terminals receive the name and situation of the patron who uses them.
+
+## How the data is protected
+
+- A new personal installation answers only on the same computer until the library opens it to the network.
+- Each staff member sees only what their permissions allow, and opening a patron's record is logged.
+- The browser is told not to keep pages with patron data.
+- Connections to update, cover and AI services use encryption (HTTPS) and check the other side's identity.
+
+Some protection depends on the library:
+
+- **The database and the backups are not encrypted by Elzevir.** Anyone who can copy those files can read them. Use disk encryption (such as BitLocker on Windows) and store backups in a private place.
+- Elzevir answers over plain HTTP. To open it beyond the library's own trusted network, put it behind a server or tunnel that provides HTTPS.
+- SIP2 is not encrypted, so keep self-check terminals on a trusted network.
+- The library chooses whether its mail server and its WhatsApp and SMS gateways use encryption, and should choose ones that do.
+
+## For how long
+
+- **Loans:** when an item is returned, the patron's name is taken off the loan, unless the patron keeps a reading history. The change log loses the name the next day, when the library's server runs. A fine or a notice about the loan still says which item it was.
+- **Reading history:** until the patron erases it, or for the number of days the library sets (`reading_history_days`). Both also apply to the change log: at once when the patron erases it.
+- **Patron record:** until the library anonymizes it. The library can have that done a number of days after enrolment expires (`anonymize_expired_days`). Both periods are off when Elzevir is installed, so the library needs to set them.
+- **Fines and payments:** kept as the library's financial record, without the name after anonymization.
+- **Change log:** kept with the database, with no time limit. Staff with circulation permission can see a patron's lines in the record's History, and each viewing is logged. Loans and holds leave it as described above. Anonymizing the patron removes their personal details from the log and closes that History.
+- **Backups:** a backup made before data was erased still holds that data until the backup itself is deleted.
+
+Uninstalling the program may leave the data folder in place. To erase everything, delete the data folder and the backups.
+
+## What patrons can do
+
+In the online catalog, after signing in, **My account → Privacy** shows what the library keeps, for how long and how many times staff opened the record. There the patron can:
+
+- download a copy of their data (it lists how often staff opened the record, but not the other lines of the change log);
+- erase their history of returned loans and ended holds, in the change log too;
+- choose whether to keep a reading history.
+
+In the account, patrons also choose which notices they receive and, if the library allows it, ask to correct their details. For anything else, including erasing the record, the patron asks the library. Staff can export and anonymize a patron's data. A patron with an open loan or hold has to settle it first.
+
+## Children and sensitive data
+
+Libraries serve children, and Elzevir can keep a child's record and guarantor. The library is responsible for having the authorization the law requires. Elzevir does not ask for health, religious or similar sensitive data, and libraries should not write it in notes or additional fields.
+
+## Website, downloads and contact
+
+The site [elzevir.app](https://elzevir.app) has no forms, advertising or usage-tracking scripts. GitHub hosts it, along with the downloads, and Cloudflare delivers it. Both see the network address of whoever visits, under their own policies.
+
+Questions about this policy: [open an issue on GitHub](https://github.com/PauloFBaldiFH/Elzevir/issues). Issues are public, so never include patron data, passwords or backups. What you write there is the only information the author receives from you.
+
+## Changes
+
+This policy changes when Elzevir starts to store or send something different. The [history of this file](https://github.com/PauloFBaldiFH/Elzevir/commits/main/PRIVACY.md) shows every version.
+
+This document describes the program. It does not replace the privacy notice each library owes its own patrons.

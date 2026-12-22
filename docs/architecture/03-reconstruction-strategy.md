@@ -678,6 +678,7 @@ Order criteria, in this priority: (1) a failure that exposes data or denies what
 | 7 | **Evolution wave 6** | Items reopened from Block B | 3 | After stable |
 | When its condition holds | **Conditional** | `X-01` to `X-04` | 4 | Conditional |
 | No date | **Horizon** | `H-01` to `H-03` | 3 | Horizon |
+| Beside waves 2 to 4 | **Report Studio** | Phases R1 to R4 of the new report engine (ADR 0027) | 29 | A2 for `RS4-01` to `RS4-05`, through `W2-19`; Stable for the rest |
 | Around everything | **Cross-cutting work** | Koha reference, preference triage, documents, ADRs, measures, sessions with people, conformance | 40 | Several |
 
 Wave 3 and enabler R both depend only on waves 1 and 2, so their order may swap if the first library after the pilot is a network (F-16, E6). No card of wave 4 depends on a card of enabler R, so the reports and visible operations of wave 4 (groups 4.1 and 4.2) may move ahead of enabler R when no network is waiting (G-04).
@@ -898,7 +899,7 @@ What a library needs right after it switches, and block cataloging raised: delet
 | `W3-01` | 3.0 | What does not come in the switch, said beforehand | `W1-3` | — | N2 |
 | `W3-02` | 3.1 | Deleting, with a bin and restoration | `W1-1`, `W1-15` | `T-ADR-05` | N2 |
 | `W3-03` | 3.1 | Undo, at three levels | `W3-02` | `T-ADR-05` | N2 |
-| `W3-04` | 3.1 | Merging duplicate records | `W3-03` | `T-ADR-05`, `T-MED-01` | N2 |
+| `W3-04` | 3.1 | Merging duplicate records | `W3-03` | `T-ADR-05`, `T-MED-01` | N2; N3 for the hold queue |
 | `W3-05` | 3.1 | Changing many records at once | `W2-23`, `W3-03` | `T-MED-01` | N2 |
 | `W3-06` | 3.1 | Undoing an imported batch | `W3-02`, `W3-05` | `T-MED-01` | N2 |
 | `W3-07` | 3.2 | Complete keyboard, with navigable relationships and the role on the connecting line | `W1-21` | — | N2, awaiting N4 |
@@ -913,14 +914,112 @@ What a library needs right after it switches, and block cataloging raised: delet
 | `W3-16` | 3.4 | Visibility by rule | `W1-1` | — | N2 |
 | `W3-17` | 3.4 | Inventory with the scanner at the shelf; items as a list | `W2-01` | — | N2, awaiting N4 |
 | `W3-18` | 3.5 | Barcode that is not in the collection: minimal record at the desk | `W3-15`, `W2-03` | — | N2 |
-| `W3-19` | 3.5 | Lost, found, and "I already returned it" | `W3-17`, `W2-12` | — | N2 |
+| `W3-19` | 3.5 | Lost, found, and "I already returned it" | `W3-17`, `W2-12` | — | N2; N3 for the account |
 | `W3-20` | 3.6 | "Arrived today": receiving with the issue in hand | `W2-01` | — | N2, awaiting N4 |
 | `W3-21` | 3.6 | The subscription as a panel; several subscriptions at once | `W2-23`, `W1-5b` | — | N2 |
 | `W3-22` | 3.6 | The order line uses what the catalog already knows; receiving with the book in hand | `W2-01`, `W3-15` | — | N2 |
 | `W3-23` | 3.6 | Acquisition without purchase: gift and exchange | `W3-22` | — | N2 |
 | `W3-24` | 3.6 | Closing the loop with the requester; the same language in the other modules | `W3-22`, `W3-07` | — | N2 |
 
-`W3-01` is required by the Beta: it must exist before the pilot cutover, and may be done at the end of wave 2. Done when: the 24 cards are on `main` at their exit class and session `T-N4-3` was held.
+**Opening of the wave (2026-12-21).** The cards were completed at the level of the earlier waves (the seven rules, Koha migration, interaction questions, pull request slices, hot files, reversal and lane) and rechecked against `main` at `8e1ad5a`. The one document they needed is [ADR 0026](../adr/0026-undoing-catalog-changes-and-merging-records.md) (`T-ADR-05`), accepted by Paulo on 2026-12-21, before `W3-02` to `W3-06`. The opening was made **before waves 1 and 2 closed**: the wave 1 exit report, the `T-N4-1` session and the end of wave 2 are still to come. The cards are rechecked when they exist, and any change goes to Paulo. **Paulo approved this section on 2026-12-21**, so the cards whose dependencies are on `main` may start. The full card of each item, rule by rule, is in Pass 4, document 32, outside the repository.
+
+**What the approval also accepts.** ADR 0026 keeps a deleted or merged record outside the live tables, with its whole image, where the interaction specification (§7.4, §9 and §10) described a state column on the row. What the person sees and can do is the same. `W3-02` rewrites those sections in its first slice.
+
+Done when, card by card (the acceptance proof):
+
+| # | Done when |
+|---|---|
+| `W3-01` | The switch rehearsal on the sanitized copy produces the report, and every gap of [gaps.md](../specs/migration/gaps.md) (G1 to G11) appears in it as solved, accepted or pending; the switch refuses to go on without the recorded acceptance of that report. |
+| `W3-02` | Deleting and restoring an Instance gives back the same public identifier, the same linked authorities and the same place in the family; OAI-PMH reports it as deleted and then as changed; SRU and Z39.50 stop returning it. A test writes an entity with every property, deletes it, restores it and compares the two. |
+| `W3-03` | Undoing writes a new command and the History shows both; the `row_version` rises and the record is reindexed by the effect; a pending edit in another block is kept. |
+| `W3-04` | No hold, order, subscription or list points to the absorbed record; the hold queue is in date order; the old address redirects; undoing gives back both records as they were, with their queues. A test reads the schema and fails when a table refers to a record and the merge does not say what it does with it. Measured with 200 Items. |
+| `W3-05` | Changing a property in 500 Instances raises the `row_version` of each and can be reverted by the batch number; two concurrent batches on one record end in an explained version conflict. Measured with 500 and 5,000 records (`T-MED-01` budget). |
+| `W3-06` | Importing 1,000 records and undoing leaves the counts of the database and the index as before; with one Item on loan, 999 are undone and 1 is listed. |
+| `W3-07` | The Pass 3 block script (document 33, section 4) runs whole in `e2e/`; the role shown is the one stored, and a missing role is said to be missing. |
+| `W3-08` | The counts of the preview equal what saving changes, for 100 generated authorities with mixed roles; "only this Work" changes no other version; the badges carry no patron name. |
+| `W3-09` | The Pass 3 label count, inverted: labels in Portuguese go from 19 of 234 to all those a librarian has reviewed, and the pending ones are listed; every class and property stays in the form. |
+| `W3-10` | A script with ten books, five known and five new with a simulated draft source: no mouse, fewer keystrokes per Item than today, and the draft goes through the same approval and matching as the capture. |
+| `W3-11` | A serial that changed its name twice shows the whole chain on the three screens; exporting and importing again keeps `780` and `785` byte by byte in an unedited record and by generation in an edited one. |
+| `W3-12` | Exporting and importing into an empty library gives the same authorities, variants and links; the comparison with the oracle's export is a recorded scenario. |
+| `W3-13` | A "search only" term finds the Work and never shows as a heading or leaves in an export; the hygiene lists equal the counts of the Authorities hub. |
+| `W3-14` | A list with titles in Portuguese, English and Spanish sorts as a printed catalog; the MARC round trip keeps the indicator. |
+| `W3-15` | Turning a rule on shows how many records miss it before saving; filling the field takes the record off the list with no manual reindexing; no rule hides a field or stops a save. |
+| `W3-16` | The probe `p1_j2`, inverted, holds for each new rule, with the index pending and up to date, on every public path. |
+| `W3-17` | A range of 200 Items is walked with the scanner only, and ends with the list of the missing ones; a dropped connection loses no reading. |
+| `W3-18` | From the refusal to the finished checkout without leaving the patron card; the record is not in the public search; the pending count shows 1 and goes away when the record is completed. |
+| `W3-19` | The whole cycle in both outcomes, with the right account in each, against a recorded scenario; the inventory settles the claim when it sees the Item. |
+| `W3-20` | Ten covers read in a row, one out of order and one of a title with two subscriptions, without the mouse; the result equals receiving through the subscription screen. |
+| `W3-21` | The panel of a subscription shows the same numbers as the Serials work lists; the batch has a preview and a reversal. |
+| `W3-22` | An order line made from the ISBN of an absent title creates a record described by the source, through the same approval and matching as the capture, and it reaches the cataloger's list when received. |
+| `W3-23` | A gift of 20 books, 15 accepted and 5 refused, gives 15 Items whose source is a gift, one gift agreement, no fund entry and one line in the report of entries. |
+| `W3-24` | A suggestion that was accepted, ordered and received notifies its author through the channel they chose, with the hold one gesture away. |
+
+Koha migration, pull request slices and lane, card by card:
+
+| # | Koha migration | Pull requests | Lane |
+|---|---|---|---|
+| `W3-01` | It is the reading itself: saved SQL reports, preferences with no equivalent, general authorized values, additional fields outside patrons, notice templates, plugins, attachments; counts and names only, never patron values | 2: recheck of the gaps and the readings; the report, its page and the acceptance | M |
+| `W3-02` | Koha's deleted records and Items do not come; the `W3-01` report counts them | 4: spec, migration and image; deleting with its preview; the bin and restoring; public addresses and protocols | H |
+| `W3-03` | None | 3: Work, Instance and Item; authorities; notice, History and script | H |
+| `W3-04` | None | 5: Instance, with undo; Work, Hub and the hold queue scenario; comparison screen and `M`; old addresses; possible duplicates and undoing an authority merge | H |
+| `W3-05` | Koha's MARC modification templates do not come; `W3-01` counts them | 3: command and measure; screen with preview; templates and reversal | H |
+| `W3-06` | None; the switch itself is undone by its backup | 3: a batch number for every record import; undoing, with the measure; screen | H |
+| `W3-07` | None | 3: the list of relationships with `C`; the role on the line; the whole script | K |
+| `W3-08` | None | 2: the impact preview; the badges | K |
+| `W3-09` | None | 5: mechanism and Work; Instance; Item and Hub; vocabulary values; go to a field | K |
+| `W3-10` | None | 3: reason in the cell and pasting from a spreadsheet; serial processing; labels of the batch | G |
+| `W3-11` | The records already imported keep their link fields in the source record: one pass, in slices, creates the relationships | 4: `780` and `785`; the other links and UNIMARC; the pass; the three screens | K |
+| `W3-12` | None | 3: MARC21, command line and round trip; RDF and screen; oracle scenario | T |
+| `W3-13` | None; the identifiers already come | 3: identifiers; search-only term; the list with no linked authority | T |
+| `W3-14` | The count comes from the source record, in the migration itself | 2: key, migration and lists; index, reports and export | T |
+| `W3-15` | The required fields of Koha's framework are offered as suggested rules, never turned on alone | 4: rules with preview; mark on the block and filter; the cataloger's queue; default values | V |
+| `W3-16` | `OpacHiddenItems` is read and offered as rules | 3: the rules and the probe; screen with preview; reading from Koha | V |
+| `W3-17` | None; the date last seen already comes | 4: live session; divergences and missing Items; Items as a list; batch actions and export | G |
+| `W3-18` | `fast_cataloging` enters the switch's permission table | 2: permission, command and list; the flow on the card | V |
+| `W3-19` | Open `return_claims` come; `W3-01` counts the settled ones | 4: scenario and domain; migration and commands; screens; the switch | G |
+| `W3-20` | None | 3: reading the ISSN and its add-on; the receiving screen; supplement and "did not come" | S |
+| `W3-21` | None | 2: the panel; the batch | S |
+| `W3-22` | None | 3: the line from the source; receiving by the book; the cataloger's list | S |
+| `W3-23` | None: the source of acquisition is free text in Koha, and a gift is not deduced from it | 3: spec, migration and donor; the entry and its Items; agreement and report | S |
+| `W3-24` | None | 3: notices and hold; the lines in Serials; the lines in Acquisitions | S |
+
+Reversal: each card reverts by reverting its pull requests, and a migration by its rewind; what a reverted card leaves is stated in its full card. Two cases say so beforehand: records already merged stay merged and lose their undo and their redirect if `W3-04` is reverted, and what a visibility rule hid shows again if `W3-16` is.
+
+**Lanes.** Start with lanes H, K and T, and grow as integration allows (G-08). The letters differ from those of wave 2, because the two waves may run at the same time.
+
+| Lane | Subject | Cards, in order | Hot files |
+|---|---|---|---|
+| M | What does not come in the switch | `W3-01` | The switch commands and their migration code, `koha-cutover.md`, `gaps.md` |
+| H | Hygiene | `W3-02`, `W3-03`, `W3-04`, `W3-05`, `W3-06` | `MIGRATIONS` and `*_VERSION` in `schema.rs`, `digest.rs`, `tests/data/rewind_*.sql`, `instance_deletion.rs`, `instance_move.rs`, `authority_merge.rs`, the batch component of `W2-23` |
+| K | Blocks, connecting lines and relationships | `W3-07`, `W3-11`, `W3-09`, `W3-08` | `elzevir-cords.js`, `elzevir-catalog.js`, `form_sections.rs`, `relations.rs` and `hosts.rs` of the MARC mapping, `main.ftl` (catalog block) |
+| T | Authorities and order | `W3-14`, `W3-12`, `W3-13` | The index schema, the authority screens, `elzevir-marc`, the list of initial articles in `call_number.rs` (domain) |
+| V | Quality and visibility | `W3-16`, `W3-15`, `W3-18` | The visibility function of `W1-1`, `policy-choices.json`, `pending.rs`, `staff-screens.json` |
+| G | Grid, shelf and finding the Item | `W3-10`, `W3-17`, `W3-19` | `items.rs` and the grid in `elzevir-catalog.js`, `inventory.rs`, check-in in the store |
+| S | Serials and Acquisitions | `W3-20`, `W3-22`, `W3-21`, `W3-23`, `W3-24` | The serials and acquisitions screens, `order_lines.rs`, the scan classifier |
+
+**One migration at a time, across both waves.** While wave 2 runs, the turn to create a migration is shared with its lane B. These cards create one: `W3-02` to `W3-05`, `W3-13` to `W3-17`, `W3-19` and `W3-23`; perhaps `W3-06` and `W3-18`.
+
+**Beside the work already in progress:**
+
+- **The [call number generator](call-number-roadmap.md)** owns the call number column of the item grid, the shelf order (`CN-11`, `CN-12`) and the labels (`CN-15`, `CN-18`). `W3-10` and `W3-17` use what it delivers and create no second order. The item grid has one open pull request at a time. `W3-14` moves the list of initial articles, which the generator also reads, to one place.
+- **The report system** owns the builder, the projections and the export. `W3-17` (Items as a list) and `W3-23` (report of entries) deliver the data and the template.
+- **Wave 2.** New permissions follow the verbs of `W2-06`, each with its item. `W3-18` and `W3-19` touch the patron card only while lane D has no open pull request; `W3-04` touches the hold queue after lane R; `W3-13` follows `W2-31`. New screens declare `patron_data` and the permissions as `W2-09` set, and the donor of `W3-23` enters `personal-data.json`.
+- **The preference triage (`T-E10`)** decides where `OpacHiddenItems` and the `ClaimReturned` preferences go before `W3-16` and `W3-19` give them effect.
+
+**What waits for waves 1 and 2.** These may start, because what they depend on is on `main`: `W3-01`, `W3-02`, `W3-07`, `W3-09`, `W3-10`, `W3-12`, `W3-14`, `W3-15`, `W3-16`, `W3-17` and `W3-20`. These wait for wave 2: `W3-05`, `W3-06` and `W3-21` for `W2-23`; `W3-08` for `W2-21`; `W3-18` for `W2-03`; `W3-19` for `W2-12`. `W3-04` files its reversal data under the batch number of `W2-23`; if it comes first, it creates the batch record and `W2-23` reuses it. The rest follow other wave 3 cards, in lane order.
+
+**`W3-01` was brought forward.** The Beta requires it before the pilot cutover. It changes no model, creates no migration, and touches only the switch and its page. Its one contact with open work is reading the preference triage. Paulo let it start on 2026-12-21, without waiting for the rest of the wave.
+
+**What the recheck changed.** No card lost its purpose and no dependency changed. On `main` at `8e1ad5a`:
+
+- `W3-04` gains a recorded scenario: the order of the hold queue after a merge (`C4::Reserves::MergeHolds`) is a parity area. Its exit class becomes N2, with N3 for the queue.
+- `W3-19` gains a recorded scenario for the account in both outcomes, because fines are a parity area. Its exit class becomes N2, with N3 for the account.
+- `W3-06` grows: only imports by recipe record their lineage today, and the ordinary MARC import needs a batch number.
+- `W3-10` shrinks: the repeated values of the grid came with `W1-21`.
+- `W3-14` has its question answered: the model does not keep the number of characters to skip, so the card needs a migration.
+- `W3-11` needs no new table: the typed relationship exists, and the mapping of `780` and `785` does not.
+
+Done when: the 24 cards are on `main` at their exit class and session `T-N4-3` was held.
 
 #### Enabler R: branch networks
 
@@ -1075,7 +1174,7 @@ Conformance track, in place of the former wave 5: screens no wave touched are li
 
 #### Phase 12 (Reports) as interleaved items
 
-Phase 12 is detailed as items interleaved in the waves, not as a block after them (G-05): a report is only good when the projection it reads exists, and the projections are born in the waves that create the data. The report studio already on `main` delivers part of it, and the items start from it.
+Phase 12 is detailed as items interleaved in the waves, not as a block after them (G-05): a report is only good when the projection it reads exists, and the projections are born in the waves that create the data. The report studio already on `main` delivers part of it, and the items start from it. Since [ADR 0027](../adr/0027-compiled-report-queries.md) the studio's engine changes, and the items below are built on the phases detailed in "Report Studio: phases R1 to R4".
 
 | Part of Phase 12 | Item | Wave |
 |---|---|---|
@@ -1085,6 +1184,117 @@ Phase 12 is detailed as items interleaved in the waves, not as a block after the
 | Scheduling and sending | `W4-02` | 4 |
 | Lost items and census: the reports a Brazilian library has to deliver; what the library used in Koha | `W4-03` | 4 |
 | The manager's page | `W4-04` | 4 |
+
+#### Report Studio: phases R1 to R4 (ADR 0027)
+
+[ADR 0027](../adr/0027-compiled-report-queries.md) changes the engine of the report studio: block definitions are compiled by the server to parameterized queries over one report model, and the 1,000-row sample stays only for SQL written by an operator. Phase R0 (the ADR, the [acceptance corpus](../specs/operations/report-acceptance-corpus.md), and the two proofs) is on `main`. This section details the next four phases as cards; phases R5 to R8 are detailed here before their first card starts, as every wave is. The cards do not replace the items of the table above: they are the engine those items assume, and they say on which of them each item is built.
+
+Paulo's decisions of 2026-12-21 that the cards follow: the engine changes; the editor is Blockly 13; SQL mode stays as the advanced tier, after the blocks; reports may show patron fields behind the permission, the granted branch, and History; and no new source or template is added on the sampled engine.
+
+Groups: **R1** the core, **R2** grouping and measures, **R3** the block editor, **R4** the domains with the patron. R1 comes first. R2, R3, and the first five cards of R4 depend only on R1 and run side by side.
+
+| # | Phase | Task | Depends on | Before code | Exit class |
+|---|---|---|---|---|---|
+| `RS1-01` | R1 | The report model: entities, typed fields, and relations of the catalog, declared once | — | ADR 0027 | N2 |
+| `RS1-02` | R1 | Definition version 2, and every saved definition and template converted | `RS1-01` | — | N2 |
+| `RS1-03` | R1 | The compiler: columns, typed filters, to-one relations, ordering, and limit, with the branch scope compiled in | `RS1-02` | — | N2 |
+| `RS1-04` | R1 | The executor: one snapshot, a deadline, the page with its total, and the refusal that explains | `RS1-03` | — | N2 |
+| `RS1-05` | R1 | Questions asked at run time: text, number, date, a choice from the library's lists, several choices, a pasted list | `RS1-04` | — | N2 |
+| `RS1-06` | R1 | The result on the Studio's screens: exact, paged, sortable, and exported whole | `RS1-04` | — | N2 |
+| `RS1-07` | R1 | Columns and comparisons a catalog list needs: text without accents, shelf order, a fallback between fields, coded values by name, relative dates | `RS1-03` | — | N2 |
+| `RS1-08` | R1 | The switch: block reports leave the sampled engine | `RS1-05`, `RS1-06`, `RS1-07` | — | N2 |
+| `RS2-01` | R2 | Groups and measures, ordering by a measure, and the first N | `RS1-08` | — | N2 |
+| `RS2-02` | R2 | To-many relations: "has some", "has none", a measure, a joined list | `RS2-01` | — | N2 |
+| `RS2-03` | R2 | A filter on a measure, percentages, and totals | `RS2-01` | — | N2 |
+| `RS2-04` | R2 | Parts of a date as a group: year, month, week, day, weekday | `RS2-01` | — | N2 |
+| `RS2-05` | R2 | Rows by columns | `RS2-03`, `RS2-04` | — | N2 |
+| `RS2-06` | R2 | The fixed catalog reports rebuilt from blocks; counts reconciled with Koha | `RS2-02`, `RS2-05` | — | N2 (the reconciliation is added evidence and needs the oracle on) |
+| `RS3-01` | R3 | Blockly served under the staff security policy, with the test that fails on any violation | `RS1-02` | — | N2 |
+| `RS3-02` | R3 | Blocks generated from the model; a definition opens as blocks and blocks save as a definition | `RS3-01`, `RS1-08` | — | N2, awaiting N4 |
+| `RS3-03` | R3 | Every text of the editor in both languages, the keyboard and screen reader messages included | `RS3-02` | — | N2, awaiting N4 |
+| `RS3-04` | R3 | Questions, the result beside the blocks, mistakes shown on the block, undo, and the warning before losing work | `RS3-02`, `RS1-05` | — | N2, awaiting N4 |
+| `RS3-05` | R3 | The form editor retires; every saved report opens in the block editor | `RS3-03`, `RS3-04` | — | N2, awaiting N4 |
+| `RS3-06` | R3 | Three corpus reports built with the keyboard alone, in Chromium and Firefox | `RS3-05` | — | N2, awaiting N4 |
+| `RS4-01` | R4 | Loans as one entity, open and closed, with renewals | `RS1-08` | — | N2 |
+| `RS4-02` | R4 | Patrons as an entity, with personal fields behind the permission, the granted branch, and History | `RS4-01`, `W2-09`, `W2-06`, `W1-9` | — | N2 |
+| `RS4-03` | R4 | Overdue items with the patron, with what collection needs | `RS4-02` | — | N2 |
+| `RS4-04` | R4 | Holds as an entity | `RS4-02` | — | N2 |
+| `RS4-05` | R4 | Account lines as an entity, with sums of money | `RS4-02` | — | N2 |
+| `RS4-06` | R4 | The circulation reports of the corpus; the fixed circulation and patron reports rebuilt from blocks | `RS4-03`, `RS4-04`, `RS4-05`, `RS2-05` | — | N2 |
+| `RS4-07` | R4 | Acquisitions: orders, invoices, funds, vendors, suggestions | `RS2-03` | — | N2 |
+| `RS4-08` | R4 | Serials: subscriptions and issues | `RS2-03` | — | N2 |
+| `RS4-09` | R4 | Transfers and notices | `RS4-01` | — | N2 |
+
+**How the cards meet the items already approved.** `W2-19` is delivered by `RS4-01` to `RS4-05`: it is built on the new engine, not on fixed screens, so it waits for R1, and milestone A2 waits with it. `W4-01` ("one projection per domain") is delivered by `RS4-06` to `RS4-09`; its other half ("from the total to the list") is phase R5. `W4-02`, `W4-03`, and `W4-04` keep their place in wave 4 and are built on phases R6, R7, and R5.
+
+**Acceptance**, beyond the checks of `CLAUDE.md` and the extended Definition of Done. Corpus entries (`C-01` to `C-28`) are those of the [acceptance corpus](../specs/operations/report-acceptance-corpus.md); an entry is accepted by a test that builds the definition, runs it on fictional data, and compares the rows.
+
+| # | Acceptance proof |
+|---|---|
+| `RS1-01` | A test compares the model with the database schema, and another with `data/elzevir/personal-data.json`, which is not loosened. No MARC tag and no local code appears in a name. Adding a field is one declaration, shown by the pull request that adds the second entity. |
+| `RS1-02` | Every stored revision of version 1 and each of the 41 templates converts, and the converted definition gives the same rows as the original on the population tests. No stored revision is rewritten. |
+| `RS1-03` | A property test and a fuzz target: for any definition, the statement's text depends only on the model and the definition's structure, and every value is bound. An account without a branch gets no row of it, in any definition the generator produces. |
+| `RS1-04` | Page and total come from one snapshot (a write between them does not make them disagree). A report over the deadline is interrupted and answers with the refusal that says what to narrow. A third concurrent run waits or is refused, as today. |
+| `RS1-05` | A saved report with questions runs with JavaScript off. A pasted list of 1,000 barcodes is bound, not written into the statement. An answer of the wrong type is refused at the field. |
+| `RS1-06` | The "sample" notice is gone. The list follows the list pattern (total, page, sorting, no silent cut). An export of 300,000 rows in each of the five formats has the same rows as the screen's total, and memory does not grow with the row count. |
+| `RS1-07` | "Starts with" and "contains" find a title typed without its accents. A call number range orders as the shelf does. Each behavior has its query plan read by a test. |
+| `RS1-08` | The population tests of the current Studio give the same numbers on the new engine. Corpus entries `C-01`, `C-02`, `C-07`, `C-13`, `C-14`, `C-17`, `C-21`, and `C-23` are accepted (the loan columns of `C-01` and `C-17` with `RS4-06`). The sampled path remains only behind SQL mode. `report_engine_cost` is rerun against what the compiler really emits. |
+| `RS2-01` | A ranking with more than 100 groups returns all of them or the first N asked for. A count of Works is not inflated by a Work with three authors. |
+| `RS2-02` | "Works with some subject", "Items with no loan", and a list of authors joined in one column, each compared with a count made by hand in the test. |
+| `RS2-03` | A total row equals the sum of the page set, and the percentages add up to 100. |
+| `RS2-04` | A count per weekday in the library's time zone, across a change of daylight saving time in the fixture. |
+| `RS2-05` | A cross of class by content type has the same cells as the fixed report of the collection. |
+| `RS2-06` | The fixed report by class and content, rebuilt from blocks, gives the same totals. Corpus entries `C-16` and `C-24`. Counts of Works, Instances, and Items match Koha on the oracle copy. |
+| `RS3-01` | The browser test of the editor page fails on any `securitypolicyviolation` event. The dependency passes `cargo deny` with its license stated in the pull request. |
+| `RS3-02` | Every definition of the acceptance corpus opens as blocks and saves back to the same definition. A field is found by typing part of its name. |
+| `RS3-03` | `check-fluent` and `check-terms` pass, and a test finds no English message in the Portuguese editor. |
+| `RS3-04` | A block with a mistake says so on the block and in text. Leaving with unsaved blocks warns. Two people saving the same report get the edit conflict, not a silent overwrite. |
+| `RS3-05` | Every saved report of the test library opens in the block editor. Running a report and answering its questions works with JavaScript off. |
+| `RS3-06` | The script builds `C-21`, `C-24`, and `C-05` with key presses only, in both browsers. The item stays "awaiting N4" until a person builds a report in a validation session, with a screen reader in one of them. |
+| `RS4-01` | A loan appears once whether open or closed. The count of loans in a period equals the count in the source tables. The index by day of issue exists and the plan test uses it. |
+| `RS4-02` | Without the patron permission a definition with a patron field is refused with the explaining refusal, on screen, in the export, and through the address of the result. With it, opening the report writes one line in History. An anonymized patron shows no personal field. |
+| `RS4-03` | The acceptance of `W2-19`: without the permission the overdue report has no patron data; with it, opening the report is in History. Corpus entry `C-05`. |
+| `RS4-04` | Corpus entry `C-06`, with the channel a hold was placed through as a field. Totals match the hold tables. |
+| `RS4-05` | Corpus entry `C-22`. The sum of what patrons owe equals the sum of the account lines. |
+| `RS4-06` | Corpus entries `C-03`, `C-04`, `C-08` to `C-12`, `C-19`, `C-20`, and `C-25` to `C-28`. The fixed reports of circulation by branch and category and of active patrons, rebuilt from blocks, give the same numbers. |
+| `RS4-07` | The fund and order source of today converts. The committed and spent amounts of a fund equal those of the Acquisitions screens. |
+| `RS4-08` | Issues expected, arrived, and late per subscription equal those of the Serials screens. |
+| `RS4-09` | Transfers in transit by branch and notices sent by channel equal their source tables. |
+
+**The seven rules and Koha migration.** Reports read what the other domains write, so these cards add no table of their own and migrate nothing from Koha; the library's saved Koha reports are handled by the switch list of `W4-03`. Rule 5 (proof against the oracle) applies to `RS2-06` only, as reconciliation. The one schema change is the index by day of issue of `RS4-01`.
+
+| # | Pull requests | Lane | Reversal |
+|---|---|---|---|
+| `RS1-01` | 2: the model with Item, Instance, and Work; Hub, Agent, Subject, and branch | S | Nothing reads the model yet; removing it changes no behavior |
+| `RS1-02` | 2: the format and its validation; the conversion of revisions and templates | S | Stored revisions are untouched, so the old reader still opens them |
+| `RS1-03` | 2: columns, filters, and joins; scope, ordering, and limit, with the fuzz target | S | Pure code with no caller until `RS1-04` |
+| `RS1-04` | 1 | S | The port has no screen until `RS1-06` |
+| `RS1-05` | 1 | S | A report without questions is unaffected |
+| `RS1-06` | 2: the result page; the streamed export | S | Until `RS1-08` the sampled path still answers |
+| `RS1-07` | 1 | S | Each behavior is one function of the compiler |
+| `RS1-08` | 2: the switch with the population tests; the removal of the sampled path for blocks | S | Reverting the second pull request restores the sampled path |
+| `RS2-01` to `RS2-05` | 1 each | S | Each adds blocks to the format; a definition that does not use them is unaffected |
+| `RS2-06` | 1 | S | The fixed reports stay until their rebuilt versions match |
+| `RS3-01` | 1 | E | The asset is loaded by no page until `RS3-02` |
+| `RS3-02` | 2: blocks from the model; opening and saving | E | The form editor stays until `RS3-05` |
+| `RS3-03`, `RS3-04` | 1 each | E | As above |
+| `RS3-05` | 1 | E | Reverting it brings the form editor back |
+| `RS3-06` | 1 | E | A test |
+| `RS4-01` | 2: the entity; the index (one migration) | P | The index is additive |
+| `RS4-02` | 2: the entity and its permission; History and anonymization | P | The entity is offered only with the permission |
+| `RS4-03` to `RS4-05` | 1 each | P | Each is a set of fields and a template |
+| `RS4-06` | 2: the corpus tests; the fixed reports rebuilt | P | The fixed reports stay until their rebuilt versions match |
+| `RS4-07` to `RS4-09` | 1 each | P | Each is a set of entities |
+
+| Lane | Subject | Cards, in order | Hot files |
+|---|---|---|---|
+| S | Engine | `RS1-01` to `RS1-08`, then `RS2-01` to `RS2-06` | `crates/elzevir-app/src/reports/`, `crates/elzevir-store/src/reports/`, the Studio routes, the [reports specification](../specs/operations/reports.md) |
+| E | Editor | `RS3-01` to `RS3-06` | `elzevir-reports.js`, `report_studio.html`, `assets.rs`, the Studio blocks of `main.ftl` and `elzevir.css`, `e2e/` |
+| P | Domains with the patron | `RS4-01` to `RS4-09` | The report model, the personal-data declaration, `staff-screens.json`; one migration, numbered by the lane that holds the queue at the time |
+
+Lane E starts when `RS1-02` is on `main`; its second card, `RS3-02`, waits for the switch of `RS1-08`. Lane P starts after `RS1-08`. Every card that adds a screen declares it in the staff screen registry with its hub, and every card states its exit class and answers the ten interaction questions when it touches the interface.
+
+Done when: the 29 cards are on `main` at their exit class, 26 of the 28 saved reports of the corpus are accepted (`C-18` is not built and `C-15` waits for its own decision), and the editor was used by a person in a validation session.
 
 #### Points of contact with the universal import v4 track and the fronts in progress
 
@@ -1098,7 +1308,7 @@ The import track keeps its own numbering and runs as a parallel lane beside wave
 | Step 4n, patrons | After `W2-09` (personal data marked at the source) |
 | Steps 5 and 6 | Step 5 after 4p, where `X-04` enters; step 6 with the Beta and the pilot cutover |
 
-The terminal panel and the AI assistant keep their own lanes outside the waves. The panel touches `W1-11` (restore through the same administrative channel) and `W4-05` (the health screen shows the librarian what the panel already shows the administrator). The assistant touches `W1-1` (guided search opens the OPAC search and inherits its visibility rule) and `W3-10` (serial processing uses the draft sources).
+The terminal panel and the AI assistant keep their own lanes outside the waves. The panel touches `W1-11` (restore through the same administrative channel) and `W4-05` (the health screen shows the librarian what the panel already shows the administrator). The assistant touches `W1-1` (guided search opens the OPAC search and inherits its visibility rule) and `W3-10` (serial processing uses the draft sources). Its plan is [ADR 0028](../adr/0028-one-assistant-with-typed-tools.md), with stages E1 to E9 (Paulo, 2026-12-21); its reports stage waits for the engine of ADR 0027.
 
 #### Product maturity milestones
 

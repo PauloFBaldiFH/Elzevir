@@ -1,0 +1,887 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! `catalog.restore`: an entity of the bin back in the catalog, under the same number
+//! (docs/specs/catalog/record-bin.md, items 11 to 18). Koha: `Koha::Old::Biblio::restore`
+//! and `Koha::Old::Item::restore`.
+
+use elzevir_app::catalog::{CatalogOutput, CatalogRefusal, NewWorkRelation};
+use elzevir_app::commands::WriteRefusal;
+use elzevir_app::entity_image::{
+    EntityImage, HubImage, ImageError, ImportActivity, InstanceImage, ItemImage, Named, SavedPlace,
+    WorkImage,
+};
+use elzevir_app::listing::sort_key;
+use elzevir_app::record_bin::{
+    MissingLink, MissingPlace, Restore, RestoreRefusal, Restored, RestoredItems, Unfit,
+};
+use elzevir_domain::catalog::{BranchId, HubId, InstanceId, ItemId, Vocabulary, WorkId};
+use elzevir_domain::statement::{Description, EntityKind, EntityRef};
+use rusqlite::{Connection, OptionalExtension, params};
+
+use super::fitting::{self, Registry, Unfits};
+use super::{entity, table};
+use crate::cached::CachedStatements;
+use crate::catalog::{
+    exists, insert_identifiers, insert_links, insert_notes, link_languages, link_relations,
+    optional_term, record_changed, refused, reindex,
+};
+use crate::statements::store_description;
+use crate::{CommandFailed, StoreError, WriteTx};
+
+type Checked<T> = Result<T, CommandFailed<WriteRefusal>>;
+
+fn storage(error: impl Into<StoreError>) -> CommandFailed<WriteRefusal> {
+    error.into().into()
+}
+
+fn stopped(refusal: RestoreRefusal) -> CommandFailed<WriteRefusal> {
+    refused(CatalogRefusal::Restore(refusal))
+}
+
+/// An image out of the bin, with the deletion that put it there.
+struct Kept {
+    image: EntityImage,
+    /// The audit entry of the deletion.
+    since: i64,
+}
+
+/// `catalog.restore`.
+pub(crate) fn restore(tx: &WriteTx<'_>, command: &Restore) -> Checked<CatalogOutput> {
+    let connection = tx.connection();
+    let mut restored = Restored::default();
+    let mut unfits = Unfits::default();
+    match kept(connection, command.entity)? {
+        Kept {
+            image: EntityImage::Hub(hub),
+            ..
+        } => {
+            restore_hub(connection, &hub, &mut unfits)?;
+            restored.hub = Some(hub.id);
+        }
+        Kept {
+            image: EntityImage::Work(work),
+            since,
+        } => restore_work(connection, &work, since, &mut restored, &mut unfits)?,
+        Kept {
+            image: EntityImage::Instance(instance),
+            since,
+        } => {
+            restore_instance(tx, &instance, &mut restored, &mut unfits)?;
+            restored.items = restore_items(
+                connection,
+                (instance.id, since),
+                &command.items,
+                &mut unfits,
+            )?;
+        }
+        Kept {
+            image: EntityImage::Item(item),
+            since,
+        } => {
+            let instance = item.instance;
+            if !exists(
+                connection,
+                "SELECT 1 FROM instances WHERE id = ?1",
+                instance.0,
+            )? {
+                return Err(stopped(RestoreRefusal::InstanceMissing(instance)));
+            }
+            restore_item(connection, &item, since, &mut unfits)?
+                .map_err(|missing| stopped(RestoreRefusal::PlaceMissing(missing)))?;
+            restored.record = Some(instance);
+            restored.items = vec![item.id];
+            record_changed(tx, instance)?;
+        }
+    }
+    restored.unfit = unfits.into_vec();
+    Ok(CatalogOutput::Restored(restored))
+}
+
+/// The image of `entity` in the bin, or why there is none to restore (item 16).
+fn kept(connection: &Connection, entity: EntityRef) -> Checked<Kept> {
+    let found: Option<(Option<String>, Option<i64>, bool)> = connection
+        .query_row(
+            &format!(
+                "SELECT image, audit_seq, purged_at IS NOT NULL FROM {} WHERE id = ?1",
+                table(entity.entity)
+            ),
+            params![entity.id],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .optional()
+        .map_err(storage)?;
+    let refusal = match found {
+        None | Some((_, _, true)) => RestoreRefusal::NotInBin(entity),
+        Some((Some(image), Some(since), false)) => match EntityImage::decode(&image) {
+            Ok(image) if image.entity() == entity => return Ok(Kept { image, since }),
+            Ok(_) => return Err(damaged(entity, "it is the image of another entity")),
+            Err(ImageError::Newer { found }) => RestoreRefusal::NewerImage {
+                entity,
+                format: found,
+            },
+            Err(error @ ImageError::Damaged(_)) => return Err(damaged(entity, &error)),
+        },
+        // Only a Hub that became a series is kept without an image after the bin began, and
+        // there is nothing of it to bring back.
+        Some(_) if entity.entity == EntityKind::Hub => RestoreRefusal::NotInBin(entity),
+        Some(_) => RestoreRefusal::DescriptionOnly(entity),
+    };
+    Err(stopped(refusal))
+}
+
+/// The image of the entity is there and does not read: the database is damaged.
+fn damaged(entity: EntityRef, why: impl std::fmt::Display) -> CommandFailed<WriteRefusal> {
+    storage(StoreError::Serialize(format!(
+        "image of {:?} {}: {why}",
+        entity.entity, entity.id
+    )))
+}
+
+/// Writes the classes and statements of `subject`, those that still fit.
+fn describe(
+    connection: &Connection,
+    subject: EntityRef,
+    was: &Description,
+    unfits: &mut Unfits,
+) -> Checked<()> {
+    let description = fitting::description(connection, subject.entity, was, unfits)?;
+    store_description(connection, subject, &description)
+}
+
+/// Puts family `head` back in the saved lists that still have their name.
+fn rejoin_saved_lists(
+    connection: &Connection,
+    head: &str,
+    places: &[SavedPlace],
+    unfits: &mut Unfits,
+) -> Result<(), StoreError> {
+    for place in places {
+        let joined = connection.execute_cached(
+            "INSERT INTO saved_list_families (list_id, head, added)
+             SELECT id, ?2, ?3 FROM saved_lists WHERE name = ?1",
+            params![place.list, head, place.added],
+        )?;
+        if joined == 0 {
+            unfits.link(MissingLink::List);
+        }
+    }
+    Ok(())
+}
+
+fn leave_bin(connection: &Connection, entity: EntityRef) -> Result<(), StoreError> {
+    connection.execute(
+        &format!("DELETE FROM {} WHERE id = ?1", table(entity.entity)),
+        params![entity.id],
+    )?;
+    Ok(())
+}
+
+fn restore_hub(connection: &Connection, hub: &HubImage, unfits: &mut Unfits) -> Checked<()> {
+    connection
+        .execute_cached(
+            "INSERT INTO hubs (id, title, row_version, sort_key) VALUES (?1, ?2, ?3, ?4)",
+            params![
+                hub.id.0,
+                hub.title,
+                hub.row_version + 1,
+                sort_key(&hub.title)
+            ],
+        )
+        .map_err(storage)?;
+    let subject = entity(EntityKind::Hub, hub.id.0);
+    describe(connection, subject, &hub.description, unfits)?;
+    rejoin_saved_lists(
+        connection,
+        &format!("h{}", hub.id.0),
+        &hub.saved_lists,
+        unfits,
+    )?;
+    leave_bin(connection, subject)?;
+    Ok(())
+}
+
+/// The Hub of a Work that comes back: in the catalog, or back from the bin with it.
+fn hub_of(
+    connection: &Connection,
+    hub: HubId,
+    restored: &mut Restored,
+    unfits: &mut Unfits,
+) -> Checked<Option<HubId>> {
+    if exists(connection, "SELECT 1 FROM hubs WHERE id = ?1", hub.0)? {
+        return Ok(Some(hub));
+    }
+    match kept(connection, entity(EntityKind::Hub, hub.0)) {
+        Ok(Kept {
+            image: EntityImage::Hub(image),
+            ..
+        }) => {
+            restore_hub(connection, &image, unfits)?;
+            restored.hub = Some(hub);
+            Ok(Some(hub))
+        }
+        Ok(_) => Ok(None),
+        // It became a series, or was purged: the Work comes back without it (item 13).
+        Err(CommandFailed::Rejected(WriteRefusal::Catalog(CatalogRefusal::Restore(
+            RestoreRefusal::NotInBin(_),
+        )))) => {
+            unfits.add(Unfit::HubMissing(hub));
+            Ok(None)
+        }
+        Err(error) => Err(error),
+    }
+}
+
+fn restore_work(
+    connection: &Connection,
+    work: &WorkImage,
+    since: i64,
+    restored: &mut Restored,
+    unfits: &mut Unfits,
+) -> Checked<()> {
+    let id = work.id.0;
+    let hub = match work.hub {
+        Some(hub) => hub_of(connection, hub, restored, unfits)?,
+        None => None,
+    };
+    let scheme = optional_term(
+        connection,
+        Vocabulary::ClassificationScheme,
+        work.classification_scheme.as_deref(),
+    )?;
+    connection
+        .execute_cached(
+            "INSERT INTO works (id, title, hub_id, classification, classification_scheme,
+                                summary, audience, sort_key, row_version)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![
+                id,
+                work.title,
+                hub.map(|hub| hub.0),
+                work.classification,
+                scheme,
+                work.summary,
+                work.audience,
+                sort_key(&work.title),
+                work.row_version + 1
+            ],
+        )
+        .map_err(storage)?;
+    link_languages(connection, id, &work.languages)?;
+    name_authorities(connection, work, since, unfits)?;
+    let mut relations: Vec<NewWorkRelation> = Vec::with_capacity(work.relations.len());
+    for relation in &work.relations {
+        if exists(
+            connection,
+            "SELECT 1 FROM works WHERE id = ?1",
+            relation.work.0,
+        )? {
+            relations.push(*relation);
+        } else {
+            unfits.add(Unfit::RelatedWorkMissing(relation.work));
+        }
+    }
+    link_relations(connection, id, &relations)?;
+    let subject = entity(EntityKind::Work, id);
+    describe(connection, subject, &work.description, unfits)?;
+    rejoin_saved_lists(connection, &format!("w{id}"), &work.saved_lists, unfits)?;
+    leave_bin(connection, subject)?;
+    restored.work = Some(work.id);
+    Ok(())
+}
+
+/// Links the contributions and subjects of `work` to the authorities that stand for them.
+fn name_authorities(
+    connection: &Connection,
+    work: &WorkImage,
+    since: i64,
+    unfits: &mut Unfits,
+) -> Checked<()> {
+    let id = work.id.0;
+    for (contribution, position) in work.contributions.iter().zip(0_i64..) {
+        let agent = fitting::agent(connection, &contribution.agent, since, unfits)?;
+        let role = optional_term(
+            connection,
+            Vocabulary::Relator,
+            contribution.role.as_deref(),
+        )?;
+        connection
+            .execute_cached(
+                "INSERT INTO contributions (work_id, position, agent_id, role, is_primary,
+                                            role_term)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![
+                    id,
+                    position,
+                    agent,
+                    role,
+                    contribution.primary,
+                    contribution.role_term
+                ],
+            )
+            .map_err(storage)?;
+        insert_links(
+            connection,
+            "INSERT INTO contribution_identifiers (work_id, contribution, position, kind, value)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            id,
+            position,
+            &contribution.identifiers,
+        )
+        .map_err(storage)?;
+    }
+    for (named, position) in work.subjects.iter().zip(0_i64..) {
+        let subject = fitting::subject(connection, named, since, unfits)?;
+        connection
+            .execute_cached(
+                "INSERT INTO work_subjects (work_id, position, subject_id) VALUES (?1, ?2, ?3)",
+                params![id, position, subject],
+            )
+            .map_err(storage)?;
+        insert_links(
+            connection,
+            "INSERT INTO subject_identifiers (work_id, subject, position, kind, value)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            id,
+            position,
+            &named.identifiers,
+        )
+        .map_err(storage)?;
+    }
+    Ok(())
+}
+
+/// Brings the Work of an Instance back when it is in the bin (item 12).
+fn work_of(
+    connection: &Connection,
+    work: WorkId,
+    restored: &mut Restored,
+    unfits: &mut Unfits,
+) -> Checked<()> {
+    if exists(connection, "SELECT 1 FROM works WHERE id = ?1", work.0)? {
+        return Ok(());
+    }
+    match kept(connection, entity(EntityKind::Work, work.0)) {
+        Ok(Kept {
+            image: EntityImage::Work(image),
+            since,
+        }) => restore_work(connection, &image, since, restored, unfits),
+        Ok(_)
+        | Err(CommandFailed::Rejected(WriteRefusal::Catalog(CatalogRefusal::Restore(
+            RestoreRefusal::NotInBin(_),
+        )))) => Err(stopped(RestoreRefusal::WorkMissing(work))),
+        Err(error) => Err(error),
+    }
+}
+
+fn restore_instance(
+    tx: &WriteTx<'_>,
+    instance: &InstanceImage,
+    restored: &mut Restored,
+    unfits: &mut Unfits,
+) -> Checked<()> {
+    let connection = tx.connection();
+    let id = instance.id.0;
+    work_of(connection, instance.work, restored, unfits)?;
+    connection
+        .execute_cached(
+            "INSERT INTO instances (id, work_id, title, edition, place, publisher, date, extent,
+                                    series, opac_hidden, row_version)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            params![
+                id,
+                instance.work.0,
+                instance.title,
+                instance.edition,
+                instance.place,
+                instance.publisher,
+                instance.date,
+                instance.extent,
+                instance.series,
+                instance.opac_hidden,
+                instance.row_version + 1
+            ],
+        )
+        .map_err(storage)?;
+    insert_identifiers(connection, id, &instance.identifiers)?;
+    insert_notes(connection, id, &instance.notes)?;
+    let subject = entity(EntityKind::Instance, id);
+    describe(connection, subject, &instance.description, unfits)?;
+    restore_origins(connection, instance)?;
+    if !instance.linking_entries_read {
+        crate::linking_entries::of_restored(connection, id)?;
+    }
+    restore_covers(connection, instance)?;
+    rejoin(connection, instance, unfits)?;
+    // Its files go with it (`ON DELETE CASCADE`).
+    leave_bin(connection, subject)?;
+    reindex(tx, instance.id)?;
+    restored.instance = Some(instance.id);
+    Ok(())
+}
+
+/// Where the Instance came from: its keys, origins, external numbers and records.
+fn restore_origins(connection: &Connection, instance: &InstanceImage) -> Result<(), StoreError> {
+    let id = instance.id.0;
+    for key in &instance.match_keys {
+        connection.execute_cached(
+            "INSERT INTO match_keys (rule, key, instance_id) VALUES (?1, ?2, ?3)",
+            params![key.rule.code(), key.key, id],
+        )?;
+    }
+    for origin in &instance.origins {
+        connection.execute_cached(
+            "INSERT INTO instance_origins (instance_id, origin) VALUES (?1, ?2)",
+            params![id, origin],
+        )?;
+    }
+    for identity in &instance.identities {
+        connection.execute_cached(
+            "INSERT INTO import_identities (origin, entity, system, external_id, instance_id)
+             VALUES (?1, 'instance', ?2, ?3, ?4)",
+            params![identity.origin, identity.system, identity.external_id, id],
+        )?;
+    }
+    for row in &instance.source_rows {
+        connection.execute_cached(
+            "INSERT INTO import_source_rows (origin, system, external_id, instance_id,
+                                             activity_id, row_sha256, preserved)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                row.identity.origin,
+                row.identity.system,
+                row.identity.external_id,
+                id,
+                activity(connection, &row.activity)?,
+                row.row_sha256,
+                row.preserved
+            ],
+        )?;
+    }
+    if let Some(format) = instance.source_record {
+        connection.execute_cached(
+            "INSERT INTO source_records (instance_id, format, record)
+             SELECT instance_id, ?2, content FROM deleted_instance_files
+             WHERE instance_id = ?1 AND role = 'source' AND position = 0",
+            params![id, format.code()],
+        )?;
+    }
+    if let Some(original) = &instance.original_record {
+        connection.execute_cached(
+            "INSERT INTO original_records (instance_id, original, declared, decoded, family,
+                                           origin, serialization)
+             SELECT instance_id, content, ?2, ?3, ?4, ?5, ?6 FROM deleted_instance_files
+             WHERE instance_id = ?1 AND role = 'original' AND position = 0",
+            params![
+                id,
+                original.declared,
+                original.decoded,
+                original.family,
+                original.origin,
+                original.serialization
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+/// The import that brought a source row, written again when it went with its last row.
+fn activity(connection: &Connection, was: &ImportActivity) -> Result<i64, StoreError> {
+    let found = connection
+        .query_row_cached(
+            "SELECT id FROM import_activities
+             WHERE batch = ?1 AND selection = ?2 AND kind = ?3 AND origin = ?4
+               AND member_sha256 = ?5 AND recipe_sha256 = ?6 AND started_at = ?7
+             ORDER BY id LIMIT 1",
+            params![
+                was.batch,
+                was.selection,
+                was.kind,
+                was.origin,
+                was.member_sha256,
+                was.recipe_sha256,
+                was.started_at
+            ],
+            |row| row.get(0),
+        )
+        .optional()?;
+    if let Some(found) = found {
+        return Ok(found);
+    }
+    Ok(connection.query_row_cached(
+        "INSERT INTO import_activities (batch, selection, kind, origin, member_sha256,
+                                        recipe_sha256, engine, staff_id, started_at, ended_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7,
+                 (SELECT id FROM staff_accounts WHERE id = ?8), ?9, ?10) RETURNING id",
+        params![
+            was.batch,
+            was.selection,
+            was.kind,
+            was.origin,
+            was.member_sha256,
+            was.recipe_sha256,
+            was.engine,
+            was.staff,
+            was.started_at,
+            was.ended_at
+        ],
+        |row| row.get(0),
+    )?)
+}
+
+fn restore_covers(connection: &Connection, instance: &InstanceImage) -> Result<(), StoreError> {
+    let id = instance.id.0;
+    for cover in &instance.covers {
+        connection.execute_cached(
+            "INSERT INTO covers (instance_id, position, source, open_library_number,
+                                 archive_identifier, media_type, image, image_width,
+                                 image_height, thumbnail, thumbnail_width, thumbnail_height,
+                                 added_by, added_at, sketch)
+             SELECT ?1, ?2, ?3, ?4, ?5, ?6, p.content, ?7, ?8, t.content, ?9, ?10,
+                    (SELECT id FROM staff_accounts WHERE id = ?11), ?12, ?13
+             FROM deleted_instance_files p
+             JOIN deleted_instance_files t ON t.instance_id = p.instance_id
+                  AND t.position = p.position AND t.role = 'thumbnail'
+             WHERE p.instance_id = ?1 AND p.position = ?2 AND p.role = 'picture'",
+            params![
+                id,
+                cover.position,
+                cover.source,
+                cover.open_library_number,
+                cover.archive_identifier,
+                cover.media_type,
+                cover.picture.width,
+                cover.picture.height,
+                cover.thumbnail.width,
+                cover.thumbnail.height,
+                cover.added_by,
+                cover.added_at,
+                cover.sketch
+            ],
+        )?;
+    }
+    if let Some(link) = &instance.cover_link {
+        connection.execute_cached(
+            "INSERT INTO cover_links (instance_id, source, address, found_at, sketch)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![id, link.source, link.address, link.found_at, link.sketch],
+        )?;
+    }
+    if let Some(asked) = &instance.cover_lookup {
+        connection.execute_cached(
+            "INSERT INTO cover_lookups (instance_id, isbn, looked_at, blocked)
+             VALUES (?1, ?2, ?3, ?4)",
+            params![id, asked.by, asked.at, asked.blocked],
+        )?;
+    }
+    if let Some(asked) = &instance.cover_search {
+        connection.execute_cached(
+            "INSERT INTO cover_searches (instance_id, fingerprint, searched_at, blocked)
+             VALUES (?1, ?2, ?3, ?4)",
+            params![id, asked.by, asked.at, asked.blocked],
+        )?;
+    }
+    Ok(())
+}
+
+/// Puts the Instance back in its lists, in the suggestions it answered, and in the order
+/// lines that kept its number (items 13 and 14).
+fn rejoin(
+    connection: &Connection,
+    instance: &InstanceImage,
+    unfits: &mut Unfits,
+) -> Result<(), StoreError> {
+    let id = instance.id.0;
+    for place in &instance.lists {
+        // A list created after the deletion has the number of one that is gone.
+        let joined = connection.execute_cached(
+            "INSERT INTO record_list_entries (list_id, instance_id, added_at)
+             SELECT l.id, ?2, ?3 FROM record_lists l
+             WHERE l.id = ?1
+               AND l.created_at <= (SELECT unixepoch(deleted_at) FROM deleted_instances
+                                    WHERE id = ?2)",
+            params![place.list, id, place.added_at],
+        )?;
+        if joined == 0 {
+            unfits.link(MissingLink::List);
+        }
+    }
+    for answered in &instance.suggestions {
+        let joined = connection.execute_cached(
+            "UPDATE suggestions SET instance_id = ?3
+             WHERE id = ?1 AND title = ?2 AND instance_id IS NULL",
+            params![answered.suggestion, answered.title, id],
+        )?;
+        if joined == 0 {
+            unfits.link(MissingLink::Suggestion);
+        }
+    }
+    connection.execute_cached(
+        "UPDATE order_lines SET instance_id = deleted_instance_id, deleted_instance_id = NULL
+         WHERE deleted_instance_id = ?1 AND instance_id IS NULL",
+        params![id],
+    )?;
+    Ok(())
+}
+
+/// Brings back the Items of `instance` that `chosen` says, each unless it cannot do
+/// without a place that is gone (items 11 and 13); those that came back, by number.
+fn restore_items(
+    connection: &Connection,
+    (instance, deletion): (InstanceId, i64),
+    chosen: &RestoredItems,
+    unfits: &mut Unfits,
+) -> Checked<Vec<ItemId>> {
+    let mut items = match chosen {
+        RestoredItems::None => Vec::new(),
+        RestoredItems::These(items) => items.clone(),
+        RestoredItems::SameDeletion => connection
+            .prepare_cached(
+                "SELECT id FROM deleted_items
+                 WHERE instance_id = ?1 AND audit_seq = ?2 AND purged_at IS NULL",
+            )
+            .and_then(|mut found| {
+                found
+                    .query_map(params![instance.0, deletion], |row| Ok(ItemId(row.get(0)?)))?
+                    .collect()
+            })
+            .map_err(storage)?,
+    };
+    items.sort_unstable();
+    items.dedup();
+    let mut back = Vec::with_capacity(items.len());
+    for item in items {
+        let subject = entity(EntityKind::Item, item.0);
+        let Kept {
+            image: EntityImage::Item(image),
+            since,
+        } = kept(connection, subject)?
+        else {
+            continue;
+        };
+        if image.instance != instance {
+            return Err(stopped(RestoreRefusal::NotInBin(subject)));
+        }
+        match restore_item(connection, &image, since, unfits)? {
+            Ok(()) => back.push(item),
+            Err(missing) => unfits.add(Unfit::ItemKept {
+                item,
+                label: image
+                    .barcode
+                    .or(image.inventory_number)
+                    .unwrap_or_else(|| item.0.to_string()),
+                missing,
+            }),
+        }
+    }
+    Ok(back)
+}
+
+/// Where a restored Item is, by the numbers of today.
+struct Places {
+    home: i64,
+    holding: i64,
+    policy: i64,
+    sublocation: Option<i64>,
+    collection: Option<i64>,
+}
+
+/// The places of `item`, or the first it cannot do without.
+fn places(
+    connection: &Connection,
+    item: &ItemImage,
+    since: i64,
+    unfits: &mut Unfits,
+) -> Result<Result<Places, MissingPlace>, StoreError> {
+    let branch = |named: &Named<BranchId>| {
+        fitting::place(connection, Registry::Branch, named, |id| id.0, since)
+    };
+    let Some(home) = branch(&item.home_branch)? else {
+        return Ok(Err(MissingPlace::Branch(item.home_branch.name.clone())));
+    };
+    let Some(holding) = branch(&item.holding_branch)? else {
+        return Ok(Err(MissingPlace::Branch(item.holding_branch.name.clone())));
+    };
+    let policy = fitting::place(connection, Registry::Policy, &item.policy, |id| id.0, since)?;
+    let Some(policy) = policy else {
+        return Ok(Err(MissingPlace::Policy(item.policy.name.clone())));
+    };
+    let mut sublocation = None;
+    if let Some(named) = &item.sublocation {
+        let registry = Registry::Sublocation(home);
+        sublocation = fitting::place(connection, registry, named, |id| id.0, since)?;
+        if sublocation.is_none() {
+            unfits.add(Unfit::SublocationMissing {
+                item: item.id,
+                name: named.name.clone(),
+            });
+        }
+    }
+    let mut collection = None;
+    if let Some(named) = &item.collection {
+        let registry = Registry::Collection(home);
+        collection = fitting::place(connection, registry, named, |id| id.0, since)?;
+        if collection.is_none() {
+            unfits.add(Unfit::CollectionMissing {
+                item: item.id,
+                name: named.name.clone(),
+            });
+        }
+    }
+    Ok(Ok(Places {
+        home,
+        holding,
+        policy,
+        sublocation,
+        collection,
+    }))
+}
+
+/// Writes `item` back on its Instance, which is in the catalog, or says what it cannot do
+/// without.
+fn restore_item(
+    connection: &Connection,
+    item: &ItemImage,
+    since: i64,
+    unfits: &mut Unfits,
+) -> Checked<Result<(), MissingPlace>> {
+    let places = match places(connection, item, since, unfits)? {
+        Ok(places) => places,
+        Err(missing) => return Ok(Err(missing)),
+    };
+    let barcode = free_barcode(connection, item, unfits)?;
+    connection
+        .execute_cached(
+            "INSERT INTO items (id, instance_id, barcode, home_branch, holding_branch, policy_id,
+                                call_number, copy_number, not_for_loan, damaged, lost, withdrawn,
+                                restricted, price_cents, replacement_price_cents, acquired_on,
+                                row_version, inventory_number, sublocation_id, collection_id,
+                                last_seen, lost_on, damaged_on, withdrawn_on)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
+                     ?18, ?19, ?20, ?21, ?22, ?23, ?24)",
+            params![
+                item.id.0,
+                item.instance.0,
+                barcode,
+                places.home,
+                places.holding,
+                places.policy,
+                item.call_number,
+                item.copy_number,
+                item.status.not_for_loan,
+                item.status.damaged,
+                item.status.lost,
+                item.status.withdrawn,
+                item.status.restricted,
+                item.price.map(|price| price.0),
+                item.replacement_price.map(|price| price.0),
+                item.acquired_on,
+                item.row_version + 1,
+                item.inventory_number,
+                places.sublocation,
+                places.collection,
+                item.last_seen,
+                item.lost_on,
+                item.damaged_on,
+                item.withdrawn_on
+            ],
+        )
+        .map_err(storage)?;
+    let subject = entity(EntityKind::Item, item.id.0);
+    describe(connection, subject, &item.description, unfits)?;
+    relink_item(connection, item, unfits)?;
+    leave_bin(connection, subject)?;
+    Ok(Ok(()))
+}
+
+/// The barcode of `item`, unless another Item has it now (item 13).
+fn free_barcode<'a>(
+    connection: &Connection,
+    item: &'a ItemImage,
+    unfits: &mut Unfits,
+) -> Result<Option<&'a str>, StoreError> {
+    let Some(barcode) = item.barcode.as_deref() else {
+        return Ok(None);
+    };
+    let holder: Option<i64> = connection
+        .query_row_cached(
+            "SELECT id FROM items WHERE barcode = ?1",
+            params![barcode],
+            |row| row.get(0),
+        )
+        .optional()?;
+    let Some(holder) = holder else {
+        return Ok(Some(barcode));
+    };
+    unfits.add(Unfit::BarcodeTaken {
+        item: item.id,
+        barcode: barcode.to_owned(),
+        holder: ItemId(holder),
+    });
+    Ok(None)
+}
+
+/// Links the Item back to the other modules, where each link still fits.
+fn relink_item(
+    connection: &Connection,
+    item: &ItemImage,
+    unfits: &mut Unfits,
+) -> Result<(), StoreError> {
+    let id = item.id.0;
+    if let Some(numbering) = &item.numbering {
+        connection.execute_cached(
+            "INSERT INTO item_issues (item_id, enumeration, chronology, statement)
+             VALUES (?1, ?2, ?3, ?4)",
+            params![
+                id,
+                numbering.enumeration,
+                numbering.chronology,
+                numbering.statement
+            ],
+        )?;
+    }
+    for identity in &item.identities {
+        let joined = connection.execute_cached(
+            "INSERT INTO item_origins (origin, system, external_id, item_id)
+             VALUES (?1, ?2, ?3, ?4) ON CONFLICT DO NOTHING",
+            params![identity.origin, identity.system, identity.external_id, id],
+        )?;
+        if joined == 0 {
+            unfits.link(MissingLink::ExternalNumber);
+        }
+    }
+    if let Some(issue) = &item.issue {
+        let joined = connection.execute_cached(
+            "INSERT INTO serial_items (item_id, issue_id)
+             SELECT ?1, id FROM serial_issues
+             WHERE id = ?2 AND subscription_id = ?3 AND number IS ?4",
+            params![id, issue.issue, issue.subscription, issue.number],
+        )?;
+        if joined == 0 {
+            unfits.link(MissingLink::Issue);
+        }
+    }
+    if let Some(line) = item.order_line {
+        // A line never has more Items than the copies it orders: one received again since
+        // has others in their place.
+        let joined = connection.execute_cached(
+            "INSERT INTO order_line_items (item_id, line_id)
+             SELECT ?1, l.id FROM order_lines l
+             WHERE l.id = ?2 AND l.instance_id = ?3
+               AND (SELECT count(*) FROM order_line_items i WHERE i.line_id = l.id) < l.quantity",
+            params![id, line, item.instance.0],
+        )?;
+        if joined == 0 {
+            unfits.link(MissingLink::OrderLine);
+        }
+    }
+    for place in &item.label_batches {
+        let joined = connection.execute_cached(
+            "INSERT INTO label_batch_entries (batch_id, position, item_id)
+             SELECT id, ?2, ?3 FROM label_batches WHERE id = ?1",
+            params![place.batch, place.position, id],
+        )?;
+        if joined == 0 {
+            unfits.link(MissingLink::LabelBatch);
+        }
+    }
+    Ok(())
+}

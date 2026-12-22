@@ -9,7 +9,7 @@ use elzevir_domain::patron::PatronId;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
 use jiff::Zoned;
-use jiff::civil::Date;
+use jiff::civil::{Date, DateTime};
 use serde::{Deserialize, Serialize};
 
 use crate::accounts::AccountLine;
@@ -134,6 +134,39 @@ pub struct CheckinRequest {
     /// When, in the library's time zone. Whether a check-in of an Item not on loan records
     /// an in-house use is the policy's (`RecordLocalUseOnReturn`), not the request's.
     pub at: Zoned,
+    /// When the Item came back, when the desk gives a moment before `at`: the loan ends
+    /// then, and its fine and suspension count the days late up to it; everything else
+    /// happens at `at` (docs/specs/circulation/check-in.md, items 15 to 20). `None`: at
+    /// `at`. Koha: the `$return_date` of `AddReturn`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub returned: Option<ReturnDate>,
+}
+
+/// A return date given with a check-in, and who gives it
+/// (docs/specs/circulation/check-in.md, items 15 and 23).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ReturnDate {
+    /// The return box's date: the last open day before the reading
+    /// ([`LoanDesk::return_box`]). A loan that began after it ends at the check-in.
+    ReturnBox(Zoned),
+    /// The date a self-check terminal sent (docs/specs/circulation/sip2.md, item 27). A
+    /// terminal has nobody to correct it, so a date after the check-in or before the loan
+    /// began is not used and the loan ends at the check-in.
+    Terminal(Zoned),
+    /// A date the operator gave, refused when the loan had not begun. Recorded as the date
+    /// alone.
+    #[serde(untagged)]
+    Given(Zoned),
+}
+
+impl ReturnDate {
+    /// The date itself, whoever gave it.
+    #[must_use]
+    pub const fn moment(&self) -> &Zoned {
+        match self {
+            Self::ReturnBox(at) | Self::Terminal(at) | Self::Given(at) => at,
+        }
+    }
 }
 
 /// A checkin that happened.
@@ -143,6 +176,8 @@ pub struct CheckedIn {
     pub patron: Option<PatronId>,
     /// What happened to the loan.
     pub loan: LoanOutcome,
+    /// The return date the loan ended with, when it is not the time of the check-in.
+    pub returned: Option<DateTime>,
     /// What happened to a lost Item.
     pub lost: LostOutcome,
     /// What finding a lost Item did to its charges
@@ -156,6 +191,9 @@ pub struct CheckedIn {
     pub fine: Option<Money>,
     /// The hold the Item answers, if any (docs/specs/circulation/holds.md).
     pub hold: Option<CheckinHold>,
+    /// The hold that waited for the Item and was cancelled first, as its patron had asked
+    /// (docs/specs/circulation/holds.md, item 44).
+    pub cancelled_on_request: Option<crate::holds::CancelledOnRequest>,
     /// The check-in was recorded as an in-house use (Koha: `LocalUse`).
     pub local_use: bool,
 }
@@ -174,6 +212,14 @@ pub enum CheckinRefusal {
     /// item 12).
     #[error("a transfer limit keeps the item from going back from here")]
     TransferLimit(BranchId),
+    /// The return date given is later than the check-in (docs/specs/circulation/check-in.md,
+    /// item 20; Koha takes it, DEV-0009).
+    #[error("the return date {0} is later than now")]
+    ReturnedInFuture(DateTime),
+    /// The return date given is before the loan began, on the day given
+    /// (docs/specs/circulation/check-in.md, item 20; Koha takes it, DEV-0009).
+    #[error("the return date is before the checkout on {0}")]
+    ReturnedBeforeCheckout(Date),
 }
 
 impl CheckinRefusal {
@@ -184,6 +230,8 @@ impl CheckinRefusal {
             Self::UnknownBarcode => "checkout-error-unknown-barcode",
             Self::Withdrawn => "checkin-error-withdrawn",
             Self::TransferLimit(_) => "checkin-error-transfer-limit",
+            Self::ReturnedInFuture(_) => "checkin-error-returned-in-future",
+            Self::ReturnedBeforeCheckout(_) => "checkin-error-returned-before-checkout",
         }
     }
 }
@@ -406,6 +454,20 @@ pub trait LoanDesk: Send + Sync {
         now: &Zoned,
     ) -> Result<Option<Vec<elzevir_domain::situation::SituationLine>>, CirculationDeskError>;
 
+    /// The return date a reading of the return box takes at `branch` at `now`: the last
+    /// open day before today, as the branch's day count (`daysmode`) reads the calendar, at
+    /// the same time of day (docs/specs/circulation/check-in.md, item 23); `None` when the
+    /// calendar has no open day behind it.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn return_box(
+        &self,
+        branch: BranchId,
+        now: &Zoned,
+    ) -> Result<Option<Zoned>, CirculationDeskError>;
+
     /// The patron's account, newest line first.
     ///
     /// # Errors
@@ -487,6 +549,17 @@ pub trait LoanDesk: Send + Sync {
         &self,
         branch: Option<BranchId>,
     ) -> Result<Vec<crate::waiting_holds::WaitingHold>, CirculationDeskError>;
+
+    /// What the slip of a hold set aside says; `None` when the hold is not set aside
+    /// (docs/specs/circulation/holds.md, items 47 to 49).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn hold_slip(
+        &self,
+        hold: crate::holds::HoldId,
+    ) -> Result<Option<crate::holds::HoldSlip>, CirculationDeskError>;
 
     /// The transfers on their way to `branch`, the oldest first
     /// (docs/specs/circulation/transfers.md, item 6).

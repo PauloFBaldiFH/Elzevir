@@ -9,6 +9,7 @@
 mod access_config;
 mod addresses;
 mod admin;
+mod authority_export_cli;
 mod auto_renew_koha_cli;
 mod background;
 mod backup_archive;
@@ -56,11 +57,14 @@ mod koha_guarantors_cli;
 mod koha_invoices_cli;
 mod koha_issues_cli;
 mod koha_label_batches_cli;
+mod koha_left_behind_cli;
 mod koha_letters_cli;
 mod koha_lists_cli;
 mod koha_migration_cli;
 mod koha_order_claims_cli;
 mod koha_order_lines_cli;
+mod koha_overdue_rules_cli;
+mod koha_places_cli;
 mod koha_prefs_cli;
 mod koha_print_settings_cli;
 mod koha_search_filters_cli;
@@ -103,6 +107,7 @@ mod release;
 mod repository_cli;
 mod repository_fs;
 mod repository_public;
+mod restore_access;
 mod restore_journal;
 mod restore_leftovers;
 mod runtime_info;
@@ -219,6 +224,8 @@ enum Command {
     },
     /// Exports the catalog as MARC21 (ISO 2709, UTF-8).
     Export(catalog_cli::ExportArgs),
+    /// Exports the authority file as MARC21 authority records (ISO 2709 or MARCXML).
+    ExportAuthorities(authority_export_cli::ExportAuthoritiesArgs),
     /// Names branches, item types, locations and collections as a Koha names them.
     KohaCodes(koha_codes::KohaCodesArgs),
     /// Asks the draft sources of `elzevir.toml` (SRU and Z39.50), to check them before cataloguing.
@@ -356,10 +363,10 @@ fn main() -> ExitCode {
             &data_dir,
             &login,
             [
-                (admin, Permission::Administration),
+                (admin, Permission::System),
                 (cataloguing, Permission::Cataloguing),
                 (circulation, Permission::OperateDesk),
-                (patrons, Permission::Patrons),
+                (patrons, Permission::EditPatrons),
                 (report_studio, Permission::ReportStudio),
                 (report_sql, Permission::ReportSql),
                 (report_export, Permission::ReportExport),
@@ -368,6 +375,7 @@ fn main() -> ExitCode {
         Command::Import(args) => import_batch_cli::run(args),
         Command::ImportModel { tsv } => import_batch_cli::model(tsv),
         Command::Export(args) => catalog_cli::export(&args),
+        Command::ExportAuthorities(args) => authority_export_cli::run(&args),
         Command::KohaCodes(args) => koha_codes::koha_codes(&args),
         Command::DraftSearch(args) => draft_search::run(&args),
         Command::AuthoritySearch(args) => draft_search::run_authorities(&args),
@@ -835,6 +843,8 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         reading_history_days: loaded.retention.reading_history_days,
         anonymize_expired_days: loaded.retention.anonymize_expired_days,
         suggestions_days: loaded.retention.suggestions_days,
+        notices_by_email: loaded.mail.is_some(),
+        expires_waiting_holds: policy.expire_waiting_holds().value,
         patrons_control_auto_renewal: policy.patrons_control_automatic_renewal().value,
         on_site_checkouts: policy.on_site_checkouts().value,
         carry_notes: loaded.carry_notes,
@@ -866,6 +876,7 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
             .iter()
             .filter_map(|source| source.link_source())
             .collect(),
+        cover_sources: loaded.covers.sources.clone(),
         ..WebConfig::default()
     }
 }
@@ -891,11 +902,13 @@ fn repository_desk(
     )))
 }
 
-/// The covers, the hosts and parts, and the appearance, which the catalog's pages draw.
+/// The covers, the hosts and parts, the relations and the appearance, which the
+/// catalog's pages draw.
 fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
     state
         .with_covers(Arc::clone(store) as _)
         .with_hosts(Arc::clone(store) as _)
+        .with_cords(Arc::clone(store) as _)
         .with_appearance(Arc::clone(store) as _)
         .with_catalog_settings(Arc::clone(store) as _)
         .with_circulation_settings(Arc::clone(store) as _)
@@ -1004,7 +1017,8 @@ fn web_app(
     .with_label_reader(Arc::clone(store) as _)
     .with_acquisitions_index(acquisitions)
     .with_page_index(pages)
-    .with_authority_lookup(found_authorities);
+    .with_authority_lookup(found_authorities)
+    .with_authority_export(Arc::clone(store) as _);
     let printer = Arc::new(printer);
     let state = with_acquisitions(with_catalog_extras(state, store), store)
         .with_serial_settings(Arc::clone(store) as _)
@@ -1178,7 +1192,7 @@ impl Background {
         let t = Arc::new(language_bundle(language)?);
         let mut runs = vec![runtime.spawn(overdue_run::run(
             Arc::clone(store),
-            self.time_zone.clone(),
+            (self.time_zone.clone(), !self.phone.is_empty()),
             (self.long_overdue, self.expire_holds, retention),
             instance.to_owned(),
             control.receiver(),

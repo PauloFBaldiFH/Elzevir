@@ -8,6 +8,17 @@
   <label>{{ t.get("waiting-branch") }} <select name="biblioteca"><option value="">{{ t.get("waiting-every-branch") }}</option>{% for branch in branches %}<option value="{{ branch.id }}"{% if branch.selected %} selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select></label>
   <button type="submit">{{ t.get("waiting-show") }}</button>
 </form>
+<form method="post" action="/equipe/circulacao/aguardando" class="checkout-box">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="acao" value="recolher">
+  {% if let Some(branch) = branch %}<input type="hidden" name="biblioteca" value="{{ branch }}">{% endif %}
+  <input type="hidden" name="pagina" value="{{ page }}">
+  <input type="hidden" name="recolhido" value="{{ collected }}">
+  <label for="collect-barcode">{{ t.get("waiting-collect") }}</label>
+  <input type="text" id="collect-barcode" name="codigo" maxlength="64" autocomplete="off" aria-describedby="collect-hint" autofocus data-scan>
+  <button type="submit">{{ t.get("waiting-collect-button") }}</button>
+</form>
+<p class="form-hint" id="collect-hint">{{ t.get("waiting-collect-hint") }}</p>
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
 <p class="muted" role="status">{{ counts }}</p>
 {% if groups.is_empty() %}<p class="form-hint">{{ t.get("waiting-empty") }}</p>{% else %}
@@ -37,10 +48,11 @@
     <th scope="col">{{ t.get("waiting-barcode") }}</th>
     <th scope="col">{{ t.get("waiting-pickup") }}</th>
     <th scope="col">{{ t.get("waiting-since") }}</th>
+    <th scope="col">{{ t.get("hold-slip-link") }}</th>
   </tr></thead>
   <tbody>
   {% for row in group.rows %}
-    <tr><td><input type="checkbox" name="reserva" value="{{ row.hold }}" id="hold-{{ row.hold }}" aria-label="{{ t.get_with("waiting-tick-row", "title", row.title) }}"></td><td><label for="hold-{{ row.hold }}">{{ row.last_day }}</label></td><td><a href="{{ row.patron_url }}">{{ row.patron }}</a></td><td>{{ row.title }}</td><td>{{ row.barcode }}</td><td>{{ row.pickup }}</td><td>{{ row.since }}</td></tr>
+    <tr><td><input type="checkbox" name="reserva" value="{{ row.hold }}" id="hold-{{ row.hold }}" aria-label="{{ t.get_with("waiting-tick-row", "title", row.title) }}"></td><td><label for="hold-{{ row.hold }}">{{ row.last_day }}</label></td><td><a href="{{ row.patron_url }}">{{ row.patron }}</a></td><td>{{ row.title }}</td><td>{{ row.barcode }}</td><td>{{ row.pickup }}</td><td>{{ row.since }}</td><td><a href="{{ row.slip_url }}" target="_blank" rel="noopener" aria-label="{{ t.get_with("hold-slip-link-row", "title", row.title) }}">{{ t.get("hold-slip-link") }}</a></td></tr>
   {% endfor %}
   </tbody>
 </table>

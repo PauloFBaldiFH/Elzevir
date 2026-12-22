@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The holds waiting for pickup as a work list, through the running server
-//! (docs/specs/circulation/holds.md, items 26 to 36; tasks W1-16 and W2-22).
+//! (docs/specs/circulation/holds.md, items 26 to 40; tasks W1-16 and W2-22).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -29,7 +29,9 @@ use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::ToSpan;
 use jiff::civil::{Date, date};
 
+mod hold_slip;
 mod waiting_holds_actions;
+mod waiting_holds_collect;
 
 /// Patrons with a waiting hold: one due today, one at the other branch, one past its
 /// pickup day, and the rest waiting, more than one page in all.
@@ -210,6 +212,17 @@ fn record(store: &ElzevirStore) -> i64 {
     ) else {
         panic!("no record");
     };
+    add_item(store, instance, "0001", "B1");
+    instance.0
+}
+
+/// An Item of `home`, now at Central.
+fn add_item(
+    store: &ElzevirStore,
+    instance: elzevir_domain::catalog::InstanceId,
+    barcode: &str,
+    home: &str,
+) {
     submit(
         store,
         WriteCommand::Catalog(CatalogCommand::AddItem(Box::new(NewItem {
@@ -218,9 +231,9 @@ fn record(store: &ElzevirStore) -> i64 {
                 issue_statement: None,
                 enumeration: None,
                 chronology: None,
-                barcode: Some("0001".to_owned()),
+                barcode: Some(barcode.to_owned()),
                 inventory_number: None,
-                home_branch: "B1".to_owned(),
+                home_branch: home.to_owned(),
                 holding_branch: "B1".to_owned(),
                 item_type: "P1".to_owned(),
                 call_number: None,
@@ -235,7 +248,6 @@ fn record(store: &ElzevirStore) -> i64 {
             },
         }))),
     );
-    instance.0
 }
 
 /// Fictional patrons `Leitor 01` to `Leitor 62`; returns their ids in order.
@@ -412,7 +424,7 @@ fn the_home_count_opens_the_list_of_holds_waiting_for_pickup() {
     assert_status(&first, 200);
     assert_eq!(list_total(&first), 62);
     for text in [
-        "Last day today: 1. Waiting: 60. Past the pickup day: 1. In all: 62.",
+        "Last day today: 1. Waiting: 60. Past the pickup day: 1. Patron asked to cancel: 0. In all: 62.",
         "Holds 1 to 50 of 62.",
         "<h2 id=\"waiting-due-today\">Last day today (1)</h2>",
         "<h2 id=\"waiting-waiting\">Waiting (60)</h2>",
@@ -460,7 +472,9 @@ fn the_home_count_opens_the_list_of_holds_waiting_for_pickup() {
     // The row links to the record, where the hold is cancelled; a hold cancelled after
     // the home counted it is not on the list.
     let third = ids.get(2).unwrap();
-    assert!(second.contains(&format!("href=\"/equipe/leitores/{third}#holds-title\"")));
+    assert!(second.contains(&format!(
+        "href=\"/equipe/leitores/{third}?secao=reservas#holds-title\""
+    )));
     let record = format!("/equipe/leitores/{third}");
     let page = request(address, "GET", &record, &res, "");
     assert!(page.contains("id=\"holds-title\""), "{page}");
@@ -476,7 +490,7 @@ fn the_home_count_opens_the_list_of_holds_waiting_for_pickup() {
     assert!(cancelled.contains("Hold cancelled."), "{cancelled}");
     let after_cancel = request(address, "GET", path, &res, "");
     assert!(
-        after_cancel.contains("Past the pickup day: 0. In all: 61."),
+        after_cancel.contains("Past the pickup day: 0. Patron asked to cancel: 0. In all: 61."),
         "{after_cancel}"
     );
     assert_counted_at(address, &res, &at_central, 60);

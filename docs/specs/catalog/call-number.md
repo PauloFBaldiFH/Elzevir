@@ -197,6 +197,45 @@ every new preview. The explicit choices apply to all selected draft rows.
 Two identical headings do not prove identity. Do not invent a suffix from dates,
 assign authority identifiers, or claim that an alternative is unique.
 
+### Why the entry was chosen (CN-08 part 1)
+
+1. Each preview says, in words beside the result, where the entry came from:
+   the Work's main entry, the title because the Work has none, the title by the
+   profile's rule, or a title, contributor or local heading chosen for that
+   preview.
+2. For a heading it also says how much was filed: the whole heading, the first
+   structured element, the part before the first comma, or the first word. When
+   a rule stops at the first element and the heading has no structured
+   elements, it says that the whole heading was used and why.
+3. When the title supplied the entry or the title mark, it says which initial
+   article was left out. The language recorded first in the Work decides, by
+   the same list as before. When the record has no language with an article
+   rule and the first word is an article in one of the ruled languages
+   (Portuguese, English, French, Spanish, German), the word is still counted
+   and the preview says so, so the cataloger can check the Work's language.
+4. In a batch, rows that share their reasons say them once.
+5. The reasons are read-only facts of one preview. They are not saved, and no
+   number, article list or profile rule changes. A layout without an author
+   portion has none.
+
+### Refused entries (CN-08 part 2)
+
+When a heading or title gives no safe entry, the preview proposes nothing and
+says the reason, the text it is about, and what to do next:
+
+| Reason | Next step |
+| --- | --- |
+| The chosen contributor is no longer in the saved record | Reopen the grid and choose again |
+| More than one contributor fits | Keep one main entry, or enter a local heading |
+| The local heading is empty or longer than 256 characters | Type the filing text |
+| The recorded name elements leave nothing to file | Correct the heading, or enter a local one |
+| The filing text does not start with a letter from A to Z | Enter a local heading, such as the number written out or the transliterated name |
+| The author table has no entry for the initial | Check the table, or type the number |
+| The title gives no letter for the title mark | Preview without a title mark, or type the number |
+
+Elzevir never transliterates, writes a number out or picks a contributor by
+itself. A refusal leaves the draft as it was.
+
 ### PHA digits per profile
 
 After resolving a row in the selected local table, keep its printed digits by default
@@ -387,10 +426,10 @@ pages remain read only.
 
 ## 19. Publish and roll back from a held review (CN-04d)
 
-Publication and rollback are server routes for an administrator of the
-signed-in session. Each request carries the session's CSRF token in the
+Publication and rollback are server routes for an account with the catalog
+policy permission in the signed-in session. Each request carries the session's CSRF token in the
 `X-CSRF-Token` header. Without the header the answer is 403. Without the
-Administration permission the answer is the refusal of the staff interface.
+permission the answer is the refusal of the staff interface.
 The writer checks the account, the section revision and the profile impact
 again inside its transaction (section 15), so a check in the web layer never
 stands alone.
@@ -403,7 +442,7 @@ stands alone.
    holds the comparison report and a one-use token.
 2. The session keeps the review fingerprint of section 15, the mapping, the
    source and the edition, for 15 minutes. A new comparison replaces the one
-   held. Sign-out, the end of the session or the loss of Administration
+   held. Sign-out, the end of the session or the loss of the permission
    drops it. Another session, even of the same account, cannot reach it.
 3. `POST /equipe/admin/catalogo/tabela/publicar?token=…` takes the file
    bytes again. A token that does not name the held comparison changes
@@ -478,7 +517,7 @@ stands alone.
 5. The inspection of a managed section states the declared system or its
    absence, and the version list shows it per version. The startup file
    cannot declare a system, so version 0 has none.
-6. Migration 233 adds the column. Versions saved earlier have no declaration.
+6. Migration 241 adds the column. Versions saved earlier have no declaration.
    Snapshot verification (section 16) compares it with the audit record.
    Images from before the migration stay valid.
 7. The declaration changes no lookup, number, profile or saved Item. Warning

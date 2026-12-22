@@ -322,9 +322,63 @@ impl PreviewRow {
     }
 }
 
+/// What the person reads about how the entry was chosen (CN-08).
+fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reasons) -> String {
+    use elzevir_app::call_number::{Article, EntrySource, Form};
+    let mut said = vec![t.get(match reasons.source {
+        EntrySource::Main => "call-why-main",
+        EntrySource::NoMain => "call-why-no-main",
+        EntrySource::ProfileTitle => "call-why-profile-title",
+        EntrySource::ChosenTitle => "call-why-chosen-title",
+        EntrySource::ChosenAgent => "call-why-chosen-agent",
+        EntrySource::Local => "call-why-local",
+    })];
+    if let Some(form) = reasons.form {
+        said.push(t.get(match form {
+            Form::Whole => "call-why-whole",
+            Form::Element => "call-why-element",
+            Form::Unstructured => "call-why-unstructured",
+            Form::Surname => "call-why-surname",
+            Form::FirstWord => "call-why-first-word",
+        }));
+    }
+    if let Some(article) = &reasons.article {
+        let (key, word) = match article {
+            Article::Skipped(word) => ("call-why-article", word),
+            Article::Unsure(word) => ("call-why-article-unsure", word),
+        };
+        said.push(t.get_with(key, "word", word));
+    }
+    said.join(" ")
+}
+
+/// The refusal of an entry: the fact, the text it is about, and what to do next.
+fn no_entry(
+    t: &elzevir_web_templates::I18n,
+    issue: &elzevir_app::call_number::EntryIssue,
+) -> String {
+    use elzevir_app::call_number::EntryIssue;
+    let (key, text) = match issue {
+        EntryIssue::Gone => return t.get("call-entry-gone"),
+        EntryIssue::Several => return t.get("call-entry-several"),
+        EntryIssue::Local => return t.get("call-entry-local"),
+        EntryIssue::Heading => return t.get("call-entry-heading"),
+        EntryIssue::NoLetter(text) => ("call-entry-no-letter", text),
+        EntryIssue::NoRow(text) => ("call-entry-no-row", text),
+        EntryIssue::NoMark(text) => ("call-entry-no-mark", text),
+    };
+    // A long title would push the next step out of sight.
+    let mut shown: String = text.chars().take(80).collect();
+    if shown.len() < text.len() {
+        shown.push('…');
+    }
+    t.get_with(key, "text", &shown)
+}
+
 impl Preview {
     fn compose(
         &self,
+        t: &elzevir_web_templates::I18n,
         profiles: &std::collections::BTreeMap<String, elzevir_app::call_number::Profile>,
         record: &elzevir_app::catalog::NewRecord,
         tables: &Tables,
@@ -374,6 +428,7 @@ impl Preview {
             values.push(value);
             sources.push(
                 json!({"name":name,"filing":base.filing,"entry":base.entry,"shelf":profile.shelf,
+                "why":base.reasons.as_ref().map(|reasons| why(t, reasons)),
                 "check":check.as_ref().ok(), "skipped":check.err()}),
             );
         }
@@ -422,13 +477,21 @@ pub(crate) async fn preview(
     let table = state.inner.config.author_table.clone();
     let records = Arc::clone(&state.inner.staff_ports.records);
     let items = Arc::clone(&state.inner.staff_ports.items);
+    let texts = state.clone();
     let result = tokio::task::spawn_blocking(move || {
         let profiles = store.profiles().map_err(drop)?;
         let tables = author_tables(Some(&*store), table)?;
         let Some(stored) = stored_record(&*records, InstanceId(id)).map_err(drop)? else {
             return Ok::<_, ()>(Err(Issue::Layout));
         };
-        Ok(body.compose(&profiles, &stored.record, &tables, &*items, InstanceId(id)))
+        Ok(body.compose(
+            &texts.inner.i18n,
+            &profiles,
+            &stored.record,
+            &tables,
+            &*items,
+            InstanceId(id),
+        ))
     })
     .await;
     let key = match result {
@@ -439,7 +502,10 @@ pub(crate) async fn preview(
         Ok(Ok(Err(Issue::MissingClass))) => "call-no-class",
         Ok(Ok(Err(Issue::Digits))) => "call-pha-invalid",
         Ok(Ok(Err(Issue::Table))) => "call-table-missing",
-        Ok(Ok(Err(Issue::Entry))) => "call-no-entry",
+        Ok(Ok(Err(Issue::Entry(issue)))) => {
+            let message = no_entry(&state.inner.i18n, &issue);
+            return Json(json!({"message":message})).into_response();
+        }
         Ok(Ok(Err(Issue::Value))) => "call-no-value",
         Ok(Ok(Err(Issue::Layout))) => "call-profile-stale",
         Ok(Ok(Err(Issue::Unverified))) => "call-table-unverified",
@@ -525,6 +591,78 @@ mod tests {
         let t = I18n::english().unwrap();
         for column in super::COLUMNS {
             assert!(t.has(column.label_key), "{}", column.name);
+        }
+    }
+
+    #[test]
+    fn every_reason_of_a_preview_reads_in_both_languages() {
+        use elzevir_app::call_number::{Article, EntrySource, Form, Reasons};
+        let portuguese = I18n::portuguese().unwrap();
+        for t in [I18n::english().unwrap(), portuguese] {
+            let said = |source, form, article| {
+                let reasons = Reasons {
+                    source,
+                    form,
+                    article,
+                };
+                super::why(&t, &reasons)
+            };
+            let mut seen = std::collections::BTreeSet::new();
+            for source in [
+                EntrySource::Main,
+                EntrySource::NoMain,
+                EntrySource::ProfileTitle,
+                EntrySource::ChosenTitle,
+                EntrySource::ChosenAgent,
+                EntrySource::Local,
+            ] {
+                assert!(seen.insert(said(source, None, None)), "{source:?}");
+            }
+            for form in [
+                Form::Whole,
+                Form::Element,
+                Form::Unstructured,
+                Form::Surname,
+                Form::FirstWord,
+            ] {
+                let text = said(EntrySource::Main, Some(form), None);
+                assert!(seen.insert(text), "{form:?}");
+            }
+            for article in [Article::Skipped("Os".into()), Article::Unsure("Os".into())] {
+                let text = said(EntrySource::Main, None, Some(article));
+                assert!(text.contains("Os"), "{text}");
+                assert!(seen.insert(text));
+            }
+            assert!(!seen.iter().any(|text| text.contains("call-why")));
+        }
+    }
+
+    #[test]
+    fn every_refused_entry_says_its_reason_in_both_languages() {
+        use elzevir_app::call_number::EntryIssue;
+        let portuguese = I18n::portuguese().unwrap();
+        for t in [I18n::english().unwrap(), portuguese] {
+            let mut seen = std::collections::BTreeSet::new();
+            for issue in [
+                EntryIssue::Gone,
+                EntryIssue::Several,
+                EntryIssue::Local,
+                EntryIssue::Heading,
+            ] {
+                assert!(seen.insert(super::no_entry(&t, &issue)), "{issue:?}");
+            }
+            let long = "é".repeat(200);
+            for issue in [
+                EntryIssue::NoLetter(long.clone()),
+                EntryIssue::NoRow(long.clone()),
+                EntryIssue::NoMark(long.clone()),
+            ] {
+                let text = super::no_entry(&t, &issue);
+                assert!(text.contains(&format!("{}…", "é".repeat(80))), "{text}");
+                assert!(!text.contains(&"é".repeat(81)), "{text}");
+                assert!(seen.insert(text));
+            }
+            assert!(!seen.iter().any(|text| text.contains("call-entry")));
         }
     }
 

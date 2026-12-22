@@ -69,6 +69,7 @@ fn view(id: i64, title: &str) -> InstanceView {
         relations: Vec::new(),
         title: title.to_owned(),
         other_titles: Vec::new(),
+        chain_titles: Vec::new(),
         series: None,
         series_titles: Vec::new(),
         place: None,
@@ -418,6 +419,7 @@ fn canvas_work(id: i64, title: &str, instances: Vec<FamilyInstance>) -> FamilyWo
         main_contributor: Some((AgentKind::Person, "Silva, Ana".to_owned())),
         main_agent: None,
         main_entry: true,
+        main_roles: vec!["author".to_owned()],
         other_agents: Vec::new(),
         classification: Some("310.62".to_owned()),
         languages: vec!["por".to_owned()],
@@ -875,4 +877,45 @@ async fn a_related_resource_alone_is_not_online_access() {
     let (_, results) = get(&app, "/search?q=printed", false).await;
     assert!(results.contains("No copies"));
     assert!(!results.contains("opac-hit-online"));
+}
+
+#[test]
+fn catalog_chat_rechecks_order_identity_and_visibility_for_each_reference() {
+    use elzevir_app::discovery::clues::chat::{ChatError, reply};
+
+    let catalog = Catalog::default();
+    for (id, title) in [(1, "Winter sun"), (2, "Winter wind")] {
+        catalog
+            .records
+            .lock()
+            .unwrap()
+            .insert(id, (1, view(id, title), vec![]));
+    }
+    let index = Index(vec![hit(1, "Stale"), hit(2, "Stale")]);
+    let (context, choices) = reply(&index, &catalog, "winter", "", &[]).unwrap();
+    let previous: Vec<_> = choices.iter().map(|c| (c.work, c.instance)).collect();
+    let select = |prior: &[_]| reply(&index, &catalog, "o segundo", &context, prior);
+    let (_, picked) = select(&previous).unwrap();
+    assert_eq!(picked.len(), 1);
+    assert_eq!(picked[0].title, "Winter wind");
+    let (_, refined) = reply(&index, &catalog, "and sun", &context, &previous).unwrap();
+    assert_eq!(refined.len(), 1);
+    assert_eq!(refined[0].instance, InstanceId(1));
+    assert!(matches!(
+        select(&[previous[1], previous[0]]),
+        Err(ChatError::Changed)
+    ));
+    assert!(matches!(
+        select(&[previous[0], (WorkId(2), InstanceId(1))]),
+        Err(ChatError::Changed)
+    ));
+    catalog
+        .records
+        .lock()
+        .unwrap()
+        .get_mut(&2)
+        .unwrap()
+        .1
+        .opac_hidden = true;
+    assert!(matches!(select(&previous), Err(ChatError::Changed)));
 }

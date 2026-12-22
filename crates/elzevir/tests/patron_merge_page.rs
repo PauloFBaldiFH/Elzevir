@@ -94,7 +94,10 @@ fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
 fn library(data: &Path) -> i64 {
     let store = open(data);
     for (login, permissions) in [
-        ("mesa", vec![Permission::OperateDesk, Permission::Patrons]),
+        (
+            "mesa",
+            vec![Permission::OperateDesk, Permission::EditPatrons],
+        ),
         ("cir", vec![Permission::OperateDesk]),
     ] {
         let mut set: std::collections::BTreeSet<Permission> = permissions.into_iter().collect();
@@ -283,4 +286,60 @@ fn the_desk_merges_a_duplicate_into_the_record() {
     let store = open(dir.path());
     assert!(store.patron(PatronId(ana)).unwrap().is_some());
     assert_eq!(store.patron(PatronId(ana + 1)).unwrap(), None);
+}
+
+#[test]
+fn registering_patrons_does_not_merge_anonymize_or_export_them() {
+    // staff-profiles.md, item 43b.
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    let store = open(data.path());
+    submit(
+        &store,
+        WriteCommand::Staff(StaffCommand::Create {
+            login: "registro".to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: [
+                Permission::StaffInterface,
+                Permission::OperateDesk,
+                Permission::SeePatrons,
+                Permission::EditPatrons,
+            ]
+            .into(),
+        }),
+    );
+    store.shutdown().unwrap();
+    let (server, address) = start(data.path());
+    let record = format!("/equipe/leitores/{ana}");
+    let form = format!("{record}/editar");
+    let actions = [
+        (&record, "mesclar"),
+        (&form, "anonimizar"),
+        (&form, "exportar"),
+    ];
+    let whole = sign_in(address, "mesa");
+    let narrow = sign_in(address, "registro");
+    for (page, action) in actions {
+        let target = format!("{record}/{action}\"");
+        let shown = request(address, "GET", page, &whole, "");
+        assert!(shown.contains(&target), "{action}: {shown}");
+        let hidden = request(address, "GET", page, &narrow, "");
+        assert_status(&hidden, 200);
+        assert!(!hidden.contains(&target), "{action}: {hidden}");
+        // A form made by hand is refused, whatever it carries.
+        let body = format!(
+            "csrf={}&merged_cardnumber=000200&merge_confirm=1&confirm=1",
+            csrf(&hidden)
+        );
+        let refused = post(address, &narrow, &format!("{record}/{action}"), &body);
+        assert_status(&refused, 403);
+    }
+    drop(server);
+    // Neither record changed.
+    let after = open(data.path());
+    for (id, cardnumber) in [(ana, "000123"), (ana + 1, "000200")] {
+        let patron = after.patron(PatronId(id)).unwrap().unwrap();
+        assert_eq!(patron.fields.cardnumber, cardnumber);
+        assert_eq!(patron.fields.surname, "Silva");
+    }
 }

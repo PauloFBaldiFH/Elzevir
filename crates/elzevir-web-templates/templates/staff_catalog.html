@@ -42,6 +42,7 @@
   <span class="selection-list-error" role="alert"></span>
   {% endif %}
   {% if list_adding.offered() %}<button type="button" class="selection-library-list" data-action="library-list">{{ t.get("library-list-join-selection") }}</button>{% endif %}
+  {% if block_deleting.offered() %}<button type="button" class="selection-delete" aria-haspopup="dialog">{{ t.get("delete-block-button") }}</button>{% endif %}
   <button type="button" class="selection-clear">{{ t.get("selection-clear") }}</button>
 </div>
 <dialog class="move-dialog" aria-labelledby="move-title"></dialog>
@@ -102,7 +103,7 @@
   </template>
 </dialog>
 {% endif %}
-<p id="catalog-keys-status" class="keys-status" role="status" hidden data-merge="{{ t.get("keys-choose-merge") }}" data-move="{{ t.get("keys-choose-move") }}" data-none="{{ t.get("keys-choose-none") }}"></p>
+<p id="catalog-keys-status" class="keys-status" role="status" hidden data-merge="{{ t.get("keys-choose-merge") }}" data-move="{{ t.get("keys-choose-move") }}" data-none="{{ t.get("keys-choose-none") }}" data-cords-failed="{{ t.get("cords-failed") }}" data-cords-role-failed="{{ t.get("cords-role-failed") }}"></p>
 <section id="families" aria-live="polite"{% if let Some(scan) = scan %} data-scan="{{ scan.kind }}"{% if let Some(instance) = scan.instance %} data-scan-instance="{{ instance }}"{% endif %}{% if let Some(item) = scan.item %} data-scan-item="{{ item }}"{% endif %}{% if let Some(isbn) = scan.isbn %} data-scan-isbn="{{ isbn }}"{% endif %}{% endif %}>
   {% if let Some(strip) = strip %}
   <div class="facet-strip" role="group" aria-label="{{ t.get("facet-strip-label") }}">
@@ -208,42 +209,44 @@
           {% if can_catalogue %}{% if let Some(first) = family.first_instance() %}<section class="history-box record-history record-origin" data-history="/equipe/acervo/instancia/{{ first }}/origem"><button type="button" class="tool-btn history-toggle" aria-expanded="false"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-import"></use></svg>{{ t.get("import-origin-heading") }}</button><div class="history-body" hidden></div></section>{% endif %}{% endif %}
         </span>
       </div>
-      <div class="family-grid{% if family.hub.is_none() %} no-hub{% endif %}">
+      <div class="family-grid with-roles{% if family.hub.is_none() %} no-hub{% endif %}">
       <div class="track track-auth">
         <div class="col-header">{{ t.get("staff-column-authorities") }}{% if can_catalogue %} <button type="button" class="card-add" data-action="link-authority" data-instance-label="{{ t.get("link-instance") }}" title="{{ t.get("link-authority-label") }}">+ {{ t.get("link-authority") }}</button>{% endif %}</div>
         {% for authority in family.authorities %}
-        <article class="card card-auth" data-level="auth" tabindex="0" data-node="a{{ authority.key }}"{% if can_catalogue %}{% if let Some(fields) = authority.fields %} data-fields="{{ fields }}"{% endif %}{% endif %}>
+        <article class="card card-auth" data-level="auth" tabindex="0" data-node="a{{ authority.key }}"{% if let Some(block) = authority.block() %} data-block="{{ block }}"{% endif %}{% if can_catalogue %}{% if let Some(fields) = authority.fields %} data-fields="{{ fields }}"{% endif %}{% endif %}>
           <div class="card-top"><span class="entity-pill"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ authority.icon }}"></use></svg>{{ t.get(authority.pill_key) }}</span>{% if authority.fields.is_some() %}{% if can_catalogue %}<button type="button" class="card-edit" data-action="edit-block" title="{{ t.get("record-edit-label") }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-edit"></use></svg><span class="card-edit-text">{{ t.get("record-edit") }}</span></button>{% if let Some(unlink) = authority.unlink() %}<button type="button" class="card-unlink" data-action="unlink-authority" data-unlink="{{ unlink }}" title="{{ t.get("unlink-label") }}" aria-label="{{ t.get("unlink-label") }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#authority-unlink"></use></svg></button>{% endif %}{% if let Some(merge) = authority.merge() %}<button type="button" class="card-unlink card-merge" data-action="merge-authority" data-merge="{{ merge }}" title="{{ t.get("merge-label") }}" aria-label="{{ t.get("merge-label") }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#authority-merge"></use></svg></button>{% endif %}{% endif %}{% endif %}</div>
           <div class="field-row">
             <span class="field-label">{{ t.get("staff-field-authorized-name") }}</span>
             <span class="field-value">{{ authority.name }}</span>
           </div>
-          {% if let Some(works) = authority.works() %}<button type="button" class="card-works" data-action="authority-works" data-works="{{ works }}" title="{{ t.get("works-dialog-label") }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#tool-lists"></use></svg>{{ t.get("works-dialog") }}</button>{% endif %}
+          {% if authority.fields.is_some() %}<div class="card-links">{% if let Some(works) = authority.works() %}<button type="button" class="card-works" data-action="authority-works" data-works="{{ works }}" title="{{ t.get("works-dialog-label") }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#tool-lists"></use></svg>{{ t.get("works-dialog") }}</button>{% endif %}{% if let Some(block) = authority.block() %}<a class="card-works card-cords" href="/equipe/acervo/cordas/{{ block }}" data-action="cords" title="{{ t.get("cords-label") }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#md-link"></use></svg>{{ t.get("cords") }}</a>{% endif %}</div>{% endif %}
         </article>
         {% endfor %}
       </div>
       <div class="track track-hub">
         <div class="col-header">{{ t.get("staff-column-hub") }}</div>
         {% if let Some(hub) = family.hub %}
-        <article class="card card-hub" data-level="hub" tabindex="0" data-node="h{{ hub.id }}"{% if can_catalogue %} data-fields="/equipe/acervo/matriz/{{ hub.id }}/campos"{% endif %}>
-          <div class="card-top"><span class="entity-pill">{{ t.get("staff-badge-hub") }}</span>{% if can_catalogue %}<button type="button" class="card-edit" data-action="edit-block" title="{{ t.get("record-edit-label") }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-edit"></use></svg><span class="card-edit-text">{{ t.get("record-edit") }}</span></button>{% endif %}</div>
+        <article class="card card-hub" data-level="hub" tabindex="0" data-node="h{{ hub.id }}" data-block="matriz-{{ hub.id }}"{% if can_catalogue %} data-fields="/equipe/acervo/matriz/{{ hub.id }}/campos"{% endif %}>
+          <div class="card-top"><span class="entity-pill">{{ t.get("staff-badge-hub") }}</span>{% if can_catalogue %}<button type="button" class="card-edit" data-action="edit-block" title="{{ t.get("record-edit-label") }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-edit"></use></svg><span class="card-edit-text">{{ t.get("record-edit") }}</span></button>{% endif %}{% if block_deleting.offered() %}<button type="button" class="card-add card-delete" data-action="delete-block" data-delete="/equipe/acervo/matriz/{{ hub.id }}/exclusao" title="{{ t.get("delete-block-label") }}">{{ t.get("delete-block-button") }}</button>{% endif %}</div>
           <div class="field-row">
             <span class="field-label">{{ t.get("staff-field-uniform-title") }}</span>
             <span class="field-value title-main">{{ hub.title }}</span>
           </div>
           {% if hub.series_warning %}<p class="hub-warning"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#circ-alert"></use></svg>{{ t.get("series-warning") }}</p>{% endif %}
           {% if can_catalogue && family.works.len() > 1 %}<div class="card-actions"><button type="button" class="card-add card-series" data-action="hub-series" data-hub="{{ hub.id }}" title="{{ t.get("series-button-label") }}">{{ t.get("series-button") }}</button></div>{% endif %}
+          <a class="card-works card-cords" href="/equipe/acervo/cordas/matriz-{{ hub.id }}" data-action="cords" title="{{ t.get("cords-label") }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#md-link"></use></svg>{{ t.get("cords") }}</a>
         </article>
         {% endif %}
       </div>
       <div class="track track-work">
         <div class="col-header">{{ t.get("staff-column-work") }}{% if can_catalogue %}{% if let Some(first) = family.first_instance() %} <button type="button" class="card-add add-work" data-action="new-work" data-from="{{ first }}" title="{{ t.get("new-work-label") }}">+ {{ t.get("new-work") }}</button>{% endif %}{% endif %}</div>
         {% for work in family.works %}
-        <article class="card card-work" data-level="work" tabindex="0" data-node="w{{ work.id }}"{% if let Some(first) = work.instances.first() %} data-fields="/equipe/acervo/instancia/{{ first.id }}/campos?level=work" data-summary="/equipe/acervo/instancia/{{ first.id }}/resumo?level=work"{% endif %}
+        <article class="card card-work" data-level="work" tabindex="0" data-node="w{{ work.id }}" data-block="obra-{{ work.id }}"{% if let Some(first) = work.instances.first() %} data-fields="/equipe/acervo/instancia/{{ first.id }}/campos?level=work" data-summary="/equipe/acervo/instancia/{{ first.id }}/resumo?level=work"{% endif %}
                  data-parent="{% for cord in work.cords %}{% if !loop.first %} {% endif %}{{ cord.node }}{% endfor %}"
-                 data-cord-label="{% for cord in work.cords %}{% if !loop.first %}|{% endif %}{{ t.get(cord.label_key) }}{% endfor %}">
+                 data-cord-label="{% for cord in work.cords %}{% if !loop.first %}|{% endif %}{{ cord.staff_label(t) }}{% endfor %}" data-cord-missing="{{ work.without_role() }}">
           <div class="card-top"><span class="entity-pill">{{ t.get("staff-badge-work") }}{% for language in work.languages %} • {{ language }}{% endfor %}</span>
-            {% if can_catalogue && !work.instances.is_empty() %}<button type="button" class="card-edit" data-action="edit-block" title="{{ t.get("record-edit-label") }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-edit"></use></svg><span class="card-edit-text">{{ t.get("record-edit") }}</span></button>{% endif %}</div>
+            {% if can_catalogue && !work.instances.is_empty() %}<button type="button" class="card-edit" data-action="edit-block" title="{{ t.get("record-edit-label") }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-edit"></use></svg><span class="card-edit-text">{{ t.get("record-edit") }}</span></button>{% endif %}
+            {% if block_deleting.offered() %}<button type="button" class="card-add card-delete" data-action="delete-block" data-delete="/equipe/acervo/obra/{{ work.id }}/exclusao" title="{{ t.get("delete-block-label") }}">{{ t.get("delete-block-button") }}</button>{% endif %}</div>
           <div class="field-row">
             <span class="field-label">{{ t.get("staff-field-work-title") }}</span>
             <span class="field-value title-main">{{ work.title }}</span>
@@ -272,6 +275,7 @@
           {% endif %}
           </div>
           {% if work.instances.is_empty() %}<p class="work-empty muted">{{ t.get("staff-work-empty") }}</p>{% if can_catalogue %}<button type="button" class="card-add work-empty-add" data-action="new-instance-of-work" data-work="{{ work.id }}" title="{{ t.get("new-instance-label") }}">+ {{ t.get("new-instance") }}</button>{% endif %}{% endif %}
+          <a class="card-works card-cords" href="/equipe/acervo/cordas/obra-{{ work.id }}" data-action="cords" title="{{ t.get("cords-label") }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#md-link"></use></svg>{{ t.get("cords") }}</a>
         </article>
         {% endfor %}
       </div>
@@ -279,10 +283,11 @@
         <div class="col-header">{{ t.get("staff-column-instance") }}{% if can_catalogue %}{% if let Some(first) = family.first_instance() %} <button type="button" class="card-add add-instance" data-action="new-instance" data-from="{{ first }}" title="{{ t.get("new-instance-label") }}">+ {{ t.get("new-instance") }}</button>{% endif %}{% endif %}</div>
         <div class="col-header">{{ t.get("staff-column-items") }}{% if can_catalogue %}{% if let Some(first) = family.first_instance() %} <button type="button" class="card-add add-item" data-action="edit-items" data-from="{{ first }}" data-pick="focused" title="{{ t.get("items-edit") }}">+ {{ t.get("record-item") }}</button>{% endif %}{% endif %}</div>
         {% for work in family.works %}{% for instance in work.instances %}
-        <article class="card card-instance{% if instance.found %} found{% endif %}" data-level="instance" tabindex="0" data-node="i{{ instance.id }}" data-fields="/equipe/acervo/instancia/{{ instance.id }}/campos?level=instance" data-summary="/equipe/acervo/instancia/{{ instance.id }}/resumo?level=instance"
+        <article class="card card-instance{% if instance.found %} found{% endif %}" data-level="instance" tabindex="0" data-node="i{{ instance.id }}" data-block="instancia-{{ instance.id }}" data-fields="/equipe/acervo/instancia/{{ instance.id }}/campos?level=instance" data-summary="/equipe/acervo/instancia/{{ instance.id }}/resumo?level=instance"
                  data-parent="w{{ work.id }}" data-cord-label="{{ t.get("staff-cord-edition") }}">
           <div class="card-top"{% if can_catalogue %} draggable="true"{% endif %}><span class="entity-pill">{{ t.get("staff-badge-instance") }}{% if let Some(edition) = instance.edition %} • {{ edition }}{% endif %}</span>
             {% if can_catalogue %}<button type="button" class="card-edit" data-action="edit-block" title="{{ t.get("record-edit-label") }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-edit"></use></svg><span class="card-edit-text">{{ t.get("record-edit") }}</span></button>{% endif %}<div class="card-actions">{% if list_adding.offered() %}<button type="button" class="card-add" data-action="library-list" data-instance="{{ instance.id }}" title="{{ t.get("library-list-join-instance-label") }}">+ {{ t.get("library-list-join-instance") }}</button>{% endif %}{% if can_subscribe && instance.serial %}<a class="card-add" href="/equipe/periodicos/assinaturas/nova?instancia={{ instance.id }}">+ {{ t.get("record-new-subscription") }}</a>{% endif %}{% if can_catalogue %}<button type="button" class="card-add" data-action="edit-items" data-from="{{ instance.id }}" title="{{ t.get("items-edit") }}">{{ t.get("items-edit") }}</button><button type="button" class="card-add" data-action="copy-instance" data-from="{{ instance.id }}" title="{{ t.get("new-instance-copy-label") }}">+ {{ t.get("new-instance-copy") }}</button><button type="button" class="card-add" data-action="new-part" data-from="{{ instance.id }}" title="{{ t.get("new-part-label") }}">+ {{ t.get("new-part") }}</button><button type="button" class="card-add card-move" data-action="move-instance" data-instance="{{ instance.id }}" title="{{ t.get("move-instance-label") }}">{{ t.get("move-instance-button") }}</button><a class="card-add" href="/equipe/acervo/instancia/{{ instance.id }}/capas">{{ t.get("covers-menu") }}</a>{% if instance.offers_digital() %}<form class="digital-offer" method="post" action="/equipe/acervo/instancia/{{ instance.id }}/deposito"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="card-add" title="{{ t.get("digital-card-add-label") }}">+ {{ t.get("digital-card-add") }}</button></form>{% endif %}{% endif %}
+            {% if block_deleting.offered() %}<button type="button" class="card-add card-delete" data-action="delete-block" data-delete="/equipe/acervo/instancia/{{ instance.id }}/exclusao" title="{{ t.get("delete-block-label") }}">{{ t.get("delete-block-button") }}</button>{% endif %}
             <details class="export-menu">
               <summary>{{ t.get("staff-export") }}</summary>
               <ul>
@@ -316,6 +321,10 @@
                 <span class="field-value">{% if let Some(href) = host.href %}<a href="{{ href }}">{{ host.title }}</a>{% else %}{{ host.title }}{% endif %}{% if let Some(detail) = host.detail %} <span class="muted">· {{ detail }}</span>{% endif %}{% if let Some(place) = host.place %} <span class="host-place">· {{ place }}</span>{% endif %}</span>
               </div>
               {% endfor %}
+              <div class="field-row instance-cords-row">
+                <span class="field-label"></span>
+                <span class="field-value"><a class="card-works card-cords" href="/equipe/acervo/cordas/instancia-{{ instance.id }}" data-action="cords" title="{{ t.get("cords-label") }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#md-link"></use></svg>{{ t.get("cords") }}</a></span>
+              </div>
               {% if instance.parts > 0 %}
               <div class="field-row host-parts-row">
                 <span class="field-label"></span>
@@ -362,7 +371,7 @@
           <li class="items-summary" aria-label="{{ t.get("staff-items-summary") }}"><strong>{{ instance.items_text(t) }}</strong>{% for counted in instance.signals %} <span class="signal-count {{ counted.signal_class }}"><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ counted.signal_icon }}"></use></svg>{{ counted.text }}</span>{% endfor %}</li>
           {% endif %}
           {% for pill in instance.pills %}
-          <li class="item-pill {{ pill.signal_class }}" title="{{ t.get(pill.signal_key) }}" data-level="items" tabindex="-1" data-item="{{ pill.item }}" data-parent="i{{ instance.id }}"{% if loop.first %} data-cord-label="{{ t.get("staff-cord-items") }}"{% endif %}{% if can_catalogue %} draggable="true"{% endif %}>{% include "staff_item_pill.html" %}</li>
+          <li class="item-pill {{ pill.signal_class }}" title="{{ t.get(pill.signal_key) }}" data-level="items" tabindex="-1" data-item="{{ pill.item }}" data-block="exemplar-{{ pill.item }}" data-parent="i{{ instance.id }}"{% if loop.first %} data-cord-label="{{ t.get("staff-cord-items") }}"{% endif %}{% if can_catalogue %} draggable="true"{% endif %}>{% include "staff_item_pill.html" %}</li>
           {% endfor %}
           {% if instance.more_items > 0 %}
           <li class="item-pill more-items" data-parent="i{{ instance.id }}"><a href="/record/{{ instance.id }}">{{ instance.more_items_text(t) }}</a></li>

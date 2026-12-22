@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<filter id="b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="70"/></filter>
+<g filter="url(#b)"><ellipse cx="1420" cy="140" rx="330" ry="250" opacity=".85"/><ellipse cx="300" cy="840" rx="380" ry="190" opacity=".75"/><ellipse cx="820" cy="60" rx="240" ry="120" opacity=".4"/></g>
+</svg>

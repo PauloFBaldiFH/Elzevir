@@ -38,6 +38,7 @@ keys-block-enter = From the family row, go into its first block
 keys-block-columns = The block in the column to the left or right, Items included
 keys-block-focus = Focus the block
 keys-block-go = Go to the family's Authorities, Hub, Work, Instance or Items
+keys-block-cords = See the relationships of the block, and go to the block at the other end
 keys-block-edit = Edit the block; on an Item, open the item grid on its row
 keys-block-move = Merge an authority, or move an Instance or an Item: choose where with the arrows, then Enter
 keys-block-new = New family
@@ -46,6 +47,12 @@ keys-grid-copy = In the item grid, copy the cell above
 keys-block-reorder = Move the chip or the row up or down
 keys-zoom = Compact or full view
 keys-block-escape = Close what is open, then return to the list; an edit is never dropped in silence
+keys-record-section = Previous or next section of the record, from an empty field
+keys-record-loan = Choose the next or previous loan, from any field
+keys-record-mark = Mark or unmark the chosen loan
+keys-record-renew = Renew the marked loans; without marks, the chosen one, or all
+keys-record-pay = Go to the payment in the Account section
+keys-record-slip = Open the checkout slip
 keys-choose-merge = Merge: choose the authority to keep with the arrows, then Enter. Esc cancels.
 keys-choose-move = Move: choose where with the arrows, then Enter. Esc cancels.
 keys-choose-none = No block on this screen can receive it. Open the family it goes to, then press M again.
@@ -70,6 +77,20 @@ help-advanced = Choose a field for each row. Use AND to require both terms or OR
 help-photos = Select one to three JPEG photos, up to 2 MiB each and 4 MiB in total. Exclude personal details from the image. Check the transcription and ISBN against the book before approving any fields.
 help-daily = The institution has used its daily allowance. You can still check the catalog, review existing results or enter the record manually. New requests resume at 00:00 UTC.
 help-settings = Compare the running profile with the choice for the next start. To change it, select a profile and confirm. The change takes effect when the server restarts.
+guided-chat-open = Catalog chat
+guided-chat-back = Back to guided search
+guided-chat-hint = Try “Do you have books about winter?” or type a few words. This local chat shows up to three works from the first 12 public results. Leave out personal details. It clears after five minutes of inactivity.
+guided-chat-send = Send
+guided-chat-clear = New conversation
+guided-chat-label = Message
+guided-chat-you = You
+guided-chat-active = Current clues
+guided-chat-narrow = Add a clue like “and wind” or start a new conversation.
+guided-chat-choose = Which one? Try “the second one” or add a clue like “and wind”.
+guided-chat-add = and
+guided-chat-invalid = Use up to six clues in total. Start with words from a book. To continue, type “and” followed by new words or choose a listed position.
+guided-chat-changed = The public matches changed. Start a new conversation to check them again.
+guided-chat-expired = The conversation was cleared after five minutes without activity.
 guided-label = Describe a new public catalog search
 guided-example = Find works by “Silva” about “botany” between 1990 and 2005
 guided-title-example = Find works titled exactly “The garden” published by “North Press” since 1998
@@ -107,6 +128,7 @@ help-deposit-collection = Find the collection by name or create it first. Select
 help-other = There is no documented procedure for this screen yet.
 bar-lists = Lists
 bar-user-menu = Open operator menu
+privacy-policy = Privacy policy
 active-branch = Active branch
 active-branch-change = Active branch: change where this session works
 active-branch-choose = Work at:
@@ -191,6 +213,10 @@ hub-pending-patron-imports = { $count ->
     [one] 1 patron registration batch to review
    *[other] { $count } patron registration batches to review
 }
+hub-pending-self-registrations = { $count ->
+    [one] 1 registration from the public catalog
+   *[other] { $count } registrations from the public catalog
+}
 hub-pending-detail-requests = { $count ->
     [one] 1 request to change details
    *[other] { $count } requests to change details
@@ -199,6 +225,7 @@ tool-import = Import records
 tool-holds-to-pull = Holds to pull
 tool-holds-waiting = Holds waiting for pickup
 tool-printed-notices = Printed notices
+tool-notice-center = Notice center
 tool-registries = Branches and policies
 tool-rules = Circulation rules
 tool-koha-switch = Switch from Koha
@@ -770,6 +797,16 @@ browse-pages = Pages of headings
 browse-previous = Previous
 browse-next = Next
 did-you-mean = Did you mean:
+see-reference = You searched for “{ $typed }”; see
+see-reference-adopted = “{ $typed }” is also a heading of its own:
+see-reference-agent = ({ $count ->
+    [one] author, 1 title
+   *[other] author, { $count } titles
+})
+see-reference-subject = ({ $count ->
+    [one] subject, 1 title
+   *[other] subject, { $count } titles
+})
 search-op-and = and
 search-op-or = or
 search-op-not = not
@@ -857,6 +894,49 @@ staff-cord-work = work
 staff-cord-edition = edition
 staff-cord-items = items
 staff-cord-digital = digital copy
+# The list of cords (docs/specs/catalog/cord-list.md): the relations of a block, as text.
+cords = Relationships
+cords-label = See what this block is related to, and go there
+cords-total = { $total ->
+    [one] 1 relationship
+   *[other] { $total } relationships
+}
+cords-page = page { $page } of { $pages }
+cords-pages = Pages of the relationships
+cords-none = This block is not related to anything yet.
+cords-back = Back to the family
+cords-failed = The relationships could not be read. Try again.
+cords-no-role = role not given
+cords-no-role-short = no role
+cords-role-give = Give the role
+cords-role-change = Change the role
+cords-role-give-label = Give the role of { $name }
+cords-role-change-label = Change the role of { $name }
+cords-role-field = Role, as a relator code or term
+cords-role-save = Save the role
+cords-role-saved = The role was saved.
+cords-role-empty = Nothing was saved, because the role is empty. Type one or choose it from the list.
+cords-role-too-long = Nothing was saved: the role has { $length } characters and at most { $max } fit. Shorten it and save again.
+cords-role-gone = Nothing was saved, because this name is no longer a contributor of the Work. The list below is the current one.
+cords-role-several = Nothing was saved: this name is a contributor of the Work { $count } times, and each has its own role. Give them in the Work's form.
+cords-role-stale = Nothing was saved, because someone else changed this Work after you opened the list. The list below is the current one; give the role again.
+cords-role-failed = The role could not be saved. Try again.
+cords-kind-item = Item
+cords-expression-of = expression of
+cords-main-entry-of = main entry of
+cords-contributes-to = contributes to
+cords-subject-of = subject of
+cords-edition-of = edition of
+cords-item = item
+cords-item-of = item of
+cords-in = in
+cords-part = part
+cords-series = series
+cords-translated-as = translated as
+cords-adapted-as = adapted as
+cords-has-part = has the part
+cords-has-supplement = has the supplement
+cords-continued-by = continued by
 staff-column-hub = Hub
 staff-catalog-columns = Columns shown
 staff-row-shape = { $works ->
@@ -1049,6 +1129,8 @@ history-items = { $count ->
 history-batch-items = Items changed in a batch
 history-list-items = Items changed in a batch (list)
 history-items-deleted = Items deleted: { $items }
+history-restored = Restored from the bin
+history-item-restored = Item restored from the bin
 history-item-moved = Item moved to another record
 history-other = Other change
 edit-done-hint = Ctrl+Enter
@@ -1213,7 +1295,13 @@ call-profile-invalid = Check the name and layout. Use distinct fields and includ
 call-profile-stale = Catalog settings have changed. Reload and review the profile before trying again.
 call-no-table = No author table installed. Set call_number.author_table in elzevir.toml for PHA or Cutter-Sanborn, or choose letters or no notation.
 call-no-class = The saved Work lacks the selected classification. Complete it or choose another profile.
-call-no-entry = Check the main entry, title and table coverage, or enter the number manually.
+call-entry-gone = The contributor chosen for this preview is no longer in the saved record. Reopen the grid and choose the entry again.
+call-entry-several = More than one contributor fits as the entry, and the preview does not choose between them. Keep one main entry in the Work, or enter a local heading.
+call-entry-local = The local heading is empty or longer than 256 characters. Type the name or word to file under.
+call-entry-heading = The recorded name elements leave nothing to file. Correct the contributor's heading in the Work, or enter a local heading.
+call-entry-no-letter = “{ $text }” does not start with a letter from A to Z, which author notation needs. Enter a local heading, such as the number written out or the transliterated name.
+call-entry-no-row = The author table has no entry for the initial of “{ $text }”. Check the table in Catalog settings, or type the number in the cell.
+call-entry-no-mark = The title “{ $text }” does not start with a letter from A to Z, so it gives no title mark. Choose “None” as the title mark for this preview, or type the number in the cell.
 call-no-value = A proposed number is empty, too long or invalid. Review the fields and layout.
 call-profile = Call number profile
 call-volume = Volume
@@ -1228,6 +1316,19 @@ call-apply = Apply to draft
 call-cancel = Cancel
 items-suggested-call-number = Suggested call number:
 items-suggested-entry = table entry
+call-why-main = Entry: the Work's main entry.
+call-why-no-main = Entry: the title, because the Work has no main entry.
+call-why-profile-title = Entry: the title, by the profile's rule.
+call-why-chosen-title = Entry: the title, chosen for this preview.
+call-why-chosen-agent = Entry: a saved contributor, chosen for this preview.
+call-why-local = Entry: the local heading typed for this preview.
+call-why-whole = The whole heading was used.
+call-why-element = Only the first name element was used, by the profile's rule.
+call-why-unstructured = The whole heading was used, because its name elements are not recorded separately.
+call-why-surname = Only the part before the first comma was used, by the profile's rule.
+call-why-first-word = Only the first word was used, by the profile's rule.
+call-why-article = The initial article “{ $word }” of the title was left out, by the Work's language.
+call-why-article-unsure = The title's first word “{ $word }” was counted, but it may be an initial article. Check the Work's language.
 items-column-home-branch = Home branch
 items-barcode-automatic = automatic
 items-column-holding-branch = Current branch
@@ -1608,6 +1709,26 @@ opac-details-cleared = (cleared)
 opac-details-sent = Your changes went to the library, which checks them before they show.
 opac-details-saved = Your details were saved.
 opac-details-unchanged = You changed nothing.
+patron-entries-title = Entries waiting for staff
+registrations-title = Registrations from the public catalog
+registrations-hint = Check who the person is, choose the category and confirm. The enrolment then follows that category, from the day of the registration.
+registrations-none = No registration waits.
+registrations-found = { $count ->
+    [one] 1 registration waits.
+   *[other] { $count } registrations wait.
+}
+registrations-found-page = Registrations { $first } to { $last } of { $total }, the oldest first.
+registrations-pages = Pages of registrations
+registrations-registered = Registered on { $date }
+registrations-choose = Choose a category
+registrations-category-of = Category of { $name }
+registrations-accept = Confirm registration
+registrations-accept-name = Confirm registration of { $name }
+registrations-no-category = There is no other patron category yet. Create one to confirm registrations.
+registrations-link = { $count ->
+    [one] One registration from the public catalog waits.
+   *[other] { $count } registrations from the public catalog wait.
+}
 detail-requests-title = Requests to change details
 detail-requests-none = No patron asked to change their details.
 detail-requests-field = Field
@@ -1640,6 +1761,13 @@ patron-status-overdue = { $count ->
 patron-status-owes = Owes { $amount }
 patron-status-expired = Enrolment over
 patron-status-clear = In good standing
+patron-sections = Sections of the patron record
+patron-section-notices = Notices
+patron-section-registration = Registration
+patron-history-all = Everything recorded about this patron
+patron-history-all-hint = Who opened and changed the record, loans, payments and exceptions. Opening it is recorded.
+patron-section-holds-kept = Kept, because the patron agreed to keep a reading history.
+patron-section-holds-not-kept = Not kept: this patron did not agree to keep a reading history.
 patron-group-contact = Contact
 patron-group-usage = Library use
 patron-group-identity = Identification
@@ -1732,6 +1860,7 @@ patron-error-same-cardnumber = The patron already has this card number.
 patron-error-no-cardholder = No patron has or had this card number.
 patron-error-merge-itself = This is the card number of this record.
 patron-error-no-detail-request = This patron has no request waiting.
+patron-error-registration-not-waiting = This registration no longer waits: someone has already confirmed it.
 patron-error-cpf-taken = Another patron already has this ID number.
 patron-error-unknown-category = That category no longer exists.
 patron-error-unknown-branch = That branch no longer exists.
@@ -1806,6 +1935,7 @@ rules-not-scoped-branch = Not set per branch.
 rules-not-scoped-category = Not set per patron category.
 rules-not-scoped-policy = Not set per circulation policy.
 rules-save = Save the rules
+policy-locked = Only an account with the “{ $permission }” permission changes this.
 rules-saved = Saved.
 rules-group-loans = Loans
 rules-group-renewals = Renewals
@@ -1855,6 +1985,8 @@ koha-switch-step-covers = Read by the switch for the covers.
 koha-switch-step-label-templates = Read by the switch for the label templates.
 koha-switch-step-authority-records = Read by the switch for the authority records.
 koha-switch-step-appearance = Read by the switch for the library's name.
+koha-switch-step-fine-values = Read by the switch: fine values come only when Koha charges fines (production).
+koha-switch-step-general-rule = Read by the switch: it became the circulation rule for any branch, category and circulation policy, where no rule had a value.
 koha-switch-no-field = Kept in [koha_legacy]: Elzevir does not have the setting for it yet.
 koha-switch-becomes-rule = Kept in [koha_legacy]: it becomes the default of a circulation rule.
 koha-switch-later-module = Kept in [koha_legacy]: it belongs to a module this version does not have.
@@ -1881,6 +2013,7 @@ koha-switch-left-empty = Not brought: empty, which Koha deletes for this rule.
 koha-switch-left-unknown-branch = Not brought: Elzevir has no branch with this code.
 koha-switch-left-unknown-category = Not brought: Elzevir has no patron category with this code.
 koha-switch-left-unknown-item-type = Not brought: Elzevir has no circulation policy with this item type.
+koha-switch-left-fines-off = Not brought: Koha was not charging fines (finesMode is not production). To charge them, write the value in the circulation rules.
 rules-error-unknown-branch = That branch no longer exists.
 rules-error-unknown-category = That patron category no longer exists.
 rules-error-unknown-policy = That circulation policy no longer exists.
@@ -1941,6 +2074,9 @@ choice-decrease-loan-high-holds-ignore-statuses-damaged = Damaged
 choice-decrease-loan-high-holds-ignore-statuses-itemlost = Lost
 choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Withdrawn
 choice-decrease-loan-high-holds-ignore-statuses-notforloan = Not for loan
+choice-group-enrolment = Enrolment
+choice-membership-expiry-days-notice = How many days before an enrolment ends does its notice go to the patron? Zero sends no notice.
+choice-membership-expiry-days-notice-search = enrolment, membership, expiry, end, notice, days, renew, MembershipExpiryDaysNotice
 choice-no-limit = No limit
 choice-limit-of = Limit of
 choice-number = Number
@@ -1955,6 +2091,8 @@ choice-preview-fine-cap =
     Patrons whose overdue fines already reach the cap: { $now } now, { $after } with { $value }; their fines stop growing. Fines already charged do not change.
 choice-preview-not-renewing =
     Open loans whose renewal the overdues refuse: { $now } now, { $after } with "{ $value }". Counted at this moment; only the next renewals change.
+choice-preview-expiry-notice =
+    Enrolments that end on { $date }, the day the run would look at today: { $ending }. Patrons it would tell: { $told }. The others did not ask for this notice, and their category does not require it.
 choice-yes = Yes
 choice-no = No
 choice-unsaved = nothing saved (the file or Koha's default)
@@ -2076,6 +2214,7 @@ notices-text-advance = Notice before the due date
 notices-text-due = Notice on the due date
 notices-text-renewal = Automatic renewal notice
 notices-text-hold = Hold waiting notice
+notices-text-membership-expiry = Notice that an enrolment is about to end
 notices-text-checkout = Checkout notice
 notices-text-checkin = Return notice
 notices-text-suggestion-accepted = Purchase suggestion accepted
@@ -2093,6 +2232,28 @@ notices-text-body = Text
 notices-text-placeholders = Placeholders: { $list }
 notices-text-default = Go back to the built-in text
 notices-short-text = Text for the phone, one line
+notices-preview = Preview
+notices-preview-title = Preview for a fictional patron
+notices-preview-hint = This is the text of the form as it would go out. Nothing was saved or sent.
+notices-preview-missing = When something has no value:
+notices-preview-missing-said = { $placeholder }: the notice says “{ $text }”.
+notices-preview-missing-empty = { $placeholder }: its place stays empty.
+notices-preview-email = E-mail
+notices-preview-email-print = E-mail and paper
+notices-preview-whatsapp = WhatsApp
+notices-preview-sms = SMS
+notices-preview-telegram = Telegram
+notices-preview-length = { $count } characters
+notices-preview-cut = Cut: the text has { $count } characters and this channel takes { $most }.
+notices-sample-title-1 = The Lighthouse Letters
+notices-sample-title-2 = Rivers of the Interior
+notices-sample-author = Clara Imaginária
+notices-sample-reason = Out of print
+notices-sample-periodical = Fictional Journal of Reading
+notices-sample-issue = v. 3, no. 2
+notices-sample-vendor = Example Bookshop
+notices-sample-contact = Caio Exemplo
+notices-sample-basket = Autumn order
 notices-test = Test message to the phone
 notices-test-hint = Sends one message by the library's channels, in their order. Nothing is recorded.
 notices-test-send = Send test
@@ -2153,7 +2314,7 @@ waiting-intro = Holds set aside on the shelf of their pickup branch. Tick holds 
 waiting-branch = Pickup at
 waiting-every-branch = Every branch
 waiting-show = Show
-waiting-counts = Last day today: { $today }. Waiting: { $waiting }. Past the pickup day: { $past }. In all: { $total }.
+waiting-counts = Last day today: { $today }. Waiting: { $waiting }. Past the pickup day: { $past }. Patron asked to cancel: { $asked }. In all: { $total }.
 waiting-range = Holds { $first } to { $last } of { $total }.
 waiting-empty = No hold is waiting for pickup.
 waiting-due-today = Last day today ({ $count })
@@ -2161,7 +2322,9 @@ waiting-due-today-hint = The hold ends after today: tell these patrons first.
 waiting-waiting = Waiting ({ $count })
 waiting-waiting-hint = Still within the pickup period.
 waiting-past = Past the pickup day, to collect ({ $count })
-waiting-past-hint = The last day has passed. Take the Item off the hold shelf and cancel the hold here; when waiting holds expire, the hourly run cancels it.
+waiting-past-hint = The last day has passed. Take the Item off the hold shelf and read its barcode above, which cancels the hold; when waiting holds expire, the hourly run cancels it.
+waiting-asked = Patron asked to cancel, to collect ({ $count })
+waiting-asked-hint = Take the Item off the hold shelf and read its barcode above, or check it in: either cancels the hold and says where the Item goes.
 waiting-last-day = Last day
 waiting-patron = Patron
 waiting-hold-title = Title
@@ -2173,7 +2336,31 @@ waiting-pages = Pages of the list
 waiting-previous = Previous page
 waiting-next = Next page
 waiting-to-pull = Holds to pull
+hold-slip-title = Hold slip
+hold-slip-back = Back to the holds waiting for pickup
+hold-slip-waiting = Hold for pickup at { $branch }
+hold-slip-transit = Send to { $branch }
+hold-slip-call-number = Call number
+hold-slip-printed = Printed on { $moment }
+hold-slip-none = This hold has no Item set aside: it was picked up, cancelled or went back to the queue. Look for it on the list of holds waiting for pickup.
+hold-slip-link = Slip
+hold-slip-link-row = Hold slip of { $title }
+hold-slip-print = Print the hold slip
 # Actions on the holds ticked on the list (docs/specs/circulation/holds.md, items 32 to 35).
+waiting-collect = Collect past holds by barcode
+waiting-collect-button = Collect
+waiting-collect-hint = Read each Item past its pickup day, or whose patron asked to cancel, as you take it off the hold shelf: its hold is cancelled and the line says where the Item goes.
+waiting-collect-next-here = { $barcode }: hold cancelled. Another hold waits for this Item at { $branch }. Next: keep it and check it in to set it aside.
+waiting-collect-next-away = { $barcode }: hold cancelled. Another hold asks for this Item at { $branch }. Next: keep it and check it in to send it there.
+waiting-collect-transfer = { $barcode }: hold cancelled. Next: send the Item to { $branch }, its home branch; the transfer is recorded.
+waiting-collect-shelf = { $barcode }: hold cancelled. Next: put the Item back on the shelf.
+waiting-collect-lost = { $barcode }: hold cancelled. The Item is marked lost. Next: check it in to record that it was found.
+waiting-collect-again = { $barcode }: already collected a moment ago.
+waiting-collect-error-empty = Read or type a barcode first.
+waiting-collect-error-unknown = No Item has the barcode { $barcode }. Source: the catalog. Next: read it again, or look for the Item by its title.
+waiting-collect-error-not-waiting = { $barcode } has no hold waiting for pickup, so nothing changed. Source: the holds of this Item. Next: check it in to learn where it goes.
+waiting-collect-error-not-past = { $barcode } waits for its patron until { $date }, so the hold was kept. Source: the hold's last day. Next: leave it on the hold shelf, or tick the hold on the list to cancel it earlier.
+waiting-collect-error-no-last-day = { $barcode } waits with no last day recorded, so the hold was kept. Source: the hold. Next: tick it on the list to give it a last day or cancel it.
 waiting-ticked = With the holds ticked
 waiting-tick = Tick
 waiting-tick-row = Tick the hold of “{ $title }”
@@ -2208,6 +2395,81 @@ waiting-error-no-day = Choose the new last day before changing it.
 waiting-error-no-action = Choose what to do with the ticked holds.
 waiting-error-none-ticked = Tick at least one hold first.
 waiting-error-too-many = At most { $most } holds at once. Next: act on one page at a time.
+notice-center-title = Notice center
+notice-center-intro = What went out to patrons, by which channel, and what still waits. Notices on paper are printed at:
+notice-center-of-patron = Notices to { $patron } only.
+notice-center-one-patron = Notices to one patron only.
+notice-center-record = Patron record
+notice-center-everyone = Notices to every patron
+notice-center-runs = { $late ->
+    [0] Daily runs: none missed today.
+    [one] Daily runs: 1 has not gone through today.
+   *[other] Daily runs: { $late } have not gone through today.
+}
+notice-center-run-overdue-notices = Overdue notices
+notice-center-run-due-notices = Notices before and on the due date
+notice-center-run-renewals = Automatic renewals
+notice-center-run-fines = Fines
+notice-center-run-holds = Expired holds
+notice-center-run-never = Has never run.
+notice-center-run-off = Off in this library: a hold not picked up waits until the staff cancel it. Whoever looks after the server turns it on with expire_waiting in the [circulation.holds] section of elzevir.toml.
+notice-center-run-on = Last ran on { $date }.
+notice-center-run-queued = Last ran on { $date }: { $count ->
+    [0] no notice queued.
+    [one] 1 notice queued.
+   *[other] { $count } notices queued.
+}
+notice-center-run-late = Has not run today. The server tries every hour while it is on: if the next hour passes and this stays, see the server's log.
+notice-center-no-mail = { $count ->
+    [one] 1 e-mail notice waits
+   *[other] { $count } e-mail notices wait
+} because this server has no mail server configured. None is lost. Next: whoever looks after the server fills in the [notices.email] section of elzevir.toml.
+notice-center-states = States
+notice-center-every-state = All
+notice-center-to-send = To send
+notice-center-to-print = To print
+notice-center-sent = Sent
+notice-center-failed = Failed
+notice-center-channel = Channel
+notice-center-every-channel = Every channel
+notice-center-by-email = E-mail
+notice-center-by-phone = Phone
+notice-center-on-paper = Paper
+notice-center-show = Show
+notice-center-range = Notices { $first } to { $last } of { $total }, the newest first.
+notice-center-empty = No notice matches these filters.
+notice-center-day = Queued on
+notice-center-patron = Patron
+notice-center-what = Notice
+notice-center-branch = Branch
+notice-center-state = State
+notice-center-is-to-send = To send
+notice-center-is-to-print = To print
+notice-center-is-sent = Sent
+notice-center-is-sent-on = Sent on { $date }
+notice-center-is-failed = Failed
+notice-center-is-failed-on = Failed on { $date }
+notice-center-again = Send again
+notice-center-print-again = Print again
+notice-center-resent = The notice waits to go out again, to the address on the patron record.
+notice-center-because-no-email = The patron record had no e-mail address. Next: add one to the record and send again.
+notice-center-because-no-number = The patron record had no mobile number. Next: add one to the record and send again.
+notice-center-because-bad-address = The address “{ $to }” cannot be read. Next: correct it on the patron record and send again.
+notice-center-because-not-written = The message could not be written. Next: check this notice's text under Administration, Notices, and send again.
+notice-center-because-refused = The mail server refused the address “{ $to }”. Next: check it with the patron, correct the record and send again.
+notice-center-because-refused-code = The mail server refused the address “{ $to }” (code { $code }). Next: check it with the patron, correct the record and send again.
+notice-center-because-no-channel = The library had no WhatsApp, SMS or Telegram channel configured. Next: whoever looks after the server configures one, then send again.
+notice-center-because-not-taken = No phone channel took the number “{ $to }”. Next: check it with the patron, correct the record and send again.
+notice-center-because-unknown = The reason was not recorded (address “{ $to }”). Next: check the address on the patron record and send again.
+notice-center-refused-gone = This notice does not exist any more, or its patron was anonymized. Nothing was sent.
+notice-center-refused-pending = This notice already waits to go out. Nothing changed.
+notice-center-refused-no-email = The patron record has no e-mail address, so the notice was not sent again. Next: add one to the record and send again.
+notice-center-refused-no-number = The patron record has no mobile number, so the notice was not sent again. Next: add one to the record and send again.
+notice-center-pages = Pages of the list
+notice-center-previous = Previous page
+notice-center-next = Next page
+patron-notices-title = Notices sent
+patron-notices-all = Every notice to this patron, to see and send again
 print-notices-title = Printed notices
 print-notices-empty = No printed notice is waiting.
 print-notices-hint = Print this page with the browser (one notice per page), then mark the notices as sent. Only the notices shown here are marked.
@@ -2360,6 +2622,28 @@ loans-renewals = { $count ->
 }
 loans-renew = Renew
 loans-return = Return
+loans-column-mark = Mark
+loans-column-title = Title and barcode
+loans-column-due = Due
+loans-column-renewals = Renewals
+loans-column-actions = Actions
+loans-mark = Mark { $title }, { $barcode }
+loans-marked = marked
+loans-unmarked = not marked
+loans-renew-marked = Renew marked
+loans-renew-all = Renew all
+loans-keys-hint = Ctrl+↑ and Ctrl+↓ choose a loan and Ctrl+Space marks it, from the barcode field. F4 renews the marked loans; without marks, the chosen one; without either, all.
+loans-batch-renewed = { $count ->
+    [one] One loan renewed until { $date }.
+   *[other] { $count } loans renewed until { $date }.
+}
+loans-batch-not-renewed = Not renewed: { $loans }. { $why }
+loans-batch-gone = Not renewed: { $barcode } is no longer on loan to this patron.
+loans-batch-left = { $count ->
+    [one] The system is busy and one loan was not tried. Renew again.
+   *[other] The system is busy and { $count } loans were not tried. Renew again.
+}
+loans-batch-none = Mark at least one loan to renew, or renew all.
 slip-title = Checkout slip
 slip-quick-title = Quick slip
 patron-cards-print = Print these patrons' cards (PDF)
@@ -3125,9 +3409,9 @@ loan-next-pay = Next: receive a payment in the patron's account.
 loan-next-return-loan = Next: return a loan first.
 loan-next-confirm-limit = Next: confirm to lend past the limit, or return a loan first.
 loan-next-change-rule = The rule is changed under Administration › Circulation rules.
-loan-next-ask-rule = Only an account with the Administration permission changes this rule.
+loan-next-ask-rule = Only an account with the Circulation policy permission changes this rule.
 loan-next-change-choice = The choice is changed under Administration › Policy choices.
-loan-next-ask-choice = Only an account with the Administration permission changes this choice.
+loan-next-ask-choice = Only an account with the Money and patron blocks permission changes this choice.
 loan-next-item-status = Next: change the item's status in the catalog.
 loan-next-renew-instead = Next: renew the loan instead.
 loan-next-confirm-or-check-in = Next: confirm to return it and lend it here, or check it in first.
@@ -3172,6 +3456,22 @@ renew-done = Renewed until { $date }.
 checkin-title = Return
 checkin-hint = Scan each item; the desk stays the same until you change it.
 checkin-done = Returned: { $barcode }.
+checkin-done-dated = Returned: { $barcode }, on { $date } (read on { $read }).
+checkin-done-lent-after-box = Returned: { $barcode }. It was lent after the return box's date, so it counts as returned now.
+return-when = Return date
+return-when-now = Now
+return-when-box = Return box: { $date }
+return-when-box-closed = Return box: no open day before today
+return-when-given = Date given
+return-when-date = Return date given
+return-when-time = Time, if it matters; without one the whole day counts
+return-when-on = Returns count on this date, and so do their fines.
+return-when-key = Change the date returns count on: now, return box, date given
+return-when-ended = { $barcode } was not returned. The return date was chosen on another day and ended at midnight. Choose it again, or read the code again to return it now.
+return-when-no-date = { $barcode } was not returned. Give the return date, or choose “Now”.
+return-when-no-open-day = { $barcode } was not returned. This branch's calendar has no open day before today, so the return box has no date. Give the date, or choose “Now”.
+return-when-in-future = Not returned. The return date given, { $date }, is later than now. Give the day the item came back, or choose “Now”.
+return-when-before-checkout = Not returned. This loan began on { $date }, after the return date given. Give a day on or after the checkout.
 checkin-not-on-loan = { $barcode } was not on loan.
 renewal-desk-title = Renewal
 renewal-desk-hint = Scan each item on loan; it is renewed under the same rules as on the patron's record.
@@ -3206,6 +3506,7 @@ transfer-reason-manual = Sent by hand
 transfer-reason-return-to-home = Back to its home branch
 transfer-reason-return-to-holding = Back to where it was
 transfer-reason-reserve = For a hold
+transfer-reason-cancel-reserve = A hold past its pickup day was cancelled
 transfer-error-barcode = No item has this barcode.
 transfer-error-branch = That branch does not exist.
 transfer-error-same-branch = The item is already at that branch.
@@ -3220,6 +3521,8 @@ transfer-limits-saved = Transfer limits saved.
 transfer-limits-no-policy = There is no circulation policy yet, and limits are set for each policy.
 transfer-limits-link = Transfer limits
 checkin-error-transfer-limit = A transfer limit keeps this item from going back from this branch; return it where it belongs.
+checkin-error-returned-in-future = The return date given is later than now. Give the day the item came back, or leave the date empty for now.
+checkin-error-returned-before-checkout = The return date given is before this loan began. Give a day on or after the checkout.
 account-title = Account
 account-choose = Choose to pay first
 account-day = Day
@@ -3351,6 +3654,7 @@ trail-patrons-add = Enrolled
 trail-patrons-update = Record changed:
 trail-patrons-update-whole = Record changed (no earlier record in the History to compare with)
 trail-patrons-view = Record opened
+trail-patrons-view-notices = Seen in the notice center
 trail-patrons-reveal-cpf = ID number shown
 trail-patrons-anonymize = Anonymized
 trail-patrons-export = Data exported
@@ -3370,6 +3674,7 @@ trail-patrons-set-guarantor-view = What guarantors see changed
 trail-patrons-set-guarantors = Guarantors changed
 trail-patrons-self-register = Registered on the OPAC
 trail-patrons-confirm-registration = Registration on the OPAC confirmed
+trail-patrons-accept-registration = Registration on the OPAC accepted by staff
 trail-patrons-start-password-recovery = Password recovery started
 trail-patrons-recover-password = Password chosen through recovery
 trail-patrons-withdraw-password-recovery = Password recovery withdrawn
@@ -3383,6 +3688,9 @@ trail-circ-checkout = Lent { $barcode }
 trail-desk-exception = through a desk exception: { $reason }.
 trail-desk-exception-note = through a desk exception: { $reason } ({ $note }).
 trail-circ-checkin = Returned { $barcode }
+trail-return-date-box = with the return box's date, { $date }.
+trail-return-date-given = with the return date given at the desk, { $date }.
+trail-return-date-terminal = with the return date the self-check terminal sent, { $date }.
 trail-circ-renew = Renewed { $barcode }
 trail-circ-pay = Payment taken
 trail-circ-void = Credit voided
@@ -3390,6 +3698,8 @@ trail-circ-place-hold = Hold placed on { $barcode }
 trail-circ-cancel-hold = Hold cancelled
 trail-circ-suspend-hold = Hold suspended or resumed
 trail-circ-lift-restriction = Restriction lifted
+trail-circ-mark-notice = A notice failed to go out
+trail-circ-resend-notice = A notice put to go out again
 trail-serial-alerts-change = New-issue alerts changed
 trail-a-patron = a patron
 trail-item-link = History
@@ -3407,6 +3717,9 @@ trail-catalog-add-item = Item added
 trail-catalog-save-items = Changed in the Items grid
 trail-catalog-change-item-list = Changed in a list of barcodes
 trail-catalog-move-item = Moved to another record
+trail-catalog-delete-items = Item deleted
+trail-catalog-delete-block = Deleted with its record
+trail-catalog-restore = Restored from the bin
 trail-acquisitions-receive-order-line = Received from an order
 trail-hold-about = Hold number { $number } of { $patron }
 trail-line-about = Account line number { $number } of { $patron }
@@ -3507,6 +3820,7 @@ trail-catalog-change-registry-contact = Contact details changed
 trail-catalog-change-registry-prefix = Barcode prefix set
 trail-catalog-change-registry-no-prefix = Barcode prefix removed
 trail-circ-set-rules = Circulation rules changed
+trail-circ-set-starting-rules = Starting rule of the new library written by the installation
 trail-circ-change-calendar = Calendar changed
 trail-circ-set-transfer-limits = Transfer limits changed
 trail-circ-set-overdue-notice-rules = Overdue notice rules changed
@@ -3539,6 +3853,11 @@ trail-circulation-settings-retire-exception-reason = Desk exception reason retir
 trail-appearance-save = Appearance saved
 trail-appearance-logo = Logo replaced
 trail-appearance-remove-logo = Logo deleted
+trail-appearance-background = OPAC background chosen
+trail-appearance-background-image = OPAC background image replaced
+trail-appearance-remove-background-image = OPAC background image deleted
+trail-appearance-icon = Browser icon replaced
+trail-appearance-remove-icon = Browser icon deleted
 trail-appearance-carousel = Carousel changed
 trail-subscriptions-create = Subscription created
 trail-subscriptions-edit = Subscription changed
@@ -3601,6 +3920,7 @@ holds-pickup-label = Pick up at
 holds-place = Place hold
 hold-placed = Hold placed, place { $position } in the queue.
 hold-cancelled = Hold cancelled.
+checkin-hold-cancelled-on-request = The hold that waited for this Item was cancelled, as its patron had asked.
 checkin-hold-reserved = It fills a hold to pick up at { $branch }.
 checkin-hold-in-transit = It was sent for a hold to pick up at { $branch }.
 checkin-hold-waiting = It is already waiting here for its hold.
@@ -3610,6 +3930,7 @@ hold-set-aside-transit = Send it to { $branch } for the hold.
 hold-error-wrong-item = This item cannot fill this hold.
 hold-error-item-on-loan = This item was lent in the meantime, so the hold was not set aside and keeps its place in the queue. The next return of the item offers the hold again.
 holds-waiting = Waiting until { $date }
+holds-asked-to-cancel = the patron asked to cancel; check the Item in to end the hold
 holds-in-transit = In transit to the pickup branch
 hold-error-unknown-branch = No such pickup branch.
 hold-error-unknown-hold = This patron has no such hold.
@@ -3631,6 +3952,7 @@ hold-error-other-on-shelf = An item of this record is on the shelf, and the rule
 hold-error-item-choice-not-allowed = The rule “Item-level holds in the OPAC” here is “N”: the patron holds the next item available only. Hold the record, or change the rule under Administration, Circulation rules.
 hold-error-item-choice-required = The rule “Item-level holds in the OPAC” here is “F”: the patron must choose the item. Hold one item, or change the rule under Administration, Circulation rules.
 hold-error-set-aside = The item is set aside for the patron; only the desk can cancel it now.
+hold-error-not-set-aside = The hold is in the queue, not waiting for pickup, so it can be cancelled at once.
 
 ## Overdue notices by e-mail (docs/specs/circulation/notices.md)
 
@@ -3660,6 +3982,15 @@ notice-hold-body =
 
     { $library }
 notice-hold-item = - { $title } ({ $barcode })
+notice-expiry-subject = Your enrolment at { $library } is about to end
+notice-expiry-body =
+    Dear { $name },
+
+    Your enrolment at { $library } ends on { $date }.
+
+    Come to the library to renew it and keep borrowing.
+
+    { $library }
 notice-advance-subject = Items due soon at { $library }
 notice-advance-body =
     Dear { $name },
@@ -3712,11 +4043,11 @@ notice-checkin-body =
     { $items }
 
     Thank you.
+
+    { $library }
 notice-claim-issue = { $title } (ISSN { $issn }): { $number }, expected on { $date }
 notice-claim-issue-no-issn = { $title }: { $number }, expected on { $date }
 notice-claim-no-date = no date
-
-    { $library }
 notice-renewal-renewed = - { $title } ({ $barcode }), renewed until { $date }
 notice-renewal-last = - { $title } ({ $barcode }), renewed until { $date }. This was the last automatic renewal.
 notice-renewal-refused = - { $title } ({ $barcode }), due { $date }, not renewed: { $reason }
@@ -3729,6 +4060,7 @@ notice-renewal-owing = you owe more than the library allows.
 notice-renewal-on-hold = another patron has a hold on it.
 notice-mobile-overdue = { $library }: overdue items: { $items }.
 notice-mobile-hold = { $library }: your hold { $items } is waiting for you until { $date }.
+notice-mobile-expiry = { $library }: your enrolment ends on { $date }. Renew it to keep borrowing.
 notice-mobile-advance = { $library }: due soon: { $items }.
 notice-mobile-due = { $library }: due today: { $items }.
 notice-mobile-renewal = { $library }: automatic renewal: { $items }.
@@ -3824,6 +4156,7 @@ due-notices-checkout = E-mail at each checkout and renewal at the desk
 due-notices-checkin = E-mail at each return
 due-notices-suggestion = E-mail with the library's answer to each purchase suggestion
 due-notices-serial = E-mail when a new issue arrives of a periodical with an alert asked for
+due-notices-expiry = E-mail when the enrolment is about to end
 due-notices-mobile = Message to the phone
 auto-renew-patron = Renew this patron's loans automatically
 auto-renew-own = Renew my loans automatically
@@ -3862,6 +4195,10 @@ home-pending-overdue = { $count ->
 home-pending-holds = { $count ->
     [one] 1 hold on the shelf
    *[other] { $count } holds on the shelf
+}
+home-pending-cancellations = { $count ->
+    [one] 1 patron asked to cancel a waiting hold
+   *[other] { $count } waiting holds whose patrons asked to cancel
 }
 home-pending-notices = { $count ->
     [one] 1 notice to print
@@ -3958,6 +4295,8 @@ opac-privacy-download-hint = A file with everything the library keeps about you,
 opac-privacy-password = Password
 opac-privacy-download = Download my data
 opac-privacy-wrong-password = The password is not right.
+opac-privacy-program-title = About the program
+opac-privacy-program-hint = This page is about what your library keeps. What the Elzevir program connects to over the internet, such as the services book covers come from, is in its own policy.
 opac-privacy-forget-title = Forget my history
 opac-privacy-forget-hint = Take your name off the items you returned and the holds of yours that ended. The library keeps them without your name, for its statistics, and neither you nor the staff will see them as yours again.
 opac-privacy-forget-which = What to forget
@@ -4017,6 +4356,10 @@ opac-hold-cancelled = Hold cancelled.
 opac-hold-suspended = Hold suspended. It keeps its place in the queue.
 opac-hold-resumed = Hold resumed.
 opac-hold-suspend-set-aside = This item is already set aside for you, so the hold cannot be suspended.
+opac-hold-ask-cancel = Ask to cancel
+opac-hold-asked = You asked to cancel this hold. It ends when the library takes the item off the hold shelf.
+opac-hold-cancel-asked = Request made. The hold ends when the library takes the item off the hold shelf.
+opac-hold-back-in-queue = This hold went back to the queue; you can cancel it now.
 opac-hold-set-aside = This item is already set aside for you; to cancel, please ask at the library desk.
 opac-hold-unavailable = This record cannot be held online.
 opac-hold-pickup = The item cannot be picked up at that library; choose another.
@@ -4967,6 +5310,26 @@ studio-instance = Instance ID
 studio-home = Owning branch ID
 studio-holding = Holding branch ID
 studio-withdrawn = Withdrawn (0 = no, 1 = yes)
+studio-entity-item = Item
+studio-entity-instance = Instance
+studio-entity-work = Work
+studio-field-last-seen = Last seen on
+studio-field-lost-status = Lost status
+studio-field-lost-on = Lost since
+studio-field-damaged-status = Damaged status
+studio-field-damaged-on = Damaged since
+studio-field-withdrawn-status = Withdrawal status
+studio-field-withdrawn-on = Withdrawn since
+studio-field-not-for-loan-status = Not for loan status
+studio-field-classification-scheme = Classification scheme
+studio-entity-hub = Hub
+studio-entity-agent = Agent
+studio-entity-subject = Subject
+studio-entity-branch = Branch
+studio-field-branch-id = Branch ID
+studio-field-agent-kind = Agent class
+studio-field-subject-kind = Subject class
+studio-relation-primary-agent = Main entry
 studio-export = Download preview
 studio-rerun = Each download runs the current draft again. It includes up to 100 result rows from the current sample.
 studio-copy-sql = Copy SQL
@@ -5578,6 +5941,8 @@ staff-profiles-own = Own permissions
 staff-profiles-give = Give profile
 staff-profiles-followers = Accounts that follow it: { $count }
 staff-profiles-none = None
+staff-profiles-undecided-title = Check who may do what cannot be undone
+staff-profiles-undecided-hint = These profiles got the permissions below in the update or in the switch from Koha, so that nobody lost anything they could do. No person has chosen them yet. Open each profile, leave ticked only what the work needs, and save: the profile then leaves this list, with or without the box.
 staff-profiles-saved = Profile saved.
 staff-profiles-removed = Profile deleted.
 staff-profiles-given = Profile given.
@@ -5588,14 +5953,23 @@ staff-profile-in-use = Accounts still follow this profile: { $count }. Give them
 staff-profile-gone = That profile or account no longer exists.
 staff-profile-last-administrator = No account would keep the staff profiles and accounts permission with access to the staff interface.
 staff-permission-staff_interface = Staff interface
-staff-permission-administration = Administration
+staff-permission-system = System: Koha switch report and previous copies
+staff-permission-circulation_policy = Circulation policy: loan, renewal and hold rules, calendar and transfer limits
+staff-permission-money_policy = Money and patron blocks: fines, fees, suspensions, debt limits and exception reasons
+staff-permission-notices_policy = Notices: their texts and when they go out
+staff-permission-catalog_policy = Catalog policy: automatic barcodes, call number profiles and author tables
+staff-permission-opac_appearance = Portal and appearance: how the portal looks, public notes and the capture station
 staff-permission-cataloguing = Cataloging
 staff-permission-public_lists = Library lists in the OPAC
 staff-permission-operate_desk = Operate the desk: lend, take back and renew
 staff-permission-manage_restrictions = Manage restrictions: lift a suspension
 staff-permission-circulation_back_office = Circulation back office: transfers, holds to set aside and Item statuses
 staff-permission-desk_exception = Desk exceptions: go past a rule that the block matrix sends to an exception, giving a reason
-staff-permission-patrons = Patrons
+staff-permission-see_patrons = See patrons: find them and open their records
+staff-permission-edit_patrons = Register and edit patrons
+staff-permission-merge_patrons = Merge patrons (cannot be undone)
+staff-permission-anonymize_patrons = Anonymize patrons (cannot be undone)
+staff-permission-patron_privacy = Patron privacy: export their data
 staff-permission-report_studio = Report studio
 staff-permission-report_sql = Report SQL
 staff-permission-report_export = Report export
@@ -5619,6 +5993,7 @@ staff-permission-vendors = Vendors and their contacts
 staff-permission-contracts = Vendors' contracts
 staff-permission-labels_and_cards = Labels and patron cards: sheets, printers and designs
 staff-permission-delete_items = Delete Items, one at a time or from a list
+staff-permission-delete_records = Delete Instances, Works and Hubs, and restore what was deleted
 staff-permission-budgets = Budgets and closing the year
 staff-permission-funds = Funds one may use
 staff-permission-all_funds = Every fund, whoever it names
@@ -5631,6 +6006,60 @@ staff-permission-delete_invoices = Delete invoices
 staff-permission-receive = Late orders, claims and receiving
 staff-permission-delete_baskets = Delete baskets they manage, cancelling their lines
 staff-permission-basket_groups = Basket groups: group closed baskets, print, reopen and delete the groups
+staff-permission-about-staff_interface = Sign in and see the catalog, the reports of the whole institution and the internal noticeboard. Every account that works needs it.
+staff-permission-about-system = Opens the report of the switch from Koha and the memory report. Changes no rule and shows no patron.
+staff-permission-about-circulation_policy = Opens Circulation rules, Policy choices, Library calendar and Transfer limits. Risk: a change holds for every loan made from then on.
+staff-permission-about-money_policy = In Circulation rules and Policy choices, changes what is charged and what stops a patron; also the block matrix and the reasons for an exception. Risk: a wrong value charges or blocks patrons.
+staff-permission-about-notices_policy = Opens Notices, under Administration. Risk: the texts go to patrons as they are written there.
+staff-permission-about-catalog_policy = Opens Catalog settings. The barcodes and call numbers of new Items follow them.
+staff-permission-about-opac_appearance = Opens Appearance and AI for cataloging, and writes public notes. Whoever visits the portal sees the change at once.
+staff-permission-about-cataloguing = Add, edit and import records, Items and authorities; the inventory; branches and policies; label batches. Deleting Items is a permission of its own.
+staff-permission-about-public_lists = Opens Library lists: create, fill, publish and delete them. The portal shows the published ones to everyone.
+staff-permission-about-operate_desk = Opens Return, Renewal, Printed notices and the patron's record at the desk, where it can show the full ID number. Each opening of a record is logged. Holds and payments are permissions of their own.
+staff-permission-about-manage_restrictions = On the patron's record, lifts a suspension before its end. Goes together with the desk.
+staff-permission-about-circulation_back_office = Opens Holds to pull, Transfers, Item status and the reasons for cancelling a hold. It lends nothing.
+staff-permission-about-desk_exception = At checkout and renewal, goes ahead where the rules would refuse. Each exception is logged with its reason. Risk: it goes past the library's limits.
+staff-permission-about-see_patrons = Opens Patrons and Card batches and shows personal data. Changes nothing.
+staff-permission-about-edit_patrons = New patron, the edit form, Patron categories, Additional patron fields, the spreadsheet import, enrolment renewal and the requests waiting for staff. Shows and changes personal data.
+staff-permission-about-merge_patrons = On the patron's record, joins two records of the same person into one. Risk: it cannot be undone.
+staff-permission-about-anonymize_patrons = On the patron's edit form, erases who the person is and keeps only numbers for statistics. Risk: the data cannot be recovered.
+staff-permission-about-patron_privacy = On the patron's edit form, downloads everything the library keeps about the person. Risk: the file leaves the system with personal data.
+staff-permission-about-report_studio = Opens Report Studio and its templates, over the whole institution's inventory.
+staff-permission-about-report_sql = In Report Studio, writes the query of a report in SQL. It only reads. Goes together with the studio.
+staff-permission-about-report_export = In Report Studio, downloads the rows of a report as a file. Goes together with the studio.
+staff-permission-about-holds = Opens Holds waiting for pickup, and places, cancels and suspends holds on the patron's record.
+staff-permission-about-receive_payments = On the patron's account, records a payment, or settles a debt by replacement or compensation. It does not forgive debts.
+staff-permission-about-write_off = On the patron's account, forgives a debt or voids a credit. Risk: the library gives up money it was owed.
+staff-permission-about-staff_accounts = Opens Staff profiles: accounts, passwords and what each person may do. Risk: whoever has it can give any other permission.
+staff-permission-about-news_and_pages = Opens News and pages: writes, publishes and deletes what the portal and the staff interface show.
+staff-permission-about-serial_settings = Opens Serial frequencies and Serial numbering patterns, which every subscription uses.
+staff-permission-about-create_subscriptions = Opens New subscription.
+staff-permission-about-edit_subscriptions = On a subscription's page, changes its data, closes it and opens it again.
+staff-permission-about-delete_subscriptions = On a subscription's page, deletes it. Risk: the subscription cannot be recovered.
+staff-permission-about-receive_issues = On a subscription's page, marks the issues that arrived, and adds, changes or deletes them.
+staff-permission-about-claim_issues = Opens Serial claims and writes to the vendor about late and missing issues.
+staff-permission-about-renew_subscriptions = Renews one subscription on its page, or several from the list.
+staff-permission-about-check_expiry = Opens Expiring subscriptions. Changes nothing.
+staff-permission-about-routing_lists = On a subscription's page, keeps and prints the list of who reads each issue. Shows patrons' names.
+staff-permission-about-purchase_suggestions = Opens Purchase suggestions: accepts, refuses and answers them, suggests for a patron, and keeps the reasons.
+staff-permission-about-currencies = Opens Currencies: the exchange rates that new orders use, and the library's own currency.
+staff-permission-about-vendors = Opens Vendors and Payment methods: adds, changes and deletes vendors and their contacts.
+staff-permission-about-contracts = On a vendor's page, adds, changes and deletes the contracts.
+staff-permission-about-labels_and_cards = Opens the sheets, printer adjustments, designs and images of labels and cards. Printing Item labels needs cataloging.
+staff-permission-about-delete_items = Deletes an Item in the catalog, or many in Item batches. Goes together with cataloging. Deleted Items go to the bin, from which this permission also restores them.
+staff-permission-about-delete_records = Deletes a whole record from the catalog, with its Items, and restores from the bin what was deleted. Goes together with cataloging.
+staff-permission-about-budgets = Opens Budgets: adds, changes, locks and deletes them, and closes the year.
+staff-permission-about-funds = On a budget's page, adds, changes and deletes the funds that name this person or nobody.
+staff-permission-about-all_funds = On a budget's page, uses and changes every fund, also those that name someone else.
+staff-permission-about-orders = Opens Baskets and orders: creates baskets, and changes the ones this person created or manages. Risk: an order commits money of a fund.
+staff-permission-about-all_orders = Opens Baskets and orders and changes every basket, also other people's. Risk: an order commits money of a fund.
+staff-permission-about-invoices = Opens Invoices: creates, changes and closes them, with their adjustments.
+staff-permission-about-reopen_invoices = On an invoice's page, opens a closed invoice again. Goes together with invoices. Risk: it changes accounts already closed.
+staff-permission-about-merge_invoices = Opens Merge invoices and joins invoices of the same vendor into one. Risk: it cannot be undone.
+staff-permission-about-delete_invoices = On an invoice's page, deletes it. Risk: the invoice cannot be recovered.
+staff-permission-about-receive = Opens Late orders, claims them from the vendor, and receives what arrived.
+staff-permission-about-delete_baskets = On the page of a basket this person manages, deletes it and cancels its lines. Goes together with baskets. Risk: it cannot be undone.
+staff-permission-about-basket_groups = On a vendor's basket groups, joins closed baskets into one order to send. Goes together with baskets.
 staff-login-disabled = This account is disabled. Ask whoever manages staff accounts.
 staff-refusal-title = You may not open this screen
 staff-refusal-fact = The account { $login } does not have the permission this screen asks for.
@@ -5699,6 +6128,7 @@ guarantee-rule-required = Required
 guarantee-may-guarantee = May be guarantors
 guarantee-limit-guarantees = Guarantees' debt limit
 guarantee-limit-family = Family debt limit
+patron-category-expiry-notice = Always tell these patrons that their enrolment is about to end
 guarantor-view-title = What the guarantors see
 guarantor-view-staff-hint = The guarantors who are patrons see these on their own OPAC account.
 guarantor-view-checkouts = Current loans
@@ -5770,6 +6200,112 @@ staff-work-empty = No Instance yet. Drop an Instance here or add one.
 move-placeholder = Title or author
 move-choices = Found
 move-choose = Choose one of those found below.
+
+## Deleting a block (docs/specs/catalog/record-bin.md, section 5)
+delete-block-button = Delete…
+delete-block-label = Delete this block and everything under it
+delete-block-title-hub = Delete Hub
+delete-block-title-work = Delete Work
+delete-block-title-instance = Delete Instance
+delete-block-number-hub = Hub { $id }
+delete-block-number-work = Work { $id }
+delete-block-number-instance = Instance { $id }
+delete-block-number-item = Item { $id }
+delete-block-count-hub = { $count ->
+    [one] 1 Hub
+   *[other] { $count } Hubs
+}
+delete-block-count-work = { $count ->
+    [one] 1 Work
+   *[other] { $count } Works
+}
+delete-block-count-instance = { $count ->
+    [one] 1 Instance
+   *[other] { $count } Instances
+}
+delete-block-count-item = { $count ->
+    [one] 1 Item
+   *[other] { $count } Items
+}
+delete-block-going = Goes to the bin
+delete-block-holds = { $count ->
+    [one] 1 hold is cancelled, and does not come back with a restore.
+   *[other] { $count } holds are cancelled, and do not come back with a restore.
+}
+delete-block-lists = { $count ->
+    [one] It leaves 1 place in a list, which comes back with a restore.
+   *[other] It leaves { $count } places in lists, which come back with a restore.
+}
+delete-block-obstacles = { $count ->
+    [one] It cannot be deleted yet: 1 thing stands in the way
+   *[other] It cannot be deleted yet: { $count } things stand in the way
+}
+delete-block-more = { $count ->
+    [one] And 1 more.
+   *[other] And { $count } more.
+}
+delete-block-item = Item { $item } of { $title }
+delete-block-keep-work-linked = Another description links to this Work
+delete-block-keep-hub-linked = Another description links to this Hub
+delete-block-too-many = This deletes { $count } blocks and Items, and one deletion takes at most { $max }. Delete the Works one at a time.
+delete-block-no-items-permission = It has Items, and your profile does not have the permission “{ $permission }”. Ask whoever manages the staff profiles.
+delete-block-open-loan = Open the Item in circulation
+delete-block-open-waiting = See the holds waiting for pickup
+delete-block-open-holds = See the holds to pull
+delete-block-open-transfers = See the transfers
+delete-block-open-subscription = Open the subscription
+delete-block-open-order = Open the order line
+delete-block-open-deposit = Open the deposit
+delete-block-open-other = Open that record
+delete-block-work-emptied = This is the last Instance of the Work “{ $title }”. What happens to the Work?
+delete-block-hub-emptied = This is the last Work of the Hub “{ $title }”. What happens to the Hub?
+delete-block-work-stays = The Work stays, without Instances
+delete-block-hub-stays = The Hub stays, without Works
+delete-block-work-goes = The Work goes too
+delete-block-hub-goes = The Hub goes too
+delete-block-work-and-hub-go = The Work and its Hub go too
+delete-block-work-kept = The Work cannot go: “{ $title }” links to it.
+delete-block-hub-kept = The Hub cannot go: “{ $title }” links to it.
+delete-block-confirm = Delete
+delete-block-changed = Something here changed since you opened this window, and nothing was deleted. Read it again before you delete.
+delete-block-refused = Nothing was deleted. See below what stands in the way now.
+delete-block-gone = This block is no longer in the catalog. Someone else may have deleted it.
+delete-block-failed = It could not be deleted. Try again.
+delete-block-done = Sent to the bin
+delete-block-holds-cancelled = { $count ->
+    [one] 1 hold cancelled
+   *[other] { $count } holds cancelled
+}
+delete-block-above = { $block } stayed in the catalog.
+delete-selection-title = Delete the selected families
+delete-selection-confirm = { $count ->
+    [one] Delete 1 family
+   *[other] Delete { $count } families
+}
+delete-selection-kept = { $count ->
+    [one] 1 family stays
+   *[other] { $count } families stay
+}
+delete-selection-gone = { $count ->
+    [one] 1 selected family is no longer in the catalog.
+   *[other] { $count } selected families are no longer in the catalog.
+}
+delete-selection-changed = It changed since you selected it. Reload the page before you delete it.
+delete-selection-busy = Deleting…
+delete-selection-done = { $count ->
+    [0] No family was deleted
+    [one] 1 family sent to the bin
+   *[other] { $count } families sent to the bin
+}
+delete-selection-stayed = { $count ->
+    [one] 1 family stayed, and is still selected
+   *[other] { $count } families stayed, and are still selected
+}
+delete-selection-left = { $count ->
+    [one] The catalog stopped answering: 1 family was not tried, and is still selected.
+   *[other] The catalog stopped answering: { $count } families were not tried, and are still selected.
+}
+history-block-deleted = Deleted: { $block }
 
 ## Unlinking an authority from Works (docs/specs/catalog/authorities.md, items 17 to 27)
 works-dialog = Works
@@ -5884,6 +6420,58 @@ authority-list-works = { $count ->
    *[other] { $count } Works
 }
 authority-list-pages = Pages of the list
+authority-list-export = Export what this search found
+authority-export-title = Export authorities
+authority-export-hint = One file with the names and the subjects of the library, their variant forms, their links and their identifiers. Nothing in the catalog changes.
+authority-export-classes = Which authorities
+authority-export-person = People
+authority-export-family = Families
+authority-export-organization = Organizations
+authority-export-meeting = Meetings
+authority-export-title-class = Titles
+authority-export-topic = Topics
+authority-export-place = Places
+authority-export-period = Periods
+authority-export-genre-form = Genres and forms
+authority-export-found-agents = { $count ->
+    [one] The agent that “{ $query }” finds.
+   *[other] The { $count } agents that “{ $query }” finds.
+}
+authority-export-found-subjects = { $count ->
+    [one] The subject that “{ $query }” finds.
+   *[other] The { $count } subjects that “{ $query }” finds.
+}
+authority-export-back = Back to the list
+authority-export-by-class = Choose by class
+authority-export-format = Format
+authority-export-marc21 = MARC21 (ISO 2709)
+authority-export-marc21-hint = The file other library systems read. An authority that came as a MARC record keeps its notes.
+authority-export-marcxml = MARCXML
+authority-export-marcxml-hint = The same records as XML, without the size limit of ISO 2709.
+authority-export-turtle = RDF (Turtle)
+authority-export-turtle-hint = Linked data in MADS/RDF, the vocabulary of the Library of Congress authorities.
+authority-export-rdfxml = RDF (RDF/XML)
+authority-export-rdfxml-hint = The same linked data as XML.
+authority-export-agency = Organization code
+authority-export-agency-hint = The library's MARC code. In MARC21 and MARCXML it numbers the authorities made here; the others keep the number they came with.
+authority-export-submit = Export
+authority-export-no-class = No class is chosen, so there is nothing to export. Choose at least one.
+authority-export-bad-agency = “{ $code }” cannot be an organization code: it goes between parentheses in the records, so it cannot be empty or have parentheses. Correct it and export again.
+authority-export-none = The library has no authority of what was chosen. Choose other classes or another search.
+authority-export-busy = Two exports are already under way. Wait for one to end and export again.
+authority-export-failed = The file could not be written. See whether the server's temporary folder has free space and export again.
+authority-export-left = { $count ->
+    [one] One authority cannot go out in this format:
+   *[other] { $count } authorities cannot go out in this format:
+}
+authority-export-left-more = { $count ->
+    [one] And one more.
+   *[other] And { $count } more.
+}
+authority-export-others = { $count ->
+    [one] Export the other one
+   *[other] Export the other { $count }
+}
 authority-duplicates-gone = One of these authorities no longer exists. Reload the list.
 authority-duplicates-error = Only authorities of one class can be marked as not the same.
 tool-authority-unused = Unused authorities
@@ -6077,7 +6665,7 @@ catalog-settings-error-format = Choose one of the formats.
 ## The library's appearance (docs/specs/interface/appearance.md).
 tool-appearance = Appearance
 appearance-title = Appearance
-appearance-intro = The library's name, logo and color, as patrons see them on the OPAC.
+appearance-intro = The library's name, logo, color and background, as patrons see them on the OPAC.
 appearance-preview = How the OPAC bar looks
 appearance-sample-link = A link
 appearance-name = Library name
@@ -6099,7 +6687,7 @@ appearance-logo = Logo
 appearance-logo-current = Current logo
 appearance-logo-none = No logo yet: the bars show the name.
 appearance-logo-send = Send logo
-appearance-logo-hint = PNG, JPEG, GIF or WebP up to 1 MiB, shown at most 40 pixels high. It is also the browser tab's icon.
+appearance-logo-hint = PNG, JPEG, GIF or WebP up to 1 MiB, shown at most 40 pixels high. Without an icon of its own, the browser tab shows it too.
 appearance-logo-remove = Delete logo
 appearance-logo-saved = Logo saved.
 appearance-logo-removed = Logo deleted.
@@ -6110,6 +6698,48 @@ appearance-error-stale = Someone changed the appearance meanwhile. Review it and
 appearance-error-logo-big = The logo is larger than 1 MiB.
 appearance-error-logo-kind = The logo must be a PNG, JPEG, GIF or WebP image.
 appearance-error-images-full = The library already keeps 10,000 images.
+appearance-icon = Browser icon
+appearance-icon-current = Current browser icon
+appearance-icon-none = No icon yet: the browser tab shows Elzevir's.
+appearance-icon-logo = No icon yet: the browser tab shows the logo.
+appearance-icon-send = Send icon
+appearance-icon-hint = The small picture in the browser tab, on the OPAC and the staff pages. PNG, JPEG, GIF or WebP up to 5 MiB; a square drawing with few details reads best. It is made smaller by itself.
+appearance-icon-remove = Delete icon
+appearance-icon-saved = Browser icon saved.
+appearance-icon-removed = Browser icon deleted.
+appearance-background = OPAC background
+appearance-background-intro = The drawings take the OPAC color. The text of the pages stays on a plain sheet, so it reads well over any of them.
+appearance-background-dots = Dots
+appearance-background-plain = Plain
+appearance-background-waves = Waves
+appearance-background-shelf = Bookshelf
+appearance-background-reading = Reading
+appearance-background-letters = Letters
+appearance-background-leaves = Leaves
+appearance-background-stars = Constellations
+appearance-background-hills = Mountains
+appearance-background-tiles = Tiles
+appearance-background-contours = Contour lines
+appearance-background-aurora = Aurora
+appearance-background-confetti = Confetti
+appearance-background-image = Your image
+appearance-background-save = Save background
+appearance-background-saved = Background saved.
+appearance-background-own = Your own background
+appearance-background-send = Send background
+appearance-background-hint = A PNG, JPEG, GIF or WebP picture up to 12 MiB, with at least 600 pixels on its shorter side. A photo from a phone works: it is made smaller by itself, and the place where it was taken is not published.
+appearance-background-remove = Delete background image
+appearance-background-image-saved = Background image saved and in use.
+appearance-background-image-removed = Background image deleted. The drawing chosen before is in use.
+appearance-error-background = Choose a background from the list.
+appearance-error-background-none = The library keeps no background image. Send one or choose a drawing.
+appearance-error-background-big = The background is larger than 12 MiB. Send a smaller picture.
+appearance-error-background-small = The background has { $width } × { $height } pixels, and the shorter side needs at least 600. Send a larger picture.
+appearance-error-icon-big = The icon is larger than 5 MiB. Send a smaller picture.
+appearance-error-icon-small = The icon has { $width } × { $height } pixels, and the longer side needs at least 16. Send a larger picture.
+appearance-error-picture-kind = The file must be a PNG, JPEG, GIF or WebP image.
+appearance-error-picture-damaged = The image is damaged and cannot be read. Save it again or send another.
+appearance-error-picture-pixels = The image has { $width } × { $height } pixels. The most is 10,000 on a side and 40 million in all. Send a smaller picture.
 appearance-carousel = Home carousel
 appearance-carousel-intro = Covers of new titles or of a published list on the OPAC home. Only titles shown on the OPAC, with a cover from a source and a copy that is not lost or withdrawn, appear.
 appearance-carousel-model = Model
@@ -6128,6 +6758,13 @@ appearance-carousel-titles = { $count ->
     [one] The carousel shows 1 title now.
    *[other] The carousel shows { $count } titles now.
 }
+appearance-carousel-covers = Covers in the catalog now: Open Library { $open_library }, Google Books { $google }, Amazon { $amazon }, Internet Archive { $internet_archive }, sent by the library { $local }. Without a cover: { $without }.
+appearance-carousel-covers-off = Turned off in elzevir.toml, so the server does not ask: { $sources }.
+appearance-carousel-covers-hidden = { $count ->
+    [one] 1 of the covers counted comes from a source that is off and does not show to patrons.
+   *[other] { $count } of the covers counted come from a source that is off and do not show to patrons.
+}
+appearance-carousel-covers-search = The server looks for the missing ones every hour while it is on.
 appearance-carousel-too-few = With fewer than 4 titles, the home shows the text strip of new titles in place of the carousel.
 appearance-carousel-list-gone = The chosen list is no longer published, so the carousel shows new titles.
 appearance-carousel-error-list = Choose a published library list or the new titles.
@@ -6157,6 +6794,10 @@ covers-hint = PNG, JPEG, GIF or WebP, up to 5 MB and 10,000 pixels on a side. Th
 covers-add-first = Add as the main cover
 covers-add = Add cover
 covers-full = This record has 10 covers, the most it can have. Delete one to add another.
+covers-name-open-library = Open Library
+covers-name-google = Google Books
+covers-name-amazon = Amazon
+covers-name-internet-archive = Internet Archive
 covers-source-local = Sent by the library
 covers-source-open-library = Open Library, cover { $number }
 covers-source-internet-archive = Internet Archive, item { $identifier }

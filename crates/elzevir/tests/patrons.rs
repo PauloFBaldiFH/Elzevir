@@ -34,8 +34,10 @@ use store_access::{open, submit};
 mod circulation_reports;
 #[path = "../../elzevir-web/tests/contract/mod.rs"]
 mod contract;
+mod cords;
 mod entity_history;
 mod entries;
+mod hold_cancellation_requests;
 mod item_history;
 mod opac_item_holds;
 mod operate_by_code;
@@ -104,7 +106,7 @@ fn library(data: &Path) -> i64 {
     let store = open(data);
     for (login, permission) in [
         ("cir", Permission::OperateDesk),
-        ("lei", Permission::Patrons),
+        ("lei", Permission::EditPatrons),
         ("cat", Permission::Cataloguing),
     ] {
         submit(
@@ -890,6 +892,7 @@ fn late_return(data: &Path, ana: i64) {
             barcode: "0001".to_owned(),
             desk: BranchId(1),
             at: at("2026-11-19T10:00:00-03:00"),
+            returned: None,
         })),
     );
     store.shutdown().unwrap();
@@ -1322,8 +1325,14 @@ fn a_returned_item_is_set_aside_for_its_hold_at_the_checkin_desk() {
         aside.contains("Put it on the hold shelf; it waits until"),
         "{aside}"
     );
+    // The slip is one click away, here and on the record (holds.md, item 50).
+    let slip = format!("href=\"/equipe/circulacao/reservas/{hold}/papeleta\"");
+    assert!(aside.contains(&slip) && !scanned.contains(&slip), "{aside}");
     let shown = request(address, "GET", &record, &cir, "");
-    assert!(shown.contains("Waiting until"), "{shown}");
+    assert!(
+        shown.contains("Waiting until") && shown.contains(&slip),
+        "{shown}"
+    );
     // The patron borrows it: the hold is filled and leaves the record.
     let lent = request(
         address,
@@ -1860,7 +1869,7 @@ fn api(
     } else {
         serde_json::from_str(body).unwrap()
     };
-    if status != 204 {
+    if ![202, 204].contains(&status) {
         contract::check(operation, &method.to_ascii_lowercase(), status, &body);
     }
     (status, head.to_ascii_lowercase(), body)

@@ -28,10 +28,39 @@ pub struct StaffId(pub i64);
 pub enum Permission {
     /// May log in to the staff interface at all.
     StaffInterface,
-    /// May change institution settings.
+    /// May operate the installation: the Koha switch report, previous copies and the
+    /// memory report (docs/specs/operations/staff-profiles.md, item 41).
     ///
-    /// Koha: the `parameters` permission.
-    Administration,
+    /// Koha: the `parameters.parameters_remaining_permissions` permission.
+    // Commands logged before the split name the broad permission, which it covered.
+    #[serde(alias = "administration")]
+    System,
+    /// May change the library's circulation policy: the rules that move no money, the
+    /// calendar, the transfer limits and the choices of the loan and holds groups
+    /// (item 41).
+    ///
+    /// Koha: the `parameters.manage_circ_rules` and `tools.edit_calendar` permissions.
+    CirculationPolicy,
+    /// May change what the library charges and what blocks a patron: the rules of fines,
+    /// fees and suspensions, the choices of money and patron blocks, and the reasons for a
+    /// desk exception (item 41).
+    ///
+    /// Koha: the `parameters.manage_circ_rules` permission.
+    MoneyPolicy,
+    /// May change the notices' texts and when they go out (item 41).
+    ///
+    /// Koha: the `tools.edit_notices` and `edit_notice_status_triggers` permissions.
+    NoticesPolicy,
+    /// May change the settings of cataloguing work: the automatic barcode, the call number
+    /// profiles and the author tables (item 41).
+    ///
+    /// Koha: the `parameters.manage_sysprefs` and `manage_classifications` permissions.
+    CatalogPolicy,
+    /// May change how the portal looks, the capture station's provider and the public
+    /// noticeboard (item 41).
+    ///
+    /// Koha: the `parameters.manage_sysprefs` permission.
+    OpacAppearance,
     /// May add and edit records and Items.
     ///
     /// Koha: the `editcatalogue` permission.
@@ -61,10 +90,34 @@ pub enum Permission {
     /// Koha: the `circulate.force_checkout` and `circulate.override_renewals` permissions,
     /// and `circulate` for the preferences the matrix gathers.
     DeskException,
-    /// May enrol and edit patrons and their categories.
+    /// May find patrons and open their records outside the desk
+    /// (docs/specs/operations/staff-profiles.md, item 41).
     ///
-    /// Koha: the `borrowers` permission.
-    Patrons,
+    /// Koha: the `borrowers.list_borrowers` permission.
+    SeePatrons,
+    /// May register and edit patrons, their categories and additional fields, guarantors,
+    /// the spreadsheet import, enrolment renewal, card batches and the requests waiting for
+    /// staff (item 41).
+    ///
+    /// Koha: the `borrowers.edit_borrowers` permission.
+    // Commands logged before the split name the broad permission, which it covered.
+    #[serde(alias = "patrons")]
+    EditPatrons,
+    /// May merge two patron records, which cannot be undone (item 41).
+    ///
+    /// Koha: the `borrowers.merge_borrowers` permission.
+    MergePatrons,
+    /// May anonymize a patron and apply the retention times, which cannot be undone
+    /// (item 41).
+    ///
+    /// Koha: the `borrowers.delete_borrowers` and `tools.delete_anonymize_patrons`
+    /// permissions.
+    AnonymizePatrons,
+    /// May export a patron's data, see a consented reading history and see who opened the
+    /// record (item 41).
+    ///
+    /// Koha: the `borrowers.view_checkout_history` and `view_holds_history` permissions.
+    PatronPrivacy,
     /// May design and preview reports on the institution-wide inventory projection.
     ReportStudio,
     /// May enter analytical SQL in the inventory studio.
@@ -173,6 +226,12 @@ pub enum Permission {
     ///
     /// Koha: the `tools.items_batchdel` permission.
     DeleteItems,
+    /// May delete Instances, Works and Hubs, and bring back what is in the bin
+    /// (docs/specs/catalog/record-bin.md, item 17).
+    ///
+    /// Koha: `editcatalogue.edit_catalogue`, which deletes a record, and
+    /// `editcatalogue.records_restore`.
+    DeleteRecords,
     /// May add, edit, lock and delete budgets and close the year
     /// (docs/specs/acquisitions/budgets.md, item 15).
     ///
@@ -231,9 +290,14 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 44] = [
+    pub const ALL: [Self; 54] = [
         Self::StaffInterface,
-        Self::Administration,
+        Self::System,
+        Self::CirculationPolicy,
+        Self::MoneyPolicy,
+        Self::NoticesPolicy,
+        Self::CatalogPolicy,
+        Self::OpacAppearance,
         Self::StaffAccounts,
         Self::NewsAndPages,
         Self::PurchaseSuggestions,
@@ -256,6 +320,7 @@ impl Permission {
         Self::PublicLists,
         Self::LabelsAndCards,
         Self::DeleteItems,
+        Self::DeleteRecords,
         Self::OperateDesk,
         Self::DeskException,
         Self::ManageRestrictions,
@@ -263,7 +328,11 @@ impl Permission {
         Self::Holds,
         Self::ReceivePayments,
         Self::WriteOff,
-        Self::Patrons,
+        Self::SeePatrons,
+        Self::EditPatrons,
+        Self::MergePatrons,
+        Self::AnonymizePatrons,
+        Self::PatronPrivacy,
         Self::ReportStudio,
         Self::ReportSql,
         Self::ReportExport,
@@ -278,18 +347,37 @@ impl Permission {
         Self::RoutingLists,
     ];
 
+    /// The permissions whose work cannot be taken back, or that go past the library's own
+    /// limits: a person gives them knowingly, so the profiles page points out the ones a
+    /// profile got without anyone's choice (docs/specs/operations/staff-profiles.md,
+    /// item 44).
+    pub const GIVEN_KNOWINGLY: [Self; 3] = [
+        Self::MergePatrons,
+        Self::AnonymizePatrons,
+        Self::DeskException,
+    ];
+
     /// Stable name used in storage.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::StaffInterface => "staff_interface",
-            Self::Administration => "administration",
+            Self::System => "system",
+            Self::CirculationPolicy => "circulation_policy",
+            Self::MoneyPolicy => "money_policy",
+            Self::NoticesPolicy => "notices_policy",
+            Self::CatalogPolicy => "catalog_policy",
+            Self::OpacAppearance => "opac_appearance",
             Self::Cataloguing => "cataloguing",
             Self::OperateDesk => "operate_desk",
             Self::ManageRestrictions => "manage_restrictions",
             Self::CirculationBackOffice => "circulation_back_office",
             Self::DeskException => "desk_exception",
-            Self::Patrons => "patrons",
+            Self::SeePatrons => "see_patrons",
+            Self::EditPatrons => "edit_patrons",
+            Self::MergePatrons => "merge_patrons",
+            Self::AnonymizePatrons => "anonymize_patrons",
+            Self::PatronPrivacy => "patron_privacy",
             Self::ReportStudio => "report_studio",
             Self::ReportSql => "report_sql",
             Self::ReportExport => "report_export",
@@ -314,6 +402,7 @@ impl Permission {
             Self::PublicLists => "public_lists",
             Self::LabelsAndCards => "labels_and_cards",
             Self::DeleteItems => "delete_items",
+            Self::DeleteRecords => "delete_records",
             Self::Budgets => "budgets",
             Self::Funds => "funds",
             Self::AllFunds => "all_funds",
@@ -334,13 +423,22 @@ impl Permission {
     pub fn from_name(name: &str) -> Option<Self> {
         match name {
             "staff_interface" => Some(Self::StaffInterface),
-            "administration" => Some(Self::Administration),
+            "system" => Some(Self::System),
+            "circulation_policy" => Some(Self::CirculationPolicy),
+            "money_policy" => Some(Self::MoneyPolicy),
+            "notices_policy" => Some(Self::NoticesPolicy),
+            "catalog_policy" => Some(Self::CatalogPolicy),
+            "opac_appearance" => Some(Self::OpacAppearance),
             "cataloguing" => Some(Self::Cataloguing),
             "operate_desk" => Some(Self::OperateDesk),
             "manage_restrictions" => Some(Self::ManageRestrictions),
             "circulation_back_office" => Some(Self::CirculationBackOffice),
             "desk_exception" => Some(Self::DeskException),
-            "patrons" => Some(Self::Patrons),
+            "see_patrons" => Some(Self::SeePatrons),
+            "edit_patrons" => Some(Self::EditPatrons),
+            "merge_patrons" => Some(Self::MergePatrons),
+            "anonymize_patrons" => Some(Self::AnonymizePatrons),
+            "patron_privacy" => Some(Self::PatronPrivacy),
             "report_studio" => Some(Self::ReportStudio),
             "report_sql" => Some(Self::ReportSql),
             "report_export" => Some(Self::ReportExport),
@@ -365,6 +463,7 @@ impl Permission {
             "public_lists" => Some(Self::PublicLists),
             "labels_and_cards" => Some(Self::LabelsAndCards),
             "delete_items" => Some(Self::DeleteItems),
+            "delete_records" => Some(Self::DeleteRecords),
             "budgets" => Some(Self::Budgets),
             "funds" => Some(Self::Funds),
             "all_funds" => Some(Self::AllFunds),
@@ -387,7 +486,8 @@ impl Permission {
     /// lists in 9.8a, labels and cards in 9.14a, deleting Items in 9.6b1, renewing and
     /// checking the expiry of subscriptions in 10.6b1, routing lists in 10.7b1, receiving orders
     /// in 11.6a1, deleting baskets in 11.4a4, basket groups in 11.4a6, the desk exception in
-    /// W1-8c, and the parts of the circulation and fines permissions in W2-06), which the
+    /// W1-8c, the parts of the circulation, fines, patrons and administration permissions in
+    /// W2-06, and deleting records in W3-02), which the
     /// command line still gives along with it, as migrations 91, 108, 117, 120, 133, 139,
     /// 142, 144, 152, 155, 156, 164, 182, 192, 200, 203, 210, 225 and the split's did
     /// for the accounts of their time
@@ -403,8 +503,24 @@ impl Permission {
                 Self::ManageRestrictions,
                 Self::CirculationBackOffice,
             ],
-            Self::Cataloguing => &[Self::PublicLists, Self::LabelsAndCards, Self::DeleteItems],
-            Self::Administration => &[
+            Self::EditPatrons => &[
+                Self::SeePatrons,
+                Self::MergePatrons,
+                Self::AnonymizePatrons,
+                Self::PatronPrivacy,
+            ],
+            Self::Cataloguing => &[
+                Self::PublicLists,
+                Self::LabelsAndCards,
+                Self::DeleteItems,
+                Self::DeleteRecords,
+            ],
+            Self::System => &[
+                Self::CirculationPolicy,
+                Self::MoneyPolicy,
+                Self::NoticesPolicy,
+                Self::CatalogPolicy,
+                Self::OpacAppearance,
                 Self::StaffAccounts,
                 Self::NewsAndPages,
                 Self::SerialSettings,
@@ -464,6 +580,29 @@ pub struct StaffAccount {
     /// Whether it may log in; a disabled account keeps its history and permissions
     /// (docs/specs/operations/staff-profiles.md, item 14).
     pub active: bool,
+}
+
+impl StaffAccount {
+    /// The identity of this account, already proven, when the library lets it in: it is
+    /// enabled and holds the staff interface. The same for every way of proving it
+    /// (docs/specs/operations/identity.md, item 4).
+    ///
+    /// # Errors
+    ///
+    /// [`LoginRefused::Disabled`] or [`LoginRefused::NotStaff`], in this order.
+    pub fn admitted(self) -> Result<StaffIdentity, LoginRefused> {
+        if !self.active {
+            return Err(LoginRefused::Disabled);
+        }
+        if !self.permissions.contains(&Permission::StaffInterface) {
+            return Err(LoginRefused::NotStaff);
+        }
+        Ok(StaffIdentity {
+            id: self.id,
+            login: self.login,
+            permissions: self.permissions,
+        })
+    }
 }
 
 impl fmt::Debug for StaffAccount {
@@ -576,7 +715,7 @@ pub struct StaffIdentity {
 pub fn can_inventory_sources(permissions: &BTreeSet<Permission>) -> bool {
     [
         Permission::Cataloguing,
-        Permission::Patrons,
+        Permission::EditPatrons,
         Permission::OperateDesk,
     ]
     .iter()
@@ -630,7 +769,8 @@ pub fn valid_login(login: &str) -> bool {
 pub(crate) static DECOY_HASH: LazyLock<Option<String>> =
     LazyLock::new(|| hash_password("decoy").ok());
 
-/// Checks `login` and `password` and returns the staff identity.
+/// Checks `login` and `password` and returns the staff identity: the local provider of
+/// the identity port ([`crate::identity`]), which the sign-ins ask.
 ///
 /// # Errors
 ///
@@ -652,17 +792,7 @@ pub fn log_in(
     if !crate::patron_account::password_matches(password, &account.password_hash) {
         return Err(LoginRefused::InvalidCredentials);
     }
-    if !account.active {
-        return Err(LoginRefused::Disabled);
-    }
-    if !account.permissions.contains(&Permission::StaffInterface) {
-        return Err(LoginRefused::NotStaff);
-    }
-    Ok(StaffIdentity {
-        id: account.id,
-        login: account.login,
-        permissions: account.permissions,
-    })
+    account.admitted()
 }
 
 /// Hashes a password with Argon2id (default parameters) and a random salt.
@@ -714,17 +844,18 @@ mod tests {
         })
     }
 
-    /// The choice registry names its permission by the permission's `snake_case` name
-    /// (ADR 0021, item 6); a name that is not a permission would leave a choice unguarded.
+    /// Commands logged before the split of W2-06 hold the broad names
+    /// (docs/specs/operations/staff-profiles.md, items 43a to 43d).
     #[test]
-    fn every_policy_choice_names_a_permission() {
-        for choice in elzevir_data::policy_choice::ChoiceKey::ALL {
-            let name = choice.info().permission;
-            assert!(
-                serde_json::from_value::<Permission>(serde_json::Value::from(name)).is_ok(),
-                "{}: {name}",
-                choice.key()
-            );
+    fn the_names_from_before_the_split_still_read() {
+        for (before, now) in [
+            ("circulation", Permission::OperateDesk),
+            ("fines", Permission::ReceivePayments),
+            ("patrons", Permission::EditPatrons),
+            ("administration", Permission::System),
+        ] {
+            let read: Permission = serde_json::from_value(before.into()).unwrap();
+            assert_eq!(read, now, "{before}");
         }
     }
 
@@ -751,7 +882,7 @@ mod tests {
         let who = log_in(&dir, "ana", "correct horse").unwrap();
         assert_eq!(who.id, StaffId(7));
         assert!(who.can(Permission::StaffInterface));
-        assert!(!who.can(Permission::Administration));
+        assert!(!who.can(Permission::System));
     }
 
     #[test]
@@ -788,7 +919,7 @@ mod tests {
 
     #[test]
     fn permission_names_round_trip() {
-        for p in [Permission::StaffInterface, Permission::Administration] {
+        for p in [Permission::StaffInterface, Permission::System] {
             assert_eq!(Permission::from_name(p.as_str()), Some(p));
         }
     }

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Explicit operator intentions and safe projections of background jobs.
 
+use crate::Weekdays;
+
 /// An operation confirmed by the user, delivered once to the composition boundary.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Operation {
@@ -83,14 +85,28 @@ pub enum Operation {
     Policy {
         /// Number of snapshots retained.
         keep: String,
-        /// Optional daily time, HH:MM; empty disables it.
+        /// Optional time, HH:MM; empty disables it.
         time: String,
+        /// Days on which it runs.
+        days: Weekdays,
         /// Explicit IANA time zone.
         zone: String,
     },
 }
 
 impl Operation {
+    /// Whether open staff sessions end when this runs.
+    pub(crate) const fn interrupts(&self) -> bool {
+        matches!(
+            self,
+            Self::Server(ServerAction::Stop | ServerAction::Restart)
+                | Self::Restart { .. }
+                | Self::Reboot
+                | Self::Update { .. }
+                | Self::RecoverUpdate { .. }
+        )
+    }
+
     /// Translation key identifying this action in its confirmation.
     #[must_use]
     pub const fn key(&self) -> &'static str {
@@ -349,6 +365,8 @@ pub struct Operations {
     pub keep: Option<u16>,
     /// Daily wall-clock time and IANA time zone, when enabled.
     pub daily: Option<String>,
+    /// Days of the week of that schedule.
+    pub days: Weekdays,
     /// Daily forecast when both the policy and durable calendar were observed.
     pub next_daily: Option<DailyRun>,
     /// UTC acceptance time and state of the last local request, manual or scheduled.
@@ -386,9 +404,14 @@ pub struct Form {
     pub(crate) checks: [crate::restore_paths::Checked; 2],
     /// Localized paste feedback.
     pub(crate) notice: Option<&'static str>,
+    /// Last fields that keep their value without being asked.
+    pub(crate) settled: usize,
     /// Translation keys for the fields.
     pub labels: Vec<&'static str>,
 }
+/// The field that marks days of the week instead of picking one value.
+pub(crate) const DAYS: &str = "op-days";
+
 /// Fields answered by picking one of fixed values, with the translation
 /// key of each value's button.
 #[must_use]
@@ -402,11 +425,37 @@ pub(crate) fn choices(label: &str) -> Option<&'static [(&'static str, &'static s
             ("compact", "backup-compact"),
         ]),
         "settings-language" => Some(&[("en", "language-en"), ("pt-BR", "language-pt-BR")]),
+        DAYS => Some(&[
+            ("1", "day-1"),
+            ("2", "day-2"),
+            ("3", "day-3"),
+            ("4", "day-4"),
+            ("5", "day-5"),
+            ("6", "day-6"),
+            ("7", "day-7"),
+        ]),
         _ => None,
     }
 }
 
 impl Form {
+    /// Answers a field of fixed values: picks one, or marks and clears a day.
+    pub(crate) fn choose(&mut self, index: usize, value: &str) {
+        let days = self.labels.get(index).is_some_and(|label| *label == DAYS);
+        let Some(field) = self.values.get_mut(index) else {
+            return;
+        };
+        if days {
+            *field = Weekdays::from_digits(field)
+                .unwrap_or_default()
+                .toggled(value)
+                .digits();
+        } else {
+            value.clone_into(field);
+        }
+        self.field = index;
+    }
+
     /// Creates the fields appropriate for one explicit action.
     #[must_use]
     pub fn new(operation: Operation) -> Self {
@@ -462,9 +511,14 @@ impl Form {
             Operation::Restore { input, key } => {
                 (vec!["op-input", "op-key"], vec![input.clone(), key.clone()])
             }
-            Operation::Policy { keep, time, zone } => (
-                vec!["op-keep", "op-time", "op-zone"],
-                vec![keep.clone(), time.clone(), zone.clone()],
+            Operation::Policy {
+                keep,
+                time,
+                days,
+                zone,
+            } => (
+                vec!["op-keep", "op-time", DAYS, "op-zone"],
+                vec![keep.clone(), time.clone(), days.digits(), zone.clone()],
             ),
         };
         let field = usize::from(
@@ -476,6 +530,7 @@ impl Form {
             target_page: 0,
             checks: Default::default(),
             notice: None,
+            settled: 0,
             values,
             labels,
         }
@@ -490,7 +545,7 @@ impl Form {
                 return 1;
             }
         }
-        self.labels.len()
+        self.labels.len().saturating_sub(self.settled)
     }
 
     pub(crate) fn paste(&mut self, value: &str) {
@@ -614,6 +669,7 @@ impl Form {
             Operation::Policy { .. } => Operation::Policy {
                 keep: values.next()?,
                 time: values.next()?,
+                days: Weekdays::from_digits(&values.next()?)?,
                 zone: values.next()?,
             },
         })

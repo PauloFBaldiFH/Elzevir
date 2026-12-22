@@ -333,7 +333,7 @@ fn library(data: &Path) -> [(SubscriptionId, InstanceId); 2] {
         &store,
         "equipe",
         &[
-            Permission::Patrons,
+            Permission::EditPatrons,
             Permission::OperateDesk,
             Permission::EditSubscriptions,
         ],
@@ -641,7 +641,7 @@ fn staff_see_who_asked_and_remove_a_request_from_the_patron_page() {
     assert_status(&removed, 303);
     assert_eq!(
         location(&removed),
-        "/equipe/leitores/1#avisos-de-fasciculos"
+        "/equipe/leitores/1?secao=avisos#avisos-de-fasciculos"
     );
     assert_eq!(requests(data.path()), 0);
     let patron = get(address, "/equipe/leitores/1", &equipe);

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480" font-family="Garamond, Georgia, 'Times New Roman', 'DejaVu Serif', serif" font-weight="700" text-anchor="middle">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<text x="41.3" y="52.4" font-size="34" transform="rotate(6 40 40)" font-style="italic">?</text>
+<text x="40.2" y="136.1" font-size="70" transform="rotate(18 40 120)">é</text>
+<text x="40" y="211" font-size="58" transform="rotate(-18 40 200)" font-style="italic">B</text>
+<text x="43.8" y="287.6" font-size="46" transform="rotate(24 40 280)">z</text>
+<text x="40.6" y="373.1" font-size="46" transform="rotate(18 40 360)">Q</text>
+<text x="121.1" y="50" font-size="34" transform="rotate(0 120 40)">u</text>
+<text x="127.1" y="139.8" font-size="70" transform="rotate(6 120 120)">M</text>
+<text x="116.2" y="217.8" font-size="70" transform="rotate(-6 120 200)" font-style="italic">g</text>
+<text x="112" y="449.8" font-size="46" transform="rotate(24 120 440)" font-style="italic">F</text>
+<text x="200.1" y="139.3" font-size="46" transform="rotate(6 200 120)">a</text>
+<text x="196" y="297.1" font-size="34" transform="rotate(18 200 280)">A</text>
+<text x="194.1" y="363.1" font-size="34" transform="rotate(-12 200 360)" font-style="italic">T</text>
+<text x="200.7" y="451.9" font-size="46" transform="rotate(-18 200 440)" font-style="italic">n</text>
+<text x="272.3" y="140.3" font-size="46" transform="rotate(6 280 120)">D</text>
+<text x="281.2" y="209.7" font-size="34" transform="rotate(18 280 200)" font-style="italic">&amp;</text>
+<text x="272" y="453" font-size="34" transform="rotate(-24 280 440)" font-style="italic">L</text>
+<text x="352.1" y="53" font-size="46" transform="rotate(18 360 40)">p</text>
+<text x="358.1" y="297.7" font-size="70" transform="rotate(6 360 280)" font-style="italic">G</text>
+<text x="447.5" y="65.5" font-size="70" transform="rotate(12 440 40)">O</text>
+<text x="445" y="148.6" font-size="70" transform="rotate(-6 440 120)">H</text>
+<text x="435.9" y="203.6" font-size="34" transform="rotate(24 440 200)" font-style="italic">Z</text>
+<text x="444.4" y="296.2" font-size="58" transform="rotate(-6 440 280)">E</text>
+<text x="443.3" y="365.1" font-size="34" transform="rotate(6 440 360)">S</text>
+<text x="441.6" y="449.8" font-size="34" transform="rotate(6 440 440)" font-style="italic">N</text>
+</svg>

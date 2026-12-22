@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The holds waiting for pickup, as a work list, and the actions on the holds ticked
-//! there (docs/specs/circulation/holds.md, items 26 to 35).
+//! there (docs/specs/circulation/holds.md, items 26 to 40).
 
 use askama::Template;
 
@@ -16,6 +16,8 @@ pub struct StaffWaitingHolds<'a> {
     pub csrf: &'a str,
     /// What the last action did, one line per outcome.
     pub notices: Vec<Notice>,
+    /// The barcode collected last, sent back with the next reading.
+    pub collected: String,
     /// The branch chosen, sent back with an action.
     pub branch: Option<i64>,
     /// The page shown, sent back with an action.
@@ -70,4 +72,6 @@ pub struct WaitingRowView {
     pub since: String,
     /// The last day to pick it up, as shown.
     pub last_day: String,
+    /// Its slip, to print.
+    pub slip_url: String,
 }

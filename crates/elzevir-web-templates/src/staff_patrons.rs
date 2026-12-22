@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::I18n;
+use crate::{I18n, PatronSection};
 
 /// The patron search.
 #[derive(Template)]
@@ -36,6 +36,8 @@ pub struct StaffPatrons<'a> {
     /// How many patrons asked to change their details (docs/specs/opac/patron-account.md,
     /// item 51).
     pub detail_requests: u64,
+    /// Registrations made on the OPAC that wait, for those who accept them.
+    pub registrations: u64,
     /// The way into a card batch with every patron found, for staff who keep card
     /// batches (docs/specs/circulation/patron-cards.md, item 35).
     pub card_batch_url: Option<String>,
@@ -88,7 +90,7 @@ pub struct PatronLine {
 #[template(path = "staff_patron.html")]
 #[expect(
     clippy::struct_excessive_bools,
-    reason = "each flag is an independent switch the template reads: two permissions and two confirmation states"
+    reason = "each flag is an independent switch the template reads: two permissions, two confirmation states and the reading history"
 )]
 pub struct StaffPatron<'a> {
     /// Interface texts.
@@ -118,6 +120,12 @@ pub struct StaffPatron<'a> {
     /// each line with its reason and its action (docs/specs/circulation/patrons.md, items
     /// 37 to 46); empty when the patron is in good standing.
     pub situation: Vec<SituationRow>,
+    /// The sections of the third zone, in order (interface §24.2, item 8).
+    pub sections: Vec<PatronSection>,
+    /// The section that is open.
+    pub section: PatronSection,
+    /// Whether the patron agreed to keep a reading history.
+    pub keeps_history: bool,
     /// What the patron owes, when they owe something.
     pub owed: Option<String>,
     /// The lines of the account, newest first.
@@ -133,9 +141,14 @@ pub struct StaffPatron<'a> {
     pub may_pay: bool,
     /// Whether the staff member may write off debts and void credits (item 41).
     pub may_write_off: bool,
+    /// Whether the merge box shows: only to whom may merge patrons
+    /// (docs/specs/operations/staff-profiles.md, item 43b).
+    pub may_merge: bool,
     /// The patron's alert requests, for staff with the patrons permission
     /// (docs/specs/serials/history-and-alerts.md, item 22).
     pub serial_alerts: Vec<crate::PatronAlertRow>,
+    /// The latest notices to the patron (docs/specs/circulation/notices.md, item 49).
+    pub sent_notices: Vec<crate::NoticeRow>,
     /// The routing lists that name the patron, for staff with the patrons permission
     /// (docs/specs/serials/routing-lists.md, item 18).
     pub routing_lists: Vec<crate::PatronRoutingRow>,
@@ -323,6 +336,9 @@ pub struct HoldRow {
     pub day: String,
     /// Its place in the queue, or that it waits or is in transit.
     pub status: String,
+    /// The slip to print, for a hold with an Item set aside (docs/specs/circulation/
+    /// holds.md, item 50).
+    pub slip: Option<String>,
     /// What the desk may do with its suspension.
     pub suspension: HoldSuspensionAction,
 }
@@ -347,6 +363,8 @@ pub struct AsideForm {
     pub barcode: String,
     /// The desk's branch.
     pub desk: i64,
+    /// The return date the desk works with, as form fields: the desk goes on with it.
+    pub carried: Vec<(&'static str, String)>,
 }
 
 /// A branch the desk may be at.
@@ -383,11 +401,16 @@ pub struct StaffCheckin<'a> {
     pub notices: Vec<Notice>,
     /// Setting the Item aside, when it answers a hold.
     pub aside: Option<AsideForm>,
+    /// The slip to print, when an Item was just set aside (docs/specs/circulation/holds.md,
+    /// item 50).
+    pub slip: Option<String>,
     /// Barcode to prefill, when the staff header sent one (interface §22 item 2).
     pub barcode: &'a str,
     /// Whether the links to the Item status and transfer pages show: they are the back
     /// office of circulation (docs/specs/operations/staff-profiles.md, item 41).
     pub back_office: bool,
+    /// The return date the desk works with; absent without a branch to return at.
+    pub returns: Option<crate::ReturnWhen>,
 }
 
 /// The renewal desk: renew by scanning (docs/specs/circulation/renewal.md, items 10 to 14).
@@ -441,6 +464,8 @@ pub struct CategoryLine {
     pub guarantee: &'static str,
     /// Whether its patrons may be guarantors.
     pub may_guarantee: bool,
+    /// Whether every patron is told that the enrolment is about to end.
+    pub expiry_notice: bool,
     /// What its patrons' guarantees may owe (`12,50`), empty for no limit.
     pub guarantees_limit: String,
     /// What its patrons' families may owe (`12,50`), empty for no limit.
@@ -590,10 +615,11 @@ pub struct PasswordSection {
 /// anonymization (docs/specs/circulation/lgpd.md, items 6 and 11).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AnonymizeSection {
-    /// Where the export form posts.
-    pub export: String,
-    /// Where the anonymization form posts.
-    pub action: String,
+    /// Where the export form posts; none without the privacy permission
+    /// (docs/specs/operations/staff-profiles.md, item 43b).
+    pub export: Option<String>,
+    /// Where the anonymization form posts; none without the permission to anonymize.
+    pub action: Option<String>,
     /// Message key of why the last anonymization was refused.
     pub refused: Option<&'static str>,
 }

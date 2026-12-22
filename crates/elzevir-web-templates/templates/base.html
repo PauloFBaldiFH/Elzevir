@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="{{ t.lang() }}"{% block accent %} data-accent="{{ t.brand().accent }}"{% endblock %}>
+<html lang="{{ t.lang() }}"{% block accent %} data-accent="{{ t.brand().accent }}" data-backdrop="{{ t.brand().backdrop }}"{% if t.brand().sheet %} data-sheet{% endif %}{% endblock %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{% endblock %} · {{ t.site_name() }}</title>
   <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
-  {% if let Some(logo) = t.brand().logo %}<link rel="icon" href="{{ logo }}">{% else %}<link rel="icon" href="/static/elzevir-mark.svg" type="image/svg+xml">{% endif %}
+  {% let brand = t.brand() %}{% if let Some(icon) = brand.tab_icon() %}<link rel="icon" href="{{ icon }}">{% else %}<link rel="icon" href="/static/elzevir-mark.svg" type="image/svg+xml">{% endif %}
   <link rel="stylesheet" href="/static/elzevir.css">
   <script src="/static/elzevir-theme.js"></script>
   <script src="/static/htmx.min.js" defer></script>
@@ -15,6 +15,8 @@
   {% block head %}{% endblock %}
 </head>
 <body>
+  {#- The library's own background, behind the page (docs/specs/interface/appearance.md, items 16 to 18). -#}
+  {% block backdrop %}{% if let Some(image) = t.brand().backdrop_image %}<img class="page-backdrop" src="{{ image }}" alt="">{% endif %}{% endblock %}
   {% block header %}<header class="topbar opac-bar" id="opac-bar">
     <div class="top-row">
       <div class="brand-side">

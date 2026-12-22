@@ -26,6 +26,7 @@ use crate::catalog::{
 use crate::listing::sort_key;
 
 mod admin;
+mod authority;
 mod books;
 mod classification;
 mod coded;
@@ -35,6 +36,7 @@ mod fields;
 mod fixed;
 mod form;
 mod hosts;
+mod links;
 mod locators;
 mod national;
 mod notes;
@@ -45,6 +47,7 @@ mod relations;
 mod temporal;
 mod titles;
 
+pub use authority::authority_to_marc;
 use fields::{data_field, first_index, insert_in_tag_order, set_008, set_subfield};
 
 /// Writes a model record as MARC21, starting from `original` when there is one.

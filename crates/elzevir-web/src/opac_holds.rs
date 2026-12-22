@@ -8,19 +8,21 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::catalog::{CodeLists, ItemView, Named};
 use elzevir_app::circulation_rules::{
-    CirculationCommand, CirculationDeskError, CirculationRefusal,
+    CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
 use elzevir_app::holds::{
-    HoldCancellation, HoldId, HoldLevel, HoldRefused, HoldRequest, HoldSuspensionRequest,
-    PatronHold, Suspension, SuspensionChange,
+    GivingUp, HoldCancellation, HoldCancellationRequest, HoldId, HoldLevel, HoldRefused,
+    HoldRequest, HoldSuspensionRequest, PatronHold, Suspension, SuspensionChange,
 };
 use elzevir_app::opac;
 use elzevir_app::patron_account::PatronIdentity;
 use elzevir_app::patrons::ReadingHistory;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::hold::{Found, HoldRefusal};
+use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
-    HoldItemChoice, HoldSuspensionAction, I18n, OpacHoldForm, OpacHoldRow, PickupChoice,
+    HoldGivingUp, HoldItemChoice, HoldSuspensionAction, I18n, OpacHoldForm, OpacHoldRow,
+    PickupChoice,
 };
 use serde::Deserialize;
 
@@ -30,6 +32,20 @@ use crate::patrons::shown;
 use crate::security::tokens_match;
 use crate::session::Live;
 use crate::{AppState, render};
+
+/// The routes of the patron's holds.
+pub(crate) fn routes() -> axum::Router<AppState> {
+    use axum::routing::{get, post};
+    axum::Router::new()
+        .route("/conta/reservar/{id}", get(hold_form).post(place_hold))
+        .route("/conta/reservas/{hold}/cancelar", post(cancel_hold))
+        .route(
+            "/conta/reservas/{hold}/pedir-cancelamento",
+            post(ask_to_cancel),
+        )
+        .route("/conta/reservas/{hold}/suspender", post(suspend_hold))
+        .route("/conta/reservas/{hold}/retomar", post(resume_hold))
+}
 
 /// The patron's holds as their account page shows them, with the suspension buttons when
 /// the library lets patrons suspend (`suspend`).
@@ -41,7 +57,12 @@ pub(crate) fn hold_rows(t: &I18n, holds: &[PatronHold], suspend: bool) -> Vec<Op
             title: hold.title.clone(),
             pickup: hold.pickup.clone(),
             status: status(t, hold),
-            cancelable: hold.found.is_none(),
+            giving_up: match hold.giving_up {
+                GivingUp::Cancel => HoldGivingUp::Cancel,
+                GivingUp::Ask => HoldGivingUp::Ask,
+                GivingUp::Asked => HoldGivingUp::Asked,
+                GivingUp::AtTheDesk => HoldGivingUp::Desk,
+            },
             suspension: match (suspend, hold.found, hold.suspended) {
                 (false, _, _) | (true, Some(_), _) => HoldSuspensionAction::None,
                 (true, None, Some(_)) => HoldSuspensionAction::Resume,
@@ -79,7 +100,9 @@ const fn refusal_key(refusal: &HoldRefused) -> &'static str {
         | HoldRefused::WrongItem
         | HoldRefused::ItemOnLoan
         // The list of waiting holds is the desk's too.
-        | HoldRefused::TooManyAtOnce { .. } => "opac-hold-unavailable",
+        | HoldRefused::TooManyAtOnce { .. }
+        | HoldRefused::NoWaitingHold
+        | HoldRefused::NotPastLastDay(_) => "opac-hold-unavailable",
         // A transfer limit keeps the Item from that branch, so another may serve.
         HoldRefused::UnknownBranch
         | HoldRefused::Rules(HoldRefusal::PickupNotValid | HoldRefusal::CannotBeTransferred) => {
@@ -87,6 +110,7 @@ const fn refusal_key(refusal: &HoldRefused) -> &'static str {
         }
         // A patron gives no reason; a reason that is gone reads as the hold being gone.
         HoldRefused::UnknownHold | HoldRefused::UnknownReason => "opac-hold-unknown",
+        HoldRefused::NotSetAside => "opac-hold-back-in-queue",
         HoldRefused::SetAside | HoldRefused::SuspendSetAside => "opac-hold-set-aside",
         HoldRefused::Rules(refusal) => match refusal {
             HoldRefusal::Restricted => "opac-hold-restricted",
@@ -237,7 +261,7 @@ async fn opened(
 }
 
 /// `GET /conta/reservar/{id}`: the hold form of a record (spec, item 21).
-pub(crate) async fn hold_form(
+async fn hold_form(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,
@@ -256,7 +280,7 @@ pub(crate) async fn hold_form(
 
 /// Fields of the hold form.
 #[derive(Deserialize)]
-pub(crate) struct HoldFields {
+struct HoldFields {
     csrf: String,
     pickup: i64,
     /// The Item chosen; empty or absent for the next Item available.
@@ -265,7 +289,7 @@ pub(crate) struct HoldFields {
 }
 
 /// `POST /conta/reservar/{id}`: the patron holds the record (spec, items 21 and 22).
-pub(crate) async fn place_hold(
+async fn place_hold(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,
@@ -332,39 +356,80 @@ fn refused_form(
 
 /// Fields of a button that only needs the token.
 #[derive(Deserialize)]
-pub(crate) struct TokenFields {
+struct TokenFields {
     csrf: String,
 }
 
 /// `POST /conta/reservas/{hold}/cancelar`: the patron cancels a hold not yet set aside
-/// (spec, item 23).
-pub(crate) async fn cancel_hold(
+/// (spec, item 25).
+async fn cancel_hold(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(hold): Path<i64>,
     Form(form): Form<TokenFields>,
 ) -> Response {
+    let at = now(&state);
+    let command = |patron| {
+        CirculationCommand::CancelHold(HoldCancellation {
+            patron,
+            hold: HoldId(hold),
+            at,
+            by_patron: true,
+            reason: None,
+        })
+    };
+    give_up(&state, &headers, &form.csrf, command).await
+}
+
+/// `POST /conta/reservas/{hold}/pedir-cancelamento`: the patron asks the library to cancel
+/// a hold waiting for pickup (spec, item 25).
+///
+/// Koha: `opac/opac-modrequest.pl`, `cud-request_cancellation`
+async fn ask_to_cancel(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(hold): Path<i64>,
+    Form(form): Form<TokenFields>,
+) -> Response {
+    let at = now(&state);
+    let command = |patron| {
+        CirculationCommand::RequestHoldCancellation(HoldCancellationRequest {
+            patron,
+            hold: HoldId(hold),
+            at,
+        })
+    };
+    give_up(&state, &headers, &form.csrf, command).await
+}
+
+/// Runs the signed-in patron's `command` on one of their holds, and goes back to the
+/// account with the notice.
+async fn give_up(
+    state: &AppState,
+    headers: &HeaderMap,
+    csrf: &str,
+    command: impl FnOnce(PatronId) -> CirculationCommand,
+) -> Response {
     let Some(desk) = state.loans.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let Some(session) = current_patron(&state, &headers) else {
+    let Some(session) = current_patron(state, headers) else {
         return Redirect::to("/conta/entrar").into_response();
     };
-    if !tokens_match(&session.csrf, &form.csrf) {
+    if !tokens_match(&session.csrf, csrf) {
         return (StatusCode::FORBIDDEN, "invalid form token").into_response();
     }
-    let command = CirculationCommand::CancelHold(HoldCancellation {
-        patron: session.identity.id,
-        hold: HoldId(hold),
-        at: now(&state),
-        by_patron: true,
-        reason: None,
-    });
+    let command = command(session.identity.id);
     let code = match tokio::task::spawn_blocking(move || desk.patron_hold(command)).await {
+        Ok(Ok(CirculationOutput::HoldCancellationRequested)) => "cancelamento_pedido",
         Ok(Ok(_)) => "reserva_cancelada",
         Ok(Err(CirculationDeskError::Refused(CirculationRefusal::Hold(HoldRefused::SetAside)))) => {
             "reserva_separada"
         }
+        // It went back to the queue since the page was read.
+        Ok(Err(CirculationDeskError::Refused(CirculationRefusal::Hold(
+            HoldRefused::NotSetAside,
+        )))) => "reserva_na_fila",
         // Someone else's hold, or one already gone: nothing to tell.
         Ok(Err(CirculationDeskError::Refused(_))) => return Redirect::to("/conta").into_response(),
         Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
@@ -374,7 +439,7 @@ pub(crate) async fn cancel_hold(
 
 /// Fields of the suspend button.
 #[derive(Deserialize)]
-pub(crate) struct SuspendFields {
+struct SuspendFields {
     csrf: String,
     /// The day it ends, `YYYY-MM-DD`; empty for no end.
     #[serde(default)]
@@ -383,7 +448,7 @@ pub(crate) struct SuspendFields {
 
 /// `POST /conta/reservas/{hold}/suspender`: the patron suspends a hold not yet set aside,
 /// until a day or not (spec, item 25a).
-pub(crate) async fn suspend_hold(
+async fn suspend_hold(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(hold): Path<i64>,
@@ -408,7 +473,7 @@ pub(crate) async fn suspend_hold(
 
 /// `POST /conta/reservas/{hold}/retomar`: the patron resumes a suspended hold (spec, item
 /// 25a).
-pub(crate) async fn resume_hold(
+async fn resume_hold(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(hold): Path<i64>,

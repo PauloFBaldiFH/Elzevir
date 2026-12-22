@@ -53,7 +53,7 @@ fn library() -> (tempfile::TempDir, ElzevirStore, TantivyIndex) {
     db.execute_batch(
         "INSERT INTO staff_accounts (id, login, password_hash) VALUES (1, 'ana', 'fixture');
          INSERT INTO staff_permissions VALUES (1, 'staff_interface'), (1, 'cataloguing'),
-                                              (1, 'operate_desk'), (1, 'administration');
+                                              (1, 'operate_desk'), (1, 'opac_appearance');
          INSERT INTO branches (id, name) VALUES (1, 'Central');
          INSERT INTO circulation_policies (id, name) VALUES (1, 'Empréstimo');
          WITH RECURSIVE n(id) AS (SELECT 1 UNION ALL SELECT id + 1 FROM n WHERE id < 8)
@@ -82,6 +82,7 @@ fn kept(instance: i64, number: i64) -> Looked {
     Looked {
         instance: InstanceId(instance),
         isbn: "8571647593".to_owned(),
+        partial: false,
         found: Some(FoundCover::Kept {
             cover: Box::new(prepare(&png()).unwrap()),
             source: CoverSource::OpenLibrary {
@@ -96,6 +97,7 @@ fn linked(instance: i64, link: CoverLink) -> Looked {
         instance: InstanceId(instance),
         isbn: "8571647593".to_owned(),
         found: Some(FoundCover::Link(link)),
+        partial: false,
     }
 }
 
@@ -364,10 +366,9 @@ fn the_home_draws_the_carousel_from_the_server_and_the_sources_turned_on() {
     let (store, index) = (Arc::new(store), Arc::new(index));
     let page = home(&store, &index, vec![LinkSource::Google, LinkSource::Amazon]);
     assert!(
-        page.contains("data-carousel data-model=\"strip\" data-pause"),
+        page.contains("data-carousel data-model=\"coverflow\" data-moves data-pause"),
         "{page}"
     );
-    assert!(!page.contains("data-moves"), "{page}");
     assert!(page.contains("aria-roledescription=\"carousel\""), "{page}");
     assert!(page.contains(">New on the shelves</h2>"), "{page}");
     assert!(!page.contains("recent-strip"), "{page}");
@@ -389,7 +390,7 @@ fn the_home_draws_the_carousel_from_the_server_and_the_sources_turned_on() {
     );
     assert!(page.contains("zoom=5"), "{page}");
     assert!(page.contains("zoom=1"), "{page}");
-    assert!(page.contains("8571647593.01.MZZZZZZZ.jpg"), "{page}");
+    assert!(page.contains("8571647593.01.LZZZZZZZ.jpg"), "{page}");
     assert_eq!(
         page.matches("referrerpolicy=\"no-referrer\" data-cover")
             .count(),
@@ -433,7 +434,7 @@ fn the_home_carousel_follows_the_model_source_and_motion_the_library_set() {
     .unwrap();
     let row_version = AppearanceSettings::appearance(&store).unwrap().row_version;
     let carousel = HomeCarousel {
-        model: CarouselModel::Coverflow,
+        model: CarouselModel::Spotlight,
         settings: CarouselSettings {
             source: CarouselSource::List(ListId(1)),
             count: CarouselCount::new(4).unwrap(),
@@ -452,7 +453,7 @@ fn the_home_carousel_follows_the_model_source_and_motion_the_library_set() {
     let (store, index) = (Arc::new(store), Arc::new(index));
     let page = home(&store, &index, vec![LinkSource::Google, LinkSource::Amazon]);
     assert!(
-        page.contains("data-carousel data-model=\"coverflow\" data-moves data-pause=\"Pause\" data-play=\"Play\""),
+        page.contains("data-carousel data-model=\"spotlight\" data-moves data-pause=\"Pause\" data-play=\"Play\""),
         "{page}"
     );
     assert!(page.contains(">Leituras de verão</h2>"), "{page}");

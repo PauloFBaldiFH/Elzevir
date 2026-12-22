@@ -1,0 +1,40 @@
+{# The authority file, out of the system (docs/specs/catalog/authority-export.md, items 25 to 30). #}
+{% extends "staff_base.html" %}
+{% block scope %}autoridades{% endblock %}
+{% block title %}{{ t.get("authority-export-title") }}{% endblock %}
+{% block content %}
+<div class="patrons authority-export">
+<h1>{{ t.get("authority-export-title") }}</h1>
+<p class="form-hint">{{ t.get("authority-export-hint") }}</p>
+{% if let Some(text) = refused %}<p class="codes-alert codes-refused" role="alert">{{ text }}</p>{% endif %}
+{% if let Some(left) = left %}<div class="codes-alert codes-refused" role="alert">
+  <p>{{ left.text }}</p>
+  <ul>{% for row in left.rows %}<li>{{ row }}</li>{% endfor %}</ul>
+  {% if let Some(more) = left.more %}<p>{{ more }}</p>{% endif %}
+  {% if let Some(others) = left.others %}<button type="submit" class="tool-btn" form="authority-export-form" name="parcial" value="1">{{ others }}</button>{% endif %}
+</div>{% endif %}
+<form method="get" action="/equipe/acervo/autoridades/exportar/arquivo" id="authority-export-form">
+  {% if let Some(found) = found %}
+  <input type="hidden" name="q" value="{{ found.query }}">
+  <input type="hidden" name="classe" value="{{ found.class }}">
+  <p class="authority-export-found">{{ found.text }} <a href="{{ found.list }}">{{ t.get("authority-export-back") }}</a> · <a href="/equipe/acervo/autoridades/exportar">{{ t.get("authority-export-by-class") }}</a></p>
+  {% else %}
+  <fieldset class="barcode-formats">
+    <legend>{{ t.get("authority-export-classes") }}</legend>
+    <div class="authority-export-classes">{% for class in classes %}<label><input type="checkbox" name="tipo" value="{{ class.value }}"{% if class.checked %} checked{% endif %}{% if loop.first && !agency_refused %} autofocus{% endif %}> {{ class.label }}</label>{% endfor %}</div>
+  </fieldset>
+  {% endif %}
+  <fieldset class="barcode-formats">
+    <legend>{{ t.get("authority-export-format") }}</legend>
+    {% for format in formats %}<label class="barcode-format">
+      <input type="radio" name="formato" value="{{ format.value }}"{% if format.checked %} checked{% if found.is_some() && !agency_refused %} autofocus{% endif %}{% endif %} aria-describedby="authority-export-{{ format.value }}">
+      <span class="barcode-format-text"><span class="barcode-format-name">{{ format.label }}</span><span class="form-hint" id="authority-export-{{ format.value }}">{{ format.hint }}</span></span>
+    </label>{% endfor %}
+  </fieldset>
+  <p class="authority-export-agency"><label for="authority-export-agency">{{ t.get("authority-export-agency") }}</label>
+    <input type="text" id="authority-export-agency" name="codigo" value="{{ agency }}" maxlength="256" required autocomplete="off"{% if agency_refused %} aria-invalid="true" autofocus{% endif %} aria-describedby="authority-export-agency-hint">
+    <span class="form-hint" id="authority-export-agency-hint">{{ t.get("authority-export-agency-hint") }}</span></p>
+  <p class="form-actions"><button type="submit" class="tool-btn">{{ t.get("authority-export-submit") }}</button></p>
+</form>
+</div>
+{% endblock %}

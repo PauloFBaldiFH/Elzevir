@@ -48,6 +48,12 @@ pub enum PatronCommand {
         /// The patrons named on the page shown.
         patrons: Vec<PatronId>,
     },
+    /// Records that a staff member opened the notice center; changes nothing else
+    /// (docs/specs/circulation/notices.md, item 50).
+    ViewNotices {
+        /// The patrons named on the page shown.
+        patrons: Vec<PatronId>,
+    },
     /// Sets the patron's OPAC password, or takes it away (docs/specs/opac/patron-account.md,
     /// items 1 to 4). Carries only the hash, never the password.
     SetPassword {
@@ -217,6 +223,14 @@ pub enum CategoryChange {
         #[serde(default)]
         limits: elzevir_domain::guarantor::GuaranteeLimits,
     },
+    /// Whether every patron of the category is told that the enrolment is about to end
+    /// (docs/specs/circulation/expiry-notices.md, item 3).
+    SetExpiryNotice {
+        /// The category.
+        category: PatronCategoryId,
+        /// Told whatever the patron asked for.
+        always: bool,
+    },
 }
 
 /// Whether the library keeps what a patron borrowed after the return.
@@ -347,6 +361,9 @@ pub struct RetentionApplied {
     pub ran: bool,
     /// Returned loans and ended holds that lost their patron.
     pub history: usize,
+    /// Lines of the audit log about ended loans and holds that lost their patron
+    /// (docs/specs/circulation/lgpd.md, items 35 to 39).
+    pub log_lines: usize,
     /// Patrons anonymized.
     pub anonymized: usize,
     /// Expired patrons left as they are, for a loan, a hold or a debt.
@@ -373,6 +390,8 @@ pub enum PatronOutput {
     Viewed(PatronId),
     /// The opening of the list of holds waiting for pickup was logged.
     WaitingHoldsViewed,
+    /// The opening of the notice center was logged.
+    NoticesViewed,
     /// The patron's OPAC password was set or taken away.
     PasswordSet(PatronId),
     /// The patron's choice about the reading history was recorded.
@@ -572,6 +591,10 @@ pub enum PatronRefusal {
     /// (docs/specs/opac/patron-account.md, item 51).
     #[error("no request to change details waits")]
     NoDetailRequest,
+    /// The patron is no longer in the category new patrons wait in
+    /// (docs/specs/opac/patron-account.md, item 40c).
+    #[error("the registration no longer waits")]
+    RegistrationNotWaiting,
 }
 
 impl PatronRefusal {
@@ -622,6 +645,7 @@ impl PatronRefusal {
             Self::NoCardholder => "patron-error-no-cardholder",
             Self::MergeWithItself => "patron-error-merge-itself",
             Self::NoDetailRequest => "patron-error-no-detail-request",
+            Self::RegistrationNotWaiting => "patron-error-registration-not-waiting",
         }
     }
 }
@@ -660,6 +684,7 @@ pub fn checked_category(change: CategoryChange) -> Result<CategoryChange, Patron
             }
         }
         CategoryChange::Delete(category) => CategoryChange::Delete(category),
+        change @ CategoryChange::SetExpiryNotice { .. } => change,
         CategoryChange::SetGuarantee {
             category,
             rule,
@@ -871,6 +896,8 @@ pub struct PatronCategory {
     pub may_guarantee: bool,
     /// Its limits on the family's debt.
     pub limits: elzevir_domain::guarantor::GuaranteeLimits,
+    /// Whether every patron is told that the enrolment is about to end.
+    pub expiry_notice: bool,
 }
 
 /// What a patron search looks for: a card number or a CPF exactly, and a name in part.

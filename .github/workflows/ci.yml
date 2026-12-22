@@ -16,7 +16,7 @@ permissions:
 
 concurrency:
   # A new push to a pull request cancels its older run. Called from main.yml, each
-  # run gets a group of its own, so a merge never cancels the run of the one before.
+  # run gets a group of its own here; main.yml decides which merges wait for the newest.
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
@@ -117,6 +117,9 @@ jobs:
       - name: Check the home cover carousel by keyboard and with reduced motion in Chromium and Firefox
         working-directory: e2e
         run: npm run home-carousel -- ../target/debug/elzevir chromium firefox
+      - name: Check every OPAC background, the reading over each one and the browser icon in Chromium and Firefox
+        working-directory: e2e
+        run: npm run opac-backdrop -- ../target/debug/elzevir chromium firefox
       - name: Check that a patron record does not come back after signing out in Chromium and Firefox
         working-directory: e2e
         run: npm run patron-card-after-sign-out -- ../target/debug/elzevir chromium firefox
@@ -129,6 +132,15 @@ jobs:
       - name: Check that the catalog's blocks are walked by keyboard in Chromium and Firefox
         working-directory: e2e
         run: npm run catalog-block-keys -- ../target/debug/elzevir chromium firefox
+      - name: Check that the relationships of a block are read and followed by keyboard in Chromium and Firefox
+        working-directory: e2e
+        run: npm run catalog-cords -- ../target/debug/elzevir chromium firefox
+      - name: Check that a block is deleted from its dialog, and never by accident, in Chromium and Firefox
+        working-directory: e2e
+        run: npm run catalog-delete-block -- ../target/debug/elzevir chromium firefox
+      - name: Check the acceptance journey of the catalog in blocks in Chromium and Firefox
+        working-directory: e2e
+        run: npm run blocks-acceptance -- ../target/debug/elzevir chromium firefox
       - name: Check the item grid's batch values and refusals in text in Chromium and Firefox
         working-directory: e2e
         run: npm run item-grid-batch -- ../target/debug/elzevir chromium firefox
@@ -147,6 +159,15 @@ jobs:
       - name: Check registration at the desk, from no category to the first loan, in Chromium and Firefox
         working-directory: e2e
         run: npm run desk-registration -- ../target/debug/elzevir chromium firefox
+      - name: Check that the patron record's Situation agrees with the desk's answers in Chromium and Firefox
+        working-directory: e2e
+        run: npm run patron-record-zones -- ../target/debug/elzevir chromium firefox
+      - name: Check that a variant form in the OPAC search names the heading in Chromium and Firefox
+        working-directory: e2e
+        run: npm run see-references -- ../target/debug/elzevir chromium firefox
+      - name: Check the preview of a notice's text in Chromium and Firefox
+        working-directory: e2e
+        run: npm run notice-preview -- ../target/debug/elzevir chromium firefox
       - name: Start Elzevir with a test account
         env:
           ELZEVIR_STAFF_PASSWORD: e2e-password-123

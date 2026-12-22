@@ -147,6 +147,98 @@ fn the_catalog_exports_as_bibframe_turtle_and_rdf_xml() {
 }
 
 #[test]
+fn the_authority_file_is_exported_by_class_and_format() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = path(dir.path(), "data");
+    let imported = elzevir(&[
+        "import",
+        "--data-dir",
+        &data,
+        "--create-codes",
+        STAFF_EXPORT,
+    ]);
+    assert!(imported.status.success(), "{}", text(&imported.stderr));
+
+    let output = path(dir.path(), "authorities.mrc");
+    let whole = elzevir(&[
+        "export-authorities",
+        "--data-dir",
+        &data,
+        "--output",
+        &output,
+    ]);
+    assert!(whole.status.success(), "{}", text(&whole.stderr));
+    assert!(whole.stdout.is_empty());
+    let count = |run: &Output| -> usize {
+        let stderr = text(&run.stderr);
+        assert!(
+            stderr.contains("authorities exported, 0 failed"),
+            "{stderr}"
+        );
+        let count = stderr.trim().strip_prefix("elzevir: ").unwrap();
+        count.split(' ').next().unwrap().parse().unwrap()
+    };
+    let records = |bytes: &[u8]| bytes.split(|b| *b == 0x1d).count() - 1;
+    assert!(count(&whole) > 200);
+    assert_eq!(records(&std::fs::read(&output).unwrap()), count(&whole));
+
+    // Two classes to standard output, as MARCXML, numbered by the library's code.
+    let some = elzevir(&[
+        "export-authorities",
+        "--data-dir",
+        &data,
+        "--format",
+        "marcxml",
+        "--class",
+        "organization",
+        "--class",
+        "genre-form",
+        "--agency",
+        "BR-Exemplo",
+    ]);
+    assert!(some.status.success(), "{}", text(&some.stderr));
+    let xml = text(&some.stdout);
+    assert!(xml.ends_with("</collection>\n"));
+    assert!(count(&some) > 0 && count(&some) < count(&whole));
+    assert_eq!(xml.matches("<record>").count(), count(&some));
+    let code = "<controlfield tag=\"003\">BR-Exemplo</controlfield>";
+    assert_eq!(xml.matches(code).count(), count(&some));
+    assert!(!xml.contains("tag=\"100\"") && !xml.contains("tag=\"150\""));
+
+    // The same authorities as MADS/RDF, whose IRIs need a base.
+    let rdf = [
+        "export-authorities",
+        "--data-dir",
+        &data,
+        "--format",
+        "turtle",
+    ];
+    let refused = elzevir(&rdf);
+    assert!(!refused.status.success());
+    assert!(text(&refused.stderr).contains("--iri-base"));
+    let base = ["--iri-base", "https://biblioteca.example/bibframe"];
+    let turtle = elzevir(&[&rdf[..], &base[..]].concat());
+    assert!(turtle.status.success(), "{}", text(&turtle.stderr));
+    assert_eq!(count(&turtle), count(&whole));
+    let named = "\n<https://biblioteca.example/bibframe/authorities/";
+    assert_eq!(text(&turtle.stdout).matches(named).count(), count(&whole));
+
+    // A code no `$0` could quote is refused before the file is touched.
+    let refused = elzevir(&[
+        "export-authorities",
+        "--data-dir",
+        &data,
+        "--output",
+        &output,
+        "--agency",
+        "(BR)",
+    ]);
+    assert!(!refused.status.success());
+    assert!(text(&refused.stderr).contains("--agency"));
+    assert_eq!(records(&std::fs::read(&output).unwrap()), count(&whole));
+}
+
+#[test]
 fn matching_options_need_a_rule() {
     let dir = tempfile::tempdir().unwrap();
     let data = path(dir.path(), "data");
@@ -220,7 +312,7 @@ fn a_koha_dump_brings_its_patrons_once() {
         "  issue_id 6: a number, patron, Item or date missing",
         "  issue_id 3: patron not migrated",
         "  issue_id 1: no Item, or two, with its itemnumber or barcode",
-        "holds: 0 migrated, 6 left out, 1 suspended, 1 queued with an end date (dropped)",
+        "holds: 0 migrated, 6 left out, 1 suspended, 2 with a cancellation request (1 repeated requests dropped), 1 queued with an end date (dropped)",
         "  reserve_id 4: no record, or two, with its biblionumber",
         "loans and holds already migrated: 0",
         "patron accounts: 2 migrated with 5 lines and 4 offsets, 0 already migrated, 1 left out",
@@ -447,6 +539,24 @@ const AUTHORITY_THREE: &str = "<record xmlns=\"http://www.loc.gov/MARC21/slim\">
     <subfield code=\"a\">Ferraz, C.</subfield></datafield><datafield tag=\"500\" ind1=\"1\" ind2=\" \">\
     <subfield code=\"a\">Ferraz, Clara</subfield><subfield code=\"9\">1</subfield></datafield></record>";
 
+/// The single days of the calendar (koha-cutover.md, item 7b).
+const SPECIAL_HOLIDAYS: &str = "\
+CREATE TABLE `special_holidays` (`id` int(11) NOT NULL, `branchcode` varchar(10) NOT NULL, \
+`day` smallint(6) NOT NULL, `month` smallint(6) NOT NULL, `year` smallint(6) NOT NULL, \
+`isexception` smallint(1) NOT NULL, `title` varchar(50) NOT NULL, `description` mediumtext NOT NULL);
+INSERT INTO `special_holidays` VALUES (1,'NRT',24,12,2026,0,'Véspera',''),\
+(2,'CTR',27,12,2026,1,'Aberto',''),(3,'NRT',24,12,2026,1,'Aberto',''),\
+(4,'CTR',31,4,2026,0,'Nunca','');
+";
+
+/// The names Koha gives to locations and collections (koha-cutover.md, item 8a).
+const PLACE_VALUES: &str = "\
+CREATE TABLE `authorised_values` (`id` int(11) NOT NULL, `category` varchar(32) NOT NULL, \
+`authorised_value` varchar(80) NOT NULL, `lib` varchar(200));
+INSERT INTO `authorised_values` VALUES (1,'LOC','GER','Estantes gerais'),\
+(2,'LOC','REF','Referência'),(3,'LOC','MID',''),(4,'CCODE','LIT','Literatura');
+";
+
 fn switch_dump() -> (String, String) {
     let patrons = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -465,13 +575,16 @@ fn switch_dump() -> (String, String) {
         .replace(
             items,
             "  `homebranch` varchar(10) DEFAULT NULL,\n  `holdingbranch` varchar(10) DEFAULT NULL,\n  \
-             `itype` varchar(10) DEFAULT NULL,\n  PRIMARY KEY (`itemnumber`)",
+             `itype` varchar(10) DEFAULT NULL,\n  `location` varchar(80) DEFAULT NULL,\n  \
+             `ccode` varchar(80) DEFAULT NULL,\n  PRIMARY KEY (`itemnumber`)",
         )
         .replace(
             rows,
-            "(100,10,'B100','CTR','CTR','LIV'),(101,10,'B101','CTR','CTR','LIV'),\
-             (110,11,'B110','CTR','CTR','DVD'),(120,11,'B120','NRT','NRT','LIV'),\
-             (130,12,'B130','LUA','LUA','LIV')",
+            "(100,10,'B100','CTR','CTR','LIV','GER','LIT'),\
+             (101,10,'B101','CTR','CTR','LIV','GER',NULL),\
+             (110,11,'B110','CTR','CTR','DVD','MID',NULL),\
+             (120,11,'B120','NRT','NRT','LIV','GER',NULL),\
+             (130,12,'B130','LUA','LUA','LIV',NULL,NULL)",
         )
         .replace(
             "-- Dump completed",
@@ -516,12 +629,8 @@ fn switch_dump() -> (String, String) {
                  `description` mediumtext NOT NULL);\n\
                  INSERT INTO `repeatable_holidays` VALUES (1,'CTR',0,NULL,NULL,'Domingo',''),\
                  (2,'CTR',NULL,25,12,'','Fechado o dia todo'),(3,'LUA',6,NULL,NULL,'Sábado','');\n\
-                 CREATE TABLE `special_holidays` (`id` int(11) NOT NULL, `branchcode` varchar(10) NOT NULL, \
-                 `day` smallint(6) NOT NULL, `month` smallint(6) NOT NULL, `year` smallint(6) NOT NULL, \
-                 `isexception` smallint(1) NOT NULL, `title` varchar(50) NOT NULL, `description` mediumtext NOT NULL);\n\
-                 INSERT INTO `special_holidays` VALUES (1,'NRT',24,12,2026,0,'Véspera',''),\
-                 (2,'CTR',27,12,2026,1,'Aberto',''),(3,'NRT',24,12,2026,1,'Aberto',''),\
-                 (4,'CTR',31,4,2026,0,'Nunca','');\n\
+                 {SPECIAL_HOLIDAYS}\
+                 {PLACE_VALUES}\
                  {SEARCH_FILTERS}\
                  -- Dump completed",
                 // Its author names authority 1 by `$9`, and its illustrator a record that
@@ -562,8 +671,12 @@ const LIMITS_LINE: &str = "branch transfer limits: 1 set, 0 left out because \
 /// The limits, calendar, open transfers, appearance and search filters of `switch_dump`: transfer 4
 /// arrived, so it is not read (transfers.md, item 17), and the style script is named, not
 /// copied (appearance.md, item 9).
-const SWITCH_LINES: [&str; 16] = [
+const SWITCH_LINES: [&str; 19] = [
     LIMITS_LINE,
+    // The names of Koha's lists, for the places the Items use (koha-cutover.md, item 8a).
+    "locations: 1 named as in Koha, 0 already named, 1 in Koha's list that nothing uses, which do not come",
+    "collections: 1 named as in Koha, 0 already named, 0 in Koha's list that nothing uses, which do not come",
+    "  1 without a name in Koha, or with a code or name too long: they keep the code",
     "calendar: 4 entries set, 3 rows left out, 1 without a title in Koha, 0 with the description cut",
     "  repeatable_holidays id 3: branchcode not in the Elzevir",
     "  special_holidays id 1: an earlier row of the branch names the same day",
@@ -661,6 +774,25 @@ fn saved_search_after_the_switch(dir: &Path) {
     drop(store);
 }
 
+/// The shelving locations of both branches and the collection have Koha's names, and the one
+/// Koha never named keeps its code (koha-cutover.md, item 8a).
+fn place_names_after_the_switch(data: &str) {
+    let database = rusqlite::Connection::open(Path::new(data).join("elzevir.db")).unwrap();
+    let names: Vec<String> = database
+        .prepare(
+            "SELECT name FROM sublocations UNION ALL SELECT name FROM collections ORDER BY name",
+        )
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(
+        names,
+        ["Estantes gerais", "Estantes gerais", "Literatura", "MID"]
+    );
+}
+
 /// The author is the authority record's agent, its heading the record's; the
 /// illustrator stays a typed heading (authority-merge.md, items 39 to 41).
 fn linked_headings_after_the_switch(data: &str) {
@@ -687,6 +819,24 @@ fn linked_headings_after_the_switch(data: &str) {
         .unwrap();
     assert_eq!(kept, (1, 0));
     drop(database);
+}
+
+/// The index is ready before the first `serve`.
+fn the_index_is_ready_after_the_switch(dir: &Path) {
+    let index = elzevir_search::TantivyIndex::open(
+        &dir.join("data/index"),
+        elzevir_app::parallelism::Parallelism::Serial,
+    )
+    .unwrap();
+    let found = elzevir_app::search::SearchIndex::search(
+        &index,
+        &elzevir_app::search::SearchQuery::words("cortiço"),
+        elzevir_app::search::SearchScope::Staff,
+        0,
+        10,
+    )
+    .unwrap();
+    assert_eq!(found.hits.len(), 1);
 }
 
 #[test]
@@ -739,6 +889,7 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
         );
     }
     linked_headings_after_the_switch(&data);
+    place_names_after_the_switch(&data);
     for private in ["Silva", "A0001", "Acácias", "ana@example.org", "alert(1)"] {
         assert!(!report.contains(private), "{private} in the report");
     }
@@ -747,22 +898,7 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
     self_registration_after_the_switch(dir.path(), &toml);
     saved_search_after_the_switch(dir.path());
 
-    // The index is ready before the first `serve`.
-    let index = elzevir_search::TantivyIndex::open(
-        &dir.path().join("data/index"),
-        elzevir_app::parallelism::Parallelism::Serial,
-    )
-    .unwrap();
-    let found = elzevir_app::search::SearchIndex::search(
-        &index,
-        &elzevir_app::search::SearchQuery::words("cortiço"),
-        elzevir_app::search::SearchScope::Staff,
-        0,
-        10,
-    )
-    .unwrap();
-    assert_eq!(found.hits.len(), 1);
-    drop(index);
+    the_index_is_ready_after_the_switch(dir.path());
 
     verify_after_the_switch(dir.path(), &data, &sql);
     parity_after_the_switch(dir.path(), &data);
@@ -817,8 +953,9 @@ fn an_unreadable_record_is_set_aside_and_the_switch_goes_on() {
             &format!("(4,13,'marcxml','MARC21','{broken}'),(3,12,'marcxml','MARC21',"),
         )
         .replace(
-            "(130,12,'B130','LUA','LUA','LIV')",
-            "(130,12,'B130','LUA','LUA','LIV'),(140,13,'B140','CTR','CTR','LIV')",
+            "(130,12,'B130','LUA','LUA','LIV',NULL,NULL)",
+            "(130,12,'B130','LUA','LUA','LIV',NULL,NULL),\
+             (140,13,'B140','CTR','CTR','LIV',NULL,NULL)",
         )
         .replace(
             ",(6,2,NULL,110,",

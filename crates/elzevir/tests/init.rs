@@ -2,6 +2,7 @@
 //! Initialization preserves existing work and creates a usable administrator.
 #![expect(
     clippy::unwrap_used,
+    clippy::panic,
     reason = "integration helpers fail the test on error"
 )]
 
@@ -86,10 +87,10 @@ fn initializes_a_private_config_and_a_usable_admin_without_plaintext_password() 
     let identity = log_in(&store, "admin", PASSWORD).unwrap();
     for permission in [
         Permission::StaffInterface,
-        Permission::Administration,
+        Permission::System,
         Permission::Cataloguing,
         Permission::OperateDesk,
-        Permission::Patrons,
+        Permission::EditPatrons,
     ] {
         assert!(identity.can(permission));
     }
@@ -291,4 +292,190 @@ fn a_setup_profile_grants_its_first_branch_to_the_first_administrator() {
         .query_row("SELECT id FROM branches", [], |row| row.get(0))
         .unwrap();
     assert_eq!(granted, vec![("admin".to_owned(), branch)]);
+}
+
+/// Adds a fictional patron of `branch` in a new category.
+fn first_patron(
+    store: &ElzevirStore,
+    branch: elzevir_domain::catalog::BranchId,
+) -> elzevir_domain::patron::PatronId {
+    use elzevir_app::commands::{WriteCommand, WriteOutput};
+    use elzevir_app::patrons::{
+        CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
+    };
+    use jiff::civil::date;
+
+    let run = |command| store.submit(command).unwrap().wait().unwrap();
+    let WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(category))) = run(
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
+            name: "Adult".to_owned(),
+            enrolment: elzevir_domain::patron::Enrolment::Until(date(2027, 12, 31)),
+        })),
+    ) else {
+        panic!("a category is created");
+    };
+    let WriteOutput::Patrons(PatronOutput::Added(patron)) = run(WriteCommand::Patrons(
+        PatronCommand::Add(Box::new(PatronFields {
+            cardnumber: "000123".to_owned(),
+            surname: "Fictional".to_owned(),
+            first_name: None,
+            cpf: None,
+            date_of_birth: None,
+            email: None,
+            phone: None,
+            mobile_number: None,
+            address: None,
+            branch,
+            category,
+            enrolled: date(2026, 12, 1),
+            expires: None,
+            staff_note: None,
+            reading_history: ReadingHistory::NotKept,
+            extra: Vec::new(),
+        })),
+    )) else {
+        panic!("a patron is added");
+    };
+    patron
+}
+
+/// Registers a branch, a policy, a patron and an Item, as the staff of a new library do,
+/// and lends the Item: the library's first loan.
+fn first_loan(store: &ElzevirStore) -> elzevir_app::circulation_rules::CirculationOutput {
+    use elzevir_app::catalog::{
+        CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemStatus, NewInstance, NewItem,
+        NewRecord, RecordItems,
+    };
+    use elzevir_app::circulation_rules::CirculationCommand;
+    use elzevir_app::codes::{CodeTable, NamedCode};
+    use elzevir_app::commands::{WriteCommand, WriteOutput};
+    use elzevir_app::loans::CheckoutRequest;
+
+    let run = |command| store.submit(command).unwrap().wait().unwrap();
+    for (table, code, name) in [
+        (CodeTable::Branch, "B1", "Central"),
+        (CodeTable::ItemType, "P1", "Books"),
+    ] {
+        run(WriteCommand::Catalog(CatalogCommand::NameCodes(vec![
+            NamedCode {
+                table,
+                code: code.to_owned(),
+                name: name.to_owned(),
+            },
+        ])));
+    }
+    let branches = store.codes().unwrap().branches;
+    let branch = branches.iter().find(|b| b.name == "Central").unwrap().id;
+    let patron = first_patron(store, branch);
+    let WriteOutput::Catalog(CatalogOutput::Record { instance, .. }) = run(WriteCommand::Catalog(
+        CatalogCommand::AddRecord(Box::new(NewRecord {
+            work_title: "Dom Casmurro".to_owned(),
+            work_description: elzevir_domain::statement::Description::default(),
+            hub: None,
+            relations: Vec::new(),
+            classification: None,
+            classification_scheme: None,
+            summary: None,
+            audience: None,
+            languages: Vec::new(),
+            contributions: Vec::new(),
+            subjects: Vec::new(),
+            items: RecordItems::default(),
+            source: None,
+            instance: NewInstance {
+                title: "Dom Casmurro".to_owned(),
+                ..NewInstance::default()
+            },
+        })),
+    )) else {
+        panic!("a record is added");
+    };
+    run(WriteCommand::Catalog(CatalogCommand::AddItem(Box::new(
+        NewItem {
+            instance,
+            item: ItemData {
+                barcode: Some("I1".to_owned()),
+                status: ItemStatus::default(),
+                ..ItemData::new("B1", "P1")
+            },
+        },
+    ))));
+    let answer = run(WriteCommand::Circulation(CirculationCommand::Checkout(
+        CheckoutRequest {
+            patron,
+            barcode: "I1".to_owned(),
+            desk: branch,
+            on_site: false,
+            // What the desk would have to confirm refuses here.
+            confirmed: false,
+            exception: None,
+            keep_loan_period: false,
+            at: "2026-12-21T10:00[America/Sao_Paulo]".parse().unwrap(),
+        },
+    )));
+    let WriteOutput::Circulation(output) = answer else {
+        panic!("a checkout answers with circulation");
+    };
+    output
+}
+
+#[test]
+fn a_new_library_lends_its_first_item_for_two_weeks_without_a_confirmation() {
+    // rules.md, items 20 to 22: every new library starts with a loan rule, with or without
+    // a setup profile.
+    use elzevir_app::circulation_rules::{CirculationOutput, RuleBook};
+    use elzevir_domain::circulation_rules::RuleScopeKey;
+    for (profile, loans) in [
+        (None, "5"),
+        (Some("public"), "5"),
+        (Some("school"), "3"),
+        (Some("university"), "5"),
+    ] {
+        let root = tempfile::tempdir().unwrap();
+        let extra: Vec<&str> = profile
+            .iter()
+            .flat_map(|name| ["--profile", name])
+            .collect();
+        let result = init(root.path(), &extra, PASSWORD);
+        assert!(result.status.success(), "{result:?}");
+        // The command line says what the library starts with.
+        let printed = String::from_utf8_lossy(&result.stdout).into_owned();
+        assert!(
+            printed.contains(loans) && printed.contains("14"),
+            "{printed}"
+        );
+
+        let store = open(&root.path().join("data-local"));
+        let mut rules: Vec<(&str, String)> = store
+            .rules()
+            .unwrap()
+            .into_iter()
+            .map(|rule| {
+                assert_eq!(rule.scope, RuleScopeKey::default(), "{profile:?}");
+                (rule.kind.koha_name(), rule.value)
+            })
+            .collect();
+        rules.sort();
+        let expected = [
+            ("holds_per_record", "1"),
+            ("issuelength", "14"),
+            ("lengthunit", "days"),
+            ("maxissueqty", loans),
+            ("onshelfholds", "1"),
+            ("renewalperiod", "14"),
+            ("renewalsallowed", "3"),
+            ("reservesallowed", loans),
+        ]
+        .map(|(kind, value)| (kind, value.to_owned()));
+        assert_eq!(rules, expected, "{profile:?}");
+
+        let CirculationOutput::CheckedOut(loan) = first_loan(&store) else {
+            panic!("a checkout lends");
+        };
+        assert_eq!(
+            loan.due.date(),
+            jiff::civil::date(2027, 1, 4),
+            "{profile:?}"
+        );
+    }
 }

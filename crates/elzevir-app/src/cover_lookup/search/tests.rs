@@ -322,8 +322,9 @@ fn the_archive_is_searched_after_open_library_misses() {
         ]),
         asked: Vec::new(),
     };
-    let found = search(&mut fake, &OutsideSource::ALL, &key()).unwrap();
-    let Some(FoundCover::Kept { source, .. }) = found else {
+    let mut stopped = StoppedSources::default();
+    let found = search(&mut fake, &OutsideSource::ALL, &mut stopped, &key()).unwrap();
+    let Some(FoundCover::Kept { source, .. }) = found.found else {
         panic!("the Archive's picture is kept");
     };
     assert_eq!(
@@ -343,8 +344,9 @@ fn the_archive_is_searched_after_open_library_misses() {
         asked: Vec::new(),
     };
     assert!(
-        search(&mut fake, &OutsideSource::ALL, &key())
+        search(&mut fake, &OutsideSource::ALL, &mut stopped, &key())
             .unwrap()
+            .found
             .is_some()
     );
     assert_eq!(fake.asked.len(), 2);
@@ -353,6 +355,45 @@ fn the_archive_is_searched_after_open_library_misses() {
         asked: Vec::new(),
     };
     let isbn_only = [OutsideSource::Google, OutsideSource::Amazon];
-    assert_eq!(search(&mut fake, &isbn_only, &key()), Ok(None));
+    let nothing = SearchOutcome {
+        found: None,
+        partial: false,
+    };
+    assert_eq!(
+        search(&mut fake, &isbn_only, &mut stopped, &key()),
+        Some(nothing)
+    );
     assert!(fake.asked.is_empty());
+}
+
+#[test]
+fn a_search_goes_on_at_the_archive_when_open_library_is_down() {
+    // Edge case 31: Open Library refuses, and the Archive has nothing.
+    let refused = || Answer {
+        status: 429,
+        body: Vec::new(),
+    };
+    let mut fake = Fake {
+        answers: VecDeque::from([refused(), ok(archive(0, ""))]),
+        asked: Vec::new(),
+    };
+    let mut stopped = StoppedSources::default();
+    let outcome = search(&mut fake, &OutsideSource::ALL, &mut stopped, &key());
+    let partial = SearchOutcome {
+        found: None,
+        partial: true,
+    };
+    assert_eq!(outcome, Some(partial.clone()));
+    // The next Instance is searched at the Archive alone.
+    fake.answers.push_back(ok(archive(0, "")));
+    let outcome = search(&mut fake, &OutsideSource::ALL, &mut stopped, &key());
+    assert_eq!(outcome, Some(partial));
+    assert_eq!(fake.asked.len(), 3);
+    assert!(fake.asked[2].starts_with("https://archive.org/"));
+    // With both down nothing was learned, so nothing is remembered.
+    fake.answers.push_back(refused());
+    assert_eq!(
+        search(&mut fake, &OutsideSource::ALL, &mut stopped, &key()),
+        None
+    );
 }

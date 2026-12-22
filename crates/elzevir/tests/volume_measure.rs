@@ -106,7 +106,7 @@ fn prepare(data: &Path) {
                 [
                     Permission::StaffInterface,
                     Permission::OperateDesk,
-                    Permission::Patrons,
+                    Permission::EditPatrons,
                 ]
                 .into(),
             ),
@@ -245,6 +245,7 @@ fn desks(data: &Path) {
                                 barcode: barcode.clone(),
                                 desk: BranchId(i64::from(branch)),
                                 at: at.clone(),
+                                returned: None,
                             }))
                         });
                         busy.fetch_add(refused + refused_back, Ordering::Relaxed);

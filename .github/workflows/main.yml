@@ -3,7 +3,7 @@ name: Main
 # After the merge: the full pull request gate again (ci.yml, which also saves the
 # caches pull requests restore) and the tests on the platforms pull requests skip.
 # Release builds and packages are in release.yml (tags) and desktop-bundle.yml.
-# A failure here does not block merges; it shows on the commit in main.
+# A failure here does not block merges; the last job keeps an issue open while it lasts.
 on:
   push:
     branches: [main]
@@ -11,6 +11,13 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  # On main, one run at a time and only the newest commit waits: when several merges
+  # arrive close together, the ones in between are covered by the run of the last one.
+  # A run that has started is never cancelled. Each tag has a group of its own.
+  group: main-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always
@@ -52,3 +59,27 @@ jobs:
         if: runner.os == 'Windows'
         shell: powershell
         run: ./tools/test-installers.ps1
+      - name: Restore a backup without administrator rights
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./tools/test-personal-restore.ps1
+
+  notice:
+    name: Failure notice
+    needs: [ci, test]
+    # After a failure too, but not for a cancelled run, which proves nothing. Tags have
+    # their own release checks.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read # the results and logs of this run
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Open, update or close the issue about this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I tools/main-failure-issue.py

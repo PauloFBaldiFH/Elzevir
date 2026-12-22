@@ -108,10 +108,10 @@ fn account(data: &Path) -> elzevir_app::staff::StaffId {
     for (login, can_catalogue) in [("ana", true), ("bia", true), ("leo", false)] {
         let mut permissions = std::collections::BTreeSet::from([Permission::StaffInterface]);
         if login == "bia" {
-            permissions.extend([Permission::Patrons, Permission::OperateDesk]);
+            permissions.extend([Permission::EditPatrons, Permission::OperateDesk]);
         }
         if login == "leo" {
-            permissions.insert(Permission::Patrons);
+            permissions.insert(Permission::EditPatrons);
         }
         if can_catalogue {
             permissions.insert(Permission::Cataloguing);
@@ -222,7 +222,7 @@ fn snapshot(response: &str, token: &str, id: &str, name: &str, expected: &str) {
 /// Replaces the daily removal's ten-character date, which moves with the clock.
 fn mask_removal(html: &str) -> String {
     let mut masked = html.to_owned();
-    for marker in ["Removed on ", "Será removido em "] {
+    for marker in ["Deleted on ", "Será apagado em "] {
         let mut parts = masked.split(marker);
         let mut next = parts.next().unwrap_or_default().to_owned();
         for part in parts {
@@ -260,7 +260,7 @@ fn each_batch_page_shows_the_day_the_daily_removal_deletes_it() {
     .unwrap();
     // Source sets are shown only with the source inventory permission.
     let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
-    for permission in ["patrons", "operate_desk"] {
+    for permission in ["edit_patrons", "operate_desk"] {
         db.execute(
             "INSERT INTO staff_permissions VALUES (?1, ?2)",
             rusqlite::params![ana.0, permission],
@@ -280,7 +280,7 @@ fn each_batch_page_shows_the_day_the_daily_removal_deletes_it() {
     assert!(staged.status.success(), "{staged:?}");
     // The command line runs no daily removal, so it promises no date.
     let staged = String::from_utf8(staged.stdout).unwrap();
-    assert!(!staged.contains("Removed on"), "{staged}");
+    assert!(!staged.contains("Deleted on"), "{staged}");
     let set = staged.split_whitespace().nth(1).unwrap().to_owned();
     let (_server, address) = start(data.path());
     let cookie = sign_in(address, "ana");
@@ -972,7 +972,7 @@ fn staff_source_sets_require_current_permissions_and_complete_uploads() {
     // patrons and circulation, then take them away.
     let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
     let grant = |sql: &str| {
-        for permission in ["patrons", "operate_desk"] {
+        for permission in ["edit_patrons", "operate_desk"] {
             db.execute(sql, rusqlite::params![ana_id.0, permission])
                 .unwrap();
         }

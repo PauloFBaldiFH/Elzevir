@@ -17,12 +17,13 @@ use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
 use elzevir_app::holds::{
-    HoldCancellation, HoldId, HoldLevel, HoldRefused, HoldRequest, HoldSuspensionRequest,
-    PatronHold, Suspension, SuspensionChange,
+    GivingUp, HoldCancellation, HoldCancellationRequest, HoldId, HoldLevel, HoldRefused,
+    HoldRequest, HoldSuspensionRequest, PatronHold, Suspension, SuspensionChange,
 };
+use elzevir_app::identity::{IdentityProvider, Proof};
 use elzevir_app::loans::{LoanDesk, PatronLoan, RenewRequest};
 use elzevir_app::opac;
-use elzevir_app::patron_account::{PatronIdentity, PatronLoginRefused, log_in};
+use elzevir_app::patron_account::{PatronIdentity, PatronLoginRefused};
 use elzevir_app::patrons::ReadingHistory;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::hold::{Found, HoldRefusal};
@@ -67,7 +68,16 @@ fn private<T: Serialize>(status: StatusCode, body: &T) -> Response {
 }
 
 fn no_content() -> Response {
-    let mut response = StatusCode::NO_CONTENT.into_response();
+    empty(StatusCode::NO_CONTENT)
+}
+
+/// The request is kept, and the staff act on it later.
+fn accepted() -> Response {
+    empty(StatusCode::ACCEPTED)
+}
+
+fn empty(status: StatusCode) -> Response {
+    let mut response = status.into_response();
     response
         .headers_mut()
         .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
@@ -121,9 +131,9 @@ pub(crate) async fn issue(
     State(state): State<AppState>,
     body: Result<Json<Credentials>, JsonRejection>,
 ) -> Response {
-    let Some(accounts) = state.accounts.clone() else {
+    if state.accounts.is_none() {
         return not_found();
-    };
+    }
     let Ok(Json(credentials)) = body else {
         return bad_request();
     };
@@ -134,8 +144,12 @@ pub(crate) async fn issue(
     }
     // Argon2 and the lookup are blocking work.
     let typed = card.clone();
+    let identities = state.identities();
     let checked = tokio::task::spawn_blocking(move || {
-        log_in(accounts.as_ref(), &typed, &credentials.password)
+        identities.patron(Proof::Password {
+            name: &typed,
+            password: &credentials.password,
+        })
     })
     .await;
     let identity = match checked {
@@ -359,6 +373,7 @@ struct HoldJson {
     expires_on: Option<String>,
     suspended: bool,
     suspended_until: Option<String>,
+    cancellation: &'static str,
 }
 
 fn hold_json(hold: PatronHold) -> HoldJson {
@@ -378,6 +393,12 @@ fn hold_json(hold: PatronHold) -> HoldJson {
         suspended_until: match hold.suspended {
             Some(Suspension::Until(day)) => Some(day.to_string()),
             Some(Suspension::Indefinite) | None => None,
+        },
+        cancellation: match hold.giving_up {
+            GivingUp::Cancel => "cancel",
+            GivingUp::Ask => "request",
+            GivingUp::Asked => "requested",
+            GivingUp::AtTheDesk => "desk",
         },
     }
 }
@@ -418,14 +439,18 @@ const fn hold_reason(refusal: &HoldRefused) -> &'static str {
         | HoldRefused::WrongItem
         | HoldRefused::ItemOnLoan
         // The list of waiting holds is the desk's too.
-        | HoldRefused::TooManyAtOnce { .. } => "unavailable",
+        | HoldRefused::TooManyAtOnce { .. }
+        | HoldRefused::NoWaitingHold
+        | HoldRefused::NotPastLastDay(_) => "unavailable",
         HoldRefused::UnknownBranch
         | HoldRefused::Rules(HoldRefusal::PickupNotValid | HoldRefusal::CannotBeTransferred) => {
             "pickup"
         }
         // A patron gives no reason; a reason that is gone reads as the hold being gone.
         HoldRefused::UnknownHold | HoldRefused::UnknownReason => "unknown_hold",
-        HoldRefused::SetAside | HoldRefused::SuspendSetAside => "set_aside",
+        HoldRefused::SetAside | HoldRefused::NotSetAside | HoldRefused::SuspendSetAside => {
+            "set_aside"
+        }
         HoldRefused::Rules(refusal) => match refusal {
             HoldRefusal::Restricted => "restricted",
             HoldRefusal::DebtLimit { .. } => "debt",
@@ -530,14 +555,29 @@ pub(crate) async fn cancel_hold(
     let Ok(hold) = hold.parse::<i64>() else {
         return not_found();
     };
-    let command = CirculationCommand::CancelHold(HoldCancellation {
-        patron,
-        hold: HoldId(hold),
-        at: now(&state),
-        by_patron: true,
-        reason: None,
+    let hold = HoldId(hold);
+    let at = now(&state);
+    let done = tokio::task::spawn_blocking(move || {
+        let cancel = HoldCancellation {
+            patron,
+            hold,
+            at: at.clone(),
+            by_patron: true,
+            reason: None,
+        };
+        match desk.patron_hold(CirculationCommand::CancelHold(cancel)) {
+            // A hold waiting for pickup is asked about instead, where the rule lets the
+            // patron ask (holds.md, items 41 to 43).
+            Err(CirculationDeskError::Refused(CirculationRefusal::Hold(HoldRefused::SetAside))) => {
+                desk.patron_hold(CirculationCommand::RequestHoldCancellation(
+                    HoldCancellationRequest { patron, hold, at },
+                ))
+            }
+            done => done,
+        }
     });
-    match tokio::task::spawn_blocking(move || desk.patron_hold(command)).await {
+    match done.await {
+        Ok(Ok(CirculationOutput::HoldCancellationRequested)) => accepted(),
         Ok(Ok(_)) => no_content(),
         Ok(Err(CirculationDeskError::Refused(CirculationRefusal::Hold(HoldRefused::SetAside)))) => {
             refused("set_aside")

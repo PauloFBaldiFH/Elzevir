@@ -6,21 +6,21 @@
 use std::sync::Arc;
 
 use axum::Form;
-use axum::extract::{Path, State};
+use axum::extract::{Path, RawForm, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
 use elzevir_app::hold_reasons::CancellationReasonId;
 use elzevir_app::holds::{
-    HoldAside, HoldCancellation, HoldId, HoldLevel, HoldRequest, HoldSuspensionRequest, PatronHold,
-    Suspension, SuspensionChange,
+    GivingUp, HoldAside, HoldCancellation, HoldId, HoldLevel, HoldRequest, HoldSuspensionRequest,
+    PatronHold, Suspension, SuspensionChange,
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::hold::Found;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::suspension::RestrictionKind;
-use elzevir_web_templates::{HoldRow, HoldSuspensionAction, I18n};
+use elzevir_web_templates::{HoldRow, HoldSuspensionAction, I18n, PatronSection};
 use jiff::civil::Date;
 use serde::Deserialize;
 
@@ -39,7 +39,12 @@ pub(crate) fn hold_rows(t: &I18n, holds: &[PatronHold]) -> Vec<HoldRow> {
             barcode: hold.barcode.clone(),
             pickup: hold.pickup.clone(),
             day: shown(t, hold.placed_on),
-            status: status(t, hold),
+            status: if hold.giving_up == GivingUp::Asked {
+                format!("{} · {}", status(t, hold), t.get("holds-asked-to-cancel"))
+            } else {
+                status(t, hold)
+            },
+            slip: hold.found.map(|_| crate::hold_slip::url(hold.id.0)),
             suspension: match (hold.found, hold.suspended) {
                 (Some(_), _) => HoldSuspensionAction::None,
                 (None, Some(_)) => HoldSuspensionAction::Resume,
@@ -82,8 +87,11 @@ pub(crate) struct AsideFields {
 pub(crate) async fn set_aside(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Form(form): Form<AsideFields>,
+    RawForm(body): RawForm,
 ) -> Response {
+    let Some((form, returns)) = crate::return_when::posted::<AsideFields>(&body) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
     let (session, _, loans) = match crate::circulation::back_office(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
@@ -101,6 +109,9 @@ pub(crate) async fn set_aside(
     let actor = session.identity.id;
     let done = tokio::task::spawn_blocking(move || loans.circulate(actor, command)).await;
     let t = &state.inner.i18n;
+    // Whoever sets an Item aside may print its slip (holds.md, items 50 and 51).
+    let slip = matches!(done, Ok(Ok(CirculationOutput::HoldSetAside(_))))
+        .then(|| crate::hold_slip::url(form.hold));
     let notices = match done {
         Ok(Ok(CirculationOutput::HoldSetAside(aside))) => match aside.expires_on {
             Some(until) if aside.found == Found::Waiting => vec![ok(t.get_with(
@@ -140,6 +151,8 @@ pub(crate) async fn set_aside(
         Some(desk),
         crate::circulation::CheckinView {
             notices,
+            slip,
+            returns,
             ..crate::circulation::CheckinView::default()
         },
     )
@@ -264,10 +277,7 @@ pub(crate) async fn change(
             change,
         }),
     };
-    let mut outcome = Outcome {
-        desk,
-        ..Outcome::default()
-    };
+    let mut outcome = Outcome::of(PatronSection::Holds, desk);
     let actor = session.identity.id;
     let writer = Arc::clone(&loans);
     match tokio::task::spawn_blocking(move || writer.circulate(actor, command)).await {

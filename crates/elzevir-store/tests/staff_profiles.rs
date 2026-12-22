@@ -115,7 +115,7 @@ fn a_profile_gives_and_changes_the_permissions_of_its_accounts() {
     let wider = [
         Permission::StaffInterface,
         Permission::OperateDesk,
-        Permission::Patrons,
+        Permission::EditPatrons,
     ];
     let changed = save(&store, Some(desk), "Balcão", &wider).unwrap();
     assert_eq!(changed, [(ana, wider.into()), (bia, wider.into())]);
@@ -281,4 +281,81 @@ fn a_refused_sign_in_goes_to_the_audit_log_with_no_actor() {
             ),
         ]
     );
+}
+
+/// Item 44: a permission that the split gave to a profile waits for a person's choice,
+/// and saving the profile, with or without it, is the choice.
+#[test]
+fn a_permission_nobody_chose_waits_for_a_save() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    account(&store, "admin", &ADMIN);
+    save(&store, None, "Balcão", &DESK).unwrap();
+    save(
+        &store,
+        None,
+        "Coordenação",
+        &[Permission::OperateDesk, Permission::MergePatrons],
+    )
+    .unwrap();
+    let desk = profile_named(&store, "Balcão");
+    // What a person ticked, or a profile without the three, asks for no choice.
+    assert_eq!(store.undecided().unwrap(), []);
+    store.shutdown().unwrap();
+
+    // The profile as a migration leaves it: saved with the broad names, now with the parts.
+    let db = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let changed = db
+        .execute(
+            "UPDATE audit_log SET command = replace(command, '\"operate_desk\"',
+                 '\"circulation\",\"patrons\"')
+             WHERE kind = 'staff.save_profile' AND command LIKE '%Balcão%'",
+            [],
+        )
+        .unwrap();
+    assert_eq!(changed, 1);
+    db.execute_batch(&format!(
+        "INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+             ({0}, 'merge_patrons'), ({0}, 'anonymize_patrons'), ({0}, 'see_patrons');
+         INSERT INTO staff_profiles (id, name) VALUES (900, 'Vindo do Koha');
+         INSERT INTO staff_profile_permissions VALUES (900, 'desk_exception');",
+        desk.0
+    ))
+    .unwrap();
+    drop(db);
+
+    let store = open(&dir);
+    let waiting: Vec<(String, Vec<Permission>)> = store
+        .undecided()
+        .unwrap()
+        .into_iter()
+        .map(|grants| (grants.name, grants.permissions.into_iter().collect()))
+        .collect();
+    assert_eq!(
+        waiting,
+        [
+            (
+                "Balcão".to_owned(),
+                vec![Permission::MergePatrons, Permission::AnonymizePatrons]
+            ),
+            ("Vindo do Koha".to_owned(), vec![Permission::DeskException]),
+        ]
+    );
+
+    // Keeping one of the two and dropping the other is a choice about both.
+    save(
+        &store,
+        Some(desk),
+        "Balcão",
+        &[
+            Permission::StaffInterface,
+            Permission::OperateDesk,
+            Permission::MergePatrons,
+        ],
+    )
+    .unwrap();
+    let waiting = store.undecided().unwrap();
+    assert_eq!(waiting.len(), 1);
+    assert_eq!(waiting.first().unwrap().profile, ProfileId(900));
+    store.shutdown().unwrap();
 }

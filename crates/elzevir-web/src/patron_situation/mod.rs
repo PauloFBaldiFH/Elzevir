@@ -19,7 +19,7 @@ use crate::session::ActiveSession;
 
 /// What the record lets the operator do, which decides each line's action.
 pub(crate) struct Allowed {
-    /// The patrons permission: renew the enrolment.
+    /// Register and edit patrons: renew the enrolment.
     pub(crate) renew_enrolment: bool,
     /// Receive a payment (docs/specs/operations/staff-profiles.md, item 41).
     pub(crate) pay: bool,
@@ -216,11 +216,12 @@ pub(crate) async fn shown(
     let identity = &session.identity;
     let sources = Sources {
         names: names.as_ref().unwrap_or(&empty),
-        may_change_rules: identity.can(Permission::Administration),
+        may_change_rules: identity.can(Permission::CirculationPolicy),
+        may_change_choices: identity.can(Permission::MoneyPolicy),
         may_open_exception: identity.can(Permission::DeskException),
     };
     let allowed = Allowed {
-        renew_enrolment: identity.can(Permission::Patrons),
+        renew_enrolment: identity.can(Permission::EditPatrons),
         pay: identity.can(Permission::ReceivePayments),
         lift: identity.can(Permission::ManageRestrictions),
     };

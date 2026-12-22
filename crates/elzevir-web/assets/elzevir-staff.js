@@ -31,12 +31,12 @@
     if (["/equipe", "/equipe/acervo"].includes(location.pathname)) return "search";
     return "other";
   };
-  const showCandidates = (form, status, input, { candidates, question }) => {
+  const showCandidates = (form, status, input, { candidates, question }, add) => {
     if (!candidates.length) {
       status.textContent = form.dataset.empty;
       return;
     }
-    const list = document.createElement("ul");
+    const list = document.createElement(add ? "ol" : "ul");
     for (const match of candidates) {
       if (!/^\/record\/[0-9]+$/.test(match.href)) throw new Error();
       const item = document.createElement("li");
@@ -67,7 +67,7 @@
         button.addEventListener("click", () => {
           if (!button.isConnected) return;
           const end = input.value.length;
-          input.setRangeText(" " + word, end, end, "end");
+          input.setRangeText((add && !end ? add : "") + " " + word, end, end, "end");
           input.dispatchEvent(new Event("input", { bubbles: true }));
           input.focus();
         });
@@ -77,7 +77,158 @@
     }
     status.replaceChildren(form.dataset.results, list, question || "");
   };
-  const offerSearch = (dialog, csrf, signal, deny, waiting) => {
+  // Context lives only while this dialog is open. Never read the staff search or
+  // an unsent guided request, even when the operator switches between modes.
+  const offerChat = (dialog, guided, clearGuided, csrf, signal, deny, waiting, t) => {
+    const node = (tag, text = "") => {
+      const element = document.createElement(tag);
+      element.textContent = text;
+      return element;
+    };
+    const button = (text, name) => {
+      const control = node("button", text);
+      control.className = "tool-btn " + name;
+      control.type = "button";
+      return control;
+    };
+    const toggle = button(t.open, "chat-toggle");
+    const form = node("form");
+    form.className = "catalog-chat";
+    form.autocomplete = "off";
+    form.hidden = true;
+    const hint = node("small", t.hint);
+    hint.id = "chat-hint";
+    const turns = node("div");
+    turns.className = "chat-turns";
+    const context = node("strong");
+    const answer = node("div");
+    answer.setAttribute("role", "status");
+    const input = node("textarea");
+    input.rows = 2;
+    input.placeholder = t.label;
+    input.required = true;
+    input.spellcheck = false;
+    input.setAttribute("aria-label", t.label);
+    input.setAttribute("aria-describedby", hint.id);
+    const actions = node("div");
+    actions.className = "chat-actions";
+    const send = button(t.send, "chat-send");
+    send.type = "submit";
+    const clear = button(t.clear, "chat-clear");
+    const stop = button(waiting.stop, "chat-stop");
+    actions.append(send, clear);
+    form.append(hint, turns, context, answer, input, actions);
+    guided.before(toggle, form);
+
+    let state, pending, timer;
+    const finish = () => {
+      pending = null;
+      send.disabled = false;
+      if (document.activeElement === stop) input.focus();
+      stop.remove();
+    };
+    const reset = () => {
+      clearTimeout(timer);
+      pending?.abort();
+      finish();
+      state = { context: "", previous: [] };
+      turns.replaceChildren();
+      context.textContent = "";
+      answer.replaceChildren();
+      input.value = "";
+    };
+    const activity = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        reset();
+        answer.textContent = t.expired;
+      }, 300000);
+    };
+    signal.addEventListener("abort", () => {
+      reset();
+      toggle.remove();
+      form.remove();
+    }, { once: true });
+    toggle.onclick = () => {
+      clearGuided();
+      reset();
+      form.hidden = !form.hidden;
+      guided.hidden = !form.hidden;
+      toggle.textContent = form.hidden ? t.open : t.back;
+      if (form.hidden) guided.querySelector("textarea").focus();
+      else input.focus();
+    };
+    clear.onclick = () => { reset(); input.focus(); };
+    stop.onclick = () => {
+      pending?.abort();
+      finish();
+      answer.textContent = waiting.stopped;
+      input.focus();
+    };
+    input.oninput = () => {
+      activity();
+      if (pending) stop.click();
+    };
+    input.onkeydown = event => {
+      if (event.key === "Enter" && !event.isComposing) {
+        event.preventDefault();
+        form.requestSubmit();
+      }
+    };
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (pending || signal.aborted || form.hidden) return;
+      input.focus();
+      activity();
+      const message = input.value;
+      const body = JSON.stringify({ message, ...state });
+      state.previous = [];
+      if (message.length > 512 || [...message].length > 256) {
+        answer.textContent = guided.dataset.invalid;
+        return;
+      }
+      const request = new AbortController();
+      pending = request;
+      send.disabled = true;
+      send.after(stop);
+      answer.textContent = waiting.clues;
+      try {
+        const response = await fetch("/equipe/ia/conversa", {
+          method: "POST", body,
+          headers: { "content-type": "application/json", "x-elzevir-csrf": csrf },
+          mode: "same-origin", cache: "no-store", redirect: "error",
+          referrerPolicy: "no-referrer", signal: request.signal,
+        });
+        if (request.signal.aborted) return;
+        if (response.status === 401 || response.status === 403) return deny();
+        if (response.status === 409) {
+          reset();
+          answer.textContent = t.changed;
+          return;
+        }
+        if (response.status === 422) { answer.textContent = t.invalid; return; }
+        if (!response.ok) throw new Error();
+        const result = await response.json();
+        if (request.signal.aborted) return;
+        const count = result.candidates.length;
+        if (!count) { answer.textContent = guided.dataset.empty; return; }
+        result.question = count > 1 ? t.choose : t.narrow;
+        showCandidates(guided, answer, input, result, t.add);
+        state = { context: result.context, previous: result.previous };
+        const turn = node("div");
+        turn.append(t.you + " · ", node("bdi", message));
+        turns.append(turn);
+        if (turns.childElementCount > 6) turns.firstChild.remove();
+        context.textContent = t.active + " · " + state.context;
+        input.value = "";
+      } catch {
+        if (!request.signal.aborted) answer.textContent = guided.dataset.unavailable;
+      } finally {
+        if (pending === request) finish();
+      }
+    };
+  };
+  const offerSearch = (dialog, csrf, signal, deny, waiting, chat) => {
     const template = document.getElementById("guided-search");
     if (!template) return;
     const form = template.content.querySelector("form").cloneNode(true);
@@ -195,6 +346,7 @@
       }
     });
     dialog.append(form);
+    if (chat) offerChat(dialog, form, clear, csrf, signal, deny, waiting, chat);
   };
   let pending;
   const clearHelp = dialog => {
@@ -252,7 +404,7 @@
       link.href = href;
       link.hidden = false;
       if (topic === "search" || topic === "advanced") {
-        offerSearch(dialog, csrf.value, request.signal, deny, result.waiting);
+        offerSearch(dialog, csrf.value, request.signal, deny, result.waiting, result.chat);
       }
     } catch {
       deny();
@@ -500,6 +652,101 @@
   );
 })();
 
+// The return date of a check-in (check-in.md, items 22 to 27). The radio buttons hold the
+// mode and the styles draw its band; this adds F6, keeps the desk's control and the
+// header's saying the same, and goes back to now when the operator leaves the scope or
+// comes back to a page the browser kept.
+(() => {
+  "use strict";
+  const controls = () => [...document.querySelectorAll("fieldset[data-return-when]")];
+  const names = ["devolvido", "devolvido_data", "devolvido_hora"];
+  const inBar = (control) => Boolean(control.closest("#staff-bar"));
+  const modes = (control) => [...control.querySelectorAll('input[name="devolvido"]')];
+  const field = (control, name) => control.querySelector(`input[name="${name}"]`);
+
+  /** Copies what `from` says to every other control. */
+  const share = (from) => {
+    const mode = modes(from).find((radio) => radio.checked)?.value;
+    for (const control of controls()) {
+      if (control === from) continue;
+      for (const radio of modes(control)) radio.checked = radio.value === mode;
+      for (const name of names.slice(1)) field(control, name).value = field(from, name).value;
+    }
+  };
+  const toNow = () => {
+    for (const control of controls()) {
+      for (const radio of modes(control)) radio.checked = radio.value === "agora";
+      for (const name of names.slice(1)) field(control, name).value = "";
+    }
+  };
+  /** The barcode field of the form the control is in. */
+  const scanField = (control) => control.closest("form")?.querySelector("#bar-query, [data-scan]");
+  /** After a mode is chosen: a date is typed next, or a barcode read. */
+  const goOn = (control) => {
+    const given = modes(control).find((radio) => radio.checked)?.value === "data";
+    (given ? field(control, "devolvido_data") : scanField(control))?.focus();
+  };
+  const barInScope = () =>
+    Boolean(document.querySelector('#staff-bar input[name="escopo"][value="devolucao"]:checked'));
+  /** The control F6 works on: the one of the form in use, else the screen's own. */
+  const current = () => {
+    const usable = controls().filter((control) => !inBar(control) || barInScope());
+    const form = document.activeElement?.closest("form");
+    return usable.find((control) => control.closest("form") === form) ?? usable.find((control) => !inBar(control)) ?? usable[0];
+  };
+
+  document.addEventListener("change", (event) => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement)) return;
+    if (input.name === "escopo") toNow();
+    const control = input.closest("fieldset[data-return-when]");
+    if (control) share(control);
+  });
+  // A click chooses and goes on; the arrows move between the modes and stay.
+  document.addEventListener("click", (event) => {
+    const radio = event.target;
+    if (!(radio instanceof HTMLInputElement) || radio.name !== "devolvido" || event.detail === 0) return;
+    goOn(radio.closest("fieldset[data-return-when]"));
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || document.querySelector("dialog[open]")) return;
+    const within = event.target instanceof Element && event.target.closest("fieldset[data-return-when]");
+    if (event.key === "Enter" && within) {
+      // Enter here ends the choice; it never sends a form without a code.
+      event.preventDefault();
+      scanField(within)?.focus();
+      return;
+    }
+    if (event.key !== "F6") return;
+    const control = current();
+    if (!control) return;
+    event.preventDefault();
+    const offered = modes(control).filter((radio) => !radio.disabled);
+    const at = offered.findIndex((radio) => radio.checked);
+    const next = offered[(at + (event.shiftKey ? offered.length - 1 : 1)) % offered.length];
+    if (!next) return;
+    next.checked = true;
+    share(control);
+    goOn(control);
+  });
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) toNow();
+  });
+
+  // The strip's line for a reading refused because the mode ended at midnight brings the
+  // control of the new day.
+  new MutationObserver((changes) => {
+    for (const change of changes) {
+      for (const node of change.addedNodes) {
+        const fresh = node instanceof Element && node.querySelector("template[data-return-ended]");
+        if (!fresh) continue;
+        for (const control of controls()) control.replaceWith(fresh.content.cloneNode(true));
+        fresh.remove();
+      }
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
+})();
+
 // Zoom, cords and the crossing of the wall (interface §24). The zoom is only an attribute
 // on the page; the cookie lets the server send the next page already in the chosen zoom.
 (() => {
@@ -598,6 +845,126 @@
     if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === "KeyZ" && root()) {
       event.preventDefault();
       toggle();
+    }
+  });
+
+  // The sections of the patron record (§24.2, item 8). Without scripts each is an address;
+  // here it opens in place, and the address follows so Back returns to the one before.
+  const strip = () => document.querySelector(".patron-sections");
+  const sectionLinks = () => [...(strip()?.querySelectorAll("a[data-section-to]") ?? [])];
+  const showSection = (name) => {
+    const link = sectionLinks().find((each) => each.dataset.sectionTo === name);
+    if (!link) return null;
+    for (const each of sectionLinks()) {
+      if (each === link) each.setAttribute("aria-current", "true");
+      else each.removeAttribute("aria-current");
+    }
+    for (const panel of document.querySelectorAll(".patron-panel")) panel.hidden = panel.dataset.section !== name;
+    return link;
+  };
+  const openSection = (name, focus) => {
+    const link = showSection(name);
+    if (!link) return false;
+    setZoom("full", false);
+    if (window.location.href !== link.href) window.history.pushState(null, "", link.href);
+    const field = focus ? document.getElementById(focus) : null;
+    if (field) {
+      field.focus();
+      return true;
+    }
+    const status = strip().querySelector("[data-section-status]");
+    const said = [...link.childNodes].filter((part) => part.nodeName !== "KBD").map((part) => part.textContent);
+    if (status) status.textContent = said.join("").trim();
+    return true;
+  };
+  document.addEventListener("click", (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const link = event.target instanceof Element ? event.target.closest("[data-section-to]") : null;
+    if (link && openSection(link.dataset.sectionTo, link.dataset.sectionFocus)) event.preventDefault();
+  });
+  // An address without a section shows the one the server opened.
+  const opened = sectionLinks().find((each) => each.hasAttribute("aria-current"))?.dataset.sectionTo;
+  window.addEventListener("popstate", () => {
+    if (strip()) showSection(new URLSearchParams(window.location.search).get("secao") ?? opened);
+  });
+  // The loans of the Loans section: one is chosen from the barcode field, which keeps the
+  // focus, and the status names it (§24.2, item 9).
+  const loanRows = () => [...document.querySelectorAll("[data-loan-row]")];
+  const chosenLoan = () => {
+    const row = document.querySelector("[data-loan-row].loan-chosen");
+    return row?.offsetParent ? row : null;
+  };
+  const sayLoan = (row) => {
+    const status = strip().querySelector("[data-section-status]");
+    const marked = row.querySelector("input[type=checkbox]").checked;
+    if (status) status.textContent = `${row.dataset.loanRow}, ${marked ? status.dataset.saidMarked : status.dataset.saidUnmarked}`;
+  };
+  const chooseLoan = (step) => {
+    const rows = loanRows();
+    if (!rows.length) return false;
+    const at = rows.indexOf(chosenLoan());
+    if (rows[0].offsetParent === null) openSection("emprestimos");
+    const next = at < 0 ? (step > 0 ? 0 : rows.length - 1) : Math.min(Math.max(at + step, 0), rows.length - 1);
+    for (const row of rows) row.classList.toggle("loan-chosen", row === rows[next]);
+    rows[next].scrollIntoView({ block: "nearest" });
+    sayLoan(rows[next]);
+    return true;
+  };
+  // One press renews once: a second one before the answer would renew the loans again.
+  const sent = new WeakSet();
+  const renewLoans = () => {
+    const rows = loanRows();
+    if (!rows.length) return false;
+    const box = (row) => row.querySelector("input[type=checkbox]");
+    const chosen = chosenLoan();
+    const marked = rows.some((row) => box(row).checked);
+    if (!marked && chosen) box(chosen).checked = true;
+    const button = document.querySelector(marked || chosen ? "[data-renew-marked]" : "[data-renew-all]");
+    if (!sent.has(button.form)) {
+      sent.add(button.form);
+      button.click();
+    }
+    return true;
+  };
+  // The record's keys. A barcode reader sends none of them, and none types into a field;
+  // Ctrl with an arrow moves by word where there is text, so it needs an empty field.
+  document.addEventListener("keydown", (event) => {
+    if (!strip() || event.altKey || event.metaKey || event.shiftKey || document.querySelector("dialog[open]")) return;
+    const press = (target) => {
+      if (!target) return;
+      event.preventDefault();
+      target.click();
+    };
+    const field = event.target;
+    if (field instanceof HTMLTextAreaElement || field instanceof HTMLSelectElement) return;
+    if (event.ctrlKey) {
+      if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+        if (chooseLoan(event.key === "ArrowDown" ? 1 : -1)) event.preventDefault();
+        return;
+      }
+      if (event.code === "Space") {
+        const row = chosenLoan();
+        if (!row || field.type === "checkbox") return;
+        event.preventDefault();
+        row.querySelector("input[type=checkbox]").click();
+        sayLoan(row);
+        return;
+      }
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      if (field instanceof HTMLInputElement && field.value && !["checkbox", "radio"].includes(field.type)) return;
+      const links = sectionLinks();
+      const at = links.findIndex((each) => each.hasAttribute("aria-current"));
+      // From the compact view the first press opens the current section.
+      const step = root().dataset.zoom === "full" ? (event.key === "ArrowRight" ? 1 : -1) : 0;
+      event.preventDefault();
+      openSection(links[(at + step + links.length) % links.length].dataset.sectionTo);
+    } else if (event.key === "F2") press(document.querySelector(".patron-tools [data-record-edit]"));
+    else if (event.key === "F8") press(document.querySelector(".patron-tools [data-record-slip]"));
+    else if (event.key === "F4") {
+      if (event.repeat || renewLoans()) event.preventDefault();
+    } else if (event.key === "F9" && document.getElementById("account-amount")) {
+      event.preventDefault();
+      openSection("conta", "account-amount");
     }
   });
 
@@ -774,15 +1141,17 @@ document.addEventListener("keydown", (event) => {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();
-// The appearance page (docs/specs/interface/appearance.md, item 6): the OPAC bar sample
-// follows the chosen color and the typed name before saving.
+// The appearance page (docs/specs/interface/appearance.md, items 6 and 21): the OPAC bar
+// sample and the samples of the backgrounds follow the chosen color, and the bar the
+// typed name, before saving.
 (() => {
   "use strict";
   document.addEventListener("change", (event) => {
     const radio = event.target;
     if (!(radio instanceof HTMLInputElement) || radio.name !== "accent") return;
-    const preview = document.querySelector("[data-accent-preview]");
-    if (preview) preview.dataset.accent = radio.value;
+    document.querySelectorAll("[data-accent-preview]").forEach((preview) => {
+      preview.dataset.accent = radio.value;
+    });
   });
   document.addEventListener("input", (event) => {
     const field = event.target;
@@ -1482,5 +1851,24 @@ document.addEventListener("submit", async (event) => {
       status.textContent = msg("error");
     }
     status.focus();
+  });
+})();
+
+// Leaving a page with a notice's text typed or previewed but not saved asks first
+// (docs/specs/circulation/notices.md, item 51). The form being sent keeps its text; the
+// others would lose theirs.
+(() => {
+  const forms = [...document.querySelectorAll("form[data-unsaved]")];
+  if (forms.length === 0) return;
+  let sent = null;
+  const changed = form => form.dataset.unsaved === "true" ||
+    [...form.elements].some(field => field.matches("input, textarea") && field.value !== field.defaultValue);
+  for (const form of forms) {
+    form.addEventListener("submit", () => { sent = form; });
+  }
+  window.addEventListener("beforeunload", event => {
+    const leaving = sent;
+    sent = null;
+    if (forms.some(form => form !== leaving && changed(form))) event.preventDefault();
   });
 })();

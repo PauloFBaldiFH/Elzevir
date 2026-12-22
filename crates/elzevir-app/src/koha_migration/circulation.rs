@@ -96,6 +96,10 @@ pub struct KohaHold {
     /// a queued hold is: Koha refuses to suspend one set aside.
     #[serde(default)]
     pub suspended: Option<Suspension>,
+    /// When the patron first asked to cancel it (`hold_cancellation_requests`), in the
+    /// library's zone.
+    #[serde(default)]
+    pub cancellation_requested_at: Option<String>,
 }
 
 /// One write of loans and holds.
@@ -203,6 +207,28 @@ pub(super) fn row_item(row: &Row, barcodes: &BTreeMap<u64, String>) -> Option<Ko
     })
 }
 
+/// When each hold's patron first asked to cancel it and how many times they asked, by
+/// `reserve_id` (item 5a). Koha keeps a row for each time.
+fn cancellation_requests(
+    tables: &BTreeMap<Table, Vec<Row>>,
+    zone: &TimeZone,
+) -> BTreeMap<u64, (String, usize)> {
+    let mut asked = BTreeMap::new();
+    let rows = tables.get(&Table::HoldCancellationRequests);
+    for row in rows.into_iter().flatten() {
+        let hold = number(text(row, "hold_id").as_deref());
+        let at = zoned(text(row, "creation_date").as_deref(), zone);
+        if let (Some(hold), Some(at)) = (hold, at) {
+            let (first, times) = asked.entry(hold).or_insert_with(|| (at.clone(), 0));
+            *times += 1;
+            if at < *first {
+                *first = at;
+            }
+        }
+    }
+    asked
+}
+
 /// Reads `issues` and `reserves` into the plan, with the Items' barcodes.
 pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &mut KohaPlan) {
     let rows = |table| tables.get(&table).map_or(&[][..], Vec::as_slice);
@@ -222,11 +248,22 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
                 .push((issue_id, CirculationLeftover::Incomplete)),
         }
     }
+    let requests = cancellation_requests(tables, zone);
     let mut holds = Vec::new();
     for row in rows(Table::Reserves) {
         let reserve_id = number(text(row, "reserve_id").as_deref()).unwrap_or(0);
         match hold(row, reserve_id, item(row), zone, plan) {
-            Some(hold) => holds.push(hold),
+            Some(hold) => {
+                let asked = requests.get(&reserve_id);
+                if let Some((_, times)) = asked {
+                    plan.holds_with_cancellation_request += 1;
+                    plan.repeated_cancellation_requests += times - 1;
+                }
+                holds.push(KohaHold {
+                    cancellation_requested_at: asked.map(|(first, _)| first.clone()),
+                    ..hold
+                });
+            }
             None => plan
                 .holds_left
                 .push((reserve_id, CirculationLeftover::Incomplete)),
@@ -317,6 +354,7 @@ fn hold(
         placed_on,
         state,
         suspended,
+        cancellation_requested_at: None,
     })
 }
 

@@ -47,12 +47,24 @@ fn the_key_is_the_authid_and_the_agency_comes_from_003_then_the_preference() {
         .map(|unit| unit.key.clone().unwrap())
         .collect();
     // In `authid` order, and `001` does not decide the number: Koha rewrites it.
-    assert!(keys == [key("XX-Lib", "3"), key("XX-Own", "7")]);
+    assert_eq!(keys, [key("XX-Lib", "3"), key("XX-Own", "7")]);
     assert_eq!(plan.units[0].authorized.heading, "Moura, Davi");
     assert!(plan.left.is_empty());
 
     let plan = koha_authorities(&rows[1..], Some(" "));
-    assert!(plan.units[0].key == Some(key(FALLBACK_AGENCY, "3")));
+    assert_eq!(plan.units[0].key, Some(key(FALLBACK_AGENCY, "3")));
+}
+
+/// Koha with an empty `MARCOrgCode` writes an empty `003` (recorded on the oracle,
+/// authority-export.md, §4).
+#[test]
+fn an_empty_003_is_no_agency_and_the_record_moves() {
+    let rows = [row(3, xml("3", Some(""), &person("Moura, Davi")))];
+    for (code, agency) in [(Some("XX-Lib"), "XX-Lib"), (Some(""), FALLBACK_AGENCY)] {
+        let plan = koha_authorities(&rows, code);
+        assert!(plan.left.is_empty(), "{:?}", plan.left);
+        assert_eq!(plan.units[0].key, Some(key(agency, "3")));
+    }
 }
 
 #[test]
@@ -93,8 +105,8 @@ fn see_also_links_follow_9_to_records_that_move() {
     let plan = koha_authorities(&rows, Some("XX-Lib"));
     assert_eq!(plan.see_also.len(), 2, "40 is not a row");
     let link = &plan.see_also[0];
-    assert!(link.source == key("XX-Lib", "1"));
-    assert!(link.target == key("XX-Two", "2"));
+    assert_eq!(link.source, key("XX-Lib", "1"));
+    assert_eq!(link.target, key("XX-Two", "2"));
     assert_eq!(link.field, 3);
     assert_eq!(link.form.as_ref().unwrap().kind, SubjectKind::Topic);
     assert_eq!(plan.see_also_left, 1);
@@ -104,7 +116,7 @@ fn see_also_links_follow_9_to_records_that_move() {
         [4],
         "the field left stays in the original"
     );
-    assert!(plan.see_also[1].source == key("XX-Lib", "3"));
+    assert_eq!(plan.see_also[1].source, key("XX-Lib", "3"));
 }
 
 #[test]

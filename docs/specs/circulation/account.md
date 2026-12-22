@@ -75,7 +75,7 @@
 
 ## 5. Configuration
 
-Elzevir has no `finesMode`. A fine is charged when its rule has a fine value. A library that charges no fines leaves `fine` blank. Other preferences follow Koha defaults until they come to `elzevir.toml`.
+Elzevir has no `finesMode`. A fine is charged when its rule has a fine value. A library that charges no fines leaves `fine` blank. The switch does that for a Koha library whose `finesMode` is not `production`: its `fine` values stay out of the rules, and the report lists them ([cutover](../migration/koha-cutover.md), item 7c). Other preferences follow Koha defaults until they come to `elzevir.toml`.
 
 Long overdue:
 
@@ -99,5 +99,5 @@ The categories, branches, and types filtered by `longoverdue.pl` options do not 
 - Manual debits and one-off credits, and the specific payment permission (Koha: `updatecharges`), currently covered by circulation permission.
 - Check-in of a lost item: refunding replacement price (`lostreturn`) and reinstating the fine, forgiving a fine on loss (`WhenLostForgiveFine`), and default item-type replacement cost (`useDefaultReplacementCost`).
 - `fines.pl` options (`--maxdays`, `--verify-issue`, report file).
-- Fine exemption on check-in (`exemptfine`) and backdated check-in.
+- Fine exemption on check-in (`exemptfine`). The backdated check-in is in [check-in](check-in.md), items 15 to 21 (evolution roadmap `W2-14`).
 - Debt limits for categories and guarantors (`NoIssuesChargeGuarantees`).

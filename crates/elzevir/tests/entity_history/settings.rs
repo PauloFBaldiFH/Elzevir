@@ -8,6 +8,7 @@ use elzevir_app::patrons::{CategoryChange, PatronCommand};
 use elzevir_app::staff::{Permission, hash_password, with_split_out};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId};
+use elzevir_domain::starting_rules::StartingRules;
 
 use crate::{assert_status, library, open, request, sign_in, start, submit};
 
@@ -31,8 +32,8 @@ fn renamed_with_a_rule(data: &std::path::Path) -> i64 {
             permissions: with_split_out(
                 [
                     Permission::StaffInterface,
-                    Permission::Administration,
-                    Permission::Patrons,
+                    Permission::System,
+                    Permission::EditPatrons,
                 ]
                 .into(),
             ),
@@ -45,6 +46,10 @@ fn renamed_with_a_rule(data: &std::path::Path) -> i64 {
             name: "Estudante de graduação".to_owned(),
             enrolment: Enrolment::Months(12),
         })),
+    );
+    submit(
+        &store,
+        WriteCommand::Circulation(CirculationCommand::starting(&StartingRules::GENERAL)),
     );
     submit(
         &store,
@@ -84,7 +89,11 @@ fn a_category_the_rules_and_the_settings_each_have_a_history() {
     }
     let rules = get("/equipe/admin/regras/historico");
     assert_status(&rules, 200);
-    for said in ["Circulation rules", "1 entry", "Circulation rules changed"] {
+    for said in [
+        "2 entries",
+        "Starting rule of the new library written by the installation",
+        "Circulation rules changed",
+    ] {
         assert!(rules.contains(said), "{said}: {rules}");
     }
     // Settings nobody changed yet: an empty History, not a missing entity.

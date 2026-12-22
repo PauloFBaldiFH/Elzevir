@@ -25,6 +25,24 @@ This page lists what the Phase 6 rehearsal showed is still missing for the Bibli
 | `EnhancedMessagingPreferences` | on |
 | `AutomaticItemReturn` | on, with a single branch |
 
+### Where each gap stands (2026-12-21, `W3-01`)
+
+The rest of this page is the picture of task 6.6, kept as it was approved. Since then Phases 7 to 11 and wave 1 of the evolution roadmap closed most of it. This table was checked again against `main` for the report on [what stays in Koha](koha-left-behind.md):
+
+| # | State | Where |
+|---|---|---|
+| G1, patron attributes | **resolved**, task 7.1 | [patron attributes](../circulation/patron-attributes.md), items 16 to 19 |
+| G2, lost and damaged at the desk | **resolved**, task 7.2 | [lost items](../circulation/lost-items.md) |
+| G3, holds to pull | **resolved**, task 7.3 | [holds to pull](../circulation/holds-to-pull.md) |
+| G4, notice before the due date | **resolved**, task 7.4 | [due notices](../circulation/due-notices.md) |
+| G5, staff profiles | **resolved**, task 8.1 | [staff profiles](../operations/staff-profiles.md) |
+| G6, news and appearance | **accepted**, task 9.1: news, pages and the library's name come; the library's own CSS, scripts and logo do not, and the switch names them for review | [news and pages](../interface/news-and-pages.md), [appearance](../interface/appearance.md), item 9 |
+| G7, covers | **resolved**, task 9.2 | [covers](../catalog/covers.md) |
+| G8, `690` and `653` | **resolved**, task 9.3 | [local subjects](../catalog/local-subjects.md) |
+| G9, currency of the SIP2 `BH` | **resolved**, task 7.1 | [patron attributes](../circulation/patron-attributes.md), item 20 |
+| G10, import speed | **resolved**, task 9.9: 2,034 records/s with the index | [performance](performance.md) |
+| G11, desk at real volume | **pending**: 17.7 ms at checkout with 2 million synthetic Items (`T-MED-05`), under the 25 ms goal; the run on the library's own volume is criterion B6 of the Beta | [volume](../../performance/t-med-05-volume.md) |
+
 ## 2. The gaps
 
 ### Stop the switch: data is lost or the desk can't work
@@ -81,5 +99,6 @@ The principle: first, what stops the switch (G1 to G4); then what the public see
 
 ## 4. Out of this version
 
+- What the library has in Koha and no step of the switch brings (reports, mail servers, plugins and the like). It is not a gap of the rehearsal: [What stays in Koha](koha-left-behind.md) counts it on each library's own dump.
 - Counting circulation, patron attributes, notices and staff accounts in production. This is a run on Paulo's machine, with a report of counts only.
 - The detailed plan of each phase, which is written in doc 03 before the phase starts, as the method requires.

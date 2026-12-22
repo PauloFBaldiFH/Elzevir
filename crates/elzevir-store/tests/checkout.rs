@@ -265,6 +265,7 @@ impl Library {
                 barcode: barcode.to_owned(),
                 desk,
                 at,
+                returned: None,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => Ok(done),
@@ -570,6 +571,7 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
         CheckedIn {
             patron: Some(library.patron),
             loan: LoanOutcome::Ended { overdue: false },
+            returned: None,
             lost: LostOutcome::NotLost,
             destination: Destination::Sent {
                 to: library.central,
@@ -578,6 +580,7 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
             suspended_until: None,
             fine: None,
             hold: None,
+            cancelled_on_request: None,
             found: LostFound::default(),
             local_use: false,
         }

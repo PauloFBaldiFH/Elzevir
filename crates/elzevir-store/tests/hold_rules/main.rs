@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The hold rules that decide since evolution item W2-20: `onshelfholds`, whether an Item
+//! The hold rules that decide since evolution items W2-20 and W2-22: `onshelfholds`, whether an Item
 //! on the shelf may be held, at the desk and on the OPAC alike, and `opacitemholds`,
 //! whether the patron may or must choose the Item (docs/specs/circulation/holds.md, items
-//! 4.8, 4.9 and 6).
+//! 4.8, 4.9 and 6), and `waiting_hold_cancellation`, whether the patron may ask to cancel
+//! a waiting hold (items 41 to 46).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -30,6 +31,7 @@ use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 
+mod cancellation_requests;
 mod high_holds;
 mod on_shelf;
 mod opac_item;
@@ -47,7 +49,7 @@ fn submit(
 }
 
 struct Library {
-    _dir: tempfile::TempDir,
+    dir: tempfile::TempDir,
     store: ElzevirStore,
     central: BranchId,
     category: PatronCategoryId,
@@ -131,7 +133,7 @@ fn library(on_shelf: Option<&str>) -> Library {
     )
     .unwrap();
     Library {
-        _dir: dir,
+        dir,
         store,
         central,
         category,
@@ -257,6 +259,7 @@ impl Library {
                 barcode: barcode.to_owned(),
                 desk: self.central,
                 at: AT.parse().unwrap(),
+                returned: None,
             })),
         );
         assert!(returned.is_ok(), "{returned:?}");

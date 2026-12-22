@@ -19,6 +19,7 @@ mod form;
 mod hosts;
 mod instance;
 pub(crate) mod items;
+mod links;
 mod local_authorities;
 pub use local_authorities::LocalOccurrence;
 mod locators;
@@ -34,14 +35,14 @@ mod text;
 mod titles;
 mod work;
 
-use elzevir_marc::{Field, Limits, Record, RecordRef, Subfield};
+use elzevir_marc::{Field, Limits, MarcXmlReader, Record, RecordRef, Subfield, XmlLimits};
 
 use elzevir_domain::statement::{Description, Statement};
 
 use crate::catalog::{HubLink, NewContribution, NewNote, NewRecord, NewSubject};
 
 pub use authority::{AuthorityHeading, authority_heading};
-pub use export::bibframe_to_marc;
+pub use export::{authority_to_marc, bibframe_to_marc};
 
 /// Why a MARC21 record could not be mapped.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -271,7 +272,20 @@ pub fn source_provision(source: &[u8]) -> Option<(Vec<Statement>, Vec<Statement>
 pub fn source_relations(source: &[u8]) -> Option<(Vec<Statement>, Vec<Statement>)> {
     let parsed = RecordRef::parse(source, &Limits::default()).ok()?;
     let record = Record::from_ref(&parsed);
-    Some((relations::of_work(&Marc(&record)), Vec::new()))
+    Some((
+        relations::of_owner(&Marc(&record), titles::Owner::Work),
+        Vec::new(),
+    ))
+}
+
+/// The linking entries (`760` to `787`, but `773`, `774` and `775`) of a stored source
+/// record, for records stored before the model had them
+/// (docs/specs/catalog/linking-entries.md, item 11).
+#[must_use]
+pub fn source_links(source: &[u8]) -> Option<(Vec<Statement>, Vec<Statement>)> {
+    let parsed = RecordRef::parse(source, &Limits::default()).ok()?;
+    let record = Record::from_ref(&parsed);
+    Some(links::of_record(&Marc(&record)))
 }
 
 /// The host entries (`773`) of a stored source record, for records stored before the
@@ -439,6 +453,15 @@ pub fn source_opac_hidden(source: &[u8]) -> bool {
         let record = Record::from_ref(&parsed);
         instance::map(&Marc(&record)).opac_hidden
     })
+}
+
+/// Whether a record kept as `MARCXML` hides its Instance from the OPAC (`942 $n`), for the
+/// Instances deleted before the store kept it (docs/specs/catalog/record-bin.md, item 6).
+#[must_use]
+pub fn marcxml_opac_hidden(marcxml: &str) -> bool {
+    MarcXmlReader::new(marcxml.as_bytes(), XmlLimits::default())
+        .next()
+        .is_some_and(|read| read.is_ok_and(|record| instance::map(&Marc(&record)).opac_hidden))
 }
 
 /// The physical details, dimensions and accompanying material of a stored source record,

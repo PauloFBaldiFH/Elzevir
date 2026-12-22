@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The holds waiting for pickup, as a work list for the desk
-//! (docs/specs/circulation/holds.md, items 26 to 35).
+//! (docs/specs/circulation/holds.md, items 26 to 46).
 
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::hold::HoldId;
@@ -37,9 +37,11 @@ pub struct WaitingHold {
     pub waiting_since: Option<Date>,
     /// The last day to pick it up; a hold brought from Koha may lack it.
     pub last_day: Option<Date>,
+    /// The patron asked to cancel it (holds.md, item 41).
+    pub asked_to_cancel: bool,
 }
 
-/// The three groups of the list, in the order the page shows them (holds.md, item 26).
+/// The four groups of the list, in the order the page shows them (holds.md, item 26).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum WaitingGroup {
     /// The last day for pickup is today.
@@ -48,21 +50,31 @@ pub enum WaitingGroup {
     Waiting,
     /// The last day is before today: the hold is to collect from the shelf.
     Past,
+    /// The patron asked to cancel the hold, whatever its last day: it is to collect too.
+    AskedToCancel,
 }
 
 impl WaitingGroup {
     /// Every group, in the page's order.
-    pub const ALL: [Self; 3] = [Self::DueToday, Self::Waiting, Self::Past];
+    pub const ALL: [Self; 4] = [
+        Self::DueToday,
+        Self::Waiting,
+        Self::Past,
+        Self::AskedToCancel,
+    ];
 
     /// The group of a hold whose last day is `last_day`, on `today` in the library time
-    /// zone. A closed day changes nothing: the last day was counted without skipping
+    /// zone, and whose patron `asked` to cancel it or not. A closed day changes nothing: the last day was counted without skipping
     /// closed days, and the expiry run does not skip them either (holds.md, item 26).
     /// A hold with no last day, as some brought from Koha are, waits: Koha's tab of
     /// expired holds asks for `today > expirationdate`, which a missing date never meets.
     ///
     /// Koha: `circ/waitingreserves.pl`.
     #[must_use]
-    pub fn of(last_day: Option<Date>, today: Date) -> Self {
+    pub fn of(asked: bool, last_day: Option<Date>, today: Date) -> Self {
+        if asked {
+            return Self::AskedToCancel;
+        }
         match last_day.map(|day| day.cmp(&today)) {
             Some(std::cmp::Ordering::Equal) => Self::DueToday,
             Some(std::cmp::Ordering::Less) => Self::Past,
@@ -75,7 +87,15 @@ impl WaitingGroup {
             Self::DueToday => 0,
             Self::Waiting => 1,
             Self::Past => 2,
+            Self::AskedToCancel => 3,
         }
+    }
+
+    /// Whether its Items are to take off the hold shelf: the barcode read there cancels the
+    /// hold (holds.md, item 37).
+    #[must_use]
+    pub const fn is_to_collect(self) -> bool {
+        matches!(self, Self::Past | Self::AskedToCancel)
     }
 }
 
@@ -92,7 +112,7 @@ pub struct WaitingRow {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WaitingPage {
     /// Holds in each group of the whole list, in the order of [`WaitingGroup::ALL`].
-    pub counts: [usize; 3],
+    pub counts: [usize; 4],
     /// The page shown, from 1.
     pub page: usize,
     /// How many pages the list has; at least 1.
@@ -138,7 +158,7 @@ pub fn page_of(holds: Vec<WaitingHold>, today: Date, page: usize) -> PageOf {
     let mut rows: Vec<WaitingRow> = holds
         .into_iter()
         .map(|hold| WaitingRow {
-            group: WaitingGroup::of(hold.last_day, today),
+            group: WaitingGroup::of(hold.asked_to_cancel, hold.last_day, today),
             hold,
         })
         .collect();
@@ -150,7 +170,7 @@ pub fn page_of(holds: Vec<WaitingHold>, today: Date, page: usize) -> PageOf {
             .then_with(|| a.hold.pickup.cmp(&b.hold.pickup))
             .then_with(|| a.hold.hold.0.cmp(&b.hold.hold.0))
     });
-    let mut counts = [0; 3];
+    let mut counts = [0; 4];
     for row in &rows {
         if let Some(count) = counts.get_mut(row.group.index()) {
             *count += 1;
@@ -236,9 +256,87 @@ pub struct WaitingHoldsActed {
     pub refused: Vec<(HoldId, WaitingRefusal)>,
 }
 
+/// The desk reads the barcode of an Item whose hold is past its last day, or whose patron
+/// asked to cancel it, to take it off the hold shelf (Koha: `circ/waitingreserves.pl`, `cancel` on the holds-over tab;
+/// holds.md, items 37 to 40).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CollectWaitingHold {
+    /// The Item's barcode, as read.
+    pub barcode: String,
+    /// When, in the library's time zone.
+    pub at: Zoned,
+}
+
+/// Where the Item goes once its hold past the last day is cancelled (holds.md, item 38).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CollectedDestination {
+    /// Another hold can take the Item: the desk keeps it and checks it in, which sets it
+    /// aside or sends it (Koha: "Please retain this item and check it in").
+    NextHold {
+        /// Where that hold is picked up.
+        pickup: BranchId,
+        /// Whether the Item is already there.
+        here: bool,
+    },
+    /// The Item is marked lost, yet it was just read: its check-in records it as found.
+    Lost,
+    /// The Item is away from its home branch: a transfer home is recorded.
+    Transfer {
+        /// The Item's home branch.
+        to: BranchId,
+    },
+    /// The Item is at its home branch: it goes back to the shelf.
+    Shelf,
+}
+
+impl CollectedDestination {
+    /// The destination of an Item held at `holding`, of the `home` branch, when `next` is
+    /// the pickup branch of the next hold it can fill.
+    ///
+    /// Koha: `circ/waitingreserves.pl`, `cancel`
+    #[must_use]
+    pub fn of(next: Option<BranchId>, holding: BranchId, home: BranchId, lost: bool) -> Self {
+        match next {
+            Some(pickup) => Self::NextHold {
+                pickup,
+                here: pickup == holding,
+            },
+            None if lost => Self::Lost,
+            None if holding != home => Self::Transfer { to: home },
+            None => Self::Shelf,
+        }
+    }
+}
+
+/// What collecting did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WaitingHoldCollected {
+    /// The hold cancelled.
+    pub hold: HoldId,
+    /// Its patron.
+    pub patron: PatronId,
+    /// Where the Item goes now.
+    pub destination: CollectedDestination,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_next_hold_comes_before_the_transfer_home_and_a_lost_item_is_not_sent() {
+        let (home, away) = (BranchId(1), BranchId(2));
+        let of = CollectedDestination::of;
+        let next = |pickup, here| CollectedDestination::NextHold { pickup, here };
+        assert_eq!(of(Some(away), away, home, false), next(away, true));
+        assert_eq!(of(Some(home), away, home, true), next(home, false));
+        assert_eq!(
+            of(None, away, home, false),
+            CollectedDestination::Transfer { to: home }
+        );
+        assert_eq!(of(None, away, home, true), CollectedDestination::Lost);
+        assert_eq!(of(None, home, home, false), CollectedDestination::Shelf);
+    }
 
     fn day(text: &str) -> Date {
         text.parse().unwrap()
@@ -256,6 +354,7 @@ mod tests {
             pickup: "Central".to_owned(),
             waiting_since: Some(day("2026-12-01")),
             last_day: last_day.map(day),
+            asked_to_cancel: false,
         }
     }
 
@@ -269,16 +368,16 @@ mod tests {
     #[test]
     fn the_last_day_against_today_gives_the_group() {
         let today = day("2026-12-20");
-        assert_eq!(WaitingGroup::of(Some(today), today), WaitingGroup::DueToday);
-        assert_eq!(
-            WaitingGroup::of(Some(day("2026-12-21")), today),
-            WaitingGroup::Waiting
-        );
-        assert_eq!(
-            WaitingGroup::of(Some(day("2026-12-19")), today),
-            WaitingGroup::Past
-        );
-        assert_eq!(WaitingGroup::of(None, today), WaitingGroup::Waiting);
+        let of = |last_day| WaitingGroup::of(false, last_day, today);
+        assert_eq!(of(Some(today)), WaitingGroup::DueToday);
+        assert_eq!(of(Some(day("2026-12-21"))), WaitingGroup::Waiting);
+        assert_eq!(of(Some(day("2026-12-19"))), WaitingGroup::Past);
+        assert_eq!(of(None), WaitingGroup::Waiting);
+        for last_day in [None, Some(today), Some(day("2026-12-19"))] {
+            let group = WaitingGroup::of(true, last_day, today);
+            assert_eq!(group, WaitingGroup::AskedToCancel);
+            assert!(group.is_to_collect());
+        }
     }
 
     #[test]
@@ -290,15 +389,25 @@ mod tests {
             hold(3, 12, Some("2026-12-20")),
             hold(4, 10, None),
             hold(5, 13, Some("2026-12-22")),
+            WaitingHold {
+                asked_to_cancel: true,
+                ..hold(6, 14, Some("2026-12-19"))
+            },
         ];
         let page = shown(page_of(holds, today, 1));
-        assert_eq!(page.counts, [1, 3, 1]);
-        assert_eq!(page.total(), 5);
+        assert_eq!(page.counts, [1, 3, 1, 1]);
+        assert_eq!(page.total(), 6);
         let order: Vec<i64> = page.rows.iter().map(|row| row.hold.hold.0).collect();
-        assert_eq!(order, [3, 5, 2, 4, 1]);
+        assert_eq!(order, [3, 5, 2, 4, 1, 6]);
         assert_eq!(
             page.patrons(),
-            [PatronId(12), PatronId(13), PatronId(11), PatronId(10)]
+            [
+                PatronId(12),
+                PatronId(13),
+                PatronId(11),
+                PatronId(10),
+                PatronId(14)
+            ]
         );
     }
 

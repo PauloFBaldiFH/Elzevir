@@ -1,5 +1,199 @@
 # Optional AI assistance in Elzevir
 
+> **Status (Paulo, 2026-12-21).** The plan in force is the one under
+> "Approved plan" below, decided in
+> [ADR 0028](../adr/0028-one-assistant-with-typed-tools.md). The line of
+> increments IA5 to IA13 is closed: what it delivered stays on `main`, and
+> no increment is added to it. Everything from "IA0 decision for review"
+> down is the record of that work.
+
+## Approved plan: one assistant in stages E1 to E9
+
+An audit of the assistant ran `main` at `cb003814` with the fictional
+rehearsal package. Photo capture is the one real use of a model. The
+catalog chat and the guided search are a grammar of phrases: of 16
+ordinary first questions, 3 brought a useful answer. The plan replaces
+the growth by phrase with one assistant whose model chooses among typed
+tools that Elzevir runs. Its contracts are in the
+[assistant specification](../specs/interface/assistant.md).
+
+| Stage | Priority | Delivers | Pull requests | Needs |
+| --- | --- | --- | --- | --- |
+| E1 | P0 | ADR 0028 and the assistant specification | 1 | Paulo's approval (given) |
+| E2 | P0 | Model layer: turns, tools, reading by events, model listing, connection probe | 2 | E1 |
+| E3 | P0 | AI Center: key by screen, providers, models, functions, limits, consumption, diagnosis, first run | 3 | E2 |
+| E4 | P0 | Conversation about the catalog and the system: side panel, service, tools, scenario suite | 4 | E2, E3 |
+| E5 | P1 | Patrons and circulation, read only, resolved locally | 2 | E4 |
+| E6 | P1 | Proposals and the first assisted operations | 3 | E4, E5 |
+| E7 | P1 | Assisted cataloging: more fields from photographs, subjects matched to authorities | 2 | E2, E3 |
+| E8 | P2 | Reports through the Report Studio | 2 | E4 and the engine of ADR 0027 |
+| E9 | P2 | Cost and validation with people | 1 or 2 | E4 |
+
+### E2. Model layer
+
+- **Scope.** Messages with roles. Tool definitions and tool calls in
+  `chat-completions` and `anthropic-messages`. Reading the answer by
+  events. Model listing. A probe of connection and of capabilities (tool
+  calling and image). Token usage. Size limits by kind of request. A
+  short queue in place of the busy refusal. A simulated provider for
+  tests.
+- **Crate.** `elzevir-ai`.
+- **Accepted when** the capture tests pass unchanged; a dialogue of three
+  turns with two tool calls works in both protocols against the simulated
+  provider; a malformed, truncated or oversized answer, or one naming an
+  unknown tool, is refused with a typed error; the parser has a fuzzing
+  target.
+- **Pull requests.** Turns and tools; then events, listing and probe.
+- **Out.** Elzevir's own tools, screens, and adapters per brand.
+
+### E3. AI Center
+
+- **Scope.** The secret store. Provider presets. Key: save, replace,
+  remove, test. Model list and free text. Three uses. Functions on or
+  off. Daily limit per institution and per operator. Usage by function,
+  in tokens. Diagnosis on the screen. Guided first run. Applying without
+  a restart. The permission to use the assistant. The lock in the server
+  file. History of changes.
+- **Crates.** `elzevir-app`, `elzevir-store`, `elzevir-web`,
+  `elzevir-web-templates`, `elzevir`.
+- **Accepted when** a library goes from nothing to AI on by the screen,
+  against the simulated provider, with no file and no restart; a test
+  looks for the key's value in HTML, logs, audit and diagnosis and does
+  not find it; replacing and removing work; a profile by file and
+  environment variable still works and has precedence; a reached limit
+  refuses with its explanation; `check-entries` and `check-terms` pass.
+- **Pull requests.** Secrets, profiles, usage and the migration; then
+  the provider, model and function screens; then consumption, diagnosis
+  and first run.
+- **Out.** Prices in money, the operating system's key vault, local
+  models.
+
+### E4. Conversation about the catalog and the system
+
+- **Scope.** The conversation service, with up to four steps a turn. The
+  search tool over the typed search, in the staff scope, with the
+  approximate mode as a fallback. The record tool, from the record
+  projection of pull request 1514, with editions, Items, availability
+  and location. Help tools over the screen registry, the choice
+  registry, the glossary and the help topics. The side panel with the
+  answer arriving as it is written, Stop, cards, "what I understood" and
+  the context tag. The path without a provider. Audit of each turn,
+  without text. A frequency limit. Removal of the phrase chat route.
+- **Crates.** `elzevir-app`, `elzevir`, `elzevir-web`,
+  `elzevir-web-templates`.
+- **Accepted when** the scenario suite passes, judged by criteria and
+  not by matching text; a record with planted instructions changes
+  nothing; with no provider the panel offers local help; a provider that
+  drops in the middle of an answer does not hold the screen; the privacy
+  policy states what is sent. Exit class: N2, awaiting N4.
+- **Pull requests.** Service, search and a minimal panel; then cards,
+  "what I understood", context, events and Stop; then help about the
+  system; then the scenario suite, removal of the old route and the
+  staff guide.
+- **Out.** Patrons, operations, reports, and the OPAC.
+
+### E5. Patrons and circulation, read only
+
+- **Scope.** A local patron picker in the panel, and the open patron
+  record as context. The patron situation tool, which returns to the
+  model only a reference, counts and dates. The Item situation tool. The
+  fixed counters of the desk. Cards drawn locally. The consultation in
+  the patron's History.
+- **Accepted when** what goes to the provider, captured at the simulated
+  provider, holds no value of the personal columns of the test patron;
+  without permission the answer is the refusal that explains; a
+  reference of one conversation is not valid in another.
+- **Pull requests.** Picker, patron situation and cards; then Item and
+  counters.
+- **Out.** A search for a patron by name made by the model, edits, and
+  reading history.
+
+### E6. Proposals and assisted operations
+
+- **Scope.** The proposal mechanism of the specification. First
+  operations: renew the loans of a patron; edit a field of the open
+  record; add a subject with the authority validated by role. Second
+  group: correct an authority's name, with the warning of its scope, and
+  prepare a publication in the repository.
+- **Accepted when** confirming twice executes once; a proposal that
+  expired, belongs to another operator, or was built on a changed state
+  is refused with its explanation; a typed "yes" executes nothing; each
+  execution shows in the History of its entities; circulation refusals
+  are those of the existing command. A circulation rule that changes
+  needs a scenario on the oracle first.
+- **Pull requests.** Mechanism and renewal; then catalog edits; then the
+  second group.
+- **Out.** A patron's personal data by value, loan rules, categories and
+  other configuration, fines and money, batches without a checked list,
+  deletions.
+
+### E7. Assisted cataloging
+
+- **Scope.** A wider closed schema: edition, place, publisher and date
+  of publication, extent, series and language, each field marked as read
+  from the photograph or suggested. Subject suggestions from a
+  photographed table of contents or back cover, matched to existing
+  authorities. The suggestion by ISBN comes after the Z39.50 and SRU
+  sources. Use of the AI Center's profiles and usage record.
+- **Accepted when** a field outside the schema is refused; nothing is
+  saved without approval; a subject with no matching authority appears
+  as text to check, never as a link; the MARC round trip of the new
+  fields is tested.
+- **Pull requests.** Schema and station; then subjects.
+- **Out.** Automatic approval, automatic classification as a final
+  value, local models.
+
+### E8. Reports through the Report Studio
+
+- **Scope.** Find a saved report. Open a report with parameters. Prepare
+  a Studio definition that the Studio's compiler validates and the
+  person checks in the editor before running.
+- **Accepted when** the assistant never sends SQL; an invalid definition
+  is refused by the Studio's compiler; the Studio's permission and
+  report branches are respected; a result with personal data does not
+  return to the model.
+- **Needs** the contracts of the new engine
+  ([ADR 0027](../adr/0027-compiled-report-queries.md)) and its editor.
+  This stage anticipates none of them.
+
+### E9. Cost and validation with people
+
+- **Scope.** Prompt caching where the provider offers it. A budget per
+  person. The script and material of a session with people who use the
+  system, and the adjustments it asks for.
+- **Accepted when** the cost of a turn falls against what E4 measured,
+  with the number before and after, and the session has its record.
+
+### Rules of every stage
+
+Each pull request starts from the `main` of the moment, checks overlaps
+with `tools/pr-integration.py overlaps`, brings the specification before
+the code and a failing test before the change, has text in English and
+in Brazilian Portuguese, keeps its handoff file until the last commit,
+and states its exit class. No stage adds a phrase family.
+
+### Pull request 1514
+
+Pull request 1514 (IA5e) stays a draft (Paulo, 2026-12-21). Stage E4
+takes its record projection and its recheck as the body of the record
+tool and does not publish its phrases. It is closed, with credit, when
+that part of E4 is on `main`.
+
+### Put off
+
+An assistant for the public in the OPAC and saved conversations (P3).
+Semantic search, local models, an adapter per provider brand and the
+operating system's key vault (deferred, with the reasons in ADR 0028).
+Operations without confirmation and training with the library's data
+stay out, as before.
+
+## Record of the increments IA0 to IA13
+
+The sections below record the work delivered between 2026-12-03 and
+2026-12-21, as it was written at each increment. They describe behavior
+that is still on `main` and are kept unchanged, so links to their
+headings stay valid.
+
 ## IA0 decision for review
 
 At `3153ad5a` the first useful delivery is a validator for a bibliographic proposal. A cataloger should eventually be able to photograph a title page, compare what was read with the catalog and an external source, correct one value, and approve the result through ordinary cataloging. The first PR that enables a provider must still let that same cataloger work with the network disconnected. Reporting, search and other uses can share the provider transport. Each module owns the meaning of its inputs, its permissions and its commands.
@@ -1224,3 +1418,17 @@ paths. Combine [two strict publication limits](../specs/catalog/guided-discovery
 in one period. Reuse the single cutoff validation and reject an empty
 interval before the public search can reorder bounds. The staff preview,
 public search, index, permissions and provider boundary stay unchanged.
+
+### IA5d local catalog conversation
+
+After #1484 at `89a7bf8b6`, prioritize [multi-turn lookup](../specs/interface/contextual-help.md#catalog-conversation-ia5d).
+Keep at most six operator messages in the dialog. Rust interprets a
+new question, an additional clue or an ordinal selection. Ordered
+references are untrusted comparison values. Only the current public
+search supplies records. Session checks surround the lookup.
+
+The separate staff grants and author table work does not own the
+search help controller or its Fluent keys. Report Studio R0 is still
+under review. Leave reporting, provider-backed conversation and
+operations outside this read-only catalog slice. No provider profile
+is implicitly authorized for staff conversation.

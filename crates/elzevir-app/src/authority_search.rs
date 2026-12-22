@@ -53,6 +53,20 @@ pub enum AuthorityClass {
     Subject,
 }
 
+impl AuthorityClass {
+    /// The class the list opens on when it finds `agents` and `subjects`: the one `asked`
+    /// for, else the agents, or the subjects when only subjects are found
+    /// (authorities.md, item 36).
+    #[must_use]
+    pub fn opened(asked: Option<Self>, agents: u64, subjects: u64) -> Self {
+        asked.unwrap_or(if agents == 0 && subjects > 0 {
+            Self::Subject
+        } else {
+            Self::Agent
+        })
+    }
+}
+
 /// An authority the index found.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FoundAuthority {
@@ -62,13 +76,27 @@ pub struct FoundAuthority {
     pub begins: bool,
 }
 
-/// One page of the authorities found, with how many are found in all.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+/// One page of the authorities found, with how many of each class are found in all.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FoundPage {
+    /// The class of the page, as [`AuthorityClass::opened`] chooses it.
+    pub class: AuthorityClass,
     /// The authorities of this page, in the order of [`AuthorityIndex::find`].
     pub found: Vec<FoundAuthority>,
-    /// How many authorities of the class match, on every page.
-    pub total: u64,
+    /// How many agents match, on every page.
+    pub agents: u64,
+    /// How many controlled subjects match, on every page.
+    pub subjects: u64,
+}
+
+/// An authority one of whose names is the text typed, whole (search-and-record.md, item 27).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NamedAuthority {
+    /// Which authority.
+    pub authority: LinkedAuthority,
+    /// Whether the text is its heading; otherwise it is a variant form that has a word the
+    /// heading does not.
+    pub adopted: bool,
 }
 
 /// Port: the authorities' search index.
@@ -102,20 +130,37 @@ pub trait AuthorityIndex: Send + Sync {
         limit: usize,
     ) -> Result<Vec<FoundAuthority>, SearchError>;
 
-    /// The authorities [`AuthorityIndex::find`] would list for `text`, after the first
-    /// `skip` and at most `limit`, with how many it finds in all (authorities.md, items 35
-    /// and 37).
+    /// The authorities of the class [`AuthorityClass::opened`] chooses that
+    /// [`AuthorityIndex::find`] would list for `text`, after the first `skip` and at most
+    /// `limit`, with how many of each class it finds in all (authorities.md, items 35 to
+    /// 37). The counts and the page come from one state of the index, so they agree while
+    /// the indexer commits.
     ///
     /// # Errors
     ///
     /// When the index cannot be read.
     fn page(
         &self,
-        class: AuthorityClass,
+        class: Option<AuthorityClass>,
         text: &str,
         skip: usize,
         limit: usize,
     ) -> Result<FoundPage, SearchError>;
+
+    /// Up to `limit` authorities of `class` whose heading is `text` and up to `limit` that
+    /// have it as a variant form with a word their heading does not have, each part most
+    /// used first (search-and-record.md, items 27 and 28). The whole name counts: the same
+    /// words in any order, case and accents ignored, with or without its years.
+    ///
+    /// # Errors
+    ///
+    /// When the index cannot be read.
+    fn named(
+        &self,
+        class: AuthorityClass,
+        text: &str,
+        limit: usize,
+    ) -> Result<Vec<NamedAuthority>, SearchError>;
 }
 
 /// Port: the authorities as the index sees them.
@@ -302,6 +347,23 @@ impl AuthorityList {
     }
 }
 
+/// How many headings of each class a see reference names at most
+/// (search-and-record.md, item 29).
+pub const SEE_LIMIT: usize = 5;
+
+/// A heading a reader who typed another form is sent to (search-and-record.md, items 27
+/// and 29).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SeeReference {
+    /// Whether it names agents or subjects.
+    pub class: AuthorityClass,
+    /// The adopted heading.
+    pub heading: String,
+    /// Whether the text typed is this very heading, and also another authority's variant
+    /// form.
+    pub adopted: bool,
+}
+
 /// Port: the list of authorities that the top bar's Authorities scope opens
 /// (authorities.md, items 33 to 41).
 pub trait AuthorityLookup: Send + Sync {
@@ -318,6 +380,32 @@ pub trait AuthorityLookup: Send + Sync {
         text: &str,
         page: NonZeroUsize,
     ) -> Result<AuthorityList, CatalogReadError>;
+
+    /// Every authority of `class` that `text` finds, in the order of the list
+    /// (authority-export.md, item 27).
+    ///
+    /// # Errors
+    ///
+    /// When the index cannot be read.
+    fn found(
+        &self,
+        class: AuthorityClass,
+        text: &str,
+    ) -> Result<Vec<LinkedAuthority>, CatalogReadError>;
+
+    /// The headings to see for `text`, which is a variant form of them, among `classes`:
+    /// first a heading that is the text itself, when another has it as a variant form.
+    /// Empty when no authority with Works has the text as a variant form
+    /// (search-and-record.md, items 27 to 29).
+    ///
+    /// # Errors
+    ///
+    /// When the index or storage cannot be read.
+    fn see(
+        &self,
+        classes: &[AuthorityClass],
+        text: &str,
+    ) -> Result<Vec<SeeReference>, CatalogReadError>;
 }
 
 impl<I, S> AuthorityLookup for IndexedSuggestions<I, S>
@@ -334,29 +422,80 @@ where
         let text: String = text.chars().take(MAX_LOOKUP).collect();
         let failed = |error: SearchError| CatalogReadError(error.0);
         let skip = (page.get() - 1).saturating_mul(LIST_PAGE);
-        let agents = self
-            .index
-            .page(AuthorityClass::Agent, &text, 0, 0)
-            .map_err(failed)?;
-        let subjects = self
-            .index
-            .page(AuthorityClass::Subject, &text, 0, 0)
-            .map_err(failed)?;
-        let class = class.unwrap_or(if agents.total == 0 && subjects.total > 0 {
-            AuthorityClass::Subject
-        } else {
-            AuthorityClass::Agent
-        });
+        // One question to the index: asking again could meet another commit of the indexer,
+        // and the page would show rows under a count of zero.
         let found = self
             .index
             .page(class, &text, skip, LIST_PAGE)
             .map_err(failed)?;
         Ok(AuthorityList {
-            class,
+            class: found.class,
             rows: self.listed(&found.found, &text)?,
-            agents: agents.total,
-            subjects: subjects.total,
+            agents: found.agents,
+            subjects: found.subjects,
         })
+    }
+
+    fn found(
+        &self,
+        class: AuthorityClass,
+        text: &str,
+    ) -> Result<Vec<LinkedAuthority>, CatalogReadError> {
+        let text: String = text.chars().take(MAX_LOOKUP).collect();
+        let failed = |error: SearchError| CatalogReadError(error.0);
+        let counted = self.index.page(Some(class), &text, 0, 0).map_err(failed)?;
+        let total = match class {
+            AuthorityClass::Agent => counted.agents,
+            AuthorityClass::Subject => counted.subjects,
+        };
+        let total = usize::try_from(total).unwrap_or(usize::MAX);
+        let page = self
+            .index
+            .page(Some(class), &text, 0, total)
+            .map_err(failed)?;
+        Ok(page.found.into_iter().map(|one| one.authority).collect())
+    }
+
+    fn see(
+        &self,
+        classes: &[AuthorityClass],
+        text: &str,
+    ) -> Result<Vec<SeeReference>, CatalogReadError> {
+        let failed = |error: SearchError| CatalogReadError(error.0);
+        let mut references: Vec<SeeReference> = Vec::new();
+        for class in classes {
+            let named = self.index.named(*class, text, SEE_LIMIT).map_err(failed)?;
+            if named.is_empty() {
+                continue;
+            }
+            let ids: Vec<LinkedAuthority> = named.iter().map(|named| named.authority).collect();
+            let documents = self.rows.authority_documents(&ids).map_err(failed)?;
+            for named in named {
+                let heading = documents
+                    .iter()
+                    .find(|(known, _)| *known == named.authority)
+                    .and_then(|(_, document)| document.as_ref())
+                    .filter(|document| document.works > 0)
+                    .map(|document| document.heading.clone());
+                let Some(heading) = heading else { continue };
+                // Two authorities may share a heading, and its link finds both.
+                if !references
+                    .iter()
+                    .any(|known| known.class == *class && known.heading == heading)
+                {
+                    references.push(SeeReference {
+                        class: *class,
+                        heading,
+                        adopted: named.adopted,
+                    });
+                }
+            }
+        }
+        if references.iter().all(|reference| reference.adopted) {
+            return Ok(Vec::new());
+        }
+        references.sort_by_key(|reference| !reference.adopted);
+        Ok(references)
     }
 }
 
@@ -556,13 +695,38 @@ mod tests {
 
         fn page(
             &self,
-            _: AuthorityClass,
+            class: Option<AuthorityClass>,
             _: &str,
             _: usize,
             _: usize,
         ) -> Result<FoundPage, SearchError> {
-            Ok(FoundPage::default())
+            Ok(FoundPage {
+                class: AuthorityClass::opened(class, 0, 0),
+                found: Vec::new(),
+                agents: 0,
+                subjects: 0,
+            })
         }
+
+        fn named(
+            &self,
+            _: AuthorityClass,
+            _: &str,
+            _: usize,
+        ) -> Result<Vec<NamedAuthority>, SearchError> {
+            Ok(Vec::new())
+        }
+    }
+
+    #[test]
+    fn the_list_opens_on_subjects_only_when_no_agent_is_found() {
+        use AuthorityClass::{Agent, Subject};
+        assert_eq!(AuthorityClass::opened(None, 0, 0), Agent);
+        assert_eq!(AuthorityClass::opened(None, 1, 9), Agent);
+        assert_eq!(AuthorityClass::opened(None, 0, 1), Subject);
+        // A tab asked for stays, even with nothing in it.
+        assert_eq!(AuthorityClass::opened(Some(Agent), 0, 1), Agent);
+        assert_eq!(AuthorityClass::opened(Some(Subject), 1, 0), Subject);
     }
 
     #[test]
