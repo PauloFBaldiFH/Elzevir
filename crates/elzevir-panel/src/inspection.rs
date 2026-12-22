@@ -175,6 +175,7 @@ fn restore(panel: &Panel, location: &str, m: &Messages) -> Content {
                     "inspect-restore-choose",
                     "inspect-restore-check",
                     "inspect-restore-accounts",
+                    "inspect-restore-cloud",
                 ]
                 .map(|key| Line::from(m.get(key)))
                 .into(),

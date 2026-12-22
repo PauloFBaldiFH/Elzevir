@@ -1,0 +1,466 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Asks the questions of a saved report and runs it on the report engine
+//! (docs/specs/operations/reports.md, "Report questions" and "Report run").
+
+use std::sync::Arc;
+
+use axum::extract::rejection::FormRejection;
+use axum::extract::{Form, Path, State};
+use axum::http::{HeaderMap, StatusCode, header};
+use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::reports::compiler::{CompileError, Given};
+use elzevir_app::reports::definition::{self, Answer, Asked, Checked, Choice, Question};
+use elzevir_app::reports::questions::{MAX_VALUES, Mistake, read};
+use elzevir_app::reports::run::{self, MAX_PAGE, Narrow, ReportPage, RunError};
+use elzevir_app::reports::studio::{Draft, Operation, PreviewError, Run, RunRevision};
+use elzevir_app::reports::{ReportError, ReportReader};
+use elzevir_app::staff::StaffId;
+use elzevir_web_templates::{I18n, ReportAnswer, ReportQuestion, ReportRun};
+
+use super::{access, lines};
+use crate::budgets::decimal_mark;
+use crate::security::tokens_match;
+use crate::session::ActiveSession;
+use crate::{AppState, render};
+
+/// Room for a list at its limit of values, as a form writes them.
+pub(super) const MAX_FORM: usize = 512 * 1024;
+
+/// Which report of the library: one of the operator's own, or a revision shared with them.
+#[derive(Clone, Copy)]
+pub(super) enum Saved {
+    Own(i64),
+    Received(i64, i64),
+}
+
+impl Saved {
+    pub(super) fn address(self) -> String {
+        match self {
+            Self::Own(id) => format!("/equipe/relatorios/estudio/{id}/rodar"),
+            Self::Received(id, revision) => {
+                format!("/equipe/relatorios/estudio/recebido/{id}/{revision}")
+            }
+        }
+    }
+
+    fn load(self, reader: &dyn ReportReader, by: StaffId) -> Result<Option<Draft>, ReportError> {
+        match self {
+            // The engine reads blocks only.
+            Self::Own(id) => reader.draft(by, id, false),
+            Self::Received(id, revision) => reader.received_draft(by, id, revision),
+        }
+    }
+}
+
+/// Whether the block editor, which writes version 1, cannot open this text.
+pub(super) fn runs_here(draft: &Draft) -> bool {
+    draft.mode == "blocks" && definition::Definition::read(&draft.body).is_ok()
+}
+
+/// What was answered: the values of each field of the form.
+type Typed = Vec<(String, String)>;
+
+pub(super) async fn own(
+    state: State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> Response {
+    ask(state, headers, Saved::Own(id)).await
+}
+
+pub(super) async fn run_own(
+    state: State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    form: Result<Form<Typed>, FormRejection>,
+) -> Response {
+    answer(state, headers, Saved::Own(id), form).await
+}
+
+pub(super) async fn run_received(
+    state: State<AppState>,
+    headers: HeaderMap,
+    Path((id, revision)): Path<(i64, i64)>,
+    form: Result<Form<Typed>, FormRejection>,
+) -> Response {
+    answer(state, headers, Saved::Received(id, revision), form).await
+}
+
+/// A report found in the library, with what its questions offer.
+struct Opened {
+    session: ActiveSession,
+    operator: StaffId,
+    reader: Arc<dyn ReportReader>,
+    saved: Saved,
+    draft: Draft,
+    report: Arc<Checked>,
+    /// For each question, the values to pick from, when it has a list.
+    offered: Vec<Option<Vec<(i64, String)>>>,
+}
+
+async fn open(
+    state: &AppState,
+    headers: &HeaderMap,
+    saved: Saved,
+) -> Result<Opened, Box<Response>> {
+    let refuse = |status: StatusCode| Box::new(status.into_response());
+    let (session, account) = access(state, headers).await?;
+    let reader = (state.reports.clone()).ok_or_else(|| refuse(StatusCode::NOT_FOUND))?;
+    let from = Arc::clone(&reader);
+    let operator = account.id;
+    let loaded = tokio::task::spawn_blocking(move || {
+        let Some(draft) = saved.load(from.as_ref(), operator)? else {
+            return Ok(None);
+        };
+        let Ok(report) = definition::open(&draft.body) else {
+            return Ok(Some((draft, None)));
+        };
+        let lists = (report.questions())
+            .filter_map(|(_, asked)| match asked.choice {
+                Some(Choice::Named(list)) => Some(list),
+                _ => None,
+            })
+            .collect();
+        let lists = from.list_choices(lists)?;
+        Ok::<_, ReportError>(Some((draft, Some((report, lists)))))
+    })
+    .await;
+    let (draft, report) = match loaded {
+        Ok(Ok(Some(loaded))) => loaded,
+        Ok(Ok(None)) => return Err(refuse(StatusCode::NOT_FOUND)),
+        _ => return Err(refuse(StatusCode::SERVICE_UNAVAILABLE)),
+    };
+    let Some((report, lists)) = report else {
+        // It adds up loans, patrons, or funds, and still runs in the editor.
+        let editor = format!("/equipe/relatorios/estudio?id={}", draft.id);
+        return Err(match saved {
+            Saved::Own(_) => Box::new(Redirect::to(&editor).into_response()),
+            Saved::Received(..) => refuse(StatusCode::NOT_FOUND),
+        });
+    };
+    let t = &state.inner.i18n;
+    let mut lists = lists.into_iter();
+    let offered = report
+        .questions()
+        .map(|(_, asked)| match asked.choice? {
+            Choice::Named(_) => lists.next(),
+            Choice::Fixed(list) => Some(lines::fixed(t, list)),
+            Choice::YesNo => Some(vec![(1, t.get("choice-yes")), (0, t.get("choice-no"))]),
+        })
+        .collect();
+    Ok(Opened {
+        session,
+        operator,
+        reader,
+        saved,
+        draft,
+        report: Arc::new(report),
+        offered,
+    })
+}
+
+/// The page before anything is answered.
+pub(super) async fn ask(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    saved: Saved,
+) -> Response {
+    match open(&state, &headers, saved).await {
+        Ok(opened) => opened.page(&state, StatusCode::OK, &Vec::new(), Outcome::NotAsked),
+        Err(response) => *response,
+    }
+}
+
+/// What came of the answers.
+enum Outcome {
+    NotAsked,
+    /// What is wrong with each answer, when any is.
+    Mistaken(Vec<Option<Mistake>>),
+    Refused(String),
+    Ran(ReportPage),
+}
+
+async fn answer(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    saved: Saved,
+    form: Result<Form<Typed>, FormRejection>,
+) -> Response {
+    let opened = match open(&state, &headers, saved).await {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let t = &state.inner.i18n;
+    let typed = match form {
+        Ok(Form(typed)) => typed,
+        Err(rejection) if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE => {
+            let refusal = Outcome::Refused(t.get("studio-run-too-long"));
+            return opened.page(&state, rejection.status(), &Vec::new(), refusal);
+        }
+        Err(rejection) => return rejection.into_response(),
+    };
+    let token = values(&typed, "csrf").next().unwrap_or_default();
+    if !tokens_match(&opened.session.csrf, token) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let answers = match opened.read(t, &typed) {
+        Ok(answers) => answers,
+        Err(mistakes) => {
+            let outcome = Outcome::Mistaken(mistakes);
+            return opened.page(&state, StatusCode::UNPROCESSABLE_ENTITY, &typed, outcome);
+        }
+    };
+    let (status, outcome) = opened.run(&state, answers).await;
+    if status == StatusCode::OK && !opened.record().await {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    }
+    opened.page(&state, status, &typed, outcome)
+}
+
+/// The values of one field of the form.
+fn values<'a>(typed: &'a Typed, field: &'a str) -> impl Iterator<Item = &'a str> {
+    typed
+        .iter()
+        .filter(move |(name, _)| name == field)
+        .map(|(_, value)| value.as_str())
+}
+
+fn field_of(question: &Question) -> String {
+    format!("q.{}", question.name)
+}
+
+impl Opened {
+    /// Every answer, or what is wrong with each one that is.
+    fn read(&self, t: &I18n, typed: &Typed) -> Result<Vec<Vec<Given>>, Vec<Option<Mistake>>> {
+        let read: Vec<_> = self
+            .report
+            .questions()
+            .zip(&self.offered)
+            .map(|((question, asked), offered)| {
+                let field = field_of(question);
+                let typed: Vec<_> = values(typed, &field).collect();
+                let numbers = offered.as_ref().map(|offered| {
+                    let numbers = offered.iter().map(|(number, _)| *number);
+                    numbers.collect::<Vec<_>>()
+                });
+                read(asked, &typed, numbers.as_deref(), decimal_mark(t))
+            })
+            .collect();
+        if read.iter().all(Result::is_ok) {
+            Ok(read.into_iter().flatten().collect())
+        } else {
+            Err(read.into_iter().map(Result::err).collect())
+        }
+    }
+
+    async fn run(&self, state: &AppState, answers: Vec<Vec<Given>>) -> (StatusCode, Outcome) {
+        let t = &state.inner.i18n;
+        let Ok(slot) = Arc::clone(&state.inner.report_slots).try_acquire_owned() else {
+            let busy = Outcome::Refused(t.get("studio-run-busy"));
+            return (StatusCode::TOO_MANY_REQUESTS, busy);
+        };
+        let (reader, report) = (Arc::clone(&self.reader), Arc::clone(&self.report));
+        let operator = self.operator;
+        let ran = tokio::task::spawn_blocking(move || {
+            let _slot = slot;
+            let asked = run::Asked {
+                report: &report,
+                answers: &answers,
+                skip: 0,
+                most: MAX_PAGE,
+            };
+            reader.run_report(operator, asked)
+        })
+        .await;
+        match ran {
+            Ok(Ok(page)) => (StatusCode::OK, Outcome::Ran(page)),
+            Ok(Err(error)) => {
+                let (status, why) = refusal(t, &error);
+                (status, Outcome::Refused(why))
+            }
+            Err(_) => {
+                let failed = Outcome::Refused(t.get("studio-run-failed"));
+                (StatusCode::SERVICE_UNAVAILABLE, failed)
+            }
+        }
+    }
+
+    /// Notes that the report ran, without its answers. Lines are shown only once it is noted.
+    async fn record(&self) -> bool {
+        let reader = Arc::clone(&self.reader);
+        let operator = self.operator;
+        let run = Run {
+            sql: false,
+            operation: Operation::Browse,
+            download: None,
+            saved: match self.saved {
+                Saved::Own(report_id) => Some(RunRevision {
+                    report_id,
+                    revision: self.draft.revision,
+                }),
+                Saved::Received(..) => None,
+            },
+        };
+        let recorded: Result<Result<(), PreviewError>, _> =
+            tokio::task::spawn_blocking(move || reader.record_run(operator, run)).await;
+        matches!(recorded, Ok(Ok(())))
+    }
+
+    fn page(
+        &self,
+        state: &AppState,
+        status: StatusCode,
+        typed: &Typed,
+        outcome: Outcome,
+    ) -> Response {
+        let t = &state.inner.i18n;
+        let (mistakes, refusal, result) = match outcome {
+            Outcome::NotAsked => (Vec::new(), None, None),
+            Outcome::Mistaken(mistakes) => (mistakes, None, None),
+            Outcome::Refused(why) => (Vec::new(), Some(why), None),
+            Outcome::Ran(page) => (Vec::new(), None, Some(lines::shown(t, &self.report, page))),
+        };
+        let first_wrong = mistakes.iter().position(Option::is_some);
+        let focused = match (&refusal, &result) {
+            (None, None) => Some(first_wrong.unwrap_or(0)),
+            _ => None,
+        };
+        let questions = self
+            .report
+            .questions()
+            .zip(&self.offered)
+            .enumerate()
+            .map(|(at, ((question, asked), offered))| ReportQuestion {
+                name: question.name.clone(),
+                label: (question.title.clone()).unwrap_or_else(|| label(t, asked)),
+                input: input(t, asked, offered.as_deref(), typed, &field_of(question)),
+                mistake: (mistakes.get(at).copied().flatten()).map(|wrong| explain(t, wrong)),
+                focus: focused == Some(at),
+            })
+            .collect();
+        let page = ReportRun {
+            t,
+            csrf: &self.session.csrf,
+            name: &self.draft.name,
+            action: &self.saved.address(),
+            history: match self.saved {
+                Saved::Own(id) => Some(id),
+                Saved::Received(..) => None,
+            },
+            questions,
+            refusal,
+            result,
+        };
+        (status, [(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+    }
+}
+
+/// The words of a question whose author gave none.
+fn label(t: &I18n, asked: Asked) -> String {
+    match (asked.choice, asked.through) {
+        // A branch is asked for by what it is to the Item, not by its number.
+        (Some(Choice::Named(_)), Some(relation)) if asked.field.name == "id" => {
+            t.get(relation.label)
+        }
+        (_, through) => lines::heading(t, through, asked.field),
+    }
+}
+
+fn input(
+    t: &I18n,
+    asked: Asked,
+    offered: Option<&[(i64, String)]>,
+    typed: &Typed,
+    field: &str,
+) -> ReportAnswer {
+    if let Some(offered) = offered {
+        let picked: Vec<_> = values(typed, field).collect();
+        let options = offered
+            .iter()
+            .map(|(number, name)| {
+                let is_picked = picked.contains(&number.to_string().as_str());
+                (*number, name.clone(), is_picked)
+            })
+            .collect();
+        return if asked.several {
+            ReportAnswer::Any(options)
+        } else {
+            ReportAnswer::One(options)
+        };
+    }
+    let value = values(typed, field).next().unwrap_or_default().to_owned();
+    if asked.several {
+        let hint = match asked.answer {
+            Answer::Day => "studio-ask-list-days",
+            Answer::Text | Answer::Number | Answer::Amount => "studio-ask-list",
+        };
+        return ReportAnswer::List {
+            value,
+            hint: t.get(hint),
+        };
+    }
+    let keyboard = match asked.answer {
+        Answer::Day => return ReportAnswer::Day(value),
+        Answer::Text => "text",
+        Answer::Number => "numeric",
+        Answer::Amount => "decimal",
+    };
+    ReportAnswer::Line { value, keyboard }
+}
+
+fn explain(t: &I18n, mistake: Mistake) -> String {
+    match mistake {
+        Mistake::Missing => t.get("studio-ask-missing"),
+        Mistake::NotOffered => t.get("studio-ask-not-offered"),
+        Mistake::Several => t.get("studio-ask-several"),
+        Mistake::TooMany { given } => t.get_numbers(
+            "studio-ask-too-many",
+            &[("given", given as u64), ("most", MAX_VALUES as u64)],
+        ),
+        Mistake::NotOne { expected, line } => {
+            let why = t.get(match expected {
+                Answer::Text => "studio-ask-missing",
+                Answer::Number => "studio-ask-number",
+                Answer::Day => "studio-ask-day",
+                Answer::Amount => "studio-ask-amount",
+            });
+            match line {
+                Some(line) => t.get_count_and_texts(
+                    "studio-ask-line",
+                    ("line", line as u64),
+                    &[("why", &why)],
+                ),
+                None => why,
+            }
+        }
+    }
+}
+
+fn refusal(t: &I18n, error: &RunError) -> (StatusCode, String) {
+    match error {
+        RunError::NotAllowed => (StatusCode::FORBIDDEN, t.get("studio-run-not-allowed")),
+        RunError::Refused(CompileError::Forbidden { field, permission }) => {
+            let permission = t.get(&format!("staff-permission-{}", permission.as_str()));
+            let texts = [("field", *field), ("permission", &permission)];
+            (
+                StatusCode::FORBIDDEN,
+                t.get_texts("studio-run-forbidden", &texts),
+            )
+        }
+        // The answers were read against the same questions a moment ago.
+        RunError::Refused(CompileError::Answers { .. } | CompileError::WrongAnswer(_)) => {
+            (StatusCode::CONFLICT, t.get("studio-run-changed"))
+        }
+        RunError::TooSlow { limit, advice } => {
+            let key = match advice {
+                Narrow::AddFilter => "studio-run-slow-no-filter",
+                Narrow::TightenFilter => "studio-run-slow",
+            };
+            (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                t.get_numbers(key, &[("seconds", limit.as_secs())]),
+            )
+        }
+        RunError::Unavailable(_) => (StatusCode::SERVICE_UNAVAILABLE, t.get("studio-run-failed")),
+    }
+}
