@@ -133,6 +133,9 @@ pub enum PatronCommand {
     /// history and the audit log; what was lent and owed stays, without a name
     /// (docs/specs/circulation/lgpd.md, items 1 to 7).
     Anonymize(PatronId),
+    /// Deletes a record made by mistake, only while nothing ever happened with it
+    /// (docs/specs/circulation/lgpd.md, items 40 to 47).
+    Delete(PatronId),
     /// Records that a staff member took a copy of everything kept about the patron; changes
     /// nothing else (docs/specs/circulation/lgpd.md, items 8 to 11).
     Export(PatronId),
@@ -404,6 +407,8 @@ pub enum PatronOutput {
     AutoRenewSet(PatronId),
     /// The patron was anonymized.
     Anonymized(PatronId),
+    /// The record made by mistake was deleted; the number is not used again.
+    Deleted(PatronId),
     /// The export of the patron's data was logged.
     Exported(PatronId),
     /// The patron's guarantors were replaced.
@@ -523,6 +528,10 @@ pub enum PatronRefusal {
     /// The patron still has holds.
     #[error("the patron still has holds")]
     HasHolds,
+    /// Something happened with the record, so it is not deleted; the first kind found
+    /// (docs/specs/circulation/lgpd.md, item 41).
+    #[error("the record has movement: {0:?}")]
+    HasMovement(elzevir_data::personal_data::Movement),
     /// The field's name is empty or too long.
     #[error("the field name is not valid")]
     BadFieldName,
@@ -637,6 +646,7 @@ impl PatronRefusal {
             Self::Stale => "patron-error-stale",
             Self::HasLoans => "patron-error-has-loans",
             Self::HasHolds => "patron-error-has-holds",
+            Self::HasMovement(_) => "patron-error-has-movement",
             Self::BadFieldName => "patron-field-error-name",
             Self::FieldNameTaken => "patron-field-error-name-taken",
             Self::BadFieldOptions => "patron-field-error-options",
@@ -1008,6 +1018,17 @@ pub trait PatronDesk: Send + Sync {
     ///
     /// When storage fails.
     fn export(&self, id: PatronId) -> Result<Option<serde_json::Value>, PatronDeskError>;
+
+    /// What the library or the person did with the record, each kind once; none means it
+    /// may be deleted as made by mistake (docs/specs/circulation/lgpd.md, item 41).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn movement(
+        &self,
+        id: PatronId,
+    ) -> Result<Vec<elzevir_data::personal_data::Movement>, PatronDeskError>;
 
     /// Every category, by name.
     ///
