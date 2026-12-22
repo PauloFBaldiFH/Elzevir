@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::io::{BufRead, Read};
 
 use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults};
-use elzevir_domain::patron::Enrolment;
+use elzevir_domain::patron::{Cpf, Enrolment};
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
@@ -56,7 +56,13 @@ pub const READ_COLUMNS: &[&str] = &[
     "patron_attributes",
     "guarantor_id",
     "guarantor_relationship",
+    // The Elzevir's own, which Koha's file does not have.
+    "cpf",
+    EXTERNAL_ID,
 ];
+
+/// The column of the external identifier, which is also a match point (items 2 and 6).
+pub const EXTERNAL_ID: &str = "external_id";
 
 /// The columns of the address, in the order the switch joins them.
 pub(crate) const ADDRESS: &[&str] = &[
@@ -78,7 +84,8 @@ const DATES: &[&str] = &["dateofbirth", "dateenrolled", "dateexpiry", "debarred"
 pub enum Matchpoint {
     /// By card number.
     Cardnumber,
-    /// By the value of a unique additional field, by its Koha code or name.
+    /// By the external identifier, when it is [`EXTERNAL_ID`] or the Koha type that became it,
+    /// else by the value of a unique additional field, by its Koha code or name.
     Field(String),
 }
 
@@ -185,6 +192,7 @@ const fn field_column(field: PatronField) -> &'static str {
         PatronField::Surname => "surname",
         PatronField::FirstName => "firstname",
         PatronField::Cpf => "cpf",
+        PatronField::ExternalId => EXTERNAL_ID,
         PatronField::DateOfBirth => "dateofbirth",
         PatronField::Email => "email",
         PatronField::Phone => "phone",
@@ -414,6 +422,10 @@ fn line(
             .map_err(|_| LineRefusal::Field(PatronField::MobileNumber))?;
         mobile.as_str().clone_into(value);
     }
+    if let Some(value) = cells.get_mut("cpf") {
+        let cpf = Cpf::parse(value).map_err(|_| LineRefusal::Field(PatronField::Cpf))?;
+        cpf.digits().clone_into(value);
+    }
     let attributes = cells
         .remove("patron_attributes")
         .map(|text| attributes(&text))
@@ -514,6 +526,12 @@ impl SheetLine {
         }
         if has("firstname") {
             fields.first_name = text("firstname");
+        }
+        if has("cpf") {
+            fields.cpf = self.get("cpf").and_then(|cpf| Cpf::parse(cpf).ok());
+        }
+        if has(EXTERNAL_ID) {
+            fields.external_id = text(EXTERNAL_ID);
         }
         if has("dateofbirth") {
             fields.date_of_birth = self.get("dateofbirth").and_then(|day| day.parse().ok());
@@ -705,6 +723,7 @@ mod tests {
             cardnumber: "OLD".to_owned(),
             surname: "Velho".to_owned(),
             first_name: Some("Ana".to_owned()),
+            external_id: None,
             cpf: None,
             date_of_birth: None,
             email: Some("a@example.org".to_owned()),

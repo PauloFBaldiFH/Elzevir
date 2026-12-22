@@ -16,7 +16,7 @@ use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationOutput, CirculationRefusal, OverdueNoticeRule, RuleChange,
 };
 use elzevir_app::circulation_settings::{
-    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore,
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore, Impact,
 };
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
@@ -177,6 +177,7 @@ impl Library {
                 cardnumber: cardnumber.to_owned(),
                 surname: "Silva".to_owned(),
                 first_name: None,
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: email.map(str::to_owned),
@@ -693,4 +694,190 @@ fn the_notice_calendar_saved_skips_the_closed_day_and_its_count() {
     .unwrap();
     assert_eq!(library.run("2026-11-22"), 0);
     assert_eq!(library.run("2026-11-23"), 1);
+}
+
+/// The library's limit cuts the printed notice when it is printed, says how many Items it
+/// left out, and leaves the e-mail whole (notices.md, items 33a to 33c; Koha:
+/// `PrintNoticesMaxLines`).
+#[test]
+fn a_printed_overdue_notice_lists_as_many_items_as_the_library_says() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let ana = library.patron("1", library.adults, Some("ana@example.org"));
+    for barcode in ["0001", "0002", "0003"] {
+        library.lend(barcode, ana, library.central, "2026-11-02");
+    }
+    library
+        .rule(
+            None,
+            library.adults,
+            vec![level(NoticeLevel::First, 3, BOTH)],
+        )
+        .unwrap();
+    assert_eq!(library.run("2026-11-19"), 2);
+
+    let limit = |most: u32| {
+        submit(
+            &library.store,
+            WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
+                choice: Choice(ChoiceKey::PrintNoticesMaxLines),
+                value: ChoiceValue::WholeNumber(most),
+                row_version: library.store.circulation_row().unwrap().row_version,
+                reason: Some("preprinted form".to_owned()),
+            }),
+        )
+        .unwrap();
+    };
+    let printed = || {
+        let notices = library.store.pending_prints(10).unwrap();
+        assert_eq!(notices.len(), 1);
+        (notices[0].items.len(), notices[0].left_out)
+    };
+    let impact = |most: u32| {
+        library
+            .store
+            .impact(
+                ChoiceKey::PrintNoticesMaxLines,
+                ChoiceValue::WholeNumber(most),
+                &at("2026-11-19"),
+            )
+            .unwrap()
+    };
+    assert_eq!(printed(), (3, 0), "Koha's default lists them all");
+    for (most, shortened) in [(0, 0), (2, 1), (3, 0)] {
+        assert_eq!(
+            impact(most),
+            Some(Impact::PrintsShortened {
+                waiting: 1,
+                shortened
+            }),
+            "{most}"
+        );
+    }
+    limit(2);
+    assert_eq!(printed(), (2, 1));
+    let sent = library.store.pending_emails(10).unwrap();
+    assert_eq!((sent[0].items.len(), sent[0].left_out), (3, 0));
+    limit(3);
+    assert_eq!(printed(), (3, 0), "as many as the limit are all listed");
+    limit(0);
+    assert_eq!(printed(), (3, 0));
+}
+
+/// The library is told once a day, by branch, of the overdue notices that wait on paper for
+/// want of an e-mail address, and not of those a level prints by itself (notices.md, items
+/// 33d to 33f; Koha: `EmailOverduesNoEmail`).
+#[test]
+fn the_library_is_told_once_a_day_of_the_notices_that_wait_on_paper() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let without = library.patron("1", library.adults, None);
+    let blank = library.patron("2", library.adults, Some("  "));
+    let with = library.patron("3", library.adults, Some("ana@example.org"));
+    let child = library.patron("4", library.children, None);
+    library.lend("0001", without, library.central, "2026-11-02");
+    library.lend("0002", blank, library.central, "2026-11-02");
+    library.lend("0003", with, library.central, "2026-11-02");
+    library.lend("0004", child, library.central, "2026-11-02");
+    library.lend("0005", without, library.annex, "2026-11-02");
+    let print = Transports {
+        email: false,
+        print: true,
+    };
+    for (category, transports) in [(library.adults, BOTH), (library.children, print)] {
+        library
+            .rule(
+                None,
+                category,
+                vec![level(NoticeLevel::First, 3, transports)],
+            )
+            .unwrap();
+    }
+    let reports = |day: jiff::civil::Date| {
+        library
+            .store
+            .overdue_reports(day)
+            .unwrap()
+            .into_iter()
+            .map(|report| (report.library, report.notices))
+            .collect::<Vec<_>>()
+    };
+    let today = date(2026, 11, 19);
+    assert_eq!(reports(today), []);
+    library.run("2026-11-19");
+    let (annex, central) = (("Anexo".to_owned(), 1), ("Central".to_owned(), 2));
+    assert_eq!(reports(today), [annex.clone(), central.clone()]);
+    assert_eq!(
+        reports(date(2026, 11, 20)),
+        [],
+        "only the notices of the day"
+    );
+
+    let mark = |branch: BranchId, day| {
+        submit(
+            &library.store,
+            WriteCommand::Circulation(CirculationCommand::MarkOverdueReport { branch, day }),
+        )
+        .unwrap();
+    };
+    mark(library.central, today);
+    assert_eq!(reports(today), [annex], "one branch told, the other not");
+    // Printed before the message goes: nothing waits any more.
+    for notice in library.store.pending_prints(10).unwrap() {
+        submit(
+            &library.store,
+            WriteCommand::Circulation(CirculationCommand::MarkNotice {
+                notice: notice.id,
+                outcome: NoticeOutcome::Sent,
+                at: at("2026-11-19"),
+            }),
+        )
+        .unwrap();
+    }
+    assert_eq!(reports(today), []);
+}
+
+/// With the choice off nobody is told, and turning it on says how many branches have no
+/// e-mail address.
+#[test]
+fn a_library_that_turns_the_report_off_is_told_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let without = library.patron("1", library.adults, None);
+    library.lend("0001", without, library.central, "2026-11-02");
+    library
+        .rule(
+            None,
+            library.adults,
+            vec![level(NoticeLevel::First, 3, EMAIL)],
+        )
+        .unwrap();
+    library.run("2026-11-19");
+    let today = date(2026, 11, 19);
+    assert_eq!(library.store.overdue_reports(today).unwrap().len(), 1);
+    submit(
+        &library.store,
+        WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
+            choice: Choice(ChoiceKey::EmailOverduesNoEmail),
+            value: ChoiceValue::Boolean(false),
+            row_version: library.store.circulation_row().unwrap().row_version,
+            reason: Some("the staff open the screen every morning".to_owned()),
+        }),
+    )
+    .unwrap();
+    assert_eq!(library.store.overdue_reports(today).unwrap(), []);
+    assert_eq!(
+        library
+            .store
+            .impact(
+                ChoiceKey::EmailOverduesNoEmail,
+                ChoiceValue::Boolean(true),
+                &at("2026-11-19"),
+            )
+            .unwrap(),
+        Some(Impact::BranchesWithoutEmail {
+            branches: 2,
+            without: 2
+        })
+    );
 }

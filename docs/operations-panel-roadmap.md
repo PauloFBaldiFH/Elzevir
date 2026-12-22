@@ -154,8 +154,10 @@ sentence that kept tunnels out of scope.
 | 11 | [One page for the cloud](specs/operations/cloud.md#the-cloud-page), first findings of the audit | The built-in services come first and `rclone` is one optional button; Home names the next step of protection |
 | 12 | [Time zone of the library](specs/operations/panel-screens.md#3-time) | Chosen in Settings, for a server whose clock is in another zone |
 | 13 | [Local network](specs/operations/access-addresses.md#7-the-access-section-of-the-panel) | One question instead of a technical address, and the address to type on the other computers |
-| 14 | Names under `elzevir.app` | Only after Paulo decides |
-| 15 | Final audit | Both systems, SSH, sizes and people |
+| 14 | [Restore in one place](specs/operations/backup.md#choosing-the-backup-in-the-panel) | The list opens first, the review names the library and the day, and a running server stops, is checked again and starts from the same page |
+| 15 | [Restart from Settings](specs/operations/panel-screens.md#6-what-each-section-answers) | What was saved offers its restart in place, and a backup made with the server stopped appears in the panel |
+| 16 | Names under `elzevir.app` | Only after Paulo decides |
+| 17 | Final audit | Both systems, SSH, sizes and people |
 
 Limits that hold in every step:
 
