@@ -2360,3 +2360,26 @@ fn first_use_restore_is_unavailable_for_managed_running_or_incomplete_installati
         assert!(panel.form.is_none() && panel.diagnostics.requested.is_none());
     }
 }
+
+#[test]
+fn a_library_without_a_copy_is_not_asked_to_select_one() {
+    use elzevir_panel::{LocalBackup, Section};
+    for (lang, empty, select) in [
+        ("en", "first backup will appear here", "Select a copy"),
+        (
+            "pt-BR",
+            "primeiro backup vai aparecer aqui",
+            "Selecione uma cópia",
+        ),
+    ] {
+        let mut panel = connected();
+        panel.section = Section::Backup;
+        if let Mode::Live(state) = &mut panel.mode {
+            let ops = &mut state.snapshot.as_mut().unwrap().operations;
+            ops.local_backup = LocalBackup::Empty;
+            ops.artifacts.clear();
+        }
+        let shown = sized_screen(&panel, lang, 120, 40);
+        assert!(shown.contains(empty) && !shown.contains(select), "{shown}");
+    }
+}
