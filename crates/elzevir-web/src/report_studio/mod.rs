@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Staff-only preview of bounded analytical projections.
 
-mod blocks;
 mod circulation;
 mod fund_orders;
 mod guided;
@@ -15,6 +14,7 @@ mod samples;
 mod sharing;
 mod templates;
 mod transfer;
+mod vocabulary;
 
 use std::sync::Arc;
 
@@ -1405,7 +1405,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             "/equipe/relatorios/estudio/agentes",
             headings(AuthorityClass::Agent),
         )
-        .route("/equipe/relatorios/estudio/blocos", get(blocks::vocabulary))
+        .route(
+            "/equipe/relatorios/estudio/blocos",
+            get(vocabulary::vocabulary),
+        )
         .route("/equipe/relatorios/estudio/modelo", get(templates::open))
         .route("/equipe/relatorios/estudio/{id}/historico", get(history))
         .route(
