@@ -286,19 +286,31 @@ fn measure(t: &I18n, measure: &Measure<Reach>) -> Heading {
 /// A measurement of what `name` says.
 fn measured(t: &I18n, of: &Measurement<Reach>, name: &str) -> Heading {
     let kind = of.field().field.kind;
-    let (key, holds) = match of {
-        Measurement::Count(_) => ("studio-measure-count", Holds::AsIs),
-        Measurement::Distinct(_) => ("studio-measure-distinct", Holds::AsIs),
-        Measurement::Sum(_) => ("studio-measure-sum", holds(t, kind)),
-        Measurement::Average(_) if kind == Kind::Money => ("studio-measure-mean", Holds::Money),
-        Measurement::Average(_) => ("studio-measure-mean", Holds::Mean),
-        Measurement::Least(_) => ("studio-measure-least", holds(t, kind)),
-        Measurement::Greatest(_) => ("studio-measure-greatest", holds(t, kind)),
+    let holds = match of {
+        Measurement::Count(_) | Measurement::Distinct(_) => Holds::AsIs,
+        Measurement::Average(_) if kind != Kind::Money => Holds::Mean,
+        Measurement::Sum(_)
+        | Measurement::Average(_)
+        | Measurement::Least(_)
+        | Measurement::Greatest(_) => holds(t, kind),
     };
     Heading {
-        text: t.get_with(key, "field", name),
+        text: measuring(t, of, name),
         holds,
     }
+}
+
+/// The words of a measurement of what `name` says.
+pub(super) fn measuring<F>(t: &I18n, of: &Measurement<F>, name: &str) -> String {
+    let key = match of {
+        Measurement::Count(_) => "studio-measure-count",
+        Measurement::Distinct(_) => "studio-measure-distinct",
+        Measurement::Sum(_) => "studio-measure-sum",
+        Measurement::Average(_) => "studio-measure-mean",
+        Measurement::Least(_) => "studio-measure-least",
+        Measurement::Greatest(_) => "studio-measure-greatest",
+    };
+    t.get_with(key, "field", name)
 }
 
 fn decimal(t: &I18n, number: f64) -> String {
