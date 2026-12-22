@@ -182,6 +182,7 @@ fn elzevir_keys(outcome: &Result<CheckedOut, CheckoutRefusal>) -> Keys {
                             SuspensionEnd::WhenLifted => "USERBLOCKEDNOENDDATE",
                         }
                     }
+                    Impossible::Overdue(_) => "USERBLOCKEDOVERDUE",
                     Impossible::PatronExpired(_) => "EXPIRED",
                     Impossible::GuaranteesDebt(_) => "DEBT_GUARANTEES",
                     Impossible::FamilyDebt(_) => "DEBT_GUARANTORS",
@@ -202,6 +203,7 @@ fn elzevir_keys(outcome: &Result<CheckedOut, CheckoutRefusal>) -> Keys {
                 let key = match reason {
                     Confirm::Renew => "RENEW_ISSUE",
                     Confirm::IssuedToAnother => "ISSUED_TO_ANOTHER",
+                    Confirm::Overdue(_) => "USERBLOCKEDOVERDUE",
                     Confirm::GuaranteesDebt(_) => "DEBT_GUARANTEES",
                     Confirm::FamilyDebt(_) => "DEBT_GUARANTORS",
                     Confirm::Debt(_) => "DEBT",
