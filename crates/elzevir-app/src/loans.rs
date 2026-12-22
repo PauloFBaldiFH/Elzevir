@@ -65,6 +65,8 @@ pub struct CheckedOut {
     pub due: Zoned,
     /// What the staff should be told.
     pub alerts: Vec<Alert>,
+    /// What the checkout found and changed, to undo it (checkout.md, item 40).
+    pub before: crate::undo_checkout::BeforeCheckout,
 }
 
 /// Why a checkout did not happen.

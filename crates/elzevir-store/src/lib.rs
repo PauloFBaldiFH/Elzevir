@@ -247,6 +247,7 @@ mod suggestions;
 mod summary_holdings_import;
 mod trail;
 mod transfers;
+mod undo_checkout;
 mod vendor_contracts;
 mod vendor_index;
 mod vendors;

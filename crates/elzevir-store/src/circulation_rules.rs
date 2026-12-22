@@ -13,6 +13,8 @@ use elzevir_domain::patron::PatronCategoryId;
 use rusqlite::{Connection, params};
 
 use crate::catalog::exists;
+use crate::returns::checkin;
+use crate::undo_checkout::undo;
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -50,9 +52,8 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::Checkout(request) => {
             crate::loans::checkout(connection, (request, tx.actor()), &policy)
         }
-        CirculationCommand::Checkin(request) => {
-            crate::returns::checkin(connection, request, &policy)
-        }
+        CirculationCommand::UndoCheckout(request) => undo(connection, (request, tx.actor())),
+        CirculationCommand::Checkin(request) => checkin(connection, request, &policy),
         CirculationCommand::Renew(request) => {
             crate::renewals::renew(connection, (request, tx.actor()), &policy)
         }

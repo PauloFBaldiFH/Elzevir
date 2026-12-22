@@ -116,7 +116,7 @@ impl<'a> Words<'a> {
                 patron,
                 exception,
                 chosen_due,
-                ..
+                kind,
             } => {
                 let named = patron
                     .and_then(|patron| self.patrons.get(&patron).cloned())
@@ -125,6 +125,12 @@ impl<'a> Words<'a> {
                     ("barcode", barcode.as_deref().unwrap_or("")),
                     ("patron", &named),
                 ]);
+                let reason = if kind == "circ.undo_checkout" {
+                    "trail-undo-reason"
+                } else {
+                    "trail-desk-exception"
+                };
+                let exception = exception.map(|given| exception_text(t, reason, given));
                 (done_text(t, sentence, chosen_due, exception), Vec::new())
             }
             What::Turned { on, .. } => (
@@ -297,11 +303,10 @@ fn done_text(
     t: &I18n,
     sentence: String,
     chosen_due: Option<jiff::civil::Date>,
-    exception: Option<DeskException>,
+    exception: Option<String>,
 ) -> String {
     let due = chosen_due
         .map(|due| t.get_with("trail-chosen-due", "date", &crate::patrons::shown(t, due)));
-    let exception = exception.map(|exception| exception_text(t, exception));
     [Some(sentence), due, exception]
         .into_iter()
         .flatten()
@@ -310,16 +315,18 @@ fn done_text(
 }
 
 /// The words a line that went through a desk exception ends with (desk-exceptions.md,
-/// item 14): the reason as it was named then, and what the desk wrote.
-fn exception_text(t: &I18n, exception: DeskException) -> String {
+/// item 14), or an undone checkout with why (checkout.md, item 42): the reason as it was
+/// named then, and what the desk wrote. `key` is the sentence, and with `-note` the one
+/// that has both.
+fn exception_text(t: &I18n, key: &str, exception: DeskException) -> String {
     let reason = exception
         .reason
         .map_or_else(|| exception.note.clone(), |reason| reason.name);
     if exception.note.is_empty() || reason == exception.note {
-        t.get_with("trail-desk-exception", "reason", &reason)
+        t.get_with(key, "reason", &reason)
     } else {
         t.get_texts(
-            "trail-desk-exception-note",
+            &format!("{key}-note"),
             &[("reason", &reason), ("note", &exception.note)],
         )
     }

@@ -969,6 +969,7 @@ impl WriteCommand {
             // printed notices (staff-profiles.md, item 41).
             Self::Circulation(
                 CirculationCommand::Checkout(_)
+                | CirculationCommand::UndoCheckout(_)
                 | CirculationCommand::Checkin(_)
                 | CirculationCommand::Renew(_)
                 | CirculationCommand::MarkNotice { .. },

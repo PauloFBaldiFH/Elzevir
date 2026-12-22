@@ -163,3 +163,16 @@ date: 2026-12-22
 ```
 
 With `SpecifyDueDate` on, any Koha desk account may type any due date, and a date years after the loan period is accepted without a question. Elzevir takes the same date as Koha in every recorded case (`crates/elzevir-store/tests/data/koha-chosen-due-dates-oracle.tsv`), a day before the checkout included, which both ask to confirm, but after the loan period it asks for a desk exception with its reason. Choosing a date is also a permission of its own ([checkout](specs/circulation/checkout.md), items 33 to 37).
+
+## DEV-0011: A checkout made by mistake can be undone
+
+```deviation
+id: DEV-0011
+area: circulacao
+koha: C4::Circulation::AddIssue, C4::Reserves::MoveReserve
+scenarios: crates/elzevir-store/tests/checkout_policy_choices/undo.rs
+decided_by: Paulo (ADR 0024, accepted on 2026-12-20, option A on both choices)
+date: 2026-12-20
+```
+
+Koha has no undo; a mistaken checkout is corrected by a check-in, which counts a checkout and a check-in in the statistics, keeps the loan in the reading history, and does not give back the hold the checkout filled. Elzevir undoes a checkout within the same service while nothing else happened to it: the Item, the hold and the statistics are as before, and `audit_log` keeps both operations ([checkout](specs/circulation/checkout.md), items 38 to 43; [ADR 0024](adr/0024-undoing-a-checkout.md)).

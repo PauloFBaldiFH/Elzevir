@@ -25,6 +25,7 @@ mod exception_reasons;
 mod high_holds;
 mod overdue_renewals;
 mod situation;
+mod undo;
 
 const RETURN_BEFORE_EXPIRY: Choice = Choice(ChoiceKey::ReturnBeforeExpiry);
 

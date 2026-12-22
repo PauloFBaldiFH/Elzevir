@@ -405,6 +405,13 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             // An on-site loan ends today whatever the field said.
             chosen_due: request.chosen_due.filter(|_| !request.on_site),
         },
+        CirculationCommand::UndoCheckout(request) => What::Done {
+            kind: entry.kind.clone(),
+            barcode: Some(request.barcode.clone()),
+            patron: Some(request.patron.0),
+            exception: Some(request.reason.clone()),
+            chosen_due: None,
+        },
         CirculationCommand::Checkin(request) => done(Some(&request.barcode)),
         CirculationCommand::Renew(request) => What::Done {
             kind: entry.kind.clone(),
