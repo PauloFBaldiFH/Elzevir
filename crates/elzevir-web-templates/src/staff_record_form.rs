@@ -46,6 +46,9 @@ pub struct AuthorityNote {
     pub works: usize,
     /// How the Works name it and what else shows it (items 42 to 44).
     pub impact: ImpactNote,
+    /// Where the dialog that corrects the name in one Work only is, when more than one
+    /// Work names it (docs/specs/catalog/authorities.md, item 49).
+    pub in_work: Option<String>,
     /// What the button says, with the reach (item 45).
     pub submit: String,
 }

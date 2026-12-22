@@ -2772,6 +2772,8 @@ mod authority_linking;
 mod correcting;
 #[path = "staff_catalog/duplicate_authorities.rs"]
 mod duplicate_authorities;
+#[path = "staff_catalog/in_work.rs"]
+mod in_work;
 #[path = "staff_catalog/merging.rs"]
 mod merging;
 #[path = "staff_catalog/new_record.rs"]
