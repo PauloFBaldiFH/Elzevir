@@ -164,6 +164,13 @@ mod tests {
             Ok(vec![Vec::new(); probes.len()])
         }
 
+        fn shelf_place(
+            &self,
+            _: &crate::call_number::ShelfQuery,
+        ) -> Result<crate::call_number::ShelfPlace, CatalogReadError> {
+            Ok(crate::call_number::ShelfPlace::Unknown)
+        }
+
         fn hub_title(
             &self,
             _: elzevir_domain::catalog::HubId,

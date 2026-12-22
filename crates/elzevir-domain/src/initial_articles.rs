@@ -70,6 +70,36 @@ pub fn skipped<L: AsRef<str>>(title: &str, nonsort: Option<u8>, languages: &[L])
         .filter(|count| *count > 0)
 }
 
+/// Where the order of `title` can start: at each of its first words, up to `limit`, as how
+/// many characters come before it and the title from there (title-order.md, item 17).
+#[must_use]
+pub fn starts(title: &str, limit: usize) -> Vec<(u8, &str)> {
+    let mut found: Vec<(u8, &str)> = Vec::new();
+    for count in 0..=u8::MAX {
+        if found.len() == limit {
+            break;
+        }
+        let Some(rest) = after_count(title, count) else {
+            continue;
+        };
+        // A quote before a word starts no other word.
+        let word = |text: &str| text.trim_start_matches(|c| OPENING.contains(c)).len();
+        if found
+            .last()
+            .is_none_or(|(_, last)| word(last) != word(rest))
+        {
+            found.push((count, rest));
+        }
+    }
+    found
+}
+
+/// Whether the order of `title` can start after `count` characters: at a word of it.
+#[must_use]
+pub fn is_start(title: &str, count: u8) -> bool {
+    after_count(title, count).is_some()
+}
+
 /// The title after `count` characters, when they end where a word begins.
 fn after_count(title: &str, count: u8) -> Option<&str> {
     if count == 0 {
@@ -132,6 +162,23 @@ mod tests {
         ] {
             assert_eq!(by_language(title, language), files, "{language}: {title}");
         }
+    }
+
+    #[test]
+    fn the_order_can_start_at_each_of_the_first_words() {
+        assert_eq!(
+            starts("“O cortiço” e outras histórias", 4),
+            [
+                (0, "“O cortiço” e outras histórias"),
+                (3, "cortiço” e outras histórias"),
+                (12, "e outras histórias"),
+                (14, "outras histórias"),
+            ]
+        );
+        assert_eq!(starts("L'été", 4), [(0, "L'été"), (2, "été")]);
+        assert_eq!(starts("Hamlet", 4), [(0, "Hamlet")]);
+        assert!(is_start("O cortiço", 2) && !is_start("O cortiço", 3));
+        assert!(!is_start("O", 1) && !is_start("O", 200));
     }
 
     #[test]
