@@ -2,6 +2,9 @@
 source: crates/elzevir-web/src/staff_bar.rs
 expression: out
 ---
+scope assinaturas bar-scope-subscriptions (no key) mod-serials catalog bar-hint-subscriptions /equipe/periodicos/assinaturas?busca=
+scope pedidos bar-scope-orders (no key) mod-acquisitions admin bar-hint-orders /equipe/aquisicao/linhas?titulo=
+scope conteudo bar-scope-contents (no key) mod-news patrons bar-hint-contents /equipe/conteudo?q=
 scope leitores bar-scope-patrons Alt+u bar-patrons patrons bar-hint-patrons /equipe/leitores?q=
 scope acervo bar-scope-catalog Alt+c bar-catalog catalog bar-hint-catalog /equipe/acervo?q=
 scope autoridades bar-scope-authorities Alt+a mod-authorities catalog bar-hint-authorities /equipe/acervo/autoridades?q=
@@ -13,6 +16,11 @@ new bar-new-record bar-catalog catalog /equipe/acervo/nova
 new bar-new-patron bar-patrons patrons /equipe/leitores/novo
 new bar-new-repository mod-repositories catalog /equipe/acervo?novo=deposito
 new bar-new-subscription mod-serials catalog /equipe/periodicos/assinaturas/nova
+new baskets-new mod-acquisitions admin /equipe/aquisicao/cestas
+new bar-new-suggestion mod-acquisitions admin /equipe/aquisicao/sugestoes/nova
+new vendors-new mod-acquisitions admin /equipe/aquisicao/fornecedores/novo
+new bar-new-news mod-news patrons /equipe/conteudo/nova?kind=news
+new contents-new-page-title mod-news patrons /equipe/conteudo/nova?kind=page
 module hub-circulation bar-circulation circulation /equipe/modulo/circulacao
 module hub-patrons bar-patrons patrons /equipe/modulo/leitores
 module hub-catalog bar-catalog catalog /equipe/modulo/catalogo

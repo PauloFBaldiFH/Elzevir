@@ -8,7 +8,7 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 201] = [
+pub(crate) static SCREENS: [Screen; 204] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -51,6 +51,15 @@ pub(crate) static SCREENS: [Screen; 201] = [
             "reservas",
         ],
         allowed: crate::staff_bar::waits_holds,
+    },
+    Screen {
+        route: "/equipe/circulacao/atrasados",
+        name_key: "overdue-title",
+        hub: "circulation",
+        kind: "worklist",
+        from: None,
+        words: &["overdue", "late", "atraso", "vencidos"],
+        allowed: crate::staff_bar::circulates,
     },
     Screen {
         route: "/equipe/circulacao/avisos",
@@ -645,6 +654,32 @@ pub(crate) static SCREENS: [Screen; 201] = [
         from: None,
         words: &[],
         allowed: crate::staff_bar::imports,
+    },
+    Screen {
+        route: "/equipe/acervo/lixeira",
+        name_key: "bin-title",
+        hub: "catalog",
+        kind: "worklist",
+        from: None,
+        words: &[
+            "deleted",
+            "trash",
+            "restore",
+            "undelete",
+            "apagados",
+            "excluídos",
+            "restaurar",
+        ],
+        allowed: crate::bin_pages::opens_bin,
+    },
+    Screen {
+        route: "/equipe/acervo/lixeira/{deletion}",
+        name_key: "bin-deletion-title",
+        hub: "catalog",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::bin_pages::opens_bin,
     },
     Screen {
         route: "/equipe/acervo/autoridades",
@@ -1916,7 +1951,43 @@ pub(crate) static SCREENS: [Screen; 201] = [
 ];
 
 /// The search scopes, in the order of the home-v11 draft.
-pub(crate) const SCOPES: [ScopeEntry; 7] = [
+pub(crate) const SCOPES: [ScopeEntry; 10] = [
+    ScopeEntry {
+        key: "assinaturas",
+        label_key: "bar-scope-subscriptions",
+        hint_key: "bar-hint-subscriptions",
+        icon: "mod-serials",
+        tone: "catalog",
+        shortcut: None,
+        target: ("/equipe/periodicos/assinaturas", "busca"),
+        operation: false,
+        only_in: Some("serials"),
+        allowed: crate::serials::subscriptions::sees_subscriptions,
+    },
+    ScopeEntry {
+        key: "pedidos",
+        label_key: "bar-scope-orders",
+        hint_key: "bar-hint-orders",
+        icon: "mod-acquisitions",
+        tone: "admin",
+        shortcut: None,
+        target: ("/equipe/aquisicao/linhas", "titulo"),
+        operation: false,
+        only_in: Some("acquisitions"),
+        allowed: crate::order_line_pages::keeps_order_lines,
+    },
+    ScopeEntry {
+        key: "conteudo",
+        label_key: "bar-scope-contents",
+        hint_key: "bar-hint-contents",
+        icon: "mod-news",
+        tone: "patrons",
+        shortcut: None,
+        target: ("/equipe/conteudo", "q"),
+        operation: false,
+        only_in: Some("portal"),
+        allowed: crate::staff_bar::writes_contents,
+    },
     ScopeEntry {
         key: "leitores",
         label_key: "bar-scope-patrons",
@@ -1926,6 +1997,7 @@ pub(crate) const SCOPES: [ScopeEntry; 7] = [
         shortcut: Some('u'),
         target: ("/equipe/leitores", "q"),
         operation: false,
+        only_in: None,
         allowed: crate::staff_bar::sees_patrons,
     },
     ScopeEntry {
@@ -1937,6 +2009,7 @@ pub(crate) const SCOPES: [ScopeEntry; 7] = [
         shortcut: Some('c'),
         target: ("/equipe/acervo", "q"),
         operation: false,
+        only_in: None,
         allowed: crate::staff_bar::any_staff,
     },
     ScopeEntry {
@@ -1948,6 +2021,7 @@ pub(crate) const SCOPES: [ScopeEntry; 7] = [
         shortcut: Some('a'),
         target: ("/equipe/acervo/autoridades", "q"),
         operation: false,
+        only_in: None,
         allowed: crate::authority_list::looks_up,
     },
     ScopeEntry {
@@ -1959,6 +2033,7 @@ pub(crate) const SCOPES: [ScopeEntry; 7] = [
         shortcut: Some('p'),
         target: ("/equipe/acervo", "q"),
         operation: false,
+        only_in: None,
         allowed: crate::staff_bar::repository_staff,
     },
     ScopeEntry {
@@ -1970,6 +2045,7 @@ pub(crate) const SCOPES: [ScopeEntry; 7] = [
         shortcut: Some('d'),
         target: ("/equipe/circulacao/devolucao", "codigo"),
         operation: true,
+        only_in: None,
         allowed: crate::staff_bar::circulates,
     },
     ScopeEntry {
@@ -1981,6 +2057,7 @@ pub(crate) const SCOPES: [ScopeEntry; 7] = [
         shortcut: Some('r'),
         target: ("/equipe/circulacao/renovacao", "codigo"),
         operation: true,
+        only_in: None,
         allowed: crate::staff_bar::circulates,
     },
     ScopeEntry {
@@ -1992,17 +2069,19 @@ pub(crate) const SCOPES: [ScopeEntry; 7] = [
         shortcut: None,
         target: ("/equipe/mapa", "q"),
         operation: false,
+        only_in: None,
         allowed: crate::staff_bar::any_staff,
     },
 ];
 
 /// The "New" menu, in the draft's order.
-pub(crate) const NEW_ENTRIES: [LinkEntry; 4] = [
+pub(crate) const NEW_ENTRIES: [LinkEntry; 9] = [
     LinkEntry {
         label_key: "bar-new-record",
         icon: "bar-catalog",
         tone: "catalog",
         href: "/equipe/acervo/nova",
+        hub: "catalog",
         allowed: crate::staff_bar::catalogues,
     },
     LinkEntry {
@@ -2010,6 +2089,7 @@ pub(crate) const NEW_ENTRIES: [LinkEntry; 4] = [
         icon: "bar-patrons",
         tone: "patrons",
         href: "/equipe/leitores/novo",
+        hub: "patrons",
         allowed: crate::staff_bar::manages_patrons,
     },
     LinkEntry {
@@ -2017,6 +2097,7 @@ pub(crate) const NEW_ENTRIES: [LinkEntry; 4] = [
         icon: "mod-repositories",
         tone: "catalog",
         href: "/equipe/acervo?novo=deposito",
+        hub: "repository",
         allowed: crate::staff_bar::repository_staff,
     },
     LinkEntry {
@@ -2024,7 +2105,48 @@ pub(crate) const NEW_ENTRIES: [LinkEntry; 4] = [
         icon: "mod-serials",
         tone: "catalog",
         href: "/equipe/periodicos/assinaturas/nova",
+        hub: "serials",
         allowed: crate::staff_bar::creates_subscriptions,
+    },
+    LinkEntry {
+        label_key: "baskets-new",
+        icon: "mod-acquisitions",
+        tone: "admin",
+        href: "/equipe/aquisicao/cestas",
+        hub: "acquisitions",
+        allowed: crate::baskets::keeps_baskets,
+    },
+    LinkEntry {
+        label_key: "bar-new-suggestion",
+        icon: "mod-acquisitions",
+        tone: "admin",
+        href: "/equipe/aquisicao/sugestoes/nova",
+        hub: "acquisitions",
+        allowed: crate::staff_bar::works_suggestions,
+    },
+    LinkEntry {
+        label_key: "vendors-new",
+        icon: "mod-acquisitions",
+        tone: "admin",
+        href: "/equipe/aquisicao/fornecedores/novo",
+        hub: "acquisitions",
+        allowed: crate::vendors::keeps_vendors,
+    },
+    LinkEntry {
+        label_key: "bar-new-news",
+        icon: "mod-news",
+        tone: "patrons",
+        href: "/equipe/conteudo/nova?kind=news",
+        hub: "portal",
+        allowed: crate::staff_bar::writes_contents,
+    },
+    LinkEntry {
+        label_key: "contents-new-page-title",
+        icon: "mod-news",
+        tone: "patrons",
+        href: "/equipe/conteudo/nova?kind=page",
+        hub: "portal",
+        allowed: crate::staff_bar::writes_contents,
     },
 ];
 
@@ -2035,6 +2157,7 @@ pub(crate) const MODULES: [LinkEntry; 10] = [
         icon: "bar-circulation",
         tone: "circulation",
         href: "/equipe/modulo/circulacao",
+        hub: "circulation",
         allowed: crate::hub_pages::opens_circulation,
     },
     LinkEntry {
@@ -2042,6 +2165,7 @@ pub(crate) const MODULES: [LinkEntry; 10] = [
         icon: "bar-patrons",
         tone: "patrons",
         href: "/equipe/modulo/leitores",
+        hub: "patrons",
         allowed: crate::hub_pages::opens_patrons,
     },
     LinkEntry {
@@ -2049,6 +2173,7 @@ pub(crate) const MODULES: [LinkEntry; 10] = [
         icon: "bar-catalog",
         tone: "catalog",
         href: "/equipe/modulo/catalogo",
+        hub: "catalog",
         allowed: crate::hub_pages::opens_catalog,
     },
     LinkEntry {
@@ -2056,6 +2181,7 @@ pub(crate) const MODULES: [LinkEntry; 10] = [
         icon: "mod-authorities",
         tone: "catalog",
         href: "/equipe/modulo/autoridades",
+        hub: "authorities",
         allowed: crate::hub_pages::opens_authorities,
     },
     LinkEntry {
@@ -2063,6 +2189,7 @@ pub(crate) const MODULES: [LinkEntry; 10] = [
         icon: "mod-repositories",
         tone: "catalog",
         href: "/equipe/modulo/repositorio",
+        hub: "repository",
         allowed: crate::hub_pages::opens_repository,
     },
     LinkEntry {
@@ -2070,6 +2197,7 @@ pub(crate) const MODULES: [LinkEntry; 10] = [
         icon: "mod-serials",
         tone: "catalog",
         href: "/equipe/modulo/periodicos",
+        hub: "serials",
         allowed: crate::hub_pages::opens_serials,
     },
     LinkEntry {
@@ -2077,6 +2205,7 @@ pub(crate) const MODULES: [LinkEntry; 10] = [
         icon: "mod-acquisitions",
         tone: "admin",
         href: "/equipe/modulo/aquisicoes",
+        hub: "acquisitions",
         allowed: crate::hub_pages::opens_acquisitions,
     },
     LinkEntry {
@@ -2084,6 +2213,7 @@ pub(crate) const MODULES: [LinkEntry; 10] = [
         icon: "mod-reports",
         tone: "admin",
         href: "/equipe/modulo/relatorios",
+        hub: "reports",
         allowed: crate::hub_pages::opens_reports,
     },
     LinkEntry {
@@ -2091,6 +2221,7 @@ pub(crate) const MODULES: [LinkEntry; 10] = [
         icon: "mod-news",
         tone: "patrons",
         href: "/equipe/modulo/portal",
+        hub: "portal",
         allowed: crate::hub_pages::opens_portal,
     },
     LinkEntry {
@@ -2098,6 +2229,7 @@ pub(crate) const MODULES: [LinkEntry; 10] = [
         icon: "mod-rules",
         tone: "admin",
         href: "/equipe/admin",
+        hub: "administration",
         allowed: crate::staff_bar::opens_administration,
     },
 ];
@@ -2148,65 +2280,75 @@ pub(crate) const HUBS: [HubEntry; 10] = [
         route: "/equipe/modulo/circulacao",
         name_key: "hub-circulation",
         tone: "circulation",
+        scope: Some("leitores"),
     },
     HubEntry {
         key: "patrons",
         route: "/equipe/modulo/leitores",
         name_key: "hub-patrons",
         tone: "patrons",
+        scope: Some("leitores"),
     },
     HubEntry {
         key: "catalog",
         route: "/equipe/modulo/catalogo",
         name_key: "hub-catalog",
         tone: "catalog",
+        scope: Some("acervo"),
     },
     HubEntry {
         key: "authorities",
         route: "/equipe/modulo/autoridades",
         name_key: "hub-authorities",
         tone: "catalog",
+        scope: Some("autoridades"),
     },
     HubEntry {
         key: "repository",
         route: "/equipe/modulo/repositorio",
         name_key: "hub-repository",
         tone: "catalog",
+        scope: Some("repositorios"),
     },
     HubEntry {
         key: "serials",
         route: "/equipe/modulo/periodicos",
         name_key: "hub-serials",
         tone: "catalog",
+        scope: Some("assinaturas"),
     },
     HubEntry {
         key: "acquisitions",
         route: "/equipe/modulo/aquisicoes",
         name_key: "hub-acquisitions",
         tone: "admin",
+        scope: Some("pedidos"),
     },
     HubEntry {
         key: "reports",
         route: "/equipe/modulo/relatorios",
         name_key: "hub-reports",
         tone: "admin",
+        scope: None,
     },
     HubEntry {
         key: "portal",
         route: "/equipe/modulo/portal",
         name_key: "hub-portal",
         tone: "patrons",
+        scope: Some("conteudo"),
     },
     HubEntry {
         key: "administration",
         route: "/equipe/admin",
         name_key: "hub-administration",
         tone: "admin",
+        scope: None,
     },
 ];
 
 /// The keys of single screens, for the keyboard help of each (§13, §22 item 6).
-pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 22] = [
+pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 24] = [
     ScreenKeyEntry {
         screen: "/equipe/acervo",
         keys: "↑ ↓",
@@ -2281,6 +2423,18 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 22] = [
     },
     ScreenKeyEntry {
         screen: "/equipe/acervo",
+        keys: "Alt+PgUp Alt+PgDn",
+        label_key: "keys-form-groups",
+        allowed: crate::staff_bar::catalogues,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/acervo",
+        keys: "Ctrl+/",
+        label_key: "keys-form-find",
+        allowed: crate::staff_bar::catalogues,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/acervo",
         keys: "Alt+Z",
         label_key: "keys-zoom",
         allowed: crate::staff_bar::any_staff,
@@ -2342,13 +2496,20 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 22] = [
 ];
 
 /// The lines of the hub pages' "Pending" sections (§22 item 19).
-pub(crate) const PENDING: [PendingEntry; 12] = [
+pub(crate) const PENDING: [PendingEntry; 13] = [
     PendingEntry {
         route: "/equipe/circulacao/separar",
         text_key: "hub-pending-holds-to-pull",
         hub: "circulation",
         count: Count::HoldsToPull,
         allowed: crate::staff_bar::backs_circulation,
+    },
+    PendingEntry {
+        route: "/equipe/circulacao/atrasados",
+        text_key: "home-pending-overdue",
+        hub: "circulation",
+        count: Count::OverdueLoans,
+        allowed: crate::staff_bar::circulates,
     },
     PendingEntry {
         route: "/equipe/circulacao/aguardando",
@@ -2431,7 +2592,7 @@ pub(crate) const PENDING: [PendingEntry; 12] = [
 
 /// The staff routes whose answers may show a patron's name, card number or ID
 /// number (lgpd.md, item 28): screens, then support routes.
-pub(crate) const PATRON_DATA_ROUTES: [&str; 27] = [
+pub(crate) const PATRON_DATA_ROUTES: [&str; 28] = [
     "/equipe/circulacao/devolucao",
     "/equipe/circulacao/separar",
     "/equipe/circulacao/aguardando",

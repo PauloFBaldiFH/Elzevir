@@ -286,8 +286,7 @@ async fn approve(
                 return failed(t, &e);
             }
             Redirect::to(&crate::editing::family_page(
-                &preview.record().work_title,
-                ids.work,
+                elzevir_app::listing::FamilyHead::Work(ids.work),
             ))
             .into_response()
         }

@@ -248,6 +248,16 @@ fn t_med_02_measure_desk_pending() {
                 "/equipe/circulacao/transferencias",
                 "<tr",
             ),
+            (
+                "overdue loans, first due first",
+                "/equipe/circulacao/atrasados",
+                "<tr",
+            ),
+            (
+                "overdue loans, by title",
+                "/equipe/circulacao/atrasados?ordem=titulo",
+                "<tr",
+            ),
             // The hub pages read the counts of their lists (interface §22 item 19).
             ("Circulation hub page", "/equipe/modulo/circulacao", "<li>"),
             ("Patrons hub page", "/equipe/modulo/leitores", "<li>"),
