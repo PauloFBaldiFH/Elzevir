@@ -64,6 +64,10 @@ subjects:
     identifiers: []
 instance:
   title: "As aventuras de Karl Marx contra o Barão de Munchhausen : marxismo e positivismo na sociologia do conhecimento"
+  nonsort:
+    work: 3
+    hub: ~
+    instance: 3
   description:
     classes: []
     statements:
