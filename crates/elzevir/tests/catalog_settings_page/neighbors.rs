@@ -53,6 +53,43 @@ fn shelf(data: &Path) -> [i64; 2] {
     .unwrap()
 }
 
+struct Session<'a> {
+    address: SocketAddr,
+    chief: &'a str,
+    token: &'a str,
+}
+
+impl Session<'_> {
+    fn post(&self, instance: i64, path: &str, body: &Value) -> Value {
+        let Self {
+            address,
+            chief,
+            token,
+        } = self;
+        let headers =
+            format!("{chief}Content-Type: application/json\r\nX-Elzevir-Csrf: {token}\r\n");
+        let path = format!("/equipe/acervo/instancia/{instance}/exemplares/chamada{path}");
+        let response = request(*address, "POST", &path, &headers, &body.to_string());
+        assert_status(&response, 200);
+        let (_, body) = response.split_once("\r\n\r\n").unwrap();
+        serde_json::from_str(body).unwrap()
+    }
+
+    fn preview(&self, instance: i64, name: &str, rows: &Value) -> Value {
+        let body = json!({"name":name,"choice":"","volume":"","rows":rows});
+        self.post(instance, "", &body)
+    }
+
+    /// The refusal to apply `number`, whose preview said `seen` other books had it.
+    fn apply(&self, instance: i64, preview: &Value, number: &str, seen: &Value) -> Option<String> {
+        let body = json!({"pin": preview["pin"], "names": preview["names"], "numbers": [
+            {"number":number,"name":"Table","home":"1","collection":"","seen":seen}]});
+        let answer = self.post(instance, "/vigente", &body);
+        let current = answer.get("current").unwrap().as_bool().unwrap();
+        (!current).then(|| answer.get("message").unwrap().as_str().unwrap().to_owned())
+    }
+}
+
 #[test]
 fn a_preview_shows_the_books_on_each_side_without_writing() {
     let data = tempfile::tempdir().unwrap();
@@ -82,16 +119,12 @@ fn a_preview_shows_the_books_on_each_side_without_writing() {
         let saved = post(address, &chief, "/equipe/admin/catalogo/chamada", &fields);
         assert_status(&saved, 303);
     }
-    let preview = |name: &str, rows: Value| {
-        let body = json!({"name":name,"choice":"","volume":"","rows":rows});
-        let headers =
-            format!("{chief}Content-Type: application/json\r\nX-Elzevir-Csrf: {token}\r\n");
-        let path = format!("/equipe/acervo/instancia/{instance}/exemplares/chamada");
-        let response = request(address, "POST", &path, &headers, &body.to_string());
-        assert_status(&response, 200);
-        let (_, body) = response.split_once("\r\n\r\n").unwrap();
-        serde_json::from_str::<Value>(body).unwrap()
+    let session = Session {
+        address,
+        chief: &chief,
+        token: &token,
     };
+    let preview = |name: &str, rows: Value| session.preview(instance, name, &rows);
     let row = |item: Option<i64>| json!({"copy":"","inventory":"","home":"1","item":item});
     let lines = |answer: &Value| {
         let place = answer.pointer("/sources/0/place").unwrap();
@@ -131,11 +164,7 @@ fn a_preview_shows_the_books_on_each_side_without_writing() {
     let batch = preview("All", json!([row(None), row(None)]));
     let off = preview("None", json!([row(None)]));
     for answer in [&batch, &off] {
-        assert_eq!(
-            answer.pointer("/sources/0/place"),
-            Some(&Value::Null),
-            "{answer}"
-        );
+        assert_eq!(answer.pointer("/sources/0/place"), None, "{answer}");
     }
 
     let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
@@ -147,4 +176,158 @@ fn a_preview_shows_the_books_on_each_side_without_writing() {
         .collect::<Result<_, _>>()
         .unwrap();
     assert_eq!(saved, BOOKS.map(|(_, _, number, ..)| number));
+}
+
+/// Six books of one class, their authors, titles and years, and the saved call number.
+const SHARED: [(&str, &str, &str, &str); 6] = [
+    ("Silva, Ana", "Barco verde", "1990", "869.3 S586b"),
+    ("Silva, Ana", "Bola", "1991", "869.3 S586bo"),
+    ("Silva, Rui", "Bala", "1992", "869.3 S5865b"),
+    ("Silva, Eva", "Bico", "1993", ""),
+    ("Silva, Ana", "Barco azul", "1994", ""),
+    ("Silva, Rui", "Bule", "1995", ""),
+];
+
+/// The library of `SHARED`, with an author table of one row.
+fn authors(data: &Path) -> rusqlite::Connection {
+    library(data);
+    std::fs::write(
+        data.join("elzevir.toml"),
+        "[call_number]\nauthor_table = 'authors.txt'\n",
+    )
+    .unwrap();
+    std::fs::write(data.join("authors.txt"), "Sil 586\n").unwrap();
+    let path = data.join("elzevir.db");
+    let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+    let mut file = Vec::new();
+    for (author, title, year, _) in SHARED {
+        file.extend(marc(&[
+            ("001", title),
+            ("082", "04\x1fa869.3"),
+            ("100", &format!("1 \x1fa{author}")),
+            ("245", &format!("10\x1fa{title}")),
+            ("260", &format!("  \x1fc{year}")),
+        ]));
+    }
+    import_marc21(file.as_slice(), &store, &ImportOptions::default()).unwrap();
+    store.shutdown().unwrap();
+    let db = rusqlite::Connection::open(&path).unwrap();
+    db.execute_batch(
+        "INSERT INTO branches (id, name) VALUES (1, 'Centro');
+         INSERT INTO circulation_policies (id, name) VALUES (1, 'Livro');",
+    )
+    .unwrap();
+    for (_, title, _, number) in SHARED {
+        db.execute(
+            "INSERT INTO items (instance_id, home_branch, holding_branch, policy_id, call_number)
+             SELECT id, 1, 1, 1, ?2 FROM instances WHERE title = ?1 AND ?2 <> ''",
+            [title, number],
+        )
+        .unwrap();
+    }
+    db
+}
+
+#[test]
+fn a_shared_number_comes_with_free_ones_and_their_reasons() {
+    let data = tempfile::tempdir().unwrap();
+    let db = authors(data.path());
+    let instance = |title: &str| -> i64 {
+        db.query_row(
+            "SELECT id FROM instances WHERE title = ?1",
+            [title],
+            |row| row.get(0),
+        )
+        .unwrap()
+    };
+    let (_server, address) = start(data.path());
+    let chief = sign_in(address, "chief");
+    let token = csrf(&request(address, "GET", PAGE, &chief, ""));
+    let fields = [
+        ("csrf", token.as_str()),
+        ("row_version", "1"),
+        ("name", "Table"),
+        ("action", "create"),
+        ("scheme", "primary"),
+        ("method", "table"),
+        ("mark", "one"),
+        ("shelf", "library"),
+        ("edition", "never"),
+        ("copy", "never"),
+        ("layout", "{class};{notation}"),
+        ("separator", " "),
+    ];
+    let saved = post(address, &chief, "/equipe/admin/catalogo/chamada", &fields);
+    assert_status(&saved, 303);
+    let session = Session {
+        address,
+        chief: &chief,
+        token: &token,
+    };
+    let rows = json!([{"copy":"","inventory":"","home":"1"}]);
+    let options = |title: &str| {
+        let answer = session.preview(instance(title), "Table", &rows);
+        assert_eq!(answer["values"], json!(["869.3 S586b"]), "{answer}");
+        let options = answer.pointer("/sources/0/alternatives/options").cloned();
+        options.map(|options| {
+            let line = |option: &Value| {
+                let here = option.pointer("/place/lines/1/number").unwrap();
+                assert_eq!(here, &option["number"]);
+                format!(
+                    "{}: {}",
+                    option["number"].as_str().unwrap(),
+                    option["why"].as_str().unwrap()
+                )
+            };
+            options.as_array().unwrap().iter().map(line).collect()
+        })
+    };
+    // Another author: 5 is taken by a third one, so the next digit is offered.
+    let another: Option<Vec<String>> = options("Bico");
+    assert_eq!(
+        another.unwrap(),
+        [
+            "869.3 S5863b: One more digit in the author number",
+            "869.3 S586bi: More letters of the title"
+        ]
+    );
+    // The same author keeps the number.
+    assert_eq!(
+        options("Barco azul").unwrap(),
+        ["869.3 S586ba: More letters of the title"]
+    );
+    // An author told apart before keeps the number, with more of the title when another of
+    // the author's books has it whole.
+    assert_eq!(
+        options("Bule").unwrap(),
+        [
+            "869.3 S5865bu: The number this author already has on the shelf",
+            "869.3 S586bu: More letters of the title"
+        ]
+    );
+    // The book that has the number shares it with nobody else.
+    assert_eq!(options("Barco verde"), None);
+    // Applying asks again: a book that got the number after the preview refuses it.
+    let bico = instance("Bico");
+    let pinned = session.preview(bico, "Table", &rows);
+    let apply = |number: &str, seen: Value| session.apply(bico, &pinned, number, &seen);
+    assert_eq!(apply("869.3 S586b", json!(1)), None);
+    assert_eq!(apply("869.3 S5863b", json!(0)), None);
+    assert_eq!(apply("869.3 S586b", Value::Null), None);
+    let refused = apply("869.3 S586b", json!(0)).unwrap();
+    assert!(
+        refused.starts_with("Another book got the number 869.3 S586b after this preview."),
+        "{refused}"
+    );
+    // Another edition of the same Work takes the year.
+    db.execute(
+        "UPDATE instances SET work_id = (SELECT work_id FROM instances WHERE title = 'Bico')
+         WHERE title = 'Barco verde'",
+        [],
+    )
+    .unwrap();
+    assert_eq!(
+        options("Bico").unwrap(),
+        ["869.3 S586b 1993: With the year of publication"]
+    );
 }
