@@ -14,7 +14,7 @@ use super::*;
 fn store(dir: &tempfile::TempDir) -> ElzevirStore {
     ElzevirStore::open(
         &dir.path().join("elzevir.db"),
-        &elzevir_store::StoreConfig::default(),
+        &StoreConfig::default(),
         ElzevirHandler,
     )
     .unwrap()
