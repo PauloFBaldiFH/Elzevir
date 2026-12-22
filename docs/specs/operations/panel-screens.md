@@ -82,7 +82,7 @@ section to Home. It never sends, confirms or stops anything. `Q` leaves the pane
 | Backup | Which copies exist and when is the next one? | See [operations-panel.md](operations-panel.md) and, for Cloud, [cloud.md](cloud.md#the-cloud-page) |
 | Updates | Is there a newer version? | Search, install, reopen the panel in the version just installed, recover an installation that stopped halfway, get rclone, update the tunnel's program when it is in use |
 | Service | Is the server running, and who starts it? | Start, stop, restart, restart the computer |
-| Settings | What is this library's name, address, language and time? | Edit, choose the time zone, create another administrator |
+| Settings | What is this library's name, address, language and time? | Edit, choose the time zone, create another administrator; after something is saved, Restart now |
 
 Home also names the next step while the library is not protected: first the [time zone](#3-time), when the computer has
 none, then turn on the automatic backup, then keep a copy outside this computer ([cloud.md](cloud.md#the-cloud-page)). It is one button beside the title, it needs the server
