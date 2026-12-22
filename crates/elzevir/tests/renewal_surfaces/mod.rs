@@ -173,6 +173,8 @@ fn four_reasons(data: &Path) -> i64 {
             pickup: desk,
             at,
             by_patron: false,
+            from: None,
+            until: None,
         }),
     );
     library.shutdown().unwrap();
@@ -376,6 +378,7 @@ fn the_four_surfaces_refuse_a_loan_for_the_same_reason() {
             at: at("2026-11-10"),
             returned: None,
             at_desk: false,
+            fill_hold: false,
         }),
     );
     for (choice, cents) in [
