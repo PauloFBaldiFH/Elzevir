@@ -310,7 +310,9 @@ fn one(entity: AuditEntity, id: i64) -> Touched {
 pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
     use AuditEntity as E;
     match command {
-        WriteCommand::SelectCapture(_) | WriteCommand::AiCenter(_) => one(E::Settings, AI_CENTER),
+        WriteCommand::SelectCapture(_) | WriteCommand::AiCenter(_) | WriteCommand::OwnAi(_) => {
+            one(E::Settings, AI_CENTER)
+        }
         WriteCommand::CaptureUsage(..)
         | WriteCommand::AssistantTurn(..)
         | WriteCommand::Repository(_)

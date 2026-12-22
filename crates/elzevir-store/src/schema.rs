@@ -1110,6 +1110,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("patron_messages.sql"),
     // 243: the AI Center (assistant.md, item 2.10).
     include_str!("ai_center.sql"),
+    // 244: the AI key of each person (assistant.md, item 2.11).
+    include_str!("ai_own_keys.sql"),
 ];
 
 /// The migration that creates `match_keys`.

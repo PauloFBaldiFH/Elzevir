@@ -40,6 +40,10 @@ pub enum WriteCommand {
     /// A change of the AI Center, never with the access key (assistant.md, section 2).
     #[serde(skip_deserializing)]
     AiCenter(Box<crate::ai_center::AiCenterCommand>),
+    /// A change of what the author uses with an AI key of their own, never with the key
+    /// (assistant.md, item 2.11).
+    #[serde(skip_deserializing)]
+    OwnAi(Box<crate::own_ai_key::OwnAiCommand>),
     /// Audit an institution's authorized assistance, accepted only in process.
     #[serde(skip)]
     CaptureUsage([u8; 16], Box<crate::capture_usage::Event>),
@@ -346,6 +350,8 @@ pub enum WriteOutput {
     CaptureSettings,
     /// The settings of the AI Center after a change.
     AiCenter(Box<crate::ai_center::AiSettings>),
+    /// What a person uses with an AI key of their own, after a change.
+    OwnAi(Box<crate::own_ai_key::OwnAi>),
     /// Sequence of the committed audit event of a use of AI.
     CaptureUsage(i64),
     /// Native family created by staff capture.
@@ -904,6 +910,7 @@ impl WriteCommand {
 
     /// Short, stable name for the audit log.
     #[must_use]
+    #[expect(clippy::too_many_lines, reason = "one line for each command")]
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::RecordReportRun(_, _) => "reports.run",
@@ -928,6 +935,7 @@ impl WriteCommand {
             Self::ImportPatrons(_) => "patrons.import",
             Self::SelectCapture(_) => "ai.select_capture",
             Self::AiCenter(command) => command.change.kind(),
+            Self::OwnAi(command) => command.change.kind(),
             Self::CaptureUsage(_, event) => event.kind(),
             Self::AssistantTurn(_, event) => event.kind(),
             Self::ConfirmCapture(_) => "catalog.confirm_capture",
@@ -1094,6 +1102,7 @@ impl WriteCommand {
             Self::Board(_) | Self::Appearance(_) => Permission::OpacAppearance,
             Self::CirculationSettings(command) => command.permission(),
             Self::AssistantTurn(_, _) => Permission::Assistant,
+            Self::OwnAi(command) => command.change.permission(),
             // Koha: `parameters_remaining_permissions`. The installation's own work comes
             // with no staff member.
             Self::KohaSwitchReported(_)

@@ -1,0 +1,66 @@
+{# A person's own AI key (docs/specs/interface/assistant.md, item 2.11). The key is never written here. #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("own-key-title") }}{% endblock %}
+{% block content %}
+<div class="content-form ai-center">
+<h1>{{ t.get("own-key-title") }}</h1>
+{% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}</p>{% endif %}
+{% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
+<section class="ai-center-state" aria-labelledby="own-key-state" data-own-key-state="{{ state }}">
+  <h2 id="own-key-state">{{ state_text }}</h2>
+  {% if let Some(text) = state_next %}<p class="form-hint">{{ text }}</p>{% endif %}
+</section>
+{% if offered %}
+<section aria-labelledby="own-key-before">
+<h2 id="own-key-before">{{ t.get("own-key-before") }}</h2>
+<ul>{% for key in ["own-key-only-you", "own-key-no-switch", "own-key-conversation", "own-key-sends", "own-key-server"] %}
+  <li>{{ t.get(key) }}</li>{% endfor %}
+</ul>
+</section>
+{% endif %}
+{% if offered || key_text.is_some() %}
+<section aria-labelledby="ai-provider">
+<h2 id="ai-provider">{{ t.get("ai-center-provider-heading") }}{% if ready %} <span class="ai-step-done">{{ t.get("ai-center-step-done") }}</span>{% endif %}</h2>
+{% if let Some(text) = key_text %}<p data-ai-key>{{ text }}</p>{% endif %}
+{% if offered %}
+<form method="post" action="/equipe/ia/minha-chave" class="ai-center-provider" autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="revision" value="{{ revision }}">
+  {% include "staff_ai_provider_fields.html" %}
+  <div class="form-actions"><button type="submit">{{ t.get("ai-center-provider-save") }}</button></div>
+</form>
+{% if let Some(text) = listing %}<p class="form-hint" data-ai-listing>{{ text }}</p>{% endif %}
+{% endif %}
+{% if key_text.is_some() %}
+<details class="ai-center-remove"{% if !offered %} open{% endif %}><summary>{{ t.get("own-key-remove") }}</summary>
+<form method="post" action="/equipe/ia/minha-chave/remover">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="revision" value="{{ revision }}">
+  <label><input type="checkbox" name="confirm" value="yes" required> {{ t.get("own-key-remove-confirm") }}</label>
+  <div class="form-actions"><button type="submit" class="quiet">{{ t.get("own-key-remove") }}</button></div>
+</form></details>
+{% endif %}
+</section>
+{% endif %}
+{% if offered %}
+<section aria-labelledby="ai-models">
+<h2 id="ai-models">{{ t.get("own-key-model-heading") }}{% if state == "own" %} <span class="ai-step-done">{{ t.get("ai-center-step-done") }}</span>{% endif %}</h2>
+{% if ready %}
+<p class="form-hint">{{ t.get("ai-center-models-hint") }}</p>
+<form method="post" action="/equipe/ia/minha-chave/modelo">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="revision" value="{{ revision }}">
+  <datalist id="ai-model-names">{% for name in names %}<option value="{{ name }}"></option>{% endfor %}</datalist>
+  <label for="own-key-model">{{ t.get("ai-use-conversation") }}</label>
+  <input type="text" id="own-key-model" name="model" value="{{ model }}" maxlength="256" required list="ai-model-names" autocomplete="off" spellcheck="false" aria-describedby="own-key-model-hint">
+  <p class="form-hint" id="own-key-model-hint">{{ hint }}</p>
+  <p class="form-hint">{{ t.get("ai-center-test-hint") }}</p>
+  <div class="form-actions"><button type="submit">{{ t.get("own-key-test") }}</button></div>
+</form>
+{% if let Some(test) = test %}{% include "staff_ai_test.html" %}{% endif %}
+{% else %}<p class="form-hint">{{ t.get("ai-center-models-later") }}</p>{% endif %}
+</section>
+{% endif %}
+</div>
+{% endblock %}

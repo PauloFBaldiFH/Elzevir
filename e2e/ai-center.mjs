@@ -2,7 +2,8 @@
 // The AI Center by keyboard (docs/specs/interface/assistant.md, section 2). From the
 // Administration page: chooses a provider, types a fictional key, reads that the provider
 // did not answer, types a model, turns a function on, sees the photo button in a new record
-// with no restart, turns AI off and removes the key. The key is on no page, and every page
+// with no restart, turns AI off and removes the key. Then registers a key that is only of
+// whoever types it, and sees in the panel whose key answers. The key is on no page, and every page
 // fits a phone's width in both languages.
 //
 // The provider's name never resolves (`.invalid`, RFC 2606), so nothing leaves the machine.
@@ -13,7 +14,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -33,6 +34,9 @@ function library() {
   execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin", "--cataloguing"], {
     env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password },
   });
+  const db = new DatabaseSync(join(dir, "elzevir.db"));
+  db.exec("INSERT OR IGNORE INTO staff_permissions SELECT id, 'assistant' FROM staff_accounts");
+  db.close();
   return dir;
 }
 
@@ -110,7 +114,13 @@ async function check(name, browser, base, dir) {
   await page.fill("#ai-name", "Fictional provider");
   await page.fill("#ai-address", "https://provider.invalid/v1/chat/completions");
   await page.fill("#ai-key", key);
+  // The first key says whose it is, and nothing comes marked.
+  assert.equal(await page.locator('input[name="whose"]:checked').count(), 0, `${name}: nobody answers for the person`);
+  await page.press("#ai-key", "Enter");
+  assert.equal(await page.evaluate(() => document.querySelector(".ai-center-provider").checkValidity()), false);
+  await page.locator('input[name="whose"][value="library"]').press("Space");
   await arrives("provedor", () => page.press("#ai-key", "Enter"));
+  assert.equal(await page.locator('input[name="whose"]').count(), 0, `${name}: it is asked only once`);
   assert.match(await page.innerText("[data-ai-key]"), /wxyz/);
   assert.equal(await page.inputValue("#ai-key"), "", `${name}: the field comes back empty`);
   assert.match(await page.innerText("[data-ai-listing]"), /did not answer/);
@@ -173,18 +183,95 @@ async function check(name, browser, base, dir) {
   await page.context().close();
 }
 
+/** The other answer: a key that is only of whoever types it (item 2.11). */
+async function ownKey(name, browser, base, dir) {
+  const page = await signIn(browser, base);
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const own = "/equipe/ia/minha-chave";
+  const arrives = (address, act) => Promise.all([page.waitForURL(base + address), act()]);
+  const state = () => page.getAttribute("[data-own-key-state]", "data-own-key-state");
+  const files = () => (existsSync(join(dir, "ai-keys")) ? readdirSync(join(dir, "ai-keys")).length : 0);
+  await page.goto(base + center);
+  await page.selectOption("#ai-preset", "other");
+  await page.fill("#ai-name", "Fictional provider");
+  await page.fill("#ai-address", "https://provider.invalid/v1/chat/completions");
+  await page.fill("#ai-key", key);
+  await page.locator('input[name="whose"][value="mine"]').press("Space");
+  await look(page, name, "whose");
+  await arrives(`${own}?feito=provedor`, () => page.press("#ai-key", "Enter"));
+  assert.equal(existsSync(join(dir, "ai-key.json")), false, `${name}: it is not the library's`);
+  assert.equal(files(), 1);
+  assert.equal(await state(), "none");
+  assert.match(await page.innerText("[data-ai-key]"), /wxyz/);
+  await look(page, name, "own-untested");
+
+  // Nobody answers yet, and the panel says where to go, with the focus on it.
+  await page.keyboard.press("Alt+i");
+  await page.waitForSelector(".assistant-no-key");
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute("href")), own);
+  await page.setViewportSize({ width: 390, height: 900 });
+  if (shots) await page.screenshot({ path: join(shots, `${name}-own-panel-none.png`) });
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  await page.fill("#own-key-model", "fictional-talker");
+  await arrives(`${own}?feito=testado`, () => page.press("#own-key-model", "Enter"));
+  assert.ok((await page.locator('[data-ai-step="failed"]').count()) > 0);
+  const db = new DatabaseSync(join(dir, "elzevir.db"));
+  db.exec("UPDATE ai_own_keys SET proven = 1");
+  db.close();
+  // Saving the choice again puts in service what the database says.
+  const offer = 'form[action$="/chaves-pessoais"]';
+  await page.goto(base + center);
+  assert.equal(await page.isChecked(`${offer} input[name="offered"]`), true, `${name}: "only mine" opened it to all`);
+  assert.match(await page.innerText("[data-ai-own-count]"), /One person/);
+  await arrives(`${center}?feito=pessoais`, () => page.locator(`${offer} button`).press("Enter"));
+  await look(page, name, "own-center");
+  await page.goto(base + own);
+  assert.equal(await state(), "own");
+  await look(page, name, "own-on");
+
+  // The panel names the key, and goes on naming the right one when it changes.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.waitForSelector('#assistant [data-key="own"]');
+  assert.match(await page.innerText("#assistant .assistant-key"), /Only you use it/);
+  if (shots) await page.screenshot({ path: join(shots, `${name}-own-panel.png`) });
+  await page.goto(`${base}/equipe/acervo`);
+  await page.waitForSelector('#assistant [data-key="own"]');
+  await page.fill("#assistant-input", "a question not sent");
+  const revision = new DatabaseSync(join(dir, "elzevir.db")).prepare("SELECT revision FROM ai_own_keys").get().revision;
+  await page.evaluate(async ([address, revision]) => {
+    const csrf = document.querySelector('#staff-bar input[name="csrf"]').value;
+    await fetch(address, { method: "POST", body: new URLSearchParams({ csrf, revision, confirm: "yes" }) });
+  }, [`${own}/remover`, revision]);
+  assert.equal(files(), 0, `${name}: the file is gone`);
+  await page.press("#assistant-input", "Enter");
+  await page.waitForSelector(".assistant-no-key");
+  assert.deepEqual(errors, [], name);
+
+  // From here on nobody has one, as at the start.
+  await page.goto(base + center);
+  await page.locator(`${offer} input[name="offered"]`).press("Space");
+  await arrives(`${center}?feito=pessoais`, () => page.locator(`${offer} button`).press("Enter"));
+  assert.equal(await page.getAttribute(".ai-btn", "aria-controls"), "staff-help");
+  await page.context().close();
+}
+
 async function inPortuguese(name, browser, base) {
   const page = await signIn(browser, base);
   await page.goto(base + center);
   assert.equal(await page.innerText("main h1"), "Central de IA");
   await look(page, name, "portuguese");
+  await page.goto(`${base}/equipe/ia/minha-chave`);
+  assert.equal(await page.innerText("main h1"), "Minha chave de IA");
+  await look(page, name, "own-portuguese");
   await page.context().close();
 }
 
 for (const name of browsers) {
   const dir = library();
   try {
-    for (const [lang, visit] of [["en", check], ["pt-BR", inPortuguese]]) {
+    for (const [lang, visit] of [["en", check], ["en", ownKey], ["pt-BR", inPortuguese]]) {
       const { server, base } = await serve(dir, lang);
       try {
         const browser = await playwright[name].launch();

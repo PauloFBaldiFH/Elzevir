@@ -164,13 +164,17 @@ impl Site {
     }
 
     async fn ask_about(&self, who: &Person, question: &str, record: i64) -> Answer {
-        let form = format!("pergunta={}&registro={record}", question.replace(' ', "+"));
+        let to = self.destination(who).await;
+        let question = question.replace(' ', "+");
+        let form = format!("pergunta={question}&registro={record}&{to}");
         self.send(PANEL, &who.cookie, &who.csrf, Some(&form)).await
     }
 
     async fn ask_at(&self, who: &Person, question: &str, screen: &str) -> Answer {
         let screen = screen.replace('{', "%7B").replace('}', "%7D");
-        let form = format!("pergunta={}&tela={screen}", question.replace(' ', "+"));
+        let to = self.destination(who).await;
+        let question = question.replace(' ', "+");
+        let form = format!("pergunta={question}&tela={screen}&{to}");
         self.send(PANEL, &who.cookie, &who.csrf, Some(&form)).await
     }
 

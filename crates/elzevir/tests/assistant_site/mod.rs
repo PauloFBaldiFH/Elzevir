@@ -253,8 +253,20 @@ impl<P> Site<P> {
         self.send(path, &who.cookie, &who.csrf, None).await
     }
 
+    /// The field of the panel that says who answers, or an empty one without a panel.
+    pub(crate) async fn destination(&self, who: &Person) -> String {
+        let panel = self.get(who, PANEL).await.body;
+        let to = if panel.contains("name=\"destino\"") {
+            value(&panel, "destino")
+        } else {
+            String::new()
+        };
+        format!("destino={}", to.replace(' ', "+"))
+    }
+
     pub(crate) async fn ask(&self, who: &Person, question: &str) -> Answer {
-        let form = format!("pergunta={}", question.replace(' ', "+"));
+        let to = self.destination(who).await;
+        let form = format!("pergunta={}&{to}", question.replace(' ', "+"));
         self.send(PANEL, &who.cookie, &who.csrf, Some(&form)).await
     }
 

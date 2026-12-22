@@ -2,7 +2,7 @@
 
 # Elzevir privacy policy
 
-Version of 2026-12-21. It describes Elzevir as published in this repository.
+Version of 2026-12-22. It describes Elzevir as published in this repository.
 
 Elzevir is a library system that each library installs on its own computer or server. This policy keeps two things apart:
 
@@ -61,7 +61,7 @@ The library uses this data to lend items, manage holds and fines, send notices a
 | Orders and claims to vendors | The order's or claim's details, sent by staff | The vendor, through the library's mail server |
 | Copying records from other catalogs (Z39.50 and SRU) | The ISBN, title, author or other words that staff search for | The catalogs the library listed |
 | "Look for covers", on a record's covers page | The record's title and author. The staff member's browser also loads the pictures offered. | Open Library and Internet Archive |
-| Questions to the AI assistant. **Off by default.** | What the staff member writes, and the catalog records and help texts found for it, with the values of the library's own rules that this person may see. Also the open record, or the name of the open screen, which the person can leave out. Elzevir adds no patron data, and the screen asks staff not to write any. Only when staff send a question. | The AI service the library contracted |
+| Questions to the AI assistant. **Off by default.** | What the staff member writes, and the catalog records and help texts found for it, with the values of the library's own rules that this person may see. Also the open record, or the name of the open screen, which the person can leave out. Elzevir adds no patron data, and the screen asks staff not to write any. Only when staff send a question. | The AI service the library contracted. When the library allows it, a staff member may use a key of their own, and that person's questions then go to the AI service they contracted |
 | Reading photos of a book with AI. **Off by default.** | Photos of the book's pages, without the file's hidden data (such as place and time). Optionally, the book's ISBN and the names of the missing fields. Only when staff press the button. | The AI service the library contracted |
 | Backups to the cloud or WebDAV | The full backup, **including patron data** | The storage service the library chose |
 | Installing an update, or the optional rclone tool | A download request | GitHub |

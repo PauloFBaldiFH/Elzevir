@@ -1,3 +1,5 @@
+-- Undo migration 244 (the AI key of each person; its column goes with `ai_center`).
+DROP TABLE ai_own_keys;
 -- Undo migration 243 (the AI Center).
 DROP TABLE ai_center;
 -- Undo migration 242 (`patron_messages`).

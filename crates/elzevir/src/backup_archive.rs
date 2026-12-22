@@ -565,6 +565,24 @@ fn output_id(output: &Path) -> Result<String, String> {
         .map_or_else(identifier, |id| Ok(id.to_owned()))
 }
 
+/// Whether a file named by the configuration is one that this package does not take.
+///
+/// A key of the AI provider, the library's or a person's, enters no package, not
+/// even one with secrets (docs/specs/interface/assistant.md, item 2.3).
+fn private_input(resolved: &Path, include_secrets: bool) -> bool {
+    let is = |part: &std::ffi::OsStr, names: &[&str]| {
+        names.iter().any(|name| part.eq_ignore_ascii_case(name))
+    };
+    let keys = [elzevir::ai_key::KEY_FILE, elzevir::ai_key::OWN_KEYS];
+    let secrets = ["secrets", "webdav-credentials", "backup.key"];
+    resolved.iter().any(|part| is(part, &keys))
+        || !include_secrets
+            && resolved
+                .iter()
+                .next()
+                .is_some_and(|part| is(part, &secrets))
+}
+
 fn additional_files(
     directory: &Path,
     scope: &cap_std::fs::Dir,
@@ -609,26 +627,8 @@ fn additional_files(
             let resolved = scope
                 .canonicalize(relative)
                 .map_err(|_| "author table unavailable")?;
-            // The key of the AI provider enters no package, not even one with secrets
-            // (docs/specs/interface/assistant.md, item 2.3).
-            if resolved
-                .file_name()
-                .is_some_and(|name| name.eq_ignore_ascii_case(elzevir::ai_key::KEY_FILE))
-            {
+            if private_input(&resolved, include_secrets) {
                 return Err("author table points to a private backup input".to_owned());
-            }
-            if !include_secrets {
-                let first = resolved
-                    .iter()
-                    .next()
-                    .and_then(|part| part.to_str())
-                    .unwrap_or_default();
-                if ["secrets", "webdav-credentials", "backup.key"]
-                    .iter()
-                    .any(|name| first.eq_ignore_ascii_case(name))
-                {
-                    return Err("author table points to a private backup input".to_owned());
-                }
             }
             scoped_file(scope, relative)?;
             files.push(("author-table.txt".to_owned(), path));
@@ -1342,6 +1342,16 @@ mod account_certificate_tests {
             .unwrap()
             .publish()
             .unwrap();
+        let own = elzevir::ai_key::KeyFile::draw(directory.path()).unwrap();
+        elzevir::ai_key::KeyFile::own(directory.path(), &own)
+            .stage(
+                "https://api.example.org/v1/messages",
+                "another-fictional-key-9876",
+                jiff::Timestamp::UNIX_EPOCH,
+            )
+            .unwrap()
+            .publish()
+            .unwrap();
         let output = directory.path().join("backup.age");
         let back_up = || {
             create(
@@ -1353,19 +1363,22 @@ mod account_certificate_tests {
         };
         let manifest = back_up().unwrap();
         assert!(!manifest.entries.is_empty());
+        assert!(!allowed(&format!("ai-keys/{own}.json")));
         assert!(!manifest.entries.iter().any(|e| e.name.contains("ai-key")));
         assert!(!allowed("ai-key.json"));
         // Not even when the configuration calls it the author table.
         std::fs::remove_file(&output).unwrap();
-        std::fs::write(
-            directory.path().join("elzevir.toml"),
-            "[call_number]\nauthor_table = 'ai-key.json'\n",
-        )
-        .unwrap();
-        assert_eq!(
-            back_up().err().as_deref(),
-            Some("author table points to a private backup input")
-        );
+        for file in ["ai-key.json".to_owned(), format!("ai-keys/{own}.json")] {
+            std::fs::write(
+                directory.path().join("elzevir.toml"),
+                format!("[call_number]\nauthor_table = '{file}'\n"),
+            )
+            .unwrap();
+            assert_eq!(
+                back_up().err().as_deref(),
+                Some("author table points to a private backup input")
+            );
+        }
     }
 }
 

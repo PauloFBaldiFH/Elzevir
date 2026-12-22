@@ -7,7 +7,8 @@
 > service and the tools of the catalog (sections 3, 4, 5.1 to 5.3 and 10.1),
 > with the answer shown as it is written, its Stop button and the tag of the
 > open record or screen, and the help about the system (sections 5.4 and
-> 5.5), accepted by the scenarios of section 11. The [staff guide](../../ai-assistant.md) says
+> 5.5), accepted by the scenarios of section 11, and the key of each person
+> (section 2.11). The [staff guide](../../ai-assistant.md) says
 > what staff can use today.
 
 The assistant is one panel in the staff interface where a person asks in
@@ -43,7 +44,8 @@ list of accepted sentences exists anywhere in the assistant.
 The AI Center replaces the page "AI for cataloging" under Administration.
 It requires the **system** permission
 ([staff-profiles.md](../operations/staff-profiles.md), item 41), because
-the key and the bill are the installation's. A library with no technician
+the key and the bill are the installation's, when they are not one
+person's own (item 2.11). A library with no technician
 goes from nothing to AI on, on the screen, with no file to edit and no
 restart.
 
@@ -58,10 +60,12 @@ A step that needs an earlier one says so instead of showing its form.
 | 1. Provider and key | Chooses the provider, types, replaces or deletes the key, and reads whether the provider accepted it |
 | 2. Models and test | Chooses the model of each use from the provider's list, or types it, and tests it |
 | 3. What AI does | Turns each function on or off, reads what each one sends out of the library, and turns AI on |
+| A key for each person | Lets people use keys of their own, or stops them, and reads how many have one (item 2.11) |
 | Diagnosis | Reads and copies what whoever helps needs to know (item 2.5) |
 
 A second page, `/equipe/admin/ia/uso`, holds the daily limits and the use
-of each person (item 2.7).
+of each person (item 2.7). A third one, `/equipe/ia/minha-chave`, is each
+person's own and needs no system permission (item 2.11).
 
 1. Each form carries the revision the page showed. A refusal brings the
    page back with the reason, over what is saved at that moment, and with
@@ -200,7 +204,8 @@ same text the privacy policy carries.
 2. Only what actually left for the provider counts. A failure before the
    request leaves the server does not spend the allowance: a photograph
    that cannot be read, no connection to the provider, or a provider busy
-   with another request. A request whose end is unknown counts.
+   with another request. A request whose end is unknown counts. A question
+   with a key of the person's own does not (item 2.11).
 3. Use is recorded by function and by operator, with input and output
    tokens as the provider reports them. Absent counts are shown as
    unknown. The record is the audit log: no second table holds it.
@@ -249,18 +254,70 @@ same text the privacy policy carries.
 | --- | --- | --- |
 | Key, the address it is for, the date it was saved | `ai-key.json` in the institution's folder, readable only by the account that runs the server | No |
 | Provider, protocol, address, models, what the test proved, functions, limits | The one row of the table `ai_center`, one column per value | Yes |
-| Who used what, when, and the tokens | `audit_log` | Yes |
+| Whether people may use keys of their own | The same row of `ai_center` | Yes |
+| Key of one person, its address and date | `ai-keys/<random name>.json`, under the same rules, in a folder of the same account | No |
+| Provider, address, model and what the test proved of it, and the name of that file | One row of the table `ai_own_keys` per person | Yes |
+| Who used what, when, whose key it was, and the tokens | `audit_log` | Yes |
 
 1. A change is one command with the revision the person saw. A stale
    revision is refused and nothing changes.
 2. A saved change is in force at once, without a restart. A request
    already sent ends with the settings it started with.
-3. AI is on when four things hold: it is turned on, the key file has a key
+3. The library's AI is on when four things hold: it is turned on, the key file has a key
    for the saved address, at least one function is on, and no table `[ai]`
    takes the decision. Removing the key turns AI off.
 4. A key file that is not a regular file, is larger than 8 KiB, or can be
    read by other accounts is refused. AI stays off, and the diagnosis
    says so without showing the file.
+
+### 2.11 Whose key it is
+
+Asked for by Paulo on 2026-12-22: nobody spends another person's quota
+without both knowing it.
+
+1. A key belongs to the **library** or to **one person**. Whoever types the
+   first key of the AI Center says which, and nothing comes marked. A key of
+   the library serves everyone who has the permission of the assistant, and
+   the use goes to that account. A key of a person serves nobody else.
+2. The library decides whether people may use keys of their own, in the AI
+   Center, because questions and records then go out under an agreement
+   between that person and the provider. It starts turned off. Saying that
+   the first key is one's own turns it on, and the form says so.
+3. With it on, whoever has the permission of the assistant has the page
+   **My AI key**, `/equipe/ia/minha-chave`: provider and key, then model
+   and test, and removal. The provider and the model may differ from the
+   library's. A key of one's own serves once its model has called a tool
+   in the test (item 2.5).
+4. A person whose own key serves asks with it. Anyone else asks with the
+   library's, when the library offers the conversation. With neither, the
+   panel says what is missing and links to the page.
+5. A question never changes account by itself. When the provider refuses a
+   person's key, or its credit ended, the panel says so and does not ask
+   again with the library's.
+6. **The panel always says whose key is in use**, above the question box,
+   and links to the page where that changes. A change of key ends the
+   conversation, as a change of provider does. The question carries what
+   the panel said, whose key, which provider and which model, and the
+   server refuses it when another one would answer: nothing is sent, the
+   panel says who answers now, and the text typed stays.
+7. A question with a person's own key is audited as such. It does not count
+   in the library's daily limits, nor in the use the AI Center shows: that
+   account is not the library's.
+8. Only the conversation uses a person's key. Reading photographs and
+   cataloging suggestions use the library's.
+9. The key is kept under every rule of item 2.3, in a file of its own,
+   `ai-keys/<random name>.json`. The name is kept in the table
+   `ai_own_keys` with the account, the provider, the model and what the test
+   proved, so a restored database can never pair a person with another
+   person's key.
+10. No screen shows a person's key, or the end of it, to anyone else. The AI
+    Center shows how many people have one, and its History shows who saved
+    or removed one, and for which provider. The page tells the person that
+    whoever controls the server's computer can reach its files.
+11. Turning the choice off, or turning AI off, stops every personal key at
+    once and keeps it, and its owner can still remove it. The file of an
+    account deleted or deactivated is erased by the next change made here,
+    or when the server starts.
 
 ## 3. The panel
 
@@ -313,6 +370,9 @@ same text the privacy policy carries.
    guided search and the help of the screen, and one line saying that the
    assistant with AI is not on. An administrator sees the way to the AI
    Center.
+   With no key that answers this person, in a library that accepts keys of
+   their own, the panel says so and links to the page that registers one
+   (item 2.11).
 10. **Entry.** The panel and the AI Center are entries of the staff
     screen registry, with home, permission, names in both languages and a
     way back. Without the permission, the answer is the refusal page that
@@ -576,6 +636,8 @@ batches without a checked list; deletions.
 | --- | --- |
 | Key refused | The provider refused the key, and who administers AI can replace it in the AI Center |
 | Provider down, or no network | The provider could not be reached now, and local help stays available |
+| The person's own key refused, or its credit ended | That it is that person's account, that the question was not repeated with another key, and where to look |
+| Another key answers now | That the question was not sent, and who answers now |
 | Daily limit reached | The fact, the limit, who set it and when it resets |
 | No permission | Which permission is missing and who can grant it |
 | Operation refused by a rule | The fact, the value, the rule and the next step, as at the desk |
@@ -596,6 +658,7 @@ typed in a form.
 | Model output becomes code on the page | Model text is text. Cards and links come from the server |
 | A provider address points inside the network | The transport's rules apply to every address |
 | The key leaks | Its own file, restricted access, never returned, never logged |
+| One person's key serves another | One file per key, with a drawn name kept beside its owner; the key in service is looked up by the signed-in account, and no address or field names a person |
 | Uncontrolled spend | Daily limits, ceilings per turn, a short queue |
 | A stored conversation holds sensitive data | Conversations are not stored. The audit keeps no text |
 | One operator sees another's conversation or proposal | Both are bound to the operator and the session |
@@ -613,6 +676,8 @@ typed in a form.
    - One question counts as one request of the daily limits (item 2.7),
      whatever the number of its steps. The tokens are the sum of the steps.
    - A turn whose first request never left gives its place back.
+   - A question with a key of the person's own is marked `own_key`, and
+     neither the limits nor the page of use count it (item 2.11).
 2. Key changes, model choices, functions and limits are audited without
    secret values and show in the History of the AI Center.
 3. A confirmed proposal is audited by the command it ran.
