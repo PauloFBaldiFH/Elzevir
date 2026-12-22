@@ -203,6 +203,7 @@ pub(crate) fn applies_text(t: &I18n, info: &ChoiceInfo) -> String {
 
 /// What saving `value` would touch (items 19 and 23).
 fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue) -> String {
+    let shown_value = value_text(t, choice, Some(value));
     let (key, loans, patrons) = match impact {
         Impact::LoansPastEnrolment { loans, patrons } => {
             ("choice-preview-past-enrolment", loans, patrons)
@@ -211,11 +212,7 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
             ("choice-preview-at-enrolment-end", loans, patrons)
         }
         Impact::NextServices => {
-            return t.get_with(
-                "choice-preview-next-services",
-                "value",
-                &value_text(t, choice, Some(value)),
-            );
+            return t.get_with("choice-preview-next-services", "value", &shown_value);
         }
         Impact::PatronsToTell { day, ending, told } => {
             return t.get_texts(
@@ -272,40 +269,16 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
             return t.get_numbers("choice-preview-accounts-to-close", &[("accounts", n)]);
         }
         Impact::PatronsOverLimit { now, after } => {
-            return counts(
-                t,
-                "choice-preview-debt-limit",
-                now,
-                after,
-                &value_text(t, choice, Some(value)),
-            );
+            return counts(t, "choice-preview-debt-limit", now, after, &shown_value);
         }
         Impact::PatronsAtFineCap { now, after } => {
-            return counts(
-                t,
-                "choice-preview-fine-cap",
-                now,
-                after,
-                &value_text(t, choice, Some(value)),
-            );
+            return counts(t, "choice-preview-fine-cap", now, after, &shown_value);
         }
         Impact::EnrolmentsEnding { now, after } => {
-            return counts(
-                t,
-                "choice-preview-ending-soon",
-                now,
-                after,
-                &value_text(t, choice, Some(value)),
-            );
+            return counts(t, "choice-preview-ending-soon", now, after, &shown_value);
         }
         Impact::LoansNotRenewing { now, after } => {
-            return counts(
-                t,
-                "choice-preview-not-renewing",
-                now,
-                after,
-                &value_text(t, choice, Some(value)),
-            );
+            return counts(t, "choice-preview-not-renewing", now, after, &shown_value);
         }
     };
     t.get_numbers(key, &[("loans", loans), ("patrons", patrons)])
