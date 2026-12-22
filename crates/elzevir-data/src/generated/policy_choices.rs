@@ -23,6 +23,7 @@ const BIN_AUTO_PURGE: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &[],
     koha_job: Some("cleanup_database.pl --deleted-catalog"),
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "bin-title",
@@ -42,6 +43,7 @@ const BIN_DAYS: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &[],
     koha_job: Some("cleanup_database.pl --deleted-catalog"),
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "bin-title",
@@ -61,6 +63,7 @@ const PASSWORD_CHANGE_EMAIL: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["NotifyPasswordChange"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-account-messages",
@@ -82,6 +85,7 @@ const PAYMENT_RECEIPT_EMAIL: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["AutomaticEmailReceipts"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-account-messages",
@@ -103,6 +107,7 @@ const WELCOME_EMAIL: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["AutoEmailNewUser"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-account-messages",
@@ -124,6 +129,7 @@ const CHARGE_FINES_ON_CLOSED_DAYS: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["ChargeFinesOnClosedDays"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-closed-days",
@@ -145,6 +151,7 @@ const CUMULATIVE_RESTRICTION_PERIODS: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["CumulativeRestrictionPeriods"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-closed-days",
@@ -167,6 +174,7 @@ const FINES_CALENDAR: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["finesCalendar"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-closed-days",
@@ -186,6 +194,7 @@ const FINES_INCLUDE_GRACE_PERIOD: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["FinesIncludeGracePeriod"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-closed-days",
@@ -207,6 +216,7 @@ const OVERDUE_NOTICE_CALENDAR: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["OverdueNoticeCalendar"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-closed-days",
@@ -229,6 +239,7 @@ const SUSPENSIONS_CALENDAR: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["SuspensionsCalendar"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-closed-days",
@@ -250,6 +261,7 @@ const AUTO_USE_CREDITS: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["AccountAutoReconcile"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-debt-and-fines",
@@ -269,6 +281,7 @@ const CHARGE_LOST_ITEMS: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["WhenLostChargeReplacementFee"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-debt-and-fines",
@@ -290,6 +303,7 @@ const CHECKOUT_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["noissuescharge"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-debt-and-fines",
@@ -311,6 +325,7 @@ const FORGIVE_LOST_ITEM_FINE: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["WhenLostForgiveFine"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-debt-and-fines",
@@ -332,6 +347,7 @@ const HOLD_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["maxoutstanding"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-debt-and-fines",
@@ -351,6 +367,7 @@ const LOST_REFUND_DAYS: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["NoRefundOnLostReturnedItemsAge"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-debt-and-fines",
@@ -372,6 +389,7 @@ const OVERDUE_FINE_CAP: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["MaxFine"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-debt-and-fines",
@@ -391,6 +409,7 @@ const PAID_LOST_REFUND_DAYS: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["NoRefundOnLostFinesPaidAge"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-debt-and-fines",
@@ -412,6 +431,7 @@ const RENEWAL_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["FineNoRenewals"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-debt-and-fines",
@@ -439,6 +459,7 @@ const REQUIRE_PAYMENT_METHOD: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["RequirePaymentType"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-debt-and-fines",
@@ -458,6 +479,7 @@ const ALL_FINES_NEED_OVERRIDE: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["AllFinesNeedOverride"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-desk-blocks",
@@ -479,6 +501,7 @@ const ALLOW_FINE_OVERRIDE: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["AllowFineOverride"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-desk-blocks",
@@ -500,6 +523,7 @@ const ALLOW_NOT_FOR_LOAN_OVERRIDE: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["AllowNotForLoanOverride"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-desk-blocks",
@@ -519,6 +543,7 @@ const ALLOW_SEVERAL_COPIES: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["AllowMultipleIssuesOnABiblio"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-desk-blocks",
@@ -538,6 +563,7 @@ const ALLOW_TOO_MANY_OVERRIDE: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["AllowTooManyOverride"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-desk-blocks",
@@ -559,6 +585,7 @@ const AUTO_RETURN_CHECKED_OUT: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["AutoReturnCheckedOutItems"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-desk-blocks",
@@ -580,6 +607,7 @@ const BLOCK_LOST_RETURNS: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["BlockReturnOfLostItems"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-desk-blocks",
@@ -599,6 +627,7 @@ const BLOCK_WITHDRAWN_RETURNS: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["BlockReturnOfWithdrawnItems"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-desk-blocks",
@@ -621,6 +650,7 @@ const LOST_ITEM_CHECKOUT: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["IssueLostItem"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-desk-blocks",
@@ -643,6 +673,7 @@ const OVERDUES_BLOCK_CHECKOUT: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["OverduesBlockCirc"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-desk-blocks",
@@ -665,6 +696,7 @@ const OVERDUES_BLOCK_RENEWING: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["OverduesBlockRenewing"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-desk-blocks",
@@ -692,6 +724,7 @@ const RESTRICTION_BLOCKS_RENEWING: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["RestrictionBlockRenewing"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-desk-blocks",
@@ -719,6 +752,7 @@ const RETURN_BEFORE_EXPIRY: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["ReturnBeforeExpiry"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-loans-and-due-dates",
@@ -747,6 +781,7 @@ const ENROLMENT_RENEWAL_BASE: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["BorrowerRenewalPeriodBase"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-enrolment",
@@ -766,6 +801,7 @@ const MEMBERSHIP_EXPIRY_DAYS_NOTICE: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["MembershipExpiryDaysNotice"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-enrolment",
@@ -774,6 +810,70 @@ const MEMBERSHIP_EXPIRY_DAYS_NOTICE: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::PeriodicRun],
+};
+
+/// `circulation.enrolment.patron_hidden_fields`.
+const PATRON_HIDDEN_FIELDS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.patron_hidden_fields",
+    domain: ChoiceDomain::Circulation,
+    column: "patron_hidden_fields",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "first_name",
+            "cpf",
+            "external_id",
+            "date_of_birth",
+            "email",
+            "phone",
+            "address",
+            "staff_note",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["BorrowerUnwantedField"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-patron-hidden-fields",
+    search_words: "choice-patron-hidden-fields-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `circulation.enrolment.patron_required_fields`.
+const PATRON_REQUIRED_FIELDS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.patron_required_fields",
+    domain: ChoiceDomain::Circulation,
+    column: "patron_required_fields",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "first_name",
+            "cpf",
+            "external_id",
+            "date_of_birth",
+            "email",
+            "phone",
+            "address",
+            "staff_note",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["BorrowerMandatoryField"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-patron-required-fields",
+    search_words: "choice-patron-required-fields-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
 };
 
 /// `circulation.high_holds.decrease_loan_high_holds`.
@@ -787,6 +887,7 @@ const DECREASE_LOAN_HIGH_HOLDS: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["decreaseLoanHighHolds"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds-and-loan-period",
@@ -809,6 +910,7 @@ const DECREASE_LOAN_HIGH_HOLDS_CONTROL: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["decreaseLoanHighHoldsControl"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds-and-loan-period",
@@ -828,6 +930,7 @@ const DECREASE_LOAN_HIGH_HOLDS_DURATION: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["decreaseLoanHighHoldsDuration"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds-and-loan-period",
@@ -850,6 +953,7 @@ const DECREASE_LOAN_HIGH_HOLDS_IGNORE_STATUSES: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["decreaseLoanHighHoldsIgnoreStatuses"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds-and-loan-period",
@@ -869,6 +973,7 @@ const DECREASE_LOAN_HIGH_HOLDS_VALUE: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["decreaseLoanHighHoldsValue"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds-and-loan-period",
@@ -877,6 +982,50 @@ const DECREASE_LOAN_HIGH_HOLDS_VALUE: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.hold_notices.hold_placed_library_email`.
+const HOLD_PLACED_LIBRARY_EMAIL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.hold_notices.hold_placed_library_email",
+    domain: ChoiceDomain::Circulation,
+    column: "hold_placed_library_email",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["emailLibrarianWhenHoldIsPlaced"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-event-notices",
+    question: "choice-hold-placed-library-email",
+    search_words: "choice-hold-placed-library-email-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+};
+
+/// `circulation.hold_notices.hold_placed_patron_email`.
+const HOLD_PLACED_PATRON_EMAIL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.hold_notices.hold_placed_patron_email",
+    domain: ChoiceDomain::Circulation,
+    column: "hold_placed_patron_email",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["EmailPatronWhenHoldIsPlaced"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-event-notices",
+    question: "choice-hold-placed-patron-email",
+    search_words: "choice-hold-placed-patron-email-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
 };
 
 /// `circulation.hold_notices.hold_reminder_days`.
@@ -888,6 +1037,7 @@ const HOLD_REMINDER_DAYS: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &[],
     koha_job: Some("misc/cronjobs/holds/holds_reminder.pl"),
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds-and-loan-period",
@@ -909,6 +1059,7 @@ const EXPIRE_WAITING_HOLDS: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["ExpireReservesMaxPickUpDelay"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds",
@@ -930,6 +1081,7 @@ const FILL_HOLDS_AT_CHECKIN: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["HoldsAutoFill"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds",
@@ -987,6 +1139,7 @@ const PATRONS_SUSPEND_HOLDS: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["SuspendHoldsOpac"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds",
@@ -1006,6 +1159,7 @@ const TOTAL_HOLDS_LIMIT: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["maxreserves"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds",
@@ -1028,6 +1182,7 @@ const AUTOMATIC_RENEWAL_BASE: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["AutomaticRenewalPeriodBase"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-loans-and-due-dates",
@@ -1050,6 +1205,7 @@ const AUTOMATIC_RENEWAL_NOTICES: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["AutoRenewalNotices"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-loans-and-due-dates",
@@ -1071,6 +1227,7 @@ const ON_SITE_CHECKOUTS: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["OnSiteCheckouts"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-loans-and-due-dates",
@@ -1092,6 +1249,7 @@ const PATRONS_CONTROL_AUTOMATIC_RENEWAL: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["AllowPatronToControlAutorenewal"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-loans-and-due-dates",
@@ -1113,6 +1271,7 @@ const RECORD_LOCAL_USE: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["RecordLocalUseOnReturn"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-loans-and-due-dates",
@@ -1135,6 +1294,7 @@ const RENEWAL_BASE: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["ManualRenewalPeriodBase"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-loans-and-due-dates",
@@ -1143,6 +1303,103 @@ const RENEWAL_BASE: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
+};
+
+/// `circulation.printed_notices.email_overdues_no_email`.
+const EMAIL_OVERDUES_NO_EMAIL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.printed_notices.email_overdues_no_email",
+    domain: ChoiceDomain::Circulation,
+    column: "email_overdues_no_email",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["EmailOverduesNoEmail"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-printed-notices",
+    question: "choice-email-overdues-no-email",
+    search_words: "choice-email-overdues-no-email-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::PeriodicRun],
+};
+
+/// `circulation.printed_notices.print_notices_max_lines`.
+const PRINT_NOTICES_MAX_LINES: ChoiceInfo = ChoiceInfo {
+    key: "circulation.printed_notices.print_notices_max_lines",
+    domain: ChoiceDomain::Circulation,
+    column: "print_notices_max_lines",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PrintNoticesMaxLines"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-printed-notices",
+    question: "choice-print-notices-max-lines",
+    search_words: "choice-print-notices-max-lines-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.renewal_notices.renewal_notice`.
+const RENEWAL_NOTICE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.renewal_notices.renewal_notice",
+    domain: ChoiceDomain::Circulation,
+    column: "renewal_notice",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RenewalSendNotice"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-event-notices",
+    question: "choice-renewal-notice",
+    search_words: "choice-renewal-notice-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[
+        Channel::Desk,
+        Channel::Opac,
+        Channel::Api,
+        Channel::Sip2,
+        Channel::PeriodicRun,
+    ],
+};
+
+/// `circulation.service.service_idle`.
+const SERVICE_IDLE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.service.service_idle",
+    domain: ChoiceDomain::Circulation,
+    column: "service_idle",
+    value: ChoiceType::Options {
+        values: &[
+            "minutes_5",
+            "minutes_10",
+            "minutes_15",
+            "minutes_30",
+            "minutes_60",
+        ],
+        koha_default: "minutes_15",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-service-idle-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-privacy",
+    question: "choice-service-idle",
+    search_words: "choice-service-idle-search",
+    permission: ChoicePermission::PrivacyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
 };
 
 /// `opac.account.approve_details`.
@@ -1156,6 +1413,7 @@ const APPROVE_DETAILS: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["AutoApprovePatronProfileSettings"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-patron-account",
@@ -1175,6 +1433,7 @@ const PASSWORD_CHANGE: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["OpacPasswordChange"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-patron-account",
@@ -1194,6 +1453,7 @@ const PATRON_DETAILS: ChoiceInfo = ChoiceInfo {
     exceptions: NO_EXCEPTION,
     koha_origin: &["OPACPatronDetails"],
     koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-patron-account",
@@ -1315,6 +1575,10 @@ pub enum ChoiceKey {
     EnrolmentRenewalBase,
     /// `circulation.enrolment.membership_expiry_days_notice`.
     MembershipExpiryDaysNotice,
+    /// `circulation.enrolment.patron_hidden_fields`.
+    PatronHiddenFields,
+    /// `circulation.enrolment.patron_required_fields`.
+    PatronRequiredFields,
     /// `circulation.high_holds.decrease_loan_high_holds`.
     DecreaseLoanHighHolds,
     /// `circulation.high_holds.decrease_loan_high_holds_control`.
@@ -1325,6 +1589,10 @@ pub enum ChoiceKey {
     DecreaseLoanHighHoldsIgnoreStatuses,
     /// `circulation.high_holds.decrease_loan_high_holds_value`.
     DecreaseLoanHighHoldsValue,
+    /// `circulation.hold_notices.hold_placed_library_email`.
+    HoldPlacedLibraryEmail,
+    /// `circulation.hold_notices.hold_placed_patron_email`.
+    HoldPlacedPatronEmail,
     /// `circulation.hold_notices.hold_reminder_days`.
     HoldReminderDays,
     /// `circulation.holds.expire_waiting_holds`.
@@ -1351,6 +1619,14 @@ pub enum ChoiceKey {
     RecordLocalUse,
     /// `circulation.loans.renewal_base`.
     RenewalBase,
+    /// `circulation.printed_notices.email_overdues_no_email`.
+    EmailOverduesNoEmail,
+    /// `circulation.printed_notices.print_notices_max_lines`.
+    PrintNoticesMaxLines,
+    /// `circulation.renewal_notices.renewal_notice`.
+    RenewalNotice,
+    /// `circulation.service.service_idle`.
+    ServiceIdle,
     /// `opac.account.approve_details`.
     ApproveDetails,
     /// `opac.account.password_change`.
@@ -1400,11 +1676,15 @@ impl ChoiceKey {
         Self::ReturnBeforeExpiry,
         Self::EnrolmentRenewalBase,
         Self::MembershipExpiryDaysNotice,
+        Self::PatronHiddenFields,
+        Self::PatronRequiredFields,
         Self::DecreaseLoanHighHolds,
         Self::DecreaseLoanHighHoldsControl,
         Self::DecreaseLoanHighHoldsDuration,
         Self::DecreaseLoanHighHoldsIgnoreStatuses,
         Self::DecreaseLoanHighHoldsValue,
+        Self::HoldPlacedLibraryEmail,
+        Self::HoldPlacedPatronEmail,
         Self::HoldReminderDays,
         Self::ExpireWaitingHolds,
         Self::FillHoldsAtCheckin,
@@ -1418,6 +1698,10 @@ impl ChoiceKey {
         Self::PatronsControlAutomaticRenewal,
         Self::RecordLocalUse,
         Self::RenewalBase,
+        Self::EmailOverduesNoEmail,
+        Self::PrintNoticesMaxLines,
+        Self::RenewalNotice,
+        Self::ServiceIdle,
         Self::ApproveDetails,
         Self::PasswordChange,
         Self::PatronDetails,
@@ -1463,11 +1747,15 @@ impl ChoiceKey {
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
             Self::EnrolmentRenewalBase => &ENROLMENT_RENEWAL_BASE,
             Self::MembershipExpiryDaysNotice => &MEMBERSHIP_EXPIRY_DAYS_NOTICE,
+            Self::PatronHiddenFields => &PATRON_HIDDEN_FIELDS,
+            Self::PatronRequiredFields => &PATRON_REQUIRED_FIELDS,
             Self::DecreaseLoanHighHolds => &DECREASE_LOAN_HIGH_HOLDS,
             Self::DecreaseLoanHighHoldsControl => &DECREASE_LOAN_HIGH_HOLDS_CONTROL,
             Self::DecreaseLoanHighHoldsDuration => &DECREASE_LOAN_HIGH_HOLDS_DURATION,
             Self::DecreaseLoanHighHoldsIgnoreStatuses => &DECREASE_LOAN_HIGH_HOLDS_IGNORE_STATUSES,
             Self::DecreaseLoanHighHoldsValue => &DECREASE_LOAN_HIGH_HOLDS_VALUE,
+            Self::HoldPlacedLibraryEmail => &HOLD_PLACED_LIBRARY_EMAIL,
+            Self::HoldPlacedPatronEmail => &HOLD_PLACED_PATRON_EMAIL,
             Self::HoldReminderDays => &HOLD_REMINDER_DAYS,
             Self::ExpireWaitingHolds => &EXPIRE_WAITING_HOLDS,
             Self::FillHoldsAtCheckin => &FILL_HOLDS_AT_CHECKIN,
@@ -1481,6 +1769,10 @@ impl ChoiceKey {
             Self::PatronsControlAutomaticRenewal => &PATRONS_CONTROL_AUTOMATIC_RENEWAL,
             Self::RecordLocalUse => &RECORD_LOCAL_USE,
             Self::RenewalBase => &RENEWAL_BASE,
+            Self::EmailOverduesNoEmail => &EMAIL_OVERDUES_NO_EMAIL,
+            Self::PrintNoticesMaxLines => &PRINT_NOTICES_MAX_LINES,
+            Self::RenewalNotice => &RENEWAL_NOTICE,
+            Self::ServiceIdle => &SERVICE_IDLE,
             Self::ApproveDetails => &APPROVE_DETAILS,
             Self::PasswordChange => &PASSWORD_CHANGE,
             Self::PatronDetails => &PATRON_DETAILS,
@@ -1539,6 +1831,8 @@ impl ChoiceKey {
             "circulation.enrolment.membership_expiry_days_notice" => {
                 Some(Self::MembershipExpiryDaysNotice)
             }
+            "circulation.enrolment.patron_hidden_fields" => Some(Self::PatronHiddenFields),
+            "circulation.enrolment.patron_required_fields" => Some(Self::PatronRequiredFields),
             "circulation.high_holds.decrease_loan_high_holds" => Some(Self::DecreaseLoanHighHolds),
             "circulation.high_holds.decrease_loan_high_holds_control" => {
                 Some(Self::DecreaseLoanHighHoldsControl)
@@ -1551,6 +1845,12 @@ impl ChoiceKey {
             }
             "circulation.high_holds.decrease_loan_high_holds_value" => {
                 Some(Self::DecreaseLoanHighHoldsValue)
+            }
+            "circulation.hold_notices.hold_placed_library_email" => {
+                Some(Self::HoldPlacedLibraryEmail)
+            }
+            "circulation.hold_notices.hold_placed_patron_email" => {
+                Some(Self::HoldPlacedPatronEmail)
             }
             "circulation.hold_notices.hold_reminder_days" => Some(Self::HoldReminderDays),
             "circulation.holds.expire_waiting_holds" => Some(Self::ExpireWaitingHolds),
@@ -1567,6 +1867,14 @@ impl ChoiceKey {
             }
             "circulation.loans.record_local_use" => Some(Self::RecordLocalUse),
             "circulation.loans.renewal_base" => Some(Self::RenewalBase),
+            "circulation.printed_notices.email_overdues_no_email" => {
+                Some(Self::EmailOverduesNoEmail)
+            }
+            "circulation.printed_notices.print_notices_max_lines" => {
+                Some(Self::PrintNoticesMaxLines)
+            }
+            "circulation.renewal_notices.renewal_notice" => Some(Self::RenewalNotice),
+            "circulation.service.service_idle" => Some(Self::ServiceIdle),
             "opac.account.approve_details" => Some(Self::ApproveDetails),
             "opac.account.password_change" => Some(Self::PasswordChange),
             "opac.account.patron_details" => Some(Self::PatronDetails),

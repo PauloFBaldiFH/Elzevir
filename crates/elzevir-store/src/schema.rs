@@ -1132,56 +1132,79 @@ const MIGRATIONS: &[&str] = &[
     // 251: the rules that hide copies from the public, and the views that decide
     // (docs/specs/catalog/opac-visibility.md, items 8 to 17).
     include_str!("opac_rules.sql"),
-    // 252: the words staff find a patron by (patrons.md, item 47).
+    // 252: the patron form of the library (patron-form.md), two columns added by
+    // `circulation_settings::add_patron_form_columns` when missing.
+    "SELECT 1;",
+    // 253: the last save of each block, to undo it (undo.md).
+    include_str!("last_saves.sql"),
+    // 254: the privacy policy (policy-choices.md, item 32); its column is added by
+    // `circulation_settings::add_service_columns` when missing.
+    include_str!("privacy_policy.sql"),
+    // 255: the search-only terms of authorities (authorities.md, items 56 to 64).
+    include_str!("authority_search_terms.sql"),
+    // 256: each staff account's own navigation (personal-navigation.md, item 8).
+    include_str!("staff_navigation.sql"),
+    // 257: the AI key of each person (assistant.md, item 2.11).
+    include_str!("ai_own_keys.sql"),
+    // 258: the opening hours of each branch by weekday (calendar.md, item 15).
+    include_str!("opening_hours.sql"),
+    // 259: the patron's external identifier (patrons.md, item 47); its column and index are
+    // added by `patrons::add_external_id` when missing.
+    include_str!("external_id.sql"),
+    // 260: the notices of a renewal and of a hold placed (renewal-and-hold-placed-notices.md),
+    // with the columns `circulation_settings::add_event_notice_columns` adds when missing:
+    // theirs, and those of the printed overdue notices (notices.md, items 33a and 33d).
+    include_str!("hold_placed_notices.sql"),
+    // 261: the words staff find a patron by (patrons.md, item 52).
     include_str!("patron_names.sql"),
-    // 253: restrictions placed by the staff (suspension.md, items 14 to 21).
+    // 262: restrictions placed by the staff (suspension.md, items 14 to 21).
     include_str!("manual_restrictions.sql"),
-    // 254: the permission to post manual charges and credits (account.md, item 38).
+    // 263: the permission to post manual charges and credits (account.md, item 38).
     include_str!("manual_charges.sql"),
-    // 255: the permissions to discount and to refund a charge (account.md, items 45 and 46).
+    // 264: the permissions to discount and to refund a charge (account.md, items 45 and 46).
     include_str!("charge_reductions.sql"),
-    // 256: the methods payments are received in (account.md, items 50 to 53); the column of
+    // 265: the methods payments are received in (account.md, items 50 to 53); the column of
     // the account lines is added by `patron_payment_methods::add_column`.
     include_str!("patron_payment_methods.sql"),
-    // 257: the choice to require a payment method (account.md, item 54), a column added by
+    // 266: the choice to require a payment method (account.md, item 54), a column added by
     // `circulation_settings::add_payment_method_column`.
     "",
-    // 258: the loan and enrolment choices that `elzevir.toml` could already set
+    // 267: the loan and enrolment choices that `elzevir.toml` could already set
     // (policy-choices.md, item 29), columns added by `circulation_settings::add_loan_columns`.
     "",
-    // 259: the choices about holds (policy-choices.md, item 31), columns added by
+    // 268: the choices about holds (policy-choices.md, item 31), columns added by
     // `circulation_settings::add_hold_columns`.
     "",
-    // 260: the checkout rows of the block matrix (desk-exceptions.md, items 21 to 24),
+    // 269: the checkout rows of the block matrix (desk-exceptions.md, items 21 to 24),
     // columns added by `circulation_settings::add_checkout_block_columns`.
     "",
-    // 261: the check-in rows of the block matrix (desk-exceptions.md, items 25 to 27),
+    // 270: the check-in rows of the block matrix (desk-exceptions.md, items 25 to 27),
     // columns added by `circulation_settings::add_checkin_block_columns`.
     "",
-    // 262: the patron rows of the block matrix (desk-exceptions.md, items 28 to 30),
+    // 271: the patron rows of the block matrix (desk-exceptions.md, items 28 to 30),
     // columns added by `circulation_settings::add_patron_block_columns`.
     "",
-    // 263: the row of an Item on loan to another patron (desk-exceptions.md, item 31), a
+    // 272: the row of an Item on loan to another patron (desk-exceptions.md, item 31), a
     // column added by `circulation_settings::add_auto_return_column`.
     "",
-    // 264: the choices about the patron's account in the OPAC (policy-choices.md, item 36).
+    // 273: the choices about the patron's account in the OPAC (policy-choices.md, item 36).
     include_str!("opac_account_settings.sql"),
-    // 265: the choices about the money of a lost Item (lost-items.md, items 4 and 16),
+    // 274: the choices about the money of a lost Item (lost-items.md, items 4 and 16),
     // columns added by `circulation_settings::add_lost_item_columns`.
     "",
-    // 266: whether credits pay by themselves (account.md, item 40), a column added by
+    // 275: whether credits pay by themselves (account.md, item 40), a column added by
     // `circulation_settings::add_auto_credits_column`.
     "",
-    // 267: the row of a title already on loan to the patron (desk-exceptions.md, item 33), a
+    // 276: the row of a title already on loan to the patron (desk-exceptions.md, item 33), a
     // column added by `circulation_settings::add_several_copies_column`.
     "",
-    // 268: holds filled at check-in (docs/specs/circulation/holds.md, item 14a), a column
+    // 277: holds filled at check-in (docs/specs/circulation/holds.md, item 14a), a column
     // added by `circulation_settings::add_fill_holds_column`.
     "",
-    // 269: what may be held (docs/specs/circulation/holds.md, item 6a), columns added by
+    // 278: what may be held (docs/specs/circulation/holds.md, item 6a), columns added by
     // `circulation_settings::add_hold_subject_columns`.
     "",
-    // 270: the choices about staff accounts (policy-choices.md, item 42).
+    // 279: the choices about staff accounts (policy-choices.md, item 42).
     include_str!("staff_settings.sql"),
 ];
 
@@ -1306,32 +1329,43 @@ const HOLD_REMINDER_VERSION: i64 = 247;
 const ACCOUNT_MESSAGES_VERSION: i64 = 248;
 /// The migration that adds the name of the form a payment came from (W2-07).
 const PAYMENT_SEND_VERSION: i64 = 249;
+/// The migration of the library's patron form (W2-24).
+const PATRON_FORM_VERSION: i64 = 252;
+/// The migration of the privacy policy (W2-05).
+const PRIVACY_POLICY_VERSION: i64 = 254;
+/// The migration that lets a library accept the AI keys of its people.
+const OWN_KEYS_VERSION: i64 = 257;
+/// The migration that adds the patron's external identifier.
+const EXTERNAL_ID_VERSION: i64 = 259;
+/// The migration of the notices of a renewal and of a hold placed, and of the choices about
+/// printed overdue notices (W2-25).
+const EVENT_NOTICES_VERSION: i64 = 260;
 /// The migration that adds the method a payment was received in (W2-13).
-const PAYMENT_METHOD_VERSION: i64 = 256;
+const PAYMENT_METHOD_VERSION: i64 = 265;
 /// The migration that adds the choice to require it (W2-13).
-const REQUIRE_PAYMENT_METHOD_VERSION: i64 = 257;
+const REQUIRE_PAYMENT_METHOD_VERSION: i64 = 266;
 /// The migration that adds the loan and enrolment choices the file could set (W2-28).
-const LOAN_CHOICES_VERSION: i64 = 258;
+const LOAN_CHOICES_VERSION: i64 = 267;
 /// The migration that adds the choices about holds (W2-28).
-const HOLD_CHOICES_VERSION: i64 = 259;
+const HOLD_CHOICES_VERSION: i64 = 268;
 /// The migration that adds the checkout rows of the block matrix (W2-28).
-const CHECKOUT_BLOCKS_VERSION: i64 = 260;
+const CHECKOUT_BLOCKS_VERSION: i64 = 269;
 /// The migration that adds the check-in rows of the block matrix (W2-28).
-const CHECKIN_BLOCKS_VERSION: i64 = 261;
+const CHECKIN_BLOCKS_VERSION: i64 = 270;
 /// The migration that adds the patron rows of the block matrix (W2-28).
-const PATRON_BLOCKS_VERSION: i64 = 262;
+const PATRON_BLOCKS_VERSION: i64 = 271;
 /// The migration that adds the row of an Item on loan to another patron (W2-28).
-const AUTO_RETURN_VERSION: i64 = 263;
+const AUTO_RETURN_VERSION: i64 = 272;
 /// The migration that adds the choices about the money of a lost Item (W2-28).
-const LOST_ITEM_CHOICES_VERSION: i64 = 265;
+const LOST_ITEM_CHOICES_VERSION: i64 = 274;
 /// The migration that adds whether credits pay by themselves (W2-28).
-const AUTO_CREDITS_VERSION: i64 = 266;
+const AUTO_CREDITS_VERSION: i64 = 275;
 /// The migration that adds the row of a title already on loan to the patron (W2-28).
-const SEVERAL_COPIES_VERSION: i64 = 267;
+const SEVERAL_COPIES_VERSION: i64 = 276;
 /// The migration that adds the choice of holds filled at check-in (W2-28).
-const FILL_HOLDS_VERSION: i64 = 268;
+const FILL_HOLDS_VERSION: i64 = 277;
 /// The migration that adds the choices of what may be held (W2-28).
-const HOLD_SUBJECTS_VERSION: i64 = 269;
+const HOLD_SUBJECTS_VERSION: i64 = 278;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1420,7 +1454,7 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
 
 /// The migrations that rebuild `notices`: for the decisions on purchase suggestions, for
 /// the alerts of new serial issues, and for the end of an enrolment.
-const NOTICE_REBUILDS: [i64; 3] = [132, 177, ENROLMENT_NOTICE_VERSION];
+const NOTICE_REBUILDS: [i64; 4] = [132, 177, ENROLMENT_NOTICE_VERSION, EVENT_NOTICES_VERSION];
 
 fn migrate_range(
     connection: &mut Connection,
@@ -1566,6 +1600,13 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_account_message_columns(connection)?;
         }
         PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
+        PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
+        PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
+        OWN_KEYS_VERSION => crate::own_ai_key::add_choice_column(connection)?,
+        EXTERNAL_ID_VERSION => crate::patrons::add_external_id(connection)?,
+        EVENT_NOTICES_VERSION => {
+            crate::circulation_settings::add_event_notice_columns(connection)?;
+        }
         PAYMENT_METHOD_VERSION => crate::patron_payment_methods::add_column(connection)?,
         REQUIRE_PAYMENT_METHOD_VERSION => {
             crate::circulation_settings::add_payment_method_column(connection)?;

@@ -8,15 +8,15 @@ expression: "screen(&panel, lang)"
   Central de backups
 
    Cópia local                                   Nuvem                                        Agendamentos
-   Sem informação               + Revisar restauração da instituição --------------------------------------+
+   Sem informação               + Restaurar um backup -----------------------------------------------------+
                                 | Instituição de destino · Biblioteca de teste                             |
                                 | Serviço · No ar   Sessões · Sem informação   Disco livre · 100.0 MiB     |
-   Cópias locais recentes       | biblioteca.age                                                           |
-   Situação do backup local indi| 00112233445566778899aabbccddeeff   20/11/2026 22:30                      |para consultar o arquivo.
-                                | Esquema do banco 1                                                       |
-                                | Instituição de origem desconhecida                                       |
-                                | Somente banco. A configuração e as credenciais atuais serão mantidas.    |
-                                | O serviço ficará fora do ar durante a troca e a reindexação.             |
+   Cópias locais recentes       | Biblioteca: Biblioteca Horizonte                                         |
+   Situação do backup local indi| Backup feito em: 20/11/2026 22:30                                        |para consultar o arquivo.
+                                | biblioteca.age                                                           |
+                                | Fora da lista de backups desta biblioteca. Confira o nome e a data.      |
+                                | Só os dados voltam. Os ajustes de hoje continuam.                        |
+                                | A biblioteca fica fora do ar durante a restauração.                      |
                                 |                                                                          |er: Sem informação
                                 | Escolha com as setas e confirme com Enter                                |MiB
                                 |              (*) Voltar                         ( ) Restaurar            |
@@ -28,7 +28,7 @@ expression: "screen(&panel, lang)"
                                 +--------------------------------------------------------------------------+er detalhes
 
 
-           + Criar backup                     Restaurar dados                    Agendamentos                    - Exportar chave
+                 + Criar backup                                Restaurar dados                               Agendamentos
 
 
   Tab, Enter · Esc volta · Ctrl+P seções · Q sai
