@@ -65,9 +65,9 @@ pub(crate) fn href(choice: ChoiceKey) -> String {
     format!("{PAGE}#{}", anchor(choice))
 }
 
-/// The value of `choice` in force under `policy`, and where it comes from.
-pub(crate) fn in_force_text(t: &I18n, choice: ChoiceKey, policy: &CirculationPolicy) -> String {
-    let resolved = in_force(policy, choice);
+/// The value of `choice` in force under `policies`, and where it comes from.
+pub(crate) fn in_force_text(t: &I18n, choice: ChoiceKey, policies: &Policies) -> String {
+    let resolved = in_force(policies, choice);
     source_text(t, choice, resolved.value, resolved.source)
 }
 
