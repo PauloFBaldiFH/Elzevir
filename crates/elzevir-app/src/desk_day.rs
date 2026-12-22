@@ -332,6 +332,9 @@ pub fn checkout_answer(result: Result<&Zoned, &CheckoutRefusal>) -> String {
         CheckoutRefusal::UnknownPatron => "unknown".to_owned(),
         CheckoutRefusal::OnLoan => "on_loan".to_owned(),
         CheckoutRefusal::NoDueDate => "no_due_date".to_owned(),
+        // Koha asks to confirm a date in the past; Elzevir refuses it (checkout.md, item 34).
+        // Koha has a preference for every account, not a permission.
+        CheckoutRefusal::DueDateNotPermitted => "due_date_not_permitted".to_owned(),
     }
 }
 

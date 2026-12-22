@@ -66,6 +66,7 @@ fn lend_as(
         confirmed: true,
         exception,
         keep_loan_period: false,
+        chosen_due: None,
         automatic_renewal: false,
         at: AT.parse().unwrap(),
     }));

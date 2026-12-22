@@ -327,6 +327,7 @@ fn a_terminals_return_date_ends_the_loan_as_koha_does() {
                 on_site: false,
                 confirmed: true,
                 exception: None,
+                chosen_due: None,
                 keep_loan_period: false,
                 automatic_renewal: false,
                 at: zoned("2026-12-01T10:00:00"),

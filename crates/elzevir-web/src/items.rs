@@ -411,6 +411,9 @@ fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reas
     if let Some(used) = &reasons.criticism {
         said.push(about_criticism(t, used));
     }
+    if let Some(used) = &reasons.event {
+        said.push(about_event(t, used));
+    }
     match &reasons.translator {
         Some(TranslatorUsed::Marked { heading, letters }) => said.push(t.get_texts(
             "call-why-translator",
@@ -459,6 +462,18 @@ fn about_criticism(
             t.get_with("call-why-criticism-several", "names", &names)
         }
         CriticismUsed::NoPerson => t.get("call-why-criticism-no-person"),
+    }
+}
+
+/// What the person reads about the year of an event (CN-10).
+fn about_event(
+    t: &elzevir_web_templates::I18n,
+    used: &elzevir_app::call_number::EventUsed,
+) -> String {
+    use elzevir_app::call_number::EventUsed;
+    match used {
+        EventUsed::Year(year) => t.get_with("call-why-event", "year", year),
+        EventUsed::NoYear => t.get("call-why-event-no-year"),
     }
 }
 
@@ -873,6 +888,7 @@ mod tests {
                     translator: None,
                     biography: None,
                     criticism: None,
+                    event: None,
                 };
                 super::why(&t, &reasons)
             };
@@ -924,6 +940,7 @@ mod tests {
                         translator: None,
                         biography: None,
                         criticism: None,
+                        event: None,
                     },
                 );
                 assert!(text.contains("“Título um”"), "{text}");
@@ -1018,6 +1035,18 @@ mod tests {
     }
 
     #[test]
+    fn what_is_said_about_an_event_reads_in_both_languages() {
+        use elzevir_app::call_number::EventUsed;
+        for t in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
+            let year = super::about_event(&t, &EventUsed::Year("2013".into()));
+            assert!(year.contains("2013"), "{year}");
+            let none = super::about_event(&t, &EventUsed::NoYear);
+            assert!(!year.contains("call-") && !none.contains("call-"), "{none}");
+            assert_ne!(year, none);
+        }
+    }
+
+    #[test]
     fn the_translator_is_named_in_both_languages() {
         use elzevir_app::call_number::{EntrySource, Reasons, TranslatorUsed};
         for t in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
@@ -1031,6 +1060,7 @@ mod tests {
                     translator,
                     biography: None,
                     criticism: None,
+                    event: None,
                 };
                 super::why(&t, &reasons)
             };

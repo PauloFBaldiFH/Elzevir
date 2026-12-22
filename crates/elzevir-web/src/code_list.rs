@@ -18,6 +18,7 @@ use elzevir_web_templates::{CodeList, I18n, ListedCode, Notice, ReadingLine};
 use std::sync::Arc;
 
 use crate::AppState;
+use crate::chosen_due::ChosenDue;
 use crate::circulation::{Outcome, Pending, checkout_notices, now, ok, pending, refused};
 use crate::session::ActiveSession;
 
@@ -30,6 +31,8 @@ pub(crate) struct Lending {
     pub(crate) patron: PatronId,
     pub(crate) desk: BranchId,
     pub(crate) on_site: bool,
+    /// The date in "Return by another date", which serves the whole list.
+    pub(crate) chosen: ChosenDue,
 }
 
 /// What happened to one code.
@@ -64,6 +67,7 @@ fn lend_each(
                 confirmed: false,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: lending.chosen.day,
                 at: now(state),
             });
             let read = match loans.circulate(actor, command) {
@@ -138,6 +142,7 @@ pub(crate) async fn lend(
     let mut outcome = Outcome {
         desk: Some(lending.desk),
         on_site: lending.on_site,
+        chosen_due: Some(lending.chosen),
         ..Outcome::default()
     };
     let codes = match code_list::read(&text) {
@@ -189,6 +194,7 @@ pub(crate) async fn lend(
         .notices
         .push(if lent == 0 { refused(count) } else { ok(count) });
     outcome.codes.text = kept.join("\n");
+    outcome.chosen_due = Some(lending.chosen.after_checkout(&outcome.codes.text));
     outcome
 }
 
