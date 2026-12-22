@@ -278,11 +278,12 @@ fn elzevirs_own_client_finds_the_records() {
         total,
         drafts,
         skipped,
+        missing,
     } = &results[0].outcome
     else {
         panic!("{:?}", results[0].outcome);
     };
-    assert_eq!((*total, *skipped), (1, 0));
+    assert_eq!((*total, *skipped, *missing), (1, 0, 0));
     assert_eq!(drafts[0].summary.title, "Perfil - Anuário Estatístico");
     let SourceOutcome::Refused(refusal) = &results[1].outcome else {
         panic!("{:?}", results[1].outcome);

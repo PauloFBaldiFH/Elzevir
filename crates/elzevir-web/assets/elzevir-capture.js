@@ -201,6 +201,7 @@ function showCandidates(station, page, labels, data) {
   for (const [index, source] of data.sources.entries()) {
     appendText(page, "h4", source.name + " · " + source.status);
     if (source.skipped) appendText(page, "p", labels.skipped + " " + source.skipped);
+    if (source.missing) appendText(page, "p", labels.missing + " " + source.missing);
     if (!source.records?.length) continue;
     const records = appendText(page, "ol");
     for (const [position, item] of source.records.entries()) {
