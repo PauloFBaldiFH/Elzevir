@@ -1129,15 +1129,18 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 250: the AI Center (assistant.md, item 2.10).
     include_str!("ai_center.sql"),
-    // 251: the words staff find a patron by (patrons.md, item 47).
+    // 251: the rules that hide copies from the public, and the views that decide
+    // (docs/specs/catalog/opac-visibility.md, items 8 to 17).
+    include_str!("opac_rules.sql"),
+    // 252: the words staff find a patron by (patrons.md, item 47).
     include_str!("patron_names.sql"),
-    // 252: restrictions placed by the staff (suspension.md, items 14 to 21).
+    // 253: restrictions placed by the staff (suspension.md, items 14 to 21).
     include_str!("manual_restrictions.sql"),
-    // 253: the permission to post manual charges and credits (account.md, item 38).
+    // 254: the permission to post manual charges and credits (account.md, item 38).
     include_str!("manual_charges.sql"),
-    // 254: the permissions to discount and to refund a charge (account.md, items 45 and 46).
+    // 255: the permissions to discount and to refund a charge (account.md, items 45 and 46).
     include_str!("charge_reductions.sql"),
-    // 255: the methods payments are received in (account.md, items 50 to 53); the column of
+    // 256: the methods payments are received in (account.md, items 50 to 53); the column of
     // the account lines is added by `patron_payment_methods::add_column`.
     include_str!("patron_payment_methods.sql"),
 ];
@@ -1264,7 +1267,7 @@ const ACCOUNT_MESSAGES_VERSION: i64 = 248;
 /// The migration that adds the name of the form a payment came from (W2-07).
 const PAYMENT_SEND_VERSION: i64 = 249;
 /// The migration that adds the method a payment was received in (W2-13).
-const PAYMENT_METHOD_VERSION: i64 = 255;
+const PAYMENT_METHOD_VERSION: i64 = 256;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.

@@ -125,7 +125,7 @@ pub struct Quota {
 
 impl Quota {
     // Read again at each request, so a change of the limits is in force at once.
-    fn allowance(&self, store: &ElzevirStore) -> Result<Allowance, Error> {
+    pub(crate) fn allowance(&self, store: &ElzevirStore) -> Result<Allowance, Error> {
         let mut limits = store.ai_settings().map_err(|_| Error::Unavailable)?.limits;
         limits.institution = self.file.or(limits.institution);
         let day = Day::of(Timestamp::now(), &self.zone).map_err(|_| Error::Unavailable)?;
