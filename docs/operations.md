@@ -84,7 +84,7 @@ The dashboard checks the local catalog over HTTP. A successful check says nothin
 about public reachability or TLS. Configure external access in your own reverse
 proxy and trust forwarded headers only from explicitly trusted sources.
 
-Use **Schedules** to configure the HTTPS WebDAV folder for the built-in
+Use **Schedules** to configure the remote folder (HTTPS WebDAV or an S3 bucket) for the built-in
 OpenDAL client. Restrict folder access to trusted accounts. New `.elzevir.zst` backups are unencrypted and may contain
 personal data. Before sending, check the filename, account and folder. Elzevir
 reads the stored copy back to check its integrity. Daily copies require

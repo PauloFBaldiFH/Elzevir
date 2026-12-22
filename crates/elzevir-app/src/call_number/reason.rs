@@ -48,11 +48,13 @@ pub enum Article {
 
 /// The title that filed in place of the Instance's.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub enum Preferred {
+pub enum TitleUsed {
     /// The uniform title of the Work's Hub.
     Uniform(String),
     /// The Work's own preferred title, because the Work has no uniform title.
     Work(String),
+    /// The title as it is read, typed for this preview.
+    Typed(String),
 }
 
 /// Everything a person needs to check one entry.
@@ -65,7 +67,7 @@ pub struct Reasons {
     /// The title's first word, when the title took part and the word matters.
     pub article: Option<Article>,
     /// The title used, when it took part and is not the Instance's.
-    pub title: Option<Preferred>,
+    pub title: Option<TitleUsed>,
 }
 
 /// Why a heading or title gives no safe entry. Each one needs a person's decision, so a
@@ -81,6 +83,9 @@ pub enum EntryIssue {
     /// The local heading is empty, too long or has control characters.
     #[error("the local heading is empty or too long")]
     Local,
+    /// The typed title is empty, too long or has control characters.
+    #[error("the typed title is empty or too long")]
+    TypedTitle,
     /// The recorded name elements leave no first element.
     #[error("the name elements of the heading give no filing text")]
     Heading,
