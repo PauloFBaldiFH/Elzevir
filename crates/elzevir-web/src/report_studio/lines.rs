@@ -8,11 +8,12 @@ use elzevir_app::reports::definition::{
     Checked, Column, ListColumn, Measure, Measurement, Reach, ReachMany, Read, Show, Shown,
 };
 use elzevir_app::reports::file::FileCell;
-use elzevir_app::reports::model::{Field, FixedList, Kind, Relation};
+use elzevir_app::reports::model::{DayPart, Field, FixedList, Kind, Relation};
 use elzevir_app::reports::run::ReportPage;
 use elzevir_app::reports::studio::Cell;
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, Money, SubjectKind, WorkRelationKind};
 use elzevir_web_templates::{CsvOptions, I18n, ReportHeading, ReportRunLines};
+use jiff::civil::Date;
 
 use crate::circulation::money;
 use crate::icons::{carrier_badge, content_badge};
@@ -58,12 +59,35 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
         FixedList::CarrierKind => all(CarrierKind::all(), CarrierKind::code, |kind| {
             t.get(carrier_badge(kind).label_key)
         }),
+        FixedList::Weekday => (0..7)
+            .map(|day| (day, t.get(&format!("calendar-weekday-{day}"))))
+            .collect(),
+        FixedList::MonthOfYear => (1..13)
+            .map(|month| (month, t.get(&format!("calendar-month-{month}"))))
+            .collect(),
     }
 }
 
-/// The name of a field, after the relation that leads to it: an Item has two branches.
-pub(super) fn heading(t: &I18n, through: Option<&Relation>, field: &Field) -> String {
-    let name = t.get(field.label);
+/// The name of a field, after the relation that leads to it: an Item has two branches. Of a
+/// day, what is read of it follows.
+pub(super) fn heading(
+    t: &I18n,
+    through: Option<&Relation>,
+    field: &Field,
+    part: Option<DayPart>,
+) -> String {
+    let mut name = t.get(field.label);
+    if let Some(part) = part {
+        let key = match part {
+            DayPart::Year => "studio-part-year",
+            DayPart::Month => "studio-part-month",
+            DayPart::Week => "studio-part-week",
+            DayPart::MonthOfYear => "studio-part-month-of-year",
+            DayPart::DayOfMonth => "studio-part-day-of-month",
+            DayPart::Weekday => "studio-part-weekday",
+        };
+        name = t.get_with(key, "field", &name);
+    }
     match through {
         Some(relation) => format!("{} · {name}", t.get(relation.label)),
         None => name,
@@ -74,7 +98,7 @@ pub(super) fn heading(t: &I18n, through: Option<&Relation>, field: &Field) -> St
 fn named(t: &I18n, field: &Reach) -> String {
     field
         .each()
-        .map(|field| heading(t, field.steps.last().copied(), field.field))
+        .map(|field| heading(t, field.steps.last().copied(), field.field, field.part))
         .reduce(|first, second| {
             t.get_texts("studio-field-or", &[("first", &first), ("second", &second)])
         })
@@ -88,6 +112,8 @@ enum Holds {
     /// A number with two decimals: a mean or a percentage.
     Mean,
     Day,
+    /// A month, as its first day.
+    Month,
     YesNo,
     Named(Vec<(i64, String)>),
 }
@@ -241,17 +267,18 @@ fn field(t: &I18n, column: &Column<Reach>) -> Heading {
     let Column { field, title } = column;
     Heading {
         text: (title.clone()).unwrap_or_else(|| named(t, field)),
-        holds: holds(t, field.field.kind),
+        holds: holds(t, field),
     }
 }
 
-fn holds(t: &I18n, kind: Kind) -> Holds {
-    match kind {
+fn holds(t: &I18n, field: &Reach) -> Holds {
+    match field.kind() {
         // The query wrote the name of a coded value.
         Kind::Identifier | Kind::Number | Kind::Text | Kind::CallNumber | Kind::Coded(_) => {
             Holds::AsIs
         }
         Kind::Money => Holds::Money,
+        Kind::Date if field.part == Some(DayPart::Month) => Holds::Month,
         Kind::Date => Holds::Day,
         Kind::YesNo => Holds::YesNo,
         Kind::Fixed(list) => Holds::Named(fixed(t, list)),
@@ -269,7 +296,7 @@ fn list(t: &I18n, column: &ListColumn<Reach, ReachMany>) -> Heading {
         },
         // How many rows it has needs no field to say it.
         Read::Measure(of @ Measurement::Count(field))
-            if field.field.kind == Kind::Identifier && field.steps.is_empty() =>
+            if field.kind() == Kind::Identifier && field.steps.is_empty() =>
         {
             measured(t, of, &list)
         }
@@ -298,14 +325,14 @@ fn measure(t: &I18n, measure: &Measure<Reach>) -> Heading {
 
 /// A measurement of what `name` says.
 fn measured(t: &I18n, of: &Measurement<Reach>, name: &str) -> Heading {
-    let kind = of.field().field.kind;
+    let field = of.field();
     let holds = match of {
         Measurement::Count(_) | Measurement::Distinct(_) => Holds::AsIs,
-        Measurement::Average(_) if kind != Kind::Money => Holds::Mean,
+        Measurement::Average(_) if field.kind() != Kind::Money => Holds::Mean,
         Measurement::Sum(_)
         | Measurement::Average(_)
         | Measurement::Least(_)
-        | Measurement::Greatest(_) => holds(t, kind),
+        | Measurement::Greatest(_) => holds(t, field),
     };
     Heading {
         text: measuring(t, of, name),
@@ -349,6 +376,7 @@ impl Heading {
             }
             // The database keeps a day as `YYYY-MM-DD`.
             (Holds::Day, Cell::Text(day)) => FileCell::Text(day),
+            (Holds::Month, Cell::Text(day)) => FileCell::Text(day.chars().take(7).collect()),
             (_, cell) => FileCell::Text(self.holds.write(t, cell)),
         }
     }
@@ -373,6 +401,17 @@ impl Holds {
             // A day that is not one of the calendar is shown as it is written.
             (Self::Day, Cell::Text(day)) => match day.parse() {
                 Ok(date) => crate::patrons::shown(t, date),
+                Err(_) => day,
+            },
+            (Self::Month, Cell::Text(day)) => match day.parse::<Date>() {
+                Ok(date) => {
+                    let month = format!("calendar-month-{}", date.month());
+                    let year = date.year().to_string();
+                    t.get_texts(
+                        "studio-month",
+                        &[("month", &t.get(&month)), ("year", &year)],
+                    )
+                }
                 Err(_) => day,
             },
             (_, cell) => cell.to_string(),

@@ -4,7 +4,7 @@
 
 use serde_json::json;
 
-use super::{STUDIO, import, run, stacks};
+use super::{STUDIO, import, run, shelve, stacks};
 use crate::report_favorites::sharing_accounts;
 use crate::{assert_status, request, sign_in, start};
 
@@ -102,4 +102,57 @@ fn percentages_add_up_and_the_total_is_of_the_whole_report() {
         ),
         "{page}"
     );
+}
+
+#[test]
+fn a_summary_by_parts_of_a_day_names_them_and_asks_for_one() {
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    shelve(&db, 3);
+    db.execute_batch(
+        "UPDATE items SET last_seen = '2026-03-02' WHERE barcode = 'C0001';
+         UPDATE items SET last_seen = '2026-03-31' WHERE barcode = 'C0002';
+         UPDATE items SET last_seen = '2026-04-05' WHERE barcode = 'C0003';",
+    )
+    .unwrap();
+    let (_server, addr) = start(data.path());
+    let sender = sign_in(addr, "sender");
+    let seen = json!({
+        "version": 2, "entity": "item", "questions": [{"name": "days"}, {"name": "since"}],
+        "show": {"summary": {
+            "groups": [
+                {"field": "last_seen.month"}, {"field": "last_seen.week"},
+                {"field": "last_seen.weekday"}
+            ],
+            "measures": [{"of": {"count": "id"}}]
+        }},
+        "filter": {"all": [
+            {"where": {"field": "last_seen.weekday", "is": {"one_of_answers": "days"}}},
+            {"where": {"field": "last_seen.month", "is": {"at_least": {"question": "since"}}}}
+        ]}
+    });
+    assert_status(&import(addr, &sender, "Seen", &seen), 303);
+    let path = format!("{STUDIO}/1/rodar");
+    let form = request(addr, "GET", &path, &sender, "");
+    for part in [
+        "<legend>Last seen: day of the week</legend>",
+        r#"name="q.days" value="0""#,
+        r#"<label for="q-since">Last seen: month</label>"#,
+        r#"<input type="date" id="q-since""#,
+    ] {
+        assert!(form.contains(part), "{part}: {form}");
+    }
+    let every = "q.days=0&q.days=1&q.days=2&q.since=2026-03-20";
+    let page = run(addr, &sender, &path, every);
+    for part in [
+        "<tr><td>March 2026</td><td>2026-03-01</td><td>Monday</td><td>1</td></tr>",
+        "<tr><td>March 2026</td><td>2026-03-29</td><td>Tuesday</td><td>1</td></tr>",
+        "<tr><td>April 2026</td><td>2026-04-05</td><td>Sunday</td><td>1</td></tr>",
+    ] {
+        assert!(page.contains(part), "{part}: {page}");
+    }
+    let csv = run(addr, &sender, &path, &format!("{every}&size=50&format=csv"));
+    assert!(csv.contains("2026-04,2026-04-05,Sunday,1\r\n"), "{csv}");
+    let mondays = run(addr, &sender, &path, "q.days=1&q.since=2026-03-20");
+    assert!(mondays.contains("1 line in the whole report."));
 }

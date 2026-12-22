@@ -7,7 +7,7 @@ use super::joins::{Builder, From, Reached};
 use super::text::{TextOrder, YEAR};
 use super::{Statement, described};
 use crate::reports::definition::Reach;
-use crate::reports::model::{CodeList, EntryOf, FixedList, Kind, Pick, Rows, Source};
+use crate::reports::model::{CodeList, DayPart, EntryOf, FixedList, Kind, Pick, Rows, Source};
 
 /// A field as expressions. An expression is NULL when the row is not there.
 pub(super) struct FieldSql {
@@ -21,6 +21,8 @@ pub(super) struct FieldSql {
     pub(super) text: Option<TextOrder>,
     /// The name shown for a coded value.
     name: Option<String>,
+    /// What is read of a day.
+    pub(super) part: Option<DayPart>,
 }
 
 impl FieldSql {
@@ -31,6 +33,7 @@ impl FieldSql {
             guard: None,
             text: None,
             name: None,
+            part: None,
         }
     }
 
@@ -50,6 +53,7 @@ impl FieldSql {
             guard: Some(guard),
             text: None,
             name: None,
+            part: None,
         }
     }
 
@@ -83,6 +87,24 @@ impl FieldSql {
         )
     }
 
+    /// A part of this day. A text that is no day of the calendar has none.
+    fn part(&self, part: DayPart) -> Self {
+        let day = self.compared();
+        let number = |sign: &str| format!("CAST(strftime('{sign}', {day}) AS INTEGER)");
+        Self {
+            part: Some(part),
+            ..Self::plain(match part {
+                DayPart::Year => number("%Y"),
+                DayPart::Month => format!("date({day}, 'start of month')"),
+                // The first Sunday from six days before is the last one up to the day.
+                DayPart::Week => format!("date({day}, '-6 days', 'weekday 0')"),
+                DayPart::MonthOfYear => number("%m"),
+                DayPart::DayOfMonth => number("%d"),
+                DayPart::Weekday => number("%w"),
+            })
+        }
+    }
+
     /// This value, or that of `next` for a row that has none. Both are of one type.
     fn or(self, next: &Self) -> Self {
         let present = &self.present;
@@ -109,6 +131,7 @@ impl FieldSql {
                 .as_ref()
                 .zip(next.name.as_ref())
                 .map(|(this, next)| either(this, next)),
+            part: self.part,
         }
     }
 
@@ -124,7 +147,10 @@ impl FieldSql {
 impl Builder<'_> {
     /// The field, or what is read instead of it in a row with no value there.
     pub(super) fn field(&mut self, from: &mut From, reach: &Reach) -> FieldSql {
-        let field = self.one(from, reach);
+        let mut field = self.one(from, reach);
+        if let Some(part) = reach.part {
+            field = field.part(part);
+        }
         match &reach.fallback {
             Some(next) => field.or(&self.field(from, next)),
             None => field,
@@ -177,6 +203,7 @@ impl Builder<'_> {
                 value: column,
                 text: None,
                 name: None,
+                part: None,
             },
             Kind::Coded(list) => self.coded(column, list),
             Kind::Fixed(list) => match terms(list) {
@@ -230,6 +257,7 @@ impl Builder<'_> {
                 value: column,
                 text: None,
                 name: Some(name),
+                part: None,
             };
         }
         // A number the library has not named yet is shown as itself, not as nothing.
@@ -345,7 +373,9 @@ fn terms(list: FixedList) -> Option<String> {
         | FixedList::IdentifierKind
         | FixedList::WorkRelationKind
         | FixedList::ContentKind
-        | FixedList::CarrierKind => return None,
+        | FixedList::CarrierKind
+        | FixedList::Weekday
+        | FixedList::MonthOfYear => return None,
     };
     let codes = (0..=u8::MAX).filter(|&code| known(code));
     Some(
