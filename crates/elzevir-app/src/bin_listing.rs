@@ -163,6 +163,45 @@ pub struct BinBlock {
     pub branch: Option<String>,
 }
 
+/// A block deleted before images were kept, with what was kept of it (item 61).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DescribedBlock {
+    /// The block: an Instance or an Item.
+    pub block: BinBlock,
+    /// When it was deleted, in UTC.
+    pub at: String,
+    /// The login of who did it, when the account is there.
+    pub by: Option<String>,
+    /// Every Item of an Instance that is in the bin (item 64).
+    pub items: Vec<DescribedItem>,
+    /// Where the record of an Item is; `None` for an Instance.
+    pub record: Option<RecordPlace>,
+}
+
+/// Where the record of an Item of the bin is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RecordPlace {
+    /// In the catalog: the Item can come back.
+    Catalog,
+    /// In the bin with its image, taken by this deletion.
+    Deletion(i64),
+    /// In the bin with only its description, on a page like the Item's.
+    Described,
+    /// Deleted for good.
+    Gone,
+}
+
+/// An Item in the bin whose record was deleted before images were kept.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DescribedItem {
+    /// The Item.
+    pub block: BinBlock,
+    /// When it was deleted, in UTC.
+    pub at: String,
+    /// Whether it went with the record: the same person deleted it up to a minute before.
+    pub with_record: bool,
+}
+
 /// A deletion, with what is left of it in the bin.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BinDeletion {

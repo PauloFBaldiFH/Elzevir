@@ -2,4 +2,6 @@
 //! Composition adapters for the Elzevir executable.
 #![forbid(unsafe_code)]
 
+pub mod ai_center;
+pub mod ai_key;
 pub mod capture_provider;

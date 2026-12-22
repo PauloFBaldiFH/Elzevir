@@ -16,6 +16,7 @@ fn target(endpoint: &str, bucket: &str, region: &str) -> Target {
         endpoint: endpoint.into(),
         username: "key-id".into(),
         bucket: Some(Bucket::new(bucket, region)),
+        google: None,
         copy_daily_backups: false,
         large_daily_backups: false,
     }

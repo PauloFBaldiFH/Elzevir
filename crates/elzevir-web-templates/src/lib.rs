@@ -7,6 +7,7 @@
 mod advanced_panel;
 mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
+mod report_run;
 mod staff_invoices;
 mod staff_repository;
 pub use staff_invoices::{
@@ -52,6 +53,7 @@ mod staff_authority_linking;
 mod staff_authority_list;
 mod staff_authority_merge;
 mod staff_authority_unlink;
+mod staff_authority_unrecorded;
 mod staff_authority_unused;
 mod staff_authority_works;
 mod staff_bar;
@@ -131,7 +133,10 @@ mod staff_waiting_holds;
 pub use advanced_panel::{
     AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow, PanelSaving,
 };
-pub use ai_settings::{CaptureOption, CaptureTotals, StaffCaptureSettings};
+pub use ai_settings::{
+    AiModelTest, AiPresetShown, AiStepShown, AiTestShown, AiUsageLine, AiUseShown, CaptureOption,
+    CaptureTotals, StaffAiCenter, StaffAiUsage, StaffCaptureSettings,
+};
 pub use appearance::{CarouselGroup, StaffAppearance};
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use catalog_settings::{
@@ -154,7 +159,7 @@ pub use opac_account::{
     HoldGivingUp, HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm,
     OpacHoldRow, OpacLoan, OpacLogin, OpacNotice, OpacPasswordAsk, OpacPasswordChange,
     OpacPasswordNew, OpacPrivacy, OpacRegistration, OpacRelative, OwnPasswordStep, PatronPanel,
-    PickupChoice, PrivacyMonth, RegistrationStep, RegistrationValues,
+    PickupChoice, PrivacyErasure, PrivacyMonth, RegistrationStep, RegistrationValues,
 };
 pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
@@ -169,8 +174,8 @@ pub use opac_subscriptions::{
     OpacIssueRow, OpacIssueSummary, OpacIssueYear, OpacSerialIssues, OpacSubscriptionView,
 };
 pub use patron_details::{
-    DetailInput, DetailRequestView, OpacDetails, RegistrationView, RegistrationsView,
-    StaffDetailRequests,
+    DetailInput, DetailRequestView, ErasureRequestView, OpacDetails, RegistrationView,
+    RegistrationsView, StaffDetailRequests,
 };
 pub use patron_messages::{
     EndedMessageRow, MessageDraft, MessageRow, MessagesPanel, OpacMessageRow,
@@ -182,6 +187,7 @@ pub use purchase_suggestions::{
     SuggestedBy, SuggestionChoice, SuggestionCostFields, SuggestionDuplicate, SuggestionHolder,
     SuggestionInput, SuggestionInputKind, WorklistLine, WorklistReader, WorklistTab,
 };
+pub use report_run::{ReportAnswer, ReportQuestion, ReportRun, ReportRunLines};
 pub use staff_account::{BranchBox, ReachView, StaffAccountPage};
 pub use staff_authority_duplicates::{
     AuthorityDuplicatesPage, DuplicateGroupView, DuplicateMemberView,
@@ -192,6 +198,7 @@ pub use staff_authority_linking::{AmbiguousView, AuthorityLinkingPage, LinkView}
 pub use staff_authority_list::{AuthorityListPage, AuthorityRow, AuthorityTab};
 pub use staff_authority_merge::{AuthorityMergeDialog, MergeSide, MergeSwap};
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
+pub use staff_authority_unrecorded::{UnrecordedHeadingView, UnrecordedHeadingsPage};
 pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{
@@ -208,8 +215,9 @@ pub use staff_baskets::{
     StaffVendorBaskets,
 };
 pub use staff_bin::{
-    BinBack, BinBlockView, BinDeletionPage, BinListPage, BinNeededView, BinPastPage, BinPeriodView,
-    BinPurgePage, BinPurgedPage, BinRestoredPage, BinRowView,
+    BinBack, BinBlockView, BinDeletionPage, BinDescribedItem, BinDescribedPage, BinListPage,
+    BinNeededView, BinPastPage, BinPeriodView, BinPurgePage, BinPurgedPage, BinRestoredPage,
+    BinRowView,
 };
 pub use staff_bin_period::{AutoPurgeView, BinPeriodPage};
 pub use staff_block_deletion::{
@@ -238,7 +246,7 @@ pub use staff_catalog::{
     ActiveFilter, AuthorityLine, BatchChoices, BlockDeleting, CompactMeta, Cord, DepositSegment,
     DigitalFiles, FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine,
     ListAdding, PillInstance, PillLine, SavedListLink, SavedSearchLink, ScanLine, SignalCountLine,
-    StaffCatalog, StaffItemPill, WorkLine, WorkListLink,
+    StaffCatalog, StaffItemPill, StaffLendServed, WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
     Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
@@ -253,7 +261,8 @@ pub use staff_detail_lines::{
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
 pub use staff_hold_queue::{
-    MoveForm, QueueRowView, QueuedTitleView, StaffHoldQueue, StaffHoldQueues,
+    MoveForm, QueuePurchase, QueueRowView, QueueSuggestion, QueuedTitleView, StaffHoldQueue,
+    StaffHoldQueues,
 };
 pub use staff_hold_slip::{HoldSlipView, StaffHoldSlip};
 pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};
@@ -349,7 +358,7 @@ pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
     CsvOptions, DailyReturns, FundParameters, GuidedReport, OpenLoans, ReportChart, ReportHistory,
     ReportStudio, ReportTable, ReportTemplates, SourceCounts, StaffReports, StudioCirculation,
-    StudioCodeList, StudioFundOrders, StudioResult, StudioRun, StudioScope,
+    StudioCodeList, StudioFundOrders, StudioResult, StudioRun, StudioSaved, StudioScope,
 };
 pub use staff_routing_list::{RoutingRow, SlipIssue, StaffRoutingList, StaffRoutingSlip};
 pub use staff_serial_alerts::{AlertPatronRow, PatronAlertRow, SubscriptionAlerts};
@@ -1314,6 +1323,15 @@ pub struct DigitalFile {
 #[derive(Template)]
 #[template(path = "opac_not_found.html")]
 pub struct OpacNotFound<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+}
+
+/// The page for a record that was withdrawn from the catalog
+/// (docs/specs/catalog/record-bin.md, item 57).
+#[derive(Template)]
+#[template(path = "opac_withdrawn.html")]
+pub struct OpacWithdrawn<'a> {
     /// Interface texts.
     pub t: &'a I18n,
 }

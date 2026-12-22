@@ -15,10 +15,10 @@ The task has two parts, each in its own PR:
 
 1. Messages are encoded and read in BER (X.690) by our own code, with no new dependency.
 2. Reading rejects the following without panicking and without allocating beyond what it received:
-   - indefinite length (common Z39.50 servers always use definite length);
    - length exceeding the remainder of the message or 8 MiB (the same limit as SRU);
    - nesting deeper than 32 levels;
    - a tag number over 4 bytes or an integer over 8 bytes.
+2a. An element with an indefinite length (X.690, 8.1.3.6) is read like one with a definite length, within the same limits. Its end is found as the bytes arrive, without starting over at each read and without reading past it. On a primitive element it is an error. Messages Elzevir writes always have definite lengths.
 3. An unknown element inside a known message is skipped, so server extensions do not break reading.
 
 ### Messages (4.3a)
@@ -58,12 +58,13 @@ The task has two parts, each in its own PR:
 16. `name`, `timeout_seconds`, and `enabled` work as in SRU. `host` is required (name or address, with no scheme or port, colons only in an IPv6 address). `port` goes from 1 to 65535. `database` is required, with each name at most 64 characters. SRU keys (`url`, `version`, `record_schema`, `fields`) are errors on a Z39.50 server, and Z39.50 keys are errors on an SRU server.
 17. A draft's origin is `z3950:<name>`.
 18. The exchange is connect, Init, Search, and Present if the total reaches the requested page, then Close. The server timeout applies to the whole exchange, rather than each step.
+18a. **A page sent in parts.** A server sends only the records that fit its message size (`presentStatus` `partial-2`, for example) and may send fewer than asked for other reasons. Elzevir counts what came, without relying on the status, and asks again for the rest of the page, on the same connection and within the same deadline, until the page is whole. It stops when the server sends nothing, sends a diagnostic, closes, runs out of time, or repeats the page from its start. What already came is kept, and the number of records the server did not send goes to the result (**missing**), which the screen and the command show.
 19. Connection refused, DNS failure, or timeout: **no response**. Init refused: **refused**, "init refused." Incomplete message (server closes the connection midway): **no response**. Unreadable message: **refused**, "unreadable Z39.50 message." A diagnostic in Search or Present: **refused**, with the text from item 13.
 20. Page beyond the total: **matches**, with the total and no drafts, without Present.
 21. Character set for each record, following Koha's conversion (`C4::Charset::MarcToUTF8Record` for MARC21). With `encoding = "auto"`, leader position 09 of `a` means UTF-8 and all other values mean MARC-8. `utf-8` and `marc-8` force decoding. The record is converted to UTF-8 (leader 09 = `a`) before summary and mapping. Diacritics stay decomposed, as `MARC::Charset` leaves them. Intentional difference: Koha only reads the character set from server configuration (`iso-5426` when omitted) and ignores conversion errors. Here `auto` trusts the leader and an unconvertible record is skipped (item 22).
 22. Records that are not valid ISO 2709 or cannot be converted are skipped and counted, as with SRU.
 23. Networking stays outside the `elzevir-sources` crate. It receives a connection port (open a byte stream with a deadline), and the binary supplies the TCP connection.
-24. The TCP connection uses the remaining time for the exchange on each read and write and does not use TLS (library Z39.50 uses plain TCP).
+24. The TCP connection uses the remaining time for the exchange on the name lookup, the connection, and each read and write, and does not use TLS (library Z39.50 uses plain TCP).
 25. `elzevir draft-search` and the capture station list Z39.50 and SRU servers together in configuration order.
 26. End-to-end command test with a fake Z39.50 server on a local port, answering with recorded messages.
 27. The station log ([capture station](capture-station.md), item 15) works the same for Z39.50.
