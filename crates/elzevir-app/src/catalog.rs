@@ -114,6 +114,8 @@ pub enum CatalogCommand {
     /// Deletes for good what one deletion still has in the bin
     /// (docs/specs/catalog/record-bin.md, item 42).
     PurgeDeletion(crate::record_bin::PurgeDeletion),
+    /// Writes back what a save of blocks changed (docs/specs/catalog/undo.md, item 7).
+    UndoSave(crate::undo::UndoSave),
     /// Creates, fills, empties or deletes a saved list of families
     /// (docs/specs/catalog/batch.md, part c).
     ChangeSavedList(crate::worklist::SavedListChange),
@@ -1258,6 +1260,8 @@ pub enum CatalogOutput {
     /// What a deletion had in the bin went for good (docs/specs/catalog/record-bin.md, item
     /// 42).
     Purged(crate::record_bin::Purged),
+    /// What a save changed went back (docs/specs/catalog/undo.md).
+    Undone(crate::undo::Undone),
     /// A block went to the bin with everything under it.
     BlockDeleted(crate::block_deletion::DeletedBlock),
     /// A saved list changed (docs/specs/catalog/batch.md, item 21).
@@ -1375,6 +1379,9 @@ pub enum CatalogRefusal {
     /// Nothing of the bin was deleted for good (docs/specs/catalog/record-bin.md, item 43).
     #[error("purge refused: {0}")]
     Purge(crate::record_bin::PurgeRefusal),
+    /// Nothing of a save can go back (docs/specs/catalog/undo.md, item 15).
+    #[error(transparent)]
+    Undo(crate::undo::UndoRefusal),
     /// The block was not deleted (docs/specs/catalog/record-bin.md, items 24 to 28).
     #[error("deletion refused: {0}")]
     Deletion(crate::block_deletion::DeletionRefusal),
@@ -1592,11 +1599,24 @@ pub struct InstanceView {
     /// The Instance's electronic locations, in order (docs/specs/opac/search-and-record.md,
     /// item 22).
     pub electronic_locations: Vec<crate::description::ElectronicLocation>,
-    /// Hidden from the public catalogue.
+    /// Hidden from the public catalogue by its own flag, which the staff edits and MARC
+    /// carries. The public asks [`InstanceView::is_public`].
     pub opac_hidden: bool,
+    /// Hidden from the public catalogue because the rules hide every Item it has
+    /// (docs/specs/catalog/opac-visibility.md, item 10).
+    pub hidden_by_rule: bool,
     /// Where the cover it shows comes from, if it has one from a source: a kept main
     /// cover, or else an outside address (docs/specs/opac/cover-carousel.md, item 1).
     pub cover: Option<crate::carousel::CoverOrigin>,
+}
+
+impl InstanceView {
+    /// Whether the public sees this Instance: neither its flag nor a rule hides it
+    /// (docs/specs/catalog/opac-visibility.md, item 9).
+    #[must_use]
+    pub const fn is_public(&self) -> bool {
+        !self.opac_hidden && !self.hidden_by_rule
+    }
 }
 
 /// An Item as the catalog shows it.
@@ -1627,6 +1647,8 @@ pub struct ItemView {
     /// The acquisition date as recorded (`952 $d`), read by
     /// [`acquisition_day`](crate::search::acquisition_day).
     pub acquired_on: Option<String>,
+    /// Hidden from the public by a rule (docs/specs/catalog/opac-visibility.md, item 8).
+    pub opac_hidden: bool,
 }
 
 impl ItemView {
@@ -1824,12 +1846,13 @@ pub trait CatalogReader: Send + Sync {
 
     /// The version of an Instance's record: it grows whenever the Instance, its Work or its
     /// Items change, so a page rendered for one version is valid until the next. `None` if
-    /// the Instance does not exist.
+    /// the Instance does not exist or the public does not see it: a rule hides a record
+    /// without moving its version (docs/specs/catalog/opac-visibility.md, item 9).
     ///
     /// # Errors
     ///
     /// When storage fails.
-    fn record_version(&self, id: InstanceId) -> Result<Option<i64>, CatalogReadError>;
+    fn public_version(&self, id: InstanceId) -> Result<Option<i64>, CatalogReadError>;
 
     /// A Work's preferred title, or `None` when no Work has this id.
     ///
@@ -1838,7 +1861,8 @@ pub trait CatalogReader: Send + Sync {
     /// When storage fails.
     fn work_title(&self, id: WorkId) -> Result<Option<String>, CatalogReadError>;
 
-    /// The status of every Item of these Instances, in one read, for a page of results.
+    /// The status of every Item of these Instances that the public sees, in one read, for a
+    /// page of the OPAC's results.
     ///
     /// # Errors
     ///
@@ -1954,6 +1978,17 @@ pub trait CatalogReader: Send + Sync {
         &self,
         deletion: i64,
     ) -> Result<Option<crate::bin_listing::BinDeletion>, CatalogReadError>;
+
+    /// What was kept of a block deleted before the bin kept images
+    /// (docs/specs/catalog/record-bin.md, item 65). `None` when it is not one in the bin.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn described(
+        &self,
+        block: EntityRef,
+    ) -> Result<Option<crate::bin_listing::DescribedBlock>, CatalogReadError>;
 
     /// A Hub as the series dialog shows it (docs/specs/catalog/series.md, item 5). `None`
     /// when there is no such Hub.

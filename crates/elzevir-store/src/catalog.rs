@@ -41,6 +41,8 @@ type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
 /// Applies one catalog command inside the writer's savepoint.
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
     let connection = tx.connection();
+    // What the command saves, as it was, for undoing it (undo.md, item 3).
+    let before = crate::record_bin::before(tx, command)?;
     let output = match command {
         CatalogCommand::CreateBranch { name } => {
             connection
@@ -98,6 +100,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
             crate::record_bin::restore_deletion(tx, *restore)?
         }
         CatalogCommand::PurgeDeletion(purge) => crate::record_bin::purge_deletion(tx, *purge)?,
+        CatalogCommand::UndoSave(undo) => crate::record_bin::undo_save(tx, *undo)?,
         CatalogCommand::ChangeSavedList(change) => {
             crate::saved_lists::change_saved_list(tx, change)?
         }
@@ -127,6 +130,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::Inventory(scan) => crate::inventory::scan(tx, scan)?,
         CatalogCommand::AddItem(new) => add_new_item(tx, new)?,
     };
+    crate::record_bin::keep(tx, before)?;
     Ok(WriteOutput::Catalog(output))
 }
 
@@ -245,7 +249,7 @@ fn add_instance_of_work(
     if exists.is_none() {
         return Err(refused(CatalogRefusal::UnknownWork(new.work)));
     }
-    let instance = InstanceId(add_instance(connection, new.work.0, &new.instance)?);
+    let instance = InstanceId(add_instance(connection, new.work.0, &new.instance, None)?);
     for key in new
         .instance
         .identifiers
@@ -426,6 +430,87 @@ fn add_work_and_instance_from(
     source: HeadingSource<'_>,
 ) -> Result<(WorkId, InstanceId), CommandFailed<WriteRefusal>> {
     let titles = source_titles(record);
+    let work = add_work(connection, record, source, &titles, None)?;
+    let instance = InstanceId(add_instance(connection, work.0, &record.instance, None)?);
+    note_initial_article(connection, instance, record, &titles)?;
+    store_source_and_keys(connection, instance, record)?;
+    Ok((work, instance))
+}
+
+/// The numbers of a record that comes back, and the version it starts at.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct RecordNumbers {
+    pub(crate) work: WorkId,
+    pub(crate) instance: InstanceId,
+    pub(crate) version: i64,
+}
+
+/// Stores the Instance of `record`, and its Work when `with_work`, under the numbers they had
+/// (docs/specs/catalog/record-bin.md, items 62 and 66).
+pub(crate) fn store_numbered(
+    connection: &Connection,
+    record: &NewRecord,
+    titles: &SourceTitles,
+    numbers: RecordNumbers,
+    with_work: bool,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let RecordNumbers {
+        work,
+        instance,
+        version,
+    } = numbers;
+    if with_work {
+        add_work(
+            connection,
+            record,
+            HeadingSource::of(record),
+            titles,
+            Some(work),
+        )?;
+        connection
+            .execute_cached(
+                "UPDATE works SET row_version = ?2 WHERE id = ?1",
+                params![work.0, version],
+            )
+            .map_err(StoreError::from)?;
+    }
+    add_instance(connection, work.0, &record.instance, Some(instance))?;
+    note_initial_article(connection, instance, record, titles)?;
+    store_source_and_keys(connection, instance, record)?;
+    connection
+        .execute_cached(
+            "UPDATE instances SET row_version = ?2 WHERE id = ?1",
+            params![instance.0, version],
+        )
+        .map_err(StoreError::from)?;
+    Ok(())
+}
+
+/// Stores the initial article that `titles`, of the source record, declare in the title of
+/// `instance`.
+fn note_initial_article(
+    connection: &Connection,
+    instance: InstanceId,
+    record: &NewRecord,
+    titles: &SourceTitles,
+) -> Result<(), StoreError> {
+    if let Some(nonsort) = titles.of(&record.instance.title) {
+        connection.execute_cached(
+            "UPDATE instances SET nonsort = ?2 WHERE id = ?1",
+            params![instance.0, nonsort],
+        )?;
+    }
+    Ok(())
+}
+
+/// Stores the Work of `record`, under `number` when it comes back.
+fn add_work(
+    connection: &Connection,
+    record: &NewRecord,
+    source: HeadingSource<'_>,
+    titles: &SourceTitles,
+    number: Option<WorkId>,
+) -> Result<WorkId, CommandFailed<WriteRefusal>> {
     let hub = match &record.hub {
         Some(HubLink::Stored(hub)) => {
             if !exists(connection, "SELECT 1 FROM hubs WHERE id = ?1", hub.0)? {
@@ -433,7 +518,7 @@ fn add_work_and_instance_from(
             }
             Some(hub.0)
         }
-        Some(HubLink::Titled(title)) => Some(titled_hub(connection, title, record, &titles)?),
+        Some(HubLink::Titled(title)) => Some(titled_hub(connection, title, record, titles)?),
         None => None,
     };
     let scheme = optional_term(
@@ -449,9 +534,9 @@ fn add_work_and_instance_from(
         .execute_cached(
             "INSERT INTO works (id, title, hub_id, classification, classification_scheme,
                                 summary, audience, nonsort, sort_key)
-             VALUES (max(coalesce((SELECT max(id) FROM works), 0),
+             VALUES (coalesce(?9, max(coalesce((SELECT max(id) FROM works), 0),
                          coalesce((SELECT max(id) FROM deleted_works), 0),
-                         coalesce((SELECT max(work_id) FROM deleted_instances), 0)) + 1,
+                         coalesce((SELECT max(work_id) FROM deleted_instances), 0)) + 1),
                      ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![
                 record.work_title,
@@ -461,7 +546,8 @@ fn add_work_and_instance_from(
                 record.summary,
                 record.audience,
                 nonsort,
-                filing_key(&record.work_title, nonsort, &record.languages)
+                filing_key(&record.work_title, nonsort, &record.languages),
+                number.map(|number| number.0)
             ],
         )
         .map_err(StoreError::from)?;
@@ -478,17 +564,7 @@ fn add_work_and_instance_from(
         },
         &record.work_description,
     )?;
-    let instance = InstanceId(add_instance(connection, work, &record.instance)?);
-    if let Some(nonsort) = titles.of(&record.instance.title) {
-        connection
-            .execute_cached(
-                "UPDATE instances SET nonsort = ?2 WHERE id = ?1",
-                params![instance.0, nonsort],
-            )
-            .map_err(StoreError::from)?;
-    }
-    store_source_and_keys(connection, instance, record)?;
-    Ok((WorkId(work), instance))
+    Ok(WorkId(work))
 }
 
 /// What the source record of `record` says of its titles; nothing without one.
@@ -1046,10 +1122,12 @@ pub(crate) fn subdivisions_of_column(column: &str) -> Result<Vec<SubjectKind>, R
         .collect()
 }
 
+/// Stores an Instance of `work`, under `number` when it comes back.
 fn add_instance(
     connection: &Connection,
     work: i64,
     instance: &NewInstance,
+    number: Option<InstanceId>,
 ) -> Result<i64, CommandFailed<WriteRefusal>> {
     // The number is above every Instance's, deleted ones included: the history keeps a
     // deleted Instance's number, so it is never given again (item-batches.md, item 32).
@@ -1057,8 +1135,8 @@ fn add_instance(
         .execute_cached(
             "INSERT INTO instances (id, work_id, title, edition, place, publisher, date, extent,
                                     series, opac_hidden)
-             VALUES (max(coalesce((SELECT max(id) FROM instances), 0),
-                         coalesce((SELECT max(id) FROM deleted_instances), 0)) + 1,
+             VALUES (coalesce(?10, max(coalesce((SELECT max(id) FROM instances), 0),
+                         coalesce((SELECT max(id) FROM deleted_instances), 0)) + 1),
                      ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             params![
                 work,
@@ -1069,7 +1147,8 @@ fn add_instance(
                 instance.date,
                 instance.extent,
                 instance.series,
-                instance.opac_hidden
+                instance.opac_hidden,
+                number.map(|number| number.0)
             ],
         )
         .map_err(StoreError::from)?;
@@ -1472,7 +1551,8 @@ impl CatalogReader for ElzevirStore {
                     "SELECT items.id, barcode, inventory_number, home_branch, policy_id,
                                 call_number, sublocation_id, not_for_loan, damaged, lost,
                                 withdrawn, restricted, loans.due, {MOVEMENT}, collection_id,
-                                acquired_on
+                                acquired_on,
+                                EXISTS (SELECT 1 FROM opac_hidden_items h WHERE h.id = items.id)
                          FROM items LEFT JOIN loans ON loans.item_id = items.id
                          WHERE instance_id = ?1 ORDER BY items.id"
                 ))?;
@@ -1491,6 +1571,7 @@ impl CatalogReader for ElzevirStore {
                             due: due_day(row, 12)?,
                             movement: movement_at(row, 13)?,
                             acquired_on: row.get(15)?,
+                            opac_hidden: row.get(16)?,
                         })
                     })?
                     .collect::<Result<Vec<_>, _>>()
@@ -1571,6 +1652,15 @@ impl CatalogReader for ElzevirStore {
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
+    fn described(
+        &self,
+        block: EntityRef,
+    ) -> Result<Option<elzevir_app::bin_listing::DescribedBlock>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::record_bin::described(c, block))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
     fn series_hub(
         &self,
         id: HubId,
@@ -1589,11 +1679,12 @@ impl CatalogReader for ElzevirStore {
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
-    fn record_version(&self, id: InstanceId) -> Result<Option<i64>, CatalogReadError> {
+    fn public_version(&self, id: InstanceId) -> Result<Option<i64>, CatalogReadError> {
         self.readers()
             .read(|c| {
                 c.query_row_cached(
-                    "SELECT row_version FROM instances WHERE id = ?1",
+                    "SELECT row_version FROM instances WHERE id = ?1
+                        AND NOT EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = ?1)",
                     params![id.0],
                     |row| row.get(0),
                 )
@@ -1615,7 +1706,9 @@ impl CatalogReader for ElzevirStore {
             "SELECT items.instance_id, not_for_loan, damaged, lost, withdrawn, restricted,
                     loans.id IS NOT NULL, {MOVEMENT}
              FROM items LEFT JOIN loans ON loans.item_id = items.id
-             WHERE items.instance_id IN ({placeholders}) ORDER BY items.id"
+             WHERE items.instance_id IN ({placeholders})
+               AND NOT EXISTS (SELECT 1 FROM opac_hidden_items h WHERE h.id = items.id)
+             ORDER BY items.id"
         );
         self.readers()
             .read(|c| {
@@ -1717,10 +1810,13 @@ impl CatalogReader for ElzevirStore {
                             COALESCE((SELECT items.call_number FROM items
                                       WHERE items.instance_id = instances.id
                                         AND items.call_number <> ''
+                                        AND NOT EXISTS (SELECT 1 FROM opac_hidden_items h
+                                                        WHERE h.id = items.id)
                                       ORDER BY items.id LIMIT 1),
                                      works.classification)
                      FROM instances JOIN works ON works.id = instances.work_id
-                     WHERE instances.opac_hidden = 0
+                     WHERE NOT EXISTS (SELECT 1 FROM opac_hidden_instances h
+                                       WHERE h.id = instances.id)
                      ORDER BY instances.id DESC LIMIT ?1",
                 )?;
                 statement
@@ -1814,7 +1910,8 @@ fn instance_row(c: &Connection, id: InstanceId) -> Result<Option<InstanceRow>, r
                          THEN 'kept'
                          ELSE (SELECT source FROM cover_links
                                WHERE cover_links.instance_id = instances.id) END,
-                    works.sort_key
+                    works.sort_key,
+                    EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = instances.id)
              FROM instances JOIN works ON works.id = instances.work_id
              WHERE instances.id = ?1",
         params![id.0],
@@ -1839,6 +1936,7 @@ fn instance_row(c: &Connection, id: InstanceId) -> Result<Option<InstanceRow>, r
                     .as_deref()
                     .and_then(CoverOrigin::from_code),
                 title_key: row.get(15)?,
+                hidden: row.get(16)?,
             })
         },
     )
@@ -1964,6 +2062,7 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         hosts: elzevir_app::host_view::indexed_hosts(&hosts.entries),
         electronic_locations: described.electronic_locations,
         opac_hidden: row.opac_hidden,
+        hidden_by_rule: row.hidden && !row.opac_hidden,
         cover: row.cover,
     }))
 }
@@ -2047,6 +2146,8 @@ struct InstanceRow {
     series: Option<String>,
     place: Option<String>,
     cover: Option<CoverOrigin>,
+    /// Hidden from the public, by the flag or by the rules.
+    hidden: bool,
 }
 
 pub(crate) fn work_relations(

@@ -718,6 +718,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::bin_pages::opens_bin,
     },
     Screen {
+        route: "/equipe/acervo/lixeira/descricao/{block}",
+        name_key: "bin-described-title",
+        hub: "catalog",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::bin_pages::opens_bin,
+    },
+    Screen {
         route: "/equipe/acervo/lixeira/fora-do-prazo",
         name_key: "bin-past-title",
         hub: "catalog",
@@ -1193,6 +1202,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         from: None,
         words: &[],
         allowed: crate::report_studio::guides_reports,
+    },
+    Screen {
+        route: "/equipe/relatorios/estudio/{id}/rodar",
+        name_key: "studio-run-report",
+        hub: "reports",
+        kind: "operation",
+        from: Some("/equipe/relatorios/estudio"),
+        words: &[],
+        allowed: crate::report_studio::uses_studio,
     },
     Screen {
         route: "/equipe/relatorios/estudio/{id}/historico",

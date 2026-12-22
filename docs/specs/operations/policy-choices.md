@@ -360,13 +360,13 @@
     patron moves their own hold to another pickup branch, on the OPAC and
     through the API ([patron account](../opac/patron-account.md), item 25b).
     Its preview counts the holds there are now that their patrons may move,
-    with the value in force and with the one previewed. Migration 253 adds
+    with the value in force and with the one previewed. Migration 256 adds
     its column. The same item adds `circulation.loans.patron_loan_notes`
     (Koha: `AllowCheckoutNotes`, default no): whether patrons write notes
     about their loans, on the OPAC and through the API
     ([notes about loans](../circulation/loan-notes.md), item 1). It has no
     preview, since what patrons will write is not known; turning it off
-    leaves the notes already written to the staff. Migration 254 adds its
+    leaves the notes already written to the staff. Migration 257 adds its
     column.
 
 27. **The group "Enrolment"** (evolution roadmap item `W2-24`, PR 1;
@@ -376,6 +376,13 @@
     notice. Its impact preview counts the patrons whose enrolment ends that
     many days from today, and how many of them the run would tell; a preview
     is asked with the moment the screen was opened, never the store's clock.
+    PR 4 adds [the library's patron form](../circulation/patron-form.md): two
+    sets of patron fields, `patron_required_fields` and
+    `patron_hidden_fields`, from `BorrowerMandatoryField` and
+    `BorrowerUnwantedField`. Koha joins those by bars and by default names the
+    surname and the card number, which Elzevir always requires: the entry
+    lists them under `koha_always`, and they are no option. Migration 252 adds
+    the columns. They have no impact preview: a change writes on no patron.
 28. **The domain "catalog"** (evolution roadmap item `W3-02`). Its row is
     `catalog_settings`, which already holds the barcode format. Its choices
     have an enumeration of their own, so the exhaustive matches of

@@ -218,7 +218,27 @@ pub(crate) fn add_account_message_columns(connection: &Connection) -> rusqlite::
     add_missing(connection, &ACCOUNT_MESSAGE_COLUMNS)
 }
 
-/// The notices of a renewal and of a hold placed (migration 251;
+/// The patron form of the group "Enrolment" (patron-form.md): the names of the fields, in
+/// the form's order and joined by commas, empty for none; `NULL` means Koha's default.
+const PATRON_FORM_COLUMNS: [(&str, &str); 2] = [
+    (
+        "patron_required_fields",
+        "ALTER TABLE circulation_settings ADD COLUMN patron_required_fields TEXT
+             CHECK (length(patron_required_fields) <= 200)",
+    ),
+    (
+        "patron_hidden_fields",
+        "ALTER TABLE circulation_settings ADD COLUMN patron_hidden_fields TEXT
+             CHECK (length(patron_hidden_fields) <= 200)",
+    ),
+];
+
+/// Migration 252: adds each column of the patron form that the row lacks.
+pub(crate) fn add_patron_form_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PATRON_FORM_COLUMNS)
+}
+
+/// The notices of a renewal and of a hold placed (migration 254;
 /// renewal-and-hold-placed-notices.md, item 1): whether the library sends each; empty means
 /// Koha's value.
 const EVENT_NOTICE_COLUMNS: [(&str, &str); 3] = [
@@ -239,7 +259,7 @@ const EVENT_NOTICE_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// The printed overdue notices (migration 251; notices.md, items 33a and 33d): the most
+/// The printed overdue notices (migration 254; notices.md, items 33a and 33d): the most
 /// Items one lists, and whether the library is told by e-mail of those that wait on paper
 /// for want of an address; empty means Koha's value.
 const PRINTED_NOTICE_COLUMNS: [(&str, &str); 2] = [
@@ -255,14 +275,14 @@ const PRINTED_NOTICE_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 251: adds the columns of the notices of a renewal and of a hold placed, and of
+/// Migration 254: adds the columns of the notices of a renewal and of a hold placed, and of
 /// the printed notices, that the row lacks.
 pub(crate) fn add_event_notice_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &EVENT_NOTICE_COLUMNS)?;
     add_missing(connection, &PRINTED_NOTICE_COLUMNS)
 }
 
-/// Whether a failed notice restricts its patron (migration 252; notices.md, item 17a);
+/// Whether a failed notice restricts its patron (migration 255; notices.md, item 17a);
 /// empty means Koha's value.
 const FAILED_NOTICE_COLUMNS: [(&str, &str); 1] = [(
     "restrict_failed_notices",
@@ -270,12 +290,12 @@ const FAILED_NOTICE_COLUMNS: [(&str, &str); 1] = [(
          CHECK (restrict_failed_notices IN (0, 1))",
 )];
 
-/// Migration 252: adds the column of the failed notices when the row lacks it.
+/// Migration 255: adds the column of the failed notices when the row lacks it.
 pub(crate) fn add_failed_notice_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &FAILED_NOTICE_COLUMNS)
 }
 
-/// In which states a patron moves their hold to another pickup branch (migration 253;
+/// In which states a patron moves their hold to another pickup branch (migration 256;
 /// patron-account.md, item 25b), Koha's names joined by commas; empty means Koha's value.
 const PICKUP_CHANGE_COLUMNS: [(&str, &str); 1] = [(
     "patron_changes_pickup",
@@ -283,7 +303,7 @@ const PICKUP_CHANGE_COLUMNS: [(&str, &str); 1] = [(
          TEXT CHECK (length(patron_changes_pickup) <= 64)",
 )];
 
-/// Migration 253: adds the column of the pickup change when the row lacks it.
+/// Migration 256: adds the column of the pickup change when the row lacks it.
 pub(crate) fn add_pickup_change_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PICKUP_CHANGE_COLUMNS)
 }
@@ -296,7 +316,7 @@ const LOAN_NOTES_COLUMNS: [(&str, &str); 1] = [(
          INTEGER CHECK (patron_loan_notes IN (0, 1))",
 )];
 
-/// Migration 254: adds the column of the notes about loans when the row lacks it.
+/// Migration 257: adds the column of the notes about loans when the row lacks it.
 pub(crate) fn add_loan_notes_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &LOAN_NOTES_COLUMNS)
 }
@@ -372,6 +392,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::WelcomeEmail => "welcome_email",
         ChoiceKey::PasswordChangeEmail => "password_change_email",
         ChoiceKey::PaymentReceiptEmail => "payment_receipt_email",
+        ChoiceKey::PatronRequiredFields => "patron_required_fields",
+        ChoiceKey::PatronHiddenFields => "patron_hidden_fields",
         ChoiceKey::RenewalNotice => "renewal_notice",
         ChoiceKey::HoldPlacedPatronEmail => "hold_placed_patron_email",
         ChoiceKey::HoldPlacedLibraryEmail => "hold_placed_library_email",

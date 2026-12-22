@@ -19,6 +19,7 @@ use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults};
 use elzevir_domain::patron::{Cpf, PatronCategoryId, PatronFieldOptionId, PatronId};
+use elzevir_domain::patron_form::FormField;
 use elzevir_web_templates::{
     AnonymizeSection, DueNoticesSection, ExtraInput, FirstCategoryView, PasswordSection,
     PatronFormValues, StaffPatronForm,
@@ -41,6 +42,8 @@ pub(crate) fn manages(session: &ActiveSession) -> bool {
 #[derive(Default)]
 pub(crate) struct PatronForm {
     csrf: String,
+    /// The names of the library's own fields that the form sent (`patron-form.md`, item 5).
+    sent: Vec<FormField>,
     row_version: i64,
     cardnumber: String,
     surname: String,
@@ -72,6 +75,12 @@ impl PatronForm {
         let mut form = Self::default();
         for (name, value) in pairs {
             let number = || value.trim().parse().unwrap_or_default();
+            if let Some(field) = FormField::ALL
+                .into_iter()
+                .find(|field| field.name() == name)
+            {
+                form.sent.push(field);
+            }
             match name.as_str() {
                 "csrf" => form.csrf = value,
                 "row_version" => form.row_version = number(),
@@ -166,6 +175,26 @@ impl PatronForm {
             },
             extra: extra_values(&self.extra, kinds)?,
         })
+    }
+
+    /// Puts back what is `stored` in each field the form did not send, because the library
+    /// leaves it out: saving a form never empties a field nobody saw
+    /// (docs/specs/circulation/patron-form.md, item 5).
+    fn keep_unsent(&self, fields: &mut PatronFields, stored: &PatronFields) {
+        for field in FormField::ALL {
+            if self.sent.contains(&field) {
+                continue;
+            }
+            match field {
+                FormField::FirstName => fields.first_name.clone_from(&stored.first_name),
+                FormField::Cpf => fields.cpf.clone_from(&stored.cpf),
+                FormField::DateOfBirth => fields.date_of_birth = stored.date_of_birth,
+                FormField::Email => fields.email.clone_from(&stored.email),
+                FormField::Phone => fields.phone.clone_from(&stored.phone),
+                FormField::Address => fields.address.clone_from(&stored.address),
+                FormField::StaffNote => fields.staff_note.clone_from(&stored.staff_note),
+            }
+        }
     }
 
     /// The form shown again as typed.
@@ -331,6 +360,7 @@ async fn form_page_with(
         (categories.is_empty() && page.action == NEW).then_some(extras.first_category);
     let extra_fields = extra_inputs(fields, &categories, &page.values);
     let boxes = crate::due_notices::Boxes::of(state).await;
+    let form = crate::patron_form_rules::in_force(state).await;
     let mut response = render(&StaffPatronForm {
         extra_fields,
         t: &state.inner.i18n,
@@ -339,6 +369,7 @@ async fn form_page_with(
         title: page.title,
         row_version: page.row_version,
         values: page.values,
+        rules: crate::patron_form_rules::drawn(form),
         branches: branches
             .into_iter()
             .map(|branch| (branch.id.0, branch.name))
@@ -732,6 +763,7 @@ pub(crate) async fn update_patron(
             .mobile_number
             .clone_from(&stored.fields.mobile_number);
     }
+    form.keep_unsent(&mut fields, &stored.fields);
     let update = PatronUpdate {
         patron: PatronId(id),
         row_version: form.row_version,

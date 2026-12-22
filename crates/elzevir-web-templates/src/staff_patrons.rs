@@ -167,6 +167,11 @@ pub struct StaffPatron<'a> {
     pub loans: Vec<LoanLine>,
     /// The branches the desk may be at, and the one it is at.
     pub desks: Vec<DeskOption>,
+    /// The due date of the policy lent most lately, before any reading (checkout.md,
+    /// item 30).
+    pub due_preview: Option<String>,
+    /// The due date of the Item that waits for confirmation (checkout.md, item 31).
+    pub due_awaiting: Option<String>,
     /// The barcode to keep in the box, when a checkout asks for confirmation.
     pub barcode: String,
     /// What the last circulation action did.
@@ -176,6 +181,8 @@ pub struct StaffPatron<'a> {
     pub receipt: Option<i64>,
     /// The name of this page's account form, sent back with a payment (item 37).
     pub send: String,
+    /// The list of codes to lend, and what each code of the last one did.
+    pub codes: CodeList,
     /// Whether the last checkout waits for the staff's confirmation.
     pub confirm: bool,
     /// Whether that confirmation may keep the loan period although many patrons wait
@@ -218,6 +225,44 @@ impl StaffPatron<'_> {
             .as_ref()
             .is_some_and(|messages| messages.draft.open)
     }
+}
+
+/// The list of codes of the patron's record (docs/specs/catalog/barcode-scan.md, items 21
+/// to 26).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct CodeList {
+    /// What each code did, in the list's order.
+    pub listed: Vec<ListedCode>,
+    /// The list as kept in its field.
+    pub text: String,
+    /// The most codes a list may have.
+    pub limit: usize,
+}
+
+impl CodeList {
+    /// A list that was not lent, kept in its field.
+    #[must_use]
+    pub fn kept(text: String) -> Self {
+        Self {
+            text,
+            ..Self::default()
+        }
+    }
+
+    /// The limit as the texts take it.
+    fn limit(&self) -> u64 {
+        u64::try_from(self.limit).unwrap_or(u64::MAX)
+    }
+}
+
+/// One code of a list, with what happened to it and the action its refusal waits for
+/// (docs/specs/catalog/barcode-scan.md, item 24).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListedCode {
+    /// What the reading did.
+    pub line: crate::ReadingLine,
+    /// The Fluent key of the button that lends this code alone.
+    pub action: Option<&'static str>,
 }
 
 /// The top of the patron's card: who they are and how they stand (interface §24.2).
@@ -588,6 +633,8 @@ pub struct StaffPatronForm<'a> {
     pub row_version: i64,
     /// The values in the fields.
     pub values: PatronFormValues,
+    /// The fields the library requires and leaves out.
+    pub rules: PatronFormRules,
     /// Branches to choose from: id and name.
     pub branches: Vec<(i64, String)>,
     /// Categories to choose from: id and name.
@@ -612,6 +659,51 @@ pub struct StaffPatronForm<'a> {
     pub first_category: Option<FirstCategoryView>,
     /// The patrons on file who may be the person typed (patrons.md, item 18c).
     pub duplicates: Option<DuplicatesView>,
+}
+
+/// How the library's patron form takes a field (docs/specs/circulation/patron-form.md).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum FieldRule {
+    /// Shown, and may stay empty.
+    #[default]
+    Optional,
+    /// Shown, and must be filled in.
+    Required,
+    /// Left out.
+    Hidden,
+}
+
+impl FieldRule {
+    /// Whether the form shows the field.
+    #[must_use]
+    pub const fn shown(&self) -> bool {
+        !matches!(self, Self::Hidden)
+    }
+
+    /// Whether the field must be filled in.
+    #[must_use]
+    pub const fn required(&self) -> bool {
+        matches!(self, Self::Required)
+    }
+}
+
+/// How the library's patron form takes each field it may require or leave out.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PatronFormRules {
+    /// First name.
+    pub first_name: FieldRule,
+    /// The ID number (CPF).
+    pub cpf: FieldRule,
+    /// Date of birth.
+    pub date_of_birth: FieldRule,
+    /// E-mail address.
+    pub email: FieldRule,
+    /// Phone number.
+    pub phone: FieldRule,
+    /// Postal address.
+    pub address: FieldRule,
+    /// Note only the staff sees.
+    pub staff_note: FieldRule,
 }
 
 /// The first patron category as typed on the new patron's form (patrons.md, item 18b).

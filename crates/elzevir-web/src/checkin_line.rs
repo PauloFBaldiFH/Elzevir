@@ -198,12 +198,13 @@ pub(crate) fn refused_next_step(
 /// The notices of a check-in on the patron's record: the same facts and, when the Item does
 /// not simply go back on the shelf, the step.
 pub(crate) fn card_notices(
-    t: &I18n,
+    state: &AppState,
     barcode: &str,
     done: &CheckedIn,
     branches: &[DeskOption],
-    zone: &TimeZone,
 ) -> Vec<Notice> {
+    let t = &state.inner.i18n;
+    let zone = &state.inner.config.time_zone;
     let mut notices = facts(t, barcode, done, branches, zone);
     let desk = BranchId(0);
     let step = next_step(t, done, branches, (desk, false, None));

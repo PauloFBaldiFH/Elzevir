@@ -8,6 +8,7 @@ pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{ChoiceDomain, ChoicePermission, ChoiceType, Sensitivity};
 use elzevir_domain::high_holds::IgnoredStatus;
 use elzevir_domain::hold_pickup::MovableStatus;
+use elzevir_domain::patron_form::{FormField, FormFields};
 pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, Resolved, Source};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -589,6 +590,8 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         ChoiceKey::WelcomeEmail => boolean(policy.welcome_email()),
         ChoiceKey::PasswordChangeEmail => boolean(policy.password_change_email()),
         ChoiceKey::PaymentReceiptEmail => boolean(policy.payment_receipt_email()),
+        ChoiceKey::PatronRequiredFields => form_fields(policy.patron_required_fields()),
+        ChoiceKey::PatronHiddenFields => form_fields(policy.patron_hidden_fields()),
         ChoiceKey::RenewalNotice => boolean(policy.renewal_notice()),
         ChoiceKey::HoldPlacedPatronEmail => boolean(policy.hold_placed_patron_email()),
         ChoiceKey::HoldPlacedLibraryEmail => boolean(policy.hold_placed_library_email()),
@@ -616,13 +619,18 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
     }
 }
 
-/// The value of a set choice, from Koha's names of its values. The registry declares each
-/// of them, which a test keeps true.
+/// The value of a set choice, from the names of its values. The registry declares each of
+/// them, which a test keeps true.
 fn set_of(names: impl Iterator<Item = &'static str>, source: Source) -> Resolved<ChoiceValue> {
     Resolved {
         value: ChoiceValue::OptionSet(OptionSet::of(names).unwrap_or(OptionSet::EMPTY)),
         source,
     }
+}
+
+/// Fields of the patron form as a set choice, with its source.
+fn form_fields(resolved: Resolved<FormFields>) -> Resolved<ChoiceValue> {
+    set_of(resolved.value.iter().map(FormField::name), resolved.source)
 }
 
 const fn whole(resolved: Resolved<u32>) -> Resolved<ChoiceValue> {
@@ -842,6 +850,9 @@ mod tests {
         assert!(OptionSet::declared().len() <= 32);
         for status in IgnoredStatus::ALL {
             assert!(OptionSet::of([status.koha_name()]).is_some(), "{status:?}");
+        }
+        for field in FormField::ALL {
+            assert!(OptionSet::of([field.name()]).is_some(), "{field:?}");
         }
         let set = OptionSet::from_text("notforloan,damaged").unwrap();
         assert_eq!(set.names(), ["damaged", "notforloan"]);

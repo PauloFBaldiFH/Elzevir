@@ -16,6 +16,7 @@ mod api;
 mod appearance;
 mod appearance_images;
 mod assets;
+mod assistant;
 mod author_tables;
 mod authorities;
 mod authority_duplicates;
@@ -37,6 +38,7 @@ mod basket_groups;
 mod basket_order_mail;
 mod baskets;
 mod batch;
+mod bin_described;
 mod bin_pages;
 mod bin_past;
 mod bin_period;
@@ -49,6 +51,7 @@ mod budget_line_move;
 mod budgets;
 mod calendar;
 mod capture_station;
+pub use assistant::AssistantStation;
 pub use capture_station::PhotoStation;
 mod card_batch_entries;
 mod card_batch_ways;
@@ -68,6 +71,7 @@ mod circulation;
 mod circulation_choices;
 mod circulation_rules;
 mod citation;
+mod code_list;
 mod concepts;
 mod content_blocks;
 mod content_history;
@@ -194,6 +198,7 @@ mod patron_enrolment;
 mod patron_erasure;
 mod patron_fields;
 mod patron_form;
+mod patron_form_rules;
 mod patron_guarantors;
 mod patron_holds;
 mod patron_loans;
@@ -454,6 +459,7 @@ pub struct AppState {
     ai_limits: Option<Arc<dyn elzevir_app::ai_center::AiCenterStore>>,
     ai_center: Option<Arc<dyn elzevir_app::ai_control::AiControl>>,
     photos: PhotoStation,
+    assistant: AssistantStation,
     capture_writer: Option<Arc<dyn elzevir_app::capture_confirmation::CaptureWriter>>,
     repository: Option<repository::Access>,
     desk: Option<repository_staff::Desk>,
@@ -609,6 +615,11 @@ fn search_slots(cores: usize) -> usize {
     cores.saturating_add(cores.div_ceil(2))
 }
 
+/// The machine's cores, one when it does not say.
+fn cores() -> usize {
+    std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get)
+}
+
 impl AppState {
     /// Waits for a turn to search and count facets. The caller moves the permit into its
     /// blocking work, so the turn ends with the work, not with the request. `None` only
@@ -618,6 +629,12 @@ impl AppState {
             .acquire_owned()
             .await
             .ok()
+    }
+
+    /// The conversation of this institution, to open or close it while the server runs.
+    #[must_use]
+    pub fn assistant_station(&self) -> AssistantStation {
+        self.assistant.clone()
     }
 
     /// The identity port every sign-in asks (docs/specs/operations/identity.md).
@@ -650,6 +667,7 @@ impl AppState {
             ai_limits: None,
             ai_center: None,
             photos: PhotoStation::default(),
+            assistant: AssistantStation::default(),
             capture_writer: None,
             repository: None,
             desk: None,
@@ -734,9 +752,7 @@ impl AppState {
                 patron_sessions: session::SessionStore::new(patron_login::PATRON_IDLE),
                 api_tokens: session::SessionStore::new(patron_login::PATRON_IDLE),
                 report_slots: Arc::new(tokio::sync::Semaphore::new(2)),
-                search_slots: Arc::new(tokio::sync::Semaphore::new(search_slots(
-                    std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
-                ))),
+                search_slots: Arc::new(tokio::sync::Semaphore::new(search_slots(cores()))),
                 attempts: patron_login::Attempts::default(),
                 staff_sign_ins: staff_sign_in::SignInGuard::default(),
                 i18n,
@@ -1645,13 +1661,10 @@ fn staff_session_routes() -> Router<AppState> {
             post(contextual_help::discovery).layer(axum::extract::DefaultBodyLimit::max(2048)),
         )
         .route(
-            "/equipe/ia/conversa",
-            post(contextual_help::chat).layer(axum::extract::DefaultBodyLimit::max(4096)),
-        )
-        .route(
             "/equipe/ia/pistas",
             post(contextual_help::clues).layer(axum::extract::DefaultBodyLimit::max(1024)),
         )
+        .merge(assistant::routes())
 }
 
 /// The patron's side of the OPAC and the staff setting their password
@@ -2389,6 +2402,10 @@ fn static_routes() -> Router<AppState> {
         .route("/static/prefetch.js", get(assets::prefetch_script))
         .route("/static/elzevir-theme.js", get(assets::theme_script))
         .route("/static/elzevir-staff.js", get(assets::staff_script))
+        .route(
+            "/static/elzevir-assistant.js",
+            get(assets::assistant_script),
+        )
         .route("/static/elzevir-opac.js", get(assets::opac_script))
 }
 

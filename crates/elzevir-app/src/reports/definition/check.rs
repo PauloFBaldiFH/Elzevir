@@ -151,6 +151,8 @@ pub struct Asked {
     pub several: bool,
     /// The first field it is compared with, whose name it has when the author gives none.
     pub field: &'static Field,
+    /// The relation that leads to it, which tells one branch of an Item from the other.
+    pub through: Option<&'static Relation>,
     /// Where the answer is picked from. Absent when it is typed: the field has no list, or
     /// the question is compared with fields of different lists.
     pub choice: Option<Choice>,
@@ -170,11 +172,13 @@ pub enum Choice {
 impl Asked {
     fn of(entity: EntityId, reach: &Reach, several: bool) -> Self {
         let field = reach.field;
-        let entity = reach.steps.last().map_or(entity, |step| step.target);
+        let through = reach.steps.last().copied();
+        let entity = through.map_or(entity, |step| step.target);
         Self {
             answer: field.kind.answer(),
             several,
             field,
+            through,
             choice: match field.kind {
                 Kind::Coded(list) => Some(Choice::Named(list)),
                 Kind::Fixed(list) => Some(Choice::Fixed(list)),
@@ -199,6 +203,30 @@ impl Checked {
     #[must_use]
     pub const fn definition(&self) -> &Definition<Reach, ReachMany> {
         &self.definition
+    }
+
+    /// Whether [`Checked::sorted`] gives the same lines in another order. A report that keeps
+    /// its first lines would keep others, and a summary follows its groups.
+    #[must_use]
+    pub const fn sorts(&self) -> bool {
+        matches!(self.definition.show, Show::Rows(_)) && self.definition.limit.is_none()
+    }
+
+    /// The same report sorted by one of its columns, from 0, and then as its author sorted
+    /// it. Nothing when it does not sort or has no such column.
+    #[must_use]
+    pub fn sorted(&self, column: usize, descending: bool) -> Option<Self> {
+        if !self.sorts() {
+            return None;
+        }
+        let mut report = self.clone();
+        let Show::Rows(rows) = &mut report.definition.show else {
+            return None;
+        };
+        let by = rows.columns.get(column)?.field.clone();
+        rows.order.retain(|level| level.by != by);
+        rows.order.insert(0, Order { by, descending });
+        Some(report)
     }
 
     /// Each question with what it takes, in the order they are asked.

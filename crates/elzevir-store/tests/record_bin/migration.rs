@@ -3,8 +3,8 @@
 //! which of the deleted records were hidden, and what is there to restore (record-bin.md,
 //! items 6, 10 and 17; staff-profiles.md, item 43c).
 
-use elzevir_app::record_bin::RestoreRefusal;
 use elzevir_app::staff::Permission;
+use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::statement::EntityKind;
 
 use crate::library::{Library, at, plain_record};
@@ -14,6 +14,16 @@ const BEFORE: i64 = 233;
 
 /// The schema as it was: the start of `tests/data/rewind_repository.sql`.
 const UNDO: &str = "
+    DROP TRIGGER last_saves_hub_deleted;
+    DROP TRIGGER last_saves_work_deleted;
+    DROP TRIGGER last_saves_instance_deleted;
+    DROP TRIGGER last_saves_item_deleted;
+    DROP TABLE last_saves;
+    DROP TRIGGER last_renamings_agent_deleted;
+    DROP TRIGGER last_renamings_subject_deleted;
+    DROP TABLE last_renamings;
+    DROP INDEX deleted_instances_by_deletion;
+    DROP INDEX deleted_items_by_deletion;
     DROP TABLE deleted_instance_files;
     DROP TABLE deleted_works;
     DROP TABLE deleted_hubs;
@@ -62,16 +72,18 @@ fn a_library_that_deleted_records_before_keeps_what_it_had() {
         ))
     };
     assert_eq!((hidden(full.instance), hidden(shown)), (1, 0));
-    // Only its description was kept: slice 3 restores it from there.
-    for entity in [
-        at(EntityKind::Instance, full.instance),
-        at(EntityKind::Instance, shown),
-    ] {
-        assert_eq!(
-            library.refusal(entity),
-            RestoreRefusal::DescriptionOnly(entity)
-        );
+    // Only its description was kept, and it comes back from there (section 10).
+    for instance in [full.instance, shown] {
+        let restored = library.restore(at(EntityKind::Instance, instance));
+        assert_eq!(restored.instances, [InstanceId(instance)]);
     }
+    assert_eq!(
+        library.number_of(&format!(
+            "SELECT opac_hidden FROM instances WHERE id = {}",
+            full.instance
+        )),
+        1
+    );
     // The bin keeps everything for the default time and purges nothing by itself.
     assert_eq!(
         library.number_of(

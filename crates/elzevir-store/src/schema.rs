@@ -1129,18 +1129,26 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 250: the AI Center (assistant.md, item 2.10).
     include_str!("ai_center.sql"),
-    // 251: the notices of a renewal and of a hold placed (renewal-and-hold-placed-notices.md),
+    // 251: the rules that hide copies from the public, and the views that decide
+    // (docs/specs/catalog/opac-visibility.md, items 8 to 17).
+    include_str!("opac_rules.sql"),
+    // 252: the patron form of the library (patron-form.md), two columns added by
+    // `circulation_settings::add_patron_form_columns` when missing.
+    "SELECT 1;",
+    // 253: the last save of each block, to undo it (undo.md).
+    include_str!("last_saves.sql"),
+    // 254: the notices of a renewal and of a hold placed (renewal-and-hold-placed-notices.md),
     // with the columns `circulation_settings::add_event_notice_columns` adds when missing:
     // theirs, and those of the printed overdue notices (notices.md, items 33a and 33d).
     include_str!("hold_placed_notices.sql"),
-    // 252: the restriction of a patron whose notice failed (notices.md, items 17a to 17e),
+    // 255: the restriction of a patron whose notice failed (notices.md, items 17a to 17e),
     // with the column `circulation_settings::add_failed_notice_column` adds when missing.
     include_str!("failed_notice_restrictions.sql"),
-    // 253: in which states a patron moves their hold to another pickup branch
+    // 256: in which states a patron moves their hold to another pickup branch
     // (patron-account.md, item 25b), one column added by
     // `circulation_settings::add_pickup_change_column` when missing.
     "SELECT 1;",
-    // 254: the notes patrons write about their loans (loan-notes.md), with the column
+    // 257: the notes patrons write about their loans (loan-notes.md), with the column
     // `circulation_settings::add_loan_notes_column` adds when missing.
     include_str!("loan_notes.sql"),
 ];
@@ -1266,15 +1274,17 @@ const HOLD_REMINDER_VERSION: i64 = 247;
 const ACCOUNT_MESSAGES_VERSION: i64 = 248;
 /// The migration that adds the name of the form a payment came from (W2-07).
 const PAYMENT_SEND_VERSION: i64 = 249;
+/// The migration of the library's patron form (W2-24).
+const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the notices of a renewal and of a hold placed, and of the choices about
 /// printed overdue notices (W2-25).
-const EVENT_NOTICES_VERSION: i64 = 251;
+const EVENT_NOTICES_VERSION: i64 = 254;
 /// The migration of the restriction of a patron whose notice failed (W2-25).
-const FAILED_NOTICES_VERSION: i64 = 252;
+const FAILED_NOTICES_VERSION: i64 = 255;
 /// The migration of the patron's change of pickup branch (W2-26).
-const PICKUP_CHANGE_VERSION: i64 = 253;
+const PICKUP_CHANGE_VERSION: i64 = 256;
 /// Migration of the notes patrons write about their loans (W2-26).
-const LOAN_NOTES_VERSION: i64 = 254;
+const LOAN_NOTES_VERSION: i64 = 257;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1515,6 +1525,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_account_message_columns(connection)?;
         }
         PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
+        PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
         EVENT_NOTICES_VERSION => {
             crate::circulation_settings::add_event_notice_columns(connection)?;
         }

@@ -28,6 +28,7 @@ use crate::hold::HoldSettings;
 use crate::hold_pickup::MovableStatuses;
 use crate::notice::NoticeSettings;
 use crate::patron::EnrolmentRenewalBase;
+use crate::patron_form::{FormFields, PatronForm};
 use crate::renewal::{NoRenewalBeforePrecision, OverduesBlockRenewing, RenewalSettings};
 use crate::suspension::{SuspensionSettings, SuspensionsCalendar};
 
@@ -182,6 +183,10 @@ pub struct CirculationRow {
     /// `circulation.account_messages.payment_receipt_email` (Koha:
     /// `AutomaticEmailReceipts`).
     pub payment_receipt_email: Option<bool>,
+    /// `circulation.enrolment.patron_required_fields` (Koha: `BorrowerMandatoryField`).
+    pub patron_required_fields: Option<FormFields>,
+    /// `circulation.enrolment.patron_hidden_fields` (Koha: `BorrowerUnwantedField`).
+    pub patron_hidden_fields: Option<FormFields>,
     /// `circulation.renewal_notices.renewal_notice` (Koha: `RenewalSendNotice`).
     pub renewal_notice: Option<bool>,
     /// `circulation.hold_notices.hold_placed_patron_email` (Koha:
@@ -234,6 +239,8 @@ impl CirculationRow {
         welcome_email: None,
         password_change_email: None,
         payment_receipt_email: None,
+        patron_required_fields: None,
+        patron_hidden_fields: None,
         renewal_notice: None,
         hold_placed_patron_email: None,
         hold_placed_library_email: None,
@@ -317,6 +324,8 @@ pub struct CirculationPolicy {
     membership_expiry_days_notice: Resolved<u32>,
     hold_reminder_days: Resolved<u32>,
     account_messages: AccountMessageChoices,
+    patron_required_fields: Resolved<FormFields>,
+    patron_hidden_fields: Resolved<FormFields>,
     event_notices: EventNoticeChoices,
     print_notices_max_lines: Resolved<u32>,
     email_overdues_no_email: Resolved<bool>,
@@ -650,6 +659,15 @@ impl CirculationPolicy {
                 koha_whole_number(ChoiceKey::HoldReminderDays),
             ),
             account_messages: AccountMessageChoices::resolve(row),
+            // Koha requires the card number and the surname, which every patron has.
+            patron_required_fields: saved_or_koha(
+                row.saved(row.patron_required_fields),
+                FormFields::NONE,
+            ),
+            patron_hidden_fields: saved_or_koha(
+                row.saved(row.patron_hidden_fields),
+                FormFields::NONE,
+            ),
             event_notices: EventNoticeChoices::resolve(row),
             print_notices_max_lines: saved_or_koha(
                 row.saved(row.print_notices_max_lines),
@@ -874,6 +892,28 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn payment_receipt_email(&self) -> Resolved<bool> {
         self.account_messages.payment_receipt
+    }
+
+    /// The patron fields the library requires (Koha: `BorrowerMandatoryField`).
+    #[must_use]
+    pub const fn patron_required_fields(&self) -> Resolved<FormFields> {
+        self.patron_required_fields
+    }
+
+    /// The patron fields the library leaves out of the form (Koha:
+    /// `BorrowerUnwantedField`).
+    #[must_use]
+    pub const fn patron_hidden_fields(&self) -> Resolved<FormFields> {
+        self.patron_hidden_fields
+    }
+
+    /// The patron form both choices make.
+    #[must_use]
+    pub const fn patron_form(&self) -> PatronForm {
+        PatronForm {
+            required: self.patron_required_fields.value,
+            hidden: self.patron_hidden_fields.value,
+        }
     }
 
     /// Whether a renewal tells a patron who wants the checkout message (Koha:

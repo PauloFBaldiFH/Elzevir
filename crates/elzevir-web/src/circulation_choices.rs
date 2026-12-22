@@ -42,6 +42,22 @@ pub(crate) fn keeps_reasons(state: &AppState, session: &ActiveSession) -> bool {
     state.circulation_settings.is_some() && session.identity.can(Permission::MoneyPolicy)
 }
 
+/// The place of `choice` on the page.
+fn anchor(choice: ChoiceKey) -> String {
+    choice.key().replace('.', "-")
+}
+
+/// The address of `choice` on the page.
+pub(crate) fn href(choice: ChoiceKey) -> String {
+    format!("{PAGE}#{}", anchor(choice))
+}
+
+/// The value of `choice` in force under `policy`, and where it comes from.
+pub(crate) fn in_force_text(t: &I18n, choice: ChoiceKey, policy: &CirculationPolicy) -> String {
+    let resolved = in_force(policy, choice);
+    source_text(t, choice, resolved.value, resolved.source)
+}
+
 /// The signed-in operator and the choices, for who may change some of them, or the answer
 /// that ends the request.
 pub(crate) fn open(
@@ -165,7 +181,7 @@ const fn channel_key(channel: Channel) -> &'static str {
 }
 
 /// Where the choice decides and when a saved value applies.
-fn applies_text(t: &I18n, info: &ChoiceInfo) -> String {
+pub(crate) fn applies_text(t: &I18n, info: &ChoiceInfo) -> String {
     let channels = info
         .consumers
         .iter()
@@ -419,6 +435,8 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::WelcomeEmail => row.welcome_email.is_some(),
         ChoiceKey::PasswordChangeEmail => row.password_change_email.is_some(),
         ChoiceKey::PaymentReceiptEmail => row.payment_receipt_email.is_some(),
+        ChoiceKey::PatronRequiredFields => row.patron_required_fields.is_some(),
+        ChoiceKey::PatronHiddenFields => row.patron_hidden_fields.is_some(),
         ChoiceKey::RenewalNotice => row.renewal_notice.is_some(),
         ChoiceKey::HoldPlacedPatronEmail => row.hold_placed_patron_email.is_some(),
         ChoiceKey::HoldPlacedLibraryEmail => row.hold_placed_library_email.is_some(),
@@ -460,7 +478,7 @@ fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
     };
     ChoiceShown {
         key: info.key,
-        anchor: info.key.replace('.', "-"),
+        anchor: anchor(choice),
         question: t.get(info.question),
         field: match info.value {
             ChoiceType::Boolean { .. } => "yes_no",
@@ -897,6 +915,29 @@ mod tests {
             amount: String::new(),
             reason: String::new(),
             undo: undo.to_owned(),
+        }
+    }
+
+    #[test]
+    fn every_option_of_every_choice_has_its_text_in_both_languages() {
+        use elzevir_data::policy_choice::ChoiceType;
+        for t in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
+            for choice in ChoiceKey::ALL {
+                let info = choice.info();
+                let mut keys = vec![info.question.to_owned(), info.search_words.to_owned()];
+                if let ChoiceType::Options { values, .. } | ChoiceType::OptionSet { values, .. } =
+                    info.value
+                {
+                    keys.extend(
+                        values
+                            .iter()
+                            .map(|name| format!("{}-{name}", info.question)),
+                    );
+                }
+                for key in keys {
+                    assert!(t.has(&key), "no text for {key}");
+                }
+            }
         }
     }
 

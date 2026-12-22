@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The page that asks the questions of a saved report and shows its lines
+//! (docs/specs/operations/reports.md, "Report questions").
+
+use askama::Template;
+
+use crate::I18n;
+
+/// A saved report, ready to run or just run.
+#[derive(Template)]
+#[template(path = "report_run.html")]
+pub struct ReportRun<'a> {
+    /// Interface language.
+    pub t: &'a I18n,
+    /// Session token of the form.
+    pub csrf: &'a str,
+    /// Title of the report.
+    pub name: &'a str,
+    /// Where the form goes: the address of the page itself.
+    pub action: &'a str,
+    /// The report's own history, for its owner.
+    pub history: Option<i64>,
+    /// What is asked, in order.
+    pub questions: Vec<ReportQuestion>,
+    /// Why the report did not run, when no one question is to blame.
+    pub refusal: Option<String>,
+    /// A page of its lines, once it ran.
+    pub result: Option<ReportRunLines>,
+}
+
+/// One question with what was answered so far.
+pub struct ReportQuestion {
+    /// Name in the definition: lower-case letters, digits, and `_`.
+    pub name: String,
+    /// What the person reads.
+    pub label: String,
+    /// How it is answered.
+    pub input: ReportAnswer,
+    /// Why the answer was refused.
+    pub mistake: Option<String>,
+    /// Whether the page opens on it.
+    pub focus: bool,
+}
+
+/// How a question is answered.
+pub enum ReportAnswer {
+    /// A line of text, with the keyboard it asks a phone for.
+    Line {
+        /// As typed.
+        value: String,
+        /// `inputmode`.
+        keyboard: &'static str,
+    },
+    /// A calendar day, as typed.
+    Day(String),
+    /// A value on each line.
+    List {
+        /// As typed.
+        value: String,
+        /// How to write it.
+        hint: String,
+    },
+    /// One value picked by name: number, name, and whether it is picked.
+    One(Vec<(i64, String, bool)>),
+    /// Any of the values, picked the same way.
+    Any(Vec<(i64, String, bool)>),
+}
+
+/// A page of a report that ran.
+pub struct ReportRunLines {
+    /// How many lines there are, and which page this is.
+    pub count: String,
+    /// The heading of each column.
+    pub headings: Vec<ReportHeading>,
+    /// The cells of each line.
+    pub lines: Vec<Vec<String>>,
+    /// The fields of the answers it ran with, to ask for another page of the same.
+    pub answers: Vec<(String, String)>,
+    /// How it is sorted, as the form sends it. Empty for the order of the author.
+    pub sort: String,
+    /// The page shown, from 1.
+    pub page: u64,
+    /// Pages in all, 1 when there is no line.
+    pub pages: u64,
+    /// Lines of a page, and whether they are the ones chosen.
+    pub sizes: Vec<(u64, bool)>,
+}
+
+/// The heading of a column.
+pub struct ReportHeading {
+    /// Its words.
+    pub text: String,
+    /// What its button sends to sort by it, or the other way round when it is sorted so
+    /// already. Absent when the report does not sort.
+    pub sorts: Option<String>,
+    /// `ascending` or `descending`, when the lines follow it.
+    pub sorted: Option<&'static str>,
+}

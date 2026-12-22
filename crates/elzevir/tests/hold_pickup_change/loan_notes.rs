@@ -38,7 +38,8 @@ fn lent(data: &Path, on: bool) -> (Server, SocketAddr, i64) {
     let (server, address) = start_with_password(data, ana);
     let token = api_token(address);
     let loans = api(address, "GET", LOANS, LOANS, Some(&token), "").2;
-    (server, address, loans[0]["item"].as_i64().unwrap())
+    let item = loans.pointer("/0/item").and_then(serde_json::Value::as_i64);
+    (server, address, item.unwrap())
 }
 
 fn page_of(item: i64) -> String {
