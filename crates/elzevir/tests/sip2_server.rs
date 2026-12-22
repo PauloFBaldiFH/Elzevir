@@ -28,6 +28,7 @@ use elzevir_app::commands::WriteOutput;
 use elzevir_app::commands::{StaffCommand, WriteCommand};
 use elzevir_app::holds::{HoldAside, HoldLevel, HoldRequest};
 use elzevir_app::loans::{CheckinRequest, CheckoutRequest, LoanDesk as _};
+use elzevir_app::no_renewal::{NoRenewal, NoRenewalChange};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
@@ -281,6 +282,35 @@ fn a_terminal_signs_in_lends_renews_and_takes_back() {
             .all(|event| event.terminal.as_deref() == Some("term1"))
     );
     assert!(events.iter().all(|event| event.outcome == "answered"));
+}
+
+/// What the library leaves out of renewals is not renewed at the terminal, with the text of
+/// Koha (docs/specs/circulation/renewal.md, item 9b).
+#[test]
+fn a_terminal_says_that_the_item_is_not_renewed() {
+    let dir = tempfile::tempdir().unwrap();
+    let setup = library(&dir);
+    submit(
+        &setup.store,
+        WriteCommand::Circulation(CirculationCommand::ChangeNoRenewal(NoRenewalChange {
+            items: NoRenewal::Collection(None),
+            renews: false,
+        })),
+    )
+    .unwrap();
+    let (answers, _) = converse(
+        &setup,
+        &[
+            "9300CNterm1|COterminal-secret|",
+            &format!("11YN{NOW}                  AOCentral|AA000001|AB1001|ADleitura-segura|"),
+            &format!("29NN{NOW}                  AOCentral|AA000001|AB1001|"),
+        ],
+    );
+    assert!(answers[2].starts_with("300"), "{answers:?}");
+    assert!(
+        answers[2].contains("AFItem renewal is not allowed"),
+        "{answers:?}"
+    );
 }
 
 /// The oracle's branch and rule: closed on Sundays, 1.00 a day, and loans of eleven open
