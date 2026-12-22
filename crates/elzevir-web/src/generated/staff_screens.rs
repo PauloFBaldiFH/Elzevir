@@ -8,7 +8,7 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 203] = [
+pub(crate) static SCREENS: [Screen; 205] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -697,6 +697,15 @@ pub(crate) static SCREENS: [Screen; 203] = [
             "excluídos",
             "restaurar",
         ],
+        allowed: crate::bin_pages::opens_bin,
+    },
+    Screen {
+        route: "/equipe/acervo/lixeira/descricao/{block}",
+        name_key: "bin-described-title",
+        hub: "catalog",
+        kind: "record",
+        from: None,
+        words: &[],
         allowed: crate::bin_pages::opens_bin,
     },
     Screen {
@@ -2523,7 +2532,7 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 25] = [
 ];
 
 /// The lines of the hub pages' "Pending" sections (§22 item 19).
-pub(crate) const PENDING: [PendingEntry; 16] = [
+pub(crate) const PENDING: [PendingEntry; 17] = [
     PendingEntry {
         route: "/equipe/circulacao/separar",
         text_key: "hub-pending-holds-to-pull",

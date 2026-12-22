@@ -74,6 +74,7 @@
     { "route": "/equipe/etiquetas/lotes/carteirinhas/{id}/impressao", "hub": "catalog", "kind": "print", "access": "card_print::prints_cards", "name": "card-print-listed-title" },
     { "route": "/equipe/importar/autoridades", "hub": "authorities", "kind": "worklist", "access": "staff_bar::imports", "name": "import-authority-review" },
     { "route": "/equipe/acervo/lixeira", "hub": "catalog", "kind": "worklist", "access": "bin_pages::opens_bin", "name": "bin-title", "words": ["deleted", "trash", "restore", "undelete", "apagados", "excluídos", "restaurar"] },
+    { "route": "/equipe/acervo/lixeira/descricao/{block}", "hub": "catalog", "kind": "record", "access": "bin_pages::opens_bin", "name": "bin-described-title" },
     { "route": "/equipe/acervo/lixeira/fora-do-prazo", "hub": "catalog", "kind": "worklist", "access": "bin_pages::purges", "name": "bin-past-title" },
     { "route": "/equipe/acervo/lixeira/{deletion}", "hub": "catalog", "kind": "record", "access": "bin_pages::opens_bin", "name": "bin-deletion-title" },
     { "route": "/equipe/acervo/lixeira/{deletion}/para-sempre", "hub": "catalog", "kind": "record", "access": "bin_pages::purges", "name": "bin-purge-title" },

@@ -35,6 +35,7 @@ mod basket_groups;
 mod basket_order_mail;
 mod baskets;
 mod batch;
+mod bin_described;
 mod bin_pages;
 mod bin_past;
 mod bin_period;

@@ -577,7 +577,7 @@ async fn deleting_needs_its_permission_and_a_second_click_that_names_the_count()
     let response = send(&app, post_form(DELETE, Some(&duda), &first)).await;
     assert_eq!(response.status(), StatusCode::OK);
     let asked = body(response).await;
-    assert!(asked.contains("Delete 1 Item? This cannot be undone."));
+    assert!(asked.contains("Delete 1 Item? It goes to the bin."));
     assert!(asked.contains("Yes, delete 1 Item"));
     assert!(asked.contains(r#"<input type="hidden" name="confirm" value="1">"#));
     assert!(asked.contains(r#"<input type="hidden" name="item" value="3">"#));
