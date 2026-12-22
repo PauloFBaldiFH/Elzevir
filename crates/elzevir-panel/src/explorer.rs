@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Operator-host destination picker for creating and exporting backups.
+//! The one place where the operator chooses a folder or a file of the computer that runs the
+//! panel: a backup's destination, a file to restore, a folder to recover into. Folders are
+//! read outside the input loop.
 use crate::{
     BackupArtifact, BackupFormat, Messages, Mode, Operation, Panel, Section,
     access_actions::Actions,
     backup_center::{Controls, block, bytes, columns, inner, line, row},
     dashboard::text,
+    entry_labels::{EntryLabel, entry_labels},
     ui::{self, Action, Scene, Variant, theme},
 };
 use ratatui::{
@@ -19,6 +22,43 @@ use std::{
     path::{Component, Path, PathBuf},
     sync::mpsc::{self, Receiver},
 };
+
+/// What the operator is choosing.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Purpose {
+    /// The folder of a new backup, with its options.
+    Backup,
+    /// The folder that receives a copy of an existing backup.
+    Copy,
+    /// The folder that a recovery or an export writes to.
+    Folder,
+    /// The backup file to restore.
+    Archive,
+    /// The key of an encrypted archive.
+    Key,
+}
+
+impl Purpose {
+    const fn file(self) -> bool {
+        matches!(self, Self::Archive | Self::Key)
+    }
+    /// Whether the choice fills a form field instead of submitting the form.
+    const fn field(self) -> bool {
+        matches!(self, Self::Folder | Self::Archive | Self::Key)
+    }
+}
+
+/// How a choice for a form field ended.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Outcome {
+    Cancelled,
+    Chosen(String),
+    /// The operator prefers to look for the backup in the cloud.
+    Cloud,
+}
+
+/// More entries than this are left out, and the screen says so.
+const LIMIT: usize = 4096;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Control {
@@ -37,6 +77,9 @@ pub(crate) enum Control {
     Open,
     Scope,
     Profile,
+    /// Alternate between backups and every file.
+    Filter,
+    Cloud,
     Submit,
     Cancel,
 }
@@ -52,6 +95,8 @@ struct Listing {
     entries: Vec<Entry>,
     free: Option<u64>,
     limited: bool,
+    /// The file named by the path that was opened.
+    named: Option<OsString>,
 }
 type ReadResult = Result<Listing, &'static str>;
 
@@ -64,7 +109,43 @@ fn safe_name(name: &str) -> bool {
         && parts.next().is_none()
 }
 
-fn read_folder(path: &Path, managed: &Path, child: Option<&str>) -> ReadResult {
+/// Which files a listing shows.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Files {
+    All,
+    Backups,
+}
+
+fn is_backup(name: &std::ffi::OsStr) -> bool {
+    let name = name.to_string_lossy().to_ascii_lowercase();
+    [".zst", ".age"].iter().any(|suffix| name.ends_with(suffix))
+}
+
+/// A folder or a regular file. A link counts only when it leads to a folder.
+fn read_entry(item: &std::fs::DirEntry) -> Option<Entry> {
+    let kind = item.file_type().ok()?;
+    let meta = if kind.is_symlink() {
+        std::fs::metadata(item.path())
+            .ok()
+            .filter(std::fs::Metadata::is_dir)?
+    } else if kind.is_dir() || kind.is_file() {
+        item.metadata().ok()?
+    } else {
+        return None;
+    };
+    Some(Entry {
+        name: item.file_name(),
+        directory: meta.is_dir(),
+        size: meta.len(),
+        date: meta
+            .modified()
+            .ok()
+            .and_then(|t| jiff::Timestamp::try_from(t).ok())
+            .map(|t| t.strftime("%F %R UTC").to_string()),
+    })
+}
+
+fn read_folder(path: &Path, managed: &Path, child: Option<&str>, files: Files) -> ReadResult {
     let mut folder = path.to_owned();
     if !folder.is_absolute() {
         return Err("mb-invalid");
@@ -79,28 +160,20 @@ fn read_folder(path: &Path, managed: &Path, child: Option<&str>) -> ReadResult {
     let mut entries = Vec::new();
     let mut limited = false;
     match std::fs::read_dir(&folder) {
-        Ok(files) => {
-            for (i, item) in files.take(513).enumerate() {
-                let entry = item.map_err(|_| "folder-error")?;
-                if i == 512 {
+        Ok(items) => {
+            for item in items {
+                // One protected entry must not hide the rest of the folder.
+                let Some(entry) = item.ok().and_then(|item| read_entry(&item)) else {
+                    continue;
+                };
+                if files == Files::Backups && !entry.directory && !is_backup(&entry.name) {
+                    continue;
+                }
+                if entries.len() == LIMIT {
                     limited = true;
                     break;
                 }
-                let kind = entry.file_type().map_err(|_| "folder-error")?;
-                if !(kind.is_dir() || kind.is_file()) {
-                    continue;
-                }
-                let meta = entry.metadata().map_err(|_| "folder-error")?;
-                entries.push(Entry {
-                    name: entry.file_name(),
-                    directory: kind.is_dir(),
-                    size: meta.len(),
-                    date: meta
-                        .modified()
-                        .ok()
-                        .and_then(|t| jiff::Timestamp::try_from(t).ok())
-                        .map(|t| t.strftime("%F %R UTC").to_string()),
-                });
+                entries.push(entry);
             }
         }
         Err(e)
@@ -109,8 +182,15 @@ fn read_folder(path: &Path, managed: &Path, child: Option<&str>) -> ReadResult {
         Err(_) => return Err("folder-error"),
     }
     entries.sort_by(|a, b| {
+        // The operator restores the latest backup more often than any other.
+        let newest = if files == Files::Backups && !a.directory && !b.directory {
+            b.date.cmp(&a.date)
+        } else {
+            std::cmp::Ordering::Equal
+        };
         b.directory
             .cmp(&a.directory)
+            .then(newest)
             .then_with(|| a.name.cmp(&b.name))
     });
     // The managed destination can be absent until the first backup is published.
@@ -125,7 +205,24 @@ fn read_folder(path: &Path, managed: &Path, child: Option<&str>) -> ReadResult {
         entries,
         free,
         limited,
+        named: None,
     })
+}
+
+/// Opens a folder, or the folder of the file that `path` names.
+fn read_path(path: &Path, managed: &Path, purpose: Purpose, files: Files) -> ReadResult {
+    if purpose.file()
+        && path.is_absolute()
+        && std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_file())
+        && let (Some(parent), Some(name)) = (path.parent(), path.file_name())
+    {
+        // A file chosen by name appears even when the filter would leave it out.
+        let files = if is_backup(name) { files } else { Files::All };
+        let mut listing = read_folder(parent, managed, None, files)?;
+        listing.named = Some(name.to_owned());
+        return Ok(listing);
+    }
+    read_folder(path, managed, None, files)
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Edit {
@@ -141,10 +238,65 @@ enum Typing {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum CompactView {
+enum View {
     Files,
     Places,
     Info,
+}
+
+type Places = Vec<(&'static str, PathBuf)>;
+
+/// Where people keep files on this computer, and its disks. An absent disk of the network can
+/// take seconds to answer, so this runs outside the input loop.
+fn places(managed: &Path, home: Option<PathBuf>) -> Places {
+    let mut places = Vec::new();
+    if let Some(home) = home {
+        places.push(("mb-home", home.clone()));
+        for (key, names) in [
+            ("mb-docs", ["Documents", "Documentos"]),
+            ("mb-downloads", ["Downloads", "Transferências"]),
+        ] {
+            let folder = names.map(|name| home.join(name));
+            if let Some(folder) = folder.into_iter().find(|path| path.is_dir()) {
+                places.push((key, folder));
+            }
+        }
+        #[cfg(unix)]
+        if let Some(user) = home.file_name() {
+            for base in ["/media", "/run/media"] {
+                places.extend(volumes(&Path::new(base).join(user)));
+            }
+        }
+    }
+    if let Some(root) = managed.ancestors().last() {
+        places.push(("mb-root", root.to_owned()));
+    }
+    #[cfg(windows)]
+    for letter in b'C'..=b'Z' {
+        let root = PathBuf::from(format!("{}:\\", char::from(letter)));
+        if root.is_dir() && !places.iter().any(|(_, p)| *p == root) {
+            places.push(("mb-drive", root));
+        }
+    }
+    #[cfg(unix)]
+    if Path::new("/mnt").is_dir() {
+        places.push(("mb-drive", "/mnt".into()));
+    }
+    places
+}
+
+/// The flash drives and disks that the desktop mounted for the person.
+#[cfg(unix)]
+fn volumes(folder: &Path) -> Places {
+    let mut found: Vec<PathBuf> = std::fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .filter(|path| path.is_dir())
+        .take(8)
+        .collect();
+    found.sort();
+    found.into_iter().map(|path| ("mb-drive", path)).collect()
 }
 
 #[derive(Clone, Copy)]
@@ -171,9 +323,22 @@ fn archive(panel: &Panel) -> Archive<'_> {
     }
 }
 
-pub(crate) struct Manual {
+/// First entry shown. Drawing keeps the selection in view after a key moves it.
+#[derive(Default)]
+struct Scroll {
+    offset: std::cell::Cell<usize>,
+    follow: bool,
+}
+
+pub(crate) struct Explorer {
+    purpose: Purpose,
+    /// The library exists, so its backup folder and its cloud can be offered.
+    library: bool,
+    shown: Files,
+    outcome: Option<Outcome>,
     managed: PathBuf,
-    places: Vec<(&'static str, PathBuf)>,
+    places: Places,
+    finding: Option<Receiver<Places>>,
     history: Vec<PathBuf>,
     listing: Option<Listing>,
     request: Option<Receiver<ReadResult>>,
@@ -183,13 +348,13 @@ pub(crate) struct Manual {
     edit: Option<Edit>,
     typing: Typing,
     selected: Option<usize>,
-    offset: usize,
+    scroll: Scroll,
     notice: Option<&'static str>,
     read_error: Option<&'static str>,
-    compact: CompactView,
+    compact: View,
     remote: bool,
 }
-impl Manual {
+impl Explorer {
     pub(crate) fn active(panel: &Panel) -> bool {
         panel.section == Section::Backup
             && panel.form.as_ref().is_some_and(|f| {
@@ -199,36 +364,51 @@ impl Manual {
                 )
             })
     }
+    /// The explorer of a new backup or of a copy, which is the form itself.
     pub(crate) fn start(panel: &Panel) -> Option<Self> {
+        let purpose = match panel.form.as_ref().map(|f| &f.operation) {
+            Some(Operation::ExportArtifact { .. }) => Purpose::Copy,
+            _ => Purpose::Backup,
+        };
+        Self::open(panel, purpose, None)
+    }
+
+    /// The explorer that fills one field of a form, opened on the draft when there is one.
+    pub(crate) fn choose(panel: &Panel, purpose: Purpose, draft: Option<&str>) -> Option<Self> {
+        Self::open(panel, purpose, draft)
+    }
+
+    /// Whether the explorer fills a field, so that leaving it returns to the form.
+    pub(crate) fn fills_field(&self) -> bool {
+        self.purpose.field()
+    }
+
+    pub(crate) fn take_outcome(&mut self) -> Option<Outcome> {
+        self.outcome.take()
+    }
+
+    fn open(panel: &Panel, purpose: Purpose, draft: Option<&str>) -> Option<Self> {
         let Mode::Live(state) = &panel.mode else {
             return None;
         };
         let managed = state.snapshot.as_ref()?.operations.backup_folder.clone()?;
-        let mut places = vec![("mb-managed", managed.clone())];
-        if let Some(home) = std::env::home_dir() {
-            places.push(("mb-home", home.clone()));
-            places.push(("mb-docs", home.join("Documents")));
-            places.push(("mb-downloads", home.join("Downloads")));
-        }
-        if let Some(root) = managed.ancestors().last() {
-            places.push(("mb-root", root.to_owned()));
-        }
-        #[cfg(windows)]
-        for letter in b'C'..=b'Z' {
-            let root = PathBuf::from(format!("{}:\\", char::from(letter)));
-            if root.is_dir() && !places.iter().any(|(_, p)| *p == root) {
-                places.push(("mb-drive", root));
-            }
-        }
-        #[cfg(unix)]
-        for path in ["/media", "/mnt"] {
-            if Path::new(path).is_dir() {
-                places.push(("mb-drive", path.into()));
-            }
-        }
+        let library = panel.inspection.is_none();
         let mut picker = Self {
+            purpose,
+            library,
+            shown: if purpose == Purpose::Archive {
+                Files::Backups
+            } else {
+                Files::All
+            },
+            outcome: None,
             managed: managed.clone(),
-            places,
+            places: if library {
+                vec![("mb-managed", managed.clone())]
+            } else {
+                Vec::new()
+            },
+            finding: None,
             history: Vec::new(),
             listing: None,
             request: None,
@@ -238,15 +418,26 @@ impl Manual {
             edit: None,
             typing: Typing::Append,
             selected: None,
-            offset: 0,
+            scroll: Scroll::default(),
             notice: None,
             read_error: None,
-            compact: CompactView::Files,
+            compact: View::Files,
             remote: ["SSH_CONNECTION", "SSH_TTY", "SSH_CLIENT"]
                 .iter()
                 .any(|k| std::env::var_os(k).is_some()),
         };
-        picker.load(managed, None, false);
+        let draft = draft
+            .map(crate::restore_paths::clipboard_path)
+            .map(Path::new)
+            .filter(|path| path.is_absolute());
+        let (tx, rx) = mpsc::channel();
+        picker.finding = Some(rx);
+        let folder = managed.clone();
+        std::thread::spawn(move || drop(tx.send(places(&folder, std::env::home_dir()))));
+        if let Some(path) = draft.and_then(Path::to_str) {
+            path.clone_into(&mut picker.path);
+        }
+        picker.load(draft.map_or(managed, Path::to_owned), None, false);
         Some(picker)
     }
     fn load(&mut self, path: PathBuf, child: Option<String>, back: bool) {
@@ -257,14 +448,22 @@ impl Manual {
         self.read_error = None;
         self.back_after_read = back;
         let managed = self.managed.clone();
+        let (purpose, files) = (self.purpose, self.shown);
         let (tx, rx) = mpsc::channel();
         self.request = Some(rx);
         std::thread::spawn(move || {
-            let answer = read_folder(&path, &managed, child.as_deref());
+            let answer = match child {
+                Some(name) => read_folder(&path, &managed, Some(&name), files),
+                None => read_path(&path, &managed, purpose, files),
+            };
             drop(tx.send(answer));
         });
     }
     pub(crate) fn poll(&mut self) {
+        if let Some(found) = self.finding.as_ref().and_then(|rx| rx.try_recv().ok()) {
+            self.places.extend(found);
+            self.finding = None;
+        }
         let Some(rx) = &self.request else { return };
         let result = match rx.try_recv() {
             Ok(r) => r,
@@ -291,11 +490,17 @@ impl Manual {
             }
             self.path = next.folder.to_string_lossy().into_owned();
             self.notice = next.limited.then_some("mb-limit");
+            let named = next.named.as_ref();
+            self.selected = named.and_then(|name| {
+                next.entries
+                    .iter()
+                    .position(|entry| !entry.directory && entry.name == *name)
+            });
+            self.scroll.follow = self.selected.is_some();
             self.listing = Some(next);
-            self.selected = None;
-            self.offset = 0;
+            self.scroll.offset.set(0);
             self.name.clear();
-            self.compact = CompactView::Files;
+            self.compact = View::Files;
         }
     }
     fn destination(&self) -> Option<&Listing> {
@@ -307,7 +512,26 @@ impl Manual {
         })
     }
 
+    /// The file the operator selected, when a file is what the form needs.
+    fn file(&self) -> Option<PathBuf> {
+        let listing = self.destination()?;
+        let entry = listing.entries.get(self.selected?)?;
+        (!entry.directory).then(|| listing.folder.join(&entry.name))
+    }
+
+    /// The path that fills the form's field.
+    fn choice(&self) -> Option<String> {
+        if self.purpose.file() {
+            self.file()?.to_str().map(str::to_owned)
+        } else {
+            self.destination().map(|_| self.path.clone())
+        }
+    }
+
     fn ready(&self, panel: &Panel) -> bool {
+        if self.purpose.field() {
+            return self.choice().is_some();
+        }
         !panel.diagnostics.pending
             && self.destination().is_some_and(|listing| {
                 listing.free != Some(0)
@@ -320,7 +544,11 @@ impl Manual {
     }
     fn activate(&mut self, cmd: Control, panel: &mut Panel, actions: &mut Actions) {
         if cmd == Control::Cancel {
-            panel.form = None;
+            if self.purpose.field() {
+                self.outcome = Some(Outcome::Cancelled);
+            } else {
+                panel.form = None;
+            }
             return;
         }
         if self.request.is_some() {
@@ -332,7 +560,7 @@ impl Manual {
             .map_or_else(|| self.managed.clone(), |l| l.folder.clone());
         match cmd {
             Control::Path => {
-                self.compact = CompactView::Files;
+                self.compact = View::Files;
                 self.edit = Some(Edit::Path);
                 if self.typing != Typing::Overflow {
                     self.typing = Typing::Replace;
@@ -342,23 +570,23 @@ impl Manual {
                 if self.destination().is_none() {
                     return;
                 }
-                self.compact = CompactView::Files;
+                self.compact = View::Files;
                 self.edit = Some(Edit::Name);
                 self.name.clear();
                 self.typing = Typing::Append;
             }
             Control::Info => {
-                self.compact = if self.compact == CompactView::Info {
-                    CompactView::Files
+                self.compact = if self.compact == View::Info {
+                    View::Files
                 } else {
-                    CompactView::Info
+                    View::Info
                 }
             }
             Control::Places => {
-                self.compact = if self.compact == CompactView::Places {
-                    CompactView::Files
+                self.compact = if self.compact == View::Places {
+                    View::Files
                 } else {
-                    CompactView::Places
+                    View::Places
                 }
             }
             Control::Go | Control::Make => self.apply_field(cmd, here),
@@ -378,30 +606,23 @@ impl Manual {
                     self.load(p.clone(), None, false);
                 }
             }
-            Control::Entry(i) => {
-                if let Some(entry) = self.listing.as_ref().and_then(|l| l.entries.get(i)) {
-                    if entry.directory {
-                        self.load(here.join(&entry.name), None, false);
-                    } else {
-                        self.selected = Some(i);
-                    }
-                }
-            }
+            Control::Entry(i) => self.open_entry(i, &here),
             Control::Open => self.notice = Some(actions.open(Some(here.as_os_str()))),
             Control::Scope | Control::Profile => {
-                if let Some(f) = &mut panel.form {
-                    let (idx, choices): (usize, &[&str]) = if cmd == Control::Scope {
-                        (0, &["full", "database"])
-                    } else {
-                        (1, &["fast", "balanced", "compact"])
-                    };
-                    if let Some(value) = f.values.get_mut(idx) {
-                        let i = choices.iter().position(|x| *x == value).unwrap_or(0);
-                        if let Some(next) = choices.get(i + 1).or(choices.first()) {
-                            (*next).clone_into(value);
-                        }
-                    }
+                if let Some(form) = &mut panel.form {
+                    next_option(form, cmd);
                 }
+            }
+            Control::Filter if self.purpose == Purpose::Archive => {
+                self.shown = match self.shown {
+                    Files::All => Files::Backups,
+                    Files::Backups => Files::All,
+                };
+                self.load(here, None, false);
+            }
+            Control::Cloud if self.library => self.outcome = Some(Outcome::Cloud),
+            Control::Submit if self.purpose.field() => {
+                self.outcome = self.choice().map(Outcome::Chosen);
             }
             Control::Submit if self.ready(panel) => {
                 if let Some(f) = &mut panel.form
@@ -415,9 +636,29 @@ impl Manual {
                     panel.submit_form();
                 }
             }
-            Control::Submit | Control::Cancel | Control::Scroll(_) => {}
+            Control::Submit
+            | Control::Cancel
+            | Control::Filter
+            | Control::Cloud
+            | Control::Scroll(_) => {}
         }
     }
+    /// Opens the folder, or takes the file.
+    fn open_entry(&mut self, i: usize, here: &Path) {
+        let Some(entry) = self.listing.as_ref().and_then(|l| l.entries.get(i)) else {
+            return;
+        };
+        if entry.directory {
+            self.load(here.join(&entry.name), None, false);
+            return;
+        }
+        self.selected = Some(i);
+        self.scroll.follow = true;
+        if self.purpose.file() {
+            self.outcome = self.choice().map(Outcome::Chosen);
+        }
+    }
+
     fn apply_field(&mut self, cmd: Control, here: PathBuf) {
         if self.typing == Typing::Overflow {
             return;
@@ -444,6 +685,11 @@ impl Manual {
     }
 
     fn paste(&mut self, value: &str) {
+        // A pasted or dropped path needs no field opened first.
+        if self.edit.is_none() {
+            self.compact = View::Files;
+            self.edit = Some(Edit::Path);
+        }
         let value = if self.edit == Some(Edit::Path) {
             crate::restore_paths::clipboard_path(value)
         } else {
@@ -500,6 +746,118 @@ impl Manual {
         self.read_error = None;
     }
 
+    /// Moves the selection the way a file manager does.
+    fn select(&mut self, code: KeyCode) {
+        let count = self.listing.as_ref().map_or(0, |l| l.entries.len());
+        let Some(last) = count.checked_sub(1) else {
+            return;
+        };
+        let step = 10;
+        self.selected = Some(match (code, self.selected) {
+            (KeyCode::Home, _) | (KeyCode::Down | KeyCode::PageDown, None) => 0,
+            (KeyCode::End, _) | (_, None) => last,
+            (KeyCode::Up, Some(i)) => i.saturating_sub(1),
+            (KeyCode::PageUp, Some(i)) => i.saturating_sub(step),
+            (KeyCode::PageDown, Some(i)) => (i + step).min(last),
+            (_, Some(i)) => (i + 1).min(last),
+        });
+        self.scroll.follow = true;
+        self.compact = View::Files;
+    }
+
+    /// Goes to the next entry that starts with the typed letter.
+    fn jump(&mut self, letter: char) {
+        let Some(listing) = &self.listing else { return };
+        let starts = |entry: &Entry| {
+            entry
+                .name
+                .to_string_lossy()
+                .chars()
+                .next()
+                .is_some_and(|first| first.to_lowercase().eq(letter.to_lowercase()))
+        };
+        let after = self.selected.map_or(0, |i| i + 1);
+        let found = listing
+            .entries
+            .iter()
+            .enumerate()
+            .skip(after)
+            .chain(listing.entries.iter().enumerate())
+            .find(|(_, entry)| starts(entry))
+            .map(|(i, _)| i);
+        if found.is_some() {
+            self.selected = found;
+            self.scroll.follow = true;
+        }
+    }
+
+    fn key(&mut self, code: KeyCode, scene: &mut Scene) -> Option<Action> {
+        match code {
+            KeyCode::Esc if self.request.is_some() => Some(file(Control::Cancel)),
+            _ if self.request.is_some() => None,
+            KeyCode::Esc => {
+                if self.edit.is_some() {
+                    self.cancel_edit();
+                    scene.reset_input();
+                    None
+                } else {
+                    Some(Action::File(Control::Cancel))
+                }
+            }
+            KeyCode::Tab | KeyCode::BackTab => {
+                scene.focus_next(code == KeyCode::Tab);
+                None
+            }
+            KeyCode::Enter if self.edit.is_some() && scene.focus().is_none() => {
+                Some(Action::File(if self.edit == Some(Edit::Name) {
+                    Control::Make
+                } else {
+                    Control::Go
+                }))
+            }
+            KeyCode::Enter | KeyCode::Char(' ') if scene.focus().is_some() => scene.focus(),
+            KeyCode::Backspace if self.edit.is_some() => {
+                let f = if self.edit == Some(Edit::Path) {
+                    &mut self.path
+                } else {
+                    &mut self.name
+                };
+                self.notice = None;
+                if self.typing == Typing::Replace {
+                    f.clear();
+                } else {
+                    f.pop();
+                }
+                self.typing = Typing::Append;
+                None
+            }
+            KeyCode::Backspace => Some(file(Control::Up)),
+            KeyCode::Enter => self.selected.map(|i| file(Control::Entry(i))),
+            KeyCode::Char(c) if self.edit.is_none() => {
+                scene.reset_input();
+                self.jump(c);
+                None
+            }
+            KeyCode::Char(c) => {
+                self.edit_text(&c.to_string());
+                None
+            }
+            KeyCode::Up
+            | KeyCode::Down
+            | KeyCode::PageUp
+            | KeyCode::PageDown
+            | KeyCode::Home
+            | KeyCode::End
+                if self.edit.is_none() =>
+            {
+                scene.reset_input();
+                self.select(code);
+                None
+            }
+            _ => None,
+        }
+    }
+
     pub(crate) fn input(
         &mut self,
         event: &Event,
@@ -532,54 +890,7 @@ impl Manual {
                 self.paste(text);
                 None
             }
-            Event::Key(k) if k.kind == KeyEventKind::Press => match k.code {
-                KeyCode::Esc if self.request.is_some() => Some(file(Control::Cancel)),
-                _ if self.request.is_some() => None,
-                KeyCode::Esc => {
-                    if self.edit.is_some() {
-                        self.cancel_edit();
-                        scene.reset_input();
-                        None
-                    } else {
-                        Some(Action::File(Control::Cancel))
-                    }
-                }
-                KeyCode::Tab | KeyCode::BackTab => {
-                    scene.focus_next(k.code == KeyCode::Tab);
-                    None
-                }
-                KeyCode::Enter if self.edit.is_some() && scene.focus().is_none() => {
-                    Some(Action::File(if self.edit == Some(Edit::Name) {
-                        Control::Make
-                    } else {
-                        Control::Go
-                    }))
-                }
-                KeyCode::Enter | KeyCode::Char(' ') if scene.focus().is_some() => scene.focus(),
-                KeyCode::Backspace if self.edit.is_some() => {
-                    let f = if self.edit == Some(Edit::Path) {
-                        &mut self.path
-                    } else {
-                        &mut self.name
-                    };
-                    self.notice = None;
-                    if self.typing == Typing::Replace {
-                        f.clear();
-                    } else {
-                        f.pop();
-                    }
-                    self.typing = Typing::Append;
-                    None
-                }
-                KeyCode::Char(c) => {
-                    self.edit_text(&c.to_string());
-                    None
-                }
-                KeyCode::Up | KeyCode::Down => {
-                    Some(Action::File(Control::Scroll(k.code == KeyCode::Down)))
-                }
-                _ => None,
-            },
+            Event::Key(k) if k.kind == KeyEventKind::Press => self.key(k.code, scene),
             _ => None,
         };
         if let Some(Action::File(c)) = action {
@@ -590,14 +901,14 @@ impl Manual {
                 if self.edit.is_some() {
                     return;
                 }
-                self.offset = self.offset.min(usize::from(scene.scroll_limit));
-                self.offset = if down {
-                    self.offset
-                        .saturating_add(1)
-                        .min(usize::from(scene.scroll_limit))
+                let limit = usize::from(scene.scroll_limit);
+                let offset = self.scroll.offset.get().min(limit);
+                self.scroll.follow = false;
+                self.scroll.offset.set(if down {
+                    (offset + 1).min(limit)
                 } else {
-                    self.offset.saturating_sub(1)
-                };
+                    offset.saturating_sub(1)
+                });
             } else {
                 self.activate(c, panel, actions);
             }
@@ -605,10 +916,45 @@ impl Manual {
     }
 }
 
+/// Moves the scope or the compression of the new backup to its next value.
+fn next_option(form: &mut crate::Form, cmd: Control) {
+    let (index, choices): (usize, &[&str]) = if cmd == Control::Scope {
+        (0, &["full", "database"])
+    } else {
+        (1, &["fast", "balanced", "compact"])
+    };
+    if let Some(value) = form.values.get_mut(index) {
+        let i = choices.iter().position(|x| *x == value).unwrap_or(0);
+        if let Some(next) = choices.get(i + 1).or(choices.first()) {
+            (*next).clone_into(value);
+        }
+    }
+}
+
+/// The first entry that still shows everything after it.
+fn last_start(labels: &[EntryLabel], page: u16) -> usize {
+    let count = labels.len();
+    first_showing(labels, count.saturating_sub(1), page)
+}
+
+/// The first entry that can head a page where `index` is still whole.
+fn first_showing(labels: &[EntryLabel], index: usize, page: u16) -> usize {
+    let mut room = page;
+    let mut first = index;
+    for (i, label) in labels.iter().enumerate().take(index + 1).rev() {
+        let Some(left) = room.checked_sub(label.height) else {
+            break;
+        };
+        room = left;
+        first = i;
+    }
+    first
+}
+
 fn file(cmd: Control) -> Action {
     Action::File(cmd)
 }
-impl Manual {
+impl Explorer {
     pub(crate) fn draw(&self, f: &mut Frame, panel: &Panel, m: &Messages, scene: &mut Scene) {
         scene.clear();
         let r = inner(f.area());
@@ -616,10 +962,12 @@ impl Manual {
         let wide = r.width >= 110;
         let large = wide && r.height >= 36;
         let review = archive(panel);
-        let title = if matches!(review, Archive::New) {
-            "mb-title"
-        } else {
-            "bc-copy-selected"
+        let title = match self.purpose {
+            Purpose::Backup => "mb-title",
+            Purpose::Copy => "bc-copy-selected",
+            Purpose::Folder => "mb-title-folder",
+            Purpose::Archive => "mb-title-archive",
+            Purpose::Key => "mb-title-key",
         };
         line(
             f,
@@ -635,7 +983,13 @@ impl Manual {
         line(
             f,
             row(r, 2, 1),
-            m.get(if self.remote { "mb-ssh" } else { "mb-local" }),
+            m.get(if self.remote {
+                "mb-ssh"
+            } else if self.purpose.field() {
+                "mb-here"
+            } else {
+                "mb-local"
+            }),
             theme::MUTED,
             false,
         );
@@ -645,7 +999,8 @@ impl Manual {
         if wide {
             let [places, list, context] = Layout::horizontal([
                 Constraint::Percentage(17),
-                Constraint::Percentage(53),
+                // From here on, the whole name of a backup fits beside its size and date.
+                Constraint::Percentage(if r.width >= 150 { 58 } else { 53 }),
                 Constraint::Fill(1),
             ])
             .spacing(1)
@@ -657,31 +1012,41 @@ impl Manual {
             let [local, list] = Layout::vertical([Constraint::Length(1), Constraint::Fill(1)])
                 .spacing(1)
                 .areas(work);
-            ui.buttons(
-                local,
-                &[
-                    (
-                        "mb-places",
-                        file(Control::Places),
-                        Variant::Secondary,
-                        self.edit.is_none(),
-                    ),
-                    (
-                        "mb-format",
-                        file(Control::Info),
-                        Variant::Secondary,
-                        self.edit.is_none(),
-                    ),
-                ],
-            );
+            let idle = self.edit.is_none();
+            let info = (self.about(), file(Control::Info), Variant::Secondary, idle);
+            let places = ("mb-places", file(Control::Places), Variant::Secondary, idle);
+            if self.offers_cloud() {
+                let cloud = (
+                    "restore-cloud",
+                    file(Control::Cloud),
+                    Variant::Secondary,
+                    idle,
+                );
+                ui.buttons(local, &[places, info, cloud]);
+            } else {
+                ui.buttons(local, &[places, info]);
+            }
             match self.compact {
-                CompactView::Info => self.context(&mut ui, list, panel, review),
-                CompactView::Places => self.places(&mut ui, list),
-                CompactView::Files => self.directory(&mut ui, list),
+                View::Info => self.context(&mut ui, list, panel, review),
+                View::Places => self.places(&mut ui, list),
+                View::Files => self.directory(&mut ui, list),
             }
         }
         self.footer(&mut ui, row(r, r.height - tail, tail), panel, review, large);
     }
+    /// The heading of the side column.
+    const fn about(&self) -> &'static str {
+        match self.purpose {
+            Purpose::Backup | Purpose::Copy => "mb-format",
+            Purpose::Folder => "mb-about",
+            Purpose::Archive | Purpose::Key => "restore-details",
+        }
+    }
+
+    fn offers_cloud(&self) -> bool {
+        self.library && self.purpose == Purpose::Archive
+    }
+
     fn footer(
         &self,
         ui: &mut Controls<'_, '_>,
@@ -692,9 +1057,8 @@ impl Manual {
     ) {
         let m = ui.m;
         let tail = bottom.height;
-        let export = !matches!(review, Archive::New);
         let state = panel.form.as_ref();
-        if !export {
+        if self.purpose == Purpose::Backup {
             let scope = if state
                 .and_then(|f| f.values.first())
                 .is_some_and(|v| v == "database")
@@ -736,7 +1100,12 @@ impl Manual {
                     true,
                 ),
                 (
-                    if export { "bc-copy-out" } else { "desk-create" },
+                    match self.purpose {
+                        Purpose::Backup => "desk-create",
+                        Purpose::Copy => "bc-copy-out",
+                        Purpose::Folder => "storage-use-folder",
+                        Purpose::Archive | Purpose::Key => "mb-use-file",
+                    },
                     file(Control::Submit),
                     Variant::Primary,
                     self.ready(panel),
@@ -750,14 +1119,21 @@ impl Manual {
             .notice
             .or(self.read_error)
             .or(self.request.as_ref().map(|_| "folder-loading"));
+        let selected = self
+            .selected
+            .and_then(|i| self.listing.as_ref()?.entries.get(i));
         let detail = match review {
-            Archive::New => self
-                .selected
-                .and_then(|i| self.listing.as_ref()?.entries.get(i))
-                .map_or_else(
-                    || m.get("mb-file-name"),
-                    |e| format!("{} · {}", text(&e.name.to_string_lossy()), bytes(e.size)),
-                ),
+            Archive::New => selected.filter(|e| !e.directory).map_or_else(
+                || {
+                    m.get(match self.purpose {
+                        Purpose::Archive => "restore-select",
+                        Purpose::Key => "restore-key-detail",
+                        Purpose::Folder => "storage-recovery-help",
+                        Purpose::Backup | Purpose::Copy => "mb-file-name",
+                    })
+                },
+                |e| format!("{} · {}", text(&e.name.to_string_lossy()), bytes(e.size)),
+            ),
             Archive::Export(item, _) => item.format.filename(&text(&item.id)),
             Archive::Unavailable => m.get("bc-missing"),
         };
@@ -783,9 +1159,7 @@ impl Manual {
                 theme::TEXT,
                 false,
             );
-        } else if bottom.width < 110
-            && self.compact != CompactView::Files
-            && self.destination().is_some()
+        } else if bottom.width < 110 && self.compact != View::Files && self.destination().is_some()
         {
             line(
                 ui.f,
@@ -794,6 +1168,14 @@ impl Manual {
                 theme::TEXT,
                 true,
             );
+        } else {
+            line(
+                ui.f,
+                row(bottom, 2, 1),
+                m.get("mb-keys"),
+                theme::MUTED,
+                false,
+            );
         }
     }
     fn places(&self, ui: &mut Controls<'_, '_>, r: Rect) {
@@ -801,7 +1183,9 @@ impl Manual {
         let t = inner(r);
         for (i, ((key, path), y)) in self.places.iter().zip(1u16..r.height).enumerate() {
             let title = if *key == "mb-drive" {
-                text(&path.to_string_lossy())
+                // A flash drive is known by its name. A disk of Windows has only its letter.
+                let name = path.file_name().unwrap_or(path.as_os_str());
+                text(&name.to_string_lossy())
             } else {
                 ui.m.get(key)
             };
@@ -821,10 +1205,24 @@ impl Manual {
             })
             .draw(ui.f, row(t, y, 1), ui.scene);
         }
+        let after = u16::try_from(self.places.len()).unwrap_or(u16::MAX);
+        if self.offers_cloud() && after.saturating_add(2) < r.height {
+            ui::Button::new(
+                ui.m.get("restore-cloud"),
+                file(Control::Cloud),
+                Variant::Quiet,
+            )
+            .available(if self.edit.is_none() {
+                ui::Availability::Enabled
+            } else {
+                ui::Availability::Disabled
+            })
+            .draw(ui.f, row(t, after + 1, 1), ui.scene);
+        }
     }
     fn context(&self, ui: &mut Controls<'_, '_>, r: Rect, panel: &Panel, review: Archive<'_>) {
         let m = ui.m;
-        block(ui.f, r, m.get("mb-format"));
+        block(ui.f, r, m.get(self.about()));
         let t = inner(r);
         let measure = |key, size: Option<u64>| {
             let value = size.map_or_else(|| m.get("panel-unknown"), bytes);
@@ -850,6 +1248,30 @@ impl Manual {
                     measure("bc-size", Some(size)),
                 ]
             }
+            Archive::New if self.purpose == Purpose::Folder => {
+                vec![m.get("storage-recovery-help"), space]
+            }
+            Archive::New if self.purpose == Purpose::Key => vec![m.get("restore-key-detail")],
+            Archive::New if self.purpose == Purpose::Archive => {
+                let entry = self
+                    .selected
+                    .and_then(|i| self.listing.as_ref()?.entries.get(i))
+                    .filter(|entry| !entry.directory);
+                let mut lines = vec![entry.map_or_else(
+                    || m.get("restore-select"),
+                    |entry| text(&entry.name.to_string_lossy()),
+                )];
+                if let Some(entry) = entry {
+                    let made = entry.date.as_deref().map(|at| m.time(at));
+                    lines.push(format!(
+                        "{} · {}",
+                        bytes(entry.size),
+                        made.unwrap_or_default()
+                    ));
+                }
+                lines.push(m.get("restore-archive-detail"));
+                lines
+            }
             Archive::New => {
                 let estimate = crate::backup_center::sample(panel).and_then(|s| {
                     s.storage.database_bytes.map(|db| {
@@ -871,7 +1293,7 @@ impl Manual {
                 .style(theme::surface())
                 .wrap(Wrap { trim: true })
         };
-        if matches!(review, Archive::New) {
+        if self.purpose == Purpose::Backup {
             for key in ["mb-contents", "mb-index"] {
                 lines.push(m.get(key));
                 if paragraph(&lines).line_count(t.width) > usize::from(height) {
@@ -897,12 +1319,25 @@ impl Manual {
                     !self.history.is_empty() && ready,
                 ),
                 ("mb-parent", file(Control::Up), Variant::Secondary, ready),
-                (
-                    "mb-new",
-                    file(Control::FolderName),
-                    Variant::Secondary,
-                    self.destination().is_some(),
-                ),
+                if self.purpose.file() {
+                    (
+                        if self.shown == Files::All {
+                            "mb-only-backups"
+                        } else {
+                            "mb-all-files"
+                        },
+                        file(Control::Filter),
+                        Variant::Secondary,
+                        ready && self.purpose == Purpose::Archive,
+                    )
+                } else {
+                    (
+                        "mb-new",
+                        file(Control::FolderName),
+                        Variant::Secondary,
+                        self.destination().is_some(),
+                    )
+                },
                 (
                     "desk-open",
                     file(Control::Open),
@@ -923,9 +1358,13 @@ impl Manual {
             None => self.files(ui, r, header),
             Some(Edit::Path) => {
                 ui.f.render_widget(
-                    Paragraph::new(m.get("mb-check-path"))
-                        .style(theme::surface())
-                        .wrap(Wrap { trim: true }),
+                    Paragraph::new(m.get(if self.purpose.file() {
+                        "mb-check-file"
+                    } else {
+                        "mb-check-path"
+                    }))
+                    .style(theme::surface())
+                    .wrap(Wrap { trim: true }),
                     row(t, header, 3),
                 );
             }
@@ -1015,6 +1454,55 @@ impl Manual {
         columns
     }
 
+    fn entry(
+        &self,
+        ui: &mut Controls<'_, '_>,
+        slot: Rect,
+        columns: &Layout,
+        (i, e, label): (usize, &Entry, &EntryLabel),
+    ) {
+        let m = ui.m;
+        let cols = columns.areas::<3>(slot);
+        let hot = self.request.is_none() && ui.scene.add(slot, file(Control::Entry(i)));
+        if hot || ui.scene.focus() == Some(file(Control::Entry(i))) || self.selected == Some(i) {
+            ui::fill(ui.f, slot, ui.scene.highlighted_row());
+        }
+        let tint = if e.directory {
+            theme::ACCENT
+        } else {
+            theme::TEXT
+        };
+        let marker = if e.directory { ">" } else { " " };
+        for (n, part) in (0..slot.height).zip(label.shown.lines()) {
+            let lead = if n == 0 { marker } else { " " };
+            line(
+                ui.f,
+                row(cols[0], n, 1),
+                format!("{lead} {part}"),
+                tint,
+                e.directory,
+            );
+        }
+        line(
+            ui.f,
+            cols[1],
+            if e.directory {
+                m.get("mb-folder")
+            } else {
+                bytes(e.size)
+            },
+            theme::MUTED,
+            false,
+        );
+        line(
+            ui.f,
+            cols[2],
+            e.date.as_deref().map(|at| m.time(at)).unwrap_or_default(),
+            theme::MUTED,
+            false,
+        );
+    }
+
     fn files(&self, ui: &mut Controls<'_, '_>, r: Rect, header: u16) {
         let t = inner(r);
         let m = ui.m;
@@ -1026,64 +1514,51 @@ impl Manual {
             .listing
             .as_ref()
             .map_or(&[][..], |l| l.entries.as_slice());
-        let page = usize::from(at.saturating_sub(first));
-        ui.scene.scroll_limit =
-            u16::try_from(entries.len().saturating_sub(page)).unwrap_or(u16::MAX);
-        let start = self.offset.min(usize::from(ui.scene.scroll_limit));
+        let page = at.saturating_sub(first);
+        let [name, ..] = columns.areas::<3>(row(t, first, 1));
+        let labels = entry_labels(
+            &entries
+                .iter()
+                .map(|e| e.name.to_string_lossy().into_owned())
+                .collect::<Vec<_>>(),
+            name.width.saturating_sub(2),
+        );
+        let last = last_start(&labels, page);
+        ui.scene.scroll_limit = u16::try_from(last).unwrap_or(u16::MAX);
+        let mut start = self.scroll.offset.get().min(last);
+        if self.scroll.follow
+            && let Some(selected) = self.selected
+        {
+            start = start
+                .min(selected)
+                .max(first_showing(&labels, selected, page));
+            self.scroll.offset.set(start);
+        }
         if entries.is_empty() && page > 0 {
             line(
                 ui.f,
                 row(t, first, 1),
-                m.get(if ready {
-                    "mb-no-files"
-                } else {
+                m.get(if !ready {
                     "folder-loading"
+                } else if self.purpose == Purpose::Archive {
+                    "restore-empty-folder"
+                } else {
+                    "mb-no-files"
                 }),
                 theme::MUTED,
                 false,
             );
         }
-        for (y, (i, e)) in (first..at).zip(entries.iter().enumerate().skip(start)) {
-            let slot = row(t, y, 1);
-            let cols = columns.areas::<3>(slot);
-            let hot = ready && ui.scene.add(slot, file(Control::Entry(i)));
-            if hot || ui.scene.focus() == Some(file(Control::Entry(i))) || self.selected == Some(i)
-            {
-                ui::fill(ui.f, slot, ui.scene.highlighted_row());
+        let mut y = first;
+        let mut end = start;
+        for (i, (e, label)) in entries.iter().zip(&labels).enumerate().skip(start) {
+            let height = label.height.min(page);
+            if y + height > at {
+                break;
             }
-            line(
-                ui.f,
-                cols[0],
-                format!(
-                    "{} {}",
-                    if e.directory { ">" } else { " " },
-                    text(&e.name.to_string_lossy())
-                ),
-                if e.directory {
-                    theme::ACCENT
-                } else {
-                    theme::TEXT
-                },
-                e.directory,
-            );
-            line(
-                ui.f,
-                cols[1],
-                if e.directory {
-                    m.get("mb-folder")
-                } else {
-                    bytes(e.size)
-                },
-                theme::MUTED,
-                false,
-            );
-            line(
-                ui.f,
-                cols[2],
-                e.date.as_deref().map(|at| m.time(at)).unwrap_or_default(),
-                theme::MUTED,
-                false,
-            );
+            self.entry(ui, row(t, y, height), &columns, (i, e, label));
+            y += height;
+            end = i + 1;
         }
         ui.buttons(
             row(t, at, 1),
@@ -1099,12 +1574,12 @@ impl Manual {
                     "desk-down",
                     file(Control::Scroll(true)),
                     Variant::Quiet,
-                    start + page < entries.len(),
+                    end < entries.len(),
                 ),
             ],
         );
-        if page < entries.len() && t.height > 9 {
-            Self::scrollbar(ui, row(r, first, at - first), page, start, entries.len());
+        if last > 0 && t.height > 9 {
+            Self::scrollbar(ui, row(r, first, page), end - start, start, entries.len());
         }
     }
 
@@ -1131,11 +1606,48 @@ impl Manual {
 mod tests {
     use super::*;
 
+    #[cfg(unix)]
+    #[test]
+    fn places_list_existing_folders_and_each_mounted_drive() {
+        let tmp = tempfile::tempdir().unwrap();
+        for folder in ["home/Documentos", "media/PENDRIVE", "media/Backup 2"] {
+            std::fs::create_dir_all(tmp.path().join(folder)).unwrap();
+        }
+        std::fs::write(tmp.path().join("media/file"), []).unwrap();
+        let home = tmp.path().join("home");
+        let found = places(tmp.path(), Some(home.clone()));
+        assert!(found.contains(&("mb-docs", home.join("Documentos"))));
+        assert!(!found.iter().any(|(key, _)| *key == "mb-downloads"));
+        let media = tmp.path().join("media");
+        assert_eq!(
+            volumes(&media),
+            [
+                ("mb-drive", media.join("Backup 2")),
+                ("mb-drive", media.join("PENDRIVE"))
+            ]
+        );
+        assert!(volumes(&tmp.path().join("absent")).is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_linked_folder_opens_and_a_broken_link_does_not_hide_the_rest() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::create_dir(tmp.path().join("real")).unwrap();
+        std::fs::write(tmp.path().join("copy.zst"), b"x").unwrap();
+        for (target, name) in [("real", "link"), ("absent", "broken"), ("copy.zst", "file")] {
+            std::os::unix::fs::symlink(tmp.path().join(target), tmp.path().join(name)).unwrap();
+        }
+        let listing = read_folder(tmp.path(), tmp.path(), None, Files::All).unwrap();
+        let names: Vec<_> = listing.entries.iter().map(|e| e.name.to_str()).collect();
+        assert_eq!(names, [Some("link"), Some("real"), Some("copy.zst")]);
+    }
+
     #[test]
     fn explorer_creates_only_an_explicit_child_and_reads_existing_directories() {
         let tmp = tempfile::tempdir().unwrap();
         let managed = tmp.path().join("backups");
-        assert!(read_folder(&managed, &managed, None).is_ok());
+        assert!(read_folder(&managed, &managed, None, Files::All).is_ok());
         assert!(!managed.exists());
         for name in [
             "..",
@@ -1145,12 +1657,12 @@ mod tests {
             "C:another",
             "line\nbreak",
         ] {
-            assert!(read_folder(tmp.path(), &managed, Some(name)).is_err());
+            assert!(read_folder(tmp.path(), &managed, Some(name), Files::All).is_err());
         }
-        let folder = read_folder(tmp.path(), &managed, Some("Revisão")).unwrap();
+        let folder = read_folder(tmp.path(), &managed, Some("Revisão"), Files::All).unwrap();
         assert_eq!(folder.folder, tmp.path().join("Revisão"));
-        assert!(read_folder(tmp.path(), &managed, Some("Revisão")).is_err());
-        assert!(read_folder(&tmp.path().join("missing"), &managed, None).is_err());
+        assert!(read_folder(tmp.path(), &managed, Some("Revisão"), Files::All).is_err());
+        assert!(read_folder(&tmp.path().join("missing"), &managed, None, Files::All).is_err());
     }
 }
 
@@ -1160,7 +1672,7 @@ mod destination_tests {
     use crate::{BackupArtifact, BackupFormat, Form, Institution, Snapshot};
     use ratatui::{Terminal, backend::TestBackend, layout::Position, text::Line};
 
-    fn fixture() -> (Panel, Manual) {
+    fn fixture() -> (Panel, Explorer) {
         let mut panel = Panel::live(Institution::default());
         panel.section = Section::Backup;
         panel.form = Some(Form::new(crate::backup_operation('n')));
@@ -1169,14 +1681,20 @@ mod destination_tests {
             sample.storage.database_bytes = Some(1024);
             state.snapshot = Some(sample);
         }
-        let picker = Manual {
+        let picker = Explorer {
+            purpose: Purpose::Backup,
+            library: true,
+            shown: Files::All,
+            outcome: None,
             managed: "managed".into(),
             places: vec![],
+            finding: None,
             history: vec![],
             listing: Some(Listing {
                 folder: "Acervo".into(),
                 free: Some(8192),
                 limited: false,
+                named: None,
                 entries: ["Ficção", "Pesquisa", "Revistas"]
                     .into_iter()
                     .map(|name| Entry {
@@ -1194,16 +1712,16 @@ mod destination_tests {
             edit: None,
             typing: Typing::Append,
             selected: None,
-            offset: 0,
+            scroll: Scroll::default(),
             notice: None,
             read_error: None,
-            compact: CompactView::Files,
+            compact: View::Files,
             remote: true,
         };
         (panel, picker)
     }
 
-    fn render(panel: &Panel, picker: &Manual, m: &Messages, w: u16, h: u16) -> (String, Scene) {
+    fn render(panel: &Panel, picker: &Explorer, m: &Messages, w: u16, h: u16) -> (String, Scene) {
         let mut terminal = Terminal::new(TestBackend::new(w, h)).unwrap();
         let mut scene = Scene::default();
         terminal
@@ -1295,7 +1813,7 @@ mod destination_tests {
     #[test]
     fn new_backup_shows_keyless_guidance_and_both_space_values() {
         let (panel, mut picker) = fixture();
-        picker.compact = CompactView::Info;
+        picker.compact = View::Info;
         for language in ["pt-BR", "en"] {
             let m = Messages::new(language).unwrap();
             for (w, h) in [(80, 18), (80, 24), (112, 18), (160, 45)] {
@@ -1322,7 +1840,8 @@ mod destination_tests {
             id: id.clone(),
             folder: String::new(),
         }));
-        picker.compact = CompactView::Info;
+        picker.purpose = Purpose::Copy;
+        picker.compact = View::Info;
         for format in [BackupFormat::Age, BackupFormat::Zstandard] {
             if let Mode::Live(state) = &mut panel.mode {
                 state.snapshot.as_mut().unwrap().operations.artifacts = vec![
@@ -1383,7 +1902,7 @@ mod destination_tests {
         assert!(!screen.contains("Zstandard"));
     }
 
-    fn send(panel: &mut Panel, picker: &mut Manual, event: &Event) {
+    fn send(panel: &mut Panel, picker: &mut Explorer, event: &Event) {
         picker.input(event, &mut Scene::default(), panel, &mut Actions::default());
     }
 
@@ -1524,7 +2043,7 @@ mod destination_tests {
     fn switching_compact_views_cannot_hide_an_active_folder_editor() {
         let (mut panel, mut picker) = fixture();
         let m = Messages::new("en").unwrap();
-        picker.compact = CompactView::Places;
+        picker.compact = View::Places;
         picker.activate(Control::FolderName, &mut panel, &mut Actions::default());
         picker.edit_text("New archive");
         let (screen, mut scene) = render(&panel, &picker, &m, 80, 18);
@@ -1533,5 +2052,102 @@ mod destination_tests {
             assert_eq!(click(&mut scene, &screen, &m.get(button)), None);
         }
         assert!(!picker.ready(&panel));
+    }
+
+    fn long_names(count: usize) -> Vec<Entry> {
+        (0..count)
+            .map(|n| Entry {
+                name: format!(
+                    "Biblioteca Lote-{n:02} {}.elzevir.zst",
+                    "cópias-".repeat(10)
+                )
+                .into(),
+                directory: false,
+                size: 1,
+                date: None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn names_that_shorten_alike_stay_distinct_and_click_as_one_entry() {
+        let (panel, mut picker) = fixture();
+        picker.listing.as_mut().unwrap().entries = long_names(2);
+        let m = Messages::new("pt-BR").unwrap();
+        for (w, h) in [(80, 24), (120, 36)] {
+            let (screen, mut scene) = render(&panel, &picker, &m, w, h);
+            assert_eq!(
+                click(&mut scene, &screen, "Lote-00"),
+                Some(file(Control::Entry(0))),
+                "{screen}"
+            );
+            let (y, _) = screen
+                .lines()
+                .enumerate()
+                .find(|(_, line)| line.contains("Lote-01"))
+                .unwrap();
+            // The second line of a long name belongs to the same entry.
+            let below = Position::new(
+                if w >= 110 { 30 } else { 10 },
+                u16::try_from(y).unwrap() + 1,
+            );
+            scene.press(below);
+            assert_eq!(
+                scene.release(below),
+                Some(file(Control::Entry(1))),
+                "{screen}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_keys_move_the_selection_and_keep_it_in_view() {
+        let (mut panel, mut picker) = fixture();
+        let m = Messages::new("pt-BR").unwrap();
+        let folder: PathBuf = std::env::temp_dir();
+        picker.purpose = Purpose::Archive;
+        picker.path = folder.to_str().unwrap().into();
+        let listing = picker.listing.as_mut().unwrap();
+        listing.folder.clone_from(&folder);
+        listing.entries = long_names(20);
+        for n in 0..20 {
+            send(&mut panel, &mut picker, &Event::Key(KeyCode::Down.into()));
+            let (screen, _) = render(&panel, &picker, &m, 80, 18);
+            assert!(screen.contains(&format!("Lote-{n:02}")), "{screen}");
+        }
+        send(&mut panel, &mut picker, &Event::Key(KeyCode::Up.into()));
+        assert_eq!(picker.selected, Some(18));
+        send(&mut panel, &mut picker, &Event::Key(KeyCode::Home.into()));
+        let (screen, _) = render(&panel, &picker, &m, 80, 18);
+        assert_eq!(picker.selected, Some(0));
+        assert!(screen.contains("Lote-00"), "{screen}");
+        // A letter goes to the next name that starts with it, and round again.
+        send(
+            &mut panel,
+            &mut picker,
+            &Event::Key(KeyCode::Char('b').into()),
+        );
+        assert_eq!(picker.selected, Some(1));
+        send(&mut panel, &mut picker, &Event::Key(KeyCode::Enter.into()));
+        let chosen = folder.join(&picker.listing.as_ref().unwrap().entries[1].name);
+        assert_eq!(
+            picker.take_outcome(),
+            chosen.to_str().map(|path| Outcome::Chosen(path.to_owned()))
+        );
+    }
+
+    #[test]
+    fn a_path_being_edited_discards_the_listing_as_a_choice() {
+        let (mut panel, mut picker) = fixture();
+        picker.purpose = Purpose::Folder;
+        assert!(picker.ready(&panel));
+        send(&mut panel, &mut picker, &Event::Paste("/edited".into()));
+        assert_eq!(picker.path, "/edited");
+        assert!(!picker.ready(&panel));
+        picker.activate(Control::Submit, &mut panel, &mut Actions::default());
+        assert_eq!(picker.take_outcome(), None);
+        send(&mut panel, &mut picker, &Event::Key(KeyCode::Esc.into()));
+        assert_eq!(picker.take_outcome(), None);
+        assert_eq!(picker.path, "Acervo");
     }
 }
