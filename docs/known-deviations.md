@@ -119,7 +119,7 @@ id: DEV-0007
 area: reservas
 koha: C4::Reserves::CanItemBeReserved, C4::Reserves::CanBookBeReserved, Koha::CirculationRules::get_opacitemholds_policy
 scenarios: crates/elzevir-store/tests/hold_rules/opac_item.rs
-decided_by: Proposed by the holds lane (repository parity rule); awaiting Paulo's confirmation
+decided_by: Paulo
 date: 2026-12-21
 ```
 
@@ -132,7 +132,7 @@ id: DEV-0008
 area: circulacao
 koha: C4::Circulation::CanBookBeIssued, C4::Circulation::checkHighHolds, C4::Circulation::AddIssue
 scenarios: crates/elzevir-store/tests/hold_rules/high_holds.rs
-decided_by: Proposed by the holds lane (repository parity rule); awaiting Paulo's confirmation
+decided_by: Paulo
 date: 2026-12-21
 ```
 
@@ -145,7 +145,7 @@ id: DEV-0009
 area: circulacao
 koha: C4::Circulation::AddReturn, circ/returns.pl
 scenarios: crates/elzevir-store/tests/backdated_returns.rs
-decided_by: Proposed by the check-in lane (evolution roadmap W2-14, failure cases of its card); awaiting Paulo's confirmation
+decided_by: Paulo
 date: 2026-12-21
 ```
 
