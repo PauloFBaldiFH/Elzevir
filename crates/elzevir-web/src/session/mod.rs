@@ -13,6 +13,7 @@ use std::collections::BTreeSet;
 
 use elzevir_app::staff::{Permission, StaffId, StaffIdentity};
 
+use crate::after_post::Kept;
 use crate::security::random_token;
 
 /// Active sessions of one kind, keyed by an unguessable id stored in a cookie.
@@ -47,12 +48,18 @@ pub(crate) struct HeldReview {
 
 type PendingReview = Option<Box<HeldReview>>;
 
+/// How many answers wait for their page in one session: one for each tab in use at once,
+/// and an answer whose page never came gives way to newer ones.
+const KEPT_ANSWERS: usize = 8;
+
 struct Session<T> {
     identity: T,
     csrf: String,
     /// The staff session's active branch, once chosen; patron sessions have none.
     branch: Option<i64>,
     last_seen: Instant,
+    /// What operations left for the pages they send the browser to, by page.
+    answers: Vec<(String, Kept)>,
     capture: Option<Box<capture::Held>>,
     correction: PendingCorrection,
     author_review: PendingReview,
@@ -120,6 +127,7 @@ impl<T: Clone> SessionStore<T> {
                 csrf,
                 branch,
                 last_seen: now,
+                answers: Vec::new(),
                 capture: None,
                 correction: None,
                 author_review: None,
@@ -194,6 +202,54 @@ impl Sessions {
             }
             _ => false,
         }
+    }
+
+    /// Leaves `kept` for the next opening of `page` in the session `id` of `operator`,
+    /// over what waited there.
+    ///
+    /// # Errors
+    ///
+    /// Gives `kept` back when the session has ended or belongs to someone else.
+    pub(crate) fn keep_answer(
+        &self,
+        id: &str,
+        operator: &StaffIdentity,
+        page: &str,
+        kept: Kept,
+    ) -> Result<(), Kept> {
+        let mut active = self.lock();
+        match active.get_mut(id) {
+            Some(session)
+                if session.last_seen.elapsed() < self.idle && session.identity == *operator =>
+            {
+                session.answers.retain(|(waiting, _)| waiting != page);
+                if session.answers.len() >= KEPT_ANSWERS {
+                    session.answers.remove(0);
+                }
+                session.answers.push((page.to_owned(), kept));
+                Ok(())
+            }
+            _ => Err(kept),
+        }
+    }
+
+    /// Takes what an operation left for `page` in the session `id` of `operator`.
+    pub(crate) fn take_answer(
+        &self,
+        id: &str,
+        operator: &StaffIdentity,
+        page: &str,
+    ) -> Option<Kept> {
+        let mut active = self.lock();
+        let session = active.get_mut(id)?;
+        if session.last_seen.elapsed() >= self.idle || session.identity != *operator {
+            return None;
+        }
+        let at = session
+            .answers
+            .iter()
+            .position(|(waiting, _)| waiting == page)?;
+        Some(session.answers.remove(at).1)
     }
 
     /// Replace or consume the pending selection under the same lock as logout.
@@ -291,6 +347,7 @@ mod operational_tests {
                 csrf: "fictional-csrf".to_owned(),
                 branch: None,
                 last_seen: now,
+                answers: Vec::new(),
                 capture: None,
                 correction: None,
                 author_review: None,
