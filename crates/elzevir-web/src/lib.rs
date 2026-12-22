@@ -31,6 +31,7 @@ mod basket_groups;
 mod basket_order_mail;
 mod baskets;
 mod batch;
+mod block_deletion;
 mod block_matrix;
 mod board;
 mod browse_view;
@@ -2164,6 +2165,7 @@ fn export_routes() -> Router<AppState> {
 /// The read-only fields of a Work or Instance block: in the overview and on focus.
 fn block_routes() -> Router<AppState> {
     Router::new()
+        .merge(block_deletion::routes())
         .route(
             "/equipe/acervo/instancia/{id}/campos",
             get(record_fields::record_fields),

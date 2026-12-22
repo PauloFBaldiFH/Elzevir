@@ -712,7 +712,8 @@ document.addEventListener("keydown", (event) => {
     firstBlock(row.closest(".family-focus"))?.focus();
     return;
   }
-  if (card && event.key === "Enter") {
+  // On a button or link of the block, Enter is that button's or link's.
+  if (card && event.key === "Enter" && !event.target.closest("a, button, summary")) {
     event.preventDefault();
     focusLevel(card);
     return;
@@ -3681,6 +3682,10 @@ async function openMove(endpoint, destination, typed) {
 }
 
 async function confirmMove(form) {
+  if (form.classList.contains("delete-form")) {
+    deleteBlock(form);
+    return;
+  }
   const confirm = form.querySelector(".move-confirm");
   const problem = form.querySelector(".move-problem");
   // The list of likely duplicates opens the merge dialog outside the catalog screen.
@@ -3828,6 +3833,54 @@ document.addEventListener("click", (event) => {
   else if (target.closest(".move-search")) openMove(form.dataset.endpoint, form.querySelector("[name=para]").value);
   else if (target.closest(".move-confirm")) confirmMove(form);
 });
+
+// Deleting a block (record-bin.md, item 30): the server draws the preview, and the answer to
+// the deletion, which is the preview again when nothing was deleted.
+async function showDeletion(request, failed) {
+  const dialog = document.querySelector("dialog.move-dialog");
+  let response;
+  try {
+    response = await request;
+  } catch {
+    response = null;
+  }
+  if (!dialog || !response || !(response.ok || [404, 409, 422].includes(response.status))) {
+    failed();
+    return;
+  }
+  dialog.innerHTML = await response.text();
+  if (!dialog.open) dialog.showModal();
+  dialog.querySelector("[autofocus]")?.focus();
+}
+
+function deleteBlock(form) {
+  const confirm = form.querySelector(".move-confirm");
+  const emptied = form.querySelector("[name=emptied]:checked");
+  confirm.disabled = true;
+  const request = fetch(form.dataset.endpoint, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", "X-Elzevir-Csrf": document.querySelector(".catalog")?.dataset.csrf ?? "" },
+    body: JSON.stringify({ read: JSON.parse(form.dataset.read), with_items: Boolean(form.dataset.items), emptied: emptied?.value ?? null }),
+  });
+  showDeletion(request, () => {
+    form.querySelector(".move-problem").textContent = form.dataset.failed;
+    confirm.disabled = false;
+  });
+}
+
+document.addEventListener("click", (event) => {
+  const open = event.target instanceof Element ? event.target.closest('[data-action="delete-block"]') : null;
+  if (!open) return;
+  event.preventDefault();
+  event.stopPropagation();
+  showDeletion(fetch(open.dataset.delete, { credentials: "same-origin" }), () => {});
+});
+
+// Once something was deleted, closing the dialog reads the listing again.
+document.addEventListener("close", (event) => {
+  if (event.target instanceof Element && event.target.querySelector(".delete-done")) location.reload();
+}, true);
 
 // The unlink dialog of an authority block lists the Works of its family that name it
 // (authorities.md, items 17 and 18).

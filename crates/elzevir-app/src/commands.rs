@@ -918,6 +918,7 @@ impl WriteCommand {
             Self::Catalog(CatalogCommand::ChangeItems(_)) => "catalog.change_items",
             Self::Catalog(CatalogCommand::ChangeItemList(_)) => "catalog.change_item_list",
             Self::Catalog(CatalogCommand::DeleteItems(_)) => "catalog.delete_items",
+            Self::Catalog(CatalogCommand::DeleteBlock(_)) => "catalog.delete_block",
             Self::Catalog(CatalogCommand::Restore(_)) => "catalog.restore",
             Self::Catalog(CatalogCommand::ChangeSavedList(_)) => "catalog.change_saved_list",
             Self::Catalog(CatalogCommand::ChangeSavedSearch(_)) => "catalog.change_saved_search",
@@ -1030,9 +1031,7 @@ impl WriteCommand {
             Self::LibraryLists(_) | Self::MigrateKohaList(_) => Permission::PublicLists,
             // Koha: `tools.label_creator` (labels.md, item 21).
             Self::PrintSettings(_) => Permission::LabelsAndCards,
-            // Koha: `tools.items_batchdel` (item-batches.md, item 22).
-            Self::Catalog(CatalogCommand::DeleteItems(_)) => Permission::DeleteItems,
-            Self::Catalog(CatalogCommand::Restore(restore)) => restore.permission(),
+            Self::Catalog(command) => catalog_permission(command),
             // Koha: `acquisition.budget_manage` and `budget_manage_all` (budgets.md, item 15).
             Self::Budgets(command) if command.changes_a_fund() => Permission::Funds,
             // Koha: `acquisition.period_manage` (budgets.md, item 15).
@@ -1070,8 +1069,7 @@ impl WriteCommand {
             // (covers.md, section 5). Koha: `catalogue` to build a label batch and
             // `tools.label_creator` to print it; here cataloguing for both, as spine labels
             // need today (labels.md, item 58).
-            Self::Catalog(_)
-            | Self::LabelBatches(_)
+            Self::LabelBatches(_)
             | Self::MigrateKohaLabelBatches(_)
             | Self::Cover(_)
             | Self::CaptureUsage(_, _)
@@ -1185,6 +1183,11 @@ impl WriteCommand {
             Self::Catalog(CatalogCommand::DeleteItems(deletion)) if deletion.delete_empty => {
                 granted.contains(&Permission::DeleteItems)
                     && granted.contains(&Permission::DeleteRecords)
+            }
+            // The Items under a block go with it (record-bin.md, item 29).
+            Self::Catalog(CatalogCommand::DeleteBlock(deletion)) if deletion.with_items => {
+                granted.contains(&Permission::DeleteRecords)
+                    && granted.contains(&Permission::DeleteItems)
             }
             _ => granted.contains(&self.permission()),
         }
@@ -1345,6 +1348,18 @@ const fn patron_permission(command: &PatronCommand) -> Permission {
     }
 }
 
+/// The permission of a command on the catalog.
+const fn catalog_permission(command: &CatalogCommand) -> Permission {
+    match command {
+        // Koha: `tools.items_batchdel` (item-batches.md, item 22).
+        CatalogCommand::DeleteItems(_) => Permission::DeleteItems,
+        // Koha: `editcatalogue.edit_catalogue` (record-bin.md, item 29).
+        CatalogCommand::DeleteBlock(_) => Permission::DeleteRecords,
+        CatalogCommand::Restore(restore) => restore.permission(),
+        _ => Permission::Cataloguing,
+    }
+}
+
 /// The permission an invoice command needs.
 const fn invoice_permission(command: &InvoiceCommand) -> Permission {
     match command {
@@ -1430,6 +1445,32 @@ mod tests {
         assert!(!records.allowed(&deleter));
         assert!(records.allowed(&both));
         assert!(!records.allowed(&cataloguer));
+    }
+
+    #[test]
+    fn deleting_a_block_with_items_needs_deleting_items_as_well() {
+        let delete = |with_items| {
+            WriteCommand::Catalog(CatalogCommand::DeleteBlock(
+                crate::block_deletion::BlockDeletion {
+                    block: elzevir_domain::statement::EntityRef {
+                        entity: EntityKind::Instance,
+                        id: 1,
+                    },
+                    read: Vec::new(),
+                    with_items,
+                    emptied: None,
+                },
+            ))
+        };
+        let records: BTreeSet<Permission> =
+            [Permission::StaffInterface, Permission::DeleteRecords].into();
+        let mut both = records.clone();
+        both.insert(Permission::DeleteItems);
+        assert!(delete(false).allowed(&records));
+        assert!(!delete(true).allowed(&records));
+        assert!(delete(true).allowed(&both));
+        both.remove(&Permission::DeleteRecords);
+        assert!(!delete(true).allowed(&both));
     }
 
     #[test]
