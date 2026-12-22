@@ -257,7 +257,7 @@ fn every_line_is_reached_by_pages_and_a_column_sorts_the_whole_report() {
     };
     let barcodes = |page: &str| -> Vec<String> {
         let cells = page.split("<tr><td>").skip(1);
-        cells.map(|cell| cell[..5].to_owned()).collect()
+        cells.map(|cell| cell.chars().take(5).collect()).collect()
     };
 
     let mut seen = Vec::new();
