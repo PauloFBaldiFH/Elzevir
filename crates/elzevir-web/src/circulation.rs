@@ -675,10 +675,8 @@ pub(crate) async fn page(
     });
     let t = &state.inner.i18n;
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
-    let status = status_of(&outcome.notices);
+    let (status, expired) = (status_of(&outcome.notices), card_expired(&patron, day));
     let [due_preview, due_awaiting] = due_told(t, dues);
-    let on_site_checkouts = state.inner.config.on_site_checkouts;
-    let expired = card_expired(&patron, day);
     let [edit_url, suggest_url, card_batch_url, card_print_url] = record_links(state, session, id);
     let response = render(&StaffPatron {
         t,
@@ -710,7 +708,11 @@ pub(crate) async fn page(
         keep_offer: outcome.keep_offer,
         exception: outcome.exception,
         exception_op: outcome.exception_op,
-        on_site: on_site_checkouts.then_some(outcome.on_site),
+        on_site: state
+            .inner
+            .config
+            .on_site_checkouts
+            .then_some(outcome.on_site),
         account: account_rows(t, &account),
         ready: crate::patron_holds::ready_lines(t, &holds, day),
         holds: crate::patron_holds::hold_rows(t, &holds),
