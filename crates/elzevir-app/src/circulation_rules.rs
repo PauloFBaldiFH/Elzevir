@@ -17,6 +17,7 @@ use elzevir_domain::suspension::RestrictionKind;
 use jiff::Zoned;
 use serde::{Deserialize, Serialize};
 
+use crate::account_messages::AccountMessage;
 use crate::accounts::{Paid, PayRefusal, PaymentRequest, VoidRefusal, VoidRequest, Voided};
 use crate::calendar::CalendarChange;
 use crate::holds::{
@@ -87,6 +88,9 @@ pub enum CirculationCommand {
     /// Cancels the hold past its last day of the Item read and says where the Item goes
     /// (holds.md, items 37 to 40).
     CollectWaitingHold(crate::waiting_holds::CollectWaitingHold),
+    /// Moves a hold in the queue of its title, with a reason
+    /// (docs/specs/circulation/holds.md, items 55 to 58).
+    MoveHold(crate::hold_queue::HoldMove),
     /// Suspends or resumes a hold (docs/specs/circulation/holds.md, item 19).
     SuspendHold(HoldSuspensionRequest),
     /// Resumes the holds suspended until a day that has come
@@ -200,6 +204,22 @@ pub enum CirculationCommand {
         /// Whether the library has a channel to phones.
         phone: bool,
     },
+    /// Queues the reminders of holds still waiting for pickup: the daily run
+    /// (docs/specs/circulation/hold-reminder.md). How many days before is the policy's.
+    QueueHoldReminders {
+        /// When, in the library's time zone.
+        at: Zoned,
+    },
+    /// Queues the welcome of a new patron or the warning of a new password
+    /// (docs/specs/circulation/account-messages.md). Whether it goes is the policy's.
+    QueueAccountMessage {
+        /// The patron.
+        patron: PatronId,
+        /// What to tell.
+        message: AccountMessage,
+        /// When, in the library's time zone.
+        at: Zoned,
+    },
     /// Renews the loans marked for automatic renewal: the daily run
     /// (docs/specs/circulation/automatic-renewal.md). Where the new period starts and
     /// whether notices go out are the policy's (`AutomaticRenewalPeriodBase`,
@@ -266,6 +286,7 @@ impl CirculationCommand {
             Self::ChargeOverdues { .. } => "circ.charge_overdues",
             Self::MarkLongOverdue { .. } => "circ.mark_long_overdue",
             Self::ExpireHolds { .. } => "circ.expire_holds",
+            Self::MoveHold(_) => "circ.move_hold",
             Self::SuspendHold(_) => "circ.suspend_hold",
             Self::ResumeSuspendedHolds { .. } => "circ.resume_suspended_holds",
             Self::SetOverdueNoticeRule(_) => "circ.set_overdue_notice_rules",
@@ -281,6 +302,8 @@ impl CirculationCommand {
             Self::SetDueNotices { .. } => "circ.set_due_notices",
             Self::QueueDueNotices { .. } => "circ.queue_due_notices",
             Self::QueueExpiryNotices { .. } => "circ.queue_expiry_notices",
+            Self::QueueHoldReminders { .. } => "circ.queue_hold_reminders",
+            Self::QueueAccountMessage { .. } => "circ.queue_account_message",
             Self::AutoRenew { .. } => "circ.auto_renew",
         }
     }
@@ -437,6 +460,8 @@ pub enum CirculationOutput {
     WaitingHoldsActed(crate::waiting_holds::WaitingHoldsActed),
     /// The hold of the Item read was cancelled.
     WaitingHoldCollected(crate::waiting_holds::WaitingHoldCollected),
+    /// A hold was moved in the queue of its title.
+    HoldMoved(crate::hold_queue::HoldMoved),
     /// A cancellation reason was added, renamed or removed.
     CancellationReasonChanged,
     /// The staff restricted a patron.
@@ -506,6 +531,18 @@ pub enum CirculationOutput {
     ExpiryNoticesQueued {
         /// Notices queued.
         queued: usize,
+    },
+    /// What the daily run of the hold reminders did.
+    HoldRemindersQueued {
+        /// Reminders queued.
+        queued: usize,
+        /// Reminders not yet sent that no hold waited for any more, taken away.
+        dropped: usize,
+    },
+    /// Whether the message about an account was queued.
+    AccountMessageQueued {
+        /// `false` when the library does not send it or the patron has no address.
+        queued: bool,
     },
     /// What the daily run of automatic renewals did.
     AutoRenewed {
