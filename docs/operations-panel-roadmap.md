@@ -150,8 +150,9 @@ sentence that kept tunnels out of scope.
 | 7 | [The library's own tunnel](specs/operations/tunnel.md) | In the library's own account, never in the project's |
 | 8 | [Updates from GitHub](specs/operations/distribution.md#personal-installation-update) | Install from the panel in every installation, each step in view, return to the previous version when the new one fails |
 | 9 | [Google Drive](specs/operations/cloud.md#google-drive) | A link that the person opens to allow it, without requiring `rclone` |
-| 10 | Names under `elzevir.app` | Only after Paulo decides |
-| 11 | Final audit | Both systems, SSH, sizes and people |
+| 10 | [Backups of another computer](specs/operations/cloud.md#backups-of-another-computer) | A new computer finds the backups of the lost one in the remote folder |
+| 11 | Names under `elzevir.app` | Only after Paulo decides |
+| 12 | Final audit | Both systems, SSH, sizes and people |
 
 Limits that hold in every step:
 
