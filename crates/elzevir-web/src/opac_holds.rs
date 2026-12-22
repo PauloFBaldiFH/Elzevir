@@ -150,7 +150,8 @@ fn read_record(
     id: InstanceId,
 ) -> Result<Option<Record>, ()> {
     let catalog = &*state.inner.opac.catalog;
-    let Some(page) = opac::record(catalog, id).map_err(drop)? else {
+    let sight = crate::opac_rules::sight_of(state, Some(patron.id));
+    let Some(page) = opac::record(catalog, id, sight).map_err(drop)? else {
         return Ok(None);
     };
     let codes = catalog.codes().map_err(drop)?;

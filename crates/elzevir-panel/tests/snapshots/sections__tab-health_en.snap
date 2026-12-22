@@ -1,16 +1,16 @@
 ---
 source: crates/elzevir-panel/tests/sections.rs
-expression: "screen(&panel, lang, (120, 34)).join(\"\\n\")"
+expression: "still(&panel, lang)"
 ---
   ▣ ELZEVIR  Biblioteca Horizonte                                                                            ● Running
      1 Home          2 Health          3 Access         4 Backup         5 Updates        6 Service        7 Settings
   Elzevir is working well
 
    Checks                                                    Support file
-   ● Database                Good                            Gathers the server state and recent events in a ZIP
-   ● Catalog search          Good                            file, without passwords or patron data. Send it to
-   ● Database integrity      Good                            whoever helps your library. The file is saved in the
-   ● Catalog answers         Good                            folder where this panel was opened.
+   ● Database                Good                            Gathers the server state and recent events, without
+   ● Catalog search          Good                            passwords or patron data. Send it to whoever helps your
+   ● Database integrity      Good                            library.
+   ● Catalog answers         Good
    ● Library folder          Good
    ● Local disk              Good
    ● Free space              50.0 GiB
