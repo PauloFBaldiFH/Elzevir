@@ -278,6 +278,7 @@ fn checkin(
             desk,
             at,
             returned: None,
+            at_desk: false,
         }),
     )?;
     let answer = match done {

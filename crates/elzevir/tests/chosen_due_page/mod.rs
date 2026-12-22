@@ -153,6 +153,13 @@ fn a_kept_date_serves_the_next_readings_and_goes_with_the_next_patron() {
     let once = post(&format!("op=lend&barcode=0001&due={soon}"));
     assert!(once.contains(&format!("Lent until {soon}")), "{once}");
     assert_eq!(field(&once), Some((String::new(), false)));
+    // The same Item read twice, the date still on the form that was sent again.
+    let twice = post(&format!("op=lend&barcode=0001&due={soon}"));
+    assert!(
+        twice.contains(&format!("due {soon}. Nothing was")),
+        "{twice}"
+    );
+    assert_eq!(field(&twice), Some((String::new(), false)));
     // For the service: the answer keeps it, and so does the record opened again.
     let kept = post(&format!("op=confirm:0002&due={soon}&keep_due=1"));
     assert!(kept.contains(&format!("Lent until {soon}")), "{kept}");

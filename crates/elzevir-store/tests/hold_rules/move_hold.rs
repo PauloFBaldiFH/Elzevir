@@ -119,6 +119,7 @@ impl Queue {
                 desk: self.library.central,
                 at: AT.parse().unwrap(),
                 returned: None,
+                at_desk: false,
             })),
         ) else {
             panic!("not checked in");

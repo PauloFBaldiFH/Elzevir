@@ -264,6 +264,7 @@ impl Library {
                 desk: self.central,
                 at: AT.parse().unwrap(),
                 returned: None,
+                at_desk: false,
             })),
         );
         assert!(returned.is_ok(), "{returned:?}");

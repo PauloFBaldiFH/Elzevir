@@ -216,10 +216,23 @@ date: 2026-12-19
 
 Koha replaces the heading and loses the old one, unless the cataloger types it as a `4XX`. In Elzevir the old form becomes a variant form unless "Forget the old form" is chosen (the design of `S-BLK-03`, approved with Pass 3 of the v7.5 audit; [authorities](specs/catalog/authorities.md), item 46), so a search for it still finds the records and the exported authority has one `4XX` more. With the old form dropped, the record goes out byte for byte as Koha's.
 
-## DEV-0015: A chosen due date after the loan period needs a desk exception
+## DEV-0015: The same Item read twice at the desk counts no in-house use
 
 ```deviation
 id: DEV-0015
+area: circulacao
+koha: C4::Circulation::AddReturn
+scenarios: crates/elzevir-store/tests/in_library.rs
+decided_by: Paulo
+date: 2026-12-19
+```
+
+With `RecordLocalUseOnReturn` on, Koha counts an in-house use for every reading of an Item that is not on loan, so a book read twice by mistake after its return counts as used in the library. At the staff's desk Elzevir answers that the Item had already been returned and counts nothing when its last loan ended there in the last 5 minutes (item `W2-07` of the evolution roadmap, approved on that date: "a repeated checkout or check-in answers already done"; [operating by code](specs/catalog/barcode-scan.md), item 21). SIP2 terminals keep Koha's count.
+
+## DEV-0016: A chosen due date after the loan period needs a desk exception
+
+```deviation
+id: DEV-0016
 area: circulacao
 koha: circ/circulation.pl, C4::Circulation::CanBookBeIssued, C4::Circulation::AddIssue
 scenarios: crates/elzevir-store/tests/checkout_policy_choices/chosen_due.rs
