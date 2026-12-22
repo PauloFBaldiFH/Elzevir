@@ -716,7 +716,6 @@ pub(crate) async fn page(
     });
     let (t, config) = (&state.inner.i18n, &state.inner.config);
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
-    let last_day = patron.fields.expires;
     let (status, expired) = (status_of(&outcome.notices), card_expired(&patron, day));
     let [due_preview, due_awaiting] = due_told(t, dues);
     let [edit_url, suggest_url, card_batch_url, card_print_url] = record_links(state, session, id);
@@ -732,7 +731,7 @@ pub(crate) async fn page(
         id: id.0,
         csrf: &session.csrf,
         situation,
-        ending: crate::patron_situation::enrolment_ending(state, session, last_day, day).await,
+        ending: crate::patron_situation::enrolment_ending(state, session, &patron, day).await,
         card_length: crate::patron_form_rules::card_length(state).await,
         messages,
         sections,
