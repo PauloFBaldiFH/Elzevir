@@ -21,6 +21,9 @@ pub struct StaffCatalog<'a> {
     pub block_deleting: BlockDeleting,
     /// Whether the viewer may lend from a pill (interface §18.2).
     pub can_circulate: bool,
+    /// Where a pill asks to lend to the patron being served, while the session has a service
+    /// in progress (interface §24.4, item 5). The same address for every patron.
+    pub lend_served: Option<&'static str>,
     /// Whether the person may create subscriptions (docs/specs/serials/subscriptions.md,
     /// item 22.4).
     pub can_subscribe: bool,
@@ -857,12 +860,32 @@ pub struct StaffItemPill<'a> {
     pub csrf: &'a str,
     /// Whether the person may lend (the circulation permission).
     pub can_circulate: bool,
+    /// Where to ask to lend to the patron being served, during a service (interface §24.4,
+    /// item 5).
+    pub lend_served: Option<&'static str>,
     /// Whether the person may move the Item (the cataloguing permission).
     pub can_catalogue: bool,
     /// The Instance of the Item.
     pub instance: PillInstance,
     /// The Item.
     pub pill: PillLine,
+}
+
+/// Asks whether to lend the Item to the patron being served (interface §24.4, item 5). It
+/// is the patron side's answer, given at that moment: the catalog's own pages never hold it.
+#[derive(Template)]
+#[template(path = "staff_lend_served.html")]
+pub struct StaffLendServed<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The Instance of the Item.
+    pub instance: i64,
+    /// The Item.
+    pub item: i64,
+    /// The patron's name and card number; `None` when no service is in progress any more.
+    pub patron: Option<(String, String)>,
 }
 
 /// What the pill reads of its Instance.

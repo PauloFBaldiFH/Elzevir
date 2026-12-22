@@ -18,6 +18,7 @@ use elzevir_domain::catalog::{BranchId, HubId, InstanceId, ItemId, Vocabulary, W
 use elzevir_domain::statement::{Description, EntityKind, EntityRef};
 use rusqlite::{Connection, OptionalExtension, params};
 
+use super::described;
 use super::fitting::{self, Registry, Unfits};
 use super::{entity, table};
 use crate::cached::CachedStatements;
@@ -28,13 +29,13 @@ use crate::catalog::{
 use crate::statements::store_description;
 use crate::{CommandFailed, StoreError, WriteTx};
 
-type Checked<T> = Result<T, CommandFailed<WriteRefusal>>;
+pub(super) type Checked<T> = Result<T, CommandFailed<WriteRefusal>>;
 
 fn storage(error: impl Into<StoreError>) -> CommandFailed<WriteRefusal> {
     error.into().into()
 }
 
-fn stopped(refusal: RestoreRefusal) -> CommandFailed<WriteRefusal> {
+pub(super) fn stopped(refusal: RestoreRefusal) -> CommandFailed<WriteRefusal> {
     refused(CatalogRefusal::Restore(refusal))
 }
 
@@ -43,13 +44,15 @@ struct Kept {
     image: EntityImage,
     /// The audit entry of the deletion.
     since: i64,
+    /// Whether it was put together from its columns (item 63).
+    described: bool,
 }
 
 /// What a restoration brought back so far.
 #[derive(Default)]
-struct Progress {
-    restored: Restored,
-    unfits: Unfits,
+pub(super) struct Progress {
+    pub(super) restored: Restored,
+    pub(super) unfits: Unfits,
     /// The links of what came back to other entities. They are written last: the other may
     /// be coming back too (item 36).
     links: Vec<Links>,
@@ -112,7 +115,23 @@ impl Progress {
 pub(crate) fn restore(tx: &WriteTx<'_>, command: &Restore) -> Checked<CatalogOutput> {
     let connection = tx.connection();
     let mut progress = Progress::default();
-    let Kept { image, since } = kept(connection, command.entity)?;
+    let subject = command.entity;
+    if subject.entity == EntityKind::Instance && described::is_described(connection, subject)? {
+        let instance = InstanceId(subject.id);
+        let items = match &command.items {
+            RestoredItems::SameDeletion => described::items_with(connection, instance)?,
+            RestoredItems::These(items) => items.clone(),
+            RestoredItems::None => Vec::new(),
+        };
+        described::restore_instance(tx, instance, &mut progress)?;
+        restore_chosen(connection, instance, items, &mut progress)?;
+        return progress.finish(connection);
+    }
+    let Kept {
+        image,
+        since,
+        described,
+    } = kept(connection, subject)?;
     match image {
         EntityImage::Hub(hub) => restore_hub(connection, &hub, &mut progress)?,
         EntityImage::Work(work) => restore_work(connection, &work, since, &mut progress)?,
@@ -131,6 +150,9 @@ pub(crate) fn restore(tx: &WriteTx<'_>, command: &Restore) -> Checked<CatalogOut
             }
             restore_item(connection, &item, since, &mut progress)?
                 .map_err(|missing| stopped(RestoreRefusal::PlaceMissing(missing)))?;
+            if described {
+                progress.unfits.add(Unfit::FromDescription(subject));
+            }
             changed(tx, &mut progress, item.instance)?;
         }
     }
@@ -177,7 +199,7 @@ pub(crate) fn restore_deletion(
     let mut progress = Progress::default();
     for subject in gone {
         // One above it that came back earlier in this loop may have brought it along.
-        let Some(Kept { image, since }) = still_kept(connection, subject)? else {
+        let Some(Kept { image, since, .. }) = still_kept(connection, subject)? else {
             continue;
         };
         match image {
@@ -244,7 +266,13 @@ fn kept(connection: &Connection, entity: EntityRef) -> Checked<Kept> {
     let refusal = match found {
         None | Some((_, _, true)) => RestoreRefusal::NotInBin(entity),
         Some((Some(image), Some(since), false)) => match EntityImage::decode(&image) {
-            Ok(image) if image.entity() == entity => return Ok(Kept { image, since }),
+            Ok(image) if image.entity() == entity => {
+                return Ok(Kept {
+                    image,
+                    since,
+                    described: false,
+                });
+            }
             Ok(_) => return Err(damaged(entity, "it is the image of another entity")),
             Err(ImageError::Newer { found }) => RestoreRefusal::NewerImage {
                 entity,
@@ -252,10 +280,22 @@ fn kept(connection: &Connection, entity: EntityRef) -> Checked<Kept> {
             },
             Err(error @ ImageError::Damaged(_)) => return Err(damaged(entity, &error)),
         },
+        Some(_) if entity.entity == EntityKind::Item => {
+            match described::item(connection, ItemId(entity.id))? {
+                Some((item, since)) => {
+                    return Ok(Kept {
+                        image: EntityImage::Item(Box::new(item)),
+                        since,
+                        described: true,
+                    });
+                }
+                None => RestoreRefusal::NotInBin(entity),
+            }
+        }
         // Only a Hub that became a series is kept without an image after the bin began, and
-        // there is nothing of it to bring back.
-        Some(_) if entity.entity == EntityKind::Hub => RestoreRefusal::NotInBin(entity),
-        Some(_) => RestoreRefusal::DescriptionOnly(entity),
+        // there is nothing of it to bring back; a Work never is, and an Instance does not
+        // come this way.
+        Some(_) => RestoreRefusal::NotInBin(entity),
     };
     Err(stopped(refusal))
 }
@@ -288,7 +328,7 @@ fn rejoin_saved_lists(
     Ok(())
 }
 
-fn leave_bin(connection: &Connection, entity: EntityRef) -> Result<(), StoreError> {
+pub(super) fn leave_bin(connection: &Connection, entity: EntityRef) -> Result<(), StoreError> {
     connection.execute(
         &format!("DELETE FROM {} WHERE id = ?1", table(entity.entity)),
         params![entity.id],
@@ -454,7 +494,11 @@ fn name_authorities(
 }
 
 /// Brings the Work of an Instance back when it is in the bin (item 12).
-fn work_of(connection: &Connection, work: WorkId, progress: &mut Progress) -> Checked<()> {
+pub(super) fn work_of(
+    connection: &Connection,
+    work: WorkId,
+    progress: &mut Progress,
+) -> Checked<()> {
     if exists(connection, "SELECT 1 FROM works WHERE id = ?1", work.0)? {
         return Ok(());
     }
@@ -462,6 +506,7 @@ fn work_of(connection: &Connection, work: WorkId, progress: &mut Progress) -> Ch
         Some(Kept {
             image: EntityImage::Work(image),
             since,
+            ..
         }) => restore_work(connection, &image, since, progress),
         _ => Err(stopped(RestoreRefusal::WorkMissing(work))),
     }
@@ -709,10 +754,18 @@ fn rejoin(
             unfits.link(MissingLink::Suggestion);
         }
     }
+    rejoin_order_lines(connection, instance.id)
+}
+
+/// Points the order lines that kept the number of `instance` to it again (item 14).
+pub(super) fn rejoin_order_lines(
+    connection: &Connection,
+    instance: InstanceId,
+) -> Result<(), StoreError> {
     connection.execute_cached(
         "UPDATE order_lines SET instance_id = deleted_instance_id, deleted_instance_id = NULL
          WHERE deleted_instance_id = ?1 AND instance_id IS NULL",
-        params![id],
+        params![instance.0],
     )?;
     Ok(())
 }
@@ -725,7 +778,7 @@ fn restore_items(
     chosen: &RestoredItems,
     progress: &mut Progress,
 ) -> Checked<()> {
-    let mut items = match chosen {
+    let items = match chosen {
         RestoredItems::None => Vec::new(),
         RestoredItems::These(items) => items.clone(),
         RestoredItems::SameDeletion => connection
@@ -740,6 +793,16 @@ fn restore_items(
             })
             .map_err(storage)?,
     };
+    restore_chosen(connection, instance, items, progress)
+}
+
+/// Brings back `items` of `instance`, each unless it cannot do without a place that is gone.
+fn restore_chosen(
+    connection: &Connection,
+    instance: InstanceId,
+    mut items: Vec<ItemId>,
+    progress: &mut Progress,
+) -> Checked<()> {
     items.sort_unstable();
     items.dedup();
     for item in items {
@@ -747,6 +810,7 @@ fn restore_items(
         let Kept {
             image: EntityImage::Item(image),
             since,
+            described,
         } = kept(connection, subject)?
         else {
             continue;
@@ -754,7 +818,9 @@ fn restore_items(
         if image.instance != instance {
             return Err(stopped(RestoreRefusal::NotInBin(subject)));
         }
-        restore_item_if_fits(connection, &image, since, progress)?;
+        if restore_item_if_fits(connection, &image, since, progress)? && described {
+            progress.unfits.add(Unfit::FromDescription(subject));
+        }
     }
     Ok(())
 }
