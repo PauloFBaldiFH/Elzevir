@@ -1165,7 +1165,7 @@ const MIGRATIONS: &[&str] = &[
     // column added by `circulation_settings::add_auto_return_column`.
     "",
     // 264: the choices about the patron's account in the OPAC (policy-choices.md, item 36).
-    include_str!("opac_settings.sql"),
+    include_str!("opac_account_settings.sql"),
 ];
 
 /// The migration that creates `match_keys`.

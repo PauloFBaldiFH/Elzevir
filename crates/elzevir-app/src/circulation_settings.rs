@@ -548,7 +548,7 @@ const fn domain(choice: ChoiceKey) -> ChoiceDomain {
 pub struct PolicyRows {
     /// `circulation_settings`.
     pub circulation: CirculationRow,
-    /// `opac_settings`.
+    /// `opac_account_settings`.
     pub opac: OpacRow,
 }
 
