@@ -109,7 +109,6 @@ mod import_sheets;
 mod importing;
 mod instance_move;
 mod inventory;
-mod inventory_snapshot;
 mod invoice_adjustments;
 mod invoice_lines;
 mod invoice_merge;
