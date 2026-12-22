@@ -342,20 +342,9 @@ fn change_of(command: &WriteCommand) -> Change {
             }
             .to_owned(),
         )]),
-        CatalogCommand::UnlinkAuthority(unlink) => Change::Edited(vec![Part::Field(
-            match unlink.authority {
-                LinkedAuthority::Agent(_) => "Contributions",
-                LinkedAuthority::Subject(_) => "Subjects",
-            }
-            .to_owned(),
-        )]),
-        CatalogCommand::MergeAuthorities(merge) => Change::Edited(vec![Part::Field(
-            match merge.pair.from() {
-                LinkedAuthority::Agent(_) => "Contributions",
-                LinkedAuthority::Subject(_) => "Subjects",
-            }
-            .to_owned(),
-        )]),
+        CatalogCommand::UnlinkAuthority(unlink) => authority_edited(unlink.authority),
+        CatalogCommand::NameInWork(change) => authority_edited(change.authority),
+        CatalogCommand::MergeAuthorities(merge) => authority_edited(merge.pair.from()),
         CatalogCommand::LinkToRecords(linking) => Change::Edited(
             ["Contributions", "Subjects"]
                 .into_iter()
@@ -389,6 +378,17 @@ fn change_of(command: &WriteCommand) -> Change {
 /// The part a Work or Instance change names: its variant, or its property for the
 /// statements of one property. Read from the change's own JSON, so a new variant needs
 /// no line here.
+/// The field of a Work where an authority of this kind stands.
+fn authority_edited(authority: LinkedAuthority) -> Change {
+    Change::Edited(vec![Part::Field(
+        match authority {
+            LinkedAuthority::Agent(_) => "Contributions",
+            LinkedAuthority::Subject(_) => "Subjects",
+        }
+        .to_owned(),
+    )])
+}
+
 fn part(change: &impl serde::Serialize) -> Part {
     match serde_json::to_value(change) {
         Ok(Json::String(name)) => Part::Field(name),

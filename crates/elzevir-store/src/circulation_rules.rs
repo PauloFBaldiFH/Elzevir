@@ -14,8 +14,9 @@ use rusqlite::{Connection, params};
 
 use crate::catalog::exists;
 use crate::{
-    CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, account_reductions, accounts,
-    due_notices, holds, item_status, notices, transfers, waiting_holds,
+    CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, account_messages,
+    account_reductions, accounts, due_notices, hold_reasons, holds, item_status, loans, notices,
+    returns, transfers, waiting_holds,
 };
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -59,17 +60,13 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         }
         CirculationCommand::ChangeCalendar(change) => crate::calendar::change(connection, change),
         CirculationCommand::Checkout(request) => {
-            crate::loans::checkout(connection, (request, tx.actor()), &policy)
+            loans::checkout(connection, (request, tx.actor()), &policy)
         }
-        CirculationCommand::Checkin(request) => {
-            crate::returns::checkin(connection, request, &policy)
-        }
+        CirculationCommand::Checkin(request) => returns::checkin(connection, request, &policy),
         CirculationCommand::Renew(request) => {
             crate::renewals::renew(connection, (request, tx.actor()), &policy)
         }
-        CirculationCommand::Pay(request) => {
-            accounts::pay(connection, request, policy.require_payment_method())
-        }
+        CirculationCommand::Pay(request) => accounts::pay(connection, request, &policy),
         CirculationCommand::VoidCredit(request) => accounts::void(connection, request),
         CirculationCommand::PostManual(entry) => {
             accounts::post_manual(connection, entry, policy.auto_use_credits().value)
@@ -96,12 +93,13 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             crate::hold_cancellation_requests::request(connection, request)
         }
         CirculationCommand::ChangeCancellationReason(change) => {
-            crate::hold_reasons::change(connection, change)
+            hold_reasons::change(connection, change)
         }
         CirculationCommand::SetHoldAside(request) => {
             holds::set_hold_aside(connection, request, &policy)
         }
         CirculationCommand::ActOnWaitingHolds(change) => waiting_holds::act(connection, change),
+        CirculationCommand::MoveHold(change) => crate::hold_queue::move_hold(connection, change),
         CirculationCommand::CollectWaitingHold(read) => {
             waiting_holds::collect(connection, read, &policy)
         }
@@ -158,6 +156,14 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         }
         CirculationCommand::QueueExpiryNotices { at, phone } => {
             crate::expiry_notices::queue_expiry_notices(connection, at, (&policy, *phone))
+        }
+        CirculationCommand::QueueAccountMessage {
+            patron,
+            message,
+            at,
+        } => account_messages::queue_message(connection, (*patron, *message), at, &policy),
+        CirculationCommand::QueueHoldReminders { at } => {
+            crate::hold_reminders::queue_hold_reminders(connection, at, &policy)
         }
         CirculationCommand::AutoRenew { at } => {
             crate::renewals::auto_renew(connection, at, &policy)
