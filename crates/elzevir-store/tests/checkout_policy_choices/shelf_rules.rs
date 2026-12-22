@@ -169,24 +169,47 @@ fn a_rule_that_cannot_hold_is_refused_and_one_replaces_another() {
     assert!(library.store.shelf_rules().unwrap().is_empty());
 }
 
-/// The location an Item goes back to is in use, though no Item is in it now.
+/// The location an Item goes back to is in use, though no Item is in it now, and so is one
+/// that a rule names.
 #[test]
-fn a_location_an_item_goes_back_to_is_not_removed() {
+fn a_location_an_item_or_a_rule_needs_is_not_removed() {
     let dir = tempfile::tempdir().unwrap();
     let library = lending(&dir);
     with_places(&dir, &library);
+    let remove = |place| {
+        submit(
+            &library.store,
+            WriteCommand::Catalog(CatalogCommand::ChangeRegistry(RegistryChange::Delete(
+                RegistryEntry::Sublocation(place),
+            ))),
+        )
+    };
     write(
         &dir,
         "UPDATE items SET sublocation_id = 2;
          INSERT INTO items_in_passing SELECT id, 2, 1 FROM items;",
     );
-    let removed = submit(
-        &library.store,
-        WriteCommand::Catalog(CatalogCommand::ChangeRegistry(RegistryChange::Delete(
-            RegistryEntry::Sublocation(STACKS),
-        ))),
+    let own = remove(STACKS);
+    assert!(own.is_err(), "{own:?}");
+    let rule = rule(
+        &library,
+        DeskMoment::CheckIn,
+        PlaceHad::At(NEW),
+        PlaceGiven::Own,
     );
-    assert!(removed.is_err(), "{removed:?}");
+    set(&library, ShelfRuleChange::Set(rule)).unwrap();
+    let named = remove(NEW);
+    assert!(named.is_err(), "{named:?}");
+    set(
+        &library,
+        ShelfRuleChange::Remove {
+            moment: rule.moment,
+            branch: rule.branch,
+            from: rule.from,
+        },
+    )
+    .unwrap();
+    remove(NEW).unwrap();
 }
 
 /// Koha's rules are for every branch: each one that has the location gets them, with the
