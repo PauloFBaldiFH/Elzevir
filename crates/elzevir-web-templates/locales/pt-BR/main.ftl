@@ -3559,8 +3559,10 @@ trail-yes = sim
 trail-no = não
 trail-heading-set = Cabeçalho definido como { $became }
 trail-heading-changed = Cabeçalho alterado: { $was } → { $became }
-trail-search-terms = Termos só para a busca: { $terms }
+trail-search-terms = Termos só para a busca: { $values }
 trail-search-terms-none = Termos só para a busca retirados
+trail-identifiers = Identificadores em outras bases: { $values }
+trail-identifiers-none = Identificadores em outras bases retirados
 trail-agent-about = Autoridade de nome { $name }
 trail-agent-gone = Autoridade de nome número { $number }, apagada ou fundida em outra
 trail-subject-about = Autoridade de assunto { $name }
@@ -6381,6 +6383,7 @@ staff-badge-agent = Agente
 staff-badge-subject = Assunto
 staff-field-authorized-name = Nome autorizado
 staff-field-search-terms = Achar também por (só na busca)
+staff-field-own-identifiers = Identificadores em outras bases
 authority-reach = Salvar altera { $works ->
     [one] uma Obra
    *[other] { $works } Obras
@@ -6541,6 +6544,8 @@ edit-error-title-order = O título mudou e não há palavra nesse ponto. Escolha
 edit-error-heading-empty = O nome autorizado não pode ficar vazio.
 edit-error-search-terms = Escreva no máximo 50 termos, cada um com até 200 caracteres. Tire ou encurte alguns.
 edit-error-search-term-name = “{ $term }” já é um nome desta autoridade ({ $name }), e a busca já a encontra por ele. Tire-o da lista.
+edit-error-identifiers = Escreva no máximo 50 identificadores. Tire alguns.
+edit-error-identifier = “{ $value }” não é um identificador que este campo saiba ler. Copie o endereço da página da autoridade na outra base (VIAF, Wikidata, ISNI, ORCID, GND, LC) ou escreva um número de controle com a sigla de quem o deu, como (DLC)n79021164.
 edit-error-heading-taken = Outro agente já tem esse nome. Para unir os dois, faça uma mesclagem.
 edit-error-subject-taken = Outro assunto do mesmo tipo e tesauro já tem esse cabeçalho. Para unir os dois, faça uma mesclagem.
 edit-error-subdivisions = Mantenha o mesmo número de subdivisões do assunto (partes após --). Altere-as no formulário da Obra.
@@ -7790,6 +7795,48 @@ delete-selection-left = { $count ->
    *[other] O acervo parou de responder: { $count } famílias não foram tentadas e continuam selecionadas.
 }
 history-block-deleted = Apagado: { $block }
+
+# Desfazer uma alteração (docs/specs/catalog/undo.md)
+undo-title = Desfazer uma alteração
+undo-about = Alterado por { $who } em { $when }.
+undo-kept = O que volta a ser como era
+undo-more = { $count ->
+    [one] e mais 1
+   *[other] e mais { $count }
+}
+undo-hint = Só volta o que esta alteração gravou. O que aconteceu depois, como um empréstimo, fica. O Histórico mostra as duas.
+undo-confirm = Desfazer
+undo-link = Desfazer…
+undo-redo = Refazer
+undo-redo-link = Refazer…
+undo-saved = Salvo.
+undo-close = Fechar
+undo-working = Desfazendo…
+undo-failed = Não foi possível desfazer agora. Tente de novo ou abra o Histórico do bloco.
+undo-underneath = O que você digitou aqui está guardado. O bloco mudou por baixo quando você desfez outra alteração: abra de novo antes de salvar.
+undo-nothing = Não há o que desfazer aqui. Esta alteração já foi desfeita, outra veio depois dela ou ela é de um tipo que tem volta própria.
+undo-done = { $count ->
+    [one] Desfeito. 1 bloco está como era.
+   *[other] Desfeito. { $count } blocos estão como eram.
+}
+undo-done-heading = Desfeito. A autoridade está como era antes dessa mudança, em todas as obras que a citam.
+undo-refused = Nada foi desfeito.
+undo-heading = Autoridade “{ $heading }”
+undo-the-authority = A autoridade
+undo-created = { $count ->
+    [one] 1 exemplar criado por esta alteração continua no catálogo. Apague-o se ele não deve existir.
+   *[other] { $count } exemplares criados por esta alteração continuam no catálogo. Apague-os se eles não devem existir.
+}
+undo-left-changed = { $block } fica como está: { $who } alterou em { $when }. Veja o Histórico.
+undo-left-changed-unknown = { $block } fica como está: mudou depois. Veja o Histórico.
+undo-left-gone = { $block } não está mais no catálogo. Se foi apagado, procure na lixeira.
+undo-left-barcode = { $block } fica como está: outro exemplar tem agora o código de barras { $barcode }.
+undo-left-branch = { $block } fica como está: a unidade anterior, “{ $name }”, não existe mais.
+undo-left-policy = { $block } fica como está: a política de circulação anterior, “{ $name }”, não existe mais.
+undo-left-record = { $block } fica como está: o registro anterior, “{ $name }”, não está no catálogo.
+undo-left-heading-agent = Outro agente se chama “{ $heading }” agora. Se forem o mesmo, funda os dois.
+undo-left-heading-subject = Outro assunto se chama “{ $heading }” agora. Se forem o mesmo, funda os dois.
+keys-block-undo = Desfazer o que acabou de ser salvo
 
 ## A lixeira (docs/specs/catalog/record-bin.md, seção 6)
 bin-title = Lixeira
@@ -9270,6 +9317,7 @@ cover-field = Código de barras da capa ou ISSN
 cover-receive = Receber
 cover-hint = Leia uma capa depois da outra. O código menor, ao lado do código de barras, diz qual é o fascículo; sem ele, você escolhe. Se a capa não tem código de barras, digite o ISSN.
 cover-results = Capas lidas
+cover-count = Nesta sequência: { $done } recebidos, { $asking } a escolher, { $refused } não recebidos.
 cover-not-a-code = Este não é o código da capa de um periódico. Leia o código de barras que começa com 977 ou digite o ISSN.
 cover-no-subscription = Nenhuma assinatura tem o ISSN { $issn }.
 cover-search-catalog = Buscar no catálogo
@@ -9292,7 +9340,7 @@ cover-alerts = { $count ->
    *[other] { $count } leitores pediram aviso de fascículo novo.
 }
 cover-choice-title = Qual é o fascículo de { $title }?
-cover-choice-hint = Escolha e aperte Enter no campo vazio. Ler outra capa deixa para depois.
+cover-choice-hint = As setas para cima e para baixo escolhem, Enter recebe, Esc deixa para depois. Ler outra capa também deixa para depois.
 cover-choice-unmatched = O código ao lado do código de barras não corresponde a nenhum fascículo aguardado.
 receive-intro = Altere o que chegou, o que atrasou ou falta e salve: o próximo fascículo esperado é previsto para você.
 receive-none = Nenhum fascículo esperado ou atrasado. Acrescente abaixo um fascículo que a assinatura não previa.

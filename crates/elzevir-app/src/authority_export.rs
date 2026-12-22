@@ -14,7 +14,7 @@ use elzevir_marc::{MARCXML_COLLECTION_FOOTER, MARCXML_COLLECTION_HEADER, Record,
 use jiff::civil::Date;
 
 use crate::authority_unlink::LinkedAuthority;
-use crate::catalog::{CatalogReadError, NewSubject};
+use crate::catalog::{AuthorityLink, CatalogReadError, NewSubject};
 use crate::export::ExportError;
 use crate::import::authority::ControlKey;
 use crate::marc_mapping::authority_to_marc;
@@ -87,6 +87,9 @@ pub struct StoredAuthority {
     /// The authorized form, with the thesaurus of its subject and its identifiers: those
     /// of its record, or, for one made here, those its headings carry.
     pub form: NewSubject,
+    /// The identifiers of its record the library took away: its original still has them,
+    /// and the export does not (authorities.md, item 71).
+    pub withdrawn: Vec<AuthorityLink>,
     /// Its variant forms, those of its record first.
     pub variants: Vec<NewSubject>,
     /// Its links to other authorities.
