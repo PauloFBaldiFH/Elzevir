@@ -376,15 +376,10 @@ fn account_routes() -> axum::Router<AppState> {
         )
 }
 
-/// The circulation routes.
-pub(crate) fn routes() -> axum::Router<AppState> {
+/// The enrolment of a patron, from their record.
+fn enrolment_routes() -> axum::Router<AppState> {
     use axum::routing::{get, post};
     axum::Router::new()
-        .merge(history_routes())
-        .merge(account_routes())
-        .route("/equipe/leitores/{id}", get(record))
-        .route("/equipe/leitores/{id}/circulacao", post(circulate))
-        .route("/equipe/leitores/{id}/cpf", post(reveal_cpf))
         .route(
             "/equipe/leitores/{id}/matricula",
             post(crate::patron_enrolment::renew),
@@ -397,6 +392,22 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             "/equipe/leitores/{id}/mesclar",
             post(crate::patron_enrolment::merge),
         )
+}
+
+/// The circulation routes.
+pub(crate) fn routes() -> axum::Router<AppState> {
+    use axum::routing::{get, post};
+    axum::Router::new()
+        .merge(history_routes())
+        .merge(enrolment_routes())
+        .merge(account_routes())
+        .route("/equipe/leitores/{id}", get(record))
+        .route("/equipe/leitores/{id}/circulacao", post(circulate))
+        .route(
+            "/equipe/leitores/{id}/emprestimos",
+            post(crate::patron_loans::renew),
+        )
+        .route("/equipe/leitores/{id}/cpf", post(reveal_cpf))
         .route(
             "/equipe/circulacao/motivos",
             get(crate::hold_reasons::reasons).post(crate::hold_reasons::change),
@@ -463,6 +474,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::holds_to_pull::holds_to_pull),
         )
         .route(
+            "/equipe/circulacao/reservas/{hold}/papeleta",
+            get(crate::hold_slip::slip),
+        )
+        .route(
             crate::waiting_holds::PATH,
             get(crate::waiting_holds::waiting_holds).post(crate::waiting_holds::act),
         )
@@ -519,6 +534,13 @@ pub(crate) struct RecordParams {
     secao: Option<String>,
 }
 
+impl RecordParams {
+    /// The section the address names, if the record knows it.
+    fn section(&self) -> Option<PatronSection> {
+        self.secao.as_deref().and_then(PatronSection::from_slug)
+    }
+}
+
 /// `GET /equipe/leitores/{id}`: the record, only with the circulation permission, and every
 /// opening in the audit log (interface §18.1).
 pub(crate) async fn record(
@@ -530,7 +552,7 @@ pub(crate) async fn record(
     match open(&state, &headers) {
         Ok((session, patrons, loans)) => {
             let mut outcome = Outcome {
-                section: params.secao.as_deref().and_then(PatronSection::from_slug),
+                section: params.section(),
                 ..Outcome::default()
             };
             if params.novo.as_deref() == Some("1") {
@@ -642,9 +664,9 @@ fn read_record(
 fn sections(
     headers: &HeaderMap,
     asked: Option<PatronSection>,
-    (holds, notices): (bool, bool),
+    has_content: impl Fn(PatronSection) -> bool,
 ) -> (&'static str, Vec<PatronSection>, PatronSection) {
-    let present = PatronSection::present(holds, notices);
+    let present = PatronSection::present(has_content);
     let open = asked.filter(|section| present.contains(section));
     let zoom = if open.is_some() {
         "full"
@@ -716,14 +738,14 @@ pub(crate) async fn page(
         Err(status) => return status.into_response(),
     };
     let on_site = policy.on_site_checkouts().value;
-    let (zoom, sections, section) = sections(
-        headers,
-        outcome.section,
-        (
-            may_hold || !holds.is_empty(),
-            !(sent_notices.is_empty() && serial_alerts.is_empty() && routing_lists.is_empty()),
-        ),
-    );
+    let (zoom, sections, section) = sections(headers, outcome.section, |section| match section {
+        PatronSection::Loans => !current.is_empty(),
+        PatronSection::Holds => may_hold || !holds.is_empty(),
+        PatronSection::Notices => {
+            !(sent_notices.is_empty() && serial_alerts.is_empty() && routing_lists.is_empty())
+        }
+        PatronSection::Account | PatronSection::History | PatronSection::Registration => true,
+    });
     let t = &state.inner.i18n;
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
     let status = status_of(&outcome.notices);
@@ -978,11 +1000,13 @@ fn checkout_notices(t: &I18n, barcode: &str, lent: &CheckedOut) -> Vec<Notice> {
 }
 
 /// `POST /equipe/leitores/{id}/circulacao`: lends, confirms, renews or returns, and shows
-/// the record again with what happened.
+/// the record again with what happened. A button of a section names it in the address, so
+/// the answer stays there.
 pub(crate) async fn circulate(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,
+    Query(params): Query<RecordParams>,
     Form(form): Form<CirculationForm>,
 ) -> Response {
     let (session, patrons, loans) = match open(&state, &headers) {
@@ -1016,6 +1040,7 @@ pub(crate) async fn circulate(
     let t = &state.inner.i18n;
     let mut outcome = Outcome {
         desk: Some(desk),
+        section: params.section(),
         ..Outcome::default()
     };
     match done {
@@ -1193,12 +1218,13 @@ pub(crate) struct CheckinPrefill {
     codigo: String,
 }
 
-/// What the desk shows besides its form: the last action's notices, the hold to set aside
-/// and a barcode to fill in.
+/// What the desk shows besides its form: the last action's notices, the hold to set aside,
+/// the slip of the one just set aside, and a barcode to fill in.
 #[derive(Default)]
 pub(crate) struct CheckinView<'a> {
     pub(crate) notices: Vec<Notice>,
     pub(crate) aside: Option<AsideForm>,
+    pub(crate) slip: Option<String>,
     pub(crate) barcode: &'a str,
     pub(crate) returns: ReturnChoice,
 }
@@ -1232,6 +1258,7 @@ pub(crate) async fn checkin_page(
     CheckinView {
         notices,
         aside,
+        slip,
         barcode,
         returns,
     }: CheckinView<'_>,
@@ -1260,6 +1287,7 @@ pub(crate) async fn checkin_page(
         desks,
         notices,
         aside,
+        slip,
         barcode,
         back_office: session.identity.can(Permission::CirculationBackOffice),
         returns,
@@ -1326,6 +1354,7 @@ pub(crate) async fn check_in_code(
         CheckinView {
             notices: answer.notices,
             aside: answer.aside,
+            slip: None,
             barcode: "",
             returns,
         },

@@ -8,14 +8,16 @@ Through Phase 5, switching from Koha required four commands and two files. The c
 
 ### The procedure
 
-1. Run three commands in this order:
+1. Follow this order:
    1. `elzevir init --data-dir DIR --name NOME` creates the data directory and the first administrator, as for any installation.
-   2. `elzevir switch-from-koha --data-dir DIR DUMP` brings everything over from Koha (items 2 to 12).
-   3. `elzevir serve --data-dir DIR` starts the server.
+   2. `elzevir report-koha-switch --data-dir DIR DUMP` says what will not come and what will come differently. `elzevir serve --data-dir DIR` shows it under **Administration > Switch from Koha**, where the library accepts it ([before the switch](before-the-switch.md)). Stop the server afterward.
+   3. `elzevir switch-from-koha --data-dir DIR DUMP`, with the same dump, brings everything over from Koha (items 2 to 12).
+   4. `elzevir serve --data-dir DIR` starts the server.
 
    After the switch, use the usual backup command (`elzevir backup create`). [Section 5](#5-rehearsal-procedure) gives the rehearsal procedure with LGPD safeguards.
 2. `switch-from-koha` reads `DUMP` the same way as `migrate-koha` (a full database dump, `mysqldump --databases`, with or without gzip) and locks the data directory. If the server is running, the command stops before reading.
 3. **Clean directory.** The command rejects a directory whose collection already contains Instances. Its message explains that the switch starts with a new directory to keep Koha data separate from an existing collection. It also rejects a directory with patrons or circulation already migrated by an earlier `migrate-koha`.
+3a. **The report accepted** (`W3-01`). The command asks for the acceptance of the report about this same dump, or for `--rehearsal` in a directory that is thrown away afterward ([before the switch](before-the-switch.md), items 16 to 18). Without either it stops before writing.
 4. **Read everything before writing.** The command reads the dump four times, once per reader (preferences, collection, migration, and what stays in Koha, item 11b). Each reader stores only the tables it needs and applies its own limits, so the full dump never has to fit in memory. Writing starts only after all four reads succeed, so a malformed dump cannot leave the directory partially migrated.
 
 ### Steps in order
@@ -77,7 +79,7 @@ Through Phase 5, switching from Koha required four commands and two files. The c
 
     Right after the rules are written, the switch records the three lists in the audit log as one entry of kind `koha.switch_reported`, which changes nothing else. Preference values stay out of it, as in the printed report; rule values are in it. A later failure (item 12) leaves the entry in place, so the lists of what was written can still be read. **Administration > Switch from Koha** (`/equipe/admin/troca-koha`, system permission) shows the latest entry: when the switch ran and that it ran from the command line, the three counts, and one list at a time, 50 lines to a page, with the total, sorted as printed (preferences by name, then rules by Koha `id`). Without an entry the page says that no switch from Koha was recorded in this library. A second switch on the same directory is refused before reading (item 3), so the entry is the one of the switch that wrote the directory.
 
-    The card of `W1-3` asks for the report to be kept "with the import batch, like the other reports of the switch", on a "switch screen". Neither exists: the switch prints its reports and keeps none, and no screen shows it. The audit entry and the page above are the choice made for this item (no new table); a table of its own and the version for the library's management, said before the switch, come with `W1-8a` and `W3-01`.
+    The card of `W1-3` asks for the report to be kept "with the import batch, like the other reports of the switch", on a "switch screen". Neither exists: the switch prints its reports and keeps none, and no screen shows it. The audit entry and the page above are the choice made for this item (no new table); the version for the library's management, said before the switch, came with `W3-01` ([before the switch](before-the-switch.md)), and it adds no table either.
 11b. **What stays in Koha** (`W3-01`). The report ends with everything in the dump that none of the steps brings, group by group, with counts and the names of settings only: [What stays in Koha](koha-left-behind.md).
 12. **Write failure.** Each step writes in batches, as the underlying commands do. A writer failure (for instance, a full disk) stops the procedure and names the step. Completed writes remain. The directory is no longer clean, so restart the rehearsal in a fresh directory.
 
@@ -117,7 +119,7 @@ Through Phase 5, switching from Koha required four commands and two files. The c
 Run the rehearsal on Paulo's machine or the oracle VM. The dump contains real patron data, so keep it out of the cloud (LGPD).
 
 1. Generate the production dump with `koha-dump`, copy it to the rehearsal machine, and store it nowhere else.
-2. Run `elzevir init` in a fresh directory, then `elzevir switch-from-koha` and `elzevir verify-koha` with the same dump ([verification](koha-verification.md)). Keep both reports, which contain no personal data.
+2. Run `elzevir init` in a fresh directory, then `elzevir switch-from-koha --rehearsal` and `elzevir verify-koha` with the same dump ([verification](koha-verification.md)). Keep both reports, which contain no personal data.
 3. Start `elzevir serve` and check the circulation desk and the OPAC (tasks 6.3 and 6.4).
 4. Delete the directory and dump at the end of the rehearsal.
 

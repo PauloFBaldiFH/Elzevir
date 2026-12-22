@@ -1,0 +1,11 @@
+{% if !kept.families.is_empty() %}
+<section class="delete-obstacles" aria-labelledby="delete-obstacles-title">
+  <h3 id="delete-obstacles-title">{{ kept.heading }}</h3>
+  <ul>
+    {% for family in kept.families %}
+    <li><strong>{{ family.title }}</strong>: {% if let Some(what) = family.what %}{{ what }}: {% endif %}{{ family.reason }}{% if let Some(other) = family.other %} ({{ other }}){% endif %}{% if let Some(more) = family.more %}. {{ more }}{% endif %}{% if let Some((href, name)) = family.link %} <a href="{{ href }}">{{ name }}</a>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% if let Some(more) = kept.more %}<p class="muted">{{ more }}</p>{% endif %}
+</section>
+{% endif %}

@@ -80,6 +80,7 @@
 <div class="patron-zone patron-zone-all">
 <nav class="patron-sections" aria-label="{{ t.get("patron-sections") }}">
   {% for entry in sections %}<a href="/equipe/leitores/{{ id }}?secao={{ entry.slug() }}" data-section-to="{{ entry.slug() }}"{% if *entry == section %} aria-current="true"{% endif %}>{% match entry %}
+    {% when PatronSection::Loans %}{{ t.get_numbers("loans-title", [("count", loans.len() as u64)]) }}
     {% when PatronSection::Holds %}{{ t.get_numbers("holds-title", [("count", holds.len() as u64)]) }}
     {% when PatronSection::Account %}{{ t.get("account-title") }}{% if let Some(owed) = owed %} <span class="section-note">{{ owed }}</span>{% if may_pay %} <kbd aria-hidden="true">F9</kbd>{% endif %}{% endif %}
     {% when PatronSection::Notices %}{{ t.get("patron-section-notices") }}
@@ -87,9 +88,35 @@
     {% when PatronSection::Registration %}{{ t.get("patron-section-registration") }}{% endmatch %}</a>{% endfor %}
   {% if let Some(expires) = header.expires %}<span class="patron-until z-compact">{{ t.get("patron-expires") }} <strong>{{ expires }}</strong></span>{% endif %}
   <kbd class="z-full" aria-hidden="true">Ctrl+← →</kbd>
-  <span class="visually-hidden" role="status" data-section-status></span>
+  <span class="visually-hidden" role="status" data-section-status data-said-marked="{{ t.get("loans-marked") }}" data-said-unmarked="{{ t.get("loans-unmarked") }}"></span>
 </nav>
 {# The fields of a section that posts elsewhere name its form, written after the wall: a form does not nest in another. #}
+{% if sections.contains(&PatronSection::Loans) %}<div class="patron-panel z-full" data-section="emprestimos"{% if section != PatronSection::Loans %} hidden{% endif %}>
+<section aria-labelledby="loans-list-title">
+  <h2 id="loans-list-title">{{ t.get_numbers("loans-title", [("count", loans.len() as u64)]) }}</h2>
+  <table class="account-lines loan-rows">
+    <thead><tr>
+      <th scope="col"><span class="visually-hidden">{{ t.get("loans-column-mark") }}</span></th>
+      <th scope="col">{{ t.get("loans-column-title") }}</th>
+      <th scope="col">{{ t.get("loans-column-due") }}</th>
+      <th scope="col">{{ t.get("loans-column-renewals") }}</th>
+      <th scope="col"><span class="visually-hidden">{{ t.get("loans-column-actions") }}</span></th>
+    </tr></thead>
+    <tbody>{% for loan in loans %}<tr data-loan-row="{{ loan.title }}, {{ loan.barcode }}, {{ loan.due }}">
+      <td><input form="patron-loans-form" type="checkbox" name="loan" value="{{ loan.barcode }}" aria-label="{{ t.get_texts("loans-mark", [("title", loan.title.as_str()), ("barcode", loan.barcode.as_str())]) }}"></td>
+      <th scope="row">{{ loan.title }} <code>{{ loan.barcode }}</code></th>
+      <td><span class="due-chip tone-{{ loan.urgency }}">{{ loan.due }}</span></td>
+      <td>{{ loan.renewals_left }}{% if let Some(renewals) = loan.renewals %} · {{ renewals }}{% endif %}{% if let Some(auto) = loan.auto_renewal %} · {{ auto }}{% endif %}</td>
+      <td><span class="loan-actions"><button type="submit" formaction="/equipe/leitores/{{ id }}/circulacao?secao=emprestimos" name="op" value="renew:{{ loan.barcode }}">{{ t.get("loans-renew") }}</button> <button type="submit" formaction="/equipe/leitores/{{ id }}/circulacao?secao=emprestimos" name="op" value="return:{{ loan.barcode }}">{{ t.get("loans-return") }}</button></span></td>
+    </tr>{% endfor %}</tbody>
+  </table>
+  <p class="loan-batch">
+    <button form="patron-loans-form" type="submit" name="op" value="renew-marked" data-renew-marked aria-keyshortcuts="F4">{{ t.get("loans-renew-marked") }}</button>
+    <button form="patron-loans-form" type="submit" name="op" value="renew-all" data-renew-all>{{ t.get("loans-renew-all") }}</button>
+  </p>
+  <p class="form-hint">{{ t.get("loans-keys-hint") }}</p>
+</section>
+</div>{% endif %}
 {% if sections.contains(&PatronSection::Holds) %}<div class="patron-panel z-full" data-section="reservas"{% if section != PatronSection::Holds %} hidden{% endif %}>
 <section class="patron-holds" aria-labelledby="holds-title">
   <h2 id="holds-title">{{ t.get_numbers("holds-title", [("count", holds.len() as u64)]) }}</h2>
@@ -99,7 +126,8 @@
     <li class="hold">
       <span class="hold-title">{{ hold.title }}</span>
       <span class="hold-meta">{{ hold.status }}{% if let Some(days) = hold.days %} · {{ days }}{% endif %}{% if let Some(barcode) = hold.barcode %} · <code>{{ barcode }}</code>{% endif %} · {{ t.get_with("holds-pickup", "branch", hold.pickup) }} · {{ hold.day }} · <a href="/equipe/leitores/{{ id }}/reservas/{{ hold.id }}/historico">{{ t.get("trail-item-link") }}</a></span>
-      {% if may_hold %}<button form="patron-holds-form" type="submit" name="op" value="cancel:{{ hold.id }}">{{ t.get("holds-cancel") }}</button>
+      {% if may_hold %}{% if let Some(href) = hold.slip %}<a href="{{ href }}" target="_blank" rel="noopener" aria-label="{{ t.get_with("hold-slip-link-row", "title", hold.title) }}">{{ t.get("hold-slip-link") }}</a>
+      {% endif %}<button form="patron-holds-form" type="submit" name="op" value="cancel:{{ hold.id }}">{{ t.get("holds-cancel") }}</button>
       {% match hold.suspension %}
       {% when HoldSuspensionAction::Suspend %}
       <label for="until-{{ hold.id }}">{{ t.get("holds-suspend-until") }}</label>
@@ -323,6 +351,11 @@
 <input type="hidden" name="csrf" value="{{ csrf }}">
 {% for desk in desks %}{% if desk.selected %}<input type="hidden" name="desk" value="{{ desk.id }}">{% endif %}{% endfor %}
 </form>
+{% if !loans.is_empty() %}<form id="patron-loans-form" method="post" action="/equipe/leitores/{{ id }}/emprestimos" hidden>
+<input type="hidden" name="csrf" value="{{ csrf }}">
+{% for desk in desks %}{% if desk.selected %}<input type="hidden" name="desk" value="{{ desk.id }}">{% endif %}{% endfor %}
+</form>
+{% endif %}
 <form id="patron-holds-form" method="post" action="/equipe/leitores/{{ id }}/reservas" hidden>
 <input type="hidden" name="csrf" value="{{ csrf }}">
 {% for desk in desks %}{% if desk.selected %}<input type="hidden" name="desk" value="{{ desk.id }}">{% endif %}{% endfor %}
