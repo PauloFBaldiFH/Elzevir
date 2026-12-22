@@ -8,9 +8,13 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use elzevir_app::catalog::CodeLists;
-use elzevir_app::items_found::{FoundItem, ItemOrder, ItemsFound, SHELF_ORDER_LIMIT, items_of};
+use elzevir_app::item_list::{ListKind, ListRefusal, MAX_LIST};
+use elzevir_app::items_found::{
+    FoundItem, ItemOrder, ItemsAsked, ItemsFound, SHELF_ORDER_LIMIT, batch_of, items_of,
+};
 use elzevir_app::search::{Facet, FacetCounts, SearchScope};
 use elzevir_app::staff::Permission;
+use elzevir_domain::catalog::ItemId;
 use elzevir_web_templates::{
     FacetStrip, FoundItemLine, I18n, ItemColumn, StaffItemsFound, url_encode,
 };
@@ -22,9 +26,28 @@ use crate::{AppState, render};
 
 /// How many Items a page has (item 9).
 const PAGE: usize = 50;
+const BATCH: &str = "/equipe/acervo/exemplares/lote";
 const ORDER_PARAM: &str = "ordem";
 const WAY_PARAM: &str = "sentido";
 const PAGE_PARAM: &str = "pagina";
+const FORMAT_PARAM: &str = "formato";
+/// Says to the item batches that the address is a whole search (item 11).
+const SEARCH_PARAM: &str = "busca";
+
+/// The columns of the file (item 12).
+const FILE_COLUMNS: [&str; 11] = [
+    "items-column-barcode",
+    "items-column-inventory",
+    "items-found-title",
+    "items-column-call-number",
+    "items-column-home-branch",
+    "items-column-location",
+    "items-column-collection",
+    "facet-item-status",
+    "items-found-acquired",
+    "items-column-price",
+    "items-found-replacement-price",
+];
 
 /// The columns, each with its message key and the order it gives, if any.
 const COLUMNS: [(&str, Option<ItemOrder>); 8] = [
@@ -93,21 +116,29 @@ async fn list(
     headers: HeaderMap,
     Query(pairs): Query<Vec<(String, String)>>,
 ) -> Response {
-    if let Err(response) = crate::inventory::session_of(&state, &headers) {
-        return *response;
-    }
+    let session = match crate::inventory::session_of(&state, &headers) {
+        Ok(session) => session,
+        Err(response) => return *response,
+    };
     let Some(items) = state.items_found.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let params = CatalogParams::from_pairs(&pairs);
     let view = View::from_pairs(&pairs);
+    let is_file = pairs
+        .iter()
+        .any(|(name, value)| name == FORMAT_PARAM && value == "csv");
+    let part = if is_file {
+        (0, usize::MAX)
+    } else {
+        ((view.page - 1).saturating_mul(PAGE), PAGE)
+    };
     let reading = state.clone();
     let slot = state.search_slot().await;
     let read = tokio::task::spawn_blocking(move || {
         let _slot = slot;
         let index = &*reading.inner.opac.index;
         let query = params.asked();
-        let part = ((view.page - 1).saturating_mul(PAGE), PAGE);
         let order = (view.order, view.descending);
         let found = items_of(index, &*items, &query, order, part).ok()?;
         let counts = index.facets(&query, SearchScope::Staff).ok()?;
@@ -169,6 +200,16 @@ fn shown<'a>(
         acquired_from: day(ACQUIRED_FROM_PARAM),
         acquired_to: day(ACQUIRED_TO_PARAM),
         titles_url: titles.url(),
+        csv_url: format!("{address}{suffix}&{FORMAT_PARAM}=csv"),
+        batch_url: (1..=MAX_LIST).contains(&found.total).then(|| {
+            let batch = Asked {
+                path: BATCH,
+                ..titles
+            };
+            format!("{}{suffix}&{SEARCH_PARAM}=1", batch.url())
+        }),
+        labels: false,
+        search: address.clone(),
         strip,
         status,
         notice: (found.order != view.order).then(|| {
@@ -241,6 +282,7 @@ fn line(t: &I18n, codes: &CodeLists, item: &FoundItem) -> FoundItemLine {
         view.collection.map(|id| codes.collection(id)),
     ];
     FoundItemLine {
+        item: view.id.0,
         url: match view.barcode.as_deref() {
             Some(barcode) => format!("{}?q={}", facets::STAFF_LISTING, url_encode(barcode)),
             None => format!("{}?at={}", facets::STAFF_LISTING, item.family.name()),

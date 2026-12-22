@@ -6303,6 +6303,13 @@ items-found-total = { $count ->
 }
 items-found-none = Nenhum exemplar atende a esta busca. Tire um filtro ou mude as palavras.
 items-found-shelf-limit = A ordem da estante vale para até { $limit } exemplares, por isso estes vieram pelo código de barras. Escolha uma unidade, uma localização ou uma classe para usá-la.
+items-found-replacement-price = Preço de reposição
+items-found-actions = O que fazer com os exemplares marcados
+items-found-picked = {"{"}count{"}"} marcados
+items-found-picked-full = Um lote leva até 1.000 exemplares; desmarque alguns para marcar outros.
+items-found-pick = Marcar { $item }
+items-found-pick-page = Marcar os exemplares desta página
+items-found-whole = A lista inteira:
 items-keys-hint = As setas movem o foco, Enter edita e desce, F2 edita, Ctrl+D copia a célula acima e Esc cancela. Ler um código de barras na última linha adiciona uma linha. Ctrl+V cola um bloco de células copiado de uma planilha.
 items-error-price = Digite o preço como 12,50 ou 12.50.
 items-error-branch = Nenhuma unidade tem esse ID.
