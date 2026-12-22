@@ -47,6 +47,8 @@ function library() {
   const add = db.prepare("INSERT INTO items (instance_id, barcode, home_branch, holding_branch, policy_id, damaged, price_cents) SELECT id, ?1, 1, 1, 1, ?2, ?3 FROM instances WHERE title = ?4");
   for (let n = 1; n <= BOOKS; n += 1) add.run(barcode(n), n >= 5 && n <= 7 ? 1 : 0, n * 100, `Synthetic listed book ${n}`);
   db.close();
+  // Built again when the server starts, so that it knows the copies' statuses.
+  rmSync(join(dir, "index"), { recursive: true });
   return dir;
 }
 
