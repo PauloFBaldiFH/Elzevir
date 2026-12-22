@@ -565,6 +565,31 @@ fn output_id(output: &Path) -> Result<String, String> {
         .map_or_else(identifier, |id| Ok(id.to_owned()))
 }
 
+/// Whether a file named by the configuration is one that this package does not take.
+///
+/// The key of the AI provider enters no package, not even one with secrets
+/// (docs/specs/interface/assistant.md, item 2.3).
+fn private_input(resolved: &Path, include_secrets: bool) -> bool {
+    let is = |part: &std::ffi::OsStr, names: &[&str]| {
+        names.iter().any(|name| part.eq_ignore_ascii_case(name))
+    };
+    let secrets = [
+        "secrets",
+        "webdav-credentials",
+        "backup.key",
+        "https",
+        "tunnel",
+    ];
+    resolved
+        .file_name()
+        .is_some_and(|name| is(name, &[elzevir::ai_key::KEY_FILE]))
+        || !include_secrets
+            && resolved
+                .iter()
+                .next()
+                .is_some_and(|part| is(part, &secrets))
+}
+
 fn additional_files(
     directory: &Path,
     scope: &cap_std::fs::Dir,
@@ -609,30 +634,8 @@ fn additional_files(
             let resolved = scope
                 .canonicalize(relative)
                 .map_err(|_| "author table unavailable")?;
-            // The key of the AI provider enters no package, not even one with secrets
-            // (docs/specs/interface/assistant.md, item 2.3).
-            if resolved
-                .file_name()
-                .is_some_and(|name| name.eq_ignore_ascii_case(elzevir::ai_key::KEY_FILE))
-            {
+            if private_input(&resolved, include_secrets) {
                 return Err("author table points to a private backup input".to_owned());
-            }
-            if !include_secrets {
-                let first = resolved
-                    .iter()
-                    .next()
-                    .and_then(|part| part.to_str())
-                    .unwrap_or_default();
-                let private = [
-                    "secrets",
-                    "webdav-credentials",
-                    "backup.key",
-                    "https",
-                    "tunnel",
-                ];
-                if private.iter().any(|name| first.eq_ignore_ascii_case(name)) {
-                    return Err("author table points to a private backup input".to_owned());
-                }
             }
             scoped_file(scope, relative)?;
             files.push(("author-table.txt".to_owned(), path));

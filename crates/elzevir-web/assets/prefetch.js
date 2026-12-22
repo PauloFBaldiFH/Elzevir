@@ -75,8 +75,9 @@
     if (target === hovered) cancelHover();
   }, true);
 
-  // Pages with document-lifetime editors or embedded scripts need a fresh script context.
-  const fullPage = 'main script, .wall, script[src*="elzevir-catalog.js"], script[src*="elzevir-import.js"], script[src*="elzevir-reports.js"], script[src*="elzevir-pages.js"], script[src*="elzevir-markdown.js"]';
+  // Pages with document-lifetime editors, embedded scripts, or a form that asks before what was
+  // typed is lost need a fresh script context, and the browser's own question on leaving.
+  const fullPage = 'main script, .wall, form[data-unsaved], script[src*="elzevir-catalog.js"], script[src*="elzevir-import.js"], script[src*="elzevir-reports.js"], script[src*="elzevir-pages.js"], script[src*="elzevir-markdown.js"]';
   async function navigate(url, push) {
     navigation?.abort();
     const reuse = pending?.url === url ? pending : null;
