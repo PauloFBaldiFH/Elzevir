@@ -59,7 +59,7 @@ pub(crate) fn set(
     change: &LossChargeChange,
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
     let refused = |refusal| CommandFailed::Rejected(WriteRefusal::Circulation(refusal));
-    let charge = checked(change).map_err(|refusal| refused(refusal.into()))?;
+    let values = checked(change).map_err(|refusal| refused(refusal.into()))?;
     let known: bool = connection
         .query_row(
             "SELECT EXISTS (SELECT 1 FROM circulation_policies WHERE id = ?1)",
@@ -70,6 +70,6 @@ pub(crate) fn set(
     if !known {
         return Err(refused(CirculationRefusal::UnknownPolicy));
     }
-    write(connection, change.policy, &charge).map_err(StoreError::from)?;
+    write(connection, change.policy, &values).map_err(StoreError::from)?;
     Ok(WriteOutput::Circulation(CirculationOutput::LossChargeSet))
 }
