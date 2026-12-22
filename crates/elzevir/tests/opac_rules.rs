@@ -18,22 +18,27 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use elzevir_app::catalog::{
-    CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemNotes, ItemStatus, NewInstance,
-    NewItem, NewRecord, RecordItems,
+    CatalogCommand, CatalogOutput, CatalogReader, InstanceChange, InstanceUpdate, ItemData,
+    ItemNotes, ItemStatus, NewInstance, NewItem, NewRecord, RecordItems,
 };
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::covers::{CoverCommand, CoverSource, prepare};
 use elzevir_app::opac_rules::{ItemRule, OpacRulesCommand, OpacRulesStore, RuleStatus};
+use elzevir_app::patrons::{
+    CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
+};
 use elzevir_app::record_lists::{LibraryListChange, LibraryListCommand, LibraryListOutput};
+use elzevir_app::staff::hash_password;
 use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::patron::{Enrolment, PatronCategoryId};
 use elzevir_domain::record_list::{ListName, ListSort};
 use elzevir_domain::statement::Description;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use image::codecs::png::PngEncoder;
 use image::{DynamicImage, ImageBuffer, Rgb};
 use jiff::Timestamp;
-use running_server::{request, routed_addresses, start};
+use running_server::{between, header, request, routed_addresses, start};
 
 /// The record whose only copy the rule hides: its title is on no page of the public's.
 const EMPTIED: &str = "Memorial do farol secreto";
@@ -252,11 +257,15 @@ fn public_requests() -> BTreeSet<String> {
 }
 
 /// The addresses that answer with something of [`HIDDEN`], each with the first text said.
-fn leaks(address: SocketAddr, asked: &BTreeSet<String>) -> BTreeMap<String, &'static str> {
+fn leaks(
+    address: SocketAddr,
+    session: &str,
+    asked: &BTreeSet<String>,
+) -> BTreeMap<String, &'static str> {
     asked
         .iter()
         .filter_map(|path| {
-            let answer = request(address, "GET", path, "", "");
+            let answer = request(address, "GET", path, session, "");
             let said = HIDDEN.into_iter().find(|text| answer.contains(text))?;
             Some((path.clone(), said))
         })
@@ -280,6 +289,10 @@ fn indexed(address: SocketAddr, barcode: &str) {
 }
 
 fn save_rules(data: &Path, rules: Vec<ItemRule>) {
+    save(data, rules, Vec::new());
+}
+
+fn save(data: &Path, rules: Vec<ItemRule>, exempt_categories: Vec<PatronCategoryId>) {
     let store = open(data);
     let row_version = store.opac_rules().unwrap().row_version;
     submit(
@@ -287,6 +300,7 @@ fn save_rules(data: &Path, rules: Vec<ItemRule>) {
         WriteCommand::OpacRules(OpacRulesCommand::Save {
             rules,
             hide_emptied_records: None,
+            exempt_categories,
             row_version,
         }),
     );
@@ -323,9 +337,17 @@ fn cover(address: SocketAddr, id: i64) -> String {
 fn hides(data: &Path, rule: ItemRule, asked: &BTreeSet<String>) {
     save_rules(data, vec![rule]);
     let (_server, address) = start(data);
-    assert_eq!(leaks(address, asked), BTreeMap::new(), "{rule:?}, pending");
+    assert_eq!(
+        leaks(address, "", asked),
+        BTreeMap::new(),
+        "{rule:?}, pending"
+    );
     indexed(address, "VISIVEL-2");
-    assert_eq!(leaks(address, asked), BTreeMap::new(), "{rule:?}, indexed");
+    assert_eq!(
+        leaks(address, "", asked),
+        BTreeMap::new(),
+        "{rule:?}, indexed"
+    );
     for barcode in ["OCULTO-1", "OCULTO-2"] {
         assert_eq!(found(address, barcode), 0, "{rule:?}, {barcode}");
     }
@@ -355,7 +377,7 @@ fn no_public_address_says_what_a_rule_hides() {
     // and the harvesting protocols.
     let (server, address) = start(data.path());
     indexed(address, "VISIVEL-2");
-    let open_catalog = leaks(address, &asked);
+    let open_catalog = leaks(address, "", &asked);
     for known in [
         "/",
         "/record/1",
@@ -399,4 +421,167 @@ fn no_public_address_says_what_a_rule_hides() {
             });
         }
     });
+}
+
+/// A patron of a category of their own, who signs in to the OPAC with `card`.
+fn patron(store: &ElzevirStore, card: &str) -> PatronCategoryId {
+    let change = CategoryChange::Create {
+        name: format!("Categoria {card}"),
+        enrolment: Enrolment::Until(jiff::civil::date(2099, 12, 31)),
+    };
+    let WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(category))) = submit(
+        store,
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(change)),
+    ) else {
+        panic!("no category");
+    };
+    let fields = PatronFields {
+        cardnumber: card.to_owned(),
+        surname: "Silva".to_owned(),
+        first_name: Some("Ana".to_owned()),
+        cpf: None,
+        date_of_birth: None,
+        email: None,
+        phone: None,
+        mobile_number: None,
+        address: None,
+        branch: store.codes().unwrap().branches.first().unwrap().id,
+        category,
+        enrolled: jiff::civil::date(2026, 1, 31),
+        expires: None,
+        staff_note: None,
+        reading_history: ReadingHistory::NotKept,
+        extra: Vec::new(),
+    };
+    let WriteOutput::Patrons(PatronOutput::Added(patron)) = submit(
+        store,
+        WriteCommand::Patrons(PatronCommand::Add(Box::new(fields))),
+    ) else {
+        panic!("no patron");
+    };
+    submit(
+        store,
+        WriteCommand::Patrons(PatronCommand::SetPassword {
+            patron,
+            password_hash: Some(hash_password("leitura-segura").unwrap()),
+        }),
+    );
+    category
+}
+
+/// The `Cookie:` line of the patron of `card`, signed in to the OPAC.
+fn signed_in(address: SocketAddr, card: &str) -> String {
+    let session = |response: &str, name: &str| -> String {
+        let cookie = format!("{name}=");
+        let line = response
+            .lines()
+            .filter_map(|line| line.split_once(": "))
+            .find(|(header, value)| {
+                header.eq_ignore_ascii_case("set-cookie") && value.starts_with(&cookie)
+            });
+        let (value, _) = line.unwrap().1.split_once(';').unwrap();
+        value.to_owned()
+    };
+    let form = request(address, "GET", "/conta/entrar", "", "");
+    let headers = format!(
+        "Cookie: {}\r\nContent-Type: application/x-www-form-urlencoded\r\n",
+        session(&form, "elzevir_patron_csrf")
+    );
+    let token = between(&form, "name=\"csrf\" value=\"", '"');
+    let body = format!("csrf={token}&card={card}&password=leitura-segura");
+    let signed = request(address, "POST", "/conta/entrar", &headers, &body);
+    assert!(signed.starts_with("HTTP/1.0 303 "), "{signed}");
+    format!("Cookie: {}\r\n", session(&signed, "elzevir_patron"))
+}
+
+#[test]
+fn a_patron_of_an_exempt_category_sees_what_the_rules_hide_and_nobody_else_does() {
+    // docs/specs/catalog/opac-visibility.md, items 26 to 28.
+    const FLAGGED: &str = "Dossiê retirado do farol";
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let store = open(data.path());
+    let (exempt, _) = (patron(&store, "000001"), patron(&store, "000002"));
+    // Hidden by its own flag, with a copy the rule hides too: no category sees it.
+    let flagged = record(&store, FLAGGED);
+    copy(&store, flagged, "RETIRADO-3", "RET 3", true);
+    let row_version = store.instance(flagged).unwrap().unwrap().version;
+    submit(
+        &store,
+        WriteCommand::Catalog(CatalogCommand::UpdateInstance(Box::new(InstanceUpdate {
+            instance: flagged,
+            row_version,
+            changes: vec![InstanceChange::OpacHidden(true)],
+        }))),
+    );
+    store.shutdown().unwrap();
+    let lost = ItemRule::Status {
+        status: RuleStatus::Lost,
+        number: None,
+    };
+    save(data.path(), vec![lost], vec![exempt]);
+
+    let (_server, address) = start(data.path());
+    let (insider, other) = (signed_in(address, "000001"), signed_in(address, "000002"));
+    let asked = public_requests();
+    // The pages an exempt patron opens come between the ones of everyone else, so that
+    // nothing one of them renders or counts is served to the other.
+    let exempt_view = || {
+        let seen = leaks(address, &insider, &asked);
+        for known in [
+            "/record/1",
+            "/record/2",
+            "/record/1/export?format=ris",
+            "/search?q=memorial",
+        ] {
+            assert!(seen.contains_key(known), "{known} in {seen:#?}");
+        }
+        // The home, the lists, the API and the protocols answer as to anyone.
+        for path in seen.keys() {
+            assert!(
+                path.starts_with("/record/") || path.starts_with("/search"),
+                "{path}"
+            );
+        }
+        for path in ["/record/1", "/record/2", "/search?q=memorial", "/capa/1"] {
+            let answer = request(address, "GET", path, &insider, "");
+            assert!(answer.starts_with("HTTP/1.0 200 "), "{path}: {answer}");
+            assert_eq!(header(&answer, "cache-control"), Some("no-store"), "{path}");
+        }
+        let page = request(address, "GET", "/record/2", &insider, "");
+        assert!(page.contains("OCU 2") && page.contains("VIS 2"), "{page}");
+        // The counts of the search panel are of what this patron finds.
+        let counted = request(address, "GET", "/search/contagem?q=memorial", &insider, "");
+        let anyone = request(address, "GET", "/search/contagem?q=memorial", "", "");
+        assert_ne!(
+            counted.split_once("\r\n\r\n").unwrap().1,
+            anyone.split_once("\r\n\r\n").unwrap().1
+        );
+    };
+    for stage in ["pending", "indexed"] {
+        if stage == "indexed" {
+            indexed(address, "VISIVEL-2");
+        }
+        for session in ["", other.as_str()] {
+            assert_eq!(leaks(address, session, &asked), BTreeMap::new(), "{stage}");
+        }
+        if stage == "indexed" {
+            exempt_view();
+            for session in ["", other.as_str()] {
+                assert_eq!(leaks(address, session, &asked), BTreeMap::new(), "after");
+            }
+        }
+        for session in ["", &insider, &other] {
+            let page = request(address, "GET", "/record/3", session, "");
+            assert!(page.starts_with("HTTP/1.0 404 "), "{stage}: {page}");
+            for text in ["dossi%C3%AA", "RETIRADO-3"] {
+                let found = request(address, "GET", &format!("/search?q={text}"), session, "");
+                assert!(!found.contains(FLAGGED), "{stage}: {found}");
+            }
+        }
+        for session in ["", &other] {
+            let refused = request(address, "GET", "/capa/1", session, "");
+            assert!(refused.starts_with("HTTP/1.0 404 "), "{stage}");
+        }
+    }
 }

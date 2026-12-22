@@ -24,6 +24,10 @@ CREATE TABLE IF NOT EXISTS opac_settings (
     hide_emptied_records INTEGER CHECK (hide_emptied_records IN (0, 1))
 ) STRICT;
 INSERT OR IGNORE INTO opac_settings (id) VALUES (1);
+-- The patron categories that see in the OPAC what the rules hide (item 26).
+CREATE TABLE IF NOT EXISTS opac_exempt_categories (
+    category_id INTEGER PRIMARY KEY REFERENCES patron_categories (id) ON DELETE CASCADE
+) STRICT;
 
 CREATE VIEW IF NOT EXISTS opac_hidden_items (id, instance_id) AS
 SELECT it.id, it.instance_id FROM items it

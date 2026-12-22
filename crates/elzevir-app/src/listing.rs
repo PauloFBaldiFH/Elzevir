@@ -17,6 +17,7 @@ use unicode_normalization::char::is_combining_mark;
 use crate::catalog::{CatalogReadError, ItemView, ShelfSignal};
 use crate::material::Material;
 use crate::opac::MAX_QUERY_CHARS;
+use crate::opac_rules::{Hiding, OpacSight};
 use crate::search::{SearchError, SearchIndex, SearchQuery, SearchScope};
 
 /// Families per page.
@@ -238,9 +239,19 @@ pub struct FamilyInstance {
     pub material: Material,
     /// Its Items, in creation order.
     pub items: Vec<ItemView>,
-    /// Hidden from the public catalogue, by its flag or by the rules: the OPAC canvas
-    /// leaves it out.
+    /// Hidden from the public catalogue by its own flag.
     pub opac_hidden: bool,
+    /// Hidden from the public catalogue because the rules hide every Item it has.
+    pub hidden_by_rule: bool,
+}
+
+impl FamilyInstance {
+    /// Whether the OPAC canvas shows it to `sight` (docs/specs/catalog/
+    /// opac-visibility.md, item 26).
+    #[must_use]
+    pub const fn is_seen(&self, sight: OpacSight) -> bool {
+        sight.sees_instance(Hiding::of(self.opac_hidden, self.hidden_by_rule))
+    }
 }
 
 /// Port: reading families for the listing. The store implements it.
@@ -265,16 +276,17 @@ pub trait CatalogListing: Send + Sync {
     /// When storage fails or holds a value this build does not understand.
     fn families(&self, heads: &[FamilyHead]) -> Result<Vec<Family>, CatalogReadError>;
 
-    /// The Works of `hub`, in listing order, each with its Instances shown in the OPAC
-    /// (not `opac_hidden`). Lighter than [`CatalogListing::families`]: the OPAC canvas
+    /// The Works of `hub`, in listing order, each with the Instances that `sight` sees in
+    /// the OPAC. Lighter than [`CatalogListing::families`]: the OPAC canvas
     /// reads it to choose which Works of a large Hub to draw.
     ///
     /// # Errors
     ///
     /// When storage fails or holds a value this build does not understand.
-    fn public_members(
+    fn members_seen(
         &self,
         hub: HubId,
+        sight: OpacSight,
     ) -> Result<Vec<(WorkId, Vec<InstanceId>)>, CatalogReadError> {
         let families = self.families(&[FamilyHead::Hub(hub)])?;
         Ok(families
@@ -284,7 +296,7 @@ pub trait CatalogListing: Send + Sync {
                 let shown = work
                     .instances
                     .iter()
-                    .filter(|instance| !instance.opac_hidden)
+                    .filter(|instance| instance.is_seen(sight))
                     .map(|instance| instance.id)
                     .collect();
                 (work.id, shown)
@@ -913,6 +925,7 @@ mod tests {
         ];
         let instance = FamilyInstance {
             opac_hidden: false,
+            hidden_by_rule: false,
             id: InstanceId(1),
             version: 1,
             title: "T".to_owned(),
@@ -975,6 +988,7 @@ mod tests {
         let ok = ItemStatus::default();
         let instance = FamilyInstance {
             opac_hidden: false,
+            hidden_by_rule: false,
             id: InstanceId(1),
             version: 1,
             title: "T".to_owned(),
@@ -1006,6 +1020,7 @@ mod tests {
     fn pills_stop_at_the_canvas_limit_and_count_the_rest() {
         let instance = FamilyInstance {
             opac_hidden: false,
+            hidden_by_rule: false,
             id: InstanceId(1),
             version: 1,
             title: "T".to_owned(),
@@ -1274,6 +1289,7 @@ mod tests {
                     .iter()
                     .map(|id| FamilyInstance {
                         opac_hidden: false,
+                        hidden_by_rule: false,
                         id: InstanceId(*id),
                         version: 1,
                         title: String::new(),

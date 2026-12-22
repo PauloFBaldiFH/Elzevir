@@ -485,9 +485,11 @@ pub(crate) async fn place_hold(
         return bad_request();
     };
     let at = now(&state);
-    let catalog = std::sync::Arc::clone(&state.inner.opac.catalog);
     let placed = tokio::task::spawn_blocking(move || {
-        let Some(page) = opac::record(&*catalog, InstanceId(body.instance)).map_err(drop)? else {
+        let catalog = &*state.inner.opac.catalog;
+        let sight = crate::opac_rules::sight_of(&state, Some(patron));
+        let instance = InstanceId(body.instance);
+        let Some(page) = opac::record(catalog, instance, sight).map_err(drop)? else {
             return Ok(None);
         };
         // A record hold names the record through any of its Items, as on the OPAC; an Item

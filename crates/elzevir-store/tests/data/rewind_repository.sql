@@ -12,6 +12,7 @@ DROP VIEW IF EXISTS opac_hidden_instances;
 DROP VIEW IF EXISTS opac_hidden_items;
 DROP TABLE IF EXISTS opac_copy_changes;
 DROP TABLE IF EXISTS opac_settings;
+DROP TABLE IF EXISTS opac_exempt_categories;
 DROP TABLE IF EXISTS opac_item_rules;
 -- Undo migration 242 (`patron_messages`).
 DROP TABLE patron_messages;
