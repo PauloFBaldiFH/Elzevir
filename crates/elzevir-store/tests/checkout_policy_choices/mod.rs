@@ -40,6 +40,7 @@ mod other_copies;
 mod overdue_ends;
 mod overdue_renewals;
 mod patron_blocks;
+mod renew_when_paid;
 mod renewal_fines;
 mod several_copies;
 mod situation;

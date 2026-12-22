@@ -815,7 +815,7 @@ pub(crate) fn lines(
         // A line of a type this version does not know is left out rather than misnamed.
         let Some(kind) = kind else { continue };
         let day = created
-            .parse::<jiff::Zoned>()
+            .parse::<Zoned>()
             .map_err(|error| {
                 rusqlite::Error::FromSqlConversionFailure(3, Type::Text, error.into())
             })?

@@ -10,6 +10,7 @@ use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_domain::account::{CreditType, DebitType, Reducible, Reduction, RefundTo};
 use elzevir_domain::catalog::Money;
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationPolicy;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::accounts::{owed, recorded, settle};

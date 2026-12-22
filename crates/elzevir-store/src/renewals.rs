@@ -457,22 +457,21 @@ pub(crate) fn renew_paid(
         category: Some(category),
         policy: Some(loan.policy),
     };
-    let outcome = match check(connection, &rules, &loan, at, now, (false, policy))? {
-        Err(refusal) => Err(RenewRefusal::Refused(refusal)),
-        Ok(()) => {
-            let base = policy.renewal_base().value;
-            let period = apply(
-                connection,
-                &rules,
-                &loan,
-                (at, expires),
-                now,
-                (base, policy),
-            )?;
-            period
-                .map(|period| period.of(loan.patron))
-                .ok_or(RenewRefusal::NoDueDate)
-        }
+    let checked = check(connection, &rules, &loan, at, now, (false, policy))?;
+    let outcome = if let Err(refusal) = checked {
+        Err(RenewRefusal::Refused(refusal))
+    } else {
+        let base = policy.renewal_base().value;
+        apply(
+            connection,
+            &rules,
+            &loan,
+            (at, expires),
+            now,
+            (base, policy),
+        )?
+        .map(|period| period.of(loan.patron))
+        .ok_or(RenewRefusal::NoDueDate)
     };
     Ok(Some(PaidRenewal {
         item,
