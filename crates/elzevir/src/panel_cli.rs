@@ -721,6 +721,9 @@ impl Collector {
                 Err(_) if matches!(operation, elzevir_panel::Operation::TimeZone { .. }) => {
                     "zone-not-saved"
                 }
+                Err(error) if matches!(operation, elzevir_panel::Operation::Network { .. }) => {
+                    crate::library_network::refusal(&error)
+                }
                 Err(error) if matches!(operation, elzevir_panel::Operation::ApplyRestore(_)) => {
                     restore_refusal(&error)
                 }
@@ -742,6 +745,8 @@ impl Collector {
     fn library_saved(&mut self, operation: &elzevir_panel::Operation) -> Option<&'static str> {
         let said = match operation {
             elzevir_panel::Operation::Settings { .. } => "settings-saved",
+            elzevir_panel::Operation::Network { reach } if reach == "here" => "network-closed",
+            elzevir_panel::Operation::Network { .. } => "network-saved",
             elzevir_panel::Operation::TimeZone { name } => {
                 // The backup schedule keeps the zone it was given.
                 let other = crate::operations_config::load(&self.directory)
@@ -933,6 +938,10 @@ impl Collector {
         {
             return self.settings(name, listen, language);
         }
+        if let Operation::Network { reach } = operation {
+            return crate::library_network::save(self.config.as_deref(), &self.directory, reach)
+                .map_err(str::to_owned);
+        }
         if let Operation::TimeZone { name } = operation {
             return crate::library_zone::save(&self.directory, name);
         }
@@ -1037,6 +1046,7 @@ impl Collector {
             | Operation::Server(_)
             | Operation::Settings { .. }
             | Operation::TimeZone { .. }
+            | Operation::Network { .. }
             | Operation::ApplyRestore(_)
             | Operation::Restore { .. }
             | Operation::Restart { .. }

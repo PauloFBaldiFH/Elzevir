@@ -1140,7 +1140,9 @@ const MIGRATIONS: &[&str] = &[
     // 254: the privacy policy (policy-choices.md, item 32); its column is added by
     // `circulation_settings::add_service_columns` when missing.
     include_str!("privacy_policy.sql"),
-    // 255: the permission to choose the due date of a loan (staff-profiles.md, item 41).
+    // 255: the search-only terms of authorities (authorities.md, items 56 to 64).
+    include_str!("authority_search_terms.sql"),
+    // 256: the permission to choose the due date of a loan (staff-profiles.md, item 41).
     include_str!("choose_due_date.sql"),
 ];
 
