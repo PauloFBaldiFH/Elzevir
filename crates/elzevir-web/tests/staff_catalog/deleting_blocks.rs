@@ -174,7 +174,7 @@ async fn what_stands_in_the_way_is_listed_with_its_link_and_nothing_is_offered()
     for line in [
         "It cannot be deleted yet: 2 things stand in the way",
         r#"It has a subscription <a href="/equipe/periodicos/assinaturas/5">Open the subscription</a>"#,
-        "Another description links to this record (Brás Cubas) <a href=\"/equipe/acervo?after=",
+        "Another description links to this record (Brás Cubas) <a href=\"/equipe/acervo?at=w2#f-w2",
     ] {
         assert!(preview.contains(line), "{line} is not in {preview}");
     }

@@ -272,6 +272,7 @@ fn add_patron(
             .map_err(StoreError::from)?;
         done.restrictions += 1;
     }
+    done.messages += crate::patron_messages::migrate(connection, id, &patron.messages)?;
     done.patrons_added += 1;
     Ok(())
 }
