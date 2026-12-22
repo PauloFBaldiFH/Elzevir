@@ -885,6 +885,18 @@ pub(crate) fn add_several_titles_column(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &SEVERAL_TITLES_COLUMNS)
 }
 
+/// Whether holds are placed on several Items of a title in one step (migration 306; policy-choices.md, item 63), empty at first.
+const SEVERAL_ITEMS_COLUMNS: [(&str, &str); 1] = [(
+    "several_items",
+    "ALTER TABLE circulation_settings ADD COLUMN several_items INTEGER
+         CHECK (several_items IN (0, 1))",
+)];
+
+/// Migration 306: adds the column of the choice above.
+pub(crate) fn add_several_items_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &SEVERAL_ITEMS_COLUMNS)
+}
+
 /// Adds the column `name` to the holds with `statement`, unless it is already there.
 fn add_hold_column(connection: &Connection, name: &str, statement: &str) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -1001,6 +1013,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::DefaultEndUnit => "default_end_unit",
         ChoiceKey::LaterDay => "later_day",
         ChoiceKey::PatronNotes => "patron_notes",
+        ChoiceKey::SeveralItems => "several_items",
         ChoiceKey::SeveralTitles => "several_titles",
         ChoiceKey::PrintSlipWhenSetAside => "print_slip_when_set_aside",
         ChoiceKey::PassExpiredHoldOn => "pass_expired_hold_on",

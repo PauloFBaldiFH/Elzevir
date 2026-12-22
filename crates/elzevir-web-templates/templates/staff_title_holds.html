@@ -14,6 +14,12 @@
   <ul class="opac-list-adding-titles">{% for line in titles %}
     <li><input type="hidden" name="registro" value="{{ line.instance }}"><a class="currency-link" href="/equipe/acervo/instancia/{{ line.instance }}">{{ line.title }}</a>{% if let Some(why) = line.why %} <span class="opac-hold-why">{{ why }}</span>{% endif %}</li>{% endfor %}
   </ul>
+  {% if !items.is_empty() %}<fieldset>
+    <legend>{% if several_items %}{{ t.get("opac-hold-which-several") }}{% else %}{{ t.get("opac-hold-which") }}{% endif %}</legend>
+    {% if several_items %}<p class="form-hint">{{ t.get("opac-hold-none-is-next") }}</p>{% else %}<label><input type="radio" name="exemplar" value=""{% if none_chosen() %} checked{% endif %}> {{ t.get("opac-hold-next-available") }}</label>{% endif %}
+    {% for item in items %}<label><input type="{% if several_items %}checkbox{% else %}radio{% endif %}" name="exemplar" value="{{ item.id }}"{% if item.chosen %} checked{% endif %}> {{ item.label }}{% if let Some(why) = item.why %} <span class="opac-hold-why">{{ why }}</span>{% endif %}</label>
+    {% endfor %}
+  </fieldset>{% endif %}
   <div class="currency-fields">
     <label class="currency-field"><span>{{ t.get("title-holds-patron") }}</span>
       <input type="text" name="leitor" value="{{ patron }}" maxlength="100" autocomplete="off" aria-describedby="title-holds-patron-hint"{% if picks.is_empty() %} autofocus{% endif %}>

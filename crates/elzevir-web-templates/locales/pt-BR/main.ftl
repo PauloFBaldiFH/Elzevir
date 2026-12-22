@@ -1457,6 +1457,8 @@ choice-pickup-where-on-shelf = O leitor pode escolher retirar a reserva numa bib
 choice-pickup-where-on-shelf-search = reserva, retirada, estante, disponível, unidade, OPAC, OPACHoldsIfAvailableAtPickup
 choice-patron-notes = O leitor pode escrever uma observação na reserva, no OPAC e na API, e ler a que ela tiver? A equipe sempre pode escrever.
 choice-patron-notes-search = reserva, observação, nota, comentário, recado, leitor, OPAC, OpacHoldNotes
+choice-several-items = Dá para reservar vários exemplares de um título de uma vez?
+choice-several-items-search = reserva, vários exemplares, volumes, qual exemplar, de uma vez, DisplayMultiItemHolds
 choice-several-titles = Dá para reservar vários títulos de uma vez, a partir de uma página de resultados ou de uma lista?
 choice-several-titles-search = reserva, vários títulos, resultados, lista, catálogo, de uma vez, turma, DisplayMultiPlaceHold
 choice-print-slip-when-set-aside = Quando a própria devolução separa o exemplar para uma reserva, a papeleta da reserva vai logo para a impressora?
@@ -4371,6 +4373,14 @@ opac-hold-hint = O primeiro exemplar que ficar livre é separado para você na b
 opac-hold-choose-hint = A biblioteca pede que você escolha o exemplar. Ele é separado para você na biblioteca escolhida quando ficar livre; avisamos quando estiver à sua espera.
 opac-hold-which = Qual exemplar
 opac-hold-next-available = O próximo exemplar disponível
+opac-hold-which-several = Quais exemplares
+opac-hold-none-is-next = Deixe todos desmarcados para o próximo exemplar disponível.
+opac-hold-items-choose = Marque ao menos um exemplar.
+opac-hold-items-placed = { $count ->
+    [0] Nenhuma reserva foi feita. Veja o motivo ao lado de cada exemplar.
+    [one] { $count } reserva feita; os exemplares marcados ficaram de fora.
+   *[other] { $count } reservas feitas; os exemplares marcados ficaram de fora.
+}
 opac-hold-item-due = devolução em { $date }
 opac-hold-confirm = Confirmar reserva
 opac-hold-back = Voltar ao registro

@@ -1031,9 +1031,8 @@
       "nota": "The facet and the filter by branch use the home branch of the item (search.md, item 3a). Where the item is now matters to a network that moves its collection."
     },
     "DisplayMultiItemHolds": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "One hold at a time, on the chosen copy or on any. Several copies at once, for a class, becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.several_items` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 67), set under Administration."
     },
     "DisplayMultiPlaceHold": {
       "destino": "escolha",

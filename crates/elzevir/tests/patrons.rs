@@ -63,6 +63,7 @@ mod refusal_pages;
 mod renewals_on_the_opac;
 mod report_favorites;
 mod report_questions;
+mod several_items;
 mod several_titles;
 mod shelf_pickup;
 mod staff_title_holds;

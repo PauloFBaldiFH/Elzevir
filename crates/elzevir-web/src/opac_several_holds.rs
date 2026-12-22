@@ -309,7 +309,10 @@ async fn place(
 
 /// Places the hold of `request`, or the text that tells the patron why not; a title
 /// without an Item to name it by has none.
-async fn placed(state: &AppState, request: Option<HoldRequest>) -> Result<(), &'static str> {
+pub(crate) async fn placed(
+    state: &AppState,
+    request: Option<HoldRequest>,
+) -> Result<(), &'static str> {
     let (Some(desk), Some(request)) = (state.loans.clone(), request) else {
         return Err("opac-hold-unavailable");
     };

@@ -413,6 +413,10 @@ pub struct HoldItemChoice {
     pub id: i64,
     /// How the patron tells it apart: policy, branch, call number, barcode, due date.
     pub label: String,
+    /// Whether it is already chosen.
+    pub chosen: bool,
+    /// Why no hold was placed on it, as shown.
+    pub why: Option<String>,
 }
 
 /// `GET /conta/reservar/{id}`: placing a hold on a record.
@@ -436,6 +440,9 @@ pub struct OpacHoldForm<'a> {
     pub any_item: bool,
     /// The Items the patron may choose; empty when the hold is a record hold only.
     pub items: Vec<HoldItemChoice>,
+    /// Whether they may choose several, each held by itself
+    /// (docs/specs/opac/patron-account.md, item 23c).
+    pub several_items: bool,
     /// Why the hold was refused, as shown.
     pub error: Option<String>,
     /// The earliest day the form takes.

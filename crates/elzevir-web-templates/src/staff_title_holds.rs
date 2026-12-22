@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{DeskOption, HoldTitle, I18n, Notice};
+use crate::{DeskOption, HoldItemChoice, HoldTitle, I18n, Notice};
 
 /// What the catalog and the library lists offer for holds on their titles.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -53,6 +53,11 @@ pub struct StaffTitleHolds<'a> {
     pub t: &'a I18n,
     /// The session's CSRF token.
     pub csrf: &'a str,
+    /// The Items of the only title, to hold some of them instead of the next available
+    /// (item 67); empty with several titles.
+    pub items: Vec<HoldItemChoice>,
+    /// Whether several Items may be chosen.
+    pub several_items: bool,
     /// The titles still to hold.
     pub titles: Vec<HoldTitle>,
     /// What was done or refused.
@@ -79,4 +84,12 @@ pub struct StaffTitleHolds<'a> {
     pub last_day: String,
     /// The note typed.
     pub note: String,
+}
+
+impl StaffTitleHolds<'_> {
+    /// Whether no Item is chosen, and so the next one available is.
+    #[must_use]
+    pub fn none_chosen(&self) -> bool {
+        !self.items.iter().any(|item| item.chosen)
+    }
 }

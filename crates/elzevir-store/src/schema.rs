@@ -1285,6 +1285,9 @@ const MIGRATIONS: &[&str] = &[
     // 305: whether holds are placed on several titles in one step (policy-choices.md, item 62),
     // added by `circulation_settings::add_several_titles_column`.
     "",
+    // 306: whether holds are placed on several Items of a title in one step (policy-choices.md, item 63),
+    // added by `circulation_settings::add_several_items_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1488,6 +1491,8 @@ const PASS_ON_VERSION: i64 = 303;
 const PRINT_SLIP_VERSION: i64 = 304;
 /// The migration that adds whether holds are placed on several titles in one step.
 const SEVERAL_TITLES_VERSION: i64 = 305;
+/// The migration that adds whether holds are placed on several Items of a title in one step.
+const SEVERAL_ITEMS_VERSION: i64 = 306;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1809,6 +1814,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         SEVERAL_TITLES_VERSION => {
             crate::circulation_settings::add_several_titles_column(connection)?
         }
+        SEVERAL_ITEMS_VERSION => crate::circulation_settings::add_several_items_column(connection)?,
         _ => {}
     }
     Ok(())

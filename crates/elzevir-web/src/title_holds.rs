@@ -16,13 +16,16 @@ use elzevir_app::loans::LoanDesk;
 use elzevir_app::opac_lists::MAX_ADDING;
 use elzevir_app::patrons::{PatronDesk, PatronDeskError, PatronQuery};
 use elzevir_app::staff::Permission;
-use elzevir_domain::catalog::{BranchId, InstanceId};
+use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
-use elzevir_web_templates::{HoldTitle, Notice, PatronPick, StaffTitleHolds, TitleHolding};
+use elzevir_web_templates::{
+    HoldItemChoice, HoldTitle, Notice, PatronPick, StaffTitleHolds, TitleHolding,
+};
 use jiff::civil::Date;
 
 use crate::circulation::{desk_at, desks, now, ok, open, refusal_notices, refused};
+use crate::opac_holds::item_label;
 use crate::own_list_adding::{Records, records};
 use crate::patron_holds::{Pickup, pickup_of_item};
 use crate::patrons::full_name;
@@ -63,6 +66,8 @@ struct Typed {
     patron: String,
     /// The patron picked among the ones found.
     picked: Option<PatronId>,
+    /// The Items chosen, once each and in order; none for the next one available.
+    items: Vec<ItemId>,
     /// The words the patrons on the page were found by.
     found_by: String,
     pickup: String,
@@ -80,7 +85,16 @@ impl Typed {
                 .map(|(_, value)| value.trim().to_owned())
                 .unwrap_or_default()
         };
+        let mut items = Vec::new();
+        for (_, value) in pairs.iter().filter(|(name, _)| name == "exemplar") {
+            if let Ok(item) = value.trim().parse().map(ItemId)
+                && !items.contains(&item)
+            {
+                items.push(item);
+            }
+        }
         Self {
+            items,
             patron: field("leitor"),
             picked: field("escolhido").parse().ok().map(PatronId),
             found_by: field("buscado"),
@@ -101,11 +115,20 @@ impl Typed {
     }
 }
 
-/// A title asked for, with the barcode its holds are placed through.
+/// A title asked for, with the Items its holds are placed through.
 struct Title {
     instance: InstanceId,
     title: String,
-    barcode: Option<String>,
+    /// The Items with a barcode.
+    items: Vec<Copy>,
+}
+
+/// An Item that may be held.
+struct Copy {
+    id: ItemId,
+    barcode: String,
+    /// How the staff tell it apart.
+    label: String,
 }
 
 impl Title {
@@ -153,8 +176,10 @@ async fn asked(
 
 /// Reads the titles; one deleted since it was selected is left out.
 async fn titles(state: &AppState, asked: Vec<InstanceId>) -> Result<Vec<Title>, StatusCode> {
-    let catalog = Arc::clone(&state.inner.opac.catalog);
+    let worker = state.clone();
     tokio::task::spawn_blocking(move || {
+        let (catalog, t) = (&worker.inner.opac.catalog, &worker.inner.i18n);
+        let codes = catalog.codes()?;
         let mut titles = Vec::with_capacity(asked.len());
         for instance in asked {
             let Some(view) = catalog.instance(instance)? else {
@@ -164,7 +189,17 @@ async fn titles(state: &AppState, asked: Vec<InstanceId>) -> Result<Vec<Title>, 
             titles.push(Title {
                 instance,
                 title: view.title,
-                barcode: items.into_iter().find_map(|item| item.barcode),
+                items: items
+                    .into_iter()
+                    .filter_map(|item| {
+                        let label = item_label(t, &codes, &item);
+                        item.barcode.map(|barcode| Copy {
+                            id: item.id,
+                            barcode,
+                            label,
+                        })
+                    })
+                    .collect(),
             });
         }
         Ok::<_, elzevir_app::catalog::CatalogReadError>(titles)
@@ -242,6 +277,8 @@ async fn served(session: &ActiveSession, patrons: Arc<dyn PatronDesk>) -> Vec<Pa
 struct Shown {
     notices: Vec<Notice>,
     picks: Vec<PatronPick>,
+    /// The Items of the only title, when it has more than one.
+    items: Vec<HoldItemChoice>,
     /// The patron whose holds were placed.
     held_for: Option<PatronId>,
 }
@@ -274,6 +311,8 @@ async fn page(
         found_by: typed.patron.clone(),
         patron: typed.patron,
         picks: shown.picks,
+        items: shown.items,
+        several_items: policy.several_items().value,
         pickup_of_item: of_item.map(|(value, name)| (value, t.get(name))),
         from_item: named.is_none() && of_item.is_some(),
         desks,
@@ -282,6 +321,22 @@ async fn page(
         last_day: typed.last,
         note: typed.note,
     }))
+}
+
+/// The Items of the only title of `titles`, with the ones `chosen`: nothing to choose with
+/// several titles, or with one Item only.
+fn choosable(titles: &[Title], chosen: &[ItemId]) -> Vec<HoldItemChoice> {
+    let [title] = titles else { return Vec::new() };
+    if title.items.len() < 2 {
+        return Vec::new();
+    }
+    let choice = |item: &Copy| HoldItemChoice {
+        id: item.id.0,
+        label: item.label.clone(),
+        chosen: chosen.contains(&item.id),
+        why: None,
+    };
+    title.items.iter().map(choice).collect()
 }
 
 /// Why the library takes no hold on so many titles at once, when it does not.
@@ -347,6 +402,7 @@ async fn choose(
     let refusal = shown.notices.iter().any(|notice| notice.refused);
     if !titles.is_empty() {
         shown.picks = served(&session, patrons).await;
+        shown.items = choosable(&titles, &[]);
     }
     let titles = titles.into_iter().map(|title| title.shown(None)).collect();
     let mut answer = page(state, &session, &policy, (titles, shown), Typed::default()).await;
@@ -416,11 +472,17 @@ async fn place(
             None
         }
     };
+    // One title with Items chosen places a hold on each of them.
+    let on_items = titles.len() == 1 && !typed.items.is_empty();
+    if typed.items.len() > 1 && !(on_items && policy.several_items().value) {
+        return (StatusCode::BAD_REQUEST, "one item at a time").into_response();
+    }
+    let mut items = choosable(&titles, &typed.items);
     let Some(patron) = patron else {
+        shown.items = items;
         let titles = titles.into_iter().map(|title| title.shown(None)).collect();
         return unplaced(&state, &session, &policy, (titles, shown), typed).await;
     };
-    let count = titles.len();
     let desk = desk_at(&state, &session, None).await;
     let wanted = Wanted {
         patron,
@@ -429,21 +491,34 @@ async fn place(
         note: typed.note.clone(),
         desk,
     };
-    let mut left = Vec::new();
+    let by = (&session, &loans);
+    let (mut left, mut done) = (Vec::new(), 0_usize);
     for title in titles {
-        if let Err(why) = placed(&state, (&session, &loans), &wanted, title.barcode.clone()).await {
-            left.push(title.shown(Some(why)));
+        if on_items {
+            done = on_each_item(&state, by, &wanted, (&title, &typed.items), &mut items).await;
+            if done < typed.items.len() {
+                left.push(title.shown(None));
+            }
+            continue;
+        }
+        let through = title.items.first().map(|item| item.barcode.clone());
+        match placed(&state, by, &wanted, (through, HoldLevel::Record)).await {
+            Ok(()) => done += 1,
+            Err(why) => left.push(title.shown(Some(why))),
         }
     }
-    let done = count - left.len();
     if left.is_empty() {
         let address = format!("{HOLDING}?feitas={done}&leitor={}", patron.0);
         return Redirect::to(&address).into_response();
     }
     let numbers = [("count", u64::try_from(done).unwrap_or(u64::MAX))];
-    shown
-        .notices
-        .push(refused(t.get_numbers("title-holds-some", &numbers)));
+    let said = if on_items {
+        shown.items = items;
+        "opac-hold-items-placed"
+    } else {
+        "title-holds-some"
+    };
+    shown.notices.push(refused(t.get_numbers(said, &numbers)));
     shown.held_for = Some(patron);
     unplaced(&state, &session, &policy, (left, shown), typed).await
 }
@@ -472,13 +547,43 @@ struct Wanted {
     desk: Option<BranchId>,
 }
 
-/// Places one hold through `barcode`, or says why not; a title without an Item to name it
-/// by takes none.
+/// One Item-level hold on each Item `chosen` of `title`, in order; how many were placed. The
+/// Items held leave `items`, and the others stay chosen, each with why.
+///
+/// Koha: `reserve/placerequest.pl` with several `checkitem`
+async fn on_each_item(
+    state: &AppState,
+    by: (&ActiveSession, &Arc<dyn LoanDesk>),
+    wanted: &Wanted,
+    (title, chosen): (&Title, &[ItemId]),
+    items: &mut Vec<HoldItemChoice>,
+) -> usize {
+    let mut done = 0;
+    for id in chosen {
+        let through = title.items.iter().find(|item| item.id == *id);
+        let through = through.map(|item| item.barcode.clone());
+        match placed(state, by, wanted, (through, HoldLevel::Item)).await {
+            Ok(()) => {
+                done += 1;
+                items.retain(|item| item.id != id.0);
+            }
+            Err(why) => {
+                if let Some(item) = items.iter_mut().find(|item| item.id == id.0) {
+                    item.why = Some(why);
+                }
+            }
+        }
+    }
+    done
+}
+
+/// Places one hold through the barcode given, or says why not; a title without an Item to
+/// name it by takes none.
 async fn placed(
     state: &AppState,
     (session, loans): (&ActiveSession, &Arc<dyn LoanDesk>),
     wanted: &Wanted,
-    barcode: Option<String>,
+    (barcode, level): (Option<String>, HoldLevel),
 ) -> Result<(), String> {
     let t = &state.inner.i18n;
     let Some(barcode) = barcode else {
@@ -492,7 +597,7 @@ async fn placed(
         exception: None,
         patron: wanted.patron,
         barcode,
-        level: HoldLevel::Record,
+        level,
         pickup,
         from,
         until,
