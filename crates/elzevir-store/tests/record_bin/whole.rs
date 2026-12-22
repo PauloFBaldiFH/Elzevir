@@ -497,10 +497,10 @@ fn a_record_with_everything_filled_comes_back_row_by_row() {
     assert_eq!(
         restored,
         Restored {
-            hub: None,
-            work: Some(WorkId(full.work)),
-            instance: Some(InstanceId(full.instance)),
-            record: None,
+            hubs: Vec::new(),
+            works: vec![WorkId(full.work)],
+            instances: vec![InstanceId(full.instance)],
+            records: Vec::new(),
             items: vec![ItemId(full.item), ItemId(full.plain)],
             unfit: Vec::new(),
         }
@@ -555,7 +555,7 @@ fn a_block_deleted_with_its_family_comes_back_row_by_row() {
     assert!(snapshot(&library)["hubs"].is_empty());
 
     let restored = library.restore(instance);
-    assert_eq!(restored.hub, Some(HubId(full.hub)));
+    assert_eq!(restored.hubs, [HubId(full.hub)]);
     assert_eq!(restored.unfit, []);
     assert_same(&snapshot(&library), &before);
     assert_newer(
@@ -589,8 +589,8 @@ fn a_work_emptied_by_a_move_comes_back_with_its_hub() {
     assert_eq!(
         restored,
         Restored {
-            hub: Some(HubId(full.hub)),
-            work: Some(WorkId(full.work)),
+            hubs: vec![HubId(full.hub)],
+            works: vec![WorkId(full.work)],
             ..Restored::default()
         }
     );
@@ -633,7 +633,7 @@ fn an_item_deleted_alone_comes_back_alone() {
     assert_eq!(
         restored,
         Restored {
-            record: Some(InstanceId(full.instance)),
+            records: vec![InstanceId(full.instance)],
             items: vec![ItemId(full.item)],
             ..Restored::default()
         }

@@ -241,3 +241,90 @@ fn only_marked_loans_of_this_patron_are_renewed() {
     drop(server);
     assert_eq!(renewed(data.path(), patron), ["0001", "0003", "0005"]);
 }
+
+/// Lends the first four Items ten days ago for seven days at 1.00 a day late.
+fn four_late_loans(data: &Path, patron: i64) {
+    set_rules(
+        data,
+        &[
+            ("issuelength", Some("7")),
+            ("renewalperiod", Some("14")),
+            ("renewalsallowed", Some("1")),
+            ("fine", Some("1.00")),
+            ("chargeperiod", Some("1")),
+        ],
+    );
+    let store = store(data);
+    let desk = store
+        .patron(PatronId(patron))
+        .unwrap()
+        .unwrap()
+        .fields
+        .branch;
+    for barcode in &LENT[..4] {
+        circulate(
+            &store,
+            CirculationCommand::Checkout(CheckoutRequest {
+                patron: PatronId(patron),
+                barcode: (*barcode).to_owned(),
+                desk,
+                on_site: false,
+                confirmed: true,
+                exception: None,
+                keep_loan_period: false,
+                at: Zoned::now()
+                    .checked_sub(jiff::Span::new().days(10))
+                    .unwrap(),
+            }),
+        );
+    }
+    store.shutdown().unwrap();
+}
+
+/// The record's batch, its one renewal and the renewal desk say the overdue fine they
+/// charged, and the fines are closed (renewal.md, item 6a).
+#[test]
+fn renewing_late_loans_says_the_fine_charged() {
+    let data = tempfile::tempdir().unwrap();
+    let patron = library(data.path());
+    four_late_loans(data.path(), patron);
+    let (server, address) = start(data.path());
+    let fine_of = |said: &[&str]| -> i64 {
+        said.iter()
+            .find_map(|line| line.strip_prefix("Overdue fine: "))
+            .unwrap_or_else(|| panic!("{said:?}"))
+            .trim_end_matches('.')
+            .replace('.', "")
+            .parse()
+            .unwrap()
+    };
+
+    let marked = batch(address, patron, "cir")("loan=0001&loan=0002&op=renew-marked");
+    let two = fine_of(&lines(&marked));
+    let one = fine_of(&lines(&desk(address, patron, "cir")("renew%3A0003", "")));
+    assert_eq!(two, one * 2, "the batch says one total");
+
+    let cookie = sign_in(address, "cir");
+    let path = "/equipe/circulacao/renovacao";
+    let page = request(address, "GET", path, &cookie, "");
+    let token = value_after(&page, "name=\"csrf\" value=\"");
+    let scanned = request(
+        address,
+        "POST",
+        path,
+        &format!("{cookie}Content-Type: application/x-www-form-urlencoded\r\n"),
+        &format!("csrf={token}&barcode=0004"),
+    );
+    assert_eq!(fine_of(&lines(&scanned)), one);
+    drop(server);
+
+    let store = store(data.path());
+    let owed: Vec<i64> = store
+        .account(PatronId(patron))
+        .unwrap()
+        .iter()
+        .map(|line| line.outstanding.0)
+        .collect();
+    assert_eq!(owed, [one; 4]);
+    store.shutdown().unwrap();
+}

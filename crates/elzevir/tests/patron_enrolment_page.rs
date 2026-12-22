@@ -354,7 +354,7 @@ fn the_record_reads_in_three_zones_with_the_situation_first() {
         .split("<button type=\"submit\"")
         .skip(1)
         .filter_map(|rest| rest.split_once('>').map(|(attributes, _)| attributes))
-        .find(|button| !button.contains("form=\"patron-situation-actions\""))
+        .find(|button| !button.contains(" form=\""))
         .unwrap();
     assert!(first.contains("value=\"lend\""), "{first}");
     // Circulation alone: the line stays, without the renewal.
