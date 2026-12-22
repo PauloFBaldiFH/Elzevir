@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Composition of local shelf marks, separate from bibliographic classification.
 
-use super::reason::{Reasons, filed_title};
+use super::reason::{EntryIssue, Reasons, filed_title};
 use super::{Adjustment, AuthorTable, Corporate, MainEntry, NewRecord, Personal};
-use elzevir_domain::call_number::name_key;
+use elzevir_domain::call_number::{NotationError, name_key};
 use serde::{Deserialize, Serialize};
 
 /// Source of the identifying portion.
@@ -145,9 +145,9 @@ pub enum Issue {
     /// The selected row does not fit the PHA policy.
     #[error("expected at most three PHA digits")]
     Digits,
-    /// No entry for this heading.
-    #[error("check the main entry")]
-    Entry,
+    /// The heading or the title gives no safe entry.
+    #[error("check the main entry: {0}")]
+    Entry(#[from] EntryIssue),
     /// No safe result.
     #[error("empty or invalid call number")]
     Value,
@@ -440,7 +440,7 @@ impl Profile {
             })
             .collect();
         if count > 0 && (mark.is_empty() || key.starts_with(|c: char| c.is_ascii_digit())) {
-            return Err(Issue::Entry);
+            return Err(EntryIssue::NoMark(title.to_owned()).into());
         }
         // The title's first word matters only when the title supplied a letter.
         let titled = count > 0 || matches!(entry, MainEntry::Title);
@@ -456,7 +456,7 @@ impl Profile {
                 .take(3)
                 .collect();
             if letters.is_empty() {
-                return Err(Issue::Entry);
+                return Err(EntryIssue::NoLetter(name.to_owned()).into());
             }
             return Ok(Filed {
                 notation: format!("{}{mark}", letters.to_ascii_uppercase()),
@@ -468,7 +468,10 @@ impl Profile {
         let n = section
             .ok_or(Issue::Table)?
             .lookup(entry, title, &mark)
-            .map_err(|_| Issue::Entry)?;
+            .map_err(|error| match error {
+                NotationError::NoLetter => EntryIssue::NoLetter(name.to_owned()),
+                NotationError::NoEntryForLetter => EntryIssue::NoRow(name.to_owned()),
+            })?;
         let filing = match entry {
             MainEntry::Title | MainEntry::Corporate(_) => name
                 .trim()
