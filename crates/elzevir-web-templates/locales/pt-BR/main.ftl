@@ -5472,6 +5472,37 @@ authority-reach = Salvar altera { $works ->
     [one] um registro
    *[other] { $instances } registros
 }.
+authority-reach-changed = Este nome estava em { $read ->
+    [one] uma Obra
+   *[other] { $read } Obras
+} quando o bloco foi aberto e agora está em { $current ->
+    [one] uma Obra
+   *[other] { $current } Obras
+}. Nada foi salvo. Abra o bloco de novo para ver o que mudou e corrija.
+authority-correct = { $works ->
+    [0] Concluir
+    [one] Corrigir em 1 Obra
+   *[other] Corrigir em { $works } Obras
+}
+authority-drop-old = Descartar a forma antiga. Sem isso, ela vira forma variante, e quem buscar por ela continua achando os registros.
+impact-role = { $works } como { $role }
+impact-no-role = { $works } sem papel
+impact-subject = { $works } como assunto
+impact-elsewhere = O nome também aparece em
+impact-subscriptions = { $count ->
+    [one] 1 assinatura aberta
+   *[other] { $count } assinaturas abertas
+}
+impact-orders = { $count ->
+    [one] 1 pedido em aberto
+   *[other] { $count } pedidos em aberto
+}
+impact-lists = { $count ->
+    [one] 1 lista da biblioteca
+   *[other] { $count } listas da biblioteca
+}
+impact-sample = Algumas das Obras
+impact-more = Ver as { $works } no acervo
 authority-identifiers = Também identificado em
 link-authority = Autoridade
 link-authority-label = Vincular uma autoridade existente ou nova à Obra em foco

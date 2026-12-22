@@ -1003,6 +1003,37 @@ authority-reach = Saving changes { $works ->
     [one] one record
    *[other] { $instances } records
 }.
+authority-reach-changed = This name was in { $read ->
+    [one] one Work
+   *[other] { $read } Works
+} when the block was opened and is now in { $current ->
+    [one] one Work
+   *[other] { $current } Works
+}. Nothing was saved. Open the block again to see what changed, then correct it.
+authority-correct = { $works ->
+    [0] Done
+    [one] Correct in 1 Work
+   *[other] Correct in { $works } Works
+}
+authority-drop-old = Forget the old form. Otherwise it becomes a variant form, and a search for it still finds the records.
+impact-role = { $works } as { $role }
+impact-no-role = { $works } with no role
+impact-subject = { $works } as subject
+impact-elsewhere = Also shown by
+impact-subscriptions = { $count ->
+    [one] 1 open subscription
+   *[other] { $count } open subscriptions
+}
+impact-orders = { $count ->
+    [one] 1 open order
+   *[other] { $count } open orders
+}
+impact-lists = { $count ->
+    [one] 1 library list
+   *[other] { $count } library lists
+}
+impact-sample = Some of the Works
+impact-more = See all { $works } in the catalog
 authority-identifiers = Also identified in
 link-authority = Authority
 link-authority-label = Link an authority, stored or new, to the Work in focus
