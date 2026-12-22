@@ -609,6 +609,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::PaidLostRefundDays => whole(policy.paid_lost_refund_days()),
         ChoiceKey::AllowSeveralCopies => boolean(policy.allow_several_copies()),
         ChoiceKey::FillHoldsAtCheckin => boolean(policy.fill_holds_at_checkin()),
+        ChoiceKey::HoldsOnDamagedItems => boolean(policy.holds_on_damaged_items()),
+        ChoiceKey::HoldsOnOwnLoans => boolean(policy.holds_on_own_loans()),
         ChoiceKey::AutoUseCredits => boolean(policy.auto_use_credits()),
         ChoiceKey::RestrictionBlocksRenewing => boolean(policy.restriction_blocks_renewing()),
         ChoiceKey::BlockWithdrawnReturns => boolean(policy.block_withdrawn_returns()),

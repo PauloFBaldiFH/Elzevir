@@ -672,6 +672,36 @@
       "consumers": ["desk"]
     },
     {
+      "key": "circulation.holds.holds_on_damaged_items",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["AllowHoldsOnDamagedItems"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-holds-on-damaged-items",
+      "search_words": "choice-holds-on-damaged-items-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac", "api", "sip2"]
+    },
+    {
+      "key": "circulation.holds.holds_on_own_loans",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["AllowHoldsOnPatronsPossessions"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-holds-on-own-loans",
+      "search_words": "choice-holds-on-own-loans-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac", "api"]
+    },
+    {
       "key": "circulation.enrolment.membership_expiry_days_notice",
       "type": "whole_number",
       "koha_default": "",

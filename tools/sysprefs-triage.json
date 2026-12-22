@@ -169,14 +169,12 @@
       "nota": "Staff follow the hold rules like everyone (holds.md, section 6). Going past them becomes a row of the block matrix, with the reason kept."
     },
     "AllowHoldsOnDamagedItems": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A damaged item takes and fills holds, as in Koha by default (lost-items.md, item 7). A library that keeps damaged items for repair needs the opposite, so it becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.holds_on_damaged_items` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 6a), set under Administration."
     },
     "AllowHoldsOnPatronsPossessions": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A patron may hold a title already on loan to them, as in Koha by default (holds.md, item 6). Refusing it, to keep one patron from holding a title in a chain, becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.holds_on_own_loans` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 6a), set under Administration."
     },
     "AllowItemsOnHoldCheckoutSCO": {
       "destino": "fora-v1",

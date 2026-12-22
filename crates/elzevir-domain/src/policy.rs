@@ -183,6 +183,10 @@ pub struct CirculationRow {
     pub allow_several_copies: Option<bool>,
     /// `circulation.holds.fill_holds_at_checkin` (Koha: `HoldsAutoFill`).
     pub fill_holds_at_checkin: Option<bool>,
+    /// `circulation.holds.holds_on_damaged_items` (Koha: `AllowHoldsOnDamagedItems`).
+    pub holds_on_damaged_items: Option<bool>,
+    /// `circulation.holds.holds_on_own_loans` (Koha: `AllowHoldsOnPatronsPossessions`).
+    pub holds_on_own_loans: Option<bool>,
     /// `circulation.debt.auto_use_credits` (Koha: `AccountAutoReconcile`).
     pub auto_use_credits: Option<bool>,
     /// `circulation.desk_blocks.overdues_block_checkout` (Koha: `OverduesBlockCirc`).
@@ -279,6 +283,8 @@ impl CirculationRow {
         paid_lost_refund_days: None,
         allow_several_copies: None,
         fill_holds_at_checkin: None,
+        holds_on_damaged_items: None,
+        holds_on_own_loans: None,
         auto_use_credits: None,
         overdues_block_checkout: None,
         restriction_blocks_renewing: None,
@@ -380,6 +386,8 @@ pub struct CirculationPolicy {
     auto_use_credits: Resolved<bool>,
     allow_several_copies: Resolved<bool>,
     fill_holds_at_checkin: Resolved<bool>,
+    holds_on_damaged_items: Resolved<bool>,
+    holds_on_own_loans: Resolved<bool>,
     overdues_block_checkout: Resolved<OverduesBlockCheckout>,
     restriction_blocks_renewing: Resolved<bool>,
     block_withdrawn_returns: Resolved<bool>,
@@ -750,6 +758,14 @@ impl CirculationPolicy {
                 row.saved(row.fill_holds_at_checkin),
                 koha_boolean(ChoiceKey::FillHoldsAtCheckin),
             ),
+            holds_on_damaged_items: saved_or_koha(
+                row.saved(row.holds_on_damaged_items),
+                koha_boolean(ChoiceKey::HoldsOnDamagedItems),
+            ),
+            holds_on_own_loans: saved_or_koha(
+                row.saved(row.holds_on_own_loans),
+                koha_boolean(ChoiceKey::HoldsOnOwnLoans),
+            ),
             auto_use_credits: saved_or_koha(
                 row.saved(row.auto_use_credits),
                 koha_boolean(ChoiceKey::AutoUseCredits),
@@ -1111,6 +1127,19 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn fill_holds_at_checkin(&self) -> Resolved<bool> {
         self.fill_holds_at_checkin
+    }
+
+    /// Whether a damaged Item takes and fills holds (Koha: `AllowHoldsOnDamagedItems`, on).
+    #[must_use]
+    pub const fn holds_on_damaged_items(&self) -> Resolved<bool> {
+        self.holds_on_damaged_items
+    }
+
+    /// Whether a patron may hold a title already on loan to them (Koha:
+    /// `AllowHoldsOnPatronsPossessions`, on).
+    #[must_use]
+    pub const fn holds_on_own_loans(&self) -> Resolved<bool> {
+        self.holds_on_own_loans
     }
 
     /// Whether credits waiting pay what the patron owes by themselves (Koha:
@@ -1622,6 +1651,10 @@ mod auto_return_oracle;
 #[cfg(test)]
 #[path = "policy_several_copies_oracle.rs"]
 mod several_copies_oracle;
+
+#[cfg(test)]
+#[path = "policy_hold_subjects_oracle.rs"]
+mod hold_subjects_oracle;
 
 #[cfg(test)]
 #[path = "policy_patron_blocks_oracle.rs"]

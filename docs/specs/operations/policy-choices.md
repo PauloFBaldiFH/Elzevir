@@ -515,6 +515,16 @@
     `circulation.holds.fill_holds_at_checkin` (Koha: `HoldsAutoFill`, no). It
     has no key in the file, and the switch from Koha saves it. Its effect is
     in [holds](../circulation/holds.md), item 14a.
+41. **What may be held** (evolution roadmap item `W2-28`, twelfth group).
+    Migration 258 adds two columns, empty at first:
+    `circulation.holds.holds_on_damaged_items` (Koha:
+    `AllowHoldsOnDamagedItems`, yes) and
+    `circulation.holds.holds_on_own_loans` (Koha:
+    `AllowHoldsOnPatronsPossessions`, yes). They have no key in the file, and
+    the switch from Koha saves them. Their effect is in
+    [holds](../circulation/holds.md), item 6a, proved by
+    `tools/koha-parity/hold_subjects.pl`, recorded on Koha 26.05.06 on
+    2026-12-22, and `crates/elzevir-domain/src/policy_hold_subjects_oracle.rs`.
 
 ## 2. Koha origins
 

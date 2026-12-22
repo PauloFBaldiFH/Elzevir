@@ -274,6 +274,8 @@ impl HoldRefused {
                 // The desk is not held to `opacitemholds`; the API's patron is.
                 HoldRefusal::ItemChoiceNotAllowed => "hold-error-item-choice-not-allowed",
                 HoldRefusal::ItemChoiceRequired => "hold-error-item-choice-required",
+                HoldRefusal::Damaged => "hold-error-damaged",
+                HoldRefusal::AlreadyLent => "hold-error-already-lent",
             },
         }
     }

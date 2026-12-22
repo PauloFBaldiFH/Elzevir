@@ -54,7 +54,6 @@ pub(crate) struct Item {
     pub(crate) lost: i64,
     replacement_price: Option<i64>,
     pub(crate) instance: i64,
-    not_for_loan: i64,
 }
 
 struct Loan {
@@ -68,7 +67,7 @@ pub(crate) fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Res
     connection
         .query_row(
             "SELECT id, home_branch, holding_branch, policy_id, withdrawn, lost,
-                    replacement_price_cents, instance_id, not_for_loan
+                    replacement_price_cents, instance_id
              FROM items WHERE barcode = ?1",
             [barcode],
             |row| {
@@ -81,7 +80,6 @@ pub(crate) fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Res
                     lost: row.get(5)?,
                     replacement_price: row.get(6)?,
                     instance: row.get(7)?,
-                    not_for_loan: row.get(8)?,
                 })
             },
         )
@@ -172,7 +170,7 @@ pub(crate) fn hold_answered(
     connection: &Connection,
     rules: &[CirculationRule],
     item: &Item,
-    at: BranchId,
+    (at, policy): (BranchId, &CirculationPolicy),
 ) -> rusqlite::Result<Option<CheckinHold>> {
     if item.withdrawn != 0 {
         return Ok(None);
@@ -185,9 +183,8 @@ pub(crate) fn hold_answered(
             policy: item.policy,
         },
         instance: item.instance,
-        not_for_loan: item.not_for_loan,
     };
-    hold_at_checkin(connection, rules, &there)
+    hold_at_checkin(connection, rules, &there, policy)
 }
 
 /// The `returnbranch` rule of the Item's home branch and policy.
@@ -377,7 +374,8 @@ pub(crate) fn checkin_with(
         crate::hold_cancellation_requests::cancel_at_checkin(connection, item.id, &request.at)
             .map_err(storage)?;
     // Koha looks for the hold once the Item is at the desk's branch.
-    let hold = hold_answered(connection, &rules, &item, request.desk).map_err(storage)?;
+    let hold =
+        hold_answered(connection, &rules, &item, (request.desk, circulation)).map_err(storage)?;
     let policy = return_policy(&rules, &item);
     let return_to = return_branch(policy, request.desk, item.home, item.holding);
     let return_blocked =

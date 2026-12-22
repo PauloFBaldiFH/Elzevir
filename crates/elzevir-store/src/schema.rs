@@ -1148,6 +1148,9 @@ const MIGRATIONS: &[&str] = &[
     // 257: holds filled at check-in (docs/specs/circulation/holds.md, item 14a), a column
     // added by `circulation_settings::add_fill_holds_column`.
     "",
+    // 258: what may be held (docs/specs/circulation/holds.md, item 6a), columns added by
+    // `circulation_settings::add_hold_subject_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1285,6 +1288,8 @@ const AUTO_CREDITS_VERSION: i64 = 255;
 const SEVERAL_COPIES_VERSION: i64 = 256;
 /// The migration that adds the choice of holds filled at check-in (W2-28).
 const FILL_HOLDS_VERSION: i64 = 257;
+/// The migration that adds the choices of what may be held (W2-28).
+const HOLD_SUBJECTS_VERSION: i64 = 258;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1539,6 +1544,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         FILL_HOLDS_VERSION => {
             crate::circulation_settings::add_fill_holds_column(connection)?;
+        }
+        HOLD_SUBJECTS_VERSION => {
+            crate::circulation_settings::add_hold_subject_columns(connection)?;
         }
         _ => {}
     }

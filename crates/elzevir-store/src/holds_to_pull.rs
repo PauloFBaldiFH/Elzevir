@@ -7,6 +7,7 @@ use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, PolicyId};
 use elzevir_domain::hold::{HoldId, QueueState};
 use elzevir_domain::holds_to_pull::{PullEntry, PullHold, PullItem, Shelf, holds_to_pull};
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationPolicy;
 use rusqlite::Connection;
 
 use crate::circulation_rules::read_rules;
@@ -41,13 +42,18 @@ fn queued_holds(connection: &Connection) -> rusqlite::Result<Vec<PullHold>> {
 /// The Items of the Instances with holds in the queue, with where each stands.
 ///
 /// Koha: `get_items_that_can_fill` (`onloan`, `itemlost`, `withdrawn`, `notforloan`,
+/// `damaged` with `AllowHoldsOnDamagedItems` off,
 /// current transfers, waiting holds).
-fn items_of_held_instances(connection: &Connection) -> rusqlite::Result<Vec<PullItem>> {
+fn items_of_held_instances(
+    connection: &Connection,
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<Vec<PullItem>> {
     let mut statement = connection.prepare_cached(
         "SELECT i.id, i.instance_id, i.holding_branch, i.policy_id,
                 CASE
                     WHEN EXISTS (SELECT 1 FROM loans l WHERE l.item_id = i.id) THEN 1
-                    WHEN i.lost <> 0 OR i.withdrawn <> 0 OR i.not_for_loan <> 0 THEN 2
+                    WHEN i.lost <> 0 OR i.withdrawn <> 0 OR i.not_for_loan <> 0
+                         OR (i.damaged <> 0 AND NOT ?1) THEN 2
                     WHEN EXISTS (SELECT 1 FROM transfers t
                                  WHERE t.item_id = i.id AND t.arrived_at IS NULL) THEN 3
                     WHEN EXISTS (SELECT 1 FROM holds w
@@ -58,7 +64,7 @@ fn items_of_held_instances(connection: &Connection) -> rusqlite::Result<Vec<Pull
          WHERE i.instance_id IN (SELECT instance_id FROM holds WHERE found IS NULL)",
     )?;
     statement
-        .query_map([], |row| {
+        .query_map([policy.holds_on_damaged_items().value], |row| {
             let shelf = match row.get::<_, i64>(4)? {
                 0 => Shelf::OnShelf,
                 1 => Shelf::OnLoan,
@@ -167,10 +173,14 @@ fn row(connection: &Connection, entry: &PullEntry) -> rusqlite::Result<PullListR
 
 /// How many rows [`pull_list`] has for `filter`: the same entries, without reading what
 /// each row shows.
-pub(crate) fn pull_count(connection: &Connection, filter: PullFilter) -> rusqlite::Result<usize> {
+pub(crate) fn pull_count(
+    connection: &Connection,
+    filter: PullFilter,
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<usize> {
     let rules = read_rules(connection)?;
     let holds = queued_holds(connection)?;
-    let items = items_of_held_instances(connection)?;
+    let items = items_of_held_instances(connection, policy)?;
     Ok(holds_to_pull(&holds, &items, &rules, filter).len())
 }
 
@@ -178,10 +188,11 @@ pub(crate) fn pull_count(connection: &Connection, filter: PullFilter) -> rusqlit
 pub(crate) fn pull_list(
     connection: &Connection,
     filter: PullFilter,
+    policy: &CirculationPolicy,
 ) -> rusqlite::Result<Vec<PullListRow>> {
     let rules = read_rules(connection)?;
     let holds = queued_holds(connection)?;
-    let items = items_of_held_instances(connection)?;
+    let items = items_of_held_instances(connection, policy)?;
     let mut rows = holds_to_pull(&holds, &items, &rules, filter)
         .into_iter()
         .map(|entry| row(connection, &entry))

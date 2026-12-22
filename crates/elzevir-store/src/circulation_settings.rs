@@ -404,6 +404,25 @@ pub(crate) fn add_fill_holds_column(connection: &Connection) -> rusqlite::Result
     add_missing(connection, &FILL_HOLDS_COLUMN)
 }
 
+/// What may be held (migration 258; policy-choices.md, item 41), empty at first.
+const HOLD_SUBJECT_COLUMNS: [(&str, &str); 2] = [
+    (
+        "holds_on_damaged_items",
+        "ALTER TABLE circulation_settings ADD COLUMN holds_on_damaged_items INTEGER
+             CHECK (holds_on_damaged_items IN (0, 1))",
+    ),
+    (
+        "holds_on_own_loans",
+        "ALTER TABLE circulation_settings ADD COLUMN holds_on_own_loans INTEGER
+             CHECK (holds_on_own_loans IN (0, 1))",
+    ),
+];
+
+/// Migration 258: adds the columns of what may be held.
+pub(crate) fn add_hold_subject_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HOLD_SUBJECT_COLUMNS)
+}
+
 /// Migration 252: adds the column of the Items on loan to another patron.
 pub(crate) fn add_auto_return_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &AUTO_RETURN_COLUMN)
@@ -489,6 +508,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::AutoUseCredits => "auto_use_credits",
         ChoiceKey::AllowSeveralCopies => "allow_several_copies",
         ChoiceKey::FillHoldsAtCheckin => "fill_holds_at_checkin",
+        ChoiceKey::HoldsOnDamagedItems => "holds_on_damaged_items",
+        ChoiceKey::HoldsOnOwnLoans => "holds_on_own_loans",
         ChoiceKey::PatronDetails => "patron_details",
         ChoiceKey::ApproveDetails => "approve_details",
         ChoiceKey::PasswordChange => "password_change",
