@@ -15,7 +15,6 @@ use elzevir_domain::high_holds::IgnoredStatus;
 use elzevir_domain::opac_policy::{OpacPolicy, OpacRow};
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron_form::{FormField, FormFields};
-use elzevir_domain::patron_form::{FormField, FormFields};
 pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, CirculationRow, Resolved, Source};
 use elzevir_domain::renewal::OverduesBlockRenewing;
