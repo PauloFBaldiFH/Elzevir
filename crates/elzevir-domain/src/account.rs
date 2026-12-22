@@ -286,6 +286,9 @@ pub enum OverdueStatus {
     /// The lost Item was found: on a fine, it counts again; on a lost charge, it was
     /// settled by the finding (`FOUND`; docs/specs/circulation/lost-items.md).
     Found,
+    /// The loan was renewed; the fine no longer changes, and the loan may grow another
+    /// (`RENEWED`).
+    Renewed,
 }
 
 impl OverdueStatus {
@@ -297,6 +300,7 @@ impl OverdueStatus {
             Self::Returned => "RETURNED",
             Self::Lost => "LOST",
             Self::Found => "FOUND",
+            Self::Renewed => "RENEWED",
         }
     }
 }
