@@ -99,8 +99,8 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `IndependentBranchesTransfers` | `0` | Planned choice (`R-02`): Permissions apply to the whole institution. The card gives each profile its reach: in which branches it works, sees pending work and reads patrons. It replaces Koha's one switch for everything. |
 | `JobsNotificationMethod` | `STOMP` | Platform: It chooses how Koha wakes its worker program. Long tasks run inside the server, with no message broker. |
 | `KohaAdminEmailAddress` | `root@localhost` | **`[oai] admin_email`**. The address reported by OAI-PMH Identify. See docs/specs/opac/oai-pmh.md, item 2. |
-| `ReplytoDefault` | (empty) | Planned choice (`W2-25`): Notices to patrons leave from one address and have no separate one for answers or returned mail (notices.md, item 18). Purchase orders and claims to vendors already have theirs. |
-| `ReturnpathDefault` | (empty) | Planned choice (`W2-25`): Notices to patrons leave from one address and have no separate one for answers or returned mail (notices.md, item 18). Purchase orders and claims to vendors already have theirs. |
+| `ReplytoDefault` | (empty) | **`[notices] email_reply_to`**. See docs/specs/circulation/notices.md, item 18a. |
+| `ReturnpathDefault` | (empty) | **`[notices] email_return_path`**. See docs/specs/circulation/notices.md, item 18b. |
 | `SearchEngine` | `Zebra` | Platform: It is about the servers Zebra and Elasticsearch. Elzevir has its own search engine inside the program (search.md). |
 | `SendAllEmailsTo` | (empty) | Platform: It sends every message to one address, for tests. Without the section `[notices.email]` nothing is sent and the notices wait (notices.md, item 18), so a test copy never writes to a real patron. |
 | `SessionRestrictionByIP` | `1` | Platform: A session is a random key in a protected cookie, ended by inactivity (staff-profiles.md). Tying it to the address would sign people out when a notebook changes from cable to wireless. |
