@@ -159,7 +159,7 @@ pub(crate) fn header(
         cpf_hidden: fields.cpf.is_some() && !reveal_cpf,
         identity: present([
             ("patron-cardnumber", Some(fields.cardnumber.clone())),
-            // Only when the page calls the person by another name (patrons.md, item 69).
+            // Only when the page calls the person by another name (patrons.md, item 70).
             (
                 "patron-first-name",
                 fields

@@ -199,6 +199,20 @@ pub struct CirculationRow {
     pub patron_hidden_fields: Option<FormFields>,
     /// `circulation.service.service_idle`.
     pub service_idle: Option<ServiceIdle>,
+    /// `circulation.renewal_notices.renewal_notice` (Koha: `RenewalSendNotice`).
+    pub renewal_notice: Option<bool>,
+    /// `circulation.hold_notices.hold_placed_patron_email` (Koha:
+    /// `EmailPatronWhenHoldIsPlaced`).
+    pub hold_placed_patron_email: Option<bool>,
+    /// `circulation.hold_notices.hold_placed_library_email` (Koha:
+    /// `emailLibrarianWhenHoldIsPlaced`).
+    pub hold_placed_library_email: Option<bool>,
+    /// `circulation.printed_notices.print_notices_max_lines` (Koha:
+    /// `PrintNoticesMaxLines`).
+    pub print_notices_max_lines: Option<u32>,
+    /// `circulation.printed_notices.email_overdues_no_email` (Koha:
+    /// `EmailOverduesNoEmail`).
+    pub email_overdues_no_email: Option<bool>,
     /// `circulation.enrolment.dependent_prefill_fields` (Koha: `PrefillGuaranteeField`).
     pub dependent_prefill_fields: Option<SharedFields>,
     /// `circulation.enrolment.update_expiry_date_on_category_change` (Koha:
@@ -255,6 +269,11 @@ impl CirculationRow {
         patron_required_fields: None,
         patron_hidden_fields: None,
         service_idle: None,
+        renewal_notice: None,
+        hold_placed_patron_email: None,
+        hold_placed_library_email: None,
+        print_notices_max_lines: None,
+        email_overdues_no_email: None,
         dependent_prefill_fields: None,
         update_expiry_date_on_category_change: None,
         update_messaging_prefs_on_category_change: None,
@@ -343,6 +362,9 @@ pub struct CirculationPolicy {
     patron_required_fields: Resolved<FormFields>,
     patron_hidden_fields: Resolved<FormFields>,
     service_idle: Resolved<ServiceIdle>,
+    event_notices: EventNoticeChoices,
+    print_notices_max_lines: Resolved<u32>,
+    email_overdues_no_email: Resolved<bool>,
     dependent_prefill_fields: Resolved<SharedFields>,
     update_expiry_date_on_category_change: Resolved<OnCategoryChange>,
     update_messaging_prefs_on_category_change: Resolved<OnCategoryChange>,
@@ -473,6 +495,34 @@ impl AccountMessageChoices {
             payment_receipt: saved_or_koha(
                 row.saved(row.payment_receipt_email),
                 koha_boolean(ChoiceKey::PaymentReceiptEmail),
+            ),
+        }
+    }
+}
+
+/// The notices of a renewal and of a hold placed, resolved: the institution row's values,
+/// else Koha's (docs/specs/circulation/renewal-and-hold-placed-notices.md, item 1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct EventNoticeChoices {
+    renewal: Resolved<bool>,
+    hold_placed_patron: Resolved<bool>,
+    hold_placed_library: Resolved<bool>,
+}
+
+impl EventNoticeChoices {
+    const fn resolve(row: &CirculationRow) -> Self {
+        Self {
+            renewal: saved_or_koha(
+                row.saved(row.renewal_notice),
+                koha_boolean(ChoiceKey::RenewalNotice),
+            ),
+            hold_placed_patron: saved_or_koha(
+                row.saved(row.hold_placed_patron_email),
+                koha_boolean(ChoiceKey::HoldPlacedPatronEmail),
+            ),
+            hold_placed_library: saved_or_koha(
+                row.saved(row.hold_placed_library_email),
+                koha_boolean(ChoiceKey::HoldPlacedLibraryEmail),
             ),
         }
     }
@@ -690,6 +740,15 @@ impl CirculationPolicy {
                 FormFields::NONE,
             ),
             service_idle: saved_or_koha(row.saved(row.service_idle), default_service_idle()),
+            event_notices: EventNoticeChoices::resolve(row),
+            print_notices_max_lines: saved_or_koha(
+                row.saved(row.print_notices_max_lines),
+                koha_whole_number(ChoiceKey::PrintNoticesMaxLines),
+            ),
+            email_overdues_no_email: saved_or_koha(
+                row.saved(row.email_overdues_no_email),
+                koha_boolean(ChoiceKey::EmailOverduesNoEmail),
+            ),
             dependent_prefill_fields: saved_or_koha(
                 row.saved(row.dependent_prefill_fields),
                 SharedFields::KOHA_DEFAULT,
@@ -1050,6 +1109,41 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn service_idle(&self) -> Resolved<ServiceIdle> {
         self.service_idle
+    }
+
+    /// Whether a renewal tells a patron who wants the checkout message (Koha:
+    /// `RenewalSendNotice`, off).
+    #[must_use]
+    pub const fn renewal_notice(&self) -> Resolved<bool> {
+        self.event_notices.renewal
+    }
+
+    /// Whether a hold placed is confirmed to its patron by e-mail (Koha:
+    /// `EmailPatronWhenHoldIsPlaced`, off).
+    #[must_use]
+    pub const fn hold_placed_patron_email(&self) -> Resolved<bool> {
+        self.event_notices.hold_placed_patron
+    }
+
+    /// Whether a hold placed is told by e-mail to its patron's branch (Koha:
+    /// `emailLibrarianWhenHoldIsPlaced`, off).
+    #[must_use]
+    pub const fn hold_placed_library_email(&self) -> Resolved<bool> {
+        self.event_notices.hold_placed_library
+    }
+
+    /// The most Items a printed overdue notice lists; zero lists them all (Koha:
+    /// `PrintNoticesMaxLines`, 0).
+    #[must_use]
+    pub const fn print_notices_max_lines(&self) -> Resolved<u32> {
+        self.print_notices_max_lines
+    }
+
+    /// Whether the library gets an e-mail about the overdue notices of the day that wait on
+    /// paper for want of an e-mail address (Koha: `EmailOverduesNoEmail`, on).
+    #[must_use]
+    pub const fn email_overdues_no_email(&self) -> Resolved<bool> {
+        self.email_overdues_no_email
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).

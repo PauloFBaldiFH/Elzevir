@@ -304,7 +304,7 @@ pub struct PatronFields {
     /// First name.
     pub first_name: Option<String>,
     /// The name the person uses in place of the first name, such as the social name; none
-    /// when it is the first name (docs/specs/circulation/patrons.md, item 67).
+    /// when it is the first name (docs/specs/circulation/patrons.md, item 68).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preferred_name: Option<String>,
     /// Brazilian taxpayer number, unique.
@@ -318,7 +318,7 @@ pub struct PatronFields {
     /// E-mail address.
     pub email: Option<String>,
     /// Another e-mail address of the person, such as the one from work; none when it is the
-    /// first (docs/specs/circulation/patrons.md, item 74).
+    /// first (docs/specs/circulation/patrons.md, item 75).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub second_email: Option<String>,
     /// Phone number.
@@ -348,7 +348,7 @@ pub struct PatronFields {
 
 impl PatronFields {
     /// The name the library calls the person by, before the surname: the preferred name, or
-    /// the first name when there is none (docs/specs/circulation/patrons.md, item 68).
+    /// the first name when there is none (docs/specs/circulation/patrons.md, item 69).
     #[must_use]
     pub fn called(&self) -> Option<&str> {
         self.preferred_name
@@ -377,7 +377,7 @@ pub struct PatronUpdate {
     /// The version the form was read at.
     pub row_version: i64,
     /// Whether the notices the patron wants become those of `fields.category`, when the
-    /// category changes (docs/specs/circulation/patrons.md, item 58).
+    /// category changes (docs/specs/circulation/patrons.md, item 59).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub category_notices: bool,
     /// Every field, as it should be.
@@ -646,14 +646,14 @@ pub enum PatronRefusal {
     #[error("another patron has this card number")]
     CardnumberTaken,
     /// The card number has not the length the library chose
-    /// (docs/specs/circulation/patrons.md, item 53).
+    /// (docs/specs/circulation/patrons.md, item 54).
     #[error("the card number has not the length of the library's")]
     CardnumberLength,
     /// The person is older than the library registers
-    /// (docs/specs/circulation/patrons.md, item 63).
+    /// (docs/specs/circulation/patrons.md, item 64).
     #[error("the person is older than the library registers")]
     AboveAgeLimit,
-    /// The person is older than the library registers on the portal (item 64).
+    /// The person is older than the library registers on the portal (item 65).
     #[error("the person is older than the library registers on the portal")]
     AbovePortalAgeLimit,
     /// Another patron has this CPF.
@@ -929,7 +929,7 @@ pub fn checked_patron(fields: PatronFields) -> Result<PatronFields, PatronRefusa
         .filter(|name| Some(name) != first_name.as_ref());
     let external_id = checked_external_id(fields.external_id.as_deref())?;
     let email = checked_email(fields.email.as_deref()).map_err(|()| bad(PatronField::Email))?;
-    // One address typed twice is one address (patrons.md, item 74).
+    // One address typed twice is one address (patrons.md, item 75).
     let second_email = checked_email(fields.second_email.as_deref())
         .map_err(|()| bad(PatronField::SecondEmail))?
         .filter(|second| {
@@ -1012,7 +1012,7 @@ pub struct Patron {
     /// The values of the additional fields, by field name, as the record shows them.
     pub extra_lines: Vec<crate::patron_fields::ExtraLine>,
     /// Where the notices go, by the library's choice between the two e-mail addresses
-    /// (docs/specs/circulation/patrons.md, item 75).
+    /// (docs/specs/circulation/patrons.md, item 76).
     pub notice_email: Option<String>,
     /// The patron's guarantors and guarantees (docs/specs/circulation/guarantors.md).
     pub guarantors: crate::guarantors::Guarantors,
@@ -1140,7 +1140,7 @@ pub struct PatronCategory {
 }
 
 /// What a patron search looks for: a card number, a CPF or an external identifier exactly,
-/// and a name in part.
+/// and the words of a name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PatronQuery {
     /// The text trimmed, compared whole to the card number and to the external identifier.
@@ -1212,9 +1212,10 @@ pub trait PatronDesk: Send + Sync {
     }
 
     /// The patrons whose card number, former card number or CPF is the query; only when
-    /// none is, those whose name or searchable additional field holds it. By surname, at
-    /// most [`MAX_SEARCH_ROWS`] after skipping `offset`, with the total found
-    /// (docs/specs/circulation/patrons.md, item 10).
+    /// none is, those with every typed word at the beginning of a word of their name or
+    /// searchable additional fields; only when none is, those who have the text inside one
+    /// of these. By surname, at most [`MAX_SEARCH_ROWS`] after skipping `offset`, with the
+    /// total found (docs/specs/circulation/patrons.md, items 10 and 52).
     ///
     /// # Errors
     ///

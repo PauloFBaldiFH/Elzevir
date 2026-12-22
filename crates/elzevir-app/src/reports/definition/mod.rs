@@ -142,7 +142,8 @@ pub enum Measurement<F = Path> {
 }
 
 /// A field as a definition names it: the relations that lead to it from the entity of the
-/// report, then its name, with a dot between them (`instance.work.title`).
+/// report, then its name, with a dot between them (`instance.work.title`). A field to read
+/// when this one has no value follows a bar (`call_number|instance.work.classification`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Path(pub String);
@@ -154,13 +155,21 @@ pub struct Reach {
     pub steps: Vec<&'static Relation>,
     /// The field of the entity they lead to.
     pub field: &'static Field,
+    /// What is read when this has no value: a field of the same type.
+    pub fallback: Option<Box<Self>>,
 }
 
 impl Reach {
-    /// Whether a row of the report can have no value here.
+    /// Whether a row of the report can have no value here, nor in what is read instead.
     #[must_use]
     pub fn optional(&self) -> bool {
-        self.field.optional || self.steps.iter().any(|step| step.optional)
+        (self.field.optional || self.steps.iter().any(|step| step.optional))
+            && self.fallback.as_ref().is_none_or(|next| next.optional())
+    }
+
+    /// This field and each one read instead, in order.
+    pub fn each(&self) -> impl Iterator<Item = &Self> {
+        std::iter::successors(Some(self), |field| field.fallback.as_deref())
     }
 }
 
@@ -253,6 +262,10 @@ pub enum Test {
     More(Operand),
     /// This value, or a larger or later one.
     AtLeast(Operand),
+    /// A text that begins with this one, whatever the accents and the case.
+    StartsWith(Operand),
+    /// A text with this one anywhere, read the same way.
+    Contains(Operand),
     /// One of these.
     OneOf(Vec<Operand>),
     /// One of the answers to a question that takes several.
@@ -281,6 +294,12 @@ pub enum Operand {
     Day(Date),
     /// An amount in cents.
     Amount(Money),
+    /// The day of the run, or so many days after it, or before it when negative.
+    Today(i32),
+    /// The first day of the month of the run, or of so many months after or before it.
+    Month(i32),
+    /// The first day of the year of the run, or of so many years after or before it.
+    Year(i32),
 }
 
 /// One level of sorting.

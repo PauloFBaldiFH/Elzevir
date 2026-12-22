@@ -442,6 +442,24 @@ pub enum Impact {
         /// How many of them get the reminder.
         told: u64,
     },
+    /// The message to the library that a hold was placed: the branches, and how many of them
+    /// have no e-mail address to receive it
+    /// (docs/specs/circulation/renewal-and-hold-placed-notices.md, item 5).
+    BranchesWithoutEmail {
+        /// How many branches.
+        branches: u64,
+        /// How many of them have no address.
+        without: u64,
+    },
+    /// The limit of lines of a printed overdue notice: the ones waiting to be printed, and
+    /// how many of them list more Items than that
+    /// (docs/specs/circulation/notices.md, item 33c).
+    PrintsShortened {
+        /// How many wait to be printed.
+        waiting: u64,
+        /// How many of them would be cut.
+        shortened: u64,
+    },
     /// The warning that an enrolment is about to end: the patrons who have it now and with
     /// the value previewed (docs/specs/circulation/expiry-notices.md, item 15).
     EnrolmentsEnding {
@@ -585,6 +603,11 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
             let resolved = policy.service_idle();
             named(resolved.value.name(), resolved.source)
         }
+        ChoiceKey::RenewalNotice => boolean(policy.renewal_notice()),
+        ChoiceKey::HoldPlacedPatronEmail => boolean(policy.hold_placed_patron_email()),
+        ChoiceKey::HoldPlacedLibraryEmail => boolean(policy.hold_placed_library_email()),
+        ChoiceKey::PrintNoticesMaxLines => whole(policy.print_notices_max_lines()),
+        ChoiceKey::EmailOverduesNoEmail => boolean(policy.email_overdues_no_email()),
         ChoiceKey::UpdateExpiryDateOnCategoryChange => {
             let resolved = policy.update_expiry_date_on_category_change();
             named(resolved.value.koha_name(), resolved.source)

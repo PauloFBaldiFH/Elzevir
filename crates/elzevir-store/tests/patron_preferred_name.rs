@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The name a patron uses in place of the first name, through the real store
-//! (docs/specs/circulation/patrons.md, items 67 to 73).
+//! (docs/specs/circulation/patrons.md, items 68 to 74).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -155,7 +155,7 @@ impl Library {
     }
 }
 
-/// Item 67: a copy of the first name is none, so correcting the first name leaves no old one.
+/// Item 68: a copy of the first name is none, so correcting the first name leaves no old one.
 #[test]
 fn it_is_kept_only_when_it_is_another_name() {
     let library = library();
@@ -183,7 +183,7 @@ fn it_is_kept_only_when_it_is_another_name() {
     assert_eq!(library.kept(bia), None, "the document changed");
 }
 
-/// Items 68 and 70: either name finds the patron, who is listed by the preferred one.
+/// Items 69 and 71: either name finds the patron, who is listed by the preferred one.
 #[test]
 fn a_search_finds_both_names_and_lists_by_the_one_in_use() {
     let library = library();
@@ -199,7 +199,17 @@ fn a_search_finds_both_names_and_lists_by_the_one_in_use() {
     let cards = |rows: Vec<PatronRow>| -> Vec<String> {
         rows.into_iter().map(|row| row.cardnumber).collect()
     };
-    for text in ["zilda souza", "souza zilda", "josé souza", "souza josé"] {
+    // By the words of either name, without accents, or by a piece inside the name in use.
+    for text in [
+        "zilda souza",
+        "souza zilda",
+        "josé souza",
+        "souza josé",
+        "zil sou",
+        "ZILDA",
+        "jose",
+        "ilda",
+    ] {
         assert_eq!(cards(library.found(text)), ["A1"], "{text}");
     }
     assert_eq!(
@@ -221,9 +231,20 @@ fn a_search_finds_both_names_and_lists_by_the_one_in_use() {
             (text("Zilda"), text("José")),
         ]
     );
+    // The index follows a change of the preferred name alone.
+    let marta = library.found("marta")[0].id;
+    library
+        .update(marta, library.fields("A2", Some("Marta"), Some("Lívia")))
+        .unwrap();
+    assert_eq!(cards(library.found("livia")), ["A2"]);
+    assert_eq!(cards(library.found("marta")), ["A2"]);
+    library
+        .update(marta, library.fields("A2", Some("Marta"), None))
+        .unwrap();
+    assert!(library.found("livia").is_empty());
 }
 
-/// Items 68 and 71: the account greets by it, and typing either name warns of a duplicate.
+/// Items 69 and 72: the account greets by it, and typing either name warns of a duplicate.
 #[test]
 fn the_account_and_the_duplicates_know_it() {
     let library = library();
@@ -256,7 +277,7 @@ fn the_account_and_the_duplicates_know_it() {
     );
 }
 
-/// Item 72: it leaves the record and the log with the rest.
+/// Item 73: it leaves the record and the log with the rest.
 #[test]
 fn anonymizing_clears_it() {
     let library = library();
@@ -305,13 +326,15 @@ fn the_migration_adds_the_columns() {
             .execute_batch(sql)
     };
     back(
-        "ALTER TABLE patrons DROP COLUMN preferred_name;
+        "DROP TRIGGER patron_names_changed;
+         DROP VIEW patron_name_words;
+         ALTER TABLE patrons DROP COLUMN preferred_name;
          ALTER TABLE circulation_settings DROP COLUMN show_patron_first_name;
-         PRAGMA user_version = 263;",
+         PRAGMA user_version = 265;",
     )
     .unwrap();
     drop(open(&dir));
-    back("PRAGMA user_version = 263;").unwrap();
+    back("PRAGMA user_version = 265;").unwrap();
     let library = Library {
         store: open(&dir),
         dir,
@@ -323,4 +346,22 @@ fn the_migration_adds_the_columns() {
         .update(ana, library.fields("A1", Some("Ana"), Some("Nina")))
         .unwrap();
     assert_eq!(library.kept(ana).as_deref(), Some("Nina"));
+    assert_eq!(library.found("nina").len(), 1, "the index takes it");
+    // The step once more, now with a name to find.
+    let Library {
+        dir,
+        store,
+        branch,
+        category,
+    } = library;
+    drop(store);
+    back("PRAGMA user_version = 265;").unwrap();
+    let library = Library {
+        store: open(&dir),
+        dir,
+        branch,
+        category,
+    };
+    assert_eq!(library.found("nina").len(), 1, "and keeps it");
+    assert_eq!(library.found("souza").len(), 1, "once");
 }

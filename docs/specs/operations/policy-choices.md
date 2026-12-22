@@ -364,32 +364,28 @@
     account and the terminal warn about it (the same document, items 11 to
     15); its preview counts who has the warning now and would have it.
     `cardnumber_shortest` and `cardnumber_longest` both come from
-    `CardnumberLength` ([patrons](../circulation/patrons.md), items 52 to
-    56) and have no preview: no number on file changes. Migration 255 adds
-    the three columns.
+    `CardnumberLength` ([patrons](../circulation/patrons.md), items 53 to
+    57) and have no preview: no number on file changes.
     `dependent_prefill_fields`, from `PrefillGuaranteeField`, names the
     fields a dependent's form copies from the guarantor
-    ([guarantors](../circulation/guarantors.md), items 16 to 20), in the
-    column of migration 256. Koha lists the parts of an address as columns:
+    ([guarantors](../circulation/guarantors.md), items 16 to 20). Koha lists the parts of an address as columns:
     the entry keeps `address` as the option and the others under
     `koha_always`. It has no preview: it fills in a form and writes nothing.
     `update_expiry_date_on_category_change` and
     `update_messaging_prefs_on_category_change` say what a patron who changes
     category takes from the new one ([patrons](../circulation/patrons.md),
-    items 57 to 61), in the columns of migration 257. They have no preview:
+    items 58 to 62). They have no preview:
     a change writes on no patron.
     `patron_age_restriction` and `patron_self_registration_age_restriction`
     are the greatest age at which someone is registered, at the desk and on
-    the portal ([patrons](../circulation/patrons.md), items 62 to 66), in the
-    columns of migration 258. They have no preview: no patron on file changes.
+    the portal ([patrons](../circulation/patrons.md), items 63 to 67). They have no preview: no patron on file changes.
     `show_patron_first_name` says whether a patron search also shows the first
     name of who uses a preferred name ([patrons](../circulation/patrons.md),
-    item 70), in the column of migration 259. It has no preview: it changes
+    item 71). It has no preview: it changes
     what a list says, not a record.
     `notice_email` says which of a patron's two addresses the notices go to,
     from Koha's three preferences on the same question
-    ([patrons](../circulation/patrons.md), items 74 to 80), in the column of
-    migration 260. It has no preview: it changes the next notices, not a
+    ([patrons](../circulation/patrons.md), items 75 to 81). It has no preview: it changes the next notices, not a
     record.
     PR 4 adds [the library's patron form](../circulation/patron-form.md): two
     sets of patron fields, `patron_required_fields` and
@@ -451,6 +447,22 @@
     service always ends. The choice needs the permission **privacy policy**
     and no reason. The migration that adds the column gives that permission
     to whoever holds the system.
+
+33. **The group "Notices of renewals and new holds"** (evolution roadmap
+    item `W2-25`, PR 4; [its specification](../circulation/renewal-and-hold-placed-notices.md),
+    item 1). Its three yes-or-no choices come from `RenewalSendNotice`,
+    `EmailPatronWhenHoldIsPlaced` and `emailLibrarianWhenHoldIsPlaced`.
+    The last one has an impact preview: how many branches have no e-mail
+    address, and so would receive nothing.
+
+34. **The group "Printed notices"** (evolution roadmap item `W2-25`,
+    PR 5; [notices](../circulation/notices.md), items 33a to 33f). From
+    `PrintNoticesMaxLines`, a whole number: the most items a printed
+    overdue notice lists, zero for all of them. Its impact preview says
+    how many overdue notices wait to be printed and how many would be
+    cut. From `EmailOverduesNoEmail`, yes or no: whether the library is
+    told of the overdue notices that wait on paper for want of an e-mail
+    address. Its preview says how many branches have no address.
 
 ## 2. Koha origins
 

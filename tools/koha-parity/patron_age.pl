@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Records how old Koha takes a person to be on a given day, and which ages the preference
 # `PatronAgeRestriction` refuses (evolution roadmap item W2-24;
-# docs/specs/circulation/patrons.md, items 62 to 66), in
+# docs/specs/circulation/patrons.md, items 63 to 67), in
 # `crates/elzevir/tests/data/koha-patron-age-oracle.tsv`: `Koha::Patron->get_age` around a
 # birthday, for who was born on 29 February and on the day of birth. The comparison with the
 # limit is the one of `members/memberentry.pl` and `opac/opac-memberentry.pl`, which keep it

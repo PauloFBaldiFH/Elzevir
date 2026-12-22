@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Moving a patron to another category on the edit form: what the library takes from the
-//! new category, and what it asks (docs/specs/circulation/patrons.md, items 57 to 61).
+//! new category, and what it asks (docs/specs/circulation/patrons.md, items 58 to 62).
 
 use std::sync::Arc;
 

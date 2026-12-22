@@ -33,7 +33,7 @@ A library switching from Koha to Elzevir first imports its collection (MARC or S
    | Given name | `firstname` |
    | Date of birth | `dateofbirth` |
    | Email | `email` |
-   | Second email | `emailpro` ([patrons](../circulation/patrons.md), item 74) |
+   | Second email | `emailpro` ([patrons](../circulation/patrons.md), item 75) |
    | Phone | `phone`, falling back to `mobile`, then `phonepro` |
    | Mobile number for messages | `smsalertnumber`, completed with the library's country and area code; one that makes no number is left out and counted ([message preferences](../circulation/message-preferences.md), item 14) |
    | Address | `streettype` and `address`, `streetnumber`, `address2`, `city`, `state`, `zipcode`, `country`, with nonempty parts separated by commas |

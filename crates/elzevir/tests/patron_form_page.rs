@@ -154,7 +154,7 @@ fn required(page: &str, name: &str) -> bool {
     field(page, name).unwrap().contains(" required")
 }
 
-/// patrons.md, items 57 to 60: saving another category asks what to take from it, saves
+/// patrons.md, items 58 to 61: saving another category asks what to take from it, saves
 /// nothing until answered, and follows the answer or what the library fixed.
 #[test]
 fn a_change_of_category_asks_what_to_take_from_the_new_one() {
@@ -329,7 +329,7 @@ fn the_desk_form_follows_the_library() {
     drop(server);
 }
 
-/// patrons.md, items 52 and 53: the forms say the length of the card numbers once the
+/// patrons.md, items 53 and 54: the forms say the length of the card numbers once the
 /// library chose one, and a scan cut short is refused with what was typed.
 #[test]
 fn the_forms_say_the_length_of_the_card_numbers() {
@@ -544,7 +544,7 @@ fn the_portal_follows_the_library() {
     drop(server);
 }
 
-/// patrons.md, items 62 and 63: the form says the greatest age the library registers beside
+/// patrons.md, items 63 and 64: the form says the greatest age the library registers beside
 /// the date of birth, and who is past it is refused with what was typed.
 #[test]
 fn the_form_says_the_greatest_age_and_refuses_who_is_past_it() {
@@ -588,7 +588,7 @@ fn the_form_says_the_greatest_age_and_refuses_who_is_past_it() {
     drop(server);
 }
 
-/// docs/specs/circulation/patrons.md, items 67 to 72: the form keeps it, the pages call the
+/// docs/specs/circulation/patrons.md, items 68 to 73: the form keeps it, the pages call the
 /// person by it, and the search shows the first name only when the library says so.
 #[test]
 fn the_pages_call_the_person_by_the_preferred_name() {
@@ -654,7 +654,7 @@ fn the_pages_call_the_person_by_the_preferred_name() {
     drop(server);
 }
 
-/// docs/specs/circulation/patrons.md, items 74 to 77: the form keeps the second address, the
+/// docs/specs/circulation/patrons.md, items 75 to 78: the form keeps the second address, the
 /// record shows it, and the notices say why they do not go out.
 #[test]
 fn the_pages_show_the_second_address_and_the_choice_of_the_notices() {
