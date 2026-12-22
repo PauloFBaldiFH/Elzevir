@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The calendar screen, through the running server (docs/specs/circulation/calendar.md,
-//! items 9 to 14).
+//! items 9 to 16 and 20).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -261,4 +261,65 @@ fn closings_are_added_shown_removed_and_copied_on_the_screen() {
     );
     let copied = store.calendar(BranchId(bairro)).unwrap();
     assert!(copied.is_closed(date(2026, 11, 29)) && copied.is_closed(date(2027, 12, 25)));
+}
+
+#[test]
+fn the_opening_hours_are_saved_and_a_refusal_keeps_what_was_typed() {
+    let data = tempfile::tempdir().unwrap();
+    let (central, bairro) = library(data.path());
+    let (server, address) = start(data.path());
+    let adm = sign_in(address, "adm");
+    let cat = sign_in(address, "cat");
+    let screen = format!("/equipe/admin/calendario?branch={central}&month=2026-11");
+    let page = request(address, &screen, &adm, None);
+    let token = csrf(page.body()).to_owned();
+    let post = |path: &str, cookie: &str, fields: &str| {
+        let form = format!("csrf={token}&branch={central}&month=2026-11&{fields}");
+        request(address, path, cookie, Some(&form))
+    };
+    let hours = "/equipe/admin/calendario/horario";
+    assert_status(&post(hours, &cat, "opens_1=08:00&closes_1=18:00"), 403);
+    let forged = request(address, hours, &adm, Some("csrf=x&branch=1&opens_1=08:00"));
+    assert_status(&forged, 403);
+
+    // The whole week in one form; what is empty has no hours.
+    let week = "opens_0=&closes_0=&opens_1=08:00&closes_1=18:30&opens_4=08:00&closes_4=";
+    assert_status(&post(hours, &adm, week), 303);
+    let sunday = "action=weekly&weekday=0&title=Domingo";
+    assert_status(&post("/equipe/admin/calendario", &adm, sunday), 303);
+    let page = request(address, &screen, &adm, None);
+    for field in [
+        "name=\"opens_1\" value=\"08:00\"",
+        "name=\"closes_1\" value=\"18:30\"",
+        "name=\"opens_4\" value=\"08:00\"",
+        "name=\"closes_4\" value=\"\"",
+        "aria-label=\"Monday: opens\"",
+        "Sunday <span class=\"form-hint\">Closed every week</span>",
+    ] {
+        assert!(page.body().contains(field), "{field}: {}", page.body());
+    }
+
+    // Closing before opening, or something that is not a time, writes nothing.
+    for (weekday, name, closes) in [(2, "Tuesday", "07:00"), (3, "Wednesday", "25h")] {
+        let wrong = format!("opens_{weekday}=09:15&closes_{weekday}={closes}");
+        let refused = post(hours, &adm, &wrong);
+        assert_status(&refused, 422);
+        assert!(
+            refused
+                .body()
+                .contains(&format!("The hours of {name} were not saved"))
+        );
+        let kept = format!("name=\"opens_{weekday}\" value=\"09:15\"");
+        assert!(refused.body().contains(&kept), "{}", refused.body());
+    }
+    let copy = format!("action=copy&to={bairro}");
+    assert_status(&post("/equipe/admin/calendario", &adm, &copy), 303);
+    drop(server);
+
+    let store = open(data.path());
+    let stored = store.hours(BranchId(central)).unwrap();
+    let monday = stored.0[1].unwrap();
+    assert_eq!(monday.close.unwrap(), jiff::civil::time(18, 30, 0, 0));
+    assert_eq!((stored.0[2], stored.0[4].unwrap().close), (None, None));
+    assert_eq!(store.hours(BranchId(bairro)).unwrap(), stored);
 }
