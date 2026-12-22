@@ -292,8 +292,6 @@ impl Touches {
     }
 }
 
-use as_variant;
-
 fn guarantor_patron(guarantor: &Guarantor) -> Option<i64> {
     if let Guarantor::Patron { patron, .. } = guarantor {
         Some(patron.0)

@@ -307,3 +307,128 @@ fn a_discount_on_a_growing_fine_stays_while_it_grows() {
     assert!(amount > fine, "{amount}");
     assert_eq!(outstanding, amount - 100);
 }
+
+/// Does one step of the recording, `what line amount`; `None` when it is refused.
+fn step(library: &Library, text: &str, form: u8) -> Option<()> {
+    let mut parts = text.split(' ');
+    let (what, line, amount) = (
+        parts.next().unwrap(),
+        parts.next().unwrap(),
+        parts.next().unwrap().parse::<i64>().unwrap(),
+    );
+    // The recording counts the lines of the case; here every case has a library of its own.
+    let line = line.parse::<i64>().unwrap_or_default();
+    let reduced = |reduction| {
+        reduce(library, asked(library, line, reduction, amount, form))
+            .ok()
+            .map(|_| ())
+    };
+    let circulate = |command| {
+        submit(&library.store, WriteCommand::Circulation(command)).unwrap();
+        Some(())
+    };
+    let at: Zoned = AT.parse().unwrap();
+    match what {
+        "charge" => {
+            charge(library, amount, form);
+            Some(())
+        }
+        "credit" => circulate(CirculationCommand::PostManual(ManualEntry {
+            patron: library.patron,
+            kind: ManualKind::Credit,
+            amount: Money(amount),
+            reason: "Engano".to_owned(),
+            barcode: None,
+            desk: library.central,
+            at,
+            send: SendId::parse(&format!("{form:064x}")).unwrap(),
+        })),
+        "use" => circulate(CirculationCommand::UseCredits(UseCredits {
+            patron: library.patron,
+            desk: library.central,
+            at,
+        })),
+        "pay" => pay(library, PaymentKind::Payment, amount, &[line])
+            .ok()
+            .map(|_| ()),
+        "writeoff" => pay(library, PaymentKind::Writeoff, amount, &[line])
+            .ok()
+            .map(|_| ()),
+        "void" => void(library, line, None).ok().map(|_| ()),
+        "discount" => reduced(Reduction::Discount),
+        "kept" => reduced(CREDITED),
+        "handed" => reduced(HANDED),
+        other => panic!("unknown step {other}"),
+    }
+}
+
+/// The account after every step of `tools/koha-parity/manual_account.pl`, against what Koha
+/// left (evolution roadmap item W2-12). Three steps differ on purpose, and are named here.
+#[test]
+fn the_account_ends_as_koha_leaves_it() {
+    let recorded = include_str!("../data/koha-manual-account-oracle.tsv");
+    let mut cases: Vec<(&str, Vec<[&str; 4]>)> = Vec::new();
+    for row in recorded.lines().filter(|row| !row.starts_with('#')) {
+        let [case, text, owed, waiting, lines] =
+            <[&str; 5]>::try_from(row.split('\t').collect::<Vec<_>>()).unwrap();
+        if cases.last().is_none_or(|(name, _)| *name != case) {
+            cases.push((case, Vec::new()));
+        }
+        cases
+            .last_mut()
+            .unwrap()
+            .1
+            .push([text, owed, waiting, lines]);
+    }
+    assert_eq!(cases.len(), 12);
+    let mut compared = 0;
+    for (case, steps) in cases {
+        if case == "discount on a growing fine" {
+            // DEV-0011: two growing fines for one loan, 4.00 owed for a fine of 3.00.
+            // `a_discount_on_a_growing_fine_stays_while_it_grows` is ours.
+            assert_eq!(steps[2][1], "400");
+            assert_eq!(steps[2][3].matches("OVERDUE").count(), 2);
+            continue;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let library = library(&dir);
+        for (form, [text, owed, waiting, expected]) in (1..).zip(steps) {
+            let done = step(&library, text, form);
+            match (case, text) {
+                // Edge case 18: Koha dies; the charge keeps what it owes.
+                ("refund handed, charge owing", "handed 1 400") => {
+                    assert_eq!(owed, "error");
+                    assert_eq!(
+                        lines(&library),
+                        "MANUAL 1000 600, PAYMENT -400 0, REFUND -400 0, PAYOUT 400 0"
+                    );
+                }
+                // Edge case 17: Koha hands out what nobody gave.
+                ("refund of a write-off", "handed 1 1000") => {
+                    assert!(expected.ends_with("PAYOUT 1000 0"), "{expected}");
+                    assert_eq!(done, None);
+                }
+                _ => {
+                    assert_eq!(done, Some(()), "{case}: {text}");
+                    let ours = |sign: &str| {
+                        library.read::<i64>(&format!(
+                            "SELECT coalesce(sum(abs(outstanding)), 0) FROM account_lines
+                             WHERE outstanding {sign} 0"
+                        ))
+                    };
+                    assert_eq!(
+                        (
+                            ours(">").to_string().as_str(),
+                            ours("<").to_string().as_str(),
+                            lines(&library).replace(", ", "; ").as_str(),
+                        ),
+                        (owed, waiting, expected),
+                        "{case}: {text}"
+                    );
+                    compared += 1;
+                }
+            }
+        }
+    }
+    assert_eq!(compared, 40);
+}

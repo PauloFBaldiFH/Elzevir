@@ -109,7 +109,7 @@
 14. **Use credits** pressed twice: the second finds nothing to use and is refused.
 15. The barcode of an Item in the bin or deleted: refused (Koha takes the barcode of a deleted item and keeps no link to it).
 16. A charge of 10.00, a discount of 2.00, a payment of 8.00 and a refund of 8.00 handed to the patron: nothing is owed, no credit waits, and the account has five lines.
-17. A refund of a charge only written off: refused, because nobody gave anything for it (Koha gives it).
+17. A refund of a charge only written off: refused, because nobody gave anything for it (Koha gives it: [DEV-0012](../../known-deviations.md)).
 18. A refund handed to the patron of a charge that still owes at least the amount: posted, and the charge keeps what it owes (Koha puts the refund on the charge and then stops with an error, because nothing is left to pay out).
 
 ## 5. Configuration
