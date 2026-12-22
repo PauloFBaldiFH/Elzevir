@@ -248,6 +248,7 @@ fn library(data: &Path) -> i64 {
             cardnumber: "W0001".to_owned(),
             surname: "Leitor".to_owned(),
             first_name: Some("Fictício".to_owned()),
+            external_id: None,
             cpf: None,
             date_of_birth: None,
             email: None,
@@ -361,6 +362,7 @@ fn the_desk_refusal_names_the_value_the_rule_and_the_next_step() {
 mod chosen_due_page;
 mod code_list;
 mod desk_exception_page;
+mod desk_search;
 mod patron_cords;
 mod renew_batch;
 mod renewal_surfaces;
@@ -544,6 +546,7 @@ fn three_waiting(data: &Path) {
                 cardnumber: card.to_owned(),
                 surname: "Leitora".to_owned(),
                 first_name: Some("Fictícia".to_owned()),
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: None,

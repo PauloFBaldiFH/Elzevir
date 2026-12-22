@@ -118,6 +118,28 @@ fn the_date_serves_a_whole_list_of_codes() {
     drop(server);
 }
 
+/// A text no Item has as its barcode leaves the date in the field, and the Item offered from
+/// the catalog instead (desk-search.md, item 5) is lent until it.
+#[test]
+fn the_date_serves_an_item_offered_by_the_catalog_search() {
+    let data = tempfile::tempdir().unwrap();
+    let [patron, _] = choosing(data.path());
+    let (server, address) = start(data.path());
+    let soon = jiff::Zoned::now()
+        .checked_add(3.days())
+        .unwrap()
+        .date()
+        .to_string();
+    let at_desk = desk(address, patron, "due");
+    let unknown = at_desk("lend", &format!("words+of+a+title&due={soon}"));
+    assert!(unknown.contains("No item has this barcode."), "{unknown}");
+    assert_eq!(field(&unknown), Some((soon.clone(), false)));
+    let lent = at_desk("lend%3A0001", &format!("&due={soon}"));
+    assert!(lent.contains(&format!("Lent until {soon}")), "{lent}");
+    assert_eq!(field(&lent), Some((String::new(), false)));
+    drop(server);
+}
+
 #[test]
 fn a_kept_date_serves_the_next_readings_and_goes_with_the_next_patron() {
     let data = tempfile::tempdir().unwrap();

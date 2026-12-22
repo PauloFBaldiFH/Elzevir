@@ -200,6 +200,13 @@ impl<'a> Words<'a> {
                     None => (said(&[]), Vec::new()),
                 }
             }
+            What::HidFromPublic {
+                rules,
+                hides_emptied_records,
+            } => (
+                crate::opac_rules::said(t, rules, hides_emptied_records),
+                Vec::new(),
+            ),
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
             what @ (What::Reports { .. }
             | What::ActiveBranch { .. }
@@ -342,6 +349,7 @@ fn patron_part_label(part: PatronPart) -> &'static str {
         PatronPart::Surname => "patron-surname",
         PatronPart::FirstName => "patron-first-name",
         PatronPart::IdNumber => "patron-cpf",
+        PatronPart::ExternalId => "patron-external-id",
         PatronPart::DateOfBirth => "patron-date-of-birth",
         PatronPart::Email => "patron-email",
         PatronPart::Phone => "patron-phone",

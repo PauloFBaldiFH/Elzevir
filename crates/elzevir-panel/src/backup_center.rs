@@ -50,6 +50,10 @@ pub struct BackupCenter {
     pub(crate) provider_query: String,
     pub(crate) recovery_id: Option<String>,
     pub(crate) waiting_ack: bool,
+    /// The backup last sent to be checked, with its key.
+    pub(crate) checked: Option<(String, String)>,
+    /// The server is stopping for a restore, so the check goes on by itself afterwards.
+    pub(crate) resume_check: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

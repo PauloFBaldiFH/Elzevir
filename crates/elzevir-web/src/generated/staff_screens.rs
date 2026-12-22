@@ -296,6 +296,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::catalog_settings::offered,
     },
     Screen {
+        route: "/equipe/admin/visibilidade/historico",
+        name_key: "history-heading",
+        hub: "administration",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::opac_rules::offered,
+    },
+    Screen {
         route: "/equipe/admin/ia/historico",
         name_key: "history-heading",
         hub: "administration",
@@ -1105,6 +1114,39 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::board::keeps_notes,
     },
     Screen {
+        route: "/equipe/navegacao",
+        name_key: "nav-title",
+        hub: "home",
+        kind: "operation",
+        from: None,
+        words: &[
+            "customize",
+            "pin",
+            "shortcut",
+            "personalizar",
+            "fixar",
+            "atalho",
+            "favoritos",
+        ],
+        allowed: crate::personal_nav::offered,
+    },
+    Screen {
+        route: "/equipe/ia/minha-chave",
+        name_key: "own-key-title",
+        hub: "home",
+        kind: "operation",
+        from: None,
+        words: &[
+            "intelligence",
+            "provider",
+            "personal",
+            "inteligência",
+            "provedor",
+            "pessoal",
+        ],
+        allowed: crate::own_key::offered,
+    },
+    Screen {
         route: "/equipe/mapa",
         name_key: "map-title",
         hub: "home",
@@ -1834,6 +1876,27 @@ pub(crate) static SCREENS: &[Screen] = &[
         from: None,
         words: &[],
         allowed: crate::catalog_settings::offered,
+    },
+    Screen {
+        route: "/equipe/admin/visibilidade",
+        name_key: "opac-rules-title",
+        hub: "administration",
+        kind: "policy",
+        from: None,
+        words: &[
+            "hide",
+            "hidden",
+            "opac",
+            "visibility",
+            "lost",
+            "ocultar",
+            "oculto",
+            "esconder",
+            "visibilidade",
+            "portal",
+            "perdido",
+        ],
+        allowed: crate::opac_rules::offered,
     },
     Screen {
         route: "/equipe/admin/escolhas",
@@ -2756,3 +2819,7 @@ pub(crate) const PATRON_DATA_ROUTES: &[&str] = &[
     "/equipe/leitores/{id}/recibo",
     "/equipe/leitores/{id}/conta/{line}/recibo",
 ];
+
+/// The letters an account may give to a screen it pins
+/// (docs/specs/interface/personal-navigation.md, item 3).
+pub(crate) const PERSONAL_SHORTCUTS: [char; 7] = ['g', 'j', 'o', 'q', 'w', 'x', 'y'];

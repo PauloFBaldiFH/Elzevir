@@ -91,6 +91,7 @@ mod currencies;
 mod delivery;
 mod described;
 mod desk_registration;
+mod desk_search;
 mod detail_lines;
 mod draft_station;
 mod due_notices;
@@ -172,6 +173,7 @@ mod opac_lists;
 mod opac_password_change;
 mod opac_privacy;
 mod opac_reading_history;
+mod opac_rules;
 mod opac_suggestions;
 mod order_cancel_reasons;
 mod order_file_page;
@@ -185,6 +187,7 @@ mod order_line_subscription;
 mod order_line_transfer;
 mod order_receipt_form;
 mod overdue_loans;
+mod own_key;
 mod own_list_adding;
 mod own_list_invitation;
 mod own_lists;
@@ -213,6 +216,7 @@ mod patron_situation;
 mod patron_trail;
 mod patrons;
 mod payment_methods;
+mod personal_nav;
 mod pill_loans;
 mod print_adjustments;
 mod print_images;
@@ -285,7 +289,7 @@ pub use access::{
 pub use catalog::StaffPorts;
 pub use oai::{OaiEvent, OaiRepository};
 pub use opac::OpacPorts;
-pub use print_notices::notice_text;
+pub use print_notices::{notice_text, overdue_report_text};
 pub use serials::patterns::late_numbering;
 pub use session::Sessions;
 pub use session::capture::{CaptureApprovalError, CapturePreview, CaptureRevision};
@@ -539,6 +543,7 @@ pub struct AppState {
     appearance: Option<Arc<dyn elzevir_app::appearance::AppearanceSettings>>,
     /// The catalog settings (docs/specs/catalog/automatic-barcodes.md, item 16).
     catalog_settings: Option<Arc<dyn elzevir_app::catalog_settings::CatalogSettingsStore>>,
+    opac_rules: Option<Arc<dyn elzevir_app::opac_rules::OpacRulesStore>>,
     /// The circulation choices (docs/specs/operations/policy-choices.md, items 17 to 21).
     circulation_settings:
         Option<Arc<dyn elzevir_app::circulation_settings::CirculationSettingsStore>>,
@@ -556,6 +561,8 @@ pub struct AppState {
     /// Where refused staff sign-ins are recorded (staff-profiles.md, item 25).
     sign_in_journal: Option<Arc<dyn elzevir_app::staff::SignInJournal>>,
     active_branches: Option<Arc<dyn elzevir_app::staff::ActiveBranches>>,
+    /// What each account puts first in its navigation (personal-navigation.md).
+    staff_navigations: Option<Arc<dyn elzevir_app::staff_navigation::StaffNavigations>>,
     /// The trail of every entity beyond the catalog (history.md, section 5).
     trail: Option<Arc<dyn elzevir_app::trail::TrailReader>>,
     /// The counts of pending work: the home's and each hub's (§22 items 14 and 19).
@@ -612,6 +619,38 @@ struct Inner {
 fn search_slots(cores: usize) -> usize {
     let cores = cores.max(1);
     cores.saturating_add(cores.div_ceil(2))
+}
+
+impl Inner {
+    /// The part every request shares, with empty sessions and caches.
+    fn new(
+        staff: Arc<dyn StaffDirectory>,
+        memory: Arc<dyn MemoryProbe>,
+        opac: OpacPorts,
+        staff_ports: StaffPorts,
+        i18n: I18n,
+        config: WebConfig,
+    ) -> Self {
+        Self {
+            staff,
+            memory,
+            opac,
+            staff_ports,
+            records: opac::RecordCache::default(),
+            sessions: Sessions::new(config.session_idle),
+            patron_sessions: session::SessionStore::new(patron_login::PATRON_IDLE),
+            api_tokens: session::SessionStore::new(patron_login::PATRON_IDLE),
+            report_slots: Arc::new(tokio::sync::Semaphore::new(2)),
+            search_slots: Arc::new(tokio::sync::Semaphore::new(search_slots(
+                std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
+            ))),
+            attempts: patron_login::Attempts::default(),
+            staff_sign_ins: staff_sign_in::SignInGuard::default(),
+            i18n,
+            carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
+            config,
+        }
+    }
 }
 
 impl AppState {
@@ -708,6 +747,7 @@ impl AppState {
             policy: security::policy(&config.cover_hosts),
             appearance: None,
             catalog_settings: None,
+            opac_rules: None,
             circulation_settings: None,
             serials: None,
             subscriptions: None,
@@ -718,6 +758,7 @@ impl AppState {
             staff_profiles: None,
             sign_in_journal: None,
             active_branches: None,
+            staff_navigations: None,
             trail: None,
             pending: None,
             accounts: None,
@@ -735,25 +776,7 @@ impl AppState {
             printer: None,
             label_printer: None,
             reports: None,
-            inner: Arc::new(Inner {
-                staff,
-                memory,
-                opac,
-                staff_ports,
-                records: opac::RecordCache::default(),
-                sessions: Sessions::new(config.session_idle),
-                patron_sessions: session::SessionStore::new(patron_login::PATRON_IDLE),
-                api_tokens: session::SessionStore::new(patron_login::PATRON_IDLE),
-                report_slots: Arc::new(tokio::sync::Semaphore::new(2)),
-                search_slots: Arc::new(tokio::sync::Semaphore::new(search_slots(
-                    std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
-                ))),
-                attempts: patron_login::Attempts::default(),
-                staff_sign_ins: staff_sign_in::SignInGuard::default(),
-                i18n,
-                carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
-                config,
-            }),
+            inner: Arc::new(Inner::new(staff, memory, opac, staff_ports, i18n, config)),
         }
     }
 
@@ -1216,6 +1239,17 @@ impl AppState {
         self
     }
 
+    /// Connects the rules of what the public does not see (docs/specs/catalog/
+    /// opac-visibility.md, item 18). Without them, their page answers 404.
+    #[must_use]
+    pub fn with_opac_rules(
+        mut self,
+        rules: Arc<dyn elzevir_app::opac_rules::OpacRulesStore>,
+    ) -> Self {
+        self.opac_rules = Some(rules);
+        self
+    }
+
     /// Connects the circulation choices (docs/specs/operations/policy-choices.md, items 17
     /// to 21). Without them the choices page answers 404; the operations still resolve the
     /// policy in the store.
@@ -1296,6 +1330,17 @@ impl AppState {
         branches: Arc<dyn elzevir_app::staff::ActiveBranches>,
     ) -> Self {
         self.active_branches = Some(branches);
+        self
+    }
+
+    /// Connects each account's own navigation (docs/specs/interface/personal-navigation.md).
+    /// Without it every account sees the standard one and the page to change it is absent.
+    #[must_use]
+    pub fn with_staff_navigations(
+        mut self,
+        navigations: Arc<dyn elzevir_app::staff_navigation::StaffNavigations>,
+    ) -> Self {
+        self.staff_navigations = Some(navigations);
         self
     }
 
@@ -1641,6 +1686,10 @@ fn staff_session_routes() -> Router<AppState> {
         .route("/equipe/logout", post(staff::log_out))
         .route("/equipe/unidade", post(active_branch::change))
         .merge(service::routes())
+        .route(
+            personal_nav::PATH,
+            get(personal_nav::page).post(personal_nav::save),
+        )
         .route("/equipe/ia/ajuda/{topic}", get(contextual_help::help))
         .route(
             "/equipe/ia/pesquisa",
@@ -1793,6 +1842,10 @@ fn appearance_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/catalogo/tabela/reverter",
             post(author_tables::rollback),
+        )
+        .route(
+            "/equipe/admin/visibilidade",
+            get(opac_rules::form).post(opac_rules::change),
         )
         .route(
             "/equipe/admin/aparencia",
@@ -2409,6 +2462,7 @@ fn admin_routes() -> Router<AppState> {
                 .layer(axum::extract::DefaultBodyLimit::max(1024)),
         )
         .merge(ai_center::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
+        .merge(own_key::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
         .merge(serial_routes())
         .merge(serials::cover::routes())
         .route("/equipe/admin", get(hub_pages::administration))
@@ -2418,6 +2472,10 @@ fn admin_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/calendario",
             get(calendar::calendar).post(calendar::change_calendar),
+        )
+        .route(
+            "/equipe/admin/calendario/horario",
+            post(calendar::set_hours),
         )
         .route(
             "/equipe/admin/regras",

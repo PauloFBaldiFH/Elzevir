@@ -101,6 +101,16 @@ impl Profile {
         } else {
             Way::LongerMark
         };
+        // A number taken from the title has no title mark to lengthen, so a book with the same
+        // main entry is told apart as any other title is.
+        let titled = base.reasons.as_ref().is_some_and(|why| {
+            use EntrySource::{ChosenTitle, Compiled, NoMain, ProfileTitle};
+            matches!(why.source, ChosenTitle | Compiled | NoMain | ProfileTitle)
+        });
+        let closest = match closest {
+            Some(ShelfKind::Agent) if titled => Some(ShelfKind::Work),
+            other => other,
+        };
         let mut found: Vec<Alternative> = Vec::new();
         let mut add = |way, after_edition, base: &Prepared<'_>| {
             if let Ok(number) = request.compose(base)
@@ -523,6 +533,31 @@ mod tests {
                 "ExtraDigit 869.3 A8485Z",
             ]
         );
+    }
+
+    #[test]
+    fn two_titles_with_one_number_take_a_digit_even_under_one_organizer() {
+        use super::super::CompiledRule;
+        let (table, _) = AuthorTable::parse("Direito 598\nMarques 357\n").unwrap();
+        let mut marques = agent(AgentKind::Person, "Marques, Rafael", true);
+        marques.role = Some("edt".into());
+        let mut book = record(vec![marques], None);
+        book.instance.title = "Direito ambiental".into();
+        let request = Request {
+            record: &book,
+            tables: &Tables::file(Some(Arc::new(table))),
+            choice: "",
+            adjustment: &Adjustment::default(),
+            row: ["", "", ""],
+        };
+        let profile = Profile {
+            compiled: CompiledRule::Title,
+            ..profile()
+        };
+        let found = profile.alternatives(&request, Some(Agent), &[]).unwrap();
+        assert_eq!(found.len(), DIGITS.len());
+        assert!(found.iter().all(|other| other.way == Way::ExtraDigit));
+        assert_eq!(found[0].number, "869.3 D5985");
     }
 
     #[test]
