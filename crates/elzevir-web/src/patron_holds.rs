@@ -54,6 +54,46 @@ pub(crate) fn hold_rows(t: &I18n, holds: &[PatronHold]) -> Vec<HoldRow> {
         .collect()
 }
 
+/// The holds ready for pickup, one line for each pickup branch with the first last day.
+/// A hold past its day is still on the shelf until it is collected back, so it has a line
+/// that says so; one whose cancellation the patron asked for has none
+/// (docs/specs/circulation/patrons.md, item 47).
+pub(crate) fn ready_lines(t: &I18n, holds: &[PatronHold], today: Date) -> Vec<String> {
+    let mut groups: Vec<(&str, bool, Option<Date>, u64)> = Vec::new();
+    for hold in holds
+        .iter()
+        .filter(|hold| hold.found == Some(Found::Waiting) && hold.giving_up != GivingUp::Asked)
+    {
+        let past = hold.expires_on.is_some_and(|until| until < today);
+        match groups
+            .iter_mut()
+            .find(|(branch, over, ..)| *branch == hold.pickup && *over == past)
+        {
+            Some((_, _, first, count)) => {
+                *first = [*first, hold.expires_on].into_iter().flatten().min();
+                *count += 1;
+            }
+            None => groups.push((&hold.pickup, past, hold.expires_on, 1)),
+        }
+    }
+    groups
+        .into_iter()
+        .map(|(branch, past, first, count)| {
+            let date = first.map(|day| shown(t, day)).unwrap_or_default();
+            let key = match (first, past) {
+                (None, _) => "patron-ready-open",
+                (Some(_), true) => "patron-ready-past",
+                (Some(_), false) => "patron-ready-until",
+            };
+            t.get_numbers_and_texts(
+                key,
+                &[("count", count)],
+                &[("branch", branch), ("date", &date)],
+            )
+        })
+        .collect()
+}
+
 /// Where the hold stands, as shown.
 fn status(t: &I18n, hold: &PatronHold) -> String {
     let position = hold.priority.to_string();
@@ -386,6 +426,49 @@ mod tests {
             .iter()
             .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
             .collect()
+    }
+
+    fn hold(pickup: &str, found: Option<Found>, expires_on: Option<&str>) -> PatronHold {
+        PatronHold {
+            id: HoldId(1),
+            title: "Dom Casmurro".to_owned(),
+            barcode: None,
+            pickup: pickup.to_owned(),
+            placed_on: "2026-12-01".parse().unwrap(),
+            priority: 0,
+            found,
+            expires_on: expires_on.map(|day| day.parse().unwrap()),
+            suspended: None,
+            giving_up: GivingUp::Ask,
+        }
+    }
+
+    #[test]
+    fn ready_holds_are_told_by_pickup_branch_and_last_day() {
+        let t = I18n::english().unwrap();
+        let today = "2026-12-21".parse().unwrap();
+        let waiting = Some(Found::Waiting);
+        let holds = [
+            hold("Central", waiting, Some("2026-12-30")),
+            hold("Central", None, None),
+            hold("Central", Some(Found::InTransit), None),
+            hold("Central", waiting, Some("2026-12-21")),
+            hold("Central", waiting, Some("2026-12-20")),
+            hold("Norte", waiting, None),
+            PatronHold {
+                giving_up: GivingUp::Asked,
+                ..hold("Central", waiting, Some("2026-12-22"))
+            },
+        ];
+        assert_eq!(
+            ready_lines(&t, &holds, today),
+            [
+                "2 holds ready for pickup at Central, the first until 2026-12-21.",
+                "One hold still set aside at Central: its last pickup day was 2026-12-20.",
+                "One hold ready for pickup at Norte.",
+            ]
+        );
+        assert!(ready_lines(&t, &holds[1..3], today).is_empty());
     }
 
     #[test]

@@ -39,7 +39,30 @@ pub(crate) fn run(args: PanelArgs, no_self_update: bool) -> Result<(), String> {
     }
     let mut input = crate::server_config::ServeArgs::for_status(args.config, args.data_dir);
     input.lang = args.lang;
-    crate::panel_startup::open(&input, args.ascii, false, no_self_update)
+    crate::panel_startup::open(&input, args.ascii, false, no_self_update, None)
+}
+
+/// Arguments of `elzevir open`.
+#[derive(clap::Args)]
+pub(crate) struct OpenArgs {
+    /// The backup file.
+    file: PathBuf,
+    /// Interface language.
+    #[arg(long, value_parser = ["en", "pt-BR"])]
+    lang: Option<String>,
+}
+
+/// Opens the panel with a backup file in the restore form. The file manager runs this, so
+/// it must never check, restore or start anything by itself.
+pub(crate) fn open_backup(args: OpenArgs, no_self_update: bool) -> Result<(), String> {
+    if !crate::first_use::interactive() {
+        return Err("open requires an interactive terminal".into());
+    }
+    let file = crate::installation::absolute(&args.file)?;
+    let file = file.to_str().ok_or("the file name cannot be shown")?;
+    let mut input = crate::server_config::ServeArgs::default();
+    input.lang = args.lang;
+    crate::panel_startup::open(&input, false, false, no_self_update, Some(file))
 }
 
 fn institution(settings: &crate::server_config::Settings, config: Option<&Path>) -> Institution {
@@ -63,6 +86,7 @@ pub(crate) fn connected(
     config: Option<PathBuf>,
     ascii: bool,
     no_self_update: bool,
+    backup: Option<&str>,
 ) -> Result<(), String> {
     let institution = institution(settings, config.as_deref());
     let mut collector = Collector::new(settings.data_dir.clone());
@@ -77,6 +101,7 @@ pub(crate) fn connected(
         &settings.lang,
         ascii,
         institution,
+        backup,
         move |request| collector.collect(&request),
         || false,
     )
