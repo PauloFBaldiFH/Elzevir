@@ -178,6 +178,19 @@ pub(crate) fn drop_names(
     Ok(())
 }
 
+/// Makes `terms` the search-only terms of `authority` when a save is undone, without those
+/// that are a name of it now (undo.md, item 20).
+pub(crate) fn give_back(
+    connection: &Connection,
+    authority: LinkedAuthority,
+    terms: Vec<String>,
+) -> Result<(), StoreError> {
+    let all = same_authority(connection, authority)?;
+    let names = texts(connection, &all, |class| class.names)?;
+    write(connection, &all, &distinct(terms, &names))?;
+    Ok(())
+}
+
 /// The kept authority of a merge gets the terms of the one removed after its own, once
 /// its names are those of both (item 61).
 pub(crate) fn merge(

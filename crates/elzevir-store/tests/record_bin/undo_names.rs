@@ -49,6 +49,31 @@ impl Library {
         self.last()
     }
 
+    fn edit(&self, changes: Vec<AgentChange>) -> i64 {
+        self.run(CatalogCommand::UpdateAgent(Box::new(AgentUpdate {
+            agent: AgentId(AGENT),
+            row_version: self.version("agents", AGENT),
+            changes,
+            works: None,
+        })))
+        .unwrap();
+        self.last()
+    }
+
+    /// What `column` has in the rows of `table`, in order.
+    fn listed(&self, table: &str, column: &str) -> String {
+        self.connection()
+            .query_row(
+                &format!(
+                    "SELECT coalesce(group_concat({column}, '; '), '')
+                     FROM (SELECT {column} FROM {table} ORDER BY position)"
+                ),
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
+    }
+
     /// Heading, parts and variant forms of an authority, as the catalog has them.
     fn name(&self, class: &str, id: i64) -> String {
         self.connection()
@@ -291,4 +316,86 @@ fn a_work_saved_before_a_renaming_and_the_renaming_go_back_apart() {
         )),
         0
     );
+}
+
+fn terms(terms: &[&str]) -> AgentChange {
+    AgentChange::SearchTerms(terms.iter().map(|term| (*term).to_owned()).collect())
+}
+
+fn identifiers(values: &[&str]) -> AgentChange {
+    AgentChange::Identifiers(values.iter().map(|value| (*value).to_owned()).collect())
+}
+
+#[test]
+fn one_save_goes_back_whole_with_its_search_terms_and_identifiers() {
+    let library = library();
+    library.edit(vec![
+        terms(&["Bia fictícia", "Apelido"]),
+        identifiers(&["(FICTIONAL)1"]),
+    ]);
+    let read = || {
+        (
+            library.name("agent", AGENT),
+            library.listed("agent_search_terms", "term"),
+            library.listed("agent_own_identifiers", "value"),
+        )
+    };
+    let was = read();
+    assert_eq!(was.1, "Bia fictícia; Apelido");
+    // The new heading is no longer a term.
+    let save = library.edit(vec![
+        AgentChange::Heading("Bia Fictícia".to_owned()),
+        identifiers(&["(FICTIONAL)2"]),
+    ]);
+    let saved = read();
+    assert_eq!(
+        (saved.1.as_str(), saved.2.as_str()),
+        ("Apelido", "(FICTIONAL)2")
+    );
+    library.undo(save);
+    assert_eq!(read(), was);
+    library.undo(library.last());
+    assert_eq!(read(), saved, "undoing is a save too");
+}
+
+#[test]
+fn a_save_of_terms_or_identifiers_alone_goes_back_and_is_a_change_since() {
+    let library = library();
+    let renaming = library.rename(AGENT, "Imaginária, Bia");
+    let save = library.edit(vec![terms(&["Apelido"]), identifiers(&["(FICTIONAL)1"])]);
+    assert_eq!(
+        refusal(library.try_undo(renaming)),
+        stays(THE_AGENT, LeftWhy::Changed(Some(save)))
+    );
+    library.undo(save);
+    assert_eq!(library.listed("agent_search_terms", "term"), "");
+    assert_eq!(library.listed("agent_own_identifiers", "value"), "");
+    assert!(
+        library
+            .name("agent", AGENT)
+            .starts_with("Imaginária, Bia /")
+    );
+}
+
+#[test]
+fn the_identifiers_of_the_record_go_back_and_the_export_says_them_again() {
+    let library = library();
+    joined(&library);
+    library.edit(vec![terms(&["Apelido"]), identifiers(&["(FICTIONAL)2"])]);
+    let save = library.edit(vec![terms(&[]), identifiers(&[])]);
+    assert_eq!(library.listed("authority_identifiers", "value"), "");
+    let withdrawn = "SELECT count(*) FROM authority_withdrawn_identifiers";
+    assert_eq!(library.number_of(withdrawn), 1);
+    library.undo(save);
+    assert_eq!(
+        library.listed("authority_identifiers", "value"),
+        "(FICTIONAL)2"
+    );
+    assert_eq!(library.number_of(withdrawn), 0);
+    for class in ["agent", "subject"] {
+        assert_eq!(
+            library.listed(&format!("{class}_search_terms"), "term"),
+            "Apelido"
+        );
+    }
 }

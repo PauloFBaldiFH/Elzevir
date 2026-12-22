@@ -81,7 +81,7 @@ fn link(row: &Row<'_>) -> Result<AuthorityLink, rusqlite::Error> {
 }
 
 /// The identifiers of `authority` that are its own, in order.
-fn of(
+pub(crate) fn of(
     connection: &Connection,
     authority: LinkedAuthority,
 ) -> Result<Vec<AuthorityLink>, rusqlite::Error> {
