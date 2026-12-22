@@ -11,14 +11,29 @@ const LIMIT: u64 = 8 * 1024;
 /// The directory of Let's Encrypt, the authority when the operator names no other.
 const LETS_ENCRYPT: &str = "https://acme-v02.api.letsencrypt.org/directory";
 
+/// How visits reach the library.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Via {
+    /// Straight to this computer, with the server's own certificate.
+    #[default]
+    Direct,
+    /// Through a tunnel in the library's own Cloudflare account.
+    Tunnel,
+}
+
 /// One publication, exactly as the operator confirmed it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Settings {
     /// The name visitors type.
     pub(crate) name: String,
-    /// The port of this computer; visitors always use 443 of the public address.
+    /// The port of this computer; visitors always use 443 of the public address. Through a
+    /// tunnel only programs of this computer reach it.
     pub(crate) port: u16,
+    /// How visits reach the library.
+    #[serde(default)]
+    pub(crate) via: Via,
     /// Whether the staff area answers on the internet too.
     #[serde(default)]
     pub(crate) staff: bool,
@@ -35,13 +50,15 @@ pub(crate) struct Settings {
 pub(crate) enum Refusal {
     #[error("the name must be a full internet name, such as library.example.org")]
     Name,
-    #[error("the port must be 443, or 1024 and above")]
+    #[error("the port must be 1024 and above, or 443 without a tunnel")]
     Port,
     #[error("the name must be the catalog's name in the [staff] configuration")]
     CatalogName,
     #[error("the staff area has an address of its own here and is not published")]
     StaffListener,
-    #[error("the authority must be an https address, and its root an absolute path")]
+    #[error(
+        "the authority must be an https address, its root an absolute path, and a tunnel has none"
+    )]
     Authority,
 }
 
@@ -54,7 +71,7 @@ impl Settings {
         if !self.name.contains('.') || last.bytes().all(|byte| byte.is_ascii_digit()) {
             return Err(Refusal::Name);
         }
-        if self.port != 443 && self.port < 1024 {
+        if self.port < 1024 && (self.port != 443 || self.via == Via::Tunnel) {
             return Err(Refusal::Port);
         }
         match staff {
@@ -69,7 +86,9 @@ impl Settings {
                     url.scheme() == "https" && url.has_host() && url.username().is_empty()
                 })
         });
+        let tunnel = self.via == Via::Tunnel;
         if !secure
+            || (tunnel && (self.authority.is_some() || self.authority_root.is_some()))
             || self
                 .authority_root
                 .as_ref()
