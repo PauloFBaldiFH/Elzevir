@@ -36,7 +36,7 @@ panel-log-indexer-committed = Busca do catálogo atualizada
 panel-log-indexer-failed = A busca do catálogo não foi atualizada; haverá nova tentativa
 panel-log-indexer-panicked = A atualização da busca parou por uma falha
 panel-log-admin-handler_failed = Um pedido do painel ao servidor falhou
-panel-log-runtime-cleanup_failed = Arquivos temporários do servidor não foram removidos
+panel-log-runtime-cleanup_failed = Arquivos temporários do servidor não foram apagados
 op-backup-now = Criar backup
 op-backup-verify = Verificar último backup
 op-backup-export = Exportar último backup
@@ -693,8 +693,8 @@ op-latest-job = { $action }: { $state }
 # Health
 health-good = Tudo certo com o Elzevir
 health-attention = { $count ->
-    [one] 1 item precisa de atenção
-   *[other] { $count } itens precisam de atenção
+    [one] 1 verificação precisa de atenção
+   *[other] { $count } verificações precisam de atenção
 }
 health-offline = Servidor fora do ar. Inicie-o em Serviço para uma verificação completa.
 health-not-verified = Servidor no ar. Faça a verificação completa.

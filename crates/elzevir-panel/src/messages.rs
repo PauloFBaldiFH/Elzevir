@@ -103,7 +103,11 @@ impl Messages {
         };
         let mut args = fluent_bundle::FluentArgs::new();
         for (name, value) in values {
-            args.set(*name, value.as_str());
+            // Fluent picks singular or plural only when it receives a number.
+            match value.parse::<u32>() {
+                Ok(number) if *name == "count" => args.set(*name, number),
+                _ => args.set(*name, value.as_str()),
+            }
         }
         self.bundle
             .format_pattern(pattern, Some(&args), &mut Vec::new())

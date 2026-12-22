@@ -460,3 +460,21 @@ fn sections_read_the_same_in_both_languages_at_a_common_size() {
         }
     }
 }
+
+#[test]
+fn a_count_agrees_with_its_noun() {
+    for (lang, one, many) in [
+        ("en", "1 check needs attention", "2 checks need attention"),
+        (
+            "pt-BR",
+            "1 verificação precisa de atenção",
+            "2 verificações precisam de atenção",
+        ),
+    ] {
+        let m = messages(lang);
+        for (count, expected) in [("1", one), ("2", many)] {
+            let shown = m.values("health-attention", &[("count", count.to_owned())]);
+            assert_eq!(shown, expected);
+        }
+    }
+}

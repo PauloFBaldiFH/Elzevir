@@ -693,8 +693,8 @@ op-latest-job = { $action }: { $state }
 # Health
 health-good = Elzevir is working well
 health-attention = { $count ->
-    [one] 1 item needs attention
-   *[other] { $count } items need attention
+    [one] 1 check needs attention
+   *[other] { $count } checks need attention
 }
 health-offline = The server is off. Start it in Service for a complete check.
 health-not-verified = The server is on. Run the complete check.

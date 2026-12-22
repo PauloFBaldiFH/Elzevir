@@ -237,7 +237,9 @@ def exercise(binary, folder, root):
             assert not jobs()
             term.size(160, 45)
             term.click("+ Criar backup")
-            term.click("+ Criar backup", last=True)
+            # The dialog is above the row of commands, so its button is the first match.
+            term.wait_for("Cancelar")
+            term.click("+ Criar backup")
             for _ in range(100):
                 if any(j["state"] == "completed" for j in jobs()):
                     break
