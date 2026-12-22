@@ -8,7 +8,7 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 203] = [
+pub(crate) static SCREENS: [Screen; 205] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -294,6 +294,15 @@ pub(crate) static SCREENS: [Screen; 203] = [
         from: None,
         words: &[],
         allowed: crate::catalog_settings::offered,
+    },
+    Screen {
+        route: "/equipe/admin/ia/historico",
+        name_key: "history-heading",
+        hub: "administration",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::ai_settings::offered,
     },
     Screen {
         route: "/equipe/admin/escolhas/historico",
@@ -1756,12 +1765,38 @@ pub(crate) static SCREENS: [Screen; 203] = [
         allowed: crate::staff_bar::sets_calendar,
     },
     Screen {
-        route: "/equipe/admin/ia",
-        name_key: "ai-settings-title",
+        route: "/equipe/admin/ia/uso",
+        name_key: "ai-use-title",
         hub: "administration",
         kind: "policy",
         from: None,
-        words: &[],
+        words: &[
+            "intelligence",
+            "tokens",
+            "limit",
+            "spending",
+            "inteligência",
+            "limite",
+            "gasto",
+        ],
+        allowed: crate::ai_settings::offered,
+    },
+    Screen {
+        route: "/equipe/admin/ia",
+        name_key: "ai-center-title",
+        hub: "administration",
+        kind: "policy",
+        from: None,
+        words: &[
+            "intelligence",
+            "provider",
+            "key",
+            "model",
+            "inteligência",
+            "provedor",
+            "chave",
+            "modelo",
+        ],
         allowed: crate::ai_settings::offered,
     },
     Screen {
