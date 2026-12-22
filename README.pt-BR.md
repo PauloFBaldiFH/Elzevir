@@ -100,7 +100,7 @@ A pasta de dados padrão contém o arquivo `server.toml`. Use `--data-dir` para 
 - **Linux:** `$XDG_DATA_HOME/elzevir` ou `~/.local/share/elzevir`
 - **Windows:** `%LOCALAPPDATA%\Elzevir\data`
 
-Para uma biblioteca nova, `elzevir init` permite fazer a configuração inicial pelo terminal. Para automatizar, use `--name` com `ELZEVIR_STAFF_PASSWORD` ou forneça a senha de uma fonte segura pela entrada padrão com `--password-stdin`. Os perfis opcionais são `public`, `school` e `university`.
+Para uma biblioteca nova, `elzevir init` permite fazer a configuração inicial pelo terminal. Para automatizar, use `--name` com `ELZEVIR_STAFF_PASSWORD` ou forneça a senha de uma fonte segura pela entrada padrão com `--password-stdin`. Os perfis opcionais são `public`, `school` e `university`. Toda biblioteca nova começa com uma regra de empréstimo, mostrada no fim, que a equipe muda em Administração > Regras de circulação.
 
 Execute `elzevir serve` em primeiro plano e `elzevir panel` em outro terminal. O servidor exibe um [endereço local de diagnóstico](docs/specs/operations/local-health.md) separado do catálogo. Ele retorna HTTP 200 quando o SQLite e o indexador estão prontos ou 503 caso contrário. Consulte os [códigos de estado](docs/specs/operations/local-status.md) e os [logs diários em JSON](docs/specs/operations/operational-logs.md) para investigar problemas.
 
