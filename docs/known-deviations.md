@@ -171,7 +171,7 @@ id: DEV-0011
 area: multas
 koha: Koha::Account::Line::reduce, C4::Overdues::UpdateFine
 scenarios: crates/elzevir-store/tests/checkout_reductions/mod.rs
-decided_by: proposed
+decided_by: Paulo
 date: 2026-12-21
 ```
 
@@ -184,7 +184,7 @@ id: DEV-0012
 area: multas
 koha: Koha::Account::Line::reduce, Koha::Account::Line::payout, members/boraccount.pl
 scenarios: crates/elzevir-store/tests/checkout_reductions/mod.rs
-decided_by: proposed
+decided_by: Paulo
 date: 2026-12-21
 ```
 
