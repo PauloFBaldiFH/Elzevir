@@ -141,6 +141,9 @@ pub struct AiUseShown {
     pub can: bool,
     /// What it lacks.
     pub missing: Option<String>,
+    /// How many accounts may use it, when that depends on a permission of its own, and
+    /// where a viewer who may give permissions gives it.
+    pub users: Option<(String, Option<&'static str>)>,
 }
 
 /// One step of the connection test, in a sentence.

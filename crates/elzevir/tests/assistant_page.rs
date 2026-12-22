@@ -126,7 +126,8 @@ impl Provider for Simulated {
                         }] } }] })
                 }
                 Reply::Breaks(error) => return Err(error),
-                Reply::Waits(..) => unreachable!("let go above"),
+                // Let go above.
+                Reply::Waits(..) => return Err(TransportError::Busy),
             };
             Ok(dialogue.receive(200, body.to_string().as_bytes())?)
         })
@@ -194,7 +195,8 @@ fn open() -> Site {
         },
         I18n::english().unwrap(),
         WebConfig::default(),
-    );
+    )
+    .with_staff_profiles(Arc::clone(&store) as _);
     let provider = Simulated::default();
     let quota = Quota {
         file: None,
@@ -262,7 +264,9 @@ impl Site {
     fn trail(&self) -> Vec<(String, Value)> {
         let db = self.database();
         let mut rows = db
-            .prepare("SELECT kind, command FROM audit_log WHERE kind LIKE 'assistant.%' ORDER BY seq")
+            .prepare(
+                "SELECT kind, command FROM audit_log WHERE kind LIKE 'assistant.%' ORDER BY seq",
+            )
             .unwrap();
         let rows = rows
             .query_map([], |row| Ok((row.get(0)?, row.get::<_, String>(1)?)))
@@ -372,7 +376,10 @@ async fn a_question_searches_the_catalog_and_shows_what_it_found() {
     let site = site();
     let desk = site.sign_in("fictional-desk").await;
     let bar = site.get(&desk, "/equipe/barra").await.body;
-    holds(&bar, &["aria-expanded=\"false\" aria-controls=\"assistant\""]);
+    holds(
+        &bar,
+        &["aria-expanded=\"false\" aria-controls=\"assistant\""],
+    );
     let panel = site.get(&desk, PANEL).await;
     assert_eq!(panel.status, StatusCode::OK);
     holds(
@@ -380,8 +387,10 @@ async fn a_question_searches_the_catalog_and_shows_what_it_found() {
         &["go to Example (example/talker)", "data-example"],
     );
 
-    site.provider
-        .will([botany(), Reply::Says("One book can be lent: Varanda sem fim [r1].")]);
+    site.provider.will([
+        botany(),
+        Reply::Says("One book can be lent: Varanda sem fim [r1]."),
+    ]);
     let page = site.talk(&desk, "botany books to lend").await;
     holds(
         &page,
@@ -406,7 +415,10 @@ async fn a_question_searches_the_catalog_and_shows_what_it_found() {
     holds(&requests[1], &["Varanda sem fim", "search_catalog"]);
     holds(&requests[2], &["botany books to lend", "who wrote it"]);
     for request in &requests {
-        assert!(!request.contains("fictional-"), "nothing of the operator goes");
+        assert!(
+            !request.contains("fictional-"),
+            "nothing of the operator goes"
+        );
     }
 
     // The panel of another page has it all, and the audit has none of the words.
@@ -458,7 +470,10 @@ async fn text_inside_a_record_and_in_an_answer_is_only_text() {
     holds(&requests[2], &[first]);
     assert!(!page.contains("<script") && !page.contains("bad.example\">"));
     holds(&page, &["&#60;script&#62;alert(1)"]);
-    assert!(!page.contains("[r9]"), "an unknown reference leaves the text");
+    assert!(
+        !page.contains("[r9]"),
+        "an unknown reference leaves the text"
+    );
     // The question left its two lines of audit, and wrote nothing else.
     assert_eq!(site.trail().len(), before + 2);
     let written: i64 = site
@@ -483,7 +498,10 @@ async fn a_provider_that_goes_away_leaves_what_was_found_and_the_next_question()
     let page = site.talk(&desk, "botany books").await;
     holds(
         &page,
-        &["The AI provider did not answer", "<bdi>Varanda sem fim</bdi>"],
+        &[
+            "The AI provider did not answer",
+            "<bdi>Varanda sem fim</bdi>",
+        ],
     );
     for (error, reason) in [
         (ProviderError::Unauthorized, "refused the library&#39;s key"),
@@ -587,6 +605,32 @@ async fn a_permission_taken_away_stops_the_next_tool() {
     holds(&page, &["does not have the permission"]);
     assert!(!page.contains("Varanda"));
     assert_eq!(site.provider.requests().len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_ai_center_shows_the_conversation_and_who_may_use_it() {
+    let site = site();
+    let system = site.sign_in("fictional-system").await;
+    let page = site.get(&system, "/equipe/admin/ia").await.body;
+    holds(
+        &page,
+        &[
+            "name=\"conversation\" value=\"example/talker\"",
+            "This model asked Elzevir for data in the test.",
+            "name=\"conversation\" value=\"yes\" checked",
+            "One account may use it.",
+            "example/talker · on",
+        ],
+    );
+    // One form saves the three functions; what was not marked is off.
+    let revision = value(&page, "revision");
+    let form = format!("csrf={}&revision={revision}", system.csrf);
+    let path = "/equipe/admin/ia/funcoes";
+    site.send(path, &system.cookie, &system.csrf, Some(&form))
+        .await;
+    let desk = site.sign_in("fictional-desk").await;
+    let closed = site.get(&desk, PANEL).await;
+    assert_eq!(closed.status, StatusCode::NOT_FOUND);
 }
 
 #[tokio::test(flavor = "multi_thread")]

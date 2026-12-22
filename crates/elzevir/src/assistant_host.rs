@@ -197,7 +197,7 @@ impl ModelDialogue for Talk {
     fn close_turn(&mut self, keep: usize) {
         self.dialogue.discard_turn();
         // Only an open turn refuses this, and there is none.
-        let _ = self.dialogue.keep_last(keep);
+        self.dialogue.keep_last(keep).ok();
     }
 }
 

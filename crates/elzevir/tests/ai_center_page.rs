@@ -135,6 +135,7 @@ fn site_with(folder: &Path, provider: &Simulated, secure_cookies: bool, file: Op
         },
     )
     .with_trail(Arc::clone(&store) as _)
+    .with_staff_profiles(Arc::clone(&store) as _)
     .with_ai_limits(Arc::clone(&store) as _)
     .with_capture_settings_and_limit(Arc::clone(&store) as _, Vec::new(), None, None, file);
     let center = AiCenter::new(
@@ -318,7 +319,7 @@ async fn a_library_goes_from_nothing_to_ai_on_by_the_screen() {
     holds(&page, &["<option value=\"sees\">", "type=\"password\""]);
 
     // A model that reads no image cannot read photographs.
-    let tried = "photos=blind&suggestions=blind&action=test";
+    let tried = "conversation=blind&photos=blind&suggestions=blind&action=test";
     went(&site.act(&system, "modelos", tried).await, "testado");
     let page = site.page(&system).await;
     holds(
@@ -326,6 +327,15 @@ async fn a_library_goes_from_nothing_to_ai_on_by_the_screen() {
         &["did not read the test image", "data-ai-step=\"failed\""],
     );
     holds(&page, &["unexpected provider HTTP status 400"]);
+    // Nor can one that asks Elzevir for nothing talk about the catalog.
+    holds(
+        &page,
+        &["This model did not ask Elzevir for data in the test"],
+    );
+    holds(&page, &["No account has the permission to use it yet"]);
+    let refused = site.act(&system, "funcoes", "conversation=yes").await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    holds(&refused.body, &["Conversation: the model blind has not"]);
     let refused = site.act(&system, "funcoes", "photos=yes").await;
     assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
     holds(&refused.body, &["the model blind has not passed the test"]);

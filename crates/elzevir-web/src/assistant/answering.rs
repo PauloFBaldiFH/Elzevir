@@ -137,7 +137,7 @@ pub(super) async fn run(
     let mut turn = Turn::default();
     let answering = answer(&mut *model.dialogue, &tools, &question.text, &mut turn);
     // At the ceiling `turn` keeps what was found, and says that it was cut.
-    let _ = tokio::time::timeout(LIMIT, answering).await;
+    tokio::time::timeout(LIMIT, answering).await.ok();
     model.dialogue.close_turn(TURNS_SENT);
     let references = {
         let references = model.references.lock();
@@ -147,10 +147,11 @@ pub(super) async fn run(
     let drawn = spawn_blocking(move || {
         // The answer is there with or without this entry. Without it the use shows as
         // unfinished, which is what is known of it.
-        let _ = shared
+        shared
             .host()
-            .finish(asker.identity.id, question.authorization, (&turn).into());
-        draw(&state, &shared, &references, turn, blank)
+            .finish(asker.identity.id, question.authorization, (&turn).into())
+            .ok();
+        draw(&state, &shared, &references, &turn, blank)
     })
     .await;
     if let Ok(drawn) = drawn {
@@ -164,7 +165,7 @@ fn draw(
     state: &AppState,
     talk: &Talk,
     references: &References,
-    turn: Turn,
+    turn: &Turn,
     blank: AssistantTurn,
 ) -> AssistantTurn {
     let t = &state.inner.i18n;

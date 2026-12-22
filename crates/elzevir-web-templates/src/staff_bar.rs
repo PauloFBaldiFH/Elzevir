@@ -5,6 +5,16 @@ use askama::Template;
 
 use crate::I18n;
 
+/// What the AI button of the bar opens.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum AiButton {
+    /// The help kept on this server.
+    #[default]
+    LocalHelp,
+    /// The conversation with the assistant.
+    Conversation,
+}
+
 /// The staff header, drawn into every staff screen (interface §22 item 15).
 #[derive(Template)]
 #[template(path = "staff_bar.html")]
@@ -29,8 +39,8 @@ pub struct StaffBar<'a> {
     pub focused: bool,
     /// Whether this operator keeps the library's lists, and so gets the Lists button.
     pub lists: bool,
-    /// Whether the AI button opens the conversation. Otherwise it opens the local help.
-    pub assistant: bool,
+    /// What the AI button opens.
+    pub ai_button: AiButton,
     /// The keyboard help: the keys this operator may use, scopes first (§22 item 6).
     pub keys: Vec<BarKey>,
     /// The keys of the screen the header is drawn on, under the header's own (§13).

@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The turns of the assistant in the audit, through the real single writer
 //! (docs/specs/interface/assistant.md, sections 5.1 and 10.1).
-#![allow(clippy::unwrap_used, reason = "integration test fixtures")]
+#![allow(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration test fixtures"
+)]
 
 use elzevir_app::ai_center::{AiFunction, AiLimits};
 use elzevir_app::ai_settings::CaptureSettings as _;

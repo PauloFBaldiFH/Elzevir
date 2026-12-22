@@ -314,6 +314,7 @@ mod operational_tests {
                 correction: None,
                 author_review: None,
                 reading: None,
+                talk: None,
                 capture_generation: 0,
             },
         );

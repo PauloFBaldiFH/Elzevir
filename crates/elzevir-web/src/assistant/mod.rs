@@ -75,16 +75,16 @@ impl Opened {
                 let ended = held.take_if(|talk| !talk.goes_on(&self.host));
                 (held.clone(), ended.is_some_and(|talk| !talk.is_empty()))
             })
-            .ok_or_else(|| gone(state, StatusCode::FORBIDDEN, "assistant-failed-permission"))
+            .ok_or_else(|| gone(state, StatusCode::FORBIDDEN, "assistant-failed-permission").into())
     }
 }
 
-fn gone(state: &AppState, status: StatusCode, key: &str) -> Box<Response> {
-    Box::new((status, state.inner.i18n.get(key)).into_response())
+fn gone(state: &AppState, status: StatusCode, key: &str) -> Response {
+    (status, state.inner.i18n.get(key)).into_response()
 }
 
 fn open(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> {
-    let refused = |status, key| gone(state, status, key);
+    let refused = |status, key| Box::new(gone(state, status, key));
     let signed_out = || refused(StatusCode::UNAUTHORIZED, "assistant-signed-out");
     let session = current_session(state, headers).ok_or_else(signed_out)?;
     let id = cookie(headers, SESSION_COOKIE).ok_or_else(signed_out)?;
@@ -147,7 +147,7 @@ async fn start_again(State(state): State<AppState>, headers: HeaderMap) -> Respo
         let opened = open(&state, &headers)?;
         let (talk, _) = opened.talk(&state)?;
         if talk.is_some_and(|talk| talk.is_running()) {
-            return Err(gone(&state, StatusCode::CONFLICT, "assistant-busy"));
+            return Err(gone(&state, StatusCode::CONFLICT, "assistant-busy").into());
         }
         state
             .inner
@@ -187,11 +187,7 @@ async fn start(
     let opened = open(state, headers)?;
     let t = &state.inner.i18n;
     if question.is_empty() {
-        return Err(gone(
-            state,
-            StatusCode::UNPROCESSABLE_ENTITY,
-            "assistant-empty",
-        ));
+        return Err(gone(state, StatusCode::UNPROCESSABLE_ENTITY, "assistant-empty").into());
     }
     if question.chars().count() > MAX_QUESTION {
         let limit = MAX_QUESTION.to_string();
@@ -213,10 +209,10 @@ async fn start(
     match begun.await {
         Ok(Ok(())) => {}
         Ok(Err(NotStarted::Busy)) => {
-            return Err(gone(state, StatusCode::CONFLICT, "assistant-busy"));
+            return Err(gone(state, StatusCode::CONFLICT, "assistant-busy").into());
         }
-        Ok(Err(NotStarted::Refused(refusal))) => return Err(refused(t, refusal)),
-        Err(_) => return Err(refused(t, TurnRefusal::Unavailable)),
+        Ok(Err(NotStarted::Refused(refusal))) => return Err(refused(t, refusal).into()),
+        Err(_) => return Err(refused(t, TurnRefusal::Unavailable).into()),
     }
     let page = render(&log(t, Some(&talk), ended));
     Ok(Box::new((StatusCode::ACCEPTED, page).into_response()))
@@ -276,7 +272,7 @@ async fn answered(State(state): State<AppState>, headers: HeaderMap) -> Response
     render(&log(&state.inner.i18n, talk.as_deref(), ended))
 }
 
-fn refused(t: &I18n, refusal: TurnRefusal) -> Box<Response> {
+fn refused(t: &I18n, refusal: TurnRefusal) -> Response {
     let (status, text) = match refusal {
         TurnRefusal::NotPermitted => (StatusCode::FORBIDDEN, t.get("assistant-failed-permission")),
         TurnRefusal::Unavailable => (
@@ -294,5 +290,5 @@ fn refused(t: &I18n, refusal: TurnRefusal) -> Box<Response> {
             )
         }
     };
-    Box::new((status, text).into_response())
+    (status, text).into_response()
 }

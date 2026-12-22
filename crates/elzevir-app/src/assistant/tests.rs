@@ -18,13 +18,13 @@ fn done<T>(future: impl Future<Output = T>) -> T {
     }
 }
 
-fn usage(input: u64, output: u64) -> Option<ReportedUsage> {
-    Some(ReportedUsage {
+fn usage(input: u64, output: u64) -> ReportedUsage {
+    ReportedUsage {
         input_tokens: input,
         output_tokens: output,
         cache_creation_input_tokens: None,
         cache_read_input_tokens: None,
-    })
+    }
 }
 
 fn call(id: &str) -> Call {
@@ -61,18 +61,18 @@ impl Script {
     }
 }
 
-fn says(text: &str) -> Result<Stepped, StepFailure> {
-    Ok(Stepped {
+fn says(text: &str) -> Stepped {
+    Stepped {
         step: Step::Answer(text.to_owned()),
-        usage: usage(100, 10),
-    })
+        usage: Some(usage(100, 10)),
+    }
 }
 
-fn wants(ids: &[&str], used: Option<ReportedUsage>) -> Result<Stepped, StepFailure> {
-    Ok(Stepped {
+fn wants(ids: &[&str], used: Option<ReportedUsage>) -> Stepped {
+    Stepped {
         step: Step::Calls(ids.iter().map(|id| call(id)).collect()),
         usage: used,
-    })
+    }
 }
 
 impl ModelDialogue for Script {
@@ -134,34 +134,34 @@ fn asked(model: &mut Script, tools: &Tools, question: &str) -> Turn {
 #[test]
 fn the_tools_of_a_step_run_together_and_the_costs_add_up() {
     let mut model = Script::new([
-        wants(&["a", "b"], usage(1_000, 50)),
-        wants(&["c"], None),
-        says("Temos dois [r1]."),
+        Ok(wants(&["a", "b"], Some(usage(1_000, 50)))),
+        Ok(wants(&["c"], None)),
+        Ok(says("Temos dois [r1].")),
     ]);
     let tools = Tools::default();
     let turn = asked(&mut model, &tools, "tem Dom Casmurro?");
     assert_eq!(turn.answer.as_deref(), Ok("Temos dois [r1]."));
     assert_eq!(turn.outcome, TurnOutcome::Answered);
     assert_eq!(turn.tools.len(), 3);
-    assert_eq!(turn.usage, usage(1_100, 60));
+    assert_eq!(turn.usage, Some(usage(1_100, 60)));
     assert_eq!(model.asked, ["tem Dom Casmurro?"]);
     assert_eq!(model.given, [vec!["a", "b"], vec!["c"]]);
 }
 
 #[test]
 fn a_model_that_never_answers_is_cut_after_four_rounds() {
-    let mut model = Script::new((0..=MAX_ROUNDS).map(|_| wants(&["a"], usage(10, 1))));
+    let mut model = Script::new((0..=MAX_ROUNDS).map(|_| Ok(wants(&["a"], Some(usage(10, 1))))));
     let tools = Tools::default();
     let turn = asked(&mut model, &tools, "?");
     assert_eq!(turn.answer, Err(NoAnswer::Ceiling));
     assert_eq!(turn.outcome, TurnOutcome::Cut);
     assert_eq!(*tools.ran.lock().unwrap(), MAX_ROUNDS);
-    assert_eq!(turn.usage, usage(50, 5));
+    assert_eq!(turn.usage, Some(usage(50, 5)));
 }
 
 #[test]
 fn a_turn_that_spends_too_much_stops_before_the_next_step() {
-    let mut model = Script::new([wants(&["a"], usage(TURN_TOKENS, 0))]);
+    let mut model = Script::new([Ok(wants(&["a"], Some(usage(TURN_TOKENS, 0))))]);
     let tools = Tools::default();
     let turn = asked(&mut model, &tools, "?");
     assert_eq!(turn.answer, Err(NoAnswer::Ceiling));
@@ -174,7 +174,7 @@ fn only_a_first_request_that_never_left_gives_its_place_back() {
         (vec![Err(fails(true))], TurnOutcome::NotSent),
         (vec![Err(fails(false))], TurnOutcome::Failed),
         (
-            vec![wants(&["a"], None), Err(fails(true))],
+            vec![Ok(wants(&["a"], None)), Err(fails(true))],
             TurnOutcome::Failed,
         ),
     ] {
@@ -186,7 +186,7 @@ fn only_a_first_request_that_never_left_gives_its_place_back() {
 
 #[test]
 fn tools_that_may_not_run_end_the_turn() {
-    let mut model = Script::new([wants(&["a"], None)]);
+    let mut model = Script::new([Ok(wants(&["a"], None))]);
     let tools = Tools {
         fails: Some(ToolsFailure::NotPermitted),
         ..Tools::default()

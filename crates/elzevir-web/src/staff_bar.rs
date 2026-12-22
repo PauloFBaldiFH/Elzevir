@@ -15,7 +15,9 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::advanced_search::RowField;
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
-use elzevir_web_templates::{BarKey, BarLink, BarScope, BarSearch, I18n, ScopeKind, StaffBar};
+use elzevir_web_templates::{
+    AiButton, BarKey, BarLink, BarScope, BarSearch, I18n, ScopeKind, StaffBar,
+};
 use jiff::Zoned;
 
 use crate::catalog::CatalogParams;
@@ -369,7 +371,11 @@ fn header_of<'a>(
         },
         focused: last(pairs, "foco") == "1",
         lists: crate::library_lists::keeps_library_lists(state, session),
-        assistant: crate::assistant::offered(state, session),
+        ai_button: if crate::assistant::offered(state, session) {
+            AiButton::Conversation
+        } else {
+            AiButton::LocalHelp
+        },
         keys,
         screen_keys,
         branches,
