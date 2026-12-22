@@ -110,15 +110,30 @@ impl TrailReader for ElzevirStore {
     ) -> Result<bool, CatalogReadError> {
         self.readers()
             .read(|c| {
+                // Moving a hold in its queue touches the holds it passes, which are of other
+                // patrons: there, only the hold moved goes with the patron. A hold brought
+                // from Koha may have no line of its own yet, so its row answers too.
                 c.prepare_cached(
                     "SELECT EXISTS (
                          SELECT 1 FROM audit_entities a
                          JOIN audit_entities b ON b.audit_seq = a.audit_seq
+                         JOIN audit_log l ON l.seq = a.audit_seq
                          WHERE a.entity_kind = ?1 AND a.entity_id = ?2
-                           AND b.entity_kind = ?3 AND b.entity_id = ?4)",
+                           AND b.entity_kind = ?3 AND b.entity_id = ?4
+                           AND (l.kind <> 'circ.move_hold'
+                                OR json_extract(l.command, '$.Circulation.MoveHold.hold') = ?2))
+                         OR (?1 = ?5 AND ?3 = ?6 AND EXISTS (
+                             SELECT 1 FROM holds WHERE id = ?2 AND patron_id = ?4))",
                 )?
                 .query_row(
-                    params![entity.number(), id, with.number(), with_id],
+                    params![
+                        entity.number(),
+                        id,
+                        with.number(),
+                        with_id,
+                        AuditEntity::Hold.number(),
+                        AuditEntity::Patron.number()
+                    ],
                     |row| row.get(0),
                 )
             })
