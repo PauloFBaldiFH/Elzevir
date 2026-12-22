@@ -350,7 +350,7 @@ impl ItemStatusDesk for ElzevirStore {
 
     fn desk_statuses(&self) -> Result<Vec<DeskStatusRule>, CirculationDeskError> {
         self.readers()
-            .read(|c| crate::desk_statuses::read(c))
+            .read(crate::desk_statuses::read)
             .map_err(|error| unavailable(&error))
     }
 
