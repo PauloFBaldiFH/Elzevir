@@ -1241,6 +1241,7 @@ mod tests {
             lost_item: Resolved::koha_default(LostItemCheckout::Confirm),
             auto_return_checked_out: true,
             several_copies: Resolved::koha_default(true),
+            held_item: Resolved::koha_default(true),
             overdues: Resolved::koha_default(OverduesBlockCheckout::Block),
             debt: DebtSettings::default(),
         };
