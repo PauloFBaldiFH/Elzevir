@@ -6,6 +6,7 @@
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::assistant::guide::{DeskCount, DeskCounts, Place};
 use elzevir_app::import::independent::Class;
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{HubLink, HubSection, StaffHub};
@@ -294,6 +295,62 @@ async fn pending(hub: &str, state: &AppState, session: &ActiveSession) -> Vec<Hu
         }
     }
     shown
+}
+
+/// The hubs whose work lists are the desk's, for the assistant's counters.
+const DESK: [&str; 2] = ["circulation", "patrons"];
+
+/// The desk's work lists this operator may open, each with its size, zero too
+/// (docs/specs/interface/assistant.md, section 5.8).
+pub(crate) async fn desk_counts(state: &AppState, session: &ActiveSession) -> DeskCounts {
+    let t = &state.inner.i18n;
+    let desk = || PENDING.iter().filter(|line| DESK.contains(&line.hub));
+    let lines: Vec<&PendingEntry> = desk()
+        .filter(|line| (line.allowed)(state, session))
+        .collect();
+    if lines.is_empty() {
+        let needs = crate::refusal::opened_by(session, |session| {
+            desk().any(|line| (line.allowed)(state, session))
+        });
+        return DeskCounts {
+            needs: needs
+                .into_iter()
+                .map(|one| t.get(&format!("staff-permission-{}", one.as_str())))
+                .collect(),
+            ..DeskCounts::default()
+        };
+    }
+    let branch = crate::active_branch::active(state, session).await;
+    let counts = Counts::read(&lines, state, branch).await;
+    let named = crate::active_branch::branches(state, session)
+        .await
+        .into_iter()
+        .find(|one| branch.is_some_and(|branch| one.id == branch.0))
+        .map(|one| one.name);
+    let mut work = DeskCounts {
+        branch: named,
+        // The other lists of this hub leave a kind out for who does not answer it.
+        incomplete: counts.circulation.is_none() && lines.iter().any(|line| line.hub == DESK[0]),
+        ..DeskCounts::default()
+    };
+    for line in lines {
+        let Some((count, href)) = count(line, &counts, state, session).await else {
+            continue;
+        };
+        let name = |key: Option<&str>| key.map(|key| t.get(key)).unwrap_or_default();
+        let screen = SCREENS.iter().find(|screen| screen.route == line.route);
+        let hub = HUBS.iter().find(|hub| hub.key == line.hub);
+        work.counts.push(DeskCount {
+            text: t.get_numbers(line.text_key, &[("count", count)]),
+            count,
+            list: Place {
+                name: name(screen.map(|screen| screen.name_key)),
+                area: name(hub.map(|hub| hub.name_key)),
+                href: href.unwrap_or_else(|| line.route.to_owned()),
+            },
+        });
+    }
+    work
 }
 
 /// The letter of the bar's scope that leads to `screen`, for an operator who may use it.

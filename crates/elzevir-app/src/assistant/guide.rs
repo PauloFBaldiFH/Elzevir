@@ -9,8 +9,8 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use super::References;
 use super::tools::{Outcome, Refused, Stopped, Toolbox};
+use super::{References, Shown};
 use crate::authority_duplicates::folded;
 
 /// Longest text a call may look for, in characters.
@@ -25,6 +25,12 @@ const TOPICS: usize = 6;
 pub(super) const FIND_SCREEN: &str = "Finds screens of Elzevir, by name or by what is done there. Use it when the person asks where or how to do something, or for something you cannot do yourself. Give a few key words, without articles. Without text, or when nothing matches, it returns the names of every screen: choose by meaning and call again with that name. A screen without a reference is not open to this person: needs_permission says what would open it.";
 
 pub(super) const EXPLAIN: &str = "Explains how Elzevir works: the choices the library makes (with the value in force, when this person may see it), the terms of the system, and short procedures. Use it for what a word or a rule means and for why the system behaves as it does. Give a few key words, without articles, or the name of a Koha preference. When nothing matches, it returns every name it knows: choose by meaning and call again with that name.";
+
+pub(super) const DESK_COUNTS: &str = "Counts what waits for the desk now: holds to pull, overdue loans, holds waiting for pickup, notices to print and requests of patrons. Use it for how much there is to do. It gives numbers only, and the list where each one is worked.";
+
+pub(super) fn desk_schema() -> Value {
+    json!({ "type": "object", "additionalProperties": false, "properties": {} })
+}
 
 pub(super) fn find_schema() -> Value {
     json!({
@@ -42,6 +48,11 @@ pub(super) fn explain_schema() -> Value {
         "properties": { "text": { "type": "string", "maxLength": MAX_TEXT } },
     })
 }
+
+/// The arguments of a tool that takes none.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Nothing {}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -130,12 +141,38 @@ pub struct Topic {
     pub opening: Option<Opening>,
 }
 
+/// One counter of the desk.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DeskCount {
+    /// The counter in words, with its number.
+    pub text: String,
+    /// The number.
+    pub count: u64,
+    /// The list that was counted.
+    pub list: Place,
+}
+
+/// What waits for the desk, as one operator may see it.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct DeskCounts {
+    /// The active branch, where the counts of circulation are read.
+    pub branch: Option<String>,
+    /// The counters, zeros too.
+    pub counts: Vec<DeskCount>,
+    /// Whether a counter could not be read.
+    pub incomplete: bool,
+    /// When no list opens to the operator, the permissions that would open one, by name.
+    pub needs: Vec<String>,
+}
+
 /// The registries of the system, as one operator may see them.
 pub trait SystemGuide {
     /// Every screen that opens by itself.
     fn screens(&self) -> Vec<ScreenEntry>;
     /// Everything that can be explained.
     fn topics(&self) -> Vec<Topic>;
+    /// The counters of the desk.
+    fn desk(&self) -> DeskCounts;
 }
 
 fn words(text: &str) -> Vec<String> {
@@ -272,6 +309,33 @@ pub(super) fn find(tools: &Toolbox<'_>, references: &mut References, asked: &Wan
         })
         .collect();
     Ok((json!({ "screens": screens }), None))
+}
+
+/// The counters, each with the reference of its list (section 5.8).
+pub(super) fn desk(work: DeskCounts, references: &mut References) -> (Value, Option<Shown>) {
+    if work.counts.is_empty() && !work.incomplete {
+        return (
+            json!({ "counters": [], "needs_permission": work.needs }),
+            None,
+        );
+    }
+    let counters: Vec<Value> = work
+        .counts
+        .into_iter()
+        .map(|one| {
+            json!({
+                "text": one.text,
+                "count": one.count,
+                "reference": references.of_place(one.list),
+            })
+        })
+        .collect();
+    let told = json!({
+        "branch": work.branch.map_or(json!("every branch"), Value::from),
+        "counters": counters,
+        "incomplete": work.incomplete,
+    });
+    (told, None)
 }
 
 pub(super) fn explain(tools: &Toolbox<'_>, references: &mut References, asked: &Asked) -> Outcome {

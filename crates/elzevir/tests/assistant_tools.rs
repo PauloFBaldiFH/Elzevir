@@ -110,6 +110,7 @@ impl Library {
             listing: &self.store,
             guide: &Registries,
             patrons: None,
+            items: None,
         };
         let call = Call {
             id: "call-1".to_owned(),

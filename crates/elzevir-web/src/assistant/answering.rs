@@ -6,11 +6,11 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use elzevir_app::ai_control::{AiCause, Waiting};
-use elzevir_app::assistant::guide::Place;
+use elzevir_app::assistant::guide::{DeskCounts, Place};
 use elzevir_app::assistant::tools::{Tool, Toolbox};
 use elzevir_app::assistant::{
-    Call, NoAnswer, OnScreen, PatronSide, Progress, Ran, RecordLine, RecordShown, References,
-    RunTools, SearchShown, Shown, TURNS_SENT, ToolsFailure, Turn, about, answer, cited,
+    Call, ItemSide, NoAnswer, OnScreen, PatronSide, Progress, Ran, RecordLine, RecordShown,
+    References, RunTools, SearchShown, Shown, TURNS_SENT, ToolsFailure, Turn, about, answer, cited,
 };
 use elzevir_app::catalog::CodeLists;
 use elzevir_app::staff::{Permission, StaffIdentity};
@@ -27,8 +27,10 @@ use super::patron;
 use super::talk::{Begun, Talk, paragraphs};
 use crate::catalog::count_key;
 use crate::circulation::{desk_at, now};
+use crate::hub_pages::desk_counts;
 use crate::patrons::shown as shown_day;
 use crate::session::ActiveSession;
+use crate::staff_bar::waits_holds;
 use crate::{AppState, facets};
 
 /// The ceiling of time of a turn (item 3).
@@ -107,11 +109,20 @@ impl RunTools for Tools {
             let state = self.state.clone();
             let asker = self.asker.clone();
             let references = Arc::clone(&self.references);
+            let session = asker.session_of(asker.identity.clone());
             let desk = if self.patrons {
-                let session = asker.session_of(asker.identity.clone());
                 desk_at(&state, &session, None).await
             } else {
                 None
+            };
+            let counts = if calls
+                .iter()
+                .any(|call| call.name == Tool::DeskCounts.name())
+            {
+                // The permission was checked when the question came, and again below.
+                desk_counts(&state, &session).await
+            } else {
+                DeskCounts::default()
             };
             let patrons = self.patrons;
             spawn_blocking(move || {
@@ -138,8 +149,13 @@ impl RunTools for Tools {
                     guide: &Guide {
                         state: &state,
                         session: &session,
+                        desk: counts,
                     },
                     patrons: side,
+                    items: state.loans.as_deref().map(|loans| ItemSide {
+                        loans,
+                        sees_holds: waits_holds(&state, &session),
+                    }),
                 }
                 .run(&mut references, calls)
             })
