@@ -8,8 +8,12 @@
 )]
 
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput, CatalogRefusal};
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore as _,
+    OptionSet,
+};
 use elzevir_app::codes::{CodeTable, NamedCode};
-use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::export::item_codes;
 use elzevir_app::import::{ImportOptions, import_marc21};
 use elzevir_app::item_list::{
@@ -18,6 +22,7 @@ use elzevir_app::item_list::{
 use elzevir_app::item_status::ItemStatusChanged;
 use elzevir_app::items::{ItemColumn, RowProblem};
 use elzevir_app::registries::{RegistryChange, RegistryEntry, RegistryList};
+use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, SublocationId};
 use elzevir_marc::Limits;
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
@@ -483,5 +488,117 @@ fn the_free_barcodes_of_several_copies_pass_over_the_taken_ones() {
         Err(FreeBarcodesError::Refused(CopiesRefusal::Run(
             BarcodeRunRefusal::NoNumber
         )))
+    );
+}
+
+/// An account of the staff interface with `permissions`.
+fn account(store: &ElzevirStore, login: &str, permissions: &[Permission]) -> i64 {
+    let created = store
+        .submit(WriteCommand::Staff(StaffCommand::Create {
+            login: login.to_owned(),
+            password_hash: "synthetic-hash".to_owned(),
+            permissions: permissions
+                .iter()
+                .copied()
+                .chain([Permission::StaffInterface])
+                .collect(),
+        }))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let WriteOutput::StaffCreated(id) = created else {
+        panic!("expected an account, got {created:?}")
+    };
+    id.0
+}
+
+/// The library's choice of the fields a limited account changes, joined by commas.
+fn choose_fields(store: &ElzevirStore, names: &str) {
+    let choice = ChoiceKey::LimitedItemFields;
+    let row_version = store.rows().unwrap().version(choice);
+    store
+        .submit(WriteCommand::CirculationSettings(
+            CirculationSettingsCommand::Save {
+                choice: Choice(choice),
+                value: ChoiceValue::OptionSet(OptionSet::from_text(names).unwrap()),
+                row_version,
+                reason: None,
+            },
+        ))
+        .unwrap()
+        .wait()
+        .unwrap();
+}
+
+#[test]
+fn an_account_with_some_fields_changes_those_and_no_other() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = imported(&dir);
+    let [(first, _), (second, _), _] = three_items(&store);
+    let [limited, desk, cataloguer, nobody] = [
+        ("estagio", vec![Permission::ChangeItemFields]),
+        (
+            "balcao",
+            vec![
+                Permission::ChangeItemFields,
+                Permission::CirculationBackOffice,
+            ],
+        ),
+        ("catalogo", vec![Permission::Cataloguing]),
+        ("consulta", vec![]),
+    ]
+    .map(|(login, permissions)| account(&store, login, &permissions));
+    let change = |actor: i64, set: Vec<ListSet>| {
+        let change = ItemListChange::new(vec![first, second], set, now()).unwrap();
+        let command = CatalogCommand::ChangeItemList(Box::new(change));
+        store
+            .submit_as(actor, WriteCommand::Catalog(command))
+            .unwrap()
+            .wait()
+    };
+    let note = |text: &str| ListSet::CallNumber(Some(text.to_owned()));
+    let place = ListSet::CopyNumber(Some("7".to_owned()));
+    let not_for_account = |column| {
+        CommandFailed::Rejected(WriteRefusal::Catalog(CatalogRefusal::ItemList(
+            ListRefusal::NotForAccount(column),
+        )))
+    };
+
+    // Nothing chosen: every field, as in Koha.
+    change(limited, vec![note("A 1"), place.clone()]).unwrap();
+
+    choose_fields(&store, "copy_number,lost");
+    change(limited, vec![ListSet::CopyNumber(None)]).unwrap();
+    // One field too many refuses the whole change.
+    let refused = change(limited, vec![place.clone(), note("B 2")]).unwrap_err();
+    assert_eq!(refused, not_for_account(ListColumn::CallNumber));
+    let kept = "SELECT count(*) FROM items WHERE call_number = 'A 1' AND copy_number IS NULL";
+    assert_eq!(count(&store, kept), 2);
+    // A status also needs the back office of circulation, chosen or not.
+    let status = change(limited, vec![ListSet::Lost(1)]).unwrap_err();
+    assert!(
+        matches!(
+            status,
+            CommandFailed::Rejected(WriteRefusal::NotPermitted(_))
+        ),
+        "{status:?}"
+    );
+    change(desk, vec![ListSet::Lost(1)]).unwrap();
+    assert_eq!(
+        change(desk, vec![ListSet::Damaged(1)]).unwrap_err(),
+        not_for_account(ListColumn::Damaged)
+    );
+    // Who catalogs is not limited, and who has neither permission changes nothing.
+    change(cataloguer, vec![note("B 2")]).unwrap();
+    assert!(matches!(
+        change(nobody, vec![place]).unwrap_err(),
+        CommandFailed::Rejected(WriteRefusal::NotPermitted(_))
+    ));
+    assert_eq!(
+        count(
+            &store,
+            "SELECT count(*) FROM items WHERE call_number = 'B 2'"
+        ),
+        2
     );
 }

@@ -410,7 +410,7 @@ pub(crate) static SCREENS: &[Screen] = &[
         kind: "operation",
         from: None,
         words: &[],
-        allowed: crate::staff_bar::catalogues,
+        allowed: crate::staff_bar::changes_item_lists,
     },
     Screen {
         route: "/equipe/listas",

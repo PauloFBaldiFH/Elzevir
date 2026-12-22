@@ -1426,8 +1426,14 @@ mod tests {
             })
         };
         assert_eq!(brought("", ""), Some(Vec::new()));
-        assert_eq!(brought("952$c 952$x", ""), Some(vec!["location", "staff_note"]));
-        assert_eq!(brought("952$c 952$x", "952$x  952$7"), Some(vec!["staff_note"]));
+        assert_eq!(
+            brought("952$c 952$x", ""),
+            Some(vec!["location", "staff_note"])
+        );
+        assert_eq!(
+            brought("952$c 952$x", "952$x  952$7"),
+            Some(vec!["staff_note"])
+        );
         // Nothing in common, or only what Elzevir has no field for: not brought.
         assert_eq!(brought("952$c", "952$x"), None);
         assert_eq!(brought("952$p 995$f", ""), None);

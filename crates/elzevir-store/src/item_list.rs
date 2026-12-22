@@ -51,7 +51,9 @@ pub(crate) fn change_item_list(
         .map_err(|refusal| refused(CatalogRefusal::ItemList(refusal)))?;
     let connection = tx.connection();
     if let Some(field) = beyond_the_account(connection, tx.actor(), &change)? {
-        return Err(refused(CatalogRefusal::ItemList(ListRefusal::NotForAccount(field))));
+        return Err(refused(CatalogRefusal::ItemList(
+            ListRefusal::NotForAccount(field),
+        )));
     }
     let mut outcomes = Vec::with_capacity(change.items.len());
     let mut changed_instances: Vec<InstanceId> = Vec::new();

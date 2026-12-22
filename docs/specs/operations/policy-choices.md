@@ -835,6 +835,14 @@
     empty at first. It has no key in the file, and the switch from Koha saves
     it. Its effect is in [holds](../circulation/holds.md), item 67, and in
     [the patron's account](../opac/patron-account.md), item 23c.
+64. **The fields of an Item a limited account changes, in the group "Staff and
+    access"** (evolution roadmap item `W2-28`).
+    `staff.accounts.limited_item_fields` (Koha:
+    `SubfieldsToAllowForRestrictedBatchmod` and
+    `SubfieldsToAllowForRestrictedEditing`, empty). It decides for accounts with
+    the permission `change_item_fields` and without cataloguing
+    ([item batches](../catalog/item-batches.md), items 40 to 44). With nothing
+    marked, they change every field, as in Koha.
 
 ## 2. Koha origins
 

@@ -2129,6 +2129,51 @@ const PATRON_DETAILS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac],
 };
 
+/// `staff.accounts.limited_item_fields`.
+const LIMITED_ITEM_FIELDS: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.limited_item_fields",
+    domain: ChoiceDomain::Staff,
+    column: "limited_item_fields",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "home_branch",
+            "holding_branch",
+            "policy",
+            "location",
+            "collection",
+            "call_number",
+            "copy_number",
+            "inventory_number",
+            "price",
+            "replacement_price",
+            "acquired_on",
+            "lost",
+            "damaged",
+            "withdrawn",
+            "not_for_loan",
+            "restricted",
+            "public_note",
+            "staff_note",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[
+        "SubfieldsToAllowForRestrictedBatchmod",
+        "SubfieldsToAllowForRestrictedEditing",
+    ],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-limited-item-fields",
+    search_words: "choice-limited-item-fields-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `staff.accounts.protect_system_accounts`.
 const PROTECT_SYSTEM_ACCOUNTS: ChoiceInfo = ChoiceInfo {
     key: "staff.accounts.protect_system_accounts",
@@ -2400,6 +2445,8 @@ pub enum ChoiceKey {
     PasswordChange,
     /// `opac.account.patron_details`.
     PatronDetails,
+    /// `staff.accounts.limited_item_fields`.
+    LimitedItemFields,
     /// `staff.accounts.protect_system_accounts`.
     ProtectSystemAccounts,
     /// `staff.accounts.record_sign_ins`.
@@ -2412,7 +2459,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 97] = [
+    pub const ALL: [Self; 98] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -2506,6 +2553,7 @@ impl ChoiceKey {
         Self::ApproveDetails,
         Self::PasswordChange,
         Self::PatronDetails,
+        Self::LimitedItemFields,
         Self::ProtectSystemAccounts,
         Self::RecordSignIns,
         Self::SessionMinutes,
@@ -2609,6 +2657,7 @@ impl ChoiceKey {
             Self::ApproveDetails => &APPROVE_DETAILS,
             Self::PasswordChange => &PASSWORD_CHANGE,
             Self::PatronDetails => &PATRON_DETAILS,
+            Self::LimitedItemFields => &LIMITED_ITEM_FIELDS,
             Self::ProtectSystemAccounts => &PROTECT_SYSTEM_ACCOUNTS,
             Self::RecordSignIns => &RECORD_SIGN_INS,
             Self::SessionMinutes => &SESSION_MINUTES,
