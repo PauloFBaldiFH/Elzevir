@@ -9,6 +9,7 @@ use axum::Form;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
+use elzevir_app::account_messages::AccountMessage;
 use elzevir_app::notices::MailNow;
 use elzevir_app::password_recovery::{
     MAX_KEY_TEXT, PasswordRecoveries, RecoveryCommand, RecoveryKey, RecoveryLink, RecoveryOutput,
@@ -20,6 +21,7 @@ use elzevir_web_templates::{NewPasswordStep, OpacPasswordAsk, OpacPasswordNew};
 use jiff::Timestamp;
 use serde::Deserialize;
 
+use crate::account_messages::tell;
 use crate::patron_login::{form_token, form_token_matches, with_panel_cookie};
 use crate::patron_password::refusal_key;
 use crate::security::random_token;
@@ -240,7 +242,8 @@ pub(crate) async fn choose(
     })
     .await;
     match done {
-        Ok(Some(RecoveryOutput::Finished(Some(_)))) => {
+        Ok(Some(RecoveryOutput::Finished(Some(patron)))) => {
+            tell(&state, patron, AccountMessage::PasswordChange).await;
             state.inner.attempts.succeeded(&link.cardnumber);
             new_page(&state, NewPasswordStep::Done, StatusCode::OK)
         }
