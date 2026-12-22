@@ -101,6 +101,8 @@ pub(crate) struct SearchParams {
     q: String,
     /// `1` after a patron was anonymized.
     anonimizado: Option<String>,
+    /// `1` after a record made by mistake was deleted.
+    apagado: Option<String>,
     /// `encerrado` after a service ended, `nenhum` when there was none to go back to
     /// (interface §24.4, item 5).
     atendimento: Option<String>,
@@ -109,6 +111,17 @@ pub(crate) struct SearchParams {
 }
 
 impl SearchParams {
+    /// The message about the record that just left, anonymized or deleted.
+    fn done(&self) -> Option<&'static str> {
+        if self.anonimizado.as_deref() == Some("1") {
+            Some("patron-anonymized")
+        } else if self.apagado.as_deref() == Some("1") {
+            Some("patron-deleted")
+        } else {
+            None
+        }
+    }
+
     /// The page asked for: 1 when absent or unreadable, at most [`MAX_PAGE`].
     fn page(&self) -> usize {
         self.pagina
@@ -208,7 +221,7 @@ pub(crate) async fn search(
             .collect(),
         zoom: zoom(&headers, ZoomScreen::PatronList),
         can_manage,
-        anonymized: params.anonimizado.as_deref() == Some("1"),
+        done: params.done(),
         service_key: match params.atendimento.as_deref() {
             Some("encerrado") => Some("service-ended"),
             Some("nenhum") => Some("service-none"),
