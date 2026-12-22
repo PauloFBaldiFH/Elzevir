@@ -231,6 +231,30 @@ fn dtd_entities_foreign_namespaces_authorities_and_non_utf8_are_rejected() {
 }
 
 #[test]
+fn the_marcxchange_namespaces_are_read_only_when_asked_for() {
+    let xml = document(
+        "<datafield tag='200' ind1=' ' ind2=' '><subfield code='a'>Synthetic</subfield></datafield>",
+    );
+    for version in ["v1", "v2"] {
+        let namespace = format!("info:lc/xmlns/marcxchange-{version}");
+        let xml = xml.replace("http://www.loc.gov/MARC21/slim", &namespace);
+        assert!(xml.contains(&namespace));
+        let read = |marcxchange| {
+            let limits = XmlLimits {
+                marcxchange,
+                ..XmlLimits::default()
+            };
+            MarcXmlReader::new(xml.as_bytes(), limits).next().unwrap()
+        };
+        assert_eq!(
+            read(false).unwrap_err().problem,
+            XmlProblem::Invalid("MARC21 namespace")
+        );
+        assert_eq!(read(true).unwrap().fields.len(), 1);
+    }
+}
+
+#[test]
 fn a_huge_event_is_stopped_while_reading_instead_of_after_buffering() {
     let xml = format!(
         "<record xmlns='http://www.loc.gov/MARC21/slim' ignored='{}' />",

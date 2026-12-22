@@ -16,10 +16,12 @@ use std::time::{Duration, Instant};
 use elzevir_app::authority_sources::{AuthorityQuery, AuthoritySource};
 use elzevir_app::drafts::{DraftQuery, DraftSource, SourceOutcome, TypedQuery};
 use elzevir_domain::catalog::SubjectKind;
+use elzevir_marc::{Field, Record, Subfield, Tag};
 use elzevir_sources::ber;
+use elzevir_sources::z3950;
 use elzevir_sources::{
-    DEFAULT_TIMEOUT, Dialer, DraftServer, DraftSources, HttpAnswer, RecordCharset, Transport,
-    TransportError, Z3950Server,
+    DEFAULT_TIMEOUT, Dialer, DraftServer, DraftSources, HttpAnswer, RecordCharset, RecordSyntax,
+    Transport, TransportError, Z3950Server,
 };
 
 const INIT_ACCEPTED: &[u8] = include_bytes!("data/z3950-init-accepted.ber");
@@ -113,6 +115,7 @@ fn server(name: &str, host: &str) -> DraftServer {
         host: host.to_owned(),
         port: 210,
         databases: vec!["catalogo".to_owned()],
+        syntax: RecordSyntax::Usmarc,
         charset: RecordCharset::Auto,
         timeout: DEFAULT_TIMEOUT,
     })
@@ -231,22 +234,21 @@ fn book(number: u32) -> Vec<u8> {
     .into_bytes()
 }
 
+/// The ISO 2709 `marc` as a record of a Present response, in `syntax`.
+fn record_in(syntax: &[u32], marc: &[u8]) -> Vec<u8> {
+    let external = ber::element(
+        ber::Class::Universal,
+        true,
+        ber::EXTERNAL,
+        &[ber::oid(syntax), ber::context(1, marc)].concat(),
+    );
+    ber::sequence(&[ber::context_of(1, &[ber::context_of(1, &[external])])])
+}
+
 /// A Present response with `numbers`' books, or with diagnostic 14 in place of them all.
 fn present_response(numbers: std::ops::RangeInclusive<u32>) -> Vec<u8> {
     let records: Vec<Vec<u8>> = numbers
-        .map(|number| {
-            let external = ber::element(
-                ber::Class::Universal,
-                true,
-                ber::EXTERNAL,
-                &[
-                    ber::oid(&[1, 2, 840, 10003, 5, 10]),
-                    ber::context(1, &book(number)),
-                ]
-                .concat(),
-            );
-            ber::sequence(&[ber::context_of(1, &[ber::context_of(1, &[external])])])
-        })
+        .map(|number| record_in(&z3950::USMARC, &book(number)))
         .collect();
     let answer = if records.is_empty() {
         ber::context_of(
@@ -415,4 +417,112 @@ fn an_authority_search_asks_by_the_class_and_reads_the_heading() {
     assert!(sent.windows(use_21.len()).any(|bytes| bytes == use_21));
     let name = "Rio Paraná".as_bytes();
     assert!(sent.windows(name.len()).any(|bytes| bytes == name));
+}
+
+/// A UNIMARC book in ISO 2709 whose `100` declares `charset`.
+fn unimarc_book(charset: &str, title: &[u8]) -> Vec<u8> {
+    let field = |tag: [u8; 3], value: &[u8]| Field::Data {
+        tag: Tag::new(tag),
+        indicators: *b"  ",
+        subfields: vec![Subfield {
+            code: b'a',
+            value: value.to_vec(),
+        }],
+    };
+    let coded = format!("{:<26}{charset}    ba", "20261222d2019    m  y0porb");
+    let record = Record {
+        leader: *b"00000nam  2200000   4500",
+        fields: vec![
+            field(*b"100", coded.as_bytes()),
+            field(*b"200", title),
+            field(*b"995", b"local"),
+        ],
+    };
+    let mut bytes = Vec::new();
+    record.write_iso2709(&mut bytes).unwrap();
+    bytes
+}
+
+/// The titles a server set to `syntax` and `charset` brings when it sends `records`, how
+/// many were unreadable, and the syntax it was asked for.
+fn titles_of(
+    syntax: RecordSyntax,
+    charset: RecordCharset,
+    records: &[Vec<u8>],
+) -> (Vec<String>, u32, Vec<u8>) {
+    let present = ber::context_of(25, &[ber::context_of(28, records)]);
+    let mut unimarc = server("Exemplo", "z.example.org");
+    if let DraftServer::Z3950(server) = &mut unimarc {
+        server.syntax = syntax;
+        server.charset = charset;
+    }
+    let asked = sources(
+        vec![unimarc],
+        vec![(
+            "z.example.org",
+            vec![
+                INIT_ACCEPTED,
+                SEARCH_FOUND,
+                Box::leak(present.into_boxed_slice()),
+            ],
+        )],
+    );
+    let SourceOutcome::Found {
+        drafts, skipped, ..
+    } = asked.search_one(0, &isbn(), 1).unwrap().outcome
+    else {
+        return Default::default();
+    };
+    let received = asked.dialer().received.lock().unwrap();
+    let mut rest = received.get("z.example.org").unwrap().as_slice();
+    let mut asked_for = Vec::new();
+    while !rest.is_empty() {
+        let (pdu, after) = ber::read(rest).unwrap();
+        if pdu.number == 24 && asked_for.is_empty() {
+            let fields = pdu.children().unwrap();
+            let field = fields.iter().find(|field| field.is_context(104)).unwrap();
+            asked_for = field.content.to_vec();
+        }
+        rest = after;
+    }
+    let titles = drafts.into_iter().map(|d| d.summary.title).collect();
+    (titles, skipped, asked_for)
+}
+
+#[test]
+fn a_unimarc_server_is_asked_for_unimarc_and_its_records_are_drafts() {
+    let records = [
+        // ISO 5426: acute accent (0xC2) before the letter.
+        record_in(&z3950::UNIMARC, &unimarc_book("0103", b"Caf\xC2e")),
+        record_in(&z3950::UNIMARC, &unimarc_book("50  ", "Chá".as_bytes())),
+        // Says UTF-8 and is not.
+        record_in(&z3950::UNIMARC, &unimarc_book("50  ", b"Caf\xC2e")),
+        // A server may answer MARC21 all the same.
+        record_in(&z3950::USMARC, &book(7)),
+    ];
+    let (titles, skipped, asked_for) =
+        titles_of(RecordSyntax::Unimarc, RecordCharset::Auto, &records);
+    assert_eq!(titles, ["Café", "Chá", "Livro 7"]);
+    assert_eq!(skipped, 1);
+    assert_eq!(asked_for, ber::oid_content(&z3950::UNIMARC));
+
+    // The character set of the server wins over what the records declare.
+    let (titles, skipped, _) = titles_of(
+        RecordSyntax::Unimarc,
+        RecordCharset::Iso5426,
+        &records[2..3],
+    );
+    assert_eq!((titles, skipped), (vec!["Café".to_owned()], 0));
+}
+
+#[test]
+fn a_unimarc_record_under_the_name_of_marc21_is_read_as_unimarc() {
+    let records = [record_in(
+        &z3950::USMARC,
+        &unimarc_book("50  ", "Chá".as_bytes()),
+    )];
+    let (titles, skipped, asked_for) =
+        titles_of(RecordSyntax::Usmarc, RecordCharset::Auto, &records);
+    assert_eq!((titles, skipped), (vec!["Chá".to_owned()], 0));
+    assert_eq!(asked_for, ber::oid_content(&z3950::USMARC));
 }
