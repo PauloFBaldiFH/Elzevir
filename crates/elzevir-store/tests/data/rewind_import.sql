@@ -1,6 +1,12 @@
--- Undo migration 246 (the permission to choose the due date).
+-- Undo migration 249 (the permission to choose the due date).
 DELETE FROM staff_permissions WHERE permission = 'choose_due_date';
 DELETE FROM staff_profile_permissions WHERE permission = 'choose_due_date';
+-- Undo migration 248 (its columns go with `circulation_settings` below).
+DROP TABLE notice_payment_lines;
+DROP TABLE notice_payments;
+-- Undo migration 247 (its column goes with `circulation_settings` below).
+-- Undo migration 246 (patrons' requests to erase their data).
+DROP TABLE patron_erasure_requests;
 -- Undo migration 245 (the index of the linking entries).
 DROP TABLE work_link_keys;
 DROP TABLE instance_link_keys;

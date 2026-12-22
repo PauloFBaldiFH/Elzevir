@@ -74,6 +74,11 @@ const BOTH: Transports = Transports {
     email: true,
     sms: true,
 };
+/// A message with no digest.
+const fn once(by: Transports) -> DueNotice {
+    DueNotice { digest: false, by }
+}
+
 const SMS: Transports = Transports {
     email: false,
     sms: true,
@@ -123,6 +128,7 @@ fn preferences_by_e_mail_and_sms_come_and_replace_the_category_copy() {
         due: Some(DueNotice::email(true)),
         renewal: None,
         expiry: Some(DueNotice::email(false)),
+        hold_reminder: Some(DueNotice::email(false)),
         ..for_all
     };
     every_category_has(&store, adult);
@@ -159,11 +165,10 @@ fn preferences_by_e_mail_and_sms_come_and_replace_the_category_copy() {
                 digest: false,
                 by: SMS
             }),
-            // The expiry has no digest in Koha, whatever the row says.
-            expiry: Some(DueNotice {
-                digest: false,
-                by: SMS
-            }),
+            // Neither the expiry nor the hold reminder has a digest in Koha, whatever the
+            // row says (hold-reminder.md, item 11).
+            expiry: Some(once(SMS)),
+            hold_reminder: Some(once(BOTH)),
             ..for_all
         }
     );
