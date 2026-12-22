@@ -13,7 +13,7 @@ use elzevir_domain::patron::PatronCategoryId;
 use rusqlite::{Connection, params};
 
 use crate::catalog::exists;
-use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
+use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, transfers};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
 
@@ -36,11 +36,23 @@ fn lift_restriction(
     }
 }
 
+/// Saves the rules the staff sent, refusing the hidden kinds.
+///
+/// Only the command refuses them: the Koha migration calls `set_rules` directly and keeps
+/// their values (docs/specs/circulation/rules.md, item 19).
+fn set_rules_by_staff(connection: &Connection, change: &RuleChange) -> Applied {
+    elzevir_app::circulation_rules::refuse_hidden(change).map_err(refused)?;
+    set_rules(connection, change)
+}
+
 /// Applies one circulation command inside the writer's transaction.
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
     let (connection, policy) = (tx.connection(), tx.circulation_policy()?);
     match command {
-        CirculationCommand::SetRules(change) => set_shown_rules(connection, change),
+        CirculationCommand::SetRules(change) => set_rules_by_staff(connection, change),
+        CirculationCommand::SetStartingRules { values } => {
+            crate::starting_rules::set(connection, values)
+        }
         CirculationCommand::ChangeCalendar(change) => crate::calendar::change(connection, change),
         CirculationCommand::Checkout(request) => {
             crate::loans::checkout(connection, (request, tx.actor()), &policy)
@@ -59,15 +71,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::ChangeStatusName(change) => {
             crate::item_status::change_name(connection, change)
         }
-        CirculationCommand::Transfer(request) => {
-            crate::transfers::transfer(connection, request, &policy)
-        }
-        CirculationCommand::CancelTransfer(transfer) => {
-            crate::transfers::cancel(connection, *transfer)
-        }
-        CirculationCommand::SetTransferLimits(change) => {
-            crate::transfers::set_limits(connection, change)
-        }
+        CirculationCommand::Transfer(request) => transfers::transfer(connection, request, &policy),
+        CirculationCommand::CancelTransfer(transfer) => transfers::cancel(connection, *transfer),
+        CirculationCommand::SetTransferLimits(change) => transfers::set_limits(connection, change),
         CirculationCommand::PlaceHold(request) => {
             crate::holds::place_hold(connection, request, &policy)
         }
@@ -138,14 +144,6 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             crate::renewals::auto_renew(connection, at, &policy)
         }
     }
-}
-
-/// Sets the rules of the screen. Only the command refuses hidden kinds: the Koha migration
-/// calls [`set_rules`] directly and keeps their values (docs/specs/circulation/rules.md,
-/// item 19).
-fn set_shown_rules(connection: &Connection, change: &RuleChange) -> Applied {
-    elzevir_app::circulation_rules::refuse_hidden(change).map_err(refused)?;
-    set_rules(connection, change)
 }
 
 /// Confirms that every id of the scope exists.

@@ -202,6 +202,37 @@ operation without falling back to broad permissions. Windows tests verify
 ownership, inheritance, and permissions for temporary files and directories,
 plus restore and rollback of the fictional database.
 
+The change of owner needs administrator rights, and without them it fails
+only after the DACL has closed the new folder to whoever made it. So on
+Windows `backup restore`, `recover-restore`, `restore-previous-copy`,
+`remove-previous-copy` and `remove-leftovers`, and Restore in the panel,
+first decide who keeps the private folders, before the archive is read or any
+folder is made:
+
+- **With administrator rights**, Administrators, as above.
+- **Without them, in a personal installation**, the account that runs the
+  command (Paulo, 2026-12-21). The folders remove inheritance and grant full
+  control to SYSTEM, Administrators and the folder's owner (OWNER RIGHTS,
+  `S-1-3-4`), and the owner does not change. Other ordinary accounts of the
+  computer cannot read them. What runs under the same account can, and that
+  account already reads the institution's database. The replaced server
+  configuration takes the permissions of its folder.
+- **Without them, in an institution that runs as a Windows service**, the
+  command refuses. An institution counts as run by a service when this
+  executable has an installation binding, or when the data folder grants a
+  service account (`S-1-5-80-…`, SERVICE, LOCAL SERVICE or NETWORK SERVICE).
+  When the grants cannot be read, it refuses too.
+
+A folder that an elevated restore made stays closed to ordinary accounts. So
+the commands that read or remove what earlier restores left also refuse
+without administrator rights when Windows denies them such a folder of this
+institution: `restore-previous-copy` and `remove-previous-copy` look at the
+copy they were given, and the others at every copy and staging folder.
+
+The refusal says that nothing was changed, why the rights are needed and how
+to open an elevated PowerShell; the panel says to reopen Elzevir as
+administrator. On Linux an ordinary account restores the institution it owns.
+
 Before comparing declared destinations, restore resolves the institution
 directory and the target parent. Ordinary paths, canonical Windows paths
 (with the verbatim prefix), and aliases resolving to the same directory

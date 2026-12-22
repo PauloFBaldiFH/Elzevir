@@ -2028,7 +2028,7 @@ pub(crate) const MODULES: [LinkEntry; 10] = [
 ];
 
 /// The header's own keys, for the keyboard help (§22 item 6).
-pub(crate) const KEYS: [KeyEntry; 6] = [
+pub(crate) const KEYS: [KeyEntry; 7] = [
     KeyEntry {
         keys: "/",
         label_key: "keys-focus-bar",
@@ -2053,6 +2053,11 @@ pub(crate) const KEYS: [KeyEntry; 6] = [
         keys: "Alt+I",
         label_key: "help-title",
         allowed: crate::staff_bar::any_staff,
+    },
+    KeyEntry {
+        keys: "F6",
+        label_key: "return-when-key",
+        allowed: crate::staff_bar::circulates,
     },
     KeyEntry {
         keys: "?",

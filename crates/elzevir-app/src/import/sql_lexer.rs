@@ -391,6 +391,9 @@ impl<R: BufRead> Lexer<R> {
                 self.collect(value, b'\\')?;
                 byte
             }
+            // `mysqldump` also puts a backslash before a byte of a binary column, such as a
+            // cover, that could start a character and does not; it stands for the byte.
+            Some(byte) if !byte.is_ascii() => byte,
             _ => return Err(self.syntax("unsupported MySQL escape")),
         };
         Ok(byte)
