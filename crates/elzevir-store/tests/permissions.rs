@@ -11,6 +11,7 @@ use elzevir_app::serials::{FrequencyId, PatternId, SerialCommand, SerialRow};
 use std::collections::BTreeSet;
 
 use elzevir_app::accounts::{AccountLineId, PaymentRequest, VoidRequest};
+use elzevir_app::assistant::audit::{TurnEvent, TurnOutcome};
 use elzevir_app::basket_groups::{GroupCommand, GroupId};
 use elzevir_app::baskets::{BasketCommand, BasketDeletion, BasketId};
 use elzevir_app::board::{Audience, BoardCommand, NoteContent, NoteKind, NoteText};
@@ -213,6 +214,17 @@ fn desk_record_command(on: jiff::civil::Date) -> WriteCommand {
     )))
 }
 
+/// Refused as an end without its beginning, once the permission is there.
+fn assistant_command() -> WriteCommand {
+    let end = TurnEvent::Finished {
+        authorization: 0,
+        outcome: TurnOutcome::Answered,
+        tools: Vec::new(),
+        usage: None,
+    };
+    WriteCommand::AssistantTurn([0; 16], Box::new(end))
+}
+
 /// A command that needs `permission`, and nothing in the store to succeed or fail on.
 fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
     let at: jiff::Zoned = "2026-12-04T10:00:00-03:00[America/Sao_Paulo]"
@@ -220,6 +232,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         .unwrap();
     match permission {
         Permission::StaffInterface => note(Audience::Staff, author),
+        Permission::Assistant => assistant_command(),
         Permission::OpacAppearance => note(Audience::Public, author),
         Permission::CatalogPolicy => WriteCommand::CatalogSettings(CatalogSettingsCommand::Save {
             auto_barcode: AutoBarcode::Off,
@@ -546,6 +559,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
     let store = open(&dir);
     let commanded = [
         Permission::StaffInterface,
+        Permission::Assistant,
         Permission::System,
         Permission::CirculationPolicy,
         Permission::MoneyPolicy,

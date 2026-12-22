@@ -84,6 +84,7 @@ mod desk_notices;
 mod desk_records;
 mod digest;
 mod due_notices;
+mod due_preview;
 mod editing;
 mod editor;
 mod effects;
