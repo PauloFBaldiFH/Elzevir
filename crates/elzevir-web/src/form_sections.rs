@@ -12,6 +12,7 @@ use elzevir_app::profiles::{InstanceField, WorkField};
 use elzevir_app::statement_rows::{StatementRow, is_literal, is_relation, row_of};
 use elzevir_data::bibframe::{Entity, Property, properties_of};
 use elzevir_domain::catalog::IdentifierKind;
+use elzevir_domain::initial_articles::starts;
 use elzevir_domain::statement::{Statement, Value, is_typed};
 use elzevir_web_templates::{
     ColumnKind, DetailCell, FormCell, FormColumn, FormField, FormInput, FormOption, FormSection,
@@ -74,7 +75,7 @@ const WORK: Layout<WorkField> = Layout {
         (Section::AdminMetadata, "edit-section-admin-metadata"),
     ],
     typed: &[
-        ("title", &[WorkField::Title]),
+        ("title", &[WorkField::Title, WorkField::TitleOrder]),
         ("contribution", &[WorkField::Contributions]),
         ("classification", &[WorkField::Classification]),
         ("language", &[WorkField::Languages]),
@@ -320,7 +321,11 @@ pub(crate) fn work_sections(t: &I18n, record: &NewRecord) -> Vec<FormSection> {
         &WORK,
         vec![category],
         &record.work_description.statements,
-        |part| Some(work_field(t, record, part)),
+        // A title of one word, or none yet, has one place.
+        |part| {
+            (part != WorkField::TitleOrder || starts(&record.work_title, 2).len() > 1)
+                .then(|| work_field(t, record, part))
+        },
     )
 }
 

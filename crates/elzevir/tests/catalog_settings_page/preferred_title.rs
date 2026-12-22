@@ -5,7 +5,7 @@ use super::*;
 use serde_json::{Value, json};
 
 /// A MARC21 record of these fields, each with its indicators and subfields.
-fn marc(fields: &[(&str, &str)]) -> Vec<u8> {
+pub(super) fn marc(fields: &[(&str, &str)]) -> Vec<u8> {
     let (mut directory, mut body) = (String::new(), String::new());
     for (tag, data) in fields {
         let data = format!("{data}\x1e");

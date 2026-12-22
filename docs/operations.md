@@ -81,8 +81,15 @@ elzevir backup recover-restore --data-dir CAMINHO/data --config CAMINHO/server.t
 ## Storage and local access
 
 The dashboard checks the local catalog over HTTP. A successful check says nothing
-about public reachability or TLS. Configure external access in your own reverse
-proxy and trust forwarded headers only from explicitly trusted sources.
+about public reachability or TLS.
+
+To put the catalog on the internet, use **Access**, **Publish**, or
+`elzevir publish start`. You need a name that belongs to the library and leads to
+its internet address, and a router that forwards port 443 to this computer. The
+server obtains and renews the HTTPS certificate. The staff area stays out unless
+you include it, and **Unpublish** closes the address at once. The rules are in
+[publishing.md](specs/operations/publishing.md). A reverse proxy of your own still
+works; trust forwarded headers only from explicitly trusted sources.
 
 Use **Schedules** to configure the remote folder (HTTPS WebDAV or an S3 bucket) for the built-in
 OpenDAL client. Restrict folder access to trusted accounts. New `.elzevir.zst` backups are unencrypted and may contain
@@ -147,7 +154,7 @@ The private journal identifies the institution. Recovery refuses another config 
 | A7 | systemd, OpenRC and SCM Windows, shutdown with checkpoint | Registration/starting of each native system |
 | A8–A9 | Workflow of four targets, checksums and installers | Run or publish a validated release |
 | P1–P4 | Panel, observations, diagnosis and access modes | Evaluation of use |
-| P5–P7 | Local HTTP access and diagnostics | External access belongs to the operator |
+| P5–P7 | Local HTTP access, diagnostics and publishing with the server's own HTTPS | Publishing with the real authority and a real router |
 | P8–P10 | Backup center, WebDAV and legacy plans | [Recovery and platform checks](operations-panel-roadmap.md#current-acceptance-scope) |
 | P11 | Updates and recovery of Elzevir and tools | Official packages and native execution |
 | P12 | Session count, service restart, and machine restart | Native control on operator machine |

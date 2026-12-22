@@ -56,6 +56,6 @@ pub(crate) fn record_hosts(state: &AppState, id: InstanceId) -> RecordHosts {
     }
 }
 
-fn record_page(linked: &LinkedInstance) -> String {
+pub(crate) fn record_page(linked: &LinkedInstance) -> String {
     format!("/record/{}", linked.instance.0)
 }
