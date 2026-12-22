@@ -12,6 +12,7 @@
 // Usage: node catalog-cords.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -378,6 +379,8 @@ try {
     }
   }
 } finally {
+  const exited = server.exitCode === null && server.signalCode === null ? once(server, "exit") : null;
   server.kill();
+  await exited;
   rmSync(dir, { recursive: true, force: true });
 }

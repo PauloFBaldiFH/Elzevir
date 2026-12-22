@@ -183,7 +183,6 @@ for (const name of browsers) {
     console.log(`${name}: a block is deleted from its dialog, never by accident`);
   } finally {
     await browser.close();
-    // The server writes its index as it stops; remove the folder after it exits.
     const exited = server.exitCode === null && server.signalCode === null ? once(server, "exit") : null;
     server.kill();
     await exited;
