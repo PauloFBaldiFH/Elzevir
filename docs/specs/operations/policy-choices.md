@@ -491,7 +491,7 @@
     31 and 32.
 36. **The patron's account in the OPAC, a second row** (evolution roadmap
     item `W2-28`, seventh group). The domain `opac` has its own row,
-    `opac_settings` (migration 264), with one column per choice, empty at
+    `opac_account_settings` (migration 264), with one column per choice, empty at
     first:
     - `opac.account.patron_details` (Koha: `OPACPatronDetails`, yes):
       whether patrons ask to change their details;
