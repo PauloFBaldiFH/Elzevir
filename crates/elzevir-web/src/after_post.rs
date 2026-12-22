@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The answer to an operation, shown by the page it sends the browser to
-//! (docs/specs/catalog/barcode-scan.md, item 22).
+//! (docs/specs/catalog/barcode-scan.md, item 31).
 //!
 //! An operation that was done answers `303` to its page, so reloading that page asks for
 //! the page again and never for the operation. What the operation said waits in the

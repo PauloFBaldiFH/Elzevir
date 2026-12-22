@@ -87,6 +87,7 @@ Task 8.1 is delivered in four parts:
     | privacy | `borrowers.view_checkout_history` and `borrowers.view_holds_history` | `members/readingrec.pl`, `members/holdshistory.pl` |
     | report studio, SQL reports | `reports.create_reports` | `reports/guided_reports.pl` |
     | report export | `reports.execute_reports` | `reports/guided_reports.pl` |
+    | use the AI assistant | `superlibrarian` alone (item 56) | — |
 
     Koha permissions with no Elzevir work (the other acquisitions, suggestion and tool permissions, and the rest) give nothing.
 18. **Profiles.** Accounts with the same permissions follow one profile. An existing profile with exactly those permissions is used; otherwise the switch creates `Koha 1`, `Koha 2` and so on, the most followed first, skipping names in use. The library renames them on the profiles page. Past 100 profiles (item 2), an account keeps its own permissions.
@@ -147,6 +148,7 @@ Paulo approved on 2026-12-19 (decision F-10 of the v7.5 audit) that the permissi
     | | **catalog policy** | The settings of cataloguing work: the automatic barcode, the call number profiles and the author tables (split from the next line, item 43d) | `parameters.manage_sysprefs`, `manage_classifications` |
     | | **portal and appearance** | Appearance and the public noticeboard | `parameters.manage_sysprefs` |
     | | **system** | The Koha switch report, previous copies, the AI Center with the capture station's profile ([assistant.md](../interface/assistant.md), item 2), and the operation of the installation | `parameters.parameters_remaining_permissions` |
+    | (new) | **use the AI assistant** | Ask the assistant in the panel of the staff interface (item 56) | — (Koha has no assistant) |
 
     The exact names on the profiles page, in both languages, follow the glossary (`W1-5c`). `W2-06` may join or split two rows of the table when the code shows that one rule cannot hold them apart, and says so in its pull request; it may never join an irreversible verb with another one.
 42. **Reach.** Giving a profile to an account carries the list of branches where it holds. An empty list means every branch, which is what happens today. The server applies the reach through the session's active branch (interface §22 item 2): an operation at a branch outside the list is refused with the permission and the branch named (item 27). "See patrons of other branches" is a permission of its own, for networks (Koha: `view_borrower_infos_from_any_libraries`); without it, an account with a reach sees the patrons of its branches. The report branches of items 31 to 39 stay as they are: they already are a reach, for one kind of reading.
@@ -191,6 +193,7 @@ Interface §22 item 2 gives every staff session one active branch, where the des
 53. **What is kept.** Each change is `staff.active_branch` in `audit_log`, sent by the account itself, with the branch it left (none when it was still at the first branch by default) and the one it chose, and shows in the History of the staff account and of the branch it chose. A branch that no longer exists when the form arrives is refused by the writer (`UnknownActiveBranch`): the session stays where it was, and the screen says so.
 54. **What follows it.** The desks' branch lists start at the active branch, so a desk confirms what the header shows. Roadmap item `W2-02`, second part, removes the question from the desks and makes the pending counts of the home and of the hub pages follow the active branch; `W2-01` makes the header's operations use it.
 55. **Lifetime.** The active branch lives in the session, which is held in memory (sessions end when the server restarts); the account's last choice outlives it in `audit_log`. Two tabs of one session share it: a change made in one is what the next operation of the other uses, and the other's header shows it on its next page.
+56. **The AI assistant.** The permission `assistant` opens the assistant's panel ([assistant.md](../interface/assistant.md), section 5.1). It allows only asking: each tool also needs the permission of the data it reads. Because what is asked leaves the library and costs money, an update and the switch from Koha give it to nobody, not even to accounts that hold **system**, except a Koha superlibrarian, who receives every permission. The first account of a new library has it, like every other one. Whoever manages the staff accounts gives it in a profile.
 
 ## 2. Edge cases
 
