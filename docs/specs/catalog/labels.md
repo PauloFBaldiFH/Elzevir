@@ -199,7 +199,8 @@ A **label batch** is a numbered list of Items kept for printing later: the books
 56. **Other ways in.** Each adds to a batch chosen in a short list (the ten most recently changed, then the rest by number) or to a new one, and opens the batch:
     1. the catalog selection bar's **Add to label batch** adds every Item of the selected families, families in selection order and Items in listing order, as the spine labels of item 1 take them, but with or without a call number;
     2. the [item batches](item-batches.md) report's **Add to label batch** adds the Items found, in the list's order;
-    3. after new Items are saved in the Item grid ([items](items.md)), the confirmation offers **Add to label batch** with those Items.
+    3. after new Items are saved in the Item grid ([items](items.md)), the confirmation offers **Print the labels of the new Items**, which opens the print form of item 61 with them, and **Add to label batch**;
+    4. while a [pile of books](pile-cataloging.md) is processed, its strip offers the same two for every new Item of the pile, in the order they were saved.
 
     An addition that would take a batch past 5,000 entries is refused whole, with how many entries the batch has and how many would be added.
 57. **Changing a batch.** The batch screen lists the entries (position, title, call number, barcode, Item type and home branch, in pages of 100) with a box on each row and these actions:

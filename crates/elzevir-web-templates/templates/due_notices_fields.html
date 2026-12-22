@@ -28,7 +28,7 @@
   </div>
 </div>
 <div class="due-notice">
-  <label class="due-notice-main"><input type="checkbox" name="emprestimo{{ due.suffix }}" value="1"{% if due.checkout.chosen %} checked{% endif %}> {{ t.get("due-notices-checkout") }}</label>
+  <label class="due-notice-main"><input type="checkbox" name="emprestimo{{ due.suffix }}" value="1"{% if due.checkout.chosen %} checked{% endif %}> {% if due.renewals %}{{ t.get("due-notices-checkout-renewal") }}{% else %}{{ t.get("due-notices-checkout") }}{% endif %}</label>
   {% if due.mobile %}<label class="due-notice-main"><input type="checkbox" name="emprestimo_celular{{ due.suffix }}" value="1"{% if due.checkout.mobile %} checked{% endif %}> {{ t.get("due-notices-mobile") }}</label>{% endif %}
 </div>
 <div class="due-notice">

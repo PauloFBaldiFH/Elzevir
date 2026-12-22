@@ -88,6 +88,18 @@ pub(super) async fn subscription_link(
     Some((routing_url(id), label))
 }
 
+/// The link to the routing list the arrived issue goes round, for the same staff, when
+/// someone is on it (receiving.md, item 41).
+pub(super) async fn kept_list(
+    state: &AppState,
+    session: &ActiveSession,
+    id: SubscriptionId,
+) -> Option<(String, String)> {
+    let link = subscription_link(state, session, id).await?;
+    let none = state.inner.i18n.get("subscription-routing-create");
+    (link.1 != none).then_some(link)
+}
+
 /// Whether the operator may open a subscription's routing list, as `opened` checks it:
 /// the subscriptions' test, the setting on, the lists connected and their permission.
 pub(crate) fn keeps_routing_lists(state: &AppState, session: &ActiveSession) -> bool {

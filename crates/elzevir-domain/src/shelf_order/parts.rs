@@ -76,6 +76,9 @@ pub(super) enum Chunk {
     /// Compared digit by digit, as decimals: `49` comes before `5`.
     Decimal(String),
     Letters(String),
+    /// A capital `Z` against an author number: criticism, after every book of the author,
+    /// also one whose title starts with `z`.
+    Criticism(String),
 }
 
 /// A run of letters or of digits.
@@ -273,16 +276,19 @@ fn next(runs: &[Run], before: &[Part], scheme: ShelfScheme) -> Option<(Part, usi
             return Some((kind(numbered), used + 1));
         }
     }
-    let mut chunks: Vec<Chunk> = std::iter::once(first)
-        .chain(runs.iter().skip(1).take_while(|run| run.gap == Gap::None))
-        .map(|run| {
-            if run.digits {
-                Chunk::Decimal(run.text.clone())
-            } else {
-                Chunk::Letters(run.text.clone())
-            }
-        })
-        .collect();
+    let mut chunks: Vec<Chunk> = Vec::new();
+    for (at, run) in runs.iter().enumerate() {
+        if at > 0 && run.gap != Gap::None {
+            break;
+        }
+        chunks.push(if run.digits {
+            Chunk::Decimal(run.text.clone())
+        } else if at > 0 && !run.lower && run.text.starts_with('Z') {
+            Chunk::Criticism(run.text.clone())
+        } else {
+            Chunk::Letters(run.text.clone())
+        });
+    }
     // The language of a translation: `S544s.P` stands right after `S544s`.
     if chunks.len() > 1
         && let Some(language) = language_letters(runs.get(chunks.len()..).unwrap_or_default())
