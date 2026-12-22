@@ -390,6 +390,7 @@ fn a_reading_that_repeats_a_return_at_the_desk_counts_no_use() {
                 at: at.parse().unwrap(),
                 returned,
                 at_desk,
+                fill_hold: false,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => done,

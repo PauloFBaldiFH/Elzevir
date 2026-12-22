@@ -669,6 +669,16 @@
               }
             }
           },
+          "410": {
+            "description": "The record was public and was withdrawn from the catalog.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "503": {
             "description": "The catalog failed.",
             "content": {
@@ -1430,6 +1440,7 @@
             "type": "string",
             "enum": [
               "not_found",
+              "gone",
               "bad_request",
               "unauthorized",
               "locked",

@@ -3,7 +3,10 @@
 
 use super::*;
 use elzevir_ai::validate_proposal;
-use elzevir_app::staff::Permission;
+use elzevir_app::{
+    capture_usage::{DailyLimit, LimitOf},
+    staff::Permission,
+};
 use elzevir_store::{ElzevirHandler, StoreConfig};
 use serde_json::{Value, json};
 
@@ -26,7 +29,14 @@ fn institution() -> (tempfile::TempDir, Audit, rusqlite::Connection) {
         )
         .unwrap();
     }
-    (dir, Audit::new(Arc::new(store)).unwrap(), db)
+    (dir, Audit::new(Arc::new(store), quota(None)).unwrap(), db)
+}
+
+fn quota(file: Option<u32>) -> Quota {
+    Quota {
+        file,
+        zone: TimeZone::UTC,
+    }
 }
 
 fn events(db: &rusqlite::Connection) -> Vec<Value> {
@@ -181,7 +191,7 @@ async fn invalid_photos_fail_locally_and_use_the_vision_identity() {
         events(&db),
         [
             json!({"operation":{"photos":{"images":2,"bytes":3}}, "profile":Profile::new("private provider","private vision")}),
-            json!({"authorization":1,"outcome":"failed","usage":null})
+            json!({"authorization":1,"outcome":"not_sent","usage":null})
         ]
     );
 }
@@ -227,20 +237,47 @@ async fn cancellation_during_dispatch_leaves_billing_unknown() {
 
 #[tokio::test]
 async fn zero_daily_allowance_prevents_dispatch_and_leaves_no_audit_row() {
-    let (_dir, audit, db) = institution();
+    let (_dir, mut audit, db) = institution();
+    audit.quota = quota(Some(0));
     let dispatched = std::sync::atomic::AtomicBool::new(false);
     let result = audit
-        .exchange(
-            ACTOR,
-            profile().with_daily_limit(Some(0)),
-            Operation::SuggestGaps,
-            || async {
-                dispatched.store(true, std::sync::atomic::Ordering::Relaxed);
-                proposal()
-            },
-        )
+        .exchange(ACTOR, profile(), Operation::SuggestGaps, || async {
+            dispatched.store(true, std::sync::atomic::Ordering::Relaxed);
+            proposal()
+        })
         .await;
-    assert!(matches!(result, Err(Error::DailyLimit)));
+    assert!(matches!(
+        result,
+        Err(Error::DailyLimit(DailyLimit {
+            of: LimitOf::Institution,
+            limit: 0
+        }))
+    ));
     assert!(!dispatched.load(std::sync::atomic::Ordering::Relaxed));
     assert!(events(&db).is_empty());
+}
+
+#[tokio::test]
+async fn what_never_left_gives_its_place_back_and_a_doubt_does_not() {
+    let (_dir, mut audit, _db) = institution();
+    audit.quota = quota(Some(1));
+    let run = |reply| {
+        audit.exchange(ACTOR, profile(), Operation::SuggestGaps, || async {
+            Reply::from(reply)
+        })
+    };
+    let exchange = |error| Err(GapError::Exchange(error));
+    for error in [
+        TransportError::Unreachable,
+        TransportError::Busy,
+        TransportError::Unreachable,
+    ] {
+        let result = run(exchange(error)).await;
+        assert!(matches!(result, Err(Error::Unavailable)), "{error}");
+    }
+    // The deadline proves nothing about what left, so this one takes the only place.
+    let result = run(exchange(TransportError::Timeout)).await;
+    assert!(matches!(result, Err(Error::Unavailable)));
+    let result = run(exchange(TransportError::Timeout)).await;
+    assert!(matches!(result, Err(Error::DailyLimit(_))));
 }
