@@ -1,5 +1,6 @@
--- Undo migration 243 (what the notice of a cancelled hold says).
+-- Undo migration 241 (what the notice of a cancelled hold says).
 DROP TABLE notice_cancelled_holds;
+-- Migration 240 (the linking entries) has nothing to undo: run again, it adds only what is missing.
 -- Undo migration 239 (data only: `appearance` is dropped below).
 -- Undo migration 238 (the split of the administration permission): the broad permission
 -- goes back to whoever holds any of its parts.

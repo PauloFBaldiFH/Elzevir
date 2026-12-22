@@ -1098,6 +1098,29 @@ notices-text-body = Texto
 notices-text-placeholders = Marcadores: { $list }
 notices-text-default = Voltar ao texto padrão
 notices-short-text = Texto para o celular, uma linha
+notices-preview = Prévia
+notices-preview-title = Prévia para um leitor fictício
+notices-preview-hint = Este é o texto do formulário como ele sairia. Nada foi salvo nem enviado.
+notices-preview-missing = Quando falta algum valor:
+notices-preview-missing-said = { $placeholder }: o aviso diz “{ $text }”.
+notices-preview-missing-empty = { $placeholder }: o lugar fica vazio.
+notices-preview-email = E-mail
+notices-preview-email-print = E-mail e papel
+notices-preview-whatsapp = WhatsApp
+notices-preview-sms = SMS
+notices-preview-telegram = Telegram
+notices-preview-length = { $count } caracteres
+notices-preview-cut = Cortado: o texto tem { $count } caracteres e este canal aceita { $most }.
+notices-sample-title-1 = As cartas do farol
+notices-sample-title-2 = Rios do interior
+notices-sample-author = Clara Imaginária
+notices-sample-reason = Edição esgotada
+notices-sample-hold-reason = Exemplar extraviado
+notices-sample-periodical = Revista Fictícia de Leitura
+notices-sample-issue = v. 3, n. 2
+notices-sample-vendor = Livraria Exemplo
+notices-sample-contact = Caio Exemplo
+notices-sample-basket = Compra de outono
 notices-test = Mensagem de teste no celular
 notices-test-hint = Envia uma mensagem pelos canais da biblioteca, na ordem deles. Nada fica registrado.
 notices-test-send = Enviar teste
@@ -2907,11 +2930,11 @@ notice-checkin-body =
     { $items }
 
     Obrigado.
+
+    { $library }
 notice-claim-issue = { $title } (ISSN { $issn }): { $number }, previsto para { $date }
 notice-claim-issue-no-issn = { $title }: { $number }, previsto para { $date }
 notice-claim-no-date = sem data
-
-    { $library }
 notice-renewal-renewed = - { $title } ({ $barcode }), renovado até { $date }
 notice-renewal-last = - { $title } ({ $barcode }), renovado até { $date }. Esta foi a última renovação automática.
 notice-renewal-refused = - { $title } ({ $barcode }), vence em { $date }, não renovado: { $reason }

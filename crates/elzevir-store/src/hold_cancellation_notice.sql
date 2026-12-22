@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 243: what the notice of a hold cancelled by the library says (docs/specs/circulation/
+-- 241: what the notice of a hold cancelled by the library says (docs/specs/circulation/
 -- holds.md, item 24). The hold is gone when the notice goes out, and the ended hold may
 -- not name its patron, so the notice keeps the title and the reason until it is sent;
 -- the row goes then.

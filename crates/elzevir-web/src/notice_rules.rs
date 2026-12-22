@@ -18,14 +18,18 @@ use elzevir_domain::catalog::BranchId;
 use elzevir_domain::due_notice::DueNotices;
 use elzevir_domain::mobile_number::MobileNumber;
 use elzevir_domain::notice::{NoticeLevel, OverdueLevel, Transports};
-use elzevir_domain::notice_text::{NoticeText, NoticeTextError, NoticeTextKind};
+use elzevir_domain::notice_text::{
+    NoticeText, NoticeTextError, NoticeTextKind, checked_short_text, checked_text,
+};
 use elzevir_domain::patron::PatronCategoryId;
 use elzevir_web_templates::{
-    I18n, NoticeLevelRow, NoticeRuleLine, NoticeTextForm, StaffNoticeRules,
+    I18n, NoticeLevelRow, NoticePreview, NoticeRuleLine, NoticeTextForm, NoticeTextState,
+    StaffNoticeRules,
 };
 use serde::Deserialize;
 
 use crate::circulation_rules::{Names, choices, chosen, names, open_for};
+use crate::notice_preview::{Previewed, Sample};
 use crate::print_notices::built_in_text;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -67,6 +71,8 @@ struct Shown {
     typed_short: Option<(NoticeTextKind, String)>,
     /// What became of the test message just sent.
     tested: Option<String>,
+    /// The text to preview, already checked.
+    preview: Option<(NoticeTextKind, Previewed)>,
 }
 
 /// Query string of the page.
@@ -318,6 +324,10 @@ async fn page(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
+    let preview = shown
+        .preview
+        .as_ref()
+        .map(|(kind, text)| (*kind, preview_of(state, &names, *kind, text)));
     let category = shown
         .category
         .or_else(|| names.categories.first().map(|(id, _)| *id));
@@ -379,23 +389,18 @@ async fn page(
                 )
             })
             .collect(),
-        // The decisions on purchase suggestions only while the library takes them
-        // (suggestions.md, item 24), and the claim only while it can send one
-        // (late-issues.md, item 19), the order and the claim of late order lines likewise
-        // (orders.md, item 8; late-orders.md, item 12), and the alert
-        // of a new serial issue only with serials (history-and-alerts.md, item 27).
         texts: NoticeTextKind::ALL
             .iter()
-            .filter(|kind| match kind {
-                NoticeTextKind::Suggestion(_) => state.suggestion_settings.is_some(),
-                NoticeTextKind::Claim => state.claim_mail.is_some(),
-                NoticeTextKind::Order | NoticeTextKind::OrderClaim => state.order_mail.is_some(),
-                NoticeTextKind::SerialAlert => state.serial_alerts.is_some(),
-                _ => true,
-            })
+            .filter(|kind| offered(state, **kind))
             .map(|kind| {
                 let typed = (shown.typed_text.as_ref(), shown.typed_short.as_ref());
-                text_form(t, &stored, typed, *kind)
+                NoticeTextForm {
+                    preview: preview
+                        .as_ref()
+                        .filter(|(previewed, _)| previewed == kind)
+                        .map(|(_, preview)| preview.clone()),
+                    ..text_form(t, &stored, typed, *kind)
+                }
             })
             .collect(),
         phone: state.phone.is_some(),
@@ -405,6 +410,39 @@ async fn page(
     });
     *response.status_mut() = status;
     response
+}
+
+/// `text` filled in for a fictional reader of the library's first branch (spec, item 53).
+fn preview_of(
+    state: &AppState,
+    names: &Names,
+    kind: NoticeTextKind,
+    text: &Previewed,
+) -> NoticePreview {
+    let t = &state.inner.i18n;
+    let branch = names.branches.first().map(|row| row.name.clone());
+    let sample = Sample {
+        t,
+        now: crate::circulation::now(state),
+        library: branch.unwrap_or_else(|| t.get("card-sample-1-home-branch")),
+    };
+    let channels = state.phone.as_ref().map(|phone| phone.channels());
+    sample.preview(kind, text, &channels.unwrap_or_default())
+}
+
+/// Whether the screen shows the text of `kind`: the decisions on purchase suggestions only
+/// while the library takes them (suggestions.md, item 24), the claim only while it can send
+/// one (late-issues.md, item 19), the order and the claim of late order lines likewise
+/// (orders.md, item 8; late-orders.md, item 12), and the alert of a new serial issue only
+/// with serials (history-and-alerts.md, item 27).
+fn offered(state: &AppState, kind: NoticeTextKind) -> bool {
+    match kind {
+        NoticeTextKind::Suggestion(_) => state.suggestion_settings.is_some(),
+        NoticeTextKind::Claim => state.claim_mail.is_some(),
+        NoticeTextKind::Order | NoticeTextKind::OrderClaim => state.order_mail.is_some(),
+        NoticeTextKind::SerialAlert => state.serial_alerts.is_some(),
+        _ => true,
+    }
 }
 
 /// The refusal as the screen says it, with the placeholder it names.
@@ -435,23 +473,21 @@ fn text_form(
         .iter()
         .find(|(stored, _)| *stored == kind)
         .map(|(_, text)| text);
-    let short = typed_short
-        .filter(|(typed, _)| *typed == kind)
-        .map(|(_, text)| text)
-        .or(short_own)
+    let saved_short = short_own
         .cloned()
         .unwrap_or_else(|| built_in_short_text(t, kind));
+    let short = typed_short
+        .filter(|(typed, _)| *typed == kind)
+        .map_or_else(|| saved_short.clone(), |(_, text)| text.clone());
     let own = stored
         .texts
         .iter()
         .find(|(stored, _)| *stored == kind)
         .map(|(_, text)| text);
+    let saved = own.cloned().unwrap_or_else(|| built_in_text(t, kind));
     let text = typed
         .filter(|(typed, _)| *typed == kind)
-        .map(|(_, text)| text)
-        .or(own)
-        .cloned()
-        .unwrap_or_else(|| built_in_text(t, kind));
+        .map_or_else(|| saved.clone(), |(_, text)| text.clone());
     let placeholders = kind
         .placeholders()
         .iter()
@@ -459,6 +495,14 @@ fn text_form(
         .collect::<Vec<_>>()
         .join(" ");
     NoticeTextForm {
+        state: NoticeTextState {
+            own: own.is_some(),
+            unsaved: text != saved,
+        },
+        short_state: NoticeTextState {
+            own: short_own.is_some(),
+            unsaved: short != saved_short,
+        },
         kind: kind.as_str(),
         title: t.get(&format!(
             "notices-text-{}",
@@ -467,10 +511,9 @@ fn text_form(
         subject: text.subject,
         body: text.body,
         placeholders: t.get_with("notices-text-placeholders", "list", &placeholders),
-        own: own.is_some(),
         waits: kind.waits_for_library_text(),
         short: kind.has_short_text().then_some(short),
-        short_own: short_own.is_some(),
+        preview: None,
     }
 }
 
@@ -595,6 +638,78 @@ pub(crate) async fn set_short_text(
         StatusCode::UNPROCESSABLE_ENTITY,
     )
     .await
+}
+
+/// `POST /equipe/admin/avisos/textos/previa`: the e-mail text of the form filled in for a
+/// fictional reader, and the form as typed; nothing is stored (spec, items 51 to 55).
+pub(crate) async fn preview_text(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(fields): Form<TextFields>,
+) -> Response {
+    let Some(kind) = NoticeTextKind::from_name(&fields.kind).filter(|kind| offered(&state, *kind))
+    else {
+        return (StatusCode::BAD_REQUEST, "unknown notice").into_response();
+    };
+    let typed = NoticeText {
+        subject: fields.subject,
+        body: fields.body.replace("\r\n", "\n"),
+    };
+    let text = checked_text(kind, &typed).map(Previewed::Mail);
+    let shown = Shown {
+        typed_text: Some((kind, typed)),
+        ..Shown::default()
+    };
+    previewed(&state, &headers, &fields.csrf, (kind, text), shown).await
+}
+
+/// `POST /equipe/admin/avisos/textos-curtos/previa`: the same for the short text, by each
+/// channel the library has.
+pub(crate) async fn preview_short_text(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(fields): Form<ShortTextFields>,
+) -> Response {
+    let Some(kind) = NoticeTextKind::from_name(&fields.kind)
+        .filter(|kind| state.phone.is_some() && kind.has_short_text() && offered(&state, *kind))
+    else {
+        return (StatusCode::BAD_REQUEST, "unknown notice").into_response();
+    };
+    let text = checked_short_text(kind, &fields.text).map(Previewed::Short);
+    let shown = Shown {
+        typed_short: Some((kind, fields.text)),
+        ..Shown::default()
+    };
+    previewed(&state, &headers, &fields.csrf, (kind, text), shown).await
+}
+
+/// The page with the preview of `text`, or with the reason the save would refuse it.
+async fn previewed(
+    state: &AppState,
+    headers: &HeaderMap,
+    csrf: &str,
+    (kind, text): (NoticeTextKind, Result<Previewed, NoticeTextError>),
+    mut shown: Shown,
+) -> Response {
+    let (session, book) = match open(state, headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    if !tokens_match(&session.csrf, csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let status = match text {
+        Ok(text) => {
+            shown.preview = Some((kind, text));
+            StatusCode::OK
+        }
+        Err(error) => {
+            let refusal = CirculationRefusal::NoticeText(error);
+            shown.refused = Some(refusal_text(&state.inner.i18n, &refusal));
+            StatusCode::UNPROCESSABLE_ENTITY
+        }
+    };
+    page(state, &session, book, shown, status).await
 }
 
 /// The posted test message.

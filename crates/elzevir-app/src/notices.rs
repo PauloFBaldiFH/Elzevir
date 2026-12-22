@@ -231,6 +231,15 @@ pub enum PhoneChannel {
     Telegram,
 }
 
+/// A channel to the phone and how much of a text it takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PhoneReach {
+    /// The channel.
+    pub channel: PhoneChannel,
+    /// The most characters it takes, a longer text being cut; 0 takes any length.
+    pub max_chars: usize,
+}
+
 /// Why a test message did not go.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum PhoneTestError {
@@ -255,6 +264,10 @@ pub trait PhoneTest: Send + Sync {
         number: &elzevir_domain::mobile_number::MobileNumber,
         text: &str,
     ) -> Result<PhoneChannel, PhoneTestError>;
+
+    /// The channels in the order a notice tries them, for the preview of a short text
+    /// (docs/specs/circulation/notices.md, item 52).
+    fn channels(&self) -> Vec<PhoneReach>;
 }
 
 /// Why a mail sent at once did not go.
