@@ -38,7 +38,7 @@ fn waiting_item(dir: &tempfile::TempDir, status: ItemStatus, passes: bool) -> Li
     for (choice, value) in [
         (ChoiceKey::ExpireWaitingHolds, true),
         (ChoiceKey::PassExpiredHoldOn, passes),
-        (ChoiceKey::StaffChooseLaterDay, true),
+        (ChoiceKey::LaterDay, true),
     ] {
         choose(&library, choice, ChoiceValue::Boolean(value));
     }

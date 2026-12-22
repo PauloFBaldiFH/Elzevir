@@ -45,6 +45,7 @@ fn lend_until(
         exception: asked.exception,
         keep_loan_period: false,
         chosen_due: asked.due,
+        automatic_renewal: false,
         at: at.parse().unwrap(),
     }));
     let done = match actor {
