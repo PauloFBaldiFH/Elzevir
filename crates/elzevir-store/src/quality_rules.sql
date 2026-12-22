@@ -35,3 +35,12 @@ CREATE TABLE IF NOT EXISTS instances_to_catalog (
 ) STRICT;
 CREATE INDEX IF NOT EXISTS instances_to_catalog_by_day
     ON instances_to_catalog (origin, since, instance_id);
+
+-- The values a new record starts with, one set for each content type of the official list
+-- (docs/specs/catalog/record-creation.md, items 37 to 46). `record` is the set as the
+-- form reads it, without a title.
+CREATE TABLE IF NOT EXISTS record_defaults (
+    content     TEXT PRIMARY KEY CHECK (content <> ''),
+    record      TEXT NOT NULL CHECK (json_valid(record)),
+    row_version INTEGER NOT NULL DEFAULT 1
+) STRICT;

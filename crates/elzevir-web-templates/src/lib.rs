@@ -111,6 +111,7 @@ mod staff_print_images;
 mod staff_print_settings;
 mod staff_profiles;
 mod staff_quality_rules;
+mod staff_record_defaults;
 mod staff_record_fields;
 mod staff_record_form;
 mod staff_registries;
@@ -333,12 +334,13 @@ pub use staff_quality_rules::{
     IncompleteMenu, IncompleteOption, MissingMark, QualityEntity, QualityGroup, QualityOption,
     QualityRulesPage, QualitySuggestion,
 };
+pub use staff_record_defaults::{DefaultsLine, DefaultsPart, DefaultsSet, RecordDefaultsPage};
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
 pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,
     DraftNote, DraftOutcome, DraftStation, FormCell, FormColumn, FormField, FormInput, FormOption,
     FormPart, FormSection, History, HistoryLine, IdentifierChip, ImportOriginPanel, NewRecordForm,
-    OriginLine, RecordForm, RelationChoice, RelationOption, RelatorList,
+    OriginLine, RecordForm, RelationChoice, RelationOption, RelatorList, StartOption,
 };
 pub use staff_refusal::{StaffBranchRefused, StaffNotFound, StaffRefusal};
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};

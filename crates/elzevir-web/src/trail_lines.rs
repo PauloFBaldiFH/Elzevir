@@ -26,6 +26,22 @@ pub(crate) struct Words<'a> {
     branches: BTreeMap<i64, String>,
 }
 
+/// A line about what the library chose for its catalog; empty for any other line.
+fn catalog_choice(t: &I18n, what: &What) -> String {
+    match what {
+        What::HidFromPublic {
+            rules,
+            hides_emptied_records,
+            exempt_categories,
+        } => crate::opac_rules::said(t, *rules, *hides_emptied_records, *exempt_categories),
+        What::Expects { properties } => crate::quality_rules::said(t, *properties),
+        What::RecordDefaults { content, removed } => {
+            crate::record_defaults::said(t, content, *removed)
+        }
+        _ => String::new(),
+    }
+}
+
 impl<'a> Words<'a> {
     /// The common sentences, naming no patron.
     pub(crate) fn plain(t: &'a I18n) -> Self {
@@ -166,15 +182,9 @@ impl<'a> Words<'a> {
                     None => (said(&[]), Vec::new()),
                 }
             }
-            What::HidFromPublic {
-                rules,
-                hides_emptied_records,
-                exempt_categories,
-            } => (
-                crate::opac_rules::said(t, rules, hides_emptied_records, exempt_categories),
-                Vec::new(),
-            ),
-            What::Expects { properties } => (crate::quality_rules::said(t, properties), Vec::new()),
+            what @ (What::HidFromPublic { .. }
+            | What::Expects { .. }
+            | What::RecordDefaults { .. }) => (catalog_choice(t, &what), Vec::new()),
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
             what @ (What::Reports { .. } | What::ActiveBranch { .. }) => {
                 (self.of_branch(&what), Vec::new())

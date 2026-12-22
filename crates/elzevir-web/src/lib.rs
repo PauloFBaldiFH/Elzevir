@@ -204,6 +204,7 @@ mod print_sheets;
 mod purchase_suggestions;
 mod quality_rules;
 mod quick_labels;
+mod record_defaults;
 mod record_fields;
 mod record_form;
 mod record_order_lines;
@@ -511,6 +512,7 @@ pub struct AppState {
     catalog_settings: Option<Arc<dyn elzevir_app::catalog_settings::CatalogSettingsStore>>,
     opac_rules: Option<Arc<dyn elzevir_app::opac_rules::OpacRulesStore>>,
     quality_rules: Option<Arc<dyn elzevir_app::quality_rules::QualityRulesStore>>,
+    record_defaults: Option<Arc<dyn elzevir_app::record_defaults::RecordDefaultsStore>>,
     /// The circulation choices (docs/specs/operations/policy-choices.md, items 17 to 21).
     circulation_settings:
         Option<Arc<dyn elzevir_app::circulation_settings::CirculationSettingsStore>>,
@@ -669,6 +671,7 @@ impl AppState {
             catalog_settings: None,
             opac_rules: None,
             quality_rules: None,
+            record_defaults: None,
             circulation_settings: None,
             serials: None,
             subscriptions: None,
@@ -1175,6 +1178,17 @@ impl AppState {
         rules: Arc<dyn elzevir_app::quality_rules::QualityRulesStore>,
     ) -> Self {
         self.quality_rules = Some(rules);
+        self
+    }
+
+    /// Connects the default values of a new record (docs/specs/catalog/record-creation.md,
+    /// items 37 to 46). Without them, a new family starts as a printed book.
+    #[must_use]
+    pub fn with_record_defaults(
+        mut self,
+        defaults: Arc<dyn elzevir_app::record_defaults::RecordDefaultsStore>,
+    ) -> Self {
+        self.record_defaults = Some(defaults);
         self
     }
 
@@ -2240,6 +2254,7 @@ fn block_routes() -> Router<AppState> {
         .merge(block_deletion::routes())
         .merge(bin_pages::routes())
         .merge(titles_to_catalog::routes())
+        .merge(record_defaults::routes())
         .merge(family_deletion::routes())
         .route(
             "/equipe/acervo/instancia/{id}/campos",

@@ -8,7 +8,7 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 203] = [
+pub(crate) static SCREENS: [Screen; 205] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -267,6 +267,15 @@ pub(crate) static SCREENS: [Screen; 203] = [
         from: None,
         words: &[],
         allowed: crate::catalog_settings::offered,
+    },
+    Screen {
+        route: "/equipe/admin/valores-padrao/historico",
+        name_key: "history-heading",
+        hub: "administration",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::record_defaults::offered,
     },
     Screen {
         route: "/equipe/admin/qualidade/historico",
@@ -1774,6 +1783,24 @@ pub(crate) static SCREENS: [Screen; 203] = [
             "campos",
         ],
         allowed: crate::quality_rules::offered,
+    },
+    Screen {
+        route: "/equipe/admin/valores-padrao",
+        name_key: "defaults-title",
+        hub: "administration",
+        kind: "policy",
+        from: None,
+        words: &[
+            "default",
+            "defaults",
+            "template",
+            "framework",
+            "padrão",
+            "modelo",
+            "planilha",
+            "preenchido",
+        ],
+        allowed: crate::record_defaults::offered,
     },
     Screen {
         route: "/equipe/admin/visibilidade",

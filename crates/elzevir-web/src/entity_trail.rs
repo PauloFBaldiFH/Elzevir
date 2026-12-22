@@ -245,6 +245,19 @@ const OPAC_RULES: Kept = Kept {
     back: "trail-opac-rules-back",
 };
 
+/// The default values of a new record, one entity.
+const RECORD_DEFAULTS: Kept = Kept {
+    entity: AuditEntity::Settings,
+    access: crate::record_defaults::offered,
+    scope: "",
+    page: |_| crate::record_defaults::PAGE.to_owned(),
+    address: |_| format!("{}/historico", crate::record_defaults::PAGE),
+    about: "defaults-title",
+    gone: "defaults-title",
+    list: crate::record_defaults::PAGE,
+    back: "trail-opac-rules-back",
+};
+
 /// What the library expects of a record, one entity.
 const QUALITY_RULES: Kept = Kept {
     entity: AuditEntity::Settings,
@@ -314,7 +327,7 @@ const POLICY: Kept = Kept {
 
 /// The records of the History pages of section 8 a hub page's "Recent" section lists
 /// (interface §22 item 19), with their hub and, for an entity there is one of, its id.
-const RECENT: [(&str, &Kept, Option<i64>); 19] = [
+const RECENT: [(&str, &Kept, Option<i64>); 20] = [
     ("authorities", &AGENT, None),
     ("authorities", &SUBJECT, None),
     ("serials", &SUBSCRIPTION, None),
@@ -348,6 +361,11 @@ const RECENT: [(&str, &Kept, Option<i64>); 19] = [
         "administration",
         &QUALITY_RULES,
         Some(elzevir_app::audit_entities::QUALITY_SETTINGS),
+    ),
+    (
+        "administration",
+        &RECORD_DEFAULTS,
+        Some(elzevir_app::audit_entities::RECORD_DEFAULTS),
     ),
     (
         "administration",
@@ -427,6 +445,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/admin/catalogo/historico", get(catalog_settings))
         .route("/equipe/admin/visibilidade/historico", get(opac_rules))
         .route("/equipe/admin/qualidade/historico", get(quality_rules))
+        .route(
+            "/equipe/admin/valores-padrao/historico",
+            get(record_defaults),
+        )
         .route("/equipe/admin/aparencia/historico", get(appearance))
         .route("/equipe/admin/escolhas/historico", get(circulation_choices))
 }
@@ -561,6 +583,13 @@ one!(
     quality_rules,
     QUALITY_RULES,
     elzevir_app::audit_entities::QUALITY_SETTINGS
+);
+one!(
+    /// `GET /equipe/admin/valores-padrao/historico`: the History of the default values of
+    /// a new record.
+    record_defaults,
+    RECORD_DEFAULTS,
+    elzevir_app::audit_entities::RECORD_DEFAULTS
 );
 one!(
     /// `GET /equipe/admin/escolhas/historico`: the policy choices' History.

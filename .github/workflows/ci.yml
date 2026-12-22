@@ -177,6 +177,9 @@ jobs:
       - name: Check that the mark of an incomplete record leads to the field to fill in Chromium and Firefox
         working-directory: e2e
         run: npm run quality-marks -- ../target/debug/elzevir chromium firefox
+      - name: Check that default values start a new record in Chromium and Firefox
+        working-directory: e2e
+        run: npm run record-defaults -- ../target/debug/elzevir chromium firefox
       - name: Start Elzevir with a test account
         env:
           ELZEVIR_STAFF_PASSWORD: e2e-password-123

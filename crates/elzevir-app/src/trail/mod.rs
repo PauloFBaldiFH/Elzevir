@@ -314,6 +314,14 @@ pub enum What {
         /// How many properties are expected from then on.
         properties: usize,
     },
+    /// The default values of a new record were kept or removed (docs/specs/catalog/
+    /// record-creation.md, item 45).
+    RecordDefaults {
+        /// The content type they are of.
+        content: String,
+        /// Whether they were removed.
+        removed: bool,
+    },
     /// An authority's heading was set: to `became`, from `was` when an earlier edit in
     /// the trail set it.
     Renamed {
@@ -417,6 +425,14 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         }) => What::Expects {
             properties: rules.len(),
         },
+        WriteCommand::RecordDefaults(command) => {
+            use crate::record_defaults::RecordDefaultsCommand as Defaults;
+            let (Defaults::Save { content, .. } | Defaults::Remove { content, .. }) = command;
+            What::RecordDefaults {
+                content: content.clone(),
+                removed: matches!(command, Defaults::Remove { .. }),
+            }
+        }
         WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
         _ => done(None),
     }

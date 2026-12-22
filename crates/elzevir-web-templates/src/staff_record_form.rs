@@ -204,6 +204,22 @@ pub struct NewRecordForm<'a> {
     /// How the new Work stands to a stored one, in the "+ Work" form
     /// (docs/specs/catalog/record-creation.md, item 24).
     pub relation: Option<RelationChoice>,
+    /// The content types the form may start with, for a new family of a library that
+    /// keeps default values (docs/specs/catalog/record-creation.md, item 41).
+    pub starts: Vec<StartOption>,
+    /// Whether the operator may keep the form's values as defaults (item 38).
+    pub keeps_defaults: bool,
+}
+
+/// A content type a new family may start with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StartOption {
+    /// Its code in the official list.
+    pub content: String,
+    /// Its name.
+    pub label: String,
+    /// Whether the form shown started with it.
+    pub chosen: bool,
 }
 
 impl NewRecordForm<'_> {

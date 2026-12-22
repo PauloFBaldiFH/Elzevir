@@ -85,6 +85,8 @@ pub const CIRCULATION_SETTINGS: i64 = 3;
 pub const OPAC_SETTINGS: i64 = 4;
 /// The id of the quality settings row as an [`AuditEntity::Settings`] entity.
 pub const QUALITY_SETTINGS: i64 = 5;
+/// The id of the default values of a new record as an [`AuditEntity::Settings`] entity.
+pub const RECORD_DEFAULTS: i64 = 6;
 
 impl AuditEntity {
     /// Every kind, in number order.
@@ -378,6 +380,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::AuthorTable(_) | WriteCommand::CatalogSettings(_) => one(E::Settings, CATALOG_SETTINGS),
         WriteCommand::OpacRules(_) => one(E::Settings, OPAC_SETTINGS),
         WriteCommand::QualityRules(_) => one(E::Settings, QUALITY_SETTINGS),
+        WriteCommand::RecordDefaults(_) => one(E::Settings, RECORD_DEFAULTS),
         WriteCommand::CirculationSettings(_) => one(E::Settings, CIRCULATION_SETTINGS),
         WriteCommand::Cover(command) => families::cover(command),
         WriteCommand::Subscriptions(command) => families::subscription(command, output),

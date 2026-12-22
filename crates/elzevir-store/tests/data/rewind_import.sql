@@ -1,4 +1,5 @@
 -- Undo migration 244 (what the library expects of a record).
+DROP TABLE IF EXISTS record_defaults;
 DROP TABLE IF EXISTS instances_to_catalog;
 DROP TABLE IF EXISTS quality_misses;
 DROP TABLE IF EXISTS quality_rules;
