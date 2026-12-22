@@ -374,3 +374,86 @@ fn an_authority_search_uses_the_index_of_the_class_and_skips_other_records() {
     let (url, _) = asked_urls(&asked).pop().unwrap();
     assert!(url.contains("query=cql.anywhere%3D%22Lemos%22&"), "{url}");
 }
+
+/// A UNIMARC book as an SRU server sends it, with the elements' `prefix`, the `attributes`
+/// of its record, and its `title`.
+fn unimarc_xml(prefix: &str, attributes: &str, title: &str) -> String {
+    let field = |tag: &str, code: &str, value: &str| {
+        format!(
+            "<{prefix}datafield tag=\"{tag}\" ind1=\" \" ind2=\" \">\
+             <{prefix}subfield code=\"{code}\">{value}</{prefix}subfield></{prefix}datafield>"
+        )
+    };
+    let fields = [
+        field("010", "a", "9780000000002"),
+        field("200", "a", title),
+        field("210", "c", "Margem"),
+        field("995", "f", "000123"),
+    ]
+    .concat();
+    format!(
+        "<srw:record><srw:recordData><{prefix}record{attributes}>\
+         <{prefix}leader>     nam  22        450 </{prefix}leader>{fields}\
+         </{prefix}record></srw:recordData></srw:record>"
+    )
+}
+
+#[test]
+fn unimarc_records_are_drafts_in_each_layout_servers_use() {
+    let marcxchange = |version: u8| {
+        format!(
+            " xmlns:mxc=\"info:lc/xmlns/marcxchange-v{version}\" format=\"UNIMARC\" \
+             type=\"Bibliographic\" id=\"exemplo\""
+        )
+    };
+    let records = [
+        unimarc_xml("mxc:", &marcxchange(2), "Com MarcXchange 2"),
+        unimarc_xml("mxc:", &marcxchange(1), "Com MarcXchange 1"),
+        unimarc_xml(
+            "",
+            " xmlns=\"http://www.loc.gov/MARC21/slim\"",
+            "Com o nome de MARCXML",
+        ),
+        unimarc_xml("", "", "Sem nome de layout"),
+        // An authority record is not a book.
+        unimarc_xml(
+            "mxc:",
+            " xmlns:mxc=\"info:lc/xmlns/marcxchange-v2\" type=\"Authority\"",
+            "Autoridade",
+        ),
+    ]
+    .concat();
+    let body = format!(
+        "<srw:searchRetrieveResponse xmlns:srw=\"http://www.loc.gov/zing/srw/\">\
+         <srw:numberOfRecords>5</srw:numberOfRecords><srw:records>{records}</srw:records>\
+         </srw:searchRetrieveResponse>"
+    );
+    let asked = sources(
+        vec![server("Unimarc", "https://u.example.org/")],
+        vec![("https://u.example.org/", ok(body.as_bytes()))],
+    );
+    let SourceOutcome::Found {
+        drafts,
+        skipped: 1,
+        missing: 0,
+        ..
+    } = asked.search(&isbn_and_title(), 1).remove(0).outcome
+    else {
+        panic!("not found");
+    };
+    let titles: Vec<_> = drafts.iter().map(|d| d.summary.title.as_str()).collect();
+    assert_eq!(
+        titles,
+        [
+            "Com MarcXchange 2",
+            "Com MarcXchange 1",
+            "Com o nome de MARCXML",
+            "Sem nome de layout"
+        ]
+    );
+    for draft in drafts {
+        assert_eq!(draft.summary.isbns, ["9780000000002"]);
+        assert_eq!(draft.summary.publication.as_deref(), Some("Margem"));
+        assert_eq!(draft.original.unwrap().family, "UNIMARC");
+    }
+}

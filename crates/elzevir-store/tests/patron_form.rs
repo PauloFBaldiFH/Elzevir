@@ -1,0 +1,358 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The library's patron form in the store: the fields it requires, in every entry of a
+//! patron (docs/specs/circulation/patron-form.md, items 3 to 8).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+use std::collections::BTreeMap;
+
+use elzevir_app::catalog::{CatalogCommand, CatalogReader};
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, OptionSet,
+};
+use elzevir_app::codes::{CodeTable, NamedCode};
+use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::patron_details::DetailsCommand;
+use elzevir_app::patron_sheet::{
+    ExpiryUpdate, LineOutcome, LineRefusal, Matchpoint, SheetImport, SheetOptions, read,
+};
+use elzevir_app::patrons::{
+    CategoryChange, PatronCommand, PatronDesk, PatronField, PatronFields, PatronOutput,
+    PatronRefusal, PatronUpdate, ReadingHistory,
+};
+use elzevir_app::self_registration::{RegistrationRequest, SelfRegistration};
+use elzevir_domain::catalog::BranchId;
+use elzevir_domain::mobile_number::NumberDefaults;
+use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
+use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
+use jiff::civil::date;
+use jiff::{Timestamp, Zoned};
+
+struct Library {
+    dir: tempfile::TempDir,
+    store: ElzevirStore,
+    branch: BranchId,
+    category: PatronCategoryId,
+}
+
+fn submit(
+    store: &ElzevirStore,
+    command: WriteCommand,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    store.submit(command).unwrap().wait()
+}
+
+fn open(dir: &tempfile::TempDir) -> ElzevirStore {
+    ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap()
+}
+
+fn library() -> Library {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let names = vec![NamedCode {
+        table: CodeTable::Branch,
+        code: "CTR".to_owned(),
+        name: "Central".to_owned(),
+    }];
+    submit(
+        &store,
+        WriteCommand::Catalog(CatalogCommand::NameCodes(names)),
+    )
+    .unwrap();
+    let branch = store.codes().unwrap().branches.first().unwrap().id;
+    let change = CategoryChange::Create {
+        name: "Adulto".to_owned(),
+        enrolment: Enrolment::Months(12),
+    };
+    let done = submit(
+        &store,
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(change)),
+    );
+    let Ok(WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(category)))) = done else {
+        panic!("no category: {done:?}");
+    };
+    Library {
+        dir,
+        store,
+        branch,
+        category,
+    }
+}
+
+impl Library {
+    fn choose(&self, choice: ChoiceKey, names: &[&str]) {
+        let set = OptionSet::of(names.iter().copied()).unwrap();
+        let command = CirculationSettingsCommand::MigrateKoha {
+            values: vec![(Choice(choice), ChoiceValue::OptionSet(set))],
+        };
+        submit(&self.store, WriteCommand::CirculationSettings(command)).unwrap();
+    }
+
+    fn patron(&self, command: PatronCommand) -> Result<PatronOutput, PatronRefusal> {
+        match submit(&self.store, WriteCommand::Patrons(command)) {
+            Ok(WriteOutput::Patrons(output)) => Ok(output),
+            Err(CommandFailed::Rejected(WriteRefusal::Patrons(refusal))) => Err(refusal),
+            other => panic!("unexpected answer {other:?}"),
+        }
+    }
+
+    fn fields(&self, cardnumber: &str) -> PatronFields {
+        PatronFields {
+            cardnumber: cardnumber.to_owned(),
+            surname: "Souza".to_owned(),
+            first_name: Some("Bia".to_owned()),
+            external_id: None,
+            cpf: None,
+            date_of_birth: None,
+            email: Some("bia@example.org".to_owned()),
+            phone: None,
+            mobile_number: None,
+            address: None,
+            branch: self.branch,
+            category: self.category,
+            enrolled: date(2026, 12, 21),
+            expires: None,
+            staff_note: None,
+            reading_history: ReadingHistory::NotKept,
+            extra: Vec::new(),
+        }
+    }
+
+    fn add(&self, fields: PatronFields) -> Result<PatronId, PatronRefusal> {
+        match self.patron(PatronCommand::Add(Box::new(fields)))? {
+            PatronOutput::Added(patron) => Ok(patron),
+            other => panic!("not added: {other:?}"),
+        }
+    }
+
+    fn person(&self) -> SelfRegistration {
+        SelfRegistration {
+            surname: "Lima".to_owned(),
+            first_name: "Ana".to_owned(),
+            date_of_birth: None,
+            email: None,
+            phone: None,
+            address: None,
+            branch: self.branch,
+            category: self.category,
+            enrolled: date(2026, 12, 21),
+            password_hash: "$argon2id$synthetic".to_owned(),
+        }
+    }
+
+    fn patrons(&self) -> i64 {
+        rusqlite::Connection::open(self.dir.path().join("elzevir.db"))
+            .unwrap()
+            .query_row("SELECT count(*) FROM patrons", [], |row| row.get(0))
+            .unwrap()
+    }
+
+    fn import(&self, sheet: &str, overwrite: bool) -> Vec<(u64, LineOutcome)> {
+        let read = read(
+            sheet.as_bytes(),
+            &BTreeMap::new(),
+            &NumberDefaults::default(),
+        )
+        .unwrap();
+        let options = SheetOptions {
+            matchpoint: Matchpoint::Cardnumber,
+            overwrite,
+            overwrite_passwords: false,
+            preserve: Vec::new(),
+            preserve_fields: false,
+            expiry: ExpiryUpdate::Kept,
+        };
+        let import = SheetImport {
+            options,
+            lines: read.lines,
+            refused: read.refused,
+            at: "2026-12-21T10:00:00-03:00[America/Sao_Paulo]"
+                .parse::<Zoned>()
+                .unwrap(),
+            confirm: true,
+        };
+        match self.patron(PatronCommand::ImportSheet(Box::new(import))) {
+            Ok(PatronOutput::SheetImported(report)) => report.lines,
+            other => panic!("not a sheet: {other:?}"),
+        }
+    }
+}
+
+const REQUIRED: ChoiceKey = ChoiceKey::PatronRequiredFields;
+const HIDDEN: ChoiceKey = ChoiceKey::PatronHiddenFields;
+
+fn missing<T>(field: PatronField) -> Result<T, PatronRefusal> {
+    Err(PatronRefusal::RequiredField(field))
+}
+
+/// Items 1 to 4: a new library requires no other field; one marked required is refused by
+/// the server when empty or blank, on a new patron and on an edit, and nothing is written.
+#[test]
+fn a_required_field_is_refused_when_empty() {
+    let library = library();
+    let bare = |cardnumber: &str| PatronFields {
+        first_name: None,
+        email: None,
+        ..library.fields(cardnumber)
+    };
+    let before = library.add(bare("1")).unwrap();
+
+    library.choose(REQUIRED, &["email", "phone"]);
+    assert_eq!(library.add(bare("2")), missing(PatronField::Email));
+    let blank = PatronFields {
+        email: Some("bia@example.org".to_owned()),
+        phone: Some("  ".to_owned()),
+        ..bare("2")
+    };
+    assert_eq!(library.add(blank.clone()), missing(PatronField::Phone));
+    assert_eq!(library.patrons(), 1);
+    let whole = PatronFields {
+        phone: Some("3333-4444".to_owned()),
+        ..blank
+    };
+    library.add(whole).unwrap();
+
+    // The patron on file is untouched; the next edit asks for the fields.
+    let row_version = library.store.patron(before).unwrap().unwrap().row_version;
+    let edit = PatronUpdate {
+        patron: before,
+        row_version,
+        fields: bare("1"),
+    };
+    assert_eq!(
+        library.patron(PatronCommand::Update(Box::new(edit))),
+        missing(PatronField::Email)
+    );
+}
+
+/// Item 4: a field left out of the form is never required.
+#[test]
+fn a_field_left_out_is_not_required() {
+    let library = library();
+    library.choose(REQUIRED, &["cpf", "address"]);
+    assert_eq!(
+        library.add(library.fields("1")),
+        missing(PatronField::Cpf),
+        "in the order of the form"
+    );
+    library.choose(HIDDEN, &["cpf", "address"]);
+    library.add(library.fields("1")).unwrap();
+}
+
+/// Item 6: the portal asks its own fields, so one only the desk asks stops nobody there.
+#[test]
+fn a_person_who_registers_fills_in_what_the_portal_asks() {
+    let library = library();
+    library.choose(REQUIRED, &["cpf", "phone", "staff_note"]);
+    let register = |person| library.patron(PatronCommand::SelfRegister(Box::new(person)));
+    assert_eq!(register(library.person()), missing(PatronField::Phone));
+    let keep = RegistrationRequest::Keep {
+        key_hash: "synthetic".to_owned(),
+        registration: Box::new(library.person()),
+        at: Timestamp::UNIX_EPOCH,
+    };
+    assert_eq!(
+        library.patron(PatronCommand::RegistrationRequest(keep)),
+        missing(PatronField::Phone)
+    );
+    assert_eq!(library.patrons(), 0);
+    let person = SelfRegistration {
+        phone: Some("3333-4444".to_owned()),
+        ..library.person()
+    };
+    assert!(matches!(
+        register(person),
+        Ok(PatronOutput::SelfRegistered(_))
+    ));
+}
+
+/// Item 7: a patron may not empty a required field, and one that was already empty does
+/// not stop another change.
+#[test]
+fn a_patron_does_not_empty_a_required_field() {
+    let library = library();
+    let patron = library.add(library.fields("1")).unwrap();
+    library.choose(REQUIRED, &["email", "phone"]);
+    let ask = |field: &str, text: Option<&str>| {
+        library.patron(PatronCommand::Details(DetailsCommand::Ask {
+            patron,
+            changes: [(field.to_owned(), text.map(str::to_owned))].into(),
+            at: Timestamp::UNIX_EPOCH,
+            approve: true,
+        }))
+    };
+    assert_eq!(ask("email", None), missing(PatronField::Email));
+    assert!(ask("email", Some("nova@example.org")).is_ok());
+}
+
+/// Item 8: a line of the spreadsheet that would leave a required field empty is refused,
+/// new patron or not, and the others go on.
+#[test]
+fn a_line_without_a_required_field_is_refused() {
+    let library = library();
+    let without = PatronFields {
+        email: None,
+        ..library.fields("1")
+    };
+    library.add(without).unwrap();
+    library.choose(REQUIRED, &["email"]);
+    let refused = LineOutcome::Refused(LineRefusal::Required(PatronField::Email));
+    let lines = library.import(
+        "cardnumber,surname,branchcode,categorycode,email\n\
+         1,Souza,Central,Adulto,\n\
+         2,Lima,Central,Adulto,\n\
+         3,Melo,Central,Adulto,melo@example.org\n",
+        true,
+    );
+    assert_eq!(
+        lines,
+        [
+            (2, refused.clone()),
+            (3, refused.clone()),
+            (4, LineOutcome::Imported)
+        ]
+    );
+    let LineOutcome::Refused(why) = refused else {
+        panic!("a refusal");
+    };
+    assert_eq!(why.key(), ("missing_criticals", "email"));
+}
+
+/// The migration that adds the choices to a library that already has its row keeps the row.
+#[test]
+fn the_migration_adds_the_choices_to_the_row() {
+    let library = library();
+    library.choose(REQUIRED, &[]);
+    let Library { dir, store, .. } = library;
+    drop(store);
+    let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    connection
+        .execute_batch(
+            "UPDATE circulation_settings SET membership_expiry_days_notice = 30;
+             ALTER TABLE circulation_settings DROP COLUMN patron_required_fields;
+             ALTER TABLE circulation_settings DROP COLUMN patron_hidden_fields;
+             PRAGMA user_version = 251;",
+        )
+        .unwrap();
+    drop(connection);
+    drop(open(&dir));
+    let row: (i64, Option<String>, Option<String>) =
+        rusqlite::Connection::open(dir.path().join("elzevir.db"))
+            .unwrap()
+            .query_row(
+                "SELECT membership_expiry_days_notice, patron_required_fields,
+                        patron_hidden_fields FROM circulation_settings",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .unwrap();
+    assert_eq!(row, (30, None, None));
+}

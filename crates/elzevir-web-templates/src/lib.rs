@@ -23,8 +23,8 @@ pub use staff_repository::{
 mod ai_settings;
 mod assistant;
 pub use assistant::{
-    AssistantHolding, AssistantLive, AssistantLog, AssistantPanel, AssistantPiece, AssistantPlace,
-    AssistantRead, AssistantRecord, AssistantSearch, AssistantTurn,
+    AssistantHolding, AssistantLive, AssistantLog, AssistantNoKey, AssistantPanel, AssistantPiece,
+    AssistantPlace, AssistantRead, AssistantRecord, AssistantSearch, AssistantTurn,
 };
 mod appearance;
 mod board;
@@ -78,6 +78,7 @@ mod staff_card_summary;
 mod staff_catalog;
 mod staff_circulation_rules;
 mod staff_cords;
+mod staff_cover_receiving;
 mod staff_currencies;
 mod staff_detail_lines;
 mod staff_duplicates;
@@ -112,6 +113,7 @@ mod staff_label_print;
 mod staff_label_range;
 mod staff_late_orders;
 mod staff_library_lists;
+mod staff_navigation;
 mod staff_notice_center;
 mod staff_notice_rules;
 mod staff_order_file;
@@ -139,8 +141,8 @@ pub use advanced_panel::{
     AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow, PanelSaving,
 };
 pub use ai_settings::{
-    AiModelTest, AiPresetShown, AiStepShown, AiTestShown, AiUsageLine, AiUseShown, CaptureOption,
-    CaptureTotals, StaffAiCenter, StaffAiUsage, StaffCaptureSettings,
+    AiModelTest, AiOwnKeys, AiPresetShown, AiStepShown, AiTestShown, AiUsageLine, AiUseShown,
+    CaptureOption, CaptureTotals, StaffAiCenter, StaffAiUsage, StaffCaptureSettings, StaffOwnKey,
 };
 pub use appearance::{CarouselGroup, StaffAppearance};
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
@@ -207,7 +209,7 @@ pub use staff_authority_unrecorded::{UnrecordedHeadingView, UnrecordedHeadingsPa
 pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{
-    AiButton, BarBranch, BarKey, BarLink, BarScope, BarSearch, HubLink, HubSection, MapHub,
+    AiButton, BarBranch, BarKey, BarLink, BarPin, BarScope, BarSearch, HubLink, HubSection, MapHub,
     ReadingLine, ReturnMode, ReturnWhen, ScopeKind, StaffBar, StaffBarLine, StaffHub, StaffMap,
 };
 pub use staff_basket_groups::{
@@ -236,7 +238,7 @@ pub use staff_budget_funds::{
 };
 pub use staff_budget_move::{MoveTarget, MovedFundRow, StaffBudgetMove};
 pub use staff_budgets::{BudgetForm, BudgetRow, StaffBudgets};
-pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
+pub use staff_calendar::{DayCell, EntryLine, HoursLine, StaffCalendar};
 pub use staff_card_batches::{
     CardBatchEntryRow, StaffCardBatch, StaffCardBatchChoose, StaffCardBatchNew, StaffCardBatches,
 };
@@ -258,6 +260,10 @@ pub use staff_circulation_rules::{
 };
 pub use staff_cords::{
     CordLineView, CordListView, CordNotice, CordRoleForm, CordTarget, StaffCords, StaffCordsDialog,
+};
+pub use staff_cover_receiving::{
+    CoverAnswer, CoverAnswerPart, CoverChoice, CoverLine, CoverOption, CoverOutcome,
+    StaffCoverReceiving,
 };
 pub use staff_currencies::{CurrencyChoice, CurrencyForm, CurrencyRow, StaffCurrencies};
 pub use staff_detail_lines::{
@@ -317,6 +323,7 @@ pub use staff_library_lists::{
     LibraryListChoice, LibraryListEntryRow, LibraryListOption, LibraryListRow, ListSortChoice,
     StaffLibraryList, StaffLibraryLists,
 };
+pub use staff_navigation::{HubPlace, PinGroup, PinRow, StaffNavigation};
 pub use staff_notice_center::{NoticeRow, NoticeTab, RunRow, StaffNoticeCenter};
 pub use staff_notice_rules::{
     NoticeLevelRow, NoticePreview, NoticePreviewCase, NoticePreviewMessage, NoticeRuleLine,
@@ -335,13 +342,14 @@ pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSea
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, CodeList, DeleteSection, DeskOption,
-    DuplicateRow, DuplicatesView, ExtraInput, FirstCategoryView, GuarantorRow, HoldHistoryRow,
-    HoldRow, HoldSuspensionAction, ListedCode, LoanLine, Notice, PasswordSection, PatronFieldForm,
-    PatronFormValues, PatronHeader, PatronLine, RestrictionLift, RestrictionRow, RestrictionTyped,
-    SheetChoices, SheetLineView, SheetResult, SituationAction, SituationRow, SlipLine, SlipSection,
-    StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffPatron, StaffPatronCategories,
-    StaffPatronFields, StaffPatronForm, StaffPatronGuarantors, StaffPatronRestrictions,
-    StaffPatronSheet, StaffPatrons, StaffRenewal, StaffRestrictionTypes, StatusChip,
+    DuplicateRow, DuplicatesView, ExtraInput, FieldRule, FirstCategoryView, GuarantorRow,
+    HoldHistoryRow, HoldRow, HoldSuspensionAction, ListedCode, LoanLine, Notice, PasswordSection,
+    PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader, PatronLine, RestrictionLift,
+    RestrictionRow, RestrictionTyped, SheetChoices, SheetLineView, SheetResult, SituationAction,
+    SituationRow, SlipLine, SlipSection, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory,
+    StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors,
+    StaffPatronRestrictions, StaffPatronSheet, StaffPatrons, StaffRenewal, StaffRestrictionTypes,
+    StatusChip,
 };
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
 pub use staff_print_settings::{
@@ -1386,6 +1394,11 @@ pub struct StaffHome<'a> {
     pub t: &'a I18n,
     /// The modules this operator may see, in the draft's order; placeholders have no link.
     pub modules: Vec<BarLink>,
+    /// The screens the account pinned, above the modules
+    /// (docs/specs/interface/personal-navigation.md, item 5).
+    pub pins: Vec<BarPin>,
+    /// The page where the account changes its navigation, where accounts keep one.
+    pub customize: Option<&'static str>,
     /// The notes of the board, newest first; with no news either, the welcome note.
     pub notes: Vec<BoardCard>,
     /// The published news on the board, before the notes.

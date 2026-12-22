@@ -864,7 +864,7 @@ Koha migration, pull request slices and lane, card by card. Only lane B creates 
 | `W2-34` | None | 2: command and store; list and button on the card | D |
 | `W2-35` | None | 1 | B |
 | `W2-36` | None | 1 | U |
-| `W2-37` | Opening hours: none in Koha; external identifier from an additional field chosen at the switch | 1 (lane B's queue) | U |
+| `W2-37` | Opening hours: `library_hours`, by branch and weekday; external identifier from an additional field chosen at the switch | 1 (lane B's queue) | U |
 
 Reversal: each card reverts by reverting its pull requests, and a migration by its rewind; what a reverted card leaves is stated in its full card. Two exceptions are irreversible for data already written and say so beforehand: deleting a patron (`W2-27`, behind a confirmation) and undoing a checkout (`W2-34`, which keeps only the audit entry).
 
@@ -1303,7 +1303,7 @@ Paulo approved the plan on 2026-12-22, with the seven choices recorded in [ADR 0
 | # | Task | Depends on | Before code | Exit class |
 |---|---|---|---|---|
 | `CC1-01`, merged | The Z39.50 and SRU clients bring the whole page, read indefinite lengths, and keep the name lookup inside the deadline | — | — | N2 |
-| `CC1-02` | UNIMARC records from Z39.50 and SRU | `CC1-01` | — | N2 |
+| `CC1-02`, merged | UNIMARC records from Z39.50 and SRU | `CC1-01` | — | N2 |
 | `CC2-01` | The list of servers in the database, with its commands and the entry of `elzevir.toml` | — | `ADR 0032` | N2 |
 | `CC2-02` | The screen of servers: create, edit, test, hide, filter, and mark | `CC2-01` | — | N2, awaiting N4 |
 | `CC2-03` | Import and export of lists, and Koha's `z3950servers` in the switch | `CC2-01` | — | N3 for the migration; N2 for the rest |

@@ -5,7 +5,7 @@ expression: "screen(&panel, \"pt-BR\")"
   ELZEVIR    Biblioteca de teste                                                                                                   * No ar
      1 Início             2 Saúde            3 Acesso             4 Backup            5 Versões           6 Serviço           7 Ajustes
                Central de backups                                 Histórico                                      Nuvem
-  Nuvem
+  Outros serviços, com o rclone
 
 
               Conexões                            Planos                           Na nuvem                          Histórico
@@ -16,7 +16,7 @@ expression: "screen(&panel, \"pt-BR\")"
 
 
    Conexões
-   Consulte os provedores. Sem rclone, abra Gerenciar ferramentas.
+   Primeiro obtenha o rclone. Depois, consulte os provedores.
    Outros atalhos · t testar conexão · y adicionar camada de cifra · C apagar conexão
    Biblioteca (s3) · pronta
    bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
@@ -25,10 +25,10 @@ expression: "screen(&panel, \"pt-BR\")"
 
 
 
-                                                            Gerenciar ferramentas
+                                                               Obter o rclone
 
 
-                              Agendamentos                                                      Voltar à central
+                              Agendamentos                                                       Voltar à Nuvem
 
 
   Tab, Enter · Esc volta · Ctrl+P seções · Q sai
