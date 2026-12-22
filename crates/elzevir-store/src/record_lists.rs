@@ -202,7 +202,8 @@ pub(crate) fn add_entries(
     for &instance in instances {
         let exists = connection
             .prepare_cached(
-                "SELECT 1 FROM instances WHERE id = ?1 AND (?2 = 0 OR opac_hidden = 0)",
+                "SELECT 1 FROM instances WHERE id = ?1 AND (?2 = 0
+                    OR NOT EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = ?1))",
             )?
             .exists(params![instance.0, adding.shown_only])?;
         if !exists {
