@@ -11,13 +11,16 @@ use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkout::loan_rule;
 use elzevir_domain::circulation::{RenewalBase, renewal_due};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
+use elzevir_domain::expired_patron::OwnAction;
 use elzevir_domain::hold::HoldItem;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::renewal::{RenewalFacts, RenewalRefusal, can_renew};
 use jiff::Zoned;
+use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::accounts::owed;
 use crate::calendar::read_calendar;
 use crate::circulation_rules::read_rules;
 use crate::holds::{hold_for_checkout, other_copies_fill_queue};
@@ -129,6 +132,19 @@ pub(crate) fn balance(connection: &Connection, patron: PatronId) -> rusqlite::Re
         .map(Money)
 }
 
+/// Whether the patron's enrolment ended before `today`.
+pub(crate) fn expired(
+    connection: &Connection,
+    patron: PatronId,
+    today: Date,
+) -> rusqlite::Result<bool> {
+    connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM patrons WHERE id = ?1 AND expires < ?2)",
+        params![patron.0, today.to_string()],
+        |row| row.get(0),
+    )
+}
+
 /// Whether someone waits for the Item: a hold on this Item, or a hold it would fill.
 ///
 /// A suspended hold does not count (Koha: `current_holds` asks for `suspend = 0`).
@@ -192,7 +208,11 @@ fn facts<'a>(
         on_site: loan.on_site,
         restricted: restricted(connection, loan.patron, now.date())?.is_some(),
         other_overdue: other_overdue(connection, loan, now)?,
-        balance: balance(connection, loan.patron)?,
+        expired: expired(connection, loan.patron, now.date())?,
+        balance: policy.renewal().debt(
+            balance(connection, loan.patron)?,
+            owed(connection, loan.patron)?,
+        ),
         on_hold: on_hold(connection, rules, loan, (now, policy))?,
         now: now.clone(),
     })
@@ -299,6 +319,11 @@ pub(crate) fn renew(
     let (category, expires) = find_patron(connection, loan.patron)
         .map_err(storage)?
         .ok_or_else(|| refused(RenewRefusal::NotOnLoan))?;
+    let own = policy.expired_patron_may_not().value;
+    if request.by_patron.is_some() && own.contains(OwnAction::Renew) && expires < request.at.date()
+    {
+        return Err(refused(RenewRefusal::Expired { on: expires }));
+    }
     let rules = read_rules(connection).map_err(storage)?;
     let at = RuleScopeKey {
         branch: Some(loan.branch),
@@ -350,7 +375,7 @@ fn apply(
     connection: &Connection,
     rules: &[CirculationRule],
     loan: &Loan,
-    (at, expires): (RuleScopeKey, jiff::civil::Date),
+    (at, expires): (RuleScopeKey, Date),
     now: &Zoned,
     (base, policy): (RenewalBase, &CirculationPolicy),
 ) -> rusqlite::Result<Option<(Zoned, u32)>> {

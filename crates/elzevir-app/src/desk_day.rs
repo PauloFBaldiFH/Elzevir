@@ -351,6 +351,7 @@ pub fn renew_answer(result: Result<&Zoned, &RenewRefusal>) -> String {
         Err(RenewRefusal::Refused(refusal)) => renewal_answer(Err(refusal)).to_owned(),
         Err(RenewRefusal::NotOnLoan) => "no_checkout".to_owned(),
         Err(RenewRefusal::Restricted) => "restriction".to_owned(),
+        Err(RenewRefusal::Expired { .. }) => "card_expired".to_owned(),
         Err(RenewRefusal::NoDueDate) => "no_due_date".to_owned(),
         Err(RenewRefusal::UnknownBarcode) => "unknown".to_owned(),
         // Koha has no exception: the desk day runs without an account and never sends one.

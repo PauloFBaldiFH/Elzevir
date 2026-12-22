@@ -623,6 +623,7 @@ fn renewal_message(refusal: &CirculationRefusal) -> String {
             RenewalRefusal::TooMuchOwing { .. } => "too_much_owing",
         },
         CirculationRefusal::Renew(RenewRefusal::Restricted) => "restriction",
+        CirculationRefusal::Renew(RenewRefusal::Expired { .. }) => "card_expired",
         CirculationRefusal::Renew(RenewRefusal::NotOnLoan) => "no_checkout",
         CirculationRefusal::Renew(RenewRefusal::UnknownBarcode) => "no_item",
         _ => "renewal failed",

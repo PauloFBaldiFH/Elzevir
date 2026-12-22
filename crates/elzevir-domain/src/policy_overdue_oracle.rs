@@ -43,6 +43,7 @@ fn the_overdue_row_renews_where_koha_renews() {
         };
         let policy = CirculationPolicy::resolve(&CirculationFile::default(), &row);
         let facts = RenewalFacts {
+            expired: false,
             rules: &rules,
             at: RuleScopeKey::default(),
             due: days(if this_overdue == "1" { -3 } else { 3 }),

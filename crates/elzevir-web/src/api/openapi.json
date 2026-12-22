@@ -1945,6 +1945,7 @@
               "too_soon",
               "no_due_date",
               "restricted",
+              "expired",
               "unavailable",
               "pickup",
               "first_day",

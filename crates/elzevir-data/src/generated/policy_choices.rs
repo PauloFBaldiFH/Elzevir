@@ -34,6 +34,8 @@ pub enum ChoiceKey {
     ChargeLostItems,
     /// `circulation.debt.checkout_debt_limit`.
     CheckoutDebtLimit,
+    /// `circulation.debt.credits_lower_renewal_debt`.
+    CreditsLowerRenewalDebt,
     /// `circulation.debt.debt_blocks_automatic_renewal`.
     DebtBlocksAutomaticRenewal,
     /// `circulation.debt.forgive_lost_item_fine`.
@@ -84,6 +86,8 @@ pub enum ChoiceKey {
     ReturnBeforeExpiry,
     /// `circulation.enrolment.enrolment_renewal_base`.
     EnrolmentRenewalBase,
+    /// `circulation.enrolment.expired_patron_may_not`.
+    ExpiredPatronMayNot,
     /// `circulation.enrolment.membership_expiry_days_notice`.
     MembershipExpiryDaysNotice,
     /// `circulation.high_holds.decrease_loan_high_holds`.
@@ -375,6 +379,30 @@ const CHECKOUT_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.debt.credits_lower_renewal_debt`.
+const CREDITS_LOWER_RENEWAL_DEBT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.credits_lower_renewal_debt",
+    domain: ChoiceDomain::Circulation,
+    column: "credits_lower_renewal_debt",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["FineNoRenewalsIncludeCredits"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-credits-lower-renewal-debt",
+    search_words: "choice-credits-lower-renewal-debt-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[
+        Channel::Desk,
+        Channel::Opac,
+        Channel::Api,
+        Channel::Sip2,
+        Channel::PeriodicRun,
+    ],
 };
 
 /// `circulation.debt.debt_blocks_automatic_renewal`.
@@ -891,6 +919,27 @@ const ENROLMENT_RENEWAL_BASE: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk],
+};
+
+/// `circulation.enrolment.expired_patron_may_not`.
+const EXPIRED_PATRON_MAY_NOT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.expired_patron_may_not",
+    domain: ChoiceDomain::Circulation,
+    column: "expired_patron_may_not",
+    value: ChoiceType::OptionSet {
+        values: &["hold", "renew"],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["BlockExpiredPatronOpacActions"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-expired-patron-may-not",
+    search_words: "choice-expired-patron-may-not-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Opac, Channel::Api, Channel::PeriodicRun],
 };
 
 /// `circulation.enrolment.membership_expiry_days_notice`.
@@ -1602,7 +1651,7 @@ const WRONG_PASSWORDS_BEFORE_WAIT: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 72] = [
+    pub const ALL: [Self; 74] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::ExpireHoldsOnClosedDays,
@@ -1614,6 +1663,7 @@ impl ChoiceKey {
         Self::AutoUseCredits,
         Self::ChargeLostItems,
         Self::CheckoutDebtLimit,
+        Self::CreditsLowerRenewalDebt,
         Self::DebtBlocksAutomaticRenewal,
         Self::ForgiveLostItemFine,
         Self::HoldDebtLimit,
@@ -1639,6 +1689,7 @@ impl ChoiceKey {
         Self::RestrictionBlocksRenewing,
         Self::ReturnBeforeExpiry,
         Self::EnrolmentRenewalBase,
+        Self::ExpiredPatronMayNot,
         Self::MembershipExpiryDaysNotice,
         Self::DecreaseLoanHighHolds,
         Self::DecreaseLoanHighHoldsControl,
@@ -1692,6 +1743,7 @@ impl ChoiceKey {
             Self::AutoUseCredits => &AUTO_USE_CREDITS,
             Self::ChargeLostItems => &CHARGE_LOST_ITEMS,
             Self::CheckoutDebtLimit => &CHECKOUT_DEBT_LIMIT,
+            Self::CreditsLowerRenewalDebt => &CREDITS_LOWER_RENEWAL_DEBT,
             Self::DebtBlocksAutomaticRenewal => &DEBT_BLOCKS_AUTOMATIC_RENEWAL,
             Self::ForgiveLostItemFine => &FORGIVE_LOST_ITEM_FINE,
             Self::HoldDebtLimit => &HOLD_DEBT_LIMIT,
@@ -1717,6 +1769,7 @@ impl ChoiceKey {
             Self::RestrictionBlocksRenewing => &RESTRICTION_BLOCKS_RENEWING,
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
             Self::EnrolmentRenewalBase => &ENROLMENT_RENEWAL_BASE,
+            Self::ExpiredPatronMayNot => &EXPIRED_PATRON_MAY_NOT,
             Self::MembershipExpiryDaysNotice => &MEMBERSHIP_EXPIRY_DAYS_NOTICE,
             Self::DecreaseLoanHighHolds => &DECREASE_LOAN_HIGH_HOLDS,
             Self::DecreaseLoanHighHoldsControl => &DECREASE_LOAN_HIGH_HOLDS_CONTROL,

@@ -10,6 +10,7 @@ use elzevir_domain::barcode_filter::BarcodeFilter;
 use elzevir_domain::checkout::LostItemCheckout;
 use elzevir_domain::checkout::OverduesBlockCheckout;
 use elzevir_domain::circulation::RenewalBase;
+use elzevir_domain::expired_patron::OwnAction;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::high_holds::HighHoldsControl;
 use elzevir_domain::high_holds::IgnoredStatus;
@@ -655,6 +656,14 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::RequiredDays => by_name(policy.required_hold_days(), RequiredHoldDays::name),
         ChoiceKey::CountDaysAhead => whole(policy.count_holds_days_ahead()),
         ChoiceKey::LaterDayBlocksRenewal => boolean(policy.later_day_blocks_renewal()),
+        ChoiceKey::ExpiredPatronMayNot => {
+            let resolved = policy.expired_patron_may_not();
+            set_of(
+                resolved.value.iter().map(OwnAction::koha_name),
+                resolved.source,
+            )
+        }
+        ChoiceKey::CreditsLowerRenewalDebt => boolean(policy.credits_lower_renewal_debt()),
         ChoiceKey::BlockWithdrawingWhen => {
             let resolved = policy.block_withdrawing_when();
             set_of(

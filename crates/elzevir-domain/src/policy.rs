@@ -23,6 +23,7 @@ use crate::checkin::CheckinSettings;
 use crate::checkout::{CheckoutSettings, LostItemCheckout, OverduesBlockCheckout};
 use crate::circulation::RenewalBase;
 use crate::due_date::{ConsiderLibraryHours, DueDateContext, LibraryHours, LoanRule};
+use crate::expired_patron::{ExpiredPatronBlocks, OwnAction};
 use crate::fine::{FineSettings, FinesCalendar};
 use crate::high_holds::{HighHoldsControl, HighHoldsSettings, IgnoredStatuses};
 use crate::hold::{HoldPickup, HoldSettings};
@@ -221,6 +222,12 @@ pub struct CirculationRow {
     pub count_holds_days_ahead: Option<u32>,
     /// `circulation.holds.later_day_blocks_renewal` (Koha: `FutureHoldsBlockRenewals`).
     pub later_day_blocks_renewal: Option<bool>,
+    /// `circulation.enrolment.expired_patron_may_not` (Koha:
+    /// `BlockExpiredPatronOpacActions`).
+    pub expired_patron_may_not: Option<ExpiredPatronBlocks>,
+    /// `circulation.debt.credits_lower_renewal_debt` (Koha:
+    /// `FineNoRenewalsIncludeCredits`).
+    pub credits_lower_renewal_debt: Option<bool>,
     /// `circulation.desk_blocks.block_withdrawing_when` (Koha:
     /// `PreventWithdrawingItemsStatus`).
     pub block_withdrawing_when: Option<WithdrawalBlocks>,
@@ -339,6 +346,8 @@ impl CirculationRow {
         required_hold_days: None,
         count_holds_days_ahead: None,
         later_day_blocks_renewal: None,
+        expired_patron_may_not: None,
+        credits_lower_renewal_debt: None,
         block_withdrawing_when: None,
         overdue_restriction_end: None,
         auto_use_credits: None,
@@ -459,6 +468,8 @@ pub struct CirculationPolicy {
     required_hold_days: Resolved<RequiredHoldDays>,
     count_holds_days_ahead: Resolved<u32>,
     later_day_blocks_renewal: Resolved<bool>,
+    expired_patron_may_not: Resolved<ExpiredPatronBlocks>,
+    credits_lower_renewal_debt: Resolved<bool>,
     block_withdrawing_when: Resolved<WithdrawalBlocks>,
     overdue_restriction_end: Resolved<OverdueRestrictionEnd>,
     overdues_block_checkout: Resolved<OverduesBlockCheckout>,
@@ -762,6 +773,18 @@ const fn koha_withdrawal_blocks() -> WithdrawalBlocks {
     }
 }
 
+/// The value a new Koha installation has for `BlockExpiredPatronOpacActions`, from the
+/// registry.
+const fn koha_expired_patron_blocks() -> ExpiredPatronBlocks {
+    match ChoiceKey::ExpiredPatronMayNot.info().value {
+        ChoiceType::OptionSet { koha_default, .. } => ExpiredPatronBlocks::from_names(koha_default),
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::Options { .. }
+        | ChoiceType::WholeNumber { .. } => ExpiredPatronBlocks::NONE,
+    }
+}
+
 /// The value a new Koha installation has for `decreaseLoanHighHoldsIgnoreStatuses`, from
 /// the registry.
 const fn koha_ignored_statuses() -> IgnoredStatuses {
@@ -976,6 +999,14 @@ impl CirculationPolicy {
             later_day_blocks_renewal: saved_or_koha(
                 row.saved(row.later_day_blocks_renewal),
                 koha_boolean(ChoiceKey::LaterDayBlocksRenewal),
+            ),
+            expired_patron_may_not: saved_or_koha(
+                row.saved(row.expired_patron_may_not),
+                koha_expired_patron_blocks(),
+            ),
+            credits_lower_renewal_debt: saved_or_koha(
+                row.saved(row.credits_lower_renewal_debt),
+                koha_boolean(ChoiceKey::CreditsLowerRenewalDebt),
             ),
             allow_held_item_checkout: saved_or_koha(
                 row.saved(row.allow_held_item_checkout),
@@ -1524,6 +1555,20 @@ impl CirculationPolicy {
         }
     }
 
+    /// What a patron whose enrolment ended no longer does alone (Koha:
+    /// `BlockExpiredPatronOpacActions`, nothing).
+    #[must_use]
+    pub const fn expired_patron_may_not(&self) -> Resolved<ExpiredPatronBlocks> {
+        self.expired_patron_may_not
+    }
+
+    /// Whether unused credits lower the debt that stops a renewal (Koha:
+    /// `FineNoRenewalsIncludeCredits`, on).
+    #[must_use]
+    pub const fn credits_lower_renewal_debt(&self) -> Resolved<bool> {
+        self.credits_lower_renewal_debt
+    }
+
     /// What keeps an Item from being withdrawn (Koha: `PreventWithdrawingItemsStatus`,
     /// nothing).
     #[must_use]
@@ -1607,6 +1652,8 @@ impl CirculationPolicy {
             fine_limit: amount(self.renewal_debt_limit),
             restriction: self.restriction_blocks_renewing,
             debt_first_when_automatic: self.debt_blocks_automatic_renewal.value,
+            credits_lower_debt: self.credits_lower_renewal_debt.value,
+            expired_stops_automatic: self.expired_patron_may_not.value.contains(OwnAction::Renew),
         }
     }
 
@@ -1621,6 +1668,8 @@ impl CirculationPolicy {
                 HoldPlacer::Staff => None,
                 HoldPlacer::Patron => self.hold_debt_limit.value.amount(),
             },
+            refuse_expired: matches!(placer, HoldPlacer::Patron)
+                && self.expired_patron_may_not.value.contains(OwnAction::Hold),
             max_reserves: match self.total_holds_limit.value {
                 0 => None,
                 limit => Some(limit),
@@ -2081,6 +2130,10 @@ mod suspensions_oracle;
 #[cfg(test)]
 #[path = "policy_notices_oracle.rs"]
 mod notices_oracle;
+
+#[cfg(test)]
+#[path = "policy_expired_patron_oracle.rs"]
+mod expired_patron_oracle;
 
 #[cfg(test)]
 #[path = "policy_overdue_ends_oracle.rs"]

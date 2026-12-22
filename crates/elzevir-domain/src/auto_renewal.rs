@@ -24,6 +24,9 @@ use crate::renewal::{
 pub enum AutoRenewalRefusal {
     /// An on-site loan (Koha: `onsite_checkout`).
     OnSite,
+    /// The patron's enrolment ended, and the library renews nothing for such a patron
+    /// (Koha: `auto_account_expired`).
+    Expired,
     /// Past `no_auto_renewal_after` or its hard limit (Koha: `auto_too_late`).
     TooLate,
     /// The balance is over the renewal limit, looked at before anything else where the
@@ -45,8 +48,9 @@ pub enum AutoRenewalRefusal {
 
 impl AutoRenewalRefusal {
     /// Every refusal.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::OnSite,
+        Self::Expired,
         Self::TooLate,
         Self::DebtFirst,
         Self::TooSoon,
@@ -62,6 +66,7 @@ impl AutoRenewalRefusal {
     pub const fn code(self) -> &'static str {
         match self {
             Self::OnSite => "onsite_checkout",
+            Self::Expired => "auto_account_expired",
             Self::TooLate => "auto_too_late",
             Self::TooSoon => "auto_too_soon",
             Self::TooMany => "too_many",
@@ -140,6 +145,7 @@ impl AutoRenewal {
                         | AutoRenewalRefusal::Restricted
                         | AutoRenewalRefusal::Overdue
                         | AutoRenewalRefusal::TooLate
+                        | AutoRenewalRefusal::Expired
                         | AutoRenewalRefusal::DebtFirst
                 )
         )
@@ -218,7 +224,7 @@ fn soonest_automatic(facts: &RenewalFacts<'_>, settings: RenewalSettings) -> Opt
 /// What the run does with the loan in `facts`, made at `made`.
 ///
 /// Koha: `C4::Circulation::CanBookBeRenewed` with `$cron`, `_CanBookBeAutoRenewed` and
-/// `GetSoonestRenewDate` with `$is_auto`, with `BlockExpiredPatronOpacActions` empty. With
+/// `GetSoonestRenewDate` with `$is_auto`. With
 /// `FineNoRenewalsBlockAutoRenew` on and no limit, any debt refuses, as Perl compares it
 /// with an empty string.
 #[must_use]
@@ -230,6 +236,9 @@ pub fn auto_renewal(
     use AutoRenewalRefusal as Why;
     if facts.on_site {
         return AutoRenewal::Refused(Why::OnSite);
+    }
+    if facts.expired && settings.expired_stops_automatic {
+        return AutoRenewal::Refused(Why::Expired);
     }
     if too_late(facts, made) {
         return AutoRenewal::Refused(Why::TooLate);
@@ -376,6 +385,7 @@ mod tests {
         change: impl Fn(&mut RenewalFacts<'_>),
     ) -> AutoRenewal {
         let mut facts = RenewalFacts {
+            expired: false,
             rules,
             at: AT,
             due: jiff::civil::date(2026, 11, 15)

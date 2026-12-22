@@ -14,6 +14,7 @@ use elzevir_app::loans::{LoanDesk, PatronLoan, RenewRefusal, RenewRequest};
 use elzevir_app::patrons::ReadingHistory;
 use elzevir_app::restrictions::{HeldRestriction, RestrictionCause};
 use elzevir_domain::catalog::Money;
+use elzevir_domain::expired_patron::OwnAction;
 use elzevir_domain::guarantor::GuarantorView;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::renewal::RenewalRefusal;
@@ -169,6 +170,11 @@ pub(crate) async fn account(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let routing_lists = crate::serials::routing_patron::account_link(&state, patron).await;
+    let expired = account.expires < today
+        && policy
+            .expired_patron_may_not()
+            .value
+            .contains(OwnAction::Renew);
     let t = &state.inner.i18n;
     no_store(render(&OpacAccount {
         t,
@@ -187,11 +193,12 @@ pub(crate) async fn account(
             .restrictions
             .iter()
             .map(|held| restriction_text(t, held))
+            .chain(expired.then(|| t.get("opac-renew-expired")))
             .collect(),
         owed: (circulation.owed.0 > 0)
             .then(|| t.get_with("opac-owes", "amount", &money(t, circulation.owed))),
         notice: notice(t, &params, &circulation.loans),
-        can_renew: circulation.restrictions.is_empty(),
+        can_renew: circulation.restrictions.is_empty() && !expired,
         loans: circulation
             .loans
             .iter()
@@ -391,6 +398,7 @@ pub(crate) const fn refusal_code(refusal: &RenewRefusal) -> &'static str {
         RenewRefusal::Refused(RenewalRefusal::OnHold) => "on_hold",
         RenewRefusal::Refused(RenewalRefusal::TooSoon { .. }) => "too_soon",
         RenewRefusal::NoDueDate => "no_due_date",
+        RenewRefusal::Expired { .. } => "expired",
         // The OPAC never sends an override or an exception (desk-exceptions.md, item 3),
         // so the last two do not come; if they did, the patron is sent to the desk.
         RenewRefusal::Refused(RenewalRefusal::Restricted { .. })
@@ -410,6 +418,7 @@ fn refusal_key(code: &str) -> Option<&'static str> {
         "on_hold" => "opac-renew-on-hold",
         "too_soon" => "opac-renew-too-soon",
         "no_due_date" => "opac-renew-no-due-date",
+        "expired" => "opac-renew-expired",
         "restricted" => "opac-renew-restricted",
         _ => return None,
     })

@@ -663,6 +663,25 @@
     also brings the first day of each hold. Their effect is in
     [holds](../circulation/holds.md), item 3b, and
     [renewal](../circulation/renewal.md), item 2b.
+53. **The patron whose enrolment ended, and credits in the renewal debt**
+    (evolution roadmap item `W2-28`, twenty-seventh group). Migration 275 adds
+    two columns, empty at first:
+
+    1. `circulation.enrolment.expired_patron_may_not` (Koha:
+       `BlockExpiredPatronOpacActions`, none), in the group "Enrolment": which
+       of `hold` and `renew` a patron whose enrolment ended no longer does on
+       their own. Koha's third action, `ill_request`, has no counterpart while
+       there are no interlibrary loans, and the switch from Koha leaves it out.
+    2. `circulation.debt.credits_lower_renewal_debt` (Koha:
+       `FineNoRenewalsIncludeCredits`, on), in the group "Debt and fines":
+       whether unused credits lower the debt that stops a renewal.
+
+    They have no key in the file and are saved by the switch from Koha. Koha
+    also lets a patron category replace the first one; that waits for the
+    exceptions by level (`R-03`), and the switch reads the library's value.
+    Their effect is in [patron account](../opac/patron-account.md), item 23a,
+    [renewal](../circulation/renewal.md), item 2, and
+    [automatic renewal](../circulation/automatic-renewal.md), item 5.
 
 ## 2. Koha origins
 

@@ -600,6 +600,26 @@ pub(crate) fn add_hold_end_columns(connection: &Connection) -> rusqlite::Result<
     )
 }
 
+/// What a patron whose enrolment ended may not do, and the credits in the debt that stops a
+/// renewal (migration 275; policy-choices.md, item 53), empty at first.
+const EXPIRED_PATRON_COLUMNS: [(&str, &str); 2] = [
+    (
+        "expired_patron_may_not",
+        "ALTER TABLE circulation_settings ADD COLUMN expired_patron_may_not TEXT
+             CHECK (length(expired_patron_may_not) <= 64)",
+    ),
+    (
+        "credits_lower_renewal_debt",
+        "ALTER TABLE circulation_settings ADD COLUMN credits_lower_renewal_debt INTEGER
+             CHECK (credits_lower_renewal_debt IN (0, 1))",
+    ),
+];
+
+/// Migration 275: adds the columns of the choices above.
+pub(crate) fn add_expired_patron_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &EXPIRED_PATRON_COLUMNS)
+}
+
 /// The holds for a later day (migration 274; policy-choices.md, item 52), empty at first.
 const LATER_HOLD_COLUMNS: [(&str, &str); 5] = [
     (
@@ -753,6 +773,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::RequiredDays => "required_days",
         ChoiceKey::CountDaysAhead => "count_days_ahead",
         ChoiceKey::LaterDayBlocksRenewal => "later_day_blocks_renewal",
+        ChoiceKey::ExpiredPatronMayNot => "expired_patron_may_not",
+        ChoiceKey::CreditsLowerRenewalDebt => "credits_lower_renewal_debt",
         ChoiceKey::BlockWithdrawingWhen => "block_withdrawing_when",
         ChoiceKey::OverdueRestrictionEnd => "overdue_restriction_end",
         ChoiceKey::PatronDetails => "patron_details",

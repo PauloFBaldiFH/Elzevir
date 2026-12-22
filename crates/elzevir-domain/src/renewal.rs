@@ -91,6 +91,24 @@ pub struct RenewalSettings {
     /// `FineNoRenewalsBlockAutoRenew` (Koha: off): the automatic renewal looks at the debt
     /// before anything else, and with no limit any debt refuses it.
     pub debt_first_when_automatic: bool,
+    /// `FineNoRenewalsIncludeCredits` (Koha: on): unused credits lower the debt.
+    pub credits_lower_debt: bool,
+    /// `BlockExpiredPatronOpacActions` with `renew` (Koha: without): no loan of a patron
+    /// whose enrolment ended is renewed by itself.
+    pub expired_stops_automatic: bool,
+}
+
+impl RenewalSettings {
+    /// The debt that may stop a renewal: the `balance`, which unused credits lower, or what
+    /// is `owed` without them.
+    #[must_use]
+    pub const fn debt(&self, balance: Money, owed: Money) -> Money {
+        if self.credits_lower_debt {
+            balance
+        } else {
+            owed
+        }
+    }
 }
 
 /// The Koha defaults, for unit tests; operations take theirs from
@@ -123,8 +141,9 @@ pub struct RenewalFacts<'a> {
     pub restricted: bool,
     /// Whether another loan of the patron is overdue.
     pub other_overdue: bool,
-    /// The patron's balance: debits less unused credits (`FineNoRenewalsIncludeCredits` on,
-    /// Koha's default).
+    /// Whether the patron's enrolment ended before today.
+    pub expired: bool,
+    /// The debt that may stop the renewal ([`RenewalSettings::debt`]).
     pub balance: Money,
     /// Whether a hold waits for this Item, on it or on its record (Koha: `on_reserve`).
     pub on_hold: bool,
@@ -351,6 +370,7 @@ mod tests {
 
     fn facts(rules: &[CirculationRule]) -> RenewalFacts<'_> {
         RenewalFacts {
+            expired: false,
             rules,
             at: AT,
             due: on(26, 23),

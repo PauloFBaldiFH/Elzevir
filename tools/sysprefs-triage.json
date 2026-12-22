@@ -570,9 +570,8 @@
       "nota": "They add MARC fields by tag to the file. The BibTeX and RIS files are made from the model, with the fields those formats define (citation-and-interchange.md)."
     },
     "BlockExpiredPatronOpacActions": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "An expired enrollment does not stop a renewal or a hold in the OPAC, as in Koha by default (patron-account.md). It becomes a choice of the group \"Patron blocks\"."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.expired_patron_may_not` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 23a), set under Administration. `ill_request` is about interlibrary loans, which Elzevir does not have, and is left out."
     },
     "BlockReturnOfLostItems": {
       "destino": "escolha",
@@ -1338,9 +1337,8 @@
       "nota": "It applies only to Koha's web self-checkout. A SIP2 terminal refuses the renewal of a blocked patron (sip2.md, item 28)."
     },
     "FineNoRenewalsIncludeCredits": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A credit of the patron lowers the debt that stops a renewal, as in Koha by default (renewal.md). It is part of a money rule that is already a choice, and joins it."
+      "destino": "escolha",
+      "nota": "`circulation.debt.credits_lower_renewal_debt` of data/elzevir/policy-choices.json (docs/specs/circulation/renewal.md, item 2), set under Administration."
     },
     "FineNotifyAtCheckin": {
       "destino": "planejada",

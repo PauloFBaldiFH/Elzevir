@@ -13,6 +13,7 @@ use elzevir_domain::barcode_filter::BarcodeFilter;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::checkout::{LostItemCheckout, OverduesBlockCheckout};
 use elzevir_domain::circulation::RenewalBase;
+use elzevir_domain::expired_patron::ExpiredPatronBlocks;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
 use elzevir_domain::hold::HoldPickup;
@@ -153,7 +154,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     default_pickup,
                     default_end, default_end_after, default_end_unit,
                     later_day, patrons_choose_later_day, required_days,
-                    count_days_ahead, later_day_blocks_renewal
+                    count_days_ahead, later_day_blocks_renewal,
+                    expired_patron_may_not, credits_lower_renewal_debt
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -232,6 +234,11 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     required_hold_days: named(row, 63, RequiredHoldDays::from_name)?,
                     count_holds_days_ahead: number(row, 64)?,
                     later_day_blocks_renewal: flag(row, 65)?,
+                    expired_patron_may_not: row
+                        .get::<_, Option<String>>(66)?
+                        .as_deref()
+                        .map(ExpiredPatronBlocks::from_koha),
+                    credits_lower_renewal_debt: flag(row, 67)?,
                 })
             },
         )

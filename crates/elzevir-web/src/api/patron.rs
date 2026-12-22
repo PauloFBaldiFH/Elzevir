@@ -475,6 +475,7 @@ const fn hold_reason(refusal: &HoldRefused) -> &'static str {
             "set_aside"
         }
         HoldRefused::Rules(refusal) => match refusal {
+            HoldRefusal::Expired => "expired",
             HoldRefusal::Restricted => "restricted",
             HoldRefusal::DebtLimit { .. } => "debt",
             HoldRefusal::ItemAlreadyOnHold | HoldRefusal::TooManyHoldsForThisRecord { .. } => {

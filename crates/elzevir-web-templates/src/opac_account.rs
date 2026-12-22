@@ -240,7 +240,8 @@ pub struct OpacAccount<'a> {
     pub owed: Option<String>,
     /// What happened to a renewal just asked for.
     pub notice: Option<OpacNotice>,
-    /// Whether the patron may renew here: no restriction holds.
+    /// Whether the patron may renew here: no restriction holds, and the enrolment has not
+    /// ended where the library leaves such patrons to the desk.
     pub can_renew: bool,
     /// The loans, the first due first.
     pub loans: Vec<OpacLoan>,

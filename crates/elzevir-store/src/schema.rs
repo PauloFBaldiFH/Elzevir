@@ -1203,6 +1203,9 @@ const MIGRATIONS: &[&str] = &[
     // 274: the holds for a later day (holds.md, item 3b), added by
     // `circulation_settings::add_later_hold_columns`.
     "",
+    // 275: the enrolment that ended and the credits in the renewal debt (policy-choices.md,
+    // item 53), added by `circulation_settings::add_expired_patron_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1366,6 +1369,9 @@ const DEFAULT_PICKUP_VERSION: i64 = 272;
 const HOLD_END_VERSION: i64 = 273;
 /// The migration that adds the holds for a later day.
 const LATER_HOLDS_VERSION: i64 = 274;
+
+/// The migration that adds the choices about an ended enrolment and unused credits.
+const EXPIRED_PATRON_VERSION: i64 = 275;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1652,6 +1658,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         HOLD_END_VERSION => crate::circulation_settings::add_hold_end_columns(connection)?,
         LATER_HOLDS_VERSION => crate::circulation_settings::add_later_hold_columns(connection)?,
+        EXPIRED_PATRON_VERSION => {
+            crate::circulation_settings::add_expired_patron_columns(connection)?;
+        }
         _ => {}
     }
     Ok(())

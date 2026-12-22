@@ -305,6 +305,13 @@ pub enum RenewRefusal {
     /// The rules give no due date (the calendar has no open day).
     #[error("no due date can be found")]
     NoDueDate,
+    /// The patron's enrolment ended, and such a patron renews only at the desk (Koha:
+    /// `card_expired` of `opac-renew.pl`, `BlockExpiredPatronOpacActions`).
+    #[error("the enrolment ended on {on}")]
+    Expired {
+        /// The last day of the enrolment.
+        on: Date,
+    },
     /// A patron with a restriction renews only at the desk (Koha: `opac-user.pl` hides the
     /// renewal from a debarred patron).
     #[error("a restricted patron renews at the desk")]
@@ -334,6 +341,7 @@ impl RenewRefusal {
             Self::Refused(RenewalRefusal::OnHold) => "renew-error-on-hold",
             Self::NoDueDate => "checkout-error-no-due-date",
             Self::Restricted => "renew-error-restricted",
+            Self::Expired { .. } => "renew-error-expired",
             Self::ExceptionNotPermitted => "renew-error-exception-not-permitted",
             Self::ExceptionReason(refusal) => refusal.message_key(),
         }

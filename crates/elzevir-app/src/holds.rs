@@ -304,6 +304,7 @@ impl HoldRefused {
             Self::NotPastLastDay(None) => "waiting-collect-error-no-last-day",
             Self::Rules(refusal) => match refusal {
                 HoldRefusal::PickupNotValid => "hold-error-pickup",
+                HoldRefusal::Expired => "hold-error-expired",
                 HoldRefusal::Restricted => "hold-error-restricted",
                 HoldRefusal::DebtLimit { .. } => "hold-error-debt",
                 HoldRefusal::HoldLimit { .. } => "hold-error-hold-limit",
