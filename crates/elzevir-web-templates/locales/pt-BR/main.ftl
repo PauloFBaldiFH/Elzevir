@@ -3464,6 +3464,10 @@ trail-opac-rules-save = { $count ->
     }
 trail-opac-rules-emptied-leave = Um registro que fica sem exemplares sai do OPAC.
 trail-opac-rules-emptied-stay = Um registro que fica sem exemplares continua no OPAC.
+trail-opac-rules-exempt = { $count ->
+        [one] Os leitores de uma categoria veem o que elas ocultam.
+       *[other] Os leitores de { $count } categorias veem o que elas ocultam.
+    }
 trail-choices-about = Escolhas de política
 trail-choices-back = Voltar às escolhas de política
 trail-appearance-about = Aparência do portal
@@ -8526,10 +8530,13 @@ opac-rules-emptied-stays = O registro fica, sem exemplares
 opac-rules-emptied-default = Este é o padrão, o mesmo do Koha.
 opac-rules-emptied-library = A biblioteca escolheu assim.
 opac-rules-emptied-hint = Um registro com arquivo publicado ou endereço para ler on-line nunca sai.
+opac-rules-exempt = Categorias de leitores que veem esses exemplares mesmo assim
+opac-rules-exempt-hint = Com a conta aberta no OPAC, os leitores destas categorias encontram e reservam o que as regras ocultam. Um registro ocultado um a um, no próprio formulário, continua oculto também para eles.
 opac-rules-saved = Regras salvas. Já estão valendo.
 opac-rules-error-stale = Nada foi salvo: alguém mudou estas regras enquanto isso. O que você marcou continua aqui; os números acima são das regras salvas agora. Salve de novo para substituí-las.
 opac-rules-error-too-many = Nada foi salvo: há { $given } regras marcadas e a biblioteca guarda no máximo { $limit }. Desmarque algumas e salve de novo.
 opac-rules-error-unregistered = Nada foi salvo: uma unidade, localização, coleção ou política de circulação que você marcou foi apagada enquanto isso. Ela já não está na lista; salve de novo.
+opac-rules-error-category = Nada foi salvo: uma categoria de leitores que você marcou foi apagada enquanto isso. Ela já não está na lista; salve de novo.
 opac-rules-error-no-status = Nada foi salvo: o número 0 de “{ $status }” é o exemplar sem problema. Marque outro número.
 
 ## A aparência da biblioteca (docs/specs/interface/appearance.md).

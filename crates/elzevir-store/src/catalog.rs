@@ -21,6 +21,7 @@ use elzevir_app::listing::{filing_key, hub_nonsort, sort_key};
 use elzevir_app::marc_mapping::SourceTitles;
 use elzevir_app::matching::{identifier_key, match_keys};
 use elzevir_app::material::{Material, material_of};
+use elzevir_app::opac_rules::OpacSight;
 use elzevir_app::search::REINDEX_INSTANCE;
 use elzevir_domain::catalog::{
     AgentKind, BranchId, CollectionId, HubId, IdentifierKind, InstanceId, ItemId, NamePartKind,
@@ -1699,18 +1700,24 @@ impl CatalogReader for ElzevirStore {
     fn item_statuses(
         &self,
         instances: &[InstanceId],
+        sight: OpacSight,
     ) -> Result<Vec<(InstanceId, ItemState)>, CatalogReadError> {
         if instances.is_empty() {
             return Ok(Vec::new());
         }
         // One placeholder per Instance: the values are still bound as parameters.
         let placeholders = vec!["?"; instances.len()].join(", ");
+        let seen = match sight {
+            OpacSight::Public => {
+                "AND NOT EXISTS (SELECT 1 FROM opac_hidden_items h WHERE h.id = items.id)"
+            }
+            OpacSight::Exempt => "",
+        };
         let sql = format!(
             "SELECT items.instance_id, not_for_loan, damaged, lost, withdrawn, restricted,
                     loans.id IS NOT NULL, {MOVEMENT}
              FROM items LEFT JOIN loans ON loans.item_id = items.id
-             WHERE items.instance_id IN ({placeholders})
-               AND NOT EXISTS (SELECT 1 FROM opac_hidden_items h WHERE h.id = items.id)
+             WHERE items.instance_id IN ({placeholders}) {seen}
              ORDER BY items.id"
         );
         self.readers()
