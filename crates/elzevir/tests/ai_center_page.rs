@@ -16,6 +16,7 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use elzevir::ai_center::{AiCenter, Provider};
 use elzevir::capture_provider::Quota;
+use elzevir_ai::provider::dialogue::{Dialogue, Step};
 use elzevir_ai::provider::transport::{Check, HttpsProvider, ModelList, Probe, TransportError};
 use elzevir_ai::provider::{ChatDialect, ProviderError};
 use elzevir_app::ai_control::Waiting;
@@ -79,6 +80,15 @@ impl Provider for Simulated {
             dialect: ChatDialect::OpenAi,
         }))
     }
+
+    fn converse<'a>(
+        &'a self,
+        _: &'a HttpsProvider,
+        _: &'a mut Dialogue,
+    ) -> Waiting<'a, Result<Step, TransportError>> {
+        // The conversation itself is tested by its own page.
+        Box::pin(std::future::ready(Err(ProviderError::InvalidReply.into())))
+    }
 }
 
 struct Site {
@@ -130,9 +140,9 @@ fn site_with(folder: &Path, provider: &Simulated, secure_cookies: bool, file: Op
     let center = AiCenter::new(
         folder,
         store,
-        state.photo_station(),
+        (state.photo_station(), state.assistant_station()),
         Quota { file, zone },
-        Box::new(provider.clone()),
+        Arc::new(provider.clone()),
     );
     center.apply().unwrap();
     Site {
