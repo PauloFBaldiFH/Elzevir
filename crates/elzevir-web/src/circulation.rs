@@ -19,18 +19,19 @@ use elzevir_app::loans::{
     CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, DuePreview, LoanDesk,
     RenewRefusal, RenewRequest,
 };
-use elzevir_app::patrons::{PatronCommand, PatronDesk, ReadingHistory};
+use elzevir_app::patrons::{Patron, PatronCommand, PatronDesk, ReadingHistory};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::checkout::{Alert, Confirm};
 use elzevir_domain::high_holds::HighHolds;
 use elzevir_domain::hold::HoldMatch;
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_web_templates::{
-    AsideForm, CodeList, DeskOption, I18n, Notice, PatronSection, ReadingLine, ReturnWhen,
-    StaffCheckin, StaffPatron,
+    AsideForm, CodeList, DeskOption, I18n, MessagesPanel, Notice, NoticeRow, PatronAlertRow,
+    PatronRoutingRow, PatronSection, ReadingLine, ReturnWhen, StaffCheckin, StaffPatron,
 };
 use jiff::Zoned;
 use serde::Deserialize;
@@ -719,6 +720,35 @@ pub(crate) async fn answer(
     page(state, session, headers, ports, id, outcome).await
 }
 
+/// The desks of the forms, the patron's messages and the library's choices, or the answer
+/// that ends the request.
+async fn around(
+    state: &AppState,
+    desk: Option<BranchId>,
+    patron: &Patron,
+    messages: crate::patron_messages::Shown,
+) -> Result<(Vec<DeskOption>, Option<MessagesPanel>, CirculationPolicy), Response> {
+    let policy = crate::policy_in_force::read(state)
+        .await
+        .map_err(IntoResponse::into_response)?;
+    let messages = crate::patron_messages::panel(state, patron, messages).await?;
+    Ok((desks(state, desk).await?, messages, policy))
+}
+
+/// What the library told or sends the patron: the alerts of serials, the routing lists they
+/// are on and the notices.
+async fn told(
+    state: &AppState,
+    session: &ActiveSession,
+    id: PatronId,
+) -> (Vec<PatronAlertRow>, Vec<PatronRoutingRow>, Vec<NoticeRow>) {
+    (
+        crate::serials::staff_alerts::patron_rows(state, session, id).await,
+        crate::serials::routing_patron::patron_rows(state, session, id).await,
+        crate::notice_center::patron_rows(state, id).await,
+    )
+}
+
 pub(crate) async fn page(
     state: &AppState,
     session: &ActiveSession,
@@ -749,27 +779,16 @@ pub(crate) async fn page(
     // The record is open: this patron is the service in progress (interface §24.4, item 5).
     crate::service::serve(state, session, headers, Some(id));
     // The patron's own branch stands in only without branches to read.
-    let desks = match desks(state, at.or(Some(patron.fields.branch))).await {
-        Ok(desks) => desks,
+    let desk = at.or(Some(patron.fields.branch));
+    let (desks, messages, policy) = match around(state, desk, &patron, outcome.messages).await {
+        Ok(read) => read,
         Err(response) => return response,
     };
-    let messages = match crate::patron_messages::panel(state, &patron, outcome.messages).await {
-        Ok(messages) => messages,
-        Err(response) => return response,
-    };
-    let serial_alerts = crate::serials::staff_alerts::patron_rows(state, session, id).await;
     let Ok(send) = crate::security::random_token() else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    let routing_lists = crate::serials::routing_patron::patron_rows(state, session, id).await;
-    let sent_notices = crate::notice_center::patron_rows(state, id).await;
+    let (serial_alerts, routing_lists, sent_notices) = told(state, session, id).await;
     let may_hold = session.identity.can(Permission::Holds);
-    let on_site = match crate::policy_in_force::read(state).await {
-        Ok(policy) => policy,
-        Err(status) => return status.into_response(),
-    }
-    .on_site_checkouts()
-    .value;
     let (zoom, sections, section) = sections(headers, outcome.section, |section| match section {
         PatronSection::Loans => !current.is_empty(),
         PatronSection::Holds => may_hold || !holds.is_empty(),
@@ -814,7 +833,7 @@ pub(crate) async fn page(
         exception: outcome.exception,
         exception_op: outcome.exception_op,
         exception_focus: outcome.exception_focus,
-        on_site: on_site.then_some(outcome.on_site),
+        on_site: policy.on_site_checkouts().value.then_some(outcome.on_site),
         credits_wait: crate::patron_account::credits_wait(&account),
         may_discount: session.identity.can(Permission::Discount),
         may_refund: session.identity.can(Permission::Refund),
@@ -1137,15 +1156,8 @@ pub(crate) async fn circulate(
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
     }
-    answer(
-        &state,
-        &session,
-        &headers,
-        (patrons, loans),
-        patron,
-        outcome,
-    )
-    .await
+    let desks = (patrons, loans);
+    answer(&state, &session, &headers, desks, patron, outcome).await
 }
 
 /// A hold cancellation reason as the form offers it.
