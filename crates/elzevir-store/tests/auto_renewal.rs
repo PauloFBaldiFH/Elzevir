@@ -7,7 +7,6 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
-use elzevir_app::no_renewal::{NoRenewal, NoRenewalChange};
 use elzevir_app::catalog::{
     CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemNotes, ItemStatus, NewInstance,
     NewItem, NewRecord, RecordItems,
@@ -17,6 +16,7 @@ use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::holds::{HoldLevel, HoldRequest};
 use elzevir_app::loans::{CheckinRequest, CheckoutRequest};
+use elzevir_app::no_renewal::{NoRenewal, NoRenewalChange};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };

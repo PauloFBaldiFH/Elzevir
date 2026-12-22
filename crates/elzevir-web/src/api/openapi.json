@@ -1949,6 +1949,7 @@
             "enum": [
               "no_loan",
               "on_site",
+              "left_out",
               "too_many",
               "overdue",
               "owing",
