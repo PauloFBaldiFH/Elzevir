@@ -382,10 +382,8 @@ fn whoever_kept_the_catalog_policy_keeps_the_list_after_the_migration() {
          INSERT INTO staff_profile_permissions VALUES (9, 'catalog_policy');",
     )
     .unwrap();
-    let version: i64 = db
-        .query_row("PRAGMA user_version", [], |row| row.get(0))
-        .unwrap();
-    db.pragma_update(None, "user_version", version - 1).unwrap();
+    // The migration before the list's, whatever came after it.
+    db.pragma_update(None, "user_version", 266).unwrap();
     // A database of the version before has no list, and the command line says so.
     assert_eq!(source_servers_at(&path).unwrap(), None);
     drop(db);
