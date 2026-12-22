@@ -9617,6 +9617,15 @@ instance-orders-total = { $count ->
 }
 instance-orders-none = No order line buys this record.
 instance-orders-line = Line
+staff-instance-loans = { $count ->
+    [one] 1 on loan
+   *[other] { $count } on loan
+}
+staff-instance-holds = { $count ->
+    [one] 1 hold
+   *[other] { $count } holds
+}
+staff-instance-holds-label = See the hold queue of this title
 staff-instance-subscriptions = { $count ->
     [one] Subscription (1)
    *[other] Subscriptions ({ $count })
