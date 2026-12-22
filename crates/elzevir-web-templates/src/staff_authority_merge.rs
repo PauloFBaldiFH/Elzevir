@@ -21,6 +21,8 @@ pub struct AuthorityMergeDialog<'a> {
     pub kind_key: &'static str,
     /// The authority removed.
     pub from: MergeSide,
+    /// How the Works name it and what else shows it (authorities.md, item 48).
+    pub impact: crate::ImpactNote,
     /// The authority kept, once chosen and allowed.
     pub into: Option<MergeSide>,
     /// What was typed in the search field.

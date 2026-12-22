@@ -10,6 +10,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::authorities::{AgentView, AuthorityReader, SubjectView};
 use elzevir_app::authority_duplicates::likely;
+use elzevir_app::authority_impact::{AuthorityImpact, ImpactScope};
 use elzevir_app::authority_merge::{AuthorityMerge, MergedPair};
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::CatalogReadError;
@@ -332,6 +333,7 @@ async fn dialog(
 
 /// The dialog's reading, before it is drawn.
 struct Built {
+    impact: AuthorityImpact,
     from: Read,
     chosen: Option<(LinkedAuthority, Chosen)>,
     choices: Vec<MoveChoice>,
@@ -349,6 +351,7 @@ fn build(
     let Some(removed) = read(reader, from)? else {
         return Ok(None);
     };
+    let impact = reader.impact(from, ImpactScope::Merge)?.unwrap_or_default();
     let chosen = match parse_chosen(from, query) {
         Some(into) => Some((into, choose(reader, from, removed.kind, into)?)),
         None => None,
@@ -363,6 +366,7 @@ fn build(
     };
     Ok(Some(Built {
         not_found: chosen.is_none() && !query.is_empty() && choices.is_empty(),
+        impact,
         from: removed,
         chosen,
         choices,
@@ -390,6 +394,7 @@ impl Built {
         };
         AuthorityMergeDialog {
             t,
+            impact: crate::authority_impact::note(t, from, &self.from.side.heading, &self.impact),
             endpoint: endpoint(from),
             icon: self.from.icon,
             kind_key: self.from.kind_key,

@@ -98,6 +98,18 @@ pub trait AuthorityReader: Send + Sync {
         authority: crate::authority_unlink::LinkedAuthority,
     ) -> Result<Option<crate::authority_works::AuthorityWorks>, CatalogReadError>;
 
+    /// What an operation of `scope` on the authority changes and what else shows its name
+    /// (authorities.md, items 42 to 49); `None` when the authority does not exist.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn impact(
+        &self,
+        authority: crate::authority_unlink::LinkedAuthority,
+        scope: crate::authority_impact::ImpactScope,
+    ) -> Result<Option<crate::authority_impact::AuthorityImpact>, CatalogReadError>;
+
     /// How many Works name both authorities of `pair`: those that keep one link where
     /// they had two (authority-merge.md, items 4 and 14).
     ///
@@ -192,6 +204,7 @@ pub fn validate_agent_changes(changes: &mut [AgentChange]) -> Result<(), Vec<Fie
                 }
                 *heading = trimmed.to_owned();
             }
+            AgentChange::DropOldForm(_) => {}
         }
     }
     if errors.is_empty() {

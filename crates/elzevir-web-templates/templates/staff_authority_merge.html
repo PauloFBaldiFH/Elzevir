@@ -18,6 +18,7 @@
   <div class="merge-decision">
     <p><strong>{{ from.heading }}</strong> → <strong>{{ into.heading }}</strong>{% if let Some(swap) = swap %} <button type="button" class="quiet merge-swap" data-endpoint="{{ swap.endpoint }}" data-choose="{{ swap.choose }}" title="{{ t.get("merge-swap-label") }}">{{ t.get("merge-swap") }}</button>{% endif %}</p>
     <p>{{ self.moves_text() }}{% if both > 0 %} {{ self.both_text() }}{% endif %}</p>
+    {% include "staff_authority_impact.html" %}
     <p class="muted">{{ self.variant_text(into) }} {{ t.get("merge-deleted") }}</p>
   </div>
   {% endif %}

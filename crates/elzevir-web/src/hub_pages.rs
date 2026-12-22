@@ -253,6 +253,7 @@ async fn count(
         Count::SharedIdentifiers => crate::authority_duplicates::identifier_count(state)
             .await
             .map(|(count, href)| (count, Some(href))),
+        Count::PastBin => crate::bin_period::pending(state).await,
         Count::StagedBatches => own(crate::importing::library_count(state, session).await),
         Count::AuthorityImports => {
             own(crate::importing::class_count(state, session, Class::Authorities).await)
@@ -320,6 +321,7 @@ mod tests {
             Count::ExpiringSubscriptions,
             Count::UnusedAuthorities,
             Count::SharedIdentifiers,
+            Count::PastBin,
             Count::StagedBatches,
             Count::AuthorityImports,
             Count::PatronImports,
