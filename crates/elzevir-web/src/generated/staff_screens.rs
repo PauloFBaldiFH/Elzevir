@@ -8,7 +8,7 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 200] = [
+pub(crate) static SCREENS: [Screen; 202] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -50,6 +50,33 @@ pub(crate) static SCREENS: [Screen; 200] = [
             "prateleira",
             "reservas",
         ],
+        allowed: crate::staff_bar::waits_holds,
+    },
+    Screen {
+        route: "/equipe/circulacao/filas",
+        name_key: "tool-hold-queues",
+        hub: "circulation",
+        kind: "worklist",
+        from: None,
+        words: &[
+            "queue",
+            "holds",
+            "position",
+            "priority",
+            "fila",
+            "reservas",
+            "posição",
+            "prioridade",
+        ],
+        allowed: crate::staff_bar::waits_holds,
+    },
+    Screen {
+        route: "/equipe/circulacao/filas/{instance}",
+        name_key: "queue-line",
+        hub: "circulation",
+        kind: "record",
+        from: Some("/equipe/circulacao/filas"),
+        words: &[],
         allowed: crate::staff_bar::waits_holds,
     },
     Screen {
@@ -2422,6 +2449,12 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 25] = [
         allowed: crate::staff_bar::any_staff,
     },
     ScreenKeyEntry {
+        screen: "/equipe/circulacao/filas/{instance}",
+        keys: "Alt+↑ Alt+↓",
+        label_key: "keys-queue-move",
+        allowed: crate::staff_bar::reorders_holds,
+    },
+    ScreenKeyEntry {
         screen: "/equipe/leitores/{id}",
         keys: "Ctrl+← Ctrl+→",
         label_key: "keys-record-section",
@@ -2478,7 +2511,7 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 25] = [
 ];
 
 /// The lines of the hub pages' "Pending" sections (§22 item 19).
-pub(crate) const PENDING: [PendingEntry; 14] = [
+pub(crate) const PENDING: [PendingEntry; 15] = [
     PendingEntry {
         route: "/equipe/circulacao/separar",
         text_key: "hub-pending-holds-to-pull",
@@ -2550,6 +2583,13 @@ pub(crate) const PENDING: [PendingEntry; 14] = [
         allowed: crate::staff_bar::imports,
     },
     PendingEntry {
+        route: "/equipe/acervo/autoridades/duplicadas",
+        text_key: "hub-pending-shared-identifiers",
+        hub: "authorities",
+        count: Count::SharedIdentifiers,
+        allowed: crate::staff_bar::catalogues,
+    },
+    PendingEntry {
         route: "/equipe/acervo/autoridades/sem-uso",
         text_key: "hub-pending-unused-authorities",
         hub: "authorities",
@@ -2581,10 +2621,11 @@ pub(crate) const PENDING: [PendingEntry; 14] = [
 
 /// The staff routes whose answers may show a patron's name, card number or ID
 /// number (lgpd.md, item 28): screens, then support routes.
-pub(crate) const PATRON_DATA_ROUTES: [&str; 23] = [
+pub(crate) const PATRON_DATA_ROUTES: [&str; 24] = [
     "/equipe/circulacao/devolucao",
     "/equipe/circulacao/separar",
     "/equipe/circulacao/aguardando",
+    "/equipe/circulacao/filas/{instance}",
     "/equipe/circulacao/avisos",
     "/equipe/circulacao/central-de-avisos",
     "/equipe/leitores",

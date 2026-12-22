@@ -5,7 +5,7 @@ use super::{
     Column, Condition, Definition, Filter, MAX_TEXT, Measure, Measurement, Operand, Order, Path,
     Question, Reach, ReachMany, Related, Rows, Show, Summary, Test,
 };
-use crate::reports::model::{EntityId, Kind, Relation};
+use crate::reports::model::{BRANCHES, CodeList, EntityId, Field, FixedList, Kind, Relation};
 
 const MAX_COLUMNS: usize = 64;
 const MAX_QUESTIONS: usize = 16;
@@ -149,6 +149,41 @@ pub struct Asked {
     pub answer: Answer,
     /// Whether it takes several.
     pub several: bool,
+    /// The first field it is compared with, whose name it has when the author gives none.
+    pub field: &'static Field,
+    /// Where the answer is picked from. Absent when it is typed: the field has no list, or
+    /// the question is compared with fields of different lists.
+    pub choice: Option<Choice>,
+}
+
+/// What an answer is picked from. Each value is a number with a name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Choice {
+    /// A list of the library.
+    Named(CodeList),
+    /// A list of the product.
+    Fixed(FixedList),
+    /// Yes (1) or no (0).
+    YesNo,
+}
+
+impl Asked {
+    fn of(entity: EntityId, reach: &Reach, several: bool) -> Self {
+        let field = reach.field;
+        let entity = reach.steps.last().map_or(entity, |step| step.target);
+        Self {
+            answer: field.kind.answer(),
+            several,
+            field,
+            choice: match field.kind {
+                Kind::Coded(list) => Some(Choice::Named(list)),
+                Kind::Fixed(list) => Some(Choice::Fixed(list)),
+                Kind::YesNo => Some(Choice::YesNo),
+                Kind::Identifier if entity == EntityId::Branch => Some(Choice::Named(BRANCHES)),
+                Kind::Identifier | Kind::Number | Kind::Text | Kind::Date | Kind::Money => None,
+            },
+        }
+    }
 }
 
 /// A definition whose every name is a declaration of the report model and whose every value
@@ -344,7 +379,7 @@ impl Check {
             Filter::Not(part) => Filter::Not(Box::new(self.filter(entity, *part, depth + 1)?)),
             Filter::Where(Condition { field: path, is }) => {
                 let field = reach(entity, &path)?;
-                self.test(path, &field, &is)?;
+                self.test(entity, path, &field, &is)?;
                 Filter::Where(Condition { field, is })
             }
             Filter::Some(Related { of, filter }) => {
@@ -375,10 +410,17 @@ impl Check {
             .collect()
     }
 
-    fn test(&mut self, path: Path, reach: &Reach, test: &Test) -> Result<(), Flaw> {
+    fn test(
+        &mut self,
+        entity: EntityId,
+        path: Path,
+        reach: &Reach,
+        test: &Test,
+    ) -> Result<(), Flaw> {
         let expected = reach.field.kind.answer();
+        let one = Asked::of(entity, reach, false);
         match test {
-            Test::Equal(operand) | Test::NotEqual(operand) => self.operand(path, expected, operand),
+            Test::Equal(operand) | Test::NotEqual(operand) => self.operand(path, one, operand),
             Test::Less(operand)
             | Test::AtMost(operand)
             | Test::More(operand)
@@ -386,7 +428,7 @@ impl Check {
                 if expected == Answer::Text {
                     return Err(Flaw::NoRange(path.0));
                 }
-                self.operand(path, expected, operand)
+                self.operand(path, one, operand)
             }
             Test::OneOf(operands) => {
                 if operands.is_empty() {
@@ -394,15 +436,9 @@ impl Check {
                 }
                 operands
                     .iter()
-                    .try_for_each(|operand| self.operand(path.clone(), expected, operand))
+                    .try_for_each(|operand| self.operand(path.clone(), one, operand))
             }
-            Test::OneOfAnswers(name) => self.ask(
-                name,
-                Asked {
-                    answer: expected,
-                    several: true,
-                },
-            ),
+            Test::OneOfAnswers(name) => self.ask(name, Asked::of(entity, reach, true)),
             Test::Missing | Test::Present if reach.optional() => Ok(()),
             Test::Missing | Test::Present => Err(Flaw::NeverMissing(path.0)),
             Test::Yes | Test::No if reach.field.kind == Kind::YesNo => Ok(()),
@@ -410,17 +446,11 @@ impl Check {
         }
     }
 
-    fn operand(&mut self, path: Path, expected: Answer, operand: &Operand) -> Result<(), Flaw> {
+    /// `asked` is what a question would take here.
+    fn operand(&mut self, path: Path, asked: Asked, operand: &Operand) -> Result<(), Flaw> {
+        let expected = asked.answer;
         let given = match operand {
-            Operand::Question(name) => {
-                return self.ask(
-                    name,
-                    Asked {
-                        answer: expected,
-                        several: false,
-                    },
-                );
-            }
+            Operand::Question(name) => return self.ask(name, asked),
             Operand::Text(_) => Answer::Text,
             Operand::Number(_) => Answer::Number,
             Operand::Day(_) => Answer::Day,
@@ -442,11 +472,14 @@ impl Check {
             .iter_mut()
             .find(|(declared, _)| declared == name)
             .ok_or_else(|| Flaw::UnknownQuestion(name.to_owned()))?;
-        if *asked.get_or_insert(needed) == needed {
-            Ok(())
-        } else {
-            Err(Flaw::AmbiguousQuestion(name.to_owned()))
+        let asked = asked.get_or_insert(needed);
+        if (asked.answer, asked.several) != (needed.answer, needed.several) {
+            return Err(Flaw::AmbiguousQuestion(name.to_owned()));
         }
+        if asked.choice != needed.choice {
+            asked.choice = None;
+        }
+        Ok(())
     }
 }
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The listener open to strangers: its own limits, then the same application.
 
+use super::settings::Via;
 use std::{
     collections::HashMap,
     future::Future as _,
@@ -40,8 +41,12 @@ impl Default for Limits {
     }
 }
 
-/// Opens `port` on every address of this computer, IPv6 included when there is one.
-pub(super) async fn open(port: u16) -> io::Result<Vec<TcpListener>> {
+/// Opens `port` on every address of this computer, IPv6 included when there is one; for a
+/// tunnel, only for programs of this computer.
+pub(super) async fn open(port: u16, via: Via) -> io::Result<Vec<TcpListener>> {
+    if via == Via::Tunnel {
+        return Ok(vec![TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?]);
+    }
     let six = TcpListener::bind((Ipv6Addr::UNSPECIFIED, port)).await;
     let four = TcpListener::bind((Ipv4Addr::UNSPECIFIED, port)).await;
     match (six, four) {
