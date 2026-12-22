@@ -2,14 +2,16 @@
 //! The catalog settings on SQLite (docs/specs/catalog/automatic-barcodes.md, items 16 to
 //! 20): one row of `catalog_settings`, written through the writer.
 
+use elzevir_app::audit_entities::{AuditEntity, CATALOG_SETTINGS};
 use elzevir_app::catalog_settings::{
-    CatalogSettings, CatalogSettingsCommand, CatalogSettingsError, CatalogSettingsRefusal,
-    CatalogSettingsStore, NextBarcode,
+    CatalogChoice, CatalogSettings, CatalogSettingsCommand, CatalogSettingsError,
+    CatalogSettingsRefusal, CatalogSettingsStore, LoggedCatalogChoice, NextBarcode,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::barcode_format::BarcodePrefix;
+use elzevir_domain::bin_period::BinPeriod;
 use rusqlite::params;
 use rusqlite::types::Type;
 
@@ -96,6 +98,10 @@ pub(crate) fn apply(
                 return Err(invalid());
             }
         }
+        CatalogSettingsCommand::Choose {
+            choice,
+            row_version,
+        } => choose(connection, *choice, *row_version)?,
         CatalogSettingsCommand::MigrateKoha { auto_barcode } => {
             connection
                 .execute(
@@ -107,6 +113,29 @@ pub(crate) fn apply(
         }
     }
     Ok(WriteOutput::CatalogSettings)
+}
+
+/// Saves one policy choice over the version read, or empties it. The match is exhaustive, so
+/// a choice added to the registry does not compile until it names its column.
+fn choose(
+    connection: &rusqlite::Connection,
+    choice: CatalogChoice,
+    row_version: i64,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let changed = match choice {
+        CatalogChoice::BinDays(period) => connection.execute(
+            "UPDATE catalog_settings SET bin_days = ?1, row_version = row_version + 1
+             WHERE id = 1 AND row_version = ?2",
+            params![period.map(BinPeriod::days), row_version],
+        ),
+    }
+    .map_err(StoreError::from)?;
+    if changed == 0 {
+        return Err(CommandFailed::Rejected(WriteRefusal::CatalogSettings(
+            CatalogSettingsRefusal::Stale,
+        )));
+    }
+    Ok(())
 }
 
 fn unavailable(error: &rusqlite::Error) -> CatalogSettingsError {
@@ -186,11 +215,47 @@ impl CatalogSettingsStore for ElzevirStore {
         }
     }
 
+    fn choice_changes(&self) -> Result<Vec<LoggedCatalogChoice>, CatalogSettingsError> {
+        let rows: Vec<(Option<String>, Option<String>, String)> = self
+            .readers()
+            .read(|c| {
+                c.prepare(
+                    "SELECT a.at, s.login, a.command
+                       FROM audit_entities e
+                       JOIN audit_log a ON a.seq = e.audit_seq
+                       LEFT JOIN staff_accounts s ON s.id = a.actor
+                      WHERE e.entity_kind = ?1 AND e.entity_id = ?2
+                        AND a.kind = 'catalog_settings.choose'
+                      ORDER BY a.seq",
+                )?
+                .query_map(
+                    params![AuditEntity::Settings.number(), CATALOG_SETTINGS],
+                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                )?
+                .collect()
+            })
+            .map_err(|error| unavailable(&error))?;
+        Ok(rows
+            .into_iter()
+            .filter_map(|(at, actor, command)| {
+                // A choice this version does not know has no line on its screen.
+                match serde_json::from_str::<WriteCommand>(&command) {
+                    Ok(WriteCommand::CatalogSettings(CatalogSettingsCommand::Choose {
+                        choice,
+                        ..
+                    })) => Some(LoggedCatalogChoice { at, actor, choice }),
+                    _ => None,
+                }
+            })
+            .collect())
+    }
+
     fn catalog_settings(&self) -> Result<CatalogSettings, CatalogSettingsError> {
         self.readers()
             .read(|c| {
                 c.query_row(
-                    "SELECT auto_barcode, row_version FROM catalog_settings WHERE id = 1",
+                    "SELECT auto_barcode, row_version, bin_days FROM catalog_settings
+                     WHERE id = 1",
                     [],
                     |row| {
                         let auto_barcode = match row.get::<_, Option<String>>(0)? {
@@ -206,6 +271,10 @@ impl CatalogSettingsStore for ElzevirStore {
                         Ok(CatalogSettings {
                             auto_barcode,
                             row_version: row.get(1)?,
+                            // The column's CHECK holds the same range.
+                            bin_period: row
+                                .get::<_, Option<u32>>(2)?
+                                .and_then(BinPeriod::from_days),
                         })
                     },
                 )

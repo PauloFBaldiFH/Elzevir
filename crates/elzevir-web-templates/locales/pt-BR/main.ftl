@@ -205,6 +205,10 @@ hub-pending-unused-authorities = { $count ->
     [one] 1 autoridade que nenhuma obra cita
    *[other] { $count } autoridades que nenhuma obra cita
 }
+hub-pending-past-bin = { $count ->
+    [one] Lixeira: 1 linha passou do prazo
+   *[other] Lixeira: { $count } linhas passaram do prazo
+}
 hub-pending-staged-batches = { $count ->
     [one] 1 lote de importação preparado
    *[other] { $count } lotes de importação preparados
@@ -749,6 +753,7 @@ patron-error-unknown = Esse leitor não existe mais.
 patron-error-stale = Alguém mudou este leitor enquanto você editava. Abra de novo.
 patron-error-has-loans = O leitor ainda tem exemplares emprestados. Faça a devolução antes.
 patron-error-has-holds = O leitor ainda tem reservas. Cancele-as antes.
+patron-error-has-movement = O cadastro não foi apagado, porque tem movimento. Veja abaixo o que ele tem.
 patron-export-title = Dados do leitor
 patron-export-hint = Baixa, num arquivo JSON, tudo o que se guarda deste leitor: o cadastro, os empréstimos, as reservas, a conta, os avisos e quando a ficha foi aberta. O download fica registrado.
 patron-export = Baixar dados
@@ -758,6 +763,23 @@ patron-anonymize-confirm = Entendo que não dá para desfazer
 patron-anonymize = Anonimizar leitor
 patron-anonymize-unconfirmed = Marque a caixa para confirmar.
 patron-anonymized = O leitor foi anonimizado.
+patron-delete-title = Apagar cadastro feito por engano
+patron-delete-hint = Use só para um cadastro que nunca deveria ter existido, como uma pessoa cadastrada duas vezes ou um teste. Nada aconteceu com este cadastro, então ele pode sair por completo: os dados do leitor, os responsáveis e as escolhas de mensagens, aqui e no registro de auditoria. O número da carteirinha e o CPF ficam livres para outro cadastro. Não dá para desfazer.
+patron-delete = Apagar cadastro
+patron-delete-movement = Este cadastro não pode ser apagado. Só se apaga um cadastro feito por engano, com o qual nada aconteceu, e nenhuma configuração muda essa regra de proteção de dados. Este cadastro tem:
+patron-delete-movement-next = Para tirar os dados da pessoa do cadastro, use Anonimizar. Os empréstimos e a conta ficam, sem o nome.
+patron-deleted = O cadastro foi apagado.
+patron-movement-loans = empréstimos, abertos ou devolvidos
+patron-movement-holds = reservas, ativas ou encerradas
+patron-movement-account = lançamentos na conta
+patron-movement-restrictions = suspensões ou bloqueios
+patron-movement-notices = avisos enviados ou a enviar
+patron-movement-messages = mensagens no cadastro
+patron-movement-requests = pedidos do leitor: sugestão de compra, alteração de dados ou alerta de fascículo novo
+patron-movement-cards = carteirinha substituída ou em lote de impressão
+patron-movement-lists = listas: do catálogo público ou de circulação de fascículos
+patron-movement-guarantor = outros leitores que têm este como responsável
+patron-movement-desk = operações do balcão no registro de auditoria
 registries-saved = Alteração salva.
 registries-name = Nome
 registries-new = Nome novo
@@ -2710,9 +2732,10 @@ checkout-confirm-high-holds = { $holds ->
 # (docs/specs/circulation/checkout.md, itens 24 a 29).
 loan-source-rule = Origem: a regra de circulação “{ $rule }”, { $value }, definida para { $branch } · { $category } · { $policy }.
 loan-source-no-rule = Origem: nenhuma regra de circulação “{ $rule }” cobre esta unidade, categoria de leitor e política, então o valor é 0.
-loan-source-koha-default = Origem: o padrão do Koha para { $setting }; a biblioteca não definiu outro valor.
-loan-source-file = Origem: { $setting }, definido no elzevir.toml por { $key }.
-loan-source-institution = Origem: { $setting }, escolha da biblioteca (versão { $version } das escolhas).
+loan-setting-choice = a escolha de política “{ $question }”
+loan-source-koha-default = Origem: { $setting }, no padrão do Koha; a biblioteca não salvou outro valor.
+loan-source-file = Origem: { $setting }, com o valor que o elzevir.toml dá em { $key }.
+loan-source-institution = Origem: { $setting }, com o valor que a biblioteca salvou (versão { $version } das escolhas).
 loan-source-category-guarantees = Origem: o limite da categoria do leitor para o que os dependentes devem.
 loan-source-category-family = Origem: o limite da categoria do leitor para o que a família deve.
 loan-source-restriction = Origem: uma restrição no cadastro do leitor.
@@ -3142,6 +3165,7 @@ trail-patrons-view = Cadastro aberto
 trail-patrons-view-notices = Visto na central de avisos
 trail-patrons-reveal-cpf = CPF mostrado
 trail-patrons-anonymize = Anonimizado
+trail-patrons-delete = Cadastro apagado
 trail-patrons-export = Dados exportados
 trail-patrons-set-password = Senha alterada
 trail-patrons-change-own-password = Senha alterada pelo leitor
@@ -3218,6 +3242,7 @@ trail-catalog-delete-items = Exemplar apagado
 trail-catalog-delete-block = Apagado com o registro
 trail-catalog-restore = Restaurado da lixeira
 trail-catalog-restore-deletion = Restaurado da lixeira com tudo o que foi apagado junto
+trail-catalog-purge-deletion = Apagado para sempre da lixeira
 trail-acquisitions-receive-order-line = Recebido de um pedido
 trail-hold-about = Reserva número { $number } de { $patron }
 trail-line-about = Lançamento número { $number } da conta de { $patron }
@@ -3347,6 +3372,7 @@ trail-patrons-set-category-expiry-notice = Mudou se todos são avisados de que a
 trail-circ-set-due-notices = Avisos de vencimento alterados
 trail-catalog-settings-profile = Perfil de número de chamada alterado
 trail-catalog-settings-save = Configurações do catálogo salvas
+trail-catalog-settings-choose = Escolha salva: { $choices }
 trail-author-table-publish = Seção da tabela de autores publicada
 trail-author-table-rollback = Seção da tabela de autores voltou a uma versão anterior
 trail-circulation-settings-save = Escolha salva: { $choices }
@@ -5799,7 +5825,7 @@ cords-has-part = tem a parte
 cords-has-supplement = tem o suplemento
 cords-continued-by = continuada por
 cords-link-continuationof = continuação de
-cords-link-continuedinpart = continua em parte
+cords-link-continuedinpart = continuação em parte de
 cords-link-replacementof = substitui
 cords-link-replacementinpartof = substitui em parte
 cords-link-mergerof = formada pela fusão de
@@ -5807,8 +5833,8 @@ cords-link-absorptionof = absorveu
 cords-link-absorptioninpartof = absorveu em parte
 cords-link-separatedfrom = separada de
 cords-link-precededby = precedida por
-cords-link-continuedby = continuada por
-cords-link-continuedinpartby = continuada em parte por
+cords-link-continuedby = continua como
+cords-link-continuedinpartby = continua em parte como
 cords-link-replacedby = substituída por
 cords-link-replacedinpartby = substituída em parte por
 cords-link-mergedtoform = fundida para formar
@@ -5825,6 +5851,8 @@ cords-link-issuedwith = publicada com
 cords-link-otheredition = outra edição
 cords-link-datasource = fonte dos dados
 cords-link-relatedwork = obra relacionada
+title-history = Histórico do título
+title-history-here = este título
 staff-column-hub = Hub
 staff-catalog-columns = Colunas exibidas
 staff-row-shape = { $works ->
@@ -5851,6 +5879,37 @@ authority-reach = Salvar altera { $works ->
     [one] um registro
    *[other] { $instances } registros
 }.
+authority-reach-changed = Este nome estava em { $read ->
+    [one] uma Obra
+   *[other] { $read } Obras
+} quando o bloco foi aberto e agora está em { $current ->
+    [one] uma Obra
+   *[other] { $current } Obras
+}. Nada foi salvo. Abra o bloco de novo para ver o que mudou e corrija.
+authority-correct = { $works ->
+    [0] Concluir
+    [one] Corrigir em 1 Obra
+   *[other] Corrigir em { $works } Obras
+}
+authority-drop-old = Descartar a forma antiga. Sem isso, ela vira forma variante, e quem buscar por ela continua achando os registros.
+impact-role = { $works } como { $role }
+impact-no-role = { $works } sem papel
+impact-subject = { $works } como assunto
+impact-elsewhere = O nome também aparece em
+impact-subscriptions = { $count ->
+    [one] 1 assinatura aberta
+   *[other] { $count } assinaturas abertas
+}
+impact-orders = { $count ->
+    [one] 1 pedido em aberto
+   *[other] { $count } pedidos em aberto
+}
+impact-lists = { $count ->
+    [one] 1 lista da biblioteca
+   *[other] { $count } listas da biblioteca
+}
+impact-sample = Algumas das Obras
+impact-more = Ver as { $works } no acervo
 authority-identifiers = Também identificado em
 link-authority = Autoridade
 link-authority-label = Vincular uma autoridade existente ou nova à Obra em foco
@@ -5886,6 +5945,9 @@ staff-fields-work = Obra
 staff-fields-instance = Instância
 staff-fields-items = Exemplares
 staff-fields-preferred-title = Título preferido
+staff-fields-title-order = Nas listas, ordenar o título por
+staff-title-order-automatic = Automático: “{ $title }”
+staff-title-order-from = A partir de “{ $title }”
 staff-summary-other-titles = Outros títulos
 staff-summary-origin-date = Data de origem
 staff-summary-content = Conteúdo
@@ -5966,6 +6028,7 @@ staff-relation-supplement-to = suplemento de
 staff-relation-continuation-of = continuação de
 staff-relation-work = Obra { $id }
 edit-error-title-empty = O título não pode ficar vazio.
+edit-error-title-order = O título mudou e não há palavra nesse ponto. Escolha a palavra de novo depois de salvar o título.
 edit-error-heading-empty = O nome autorizado não pode ficar vazio.
 edit-error-heading-taken = Outro agente já tem esse nome. Para unir os dois, faça uma mesclagem.
 edit-error-subject-taken = Outro assunto do mesmo tipo e tesauro já tem esse cabeçalho. Para unir os dois, faça uma mesclagem.
@@ -6001,6 +6064,7 @@ history-items-deleted = Exemplares apagados: { $items }
 history-restored = Restaurado da lixeira
 history-item-restored = Exemplar restaurado da lixeira
 history-deletion-restored = Tudo o que foi apagado junto voltou da lixeira
+history-items-purged = Exemplares apagados para sempre da lixeira: { $items }
 history-item-moved = Exemplar movido para outro registro
 history-other = Outra alteração
 edit-done-hint = Ctrl+Enter
@@ -6117,6 +6181,16 @@ shelf-agent = Outra Obra com agente principal em comum. Confira a marca do títu
 shelf-work = Outra Obra. Confira a classificação e a entrada autorizada.
 shelf-instance = Mesma Obra em outra Instância. Confira edição, ano e volume.
 shelf-count = Instâncias encontradas
+neighbors-heading = Lugar na estante · { $area }
+neighbors-here = Este número
+neighbors-first = Nada antes: seria o primeiro
+neighbors-last = Nada depois: seria o último
+neighbors-unknown = O Elzevir não sabe dizer o lugar deste número: ele não segue a classificação, ou a classificação não tem uma ordem de estante conhecida. Confira na estante.
+neighbors-failed = Não foi possível ler a estante. Confira antes de salvar.
+neighbors-unread = { $count ->
+    [one] 1 exemplar salvo ficou fora desta comparação, porque o número de chamada dele não segue esta classificação.
+   *[other] { $count } exemplares salvos ficaram fora desta comparação, porque o número de chamada deles não segue esta classificação.
+}
 call-scheme = Classificação (primary, ddc para CDD, udc para CDU, lcc ou código local)
 call-table-source = Tabela de consulta da notação
 call-table-default = Tabela padrão
@@ -6744,7 +6818,7 @@ staff-permission-desk_exception = Exceções no balcão: passar por cima de uma 
 staff-permission-see_patrons = Ver leitores: buscar e abrir o cadastro
 staff-permission-edit_patrons = Cadastrar e editar leitores
 staff-permission-merge_patrons = Mesclar leitores (não pode ser desfeito)
-staff-permission-anonymize_patrons = Anonimizar leitores (não pode ser desfeito)
+staff-permission-anonymize_patrons = Anonimizar e apagar leitores (não pode ser desfeito)
 staff-permission-patron_privacy = Privacidade do leitor: exportar os dados
 staff-permission-report_studio = Estúdio de relatórios
 staff-permission-report_sql = SQL nos relatórios
@@ -6773,6 +6847,7 @@ staff-permission-contracts = Contratos dos fornecedores
 staff-permission-labels_and_cards = Etiquetas e carteirinhas: folhas, impressoras e layouts
 staff-permission-delete_items = Apagar exemplares, um por vez ou por lista
 staff-permission-delete_records = Apagar instâncias, obras e hubs, e restaurar o que foi apagado
+staff-permission-purge_bin = Apagar para sempre o que está na lixeira (não pode ser desfeito)
 staff-permission-budgets = Orçamentos e fechamento do ano
 staff-permission-funds = Fundos que pode usar
 staff-permission-all_funds = Todos os fundos, de qualquer responsável
@@ -6801,7 +6876,7 @@ staff-permission-about-desk_exception = No empréstimo e na renovação, segue a
 staff-permission-about-see_patrons = Abre Leitores e Lotes de carteirinhas e mostra dados pessoais. Não muda nada.
 staff-permission-about-edit_patrons = Novo leitor, a edição do cadastro, Categorias de leitor, Campos adicionais do leitor, a importação de planilha, a renovação do cadastro e os pedidos à espera da equipe. Mostra e muda dados pessoais.
 staff-permission-about-merge_patrons = No cadastro do leitor, junta dois cadastros da mesma pessoa em um só. Risco: não pode ser desfeito.
-staff-permission-about-anonymize_patrons = Na edição do cadastro, apaga quem é a pessoa e guarda só números para estatística. Risco: os dados não podem ser recuperados.
+staff-permission-about-anonymize_patrons = Na edição do cadastro, apaga quem é a pessoa e guarda só números para estatística, ou apaga um cadastro feito por engano, com o qual nada aconteceu. Risco: os dados não podem ser recuperados.
 staff-permission-about-patron_privacy = Na edição do cadastro, baixa tudo o que a biblioteca guarda sobre a pessoa. Risco: o arquivo sai do sistema com dados pessoais.
 staff-permission-about-report_studio = Abre o Estúdio de relatórios e seus modelos, sobre o acervo de toda a instituição.
 staff-permission-about-report_sql = No Estúdio de relatórios, escreve a consulta de um relatório em SQL. Só lê. Anda junto com o estúdio.
@@ -6830,6 +6905,7 @@ staff-permission-about-contracts = Na página do fornecedor, cria, altera e apag
 staff-permission-about-labels_and_cards = Abre as folhas, os ajustes de impressora, os desenhos e as imagens de etiquetas e carteirinhas. Imprimir etiquetas de exemplares pede catalogação.
 staff-permission-about-delete_items = Apaga um exemplar no catálogo, ou muitos em Lotes de exemplares. Anda junto com a catalogação. Exemplares apagados vão para a lixeira, de onde esta permissão também os restaura.
 staff-permission-about-delete_records = Apaga um registro inteiro do catálogo, com os exemplares, e restaura da lixeira o que foi apagado. Anda junto com a catalogação.
+staff-permission-about-purge_bin = Apaga para sempre o que está na lixeira do catálogo. Anda junto com apagar registros. Risco: os registros não podem ser recuperados.
 staff-permission-about-budgets = Abre Orçamentos: cria, altera, trava e apaga orçamentos, e fecha o ano.
 staff-permission-about-funds = Na página do orçamento, cria, altera e apaga os fundos que indicam esta pessoa ou ninguém.
 staff-permission-about-all_funds = Na página do orçamento, usa e altera todos os fundos, também os que indicam outra pessoa.
@@ -7141,7 +7217,7 @@ bin-restore-label = Restaurar: { $title }
 bin-item = Exemplar { $item }
 bin-no-permission = Para restaurar, o seu perfil precisa da permissão “{ $permission }”. Fale com quem cuida dos perfis da equipe.
 bin-restored-title = Restaurado
-bin-restored-nothing = Não há mais nada disto na lixeira. Já foi restaurado ou descartado.
+bin-restored-nothing = Não há mais nada disto na lixeira. Já foi restaurado ou apagado para sempre.
 bin-items-back = { $count ->
     [one] 1 exemplar voltou.
    *[other] { $count } exemplares voltaram.
@@ -7173,6 +7249,66 @@ bin-unfit-suggestion = Não responde mais a uma sugestão de compra que mudou.
 bin-unfit-issue = Um exemplar não pertence mais a um fascículo que mudou.
 bin-unfit-order-line = Um exemplar não voltou à linha de pedido dele, que mudou ou já tem todos os exemplares.
 bin-unfit-external-number = O número dele no sistema de onde veio é de outro registro agora.
+bin-purge-link = Apagar para sempre…
+bin-purge-title = Apagar para sempre
+bin-purge-warning = Ninguém poderá trazer isto de volta, nem quem administra: só uma cópia de segurança feita antes de hoje ainda terá.
+bin-purge-stays = O número, o título e os códigos de barras continuam anotados, porque empréstimos e pedidos antigos os citam, e o número nunca é dado a outro registro.
+bin-purge-confirm = Apagar para sempre
+bin-purge-needed = { $count ->
+    [one] Isto ainda não pode ir: 1 bloco apagado em outra ocasião não poderia voltar sem ele.
+   *[other] Isto ainda não pode ir: { $count } blocos apagados em outra ocasião não poderiam voltar sem ele.
+}
+bin-purge-needed-by = “{ $name }” ({ $by }) precisa disto: { $block }.
+bin-purge-needed-open = Restaure ou apague esse para sempre primeiro
+bin-purge-needed-more = { $count ->
+    [one] e mais 1
+   *[other] e mais { $count }
+}
+bin-purge-back = Voltar
+bin-purged-title = Apagado para sempre
+bin-purged = Saiu da lixeira: { $counts }
+
+## Por quanto tempo a lixeira guarda o que foi apagado (docs/specs/catalog/record-bin.md, itens 47 a 51)
+bin-period-title = Prazo da lixeira
+bin-period-intro = O que foi apagado do catálogo espera na lixeira. Depois deste prazo, aparece numa lista para alguém olhar, na lixeira e na página do Catálogo. Nada é apagado para sempre sozinho.
+choice-bin-days = Por quanto tempo a lixeira guarda o que foi apagado, antes de listar para revisão?
+choice-bin-days-search = lixeira, apagado, dias, prazo, guarda, retenção, revisão, limpeza, cleanup_database, deleted-catalog
+choice-channel-catalog = no catálogo
+bin-period-option-for-ever = Para sempre: nada é listado para revisão
+bin-period-option-days = Por um número de dias
+bin-period-number = Dias
+bin-period-for-ever = para sempre
+bin-period-days = { $count ->
+    [one] 1 dia
+   *[other] { $count } dias
+}
+bin-period-unsaved = nada salvo (para sempre, como no Koha)
+bin-period-source-default = Em vigor: { $value }, como num Koha novo. A biblioteca não salvou prazo.
+bin-period-source-library = Em vigor: { $value }, salvo pela biblioteca.
+bin-period-past-now = { $count ->
+    [0] Nada passou do prazo até agora.
+    [one] 1 linha da lixeira já passou do prazo.
+   *[other] { $count } linhas da lixeira já passaram do prazo.
+}
+bin-period-past-now-none = Nada passa do prazo.
+bin-period-preview = { $count ->
+    [0] Com este prazo, nada apareceria hoje para revisão.
+    [one] Com este prazo, 1 linha da lixeira apareceria hoje para revisão.
+   *[other] Com este prazo, { $count } linhas da lixeira apareceriam hoje para revisão.
+}
+bin-period-preview-none = Guardando para sempre, nada apareceria para revisão.
+bin-period-origin = No Koha, é a opção --deleted-catalog da rotina cleanup_database.pl, que apaga para sempre. Aqui o prazo só lista.
+bin-period-saved = Prazo salvo. Ele conta do dia em que cada coisa foi apagada, também para o que já está na lixeira.
+bin-period-reset-done = De volta ao padrão: a lixeira guarda tudo para sempre.
+bin-period-error-days = Digite um número inteiro de dias, de 1 a { $most }, ou escolha “Para sempre”. Nada foi salvo.
+bin-period-error-stale = Alguém salvou as configurações do catálogo depois que você abriu esta página. A página mostra agora o que está salvo; escolha de novo se precisar.
+bin-period-open = Ver a lixeira
+bin-period-kept = Guardado na lixeira antes da revisão: { $value }.
+bin-period-past = { $count ->
+    [one] 1 linha já passou do prazo.
+   *[other] { $count } linhas já passaram do prazo.
+}
+bin-period-change = Mudar o prazo
 
 ## Desvincular uma autoridade de obras (docs/specs/catalog/authorities.md, itens 17 a 27)
 works-dialog = Obras
@@ -7921,6 +8057,7 @@ subscription-preview-comes-out = Não sai
 subscription-preview-skip-issue = { $number } não sai
 subscription-preview-incomplete = Os fascículos aparecem aqui quando a previsão estiver preenchida.
 subscription-page-back = Todas as assinaturas
+subscription-continued = Este título continua como
 subscription-page-expected = Próximo fascículo
 subscription-page-none-expected = Nenhum fascículo previsto.
 subscription-page-delivery = Onde os fascículos chegam
