@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Resolve local filing choices independently of the Work's access points.
 
-use super::reason::{EntryIssue, EntrySource, Form, Preferred};
+use super::reason::{EntryIssue, EntrySource, Form, TitleUsed};
 use super::{AgentKind, Issue, MainEntry, Mark, Method, NewRecord, Profile};
 use crate::catalog::{HubLink, NewContribution};
 use serde::{Deserialize, Serialize};
@@ -59,17 +59,17 @@ impl TitleRule {
     pub(super) fn choose(
         self,
         record: &NewRecord,
-    ) -> Result<(&str, Option<&str>, Option<Preferred>), Issue> {
+    ) -> Result<(&str, Option<&str>, Option<TitleUsed>), Issue> {
         let language = record.languages.first().map(String::as_str);
         match (self, &record.hub) {
             (Self::Instance, _) => Ok((&record.instance.title, language, None)),
             (Self::Preferred, None) => Ok((
                 &record.work_title,
                 language,
-                Some(Preferred::Work(record.work_title.clone())),
+                Some(TitleUsed::Work(record.work_title.clone())),
             )),
             (Self::Preferred, Some(HubLink::Titled(title))) => {
-                Ok((title, None, Some(Preferred::Uniform(title.clone()))))
+                Ok((title, None, Some(TitleUsed::Uniform(title.clone()))))
             }
             // Filing the Work's title in its place would hide that the Hub was not read.
             (Self::Preferred, Some(HubLink::Stored(_))) => Err(EntryIssue::Uniform.into()),
@@ -89,6 +89,15 @@ pub struct Adjustment {
     pub mark: Option<Mark>,
     /// None keeps the profile's setting.
     pub title: Option<TitleRule>,
+    /// The title as it is read, typed in place of any recorded title.
+    pub typed_title: Option<String>,
+}
+
+/// Filing text a person typed, unless it is empty, too long or has control characters.
+pub(super) fn typed(text: &str) -> Option<&str> {
+    let text = text.trim();
+    (!text.is_empty() && text.chars().count() <= 256 && !text.chars().any(char::is_control))
+        .then_some(text)
 }
 
 fn base(c: &NewContribution) -> Result<&str, Issue> {
@@ -119,13 +128,7 @@ impl Profile {
     ) -> Result<(MainEntry<'a>, EntrySource, Option<Form>), Issue> {
         let selected = match adjustment.source.as_str() {
             "local" => {
-                let name = adjustment.local.trim();
-                if name.is_empty()
-                    || name.chars().count() > 256
-                    || name.chars().any(char::is_control)
-                {
-                    return Err(EntryIssue::Local.into());
-                }
+                let name = typed(&adjustment.local).ok_or(EntryIssue::Local)?;
                 return Ok((MainEntry::Filing(name), EntrySource::Local, None));
             }
             "title" => return Ok((MainEntry::Title, EntrySource::ChosenTitle, None)),
