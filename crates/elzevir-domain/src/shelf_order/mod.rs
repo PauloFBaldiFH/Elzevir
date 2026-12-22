@@ -262,8 +262,13 @@ fn decimal(text: &str, scheme: ShelfScheme) -> Option<(Class, &str)> {
         after = rest;
     }
     // Another point or a UDC sign: this is not a Dewey number.
-    let foreign =
-        decimals(after).is_some() || after.starts_with(['-', '(', '=', ':', '+', '"', '*']);
+    // A hyphen before a letter only separates the book number.
+    let subdivided = after
+        .strip_prefix('-')
+        .is_some_and(|rest| !rest.starts_with(char::is_alphabetic));
+    let foreign = subdivided
+        || decimals(after).is_some()
+        || after.starts_with(['(', '=', ':', '+', '"', '*']);
     (!foreign).then_some((Class::Dewey(digits), after))
 }
 

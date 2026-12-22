@@ -26,7 +26,7 @@ The authority file is the library's own work: names told apart, variant forms ga
 
 11. **From its original.** A record with a MARC21 original (ISO 2709, MARCXML, mnemonic text or a row of Koha's `auth_header`) keeps its fields, in their order, notes and fields Elzevir does not read included, and only what differs from the model is rewritten:
     - the `1XX`, when the authority was renamed: the heading's subfields are written again and the others stay;
-    - a `4XX` more for each variant form the authority gained (from merges, [authority merge](authority-merge.md), item 5), after the ones it has;
+    - a `4XX` more for each variant form the authority gained (from merges, [authority merge](authority-merge.md), item 5, or the old form of a corrected heading, [authorities](authorities.md), item 46), after the ones it has;
     - each `5XX` that is a link: `$0` holds the key of the record it leads to, and the heading follows that authority when it was changed here;
     - `008/11` and `040 $f`, when the subject gained a thesaurus;
     - `001`, `003` and the leader's coding (UTF-8), when they differ.

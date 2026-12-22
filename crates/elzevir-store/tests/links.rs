@@ -14,7 +14,7 @@ use elzevir_app::commands::WriteCommand;
 use elzevir_app::cords::{Block, CordEnd, CordReader, Relation};
 use elzevir_app::host_view::ShownHost;
 use elzevir_app::import::{ImportOptions, import_marc21};
-use elzevir_app::linking::{LinkReader, MAX_CHAIN, Side};
+use elzevir_app::linking::{LinkReader, MAX_CHAIN, RecordLinks, Side};
 use elzevir_domain::catalog::{InstanceId, WorkId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use elzevir_marc::{Field, Record, Subfield, Tag};
@@ -141,13 +141,9 @@ fn chain(store: &ElzevirStore, instance: i64) -> Vec<String> {
 
 /// `relationship title`, a line for each link of a record.
 fn links(store: &ElzevirStore, instance: i64) -> Vec<String> {
-    let instance = InstanceId(instance);
-    store
-        .links_of(&[instance])
-        .unwrap()
-        .remove(&instance)
-        .unwrap_or_default()
-        .iter()
+    let RecordLinks { work, instance } = store.links_of(InstanceId(instance)).unwrap();
+    work.iter()
+        .chain(&instance)
         .map(|link| format!("{} {}", link.relationship, title(&link.other)))
         .collect()
 }
@@ -293,8 +289,8 @@ fn an_entry_is_linked_by_a_number_and_never_by_a_title() {
         ["continuedby Pelo ISSN", "continuedby Pelo segundo número"]
     );
     // A resource known by its number alone is named by it.
-    let only = store.links_of(&[InstanceId(9)]).unwrap();
-    let [link] = only[&InstanceId(9)].as_slice() else {
+    let only = store.links_of(InstanceId(9)).unwrap();
+    let [link] = only.work.as_slice() else {
         panic!("one link")
     };
     let ShownHost::Described(described) = &link.other else {

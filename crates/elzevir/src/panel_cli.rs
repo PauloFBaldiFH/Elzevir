@@ -117,6 +117,9 @@ pub(crate) fn managed() -> bool {
         .is_some_and(|record| std::fs::symlink_metadata(record).is_ok())
 }
 
+#[path = "panel_publication.rs"]
+mod publication;
+
 struct PreparedRestore {
     review: elzevir_panel::RestoreReview,
     task: Option<crate::host_jobs::Task>,
@@ -387,6 +390,7 @@ impl Collector {
         else {
             return result;
         };
+        result.publication = publication::observe(&info);
         let Ok(view) = crate::admin::operations(&info) else {
             return result;
         };
@@ -633,7 +637,10 @@ impl Collector {
                 Err(error) if matches!(operation, elzevir_panel::Operation::ApplyRestore(_)) => {
                     restore_refusal(&error)
                 }
-                Ok(()) => "op-submitted",
+                Err(error) if matches!(operation, elzevir_panel::Operation::Publication(_)) => {
+                    publication::refusal(&error)
+                }
+                Ok(()) => publication::accepted(operation).unwrap_or("op-submitted"),
                 Err(error) if error.starts_with("B1:") => "broker-unsupported",
                 Err(_) => "op-refused",
             });
@@ -757,6 +764,9 @@ impl Collector {
             }
             return Ok(());
         }
+        if let Operation::Publication(action) = operation {
+            return publication::request(&self.directory, action);
+        }
         if let Operation::Server(action) = operation {
             return self.server(*action);
         }
@@ -865,6 +875,7 @@ impl Collector {
                 crate::admin::backup_policy(&info, policy)?;
             }
             Operation::Cloud(_)
+            | Operation::Publication(_)
             | Operation::Server(_)
             | Operation::Settings { .. }
             | Operation::ApplyRestore(_)
