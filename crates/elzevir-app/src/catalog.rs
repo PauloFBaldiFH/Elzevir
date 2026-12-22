@@ -1718,6 +1718,9 @@ pub struct CodeLists {
     /// The barcode prefix of each branch that has one, in branch name order
     /// (docs/specs/catalog/automatic-barcodes.md, item 6).
     pub barcode_prefixes: Vec<(BranchId, BarcodePrefix)>,
+    /// Where the new Items of each branch that chose a shelving place start
+    /// (docs/specs/catalog/items.md, item 44).
+    pub new_item_places: BTreeMap<BranchId, SublocationId>,
     /// Circulation policies.
     pub policies: Vec<Named<PolicyId>>,
     /// Shelving places of every branch.

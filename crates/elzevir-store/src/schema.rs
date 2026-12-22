@@ -1129,6 +1129,8 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 250: the AI Center (assistant.md, item 2.10).
     include_str!("ai_center.sql"),
+    // 251: where the new Items of a branch start (items.md, item 44).
+    include_str!("branch_new_item_places.sql"),
 ];
 
 /// The migration that creates `match_keys`.

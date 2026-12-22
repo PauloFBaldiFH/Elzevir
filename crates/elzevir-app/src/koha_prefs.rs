@@ -248,6 +248,8 @@ pub struct PrefsReport {
     /// Koha's `autoBarcode` as the catalog settings' format, `OFF` included; `None` when
     /// it is empty or not a Koha format (automatic-barcodes.md, item 20).
     pub auto_barcode: Option<elzevir_domain::barcode::AutoBarcode>,
+    /// Koha's `NewItemsDefaultLocation`, a `LOC` code, when it is set (items.md, item 47).
+    pub new_item_place: Option<String>,
     /// The style, script and icon preferences set in Koha, which are not carried over
     /// (appearance.md, item 9).
     pub appearance_review: Vec<&'static str>,
@@ -1036,6 +1038,9 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
     let mut report = PrefsReport {
         library_name: crate::appearance::LibraryName::from_koha(values.get("LibraryName")),
         auto_barcode: koha_auto_barcode(values.get("autoBarcode").trim()),
+        new_item_place: Some(values.get("NewItemsDefaultLocation").trim())
+            .filter(|code| !code.is_empty())
+            .map(str::to_owned),
         appearance_review: appearance_review(&values),
         read: preferences.len(),
         oai_to_review,
