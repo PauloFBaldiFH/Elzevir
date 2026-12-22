@@ -1,6 +1,9 @@
--- Undo migration 255 (the permission to choose the due date).
+-- Undo migration 256 (the permission to choose the due date).
 DELETE FROM staff_permissions WHERE permission = 'choose_due_date';
 DELETE FROM staff_profile_permissions WHERE permission = 'choose_due_date';
+-- Undo migration 255 (the search-only terms of authorities).
+DROP TABLE agent_search_terms;
+DROP TABLE subject_search_terms;
 -- Undo migration 254 (the privacy policy; its column goes with `circulation_settings`).
 DELETE FROM staff_permissions WHERE permission = 'privacy_policy';
 DELETE FROM staff_profile_permissions WHERE permission = 'privacy_policy';

@@ -365,6 +365,8 @@ pub struct PatronLoan {
     pub renewals: u32,
     /// How many more renewals the rules allow (Koha: `GetRenewCount`, `renewsleft`).
     pub renewals_left: u32,
+    /// The soonest it may be renewed, when a rule sets one (Koha: `GetSoonestRenewDate`).
+    pub renewable_from: Option<Zoned>,
     /// A loan to be used inside the library.
     pub on_site: bool,
     /// The automatic renewal, while the loan and its patron have it on
@@ -426,6 +428,15 @@ impl PatronLoan {
     #[must_use]
     pub fn urgency(&self, now: &Zoned) -> LoanUrgency {
         LoanUrgency::of(&self.due, now)
+    }
+
+    /// From when it may be renewed, while a renewal is left and that moment is still ahead
+    /// (docs/specs/circulation/renewal.md, item 20). An on-site loan is never renewed.
+    #[must_use]
+    pub fn opens_for_renewal(&self, now: &Zoned) -> Option<&Zoned> {
+        self.renewable_from
+            .as_ref()
+            .filter(|from| !self.on_site && self.renewals_left > 0 && *from > now)
     }
 }
 
@@ -744,6 +755,7 @@ mod tests {
             renewed: None,
             renewals: 0,
             renewals_left: 0,
+            renewable_from: None,
             on_site: false,
             auto_renewal: None,
         }

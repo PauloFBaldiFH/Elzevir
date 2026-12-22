@@ -363,6 +363,7 @@ mod code_list;
 mod desk_exception_page;
 mod patron_cords;
 mod renew_batch;
+mod renewal_surfaces;
 
 /// Opens the stopped library's store, sets `values` at the default scope and closes it.
 fn set_rules(data: &Path, values: &[(&str, Option<&str>)]) {
