@@ -65,6 +65,7 @@
   <button type="submit" name="op" value="lend">{{ t.get("checkout-lend") }}</button>
 </fieldset>
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if let Some(line) = receipt %}<p class="account-receipt-offer"><a href="/equipe/leitores/{{ id }}/conta/{{ line }}/recibo" target="_blank" class="account-receipt">{{ t.get("account-receipt-open") }}</a></p>{% endif %}
 {# One line for each code of a list, in its order (barcode-scan.md, item 24). #}
 {% if !codes.listed.is_empty() %}<ol class="strip-lines code-lines" aria-label="{{ t.get("code-list-lines") }}">{% for code in codes.listed %}{% let line = code.line %}<li class="strip-line{% if line.refused() %} strip-refused{% endif %}" data-outcome="{% if line.refused() %}refused{% else %}done{% endif %}">
   {% include "result_line.html" %}{% if let Some(action) = code.action %}<button type="submit" name="op" value="confirm:{{ line.code }}">{{ t.get(action) }}<span class="visually-hidden"> {{ line.code }}</span></button>{% endif %}
@@ -384,6 +385,7 @@
 </form>
 {% if !account.is_empty() %}<form id="patron-account-form" method="post" action="/equipe/leitores/{{ id }}/conta" hidden>
 <input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="send" value="{{ send }}">
 {% for desk in desks %}{% if desk.selected %}<input type="hidden" name="desk" value="{{ desk.id }}">{% endif %}{% endfor %}
 </form>
 {% endif %}
