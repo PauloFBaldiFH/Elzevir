@@ -421,6 +421,17 @@
     with `maxreserves` empty, `0`, `1`, `2` and `50` for a fictional patron
     with 0 to 3 holds; the domain test replays each line through
     `CirculationPolicy::resolve` with the value the switch saves.
+32. **The checkout rows of the group "Desk blocks"** (evolution roadmap item
+    `W2-28`, third group). Migration 249 adds three columns, empty at first:
+    `circulation.desk_blocks.allow_too_many_override` (Koha:
+    `AllowTooManyOverride`, yes),
+    `circulation.desk_blocks.allow_not_for_loan_override` (Koha:
+    `AllowNotForLoanOverride`, no) and
+    `circulation.desk_blocks.lost_item_checkout` (Koha: `IssueLostItem`,
+    `confirm`, `alert` or `nothing`; `alert`). They have no key in the file,
+    a change needs its reason, and the switch from Koha saves them. Their
+    effect and their proof against the oracle are in
+    [desk exceptions](../circulation/desk-exceptions.md), items 21 to 24.
 
 ## 2. Koha origins
 

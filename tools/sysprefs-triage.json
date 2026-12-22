@@ -204,9 +204,8 @@
       "nota": "A patron may take two copies of the same title today, as in Koha by default. Limiting it to one, common where textbooks are few, becomes a choice of the group \"Loan and due date\"."
     },
     "AllowNotForLoanOverride": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Blocked today, as in Koha by default (checkout.md, item 8). It becomes a row of the block matrix."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.allow_not_for_loan_override` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 22), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AllowPatronToControlAutorenewal": {
       "destino": "escolha",
@@ -258,9 +257,8 @@
       "nota": "Decide in the patron spec (Phase 2)."
     },
     "AllowTooManyOverride": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Going over the loan limit asks to confirm, as in Koha by default (checkout.md, item 8). The hard limit that schools ask for becomes a row of the block matrix."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.allow_too_many_override` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 21), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "alphabet": {
       "destino": "config",
@@ -1680,9 +1678,8 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "IssueLostItem": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Lending a lost item warns, as in Koha by default (checkout.md, item 8). Asking to confirm, or saying nothing, becomes a row of the block matrix (decision F-01)."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.lost_item_checkout` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 23), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "IssuingInProcess": {
       "destino": "planejada",

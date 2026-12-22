@@ -377,8 +377,8 @@ fn the_rule_step_depends_on_the_account() {
         )]));
     let admin = texts(&t, &refusal, true).concat();
     assert!(admin.ends_with(
-        "Next: confirm to lend past the limit, or return a loan first. The rule is changed \
-         under Administration › Circulation rules."
+        "Next: return a loan first, or ask someone with the Desk exceptions permission to \
+         open an exception. The rule is changed under Administration › Circulation rules."
     ));
     let desk = texts(&t, &refusal, false).concat();
     assert!(

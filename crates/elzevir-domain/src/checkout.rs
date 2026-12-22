@@ -343,6 +343,30 @@ pub enum LostItemCheckout {
     Nothing,
 }
 
+impl LostItemCheckout {
+    /// Koha's name of the value, which the registry and the institution row use.
+    #[must_use]
+    pub const fn koha_name(self) -> &'static str {
+        match self {
+            Self::Confirm => "confirm",
+            Self::Alert => "alert",
+            Self::Nothing => "nothing",
+        }
+    }
+
+    /// The value Koha names `name`, if any; `const` so the registry's default resolves at
+    /// compile time.
+    #[must_use]
+    pub const fn from_koha(name: &str) -> Option<Self> {
+        match name.as_bytes() {
+            b"confirm" => Some(Self::Confirm),
+            b"alert" => Some(Self::Alert),
+            b"nothing" => Some(Self::Nothing),
+            _ => None,
+        }
+    }
+}
+
 /// The library's settings for checkouts, with Koha's defaults.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -452,16 +476,24 @@ pub enum Confirm {
 
 impl Confirm {
     /// Whether only a desk exception goes past this reason, with the permission and a
-    /// reason (docs/specs/circulation/desk-exceptions.md): a debt above its limit, which
-    /// asks for confirmation only when `AllowFineOverride` sends it to an exception. Every
-    /// other reason asks any desk account to confirm.
+    /// reason (docs/specs/circulation/desk-exceptions.md): a debt above its limit, the loan
+    /// limit and an Item not for loan, which ask only when the library's choice sends them
+    /// to an exception and block otherwise. Every other reason asks any desk account to
+    /// confirm.
     #[must_use]
     pub const fn needs_exception(&self) -> bool {
-        matches!(
-            self,
-            Self::Debt(owed) | Self::GuaranteesDebt(owed) | Self::FamilyDebt(owed)
-                if owed.passed.limit().is_some()
-        )
+        match self {
+            Self::Debt(owed) | Self::GuaranteesDebt(owed) | Self::FamilyDebt(owed) => {
+                owed.passed.limit().is_some()
+            }
+            Self::TooMany(_) | Self::NotForLoan(_) => true,
+            Self::Renew
+            | Self::IssuedToAnother
+            | Self::PatronCannotBorrow
+            | Self::Lost { .. }
+            | Self::Held(_)
+            | Self::HighHolds { .. } => false,
+        }
     }
 
     /// The key Koha's `CanBookBeIssued` gives this reason in `needsconfirmation`.

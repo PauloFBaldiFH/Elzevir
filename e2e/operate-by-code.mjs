@@ -179,9 +179,10 @@ async function check(name, browser, base, dir) {
   await until(page, async () => (await pending.locator("span").textContent()) === fourth, `${fourth} handled alone`);
   assert.ok(!(await notices(page)).some((text) => /No Item has this barcode/i.test(text)), `${name}: no reading joined another`);
   await ready(page, "checkout-barcode", `${name}: after the refusal of ${fourth}`);
-  // Confirming is a gesture of its own, and the field stays free.
+  // The exception with its reason is a gesture of its own, and the field stays free.
+  await pending.locator("textarea").fill("Reading for an exam");
   await pending.locator("button").click();
-  await until(page, async () => (await notices(page)).some((text) => text.includes(fourth)), `${fourth} lent after confirmation`);
+  await until(page, async () => (await notices(page)).some((text) => text.includes(fourth)), `${fourth} lent through the exception`);
   await ready(page, "checkout-barcode", `${name}: after the confirmation`);
 
   // Step 6, taken here while the loans are out (W1-6). Alt+R and a reading: the first
@@ -356,6 +357,7 @@ async function plain(name, browser, base, dir) {
     await ready(page, "checkout-barcode", `${name} without scripts: after ${code}`);
   }
   assert.equal(await page.locator(".pending-code span").textContent(), fourth, `${name} without scripts: the last refusal waits alone`);
+  await page.locator(".pending-code textarea").fill("Reading for an exam");
   await Promise.all([page.waitForEvent("load"), page.locator(".pending-code button").click()]);
   await ready(page, "checkout-barcode", `${name} without scripts: after the confirmation`);
 

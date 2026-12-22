@@ -5,7 +5,8 @@
 > (items 1 to 7). Pull request 2 adds the debt rows of the block matrix and
 > the exception at the desk (items 8 to 15); pull request 3 the renewal of
 > overdue loans (items 16 to 18); pull request 4 the matrix screen and the
-> record of what each permission opens (items 19 and 20).
+> record of what each permission opens (items 19 and 20). Card `W2-28` adds
+> the checkout rows (items 21 to 24).
 
 Koha spreads the confirmations and blocks of the desk over independent
 preferences (`AllowFineOverride`, `AllFinesNeedOverride`,
@@ -155,9 +156,9 @@ becomes data.
     value and `can_renew`: every answer is Koha's (24 of 24). Exit class: N3
     for the row, N2 for the exception at renewal.
 19. **The matrix screen.** Administration › Policy choices › Block matrix
-    (`/equipe/admin/escolhas/matriz`, with either permission of the choices) shows one row per situation of this wave: a debt over the
-    checkout limit, a debt within it, and a renewal while the patron has
-    overdue loans. Each row names the answer in force (Blocks, Needs an
+    (`/equipe/admin/escolhas/matriz`, with either permission of the choices) shows one row per situation: a debt over the checkout limit, a
+    debt within it, the loan limit, an Item not for loan, a lost Item, and a
+    renewal while the patron has overdue loans. Each row names the answer in force (Blocks, Needs an
     exception, Asks to confirm, Only warns, or Allows; for the overdue row,
     which loans it stops), the answers the library may choose, where the value
     comes from (Koha's default, `elzevir.toml` or the library, with the
@@ -175,14 +176,48 @@ becomes data.
     who may open what fails the test until that file changes with it, so the
     pull request shows it permission by permission. `W2-06` (the split of the
     circulation permission) reuses it as its before and after.
+21. **The loan limit** (evolution roadmap item `W2-28`). The choice
+    `circulation.desk_blocks.allow_too_many_override` (Koha:
+    `AllowTooManyOverride`, default yes) decides whether a patron with as
+    many loans as the rules allow can still borrow. On, it **needs an
+    exception**; off, it **blocks**. Until this item any desk account
+    confirmed it with one gesture. The Elzevir now asks for the permission
+    and a reason, as it does for the debt over the limit (item 10); every
+    account that confirmed it already has the permission (item 2), so nobody
+    stops being able to do it. A limit of zero asks the same way, with its
+    own line. The limit, like item 22, stops one reading of a sequence, so
+    the focus stays in the barcode field, empty, and the next reading is
+    handled by itself ([interaction patterns](../interface/interaction-patterns.md),
+    1.12), while the form waits below; a debt over the limit stops them all,
+    so there the focus goes to the reason (item 10).
+22. **An Item not for loan.** The choice
+    `circulation.desk_blocks.allow_not_for_loan_override` (Koha:
+    `AllowNotForLoanOverride`, default no) decides whether such an Item can
+    be lent. Off, it **blocks**; on, it **needs an exception**. The loan
+    leaves the Item's status as it is, as in Koha.
+23. **A lost Item.** The choice
+    `circulation.desk_blocks.lost_item_checkout` (Koha: `IssueLostItem`)
+    takes one of three values: `confirm` **asks to confirm**, `alert`
+    (Koha's default) lends and **only warns**, and `nothing` lends and says
+    nothing. With the three, the loan marks the Item found, as in Koha.
+24. **Proof against the oracle.** `tools/koha-parity/checkout_blocks.pl`
+    runs Koha's `CanBookBeIssued` with the three preferences at each value
+    (through `OVERRIDE_SYSPREF_<name>`), in the situation and out of it, for
+    a fictional patron and Item inserted in one transaction that is undone
+    (14 lines, recorded on Koha 26.05.06 on 2026-12-22, in
+    `koha-checkout-blocks-oracle.tsv`). The domain test replays each line
+    through `CirculationPolicy::resolve` with the institution row at that
+    value and `check_checkout`: every answer is Koha's. Exit class: N3 for
+    the rows, N2 for the exception at the desk. The matrix screen (item 19)
+    shows the three rows.
 
 ## 2. Out of scope
 
 - Authorization by another account at the same screen (form B of S-SEG-02)
   and requests in a queue (form C): roadmap evolution wave 2 and the network
   study.
-- The other rows of the matrix (loan limit, not for loan, lost Item, Item on
-  loan to another patron, renewal limit and earliest renewal date, suspended patron, withdrawn and lost
-  Items at check-in): roadmap card `W2-28`.
+- The other rows of the matrix (Item on loan to another patron, renewal limit
+  and earliest renewal date, suspended patron, withdrawn and lost Items at
+  check-in): the next pull requests of roadmap card `W2-28`.
 - The split of the circulation permission into operate the desk, manage
   restrictions and back office (staff profiles, items 40 to 49): `W2-06`.

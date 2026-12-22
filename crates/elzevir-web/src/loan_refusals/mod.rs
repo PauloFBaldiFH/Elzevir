@@ -225,12 +225,24 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
         Confirm::TooMany(too_many) => line(
             limit_text(t, "checkout-confirm-too-many", too_many),
             limit_source(t, too_many, sources),
-            next_for_rule(t, "loan-next-confirm-limit", sources),
+            next_for_rule(
+                t,
+                if sources.may_open_exception {
+                    "loan-next-open-exception-or-return"
+                } else {
+                    "loan-next-ask-exception-or-return"
+                },
+                sources,
+            ),
         ),
         Confirm::NotForLoan(_) => line(
             t.get("checkout-confirm-not-for-loan"),
             t.get("loan-source-item"),
-            t.get("loan-next-confirm-or-status"),
+            t.get(if sources.may_open_exception {
+                "loan-next-open-exception-or-status"
+            } else {
+                "loan-next-ask-exception-or-status"
+            }),
         ),
         Confirm::Lost { origin, .. } => line(
             t.get("checkout-confirm-lost"),

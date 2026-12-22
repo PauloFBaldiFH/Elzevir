@@ -18,6 +18,9 @@ const fn situation_key(situation: MatrixSituation) -> &'static str {
     match situation {
         MatrixSituation::DebtOverLimit => "block-matrix-debt-over",
         MatrixSituation::DebtUnderLimit => "block-matrix-debt-under",
+        MatrixSituation::LoanLimit => "block-matrix-loan-limit",
+        MatrixSituation::NotForLoan => "block-matrix-not-for-loan",
+        MatrixSituation::LostItem => "block-matrix-lost-item",
         MatrixSituation::OverdueAtRenewal => "block-matrix-overdue-renewal",
     }
 }

@@ -14,6 +14,7 @@ use elzevir_app::desk_day::{
     checkout_answer, compare, hold_placed_answer, may_answer, renew_answer, transfer_answer,
     where_answer,
 };
+use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::holds::{CheckinHold, HoldLevel, HoldRequest};
 use elzevir_app::item_status::{ItemStatusChange, ItemStatusDesk, StatusKind};
 use elzevir_app::koha_parity::{ReturnHold, hold_answer};
@@ -234,7 +235,12 @@ fn checkout(
             desk: item.holding,
             on_site,
             confirmed: confirm,
-            exception: None,
+            // What Koha's desk confirmed that day may need an exception here (the loan
+            // limit, a debt over it), so the replay states one.
+            exception: confirm.then(|| DeskException {
+                reason: None,
+                note: "confirmed on the day recorded from Koha".to_owned(),
+            }),
             keep_loan_period: false,
             at,
         }),

@@ -56,7 +56,7 @@
 <fieldset class="checkout-box">
   <legend class="visually-hidden">{{ t.get("checkout-title") }}</legend>
   <label for="checkout-barcode" class="visually-hidden">{{ t.get("checkout-barcode") }}</label>
-  <input type="text" id="checkout-barcode" name="barcode" maxlength="64" autocomplete="off"{% if exception.is_none() %} autofocus{% endif %} data-scan placeholder="{{ t.get("checkout-placeholder") }}">
+  <input type="text" id="checkout-barcode" name="barcode" maxlength="64" autocomplete="off"{% if exception.is_none() || !exception_focus %} autofocus{% endif %} data-scan placeholder="{{ t.get("checkout-placeholder") }}">
   {% for desk in desks %}{% if desk.selected %}<input type="hidden" name="desk" value="{{ desk.id }}"><span class="desk-branch">{{ t.get("circulation-desk") }} {{ desk.name }}</span>{% endif %}{% endfor %}
   {% if let Some(ticked) = on_site %}<label class="checkout-on-site"><input type="checkbox" name="on_site" value="1"{% if *ticked %} checked{% endif %}> {{ t.get("checkout-on-site") }}</label>{% endif %}
   <button type="submit" name="op" value="lend">{{ t.get("checkout-lend") }}</button>
@@ -65,14 +65,14 @@
 {% if let Some(line) = receipt %}<p class="account-receipt-offer"><a href="/equipe/leitores/{{ id }}/conta/{{ line }}/recibo" target="_blank" class="account-receipt">{{ t.get("account-receipt-open") }}</a></p>{% endif %}
 {# The refused code waits here, out of the field, with its action (barcode-scan.md, item 13). #}
 {% if confirm %}<p class="codes-alert codes-refused pending-code"><span>{{ barcode }}</span>{% if keep_offer %} <label><input type="checkbox" name="keep_loan_period" value="1"> {{ t.get("checkout-keep-loan-period") }}</label>{% endif %} <button type="submit" name="op" value="confirm:{{ barcode }}">{{ t.get("checkout-confirm") }}</button></p>{% endif %}
-{# A debt over its limit passes only through an exception with its reason (desk-exceptions.md, item 10). #}
+{# What the block matrix sends to an exception passes only with its reason (desk-exceptions.md, items 10, 21 and 22). #}
 {% if let Some(reasons) = exception %}<fieldset class="codes-alert codes-refused pending-code desk-exception">
   <legend>{{ t.get("desk-exception-title") }}</legend>
   <span>{{ barcode }}</span>
   {% if !reasons.is_empty() %}<label for="exception-reason">{{ t.get("desk-exception-reason") }}</label>
-  <select id="exception-reason" name="exception_reason" autofocus><option value="">{{ t.get("desk-exception-pick") }}</option>{% for (reason, name) in reasons %}<option value="{{ reason }}|{{ name }}">{{ name }}</option>{% endfor %}</select>{% endif %}
+  <select id="exception-reason" name="exception_reason"{% if *exception_focus %} autofocus{% endif %}><option value="">{{ t.get("desk-exception-pick") }}</option>{% for (reason, name) in reasons %}<option value="{{ reason }}|{{ name }}">{{ name }}</option>{% endfor %}</select>{% endif %}
   <label for="exception-note">{% if reasons.is_empty() %}{{ t.get("desk-exception-note-required") }}{% else %}{{ t.get("desk-exception-note") }}{% endif %}</label>
-  <textarea id="exception-note" name="exception_note" maxlength="500" rows="2"{% if reasons.is_empty() %} autofocus{% endif %}></textarea>
+  <textarea id="exception-note" name="exception_note" maxlength="500" rows="2"{% if reasons.is_empty() && *exception_focus %} autofocus{% endif %}></textarea>
   {% if keep_offer %}<label><input type="checkbox" name="keep_loan_period" value="1"> {{ t.get("checkout-keep-loan-period") }}</label>{% endif %}
   <button type="submit" name="op" value="{{ exception_op }}:{{ barcode }}">{% if exception_op == "renew-except" %}{{ t.get("desk-exception-renew") }}{% else %}{{ t.get("desk-exception-open") }}{% endif %}</button>
 </fieldset>{% endif %}

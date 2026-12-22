@@ -155,6 +155,13 @@ pub struct CirculationRow {
     pub allow_fine_override: Option<bool>,
     /// `circulation.desk_blocks.all_fines_need_override` (Koha: `AllFinesNeedOverride`).
     pub all_fines_need_override: Option<bool>,
+    /// `circulation.desk_blocks.allow_too_many_override` (Koha: `AllowTooManyOverride`).
+    pub allow_too_many_override: Option<bool>,
+    /// `circulation.desk_blocks.allow_not_for_loan_override` (Koha:
+    /// `AllowNotForLoanOverride`).
+    pub allow_not_for_loan_override: Option<bool>,
+    /// `circulation.desk_blocks.lost_item_checkout` (Koha: `IssueLostItem`).
+    pub lost_item_checkout: Option<LostItemCheckout>,
     /// `circulation.desk_blocks.overdues_block_renewing` (Koha: `OverduesBlockRenewing`).
     pub overdues_block_renewing: Option<OverduesBlockRenewing>,
     /// `circulation.closed_days.fines_calendar` (Koha: `finesCalendar`).
@@ -229,6 +236,9 @@ impl CirculationRow {
         require_payment_method: None,
         allow_fine_override: None,
         all_fines_need_override: None,
+        allow_too_many_override: None,
+        allow_not_for_loan_override: None,
+        lost_item_checkout: None,
         overdues_block_renewing: None,
         fines_calendar: None,
         fines_include_grace_period: None,
@@ -317,6 +327,9 @@ pub struct CirculationPolicy {
     require_payment_method: Resolved<bool>,
     allow_fine_override: Resolved<bool>,
     all_fines_need_override: Resolved<bool>,
+    allow_too_many_override: Resolved<bool>,
+    allow_not_for_loan_override: Resolved<bool>,
+    lost_item_checkout: Resolved<LostItemCheckout>,
     overdues_block_renewing: Resolved<OverduesBlockRenewing>,
     fines_calendar: Resolved<FinesCalendar>,
     fines_include_grace_period: Resolved<bool>,
@@ -347,6 +360,22 @@ const fn koha_boolean(choice: ChoiceKey) -> bool {
         | ChoiceType::Options { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => false,
+    }
+}
+
+/// The value a new Koha installation has for `IssueLostItem`, from the registry.
+const fn koha_lost_item() -> LostItemCheckout {
+    match ChoiceKey::LostItemCheckout.info().value {
+        ChoiceType::Options { koha_default, .. } => {
+            match LostItemCheckout::from_koha(koha_default) {
+                Some(value) => value,
+                None => LostItemCheckout::Alert,
+            }
+        }
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => LostItemCheckout::Alert,
     }
 }
 
@@ -555,6 +584,15 @@ impl CirculationPolicy {
                 row.saved(row.all_fines_need_override),
                 koha_boolean(ChoiceKey::AllFinesNeedOverride),
             ),
+            allow_too_many_override: saved_or_koha(
+                row.saved(row.allow_too_many_override),
+                koha_boolean(ChoiceKey::AllowTooManyOverride),
+            ),
+            allow_not_for_loan_override: saved_or_koha(
+                row.saved(row.allow_not_for_loan_override),
+                koha_boolean(ChoiceKey::AllowNotForLoanOverride),
+            ),
+            lost_item_checkout: saved_or_koha(row.saved(row.lost_item_checkout), koha_lost_item()),
             overdues_block_renewing: saved_or_koha(
                 row.saved(row.overdues_block_renewing),
                 koha_overdues(),
@@ -690,6 +728,26 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn all_fines_need_override(&self) -> Resolved<bool> {
         self.all_fines_need_override
+    }
+
+    /// Whether the desk may lend past the loan limit through an exception (Koha:
+    /// `AllowTooManyOverride`, on).
+    #[must_use]
+    pub const fn allow_too_many_override(&self) -> Resolved<bool> {
+        self.allow_too_many_override
+    }
+
+    /// Whether the desk may lend an Item not for loan through an exception (Koha:
+    /// `AllowNotForLoanOverride`, off).
+    #[must_use]
+    pub const fn allow_not_for_loan_override(&self) -> Resolved<bool> {
+        self.allow_not_for_loan_override
+    }
+
+    /// What a lost Item does to a checkout (Koha: `IssueLostItem`, `alert`).
+    #[must_use]
+    pub const fn lost_item_checkout(&self) -> Resolved<LostItemCheckout> {
+        self.lost_item_checkout
     }
 
     /// Which overdue loans refuse a renewal (Koha: `OverduesBlockRenewing`, `allow`).
@@ -867,14 +925,14 @@ impl CirculationPolicy {
 
     /// What a checkout checks.
     ///
-    /// Koha: `AllowTooManyOverride` on, `AllowNotForLoanOverride` off, `IssueLostItem`
-    /// `alert`, `AutoReturnCheckedOutItems` off.
+    /// Koha: `AllowTooManyOverride`, `AllowNotForLoanOverride` and `IssueLostItem` as
+    /// resolved, `AutoReturnCheckedOutItems` off.
     #[must_use]
     pub const fn checkout(&self) -> CheckoutSettings {
         CheckoutSettings {
-            allow_too_many_override: true,
-            allow_not_for_loan_override: false,
-            lost_item: Resolved::koha_default(LostItemCheckout::Alert),
+            allow_too_many_override: self.allow_too_many_override.value,
+            allow_not_for_loan_override: self.allow_not_for_loan_override.value,
+            lost_item: self.lost_item_checkout,
             auto_return_checked_out: false,
             debt: self.debt(),
         }
@@ -1315,6 +1373,10 @@ mod debt_oracle;
 #[cfg(test)]
 #[path = "policy_holds_oracle.rs"]
 mod holds_oracle;
+
+#[cfg(test)]
+#[path = "policy_checkout_blocks_oracle.rs"]
+mod checkout_blocks_oracle;
 
 #[cfg(test)]
 #[path = "policy_desk_blocks_oracle.rs"]

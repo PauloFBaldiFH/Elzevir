@@ -1,3 +1,7 @@
+-- Undo migration 249 (the checkout rows of the block matrix).
+ALTER TABLE circulation_settings DROP COLUMN lost_item_checkout;
+ALTER TABLE circulation_settings DROP COLUMN allow_not_for_loan_override;
+ALTER TABLE circulation_settings DROP COLUMN allow_too_many_override;
 -- Undo migration 248 (the choices about holds).
 ALTER TABLE circulation_settings DROP COLUMN total_holds_limit;
 ALTER TABLE circulation_settings DROP COLUMN expire_waiting_holds;

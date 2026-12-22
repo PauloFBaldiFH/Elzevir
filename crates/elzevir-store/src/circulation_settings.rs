@@ -264,6 +264,31 @@ pub(crate) fn add_hold_columns(connection: &Connection) -> rusqlite::Result<()> 
     add_missing(connection, &HOLD_COLUMNS)
 }
 
+/// The checkout rows of the block matrix (migration 249; policy-choices.md, item 32): two
+/// yes-or-no columns and Koha's name of what a lost Item does, each empty at first.
+const CHECKOUT_BLOCK_COLUMNS: [(&str, &str); 3] = [
+    (
+        "allow_too_many_override",
+        "ALTER TABLE circulation_settings ADD COLUMN allow_too_many_override INTEGER
+             CHECK (allow_too_many_override IN (0, 1))",
+    ),
+    (
+        "allow_not_for_loan_override",
+        "ALTER TABLE circulation_settings ADD COLUMN allow_not_for_loan_override INTEGER
+             CHECK (allow_not_for_loan_override IN (0, 1))",
+    ),
+    (
+        "lost_item_checkout",
+        "ALTER TABLE circulation_settings ADD COLUMN lost_item_checkout TEXT
+             CHECK (lost_item_checkout IN ('confirm', 'alert', 'nothing'))",
+    ),
+];
+
+/// Migration 249: adds each checkout column of the block matrix.
+pub(crate) fn add_checkout_block_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &CHECKOUT_BLOCK_COLUMNS)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -320,6 +345,9 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::RequirePaymentMethod => "require_payment_method",
         ChoiceKey::AllowFineOverride => "allow_fine_override",
         ChoiceKey::AllFinesNeedOverride => "all_fines_need_override",
+        ChoiceKey::AllowTooManyOverride => "allow_too_many_override",
+        ChoiceKey::AllowNotForLoanOverride => "allow_not_for_loan_override",
+        ChoiceKey::LostItemCheckout => "lost_item_checkout",
         ChoiceKey::OverduesBlockRenewing => "overdues_block_renewing",
         ChoiceKey::FinesCalendar => "fines_calendar",
         ChoiceKey::FinesIncludeGracePeriod => "fines_include_grace_period",

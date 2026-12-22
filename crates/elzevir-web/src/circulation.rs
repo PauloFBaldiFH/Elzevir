@@ -60,6 +60,8 @@ pub(crate) struct Outcome {
     pub(crate) exception: Option<Vec<(i64, String)>>,
     /// What the exception form does: lend (`except`) or renew (`renew-except`).
     pub(crate) exception_op: &'static str,
+    /// Whether the focus goes to the exception's reason instead of the barcode field.
+    pub(crate) exception_focus: bool,
     /// The on-site box stays ticked while a checkout waits for confirmation.
     pub(crate) on_site: bool,
     pub(crate) desk: Option<BranchId>,
@@ -712,6 +714,7 @@ pub(crate) async fn page(
         keep_offer: outcome.keep_offer,
         exception: outcome.exception,
         exception_op: outcome.exception_op,
+        exception_focus: outcome.exception_focus,
         on_site: on_site.then_some(outcome.on_site),
         credits_wait: crate::patron_account::credits_wait(&account),
         may_discount: session.identity.can(Permission::Discount),
@@ -996,6 +999,7 @@ pub(crate) async fn circulate(
                     Pending::Confirm => outcome.confirm = true,
                     Pending::Exception(op) if session.identity.can(Permission::DeskException) => {
                         outcome.exception_op = op;
+                        outcome.exception_focus = asks_for_the_reason(&refusal);
                         outcome.exception = Some(match offered_reasons(&state).await {
                             Ok(reasons) => reasons,
                             Err(response) => return response,
@@ -1046,6 +1050,21 @@ fn asks_shorter_loan(refusal: &CirculationRefusal) -> bool {
         CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(confirms))
             if confirms.iter().any(|reason| matches!(reason, Confirm::HighHolds { .. }))
     )
+}
+
+/// Whether the desk goes on from this refusal in the exception's reason. The loan limit
+/// and an Item not for loan stop one reading in a sequence, so the barcode field keeps the
+/// focus and the next reading is not written into the reason (desk-exceptions.md, item 21).
+fn asks_for_the_reason(refusal: &CirculationRefusal) -> bool {
+    match refusal {
+        CirculationRefusal::Checkout(
+            CheckoutRefusal::NeedsConfirmation(reasons) | CheckoutRefusal::NeedsException(reasons),
+        ) => reasons.iter().any(|reason| {
+            reason.needs_exception()
+                && !matches!(reason, Confirm::TooMany(_) | Confirm::NotForLoan(_))
+        }),
+        _ => true,
+    }
 }
 
 /// A line about a loan the waiting holds shorten, or would have shortened.

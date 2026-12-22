@@ -185,6 +185,9 @@ pub struct StaffPatron<'a> {
     pub exception: Option<Vec<(i64, String)>>,
     /// The operation the exception form posts: `except` lends, `renew-except` renews.
     pub exception_op: &'static str,
+    /// Whether the focus goes to the exception's reason; the barcode field keeps it when
+    /// the refusal stops one reading of a sequence.
+    pub exception_focus: bool,
     /// The on-site box and whether it is ticked; `None` when the library does not lend on
     /// site (docs/specs/circulation/checkout.md, item 19).
     pub on_site: Option<bool>,
