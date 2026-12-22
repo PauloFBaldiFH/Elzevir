@@ -350,6 +350,7 @@ fn an_authority_edit_names_the_heading_it_got_and_the_one_an_earlier_edit_left()
                 agent: elzevir_domain::catalog::AgentId(8),
                 row_version: 1,
                 changes: vec![crate::catalog::AgentChange::Heading(heading.to_owned())],
+                works: None,
             },
         )))
     };
