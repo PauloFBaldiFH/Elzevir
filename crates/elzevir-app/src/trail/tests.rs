@@ -128,6 +128,7 @@ fn a_check_in_says_the_return_date_and_who_gave_it_when_it_is_another() {
                 desk: BranchId(1),
                 at: at.clone(),
                 returned,
+                at_desk: false,
                 fill_hold: false,
             }));
         describe(&entry(3, &command), None)
@@ -214,6 +215,7 @@ fn the_desk_is_the_one_the_command_holds() {
         desk: BranchId(5),
         at: at.clone(),
         returned: None,
+        at_desk: false,
         fill_hold: false,
     });
     assert_eq!(desk(back), Some(BranchId(5)));

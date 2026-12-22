@@ -195,6 +195,7 @@ fn set_aside_as_the_oracle_did(by_itself: bool) {
                 desk: pickup,
                 at: at.clone(),
                 returned: None,
+                at_desk: false,
                 fill_hold: by_itself,
             })),
         ) else {
@@ -402,6 +403,7 @@ fn a_hold_is_not_set_aside_for_an_item_lent_meanwhile_as_the_oracle_refused() {
             desk: pickup,
             at: at.clone(),
             returned: None,
+            at_desk: false,
             fill_hold: false,
         })),
     ) else {
