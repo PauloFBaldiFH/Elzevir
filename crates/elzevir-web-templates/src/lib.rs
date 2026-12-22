@@ -27,6 +27,8 @@ mod circulation_choices;
 mod contents;
 mod covers;
 pub use covers::{ChoiceRow, CoverRow, LinkRow, StaffCoverChoices, StaffCovers};
+mod link_lines;
+pub use link_lines::{LinkLines, TitleLine};
 mod drawn_cover;
 mod sketched_cover;
 pub use drawn_cover::drawn_cover;
@@ -55,6 +57,7 @@ mod staff_bar;
 mod staff_basket_groups;
 mod staff_baskets;
 mod staff_bin;
+mod staff_bin_period;
 mod staff_block_deletion;
 mod staff_budget_copy;
 mod staff_budget_funds;
@@ -202,8 +205,10 @@ pub use staff_baskets::{
     StaffVendorBaskets,
 };
 pub use staff_bin::{
-    BinBack, BinBlockView, BinDeletionPage, BinListPage, BinRestoredPage, BinRowView,
+    BinBack, BinBlockView, BinDeletionPage, BinListPage, BinNeededView, BinPeriodView,
+    BinPurgePage, BinPurgedPage, BinRestoredPage, BinRowView,
 };
+pub use staff_bin_period::BinPeriodPage;
 pub use staff_block_deletion::{
     BlockDeletedDialog, BlockDeletionDialog, EmptiedAnswer, EmptiedQuestion, FamiliesDeletedDialog,
     FamilyDeletionDialog, KeptFamilies, KeptFamily, ObstacleLine,
@@ -309,7 +314,7 @@ pub use staff_order_lines::{
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
 pub use staff_patrons::{
-    AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, DuplicateRow,
+    AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeleteSection, DeskOption, DuplicateRow,
     DuplicatesView, EntryTyped, ExtraInput, FirstCategoryView, GuarantorRow, HoldHistoryRow,
     HoldRow, HoldSuspensionAction, LoanLine, Notice, PasswordSection, PatronFieldForm,
     PatronFormValues, PatronHeader, PatronLine, ReductionTyped, RestrictionLift, RestrictionRow,
@@ -331,8 +336,9 @@ pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, Re
 pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,
     DraftNote, DraftOutcome, DraftStation, FormCell, FormColumn, FormField, FormInput, FormOption,
-    FormPart, FormSection, History, HistoryLine, IdentifierChip, ImportOriginPanel, NewRecordForm,
-    OriginLine, RecordForm, RelationChoice, RelationOption, RelatorList,
+    FormPart, FormSection, History, HistoryLine, IdentifierChip, ImpactLine, ImpactNote,
+    ImportOriginPanel, NewRecordForm, OriginLine, RecordForm, RelationChoice, RelationOption,
+    RelatorList,
 };
 pub use staff_refusal::{StaffBranchRefused, StaffNotFound, StaffRefusal};
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
@@ -349,7 +355,7 @@ pub use staff_serials::{
     ReceiveItemFields, SerialListKeys, SerialRowLine, StaffIssueReceiving, StaffSerialClaims,
     StaffSerialFrequencyForm, StaffSerialPatternForm, StaffSerialRows, StaffSubscription,
     StaffSubscriptionIssues, StaffSubscriptions, SubscriptionFact, SubscriptionIssue,
-    SubscriptionLink, SubscriptionOrderRow, SubscriptionRow,
+    SubscriptionLink, SubscriptionOrderRow, SubscriptionRow, SuccessorView,
 };
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
@@ -1205,6 +1211,11 @@ pub struct OpacRecord<'a> {
     pub hosts: Vec<HostLine>,
     /// Its parts visible in the OPAC, by title, read for each request (item 24).
     pub parts: Vec<HostPartView>,
+    /// The drawn [`LinkLines`] of its Work, read for each request
+    /// (docs/specs/catalog/linking-entries.md, item 20).
+    pub work_links: String,
+    /// Its own drawn [`LinkLines`].
+    pub edition_links: String,
     /// Its subscriptions, oldest first, read for each request
     /// (docs/specs/serials/history-and-alerts.md, item 10).
     pub subscriptions: Vec<OpacSubscriptionView>,

@@ -39,19 +39,38 @@ impl FieldSql {
         }
     }
 
+    /// The value when there is one: what puts rows in the same group, and what is counted.
+    pub(super) fn held(&self) -> String {
+        self.when(&self.present, &self.value)
+    }
+
+    /// The value when it can be compared: what is added up, or is the least.
+    pub(super) fn compared(&self) -> String {
+        self.when(self.guard.as_ref().unwrap_or(&self.present), &self.value)
+    }
+
+    /// Whether it is shown by a name that is not its value.
+    pub(super) const fn is_named(&self) -> bool {
+        self.name.is_some()
+    }
+
     /// The cell of a column.
     pub(super) fn shown(&self) -> String {
-        let shown = self.name.as_ref().unwrap_or(&self.value);
+        self.when(&self.present, self.name.as_ref().unwrap_or(&self.value))
+    }
+
+    fn when(&self, condition: &str, what: &str) -> String {
         if self.guard.is_some() {
-            format!("CASE WHEN {} THEN {shown} END", self.present)
+            format!("CASE WHEN {condition} THEN {what} END")
         } else {
-            shown.clone()
+            what.to_owned()
         }
     }
 }
 
 impl Builder<'_> {
     pub(super) fn field(&mut self, from: &mut From, reach: &Reach) -> FieldSql {
+        self.expose(reach.field);
         let row = self.follow(from, &reach.steps);
         let kind = reach.field.kind;
         let column = match reach.field.source {
@@ -104,6 +123,10 @@ impl Builder<'_> {
                 let with = if at + 1 == entity.key.len() { "<" } else { "=" };
                 format!("{earlier}.{column} {with} {alias}.{column}")
             })
+            .collect();
+        let same: Vec<_> = same
+            .into_iter()
+            .chain(self.scope(entity, &earlier))
             .collect();
         format!(
             "(NOT EXISTS (SELECT 1 FROM {} {earlier} WHERE {}))",
@@ -163,6 +186,7 @@ impl Builder<'_> {
             let alias = self.alias();
             tables.push(format!("{} {alias}", entity.table));
             links.push(format!("{alias}.{} = {last}", many.column));
+            links.extend(self.scope(entity, &alias));
             last = format!("{alias}.{}", entity.identifier());
             if let (Some(only), true) = (rows.only, rows.through.last() == Some(name))
                 && let Some(Source::Column(column)) = entity.field(only).map(|field| field.source)

@@ -130,6 +130,8 @@ pub(super) fn read(text: &str) -> Option<(Vec<UdcStep>, &str)> {
                 continue;
             }
             ' ' | '/' | ';' | ',' if open.is_none() => break,
+            // A hyphen before a letter only separates the book number.
+            '-' if open.is_none() && next.is_some_and(char::is_alphabetic) => break,
             _ => return None,
         };
         steps.push(step);

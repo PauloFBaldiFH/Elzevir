@@ -9,14 +9,62 @@
 mod field;
 mod filter;
 mod joins;
+mod show;
 #[cfg(test)]
 mod tests;
 
-use elzevir_domain::catalog::Money;
+use std::collections::BTreeSet;
+
+use elzevir_domain::catalog::{BranchId, Money};
+
 use jiff::civil::Date;
 
-use super::definition::{Answer, Asked, Checked, Show};
+use super::definition::{Answer, Asked, Checked};
+use super::model::{Entity, Exposure, Field, Scope};
+use crate::staff::Permission;
 use joins::Builder;
+
+/// The account that runs a report, as the report model sees it.
+#[derive(Debug, Clone, Copy)]
+pub struct Access<'a> {
+    /// Branches granted to it for reports.
+    pub branches: &'a [BranchId],
+    /// What it is permitted.
+    pub permissions: &'a BTreeSet<Permission>,
+}
+
+/// A compiled report: the statements that read its lines and count them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Query {
+    lines: Statement,
+    total: Statement,
+    limit: Option<u32>,
+}
+
+impl Query {
+    /// Up to `most` lines after the first `skip`, in the order of the report.
+    #[must_use]
+    pub fn lines(&self, skip: u64, most: u64) -> Statement {
+        let left = self
+            .limit
+            .map_or(u64::MAX, |limit| u64::from(limit).saturating_sub(skip));
+        let mut page = self.lines.clone();
+        for number in [most.min(left), skip] {
+            // The database counts lines in signed numbers.
+            let number = i64::try_from(number).unwrap_or(i64::MAX);
+            page.values.push(Bound::Integer(number));
+        }
+        let last = page.values.len();
+        page.sql = format!("{}\nLIMIT ?{} OFFSET ?{last}", page.sql, last - 1);
+        page
+    }
+
+    /// How many lines there are in all: one number.
+    #[must_use]
+    pub const fn total(&self) -> &Statement {
+        &self.total
+    }
+}
 
 /// A statement and the values of its numbered parameters.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -83,49 +131,56 @@ pub enum CompileError {
     /// An answer of another type, or several where one is asked.
     #[error("the answer to {0} does not fit it")]
     WrongAnswer(String),
-    /// A summary, which the compiler does not read yet.
-    #[error("summaries are not compiled yet")]
-    Summary,
+    /// A field the account may not see.
+    #[error("the field {field} needs the permission {}", permission.as_str())]
+    Forbidden {
+        /// The field.
+        field: &'static str,
+        /// What the account lacks.
+        permission: Permission,
+    },
 }
 
-/// The rows of a report, given the answers to its questions in their order. A question that
+/// The query of a report, given the answers to its questions in their order. A question that
 /// takes one answer has a list of one.
 ///
 /// # Errors
-/// Returns why the report cannot be read with these answers.
-pub fn compile(report: &Checked, answers: &[Vec<Given>]) -> Result<Statement, CompileError> {
+/// Returns why this account cannot read the report with these answers.
+pub fn compile(
+    report: &Checked,
+    answers: &[Vec<Given>],
+    access: Access<'_>,
+) -> Result<Query, CompileError> {
+    compile_under(report, answers, access, DECLARED)
+}
+
+/// Where the compiler learns what an account may read. Always the model, except in the tests
+/// of an entity with a scope that no entity of the model has yet.
+#[derive(Clone, Copy)]
+struct Rules {
+    scope: fn(&'static Entity) -> Scope,
+    exposure: fn(&'static Field) -> Exposure,
+}
+
+const DECLARED: Rules = Rules {
+    scope: |entity| entity.scope,
+    exposure: |field| field.exposure,
+};
+
+fn compile_under(
+    report: &Checked,
+    answers: &[Vec<Given>],
+    access: Access<'_>,
+    rules: Rules,
+) -> Result<Query, CompileError> {
     fit(report, answers)?;
     let definition = report.definition();
-    let Show::Rows(rows) = &definition.show else {
-        return Err(CompileError::Summary);
-    };
-    let entity = definition.entity.entity();
-    let mut query = Builder::new(definition, answers);
-    let mut from = query.from(definition.entity);
-    let columns: Vec<_> = rows
-        .columns
-        .iter()
-        .map(|column| query.field(&mut from, &column.field).shown())
-        .collect();
-    let filter = definition
-        .filter
-        .as_ref()
-        .map(|filter| query.filter(&mut from, filter));
-    let key: Vec<_> = entity
-        .key
-        .iter()
-        .map(|column| format!("{}.{column}", from.alias()))
-        .collect();
-    let mut sql = format!("SELECT {}\nFROM {}", columns.join(", "), from.sql());
-    if let Some(filter) = filter {
-        sql.push_str("\nWHERE ");
-        sql.push_str(&filter);
-    }
-    sql.push_str("\nORDER BY ");
-    sql.push_str(&key.join(", "));
-    Ok(Statement {
-        sql,
-        values: query.into_values(),
+    let builder = || Builder::new(definition, answers, access, rules);
+    let limit = definition.limit.map(std::num::NonZeroU32::get);
+    Ok(Query {
+        lines: builder().lines(definition)?,
+        total: builder().total(definition, limit)?,
+        limit,
     })
 }
 
