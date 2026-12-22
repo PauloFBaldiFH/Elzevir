@@ -1561,6 +1561,7 @@ new-family-hint = N
 pile = Process a pile
 pile-finish = Finish
 pile-count = Books: {"{books}"} · Items: {"{items}"}
+pile-labels = Labels of this pile: {"{items}"}
 pile-step-scan = Scan the ISBN of the next book.
 pile-step-draft = The sources are being searched. ↓ goes to the drafts and Enter approves one. Esc leads to the form, to catalog by hand.
 pile-step-check = Fill in or check the record and press Ctrl+Enter.
@@ -3639,6 +3640,7 @@ label-batch-item-type = Material type
 label-batch-branch = Home branch
 label-batch-pages = Pages of the batch
 label-batch-add-to = Add to label batch
+label-print-new-items = Print the labels of the new Items
 label-batch-add-new-items = Add the new Items to a label batch
 label-batch-choose-items = { $count ->
     [one] { $count } Item will be added at the end of the batch.
