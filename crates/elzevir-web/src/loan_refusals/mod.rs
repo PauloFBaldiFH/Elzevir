@@ -254,7 +254,7 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
         Confirm::Lost { origin, .. } => line(
             t.get("checkout-confirm-lost"),
             setting_source(t, Setting::Choice(ChoiceKey::LostItemCheckout), *origin),
-            t.get("loan-next-confirm-found"),
+            next_for_choice(t, "loan-next-confirm-found", sources),
         ),
         Confirm::HighHolds { shortened, origin } => line(
             crate::circulation::shortened_text(t, "checkout-confirm-high-holds", shortened),
@@ -301,8 +301,12 @@ pub(crate) fn renewal(t: &I18n, reason: &RenewalRefusal, sources: &Sources<'_>) 
         ),
         RenewalRefusal::Restricted { origin } => line(
             t.get("renew-error-suspended"),
-            setting_source(t, Setting::Choice(ChoiceKey::RestrictionBlocksRenewing), *origin),
-            next_for_setting(t, "loan-next-lift", Some(*origin), sources),
+            setting_source(
+                t,
+                Setting::Choice(ChoiceKey::RestrictionBlocksRenewing),
+                *origin,
+            ),
+            next_for_choice(t, "loan-next-lift", sources),
         ),
         RenewalRefusal::Overdue { origin } => line(
             t.get("renew-error-overdue"),
@@ -351,8 +355,12 @@ pub(crate) fn renewal(t: &I18n, reason: &RenewalRefusal, sources: &Sources<'_>) 
 fn overdue_loans(t: &I18n, overdue: &OverdueLoans, next: &str, sources: &Sources<'_>) -> Explained {
     line(
         t.get_with("checkout-why-overdue", "count", &overdue.count.to_string()),
-        setting_source(t, Setting::Choice(ChoiceKey::OverduesBlockCheckout), overdue.origin),
-        next_for_setting(t, next, Some(overdue.origin), sources),
+        setting_source(
+            t,
+            Setting::Choice(ChoiceKey::OverduesBlockCheckout),
+            overdue.origin,
+        ),
+        next_for_choice(t, next, sources),
     )
 }
 
