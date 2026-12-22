@@ -363,7 +363,7 @@
     `patron_hidden_fields`, from `BorrowerMandatoryField` and
     `BorrowerUnwantedField`. Koha joins those by bars and by default names the
     surname and the card number, which Elzevir always requires: the entry
-    lists them under `koha_always`, and they are no option. Migration 249 adds
+    lists them under `koha_always`, and they are no option. Migration 250 adds
     the columns. They have no impact preview: a change writes on no patron.
 28. **The domain "catalog"** (evolution roadmap item `W3-02`). Its row is
     `catalog_settings`, which already holds the barcode format. Its choices
