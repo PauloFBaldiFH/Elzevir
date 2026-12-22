@@ -40,7 +40,7 @@ pub enum ChoiceDomain {
     Circulation,
     /// The catalog: the row `catalog_settings`.
     Catalog,
-    /// The OPAC and the patron's account in it: the row `opac_settings`.
+    /// The OPAC and the patron's account in it: the row `opac_account_settings`.
     Opac,
 }
 
