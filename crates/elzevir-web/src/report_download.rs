@@ -4,6 +4,7 @@
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::reports::{
+    file::delimited,
     spreadsheet::{Format, workbook},
     studio::{Cell, Preview},
 };
@@ -73,72 +74,20 @@ pub(super) fn attachment(mime: &str, name: &str, body: Vec<u8>) -> Response {
 
 fn append_delimited(body: &mut String, preview: &Preview, separator: char, include_header: bool) {
     if include_header {
-        write_line(
-            body,
-            preview.columns.iter().map(|s| (s.clone(), true)),
-            separator,
-        );
+        let columns = preview.columns.iter().map(|name| (name.as_str(), true));
+        delimited(body, columns, separator);
     }
     for row in &preview.rows {
-        write_line(
-            body,
-            row.iter().map(|cell| {
+        let cells: Vec<_> = row
+            .iter()
+            .map(|cell| {
                 (
                     cell.as_ref().map(ToString::to_string).unwrap_or_default(),
                     matches!(cell, Some(Cell::Text(_))),
                 )
-            }),
-            separator,
-        );
-    }
-}
-
-fn write_line(out: &mut String, cells: impl Iterator<Item = (String, bool)>, separator: char) {
-    for (index, (value, text)) in cells.enumerate() {
-        if index > 0 {
-            out.push(separator);
-        }
-        let quoted = value.contains([separator, '"', '\r', '\n']);
-        if quoted {
-            out.push('"');
-        }
-        if text
-            && (value.trim_start().starts_with(['=', '+', '-', '@'])
-                || value.starts_with(['\t', '\r', '\n']))
-        {
-            out.push('\'');
-        }
-        out.push_str(&value.replace('"', "\"\""));
-        if quoted {
-            out.push('"');
-        }
-    }
-    out.push_str("\r\n");
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn separated_values_quote_controls_and_protect_only_text() {
-        for sep in [',', ';', '\t'] {
-            let mut out = String::new();
-            write_line(
-                &mut out,
-                [
-                    ("  =1".into(), true),
-                    ("-2".into(), false),
-                    ("001".into(), true),
-                    (format!("a{sep}\"b\nc"), true),
-                ]
-                .into_iter(),
-                sep,
-            );
-            assert_eq!(
-                out,
-                format!("'  =1{sep}-2{sep}001{sep}\"a{sep}\"\"b\nc\"\r\n")
-            );
-        }
+            })
+            .collect();
+        let cells = cells.iter().map(|(cell, text)| (cell.as_str(), *text));
+        delimited(body, cells, separator);
     }
 }

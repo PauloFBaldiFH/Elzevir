@@ -11,13 +11,20 @@
 {% if let Some(key) = notice_key %}<p class="catalog-notice" role="status">{{ t.get(key) }}</p>{% endif %}
 {% if let Some(strip) = strip %}{% if let Some(panel) = strip.panel %}{% include "staff_advanced_panel.html" %}{% endif %}{% endif %}
 <div class="catalog-bar">
-  {% if can_catalogue %}<button type="button" class="new-family" data-action="new-family" aria-keyshortcuts="N">+ {{ t.get("new-family") }} <kbd>{{ t.get("new-family-hint") }}</kbd></button>{% endif %}
+  {% if can_catalogue %}<button type="button" class="new-family" data-action="new-family" aria-keyshortcuts="N">+ {{ t.get("new-family") }} <kbd>{{ t.get("new-family-hint") }}</kbd></button>
+  <button type="button" class="pile-toggle" data-action="pile" aria-pressed="false" aria-keyshortcuts="P">{{ t.get("pile") }} <kbd>P</kbd></button>{% endif %}
   <div class="column-toggles" role="group" aria-label="{{ t.get("staff-catalog-columns") }}">
     <button type="button" class="toggle" data-toggle="auth" aria-pressed="true" hidden>{{ t.get("staff-column-authorities") }}</button>
     <button type="button" class="toggle" data-toggle="hub" aria-pressed="true" hidden>{{ t.get("staff-column-hub") }}</button>
   </div>
   {% include "zoom_toggle.html" %}
 </div>
+{% if can_catalogue %}<section class="pile-strip" aria-label="{{ t.get("pile") }}" data-count="{{ t.get("pile-count") }}" data-step-scan="{{ t.get("pile-step-scan") }}" data-step-draft="{{ t.get("pile-step-draft") }}" data-step-check="{{ t.get("pile-step-check") }}" data-step-items="{{ t.get("pile-step-items") }}" data-step-saved="{{ t.get("pile-step-saved") }}" data-step-unknown="{{ t.get("pile-step-unknown") }}" hidden>
+  <p class="pile-step" role="status"></p>
+  <p class="pile-count"></p>
+  <p class="pile-labels" data-count="{{ t.get("pile-labels") }}" hidden><span></span> <a href="/equipe/etiquetas/impressao" data-labels="/equipe/etiquetas/impressao">{{ t.get("label-print-open") }}</a> <a href="/equipe/etiquetas/lotes/adicionar" data-labels="/equipe/etiquetas/lotes/adicionar">{{ t.get("label-batch-add-to") }}</a></p>
+  <button type="button" data-action="pile">{{ t.get("pile-finish") }}</button>
+</section>{% endif %}
 <nav class="trail" aria-label="{{ t.get("staff-catalog-focus-label") }}" hidden><span>{{ t.get("staff-catalog-title") }}</span> › <strong class="trail-family"></strong> <span class="trail-level" hidden></span></nav>
 <div class="selection-bar" role="region" aria-label="{{ t.get("selection-label") }}" hidden>
   <span>{{ t.get("selection-count") }} <strong class="selection-count">0</strong></span>
