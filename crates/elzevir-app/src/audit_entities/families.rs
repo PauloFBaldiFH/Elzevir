@@ -371,9 +371,9 @@ pub(super) fn recovery(command: &RecoveryCommand, output: &PatronOutput) -> Touc
 /// A patron's enrolment.
 pub(super) fn enrolment(command: &EnrolmentCommand, output: &PatronOutput) -> Touched {
     match command {
-        EnrolmentCommand::Renew { patron, .. } | EnrolmentCommand::ReplaceCard { patron, .. } => {
-            one(E::Patron, patron.0)
-        }
+        EnrolmentCommand::Renew { patron, .. }
+        | EnrolmentCommand::ReplaceCard { patron, .. }
+        | EnrolmentCommand::AcceptRegistration { patron, .. } => one(E::Patron, patron.0),
         EnrolmentCommand::Merge { keeper, .. } => {
             let merged = as_variant!(output, PatronOutput::Enrolment).and_then(|done| {
                 if let EnrolmentOutput::Merged(merged) = done {

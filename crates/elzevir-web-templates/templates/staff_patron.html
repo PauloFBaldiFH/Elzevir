@@ -133,7 +133,8 @@
     <li class="hold">
       <span class="hold-title">{{ hold.title }}</span>
       <span class="hold-meta">{{ hold.status }}{% if let Some(barcode) = hold.barcode %} · <code>{{ barcode }}</code>{% endif %} · {{ t.get_with("holds-pickup", "branch", hold.pickup) }} · {{ hold.day }} · <a href="/equipe/leitores/{{ id }}/reservas/{{ hold.id }}/historico">{{ t.get("trail-item-link") }}</a></span>
-      {% if may_hold %}<button form="patron-holds-form" type="submit" name="op" value="cancel:{{ hold.id }}">{{ t.get("holds-cancel") }}</button>
+      {% if may_hold %}{% if let Some(href) = hold.slip %}<a href="{{ href }}" target="_blank" rel="noopener" aria-label="{{ t.get_with("hold-slip-link-row", "title", hold.title) }}">{{ t.get("hold-slip-link") }}</a>
+      {% endif %}<button form="patron-holds-form" type="submit" name="op" value="cancel:{{ hold.id }}">{{ t.get("holds-cancel") }}</button>
       {% match hold.suspension %}
       {% when HoldSuspensionAction::Suspend %}
       <label for="until-{{ hold.id }}">{{ t.get("holds-suspend-until") }}</label>

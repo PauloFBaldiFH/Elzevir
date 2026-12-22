@@ -217,6 +217,10 @@ hub-pending-patron-imports = { $count ->
     [one] 1 lote de cadastros de leitores para revisar
    *[other] { $count } lotes de cadastros de leitores para revisar
 }
+hub-pending-self-registrations = { $count ->
+    [one] 1 cadastro feito pelo portal
+   *[other] { $count } cadastros feitos pelo portal
+}
 hub-pending-detail-requests = { $count ->
     [one] 1 pedido de alteração de dados
    *[other] { $count } pedidos de alteração de dados
@@ -572,6 +576,26 @@ opac-details-cleared = (apagado)
 opac-details-sent = Suas alterações foram para a biblioteca, que as confere antes de aparecerem.
 opac-details-saved = Seus dados foram salvos.
 opac-details-unchanged = Você não alterou nada.
+patron-entries-title = Entradas que esperam a equipe
+registrations-title = Cadastros feitos pelo portal
+registrations-hint = Confira quem é a pessoa, escolha a categoria e confirme. A matrícula passa a seguir essa categoria, a partir do dia do cadastro.
+registrations-none = Nenhum cadastro aguardando.
+registrations-found = { $count ->
+    [one] 1 cadastro aguardando.
+   *[other] { $count } cadastros aguardando.
+}
+registrations-found-page = Cadastros de { $first } a { $last } de { $total }, do mais antigo ao mais novo.
+registrations-pages = Páginas de cadastros
+registrations-registered = Cadastro feito em { $date }
+registrations-choose = Escolha a categoria
+registrations-category-of = Categoria de { $name }
+registrations-accept = Confirmar cadastro
+registrations-accept-name = Confirmar cadastro de { $name }
+registrations-no-category = Ainda não há outra categoria de leitor. Crie uma para confirmar os cadastros.
+registrations-link = { $count ->
+    [one] Um cadastro feito pelo portal aguarda.
+   *[other] { $count } cadastros feitos pelo portal aguardam.
+}
 detail-requests-title = Pedidos de alteração de dados
 detail-requests-none = Nenhum leitor pediu para alterar seus dados.
 detail-requests-field = Campo
@@ -716,6 +740,7 @@ patron-error-same-cardnumber = O leitor já tem essa carteirinha.
 patron-error-no-cardholder = Nenhum leitor tem ou teve essa carteirinha.
 patron-error-merge-itself = Essa é a carteirinha deste cadastro.
 patron-error-no-detail-request = Este leitor não tem pedido aguardando.
+patron-error-registration-not-waiting = Este cadastro não aguarda mais: alguém já o confirmou.
 patron-error-cpf-taken = Outro leitor já tem esse CPF.
 patron-error-unknown-category = Essa categoria não existe mais.
 patron-error-unknown-branch = Essa unidade não existe mais.
@@ -1093,6 +1118,28 @@ notices-text-body = Texto
 notices-text-placeholders = Marcadores: { $list }
 notices-text-default = Voltar ao texto padrão
 notices-short-text = Texto para o celular, uma linha
+notices-preview = Prévia
+notices-preview-title = Prévia para um leitor fictício
+notices-preview-hint = Este é o texto do formulário como ele sairia. Nada foi salvo nem enviado.
+notices-preview-missing = Quando falta algum valor:
+notices-preview-missing-said = { $placeholder }: o aviso diz “{ $text }”.
+notices-preview-missing-empty = { $placeholder }: o lugar fica vazio.
+notices-preview-email = E-mail
+notices-preview-email-print = E-mail e papel
+notices-preview-whatsapp = WhatsApp
+notices-preview-sms = SMS
+notices-preview-telegram = Telegram
+notices-preview-length = { $count } caracteres
+notices-preview-cut = Cortado: o texto tem { $count } caracteres e este canal aceita { $most }.
+notices-sample-title-1 = As cartas do farol
+notices-sample-title-2 = Rios do interior
+notices-sample-author = Clara Imaginária
+notices-sample-reason = Edição esgotada
+notices-sample-periodical = Revista Fictícia de Leitura
+notices-sample-issue = v. 3, n. 2
+notices-sample-vendor = Livraria Exemplo
+notices-sample-contact = Caio Exemplo
+notices-sample-basket = Compra de outono
 notices-test = Mensagem de teste no celular
 notices-test-hint = Envia uma mensagem pelos canais da biblioteca, na ordem deles. Nada fica registrado.
 notices-test-send = Enviar teste
@@ -1175,6 +1222,16 @@ waiting-pages = Páginas da lista
 waiting-previous = Página anterior
 waiting-next = Próxima página
 waiting-to-pull = Reservas a separar
+hold-slip-title = Papeleta da reserva
+hold-slip-back = Voltar às reservas aguardando retirada
+hold-slip-waiting = Guardar para retirada em { $branch }
+hold-slip-transit = Enviar para { $branch }
+hold-slip-call-number = Número de chamada
+hold-slip-printed = Impressa em { $moment }
+hold-slip-none = Esta reserva não tem exemplar separado: ele já foi retirado, ou a reserva foi cancelada ou voltou à fila. Procure-a na lista de reservas aguardando retirada.
+hold-slip-link = Papeleta
+hold-slip-link-row = Papeleta da reserva de { $title }
+hold-slip-print = Imprimir a papeleta da reserva
 # Ações nas reservas marcadas na lista (docs/specs/circulation/holds.md, itens 32 a 35).
 waiting-collect = Recolher reservas vencidas pelo código de barras
 waiting-collect-button = Recolher
@@ -2524,6 +2581,7 @@ trail-patrons-set-guarantor-view = O que os responsáveis veem foi alterado
 trail-patrons-set-guarantors = Responsáveis alterados
 trail-patrons-self-register = Cadastrado pelo portal
 trail-patrons-confirm-registration = Cadastro pelo portal confirmado
+trail-patrons-accept-registration = Cadastro pelo portal aceito pela equipe
 trail-patrons-start-password-recovery = Recuperação de senha iniciada
 trail-patrons-recover-password = Senha escolhida pela recuperação
 trail-patrons-withdraw-password-recovery = Recuperação de senha retirada
@@ -2895,11 +2953,11 @@ notice-checkin-body =
     { $items }
 
     Obrigado.
+
+    { $library }
 notice-claim-issue = { $title } (ISSN { $issn }): { $number }, previsto para { $date }
 notice-claim-issue-no-issn = { $title }: { $number }, previsto para { $date }
 notice-claim-no-date = sem data
-
-    { $library }
 notice-renewal-renewed = - { $title } ({ $barcode }), renovado até { $date }
 notice-renewal-last = - { $title } ({ $barcode }), renovado até { $date }. Esta foi a última renovação automática.
 notice-renewal-refused = - { $title } ({ $barcode }), vence em { $date }, não renovado: { $reason }
@@ -4886,6 +4944,16 @@ browse-pages = Páginas de cabeçalhos
 browse-previous = Anteriores
 browse-next = Próximos
 did-you-mean = Você quis dizer:
+see-reference = Você buscou “{ $typed }”; veja
+see-reference-adopted = “{ $typed }” também é um cabeçalho próprio:
+see-reference-agent = ({ $count ->
+    [one] autor, 1 título
+   *[other] autor, { $count } títulos
+})
+see-reference-subject = ({ $count ->
+    [one] assunto, 1 título
+   *[other] assunto, { $count } títulos
+})
 search-op-and = e
 search-op-or = ou
 search-op-not = exceto
@@ -5907,6 +5975,8 @@ staff-profiles-own = Permissões próprias
 staff-profiles-give = Dar perfil
 staff-profiles-followers = Contas que o seguem: { $count }
 staff-profiles-none = Nenhuma
+staff-profiles-undecided-title = Confira quem pode fazer o que não tem volta
+staff-profiles-undecided-hint = Estes perfis receberam as permissões abaixo na atualização ou na troca do Koha, para que ninguém perdesse o que já podia fazer. Nenhuma pessoa as escolheu ainda. Abra cada perfil, deixe marcado só o que o trabalho pede e salve: o perfil sai desta lista, com ou sem a permissão.
 staff-profiles-saved = Perfil salvo.
 staff-profiles-removed = Perfil apagado.
 staff-profiles-given = Perfil atribuído.
@@ -5970,6 +6040,60 @@ staff-permission-delete_invoices = Apagar notas fiscais
 staff-permission-receive = Pedidos atrasados, reclamações e recebimento
 staff-permission-delete_baskets = Apagar as cestas que gerencia, cancelando suas linhas
 staff-permission-basket_groups = Grupos de cestas: agrupar cestas fechadas, imprimir, reabrir e apagar os grupos
+staff-permission-about-staff_interface = Entrar e ver o catálogo, os relatórios de toda a instituição e o mural interno. Toda conta que trabalha precisa dela.
+staff-permission-about-system = Abre o relatório da troca a partir do Koha e o relatório de memória. Não muda nenhuma regra e não mostra leitores.
+staff-permission-about-circulation_policy = Abre Regras de circulação, Escolhas de política, Calendário da biblioteca e Limites de transferência. Risco: uma mudança vale para todo empréstimo feito dali em diante.
+staff-permission-about-money_policy = Em Regras de circulação e Escolhas de política, muda o que é cobrado e o que impede um leitor; também a matriz de impedimentos e os motivos de exceção. Risco: um valor errado cobra ou bloqueia leitores.
+staff-permission-about-notices_policy = Abre Avisos, em Administração. Risco: os textos chegam aos leitores como estão escritos ali.
+staff-permission-about-catalog_policy = Abre Configurações do catálogo. Os códigos de barras e números de chamada dos novos exemplares seguem essas configurações.
+staff-permission-about-opac_appearance = Abre Aparência e IA para catalogação, e escreve recados públicos. Quem visita o portal vê a mudança na hora.
+staff-permission-about-cataloguing = Criar, editar e importar registros, exemplares e autoridades; inventário; unidades e políticas; lotes de etiquetas. Apagar exemplares é uma permissão à parte.
+staff-permission-about-public_lists = Abre Listas da biblioteca: criar, preencher, publicar e apagar. O portal mostra as publicadas a todos.
+staff-permission-about-operate_desk = Abre Devolução, Renovação, Avisos impressos e o cadastro do leitor no balcão, onde pode mostrar o CPF completo. Cada abertura de cadastro fica registrada. Reservas e pagamentos são permissões à parte.
+staff-permission-about-manage_restrictions = No cadastro do leitor, retira uma suspensão antes do fim. Anda junto com o balcão.
+staff-permission-about-circulation_back_office = Abre Reservas a separar, Transferências, Situação do exemplar e os motivos de cancelamento de reserva. Não empresta nada.
+staff-permission-about-desk_exception = No empréstimo e na renovação, segue adiante onde as regras recusariam. Cada exceção fica registrada com o motivo. Risco: passa por cima dos limites da biblioteca.
+staff-permission-about-see_patrons = Abre Leitores e Lotes de carteirinhas e mostra dados pessoais. Não muda nada.
+staff-permission-about-edit_patrons = Novo leitor, a edição do cadastro, Categorias de leitor, Campos adicionais do leitor, a importação de planilha, a renovação do cadastro e os pedidos à espera da equipe. Mostra e muda dados pessoais.
+staff-permission-about-merge_patrons = No cadastro do leitor, junta dois cadastros da mesma pessoa em um só. Risco: não pode ser desfeito.
+staff-permission-about-anonymize_patrons = Na edição do cadastro, apaga quem é a pessoa e guarda só números para estatística. Risco: os dados não podem ser recuperados.
+staff-permission-about-patron_privacy = Na edição do cadastro, baixa tudo o que a biblioteca guarda sobre a pessoa. Risco: o arquivo sai do sistema com dados pessoais.
+staff-permission-about-report_studio = Abre o Estúdio de relatórios e seus modelos, sobre o acervo de toda a instituição.
+staff-permission-about-report_sql = No Estúdio de relatórios, escreve a consulta de um relatório em SQL. Só lê. Anda junto com o estúdio.
+staff-permission-about-report_export = No Estúdio de relatórios, baixa as linhas de um relatório em arquivo. Anda junto com o estúdio.
+staff-permission-about-holds = Abre Reservas aguardando retirada, e faz, cancela e suspende reservas no cadastro do leitor.
+staff-permission-about-receive_payments = Na conta do leitor, registra um pagamento, ou quita um débito por reposição ou compensação. Não abona débitos.
+staff-permission-about-write_off = Na conta do leitor, abona um débito ou estorna um crédito. Risco: a biblioteca abre mão de um valor que lhe era devido.
+staff-permission-about-staff_accounts = Abre Perfis da equipe: contas, senhas e o que cada pessoa pode fazer. Risco: quem a tem pode dar qualquer outra permissão.
+staff-permission-about-news_and_pages = Abre Notícias e páginas: escreve, publica e apaga o que o portal e a interface da equipe mostram.
+staff-permission-about-serial_settings = Abre Frequências de periódicos e Padrões de numeração de periódicos, que todas as assinaturas usam.
+staff-permission-about-create_subscriptions = Abre Nova assinatura.
+staff-permission-about-edit_subscriptions = Na página da assinatura, muda seus dados, encerra e abre de novo.
+staff-permission-about-delete_subscriptions = Na página da assinatura, apaga a assinatura. Risco: ela não pode ser recuperada.
+staff-permission-about-receive_issues = Na página da assinatura, marca os fascículos que chegaram, e acrescenta, altera ou apaga fascículos.
+staff-permission-about-claim_issues = Abre Reclamações de fascículos e escreve ao fornecedor sobre fascículos atrasados e faltantes.
+staff-permission-about-renew_subscriptions = Renova uma assinatura em sua página, ou várias pela lista.
+staff-permission-about-check_expiry = Abre Assinaturas a vencer. Não muda nada.
+staff-permission-about-routing_lists = Na página da assinatura, mantém e imprime a lista de quem lê cada fascículo. Mostra nomes de leitores.
+staff-permission-about-purchase_suggestions = Abre Sugestões de aquisição: aceita, recusa e responde, sugere por um leitor, e mantém os motivos.
+staff-permission-about-currencies = Abre Moedas: o câmbio que os novos pedidos usam, e a moeda da biblioteca.
+staff-permission-about-vendors = Abre Fornecedores e Formas de pagamento: cria, altera e apaga fornecedores e seus contatos.
+staff-permission-about-contracts = Na página do fornecedor, cria, altera e apaga os contratos.
+staff-permission-about-labels_and_cards = Abre as folhas, os ajustes de impressora, os desenhos e as imagens de etiquetas e carteirinhas. Imprimir etiquetas de exemplares pede catalogação.
+staff-permission-about-delete_items = Apaga um exemplar no catálogo, ou muitos em Lotes de exemplares. Anda junto com a catalogação. Exemplares apagados vão para a lixeira, de onde esta permissão também os restaura.
+staff-permission-about-delete_records = Apaga um registro inteiro do catálogo, com os exemplares, e restaura da lixeira o que foi apagado. Anda junto com a catalogação.
+staff-permission-about-budgets = Abre Orçamentos: cria, altera, trava e apaga orçamentos, e fecha o ano.
+staff-permission-about-funds = Na página do orçamento, cria, altera e apaga os fundos que indicam esta pessoa ou ninguém.
+staff-permission-about-all_funds = Na página do orçamento, usa e altera todos os fundos, também os que indicam outra pessoa.
+staff-permission-about-orders = Abre Cestas e pedidos: cria cestas, e altera as que esta pessoa criou ou gerencia. Risco: um pedido compromete dinheiro de um fundo.
+staff-permission-about-all_orders = Abre Cestas e pedidos e altera todas as cestas, também as de outras pessoas. Risco: um pedido compromete dinheiro de um fundo.
+staff-permission-about-invoices = Abre Notas fiscais: cria, altera e fecha notas, com seus ajustes.
+staff-permission-about-reopen_invoices = Na página da nota fiscal, reabre uma nota fechada. Anda junto com notas fiscais. Risco: muda contas já fechadas.
+staff-permission-about-merge_invoices = Abre Juntar notas fiscais e reúne notas do mesmo fornecedor em uma só. Risco: não pode ser desfeito.
+staff-permission-about-delete_invoices = Na página da nota fiscal, apaga a nota. Risco: ela não pode ser recuperada.
+staff-permission-about-receive = Abre Pedidos atrasados, reclama ao fornecedor e recebe o que chegou.
+staff-permission-about-delete_baskets = Na página de uma cesta que esta pessoa gerencia, apaga a cesta e cancela suas linhas. Anda junto com cestas. Risco: não pode ser desfeito.
+staff-permission-about-basket_groups = Nos grupos de cestas do fornecedor, reúne cestas fechadas em um só envio. Anda junto com cestas.
 staff-login-disabled = Esta conta está desativada. Fale com quem cuida das contas da equipe.
 staff-refusal-title = Você não pode abrir esta tela
 staff-refusal-fact = A conta { $login } não tem a permissão que esta tela pede.
@@ -6187,6 +6311,34 @@ delete-block-holds-cancelled = { $count ->
    *[other] { $count } reservas canceladas
 }
 delete-block-above = Ficou no acervo: { $block }.
+delete-selection-title = Apagar as famílias selecionadas
+delete-selection-confirm = { $count ->
+    [one] Apagar 1 família
+   *[other] Apagar { $count } famílias
+}
+delete-selection-kept = { $count ->
+    [one] 1 família fica
+   *[other] { $count } famílias ficam
+}
+delete-selection-gone = { $count ->
+    [one] 1 família selecionada não está mais no acervo.
+   *[other] { $count } famílias selecionadas não estão mais no acervo.
+}
+delete-selection-changed = Mudou desde que você a selecionou. Recarregue a página antes de apagar.
+delete-selection-busy = Apagando…
+delete-selection-done = { $count ->
+    [0] Nenhuma família foi apagada
+    [one] 1 família foi para a lixeira
+   *[other] { $count } famílias foram para a lixeira
+}
+delete-selection-stayed = { $count ->
+    [one] 1 família ficou e continua selecionada
+   *[other] { $count } famílias ficaram e continuam selecionadas
+}
+delete-selection-left = { $count ->
+    [one] O acervo parou de responder: 1 família não foi tentada e continua selecionada.
+   *[other] O acervo parou de responder: { $count } famílias não foram tentadas e continuam selecionadas.
+}
 history-block-deleted = Apagado: { $block }
 
 ## Desvincular uma autoridade de obras (docs/specs/catalog/authorities.md, itens 17 a 27)

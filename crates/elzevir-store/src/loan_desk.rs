@@ -272,6 +272,15 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn hold_slip(
+        &self,
+        hold: elzevir_app::holds::HoldId,
+    ) -> Result<Option<elzevir_app::holds::HoldSlip>, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::hold_slip::hold_slip(c, hold))
+            .map_err(|error| unavailable(&error))
+    }
+
     fn transfers_to_receive(
         &self,
         branch: BranchId,
