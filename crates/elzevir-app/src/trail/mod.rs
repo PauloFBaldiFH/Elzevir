@@ -310,6 +310,12 @@ pub enum What {
         /// The branch's number.
         branch: i64,
     },
+    /// The branches where an account's permissions hold were set (staff-profiles.md,
+    /// item 42a).
+    Reach {
+        /// The branches' numbers; `None` is every branch.
+        branches: Option<Vec<i64>>,
+    },
     /// Policy choices were saved (`Some`) or emptied back to the file or Koha's default
     /// (`None`), in the order the command gives them (policy-choices.md, item 21).
     Chose {
@@ -398,6 +404,16 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         )) => What::Turned {
             kind: entry.kind.clone(),
             on: *active,
+        },
+        WriteCommand::Staff(crate::commands::StaffCommand::Profile(
+            crate::staff_profiles::ProfileCommand::SetReach { reach, .. },
+        )) => What::Reach {
+            branches: match reach {
+                crate::staff_profiles::Reach::Everywhere => None,
+                crate::staff_profiles::Reach::Only(branches) => {
+                    Some(branches.iter().map(|branch| branch.0).collect())
+                }
+            },
         },
         WriteCommand::Staff(crate::commands::StaffCommand::SetReportBranch {
             login,

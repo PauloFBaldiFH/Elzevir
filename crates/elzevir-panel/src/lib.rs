@@ -810,14 +810,13 @@ impl Panel {
             return;
         }
         if let Some(form) = &mut self.form {
-            if matches!(
-                form.operation,
-                Operation::Cloud(CloudOperation::ConfigureWebdav { .. })
-            ) && let Some(index) = form.values.iter().enumerate().position(|(i, value)| {
-                value.is_empty() || (i == 0 && !value.trim().starts_with("https://"))
-            }) {
+            if let Some(index) = form.missing_folder_field() {
                 form.field = index;
-                form.notice = Some("dav-required");
+                form.notice = Some(if form.labels.contains(&"s3-url") {
+                    "s3-required"
+                } else {
+                    "dav-required"
+                });
                 return;
             }
             if matches!(
@@ -961,6 +960,7 @@ impl Panel {
                 };
                 if let Some((choice, _)) = choices.get(next) {
                     (*choice).clone_into(value);
+                    form.follow_kind();
                 }
             } else if matches!(key.code, KeyCode::Enter | KeyCode::Tab) {
                 form.field += 1;
