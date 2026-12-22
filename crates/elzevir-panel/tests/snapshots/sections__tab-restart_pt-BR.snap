@@ -1,0 +1,38 @@
+---
+source: crates/elzevir-panel/tests/sections.rs
+expression: "screen(&panel, lang, (120, 34)).join(\"\\n\")"
+---
+  ▣ ELZEVIR  Biblioteca Horizonte                                                                              ● No ar
+    1 Início          2 Saúde          3 Acesso         4 Backup         5 Versões        6 Serviço         7 Ajustes
+  Biblioteca Horizonte · No ar
+
+   Servidor                                                  Reiniciar o computador
+   Instalação              Controlada por este painel        Reiniciar o computador fecha todos os programas dele,
+   Ligado há               1 h 5 min                         não só o Elzevir. Avise quem estiver usando. Ele pede
+   Sessões da equipe       2                                 confirmação antes.
+   Memória usada           Sem informação
+   Catálogo local          http://127.0.0.1:7390/
+
+   Parar ou reiniciar encerra as sessões abertas da
+   equipe. Os dados são mantidos.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+           - ▶ Iniciar                  ■ Parar [p]                 ↻ Reiniciar [t]             Reiniciar PC [m]
+
+
+  Tab, Enter · Esc volta · Ctrl+P seções · Q sai

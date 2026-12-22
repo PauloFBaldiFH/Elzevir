@@ -338,6 +338,18 @@ pub trait AuthorityLookup: Send + Sync {
         text: &str,
         page: NonZeroUsize,
     ) -> Result<AuthorityList, CatalogReadError>;
+
+    /// Every authority of `class` that `text` finds, in the order of the list
+    /// (authority-export.md, item 27).
+    ///
+    /// # Errors
+    ///
+    /// When the index cannot be read.
+    fn found(
+        &self,
+        class: AuthorityClass,
+        text: &str,
+    ) -> Result<Vec<LinkedAuthority>, CatalogReadError>;
 }
 
 impl<I, S> AuthorityLookup for IndexedSuggestions<I, S>
@@ -366,6 +378,26 @@ where
             agents: found.agents,
             subjects: found.subjects,
         })
+    }
+
+    fn found(
+        &self,
+        class: AuthorityClass,
+        text: &str,
+    ) -> Result<Vec<LinkedAuthority>, CatalogReadError> {
+        let text: String = text.chars().take(MAX_LOOKUP).collect();
+        let failed = |error: SearchError| CatalogReadError(error.0);
+        let counted = self.index.page(Some(class), &text, 0, 0).map_err(failed)?;
+        let total = match class {
+            AuthorityClass::Agent => counted.agents,
+            AuthorityClass::Subject => counted.subjects,
+        };
+        let total = usize::try_from(total).unwrap_or(usize::MAX);
+        let page = self
+            .index
+            .page(Some(class), &text, 0, total)
+            .map_err(failed)?;
+        Ok(page.found.into_iter().map(|one| one.authority).collect())
     }
 }
 

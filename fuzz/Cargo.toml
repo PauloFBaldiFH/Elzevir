@@ -16,6 +16,7 @@ elzevir-marc = { path = "../crates/elzevir-marc" }
 elzevir-sip2 = { path = "../crates/elzevir-sip2" }
 elzevir-sources = { path = "../crates/elzevir-sources" }
 libfuzzer-sys = "0.4"
+serde_json = "1"
 zip = { version = "=9.6.1", default-features = false }
 
 [[bin]]
@@ -129,6 +130,20 @@ bench = false
 [[bin]]
 name = "ai_proposal"
 path = "fuzz_targets/ai_proposal.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ai_dialogue"
+path = "fuzz_targets/ai_dialogue.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ai_events"
+path = "fuzz_targets/ai_events.rs"
 test = false
 doc = false
 bench = false

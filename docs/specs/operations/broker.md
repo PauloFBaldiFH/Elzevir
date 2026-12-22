@@ -1,5 +1,11 @@
 # Elzevir domain and tunnel — P6/P7
 
+> **Not in the product.** The code this document describes was removed, and the panel and the CLI have no
+> registration and no tunnel. It stays as a record of the earlier design. Paulo decided on 2026-12-21 that
+> publishing starts with the server's own HTTPS and then a tunnel in the library's own Cloudflare account. The use
+> of names under `elzevir.app` waits for a separate decision. See the
+> [roadmap](../../operations-panel-roadmap.md).
+
 The default service is https://broker.elzevir.app and the requested domain is
 elzevir.app. The CLI accepts --broker/--broker-url. ELZEVIR_BROKER_URL overrides
 the default when no flag is set. In the panel, an empty URL uses the environment
