@@ -24,12 +24,22 @@ pub enum ChoiceKey {
     OverdueNoticeCalendar,
     /// `circulation.closed_days.suspensions_calendar`.
     SuspensionsCalendar,
+    /// `circulation.debt.auto_use_credits`.
+    AutoUseCredits,
+    /// `circulation.debt.charge_lost_items`.
+    ChargeLostItems,
     /// `circulation.debt.checkout_debt_limit`.
     CheckoutDebtLimit,
+    /// `circulation.debt.forgive_lost_item_fine`.
+    ForgiveLostItemFine,
     /// `circulation.debt.hold_debt_limit`.
     HoldDebtLimit,
+    /// `circulation.debt.lost_refund_days`.
+    LostRefundDays,
     /// `circulation.debt.overdue_fine_cap`.
     OverdueFineCap,
+    /// `circulation.debt.paid_lost_refund_days`.
+    PaidLostRefundDays,
     /// `circulation.debt.renewal_debt_limit`.
     RenewalDebtLimit,
     /// `circulation.debt.require_payment_method`.
@@ -40,6 +50,8 @@ pub enum ChoiceKey {
     AllowFineOverride,
     /// `circulation.desk_blocks.allow_not_for_loan_override`.
     AllowNotForLoanOverride,
+    /// `circulation.desk_blocks.allow_several_copies`.
+    AllowSeveralCopies,
     /// `circulation.desk_blocks.allow_too_many_override`.
     AllowTooManyOverride,
     /// `circulation.desk_blocks.auto_return_checked_out`.
@@ -221,6 +233,44 @@ const SUSPENSIONS_CALENDAR: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
+/// `circulation.debt.auto_use_credits`.
+const AUTO_USE_CREDITS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.auto_use_credits",
+    domain: ChoiceDomain::Circulation,
+    column: "auto_use_credits",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AccountAutoReconcile"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-auto-use-credits",
+    search_words: "choice-auto-use-credits-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.debt.charge_lost_items`.
+const CHARGE_LOST_ITEMS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.charge_lost_items",
+    domain: ChoiceDomain::Circulation,
+    column: "charge_lost_items",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["WhenLostChargeReplacementFee"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-charge-lost-items",
+    search_words: "choice-charge-lost-items-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::PeriodicRun],
+};
+
 /// `circulation.debt.checkout_debt_limit`.
 const CHECKOUT_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     key: "circulation.debt.checkout_debt_limit",
@@ -239,6 +289,26 @@ const CHECKOUT_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.debt.forgive_lost_item_fine`.
+const FORGIVE_LOST_ITEM_FINE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.forgive_lost_item_fine",
+    domain: ChoiceDomain::Circulation,
+    column: "forgive_lost_item_fine",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["WhenLostForgiveFine"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-forgive-lost-item-fine",
+    search_words: "choice-forgive-lost-item-fine-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::PeriodicRun],
 };
 
 /// `circulation.debt.hold_debt_limit`.
@@ -261,6 +331,24 @@ const HOLD_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::Api],
 };
 
+/// `circulation.debt.lost_refund_days`.
+const LOST_REFUND_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.lost_refund_days",
+    domain: ChoiceDomain::Circulation,
+    column: "lost_refund_days",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["NoRefundOnLostReturnedItemsAge"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-lost-refund-days",
+    search_words: "choice-lost-refund-days-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
 /// `circulation.debt.overdue_fine_cap`.
 const OVERDUE_FINE_CAP: ChoiceInfo = ChoiceInfo {
     key: "circulation.debt.overdue_fine_cap",
@@ -279,6 +367,24 @@ const OVERDUE_FINE_CAP: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::Money,
     consumers: &[Channel::Desk, Channel::Sip2, Channel::PeriodicRun],
+};
+
+/// `circulation.debt.paid_lost_refund_days`.
+const PAID_LOST_REFUND_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.paid_lost_refund_days",
+    domain: ChoiceDomain::Circulation,
+    column: "paid_lost_refund_days",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["NoRefundOnLostFinesPaidAge"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-paid-lost-refund-days",
+    search_words: "choice-paid-lost-refund-days-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::Sip2],
 };
 
 /// `circulation.debt.renewal_debt_limit`.
@@ -380,6 +486,24 @@ const ALLOW_NOT_FOR_LOAN_OVERRIDE: ChoiceInfo = ChoiceInfo {
     group: "choice-group-desk-blocks",
     question: "choice-allow-not-for-loan-override",
     search_words: "choice-allow-not-for-loan-override-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.desk_blocks.allow_several_copies`.
+const ALLOW_SEVERAL_COPIES: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.allow_several_copies",
+    domain: ChoiceDomain::Circulation,
+    column: "allow_several_copies",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowMultipleIssuesOnABiblio"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-allow-several-copies",
+    search_words: "choice-allow-several-copies-search",
     permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[Channel::Desk, Channel::Sip2],
@@ -956,21 +1080,27 @@ const PATRON_DETAILS: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 42] = [
+    pub const ALL: [Self; 48] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::FinesCalendar,
         Self::FinesIncludeGracePeriod,
         Self::OverdueNoticeCalendar,
         Self::SuspensionsCalendar,
+        Self::AutoUseCredits,
+        Self::ChargeLostItems,
         Self::CheckoutDebtLimit,
+        Self::ForgiveLostItemFine,
         Self::HoldDebtLimit,
+        Self::LostRefundDays,
         Self::OverdueFineCap,
+        Self::PaidLostRefundDays,
         Self::RenewalDebtLimit,
         Self::RequirePaymentMethod,
         Self::AllFinesNeedOverride,
         Self::AllowFineOverride,
         Self::AllowNotForLoanOverride,
+        Self::AllowSeveralCopies,
         Self::AllowTooManyOverride,
         Self::AutoReturnCheckedOut,
         Self::BlockLostReturns,
@@ -1011,14 +1141,20 @@ impl ChoiceKey {
             Self::FinesIncludeGracePeriod => &FINES_INCLUDE_GRACE_PERIOD,
             Self::OverdueNoticeCalendar => &OVERDUE_NOTICE_CALENDAR,
             Self::SuspensionsCalendar => &SUSPENSIONS_CALENDAR,
+            Self::AutoUseCredits => &AUTO_USE_CREDITS,
+            Self::ChargeLostItems => &CHARGE_LOST_ITEMS,
             Self::CheckoutDebtLimit => &CHECKOUT_DEBT_LIMIT,
+            Self::ForgiveLostItemFine => &FORGIVE_LOST_ITEM_FINE,
             Self::HoldDebtLimit => &HOLD_DEBT_LIMIT,
+            Self::LostRefundDays => &LOST_REFUND_DAYS,
             Self::OverdueFineCap => &OVERDUE_FINE_CAP,
+            Self::PaidLostRefundDays => &PAID_LOST_REFUND_DAYS,
             Self::RenewalDebtLimit => &RENEWAL_DEBT_LIMIT,
             Self::RequirePaymentMethod => &REQUIRE_PAYMENT_METHOD,
             Self::AllFinesNeedOverride => &ALL_FINES_NEED_OVERRIDE,
             Self::AllowFineOverride => &ALLOW_FINE_OVERRIDE,
             Self::AllowNotForLoanOverride => &ALLOW_NOT_FOR_LOAN_OVERRIDE,
+            Self::AllowSeveralCopies => &ALLOW_SEVERAL_COPIES,
             Self::AllowTooManyOverride => &ALLOW_TOO_MANY_OVERRIDE,
             Self::AutoReturnCheckedOut => &AUTO_RETURN_CHECKED_OUT,
             Self::BlockLostReturns => &BLOCK_LOST_RETURNS,
@@ -1066,9 +1202,14 @@ impl ChoiceKey {
             }
             "circulation.closed_days.overdue_notice_calendar" => Some(Self::OverdueNoticeCalendar),
             "circulation.closed_days.suspensions_calendar" => Some(Self::SuspensionsCalendar),
+            "circulation.debt.auto_use_credits" => Some(Self::AutoUseCredits),
+            "circulation.debt.charge_lost_items" => Some(Self::ChargeLostItems),
             "circulation.debt.checkout_debt_limit" => Some(Self::CheckoutDebtLimit),
+            "circulation.debt.forgive_lost_item_fine" => Some(Self::ForgiveLostItemFine),
             "circulation.debt.hold_debt_limit" => Some(Self::HoldDebtLimit),
+            "circulation.debt.lost_refund_days" => Some(Self::LostRefundDays),
             "circulation.debt.overdue_fine_cap" => Some(Self::OverdueFineCap),
+            "circulation.debt.paid_lost_refund_days" => Some(Self::PaidLostRefundDays),
             "circulation.debt.renewal_debt_limit" => Some(Self::RenewalDebtLimit),
             "circulation.debt.require_payment_method" => Some(Self::RequirePaymentMethod),
             "circulation.desk_blocks.all_fines_need_override" => Some(Self::AllFinesNeedOverride),
@@ -1076,6 +1217,7 @@ impl ChoiceKey {
             "circulation.desk_blocks.allow_not_for_loan_override" => {
                 Some(Self::AllowNotForLoanOverride)
             }
+            "circulation.desk_blocks.allow_several_copies" => Some(Self::AllowSeveralCopies),
             "circulation.desk_blocks.allow_too_many_override" => Some(Self::AllowTooManyOverride),
             "circulation.desk_blocks.auto_return_checked_out" => Some(Self::AutoReturnCheckedOut),
             "circulation.desk_blocks.block_lost_returns" => Some(Self::BlockLostReturns),
