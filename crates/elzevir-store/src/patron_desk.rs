@@ -324,6 +324,15 @@ impl PatronDesk for ElzevirStore {
             .map_err(unavailable)
     }
 
+    fn movement(
+        &self,
+        id: PatronId,
+    ) -> Result<Vec<elzevir_data::personal_data::Movement>, PatronDeskError> {
+        self.readers()
+            .read(|c| crate::patron_deletion::movement(c, id))
+            .map_err(unavailable)
+    }
+
     fn search_page(
         &self,
         query: &PatronQuery,
