@@ -41,6 +41,8 @@ Two parts, each in its own PR:
 12. Exits **0** on a successful write and **1** if login fails, a response is not JSON in the expected format, the password was omitted, or the command rejects the request. Nothing is written in these cases.
 13. Like the other roles, it locks the data directory ([command line](command-line.md), item 10). It runs with the server stopped.
 
+13a. The switch from Koha reads the names of locations and collections from the dump ([cutover](../migration/koha-cutover.md), item 8a), so it does not need this command. It uses `catalog.name_koha_places`, which follows items 3 and 4 and names only the places that still have their code as the name.
+
 ### Screen (part b)
 
 14. `GET /equipe/admin/codigos` lists all four tables, with the code and name on each row, for anyone with cataloging permission (no session: redirect to login; missing permission: 403). The staff home page links to it.

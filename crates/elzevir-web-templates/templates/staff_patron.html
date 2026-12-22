@@ -176,6 +176,26 @@
 </section>
 </div>{% endif %}
 {% if sections.contains(&PatronSection::Notices) %}<div class="patron-panel z-full" data-section="avisos"{% if section != PatronSection::Notices %} hidden{% endif %}>
+{% if !sent_notices.is_empty() %}
+<section class="patron-notices" id="avisos-enviados" aria-labelledby="sent-notices-title">
+  <h2 id="sent-notices-title">{{ t.get("patron-notices-title") }}</h2>
+  <table class="account-lines">
+    <thead><tr>
+      <th scope="col">{{ t.get("notice-center-day") }}</th>
+      <th scope="col">{{ t.get("notice-center-what") }}</th>
+      <th scope="col">{{ t.get("notice-center-channel") }}</th>
+      <th scope="col">{{ t.get("notice-center-state") }}</th>
+    </tr></thead>
+    <tbody>{% for row in sent_notices %}<tr>
+      <td>{{ row.day }}</td>
+      <th scope="row">{{ row.what }}</th>
+      <td>{{ row.channel }}</td>
+      <td>{{ row.state }}{% if let Some(because) = row.because %}<br><span class="notice-because">{{ because }}</span>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table>
+  <p><a href="/equipe/circulacao/central-de-avisos?leitor={{ id }}">{{ t.get("patron-notices-all") }}</a></p>
+</section>
+{% endif %}
 {% if !serial_alerts.is_empty() %}
 <section class="patron-serial-alerts" id="avisos-de-fasciculos" aria-labelledby="serial-alerts-title">
   <h2 id="serial-alerts-title">{{ t.get_numbers("patron-serial-alerts-title", [("count", serial_alerts.len() as u64)]) }}</h2>
