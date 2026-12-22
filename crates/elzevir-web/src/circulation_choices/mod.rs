@@ -400,6 +400,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::HoldsOnOwnLoans => row.holds_on_own_loans.is_some(),
         ChoiceKey::PickupSkipsClosedDays => row.pickup_skips_closed_days.is_some(),
         ChoiceKey::ExpireHoldsOnClosedDays => row.expire_holds_on_closed_days.is_some(),
+        ChoiceKey::DebtBlocksAutomaticRenewal => row.debt_blocks_automatic_renewal.is_some(),
+        ChoiceKey::OverdueRestrictionEnd => row.overdue_restriction_end.is_some(),
         ChoiceKey::AutoUseCredits => row.auto_use_credits.is_some(),
         ChoiceKey::OverduesBlockCheckout => row.overdues_block_checkout.is_some(),
         ChoiceKey::RestrictionBlocksRenewing => row.restriction_blocks_renewing.is_some(),

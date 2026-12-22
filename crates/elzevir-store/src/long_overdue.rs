@@ -17,7 +17,7 @@ use rusqlite::{Connection, params};
 use crate::accounts::{OverdueLoan, add_debit, close_overdue};
 use crate::circulation_rules::read_rules;
 use crate::lost_credits::forgive_growing_fine;
-use crate::returns::close_loan;
+use crate::returns::{LoanEnd, close_loan};
 use crate::{CommandFailed, StoreError};
 
 /// A loan whose Item may be declared lost.
@@ -155,7 +155,13 @@ pub(crate) fn mark_long_overdue(
             }
         }
         if settings.ends_loan() {
-            close_loan(connection, loan.about.loan, &when, loan.about.branch).map_err(storage)?;
+            let end = LoanEnd {
+                returned: at,
+                now: at,
+                branch: loan.about.branch,
+                policy,
+            };
+            close_loan(connection, loan.about.loan, &end).map_err(storage)?;
         }
     }
     Ok(WriteOutput::Circulation(

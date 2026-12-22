@@ -28,7 +28,12 @@
 
 15. When the triggering level suspends, the patron receives an "overdue" suspension with no end date (Koha: `AddUniqueDebarment` of type `OVERDUES`), even with no delivery method. A patron already suspended for overdue items stays as is.
 16. This suspension is added to any suspension from overdue check-in ([suspension](suspension.md)). The patron has at most one of each type. Checkout and holds are rejected while either applies. With an overdue suspension, the rejection is the indefinite one (`USERBLOCKEDNOENDDATE`).
-17. It ends only when staff lift it (item 12 of [suspension](suspension.md)). Checking items in does not lift it (`AutoRemoveOverduesRestrictions` = `no`, the default). Since the run happens once per day, a suspension lifted that day does not return the same day.
+17. By default it ends only when staff lift it (item 12 of [suspension](suspension.md)): checking items in does not lift it (`AutoRemoveOverduesRestrictions` = `no`). Since the run happens once per day, a suspension lifted that day does not return the same day.
+17a. **When a return ends it.** The library may have the end of a loan end the suspension (the choice `circulation.desk_blocks.overdue_restriction_end`, [policy choices](../operations/policy-choices.md), item 44; Koha: `AutoRemoveOverduesRestrictions`). It is decided whenever a loan of the patron ends: a check-in, an Item lost, a long overdue Item charged, an Item returned by the next checkout and a list of Items marked returned. The patron's other loans, wherever they were made, are compared with the moment of the operation, not with a return date the desk dated back.
+   - `when_no_overdue`: it ends when no other loan is past its due date and time.
+   - `when_no_overdue_causing_debarment`: it ends when no other loan is as many days overdue as the first level that suspends, counting days as the notices do (item 9, with `OverdueNoticeCalendar`). The rule is the one of the patron's category at the ended loan's branch, or else the general one of the category. Without a rule, it ends at once. With a rule whose levels never suspend, it ends only when nothing else is due today or before: Koha then reads the days as zero.
+
+   The recording `koha-overdue-restrictions-oracle.tsv` has the 180 cases of Koha (`tools/koha-parity/overdue_restrictions.pl`).
 
 ### Email delivery
 

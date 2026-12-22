@@ -712,7 +712,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "no",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "AutoRenewalNotices",
@@ -1972,7 +1972,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "FineNoRenewalsBlockSelfCheckRenew",

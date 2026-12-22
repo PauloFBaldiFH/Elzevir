@@ -624,6 +624,11 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::HoldsOnOwnLoans => boolean(policy.holds_on_own_loans()),
         ChoiceKey::PickupSkipsClosedDays => boolean(policy.pickup_skips_closed_days()),
         ChoiceKey::ExpireHoldsOnClosedDays => boolean(policy.expire_holds_on_closed_days()),
+        ChoiceKey::DebtBlocksAutomaticRenewal => boolean(policy.debt_blocks_automatic_renewal()),
+        ChoiceKey::OverdueRestrictionEnd => {
+            let resolved = policy.overdue_restriction_end();
+            named(resolved.value.koha_name(), resolved.source)
+        }
         ChoiceKey::AutoUseCredits => boolean(policy.auto_use_credits()),
         ChoiceKey::RestrictionBlocksRenewing => boolean(policy.restriction_blocks_renewing()),
         ChoiceKey::BlockWithdrawnReturns => boolean(policy.block_withdrawn_returns()),

@@ -486,9 +486,8 @@
       "nota": "The next number is read from the numbers in use, former cards included, so there is no counter to keep right (patrons.md, item 30)."
     },
     "AutoRemoveOverduesRestrictions": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A suspension made by an overdue notice ends only when staff lift it, as in Koha by default (notices.md, item 17). Ending it when the last overdue item comes back becomes a choice of the group \"Patron blocks\"."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.overdue_restriction_end` of data/elzevir/policy-choices.json (docs/specs/circulation/notices.md, item 17a), set under Administration."
     },
     "AutoRenewalNotices": {
       "destino": "escolha",
@@ -1319,9 +1318,8 @@
       "nota": "`circulation.debt.renewal_debt_limit` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "FineNoRenewalsBlockAutoRenew": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Debt does not stop an automatic renewal, as in Koha by default (automatic-renewal.md). It is a block by debt, so the institution chooses."
+      "destino": "escolha",
+      "nota": "`circulation.debt.debt_blocks_automatic_renewal` of data/elzevir/policy-choices.json (docs/specs/circulation/automatic-renewal.md, item 5a), set under Administration."
     },
     "FineNoRenewalsBlockSelfCheckRenew": {
       "destino": "fora-v1",

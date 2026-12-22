@@ -763,6 +763,37 @@
       "consumers": ["periodic_run"]
     },
     {
+      "key": "circulation.debt.debt_blocks_automatic_renewal",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["FineNoRenewalsBlockAutoRenew"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-debt-and-fines",
+      "question": "choice-debt-blocks-automatic-renewal",
+      "search_words": "choice-debt-blocks-automatic-renewal-search",
+      "permission": "money_policy",
+      "sensitivity": "patron_block",
+      "consumers": ["periodic_run"]
+    },
+    {
+      "key": "circulation.desk_blocks.overdue_restriction_end",
+      "type": "options",
+      "options": ["no", "when_no_overdue", "when_no_overdue_causing_debarment"],
+      "koha_default": "no",
+      "exceptions": [],
+      "koha_origin": ["AutoRemoveOverduesRestrictions"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-desk-blocks",
+      "question": "choice-overdue-restriction-end",
+      "search_words": "choice-overdue-restriction-end-search",
+      "permission": "money_policy",
+      "sensitivity": "patron_block",
+      "consumers": ["desk", "sip2", "periodic_run"]
+    },
+    {
       "key": "opac.account.patron_details",
       "type": "boolean",
       "koha_default": true,

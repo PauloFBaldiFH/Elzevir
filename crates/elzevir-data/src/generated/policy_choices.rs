@@ -34,6 +34,8 @@ pub enum ChoiceKey {
     ChargeLostItems,
     /// `circulation.debt.checkout_debt_limit`.
     CheckoutDebtLimit,
+    /// `circulation.debt.debt_blocks_automatic_renewal`.
+    DebtBlocksAutomaticRenewal,
     /// `circulation.debt.forgive_lost_item_fine`.
     ForgiveLostItemFine,
     /// `circulation.debt.hold_debt_limit`.
@@ -66,6 +68,8 @@ pub enum ChoiceKey {
     BlockWithdrawnReturns,
     /// `circulation.desk_blocks.lost_item_checkout`.
     LostItemCheckout,
+    /// `circulation.desk_blocks.overdue_restriction_end`.
+    OverdueRestrictionEnd,
     /// `circulation.desk_blocks.overdues_block_checkout`.
     OverduesBlockCheckout,
     /// `circulation.desk_blocks.overdues_block_renewing`.
@@ -341,6 +345,26 @@ const CHECKOUT_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.debt.debt_blocks_automatic_renewal`.
+const DEBT_BLOCKS_AUTOMATIC_RENEWAL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.debt_blocks_automatic_renewal",
+    domain: ChoiceDomain::Circulation,
+    column: "debt_blocks_automatic_renewal",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["FineNoRenewalsBlockAutoRenew"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-debt-blocks-automatic-renewal",
+    search_words: "choice-debt-blocks-automatic-renewal-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::PeriodicRun],
 };
 
 /// `circulation.debt.forgive_lost_item_fine`.
@@ -656,6 +680,27 @@ const LOST_ITEM_CHECKOUT: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.desk_blocks.overdue_restriction_end`.
+const OVERDUE_RESTRICTION_END: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.overdue_restriction_end",
+    domain: ChoiceDomain::Circulation,
+    column: "overdue_restriction_end",
+    value: ChoiceType::Options {
+        values: &["no", "when_no_overdue", "when_no_overdue_causing_debarment"],
+        koha_default: "no",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AutoRemoveOverduesRestrictions"],
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-overdue-restriction-end",
+    search_words: "choice-overdue-restriction-end-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2, Channel::PeriodicRun],
 };
 
 /// `circulation.desk_blocks.overdues_block_checkout`.
@@ -1226,7 +1271,7 @@ const RECORD_SIGN_INS: ChoiceInfo = ChoiceInfo {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 55] = [
+    pub const ALL: [Self; 57] = [
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::ExpireHoldsOnClosedDays,
@@ -1238,6 +1283,7 @@ impl ChoiceKey {
         Self::AutoUseCredits,
         Self::ChargeLostItems,
         Self::CheckoutDebtLimit,
+        Self::DebtBlocksAutomaticRenewal,
         Self::ForgiveLostItemFine,
         Self::HoldDebtLimit,
         Self::LostRefundDays,
@@ -1254,6 +1300,7 @@ impl ChoiceKey {
         Self::BlockLostReturns,
         Self::BlockWithdrawnReturns,
         Self::LostItemCheckout,
+        Self::OverdueRestrictionEnd,
         Self::OverduesBlockCheckout,
         Self::OverduesBlockRenewing,
         Self::RestrictionBlocksRenewing,
@@ -1299,6 +1346,7 @@ impl ChoiceKey {
             Self::AutoUseCredits => &AUTO_USE_CREDITS,
             Self::ChargeLostItems => &CHARGE_LOST_ITEMS,
             Self::CheckoutDebtLimit => &CHECKOUT_DEBT_LIMIT,
+            Self::DebtBlocksAutomaticRenewal => &DEBT_BLOCKS_AUTOMATIC_RENEWAL,
             Self::ForgiveLostItemFine => &FORGIVE_LOST_ITEM_FINE,
             Self::HoldDebtLimit => &HOLD_DEBT_LIMIT,
             Self::LostRefundDays => &LOST_REFUND_DAYS,
@@ -1315,6 +1363,7 @@ impl ChoiceKey {
             Self::BlockLostReturns => &BLOCK_LOST_RETURNS,
             Self::BlockWithdrawnReturns => &BLOCK_WITHDRAWN_RETURNS,
             Self::LostItemCheckout => &LOST_ITEM_CHECKOUT,
+            Self::OverdueRestrictionEnd => &OVERDUE_RESTRICTION_END,
             Self::OverduesBlockCheckout => &OVERDUES_BLOCK_CHECKOUT,
             Self::OverduesBlockRenewing => &OVERDUES_BLOCK_RENEWING,
             Self::RestrictionBlocksRenewing => &RESTRICTION_BLOCKS_RENEWING,
@@ -1369,6 +1418,9 @@ impl ChoiceKey {
             "circulation.debt.auto_use_credits" => Some(Self::AutoUseCredits),
             "circulation.debt.charge_lost_items" => Some(Self::ChargeLostItems),
             "circulation.debt.checkout_debt_limit" => Some(Self::CheckoutDebtLimit),
+            "circulation.debt.debt_blocks_automatic_renewal" => {
+                Some(Self::DebtBlocksAutomaticRenewal)
+            }
             "circulation.debt.forgive_lost_item_fine" => Some(Self::ForgiveLostItemFine),
             "circulation.debt.hold_debt_limit" => Some(Self::HoldDebtLimit),
             "circulation.debt.lost_refund_days" => Some(Self::LostRefundDays),
@@ -1387,6 +1439,7 @@ impl ChoiceKey {
             "circulation.desk_blocks.block_lost_returns" => Some(Self::BlockLostReturns),
             "circulation.desk_blocks.block_withdrawn_returns" => Some(Self::BlockWithdrawnReturns),
             "circulation.desk_blocks.lost_item_checkout" => Some(Self::LostItemCheckout),
+            "circulation.desk_blocks.overdue_restriction_end" => Some(Self::OverdueRestrictionEnd),
             "circulation.desk_blocks.overdues_block_checkout" => Some(Self::OverduesBlockCheckout),
             "circulation.desk_blocks.overdues_block_renewing" => Some(Self::OverduesBlockRenewing),
             "circulation.desk_blocks.restriction_blocks_renewing" => {

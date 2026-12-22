@@ -1155,6 +1155,9 @@ const MIGRATIONS: &[&str] = &[
     // 260: closed days in the pickup of a hold (policy-choices.md, item 43), added by
     // `circulation_settings::add_hold_closed_days_columns`.
     "",
+    // 261: the end of an overdue restriction and the automatic renewal of who owes (policy-choices.md, item 44), added by
+    // `circulation_settings::add_overdue_ends_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1296,6 +1299,8 @@ const FILL_HOLDS_VERSION: i64 = 257;
 const HOLD_SUBJECTS_VERSION: i64 = 258;
 /// The migration that adds closed days in the pickup of a hold.
 const HOLD_CLOSED_DAYS_VERSION: i64 = 260;
+/// The migration that adds the end of an overdue restriction and the automatic renewal of who owes.
+const OVERDUE_ENDS_VERSION: i64 = 261;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1556,6 +1561,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         HOLD_CLOSED_DAYS_VERSION => {
             crate::circulation_settings::add_hold_closed_days_columns(connection)?;
+        }
+        OVERDUE_ENDS_VERSION => {
+            crate::circulation_settings::add_overdue_ends_columns(connection)?;
         }
         _ => {}
     }

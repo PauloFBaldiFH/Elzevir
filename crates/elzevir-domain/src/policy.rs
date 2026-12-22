@@ -26,7 +26,7 @@ use crate::fine::{FineSettings, FinesCalendar};
 use crate::high_holds::{HighHoldsControl, HighHoldsSettings, IgnoredStatuses};
 use crate::hold::HoldSettings;
 use crate::lost_item::LostSettings;
-use crate::notice::NoticeSettings;
+use crate::notice::{NoticeSettings, OverdueRestrictionEnd};
 use crate::patron::EnrolmentRenewalBase;
 use crate::renewal::{NoRenewalBeforePrecision, OverduesBlockRenewing, RenewalSettings};
 use crate::suspension::{SuspensionSettings, SuspensionsCalendar};
@@ -191,6 +191,10 @@ pub struct CirculationRow {
     pub pickup_skips_closed_days: Option<bool>,
     /// `circulation.closed_days.expire_holds_on_closed_days` (Koha: `ExpireReservesOnHolidays`).
     pub expire_holds_on_closed_days: Option<bool>,
+    /// `circulation.debt.debt_blocks_automatic_renewal` (Koha: `FineNoRenewalsBlockAutoRenew`).
+    pub debt_blocks_automatic_renewal: Option<bool>,
+    /// `circulation.desk_blocks.overdue_restriction_end` (Koha: `AutoRemoveOverduesRestrictions`).
+    pub overdue_restriction_end: Option<OverdueRestrictionEnd>,
     /// `circulation.debt.auto_use_credits` (Koha: `AccountAutoReconcile`).
     pub auto_use_credits: Option<bool>,
     /// `circulation.desk_blocks.overdues_block_checkout` (Koha: `OverduesBlockCirc`).
@@ -291,6 +295,8 @@ impl CirculationRow {
         holds_on_own_loans: None,
         pickup_skips_closed_days: None,
         expire_holds_on_closed_days: None,
+        debt_blocks_automatic_renewal: None,
+        overdue_restriction_end: None,
         auto_use_credits: None,
         overdues_block_checkout: None,
         restriction_blocks_renewing: None,
@@ -396,6 +402,8 @@ pub struct CirculationPolicy {
     holds_on_own_loans: Resolved<bool>,
     pickup_skips_closed_days: Resolved<bool>,
     expire_holds_on_closed_days: Resolved<bool>,
+    debt_blocks_automatic_renewal: Resolved<bool>,
+    overdue_restriction_end: Resolved<OverdueRestrictionEnd>,
     overdues_block_checkout: Resolved<OverduesBlockCheckout>,
     restriction_blocks_renewing: Resolved<bool>,
     block_withdrawn_returns: Resolved<bool>,
@@ -478,6 +486,23 @@ const fn koha_overdues() -> OverduesBlockRenewing {
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => OverduesBlockRenewing::Allow,
+    }
+}
+
+/// The value a new Koha installation has for `AutoRemoveOverduesRestrictions`, from the
+/// registry.
+const fn koha_overdue_restriction_end() -> OverdueRestrictionEnd {
+    match ChoiceKey::OverdueRestrictionEnd.info().value {
+        ChoiceType::Options { koha_default, .. } => {
+            match OverdueRestrictionEnd::from_koha(koha_default) {
+                Some(value) => value,
+                None => OverdueRestrictionEnd::Staff,
+            }
+        }
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => OverdueRestrictionEnd::Staff,
     }
 }
 
@@ -781,6 +806,14 @@ impl CirculationPolicy {
             expire_holds_on_closed_days: saved_or_koha(
                 row.saved(row.expire_holds_on_closed_days),
                 koha_boolean(ChoiceKey::ExpireHoldsOnClosedDays),
+            ),
+            debt_blocks_automatic_renewal: saved_or_koha(
+                row.saved(row.debt_blocks_automatic_renewal),
+                koha_boolean(ChoiceKey::DebtBlocksAutomaticRenewal),
+            ),
+            overdue_restriction_end: saved_or_koha(
+                row.saved(row.overdue_restriction_end),
+                koha_overdue_restriction_end(),
             ),
             auto_use_credits: saved_or_koha(
                 row.saved(row.auto_use_credits),
@@ -1172,6 +1205,20 @@ impl CirculationPolicy {
         self.expire_holds_on_closed_days
     }
 
+    /// Whether the automatic renewal looks at the debt before anything else (Koha:
+    /// `FineNoRenewalsBlockAutoRenew`, off).
+    #[must_use]
+    pub const fn debt_blocks_automatic_renewal(&self) -> Resolved<bool> {
+        self.debt_blocks_automatic_renewal
+    }
+
+    /// When a returned Item ends the restriction an overdue notice made (Koha:
+    /// `AutoRemoveOverduesRestrictions`, `no`).
+    #[must_use]
+    pub const fn overdue_restriction_end(&self) -> Resolved<OverdueRestrictionEnd> {
+        self.overdue_restriction_end
+    }
+
     /// Whether credits waiting pay what the patron owes by themselves (Koha:
     /// `AccountAutoReconcile`, off).
     #[must_use]
@@ -1239,6 +1286,7 @@ impl CirculationPolicy {
             precision: NoRenewalBeforePrecision::ExactTime,
             fine_limit: amount(self.renewal_debt_limit),
             restriction: self.restriction_blocks_renewing,
+            debt_first_when_automatic: self.debt_blocks_automatic_renewal.value,
         }
     }
 
@@ -1713,3 +1761,7 @@ mod suspensions_oracle;
 #[cfg(test)]
 #[path = "policy_notices_oracle.rs"]
 mod notices_oracle;
+
+#[cfg(test)]
+#[path = "policy_overdue_ends_oracle.rs"]
+mod overdue_ends_oracle;

@@ -88,6 +88,9 @@ pub struct RenewalSettings {
     /// `RestrictionBlockRenewing` (Koha: off): a suspended or restricted patron renews
     /// nothing. With its source, which the refusal carries.
     pub restriction: Resolved<bool>,
+    /// `FineNoRenewalsBlockAutoRenew` (Koha: off): the automatic renewal looks at the debt
+    /// before anything else, and with no limit any debt refuses it.
+    pub debt_first_when_automatic: bool,
 }
 
 /// The Koha defaults, for unit tests; operations take theirs from

@@ -29,6 +29,7 @@ use crate::desk_notices::{DeskItem, DeskNotice, queue_desk_notice};
 use crate::holds::{CheckinItem, hold_at_checkin, revert_waiting};
 use crate::loans::find_patron;
 use crate::lost_found::FoundAt;
+use crate::notices::end_overdue_restriction;
 use crate::overdue_fines::{FineMoment, LateLoan, update_overdue_fine};
 use crate::restrictions::{suspend, suspension};
 use crate::{CommandFailed, StoreError};
@@ -290,9 +291,15 @@ fn end_loan(
     connection: &Connection,
     loan: &Loan,
     item: i64,
-    (returned, request): (&Zoned, &CheckinRequest),
+    (returned, request, policy): (&Zoned, &CheckinRequest, &CirculationPolicy),
 ) -> rusqlite::Result<()> {
-    close_loan(connection, loan.id, &returned.to_string(), request.desk)?;
+    let end = LoanEnd {
+        returned,
+        now: &request.at,
+        branch: request.desk,
+        policy,
+    };
+    close_loan(connection, loan.id, &end)?;
     let returned = DeskItem { item, due: None };
     queue_desk_notice(
         connection,
@@ -304,16 +311,34 @@ fn end_loan(
     )
 }
 
-/// Moves a loan to the returned loans, returned at `at` in `branch`, without its patron
-/// unless the patron keeps a reading history.
+/// How a loan ends.
+pub(crate) struct LoanEnd<'a> {
+    /// When the Item came back, which a return box or the desk may date back.
+    pub returned: &'a Zoned,
+    /// The moment of the operation, which the patron's other loans are compared with.
+    pub now: &'a Zoned,
+    /// Where it came back.
+    pub branch: BranchId,
+    /// The choices in force.
+    pub policy: &'a CirculationPolicy,
+}
+
+/// Moves a loan to the returned loans, without its patron unless the patron keeps a reading
+/// history, and ends the restriction an overdue notice made when the library's choice says
+/// so.
 ///
 /// Koha: `C4::Circulation::MarkIssueReturned` (`privacy` 2 anonymizes at once).
 pub(crate) fn close_loan(
     connection: &Connection,
     loan: i64,
-    at: &str,
-    branch: BranchId,
+    end: &LoanEnd<'_>,
 ) -> rusqlite::Result<()> {
+    let ended: (i64, i64, i64) = connection.query_row(
+        "SELECT l.patron_id, p.category_id, l.branch_id
+         FROM loans l JOIN patrons p ON p.id = l.patron_id WHERE l.id = ?1",
+        [loan],
+        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+    )?;
     connection.execute(
         "INSERT INTO returned_loans (item_id, patron_id, branch_id, issued_at, due, on_site,
                                      returned_at, return_branch_id, renewals, category_id,
@@ -324,10 +349,10 @@ pub(crate) fn close_loan(
                 l.id, l.renewed_at
          FROM loans l JOIN patrons p ON p.id = l.patron_id
          WHERE l.id = ?1",
-        params![loan, at, branch.0],
+        params![loan, end.returned.to_string(), end.branch.0],
     )?;
     connection.execute("DELETE FROM loans WHERE id = ?1", [loan])?;
-    Ok(())
+    end_overdue_restriction(connection, ended, end.now, end.policy)
 }
 
 fn reason_name(reason: TransferReason) -> &'static str {
@@ -399,7 +424,7 @@ pub(crate) fn checkin_with(
     let mut suspended_until = None;
     let mut fine = None;
     if let (LoanOutcome::Ended { overdue }, Some(loan)) = (done.loan, &loan) {
-        end_loan(connection, loan, item.id, (returned, request)).map_err(storage)?;
+        end_loan(connection, loan, item.id, (returned, request, circulation)).map_err(storage)?;
         patron = Some(loan.patron);
         let late = (returned, request, circulation);
         fine = fine_late(connection, &rules, &item, loan, late).map_err(storage)?;

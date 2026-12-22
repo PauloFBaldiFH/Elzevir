@@ -23,7 +23,7 @@ use crate::circulation_rules::read_rules;
 use crate::long_overdue::charge_lost;
 use crate::lost_credits::forgive_growing_fine;
 use crate::lost_found::{FoundAt, found_by_rules, lost_on};
-use crate::returns::close_loan;
+use crate::returns::{LoanEnd, close_loan};
 use crate::{CommandFailed, ElzevirStore, StoreError};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -256,7 +256,13 @@ fn lose(
                 at,
             )?;
         }
-        close_loan(connection, loan, at, item.holding)?;
+        let end = LoanEnd {
+            returned: &change.at,
+            now: &change.at,
+            branch: item.holding,
+            policy,
+        };
+        close_loan(connection, loan, &end)?;
         done.loan_ended = true;
     }
     // Koha keeps the cancelled transfer with its reason (`ItemLost`); the Elzevir keeps no

@@ -165,7 +165,7 @@ const fn reason_key(why: AutoRenewalRefusal) -> &'static str {
         Why::TooMany => "notice-renewal-too-many",
         Why::Restricted => "notice-renewal-restricted",
         Why::Overdue => "notice-renewal-overdue",
-        Why::TooMuchOwing => "notice-renewal-owing",
+        Why::TooMuchOwing | Why::DebtFirst => "notice-renewal-owing",
         Why::OnHold => "notice-renewal-on-hold",
     }
 }

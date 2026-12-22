@@ -1,3 +1,6 @@
+-- Undo migration 261 (the end of an overdue restriction and the automatic renewal of who owes).
+ALTER TABLE circulation_settings DROP COLUMN overdue_restriction_end;
+ALTER TABLE circulation_settings DROP COLUMN debt_blocks_automatic_renewal;
 -- Undo migration 260 (closed days in the pickup of a hold).
 ALTER TABLE circulation_settings DROP COLUMN expire_holds_on_closed_days;
 ALTER TABLE circulation_settings DROP COLUMN pickup_skips_closed_days;

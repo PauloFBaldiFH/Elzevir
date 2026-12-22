@@ -550,6 +550,19 @@
     [holds](../circulation/holds.md), items 12a and 18a, proved by
     `tools/koha-parity/hold_closed_days.pl` and
     `crates/elzevir-domain/src/policy_hold_closed_days_oracle.rs`.
+44. **The end of an overdue suspension and the automatic renewal of who owes**
+    (evolution roadmap item `W2-28`, fifteenth group). Migration 261 adds two
+    columns, empty at first:
+    `circulation.desk_blocks.overdue_restriction_end` (Koha:
+    `AutoRemoveOverduesRestrictions`, `no`), in the group "Desk blocks and
+    exceptions", and `circulation.debt.debt_blocks_automatic_renewal` (Koha:
+    `FineNoRenewalsBlockAutoRenew`, no), in the group "Debt and fines". Both
+    need the money permission and a reason, have no key in the file, and are
+    saved by the switch from Koha. Their effect is in
+    [notices](../circulation/notices.md), item 17a, and
+    [automatic renewal](../circulation/automatic-renewal.md), item 5a, proved
+    by `tools/koha-parity/overdue_restrictions.pl` and
+    `crates/elzevir-domain/src/policy_overdue_ends_oracle.rs`.
 
 ## 2. Koha origins
 
