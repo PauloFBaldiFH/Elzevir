@@ -129,6 +129,7 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
                     due: None,
                     movement: elzevir_app::catalog::Movement::Shelved,
                     acquired_on: None,
+                    opac_hidden: false,
                 }],
             }],
         }],
@@ -276,6 +277,7 @@ fn catalog_with_record() -> common::Catalog {
         hosts: elzevir_app::host_view::IndexedHosts::default(),
         electronic_locations: Vec::new(),
         opac_hidden: false,
+        hidden_by_rule: false,
         cover: None,
     };
     // Another edition, where an Item of Instance 10 can move (moving.md).
