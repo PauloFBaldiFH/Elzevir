@@ -249,7 +249,12 @@ fn local_schedule(ui: &mut Controls<'_, '_>, local: Rect, ops: Option<&Operation
             Some(crate::DailyRun::Due) => m.get("schedule-due"),
             None => m.get("schedule-next-unknown"),
         };
-        line(ui.f, row(d, y, 1), next, theme::TEXT, true);
+        let retry = ops.failed_backup.as_ref().and_then(|f| f.retry.as_ref());
+        let (next, colour) = retry.map_or((next, theme::TEXT), |at| {
+            let text = m.values("schedule-retry", &[("value", m.time(at))]);
+            (text, theme::WARNING)
+        });
+        line(ui.f, row(d, y, 1), next, colour, true);
         y += 1;
     }
     y += last_request(ui, row(d, y, 2), ops);

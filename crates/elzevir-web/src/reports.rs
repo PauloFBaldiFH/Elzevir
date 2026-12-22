@@ -9,8 +9,8 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::catalog::{BRANCH_CIRCULATION_MEASURES, CountMeasure, PATRON_MEASURES};
 use elzevir_app::reports::{
-    CirculationLine, CollectionLine, MoneyLine, PatronGroup, PatronsLine, PaymentsLine, Period,
-    ReportError, ReportReader,
+    CirculationLine, CollectionLine, MoneyLine, OPEN_LOANS_PER_PAGE, PatronGroup, PatronsLine,
+    PaymentsLine, Period, ReportError, ReportReader,
 };
 use elzevir_domain::catalog::Money;
 use elzevir_web_templates::{I18n, ReportChart, ReportTable, StaffReports};
@@ -22,6 +22,7 @@ use crate::circulation::money;
 use crate::icons::content_badge;
 use crate::inventory::cell;
 use crate::patrons::today;
+use crate::return_when::moment;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
@@ -149,44 +150,66 @@ pub(crate) async fn page(
     })
 }
 
+/// Query string of the open loans.
 #[derive(Default, Deserialize)]
-pub(crate) struct LoanCursor {
+pub(crate) struct OpenLoansQuery {
     #[serde(default)]
-    after: i64,
+    pagina: String,
     due_before: Option<Date>,
 }
 
+/// The address of `page` of the open loans, with the same cutoff.
+fn open_loans_url(due_before: Option<Date>, page: usize) -> String {
+    let cutoff = due_before.map_or_else(String::new, |day| format!("&due_before={day}"));
+    format!("/equipe/relatorios/emprestimos?pagina={page}{cutoff}")
+}
+
+/// `GET /equipe/relatorios/emprestimos`: the open loans at the account's report branches
+/// (reports.md, "Report branches").
 pub(crate) async fn open_loans(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Query(cursor): Query<LoanCursor>,
+    Query(query): Query<OpenLoansQuery>,
 ) -> Response {
     let (operator, reader) = match circulation_access(&state, &headers).await {
         Ok(pair) => pair,
         Err(response) => return *response,
     };
-    let Ok(Ok(mut loans)) = tokio::task::spawn_blocking(move || {
-        reader.open_loans(operator, cursor.after, cursor.due_before)
-    })
-    .await
+    let due_before = query.due_before;
+    let page: usize = query.pagina.trim().parse().unwrap_or(1).clamp(1, 100_000);
+    let Ok(Ok(read)) =
+        tokio::task::spawn_blocking(move || reader.open_loans(operator, page, due_before)).await
     else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    let next = next_page(&mut loans, |row| row.id);
+    let last = usize::try_from(read.total)
+        .unwrap_or(usize::MAX)
+        .div_ceil(OPEN_LOANS_PER_PAGE)
+        .max(1);
+    if page > last {
+        return Redirect::to(&open_loans_url(due_before, last)).into_response();
+    }
     let scope = scope(&state, operator).await;
+    let t = &state.inner.i18n;
+    let shown = (read.rows.len(), read.total);
     let page = elzevir_web_templates::OpenLoans {
-        t: &state.inner.i18n,
+        t,
         scope,
-        due_before: cursor
-            .due_before
-            .unwrap_or_else(|| today(&state))
-            .to_string(),
-        filtered: cursor.due_before.is_some(),
-        rows: loans
+        due_before: due_before.unwrap_or_else(|| today(&state)).to_string(),
+        filtered: due_before.is_some(),
+        range: (shown.0 > 0)
+            .then(|| crate::overdue_loans::range(t, page, OPEN_LOANS_PER_PAGE, shown)),
+        previous_url: (page > 1).then(|| open_loans_url(due_before, page - 1)),
+        next_url: (page < last).then(|| open_loans_url(due_before, page + 1)),
+        rows: read
+            .rows
             .into_iter()
-            .map(|l| (l.branch, l.item, l.due, l.days_overdue))
+            .map(|loan| {
+                let barcode = loan.barcode.unwrap_or_else(|| t.get("loans-no-barcode"));
+                let due = moment(t, loan.due);
+                ([loan.branch, barcode, loan.title, due], loan.days_overdue)
+            })
             .collect(),
-        next,
     };
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
 }
@@ -262,14 +285,25 @@ pub(crate) async fn daily_returns(
     };
     let next = next_page(&mut rows, |row| row.id);
     let scope = scope(&state, operator).await;
+    let t = &state.inner.i18n;
     let page = elzevir_web_templates::DailyReturns {
-        t: &state.inner.i18n,
+        t,
         scope,
         day: day.to_string(),
         next,
         rows: rows
             .into_iter()
-            .map(|row| (row.branch, row.item, row.returned_at))
+            .map(|row| {
+                // A deleted Item leaves its returns behind, without its barcode.
+                let (barcode, title) = match row.title {
+                    Some(title) => (
+                        row.barcode.unwrap_or_else(|| t.get("loans-no-barcode")),
+                        title,
+                    ),
+                    None => (String::new(), t.get("reports-item-gone")),
+                };
+                [row.branch, barcode, title, moment(t, row.returned_at)]
+            })
             .collect(),
     };
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()

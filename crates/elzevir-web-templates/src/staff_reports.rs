@@ -42,15 +42,15 @@ pub struct DailyReturns<'a> {
     pub t: &'a I18n,
     /// Requested day in ISO format.
     pub day: String,
-    /// Receiving branch name, item ID and recorded return timestamp.
-    pub rows: Vec<(String, i64, String)>,
+    /// Receiving branch name, barcode, title and return time.
+    pub rows: Vec<[String; 4]>,
     /// Exclusive cursor for the next page.
     pub next: Option<i64>,
     /// Which branches the account reads, and why (reports.md, "Report branches").
     pub scope: String,
 }
 
-/// Open loans at assigned desks, in loan ID order.
+/// Open loans at assigned desks, the first due first.
 #[derive(Template)]
 #[template(path = "open_loans.html")]
 pub struct OpenLoans<'a> {
@@ -60,10 +60,14 @@ pub struct OpenLoans<'a> {
     pub due_before: String,
     /// Whether the cutoff applies to the displayed rows.
     pub filtered: bool,
-    /// Branch, item ID, due date and optional calendar days overdue.
-    pub rows: Vec<(String, i64, String, Option<i64>)>,
-    /// Last displayed loan ID if more rows are available.
-    pub next: Option<i64>,
+    /// Branch, barcode, title and due time, and the calendar days overdue when filtered.
+    pub rows: Vec<([String; 4], Option<i64>)>,
+    /// "Loans 1 to 50 of 120", when there is any.
+    pub range: Option<String>,
+    /// The previous page, when there is one.
+    pub previous_url: Option<String>,
+    /// The next page, when there is one.
+    pub next_url: Option<String>,
     /// Which branches the account reads, and why (reports.md, "Report branches").
     pub scope: String,
 }
