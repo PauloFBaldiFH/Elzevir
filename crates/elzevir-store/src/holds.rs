@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `holds` and `ended_holds`: the queues of holds (docs/specs/circulation/holds.md).
 
+use std::collections::BTreeMap;
+
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::holds::{
@@ -9,12 +11,14 @@ use elzevir_app::holds::{
 };
 use elzevir_app::loans::checked_barcode;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money, PolicyId};
+use elzevir_domain::checkout::loan_rule;
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::high_holds::RecordItem;
 use elzevir_domain::hold::{
     CurrentHold, Found, HoldChoices, HoldItem, HoldMatch, HoldPatron, HoldRequestFacts, HoldShelf,
     HoldTarget, QueueState, QueuedHold, ShelvedItem, TransferLimit, check_hold, hold_for_item,
-    holdable_ignoring_counts, kept_from_holds, pickup_days,
+    expires_despite_closed_days, holdable_ignoring_counts, kept_from_holds, last_pickup_day,
+    pickup_days,
 };
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::policy::CirculationPolicy;
@@ -23,8 +27,10 @@ use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::calendar::read_calendar;
 use crate::circulation_rules::read_rules;
 use crate::hold_cancellation_requests::giving_up;
+use crate::loans::USE_DAYS_MODE;
 use crate::notices::{WaitingHold, queue_hold_notice};
 use crate::restrictions::restricted;
 use crate::{CommandFailed, StoreError};
@@ -573,8 +579,12 @@ fn find_aside(connection: &Connection, hold: HoldId) -> rusqlite::Result<Option<
 ///
 /// Koha: `C4::Reserves::ModReserveAffect`, `Koha::Hold::set_waiting`, `set_transfer`, and
 /// `ModItemTransfer` with reason `Reserve` (`circ/returns.pl`).
-pub(crate) fn set_hold_aside(connection: &Connection, request: &HoldAside) -> Applied {
-    set_aside(connection, request)
+pub(crate) fn set_hold_aside(
+    connection: &Connection,
+    request: &HoldAside,
+    policy: &CirculationPolicy,
+) -> Applied {
+    set_aside(connection, request, policy)
         .map(|done| WriteOutput::Circulation(CirculationOutput::HoldSetAside(done)))
 }
 
@@ -582,6 +592,7 @@ pub(crate) fn set_hold_aside(connection: &Connection, request: &HoldAside) -> Ap
 pub(crate) fn set_aside(
     connection: &Connection,
     request: &HoldAside,
+    circulation: &CirculationPolicy,
 ) -> Result<SetAside, CommandFailed<WriteRefusal>> {
     let barcode =
         checked_barcode(&request.barcode).ok_or_else(|| refused(HoldRefused::UnknownBarcode))?;
@@ -634,10 +645,18 @@ pub(crate) fn set_aside(
             policy: Some(PolicyId(policy)),
         };
         let rules = read_rules(connection).map_err(storage)?;
-        // A period past the calendar's end waits until its last day.
-        let expires = since
-            .checked_add(jiff::Span::new().days(i64::from(pickup_days(&rules, &scope))))
-            .unwrap_or(Date::MAX);
+        let calendar = circulation
+            .pickup_skips_closed_days()
+            .value
+            .then(|| read_calendar(connection, hold.pickup.0))
+            .transpose()
+            .map_err(storage)?;
+        let mode = loan_rule(&rules, &scope, USE_DAYS_MODE).days_mode;
+        let expires = last_pickup_day(
+            since,
+            pickup_days(&rules, &scope),
+            calendar.as_ref().map(|calendar| (mode, calendar)),
+        );
         connection
             .execute(
                 "UPDATE holds SET found = 'W', priority = 0, item_id = ?2, waiting_since = ?3,
@@ -859,32 +878,56 @@ pub(crate) fn fill_at_checkout(
     fix_priority(connection, instance)
 }
 
+/// The holds waiting past their last day to pick up: the hold, its Instance, its pickup branch
+/// and that day.
+fn past_last_day(
+    connection: &Connection,
+    today: Date,
+) -> rusqlite::Result<Vec<(i64, i64, i64, Date)>> {
+    connection
+        .prepare_cached(
+            "SELECT id, instance_id, pickup_id, expires_on FROM holds
+             WHERE found = 'W' AND expires_on < ?1 ORDER BY id",
+        )?
+        .query_map([today.to_string()], |row| {
+            Ok((
+                row.get(0)?,
+                row.get(1)?,
+                row.get(2)?,
+                date(&row.get::<_, String>(3)?, 3)?,
+            ))
+        })?
+        .collect()
+}
+
 /// Applies `circ.expire_holds`: every hold waiting past its last day to pick up is
 /// cancelled, and its queue closes up. The Item stays where it is, for the checkin to find
 /// the next hold.
 ///
-/// Koha: `C4::Reserves::CancelExpiredReserves` with `ExpireReservesMaxPickUpDelay` on,
-/// `ExpireReservesOnHolidays` on and no charge (`ExpireReservesMaxPickUpDelayCharge` 0);
+/// Koha: `C4::Reserves::CancelExpiredReserves` with `ExpireReservesMaxPickUpDelay` on and no
+/// charge (`ExpireReservesMaxPickUpDelayCharge` 0);
 /// `misc/cronjobs/holds/cancel_expired_holds.pl`.
-pub(crate) fn expire_holds(connection: &Connection, at: &jiff::Zoned) -> Applied {
-    let today = at.date().to_string();
-    let expired = {
-        let mut statement = connection
-            .prepare_cached(
-                "SELECT id, instance_id FROM holds
-                 WHERE found = 'W' AND expires_on < ?1 ORDER BY id",
-            )
-            .map_err(storage)?;
-        statement
-            .query_map([&today], |row| {
-                Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?))
-            })
-            .map_err(storage)?
-            .collect::<rusqlite::Result<Vec<_>>>()
-            .map_err(storage)?
-    };
+pub(crate) fn expire_holds(
+    connection: &Connection,
+    at: &jiff::Zoned,
+    policy: &CirculationPolicy,
+) -> Applied {
+    let mut expired = past_last_day(connection, at.date()).map_err(storage)?;
+    if !policy.expire_holds_on_closed_days().value {
+        let mut calendars = BTreeMap::new();
+        for (_, _, pickup, _) in &expired {
+            if !calendars.contains_key(pickup) {
+                calendars.insert(*pickup, read_calendar(connection, *pickup).map_err(storage)?);
+            }
+        }
+        expired.retain(|(_, _, pickup, last)| {
+            calendars
+                .get(pickup)
+                .is_none_or(|calendar| expires_despite_closed_days(*last, at.date(), calendar))
+        });
+    }
     let ended_at = at.to_string();
-    for (hold, instance) in &expired {
+    for (hold, instance, ..) in &expired {
         end_hold(connection, *hold, &ended_at, ("CANCELLED", None)).map_err(storage)?;
         fix_priority(connection, *instance).map_err(storage)?;
     }

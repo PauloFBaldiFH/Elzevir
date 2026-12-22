@@ -187,6 +187,10 @@ pub struct CirculationRow {
     pub holds_on_damaged_items: Option<bool>,
     /// `circulation.holds.holds_on_own_loans` (Koha: `AllowHoldsOnPatronsPossessions`).
     pub holds_on_own_loans: Option<bool>,
+    /// `circulation.closed_days.pickup_skips_closed_days` (Koha: `ExcludeHolidaysFromMaxPickUpDelay`).
+    pub pickup_skips_closed_days: Option<bool>,
+    /// `circulation.closed_days.expire_holds_on_closed_days` (Koha: `ExpireReservesOnHolidays`).
+    pub expire_holds_on_closed_days: Option<bool>,
     /// `circulation.debt.auto_use_credits` (Koha: `AccountAutoReconcile`).
     pub auto_use_credits: Option<bool>,
     /// `circulation.desk_blocks.overdues_block_checkout` (Koha: `OverduesBlockCirc`).
@@ -285,6 +289,8 @@ impl CirculationRow {
         fill_holds_at_checkin: None,
         holds_on_damaged_items: None,
         holds_on_own_loans: None,
+        pickup_skips_closed_days: None,
+        expire_holds_on_closed_days: None,
         auto_use_credits: None,
         overdues_block_checkout: None,
         restriction_blocks_renewing: None,
@@ -388,6 +394,8 @@ pub struct CirculationPolicy {
     fill_holds_at_checkin: Resolved<bool>,
     holds_on_damaged_items: Resolved<bool>,
     holds_on_own_loans: Resolved<bool>,
+    pickup_skips_closed_days: Resolved<bool>,
+    expire_holds_on_closed_days: Resolved<bool>,
     overdues_block_checkout: Resolved<OverduesBlockCheckout>,
     restriction_blocks_renewing: Resolved<bool>,
     block_withdrawn_returns: Resolved<bool>,
@@ -766,6 +774,14 @@ impl CirculationPolicy {
                 row.saved(row.holds_on_own_loans),
                 koha_boolean(ChoiceKey::HoldsOnOwnLoans),
             ),
+            pickup_skips_closed_days: saved_or_koha(
+                row.saved(row.pickup_skips_closed_days),
+                koha_boolean(ChoiceKey::PickupSkipsClosedDays),
+            ),
+            expire_holds_on_closed_days: saved_or_koha(
+                row.saved(row.expire_holds_on_closed_days),
+                koha_boolean(ChoiceKey::ExpireHoldsOnClosedDays),
+            ),
             auto_use_credits: saved_or_koha(
                 row.saved(row.auto_use_credits),
                 koha_boolean(ChoiceKey::AutoUseCredits),
@@ -1140,6 +1156,20 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn holds_on_own_loans(&self) -> Resolved<bool> {
         self.holds_on_own_loans
+    }
+
+    /// Whether the days the pickup branch is closed stay out of the days a hold waits (Koha:
+    /// `ExcludeHolidaysFromMaxPickUpDelay`, off).
+    #[must_use]
+    pub const fn pickup_skips_closed_days(&self) -> Resolved<bool> {
+        self.pickup_skips_closed_days
+    }
+
+    /// Whether a hold past its last day to pick up is cancelled on a day its branch is closed
+    /// (Koha: `ExpireReservesOnHolidays`, on).
+    #[must_use]
+    pub const fn expire_holds_on_closed_days(&self) -> Resolved<bool> {
+        self.expire_holds_on_closed_days
     }
 
     /// Whether credits waiting pay what the patron owes by themselves (Koha:
@@ -1655,6 +1685,10 @@ mod several_copies_oracle;
 #[cfg(test)]
 #[path = "policy_hold_subjects_oracle.rs"]
 mod hold_subjects_oracle;
+
+#[cfg(test)]
+#[path = "policy_hold_closed_days_oracle.rs"]
+mod hold_closed_days_oracle;
 
 #[cfg(test)]
 #[path = "policy_patron_blocks_oracle.rs"]

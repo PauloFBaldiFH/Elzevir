@@ -93,7 +93,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::ChangeCancellationReason(change) => {
             crate::hold_reasons::change(connection, change)
         }
-        CirculationCommand::SetHoldAside(request) => holds::set_hold_aside(connection, request),
+        CirculationCommand::SetHoldAside(request) => {
+            holds::set_hold_aside(connection, request, &policy)
+        }
         CirculationCommand::ActOnWaitingHolds(change) => waiting_holds::act(connection, change),
         CirculationCommand::CollectWaitingHold(read) => {
             waiting_holds::collect(connection, read, &policy)
@@ -101,7 +103,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::ChargeOverdues { at } => {
             crate::overdue_fines::charge_overdues(connection, at, &policy)
         }
-        CirculationCommand::ExpireHolds { at } => holds::expire_holds(connection, at),
+        CirculationCommand::ExpireHolds { at } => holds::expire_holds(connection, at, &policy),
         CirculationCommand::SuspendHold(request) => {
             crate::hold_suspension::suspend_hold(connection, request)
         }

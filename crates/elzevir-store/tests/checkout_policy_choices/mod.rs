@@ -24,6 +24,7 @@ mod desk_blocks;
 mod exception_reasons;
 mod file_values;
 mod high_holds;
+mod hold_closed_days;
 mod hold_subjects;
 mod holds;
 mod lost_items;

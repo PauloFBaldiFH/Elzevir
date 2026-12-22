@@ -445,6 +445,25 @@ pub(crate) fn add_block_columns(connection: &Connection) -> rusqlite::Result<()>
     add_missing(connection, &BLOCK_COLUMNS)
 }
 
+/// Closed days in the pickup of a hold (migration 260; policy-choices.md, item 43), empty at first.
+const HOLD_CLOSED_DAYS_COLUMNS: [(&str, &str); 2] = [
+    (
+        "pickup_skips_closed_days",
+        "ALTER TABLE circulation_settings ADD COLUMN pickup_skips_closed_days INTEGER
+             CHECK (pickup_skips_closed_days IN (0, 1))",
+    ),
+    (
+        "expire_holds_on_closed_days",
+        "ALTER TABLE circulation_settings ADD COLUMN expire_holds_on_closed_days INTEGER
+             CHECK (expire_holds_on_closed_days IN (0, 1))",
+    ),
+];
+
+/// Migration 260: adds the columns of the choices above.
+pub(crate) fn add_hold_closed_days_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HOLD_CLOSED_DAYS_COLUMNS)
+}
+
 /// Adds each of `columns` that `circulation_settings` lacks.
 fn add_missing(connection: &Connection, columns: &[(&str, &str)]) -> rusqlite::Result<()> {
     for (column, sql) in columns.iter().copied() {
@@ -512,6 +531,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::FillHoldsAtCheckin => "fill_holds_at_checkin",
         ChoiceKey::HoldsOnDamagedItems => "holds_on_damaged_items",
         ChoiceKey::HoldsOnOwnLoans => "holds_on_own_loans",
+        ChoiceKey::PickupSkipsClosedDays => "pickup_skips_closed_days",
+        ChoiceKey::ExpireHoldsOnClosedDays => "expire_holds_on_closed_days",
         ChoiceKey::PatronDetails => "patron_details",
         ChoiceKey::ApproveDetails => "approve_details",
         ChoiceKey::PasswordChange => "password_change",

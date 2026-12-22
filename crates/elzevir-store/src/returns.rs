@@ -480,7 +480,7 @@ fn fill_hold(
                 desk: request.desk,
                 at: request.at.clone(),
             };
-            crate::holds::set_aside(connection, &aside)
+            crate::holds::set_aside(connection, &aside, circulation)
         })
         .transpose()
 }

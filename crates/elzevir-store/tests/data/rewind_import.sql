@@ -1,3 +1,6 @@
+-- Undo migration 260 (closed days in the pickup of a hold).
+ALTER TABLE circulation_settings DROP COLUMN expire_holds_on_closed_days;
+ALTER TABLE circulation_settings DROP COLUMN pickup_skips_closed_days;
 -- Undo migration 259 (the choices about staff accounts).
 DROP TABLE staff_settings;
 -- Undo migration 258 (what may be held).

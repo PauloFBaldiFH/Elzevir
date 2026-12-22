@@ -539,6 +539,17 @@
     [staff profiles](staff-profiles.md), items 25a and 48a. They decide in
     the staff interface alone: the OPAC, the API and SIP2 change no staff
     account and sign no staff member in by password.
+43. **Closed days in the pickup of a hold, in the group "Closed days"**
+    (evolution roadmap item `W2-28`, fourteenth group). Migration 260 adds two
+    columns, empty at first:
+    `circulation.closed_days.pickup_skips_closed_days` (Koha:
+    `ExcludeHolidaysFromMaxPickUpDelay`, no) and
+    `circulation.closed_days.expire_holds_on_closed_days` (Koha:
+    `ExpireReservesOnHolidays`, yes). They have no key in the file, and the
+    switch from Koha saves them. Their effect is in
+    [holds](../circulation/holds.md), items 12a and 18a, proved by
+    `tools/koha-parity/hold_closed_days.pl` and
+    `crates/elzevir-domain/src/policy_hold_closed_days_oracle.rs`.
 
 ## 2. Koha origins
 

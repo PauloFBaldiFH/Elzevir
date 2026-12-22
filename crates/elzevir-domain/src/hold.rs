@@ -5,9 +5,11 @@
 use elzevir_data::RuleKind;
 use jiff::civil::Date;
 
+use crate::calendar::Calendar;
 use crate::catalog::{BranchId, InstanceId, ItemId, Money, PolicyId};
 use crate::checkout::perl_whole;
 use crate::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
+use crate::due_date::{DaysMode, open_days_forward};
 use crate::patron::PatronCategoryId;
 use crate::policy::HoldPlacer;
 
@@ -193,10 +195,45 @@ fn may_fill(rules: &[CirculationRule], hold: &QueuedHold, item: &HoldItem) -> bo
     allowed_ok && pickup_ok
 }
 
+/// The last day to pick up a hold that waits `days` days since `since`: each of them an open
+/// day of the pickup branch when `open_days` gives its calendar and the days mode of the loan
+/// rule, any day otherwise. A calendar with no open day ahead counts any day, where Koha
+/// stops with an error, and a period past the calendar's end waits until its last day.
+///
+/// Koha: `Koha::Hold::set_waiting`, `ExcludeHolidaysFromMaxPickUpDelay`,
+/// `Koha::Calendar::days_forward`.
+#[must_use]
+pub fn last_pickup_day(since: Date, days: u32, open_days: Option<(DaysMode, &Calendar)>) -> Date {
+    open_days
+        .and_then(|(mode, calendar)| open_days_forward(since, days, mode, calendar).ok())
+        .unwrap_or_else(|| {
+            since
+                .checked_add(jiff::Span::new().days(i64::from(days)))
+                .unwrap_or(Date::MAX)
+        })
+}
+
+/// Whether a hold whose last day to pick up was `last`, before `today`, is cancelled today
+/// when closed days defer it: on an open day of its branch, or on a closed one when an open
+/// day has already gone by since, as after a run that did not happen.
+///
+/// Koha: `C4::Reserves::CancelExpiredReserves`, `ExpireReservesOnHolidays` off,
+/// `Koha::Calendar::has_business_days_between`.
+#[must_use]
+pub fn expires_despite_closed_days(last: Date, today: Date, calendar: &Calendar) -> bool {
+    if !calendar.is_closed(today) {
+        return true;
+    }
+    last.series(jiff::Span::new().days(1))
+        .skip(1)
+        .take_while(|day| *day < today)
+        .any(|day| !calendar.is_closed(day))
+}
+
 /// How many days a waiting hold waits: the rule `holds_pickup_period`, or
 /// `ReservesMaxPickUpDelay` (7).
 ///
-/// Koha: `Koha::Hold::set_waiting` (`ExcludeHolidaysFromMaxPickUpDelay` off).
+/// Koha: `Koha::Hold::set_waiting`.
 #[must_use]
 pub fn pickup_days(rules: &[CirculationRule], at: &RuleScopeKey) -> u32 {
     rule_value(rules, RuleKind::HoldsPickupPeriod, at)

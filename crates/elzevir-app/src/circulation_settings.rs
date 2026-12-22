@@ -622,6 +622,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::FillHoldsAtCheckin => boolean(policy.fill_holds_at_checkin()),
         ChoiceKey::HoldsOnDamagedItems => boolean(policy.holds_on_damaged_items()),
         ChoiceKey::HoldsOnOwnLoans => boolean(policy.holds_on_own_loans()),
+        ChoiceKey::PickupSkipsClosedDays => boolean(policy.pickup_skips_closed_days()),
+        ChoiceKey::ExpireHoldsOnClosedDays => boolean(policy.expire_holds_on_closed_days()),
         ChoiceKey::AutoUseCredits => boolean(policy.auto_use_credits()),
         ChoiceKey::RestrictionBlocksRenewing => boolean(policy.restriction_blocks_renewing()),
         ChoiceKey::BlockWithdrawnReturns => boolean(policy.block_withdrawn_returns()),

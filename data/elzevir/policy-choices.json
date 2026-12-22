@@ -733,6 +733,36 @@
       "consumers": ["desk"]
     },
     {
+      "key": "circulation.closed_days.pickup_skips_closed_days",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["ExcludeHolidaysFromMaxPickUpDelay"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-closed-days",
+      "question": "choice-pickup-skips-closed-days",
+      "search_words": "choice-pickup-skips-closed-days-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
+      "key": "circulation.closed_days.expire_holds_on_closed_days",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["ExpireReservesOnHolidays"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-closed-days",
+      "question": "choice-expire-holds-on-closed-days",
+      "search_words": "choice-expire-holds-on-closed-days-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["periodic_run"]
+    },
+    {
       "key": "opac.account.patron_details",
       "type": "boolean",
       "koha_default": true,

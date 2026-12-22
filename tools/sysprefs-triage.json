@@ -1233,9 +1233,8 @@
       "nota": "ERM is outside v1."
     },
     "ExcludeHolidaysFromMaxPickUpDelay": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Closed days count for the pickup period, as in Koha by default (holds.md, item 26). A library that closes for a week loses the patron's hold, so it joins the question about which closed days count."
+      "destino": "escolha",
+      "nota": "`circulation.closed_days.pickup_skips_closed_days` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 12a), set under Administration."
     },
     "expandedSearchOption": {
       "destino": "revisar",
@@ -1261,9 +1260,8 @@
       "nota": "No charge for a hold not picked up today (holds.md, section 6). The card brings the fee, and with it how much."
     },
     "ExpireReservesOnHolidays": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A hold past its last day is cancelled even on a closed day, as in Koha by default (holds.md, item 18). It joins the question about which closed days count."
+      "destino": "escolha",
+      "nota": "`circulation.closed_days.expire_holds_on_closed_days` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 18a), set under Administration."
     },
     "ExportCircHistory": {
       "destino": "fora-v1",
