@@ -18,7 +18,7 @@ When many patrons wait for a record, the library may lend its Items for a shorte
 
 ## 2. The library's choices (part b)
 
-7. **Five choices** in the group "Holds and loan period" of the choice registry ([policy choices](../operations/policy-choices.md), item 26), one per Koha preference, each changed under Administration with the Administration permission and kept in its own column of the institution row (migration 231):
+7. **Five choices** in the group "Holds and loan period" of the choice registry ([policy choices](../operations/policy-choices.md), item 26), one per Koha preference, each changed under Administration with the circulation policy permission and kept in its own column of the institution row (migration 231):
 
    | Choice | Koha | Type | Koha's default |
    | --- | --- | --- | --- |

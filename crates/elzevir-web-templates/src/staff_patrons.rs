@@ -145,6 +145,8 @@ pub struct StaffPatron<'a> {
     /// The patron's alert requests, for staff with the patrons permission
     /// (docs/specs/serials/history-and-alerts.md, item 22).
     pub serial_alerts: Vec<crate::PatronAlertRow>,
+    /// The latest notices to the patron (docs/specs/circulation/notices.md, item 49).
+    pub sent_notices: Vec<crate::NoticeRow>,
     /// The routing lists that name the patron, for staff with the patrons permission
     /// (docs/specs/serials/routing-lists.md, item 18).
     pub routing_lists: Vec<crate::PatronRoutingRow>,
@@ -386,6 +388,8 @@ pub struct AsideForm {
     pub barcode: String,
     /// The desk's branch.
     pub desk: i64,
+    /// The return date the desk works with, as form fields: the desk goes on with it.
+    pub carried: Vec<(&'static str, String)>,
 }
 
 /// A branch the desk may be at.
@@ -427,6 +431,8 @@ pub struct StaffCheckin<'a> {
     /// Whether the links to the Item status and transfer pages show: they are the back
     /// office of circulation (docs/specs/operations/staff-profiles.md, item 41).
     pub back_office: bool,
+    /// The return date the desk works with; absent without a branch to return at.
+    pub returns: Option<crate::ReturnWhen>,
 }
 
 /// The renewal desk: renew by scanning (docs/specs/circulation/renewal.md, items 10 to 14).
@@ -480,6 +486,8 @@ pub struct CategoryLine {
     pub guarantee: &'static str,
     /// Whether its patrons may be guarantors.
     pub may_guarantee: bool,
+    /// Whether every patron is told that the enrolment is about to end.
+    pub expiry_notice: bool,
     /// What its patrons' guarantees may owe (`12,50`), empty for no limit.
     pub guarantees_limit: String,
     /// What its patrons' families may owe (`12,50`), empty for no limit.

@@ -28,6 +28,12 @@ const SENSITIVITIES: [(&str, &str); 3] = [
     ("patron_block", "PatronBlock"),
 ];
 
+/// The staff permissions that may change a choice, by their registry name.
+const PERMISSIONS: [(&str, &str); 2] = [
+    ("circulation_policy", "CirculationPolicy"),
+    ("money_policy", "MoneyPolicy"),
+];
+
 /// Channels, by their registry name, in the order the generated lists keep.
 const CHANNELS: [(&str, &str); 5] = [
     ("desk", "Desk"),
@@ -48,7 +54,7 @@ pub(crate) struct Choice {
     effect: String,
     moment: &'static str,
     fluent: [String; 3],
-    permission: String,
+    permission: &'static str,
     sensitivity: &'static str,
     consumers: Vec<&'static str>,
 }
@@ -370,12 +376,6 @@ fn choice(value: &Value, index: usize, inventory: &Value) -> Result<Choice, Stri
             "{JSON}: {at}: exceptions by level stay off until roadmap item R-03"
         ));
     }
-    let permission = text(value, "permission", &at)?;
-    if !snake_case(permission) {
-        return Err(format!(
-            "{JSON}: {at}: `permission` is a permission's snake_case name"
-        ));
-    }
     let mut consumers = strings(value, "consumers", &at)?
         .into_iter()
         .map(|channel| lookup(channel, "consumers", &at, &CHANNELS))
@@ -402,7 +402,7 @@ fn choice(value: &Value, index: usize, inventory: &Value) -> Result<Choice, Stri
             text(value, "question", &at)?.to_owned(),
             text(value, "search_words", &at)?.to_owned(),
         ],
-        permission: permission.to_owned(),
+        permission: named(value, "permission", &at, &PERMISSIONS)?,
         sensitivity: named(value, "sensitivity", &at, &SENSITIVITIES)?,
         consumers,
     })
@@ -459,7 +459,7 @@ pub(crate) fn generate(choices: &[Choice], header: &str) -> Result<String, Strin
         "//! The choice registry (ADR 0021, item 6), from `{JSON}`.\n\n\
          use crate::RuleScope;\n\
          use crate::policy_choice::{{\n\
-             Channel, ChoiceDomain, ChoiceEffect, ChoiceInfo, ChoiceType, Moment, Sensitivity,\n\
+             Channel, ChoiceDomain, ChoiceEffect, ChoiceInfo, ChoicePermission, ChoiceType, Moment, Sensitivity,\n\
          }};\n\n\
          /// A policy choice, one per entry of the registry.\n\
          #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]\n\
@@ -489,7 +489,7 @@ pub(crate) fn generate(choices: &[Choice], header: &str) -> Result<String, Strin
              domain: ChoiceDomain::{}, column: {:?}, \
              value: {}, exceptions: NO_EXCEPTION, koha_origin: &{:?}, effect: {}, \
              moment: Moment::{}, group: {group:?}, question: {question:?}, \
-             search_words: {search_words:?}, permission: {:?}, \
+             search_words: {search_words:?}, permission: ChoicePermission::{}, \
              sensitivity: Sensitivity::{}, consumers: &[{consumers}] }};",
             choice.key,
             choice.column.to_uppercase(),
@@ -570,7 +570,7 @@ mod tests {
             "group": "g",
             "question": "q",
             "search_words": "s",
-            "permission": "administration",
+            "permission": "circulation_policy",
             "sensitivity": "ordinary",
             "consumers": ["sip2", "desk"]
         })
@@ -619,7 +619,7 @@ mod tests {
         assert!(refusal(|v| v["effect"] = json!({ "hidden": "later" })).contains("roadmap item"));
         assert!(refusal(|v| v["consumers"] = json!(["desk", "desk"])).contains("once"));
         assert!(refusal(|v| v["consumers"] = json!([])).contains("once"));
-        assert!(refusal(|v| v["permission"] = json!("Administration")).contains("snake_case"));
+        assert!(refusal(|v| v["permission"] = json!("system")).contains("expected one of"));
         assert!(refusal(|v| v["moment"] = json!("now")).contains("expected one of"));
     }
 

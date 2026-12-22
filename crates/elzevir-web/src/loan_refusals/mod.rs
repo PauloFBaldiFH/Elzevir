@@ -31,8 +31,12 @@ use crate::session::ActiveSession;
 pub(crate) struct Sources<'a> {
     /// Branch, patron category and policy names.
     pub(crate) names: &'a Names,
-    /// Whether the account has the Administration permission.
+    /// Whether the account may change the rules of loans and renewals, the circulation
+    /// policy (docs/specs/operations/staff-profiles.md, item 43d).
     pub(crate) may_change_rules: bool,
+    /// Whether the account may change the choices of debts and blocks, the only ones a
+    /// loan refusal names (item 43d).
+    pub(crate) may_change_choices: bool,
     /// Whether the account may open a desk exception, which decides the step of a debt
     /// over its limit (docs/specs/circulation/desk-exceptions.md, item 10).
     pub(crate) may_open_exception: bool,
@@ -54,7 +58,8 @@ pub(crate) async fn explained(
     let empty = Names::default();
     let sources = Sources {
         names: names.as_ref().unwrap_or(&empty),
-        may_change_rules: session.identity.can(Permission::Administration),
+        may_change_rules: session.identity.can(Permission::CirculationPolicy),
+        may_change_choices: session.identity.can(Permission::MoneyPolicy),
         may_open_exception: session.identity.can(Permission::DeskException),
     };
     loan_refusal_notices(t, refusal, &sources)
@@ -490,7 +495,7 @@ fn setting_source(t: &I18n, setting: Setting, origin: Source) -> String {
 /// the choice (checkout, item 28). A saved choice wins over the file and over Koha's
 /// default, so the step holds whatever the value came from.
 fn next_for_choice(t: &I18n, own: &str, sources: &Sources<'_>) -> String {
-    let choice = if sources.may_change_rules {
+    let choice = if sources.may_change_choices {
         t.get("loan-next-change-choice")
     } else {
         t.get("loan-next-ask-choice")

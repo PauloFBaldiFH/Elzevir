@@ -652,6 +652,101 @@
   );
 })();
 
+// The return date of a check-in (check-in.md, items 22 to 27). The radio buttons hold the
+// mode and the styles draw its band; this adds F6, keeps the desk's control and the
+// header's saying the same, and goes back to now when the operator leaves the scope or
+// comes back to a page the browser kept.
+(() => {
+  "use strict";
+  const controls = () => [...document.querySelectorAll("fieldset[data-return-when]")];
+  const names = ["devolvido", "devolvido_data", "devolvido_hora"];
+  const inBar = (control) => Boolean(control.closest("#staff-bar"));
+  const modes = (control) => [...control.querySelectorAll('input[name="devolvido"]')];
+  const field = (control, name) => control.querySelector(`input[name="${name}"]`);
+
+  /** Copies what `from` says to every other control. */
+  const share = (from) => {
+    const mode = modes(from).find((radio) => radio.checked)?.value;
+    for (const control of controls()) {
+      if (control === from) continue;
+      for (const radio of modes(control)) radio.checked = radio.value === mode;
+      for (const name of names.slice(1)) field(control, name).value = field(from, name).value;
+    }
+  };
+  const toNow = () => {
+    for (const control of controls()) {
+      for (const radio of modes(control)) radio.checked = radio.value === "agora";
+      for (const name of names.slice(1)) field(control, name).value = "";
+    }
+  };
+  /** The barcode field of the form the control is in. */
+  const scanField = (control) => control.closest("form")?.querySelector("#bar-query, [data-scan]");
+  /** After a mode is chosen: a date is typed next, or a barcode read. */
+  const goOn = (control) => {
+    const given = modes(control).find((radio) => radio.checked)?.value === "data";
+    (given ? field(control, "devolvido_data") : scanField(control))?.focus();
+  };
+  const barInScope = () =>
+    Boolean(document.querySelector('#staff-bar input[name="escopo"][value="devolucao"]:checked'));
+  /** The control F6 works on: the one of the form in use, else the screen's own. */
+  const current = () => {
+    const usable = controls().filter((control) => !inBar(control) || barInScope());
+    const form = document.activeElement?.closest("form");
+    return usable.find((control) => control.closest("form") === form) ?? usable.find((control) => !inBar(control)) ?? usable[0];
+  };
+
+  document.addEventListener("change", (event) => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement)) return;
+    if (input.name === "escopo") toNow();
+    const control = input.closest("fieldset[data-return-when]");
+    if (control) share(control);
+  });
+  // A click chooses and goes on; the arrows move between the modes and stay.
+  document.addEventListener("click", (event) => {
+    const radio = event.target;
+    if (!(radio instanceof HTMLInputElement) || radio.name !== "devolvido" || event.detail === 0) return;
+    goOn(radio.closest("fieldset[data-return-when]"));
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || document.querySelector("dialog[open]")) return;
+    const within = event.target instanceof Element && event.target.closest("fieldset[data-return-when]");
+    if (event.key === "Enter" && within) {
+      // Enter here ends the choice; it never sends a form without a code.
+      event.preventDefault();
+      scanField(within)?.focus();
+      return;
+    }
+    if (event.key !== "F6") return;
+    const control = current();
+    if (!control) return;
+    event.preventDefault();
+    const offered = modes(control).filter((radio) => !radio.disabled);
+    const at = offered.findIndex((radio) => radio.checked);
+    const next = offered[(at + (event.shiftKey ? offered.length - 1 : 1)) % offered.length];
+    if (!next) return;
+    next.checked = true;
+    share(control);
+    goOn(control);
+  });
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) toNow();
+  });
+
+  // The strip's line for a reading refused because the mode ended at midnight brings the
+  // control of the new day.
+  new MutationObserver((changes) => {
+    for (const change of changes) {
+      for (const node of change.addedNodes) {
+        const fresh = node instanceof Element && node.querySelector("template[data-return-ended]");
+        if (!fresh) continue;
+        for (const control of controls()) control.replaceWith(fresh.content.cloneNode(true));
+        fresh.remove();
+      }
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
+})();
+
 // Zoom, cords and the crossing of the wall (interface §24). The zoom is only an attribute
 // on the page; the cookie lets the server send the next page already in the chosen zoom.
 (() => {
@@ -1056,15 +1151,17 @@ document.addEventListener("keydown", (event) => {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();
-// The appearance page (docs/specs/interface/appearance.md, item 6): the OPAC bar sample
-// follows the chosen color and the typed name before saving.
+// The appearance page (docs/specs/interface/appearance.md, items 6 and 21): the OPAC bar
+// sample and the samples of the backgrounds follow the chosen color, and the bar the
+// typed name, before saving.
 (() => {
   "use strict";
   document.addEventListener("change", (event) => {
     const radio = event.target;
     if (!(radio instanceof HTMLInputElement) || radio.name !== "accent") return;
-    const preview = document.querySelector("[data-accent-preview]");
-    if (preview) preview.dataset.accent = radio.value;
+    document.querySelectorAll("[data-accent-preview]").forEach((preview) => {
+      preview.dataset.accent = radio.value;
+    });
   });
   document.addEventListener("input", (event) => {
     const field = event.target;
@@ -1541,6 +1638,12 @@ document.addEventListener("submit", async (event) => {
 (() => {
   const checks = new WeakMap();
   const PAGE = "/equipe/admin/catalogo";
+  // The revision keeps the address new: the same address with a fragment would only
+  // scroll, leaving the version list of before the change on the screen.
+  function changed(section, revision) {
+    location.assign(PAGE + "?feito=tabela&section=" + encodeURIComponent(section) +
+      "&revision=" + revision + "#author-table");
+  }
   function clear(panel) {
     checks.get(panel)?.abort();
     checks.delete(panel);
@@ -1697,7 +1800,7 @@ document.addEventListener("submit", async (event) => {
             headers: { "X-CSRF-Token": form.dataset.token, "Content-Type": "application/octet-stream" }
           });
           if (sent.ok) {
-            location.assign(PAGE + "?feito=tabela&section=" + encodeURIComponent(section) + "#author-table");
+            changed(section, (await sent.json()).revision);
             return;
           }
           const answer = [409, 422].includes(sent.status) ? await sent.json() : null;
@@ -1748,7 +1851,7 @@ document.addEventListener("submit", async (event) => {
         method: "POST", redirect: "error", headers: { "X-CSRF-Token": list.dataset.token }
       });
       if (response.ok) {
-        location.assign(PAGE + "?feito=tabela&section=" + encodeURIComponent(list.dataset.versions) + "#author-table");
+        changed(list.dataset.versions, (await response.json()).revision);
         return;
       }
       const answer = [409, 422].includes(response.status) ? await response.json() : null;

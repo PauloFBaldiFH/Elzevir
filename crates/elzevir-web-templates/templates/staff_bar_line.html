@@ -6,6 +6,7 @@
     <input type="hidden" name="hold" value="{{ aside.hold }}">
     <input type="hidden" name="barcode" value="{{ aside.barcode }}">
     <input type="hidden" name="desk" value="{{ aside.desk }}">
+    {% for (name, value) in aside.carried %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     <button type="submit">{{ t.get("checkin-hold-set-aside") }}</button>
-  </form>{% endif %}{% if let Some(href) = look_up %}<a class="strip-action" href="{{ href }}">{{ t.get("renewal-desk-look-up") }}</a>{% endif %}
+  </form>{% endif %}{% if let Some(href) = look_up %}<a class="strip-action" href="{{ href }}">{{ t.get("renewal-desk-look-up") }}</a>{% endif %}{% if let Some(when) = returns %}<template data-return-ended>{% include "return_when.html" %}</template>{% endif %}
 </li>

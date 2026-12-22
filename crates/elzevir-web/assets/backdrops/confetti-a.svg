@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 450 450" width="450" height="450">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<g transform="translate(33.3 120.3) rotate(255)"><path fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M-24 6L-12-6L0 6L12-6L24 6"/></g>
+<g transform="translate(45.7 310.2) rotate(45)"><circle r="11" fill="none" stroke="#000" stroke-width="5"/></g>
+<g transform="translate(145.4 55.2) rotate(75)"><circle r="11" fill="none" stroke="#000" stroke-width="5"/></g>
+<g transform="translate(120.9 228.6) rotate(180)"><path d="M-4-14H4V-4H14V4H4V14H-4V4H-14V-4H-4Z"/></g>
+<g transform="translate(121 419.8) rotate(135)"><path d="M-16 0A16 16 0 0 1 16 0Z"/></g>
+<g transform="translate(236.8 135.3) rotate(195)"><path fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M-24 6L-12-6L0 6L12-6L24 6"/></g>
+<g transform="translate(218.4 325.6) rotate(30)"><circle r="11"/></g>
+<g transform="translate(316.2 44) rotate(60)"><path d="M0-14L13 10H-13Z"/></g>
+<g transform="translate(319.6 223) rotate(165)"><circle r="11" fill="none" stroke="#000" stroke-width="5"/></g>
+<g transform="translate(304.8 399) rotate(330)"><circle r="11"/></g>
+<g transform="translate(392.2 149.8) rotate(210)"><path d="M0-14L13 10H-13Z"/></g>
+<g transform="translate(413 330.6) rotate(150)"><circle r="11"/></g>
+</svg>

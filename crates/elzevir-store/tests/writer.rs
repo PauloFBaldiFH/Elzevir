@@ -311,6 +311,9 @@ fn a_full_queue_answers_busy_instead_of_blocking() {
     let dir = tempfile::tempdir().unwrap();
     let config = StoreConfig {
         queue_capacity: NonZeroUsize::MIN,
+        // A batch of more than one would let the writer take the queued command too, and
+        // leave room for the third.
+        max_batch: NonZeroUsize::MIN,
         ..StoreConfig::default()
     };
     let store = open(&dir.path().join("elzevir.db"), &config);

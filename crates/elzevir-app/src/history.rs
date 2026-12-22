@@ -20,14 +20,9 @@ pub const HISTORY_LIMIT: usize = 100;
 /// history it belongs to.
 #[must_use]
 pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRef> {
-    let work = |id: i64| EntityRef {
-        entity: EntityKind::Work,
-        id,
-    };
-    let instance = |id: i64| EntityRef {
-        entity: EntityKind::Instance,
-        id,
-    };
+    let one = |entity, id| EntityRef { entity, id };
+    let work = |id: i64| one(EntityKind::Work, id);
+    let instance = |id: i64| one(EntityKind::Instance, id);
     match output {
         CatalogOutput::Record {
             work: w,
@@ -82,12 +77,22 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         CatalogOutput::ItemsDeleted(deleted) => {
             each_instance(deleted.instances_losing_items().into_iter())
         }
+        // Every entity that came back; an Item alone is in its record's history too
+        // (record-bin.md, item 18).
+        CatalogOutput::Restored(restored) => restored
+            .entities()
+            .into_iter()
+            .chain(restored.record.map(|i| instance(i.0)))
+            .collect(),
+        // Everything that went, and the block above that stayed (record-bin.md, item 31).
+        CatalogOutput::BlockDeleted(deleted) => deleted
+            .entities()
+            .into_iter()
+            .chain(deleted.above)
+            .collect(),
         CatalogOutput::StatementsSet { subject, .. } => vec![*subject],
         CatalogOutput::ItemMoved { item, from, to, .. } => vec![
-            EntityRef {
-                entity: EntityKind::Item,
-                id: item.0,
-            },
+            one(EntityKind::Item, item.0),
             instance(from.0),
             instance(to.0),
         ],
@@ -103,10 +108,7 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         | CatalogOutput::AuthoritiesMerged { works, .. }
         | CatalogOutput::HeadingsLinked { works, .. } => works.iter().map(|w| work(w.0)).collect(),
         CatalogOutput::HubTurnedSeries { hub, works } => {
-            let mut entities = vec![EntityRef {
-                entity: EntityKind::Hub,
-                id: hub.0,
-            }];
+            let mut entities = vec![one(EntityKind::Hub, hub.0)];
             entities.extend(works.iter().map(|w| work(w.0)));
             entities
         }
@@ -233,6 +235,15 @@ pub enum Change {
     /// It deleted these Items, by barcode (or accession number, or number), from the
     /// entity whose history this is (docs/specs/catalog/item-batches.md, item 29).
     ItemsDeleted(Vec<String>),
+    /// It deleted this block with everything under it: the entity itself, before it came
+    /// back, or one that was under it (docs/specs/catalog/record-bin.md, item 31).
+    BlockDeleted(EntityRef),
+    /// It brought the entity back from the bin (docs/specs/catalog/record-bin.md,
+    /// item 18).
+    Restored,
+    /// It brought an Item back from the bin, alone: shown in the Item's history and its
+    /// record's.
+    ItemRestored,
     /// It moved an Item from one Instance to another (docs/specs/catalog/moving.md).
     ItemMoved,
     /// It moved an Instance from one Work to another (docs/specs/catalog/moving.md, §4).
@@ -345,6 +356,11 @@ fn change_of(command: &WriteCommand) -> Change {
         CatalogCommand::AddItem(_) => Change::Items(1),
         CatalogCommand::ChangeItems(_) => Change::BatchItems,
         CatalogCommand::ChangeItemList(_) => Change::ListItems,
+        CatalogCommand::DeleteBlock(deletion) => Change::BlockDeleted(deletion.block),
+        CatalogCommand::Restore(restore) => match restore.entity.entity {
+            EntityKind::Item => Change::ItemRestored,
+            EntityKind::Hub | EntityKind::Work | EntityKind::Instance => Change::Restored,
+        },
         CatalogCommand::MoveItem(_) => Change::ItemMoved,
         CatalogCommand::MoveInstance(_) => Change::InstanceMoved,
         _ => Change::Other,
