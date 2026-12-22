@@ -3,6 +3,7 @@
 //! here first, and `catalog.restore` brings it back (docs/specs/catalog/record-bin.md;
 //! ADR 0026).
 
+mod described;
 mod fitting;
 mod image;
 mod listing;
@@ -14,6 +15,7 @@ use elzevir_domain::catalog::{HubId, InstanceId, ItemId, WorkId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use rusqlite::{Connection, params};
 
+pub(crate) use described::described;
 pub(crate) use listing::{deletion, deletions, past_deletions};
 pub(crate) use purge::purge_deletion;
 pub(crate) use restore::{restore, restore_deletion};
@@ -189,7 +191,9 @@ pub(crate) fn keep_instance(
         "INSERT INTO deleted_instances (id, work_id, title, marcxml, deleted_at, deleted_by,
                                         image, audit_seq, was_hidden)
          SELECT id, work_id, title, ?2, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), ?3, ?4, ?5,
-                opac_hidden
+                EXISTS (SELECT 1 FROM opac_hidden_instances WHERE id = ?1)
+                OR EXISTS (SELECT 1 FROM opac_record_changes
+                           WHERE instance_id = ?1 AND was_hidden = 1)
          FROM instances WHERE id = ?1",
         params![instance.0, marcxml, tx.actor(), image, tx.audit_seq()],
     )?;

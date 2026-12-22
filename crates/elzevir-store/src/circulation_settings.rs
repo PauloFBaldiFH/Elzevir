@@ -233,7 +233,7 @@ const PATRON_FORM_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 251: adds each column of the patron form that the row lacks.
+/// Migration 252: adds each column of the patron form that the row lacks.
 pub(crate) fn add_patron_form_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PATRON_FORM_COLUMNS)
 }
@@ -258,7 +258,7 @@ const DEPARTURE_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// Migration 254: adds each column of the warning and of the card numbers that the row
+/// Migration 255: adds each column of the warning and of the card numbers that the row
 /// lacks.
 pub(crate) fn add_departure_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &DEPARTURE_COLUMNS)
@@ -272,7 +272,7 @@ const DEPENDENT_COLUMNS: [(&str, &str); 1] = [(
          CHECK (length(dependent_prefill_fields) <= 40)",
 )];
 
-/// Migration 255: adds the column of the dependents' form when the row lacks it.
+/// Migration 256: adds the column of the dependents' form when the row lacks it.
 pub(crate) fn add_dependent_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &DEPENDENT_COLUMNS)
 }

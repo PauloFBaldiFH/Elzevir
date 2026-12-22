@@ -429,7 +429,7 @@ fn the_migration_adds_the_choices_to_the_row() {
              ALTER TABLE circulation_settings DROP COLUMN cardnumber_shortest;
              ALTER TABLE circulation_settings DROP COLUMN cardnumber_longest;
              ALTER TABLE circulation_settings DROP COLUMN dependent_prefill_fields;
-             PRAGMA user_version = 250;",
+             PRAGMA user_version = 251;",
         )
         .unwrap();
     drop(connection);

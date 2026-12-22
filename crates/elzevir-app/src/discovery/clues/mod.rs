@@ -196,7 +196,7 @@ pub fn candidates(
         let Some(view) = catalog.instance(hit.instance)? else {
             continue;
         };
-        if view.opac_hidden
+        if !view.is_public()
             || view.id != hit.instance
             || view.work != hit.work
             || view.title.trim().is_empty()
