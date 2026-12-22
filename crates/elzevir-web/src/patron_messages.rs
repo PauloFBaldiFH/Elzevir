@@ -20,7 +20,7 @@ use jiff::Timestamp;
 use serde::Deserialize;
 
 use crate::AppState;
-use crate::circulation::{Outcome, desk_at, now, ok, open, page, refused};
+use crate::circulation::{Outcome, answer, desk_at, now, ok, open, refused};
 use crate::patron_login::current_patron;
 use crate::patrons::{failed, shown};
 use crate::security::tokens_match;
@@ -285,7 +285,7 @@ pub(crate) async fn change(
         Ok(Err(error)) => return failed(&error),
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
-    page(
+    answer(
         &state,
         &session,
         &headers,
