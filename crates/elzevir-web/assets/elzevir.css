@@ -331,6 +331,16 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 .desk-line { margin: 12px 0; padding-block: 10px; }
 .strip-action button, a.strip-action { padding: 2px 8px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; background: var(--elzevir-color-soft); color: inherit; font-size: 12px; }
 .strip-count { margin: 6px 0 0; color: var(--elzevir-color-muted); }
+.cover-line { border-left-color: var(--elzevir-color-signal-available); }
+.cover-line[data-outcome="again"] { border-left-color: var(--elzevir-color-muted); }
+.cover-line[data-outcome="asking"] { border-left-color: var(--elzevir-color-warning-text); }
+.cover-line[data-outcome="refused"] { border-left-color: var(--elzevir-color-signal-out); }
+.cover-line[data-outcome="refused"] > strong { color: var(--elzevir-color-out-text); }
+.cover-sign { width: 1.2em; font-weight: 700; text-align: center; }
+.cover-results { margin-top: 16px; }
+.cover-choice { display: grid; gap: 6px; margin: 12px 0; padding: 12px 14px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 10px; }
+.cover-option { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 6px 8px; border-radius: 8px; }
+.cover-option:has(input:checked) { background: var(--elzevir-color-soft); }
 .tool-btn { display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 10px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; background: var(--elzevir-color-surface); color: var(--elzevir-color-muted); font: inherit; font-size: 12.5px; font-weight: 620; }
 #staff-help { width: min(520px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); line-height: 1.5; overflow-wrap: anywhere; }
 #staff-help::backdrop { background: rgb(0 0 0 / 0.35); }
@@ -1380,7 +1390,14 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
   margin-left: auto; padding: 5px 12px; border: 0; border-radius: 8px;
   background: var(--pill-text); color: #fff; font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer;
 }
-.new-family kbd { font: inherit; font-size: 0.7rem; opacity: 0.8; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+.pile-toggle { font: inherit; font-size: 0.82rem; border: 1px solid var(--elzevir-color-border); border-radius: 8px; padding: 6px 12px; background: var(--card-bg); color: var(--text-main); cursor: pointer; }
+.pile-toggle[aria-pressed="true"] { border-color: var(--elzevir-color-primary); font-weight: 700; }
+.pile-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 10px 0 0; padding: 8px 12px; border: 1px solid var(--elzevir-color-primary); border-radius: 10px; background: var(--card-bg); font-size: 0.9rem; }
+.pile-strip[hidden] { display: none; }
+.pile-strip p { margin: 0; }
+.pile-step { flex: 1 1 20rem; font-weight: 600; }
+.pile-count { color: var(--text-muted); }
+.pile-toggle kbd, .new-family kbd { font: inherit; font-size: 0.7rem; opacity: 0.8; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 4px; }
 .card-top .card-add {
   margin-left: auto; padding: 1px 8px; border: 1px dashed var(--card-border); border-radius: 6px;
   background: transparent; color: var(--pill-text); font: inherit; font-size: 0.72rem; font-weight: 700; cursor: pointer;
