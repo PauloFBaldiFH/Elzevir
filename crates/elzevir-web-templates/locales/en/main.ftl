@@ -2217,6 +2217,7 @@ notices-text-advance = Notice before the due date
 notices-text-due = Notice on the due date
 notices-text-renewal = Automatic renewal notice
 notices-text-hold = Hold waiting notice
+notices-text-hold-cancellation = Hold cancelled by the library
 notices-text-membership-expiry = Notice that an enrolment is about to end
 notices-text-checkout = Checkout notice
 notices-text-checkin = Return notice
@@ -2230,6 +2231,9 @@ notices-text-order-claim = Claim of late orders to a vendor
 notices-text-serial-alert = New serial issue
 notices-text-own = library text
 notices-text-built-in = built-in text
+notices-text-waits = not sent yet
+notices-text-waits-hint = This notice goes by e-mail when staff cancel a hold and choose a reason. It starts to go once you save its text, even without changing it.
+notices-text-stop = Stop sending this notice
 notices-text-subject = Subject
 notices-text-body = Text
 notices-text-placeholders = Placeholders: { $list }
@@ -2252,6 +2256,7 @@ notices-sample-title-1 = The Lighthouse Letters
 notices-sample-title-2 = Rivers of the Interior
 notices-sample-author = Clara Imaginária
 notices-sample-reason = Out of print
+notices-sample-hold-reason = Item lost
 notices-sample-periodical = Fictional Journal of Reading
 notices-sample-issue = v. 3, no. 2
 notices-sample-vendor = Example Bookshop
@@ -2466,6 +2471,7 @@ notice-center-because-not-taken = No phone channel took the number “{ $to }”
 notice-center-because-unknown = The reason was not recorded (address “{ $to }”). Next: check the address on the patron record and send again.
 notice-center-refused-gone = This notice does not exist any more, or its patron was anonymized. Nothing was sent.
 notice-center-refused-pending = This notice already waits to go out. Nothing changed.
+notice-center-refused-forgotten = This notice of a cancelled hold already went out, and the system does not keep its title and reason after that. Nothing was sent again. Next: contact the patron if needed.
 notice-center-refused-no-email = The patron record has no e-mail address, so the notice was not sent again. Next: add one to the record and send again.
 notice-center-refused-no-number = The patron record has no mobile number, so the notice was not sent again. Next: add one to the record and send again.
 notice-center-pages = Pages of the list
@@ -4016,6 +4022,17 @@ notice-hold-body =
 
     { $library }
 notice-hold-item = - { $title } ({ $barcode })
+notice-hold-cancelled-subject = Your hold at { $library } was cancelled
+notice-hold-cancelled-body =
+    Dear { $name },
+
+    We cancelled your hold for this title:
+
+    { $title }
+
+    Reason: { $reason }
+
+    { $library }
 notice-expiry-subject = Your enrolment at { $library } is about to end
 notice-expiry-body =
     Dear { $name },
@@ -4284,6 +4301,7 @@ opac-privacy-kept-notices = Notices sent to you
 opac-privacy-kept-notice-items = Items named in your notices
 opac-privacy-kept-notice-suggestions = Decisions on purchase suggestions in your notices
 opac-privacy-kept-notice-serial-issues = New issues named in your alerts
+opac-privacy-kept-notice-cancelled-holds = Cancelled holds named in your notices
 opac-privacy-kept-message-preferences = Your choices of messages
 opac-privacy-kept-messages = Messages to you and about you
 opac-privacy-kept-telegram-links = Telegram chats linked to you

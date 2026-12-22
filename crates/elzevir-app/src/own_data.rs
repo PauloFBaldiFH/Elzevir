@@ -28,6 +28,7 @@ pub const SECTIONS: &[&str] = &[
     "notice_items",
     "notice_suggestions",
     "notice_serial_issues",
+    "notice_cancelled_holds",
     "message_preferences",
     "telegram_links",
     "suggestions",

@@ -1497,8 +1497,8 @@
     },
     "HoldsAutoFillPrintSlip": {
       "destino": "planejada",
-      "item": "W2-22",
-      "nota": "Hold slips come with this card, and with them whether the slip opens by itself."
+      "item": "W2-28",
+      "nota": "In Koha it opens the slip only of a hold that HoldsAutoFill set aside, so it comes with that choice. The slip itself is on the list of holds waiting for pickup (holds.md, item 47)."
     },
     "HoldsLog": {
       "destino": "fixo",

@@ -1079,6 +1079,7 @@ notices-text-advance = Aviso antes do vencimento
 notices-text-due = Aviso no dia do vencimento
 notices-text-renewal = Aviso de renovação automática
 notices-text-hold = Aviso de reserva disponível
+notices-text-hold-cancellation = Reserva cancelada pela biblioteca
 notices-text-membership-expiry = Aviso de inscrição perto do fim
 notices-text-checkout = Aviso de empréstimo
 notices-text-checkin = Aviso de devolução
@@ -1092,6 +1093,9 @@ notices-text-order-claim = Reclamação de pedidos atrasados ao fornecedor
 notices-text-serial-alert = Novo fascículo de periódico
 notices-text-own = texto da biblioteca
 notices-text-built-in = texto padrão
+notices-text-waits = ainda não é enviado
+notices-text-waits-hint = Este aviso vai por e-mail quando a equipe cancela uma reserva e escolhe um motivo. Ele começa a ser enviado quando você salva o texto, mesmo sem mudar nada.
+notices-text-stop = Parar de enviar este aviso
 notices-text-subject = Assunto
 notices-text-body = Texto
 notices-text-placeholders = Marcadores: { $list }
@@ -1114,6 +1118,7 @@ notices-sample-title-1 = As cartas do farol
 notices-sample-title-2 = Rios do interior
 notices-sample-author = Clara Imaginária
 notices-sample-reason = Edição esgotada
+notices-sample-hold-reason = Exemplar extraviado
 notices-sample-periodical = Revista Fictícia de Leitura
 notices-sample-issue = v. 3, n. 2
 notices-sample-vendor = Livraria Exemplo
@@ -1328,6 +1333,7 @@ notice-center-because-not-taken = Nenhum canal de telefone aceitou o número “
 notice-center-because-unknown = O motivo não foi gravado (endereço “{ $to }”). Próximo passo: confira o endereço na ficha do leitor e envie de novo.
 notice-center-refused-gone = Este aviso não existe mais, ou o leitor dele foi anonimizado. Nada foi enviado.
 notice-center-refused-pending = Este aviso já espera para sair. Nada mudou.
+notice-center-refused-forgotten = Este aviso de reserva cancelada já foi enviado, e o sistema não guarda o título nem o motivo depois do envio. Nada foi enviado de novo. Próximo passo: se for preciso, fale com o leitor.
 notice-center-refused-no-email = A ficha do leitor não tem e-mail, então o aviso não foi enviado de novo. Próximo passo: preencha o e-mail na ficha e envie de novo.
 notice-center-refused-no-number = A ficha do leitor não tem celular, então o aviso não foi enviado de novo. Próximo passo: preencha o celular na ficha e envie de novo.
 notice-center-pages = Páginas da lista
@@ -2886,6 +2892,17 @@ notice-hold-body =
 
     { $library }
 notice-hold-item = - { $title } ({ $barcode })
+notice-hold-cancelled-subject = Sua reserva em { $library } foi cancelada
+notice-hold-cancelled-body =
+    Olá, { $name }.
+
+    Cancelamos a sua reserva deste título:
+
+    { $title }
+
+    Motivo: { $reason }
+
+    { $library }
 notice-expiry-subject = Sua inscrição na { $library } está perto do fim
 notice-expiry-body =
     Olá, { $name }.
@@ -3154,6 +3171,7 @@ opac-privacy-kept-notices = Avisos enviados a você
 opac-privacy-kept-notice-items = Exemplares citados nos seus avisos
 opac-privacy-kept-notice-suggestions = Decisões sobre sugestões de compra nos seus avisos
 opac-privacy-kept-notice-serial-issues = Fascículos novos citados nos seus alertas
+opac-privacy-kept-notice-cancelled-holds = Reservas canceladas citadas nos seus avisos
 opac-privacy-kept-message-preferences = Suas escolhas de mensagens
 opac-privacy-kept-messages = Mensagens para você e sobre você
 opac-privacy-kept-telegram-links = Conversas do Telegram ligadas a você
