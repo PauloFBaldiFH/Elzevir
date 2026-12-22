@@ -14,6 +14,7 @@ use elzevir_app::covers::{
     ArchiveIdentifier, CoverCommand, CoverError, CoverFile, CoverId, CoverLibrary, CoverOutput,
     CoverRefusal, CoverSize, CoverSource, CoverSummary, CoverTally, ShownCover, prepare,
 };
+use elzevir_app::opac_rules::Hiding;
 
 use super::*;
 
@@ -66,7 +67,11 @@ impl CoverLibrary for Library {
         Ok(CoverTally::default())
     }
 
-    fn file(&self, _: CoverId, _: CoverSize) -> Result<Option<(CoverFile, bool)>, CoverError> {
+    fn file(
+        &self,
+        _: CoverId,
+        _: CoverSize,
+    ) -> Result<Option<(CoverFile, Option<Hiding>)>, CoverError> {
         Ok(None)
     }
 

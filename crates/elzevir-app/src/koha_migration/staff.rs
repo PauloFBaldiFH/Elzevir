@@ -130,6 +130,7 @@ pub fn koha_permissions(
             Permission::CatalogPolicy => {
                 sub(PARAMETERS, "manage_sysprefs") && sub(PARAMETERS, "manage_classifications")
             }
+            Permission::CatalogServers => sub(PARAMETERS, "manage_search_targets"),
             Permission::OpacAppearance | Permission::PrivacyPolicy => {
                 sub(PARAMETERS, "manage_sysprefs")
             }
@@ -155,9 +156,9 @@ pub fn koha_permissions(
             Permission::ReceiveOrders => sub(ACQUISITION, "order_receive"),
             Permission::DeleteBaskets => sub(ACQUISITION, "delete_baskets"),
             Permission::BasketGroups => sub(ACQUISITION, "group_manage"),
-            // Koha deletes a record with the permission that edits it (record-bin.md,
-            // item 17).
-            Permission::Cataloguing | Permission::DeleteRecords => {
+            // Koha deletes a record, and merges two, with the permission that edits them
+            // (record-bin.md, item 17; record-merge.md, item 18).
+            Permission::Cataloguing | Permission::DeleteRecords | Permission::MergeRecords => {
                 sub(EDIT_CATALOGUE, "edit_catalogue")
             }
             // Koha purges on the server, with no permission of its own (record-bin.md, item
@@ -347,6 +348,7 @@ mod tests {
             (UPDATE_CHARGES, "remaining_permissions"),
             (REPORTS, "execute_reports"),
             (EDIT_CATALOGUE, "delete_all_items"),
+            (PARAMETERS, "manage_search_targets"),
         ]);
         // Edge case 11: fines need `borrowers.edit_borrowers` as well.
         assert_eq!(
@@ -358,6 +360,7 @@ mod tests {
                 Permission::DeskException,
                 Permission::Holds,
                 Permission::ReportExport,
+                Permission::CatalogServers,
             ]
             .into()
         );

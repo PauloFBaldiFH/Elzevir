@@ -2337,7 +2337,8 @@
         "type": "object",
         "required": [
           "kind",
-          "until"
+          "until",
+          "message"
         ],
         "properties": {
           "kind": {
@@ -2345,13 +2346,19 @@
             "enum": [
               "suspension",
               "overdues",
-              "failed_notice"
+              "failed_notice",
+              "staff"
             ]
           },
           "until": {
             "type": "string",
             "format": "date",
             "description": "The day it ends; null until the staff lift it.",
+            "nullable": true
+          },
+          "message": {
+            "type": "string",
+            "description": "What the staff wrote for the patron on a restriction they placed; null when they wrote nothing, and on the other kinds.",
             "nullable": true
           }
         },

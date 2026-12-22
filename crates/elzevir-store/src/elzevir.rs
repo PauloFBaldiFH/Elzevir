@@ -169,12 +169,8 @@ fn dispatch(
         WriteCommand::ImportAuthorities(cmd) => crate::authority_import::apply(tx, cmd),
         WriteCommand::MigrateKohaAuthorities(batch) => crate::koha_authorities::apply(tx, batch),
         WriteCommand::MigrateKohaList(list) => crate::koha_lists::apply(tx, list),
-        WriteCommand::MigrateKohaLabelBatches(batches) => {
-            crate::koha_label_batches::apply(tx, batches)
-        }
-        WriteCommand::MigrateKohaCardBatches(batches) => {
-            crate::koha_card_batches::apply(tx, batches)
-        }
+        WriteCommand::MigrateKohaLabelBatches(cmd) => crate::koha_label_batches::apply(tx, cmd),
+        WriteCommand::MigrateKohaCardBatches(cmd) => crate::koha_card_batches::apply(tx, cmd),
         // The audit row the writer has just written is the whole effect (koha-cutover.md,
         // item 11a).
         WriteCommand::KohaSwitchReported(_) => Ok(WriteOutput::KohaSwitchReportRecorded),
@@ -239,6 +235,7 @@ fn dispatch(
         WriteCommand::Serials(command) => crate::serial_settings::apply(tx, command),
         WriteCommand::Currencies(command) => crate::currencies::apply(tx, command),
         WriteCommand::Vendors(command) => crate::vendors::apply(tx, command),
+        WriteCommand::SourceServers(command) => crate::source_servers::apply(tx, command),
         WriteCommand::Baskets(command) => crate::baskets::apply(tx, command),
         WriteCommand::BasketGroups(command) => crate::basket_groups::apply(tx, command),
         WriteCommand::OrderLines(command) => crate::order_lines::apply(tx, command),

@@ -10,7 +10,8 @@ use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::item_status::StatusName;
 use elzevir_app::loans::ReturnDate;
 use elzevir_app::trail::{
-    Part, PartChange, PatronPart, TrailEntry, TrailReader, VendorPart, What, describe,
+    AuthorityEdited, Part, PartChange, PatronPart, TrailEntry, TrailReader, VendorPart, What,
+    describe,
 };
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::catalog::Money;
@@ -175,6 +176,9 @@ impl<'a> Words<'a> {
                 Vec::new(),
             ),
             What::Paid { kind, amount } => (paid_text(t, kind, amount), Vec::new()),
+            What::Restricted { until, reason } => {
+                (restricted_text(t, said(&[]), until, &reason), Vec::new())
+            }
             What::Status { status, from, to } => {
                 let label = |number| crate::item_status::label(t, &self.statuses, status, number);
                 (
@@ -203,8 +207,9 @@ impl<'a> Words<'a> {
             What::HidFromPublic {
                 rules,
                 hides_emptied_records,
+                exempt_categories,
             } => (
-                crate::opac_rules::said(t, rules, hides_emptied_records),
+                crate::opac_rules::said(t, rules, hides_emptied_records, exempt_categories),
                 Vec::new(),
             ),
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
@@ -224,28 +229,8 @@ impl<'a> Words<'a> {
                 said(&[("choices", &crate::bin_period::said(t, choice))]),
                 Vec::new(),
             ),
-            What::Renamed { was, became, terms } => (
-                self.renamed(was.as_deref(), &became, terms.as_deref()),
-                Vec::new(),
-            ),
-            What::SearchTerms(terms) => (search_terms(t, &terms), Vec::new()),
+            What::Authority(edited) => (authority_edited(t, &edited), Vec::new()),
         }
-    }
-
-    /// A heading and, when the trail knows it, the one it replaced; then the search-only
-    /// terms the same edit left.
-    fn renamed(&self, was: Option<&str>, became: &str, terms: Option<&[String]>) -> String {
-        let mut line = match was {
-            Some(was) => self
-                .t
-                .get_texts("trail-heading-changed", &[("was", was), ("became", became)]),
-            None => self.t.get_with("trail-heading-set", "became", became),
-        };
-        if let Some(terms) = terms {
-            line.push_str(". ");
-            line.push_str(&search_terms(self.t, terms));
-        }
-        line
     }
 
     /// A branch by its name, or by its number once it is gone.
@@ -383,6 +368,26 @@ fn paid_text(t: &I18n, kind: PaymentKind, amount: Money) -> String {
     t.get_with(kind, "amount", &crate::circulation::money(t, amount))
 }
 
+/// The line of a restriction the staff placed or lifted, `said`: until when it holds, and why
+/// (suspension.md, item 20).
+fn restricted_text(
+    t: &I18n,
+    mut said: String,
+    until: Option<jiff::civil::Date>,
+    reason: &str,
+) -> String {
+    if let Some(until) = until {
+        let day = crate::patrons::shown(t, until);
+        said.push(' ');
+        said.push_str(&t.get_with("trail-restricted-until", "date", &day));
+    }
+    if !reason.is_empty() {
+        said.push(' ');
+        said.push_str(&t.get_with("choice-reason-said", "reason", reason));
+    }
+    said
+}
+
 /// The line of a policy choice, with why when a reason was given.
 fn with_reason(t: &I18n, line: String, reason: Option<&str>) -> String {
     match reason {
@@ -440,11 +445,35 @@ fn return_date_text(t: &I18n, date: &ReturnDate) -> String {
     t.get_with(key, "date", &crate::return_when::moment(t, at))
 }
 
-/// What an edit of an authority says of its search-only terms (authorities.md, item 62).
-fn search_terms(t: &I18n, terms: &[String]) -> String {
-    if terms.is_empty() {
-        t.get("trail-search-terms-none")
-    } else {
-        t.get_with("trail-search-terms", "terms", &terms.join("; "))
+/// What an edit of an authority left: its heading, search-only terms and own identifiers
+/// (authorities.md, items 62 and 72).
+fn authority_edited(t: &I18n, edited: &AuthorityEdited) -> String {
+    let mut said = Vec::new();
+    if let Some(became) = &edited.became {
+        said.push(match &edited.was {
+            Some(was) => t.get_texts("trail-heading-changed", &[("was", was), ("became", became)]),
+            None => t.get_with("trail-heading-set", "became", became),
+        });
     }
+    for (values, key, none) in [
+        (
+            &edited.terms,
+            "trail-search-terms",
+            "trail-search-terms-none",
+        ),
+        (
+            &edited.identifiers,
+            "trail-identifiers",
+            "trail-identifiers-none",
+        ),
+    ] {
+        if let Some(values) = values {
+            said.push(if values.is_empty() {
+                t.get(none)
+            } else {
+                t.get_with(key, "values", &values.join("; "))
+            });
+        }
+    }
+    said.join(". ")
 }

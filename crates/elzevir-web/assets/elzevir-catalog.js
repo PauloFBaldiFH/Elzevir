@@ -2902,6 +2902,7 @@ class ItemGridElement extends HTMLElement {
         language: languageChoice,
       },
       volume: tools.querySelector(".call-volume").value,
+      volume_each: tools.querySelector(".call-volume-each").checked,
       choice: choices.hidden ? "" : choices.querySelector("select").value,
       rows: before.map(([, copy, inventory, home, collection], i) => ({
         copy, inventory, home, collection, item: Number(targets[i].dataset.id) || null,
@@ -4073,8 +4074,9 @@ async function confirmMove(form) {
   }
   const confirm = form.querySelector(".move-confirm");
   const problem = form.querySelector(".move-problem");
-  // The list of likely duplicates opens the merge dialog outside the catalog screen.
-  const token = document.querySelector(".catalog, .authority-duplicates")?.dataset.csrf ?? "";
+  // The lists of likely duplicates and of headings without a record open the merge dialog
+  // outside the catalog screen.
+  const token = document.querySelector(".catalog, .authority-duplicates, .authority-unrecorded")?.dataset.csrf ?? "";
   confirm.disabled = true;
   let response;
   try {

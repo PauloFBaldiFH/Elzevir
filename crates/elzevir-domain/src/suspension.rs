@@ -22,7 +22,9 @@ pub enum SuspensionEnd {
 
 /// Why a patron is restricted (Koha: `borrower_debarments.type`). A patron has at most one
 /// restriction of each kind.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub enum RestrictionKind {
     /// A late return (`SUSPENSION`).
     Suspension,

@@ -1,13 +1,43 @@
--- Undo migration 269 (its columns go with `patron_erasure_requests` and
+-- Undo migration 273 (its columns go with `patron_erasure_requests` and
 -- `circulation_settings` below).
 DROP TABLE patron_policy_answers;
--- Undo migration 268. The kind of a failed notice in `patron_restrictions` rebuilds the table:
+-- Undo migration 272. The kind of a failed notice in `patron_restrictions` rebuilds the table:
 -- run again, it gives the same one. Its columns go with `circulation_settings` below.
 DROP TABLE notice_loan_notes;
 DROP TABLE loan_notes;
--- Undo migration 267 (its columns go with `circulation_settings` below).
--- Undo migration 266 (its column goes with `circulation_settings` below).
--- Undo migration 265 (its columns go with `circulation_settings` below).
+-- Undo migration 271 (its columns go with `circulation_settings` below).
+-- Undo migration 270 (its column goes with `circulation_settings` below).
+-- Undo migration 269 (its columns go with `circulation_settings` below).
+-- Undo migration 268 (batches and merges of records).
+DROP TABLE record_merges;
+DROP TABLE operation_batches;
+-- Undo migration 267 (the list of servers records are copied from).
+DROP TABLE source_server_entry;
+DROP TABLE source_server_marks;
+DROP TABLE source_server_fields;
+DROP TABLE source_servers;
+DELETE FROM staff_permissions WHERE permission = 'catalog_servers';
+DELETE FROM staff_profile_permissions WHERE permission = 'catalog_servers';
+-- Undo migration 266 (restrictions placed by the staff).
+DROP TABLE IF EXISTS restriction_types;
+DROP TABLE IF EXISTS patron_restrictions_new;
+CREATE TABLE patron_restrictions_new (
+    id         INTEGER PRIMARY KEY,
+    patron_id  INTEGER NOT NULL REFERENCES patrons (id),
+    kind       TEXT NOT NULL CHECK (kind IN ('SUSPENSION', 'OVERDUES')),
+    expires    TEXT,
+    created_at TEXT NOT NULL
+);
+INSERT INTO patron_restrictions_new
+    SELECT id, patron_id, kind, expires, created_at FROM patron_restrictions
+    WHERE kind <> 'MANUAL';
+DROP TABLE patron_restrictions;
+ALTER TABLE patron_restrictions_new RENAME TO patron_restrictions;
+CREATE UNIQUE INDEX patron_restrictions_one_per_kind ON patron_restrictions (patron_id, kind);
+-- Undo migration 265 (the identifiers a library gives to an authority or takes from it).
+DROP TABLE authority_withdrawn_identifiers;
+DROP TABLE agent_own_identifiers;
+DROP TABLE subject_own_identifiers;
 -- Undo migration 264 (the permission to choose the due date).
 DELETE FROM staff_permissions WHERE permission = 'choose_due_date';
 DELETE FROM staff_profile_permissions WHERE permission = 'choose_due_date';
