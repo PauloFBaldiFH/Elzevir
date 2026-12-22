@@ -2640,6 +2640,7 @@ class ItemGridElement extends HTMLElement {
         source: sourceChoice,
         local: sourceChoice === "local" ? tools.querySelector(".call-local").value : "",
         mark: tools.querySelector(".call-mark").value || null,
+        title: tools.querySelector(".call-title").value || null,
       },
       volume: tools.querySelector(".call-volume").value,
       choice: choices.hidden ? "" : choices.querySelector("select").value,

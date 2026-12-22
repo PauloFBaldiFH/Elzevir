@@ -727,6 +727,9 @@ patron-error-same-cardnumber = O leitor já tem essa carteirinha.
 patron-error-no-cardholder = Nenhum leitor tem ou teve essa carteirinha.
 patron-error-merge-itself = Essa é a carteirinha deste cadastro.
 patron-error-no-detail-request = Este leitor não tem pedido aguardando.
+patron-error-message-text = Escreva uma mensagem de 1 a 2.000 caracteres.
+patron-error-unknown-message = Este leitor não tem essa mensagem.
+patron-error-message-ended = Esta mensagem já foi encerrada; o cadastro mostra quando, nas mensagens anteriores.
 patron-error-registration-not-waiting = Este cadastro não aguarda mais: alguém já o confirmou.
 patron-error-cpf-taken = Outro leitor já tem esse CPF.
 patron-error-unknown-category = Essa categoria não existe mais.
@@ -1295,6 +1298,7 @@ notices-text-advance = Aviso antes do vencimento
 notices-text-due = Aviso no dia do vencimento
 notices-text-renewal = Aviso de renovação automática
 notices-text-hold = Aviso de reserva disponível
+notices-text-hold-cancellation = Reserva cancelada pela biblioteca
 notices-text-membership-expiry = Aviso de inscrição perto do fim
 notices-text-checkout = Aviso de empréstimo
 notices-text-checkin = Aviso de devolução
@@ -1308,6 +1312,9 @@ notices-text-order-claim = Reclamação de pedidos atrasados ao fornecedor
 notices-text-serial-alert = Novo fascículo de periódico
 notices-text-own = texto da biblioteca
 notices-text-built-in = texto padrão
+notices-text-waits = ainda não é enviado
+notices-text-waits-hint = Este aviso vai por e-mail quando a equipe cancela uma reserva e escolhe um motivo. Ele começa a ser enviado quando você salva o texto, mesmo sem mudar nada.
+notices-text-stop = Parar de enviar este aviso
 notices-text-subject = Assunto
 notices-text-body = Texto
 notices-text-placeholders = Marcadores: { $list }
@@ -1330,6 +1337,7 @@ notices-sample-title-1 = As cartas do farol
 notices-sample-title-2 = Rios do interior
 notices-sample-author = Clara Imaginária
 notices-sample-reason = Edição esgotada
+notices-sample-hold-reason = Exemplar extraviado
 notices-sample-periodical = Revista Fictícia de Leitura
 notices-sample-issue = v. 3, n. 2
 notices-sample-vendor = Livraria Exemplo
@@ -1561,6 +1569,7 @@ notice-center-because-not-taken = Nenhum canal de telefone aceitou o número “
 notice-center-because-unknown = O motivo não foi gravado (endereço “{ $to }”). Próximo passo: confira o endereço na ficha do leitor e envie de novo.
 notice-center-refused-gone = Este aviso não existe mais, ou o leitor dele foi anonimizado. Nada foi enviado.
 notice-center-refused-pending = Este aviso já espera para sair. Nada mudou.
+notice-center-refused-forgotten = Este aviso de reserva cancelada já foi enviado, e o sistema não guarda o título nem o motivo depois do envio. Nada foi enviado de novo. Próximo passo: se for preciso, fale com o leitor.
 notice-center-refused-no-email = A ficha do leitor não tem e-mail, então o aviso não foi enviado de novo. Próximo passo: preencha o e-mail na ficha e envie de novo.
 notice-center-refused-no-number = A ficha do leitor não tem celular, então o aviso não foi enviado de novo. Próximo passo: preencha o celular na ficha e envie de novo.
 notice-center-pages = Páginas da lista
@@ -2566,6 +2575,34 @@ patron-restricted-overdues = Suspenso por atraso até a equipe retirar a suspens
 restriction-lift = Retirar
 restriction-lifted = Suspensão retirada.
 restriction-error-none = O leitor não tem essa suspensão.
+patron-messages-title = { $count ->
+    [0] Mensagens
+    [one] 1 mensagem aberta
+   *[other] { $count } mensagens abertas
+}
+patron-messages-earlier = { $count ->
+    [one] Mensagens anteriores: 1
+   *[other] Mensagens anteriores: { $count }
+}
+patron-messages-pages = Páginas de mensagens anteriores
+patron-messages-page = Página { $page } de { $pages }
+patron-message-new = Nova mensagem
+patron-message-for = Quem lê
+patron-message-for-desk = Para o balcão
+patron-message-for-patron = Para o leitor
+patron-message-for-desk-hint = Para o balcão: quem atender o leitor da próxima vez
+patron-message-for-patron-hint = Para o leitor: aparece na conta dele no catálogo
+patron-message-text = Mensagem
+patron-message-keep = Guardar mensagem
+patron-message-kept = Mensagem guardada.
+patron-message-resolve = Resolvida
+patron-message-take-back = Retirar
+patron-message-ended = A mensagem foi encerrada e está nas mensagens anteriores.
+patron-message-unread = Ainda não lida
+patron-message-no-password = Ainda não lida: o leitor não tem senha do catálogo
+patron-message-read-on = Lida pelo leitor em { $date }
+patron-message-ended-by = Encerrada por { $login } em { $date }
+patron-message-ended-on = Encerrada em { $date }
 patron-owes = Deve { $amount }.
 money-decimal-separator = ,
 renew-done = Renovado até { $date }.
@@ -2811,6 +2848,9 @@ trail-patrons-merge = Mesclado com outro cadastro
 trail-patrons-ask-details = Alteração de dados pedida
 trail-patrons-approve-details = Alteração de dados aprovada
 trail-patrons-deny-details = Alteração de dados recusada
+trail-patrons-write-message = Mensagem escrita
+trail-patrons-close-message = Mensagem encerrada
+trail-patrons-read-message = Mensagem lida pelo leitor
 trail-circ-checkout = Emprestado { $barcode }
 trail-desk-exception = por exceção no balcão: { $reason }.
 trail-desk-exception-note = por exceção no balcão: { $reason } ({ $note }).
@@ -3113,6 +3153,17 @@ notice-hold-body =
 
     { $library }
 notice-hold-item = - { $title } ({ $barcode })
+notice-hold-cancelled-subject = Sua reserva em { $library } foi cancelada
+notice-hold-cancelled-body =
+    Olá, { $name }.
+
+    Cancelamos a sua reserva deste título:
+
+    { $title }
+
+    Motivo: { $reason }
+
+    { $library }
 notice-expiry-subject = Sua inscrição na { $library } está perto do fim
 notice-expiry-body =
     Olá, { $name }.
@@ -3381,7 +3432,9 @@ opac-privacy-kept-notices = Avisos enviados a você
 opac-privacy-kept-notice-items = Exemplares citados nos seus avisos
 opac-privacy-kept-notice-suggestions = Decisões sobre sugestões de compra nos seus avisos
 opac-privacy-kept-notice-serial-issues = Fascículos novos citados nos seus alertas
+opac-privacy-kept-notice-cancelled-holds = Reservas canceladas citadas nos seus avisos
 opac-privacy-kept-message-preferences = Suas escolhas de mensagens
+opac-privacy-kept-messages = Mensagens para você e sobre você
 opac-privacy-kept-telegram-links = Conversas do Telegram ligadas a você
 opac-privacy-kept-suggestions = Suas sugestões de compra
 opac-privacy-kept-lists = Listas que você mantém ou que foram compartilhadas com você
@@ -3574,6 +3627,13 @@ opac-owes = Você deve { $amount }.
 opac-suspended = Seus empréstimos estão suspensos até { $date }.
 opac-suspended-lifted = Seus empréstimos estão suspensos; fale com a biblioteca.
 opac-restricted-overdues = Seus empréstimos estão bloqueados por exemplares em atraso; devolva-os e fale com a biblioteca.
+opac-messages-title = { $count ->
+    [one] Uma mensagem da biblioteca
+   *[other] { $count } mensagens da biblioteca
+}
+opac-message-read = Já li
+opac-message-was-read = A mensagem foi marcada como lida.
+opac-message-gone = Essa mensagem não está mais aberta.
 opac-loans-none = Você não tem empréstimos.
 opac-fines-title = Multas e pagamentos
 opac-fines-none = Nada a pagar.
@@ -4504,6 +4564,23 @@ studio-field-branch-id = ID da unidade
 studio-field-agent-kind = Classe do agente
 studio-field-subject-kind = Classe do assunto
 studio-relation-primary-agent = Entrada principal
+studio-entity-contribution = Contribuição
+studio-entity-work-subject = Assunto de uma obra
+studio-entity-work-language = Idioma de uma obra
+studio-entity-work-relation = Relação entre obras
+studio-entity-identifier = Identificador
+studio-relation-related-work = Obra relacionada
+studio-many-instances = Instâncias
+studio-many-assignments = Obras com este assunto
+studio-field-has-items = Tem exemplares
+studio-field-has-works = Tem obras
+studio-field-has-contributions = Creditado em uma obra
+studio-field-has-assignments = Usado em uma obra
+studio-field-first = Primeiro no registro
+studio-field-role-term = Papel como escrito
+studio-field-language-code = Código do idioma
+studio-field-bibframe-property = Propriedade BIBFRAME
+studio-field-bibframe-class = Classe BIBFRAME
 studio-export = Baixar prévia
 studio-rerun = Cada download executa novamente o rascunho atual. Inclui até 100 linhas de resultado da amostra atual.
 studio-copy-sql = Copiar SQL
@@ -5637,7 +5714,11 @@ filing-adjust = Ajustar entrada e marca do título
 filing-hint = Vale para todas as linhas da prévia. Só o número de chamada vai para o rascunho. Se houver nomes iguais, confira a autoridade antes de informar a entrada local.
 filing-source = Entrada para a notação
 filing-default = Usar regra do perfil
-filing-title = Título da Instância
+filing-title = Título
+filing-which-title = Título usado
+filing-title-instance = Título da Instância
+filing-title-preferred = Título preferido da Obra
+filing-title-help = Vale para a entrada por título e para a marca do título. O título preferido é o título uniforme do Hub da Obra ou, sem ele, o título da própria Obra. Ele mantém juntas as traduções de uma Obra.
 filing-local = Informar entrada local
 filing-used = Entrada usada
 call-mark = Marca do título
@@ -5669,6 +5750,7 @@ call-entry-gone = O colaborador escolhido para esta prévia não está mais no r
 call-entry-several = Mais de um colaborador serve como entrada, e a prévia não escolhe entre eles. Deixe uma só entrada principal na obra ou informe uma entrada local.
 call-entry-local = A entrada local está vazia ou tem mais de 256 caracteres. Digite o nome ou a palavra que deve ordenar.
 call-entry-heading = Os elementos do nome registrados não deixam nada para ordenar. Corrija o cabeçalho do colaborador na obra ou informe uma entrada local.
+call-entry-uniform = Não foi possível ler o título uniforme da obra. Faça a prévia de novo ou escolha o título da Instância para esta prévia.
 call-entry-no-letter = “{ $text }” não começa com uma letra de A a Z, que a notação de autor exige. Informe uma entrada local, como o número por extenso ou o nome transliterado.
 call-entry-no-row = A tabela de autor não tem entrada para a inicial de “{ $text }”. Confira a tabela nas configurações do catálogo ou digite o número na célula.
 call-entry-no-mark = O título “{ $text }” não começa com uma letra de A a Z e por isso não dá marca de título. Escolha “Nenhuma” na marca de título desta prévia ou digite o número na célula.
@@ -5698,6 +5780,9 @@ call-why-unstructured = O cabeçalho foi usado inteiro, porque os elementos do n
 call-why-surname = Só a parte antes da primeira vírgula foi usada, pela regra do perfil.
 call-why-first-word = Só a primeira palavra foi usada, pela regra do perfil.
 call-why-article = O artigo inicial “{ $word }” do título ficou de fora, pelo idioma da obra.
+call-why-article-uniform = A primeira palavra do título uniforme, “{ $word }”, foi contada, mas pode ser um artigo inicial. Confira o título uniforme.
+call-why-uniform = O título usado é o título uniforme, “{ $title }”.
+call-why-work-title = O título usado é o da Obra, “{ $title }”, porque a Obra não tem título uniforme.
 call-why-article-unsure = A primeira palavra do título, “{ $word }”, foi contada, mas pode ser um artigo inicial. Confira o idioma da obra.
 items-column-home-branch = Unidade
 items-barcode-automatic = automático

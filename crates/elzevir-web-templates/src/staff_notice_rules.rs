@@ -79,6 +79,9 @@ pub struct NoticeTextForm {
     pub body: String,
     /// The placeholders it may use, as shown.
     pub placeholders: String,
+    /// Whether the notice goes only once the library has saved its text
+    /// (docs/specs/circulation/holds.md, item 24b).
+    pub waits: bool,
     /// Where the subject and the body come from.
     pub state: NoticeTextState,
     /// The short text for the phone (docs/specs/circulation/message-preferences.md,
