@@ -121,6 +121,31 @@ fn rows(store: &ElzevirStore, sql: &str) -> Vec<String> {
         .unwrap()
 }
 
+/// Every restriction with its type and reason, and the types the library made.
+fn restrictions_come_with_their_types(store: &ElzevirStore) {
+    assert_eq!(
+        rows(
+            store,
+            "SELECT kind || '|' || coalesce(expires, '-') || '|' || substr(created_at, 1, 16)
+                 || '|' || coalesce(type_name, '-') || '|' || coalesce(reason, '-')
+                 || '|' || coalesce(patron_text, '-') || '|' || coalesce(staff_id, '-')
+             FROM patron_restrictions ORDER BY kind, id"
+        ),
+        [
+            "MANUAL|-|2024-02-01T06:30|-|Bloqueio|Bloqueio|-",
+            "MANUAL|2099-06-30|2024-05-01T12:00|Discharge|-|-|-",
+            "MANUAL|2099-06-30|2024-05-02T12:00|Dano ao acervo|Livro devolvido molhado\
+             |Livro devolvido molhado|-",
+            "OVERDUES|-|2024-04-01T05:00|-|-|-|-",
+            "SUSPENSION|2099-01-01|2024-03-01T07:00|-|-|-|-",
+        ]
+    );
+    assert_eq!(
+        rows(store, "SELECT name FROM restriction_types"),
+        ["Dano ao acervo"]
+    );
+}
+
 #[test]
 fn migrates_and_runs_again_without_doubling() {
     let dir = tempfile::tempdir().unwrap();
@@ -176,27 +201,7 @@ fn migrates_and_runs_again_without_doubling() {
             "A0006|Estudante|2025-01-10|2027-12-31|0",
         ]
     );
-    assert_eq!(
-        rows(
-            &store,
-            "SELECT kind || '|' || coalesce(expires, '-') || '|' || substr(created_at, 1, 16)
-                 || '|' || coalesce(type_name, '-') || '|' || coalesce(reason, '-')
-                 || '|' || coalesce(patron_text, '-') || '|' || coalesce(staff_id, '-')
-             FROM patron_restrictions ORDER BY kind, id"
-        ),
-        [
-            "MANUAL|-|2024-02-01T06:30|-|Bloqueio|Bloqueio|-",
-            "MANUAL|2099-06-30|2024-05-01T12:00|Discharge|-|-|-",
-            "MANUAL|2099-06-30|2024-05-02T12:00|Dano ao acervo|Livro devolvido molhado\
-             |Livro devolvido molhado|-",
-            "OVERDUES|-|2024-04-01T05:00|-|-|-|-",
-            "SUSPENSION|2099-01-01|2024-03-01T07:00|-|-|-|-",
-        ]
-    );
-    assert_eq!(
-        rows(&store, "SELECT name FROM restriction_types"),
-        ["Dano ao acervo"]
-    );
+    restrictions_come_with_their_types(&store);
     assert_eq!(
         rows(
             &store,
