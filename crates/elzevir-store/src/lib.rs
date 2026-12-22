@@ -170,6 +170,7 @@ mod label_designs;
 mod label_reading;
 mod late_orders;
 mod linking_entries;
+mod links;
 mod listing;
 mod loan_desk;
 mod loans;

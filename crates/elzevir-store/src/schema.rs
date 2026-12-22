@@ -1113,14 +1113,17 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 244: the reach of a staff account (staff-profiles.md, item 42a).
     include_str!("staff_reach.sql"),
-    // 245: the name of the form a payment came from (account.md, item 37); the column and
+    // 245: the index of the numbers that linking entries give (linking-entries.md, item
+    // 13), filled by `links::backfill`.
+    include_str!("links.sql"),
+    // 246: the name of the form a payment came from (account.md, item 37); the column and
     // its index are added by `accounts::add_send_id`.
     "",
-    // 246: the words staff find a patron by (patrons.md, item 47).
+    // 247: the words staff find a patron by (patrons.md, item 47).
     include_str!("patron_names.sql"),
-    // 247: restrictions placed by the staff (suspension.md, items 14 to 21).
+    // 248: restrictions placed by the staff (suspension.md, items 14 to 21).
     include_str!("manual_restrictions.sql"),
-    // 248: the permission to post manual charges and credits (account.md, item 38).
+    // 249: the permission to post manual charges and credits (account.md, item 38).
     include_str!("manual_charges.sql"),
 ];
 
@@ -1237,8 +1240,10 @@ const ENROLMENT_NOTICE_VERSION: i64 = 236;
 const LINKING_ENTRIES_VERSION: i64 = 240;
 /// The migration that orders titles without their initial article (W3-14).
 const TITLE_ORDER_VERSION: i64 = 243;
+/// The migration that indexes the numbers of the linking entries (W3-11).
+pub(crate) const LINK_KEYS_VERSION: i64 = 245;
 /// The migration that adds the name of the form a payment came from (W2-07).
-const PAYMENT_SEND_VERSION: i64 = 245;
+const PAYMENT_SEND_VERSION: i64 = 246;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1465,6 +1470,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         ENROLMENT_NOTICE_VERSION => crate::circulation_settings::add_enrolment_columns(connection)?,
         LINKING_ENTRIES_VERSION => crate::linking_entries::backfill(connection)?,
         TITLE_ORDER_VERSION => crate::title_order::migrate(connection)?,
+        LINK_KEYS_VERSION => crate::links::backfill(connection)?,
         PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
         _ => {}
     }

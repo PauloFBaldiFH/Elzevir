@@ -59,6 +59,7 @@ mod circulation;
 mod circulation_choices;
 mod circulation_rules;
 mod citation;
+mod concepts;
 mod content_blocks;
 mod content_history;
 mod content_media;
