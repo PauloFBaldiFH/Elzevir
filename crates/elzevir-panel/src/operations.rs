@@ -36,6 +36,16 @@ pub enum Operation {
         /// Interface language, `en` or `pt-BR`.
         language: String,
     },
+    /// Choose who opens the library on its own network; the server applies it when it restarts.
+    Network {
+        /// `here`, `catalog` or `all`: nobody else, the catalog alone, or the staff area too.
+        reach: String,
+    },
+    /// Choose the library's time zone in its data folder; the server applies it when it restarts.
+    TimeZone {
+        /// IANA name, such as `America/Bahia`.
+        name: String,
+    },
     /// Restart the selected managed service.
     Restart {
         /// Managed service name.
@@ -119,6 +129,8 @@ impl Operation {
             Self::Update { .. } => "op-update",
             Self::Server(action) => action.key(),
             Self::Settings { .. } => "op-settings",
+            Self::TimeZone { .. } => "zone-title",
+            Self::Network { .. } => "network-title",
             Self::Restart { .. } => "op-restart",
             Self::Reboot => "op-reboot",
             Self::BackupNow { .. } => "op-backup-now",
@@ -186,6 +198,8 @@ pub struct Job {
 pub struct RestoreReview {
     /// One-use handle bound to the operator session.
     pub token: String,
+    /// Name of the library in the backup, when the backup holds its settings.
+    pub library: Option<String>,
     /// Archive identity.
     pub id: String,
     /// Format verified while opening the archive.
@@ -194,8 +208,6 @@ pub struct RestoreReview {
     pub file: String,
     /// Manifest timestamp.
     pub created: String,
-    /// Schema of the snapshot database.
-    pub schema: i64,
     /// Authenticated backup scope.
     pub scope: crate::BackupScope,
     /// The personal installation was stopped and bound to its configuration at validation.
@@ -348,8 +360,8 @@ pub struct Operations {
     pub daily_webdav: Option<(String, u64)>,
     /// Optional manual `WebDAV` destination (display name and identity).
     pub object_destination: Option<(String, String)>,
-    /// Settings reloaded from the selected installation after a completed restore.
-    pub restored_institution: Option<crate::Institution>,
+    /// The library read again, after a restore or a setting saved here.
+    pub reread_institution: Option<crate::Institution>,
     /// The newest previous copy a restore kept beside the institution: its folder and
     /// the end of its retention (backup.md, "The previous copy").
     pub previous_copy: Option<(String, String)>,
@@ -461,6 +473,8 @@ pub struct Form {
     /// Current restore path check for each input.
     pub(crate) target_page: usize,
     pub(crate) checks: [crate::restore_paths::Checked; 2],
+    /// The backup was picked in the list, so it is checked as soon as it proves readable.
+    pub(crate) check_when_readable: bool,
     /// Localized paste feedback.
     pub(crate) notice: Option<&'static str>,
     /// Translation keys for the fields.
@@ -481,6 +495,7 @@ pub(crate) fn choices(label: &str) -> Option<&'static [(&'static str, &'static s
             ("catalog", "publish-reach-catalog"),
             ("all", "publish-reach-all"),
         ]),
+        crate::network_view::REACH => Some(crate::network_view::CHOICES),
         "restore-decision" => Some(&[("back", "restore-back"), ("apply", "restore-apply")]),
         crate::publication::ROUTE => Some(&[
             ("direct", "publish-route-direct"),
@@ -593,6 +608,8 @@ impl Form {
                 vec!["settings-name", "settings-listen", "settings-language"],
                 vec![name.clone(), listen.clone(), language.clone()],
             ),
+            Operation::TimeZone { name } => (vec!["zone-search"], vec![name.clone()]),
+            Operation::Network { reach } => (vec![crate::network_view::REACH], vec![reach.clone()]),
             Operation::Server(_)
             | Operation::InstallRclone
             | Operation::CheckUpdates
@@ -651,6 +668,7 @@ impl Form {
             field,
             target_page: 0,
             checks: Default::default(),
+            check_when_readable: false,
             notice: None,
             values,
             labels,
@@ -661,8 +679,9 @@ impl Form {
             && let Some(raw) = self.values.first()
         {
             let resolved = self.checks[0].resolved(raw);
-            let path = resolved.as_deref().unwrap_or(raw);
-            if BackupFormat::from_path(std::path::Path::new(path)) == BackupFormat::Zstandard {
+            let path = std::path::Path::new(resolved.as_deref().unwrap_or(raw));
+            // Only an old encrypted file has a key; a path still being typed asks for none.
+            if path.extension().is_none_or(|kind| kind != "age") {
                 return 1;
             }
         }
@@ -792,6 +811,12 @@ impl Form {
                 name: values.next()?,
                 listen: values.next()?,
                 language: values.next()?,
+            },
+            Operation::Network { .. } => Operation::Network {
+                reach: values.next()?,
+            },
+            Operation::TimeZone { .. } => Operation::TimeZone {
+                name: values.next()?,
             },
             Operation::Reboot => Operation::Reboot,
             Operation::BackupNow { .. } => Operation::BackupNow {

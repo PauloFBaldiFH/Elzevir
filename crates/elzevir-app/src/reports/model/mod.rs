@@ -149,6 +149,8 @@ pub enum Kind {
     Number,
     /// Text as written. Missing and empty text are the same answer.
     Text,
+    /// Text as written that says where an Item stands: it is ordered as the shelf is.
+    CallNumber,
     /// A calendar day, stored as `YYYY-MM-DD`. Imported data may hold another text, which
     /// is no day.
     Date,
@@ -257,6 +259,8 @@ pub enum Source {
     /// Yes for the row with the lowest position among those of the same parent, the first
     /// column of the key.
     First,
+    /// The year in this column, which holds a date as the publication writes it.
+    Year(&'static str),
 }
 
 /// Rows of another entity that belong to a row, each counted once.
@@ -389,7 +393,7 @@ fn flaws(entity: &Entity) -> Vec<String> {
     }
     for field in entity.fields {
         let personal = match field.source {
-            Source::Column(column) => personal_column(entity.table, column),
+            Source::Column(column) | Source::Year(column) => personal_column(entity.table, column),
             Source::Rows(rows) => {
                 let counts = matches!(field.kind, Kind::Number | Kind::YesNo);
                 if !counts || !reaches(entity, rows) {
