@@ -40,6 +40,7 @@ use elzevir_marc::{Field, Limits, MarcXmlReader, Record, RecordRef, Subfield, Xm
 use elzevir_domain::statement::{Description, Statement};
 
 use crate::catalog::{HubLink, NewContribution, NewNote, NewRecord, NewSubject};
+use crate::listing::{begins_with, sort_key};
 
 pub use authority::{AuthorityHeading, authority_heading};
 pub use export::{authority_to_marc, bibframe_to_marc};
@@ -199,6 +200,56 @@ pub fn source_notes(source: &[u8]) -> Vec<NewNote> {
 pub fn source_audience(source: &[u8]) -> Option<String> {
     let parsed = RecordRef::parse(source, &Limits::default()).ok()?;
     Marc(&Record::from_ref(&parsed)).first_text(b"521", b'a')
+}
+
+/// The titles of a source record with the characters each says to ignore when titles are
+/// put in order (docs/specs/catalog/title-order.md, item 2): `245` second indicator, and
+/// `130` first or `240` second. A `0` is not an answer (item 3), so it is `None`.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct SourceTitles {
+    proper: Option<(String, Option<u8>)>,
+    uniform: Option<(String, Option<u8>)>,
+}
+
+impl SourceTitles {
+    /// Reads them from a stored source record; one that no longer parses says nothing.
+    #[must_use]
+    pub fn read(source: &[u8]) -> Self {
+        let Ok(parsed) = RecordRef::parse(source, &Limits::default()) else {
+            return Self::default();
+        };
+        let record = Record::from_ref(&parsed);
+        let marc = Marc(&record);
+        let counted = |tag, indicator: usize| {
+            let field = marc.first(tag)?;
+            let digit = field.indicators.get(indicator).copied().unwrap_or(b' ');
+            let count = matches!(digit, b'1'..=b'9').then(|| digit - b'0');
+            Some((field.text(b'a')?, count))
+        };
+        Self {
+            proper: counted(b"245", 1),
+            uniform: counted(b"130", 0).or_else(|| counted(b"240", 1)),
+        }
+    }
+
+    /// The count of `title`, a Work's or an Instance's, when it still is the title the
+    /// record gave.
+    #[must_use]
+    pub fn of(&self, title: &str) -> Option<u8> {
+        self.proper
+            .as_ref()
+            .filter(|(proper, _)| begins_with(title, proper))
+            .and_then(|(_, count)| *count)
+    }
+
+    /// The count of `title`, a Hub's, when it still is the uniform title.
+    #[must_use]
+    pub fn of_hub(&self, title: &str) -> Option<u8> {
+        self.uniform
+            .as_ref()
+            .filter(|(uniform, _)| sort_key(uniform) == sort_key(title))
+            .and_then(|(_, count)| *count)
+    }
 }
 
 /// The Work's and the Instance's classes and coded statements of a stored source record,

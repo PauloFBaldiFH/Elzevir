@@ -7,7 +7,6 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::IntoResponse;
 use elzevir_app::batch::identifiers::{self, Finding, Issue, ReviewError};
 use elzevir_app::editing::{Edit, IssnReview};
-use elzevir_app::listing::FamilyHead;
 use elzevir_app::staff::{Permission, StaffIdentity};
 use elzevir_domain::catalog::InstanceId;
 use elzevir_web_templates::I18n;
@@ -113,11 +112,7 @@ fn row(t: &I18n, finding: &Finding) -> Value {
         }) => comparison("edit-issn-review", entered, *expected, candidate),
         Issue::Issn(IssnReview::Invalid | IssnReview::Clear) => t.get("edit-error-issn"),
     };
-    let key = &finding.family.sort_key;
-    let href = match finding.family.head {
-        FamilyHead::Work(work) => editing::family_page(key, work),
-        FamilyHead::Hub(hub) => editing::hub_page(key, hub),
-    };
+    let href = editing::family_page(finding.family.head);
     let instance = finding.instance.0.to_string();
     let version = finding.version.to_string();
     let label = row_label(t, &instance, &version, finding.position);
