@@ -129,6 +129,7 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
                     due: None,
                     movement: elzevir_app::catalog::Movement::Shelved,
                     acquired_on: None,
+                    opac_hidden: false,
                 }],
             }],
         }],
@@ -276,6 +277,7 @@ fn catalog_with_record() -> common::Catalog {
         hosts: elzevir_app::host_view::IndexedHosts::default(),
         electronic_locations: Vec::new(),
         opac_hidden: false,
+        hidden_by_rule: false,
         cover: None,
     };
     // Another edition, where an Item of Instance 10 can move (moving.md).
@@ -2150,6 +2152,10 @@ async fn a_cataloguer_lists_and_changes_the_registries() {
     assert!(page.contains(r#"name="name" value="Normal loan""#));
     // No Koha code on the page: the core does not know them.
     assert!(!page.contains("STACKS"));
+    // Where the branch's new Items start (items.md, item 44); a branch with no shelving
+    // place has nothing to choose.
+    assert_eq!(page.matches(r#"name="new_item_place""#).count(), 1);
+    assert!(page.contains(r#"<option value="1" selected>General stacks</option>"#));
     assert!(!page.contains("Saved."));
 
     let rename = |csrf: &str, name: &str| {
@@ -2209,6 +2215,16 @@ async fn a_cataloguer_lists_and_changes_the_registries() {
         place.headers().get(header::LOCATION).unwrap(),
         "/equipe/admin/cadastros?saved=1#branch-1"
     );
+    for (place, status) in [
+        ("1", StatusCode::SEE_OTHER),
+        ("", StatusCode::SEE_OTHER),
+        ("PROC", StatusCode::BAD_REQUEST),
+    ] {
+        let form =
+            format!("csrf={token}&action=new-item-place&list=branches&id=1&new_item_place={place}");
+        let answer = send(&app, post_form(uri, Some(&ana), &form)).await;
+        assert_eq!(answer.status(), status, "{place:?}");
+    }
     let after = body(
         send(
             &app,

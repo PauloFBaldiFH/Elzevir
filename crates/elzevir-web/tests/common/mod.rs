@@ -66,7 +66,7 @@ impl CatalogReader for Catalog {
             .map(|(_, view, _)| view.work_title.clone()))
     }
 
-    fn record_version(&self, id: InstanceId) -> Result<Option<i64>, CatalogReadError> {
+    fn public_version(&self, id: InstanceId) -> Result<Option<i64>, CatalogReadError> {
         Ok(self
             .records
             .lock()
@@ -244,6 +244,7 @@ impl CatalogReader for Catalog {
         Ok(CodeLists {
             contacts: Vec::new(),
             barcode_prefixes: Vec::new(),
+            new_item_places: BTreeMap::from([(BranchId(1), SublocationId(1))]),
             branches: vec![
                 Named {
                     id: BranchId(1),
