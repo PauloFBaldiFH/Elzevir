@@ -604,6 +604,12 @@ fn checked_in(request: &crate::loans::CheckinRequest, output: &CirculationOutput
             AuditEntity::Hold,
             cancelled.map(|cancelled| cancelled.hold.0),
         )
+        .maybe(
+            AuditEntity::Hold,
+            done.filter(|done| done.set_aside.is_some())
+                .and_then(|done| done.hold)
+                .map(|hold| hold.found.hold().0),
+        )
         .or(Untouched::Run)
 }
 

@@ -181,6 +181,8 @@ pub struct CirculationRow {
     /// `circulation.desk_blocks.allow_several_copies` (Koha:
     /// `AllowMultipleIssuesOnABiblio`).
     pub allow_several_copies: Option<bool>,
+    /// `circulation.holds.fill_holds_at_checkin` (Koha: `HoldsAutoFill`).
+    pub fill_holds_at_checkin: Option<bool>,
     /// `circulation.debt.auto_use_credits` (Koha: `AccountAutoReconcile`).
     pub auto_use_credits: Option<bool>,
     /// `circulation.desk_blocks.overdues_block_checkout` (Koha: `OverduesBlockCirc`).
@@ -276,6 +278,7 @@ impl CirculationRow {
         lost_refund_days: None,
         paid_lost_refund_days: None,
         allow_several_copies: None,
+        fill_holds_at_checkin: None,
         auto_use_credits: None,
         overdues_block_checkout: None,
         restriction_blocks_renewing: None,
@@ -376,6 +379,7 @@ pub struct CirculationPolicy {
     lost_items: LostItemChoices,
     auto_use_credits: Resolved<bool>,
     allow_several_copies: Resolved<bool>,
+    fill_holds_at_checkin: Resolved<bool>,
     overdues_block_checkout: Resolved<OverduesBlockCheckout>,
     restriction_blocks_renewing: Resolved<bool>,
     block_withdrawn_returns: Resolved<bool>,
@@ -742,6 +746,10 @@ impl CirculationPolicy {
                 row.saved(row.allow_several_copies),
                 koha_boolean(ChoiceKey::AllowSeveralCopies),
             ),
+            fill_holds_at_checkin: saved_or_koha(
+                row.saved(row.fill_holds_at_checkin),
+                koha_boolean(ChoiceKey::FillHoldsAtCheckin),
+            ),
             auto_use_credits: saved_or_koha(
                 row.saved(row.auto_use_credits),
                 koha_boolean(ChoiceKey::AutoUseCredits),
@@ -1096,6 +1104,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn allow_several_copies(&self) -> Resolved<bool> {
         self.allow_several_copies
+    }
+
+    /// Whether the check-in desk sets the Item aside for the hold it answers without being
+    /// asked (Koha: `HoldsAutoFill`, off).
+    #[must_use]
+    pub const fn fill_holds_at_checkin(&self) -> Resolved<bool> {
+        self.fill_holds_at_checkin
     }
 
     /// Whether credits waiting pay what the patron owes by themselves (Koha:

@@ -391,6 +391,19 @@ pub(crate) fn add_several_copies_column(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &SEVERAL_COPIES_COLUMN)
 }
 
+/// Whether the check-in fills the hold by itself (migration 257; policy-choices.md, item
+/// 40), empty at first.
+const FILL_HOLDS_COLUMN: [(&str, &str); 1] = [(
+    "fill_holds_at_checkin",
+    "ALTER TABLE circulation_settings ADD COLUMN fill_holds_at_checkin INTEGER
+         CHECK (fill_holds_at_checkin IN (0, 1))",
+)];
+
+/// Migration 257: adds the column of holds filled at check-in.
+pub(crate) fn add_fill_holds_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &FILL_HOLDS_COLUMN)
+}
+
 /// Migration 252: adds the column of the Items on loan to another patron.
 pub(crate) fn add_auto_return_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &AUTO_RETURN_COLUMN)
@@ -475,6 +488,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PaidLostRefundDays => "paid_lost_refund_days",
         ChoiceKey::AutoUseCredits => "auto_use_credits",
         ChoiceKey::AllowSeveralCopies => "allow_several_copies",
+        ChoiceKey::FillHoldsAtCheckin => "fill_holds_at_checkin",
         ChoiceKey::PatronDetails => "patron_details",
         ChoiceKey::ApproveDetails => "approve_details",
         ChoiceKey::PasswordChange => "password_change",

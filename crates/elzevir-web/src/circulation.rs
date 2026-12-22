@@ -13,6 +13,7 @@ use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
 use elzevir_app::desk_exceptions::{DeskException, ExceptionReasonId, GivenReason};
+use elzevir_app::holds::SetAside;
 use elzevir_app::item_status::{LostFound, NoRefund};
 use elzevir_app::loans::{
     CheckedIn, CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanDesk,
@@ -24,7 +25,7 @@ use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
 use elzevir_domain::checkout::{Alert, Confirm};
 use elzevir_domain::high_holds::HighHolds;
-use elzevir_domain::hold::HoldMatch;
+use elzevir_domain::hold::{Found, HoldMatch};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
@@ -255,6 +256,9 @@ fn checkin_notices(
             HoldMatch::Waiting(_) => t.get("checkin-hold-waiting"),
         }));
     }
+    if let Some(aside) = done.set_aside {
+        notices.push(aside_notice(t, &aside, &branch_name(aside.pickup)));
+    }
     let (key, branch) = match done.destination {
         Destination::Stays => return notices,
         Destination::Sent { to, .. } => ("checkin-send", to),
@@ -264,6 +268,17 @@ fn checkin_notices(
     };
     notices.push(refused(t.get_with(key, "branch", &branch_name(branch))));
     notices
+}
+
+/// Where an Item set aside for a hold goes: the hold shelf and until when, or the branch
+/// `pickup` it is sent to.
+pub(crate) fn aside_notice(t: &I18n, aside: &SetAside, pickup: &str) -> Notice {
+    match aside.expires_on {
+        Some(until) if aside.found == Found::Waiting => {
+            ok(t.get_with("hold-set-aside-waiting", "date", &shown(t, until)))
+        }
+        _ => refused(t.get_with("hold-set-aside-transit", "branch", pickup)),
+    }
 }
 
 /// The branches with their names, and the one the desk is at.
@@ -921,6 +936,7 @@ fn desk_command(
             desk,
             at,
             returned: None,
+            fill_hold: true,
         }),
         _ => return None,
     })
@@ -1341,6 +1357,7 @@ pub(crate) async fn checked_in(
         desk,
         at: at.clone(),
         returned: returned.clone(),
+        fill_hold: true,
     });
     let actor = session.identity.id;
     let writer = Arc::clone(loans);
@@ -1354,6 +1371,7 @@ pub(crate) async fn checked_in(
             aside = back
                 .hold
                 .filter(|hold| !matches!(hold.found, HoldMatch::Waiting(_)))
+                .filter(|_| back.set_aside.is_none())
                 .filter(|_| session.identity.can(Permission::CirculationBackOffice))
                 .map(|hold| AsideForm {
                     hold: hold.found.hold().0,

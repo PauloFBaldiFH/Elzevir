@@ -1456,9 +1456,8 @@
       "nota": "There is no report of holds per copy yet. The card builds the reports from the shared readings, and this is its starting number."
     },
     "HoldsAutoFill": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Staff confirm at check-in that the item is set aside for the hold (holds.md, item 14). A desk that always confirms loses a step for each item, so the group \"Holds\" lets the library set it aside at once."
+      "destino": "escolha",
+      "nota": "`circulation.holds.fill_holds_at_checkin` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 14a), set under Administration."
     },
     "HoldsAutoFillPrintSlip": {
       "destino": "planejada",

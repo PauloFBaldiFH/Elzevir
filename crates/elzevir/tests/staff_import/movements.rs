@@ -207,6 +207,7 @@ fn check_in(data: &Path) {
         desk: elzevir_domain::catalog::BranchId(1),
         at: "2002-02-20T12:00Z[UTC]".parse().unwrap(),
         returned: None,
+        fill_hold: false,
     };
     store
         .submit(WriteCommand::Circulation(CirculationCommand::Checkin(

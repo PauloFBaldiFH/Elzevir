@@ -657,6 +657,21 @@
       "consumers": ["desk", "opac", "api"]
     },
     {
+      "key": "circulation.holds.fill_holds_at_checkin",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["HoldsAutoFill"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-fill-holds-at-checkin",
+      "search_words": "choice-fill-holds-at-checkin-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.enrolment.membership_expiry_days_notice",
       "type": "whole_number",
       "koha_default": "",

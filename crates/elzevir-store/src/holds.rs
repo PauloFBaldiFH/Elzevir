@@ -529,6 +529,15 @@ fn find_aside(connection: &Connection, hold: HoldId) -> rusqlite::Result<Option<
 /// Koha: `C4::Reserves::ModReserveAffect`, `Koha::Hold::set_waiting`, `set_transfer`, and
 /// `ModItemTransfer` with reason `Reserve` (`circ/returns.pl`).
 pub(crate) fn set_hold_aside(connection: &Connection, request: &HoldAside) -> Applied {
+    set_aside(connection, request)
+        .map(|done| WriteOutput::Circulation(CirculationOutput::HoldSetAside(done)))
+}
+
+/// Sets the Item aside for the hold, on the desk's confirmation or with the check-in itself.
+pub(crate) fn set_aside(
+    connection: &Connection,
+    request: &HoldAside,
+) -> Result<SetAside, CommandFailed<WriteRefusal>> {
     let barcode =
         checked_barcode(&request.barcode).ok_or_else(|| refused(HoldRefused::UnknownBarcode))?;
     let (item, instance, policy): (i64, i64, i64) = connection
@@ -619,9 +628,7 @@ pub(crate) fn set_hold_aside(connection: &Connection, request: &HoldAside) -> Ap
         send_in_transit(connection, request, &hold, item).map_err(storage)?
     };
     fix_priority(connection, instance).map_err(storage)?;
-    Ok(WriteOutput::Circulation(CirculationOutput::HoldSetAside(
-        set_aside,
-    )))
+    Ok(set_aside)
 }
 
 /// Sends the Item in transit to the hold's pickup branch: the hold is set aside in transit,

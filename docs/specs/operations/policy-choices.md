@@ -510,6 +510,11 @@
     needs its reason, and the switch from Koha saves it. Its effect and its
     proof are in [desk exceptions](../circulation/desk-exceptions.md), items
     33 and 34.
+40. **Holds filled at check-in** (evolution roadmap item `W2-28`, eleventh
+    group). Migration 257 adds one column, empty at first:
+    `circulation.holds.fill_holds_at_checkin` (Koha: `HoldsAutoFill`, no). It
+    has no key in the file, and the switch from Koha saves it. Its effect is
+    in [holds](../circulation/holds.md), item 14a.
 
 ## 2. Koha origins
 

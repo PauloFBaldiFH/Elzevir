@@ -240,6 +240,7 @@ impl Library {
                     .parse()
                     .unwrap(),
                 returned: None,
+                fill_hold: false,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => done,

@@ -1,3 +1,5 @@
+-- Undo migration 257 (holds filled at check-in).
+ALTER TABLE circulation_settings DROP COLUMN fill_holds_at_checkin;
 -- Undo migration 256 (the row of a title already on loan to the patron).
 ALTER TABLE circulation_settings DROP COLUMN allow_several_copies;
 -- Undo migration 255 (whether credits pay by themselves).

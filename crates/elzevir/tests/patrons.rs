@@ -39,6 +39,7 @@ mod cords;
 mod entity_history;
 mod entries;
 mod hold_cancellation_requests;
+mod holds_filled_at_checkin;
 mod item_history;
 mod manual_entry_page;
 mod opac_item_holds;
@@ -898,6 +899,7 @@ fn late_return(data: &Path, ana: i64) {
             desk: BranchId(1),
             at: at("2026-11-19T10:00:00-03:00"),
             returned: None,
+            fill_hold: false,
         })),
     );
     store.shutdown().unwrap();

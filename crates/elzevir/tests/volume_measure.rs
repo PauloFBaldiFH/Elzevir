@@ -246,6 +246,7 @@ fn desks(data: &Path) {
                                 desk: BranchId(i64::from(branch)),
                                 at: at.clone(),
                                 returned: None,
+                                fill_hold: false,
                             }))
                         });
                         busy.fetch_add(refused + refused_back, Ordering::Relaxed);

@@ -388,6 +388,7 @@ pub(crate) fn checkin(
         desk: session.terminal.unit,
         at: now.clone(),
         returned: None,
+        fill_hold: false,
     });
     match circulate(session, command)? {
         Ok(CirculationOutput::CheckedIn(done)) => {

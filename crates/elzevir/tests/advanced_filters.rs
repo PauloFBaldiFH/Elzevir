@@ -371,6 +371,7 @@ fn the_item_status_filter_follows_circulation() {
                 .parse()
                 .unwrap(),
             returned: None,
+            fill_hold: false,
         })),
     );
     index_pending(&store, &store, &index, &options).unwrap();

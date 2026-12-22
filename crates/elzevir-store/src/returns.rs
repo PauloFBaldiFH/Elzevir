@@ -3,7 +3,7 @@
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, RuleKind};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
-use elzevir_app::holds::CheckinHold;
+use elzevir_app::holds::{CheckinHold, HoldAside, SetAside};
 use elzevir_app::item_status::LostFound;
 use elzevir_app::loans::{CheckedIn, CheckinRefusal, CheckinRequest, ReturnDate, checked_barcode};
 use elzevir_domain::account::OverdueStatus;
@@ -14,7 +14,7 @@ use elzevir_domain::checkin::{
 };
 use elzevir_domain::circulation_rules::CirculationRule;
 use elzevir_domain::circulation_rules::{RuleScopeKey, effective_rule};
-use elzevir_domain::hold::HoldItem;
+use elzevir_domain::hold::{HoldItem, HoldMatch};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::suspension::{LateReturn, suspension_until};
@@ -441,6 +441,7 @@ pub(crate) fn checkin_with(
         .map(|found| revert_waiting(connection, found, request.desk, item.instance))
         .transpose()
         .map_err(storage)?;
+    let set_aside = fill_hold(connection, hold, request, circulation)?;
     Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(
         CheckedIn {
             patron,
@@ -454,11 +455,36 @@ pub(crate) fn checkin_with(
             suspended_until,
             fine,
             hold,
+            set_aside,
             withdrawn: item.withdrawn != 0,
             cancelled_on_request,
             local_use,
         },
     )))
+}
+
+/// Sets the Item aside for the hold it answers, when the desk asks and the library chose so;
+/// a hold already waiting here needs nothing more.
+///
+/// Koha: `circ/returns.pl`, `HoldsAutoFill`.
+fn fill_hold(
+    connection: &Connection,
+    hold: Option<CheckinHold>,
+    request: &CheckinRequest,
+    circulation: &CirculationPolicy,
+) -> Result<Option<SetAside>, CommandFailed<WriteRefusal>> {
+    let asked = request.fill_hold && circulation.fill_holds_at_checkin().value;
+    hold.filter(|hold| asked && !matches!(hold.found, HoldMatch::Waiting(_)))
+        .map(|hold| {
+            let aside = HoldAside {
+                hold: hold.found.hold(),
+                barcode: request.barcode.clone(),
+                desk: request.desk,
+                at: request.at.clone(),
+            };
+            crate::holds::set_aside(connection, &aside)
+        })
+        .transpose()
 }
 
 /// Counts a use in the library, of an Item read at the desk without a loan.

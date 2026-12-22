@@ -119,31 +119,17 @@ pub(crate) async fn set_aside(
     let done = tokio::task::spawn_blocking(move || loans.circulate(actor, command)).await;
     let t = &state.inner.i18n;
     let notices = match done {
-        Ok(Ok(CirculationOutput::HoldSetAside(aside))) => match aside.expires_on {
-            Some(until) if aside.found == Found::Waiting => vec![ok(t.get_with(
-                "hold-set-aside-waiting",
-                "date",
-                &shown(t, until),
-            ))],
-            _ => {
-                let catalog = Arc::clone(&state.inner.opac.catalog);
-                let Ok(Ok(codes)) = tokio::task::spawn_blocking(move || catalog.codes()).await
-                else {
-                    return StatusCode::SERVICE_UNAVAILABLE.into_response();
-                };
-                let branch = codes
-                    .branches
-                    .into_iter()
-                    .find(|branch| branch.id == aside.pickup)
-                    .map(|branch| branch.name)
-                    .unwrap_or_default();
-                vec![refused(t.get_with(
-                    "hold-set-aside-transit",
-                    "branch",
-                    &branch,
-                ))]
-            }
-        },
+        Ok(Ok(CirculationOutput::HoldSetAside(aside))) => {
+            let names = match crate::circulation::desks(&state, None).await {
+                Ok(names) => names,
+                Err(response) => return response,
+            };
+            let pickup = names
+                .iter()
+                .find(|branch| branch.id == aside.pickup.0)
+                .map_or("", |branch| branch.name.as_str());
+            vec![crate::circulation::aside_notice(t, &aside, pickup)]
+        }
         Ok(Ok(_)) => Vec::new(),
         Ok(Err(CirculationDeskError::Refused(refusal))) => refusal_notices(t, &refusal),
         Ok(Err(CirculationDeskError::Busy)) => vec![refused(t.get("circulation-busy"))],
