@@ -233,6 +233,7 @@ mod vendor_contracts;
 mod vendor_purchasing;
 mod vendors;
 mod waiting_holds;
+mod waiting_registrations;
 
 use elzevir_domain::call_number::AuthorTable;
 use std::sync::Arc;
@@ -1355,7 +1356,7 @@ impl AppState {
     }
 }
 
-/// The account pages kept outside `patron_routes`, which is at its length limit.
+/// The patron pages kept outside `patron_routes`, which is at its length limit.
 fn account_pages() -> Router<AppState> {
     opac_password_change::routes()
         .merge(opac_privacy::routes())
@@ -1364,6 +1365,10 @@ fn account_pages() -> Router<AppState> {
             get(opac_reading_history::export),
         )
         .route("/conta/reservas/historico", get(opac_ended_holds::page))
+        .route(
+            "/equipe/leitores/{id}/autocadastro",
+            post(waiting_registrations::accept),
+        )
 }
 
 /// All routes, with security headers on every response.
