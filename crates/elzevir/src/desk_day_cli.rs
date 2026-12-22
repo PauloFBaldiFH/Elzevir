@@ -481,6 +481,7 @@ fn pay(
             lines: Vec::new(),
             desk: branch,
             at,
+            send: None,
         }),
     )?;
     let answer = match done {

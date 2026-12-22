@@ -1,13 +1,15 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- What the import does not write, so that every column of the full record has something.
 -- Fictional data only; `{name}` is a number the test puts in.
-INSERT INTO hubs (id, title, sort_key) VALUES ({hub}, 'Hub inteiro', 'hub inteiro');
+INSERT INTO hubs (id, title, nonsort, sort_key, title_key)
+    VALUES ({hub}, 'O hub inteiro', 2, 'hub inteiro', 'o hub inteiro');
 INSERT OR IGNORE INTO ontology_names (name) VALUES ('Print'), ('Electronic');
 DELETE FROM entity_classes WHERE subject_kind = 3 AND subject_id = {instance};
 INSERT INTO entity_classes (subject_kind, subject_id, position, class)
     SELECT 3, {instance}, name = 'Print', id FROM ontology_names
     WHERE name IN ('Print', 'Electronic');
-UPDATE works SET hub_id = {hub}, summary = 'Um resumo.', audience = 'Adultos' WHERE id = {work};
+UPDATE works SET hub_id = {hub}, summary = 'Um resumo.', audience = 'Adultos'
+    WHERE id = {work};
 INSERT INTO work_relations (work_id, position, kind, related_work_id)
     VALUES ({work}, 0, 1, {other_work}), ({work}, 1, 2, {other_work});
 UPDATE instances SET edition = '2. ed.', place = 'Cidade Fictícia', publisher = 'Editora Fictícia',

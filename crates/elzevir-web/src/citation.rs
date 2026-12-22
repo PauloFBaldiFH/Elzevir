@@ -214,7 +214,9 @@ pub(crate) async fn opac(
     let reader = Reader::Opac(crate::opac_rules::signed_in(&state, &headers));
     match written(&state, &headers, InstanceId(id), format, reader).await {
         Ok(text) => attachment(id, format, text),
-        Err(Refusal::Missing | Refusal::Unwritable(_)) => crate::opac::not_found(&state),
+        Err(Refusal::Missing | Refusal::Unwritable(_)) => {
+            crate::opac::missing(&state, InstanceId(id)).await
+        }
         Err(Refusal::Unavailable) => crate::opac::unavailable(),
     }
 }

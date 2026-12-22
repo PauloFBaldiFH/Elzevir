@@ -235,8 +235,7 @@ pub struct Draft {
 /// What one server answered: bibliographic [`Draft`]s, or authority drafts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SourceOutcome<D = Draft> {
-    /// The server's total and the drafts of the page; `skipped` counts records that were
-    /// not valid MARC21.
+    /// The server's total and the drafts of the page, with what is not among them.
     Found {
         /// Records the server says it has.
         total: u64,
@@ -244,6 +243,8 @@ pub enum SourceOutcome<D = Draft> {
         drafts: Vec<D>,
         /// Records of the page left out because they could not be read.
         skipped: u32,
+        /// Records of the page the server announced and did not send.
+        missing: u32,
     },
     /// No answer within the time limit, or the connection failed.
     NoResponse,

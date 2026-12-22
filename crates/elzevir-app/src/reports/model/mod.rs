@@ -114,6 +114,13 @@ pub struct Entity {
 }
 
 impl Entity {
+    /// The column relations and lists refer to. An entity with a longer key is an entry of a
+    /// list, and nothing refers to it.
+    #[must_use]
+    pub fn identifier(&self) -> &'static str {
+        self.key.first().copied().unwrap_or("id")
+    }
+
     /// The field of this name, if the entity declares it.
     #[must_use]
     pub fn field(&self, name: &str) -> Option<&'static Field> {
@@ -190,6 +197,16 @@ pub struct CodeList {
     /// The `GLOB` pattern a name must fit; one that does not is no value.
     pub like: Option<&'static str>,
 }
+
+/// The branches, for an answer picked by the name of the branch.
+pub const BRANCHES: CodeList = CodeList {
+    table: "branches",
+    key: "id",
+    label: "name",
+    only: None,
+    zero_is_missing: false,
+    like: None,
+};
 
 /// The value that picks one list out of a table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

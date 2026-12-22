@@ -10,6 +10,7 @@ use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
 
+use crate::account_messages::PaymentAbout;
 use crate::notice_center::{DailyRun, NoticeAsk, NoticesPage};
 
 /// `notices.id`.
@@ -115,6 +116,8 @@ pub enum NoticeAbout {
     Overdue(NoticeLevel),
     /// A hold waiting to be picked up until this day.
     HoldWaiting(Date),
+    /// Holds still waiting, until this day (docs/specs/circulation/hold-reminder.md).
+    HoldReminder(Date),
     /// Loans due soon.
     Advance,
     /// Loans due today.
@@ -136,6 +139,13 @@ pub enum NoticeAbout {
     EnrolmentEnding(Date),
     /// The library cancelled the patron's hold (docs/specs/circulation/holds.md, item 24).
     HoldCancelled(CancelledHoldAbout),
+    /// The patron has a new account, with this card number
+    /// (docs/specs/circulation/account-messages.md, item 3).
+    Welcome(String),
+    /// The password of the patron's account changed (account-messages.md, item 4).
+    PasswordChange,
+    /// A payment or a write-off was recorded (account-messages.md, item 5).
+    Payment(PaymentAbout),
 }
 
 /// A notice waiting to go out, by e-mail or on paper.

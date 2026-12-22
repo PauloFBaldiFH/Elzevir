@@ -62,6 +62,9 @@ pub enum Edit {
     RestoreDeletion(crate::record_bin::RestoreDeletion),
     /// Says a title received is cataloged (docs/specs/catalog/quality-rules.md, item 26).
     FinishCataloging(elzevir_domain::catalog::InstanceId),
+    /// Deletes for good what a deletion has in the bin (docs/specs/catalog/record-bin.md,
+    /// item 42).
+    PurgeDeletion(crate::record_bin::PurgeDeletion),
     /// A saved list of families (docs/specs/catalog/batch.md, part c).
     SavedList(crate::worklist::SavedListChange),
     /// A saved search (docs/specs/catalog/advanced-search.md, item 56).
@@ -78,6 +81,9 @@ pub enum Edit {
     /// An authority unlinked from Works (docs/specs/catalog/authorities.md, items 17 to
     /// 27).
     Unlink(Box<crate::authority_unlink::AuthorityUnlink>),
+    /// A name corrected in one Work only (docs/specs/catalog/authorities.md, items 49 to
+    /// 54).
+    NameInWork(Box<crate::authority_in_work::NameInWork>),
     /// Two authorities merged into one (docs/specs/catalog/authority-merge.md, items 1
     /// to 16).
     Merge(Box<crate::authority_merge::AuthorityMerge>),
@@ -206,7 +212,9 @@ pub fn validate_work_changes(changes: &mut [WorkChange]) -> Result<(), Vec<Field
             }
             // The form's rows were read and checked by `statement_rows`; the store checks
             // the whole description again.
-            WorkChange::Relations(_) | WorkChange::Statements { .. } => {}
+            WorkChange::TitleOrder(_)
+            | WorkChange::Relations(_)
+            | WorkChange::Statements { .. } => {}
         }
     }
     if errors.is_empty() {

@@ -4,7 +4,8 @@
 {% block content %}
 <div class="patrons">
 <h1>{{ t.get("patrons-title") }}</h1>
-{% if anonymized %}<p class="codes-alert codes-saved" role="status">{{ t.get("patron-anonymized") }}</p>{% endif %}
+{% if let Some(key) = service_key %}<p class="codes-alert codes-saved" role="status">{{ t.get(key) }}</p>{% endif %}
+{% if let Some(key) = done %}<p class="codes-alert codes-saved" role="status">{{ t.get(key) }}</p>{% endif %}
 <form method="get" action="/equipe/leitores" role="search" class="patron-search">
   <label for="patron-query">{{ t.get("patrons-search-label") }}</label>
   <input type="search" id="patron-query" name="q" value="{{ query }}" maxlength="256" autofocus autocomplete="off">
@@ -56,6 +57,7 @@
 {% endif %}
 {% if can_manage && registrations > 0 %}<p class="codes-alert" role="status"><a href="/equipe/leitores/alteracoes">{{ t.get_numbers("registrations-link", [("count", registrations)]) }}</a></p>{% endif %}
 {% if can_manage && detail_requests > 0 %}<p class="codes-alert" role="status"><a href="/equipe/leitores/alteracoes">{{ t.get_numbers("detail-requests-link", [("count", detail_requests)]) }}</a></p>{% endif %}
+{% if erasure_requests > 0 %}<p class="codes-alert" role="status"><a href="/equipe/leitores/alteracoes">{{ t.get_numbers("erasure-requests-link", [("count", erasure_requests)]) }}</a></p>{% endif %}
 {% if can_manage %}<p><a href="/equipe/leitores/novo">{{ t.get("patron-new") }}</a></p>
 <p><a href="/equipe/leitores/categorias">{{ t.get("patron-categories-title") }}</a></p>{% endif %}
 </div>

@@ -180,7 +180,11 @@ the first structured name element, or the part of that element before the first
 comma. Preserve compound surnames and particles in their cataloged order. Never
 infer a surname from the last word. For organizations and meetings choose the
 existing first-word table lookup, the first structured element, or the full
-heading including subordinate units. Structured boundaries count characters.
+heading including subordinate units. The form of a new profile starts with the
+first structured element, which files a unit by its institution, a government body
+by its jurisdiction and an event by its name ([open cases](call-number-open-cases.md),
+cases 7 to 9). A profile saved without the rule keeps the first word.
+Structured boundaries count characters.
 For unstructured text the first element is the full heading. Table normalization
 still handles particles, accents, apostrophes and Mc. The three-letter method
 keeps its original behavior when no new rule is selected.
@@ -232,7 +236,8 @@ says the reason, the text it is about, and what to do next:
 | The filing text does not start with a letter from A to Z | Enter a local heading, such as the number written out or the transliterated name |
 | The uniform title of the Work could not be read | Preview again, or choose the Instance title |
 | The author table has no entry for the initial | Check the table, or type the number |
-| The title gives no letter for the title mark | Preview without a title mark, or type the number |
+| The title gives no letter for the title mark | Type the title as it is read, or preview without a title mark |
+| The typed title is empty or longer than 256 characters | Type the title as it is read |
 
 Elzevir never transliterates, writes a number out or picks a contributor by
 itself. A refusal leaves the draft as it was.
@@ -244,7 +249,8 @@ entry, and as the title mark after an author. Each profile chooses which title:
 
 1. **Instance title** (default, and every profile saved before this rule): the
    title of the publication in hand. A translation is marked by its translated
-   title.
+   title. "Default" means a profile saved without the rule: the form of a new profile
+   starts with the preferred title (section 25).
 2. **Preferred title of the Work**: the uniform title of the Work's Hub (MARC
    `130`/`240` at the edge) or, when the Work has no Hub, the Work's own title.
    The translations of one uniform title get the same mark.
@@ -268,6 +274,22 @@ title mark". The choice is not saved and applies to the entry and the mark.
 
 A profile with the default is stored without the rule, exactly as before. No
 saved call number changes.
+
+### A title typed as it is read (CN-08 part 4)
+
+A title such as "1984" gives no letter, and Elzevir does not write the number out:
+the words depend on the language and on how the title is read. In "Adjust entry and
+title mark" the cataloger may type the title as it is read, for one preview.
+
+1. The typed title takes the place of every recorded title, in the entry by title
+   and in the title mark. The preview names it. It is not saved in the record.
+2. It is used as typed: its first word is never taken for an article ("Um dois
+   três").
+3. An empty title, one longer than 256 characters or one with control characters is
+   refused. The preview never falls back to the recorded title in silence.
+
+The rules of the entry and the title that no cataloger has reviewed yet, the sources
+behind each one and how sure it is, are in [open cases](call-number-open-cases.md).
 
 ### PHA digits per profile
 
@@ -531,3 +553,180 @@ stands alone.
     request names the section, the revision and the profile impact the page
     showed. A refusal from either step appears in the panel's status line
     with focus on it.
+
+## 22. The neighbors on the shelf (CN-12)
+
+Sections 20 and 21 belong to CN-05.
+
+The preview of **one** call number shows where it would stand: the saved Item right before
+it, the number itself, and the saved Item right after it, with their titles.
+
+1. The area is the comparison area of the profile (section 7): home branch, same collection
+   in the branch, or whole library. With the comparison off, or with no home branch filled
+   in, the preview shows no place, and the notice of section 7 says why.
+2. The order is the contract of [shelf order](shelf-order.md), by the scheme of the profile.
+   "Primary classification" takes the scheme recorded in the Work.
+3. Withdrawn Items, Items without a call number and the saved Item being edited are left
+   out. Rows of the draft are not on the shelf yet, so they are left out too. For the same
+   reason a batch of two or more rows shows no place.
+4. Items that share the call number stand right before it, the one with the highest
+   identifier nearest.
+5. When there is nothing on one side, the preview says the number would be the first or the
+   last one of the area.
+6. A saved call number that does not read by the scheme has no certain place. It is not
+   shown as a neighbor, and the preview says how many Items were left out for it.
+7. When the previewed number itself does not read by the scheme, or the scheme has no known
+   order, the preview says Elzevir cannot tell the place and asks the person to check the
+   shelf. When the shelf cannot be read, it says so.
+8. The place is advice from one read snapshot. It reserves nothing, refuses nothing, and
+   writes nothing. Manual edits after the preview are outside it, as in section 7.
+
+**No index is stored.** The roadmap expected an indexed, versioned order with backfill and
+invalidation. Reading the call numbers of the area and ordering them in memory gives the
+same answer with nothing to go stale: no migration, no key to rebuild when the contract
+changes, no Item touched. Measured on 2026-12-22 with 100,000 saved Items, release build:
+median 115 ms
+for Dewey and 121 ms for UDC over the whole library, 94 ms for a branch with 80,000 of
+them (95th percentile up to 125 ms, 40 readings each). Revisit this if a library is so
+large that the preview feels slow, or when a screen needs to page through a whole shelf in order.
+
+**Koha:** Koha browses the neighbors in the OPAC (preferences `OPACShelfBrowser` and
+`ShelfBrowserUses…`), which is item `W4-11` of the evolution roadmap and may reuse this
+search. This section was not compared with it. Parity: `livre`.
+
+Evidence (N2): the search agrees with a whole shelf put in order, as a property
+(`call_number::shelf` in `elzevir-app`); area, withdrawn and edited Items in the store; both
+languages in `elzevir-web`; the running server, and saved Items unchanged, in
+`crates/elzevir/tests/catalog_settings_page/neighbors.rs`; Chromium and Firefox in
+`e2e/call-number-apply.mjs`.
+
+## 23. Ways out of a shared call number (CN-13 part 1)
+
+When the preview of **one** call number finds other books with it (section 7), it offers
+call numbers that no other book of the area has, each with its reason. The shared number
+stays chosen until the person picks another, and may be kept.
+
+1. The closest relation among the books that share the number decides what is offered:
+
+   | Shares with | Offered, in this order | Why |
+   | --- | --- | --- |
+   | Another edition of the same Work | The year of publication, when the layout does not show it | The book number keeps the editions together |
+   | Another Work of the same main author | More letters of the title | The author number keeps the author together |
+   | Another author | The whole number of the table, when the profile abbreviates it (PHA with two digits). One more digit in the author number. More letters of the title | One more digit is instruction 3 of the Cutter-Sanborn table ([open cases](call-number-open-cases.md), case 1) |
+
+   The same author means the same agent record. Two records with the same heading count as
+   two authors, as in section 7.
+2. The digits are tried in the order 5, 3, 7, 2, 4, 6, 8, 9. The sources of case 1 say to
+   avoid 0 and 1 and that 5 leaves room on both sides. The order of the others is ours.
+3. Each way offers at most one number: the first that no other book of the area has. The
+   check is the one of section 7. If it cannot run, nothing is offered as free.
+4. The number of a title entry may grow like an author's. A title entry has no title mark,
+   so longer marks are not offered for it. A number made of letters has no digit to add.
+5. The year goes after the class, the author portion and the edition, before the volume
+   and the copy. A record without a four-digit year does not offer it.
+6. Each option shows its own place on the shelf (section 22). The list does not judge
+   alphabetical order: when the new author files before the one already there, the extra
+   digit still files after, and the neighbors make that visible.
+7. When there is nothing to offer, the preview says so and asks to check the edition, the
+   year and the volume, or to keep the number and edit it in the grid. Elzevir never makes
+   up a suffix.
+8. Nothing is reserved. Two people previewing at the same time may be offered the same
+   number. A batch of two or more rows offers nothing, only the notices of section 7.
+9. "Apply to draft" writes the option chosen. As before, only a save changes an Item.
+
+Reuse of a number already on the shelf and the check on apply are section 24.
+
+Parity: `livre`. Evidence (N2): the rule for each relation, the digit order, abbreviated
+numbers and title entries in `call_number::alternatives` (`elzevir-app`); the running
+server in `crates/elzevir/tests/catalog_settings_page/neighbors.rs`; choosing and applying
+an option in `e2e/call-number-apply.mjs`, Chromium and Firefox.
+
+## 24. The number an author already has, and the check on apply (CN-13 part 2)
+
+Once a book was told apart by one more digit, the next book of the same author must follow
+it. Otherwise the author's books part on the shelf.
+
+1. The preview of one call number reads the call numbers the main author's Works already
+   have in the comparison area: every Item that is not withdrawn, of every Instance of
+   those Works, this one included. The same author means the same agent record.
+2. A number counts when it is of the same class, starts with the same letter, and its
+   digits are the ones the table prints, whole or followed by more. Any other number is
+   left alone: it may come from another table, and Elzevir does not guess.
+3. When the author's books use a number other than the generated one, that number is the
+   first option of section 23, even if no other book shares the generated one. The most
+   used number wins, then the shortest. The generated number stays chosen until the person
+   picks another.
+4. An author who also has the generated number is not asked again, unless a book of
+   another author shares it.
+5. When the author's number is offered, no new digit is: a second number would part the
+   author's books. Longer title marks are still offered.
+6. If another book has the author's number whole, the option goes on with the year when
+   that book is another edition of the same Work, or with more letters of the title when it
+   is another Work.
+7. This applies when the main entry of the Work gives the notation. A title entry, a local
+   entry or another person chosen for the preview has no number to follow.
+8. **On apply**, the server compares again each number that is about to enter the draft,
+   batches included. If more books have it than the preview said, nothing is applied, and
+   the message names the number and asks for a new preview. A number the preview could not
+   compare, or whose comparison is off, is not compared here either.
+
+This narrows the time in which two people can take the same number, and does not close it:
+a number is not reserved, two people may still save it, and the next preview of either book
+shows it as shared. A number typed or edited by hand in the grid is not compared.
+
+Parity: `livre`. Evidence (N2): the choice of the number and its follow-ups in
+`call_number::alternatives` (`elzevir-app`); the author's numbers by area in the store; the
+running server, with an author told apart before and a number taken after the preview, in
+`crates/elzevir/tests/catalog_settings_page/neighbors.rs`; a number taken while the preview
+is open in `e2e/call-number-apply.mjs`, Chromium and Firefox.
+
+## 25. The language letter of a translation (CN-09 part 1)
+
+A translation stands beside its original when both have the author number and the title mark
+of the original, and a letter for the language tells them apart: `S544s` for *The sands of
+time* and `S544s.P` for its Portuguese translation. It is instruction 10 of the
+Cutter-Sanborn table ([open cases](call-number-open-cases.md), case 15).
+
+1. Each profile chooses what stands before the letter, or no letter: **no letter** (default,
+   and every profile saved before this rule), against the title mark (`S544sP`, as in
+   Cutter's examples), after a point (`S544s.P`) or after a colon (`S544s:P`). The letters
+   follow the whole author portion, so a profile without a title mark or a title entry has
+   them too. A layout without `{notation}`, or a profile without an author notation, has
+   none.
+2. The letters come from a list the profile keeps, such as `por P; eng I`: a three-letter
+   language code, a space and one to four letters from A to Z, separated by semicolons. The
+   form starts with a list in the language of the interface, because the letter is the
+   initial of the language's name in the library's own language. Once saved, the list
+   belongs to the profile: changing the interface language changes no call number. A list
+   with a mistake or a repeated language is refused. `fra` and `fre`, and the other languages
+   with two codes, are one language.
+3. **Only the record says that a book is a translation**: the Work has the language of the
+   original (`bf:language` with the part `original`, MARC `041 $h`) and a language that is
+   not it, or a "translation of" relation to another Work. Elzevir never infers it from a
+   title. A Work in the language of the original gets no letter.
+4. When the Work has a uniform title that differs from its own and the record does not say
+   whether it is a translation, the number gets no letter and the preview says so.
+5. A bilingual edition gets the letters of its one language that is not the original's. The
+   preview is refused, with the reason and the next step, when the translation has no
+   language, has more than one, or has one the profile's list lacks.
+6. In "Adjust entry and title mark" a person may leave the letters out or type them, for one
+   preview. Typed letters go where the profile puts them, or after a point when the profile
+   has no rule. Nothing is saved in the record.
+7. The form of a new profile starts with the preferred title of the Work and the letter
+   after a point, the practice UFES reports for most Brazilian libraries. Saved profiles
+   keep their rules, and no saved call number changes. The caution of section 8 on volumes
+   that share a series title applies.
+8. On the shelf, letters written with a capital against a book number, after a point or a
+   colon, belong to that book number ([shelf order](shelf-order.md)): `S544s.E 2. ed.` is an
+   English translation in its second edition, not copy 2.
+
+Out of this part: the initial of the translator, which tells apart two translations into
+one language (section 23 already offers ways out of the shared number); treating books in the
+national language as originals; and the translation numbers of the Library of Congress, which
+belong to CN-07.
+
+Parity: `livre`. Evidence (N2): the rule, the record's cases, the refusals and the list in
+`call_number::translation` (`elzevir-app`); the order in `shelf_order` (`elzevir-domain`);
+both languages in `elzevir-web`; imported translations on the running server in
+`crates/elzevir/tests/catalog_settings_page/translation.rs`; the typed letters in
+`e2e/call-number-apply.mjs`, Chromium and Firefox.

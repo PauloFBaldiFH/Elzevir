@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Recovery validates the operator's journal before any service or data change.
-use crate::update_journal::{Journal, Phase};
+use crate::update_journal::{Host, Journal, Phase};
 use std::path::{Path, PathBuf};
 #[derive(clap::Args)]
 pub(crate) struct Args {
@@ -66,11 +66,21 @@ impl Backend for Native {
                 .is_some_and(|health| health.version == *expected))
     }
     fn stop(&self, journal: &Journal) -> Result<(), String> {
-        crate::service::native_action("stop", &journal.service)
+        match journal.host() {
+            Host::Service(name) => crate::service::native_action("stop", name),
+            Host::Personal => crate::background::stop(&journal.directory).map(drop),
+        }
     }
     fn start(&self, journal: &Journal) -> Result<(), String> {
-        crate::service::native_action("start", &journal.service)?;
-        crate::host_jobs::wait_healthy(&journal.directory)
+        match journal.host() {
+            Host::Service(name) => {
+                crate::service::native_action("start", name)?;
+                crate::host_jobs::wait_healthy(&journal.directory)
+            }
+            Host::Personal => {
+                crate::background::restart(&journal.executable, &journal.directory, &journal.config)
+            }
+        }
     }
     fn restore(&self, journal: &Journal, backup: &Path) -> Result<(), String> {
         if crate::restore_journal::pending(&journal.directory) {
@@ -85,7 +95,9 @@ impl Backend for Native {
     }
 }
 pub(crate) fn execute(directory: &Path, executable: &Path, config: &Path) -> Result<(), String> {
-    crate::service::require_operator()?;
+    if crate::installation::managed(executable) {
+        crate::service::require_operator()?;
+    }
     let _lock = crate::installation::lock(executable)?;
     let mut journal = Journal::load(executable)?;
     if directory
@@ -178,7 +190,7 @@ mod tests {
                 &executable,
                 &directory,
                 &config,
-                "elzevir",
+                Host::Service("elzevir"),
                 &previous,
                 "v1.0.0",
                 crate::release::hash(&new).unwrap(),

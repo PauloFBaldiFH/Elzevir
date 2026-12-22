@@ -9,9 +9,10 @@
 
 use elzevir_app::catalog::NewRecord;
 use elzevir_app::profiles::{InstanceField, WorkField};
-use elzevir_app::statement_rows::{StatementRow, concept_choices, is_literal, is_relation, row_of};
+use elzevir_app::statement_rows::{StatementRow, is_literal, is_relation, row_of};
 use elzevir_data::bibframe::{Entity, Property, properties_of};
 use elzevir_domain::catalog::IdentifierKind;
+use elzevir_domain::initial_articles::starts;
 use elzevir_domain::quality::{self, QualityRule};
 use elzevir_domain::statement::{EntityKind, Statement, Value, is_typed};
 use elzevir_web_templates::{
@@ -19,6 +20,7 @@ use elzevir_web_templates::{
     I18n,
 };
 
+use crate::concepts;
 use crate::detail_lines::detail_cell;
 use crate::icons::concept_icon;
 use crate::record_form::{instance_field, work_field};
@@ -74,7 +76,7 @@ const WORK: Layout<WorkField> = Layout {
         (Section::AdminMetadata, "edit-section-admin-metadata"),
     ],
     typed: &[
-        ("title", &[WorkField::Title]),
+        ("title", &[WorkField::Title, WorkField::TitleOrder]),
         ("contribution", &[WorkField::Contributions]),
         ("classification", &[WorkField::Classification]),
         ("language", &[WorkField::Languages]),
@@ -223,9 +225,13 @@ fn item_section(property: &Property) -> Section {
 
 /// Every field of a Hub or an Item described by `statements`: neither has a typed part
 /// here (the Hub's title is its card's, the Item's typed parts are the grid's).
-pub(crate) fn described_sections(entity: Entity, statements: &[Statement]) -> Vec<FormSection> {
+pub(crate) fn described_sections(
+    t: &I18n,
+    entity: Entity,
+    statements: &[Statement],
+) -> Vec<FormSection> {
     let layout = if entity == Entity::Hub { &HUB } else { &ITEM };
-    lay_out(layout, Vec::new(), statements, |_| None)
+    lay_out(t, layout, Vec::new(), statements, |_| None)
 }
 
 fn work_section(property: &Property) -> Section {
@@ -351,10 +357,15 @@ pub(crate) fn work_sections(t: &I18n, record: &NewRecord) -> Vec<FormSection> {
     // The classes are not a property: they open the content.
     let category = (Section::Content, work_field(t, record, WorkField::Classes));
     lay_out(
+        t,
         &WORK,
         vec![category],
         &record.work_description.statements,
-        |part| Some(work_field(t, record, part)),
+        // A title of one word, or none yet, has one place.
+        |part| {
+            (part != WorkField::TitleOrder || starts(&record.work_title, 2).len() > 1)
+                .then(|| work_field(t, record, part))
+        },
     )
 }
 
@@ -381,6 +392,7 @@ pub(crate) fn instance_sections(t: &I18n, record: &NewRecord) -> Vec<FormSection
         instance_field(t, record, identifier, InstanceField::OpacHidden),
     );
     lay_out(
+        t,
         &INSTANCE,
         vec![category, hidden],
         &record.instance.description.statements,
@@ -389,6 +401,7 @@ pub(crate) fn instance_sections(t: &I18n, record: &NewRecord) -> Vec<FormSection
 }
 
 fn lay_out<F: Copy>(
+    t: &I18n,
     layout: &Layout<F>,
     untyped: Vec<(Section, FormField)>,
     statements: &[Statement],
@@ -434,7 +447,7 @@ fn lay_out<F: Copy>(
         {
             push(
                 section,
-                statement_field(layout.entity, property, statements),
+                statement_field(t, layout.entity, property, statements),
             );
         }
     }
@@ -443,6 +456,7 @@ fn lay_out<F: Copy>(
 
 /// The rows of the statements of `property` among `statements`.
 pub(crate) fn statement_field(
+    t: &I18n,
     entity: Entity,
     property: &'static Property,
     statements: &[Statement],
@@ -455,12 +469,12 @@ pub(crate) fn statement_field(
         .filter(|statement| !elzevir_app::host_editing::is_entry(statement))
         .map(|statement| &statement.value)
         .collect();
-    let columns = columns_of(property, &stored);
+    let columns = columns_of(t, property, &stored);
     let rows = stored
         .iter()
         .map(|value| {
             let row = row_of(value);
-            cells(&columns, &row, &detail_cell(entity, property, &row))
+            cells(&columns, &row, &detail_cell(t, entity, property, &row))
         })
         .collect();
     FormField {
@@ -472,7 +486,7 @@ pub(crate) fn statement_field(
             blank: cells(
                 &columns,
                 &StatementRow::default(),
-                &detail_cell(entity, property, &StatementRow::default()),
+                &detail_cell(t, entity, property, &StatementRow::default()),
             ),
         },
         property: property.name,
@@ -494,7 +508,7 @@ const fn column(name: &'static str, label_key: &'static str, kind: ColumnKind) -
 
 /// A literal is a text and its language; any other value a concept of the property's
 /// vocabularies (when it has one), a label or an IRI.
-fn columns_of(property: &Property, stored: &[&Value]) -> Vec<FormColumn> {
+fn columns_of(t: &I18n, property: &Property, stored: &[&Value]) -> Vec<FormColumn> {
     let kept = column("kept", "edit-column-kept", ColumnKind::Hidden);
     if is_literal(property) {
         return vec![
@@ -504,13 +518,10 @@ fn columns_of(property: &Property, stored: &[&Value]) -> Vec<FormColumn> {
         ];
     }
     let mut columns = Vec::new();
-    let mut options: Vec<FormOption> = concept_choices(property.name)
-        .map(|(value, label)| FormOption {
-            icon: concept_icon(&value),
-            value,
-            label: label.to_owned(),
-        })
-        .collect();
+    let mut options = concepts::options(t, property.name);
+    for option in &mut options {
+        option.icon = concept_icon(&option.value);
+    }
     if !options.is_empty() {
         // A stored concept the Library of Congress has since deprecated stays choosable.
         for value in stored {
@@ -518,7 +529,7 @@ fn columns_of(property: &Property, stored: &[&Value]) -> Vec<FormColumn> {
                 let value = format!("{scheme}/{code}");
                 if !options.iter().any(|option| option.value == value) {
                     options.push(FormOption {
-                        label: value.clone(),
+                        label: concepts::stored(t, &value),
                         value,
                         icon: None,
                     });
@@ -624,7 +635,7 @@ mod tests {
         }
         assert!(WORK.pending.is_empty() && INSTANCE.pending.is_empty());
         for (layout, entity) in [(&HUB, Entity::Hub), (&ITEM, Entity::Item)] {
-            let sections = described_sections(entity, &[]);
+            let sections = described_sections(&t, entity, &[]);
             assert!(uncovered(layout, &sections).is_empty(), "{entity:?}");
             assert!(sections.iter().all(|section| !section.fields.is_empty()));
             assert!(layout.pending.is_empty());
@@ -641,7 +652,12 @@ mod tests {
                 code: "txt".to_owned(),
             },
         }];
-        let field = statement_field(Entity::Work, property, &statements);
+        let field = statement_field(
+            &I18n::english().unwrap(),
+            Entity::Work,
+            property,
+            &statements,
+        );
         let FormInput::Rows { rows, blank } = field.input else {
             panic!("rows")
         };
@@ -662,8 +678,8 @@ mod tests {
         for section in [
             work_sections(&t, &record),
             instance_sections(&t, &record),
-            described_sections(Entity::Hub, &[]),
-            described_sections(Entity::Item, &[]),
+            described_sections(&t, Entity::Hub, &[]),
+            described_sections(&t, Entity::Item, &[]),
         ]
         .into_iter()
         .flatten()
@@ -680,7 +696,7 @@ mod tests {
         // What is no property of the ontology, or five of them, has no term.
         assert!(terms.contains("") && terms.contains("aspectRatio") && terms.contains("title"));
         let ratio = elzevir_data::bibframe::property("aspectRatio").unwrap();
-        let field = statement_field(Entity::Work, ratio, &[]);
+        let field = statement_field(&t, Entity::Work, ratio, &[]);
         assert_eq!(field.label(&t), "Proporção da imagem");
         assert_eq!(field.label(&I18n::english().unwrap()), "Aspect ratio");
     }

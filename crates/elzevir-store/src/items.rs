@@ -408,6 +408,25 @@ impl ItemGridSource for ElzevirStore {
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
+    fn shelf_place(
+        &self,
+        query: &elzevir_app::call_number::ShelfQuery,
+    ) -> Result<elzevir_app::call_number::ShelfPlace, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::shelf::place(c, query))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn author_numbers(
+        &self,
+        instance: InstanceId,
+        area: &elzevir_app::call_number::ShelfProbe,
+    ) -> Result<Vec<String>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::shelf::author_numbers(c, instance, area))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
     fn hub_title(
         &self,
         hub: elzevir_domain::catalog::HubId,
