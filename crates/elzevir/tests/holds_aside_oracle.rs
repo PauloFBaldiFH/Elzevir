@@ -164,22 +164,12 @@ fn set_aside_as_the_oracle_did(by_itself: bool) {
     }
     for (number, (item, step)) in recording.items.iter().zip(&recording.steps).enumerate() {
         let branches = (item.home_library.as_str(), item.holding_library.as_str());
+        let status = ItemStatus::default();
         if number == 0 {
-            library.add_item(
-                &item.barcode,
-                branches,
-                &item.item_type,
-                ItemStatus::default(),
-            );
+            library.add_item(&item.barcode, branches, &item.item_type, status);
         } else {
             let instance = add_instance(&library);
-            library.add_item_to(
-                instance,
-                &item.barcode,
-                branches,
-                &item.item_type,
-                ItemStatus::default(),
-            );
+            library.add_item_to(instance, &item.barcode, branches, &item.item_type, status);
         }
         library.set_rules(&step.rules).unwrap();
         let at = local(&step.at);
