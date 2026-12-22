@@ -683,6 +683,14 @@ fn each_text_rule_reads_its_own_table_once() {
     assert_eq!(plan(&db, &of_items(found, "call_number")), joined);
     let range = is("call_number", serde_json::json!({"at_least": text("869")}));
     assert_eq!(plan(&db, &of_items(range, "instance.work.title")), joined);
+    // Beside a test an index answers, only the rows it finds are read.
+    let one = is("barcode", serde_json::json!({"equal": text("B1")}));
+    let found = is("call_number", serde_json::json!({"contains": text("869")}));
+    let steps = plan(
+        &db,
+        &of_items(serde_json::json!({"all": [found, one]}), "id"),
+    );
+    assert!(steps[0].starts_with("SEARCH t1 USING INDEX"), "{steps:?}");
     let begins = is("title", serde_json::json!({"starts_with": text("e")}));
     let years = is(
         "publication_year",
