@@ -11,6 +11,8 @@ The interface says one name for each concept, in each language. The glossary is 
 3. The BIBFRAME classes keep the ontology's names next to the screen's (Work and "Obra", Instance and "Instância", Item and "exemplar", Hub). The glossary renames no class of the model.
 4. A concept without words to avoid is still recorded, so that new text finds its term: the definition says what it names and what it does not.
 
+4a. The [assistant](assistant.md#55-explain-explain) explains the terms from the same file, which `cargo xtask codegen` turns into the table `TERMS` of `elzevir-data`. A definition is therefore written for the staff to read, not only for who writes interface text.
+
 ## The check
 
 5. `cargo xtask check-terms` reads the Fluent packs of the staff interface and the OPAC (`crates/elzevir-web-templates/locales/`), the panel (`crates/elzevir-panel/locales/`) and the desktop shell (`desktop/locales/`), in both languages. `cargo xtask ci` runs it.
