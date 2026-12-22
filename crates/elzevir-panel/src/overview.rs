@@ -111,20 +111,24 @@ fn protection(ops: Option<&Operations>, m: &Messages) -> Vec<Line<'static>> {
 pub(crate) enum Endpoint {
     Catalog,
     Staff,
+    Internet,
 }
 
 impl Endpoint {
-    const ALL: [Self; 2] = [Self::Catalog, Self::Staff];
+    /// The addresses that open the library on this computer.
+    pub(crate) const LOCAL: &[Self] = &[Self::Catalog, Self::Staff];
     fn key(self) -> &'static str {
         match self {
             Self::Catalog => "desk-local-catalog",
             Self::Staff => "desk-local-staff",
+            Self::Internet => "publish-address",
         }
     }
     pub(crate) fn url(self, sample: &Snapshot) -> Option<&str> {
         match self {
             Self::Catalog => sample.addresses.catalog.as_deref(),
             Self::Staff => sample.addresses.staff.as_deref(),
+            Self::Internet => sample.operations.publication.as_ref()?.address.as_deref(),
         }
     }
 }
@@ -532,11 +536,17 @@ fn addresses(page: &mut Page<'_, '_>, r: Rect, sample: Option<&Snapshot>, panel:
             );
         }
     }
-    address_rows(page, inner, sample, if compact { 5 } else { 3 });
-    address_tests(page, inner, sample, panel.diagnostics.pending);
+    address_rows(
+        page,
+        inner,
+        sample,
+        if compact { 5 } else { 3 },
+        Endpoint::LOCAL,
+    );
+    address_tests(page, inner, sample, panel);
 }
 
-fn address_tests(page: &mut Page<'_, '_>, inner: Rect, sample: Option<&Snapshot>, pending: bool) {
+fn address_tests(page: &mut Page<'_, '_>, inner: Rect, sample: Option<&Snapshot>, panel: &Panel) {
     let m = page.m;
     let y = inner.height - 1;
     let local = slice(Rect { width: 21, ..inner }, y, 1);
@@ -545,8 +555,16 @@ fn address_tests(page: &mut Page<'_, '_>, inner: Rect, sample: Option<&Snapshot>
         "desk-test-local",
         Action::Launch(Intent::TestLocal),
         Variant::Secondary,
-        ready(sample.is_some(), pending),
+        ready(sample.is_some(), panel.diagnostics.pending),
     );
+    let (text, color) = crate::publication::summary(panel, m).unwrap_or_else(|| {
+        let key = if page.scene.desktop {
+            "desk-local-scope"
+        } else {
+            "desk-no-desktop"
+        };
+        (m.get(key), theme::MUTED)
+    });
     page.line(
         Rect::new(
             local.right() + 1,
@@ -554,12 +572,7 @@ fn address_tests(page: &mut Page<'_, '_>, inner: Rect, sample: Option<&Snapshot>
             inner.right().saturating_sub(local.right() + 1),
             1,
         ),
-        Line::from(m.get(if page.scene.desktop {
-            "desk-local-scope"
-        } else {
-            "desk-no-desktop"
-        }))
-        .style(theme::surface().fg(theme::MUTED)),
+        Line::from(text).style(theme::surface().fg(color)),
     );
 }
 
@@ -568,9 +581,10 @@ pub(crate) fn address_rows(
     inner: Rect,
     sample: Option<&Snapshot>,
     start: u16,
+    endpoints: &[Endpoint],
 ) {
     let m = page.m;
-    for (i, endpoint) in (0u16..).zip(Endpoint::ALL) {
+    for (i, endpoint) in (0u16..).zip(endpoints.iter().copied()) {
         let y = start + i;
         let line = slice(inner, y, 1);
         let label_w = if inner.width >= 100 { 22 } else { 21 };

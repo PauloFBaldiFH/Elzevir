@@ -20,8 +20,9 @@
    45 s, `User=elzevir` by default (`--account` can select another
    existing non-root account), `UMask=0077`, `NoNewPrivileges`,
    `ProtectSystem=strict`, and `ProtectHome=true`. Only the
-   institution directory is writable. Fixed ports below 1024 enable only
-   `CAP_NET_BIND_SERVICE`. ExecStart passes the absolute configuration
+   institution directory is writable. The only capability is
+   `CAP_NET_BIND_SERVICE`, which allows ports below 1024, because the library may be
+   published on port 443 later ([publishing.md](publishing.md)). ExecStart passes the absolute configuration
    path. Paths with spaces, $, %, or quotes use systemd escaping and no shell.
 4. Installing under systemd publishes the unit without overwriting, reloads
    the manager, and enables startup at boot. It does not start immediately.

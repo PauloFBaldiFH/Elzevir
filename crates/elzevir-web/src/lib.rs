@@ -222,6 +222,7 @@ mod see_references;
 mod serials;
 mod service;
 mod session;
+mod shelf_place;
 mod shipments;
 mod short_notices;
 mod sru;
@@ -258,7 +259,9 @@ use elzevir_app::memory::MemoryProbe;
 use elzevir_app::staff::StaffDirectory;
 use elzevir_web_templates::I18n;
 
-pub use access::{AccessError, AccessPolicy, normalize_hostname, restrict_access};
+pub use access::{
+    AccessError, AccessPolicy, encrypted_access, normalize_hostname, restrict_access,
+};
 pub use catalog::StaffPorts;
 pub use oai::{OaiEvent, OaiRepository};
 pub use opac::OpacPorts;
@@ -1663,6 +1666,7 @@ fn patron_routes() -> Router<AppState> {
             "/equipe/leitores/{id}/anonimizar",
             post(patron_privacy::anonymize),
         )
+        .route("/equipe/leitores/{id}/apagar", post(patron_privacy::delete))
         .route(
             "/equipe/leitores/{id}/exportar",
             post(patron_privacy::export),
