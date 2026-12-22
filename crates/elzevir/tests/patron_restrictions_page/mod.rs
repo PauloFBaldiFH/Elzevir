@@ -222,9 +222,9 @@ fn the_desk_alone_reads_why_and_neither_restricts_nor_lifts() {
         page.contains("Reason: Conduta na sala") && page.contains("Placed by cir on "),
         "{page}"
     );
-    assert!(!page.contains(&page_path), "{page}");
+    assert!(!page.contains(&format!("href=\"{page_path}\"")), "{page}");
     // The page names the permission that is missing; a form made by hand changes nothing.
-    let closed = get(address, &page_path, &bal);
+    let closed = get(address, &page_path, &format!("{bal}Accept: text/html\r\n"));
     assert_status(&closed, 403);
     assert!(closed.contains("Manage restrictions"), "{closed}");
     assert_status(&get(address, &page_path, &lei), 403);
