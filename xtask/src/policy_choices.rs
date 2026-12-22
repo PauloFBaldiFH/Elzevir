@@ -44,7 +44,7 @@ const SENSITIVITIES: [(&str, &str); 3] = [
 ];
 
 /// The staff permissions that may change a choice, by their registry name.
-const PERMISSIONS: [(&str, &str); 4] = [
+const PERMISSIONS: [(&str, &str); 5] = [
     ("circulation_policy", "CirculationPolicy"),
     ("money_policy", "MoneyPolicy"),
     ("privacy_policy", "PrivacyPolicy"),
