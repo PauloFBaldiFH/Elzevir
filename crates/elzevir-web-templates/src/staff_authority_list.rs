@@ -26,6 +26,8 @@ pub struct AuthorityListPage<'a> {
     pub previous: Option<String>,
     /// The address of the next page, when there is one.
     pub next: Option<String>,
+    /// The form that exports what the tab found, for who may export.
+    pub export: Option<String>,
 }
 
 /// A tab of the list: one class of authority and how many it finds.

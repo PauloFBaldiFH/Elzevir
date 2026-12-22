@@ -29,6 +29,45 @@ fn named(key: &RuleKey) -> String {
     )
 }
 
+/// The overdue notice rules of `overduerules` (item 18a).
+pub(super) fn overdue_rules(plan: &KohaPlan, found: &Footprint) -> TableCheck {
+    let mut check = TableCheck::new(Table::OverdueRules);
+    for (id, why) in &plan.overdue_read.left {
+        check.in_dump += 1;
+        check.explain(Cause::OverdueRule(*why), &id.to_string());
+    }
+    let mut seen = BTreeSet::new();
+    for rule in &plan.overdue_rules {
+        let number = rule.id.to_string();
+        let key = (rule.branch.clone(), rule.category.clone());
+        // A rule that only keeps its branch apart: its row is among those left out.
+        let of_a_row = !plan.overdue_read.silent.contains(&rule.id);
+        check.in_dump += usize::from(of_a_row);
+        match found.overdue_rules.get(&key) {
+            None => check.differ(&number, Unexplained::Missing),
+            Some(levels) => {
+                check.arrived += usize::from(of_a_row);
+                if *levels != rule.levels {
+                    check.differ(&number, Unexplained::Field("levels"));
+                }
+            }
+        }
+        seen.insert(key);
+    }
+    for (branch, category) in found
+        .overdue_rules
+        .keys()
+        .filter(|key| !seen.contains(*key))
+    {
+        let branch = branch.as_deref().unwrap_or("*");
+        check.differ(
+            &format!("({branch}, {category})"),
+            Unexplained::ExtraBy("rule"),
+        );
+    }
+    sorted(check)
+}
+
 pub(super) fn rules(plan: &KohaPlan, found: &Footprint) -> TableCheck {
     let mut check = TableCheck::new(Table::Rules);
     for (id, why) in &plan.rules_left {

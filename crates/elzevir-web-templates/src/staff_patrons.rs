@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::I18n;
+use crate::{I18n, PatronSection};
 
 /// The patron search.
 #[derive(Template)]
@@ -88,7 +88,7 @@ pub struct PatronLine {
 #[template(path = "staff_patron.html")]
 #[expect(
     clippy::struct_excessive_bools,
-    reason = "each flag is an independent switch the template reads: two permissions and two confirmation states"
+    reason = "each flag is an independent switch the template reads: two permissions, two confirmation states and the reading history"
 )]
 pub struct StaffPatron<'a> {
     /// Interface texts.
@@ -118,6 +118,12 @@ pub struct StaffPatron<'a> {
     /// each line with its reason and its action (docs/specs/circulation/patrons.md, items
     /// 37 to 46); empty when the patron is in good standing.
     pub situation: Vec<SituationRow>,
+    /// The sections of the third zone, in order (interface §24.2, item 8).
+    pub sections: Vec<PatronSection>,
+    /// The section that is open.
+    pub section: PatronSection,
+    /// Whether the patron agreed to keep a reading history.
+    pub keeps_history: bool,
     /// What the patron owes, when they owe something.
     pub owed: Option<String>,
     /// The lines of the account, newest first.
@@ -139,6 +145,8 @@ pub struct StaffPatron<'a> {
     /// The patron's alert requests, for staff with the patrons permission
     /// (docs/specs/serials/history-and-alerts.md, item 22).
     pub serial_alerts: Vec<crate::PatronAlertRow>,
+    /// The latest notices to the patron (docs/specs/circulation/notices.md, item 49).
+    pub sent_notices: Vec<crate::NoticeRow>,
     /// The routing lists that name the patron, for staff with the patrons permission
     /// (docs/specs/serials/routing-lists.md, item 18).
     pub routing_lists: Vec<crate::PatronRoutingRow>,

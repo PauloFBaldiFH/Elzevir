@@ -12,6 +12,7 @@ use elzevir_domain::long_overdue::LongOverdueSettings;
 use elzevir_domain::notice::{LevelsError, OverdueLevel};
 use elzevir_domain::notice_text::{NoticeText, NoticeTextError, NoticeTextKind};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
+use elzevir_domain::starting_rules::StartingRules;
 use elzevir_domain::suspension::RestrictionKind;
 use jiff::Zoned;
 use serde::{Deserialize, Serialize};
@@ -37,6 +38,13 @@ pub const MAX_RULES_PER_CHANGE: usize = RuleKind::ALL.len();
 pub enum CirculationCommand {
     /// Sets or removes rules at one scope.
     SetRules(RuleChange),
+    /// Writes the rules a new library starts with, for any branch, category and policy; a
+    /// library that already has a rule keeps what it has. Only the installation sends it
+    /// (docs/specs/circulation/rules.md, items 20 to 24).
+    SetStartingRules {
+        /// Each rule by its name (Koha's `rule_name`) with its value.
+        values: Vec<(String, String)>,
+    },
     /// Changes one branch's calendar (docs/specs/circulation/calendar.md).
     ChangeCalendar(CalendarChange),
     /// Lends an Item to a patron (docs/specs/circulation/checkout.md).
@@ -158,6 +166,12 @@ pub enum CirculationCommand {
         /// When.
         at: Zoned,
     },
+    /// Puts a sent or failed notice to go out again, to the patron's address of now
+    /// (docs/specs/circulation/notices.md, items 45 and 46).
+    ResendNotice {
+        /// The notice.
+        notice: NoticeId,
+    },
     /// Queues the overdue notices due today: the daily run
     /// (docs/specs/circulation/notices.md).
     QueueOverdueNotices {
@@ -214,11 +228,23 @@ impl CirculationCommand {
         }
     }
 
+    /// The command that writes `rules` in a new library.
+    #[must_use]
+    pub fn starting(rules: &StartingRules) -> Self {
+        Self::SetStartingRules {
+            values: rules
+                .values()
+                .map(|(kind, value)| (kind.koha_name().to_owned(), value))
+                .into(),
+        }
+    }
+
     /// Short, stable name for the audit log.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::SetRules(_) => "circ.set_rules",
+            Self::SetStartingRules { .. } => "circ.set_starting_rules",
             Self::ChangeCalendar(_) => "circ.change_calendar",
             Self::Checkout(_) => "circ.checkout",
             Self::Checkin(_) => "circ.checkin",
@@ -244,6 +270,7 @@ impl CirculationCommand {
             Self::ResumeSuspendedHolds { .. } => "circ.resume_suspended_holds",
             Self::SetOverdueNoticeRule(_) => "circ.set_overdue_notice_rules",
             Self::MarkNotice { .. } => "circ.mark_notice",
+            Self::ResendNotice { .. } => "circ.resend_notice",
             Self::SetNoticeText { .. } => "circ.set_notice_text",
             Self::MigrateKohaNoticeTexts(_) => "circ.migrate_koha_notice_texts",
             Self::SetShortNoticeText { .. } => "circ.set_short_notice_text",
@@ -439,7 +466,15 @@ pub enum CirculationOutput {
     /// A patron's restriction was lifted.
     RestrictionLifted,
     /// A notice was marked sent or failed.
-    NoticeMarked,
+    NoticeMarked {
+        /// The patron a failed notice was for; `None` for one that went out.
+        undelivered: Option<PatronId>,
+    },
+    /// A notice waits to go out again.
+    NoticeResent {
+        /// The patron it is for.
+        patron: PatronId,
+    },
     /// A notice's text was set or went back to the built-in one.
     NoticeTextSet,
     /// Koha's letters were written as notice texts.
@@ -580,6 +615,9 @@ pub enum CirculationRefusal {
     /// The notices before and on the due date were refused.
     #[error(transparent)]
     DueNotices(#[from] DueNoticesError),
+    /// A notice was not put to go out again.
+    #[error(transparent)]
+    Resend(#[from] crate::notice_center::ResendRefusal),
 }
 
 impl CirculationRefusal {
@@ -628,6 +666,7 @@ impl CirculationRefusal {
             Self::NoRestriction => "restriction-error-none",
             Self::Restriction(refusal) => refusal.message_key(),
             Self::ItemStatus(refusal) => refusal.message_key(),
+            Self::Resend(refusal) => refusal.message_key(),
         }
     }
 }
