@@ -13,14 +13,14 @@ expression: "screen(&panel, lang, (120, 34)).join(\"\\n\")"
                                                              a few moments.
    Cloud tool
    rclone is an optional program used to send backups to
-   services such as Google Drive and Dropbox. Elzevir        Activity
-   downloads and checks the official version.                2026-12-21 22:20   Install version · Completed
+   services such as OneDrive and Dropbox. Google Drive, S3   Activity
+   and WebDAV do not need it. Elzevir downloads and checks   2026-12-21 22:20   Install version · Completed
+   the official version.
 
 
    What is new in this version
    What's Changed
    • feat(circ): faster loans
-
 
 
 

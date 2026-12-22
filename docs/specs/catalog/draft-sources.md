@@ -59,7 +59,7 @@ When cataloging a book the library does not have yet, the cataloger wants to sta
 
 17. `name` is required, unique, and at most 80 characters. It is what appears in the origin (`sru:<name>`). `kind` accepts `sru` and `z3950` ([Z39.50 client](z3950-client.md), items 15 and 16). A key specific to one kind is an error on a server of the other kind. Invalid configuration prevents startup and gives a message about the invalid field, as for the rest of `elzevir.toml`.
 18. With no servers configured (or all with `enabled = false`), the port is absent and the screen does not offer the station.
-19. The configuration comes with no sample servers from any institution. Each library adds its own.
+19. The configuration comes with no sample servers from any institution. Each library adds its own. [ADR 0032](../../adr/0032-copying-records-from-other-catalogs.md) changes this once card `CC6-01` is on `main`: a starting list of public servers comes as a separate data file, with every server unmarked.
 
 ### Privacy and logging
 

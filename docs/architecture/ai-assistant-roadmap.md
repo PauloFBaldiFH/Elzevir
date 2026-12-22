@@ -174,10 +174,10 @@ and states its exit class. No stage adds a phrase family.
 
 ### Pull request 1514
 
-Pull request 1514 (IA5e) stays a draft (Paulo, 2026-12-21). Stage E4
-takes its record projection and its recheck as the body of the record
-tool and does not publish its phrases. It is closed, with credit, when
-that part of E4 is on `main`.
+Pull request 1514 (IA5e) stayed a draft (Paulo, 2026-12-21). Stage E4
+took its record projection and its recheck as the body of the record
+tool and did not publish its phrases. With that part of E4 on `main`
+(pull request 1647), it was closed, with credit, on 2026-12-22.
 
 ### Put off
 
@@ -1421,7 +1421,8 @@ public search, index, permissions and provider boundary stay unchanged.
 
 ### IA5d local catalog conversation
 
-After #1484 at `89a7bf8b6`, prioritize [multi-turn lookup](../specs/interface/contextual-help.md#catalog-conversation-ia5d).
+After #1484 at `89a7bf8b6`, prioritize a multi-turn lookup. It left with
+stage E4, replaced by the [assistant](../specs/interface/assistant.md).
 Keep at most six operator messages in the dialog. Rust interprets a
 new question, an additional clue or an ordinal selection. Ordered
 references are untrusted comparison values. Only the current public

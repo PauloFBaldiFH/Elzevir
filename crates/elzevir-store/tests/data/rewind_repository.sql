@@ -1,12 +1,37 @@
--- Undo migration 257 (its columns go with `circulation_settings` below).
--- Undo migration 256 (its column goes with `circulation_settings` below).
--- Undo migration 255 (its columns go with `circulation_settings` below).
--- Undo migration 254 (`koha_external_id_type`; its audit entries are data only).
+-- Undo migration 262 (its columns go with `circulation_settings` below).
+-- Undo migration 261 (its column goes with `circulation_settings` below).
+-- Undo migration 260 (its columns go with `circulation_settings` below).
+-- Undo migration 259 (`koha_external_id_type`; its audit entries are data only).
 DROP TABLE koha_external_id_type;
 DROP INDEX patrons_by_external_id;
 ALTER TABLE patrons DROP COLUMN external_id;
--- Undo migration 253 (`opening_hours`).
+-- Undo migration 258 (`opening_hours`).
 DROP TABLE opening_hours;
+-- Undo migration 257 (the AI key of each person; its column goes with `ai_center`).
+DROP TABLE ai_own_keys;
+-- Undo migration 256 (each account's own navigation).
+DROP TABLE staff_hub_order;
+DROP TABLE staff_pins;
+DROP TABLE staff_navigation;
+-- Undo migration 255 (the search-only terms of authorities).
+DROP TABLE agent_search_terms;
+DROP TABLE subject_search_terms;
+-- Undo migration 254 (the privacy policy; its column goes with `circulation_settings`).
+DELETE FROM staff_permissions WHERE permission = 'privacy_policy';
+DELETE FROM staff_profile_permissions WHERE permission = 'privacy_policy';
+-- Undo migration 253 (the last save of each block).
+DROP TRIGGER last_saves_hub_deleted;
+DROP TRIGGER last_saves_work_deleted;
+DROP TRIGGER last_saves_instance_deleted;
+DROP TRIGGER last_saves_item_deleted;
+DROP TABLE last_saves;
+DROP TRIGGER last_renamings_agent_deleted;
+DROP TRIGGER last_renamings_subject_deleted;
+DROP TABLE last_renamings;
+DROP INDEX deleted_hubs_by_deletion;
+DROP INDEX deleted_works_by_deletion;
+DROP INDEX deleted_instances_by_deletion;
+DROP INDEX deleted_items_by_deletion;
 -- Undo migration 252 (its columns go with `circulation_settings` below).
 -- Undo migration 251 (the rules that hide copies from the public).
 DROP TRIGGER IF EXISTS opac_rules_item_changed;

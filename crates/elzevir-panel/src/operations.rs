@@ -36,6 +36,11 @@ pub enum Operation {
         /// Interface language, `en` or `pt-BR`.
         language: String,
     },
+    /// Choose the library's time zone in its data folder; the server applies it when it restarts.
+    TimeZone {
+        /// IANA name, such as `America/Bahia`.
+        name: String,
+    },
     /// Restart the selected managed service.
     Restart {
         /// Managed service name.
@@ -119,6 +124,7 @@ impl Operation {
             Self::Update { .. } => "op-update",
             Self::Server(action) => action.key(),
             Self::Settings { .. } => "op-settings",
+            Self::TimeZone { .. } => "zone-title",
             Self::Restart { .. } => "op-restart",
             Self::Reboot => "op-reboot",
             Self::BackupNow { .. } => "op-backup-now",
@@ -348,8 +354,8 @@ pub struct Operations {
     pub daily_webdav: Option<(String, u64)>,
     /// Optional manual `WebDAV` destination (display name and identity).
     pub object_destination: Option<(String, String)>,
-    /// Settings reloaded from the selected installation after a completed restore.
-    pub restored_institution: Option<crate::Institution>,
+    /// The library read again, after a restore or a setting saved here.
+    pub reread_institution: Option<crate::Institution>,
     /// The newest previous copy a restore kept beside the institution: its folder and
     /// the end of its retention (backup.md, "The previous copy").
     pub previous_copy: Option<(String, String)>,
@@ -593,6 +599,7 @@ impl Form {
                 vec!["settings-name", "settings-listen", "settings-language"],
                 vec![name.clone(), listen.clone(), language.clone()],
             ),
+            Operation::TimeZone { name } => (vec!["zone-search"], vec![name.clone()]),
             Operation::Server(_)
             | Operation::InstallRclone
             | Operation::CheckUpdates
@@ -661,8 +668,9 @@ impl Form {
             && let Some(raw) = self.values.first()
         {
             let resolved = self.checks[0].resolved(raw);
-            let path = resolved.as_deref().unwrap_or(raw);
-            if BackupFormat::from_path(std::path::Path::new(path)) == BackupFormat::Zstandard {
+            let path = std::path::Path::new(resolved.as_deref().unwrap_or(raw));
+            // Only an old encrypted file has a key; a path still being typed asks for none.
+            if path.extension().is_none_or(|kind| kind != "age") {
                 return 1;
             }
         }
@@ -792,6 +800,9 @@ impl Form {
                 name: values.next()?,
                 listen: values.next()?,
                 language: values.next()?,
+            },
+            Operation::TimeZone { .. } => Operation::TimeZone {
+                name: values.next()?,
             },
             Operation::Reboot => Operation::Reboot,
             Operation::BackupNow { .. } => Operation::BackupNow {

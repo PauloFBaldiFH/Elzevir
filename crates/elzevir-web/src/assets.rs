@@ -16,6 +16,7 @@ const MARK: &str = include_str!("../assets/elzevir-mark.svg");
 const WELCOME_CRAB: &str = include_str!("../assets/elzevir-welcome-crab.svg");
 const THEME_SCRIPT: &str = include_str!("../assets/elzevir-theme.js");
 const STAFF_SCRIPT: &str = include_str!("../assets/elzevir-staff.js");
+const ASSISTANT_SCRIPT: &str = include_str!("../assets/elzevir-assistant.js");
 const OPAC_SCRIPT: &str = include_str!("../assets/elzevir-opac.js");
 const HTMX: &str = include_str!("../assets/htmx-2.0.10.min.js");
 /// The drawings of the OPAC backgrounds, two masks each
@@ -245,6 +246,17 @@ pub(crate) async fn report_blocks_script() -> impl IntoResponse {
     )
 }
 
+/// The sequence of a pile of books (pile-cataloging.md).
+pub(crate) async fn pile_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-pile.js"),
+    )
+}
+
 /// The canvas cords, shared by the staff listing and the OPAC record
 /// (docs/specs/opac/search-and-record.md, item 21).
 pub(crate) async fn cords_script() -> impl IntoResponse {
@@ -394,6 +406,16 @@ pub(crate) async fn staff_script() -> impl IntoResponse {
             (header::CACHE_CONTROL, CACHE),
         ],
         STAFF_SCRIPT,
+    )
+}
+
+pub(crate) async fn assistant_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        ASSISTANT_SCRIPT,
     )
 }
 

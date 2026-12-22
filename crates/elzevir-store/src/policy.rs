@@ -16,6 +16,7 @@ use elzevir_domain::patron::CardLength;
 use elzevir_domain::patron_form::{FormFields, PatronForm};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
+use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_domain::suspension::SuspensionsCalendar;
 use rusqlite::{Connection, OptionalExtension};
 
@@ -79,6 +80,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     welcome_email, password_change_email, payment_receipt_email,
                     patron_required_fields,
                     patron_hidden_fields,
+                    service_idle,
                     notify_borrower_departure,
                     cardnumber_shortest,
                     cardnumber_longest,
@@ -142,15 +144,19 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     payment_receipt_email: row.get(24)?,
                     patron_required_fields: form_fields(row, 25)?,
                     patron_hidden_fields: form_fields(row, 26)?,
-                    notify_borrower_departure: whole(row, 27)?,
-                    cardnumber_shortest: whole(row, 28)?,
-                    cardnumber_longest: whole(row, 29)?,
+                    notify_borrower_departure: whole(row, 28)?,
+                    cardnumber_shortest: whole(row, 29)?,
+                    cardnumber_longest: whole(row, 30)?,
                     dependent_prefill_fields: row
-                        .get::<_, Option<String>>(30)?
+                        .get::<_, Option<String>>(31)?
                         .as_deref()
                         .map(SharedFields::from_names),
-                    update_expiry_date_on_category_change: on_change(row, 31)?,
-                    update_messaging_prefs_on_category_change: on_change(row, 32)?,
+                    update_expiry_date_on_category_change: on_change(row, 32)?,
+                    update_messaging_prefs_on_category_change: on_change(row, 33)?,
+                    service_idle: row
+                        .get::<_, Option<String>>(27)?
+                        .as_deref()
+                        .and_then(ServiceIdle::from_name),
                 })
             },
         )
