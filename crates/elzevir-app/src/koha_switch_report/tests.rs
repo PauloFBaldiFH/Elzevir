@@ -88,7 +88,7 @@ fn every_preference_off_its_default_is_in_exactly_one_list_with_its_reason() {
         preferences: report.lines,
         ..SwitchReport::default()
     };
-    switch.read_by_the_switch();
+    switch.read_by_the_switch(&KohaHiding::default());
     assert_eq!(
         fate(&switch.preferences, "MARCOrgCode"),
         PreferenceFate::Step(SwitchStep::AuthorityRecords)
