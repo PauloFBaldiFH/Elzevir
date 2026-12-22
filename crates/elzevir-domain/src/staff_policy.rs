@@ -58,10 +58,8 @@ impl StaffPolicy {
                 row.protect_system_accounts,
                 koha_boolean(ChoiceKey::ProtectSystemAccounts),
             ),
-            record_sign_ins: row.saved_or(
-                row.record_sign_ins,
-                koha_boolean(ChoiceKey::RecordSignIns),
-            ),
+            record_sign_ins: row
+                .saved_or(row.record_sign_ins, koha_boolean(ChoiceKey::RecordSignIns)),
         }
     }
 
