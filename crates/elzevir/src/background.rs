@@ -75,7 +75,8 @@ fn child_arguments(settings: &Settings, config: Option<&Path>) -> Vec<OsString> 
 
 /// Starts the server detached from this terminal and waits until it answers.
 pub(crate) fn launch(settings: &Settings, config: Option<&Path>) -> Result<(), String> {
-    let executable = std::env::current_exe().map_err(|_| "cannot locate the elzevir executable")?;
+    let executable =
+        crate::installation::program().map_err(|_| "cannot locate the elzevir executable")?;
     let mut command = std::process::Command::new(executable);
     command
         .args(child_arguments(settings, config))

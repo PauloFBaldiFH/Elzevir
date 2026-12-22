@@ -550,21 +550,13 @@ impl elzevir_app::editing::CatalogEditor for Editor {
                 }
                 first.version
             }
+            Edit::NameInWork(change) => name_read(change)?,
             // Version 9 of the kept authority stands for one with its own record too.
             Edit::Merge(merge) if merge.into_version == 9 => {
                 return Err(EditFailed::Refused(CatalogRefusal::MergeBothHaveRecords));
             }
             Edit::Merge(merge) => merge.from_version,
-            // Agent 404 stands for one removed since the list was read.
-            Edit::Distinct(marked) => {
-                use elzevir_app::authority_unlink::LinkedAuthority;
-                if let LinkedAuthority::Agent(id) = marked.one
-                    && id.0 == 404
-                {
-                    return Err(EditFailed::Refused(CatalogRefusal::UnknownAgent(id)));
-                }
-                1
-            }
+            Edit::Distinct(marked) => distinct_read(marked.one)?,
             Edit::DeleteUnused(deletion) => unused_read(deletion)?,
             Edit::LinkToRecords(linking) => linking_read(linking),
             Edit::HubToSeries(change) => change.version,
@@ -703,6 +695,36 @@ fn check_revision(read: i64) -> Result<(), elzevir_app::editing::EditFailed> {
         }));
     }
     Ok(())
+}
+
+/// Agent 404 stands for one removed since the list was read.
+fn distinct_read(
+    one: elzevir_app::authority_unlink::LinkedAuthority,
+) -> Result<i64, elzevir_app::editing::EditFailed> {
+    use elzevir_app::authority_unlink::LinkedAuthority;
+    use elzevir_app::catalog::CatalogRefusal;
+    if let LinkedAuthority::Agent(id) = one
+        && id.0 == 404
+    {
+        return Err(elzevir_app::editing::EditFailed::Refused(
+            CatalogRefusal::UnknownAgent(id),
+        ));
+    }
+    Ok(1)
+}
+
+/// The version a name corrected in one Work was read at. "Assis, Machado de, 1839-1908" is
+/// the agent's own name, and two others are called "Smith, John".
+fn name_read(
+    change: &elzevir_app::authority_in_work::NameInWork,
+) -> Result<i64, elzevir_app::editing::EditFailed> {
+    use elzevir_app::catalog::CatalogRefusal;
+    let refusal = match change.heading.as_str() {
+        "Assis, Machado de, 1839-1908" => CatalogRefusal::SameName(change.heading.clone()),
+        "Smith, John" => CatalogRefusal::SeveralNamed(change.heading.clone()),
+        _ => return Ok(change.work.version),
+    };
+    Err(elzevir_app::editing::EditFailed::Refused(refusal))
 }
 
 /// A rename to `Taken`, the heading of agent 2 and subject 2; and an edit of agent 1 that
@@ -1050,6 +1072,20 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
             ],
             distinct: Vec::new(),
         })
+    }
+
+    /// The two subjects of the identifier.
+    fn shared_identifiers(
+        &self,
+    ) -> Result<elzevir_app::authority_duplicates::DuplicateInput, CatalogReadError> {
+        let mut input = self.duplicate_input()?;
+        input.rows.retain(|row| {
+            matches!(
+                row.authority,
+                elzevir_app::authority_unlink::LinkedAuthority::Subject(_)
+            )
+        });
+        Ok(input)
     }
 
     /// A merge removed agent 9 and subject 9, keeping agent 1 and subject 1.
@@ -1522,6 +1558,13 @@ fn updated_instance(instance: InstanceId) -> elzevir_app::catalog::CatalogOutput
     }
 }
 
+fn work_updated(work: WorkId) -> elzevir_app::catalog::CatalogOutput {
+    elzevir_app::catalog::CatalogOutput::WorkUpdated {
+        work,
+        row_version: 2,
+    }
+}
+
 fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::CatalogOutput {
     use elzevir_app::catalog::CatalogOutput;
     use elzevir_app::editing::Edit;
@@ -1578,6 +1621,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
         Edit::Unlink(unlink) => CatalogOutput::AuthorityUnlinked {
             works: unlink.works.iter().map(|w| w.work).collect(),
         },
+        Edit::NameInWork(change) => work_updated(change.work.work),
         Edit::Merge(merge) => merged(merge),
         Edit::Distinct(_) => CatalogOutput::MarkedDistinct,
         Edit::DeleteUnused(deletion) => deleted_output(deletion),
@@ -1602,10 +1646,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             subject: update.subject,
             row_version: 2,
         },
-        Edit::Link(link) => CatalogOutput::WorkUpdated {
-            work: link.work,
-            row_version: 2,
-        },
+        Edit::Link(link) => work_updated(link.work),
         Edit::Agent(update) => CatalogOutput::AgentUpdated {
             agent: update.agent,
             row_version: 2,

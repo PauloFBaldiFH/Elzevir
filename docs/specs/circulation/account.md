@@ -139,7 +139,7 @@ The categories, branches, and types filtered by `longoverdue.pl` options do not 
 ## 6. Outside this part
 
 - Paying out a credit without a refund (Koha: "Issue payout").
-- Payment type, cash register, and receipt by e-mail (`RequirePaymentType`, `UseCashRegisters`, `AutomaticEmailReceipts`). The payment method is kept since evolution roadmap item `W2-13` (decision F-12, items 50 to 53); the cash register and point of sale stay out of scope (Block B). Also out: change (`OVERPAYMENT`). The printed receipt is in [receipts](receipts.md).
+- Payment type and cash register (`RequirePaymentType`, `UseCashRegisters`). The payment method is kept since evolution roadmap item `W2-13` (decision F-12, items 50 to 53); the cash register and point of sale stay out of scope (Block B). Also out: change (`OVERPAYMENT`). The printed receipt is in [receipts](receipts.md), and the receipt by e-mail (`AutomaticEmailReceipts`) in [messages about the account](account-messages.md).
 - Cancelling a charge (`CANCELLATION`).
 - The note of a line coming from Koha: the switch does not bring notes.
 - A note on a payment or settlement (only a void takes one), and the Item a replacement brought.
