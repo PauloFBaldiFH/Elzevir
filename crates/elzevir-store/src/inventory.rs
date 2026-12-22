@@ -34,10 +34,6 @@ pub(crate) const ITEMS: &str =
      FROM items i JOIN instances n ON n.id = i.instance_id";
 
 /// An Item as the inventory sees it.
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "a row of the items query: each flag is a column or a fact read with it"
-)]
 pub(crate) struct Shelved {
     pub(crate) item: ItemId,
     instance: InstanceId,
@@ -204,6 +200,37 @@ pub(crate) fn seen(
     Ok(())
 }
 
+/// Item 5: every Item read that is not withdrawn is seen that day, and found if it was
+/// lost. Gives how many were marked.
+fn mark_all(
+    tx: &WriteTx<'_>,
+    scan: &InventoryScan,
+    found: &[&Shelved],
+) -> Result<usize, CommandFailed<WriteRefusal>> {
+    let policy = tx.circulation_policy()?;
+    let mut marked = 0;
+    let mut changed = BTreeSet::new();
+    for item in found.iter().filter(|item| item.withdrawn == 0) {
+        let lost = item.lost != 0;
+        mark(
+            tx.connection(),
+            item.item,
+            lost,
+            scan.seen_on,
+            (&scan.at, &policy),
+        )
+        .map_err(StoreError::from)?;
+        marked += 1;
+        if lost {
+            changed.insert(item.instance);
+        }
+    }
+    for instance in changed {
+        record_changed(tx, instance)?;
+    }
+    Ok(marked)
+}
+
 /// Items 5 to 8.
 pub(crate) fn scan(
     tx: &WriteTx<'_>,
@@ -265,27 +292,7 @@ pub(crate) fn scan(
             })),
         }
     }
-    let policy = tx.circulation_policy()?;
-    let found_at = (&scan.at, &policy);
-    let mut changed = BTreeSet::new();
-    for item in found.iter().filter(|item| item.withdrawn == 0) {
-        // Item 5: seen that day, and found if it was lost.
-        mark(
-            tx.connection(),
-            item.item,
-            item.lost != 0,
-            scan.seen_on,
-            found_at,
-        )
-        .map_err(StoreError::from)?;
-        report.marked += 1;
-        if item.lost != 0 {
-            changed.insert(item.instance);
-        }
-    }
-    for instance in changed {
-        record_changed(tx, instance)?;
-    }
+    report.marked = mark_all(tx, scan, &found)?;
     let mut problems = read_problems(&read, scan.out_of_order.then_some(scan.scheme)).into_iter();
     let mut found = found.into_iter();
     for slot in &mut lines {

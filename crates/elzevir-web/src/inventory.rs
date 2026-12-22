@@ -486,11 +486,11 @@ fn status_marks(
     names: &[StatusName],
     kind: StatusKind,
 ) -> Vec<InventoryChoice> {
-    let named = names
+    let own = names
         .iter()
         .filter(|name| name.kind == kind)
         .map(|name| name.number);
-    let numbers: BTreeSet<i64> = [0, 1].into_iter().chain(named).collect();
+    let numbers: BTreeSet<i64> = [0, 1].into_iter().chain(own).collect();
     numbers
         .into_iter()
         .map(|number| {
