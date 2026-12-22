@@ -1,0 +1,28 @@
+---
+source: crates/elzevir-panel/src/zone_view.rs
+expression: "shown.replace(&left, &blank)"
+---
+  ╭ Fuso horário da biblioteca ──────────────────────────────────────────────╮  
+  │ Escolha a linha em que a hora está certa para a biblioteca. Os prazos,   │  
+  │ os avisos e o "hoje" dos relatórios seguem este fuso.                    │  
+  │ Cidade ou estado                                                         │  
+  │  ▏                                                                       │  
+  │  ( ) 14:32  America/Sao_Paulo      DF, ES, GO, MG, PR, RJ, RS, SC, SP    │  
+  │  ( ) 14:32  America/Bahia          Bahia                                 │  
+  │  ( ) 14:32  America/Fortaleza      CE, MA, PB, PI, RN                    │  
+  │  ( ) 14:32  America/Recife         Pernambuco                            │  
+  │  ( ) 14:32  America/Maceio         Alagoas, Sergipe                      │  
+  │  ( ) 14:32  America/Belem          Pará (leste), Amapá                   │  
+  │  ( ) 14:32  America/Araguaina      Tocantins                             │  
+  │  ( ) 13:32  America/Manaus         Amazonas                              │  
+  │  ( ) 13:32  America/Cuiaba         Mato Grosso                           │  
+  │  ( ) 13:32  America/Campo_Grande   Mato Grosso do Sul                    │  
+  │  ( ) 13:32  America/Porto_Velho    Rondônia                              │  
+  │  ( ) 13:32  America/Boa_Vista      Roraima                               │  
+  │  ( ) 12:32  America/Rio_Branco     Acre                                  │  
+  │  ( ) 14:32  America/Santarem       Pará (oeste)                          │  
+  │  ( ) 12:32  America/Eirunepe       Amazonas (oeste)                      │  
+  │  ( ) 15:32  America/Noronha        Fernando de Noronha                   │  
+  │ Há mais N.   Digite a cidade ou o estado para encontrar.                 │  
+  │               - Salvar                            Cancelar               │  
+  ╰──────────────────────────────────────────────────────────────────────────╯

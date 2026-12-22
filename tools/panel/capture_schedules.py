@@ -128,6 +128,7 @@ def exercise_existing_connection(program, root, data, config, cli, term, output)
         return json.loads(cli("operations", "--data-dir", data, "list"))["jobs"]
 
     term.click("Nuvem", last=True)
+    term.click("Usar o rclone")
     term.click("Planos")
     term.wait_for("Novo plano")
     wait_for(lambda: (term.read(0.2) or not term.contains("- Novo plano")), "ready connection observed")
@@ -315,7 +316,7 @@ def exercise(binary, output, root, baseline, catalogue_program):
             term.wait_for("Conexões")
             capture(term, output, "antes-nuvem")
             return
-        term.wait_for("Nenhum plano de nuvem")
+        term.wait_for("Nenhum plano do rclone")
         assert state()["policy"] == initial
         term.click("Editar agenda local")
         term.click("Cancelar", last=True)
@@ -331,6 +332,7 @@ def exercise(binary, output, root, baseline, catalogue_program):
             "hour": 23, "minute": 59, "time_zone": "America/Sao_Paulo"}, "policy committed")
         term.wait_for("23:59 America/Sao_Paulo")
         term.wait_for("Todos os dias")
+        term.wait_for("Agenda de backup salva.")
         # The library closes on weekends. One day goes by mouse and the other by its key.
         term.click("Editar agenda local")
         term.click("[x] Dom")
@@ -351,6 +353,7 @@ def exercise(binary, output, root, baseline, catalogue_program):
         term.wait_for("Cópias locais recentes")
         term.click("Agendamentos", last=True)
         term.click("Nuvem", last=True)
+        term.click("Usar o rclone")
         term.wait_for("Consultar provedores")
         term.size(160, 45)
         capture(term, output, "nuvem-160x45")
