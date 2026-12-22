@@ -12,7 +12,8 @@ use crate::catalog::ReadFailure;
 /// The headers from Instance `?1` on, each with its date and whether it goes out as deleted:
 /// the Instances of the catalog and the ones that left it, whose line in the bin stays even
 /// when nothing can bring them back (item 8a). A number is in one of the two tables only.
-const HEADERS: &str = "SELECT i.id AS id, d.changed_at AS changed_at, i.opac_hidden AS deleted
+const HEADERS: &str = "SELECT i.id AS id, d.changed_at AS changed_at,
+            EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = i.id) AS deleted
      FROM instances AS i JOIN instance_datestamps AS d ON d.instance_id = i.id
      WHERE i.id >= ?1 AND i.id <= ?2
      UNION ALL

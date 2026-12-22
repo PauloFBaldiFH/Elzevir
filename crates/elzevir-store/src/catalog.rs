@@ -1472,7 +1472,8 @@ impl CatalogReader for ElzevirStore {
                     "SELECT items.id, barcode, inventory_number, home_branch, policy_id,
                                 call_number, sublocation_id, not_for_loan, damaged, lost,
                                 withdrawn, restricted, loans.due, {MOVEMENT}, collection_id,
-                                acquired_on
+                                acquired_on,
+                                EXISTS (SELECT 1 FROM opac_hidden_items h WHERE h.id = items.id)
                          FROM items LEFT JOIN loans ON loans.item_id = items.id
                          WHERE instance_id = ?1 ORDER BY items.id"
                 ))?;
@@ -1491,6 +1492,7 @@ impl CatalogReader for ElzevirStore {
                             due: due_day(row, 12)?,
                             movement: movement_at(row, 13)?,
                             acquired_on: row.get(15)?,
+                            opac_hidden: row.get(16)?,
                         })
                     })?
                     .collect::<Result<Vec<_>, _>>()
@@ -1589,11 +1591,12 @@ impl CatalogReader for ElzevirStore {
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
-    fn record_version(&self, id: InstanceId) -> Result<Option<i64>, CatalogReadError> {
+    fn public_version(&self, id: InstanceId) -> Result<Option<i64>, CatalogReadError> {
         self.readers()
             .read(|c| {
                 c.query_row_cached(
-                    "SELECT row_version FROM instances WHERE id = ?1",
+                    "SELECT row_version FROM instances WHERE id = ?1
+                        AND NOT EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = ?1)",
                     params![id.0],
                     |row| row.get(0),
                 )
@@ -1615,7 +1618,9 @@ impl CatalogReader for ElzevirStore {
             "SELECT items.instance_id, not_for_loan, damaged, lost, withdrawn, restricted,
                     loans.id IS NOT NULL, {MOVEMENT}
              FROM items LEFT JOIN loans ON loans.item_id = items.id
-             WHERE items.instance_id IN ({placeholders}) ORDER BY items.id"
+             WHERE items.instance_id IN ({placeholders})
+               AND NOT EXISTS (SELECT 1 FROM opac_hidden_items h WHERE h.id = items.id)
+             ORDER BY items.id"
         );
         self.readers()
             .read(|c| {
@@ -1717,10 +1722,13 @@ impl CatalogReader for ElzevirStore {
                             COALESCE((SELECT items.call_number FROM items
                                       WHERE items.instance_id = instances.id
                                         AND items.call_number <> ''
+                                        AND NOT EXISTS (SELECT 1 FROM opac_hidden_items h
+                                                        WHERE h.id = items.id)
                                       ORDER BY items.id LIMIT 1),
                                      works.classification)
                      FROM instances JOIN works ON works.id = instances.work_id
-                     WHERE instances.opac_hidden = 0
+                     WHERE NOT EXISTS (SELECT 1 FROM opac_hidden_instances h
+                                       WHERE h.id = instances.id)
                      ORDER BY instances.id DESC LIMIT ?1",
                 )?;
                 statement
@@ -1814,7 +1822,8 @@ fn instance_row(c: &Connection, id: InstanceId) -> Result<Option<InstanceRow>, r
                          THEN 'kept'
                          ELSE (SELECT source FROM cover_links
                                WHERE cover_links.instance_id = instances.id) END,
-                    works.sort_key
+                    works.sort_key,
+                    EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = instances.id)
              FROM instances JOIN works ON works.id = instances.work_id
              WHERE instances.id = ?1",
         params![id.0],
@@ -1839,6 +1848,7 @@ fn instance_row(c: &Connection, id: InstanceId) -> Result<Option<InstanceRow>, r
                     .as_deref()
                     .and_then(CoverOrigin::from_code),
                 title_key: row.get(15)?,
+                hidden: row.get(16)?,
             })
         },
     )
@@ -1964,6 +1974,7 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         hosts: elzevir_app::host_view::indexed_hosts(&hosts.entries),
         electronic_locations: described.electronic_locations,
         opac_hidden: row.opac_hidden,
+        hidden_by_rule: row.hidden && !row.opac_hidden,
         cover: row.cover,
     }))
 }
@@ -2047,6 +2058,8 @@ struct InstanceRow {
     series: Option<String>,
     place: Option<String>,
     cover: Option<CoverOrigin>,
+    /// Hidden from the public, by the flag or by the rules.
+    hidden: bool,
 }
 
 pub(crate) fn work_relations(

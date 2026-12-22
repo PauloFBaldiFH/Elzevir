@@ -66,7 +66,7 @@ impl CatalogReader for Catalog {
             .map(|(_, view, _)| view.work_title.clone()))
     }
 
-    fn record_version(&self, id: InstanceId) -> Result<Option<i64>, CatalogReadError> {
+    fn public_version(&self, id: InstanceId) -> Result<Option<i64>, CatalogReadError> {
         Ok(self
             .records
             .lock()
