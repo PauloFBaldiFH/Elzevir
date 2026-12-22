@@ -647,9 +647,15 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
         _ => None,
     };
     let new_family = matches!(&edit, Edit::NewRecord(_) | Edit::NewRelatedWork(_));
-    let outcome = tokio::task::spawn_blocking(move || editor.apply(actor, edit)).await;
+    let history = Arc::clone(&state.inner.staff_ports.history);
+    let outcome = tokio::task::spawn_blocking(move || {
+        let (outcome, save) =
+            crate::undoing::applied(editor.as_ref(), history.as_ref(), actor, edit);
+        outcome.map(|output| (output, save))
+    })
+    .await;
     match outcome {
-        Ok(Ok(output)) => accepted(output, new_family),
+        Ok(Ok((output, save))) => crate::undoing::offering(accepted(output, new_family), save),
         Ok(Err(EditFailed::Refused(CatalogRefusal::Stale { current, .. }))) => {
             (StatusCode::CONFLICT, Json(Conflict { current })).into_response()
         }
