@@ -302,6 +302,8 @@ pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
                 let config = crate::server_config::snapshot(&settings)
                     .map_err(|_| "cannot snapshot configuration")?;
                 let manifest = archive::create(directory, &config, &output, None)?;
+                // Listed like a backup of the running server, so the panel and the retention see it.
+                crate::local_artifacts::record(directory, &manifest.id)?;
                 println!(
                     "{}",
                     serde_json::json!({"id":manifest.id,"path":output,"state":"completed"})
