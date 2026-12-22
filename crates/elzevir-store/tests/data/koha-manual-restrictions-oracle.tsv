@@ -1,0 +1,16 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/manual_restrictions.pl
+# restrictions	stops the checkout
+MANUAL -	lifted
+MANUAL 10	10
+MANUAL 1	1
+MANUAL 0	-
+MANUAL -1	-
+FICTREST 10	10
+DISCHARGE -	lifted
+MANUAL 5; MANUAL 15	15
+MANUAL 10; MANUAL -	lifted
+MANUAL 10; SUSPENSION 20	20
+MANUAL 20; SUSPENSION 10	20
+MANUAL 10; OVERDUES -	lifted
+MANUAL -1; SUSPENSION 10	10
+MANUAL 0; SUSPENSION 0	-

@@ -6,6 +6,7 @@
 /// The registry's key of a choice, for the stores that write a column per choice.
 pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{ChoiceDomain, ChoicePermission, ChoiceType, Sensitivity};
+use elzevir_domain::guarantor::SharedField;
 use elzevir_domain::high_holds::IgnoredStatus;
 use elzevir_domain::patron_form::{FormField, FormFields};
 pub use elzevir_domain::policy::MoneyLimit;
@@ -459,6 +460,14 @@ pub enum Impact {
         /// How many of them would be cut.
         shortened: u64,
     },
+    /// The warning that an enrolment is about to end: the patrons who have it now and with
+    /// the value previewed (docs/specs/circulation/expiry-notices.md, item 15).
+    EnrolmentsEnding {
+        /// How many now.
+        now: u64,
+        /// How many with the value previewed.
+        after: u64,
+    },
     /// Overdue loans and renewals: the open loans whose renewal the overdues refuse now and
     /// with the value previewed, at the time of the preview.
     LoansNotRenewing {
@@ -577,6 +586,9 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         ChoiceKey::WelcomeEmail => boolean(policy.welcome_email()),
         ChoiceKey::PasswordChangeEmail => boolean(policy.password_change_email()),
         ChoiceKey::PaymentReceiptEmail => boolean(policy.payment_receipt_email()),
+        ChoiceKey::NotifyBorrowerDeparture => whole(policy.notify_borrower_departure()),
+        ChoiceKey::CardnumberShortest => whole(policy.cardnumber_shortest()),
+        ChoiceKey::CardnumberLongest => whole(policy.cardnumber_longest()),
         ChoiceKey::PatronRequiredFields => form_fields(policy.patron_required_fields()),
         ChoiceKey::PatronHiddenFields => form_fields(policy.patron_hidden_fields()),
         ChoiceKey::ServiceIdle => {
@@ -588,6 +600,22 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         ChoiceKey::HoldPlacedLibraryEmail => boolean(policy.hold_placed_library_email()),
         ChoiceKey::PrintNoticesMaxLines => whole(policy.print_notices_max_lines()),
         ChoiceKey::EmailOverduesNoEmail => boolean(policy.email_overdues_no_email()),
+        ChoiceKey::UpdateExpiryDateOnCategoryChange => {
+            let resolved = policy.update_expiry_date_on_category_change();
+            named(resolved.value.koha_name(), resolved.source)
+        }
+        ChoiceKey::UpdateMessagingPrefsOnCategoryChange => {
+            let resolved = policy.update_messaging_prefs_on_category_change();
+            named(resolved.value.koha_name(), resolved.source)
+        }
+        ChoiceKey::DependentPrefillFields => {
+            let resolved = policy.dependent_prefill_fields();
+            let set = OptionSet::of(resolved.value.iter().map(SharedField::name));
+            Resolved {
+                value: ChoiceValue::OptionSet(set.unwrap_or(OptionSet::EMPTY)),
+                source: resolved.source,
+            }
+        }
         ChoiceKey::DecreaseLoanHighHoldsDuration => {
             whole(policy.decrease_loan_high_holds_duration())
         }
@@ -833,6 +861,9 @@ mod tests {
             assert!(OptionSet::of([status.koha_name()]).is_some(), "{status:?}");
         }
         for field in FormField::ALL {
+            assert!(OptionSet::of([field.name()]).is_some(), "{field:?}");
+        }
+        for field in SharedField::ALL {
             assert!(OptionSet::of([field.name()]).is_some(), "{field:?}");
         }
         let set = OptionSet::from_text("notforloan,damaged").unwrap();

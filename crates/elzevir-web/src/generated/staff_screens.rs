@@ -997,6 +997,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::staff_bar::manages_patrons,
     },
     Screen {
+        route: "/equipe/leitores/{id}/restricoes",
+        name_key: "restrictions-title",
+        hub: "patrons",
+        kind: "operation",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::restricts,
+    },
+    Screen {
         route: "/equipe/leitores/{id}/historico",
         name_key: "trail-patron-title",
         hub: "patrons",
@@ -1085,6 +1094,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         from: None,
         words: &[],
         allowed: crate::transfer_limits::sets_limits,
+    },
+    Screen {
+        route: "/equipe/circulacao/restricoes",
+        name_key: "restriction-types-title",
+        hub: "administration",
+        kind: "register",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::backs_circulation,
     },
     Screen {
         route: "/equipe/circulacao/motivos",
@@ -2676,6 +2694,12 @@ pub(crate) const SCREEN_KEYS: &[ScreenKeyEntry] = &[
     },
     ScreenKeyEntry {
         screen: "/equipe/leitores/{id}",
+        keys: "F7",
+        label_key: "keys-record-due",
+        allowed: crate::staff_bar::chooses_due_date,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/leitores/{id}",
         keys: "F8",
         label_key: "keys-record-slip",
         allowed: crate::staff_bar::circulates,
@@ -2839,6 +2863,7 @@ pub(crate) const PATRON_DATA_ROUTES: &[&str] = &[
     "/equipe/leitores/{id}",
     "/equipe/leitores/{id}/editar",
     "/equipe/leitores/{id}/fiadores",
+    "/equipe/leitores/{id}/restricoes",
     "/equipe/leitores/{id}/historico",
     "/equipe/leitores/{id}/reservas/historico",
     "/equipe/leitores/alteracoes",
