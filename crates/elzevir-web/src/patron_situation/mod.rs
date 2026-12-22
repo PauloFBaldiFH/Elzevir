@@ -7,7 +7,9 @@ use elzevir_domain::checkout::{Alert, Confirm, Impossible};
 use elzevir_domain::hold::HoldRefusal;
 use elzevir_domain::situation::{CheckoutLine, SituationLine};
 use elzevir_domain::suspension::RestrictionKind;
-use elzevir_web_templates::{I18n, RestrictionLift, RestrictionRow, SituationAction, SituationRow};
+use elzevir_web_templates::{
+    EnrolmentEnding, I18n, RestrictionLift, RestrictionRow, SituationAction, SituationRow,
+};
 
 use elzevir_app::restrictions::{HeldRestriction, RestrictionCause, StaffRestriction};
 use elzevir_app::staff::Permission;
@@ -284,6 +286,22 @@ pub(crate) async fn shown(
         &restriction_rows(t, restrictions),
         (&sources, &allowed),
     )
+}
+
+/// The warning that the enrolment is about to end, with whether this operator renews it.
+/// It stops nothing, so it is no line of the situation (docs/specs/circulation/patrons.md,
+/// item 37).
+pub(crate) async fn enrolment_ending(
+    state: &AppState,
+    session: &ActiveSession,
+    patron: &elzevir_app::patrons::Patron,
+    today: jiff::civil::Date,
+) -> Option<EnrolmentEnding> {
+    let ending = crate::enrolment_ending::warning(state, patron.fields.expires?, today).await?;
+    Some(EnrolmentEnding {
+        text: ending.text(&state.inner.i18n, "patron-enrolment-ending"),
+        renew: session.identity.can(Permission::EditPatrons),
+    })
 }
 
 #[cfg(test)]

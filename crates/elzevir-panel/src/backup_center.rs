@@ -78,6 +78,7 @@ pub(crate) enum Command {
     RecoveryDetails(u128),
     RecoverObject(u128),
     FindCopies,
+    RemoveExpired,
     ReviewRestore(u128),
     RestoreDownload(u128, u128),
     Details(u128),
@@ -229,6 +230,7 @@ pub(crate) fn apply(cmd: Command, panel: &mut Panel, access: &mut Actions, limit
         Command::RetryRecovery(id) | Command::OpenRecovered(id) | Command::RecoverObject(id) => {
             crate::restore_view::recover(panel, id, cmd);
         }
+        Command::RemoveExpired => crate::restore_view::remove_expired(panel),
         Command::FindCopies => {
             // The answer appears where the copies are chosen.
             panel.backups.page = BackupPage::Restore;

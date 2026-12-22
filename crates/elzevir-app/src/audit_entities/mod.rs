@@ -489,6 +489,19 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
                 None => records,
             }
         }
+        // Each Item that changed record is in its own History too (record-merge.md, item 19).
+        CatalogCommand::MergeInstances(_) => records.ids(
+            E::Item,
+            as_variant!(output, CatalogOutput::Merged)
+                .map(|merged| merged.items.iter().map(|item| item.0).collect::<Vec<_>>())
+                .unwrap_or_default(),
+        ),
+        CatalogCommand::UndoMerge(_) => records.ids(
+            E::Item,
+            as_variant!(output, CatalogOutput::Unmerged)
+                .map(|unmerged| unmerged.items.iter().map(|item| item.0).collect::<Vec<_>>())
+                .unwrap_or_default(),
+        ),
         CatalogCommand::LinkAuthority(link) => records.id(E::Work, link.work.0),
         CatalogCommand::UnlinkAuthority(unlink) => records.authority(&unlink.authority),
         CatalogCommand::NameInWork(change) => records
@@ -550,6 +563,15 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         }
         PatronCommand::Add(_) => as_variant!(output, PatronOutput::Added)
             .map_or(Touched::Nothing(Untouched::Run), |added| patron(added.0)),
+        PatronCommand::AddDependent(new) => as_variant!(output, PatronOutput::Added).map_or(
+            Touched::Nothing(Untouched::Run),
+            |added| {
+                Touches::default()
+                    .id(E::Patron, added.0)
+                    .id(E::Patron, new.guarantor.0)
+                    .or(Untouched::Run)
+            },
+        ),
         PatronCommand::Update(update) => patron(update.patron.0),
         PatronCommand::View(id)
         | PatronCommand::EndService(id)

@@ -301,7 +301,8 @@ pub enum WorkPart {
 }
 
 /// A part of an Instance a save changes whole (item 8).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum InstancePart {
     /// The title.
     Title,

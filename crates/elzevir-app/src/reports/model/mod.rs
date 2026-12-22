@@ -181,6 +181,10 @@ pub enum FixedList {
     /// The BIBFRAME property of each `WorkRelationKind`. A number that is none of them has
     /// none.
     WorkRelationProperty,
+    /// `crate::material::ContentKind`.
+    ContentKind,
+    /// `crate::material::CarrierKind`.
+    CarrierKind,
 }
 
 /// The list that names the values of a coded field.
@@ -261,6 +265,36 @@ pub enum Source {
     First,
     /// The year in this column, which holds a date as the publication writes it.
     Year(&'static str),
+    /// The first entry of one list of this row that is of one kind.
+    Entry(EntryOf),
+    /// What kind of content an Instance has, by its classes and those of its Work.
+    Content,
+    /// What carries the content of an Instance, by its classes.
+    Carrier,
+    /// A note of an Item.
+    Note(NoteOf),
+}
+
+/// The first entry of a list, in its order, with a number the product fixes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EntryOf {
+    /// The [`Many`] link that leads to the list.
+    pub list: &'static str,
+    /// The field of the list that must have the number.
+    pub kind: &'static str,
+    /// The number.
+    pub is: u8,
+    /// The field of the list that is read.
+    pub value: &'static str,
+}
+
+/// Which of the notes of an Item (docs/specs/catalog/item-batches.md, item 19).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoteOf {
+    /// The one the OPAC shows.
+    Public,
+    /// The one only staff see.
+    Staff,
 }
 
 /// Rows of another entity that belong to a row, each counted once.
@@ -287,6 +321,15 @@ impl Field {
 
     const fn optional(self) -> Self {
         Self {
+            optional: true,
+            ..self
+        }
+    }
+
+    /// Read from somewhere else than a column of the row. It can always be missing.
+    const fn from(self, source: Source) -> Self {
+        Self {
+            source,
             optional: true,
             ..self
         }
@@ -407,6 +450,33 @@ fn flaws(entity: &Entity) -> Vec<String> {
                 }
                 false
             }
+            Source::Entry(entry) => {
+                let list = (entity.many(entry.list)).map(|many| many.target.entity());
+                let found = list.is_some_and(|list| {
+                    let kept_as = (list.field(entry.value)).map(|field| field.kind);
+                    list.field(entry.kind).is_some() && kept_as == Some(field.kind)
+                });
+                if !found {
+                    flaws.push(format!("{} is in no list", field.name));
+                }
+                false
+            }
+            Source::Content | Source::Carrier => {
+                let list = match field.source {
+                    Source::Content => FixedList::ContentKind,
+                    _ => FixedList::CarrierKind,
+                };
+                if entity.table != "instances" || field.kind != Kind::Fixed(list) {
+                    flaws.push(format!("{} is not of an Instance", field.name));
+                }
+                false
+            }
+            Source::Note(_) => {
+                if entity.table != "items" || field.kind != Kind::Text {
+                    flaws.push(format!("{} is not a note of an Item", field.name));
+                }
+                false
+            }
         };
         match field.exposure {
             Exposure::Personal(_) if !personal => {
@@ -492,6 +562,14 @@ mod tests {
                     source: Source::First,
                     ..Field::new("first", "", Kind::YesNo)
                 },
+                Field::new("isbn", "", Kind::Text).from(Source::Entry(EntryOf {
+                    list: "identifiers",
+                    kind: "kind",
+                    is: 1,
+                    value: "value",
+                })),
+                Field::new("content", "", Kind::Text).from(Source::Content),
+                Field::new("note", "", Kind::Number).from(Source::Note(NoteOf::Staff)),
             ],
             relations: &[],
             many: &[],
@@ -506,6 +584,9 @@ mod tests {
                 "enrolled is not a declared personal column",
                 "items counts nothing",
                 "first has no position to be first in",
+                "isbn is in no list",
+                "content is not of an Instance",
+                "note is not a note of an Item",
             ]
         );
     }

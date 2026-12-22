@@ -204,8 +204,9 @@ impl<'a> Words<'a> {
             What::HidFromPublic {
                 rules,
                 hides_emptied_records,
+                exempt_categories,
             } => (
-                crate::opac_rules::said(t, rules, hides_emptied_records),
+                crate::opac_rules::said(t, rules, hides_emptied_records, exempt_categories),
                 Vec::new(),
             ),
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
@@ -358,6 +359,7 @@ fn patron_part_label(part: PatronPart) -> &'static str {
         PatronPart::StaffNote => "patron-staff-note",
         PatronPart::ReadingHistory => "patron-reading-history",
         PatronPart::AdditionalFields => "trail-additional-fields",
+        PatronPart::CategoryNotices => "trail-category-notices",
     }
 }
 
