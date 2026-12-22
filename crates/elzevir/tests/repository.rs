@@ -590,7 +590,10 @@ fn files_are_viewed_inline_by_type_and_sent_in_one_range() {
     let file =
         |id: &str, seq: u32| format!("{host}/repository/{deposit}/files/{id}/versions/{seq}");
     let view = |url: String| {
-        let response = agent.get(format!("{url}?view=1")).call().unwrap();
+        let mut response = agent.get(format!("{url}?view=1")).call().unwrap();
+        // The server sends at most two files at a time and answers 503 past that, so each
+        // file is read to its end before the next one is asked for.
+        response.body_mut().read_to_vec().unwrap();
         let header = |name: &str| {
             response
                 .headers()

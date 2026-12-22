@@ -3,9 +3,11 @@
 //! sets it, with its scope found by Koha's codes (docs/specs/migration/koha-cutover.md,
 //! item 7a).
 
-use elzevir_app::circulation_rules::RuleChange;
+use elzevir_app::circulation_rules::{OverdueNoticeRule, RuleChange};
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::koha_migration::{KohaRule, KohaRulesBatch, KohaRulesMigrated, RuleLeftover};
+use elzevir_app::koha_migration::{
+    KohaOverdueRule, KohaRule, KohaRulesBatch, KohaRulesMigrated, OverdueLeftover, RuleLeftover,
+};
 use elzevir_app::patrons::PatronOutput;
 use elzevir_domain::catalog::{BranchId, PolicyId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
@@ -65,7 +67,60 @@ pub(crate) fn apply(
             .map_err(StoreError::from)?;
         done.transfer_limits += added;
     }
+    for rule in &batch.overdue_rules {
+        match set_overdue_rule(connection, rule)? {
+            Ok(()) => done.overdue_rules += 1,
+            Err(why) => done.overdue_left.push((rule.id, why)),
+        }
+    }
+    // Koha's cron already sent this day's notices; the Elzevir's first run is tomorrow's.
+    if let Some(day) = batch.notified_by_koha.filter(|_| done.overdue_rules > 0) {
+        crate::notices::first_run_today(connection, crate::notices::DAILY_RUN, day)
+            .map_err(StoreError::from)?;
+    }
     Ok(PatronOutput::KohaRulesMigrated(done))
+}
+
+/// Sets one overdue notice rule as `circ.set_overdue_notice_rules` does, unless its scope
+/// is unknown or has a rule (item 7d).
+fn set_overdue_rule(
+    connection: &Connection,
+    rule: &KohaOverdueRule,
+) -> Result<Result<(), OverdueLeftover>, CommandFailed<WriteRefusal>> {
+    let branch = match &rule.branch {
+        None => None,
+        Some(code) => match by_code(connection, Coded::Branch, code)? {
+            Some(id) => Some(BranchId(id)),
+            None => return Ok(Err(OverdueLeftover::UnknownBranch)),
+        },
+    };
+    let Some(category) = key(connection, Keyed::Category, &rule.category)? else {
+        return Ok(Err(OverdueLeftover::UnknownCategory));
+    };
+    let there: bool = connection
+        .query_row(
+            "SELECT EXISTS (SELECT 1 FROM overdue_notice_rules
+                            WHERE branch_id IS ?1 AND category_id = ?2)",
+            rusqlite::params![branch.map(|id| id.0), category],
+            |row| row.get(0),
+        )
+        .map_err(StoreError::from)?;
+    if there {
+        return Ok(Err(OverdueLeftover::AlreadyThere));
+    }
+    let rule = OverdueNoticeRule {
+        branch,
+        category: PatronCategoryId(category),
+        levels: rule.levels.clone(),
+    };
+    match crate::notices::set_rule(connection, &rule) {
+        Ok(_) => Ok(Ok(())),
+        // The plan already checked the levels; a refusal here is the writer's own.
+        Err(CommandFailed::Rejected(WriteRefusal::Circulation(_))) => {
+            Ok(Err(OverdueLeftover::Days))
+        }
+        Err(other) => Err(other),
+    }
 }
 
 fn scope(

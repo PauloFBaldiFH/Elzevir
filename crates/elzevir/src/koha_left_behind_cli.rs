@@ -133,10 +133,6 @@ const fn topic_text(topic: Topic) -> &'static str {
         Topic::HoldCancellationRequests => "cancellations of waiting holds requested",
         Topic::UnsentNotices => "notices written and not sent",
         Topic::OpenReturnClaims => "open claims that an item was returned",
-        Topic::OverdueTriggers => {
-            "overdue notice rules, by branch and category (until they are set in \
-             Administration > Notices, no overdue notice goes out)"
-        }
         Topic::RecordServers => "Z39.50 and SRU servers to search records in",
         Topic::MailServers => "mail servers",
         Topic::SipAccounts => "SIP2 terminal accounts",

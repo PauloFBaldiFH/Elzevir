@@ -6,6 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_domain::due_notice::DueNotices;
+use elzevir_domain::notice::OverdueLevel;
 
 use crate::calendar::Holiday;
 use crate::import::koha_sql::KohaCatalogRecord;
@@ -34,6 +35,8 @@ mod vendors;
 
 /// A rule by its scope as Koha's codes (`None` is "any") and its `rule_name`.
 pub type RuleKey = (Option<String>, Option<String>, Option<String>, String);
+/// An overdue notice rule by its branch (`None` is "any") and category, as Koha's codes.
+pub type OverdueKey = (Option<String>, String);
 
 pub use acquisitions::{acquisition_permissions, notice_texts};
 pub use budgets::{FoundFund, budgets, funds};
@@ -85,6 +88,9 @@ pub struct Footprint {
     /// Circulation rules and their values. A dimension the Elzevir has without a Koha code
     /// is named `#` and its id, so that it never passes for "any".
     pub rules: BTreeMap<RuleKey, String>,
+    /// The levels of the overdue notice rules, by branch (`None` is any) and category, both
+    /// by Koha's codes (item 18a).
+    pub overdue_rules: BTreeMap<OverdueKey, Vec<OverdueLevel>>,
     /// The calendar entries of each branch that has a Koha code, by the code.
     pub holidays: BTreeMap<String, Vec<Holiday>>,
     /// The opening hours of each branch that has a Koha code, by the code.
@@ -212,6 +218,8 @@ pub enum Table {
     Returned,
     /// `circulation_rules`, by `id`.
     Rules,
+    /// `overduerules`, by `overduerules_id`.
+    OverdueRules,
     /// `repeatable_holidays`, by `id`.
     RepeatableHolidays,
     /// `special_holidays`, by `id`.
@@ -304,6 +312,8 @@ pub enum Cause {
     UnreadableRecord,
     /// The rule cannot be set, as `circ.set_rules` checks it.
     Rule(RuleLeftover),
+    /// Koha sends nothing by the row, or the notices screen would refuse it.
+    OverdueRule(crate::koha_migration::OverdueLeftover),
     /// The rule names a code of this column that the Elzevir does not have.
     UnknownCode(&'static str),
     /// The calendar row cannot come as it is, or joins an earlier row of the same day.
@@ -437,6 +447,7 @@ pub fn verify(
         circulation::accounts(plan, found),
         circulation::returned(plan, found),
         rules::rules(plan, found),
+        rules::overdue_rules(plan, found),
         calendar::holidays(plan, found, HolidayTable::Repeatable),
         calendar::holidays(plan, found, HolidayTable::Special),
         calendar::hours(plan, found),
@@ -776,6 +787,10 @@ mod tests {
             );
             found.rules.insert(key, rule.value.clone());
         }
+        for rule in &plan.overdue_rules {
+            let key = (rule.branch.clone(), rule.category.clone());
+            found.overdue_rules.insert(key, rule.levels.clone());
+        }
         for holiday in &plan.holidays {
             found
                 .holidays
@@ -988,6 +1003,60 @@ mod tests {
                     "issuelength (#9, *, *)".to_owned(),
                     Unexplained::ExtraBy("rule")
                 ),
+            ]
+        );
+    }
+
+    #[test]
+    fn each_overdue_notice_rule_is_compared_at_its_branch_and_category() {
+        use crate::koha_migration::{KohaOverdueRule, OverdueLeftover};
+        use elzevir_domain::notice::{NoticeLevel, Transports};
+        let rule = |id, branch: Option<&str>, category: &str, delay| KohaOverdueRule {
+            id,
+            branch: branch.map(str::to_owned),
+            category: category.to_owned(),
+            levels: vec![OverdueLevel {
+                level: NoticeLevel::First,
+                delay,
+                transports: Transports::default(),
+                restrict: false,
+            }],
+        };
+        let mut plan = plan();
+        // The last one takes the place of a row that stays, so it is no row that arrived.
+        plan.overdue_rules = vec![
+            rule(1, None, "ADU", 7),
+            rule(2, Some("CTR"), "ADU", 3),
+            rule(3, Some("CTR"), "EST", 3),
+            rule(4, Some("NRT"), "INS", 1),
+        ];
+        plan.overdue_read.silent = vec![4];
+        plan.overdue_read.left = vec![(4, OverdueLeftover::CategoryWithoutNotices)];
+        let mut found = faithful(&plan, &[]);
+        let any = |category: &str| (None, category.to_owned());
+        found.overdue_rules.get_mut(&any("ADU")).unwrap()[0].delay = 8;
+        found
+            .overdue_rules
+            .remove(&(Some("CTR".to_owned()), "EST".to_owned()));
+        found
+            .overdue_rules
+            .insert(any("#9"), plan.overdue_rules[0].levels.clone());
+        let checks = verify(&plan, &[], &found);
+        let rules = check(&checks, Table::OverdueRules);
+        assert_eq!((rules.in_dump, rules.arrived), (4, 2));
+        assert_eq!(
+            rules.explained,
+            BTreeMap::from([(
+                Cause::OverdueRule(OverdueLeftover::CategoryWithoutNotices),
+                vec!["4".to_owned()]
+            )])
+        );
+        assert_eq!(
+            rules.unexplained,
+            vec![
+                ("(*, #9)".to_owned(), Unexplained::ExtraBy("rule")),
+                ("1".to_owned(), Unexplained::Field("levels")),
+                ("3".to_owned(), Unexplained::Missing),
             ]
         );
     }

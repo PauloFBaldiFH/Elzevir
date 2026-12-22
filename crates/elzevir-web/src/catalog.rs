@@ -902,7 +902,7 @@ pub(crate) async fn export_bibframe(
 /// The configured base of the BIBFRAME IRIs, else the requested host's `/bibframe`, with
 /// the requested host as the server's address for the covers' images (covers.md, item 13).
 /// A host with characters no host name has is refused, so it never reaches an IRI.
-fn iri_base(state: &AppState, headers: &HeaderMap) -> Option<IriBase> {
+pub(crate) fn iri_base(state: &AppState, headers: &HeaderMap) -> Option<IriBase> {
     let origin = request_origin(state, headers);
     let base = match (&state.inner.config.iri_base, &origin) {
         (Some(base), _) => IriBase::new(base),

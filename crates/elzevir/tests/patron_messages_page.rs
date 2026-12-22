@@ -318,8 +318,10 @@ fn without_a_password_the_record_says_the_patron_cannot_read_it_yet() {
         let page = desk.post("op=write&audience=desk&text=Oi");
         desk.post(&format!("op=end:{}", between(&page, "value=\"end:", '"')));
     }
-    let second = desk.record("?mensagens=2");
+    let second = desk.record("?secao=historico&mensagens=2");
+    assert!(second.contains(r#"data-section="historico">"#), "{second}");
     assert!(second.contains("Earlier messages: 21"), "{second}");
     assert!(second.contains("Page 2 of 2"), "{second}");
-    assert!(second.contains("?mensagens=1#mensagens"), "{second}");
+    let first = "?secao=historico&#38;mensagens=1#mensagens";
+    assert!(second.contains(first), "{second}");
 }
