@@ -19,7 +19,9 @@ use elzevir_app::catalog::{
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::opac_rules::OpacRulesStore;
+use elzevir_app::patrons::{CategoryChange, PatronCommand};
 use elzevir_app::staff::{Permission, hash_password};
+use elzevir_domain::patron::Enrolment;
 use elzevir_domain::statement::Description;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use running_server::{request, sign_in, start};
@@ -69,6 +71,13 @@ fn library(data: &Path) {
             }])),
         );
     }
+    submit(
+        &store,
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
+            name: "Pesquisa".to_owned(),
+            enrolment: Enrolment::Months(12),
+        })),
+    );
     for (title, copies) in [
         ("O farol de vidro", &[("F1", 1), ("F2", 0)][..]),
         ("Cartas do cais", &[("C1", 2)]),
@@ -224,11 +233,27 @@ fn the_marks_are_previewed_saved_and_kept_in_the_history() {
     assert!(desk.is_public(2));
     assert!(desk.get(PAGE).contains("The library chose this."));
 
+    // The patron categories that see them all the same (item 28).
+    let page = desk.get(PAGE);
+    assert!(page.contains("Patron categories that see these items all the same"));
+    assert!(
+        page.contains("name=\"categoria\" value=\"1\"> Pesquisa<"),
+        "{page}"
+    );
+    let saved = desk.post("row_version=3&regra=lost%3A1&vazio=fica&categoria=1&acao=salvar");
+    assert!(has_status(&saved, 303), "{saved}");
+    let page = desk.get(PAGE);
+    assert!(
+        page.contains("name=\"categoria\" value=\"1\" checked"),
+        "{page}"
+    );
+
     let history = desk.get(&format!("{PAGE}/historico"));
     for line in [
         "Rules saved: 1 rule. A record left without items leaves the OPAC.",
         "Rules saved: 1 rule. A record left without items stays in the OPAC.",
-        "2 entries",
+        "Patrons of one category see what they hide.",
+        "3 entries",
         "chefe",
     ] {
         assert!(history.contains(line), "{line}: {history}");
@@ -254,6 +279,12 @@ fn what_the_form_does_not_offer_is_refused_with_its_reason() {
             "row_version=1&regra=lost%3A0&acao=salvar",
             422,
             "number 0 of “Lost”",
+        ),
+        ("row_version=1&categoria=x&acao=salvar", 400, ""),
+        (
+            "row_version=1&regra=lost&categoria=99&acao=salvar",
+            422,
+            "a patron category you marked was deleted meanwhile",
         ),
         (
             "row_version=1&regra=collection%3A99&acao=salvar",

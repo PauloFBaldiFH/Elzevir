@@ -48,6 +48,37 @@ An export of every Item with title, first author, and branch, streamed row by ro
 
 The sampled preview is fast because it reads 1,000 rows whatever the size, which is also why its numbers do not describe the collection. The whole-collection path takes 17 s at 2 million Items for three integers per Item; the compiled export above reads the same Items with a title, an author, and a branch name in 3.2 s.
 
+## Results: what the compiler emits (`RS1-08`)
+
+The queries above were written by hand before a compiler existed. The ignored test `emitted_report_cost`, in the same file, runs the catalog reports of the acceptance corpus as definitions, through `ReportReader::run_report`, on the same library. A time is that of a whole run as the Studio makes it: the check of the account, a page of 50, and the exact total. Median and 95th percentile, in milliseconds.
+
+| Report | 30,000 | 300,000 | 2,000,000 |
+|---|---|---|---|
+| C-01, every Item | 15.6 / 19.1 | 116 / 149 | 1,030 / 1,173 |
+| C-02, a range of record numbers | 5.6 / 5.8 | 3.7 / 4.3 | 4.2 / 4.5 |
+| C-07, withdrawn Items | 10.6 / 11.3 | 24 / 26 | 132 / 142 |
+| C-13, Items with no barcode | 14.2 / 14.7 | 56 / 64 | 390 / 402 |
+| C-14, Items not seen since a day | 22 / 22 | 81 / 114 | 802 / 821 |
+| C-17, every Item in full | 7.0 / 7.3 | 5.6 / 5.9 | 15.8 / 16.2 |
+| C-21, a range of call numbers | 81 / 115 | 527 / 621 | refused at 5 s |
+| C-23, between two years | 5.4 / 6.1 | 10.7 / 11.3 | 72 / 75 |
+| Instances whose title contains a text | 9.0 / 9.4 | 55 / 70 | 289 / 339 |
+| Items by branch | 35 / 37 | 449 / 484 | 2,423 / 2,820 |
+| Items of Works, by whether the Work has any | 11.5 / 12.0 | 133 / 144 | 628 / 641 |
+| Instances by publisher | 6.2 / 6.4 | 34 / 42 | 208 / 236 |
+
+All the lines of `C-01`, read for a file, took 0.14 s, 1.9 s, and 7.4 s.
+
+```sh
+cargo test --release -p elzevir-store --test report_engine_cost emitted -- --ignored --nocapture
+```
+
+One run on 2026-12-22 on the same kind of container. It was compiling other work during part of the run, so these are upper marks more than typical times.
+
+1. **Up to 300,000 Items every report answers in about half a second or less**, and most in under a tenth.
+2. **At 2,000,000 one is refused on the screen: a range of call numbers.** The table of phase R0 has it under a millisecond because that query compared `upper(trim(call_number))`, which has an index. A report compares call numbers as the shelf orders them, by the rule of the inventory, which no index holds, so it works out the key of every Item, for the page and again for the total. The refusal says to narrow the filter, and the file has 60 seconds instead of 5 (that one was not measured). A stored key with its index would bring it back to the first table; it needs a migration, and no library of that size asks for it yet.
+3. **A summary by branch takes 2.4 s at 2,000,000 Items**, the slowest that answers. It reads every Item twice, once for the page and once for the number of groups.
+
 ## Results: a deadline, and the writer beside a report
 
 **Deadline.** A progress handler that checks the clock every 1,000 virtual machine steps interrupted a deliberately hopeless join 100 ms after it started, at all three sizes, with SQLite's "interrupted" error. This is the mechanism the Studio's isolated database already uses; it works the same on a read connection.
@@ -90,4 +121,4 @@ A reader does not block the writer. Each write slows by some tens of microsecond
 - **Not a real collection.** The data is regular: titles of equal length, 500 publishers, loans spread evenly. Real text is longer and real loans are seasonal. Orders of magnitude should hold; the constant factors will not.
 - **Memory** of the streamed export and of the sorts was not measured.
 - **One machine, one run of each size**, with a virtual disk and the whole database in the system's file cache. A spinning disk and a cold cache are slower, as T-MED-05 notes for the desk.
-- **No compiler exists yet.** The fourteen queries were written by hand as the compiler is meant to write them. R1's own tests measure what it really emits.
+- **The fourteen queries of the first table are not the compiler's.** They were written by hand as it was meant to write them. What it really emits is in its own table.
