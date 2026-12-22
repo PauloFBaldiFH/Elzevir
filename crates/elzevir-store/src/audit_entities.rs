@@ -256,6 +256,9 @@ const PAST: &[(&str, E, Found)] = &[
     ("patrons.ask_details", E::Patron, Id("$.patron")),
     ("patrons.approve_details", E::Patron, Id("$.patron")),
     ("patrons.deny_details", E::Patron, Id("$.patron")),
+    ("patrons.write_message", E::Patron, Id("$.patron")),
+    ("patrons.close_message", E::Patron, Id("$.patron")),
+    ("patrons.read_message", E::Patron, Id("$.patron")),
     (
         "patrons.renew_enrolment",
         E::Patron,

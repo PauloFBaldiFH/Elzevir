@@ -11,14 +11,14 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::catalog::{CatalogReadError, CatalogReader};
 use elzevir_app::editing::Edit;
 use elzevir_app::instance_move::{self, EmptiedWork, InstanceMove, MoveWork, MovingInstance};
-use elzevir_app::listing::{CatalogListing, FamilyHead};
+use elzevir_app::listing::CatalogListing;
 use elzevir_app::search::SearchIndex;
 use elzevir_domain::catalog::{InstanceId, WorkId};
 use elzevir_web_templates::{InstanceMoveDialog, MoveChoice, MoveWorkView};
 use serde::Deserialize;
 
 use crate::catalog::imprint;
-use crate::editing::{apply, authorize, family_page, hub_page};
+use crate::editing::{apply, authorize, family_page};
 use crate::item_move::{Destination, MAX_QUERY_CHARS};
 use crate::move_search::{self, MAX_CHOICES};
 use crate::new_record::refused;
@@ -182,10 +182,7 @@ fn view(work: MoveWork) -> MoveWorkView {
 
 /// The listing page that opens the destination's family after the move (item 25).
 pub(crate) fn destination_page(work: &MoveWork) -> String {
-    match work.family {
-        FamilyHead::Hub(hub) => hub_page(&work.family_title, hub),
-        FamilyHead::Work(id) => family_page(&work.family_title, id),
-    }
+    family_page(work.family)
 }
 
 /// `POST /equipe/acervo/instancia/{id}/mover`: `catalog.move_instance` (items 14 to 21

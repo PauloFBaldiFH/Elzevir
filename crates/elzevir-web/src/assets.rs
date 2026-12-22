@@ -206,6 +206,17 @@ pub(crate) async fn cords_script() -> impl IntoResponse {
     )
 }
 
+/// Finding a field in a long record form (docs/specs/catalog/editing.md, items 64 to 68).
+pub(crate) async fn form_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-form.js"),
+    )
+}
+
 /// The catalog card dialog (docs/specs/catalog/catalog-card.md, items 1 to 3).
 pub(crate) async fn card_script() -> impl IntoResponse {
     (
