@@ -259,10 +259,10 @@ fn each_refusal_carries_its_value_and_limit() {
         };
         assert!(limit_line.contains(count), "{limit_line}");
         assert!(limit_line.contains(&rule_label(&t, RuleKind::Maxissueqty)));
-        let too_soon = renewal_texts(&t, renewal_reasons().remove(6)).concat();
+        let too_soon = renewal_texts(&t, renewal_reasons().remove(7)).concat();
         assert!(too_soon.contains(&due_text(&t, &soonest())), "{too_soon}");
         assert!(too_soon.contains(&rule_label(&t, RuleKind::Norenewalbefore)));
-        let owing = renewal_texts(&t, renewal_reasons().remove(4)).concat();
+        let owing = renewal_texts(&t, renewal_reasons().remove(5)).concat();
         let separator = t.get("money-decimal-separator");
         assert!(owing.contains(&format!("100{separator}50")), "{owing}");
         assert!(owing.contains(&format!("100{separator}00")), "{owing}");
