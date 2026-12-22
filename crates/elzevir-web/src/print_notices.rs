@@ -8,7 +8,9 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::loans::ScheduledRenewal;
-use elzevir_app::notices::{NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, PendingNotice};
+use elzevir_app::notices::{
+    NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, OverdueReport, PendingNotice,
+};
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::auto_renewal::{AutoRenewal, AutoRenewalRefusal};
 use elzevir_domain::notice::NoticeLevel;
@@ -37,6 +39,7 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
         NoticeAbout::Advance
         | NoticeAbout::Due
         | NoticeAbout::AutoRenewal
+        | NoticeAbout::Renewed
         | NoticeAbout::Checkout => "notice-due-item",
         NoticeAbout::Overdue(_)
         | NoticeAbout::HoldWaiting(_)
@@ -46,6 +49,7 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
         | NoticeAbout::HoldReminder(_)
         | NoticeAbout::EnrolmentEnding(_)
         | NoticeAbout::HoldCancelled(_)
+        | NoticeAbout::HoldPlaced(_)
         | NoticeAbout::Welcome(_)
         | NoticeAbout::PasswordChange
         | NoticeAbout::Payment(_) => "notice-overdue-item",
@@ -70,12 +74,11 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
             &[("title", &item.title), ("barcode", &item.barcode)],
         ),
     };
-    let items = notice
-        .items
-        .iter()
-        .map(item_line)
-        .collect::<Vec<_>>()
-        .join("\n");
+    let mut lines = notice.items.iter().map(item_line).collect::<Vec<_>>();
+    if notice.left_out > 0 {
+        lines.push(t.get_numbers("notice-items-left-out", &[("count", notice.left_out)]));
+    }
+    let items = lines.join("\n");
     let text = notice
         .text
         .clone()
@@ -86,6 +89,23 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
         .map(|(name, value)| (*name, value.as_str()))
         .collect::<Vec<_>>();
     (fill(&text.subject, &values), fill(&text.body, &values))
+}
+
+/// The subject and the text of what a branch is told about its overdue notices that wait on
+/// paper for want of an e-mail address (notices.md, item 33d).
+#[must_use]
+pub fn overdue_report_text(t: &I18n, report: &OverdueReport) -> (String, String) {
+    let said = |key| {
+        t.get_count_and_texts(
+            key,
+            ("count", report.notices),
+            &[("library", &report.library)],
+        )
+    };
+    (
+        said("notice-overdue-report-subject"),
+        said("notice-overdue-report-body"),
+    )
 }
 
 /// The kind of text a notice takes.
@@ -104,6 +124,14 @@ pub(crate) const fn notice_kind(about: &NoticeAbout) -> NoticeTextKind {
         NoticeAbout::EnrolmentEnding(_) => NoticeTextKind::EnrolmentEnding,
         NoticeAbout::HoldCancelled(_) => NoticeTextKind::HoldCancelled,
         NoticeAbout::HoldReminder(_) => NoticeTextKind::HoldReminder,
+        NoticeAbout::Renewed => NoticeTextKind::Renewed,
+        NoticeAbout::HoldPlaced(about) => {
+            if about.to_library {
+                NoticeTextKind::HoldPlacedToLibrary
+            } else {
+                NoticeTextKind::HoldPlaced
+            }
+        }
         NoticeAbout::Welcome(_) => NoticeTextKind::Welcome,
         NoticeAbout::PasswordChange => NoticeTextKind::PasswordChange,
         NoticeAbout::Payment(about) => match about.kind {
@@ -163,6 +191,11 @@ pub(crate) fn values_of(
         NoticeAbout::HoldCancelled(about) => {
             values.push(("title", about.title.clone()));
             values.push(("reason", about.reason.clone()));
+        }
+        NoticeAbout::HoldPlaced(about) => {
+            values.push(("title", about.title.clone()));
+            values.push(("pickup", about.pickup.clone()));
+            values.push(("card", about.card.clone()));
         }
         NoticeAbout::Welcome(card) => values.push(("card", card.clone())),
         NoticeAbout::Payment(about) => {
@@ -231,6 +264,12 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
         NoticeTextKind::HoldReminder => {
             ("notice-hold-reminder-subject", "notice-hold-reminder-body")
         }
+        NoticeTextKind::Renewed => ("notice-renewed-subject", "notice-renewed-body"),
+        NoticeTextKind::HoldPlaced => ("notice-hold-placed-subject", "notice-hold-placed-body"),
+        NoticeTextKind::HoldPlacedToLibrary => (
+            "notice-hold-to-library-subject",
+            "notice-hold-to-library-body",
+        ),
         NoticeTextKind::Welcome => ("notice-welcome-subject", "notice-welcome-body"),
         NoticeTextKind::PasswordChange => ("notice-password-subject", "notice-password-body"),
         NoticeTextKind::Payment => ("notice-payment-subject", "notice-payment-body"),
@@ -250,7 +289,7 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
         NoticeTextKind::HoldCancelled => return built_in_hold_cancelled_text(t),
     };
     let placeholders = [
-        "name", "library", "items", "date", "card", "amount", "lines",
+        "name", "library", "items", "date", "card", "amount", "lines", "title", "pickup",
     ]
     .map(|name| (name, format!("{{{name}}}")));
     let values: Vec<(&str, &str)> = placeholders

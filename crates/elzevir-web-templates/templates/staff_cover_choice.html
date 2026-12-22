@@ -1,0 +1,12 @@
+{# The choice of the issue a cover is for (docs/specs/serials/receiving.md, item 38); `choice` is it. #}
+<fieldset class="cover-choice" id="cover-choice">
+  <legend>{{ t.get_with("cover-choice-title", "title", choice.title) }}</legend>
+  <input type="hidden" name="capa" value="{{ choice.code }}">
+  <p class="form-hint">{% if choice.unmatched %}{{ t.get("cover-choice-unmatched") }} {% endif %}{{ t.get("cover-choice-hint") }}</p>
+  {% for option in choice.options %}<label class="cover-option">
+    <input type="radio" name="escolha" value="{{ option.value }}"{% if option.chosen %} checked{% endif %}>
+    <strong>{{ option.number }}</strong> <span>{{ option.day }}</span>
+    <span class="contents-status issue-state {{ option.state_class }}">{{ option.state }}</span>
+    <span class="muted">{{ option.branch }}</span>
+  </label>{% endfor %}
+</fieldset>

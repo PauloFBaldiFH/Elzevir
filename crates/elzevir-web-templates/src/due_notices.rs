@@ -38,6 +38,9 @@ pub struct DueNoticesForm {
     /// Whether the reminder of a hold waiting is shown: only while the library sends it
     /// (docs/specs/circulation/hold-reminder.md, item 2).
     pub hold_reminders: bool,
+    /// Whether the checkout message also tells of renewals: only while the library sends
+    /// their notice (docs/specs/circulation/renewal-and-hold-placed-notices.md, item 3).
+    pub renewals: bool,
     /// The notice before the due date.
     pub advance: DueNoticeChoice,
     /// Its days before the due date.
