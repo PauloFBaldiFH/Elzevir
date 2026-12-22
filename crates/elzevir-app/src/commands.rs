@@ -82,6 +82,12 @@ pub enum WriteCommand {
     /// `koha.switch_reported`: what the switch applied, stored without effect and did not
     /// bring; it changes nothing else (docs/specs/migration/koha-cutover.md, item 11a).
     KohaSwitchReported(Box<crate::koha_switch_report::SwitchReport>),
+    /// `koha.switch_previewed`: the report made before the switch; it changes nothing else
+    /// (docs/specs/migration/before-the-switch.md, item 2).
+    KohaSwitchPreviewed(Box<crate::koha_switch_report::preview::SwitchPreview>),
+    /// `koha.switch_accepted`: a staff account accepted that report; it changes nothing else
+    /// (before-the-switch.md, item 13).
+    KohaSwitchAccepted(crate::koha_switch_report::preview::AcceptSwitch),
     /// `operations.previous_copy_removed`: the operator's tools removed a previous copy
     /// kept by a restore; the files are gone and the audit row is the whole effect
     /// (docs/specs/operations/backup.md, "The previous copy").
@@ -381,6 +387,10 @@ pub enum WriteOutput {
     ActiveBranchRecorded,
     /// The switch report is in the audit log.
     KohaSwitchReportRecorded,
+    /// The report before the switch is in the audit log.
+    KohaSwitchPreviewRecorded,
+    /// The acceptance of that report is in the audit log.
+    KohaSwitchAcceptanceRecorded,
     /// The removal of a previous copy is in the audit log.
     PreviousCopyRemovalRecorded,
     /// The return to a previous copy is in the audit log.
@@ -520,6 +530,9 @@ pub enum WriteRefusal {
     /// A board command was refused.
     #[error(transparent)]
     Board(#[from] BoardRefusal),
+    /// The acceptance of the report before the switch from Koha was refused.
+    #[error(transparent)]
+    KohaSwitch(#[from] crate::koha_switch_report::preview::AcceptRefusal),
     /// A news and pages command was refused.
     #[error(transparent)]
     Content(#[from] ContentRefusal),
@@ -887,11 +900,7 @@ impl WriteCommand {
         match self {
             Self::RecordReportRun(_, _) => "reports.run",
             Self::SaveReport(_, _) => "reports.save",
-            Self::ChangeReportLibrary { change, .. } => match change {
-                LibraryChange::Share { .. } => "reports.share",
-                LibraryChange::Category(_) => "reports.category",
-                LibraryChange::Favorite(_) => "reports.favorite",
-            },
+            Self::ChangeReportLibrary { change, .. } => change.kind(),
             Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportRecipe(_) => "recipe.import",
@@ -903,6 +912,8 @@ impl WriteCommand {
             Self::MigrateKohaLabelBatches(_) => "labels.migrate_koha_batches",
             Self::MigrateKohaCardBatches(_) => "cards.migrate_koha_batches",
             Self::KohaSwitchReported(_) => "koha.switch_reported",
+            Self::KohaSwitchPreviewed(_) => "koha.switch_previewed",
+            Self::KohaSwitchAccepted(_) => "koha.switch_accepted",
             Self::PreviousCopyRemoved(_) => "operations.previous_copy_removed",
             Self::PreviousCopyPutBack(_) => "operations.previous_copy_put_back",
             Self::RestoreLeftoversRemoved(_) => "operations.restore_leftovers_removed",
@@ -1079,6 +1090,8 @@ impl WriteCommand {
             // Koha: `parameters_remaining_permissions`. The installation's own work comes
             // with no staff member.
             Self::KohaSwitchReported(_)
+            | Self::KohaSwitchPreviewed(_)
+            | Self::KohaSwitchAccepted(_)
             | Self::PreviousCopyRemoved(_)
             | Self::PreviousCopyPutBack(_)
             | Self::RestoreLeftoversRemoved(_) => Permission::System,

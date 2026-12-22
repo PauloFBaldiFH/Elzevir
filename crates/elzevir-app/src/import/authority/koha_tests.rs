@@ -55,6 +55,18 @@ fn the_key_is_the_authid_and_the_agency_comes_from_003_then_the_preference() {
     assert_eq!(plan.units[0].key, Some(key(FALLBACK_AGENCY, "3")));
 }
 
+/// Koha with an empty `MARCOrgCode` writes an empty `003` (recorded on the oracle,
+/// authority-export.md, §4).
+#[test]
+fn an_empty_003_is_no_agency_and_the_record_moves() {
+    let rows = [row(3, xml("3", Some(""), &person("Moura, Davi")))];
+    for (code, agency) in [(Some("XX-Lib"), "XX-Lib"), (Some(""), FALLBACK_AGENCY)] {
+        let plan = koha_authorities(&rows, code);
+        assert!(plan.left.is_empty(), "{:?}", plan.left);
+        assert_eq!(plan.units[0].key, Some(key(agency, "3")));
+    }
+}
+
 #[test]
 fn see_also_links_follow_9_to_records_that_move() {
     let see_also = |target: &str| {
