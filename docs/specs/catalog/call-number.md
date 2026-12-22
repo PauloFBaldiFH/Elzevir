@@ -92,8 +92,8 @@ the first word. Check language and heading order in the catalog before generatin
 
 Each token can occur once. Use a space, a slash with spaces or another separator
 (up to eight characters). Edition takes a leading positive number of up to three
-digits. Year requires four decimal digits. The volume input applies to the
-preview, never to the bibliographic description. Copy and inventory come from
+digits. Year requires four decimal digits. The volume comes from each
+Item or is typed for the preview (section 31), and never changes the bibliographic description. Copy and inventory come from
 each draft row. A layout is limited to 256 characters and its result to 255.
 The administrator can test the layout against two fictional examples without
 saving. These demonstrate the layout only, not a particular table.
@@ -901,3 +901,36 @@ Parity: `livre`. Evidence (N2): the year, names without one, the layouts and the
 `call_number::event`, and the ways out in `call_number::alternatives` (`elzevir-app`); both
 languages in `elzevir-web`; two branches with opposite rules on the running server in
 `crates/elzevir/tests/catalog_settings_page/biography.rs`.
+
+## 31. The volume of each Item (CN-10 part 2)
+
+Every volume of a set has the same class and author portion, so the volume is what tells
+the Items apart. Before this rule the typed volume went to every row of a batch, and a set
+had to be numbered one row at a time.
+
+1. **Where it comes from.** With nothing typed under "Volume", each row takes the volume
+   saved with its Item: the enumeration, or else the designation as written (Koha
+   `952$h`), as imported or received with a serial issue. A new row, or an Item without
+   either, has none, and the part leaves no prefix behind. The preview says when the volume
+   is the saved one.
+2. **Typed.** A typed volume takes the place of the saved ones in every row of the preview.
+   It is not saved anywhere but in the call number.
+3. **One volume per row.** With this option the typed volume is the first and the next rows
+   count from it, in the order of the grid: `1`, `2`, `3`, or `I`, `II`, `III`. A number
+   keeps its leading zeroes. `C`, `D`, `L` and `M` alone are taken for lettered parts and
+   not for Roman numerals.
+4. A range (`1-3`), a letter or a text is not counted: nothing is generated, and the message
+   says what to type. Without the option they are used as they are, as for two volumes bound
+   together.
+5. **No doubled word.** A volume that already says what it numbers, such as `v. 2`,
+   `vol 2` or `n. 5 (jan. 2020)`, goes in as written, without the text the layout has around
+   `{volume}`. `2`, `1-3`, `II` and `A` take that text.
+6. A typed volume in a profile whose layout has no `{volume}` is left out, and the preview
+   says so.
+
+The grid does not edit the saved volume yet. No saved call number changes.
+
+Parity: `livre`. Evidence (N2): the numbers and the texts in `call_number::volume`
+(`elzevir-app`); saved, typed and counted volumes on the running server in
+`crates/elzevir/tests/catalog_settings_page/volumes.rs`; a set numbered and applied in
+`e2e/call-number-apply.mjs`, Chromium and Firefox.
