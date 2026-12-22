@@ -2288,6 +2288,11 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-pages.js", get(assets::pages_script))
         .route("/static/elzevir-markdown.js", get(assets::markdown_script))
         .route("/static/elzevir-reports.js", get(assets::report_script))
+        .route(
+            "/static/elzevir-report-blocks.js",
+            get(assets::report_blocks_script),
+        )
+        .route("/static/blockly/{file}", get(assets::blockly))
         .route("/static/elzevir-import.js", get(assets::import_script))
         .route("/static/elzevir-card.js", get(assets::card_script))
         .route(
