@@ -1128,7 +1128,7 @@ waiting-intro = Reservas separadas na estante da biblioteca de retirada. Marque 
 waiting-branch = Retirada em
 waiting-every-branch = Todas as bibliotecas
 waiting-show = Mostrar
-waiting-counts = Último dia hoje: { $today }. Aguardando: { $waiting }. Prazo de retirada vencido: { $past }. Total: { $total }.
+waiting-counts = Último dia hoje: { $today }. Aguardando: { $waiting }. Prazo de retirada vencido: { $past }. Cancelamento pedido pelo leitor: { $asked }. Total: { $total }.
 waiting-range = Reservas { $first } a { $last } de { $total }.
 waiting-empty = Nenhuma reserva aguarda retirada.
 waiting-due-today = Último dia hoje ({ $count })
@@ -1137,6 +1137,8 @@ waiting-waiting = Aguardando ({ $count })
 waiting-waiting-hint = Ainda dentro do prazo de retirada.
 waiting-past = Prazo de retirada vencido, a recolher ({ $count })
 waiting-past-hint = O último dia já passou. Tire o exemplar da estante de reservas e leia o código de barras acima, o que cancela a reserva; quando as reservas aguardando expiram, a rotina de cada hora a cancela.
+waiting-asked = Cancelamento pedido pelo leitor, a recolher ({ $count })
+waiting-asked-hint = Tire o exemplar da estante de reservas e leia o código de barras acima, ou devolva-o: os dois cancelam a reserva e dizem para onde o exemplar vai.
 waiting-last-day = Último dia
 waiting-patron = Leitor
 waiting-hold-title = Título
@@ -1151,7 +1153,7 @@ waiting-to-pull = Reservas a separar
 # Ações nas reservas marcadas na lista (docs/specs/circulation/holds.md, itens 32 a 35).
 waiting-collect = Recolher reservas vencidas pelo código de barras
 waiting-collect-button = Recolher
-waiting-collect-hint = Leia cada exemplar com o prazo de retirada vencido ao tirá-lo da estante de reservas: a reserva é cancelada e a linha diz para onde o exemplar vai.
+waiting-collect-hint = Leia cada exemplar com o prazo de retirada vencido, ou com cancelamento pedido pelo leitor, ao tirá-lo da estante de reservas: a reserva é cancelada e a linha diz para onde o exemplar vai.
 waiting-collect-next-here = { $barcode }: reserva cancelada. Outra reserva espera este exemplar em { $branch }. Próximo passo: guarde-o e faça a devolução para separá-lo.
 waiting-collect-next-away = { $barcode }: reserva cancelada. Outra reserva pede este exemplar em { $branch }. Próximo passo: guarde-o e faça a devolução para enviá-lo.
 waiting-collect-transfer = { $barcode }: reserva cancelada. Próximo passo: envie o exemplar para { $branch }, a unidade de origem; a transferência já está registrada.
@@ -2726,6 +2728,7 @@ holds-pickup-label = Retirar em
 holds-place = Reservar
 hold-placed = Reserva feita, { $position }º na fila.
 hold-cancelled = Reserva cancelada.
+checkin-hold-cancelled-on-request = A reserva que aguardava este exemplar foi cancelada, como o leitor havia pedido.
 checkin-hold-reserved = Atende a uma reserva com retirada em { $branch }.
 checkin-hold-in-transit = Foi enviado para uma reserva com retirada em { $branch }.
 checkin-hold-waiting = Já aguarda aqui a retirada da reserva.
@@ -2735,6 +2738,7 @@ hold-set-aside-transit = Envie para { $branch }, para a reserva.
 hold-error-wrong-item = Este exemplar não atende a esta reserva.
 hold-error-item-on-loan = Este exemplar foi emprestado nesse intervalo, então a reserva não foi separada e continua na fila. A próxima devolução do exemplar oferece a reserva de novo.
 holds-waiting = Aguarda retirada até { $date }
+holds-asked-to-cancel = o leitor pediu o cancelamento; devolva o exemplar para encerrar a reserva
 holds-in-transit = Em trânsito para a retirada
 hold-error-unknown-branch = Unidade de retirada inexistente.
 hold-error-unknown-hold = Este leitor não tem essa reserva.
@@ -2756,6 +2760,7 @@ hold-error-other-on-shelf = Um exemplar deste registro está na estante, e a reg
 hold-error-item-choice-not-allowed = A regra “Reserva de exemplar específico pelo OPAC” aqui é “N”: o leitor só reserva o próximo exemplar disponível. Reserve o registro ou mude a regra em Administração, Regras de circulação.
 hold-error-item-choice-required = A regra “Reserva de exemplar específico pelo OPAC” aqui é “F”: o leitor precisa escolher o exemplar. Reserve um exemplar ou mude a regra em Administração, Regras de circulação.
 hold-error-set-aside = O exemplar já está separado para o leitor; agora só o balcão pode cancelar.
+hold-error-not-set-aside = A reserva está na fila, e não aguardando retirada, então pode ser cancelada na hora.
 item-status-on-loan = Emprestado, devolução em { $date }
 item-status-in-transit = Em trânsito
 item-status-on-hold = Reservado para um leitor
@@ -3002,6 +3007,10 @@ home-pending-holds = { $count ->
     [one] 1 reserva na estante
    *[other] { $count } reservas na estante
 }
+home-pending-cancellations = { $count ->
+    [one] 1 reserva aguardando com cancelamento pedido
+   *[other] { $count } reservas aguardando com cancelamento pedido
+}
 home-pending-notices = { $count ->
     [one] 1 aviso para imprimir
    *[other] { $count } avisos para imprimir
@@ -3158,6 +3167,10 @@ opac-hold-cancelled = Reserva cancelada.
 opac-hold-suspended = Reserva suspensa. Ela continua no seu lugar na fila.
 opac-hold-resumed = Reserva retomada.
 opac-hold-suspend-set-aside = Este exemplar já está separado para você, então a reserva não pode ser suspensa.
+opac-hold-ask-cancel = Pedir cancelamento
+opac-hold-asked = Você pediu o cancelamento desta reserva. Ela termina quando a biblioteca tirar o exemplar da estante de reservas.
+opac-hold-cancel-asked = Pedido feito. A reserva termina quando a biblioteca tirar o exemplar da estante de reservas.
+opac-hold-back-in-queue = Esta reserva voltou para a fila; você já pode cancelá-la.
 opac-hold-set-aside = Este exemplar já está separado para você; para cancelar, fale com o balcão da biblioteca.
 opac-hold-unavailable = Este registro não pode ser reservado pela internet.
 opac-hold-pickup = O exemplar não pode ser retirado nessa biblioteca; escolha outra.
