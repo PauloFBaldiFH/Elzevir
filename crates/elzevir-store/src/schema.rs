@@ -1162,11 +1162,13 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 263: where the new Items of a branch start (items.md, item 44).
     include_str!("branch_new_item_places.sql"),
-    // 264: restrictions placed by the staff (suspension.md, items 14 to 21).
+    // 264: the permission to choose the due date of a loan (staff-profiles.md, item 41).
+    include_str!("choose_due_date.sql"),
+    // 265: restrictions placed by the staff (suspension.md, items 14 to 21).
     include_str!("manual_restrictions.sql"),
-    // 265: the permission to post manual charges and credits (account.md, item 38).
+    // 266: the permission to post manual charges and credits (account.md, item 38).
     include_str!("manual_charges.sql"),
-    // 266: the permissions to discount and to refund a charge (account.md, items 45 and 46).
+    // 267: the permissions to discount and to refund a charge (account.md, items 45 and 46).
     include_str!("charge_reductions.sql"),
 ];
 
