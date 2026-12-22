@@ -96,6 +96,7 @@ fn action(task: &Task) -> &'static str {
         Task::Reboot => "reboot",
         Task::InstallTool { tool } => match tool {
             crate::managed_tools::Tool::Rclone => "install_rclone",
+            crate::managed_tools::Tool::Cloudflared => "install_cloudflared",
         },
         Task::Update { .. } | Task::PersonalUpdate { .. } => "update",
         Task::RecoverUpdate { .. } => "recover_update",
