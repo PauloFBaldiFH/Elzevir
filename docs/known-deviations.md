@@ -275,7 +275,7 @@ id: DEV-0019
 area: circulacao
 koha: C4::Overdues::CalcFine
 scenarios: crates/elzevir-store/tests/data/koha-default-replacement-cost-oracle.tsv
-decided_by: PENDING
+decided_by: Paulo
 date: 2026-12-22
 ```
 
