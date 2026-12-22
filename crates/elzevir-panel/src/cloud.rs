@@ -134,6 +134,11 @@ pub enum CloudOperation {
         /// The link that waits.
         link: String,
     },
+    /// Look in the remote folder for backups that this computer does not know.
+    FindCopies {
+        /// Identity of the folder in use.
+        binding: String,
+    },
     /// Change the daily copy policy for a reviewed folder.
     DailyWebdav {
         /// Account and folder shown on confirmation.
@@ -287,6 +292,7 @@ impl CloudOperation {
             Self::DailyWebdav { enabled: true, .. } => "dav-enable",
             Self::DailyWebdav { enabled: false, .. } => "dav-pause",
             Self::StoreObject { .. } => "storage-copy",
+            Self::FindCopies { .. } => "storage-find",
             Self::SendGroup(..) => "cloud-send-group",
             Self::Remote(_, cmd) => match cmd {
                 RemoteCommand::Create => "cloud-run-plan",
@@ -413,6 +419,9 @@ impl CloudOperation {
             Self::AnswerGoogle { address, .. } => {
                 return (vec!["google-address"], vec![address.as_str().to_owned()]);
             }
+            Self::RecoverObject { folder, .. } => {
+                return (vec!["storage-output-folder"], vec![folder.clone()]);
+            }
             _ => {}
         }
         let kind = self.folder_kind().map_or("webdav", |(kind, _)| kind);
@@ -440,12 +449,12 @@ impl CloudOperation {
 
     pub(crate) fn fields(&self) -> (Vec<&'static str>, Vec<String>) {
         match self {
-            Self::SendGroup(_, id) => (vec!["cloud-artifact"], vec![id.clone()]),
-            Self::Remote(_, cmd) => match cmd {
-                RemoteCommand::Create | RemoteCommand::Download(_) => (vec![], vec![]),
-                RemoteCommand::Browse(page) => (vec!["cloud-page"], vec![page.to_string()]),
-                RemoteCommand::Send(id) => (vec!["cloud-artifact"], vec![id.clone()]),
-            },
+            Self::SendGroup(_, id) | Self::Remote(_, RemoteCommand::Send(id)) => {
+                (vec!["cloud-artifact"], vec![id.clone()])
+            }
+            Self::Remote(_, RemoteCommand::Browse(page)) => {
+                (vec!["cloud-page"], vec![page.to_string()])
+            }
             Self::Plan {
                 id,
                 name,
@@ -501,17 +510,17 @@ impl CloudOperation {
                 (vec!["cloud-plan-id"], vec![id.clone()])
             }
             Self::RemoveConnection { id } => (vec!["cloud-id"], vec![id.clone()]),
-            Self::RecoverObject { folder, .. } => {
-                (vec!["storage-output-folder"], vec![folder.clone()])
-            }
-            Self::ConfigureWebdav { .. }
+            Self::RecoverObject { .. }
+            | Self::ConfigureWebdav { .. }
             | Self::ConfigureS3 { .. }
             | Self::ChooseGoogle { .. }
             | Self::AuthorizeGoogle { .. }
             | Self::AnswerGoogle { .. } => self.folder_fields(),
             Self::Providers
+            | Self::Remote(_, RemoteCommand::Create | RemoteCommand::Download(_))
             | Self::DailyWebdav { .. }
             | Self::StoreObject { .. }
+            | Self::FindCopies { .. }
             | Self::EnableGoogle { .. }
             | Self::LeaveGoogle { .. } => (vec![], vec![]),
             Self::Connect { name, provider } => (
@@ -587,6 +596,7 @@ impl CloudOperation {
                 }
             }
             action @ (Self::StoreObject { .. }
+            | Self::FindCopies { .. }
             | Self::DailyWebdav { .. }
             | Self::EnableGoogle { .. }
             | Self::LeaveGoogle { .. }) => action,
