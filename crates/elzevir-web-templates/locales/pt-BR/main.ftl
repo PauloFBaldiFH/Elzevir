@@ -205,6 +205,10 @@ hub-pending-unused-authorities = { $count ->
     [one] 1 autoridade que nenhuma obra cita
    *[other] { $count } autoridades que nenhuma obra cita
 }
+hub-pending-past-bin = { $count ->
+    [one] Lixeira: 1 linha passou do prazo
+   *[other] Lixeira: { $count } linhas passaram do prazo
+}
 hub-pending-staged-batches = { $count ->
     [one] 1 lote de importação preparado
    *[other] { $count } lotes de importação preparados
@@ -3045,6 +3049,7 @@ trail-patrons-set-category-guarantee = Regras de fiadores alteradas
 trail-circ-set-due-notices = Avisos de vencimento alterados
 trail-catalog-settings-profile = Perfil de número de chamada alterado
 trail-catalog-settings-save = Configurações do catálogo salvas
+trail-catalog-settings-choose = Escolha salva: { $choices }
 trail-author-table-publish = Seção da tabela de autores publicada
 trail-author-table-rollback = Seção da tabela de autores voltou a uma versão anterior
 trail-circulation-settings-save = Escolha salva: { $choices }
@@ -5535,6 +5540,37 @@ authority-reach = Salvar altera { $works ->
     [one] um registro
    *[other] { $instances } registros
 }.
+authority-reach-changed = Este nome estava em { $read ->
+    [one] uma Obra
+   *[other] { $read } Obras
+} quando o bloco foi aberto e agora está em { $current ->
+    [one] uma Obra
+   *[other] { $current } Obras
+}. Nada foi salvo. Abra o bloco de novo para ver o que mudou e corrija.
+authority-correct = { $works ->
+    [0] Concluir
+    [one] Corrigir em 1 Obra
+   *[other] Corrigir em { $works } Obras
+}
+authority-drop-old = Descartar a forma antiga. Sem isso, ela vira forma variante, e quem buscar por ela continua achando os registros.
+impact-role = { $works } como { $role }
+impact-no-role = { $works } sem papel
+impact-subject = { $works } como assunto
+impact-elsewhere = O nome também aparece em
+impact-subscriptions = { $count ->
+    [one] 1 assinatura aberta
+   *[other] { $count } assinaturas abertas
+}
+impact-orders = { $count ->
+    [one] 1 pedido em aberto
+   *[other] { $count } pedidos em aberto
+}
+impact-lists = { $count ->
+    [one] 1 lista da biblioteca
+   *[other] { $count } listas da biblioteca
+}
+impact-sample = Algumas das Obras
+impact-more = Ver as { $works } no acervo
 authority-identifiers = Também identificado em
 link-authority = Autoridade
 link-authority-label = Vincular uma autoridade existente ou nova à Obra em foco
@@ -6884,6 +6920,48 @@ bin-purge-needed-more = { $count ->
 bin-purge-back = Voltar
 bin-purged-title = Apagado para sempre
 bin-purged = Saiu da lixeira: { $counts }
+
+## Por quanto tempo a lixeira guarda o que foi apagado (docs/specs/catalog/record-bin.md, itens 47 a 51)
+bin-period-title = Prazo da lixeira
+bin-period-intro = O que foi apagado do catálogo espera na lixeira. Depois deste prazo, aparece numa lista para alguém olhar, na lixeira e na página do Catálogo. Nada é apagado para sempre sozinho.
+choice-bin-days = Por quanto tempo a lixeira guarda o que foi apagado, antes de listar para revisão?
+choice-bin-days-search = lixeira, apagado, dias, prazo, guarda, retenção, revisão, limpeza, cleanup_database, deleted-catalog
+choice-channel-catalog = no catálogo
+bin-period-option-for-ever = Para sempre: nada é listado para revisão
+bin-period-option-days = Por um número de dias
+bin-period-number = Dias
+bin-period-for-ever = para sempre
+bin-period-days = { $count ->
+    [one] 1 dia
+   *[other] { $count } dias
+}
+bin-period-unsaved = nada salvo (para sempre, como no Koha)
+bin-period-source-default = Em vigor: { $value }, como num Koha novo. A biblioteca não salvou prazo.
+bin-period-source-library = Em vigor: { $value }, salvo pela biblioteca.
+bin-period-past-now = { $count ->
+    [0] Nada passou do prazo até agora.
+    [one] 1 linha da lixeira já passou do prazo.
+   *[other] { $count } linhas da lixeira já passaram do prazo.
+}
+bin-period-past-now-none = Nada passa do prazo.
+bin-period-preview = { $count ->
+    [0] Com este prazo, nada apareceria hoje para revisão.
+    [one] Com este prazo, 1 linha da lixeira apareceria hoje para revisão.
+   *[other] Com este prazo, { $count } linhas da lixeira apareceriam hoje para revisão.
+}
+bin-period-preview-none = Guardando para sempre, nada apareceria para revisão.
+bin-period-origin = No Koha, é a opção --deleted-catalog da rotina cleanup_database.pl, que apaga para sempre. Aqui o prazo só lista.
+bin-period-saved = Prazo salvo. Ele conta do dia em que cada coisa foi apagada, também para o que já está na lixeira.
+bin-period-reset-done = De volta ao padrão: a lixeira guarda tudo para sempre.
+bin-period-error-days = Digite um número inteiro de dias, de 1 a { $most }, ou escolha “Para sempre”. Nada foi salvo.
+bin-period-error-stale = Alguém salvou as configurações do catálogo depois que você abriu esta página. A página mostra agora o que está salvo; escolha de novo se precisar.
+bin-period-open = Ver a lixeira
+bin-period-kept = Guardado na lixeira antes da revisão: { $value }.
+bin-period-past = { $count ->
+    [one] 1 linha já passou do prazo.
+   *[other] { $count } linhas já passaram do prazo.
+}
+bin-period-change = Mudar o prazo
 
 ## Desvincular uma autoridade de obras (docs/specs/catalog/authorities.md, itens 17 a 27)
 works-dialog = Obras

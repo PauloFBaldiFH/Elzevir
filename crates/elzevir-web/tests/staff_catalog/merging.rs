@@ -49,6 +49,7 @@ async fn the_merge_dialog_finds_an_authority_of_the_same_class_and_shows_the_dec
     assert!(chosen.contains("Assunção, Maria"));
     assert!(chosen.contains("3 Works and 4 records change."));
     assert!(chosen.contains("1 Work names both and keeps one link."));
+    assert!(chosen.contains("<p>3 as author · 1 as subject</p>"));
     assert!(
         chosen
             .contains("“Assis, Machado de, 1839-1908” becomes a variant form of “Assunção, Maria”")
