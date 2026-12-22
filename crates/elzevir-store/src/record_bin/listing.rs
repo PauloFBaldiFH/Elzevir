@@ -194,6 +194,7 @@ pub(crate) fn deletion(
                 by: login(connection, row.get(7)?)?,
                 blocks: vec![block],
                 records: Vec::new(),
+                needed: Vec::new(),
             });
         }
     }
@@ -206,6 +207,7 @@ pub(crate) fn deletion(
             )?
             .query_map(params![deletion], |row| Ok(InstanceId(row.get(0)?)))?
             .collect::<Result<_, _>>()?;
+        found.needed = super::purge::needed(connection, deletion)?;
     }
     Ok(found)
 }

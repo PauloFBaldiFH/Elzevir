@@ -984,6 +984,8 @@ cords-link-issuedwith = issued with
 cords-link-otheredition = other edition
 cords-link-datasource = data source
 cords-link-relatedwork = related work
+title-history = Title history
+title-history-here = this title
 staff-column-hub = Hub
 staff-catalog-columns = Columns shown
 staff-row-shape = { $works ->
@@ -1179,6 +1181,7 @@ history-items-deleted = Items deleted: { $items }
 history-restored = Restored from the bin
 history-item-restored = Item restored from the bin
 history-deletion-restored = Everything deleted together restored from the bin
+history-items-purged = Items deleted for good from the bin: { $items }
 history-item-moved = Item moved to another record
 history-other = Other change
 edit-done-hint = Ctrl+Enter
@@ -4089,6 +4092,7 @@ trail-catalog-delete-items = Item deleted
 trail-catalog-delete-block = Deleted with its record
 trail-catalog-restore = Restored from the bin
 trail-catalog-restore-deletion = Restored from the bin with everything deleted together
+trail-catalog-purge-deletion = Deleted for good from the bin
 trail-acquisitions-receive-order-line = Received from an order
 trail-hold-about = Hold number { $number } of { $patron }
 trail-line-about = Account line number { $number } of { $patron }
@@ -6405,6 +6409,7 @@ staff-permission-contracts = Vendors' contracts
 staff-permission-labels_and_cards = Labels and patron cards: sheets, printers and designs
 staff-permission-delete_items = Delete Items, one at a time or from a list
 staff-permission-delete_records = Delete Instances, Works and Hubs, and restore what was deleted
+staff-permission-purge_bin = Delete for good what is in the bin (cannot be undone)
 staff-permission-budgets = Budgets and closing the year
 staff-permission-funds = Funds one may use
 staff-permission-all_funds = Every fund, whoever it names
@@ -6459,6 +6464,7 @@ staff-permission-about-contracts = On a vendor's page, adds, changes and deletes
 staff-permission-about-labels_and_cards = Opens the sheets, printer adjustments, designs and images of labels and cards. Printing Item labels needs cataloging.
 staff-permission-about-delete_items = Deletes an Item in the catalog, or many in Item batches. Goes together with cataloging. Deleted Items go to the bin, from which this permission also restores them.
 staff-permission-about-delete_records = Deletes a whole record from the catalog, with its Items, and restores from the bin what was deleted. Goes together with cataloging.
+staff-permission-about-purge_bin = Deletes for good what is in the bin of the catalog. Goes together with deleting records. Risk: the records cannot be recovered.
 staff-permission-about-budgets = Opens Budgets: adds, changes, locks and deletes them, and closes the year.
 staff-permission-about-funds = On a budget's page, adds, changes and deletes the funds that name this person or nobody.
 staff-permission-about-all_funds = On a budget's page, uses and changes every fund, also those that name someone else.
@@ -6768,7 +6774,7 @@ bin-restore-label = Restore: { $title }
 bin-item = Item { $item }
 bin-no-permission = To restore it, your profile needs the permission “{ $permission }”. Ask whoever manages the staff profiles.
 bin-restored-title = Restored
-bin-restored-nothing = Nothing of this deletion is in the bin. It was already restored, or removed from the bin.
+bin-restored-nothing = Nothing of this deletion is in the bin. It was already restored, or deleted for good.
 bin-items-back = { $count ->
     [one] 1 Item is back.
    *[other] { $count } Items are back.
@@ -6800,6 +6806,24 @@ bin-unfit-suggestion = It no longer answers a purchase suggestion that changed.
 bin-unfit-issue = An Item no longer belongs to a serial issue that changed.
 bin-unfit-order-line = An Item did not return to its order line, which changed or already has all its Items.
 bin-unfit-external-number = Its number in the system it came from belongs to another record now.
+bin-purge-link = Delete for good…
+bin-purge-title = Delete for good
+bin-purge-warning = Nobody will be able to bring this back, not even an administrator: only a backup made before today would have it.
+bin-purge-stays = The number, the title and the barcodes stay written down, because past loans and orders name them, and the number is never given to another record.
+bin-purge-confirm = Delete for good
+bin-purge-needed = { $count ->
+    [one] This cannot go yet: 1 block deleted another time could not come back without it.
+   *[other] This cannot go yet: { $count } blocks deleted another time could not come back without it.
+}
+bin-purge-needed-by = “{ $name }” ({ $by }) needs { $block }.
+bin-purge-needed-open = Restore it or delete it for good first
+bin-purge-needed-more = { $count ->
+    [one] and 1 more
+   *[other] and { $count } more
+}
+bin-purge-back = Back
+bin-purged-title = Deleted for good
+bin-purged = Gone from the bin: { $counts }
 
 ## Unlinking an authority from Works (docs/specs/catalog/authorities.md, items 17 to 27)
 works-dialog = Works
@@ -7548,6 +7572,7 @@ subscription-preview-comes-out = Does not come out
 subscription-preview-skip-issue = { $number } does not come out
 subscription-preview-incomplete = The issues show here once the prediction is filled in.
 subscription-page-back = All subscriptions
+subscription-continued = This title continues as
 subscription-page-expected = Next expected issue
 subscription-page-none-expected = No issue is expected.
 subscription-page-delivery = Where issues go
