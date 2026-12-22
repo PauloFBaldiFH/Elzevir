@@ -145,7 +145,7 @@ pub(crate) fn note(m: &Messages, key: &str) -> Line<'static> {
 
 fn content(panel: &Panel, live: &LiveState, m: &Messages, ascii: bool) -> Option<Content> {
     if let Some(inspection) = &panel.inspection {
-        return Some(inspection.content(panel.section, m));
+        return Some(inspection.content(panel, m));
     }
     match panel.section {
         Section::Dashboard | Section::Backup => None,
