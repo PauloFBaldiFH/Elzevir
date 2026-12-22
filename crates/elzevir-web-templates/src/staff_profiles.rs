@@ -15,6 +15,8 @@ pub struct StaffProfilesPage<'a> {
     pub csrf: &'a str,
     /// Every profile, by name.
     pub profiles: Vec<ProfileView>,
+    /// The profiles with a permission that no person chose yet (item 44).
+    pub undecided: Vec<UndecidedView>,
     /// The boxes of a new profile, none ticked.
     pub blank: Vec<PermissionBox>,
     /// Every staff account, by login.
@@ -36,6 +38,17 @@ pub struct ProfileView {
     pub accounts: String,
 }
 
+/// A profile that got a permission without anyone's choice (item 44).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UndecidedView {
+    /// Profile id.
+    pub id: i64,
+    /// Its name.
+    pub name: String,
+    /// The permissions, as shown.
+    pub permissions: String,
+}
+
 /// One permission as a box to tick.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PermissionBox {
@@ -43,6 +56,8 @@ pub struct PermissionBox {
     pub value: &'static str,
     /// The name shown.
     pub label: String,
+    /// What it allows, on which screens, and its risk (item 45).
+    pub about: String,
     /// Whether it is ticked.
     pub checked: bool,
 }

@@ -406,3 +406,49 @@ fn an_account_is_created_disabled_and_given_a_password_on_the_page() {
     assert!(!attempt.starts_with("HTTP/1.0 303 "), "{attempt}");
 }
 mod report_branches;
+
+/// Items 44 and 45: each box says what it allows, and the page points out what the update
+/// gave to a profile until a person saves it.
+#[test]
+fn each_permission_explains_itself_and_the_page_asks_for_a_choice() {
+    let dir = tempfile::tempdir().unwrap();
+    accounts(dir.path());
+    let db = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "INSERT INTO staff_profiles (id, name) VALUES (7, 'Balcao');
+         INSERT INTO staff_profile_permissions VALUES
+             (7, 'staff_interface'), (7, 'operate_desk'), (7, 'anonymize_patrons');",
+    )
+    .unwrap();
+    drop(db);
+    let (_server, address) = start(dir.path());
+    let admin = sign_in(address, "admin");
+    let page = request(address, "GET", "/equipe/admin/perfis", &admin, "");
+    assert_status(&page, 200);
+    for permission in Permission::ALL {
+        let name = permission.as_str();
+        for form in ["7", "new"] {
+            let id = format!("about-{form}-{name}");
+            assert!(page.contains(&format!("aria-describedby=\"{id}\"")), "{id}");
+            let (_, line) = page.split_once(&format!("id=\"{id}\">")).unwrap();
+            let (line, _) = line.split_once("</p>").unwrap();
+            // A key without a text shows as itself.
+            assert!(!line.contains("staff-permission-about"), "{line}");
+            assert!(line.len() > 20, "{id}: {line}");
+        }
+    }
+    let asks = "Check who may do what cannot be undone";
+    assert!(page.contains(asks), "{page}");
+    assert!(page.contains("<a href=\"#profile-7\">Balcao</a>: Anonymize patrons"));
+
+    let kept = post(
+        address,
+        &admin,
+        "action=save&profile=7&name=Balcao&permission=staff_interface\
+         &permission=operate_desk&permission=anonymize_patrons",
+    );
+    assert_status(&kept, 303);
+    let page = request(address, "GET", "/equipe/admin/perfis", &admin, "");
+    assert_status(&page, 200);
+    assert!(!page.contains(asks), "{page}");
+}
