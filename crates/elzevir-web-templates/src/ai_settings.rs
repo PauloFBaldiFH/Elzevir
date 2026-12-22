@@ -64,3 +64,113 @@ pub struct StaffCaptureSettings<'a> {
     /// Present when the adapter supports activity review and the read succeeded.
     pub totals: Option<CaptureTotals>,
 }
+
+/// One provider the AI Center offers by name.
+pub struct AiPresetShown {
+    /// Value of the form.
+    pub id: &'static str,
+    /// Its name.
+    pub name: &'static str,
+    /// Where a person gets a key.
+    pub keys: &'static str,
+}
+
+/// One use of AI: its model and its switch.
+pub struct AiUseShown {
+    /// Name of the form's fields.
+    pub id: &'static str,
+    /// What the use is.
+    pub label: String,
+    /// The model chosen, or empty.
+    pub model: String,
+    /// What the test showed of it.
+    pub hint: String,
+    /// What leaves the library when it is used.
+    pub sends: String,
+    /// Whether it is on, or proposed to be.
+    pub on: bool,
+    /// Whether it can be turned on.
+    pub can: bool,
+    /// What it lacks.
+    pub missing: Option<String>,
+}
+
+/// One step of the connection test, in a sentence.
+pub struct AiStepShown {
+    /// `passed`, `not_shown`, `skipped` or `failed`.
+    pub result: &'static str,
+    /// The sentence.
+    pub text: String,
+    /// Technical detail of a failure.
+    pub detail: Option<String>,
+}
+
+/// The test of one model.
+pub struct AiModelTest {
+    /// The model.
+    pub name: String,
+    /// Its steps, in the order they ran.
+    pub steps: Vec<AiStepShown>,
+}
+
+/// The last connection test.
+pub struct AiTestShown {
+    /// When it ran.
+    pub when: String,
+    /// One result per model.
+    pub models: Vec<AiModelTest>,
+}
+
+/// The AI Center (docs/specs/interface/assistant.md, section 2). It has no field for a key.
+#[derive(Template)]
+#[template(path = "staff_ai_center.html")]
+pub struct StaffAiCenter<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Session token.
+    pub csrf: &'a str,
+    /// Revision of the settings shown.
+    pub revision: i64,
+    /// What was just done.
+    pub notice: Option<String>,
+    /// Why nothing was done.
+    pub refused: Option<String>,
+    /// Stable name of the state.
+    pub state: &'static str,
+    /// The state, in a sentence.
+    pub state_text: String,
+    /// What to do about it.
+    pub state_next: Option<String>,
+    /// Whether AI was turned on.
+    pub enabled: bool,
+    /// The activity query failed.
+    pub usage_error: bool,
+    /// The day's activity.
+    pub totals: Option<CaptureTotals>,
+    /// The key saved, by its end and its date.
+    pub key_text: Option<String>,
+    /// Whether there is a key file to remove.
+    pub has_key: bool,
+    /// Providers offered.
+    pub presets: Vec<AiPresetShown>,
+    /// The provider picked, `other`, or empty.
+    pub picked: &'a str,
+    /// Name typed for another provider.
+    pub name: &'a str,
+    /// Address typed for another provider.
+    pub address: &'a str,
+    /// Protocol picked for another provider.
+    pub protocol: &'a str,
+    /// What the provider answered to the request for its models.
+    pub listing: Option<String>,
+    /// Whether there are a provider and a key for it.
+    pub ready: bool,
+    /// Names the provider listed.
+    pub names: Vec<String>,
+    /// The uses of AI.
+    pub uses: Vec<AiUseShown>,
+    /// The last test.
+    pub test: Option<AiTestShown>,
+    /// Whether any use has a model.
+    pub functions_ready: bool,
+}

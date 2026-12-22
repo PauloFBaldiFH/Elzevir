@@ -5,6 +5,8 @@ pub mod accounts;
 pub mod acquisition_search;
 pub mod advanced_search;
 pub mod ai_center;
+pub mod ai_control;
+pub mod ai_presets;
 pub mod ai_settings;
 pub mod appearance;
 pub mod audit_entities;

@@ -34,7 +34,7 @@ pub(crate) fn apply(
     tx: &WriteTx<'_>,
     choice: &Selection,
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
-    staff_account(tx, Permission::OpacAppearance)?;
+    staff_account(tx, Permission::System)?;
     let db = tx.connection();
     if db.execute(
         "UPDATE capture_settings SET profile=?1, revision=revision+1 WHERE id=1 AND revision=?2",

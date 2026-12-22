@@ -93,7 +93,7 @@ async fn procedure(
         Topic::Photos => ("help-photos", "staff-home-catalog", "/equipe/acervo"),
         Topic::Daily => ("help-daily", "staff-home-catalog", "/equipe/acervo"),
         Topic::Settings if state.capture_settings.is_none() => return Err(StatusCode::NOT_FOUND),
-        Topic::Settings => ("help-settings", "ai-settings-title", "/equipe/admin/ia"),
+        Topic::Settings => ("help-settings", "ai-center-title", "/equipe/admin/ia"),
         Topic::CirculationReport(ReportStep::Request) => (
             "help-report-request",
             "studio-circulation-editor",

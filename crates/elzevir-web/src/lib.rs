@@ -8,6 +8,7 @@
 mod access;
 mod active_branch;
 mod advanced_panel;
+mod ai_center;
 mod ai_settings;
 mod api;
 mod appearance;
@@ -420,6 +421,7 @@ impl Default for WebConfig {
 pub struct AppState {
     inner: Arc<Inner>,
     capture_settings: Option<Arc<ai_settings::Admin>>,
+    ai_center: Option<Arc<dyn elzevir_app::ai_control::AiControl>>,
     photos: PhotoStation,
     capture_writer: Option<Arc<dyn elzevir_app::capture_confirmation::CaptureWriter>>,
     repository: Option<repository::Access>,
@@ -605,6 +607,7 @@ impl AppState {
         Self {
             imports: None,
             capture_settings: None,
+            ai_center: None,
             photos: PhotoStation::default(),
             capture_writer: None,
             repository: None,
@@ -2266,6 +2269,7 @@ fn admin_routes() -> Router<AppState> {
                 .post(ai_settings::save)
                 .layer(axum::extract::DefaultBodyLimit::max(1024)),
         )
+        .merge(ai_center::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
         .merge(serial_routes())
         .route("/equipe/admin", get(hub_pages::administration))
         .route(hub_pages::PATH, get(hub_pages::hub))

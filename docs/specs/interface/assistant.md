@@ -46,26 +46,55 @@ restart.
 
 ### 2.1 Areas
 
-| Tab | What the person does there |
+One page, `/equipe/admin/ia`, in the order the choices depend on each other.
+A step that needs an earlier one says so instead of showing its form.
+
+| Part | What the person does there |
 | --- | --- |
-| Overview | Sees whether AI is on, which provider answers, today's consumption and the last test |
-| Providers and models | Chooses the provider, types or replaces the key, tests, and chooses the model of each use |
-| Functions and privacy | Turns each function on or off and reads what each one sends out of the library |
-| Consumption and diagnosis | Sets limits, sees use by function and by person, and runs the diagnosis |
+| State | Sees whether AI answers, which provider does, what is missing when it does not, and today's use. Turns AI off |
+| 1. Provider and key | Chooses the provider, types, replaces or removes the key, and reads whether the provider accepted it |
+| 2. Models and test | Chooses the model of each use from the provider's list, or types it, and tests it |
+| 3. What AI does | Turns each function on or off, reads what each one sends out of the library, and turns AI on |
+| Limits, consumption and diagnosis | Third part of stage E3 |
+
+1. Each form carries the revision the page showed. A refusal brings the
+   page back with the reason, over what is saved at that moment, and with
+   what was typed about the provider, except the key.
+2. Saving the provider asks at once for its list of models, which is the
+   first use of the key and costs nothing. The page says how many models
+   came, or why none did.
+3. The list and the result of the last test live only in the running
+   server, for the address saved. What the test proved is kept with the
+   settings.
+4. Only uses that already exist are offered. The model of the conversation
+   enters the page with stage E4.
+5. When `elzevir.toml` decides (item 2.3), the same address shows the
+   profiles of the file, as before, and says that the file rules.
 
 ### 2.2 Providers
 
 1. Two protocols serve every provider: `chat-completions` and
    `anthropic-messages`. There is no adapter per brand.
-2. The screen offers presets: Anthropic, OpenAI, Google Gemini, Mistral,
-   DeepSeek, Groq, OpenRouter, Azure OpenAI, and "other, compatible with
-   OpenAI". A preset fixes the protocol and the address, so the person
-   types only the key. Azure also asks for the resource name, and the
-   model there is the name of the deployment.
-3. Stage E3 records each preset's address with the date it was checked in
-   the provider's documentation. The compatible addresses of Gemini and
-   Groq are still to be confirmed there; a preset enters the list only
-   with a checked address.
+2. The screen offers presets. A preset fixes the protocol and the address,
+   so the person types only the key, and links to the page where the
+   provider gives keys. "Other, compatible with OpenAI or Anthropic" asks
+   for a name, the complete address and the format.
+3. A preset enters the list only with an address read in the provider's own
+   documentation. All of these were read on 2026-12-22:
+
+   | Provider | Address |
+   | --- | --- |
+   | Anthropic | `https://api.anthropic.com/v1/messages` |
+   | OpenAI | `https://api.openai.com/v1/chat/completions` |
+   | Google Gemini | `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions` |
+   | Mistral | `https://api.mistral.ai/v1/chat/completions` |
+   | DeepSeek | `https://api.deepseek.com/chat/completions` |
+   | Groq | `https://api.groq.com/openai/v1/chat/completions` |
+   | OpenRouter | `https://openrouter.ai/api/v1/chat/completions` |
+
+   Azure OpenAI is not a preset yet: its documentation gives the address,
+   `https://RESOURCE.openai.azure.com/openai/v1/`, but the pages read did
+   not show how a key, and not a Microsoft Entra token, is sent to it.
 4. Every address, preset or typed, passes the rules the transport already
    has: HTTPS only, public addresses only, no redirect and no proxy.
 
@@ -80,7 +109,9 @@ restart.
 3. The person can replace, remove and test the key. Each of these is
    recorded without the value.
 4. The form accepts a key only over HTTPS, or from the server's own
-   machine.
+   machine. With secure cookies, the default, the browser sends the session
+   only in those two cases. With `insecure_cookies` the server accepts a key
+   only from its own machine, and the refusal says so.
 5. A profile given by `elzevir.toml` with its environment variables
    (`ELZEVIR_AI_<ALIAS>_ENDPOINT` and `ELZEVIR_AI_<ALIAS>_KEY`) keeps
    working and has precedence over the screen. The screen shows that such
@@ -124,8 +155,14 @@ restart.
 2. It sends no library data.
 3. Its result is a plain sentence for each step, such as "the provider
    refused the key", and a technical detail for whoever administers. The
-   cause is told apart: key, network, provider, or limit.
-4. The diagnosis on the screen and `elzevir diagnose --check-ai` report
+   cause is told apart: key, network, limit or credit, unknown model or
+   address, provider, or this server. No text that came from the provider
+   is shown.
+4. A model chosen for two uses is tested once. One test runs at a time.
+5. A step lost to the network, the key or a limit proves nothing, for or
+   against, and what an earlier test proved stays. A model that the test
+   shows unable to do what a function needs turns that function off.
+6. The diagnosis on the screen and `elzevir diagnose --check-ai` report
    the same checks.
 
 ### 2.6 Functions and what each sends
@@ -173,10 +210,12 @@ Leaving before the end leaves AI off.
 
 ### 2.9 History and permission
 
-1. Every change in the AI Center shows in its History through the audit
-   reader: who, when, and what changed, never a key.
+1. Every change in the AI Center shows in its History,
+   `/equipe/admin/ia/historico`, through the audit reader: who, when, and
+   what changed, never a key.
 2. A new permission governs the use of the assistant. It is separate
-   from the system permission, which governs the AI Center.
+   from the system permission, which governs the AI Center. It is born with
+   the assistant, in stage E4, because until then it would allow nothing.
 3. The choices of the AI Center that are institutional choices enter the
    choice registry with their declared effect.
 

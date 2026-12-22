@@ -3,7 +3,7 @@
 use std::{fmt, path::Path, sync::Arc, time::Duration};
 
 use elzevir::{
-    ai_center::{AiCenter, AiState},
+    ai_center::{AiCenter, Internet},
     ai_key::KeyFile,
     capture_provider::{CaptureProvider, Quota},
 };
@@ -12,6 +12,7 @@ use elzevir_ai::provider::{
     transport::{HttpsProvider, TransportError, valid_endpoint},
     valid_model,
 };
+use elzevir_app::ai_control::AiState;
 use elzevir_app::ai_settings::CaptureSettings;
 use elzevir_store::ElzevirStore;
 use elzevir_web::AppState;
@@ -108,7 +109,7 @@ impl Section {
         store: &Arc<ElzevirStore>,
         (folder, zone, instance): (&Path, &TimeZone, &str),
     ) -> AppState {
-        let state = state.with_capture_writer(Arc::clone(store) as _);
+        let mut state = state.with_capture_writer(Arc::clone(store) as _);
         let quota = Quota {
             file: self.daily_limit,
             zone: zone.clone(),
@@ -119,10 +120,12 @@ impl Section {
                 Arc::clone(store),
                 state.photo_station(),
                 quota.clone(),
+                Box::new(Internet),
             );
             if !matches!(center.apply(), Ok(AiState::On | AiState::Off)) {
                 crate::logging::emit(instance, crate::logging::Event::CaptureUnavailable);
             }
+            state = state.with_ai_center(Arc::new(center));
         }
         let mut options = Vec::new();
         let mut default = None;

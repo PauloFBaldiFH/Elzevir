@@ -2283,6 +2283,15 @@ main:has(.opac-serial-issues) { max-width: 72rem; }
 /* News and pages (docs/specs/interface/news-and-pages.md, items 8 and 9). */
 main:has(.contents-admin) { max-width: 72rem; }
 main:has(.content-form) { max-width: 52rem; }
+/* The AI Center: the address fields only for a provider outside the list
+   (docs/specs/interface/assistant.md, item 2.2). */
+.ai-center section { margin-top: 26px; }
+.ai-center h2 { font-size: 1.1rem; margin: 0 0 8px; }
+.ai-center label:has(+ input, + select) { font-weight: 600; margin-top: 6px; }
+.ai-center input[type=password] { padding: 8px 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: inherit; min-width: 0; }
+.ai-center-other { display: grid; gap: 6px; border: 1px solid var(--elzevir-color-border); border-radius: 9px; }
+.ai-center-provider:has(#ai-preset option:checked:not([value=other])) .ai-center-other { display: none; }
+.ai-center-remove { margin-top: 12px; }
 .contents-admin { margin: 0 auto; }
 .contents-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .contents-head h1 { margin: 0; }

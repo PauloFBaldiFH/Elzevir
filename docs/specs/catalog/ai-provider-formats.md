@@ -416,7 +416,12 @@ An unavailable or failed exchange leaves manual cataloging usable.
 
 ### Staff administration of capture profiles
 
-An administrator opens `/equipe/admin/ia` from the staff tools menu and
+This section holds for an institution whose `elzevir.toml` has an `[ai]`
+or `[[ai_profiles]]` table. Without one, the same address is the
+[AI Center](../interface/assistant.md#2-the-ai-center), and what is chosen
+there takes effect without a restart.
+
+An administrator with the system permission opens `/equipe/admin/ia` and
 chooses a complete vision and optional text profile or turns capture off.
 The page shows the running profile separately from the choice for the next
 server start. Changes require explicit confirmation, the current CSRF token

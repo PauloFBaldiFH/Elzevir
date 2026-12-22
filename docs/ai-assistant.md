@@ -33,8 +33,24 @@ for manual entry.
 
 ## Enable or disable a service
 
-An administrator and the host operator should agree on the destination,
-retention terms, model and allowance first. Follow the
+Whoever has the system permission does this under **Administration**, in
+**AI Center** (`/equipe/admin/ia`), with no file to edit and no restart:
+
+1. Choose the provider and paste its access key. The page has a link to
+   where the provider gives keys, and says whether the key was accepted.
+2. Choose a model for each use and select **Save and test**.
+3. Mark what AI may do and save. The page then says that AI is on.
+
+**Turn AI off** stops it at once and keeps the choices. **Remove the key**
+erases the key from the server. Keep the key out of e-mail, screenshots
+and tickets: the page shows only its ending. Backups do not carry it, so
+type it again after a restore on another machine.
+
+### Through the server's file
+
+Whoever installs the server may decide in its place, and then the page
+only shows what the file says. An administrator and the host operator should
+agree on the destination, retention terms, model and allowance first. Follow the
 [profile example](specs/catalog/ai-provider-formats.md#offline-institution-check)
 in the institution's `elzevir.toml`. Put the exact endpoint pin and key
 in the service environment. Keep secrets out of the file, command line,
@@ -46,7 +62,7 @@ It checks the file default locally. A `ready` result cannot verify the
 administrator's selection, provider availability, billing or credentials
 at the remote service.
 
-In **AI for cataloging** (`/equipe/admin/ia`), choose a provisioned profile
+In **AI Center** (`/equipe/admin/ia`), choose a provisioned profile
 or turn capture off. Restart the institution server, then check the active
 profile on that page. A text-only profile cannot read images. After a
 restore, provision the environment separately and review the profile again.

@@ -431,7 +431,7 @@ impl AiSettings {
 }
 
 /// Failures of the store of the AI Center.
-#[derive(Debug, thiserror::Error)]
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum AiCenterError {
     /// The account may not change the AI Center.
     #[error("administration required")]

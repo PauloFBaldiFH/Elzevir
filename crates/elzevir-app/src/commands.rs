@@ -1068,10 +1068,8 @@ impl WriteCommand {
             // Koha: `manage_sysprefs` and `manage_classifications` for the settings of
             // cataloguing work (staff-profiles.md, item 43d).
             Self::AuthorTable(_) | Self::CatalogSettings(_) => Permission::CatalogPolicy,
-            // Koha: `manage_sysprefs` for how the portal looks and the capture station.
-            Self::Board(_) | Self::Appearance(_) | Self::SelectCapture(_) => {
-                Permission::OpacAppearance
-            }
+            // Koha: `manage_sysprefs` for how the portal looks.
+            Self::Board(_) | Self::Appearance(_) => Permission::OpacAppearance,
             Self::CirculationSettings(command) => command.permission(),
             // Koha: `parameters_remaining_permissions`. The installation's own work comes
             // with no staff member.
@@ -1079,6 +1077,7 @@ impl WriteCommand {
             | Self::PreviousCopyRemoved(_)
             | Self::PreviousCopyPutBack(_)
             | Self::RestoreLeftoversRemoved(_)
+            | Self::SelectCapture(_)
             | Self::AiCenter(_) => Permission::System,
             // Koha: `tools.upload_local_cover_images`; here editing the record is enough
             // (covers.md, section 5). Koha: `catalogue` to build a label batch and

@@ -122,7 +122,10 @@ mod staff_waiting_holds;
 pub use advanced_panel::{
     AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow, PanelSaving,
 };
-pub use ai_settings::{CaptureOption, CaptureTotals, StaffCaptureSettings};
+pub use ai_settings::{
+    AiModelTest, AiPresetShown, AiStepShown, AiTestShown, AiUseShown, CaptureOption, CaptureTotals,
+    StaffAiCenter, StaffCaptureSettings,
+};
 pub use appearance::{CarouselGroup, StaffAppearance};
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use catalog_settings::{
