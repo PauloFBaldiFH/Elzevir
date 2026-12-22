@@ -68,6 +68,13 @@ struct Session<T> {
     reading: Option<capture::Reading>,
 }
 
+impl<T> Session<T> {
+    /// Whether `patron` is the one being served.
+    fn serves(&self, patron: PatronId) -> bool {
+        self.serving.is_some_and(|service| service.patron == patron)
+    }
+}
+
 /// A service in progress (interface §24.4, item 5).
 #[derive(Clone, Copy)]
 struct Service {
@@ -252,9 +259,7 @@ impl Sessions {
         let mut active = self.lock();
         if let Some(session) = active.get_mut(id)
             && session.identity == *operator
-            && session
-                .serving
-                .is_some_and(|service| service.patron == patron)
+            && session.serves(patron)
         {
             session.kept_due = due;
         }
@@ -272,7 +277,7 @@ impl Sessions {
         let mut active = self.lock();
         if let Some(session) = active.get_mut(id)
             && session.identity == *operator
-            && session.serving == Some(patron)
+            && session.serves(patron)
         {
             session.lent.retain(|kept| kept.barcode != lent.barcode);
             session.lent.push(lent);
@@ -289,7 +294,7 @@ impl Sessions {
     ) -> Vec<LentNow> {
         self.lock()
             .get(id)
-            .filter(|session| session.identity == *operator && session.serving == Some(patron))
+            .filter(|session| session.identity == *operator && session.serves(patron))
             .map_or_else(Vec::new, |session| session.lent.clone())
     }
 
@@ -510,24 +515,24 @@ mod operational_tests {
                 .map(|lent| lent.loan.0)
                 .collect()
         };
-        sessions.serve(&id, &desk, Some(PatronId(7)));
+        sessions.serve(&id, &desk, Some((PatronId(7), Duration::from_mins(15))));
         sessions.note_lent(&id, &desk, PatronId(7), lent("0001", 1));
         sessions.note_lent(&id, &desk, PatronId(7), lent("0002", 2));
         // Lent again after its return: only the latest checkout counts.
         sessions.note_lent(&id, &desk, PatronId(7), lent("0001", 3));
         sessions.note_lent(&id, &desk, PatronId(8), lent("0003", 4));
-        sessions.serve(&id, &desk, Some(PatronId(7)));
+        sessions.serve(&id, &desk, Some((PatronId(7), Duration::from_mins(15))));
         assert_eq!((kept(7), kept(8)), (vec![2, 3], vec![]));
         // Another patron, and back: that is another service.
-        sessions.serve(&id, &desk, Some(PatronId(8)));
-        sessions.serve(&id, &desk, Some(PatronId(7)));
+        sessions.serve(&id, &desk, Some((PatronId(8), Duration::from_mins(15))));
+        sessions.serve(&id, &desk, Some((PatronId(7), Duration::from_mins(15))));
         assert!(kept(7).is_empty());
         // So is the same patron after the quiet time.
         sessions.note_lent(&id, &desk, PatronId(7), lent("0001", 5));
         assert_eq!(kept(7), [5]);
         sessions.touch_at(&id, start + Duration::from_mins(16));
         assert!(kept(7).is_empty());
-        sessions.serve(&id, &desk, Some(PatronId(7)));
+        sessions.serve(&id, &desk, Some((PatronId(7), Duration::from_mins(15))));
         assert!(kept(7).is_empty());
     }
 

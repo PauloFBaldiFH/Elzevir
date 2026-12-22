@@ -1049,7 +1049,7 @@ pub(crate) async fn circulate(
         Ok(Ok(CirculationOutput::CheckedOut(lent))) => {
             outcome.notices = checkout_notices(t, form.code().trim(), &lent);
             let kept = LentNow::of(form.code(), (desk, at), &lent);
-            crate::undo_checkout::note(&state, &session, &headers, patron, kept);
+            crate::undo_checkout::note(&state, &session, &headers, patron, kept).await;
             outcome.lent = Some(form.code().trim().to_owned());
             outcome.chosen_due = Some(chosen.after_checkout());
         }

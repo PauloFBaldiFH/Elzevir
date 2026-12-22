@@ -57,16 +57,16 @@ impl LentNow {
 
 /// Keeps a checkout to `patron` with the service in progress, which it starts when the
 /// time without activity had ended it on a page still open.
-pub(crate) fn note(
+pub(crate) async fn note(
     state: &AppState,
     session: &ActiveSession,
     headers: &HeaderMap,
     patron: PatronId,
     lent: LentNow,
 ) {
+    crate::service::begin(state, session, headers, patron).await;
     if let Some(id) = cookie(headers, SESSION_COOKIE) {
         let sessions = &state.inner.sessions;
-        sessions.serve(&id, &session.identity, Some(patron));
         sessions.note_lent(&id, &session.identity, patron, lent);
     }
 }
