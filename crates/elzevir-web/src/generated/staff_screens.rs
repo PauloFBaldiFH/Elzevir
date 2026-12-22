@@ -2279,7 +2279,7 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 19] = [
 ];
 
 /// The lines of the hub pages' "Pending" sections (§22 item 19).
-pub(crate) const PENDING: [PendingEntry; 12] = [
+pub(crate) const PENDING: [PendingEntry; 13] = [
     PendingEntry {
         route: "/equipe/circulacao/separar",
         text_key: "hub-pending-holds-to-pull",
