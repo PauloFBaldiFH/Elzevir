@@ -101,6 +101,7 @@ pub(crate) fn transfer(
             desk: request.from,
             at: request.at.clone(),
             returned: None,
+            at_desk: false,
         };
         match crate::returns::checkin(connection, &checkin, policy) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(back))) => back.patron,

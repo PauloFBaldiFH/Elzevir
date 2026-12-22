@@ -102,7 +102,7 @@ pub(super) fn transfer(
     let blocked = blocked(panel, artifact);
     let retry = matches!(
         state,
-        "dav-unconfirmed" | "dav-interrupted" | "dav-denied-upload" | "dav-limit"
+        "dav-unconfirmed" | "dav-interrupted" | "dav-denied-upload" | "dav-limit" | "dav-full"
     );
     let label = if retry && blocked.is_none() {
         "dav-resend"
@@ -130,6 +130,7 @@ pub(super) fn transfer(
         "dav-receipt" => Some("dav-help-receipt"),
         "dav-denied-upload" => Some("dav-help-denied"),
         "dav-limit" => Some("dav-help-limit"),
+        "dav-full" => Some("dav-help-full"),
         "dav-corrupt" => Some("dav-help-corrupt"),
         "dav-unconfirmed" | "dav-interrupted" => Some("dav-help-unconfirmed"),
         "dav-none" => Some("dav-help-idle"),

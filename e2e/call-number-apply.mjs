@@ -222,6 +222,21 @@ async function run(name, browser, base, dir) {
     `${name}: the ways out of a shared number`,
   );
   await ways.nth(1).click();
+  // Someone else saves the chosen number first: nothing is applied, and the reason is said.
+  const give = (from, to) => {
+    const db = new DatabaseSync(join(dir, "elzevir.db"));
+    db.prepare("UPDATE items SET call_number = ? WHERE call_number = ?").run(to, from);
+    db.close();
+  };
+  give("900 ZZZ", "500 S2005");
+  await use.click();
+  const taken = page.locator(".item-grid .grid-alert");
+  await until(page, async () => /Another book got the number 500 S2005/.test(await taken.textContent()), `${name}: the number taken meanwhile`);
+  assert.equal(await callNumber(page, 0), "", `${name}: the draft cell stays empty`);
+  give("500 S2005", "900 ZZZ");
+  await focusCall(page);
+  await generate(page);
+  await ways.nth(1).click();
   assert.equal(await page.locator('.call-place li[aria-current="true"]').textContent(), "500 S2005 · This number");
   await use.click();
   await until(page, async () => (await callNumber(page, 0)) === "500 S2005", `${name}: the chosen number`);
