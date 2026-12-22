@@ -1,0 +1,137 @@
+{# The AI Center (docs/specs/interface/assistant.md, section 2). The key is never written here. #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("ai-center-title") }}{% endblock %}
+{% block content %}
+<div class="content-form ai-center">
+<h1>{{ t.get("ai-center-title") }}</h1>
+<p class="entity-history-link"><a href="/equipe/admin/ia/historico">{{ t.get("trail-item-link") }}</a></p>
+{% if let Some(message) = notice %}<p class="codes-alert" role="status" tabindex="-1" autofocus>{{ message }}</p>{% endif %}
+{% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert" tabindex="-1" autofocus>{{ message }}</p>{% endif %}
+<section class="ai-center-state" aria-labelledby="ai-state" data-ai-state="{{ state }}">
+  <h2 id="ai-state">{{ state_text }}</h2>
+  {% if let Some(text) = state_next %}<p class="form-hint">{{ text }}</p>{% endif %}
+  {% if enabled %}
+  <form method="post" action="/equipe/admin/ia/desligar">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="revision" value="{{ revision }}">
+    <div class="form-actions"><button type="submit" class="quiet">{{ t.get("ai-center-turn-off") }}</button></div>
+  </form>
+  {% endif %}
+</section>
+{% if self.first_time() %}
+<section aria-labelledby="ai-before" data-ai-first>
+<h2 id="ai-before">{{ t.get("ai-first-heading") }}</h2>
+<ul>
+  <li>{{ t.get("ai-first-what") }}</li>
+  <li>{{ t.get("ai-first-sends") }}</li>
+  <li>{{ t.get("ai-first-never") }}</li>
+  <li>{{ t.get("ai-first-cost") }}</li>
+</ul>
+</section>
+{% else %}
+{% include "staff_ai_usage.html" %}
+<p><a href="/equipe/admin/ia/uso">{{ t.get("ai-use-link") }}</a></p>
+{% endif %}
+
+<section aria-labelledby="ai-provider">
+<h2 id="ai-provider">{{ t.get("ai-center-provider-heading") }}{% if ready %} <span class="ai-step-done">{{ t.get("ai-center-step-done") }}</span>{% endif %}</h2>
+{% if let Some(text) = key_text %}<p data-ai-key>{{ text }}</p>{% endif %}
+<form method="post" action="/equipe/admin/ia/provedor" class="ai-center-provider" data-unsaved autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="revision" value="{{ revision }}">
+  <label for="ai-preset">{{ t.get("ai-center-provider") }}</label>
+  <select id="ai-preset" name="preset" required>
+    <option value="">{{ t.get("ai-center-choose") }}</option>
+    {% for preset in presets %}<option value="{{ preset.id }}"{% if picked == preset.id %} selected{% endif %}>{{ preset.name }}</option>
+    {% endfor %}<option value="other"{% if picked == "other" %} selected{% endif %}>{{ t.get("ai-center-other") }}</option>
+  </select>
+  <fieldset class="ai-center-other">
+    <legend>{{ t.get("ai-center-other-legend") }}</legend>
+    <label for="ai-name">{{ t.get("ai-center-name") }}</label>
+    <input type="text" id="ai-name" name="name" maxlength="256" value="{{ name }}">
+    <label for="ai-address">{{ t.get("ai-center-address") }}</label>
+    <input type="text" id="ai-address" name="address" maxlength="2048" value="{{ address }}" inputmode="url" spellcheck="false" aria-describedby="ai-address-hint">
+    <p class="form-hint" id="ai-address-hint">{{ t.get("ai-center-address-hint") }}</p>
+    <label for="ai-protocol">{{ t.get("ai-center-protocol") }}</label>
+    <select id="ai-protocol" name="protocol">
+      <option value="chat-completions">{{ t.get("ai-center-protocol-chat") }}</option>
+      <option value="anthropic-messages"{% if protocol == "anthropic-messages" %} selected{% endif %}>{{ t.get("ai-center-protocol-messages") }}</option>
+    </select>
+  </fieldset>
+  <label for="ai-key">{{ t.get("ai-center-key") }}</label>
+  <input type="password" id="ai-key" name="key" maxlength="4096" autocomplete="off" spellcheck="false" aria-describedby="ai-key-hint">
+  <p class="form-hint" id="ai-key-hint">{{ t.get("ai-center-key-hint") }}{% if key_text.is_some() %} {{ t.get("ai-center-key-keep") }}{% endif %}</p>
+  <details class="ai-center-keys"><summary>{{ t.get("ai-center-keys-where") }}</summary>
+    <ul>{% for preset in presets %}<li><a href="{{ preset.keys }}" rel="noopener noreferrer external" target="_blank">{{ preset.name }}</a></li>{% endfor %}</ul>
+  </details>
+  <div class="form-actions"><button type="submit">{{ t.get("ai-center-provider-save") }}</button></div>
+</form>
+{% if let Some(text) = listing %}<p class="form-hint" data-ai-listing>{{ text }}</p>{% endif %}
+{% if key_text.is_some() %}
+<details class="ai-center-remove"><summary>{{ t.get("ai-center-key-remove") }}</summary>
+<form method="post" action="/equipe/admin/ia/chave/remover">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="revision" value="{{ revision }}">
+  <label><input type="checkbox" name="confirm" value="yes" required> {{ t.get("ai-center-key-remove-confirm") }}</label>
+  <div class="form-actions"><button type="submit" class="quiet">{{ t.get("ai-center-key-remove") }}</button></div>
+</form></details>
+{% endif %}
+</section>
+
+<section aria-labelledby="ai-models">
+<h2 id="ai-models">{{ t.get("ai-center-models-heading") }}{% if self.models_done() %} <span class="ai-step-done">{{ t.get("ai-center-step-done") }}</span>{% endif %}</h2>
+{% if ready %}
+<p class="form-hint">{{ t.get("ai-center-models-hint") }}</p>
+<form method="post" action="/equipe/admin/ia/modelos" data-unsaved>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="revision" value="{{ revision }}">
+  <datalist id="ai-model-names">{% for name in names %}<option value="{{ name }}"></option>{% endfor %}</datalist>
+  {% for one in uses %}
+  <label for="ai-model-{{ one.id }}">{{ one.label }}</label>
+  <input type="text" id="ai-model-{{ one.id }}" name="{{ one.id }}" value="{{ one.model }}" maxlength="256" list="ai-model-names" autocomplete="off" spellcheck="false" aria-describedby="ai-model-{{ one.id }}-hint">
+  <p class="form-hint" id="ai-model-{{ one.id }}-hint" data-ai-proof="{{ one.id }}">{{ one.hint }}</p>
+  {% endfor %}
+  <p class="form-hint">{{ t.get("ai-center-test-hint") }}</p>
+  <div class="form-actions">
+    <button type="submit" name="action" value="test">{{ t.get("ai-center-models-test") }}</button>
+    <button type="submit" name="action" value="save" class="quiet">{{ t.get("ai-center-models-save") }}</button>
+  </div>
+</form>
+{% if let Some(test) = test %}
+<section class="ai-center-test" aria-labelledby="ai-test">
+<h3 id="ai-test">{{ test.when }}</h3>
+{% for model in test.models %}
+<p><bdi class="mono">{{ model.name }}</bdi></p>
+<ul>{% for step in model.steps %}<li data-ai-step="{{ step.result }}">{{ step.text }}{% if let Some(detail) = step.detail %} <span class="form-hint">{{ t.get("ai-center-detail") }} <code>{{ detail }}</code></span>{% endif %}</li>{% endfor %}</ul>
+{% endfor %}
+</section>
+{% endif %}
+{% else %}<p class="form-hint">{{ t.get("ai-center-models-later") }}</p>{% endif %}
+</section>
+
+<section aria-labelledby="ai-functions">
+<h2 id="ai-functions">{{ t.get("ai-center-functions-heading") }}{% if enabled %} <span class="ai-step-done">{{ t.get("ai-center-step-done") }}</span>{% endif %}</h2>
+{% if self.functions_ready() %}
+<form method="post" action="/equipe/admin/ia/funcoes">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="revision" value="{{ revision }}">
+  {% for one in uses %}
+  <label><input type="checkbox" name="{{ one.id }}" value="yes"{% if one.on %} checked{% endif %}{% if !one.can %} disabled{% endif %} aria-describedby="ai-sends-{{ one.id }}"> {{ one.label }}</label>
+  <p class="form-hint" id="ai-sends-{{ one.id }}">{{ one.sends }}{% if let Some(missing) = one.missing %} <strong>{{ missing }}</strong>{% endif %}{% if let Some((users, profiles)) = one.users %} {{ users }}{% if let Some(href) = profiles %} <a href="{{ href }}">{{ t.get("ai-center-conversation-profiles") }}</a>{% endif %}{% endif %}</p>
+  {% endfor %}
+  <p class="form-hint">{{ t.get("ai-center-never-sent") }}</p>
+  <p class="form-hint">{{ t.get("ai-center-limits-hint") }} <a href="/equipe/admin/ia/uso#ai-limits">{{ t.get("ai-use-title") }}</a></p>
+  <div class="form-actions"><button type="submit">{% if enabled %}{{ t.get("ai-center-functions-save") }}{% else %}{{ t.get("ai-center-functions-start") }}{% endif %}</button></div>
+</form>
+{% else %}<p class="form-hint">{{ t.get("ai-center-functions-later") }}</p>{% endif %}
+</section>
+
+{% if !self.first_time() %}
+<details class="ai-diagnosis"><summary>{{ t.get("ai-diagnosis-heading") }}</summary>
+<p class="form-hint">{{ t.get("ai-diagnosis-hint") }}</p>
+<dl class="card-summary">{% for (name, value) in &diagnosis %}<div class="summary-row"><dt>{{ name }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>
+</details>
+{% endif %}
+</div>
+{% endblock %}
