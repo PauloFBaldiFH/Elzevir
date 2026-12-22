@@ -224,18 +224,28 @@ impl<'a> Words<'a> {
                 said(&[("choices", &crate::bin_period::said(t, choice))]),
                 Vec::new(),
             ),
-            What::Renamed { was, became } => (self.renamed(was.as_deref(), &became), Vec::new()),
+            What::Renamed { was, became, terms } => (
+                self.renamed(was.as_deref(), &became, terms.as_deref()),
+                Vec::new(),
+            ),
+            What::SearchTerms(terms) => (search_terms(t, &terms), Vec::new()),
         }
     }
 
-    /// A heading and, when the trail knows it, the one it replaced.
-    fn renamed(&self, was: Option<&str>, became: &str) -> String {
-        match was {
+    /// A heading and, when the trail knows it, the one it replaced; then the search-only
+    /// terms the same edit left.
+    fn renamed(&self, was: Option<&str>, became: &str, terms: Option<&[String]>) -> String {
+        let mut line = match was {
             Some(was) => self
                 .t
                 .get_texts("trail-heading-changed", &[("was", was), ("became", became)]),
             None => self.t.get_with("trail-heading-set", "became", became),
+        };
+        if let Some(terms) = terms {
+            line.push_str(". ");
+            line.push_str(&search_terms(self.t, terms));
         }
+        line
     }
 
     /// A branch by its name, or by its number once it is gone.
@@ -340,6 +350,7 @@ fn patron_part_label(part: PatronPart) -> &'static str {
         PatronPart::Surname => "patron-surname",
         PatronPart::FirstName => "patron-first-name",
         PatronPart::IdNumber => "patron-cpf",
+        PatronPart::ExternalId => "patron-external-id",
         PatronPart::DateOfBirth => "patron-date-of-birth",
         PatronPart::Email => "patron-email",
         PatronPart::Phone => "patron-phone",
@@ -411,4 +422,13 @@ fn return_date_text(t: &I18n, date: &ReturnDate) -> String {
     };
     let at = date.moment().datetime();
     t.get_with(key, "date", &crate::return_when::moment(t, at))
+}
+
+/// What an edit of an authority says of its search-only terms (authorities.md, item 62).
+fn search_terms(t: &I18n, terms: &[String]) -> String {
+    if terms.is_empty() {
+        t.get("trail-search-terms-none")
+    } else {
+        t.get_with("trail-search-terms", "terms", &terms.join("; "))
+    }
 }

@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Tables of a statement, each under an alias, and the rows a relation leads to.
 
-use super::{Access, Bound, CompileError, Given, Rules, Statement};
-use crate::reports::definition::{Definition, Question, Reach, ReachMany};
+use jiff::civil::Date;
+
+use super::{Access, Bound, CompileError, Filled, Given, Rules, Statement};
+use crate::reports::definition::Question;
 use crate::reports::model::{Entity, EntityId, Exposure, Field, Link, Relation, Scope};
 
 /// What the parts of one statement share: its values and the numbers of its aliases.
 pub(super) struct Builder<'a> {
     questions: &'a [Question],
     answers: &'a [Vec<Given>],
+    pub(super) today: Date,
     values: Vec<Bound>,
     aliases: usize,
     access: Access<'a>,
@@ -70,15 +73,16 @@ impl From {
 }
 
 impl<'a> Builder<'a> {
-    pub(super) fn new(
-        definition: &'a Definition<Reach, ReachMany>,
-        answers: &'a [Vec<Given>],
-        access: Access<'a>,
-        rules: Rules,
-    ) -> Self {
-        Self {
-            questions: &definition.questions,
+    pub(super) fn new(filled: Filled<'a>, access: Access<'a>, rules: Rules) -> Self {
+        let Filled {
+            report,
             answers,
+            today,
+        } = filled;
+        Self {
+            questions: &report.definition().questions,
+            answers,
+            today,
             values: Vec::new(),
             aliases: 0,
             access,

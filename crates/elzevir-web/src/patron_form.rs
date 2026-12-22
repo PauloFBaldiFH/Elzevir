@@ -19,6 +19,7 @@ use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults};
 use elzevir_domain::patron::{Cpf, PatronCategoryId, PatronFieldOptionId, PatronId};
+use elzevir_domain::patron_form::FormField;
 use elzevir_web_templates::{
     AnonymizeSection, DueNoticesSection, ExtraInput, FirstCategoryView, PasswordSection,
     PatronFormValues, StaffPatronForm,
@@ -41,11 +42,14 @@ pub(crate) fn manages(session: &ActiveSession) -> bool {
 #[derive(Default)]
 pub(crate) struct PatronForm {
     csrf: String,
+    /// The names of the library's own fields that the form sent (`patron-form.md`, item 5).
+    sent: Vec<FormField>,
     row_version: i64,
     cardnumber: String,
     surname: String,
     first_name: String,
     cpf: String,
+    external_id: String,
     date_of_birth: String,
     email: String,
     phone: String,
@@ -72,6 +76,12 @@ impl PatronForm {
         let mut form = Self::default();
         for (name, value) in pairs {
             let number = || value.trim().parse().unwrap_or_default();
+            if let Some(field) = FormField::ALL
+                .into_iter()
+                .find(|field| field.name() == name)
+            {
+                form.sent.push(field);
+            }
             match name.as_str() {
                 "csrf" => form.csrf = value,
                 "row_version" => form.row_version = number(),
@@ -79,6 +89,7 @@ impl PatronForm {
                 "surname" => form.surname = value,
                 "first_name" => form.first_name = value,
                 "cpf" => form.cpf = value,
+                "external_id" => form.external_id = value,
                 "date_of_birth" => form.date_of_birth = value,
                 "email" => form.email = value,
                 "phone" => form.phone = value,
@@ -141,6 +152,7 @@ impl PatronForm {
             cardnumber: self.cardnumber.clone(),
             surname: self.surname.clone(),
             first_name: text(&self.first_name),
+            external_id: text(&self.external_id),
             cpf,
             date_of_birth: date(&self.date_of_birth, PatronField::DateOfBirth)?,
             email: text(&self.email),
@@ -168,6 +180,27 @@ impl PatronForm {
         })
     }
 
+    /// Puts back what is `stored` in each field the form did not send, because the library
+    /// leaves it out: saving a form never empties a field nobody saw
+    /// (docs/specs/circulation/patron-form.md, item 5).
+    fn keep_unsent(&self, fields: &mut PatronFields, stored: &PatronFields) {
+        for field in FormField::ALL {
+            if self.sent.contains(&field) {
+                continue;
+            }
+            match field {
+                FormField::FirstName => fields.first_name.clone_from(&stored.first_name),
+                FormField::Cpf => fields.cpf.clone_from(&stored.cpf),
+                FormField::ExternalId => fields.external_id.clone_from(&stored.external_id),
+                FormField::DateOfBirth => fields.date_of_birth = stored.date_of_birth,
+                FormField::Email => fields.email.clone_from(&stored.email),
+                FormField::Phone => fields.phone.clone_from(&stored.phone),
+                FormField::Address => fields.address.clone_from(&stored.address),
+                FormField::StaffNote => fields.staff_note.clone_from(&stored.staff_note),
+            }
+        }
+    }
+
     /// The form shown again as typed.
     fn values(&self) -> PatronFormValues {
         PatronFormValues {
@@ -175,6 +208,7 @@ impl PatronForm {
             surname: self.surname.clone(),
             first_name: self.first_name.clone(),
             cpf: self.cpf.clone(),
+            external_id: self.external_id.clone(),
             date_of_birth: self.date_of_birth.clone(),
             email: self.email.clone(),
             phone: self.phone.clone(),
@@ -235,6 +269,7 @@ pub(crate) fn stored_values(patron: &Patron) -> PatronFormValues {
             .as_ref()
             .map(|cpf| cpf.digits().to_owned())
             .unwrap_or_default(),
+        external_id: fields.external_id.clone().unwrap_or_default(),
         date_of_birth: day(fields.date_of_birth),
         email: fields.email.clone().unwrap_or_default(),
         phone: fields.phone.clone().unwrap_or_default(),
@@ -331,6 +366,7 @@ async fn form_page_with(
         (categories.is_empty() && page.action == NEW).then_some(extras.first_category);
     let extra_fields = extra_inputs(fields, &categories, &page.values);
     let boxes = crate::due_notices::Boxes::of(state).await;
+    let form = crate::patron_form_rules::in_force(state).await;
     let mut response = render(&StaffPatronForm {
         extra_fields,
         t: &state.inner.i18n,
@@ -339,6 +375,7 @@ async fn form_page_with(
         title: page.title,
         row_version: page.row_version,
         values: page.values,
+        rules: crate::patron_form_rules::drawn(form),
         branches: branches
             .into_iter()
             .map(|branch| (branch.id.0, branch.name))
@@ -361,6 +398,7 @@ async fn form_page_with(
             section.form.serials = boxes.serial;
             section.form.expiries = boxes.expiry;
             section.form.hold_reminders = boxes.hold_reminder;
+            section.form.renewals = boxes.renewal;
             section
         }),
     });
@@ -449,6 +487,7 @@ const fn status_of(refusal: PatronRefusal) -> StatusCode {
     match refusal {
         PatronRefusal::CardnumberTaken
         | PatronRefusal::CpfTaken
+        | PatronRefusal::ExternalIdTaken
         | PatronRefusal::Stale
         | PatronRefusal::BadExtra(_, ExtraProblem::Taken) => StatusCode::CONFLICT,
         _ => StatusCode::UNPROCESSABLE_ENTITY,
@@ -731,6 +770,7 @@ pub(crate) async fn update_patron(
             .mobile_number
             .clone_from(&stored.fields.mobile_number);
     }
+    form.keep_unsent(&mut fields, &stored.fields);
     let update = PatronUpdate {
         patron: PatronId(id),
         row_version: form.row_version,
