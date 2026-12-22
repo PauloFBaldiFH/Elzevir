@@ -644,6 +644,10 @@ pub(crate) fn summaries(directory: &Path) -> Result<Vec<elzevir_panel::CloudPlan
                         && artifact.digest.is_some()
                 })
                 .count();
+            let days = plan
+                .daily
+                .as_ref()
+                .map_or_else(Default::default, |daily| daily.days);
             let daily = plan
                 .daily
                 .map(|daily| format!("{:02}:{:02} {}", daily.hour, daily.minute, daily.time_zone));
@@ -658,6 +662,7 @@ pub(crate) fn summaries(directory: &Path) -> Result<Vec<elzevir_panel::CloudPlan
                 folder: plan.folder,
                 keep: plan.keep,
                 daily,
+                days,
                 previous_daily,
                 retention_pending: plan.format == elzevir_panel::BackupFormat::Zstandard
                     && plan.delete_expired
@@ -759,6 +764,7 @@ mod tests {
             hour: 1,
             minute: 30,
             time_zone: "UTC".into(),
+            days: elzevir_panel::Weekdays::default(),
         });
         upsert(dir.path(), other).unwrap();
         assert_eq!(
@@ -784,6 +790,7 @@ mod tests {
                     hour: 1,
                     minute: 30,
                     time_zone: "America/New_York".to_owned(),
+                    days: elzevir_panel::Weekdays::default(),
                 }),
             },
         )

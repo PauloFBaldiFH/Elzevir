@@ -20,11 +20,27 @@ pub enum EntityId {
     Instance,
     /// `bf:Work`: one work, whatever its publications.
     Work,
+    /// `bf:Hub`: what several Works are expressions of.
+    Hub,
+    /// `bf:Agent`: a name in the authority list, credited or not.
+    Agent,
+    /// What `bf:subject` leads to: a heading, in use or not.
+    Subject,
+    /// A branch of the library.
+    Branch,
 }
 
 impl EntityId {
     /// Every entity, in the order they are offered.
-    pub const ALL: [Self; 3] = [Self::Item, Self::Instance, Self::Work];
+    pub const ALL: [Self; 7] = [
+        Self::Item,
+        Self::Instance,
+        Self::Work,
+        Self::Hub,
+        Self::Agent,
+        Self::Subject,
+        Self::Branch,
+    ];
 
     /// The declaration of this entity.
     #[must_use]
@@ -33,6 +49,10 @@ impl EntityId {
             Self::Item => &entities::ITEM,
             Self::Instance => &entities::INSTANCE,
             Self::Work => &entities::WORK,
+            Self::Hub => &entities::HUB,
+            Self::Agent => &entities::AGENT,
+            Self::Subject => &entities::SUBJECT,
+            Self::Branch => &entities::BRANCH,
         }
     }
 }
@@ -97,6 +117,17 @@ pub enum Kind {
     YesNo,
     /// A number the library names in a list of its own.
     Coded(CodeList),
+    /// A number of a list the product fixes, whose names are interface text.
+    Fixed(FixedList),
+}
+
+/// A list of classes the product fixes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FixedList {
+    /// `elzevir_domain::catalog::AgentKind`.
+    AgentKind,
+    /// `elzevir_domain::catalog::SubjectKind`.
+    SubjectKind,
 }
 
 /// The list that names the values of a coded field.
@@ -175,12 +206,36 @@ pub struct Relation {
     pub name: &'static str,
     /// Fluent message with its name.
     pub label: &'static str,
-    /// The column of this entity's table that holds the target's key.
-    pub column: &'static str,
+    /// How a row finds the other.
+    pub link: Link,
     /// The entity it leads to.
     pub target: EntityId,
     /// Whether a row can lead nowhere.
     pub optional: bool,
+}
+
+/// How a row of an entity finds its one row of another.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Link {
+    /// This column of the entity's table holds the target's key.
+    Column(&'static str),
+    /// Many rows of another table lead to the target, and only the first counts.
+    First(FirstOf),
+}
+
+/// The first row, in order, of a table that joins two entities.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FirstOf {
+    /// The table that joins them.
+    pub table: &'static str,
+    /// Its column with the key of the entity the relation starts from.
+    pub from: &'static str,
+    /// Its column with the key of the target.
+    pub to: &'static str,
+    /// Its yes or no column a row must have as yes to count.
+    pub flag: &'static str,
+    /// Its column that says which row comes first, unique for each `from`.
+    pub order: &'static str,
 }
 
 /// What is wrong with a declaration, for the tests that hold the model together.
@@ -290,18 +345,17 @@ mod tests {
     }
 
     #[test]
-    fn catalog_entities_are_bibframe_classes_open_to_the_institution() {
+    fn catalog_entities_have_a_bibframe_name_and_are_open_to_the_institution() {
+        use elzevir_data::bibframe::{classes, properties};
+
         for id in EntityId::ALL {
             let entity = id.entity();
-            assert_eq!(entity.owner, Owner::Catalog, "{}", entity.name);
             assert_eq!(entity.scope, Scope::Institution, "{}", entity.name);
-            assert!(
-                elzevir_data::bibframe::classes()
-                    .iter()
-                    .any(|class| class.name.to_lowercase() == entity.name),
-                "{} is no class of the ontology",
-                entity.name
-            );
+            let class = |name: &str| name.to_lowercase() == entity.name;
+            let named = classes().iter().any(|term| class(term.name))
+                // A subject may be of any class, so the ontology only has the property.
+                || properties().iter().any(|term| class(term.name));
+            assert_eq!(named, entity.owner == Owner::Catalog, "{}", entity.name);
         }
     }
 
@@ -313,5 +367,7 @@ mod tests {
         assert!(work.target.entity().field("title").is_some());
         assert!(EntityId::Item.entity().field("title").is_none());
         assert!(EntityId::Work.entity().relation("instance").is_none());
+        let agent = work.target.entity().relation("primary_agent").unwrap();
+        assert!(matches!(agent.link, Link::First(_)) && agent.optional);
     }
 }

@@ -136,6 +136,7 @@ mod loan_refusals;
 mod move_search;
 mod new_record;
 mod new_work;
+mod notice_center;
 mod notice_rules;
 mod oai;
 mod opac;
@@ -293,6 +294,12 @@ pub struct WebConfig {
     /// Days after their last change after which purchase suggestions no longer pending are
     /// deleted; the Privacy page says so (item 66).
     pub suggestions_days: Option<u32>,
+    /// The server sends the e-mail notices: `[notices.email]` is set
+    /// (docs/specs/circulation/notices.md, item 47).
+    pub notices_by_email: bool,
+    /// The hourly run cancels the holds past their last pickup day, `expire_waiting` in
+    /// `[circulation.holds]` (docs/specs/circulation/holds.md, item 18).
+    pub expires_waiting_holds: bool,
     /// Whether patrons turn the automatic renewal of their loans on and off on the OPAC
     /// (docs/specs/circulation/automatic-renewal.md, item 16; Koha:
     /// `AllowPatronToControlAutorenewal`).
@@ -379,6 +386,8 @@ impl Default for WebConfig {
             reading_history_days: None,
             anonymize_expired_days: None,
             suggestions_days: None,
+            notices_by_email: false,
+            expires_waiting_holds: false,
             patrons_control_auto_renewal: false,
             on_site_checkouts: false,
             carry_notes: true,
