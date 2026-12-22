@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Crash recovery retains a fixed set of original paths under the original lock.
 
+use crate::restore_access::Keeper;
 use serde::{Deserialize, Serialize};
 use std::{
     io::Read,
@@ -136,7 +137,7 @@ pub(crate) fn previous(directory: &Path, id: &str) -> Result<Journal, String> {
     Ok(journal)
 }
 
-pub(crate) fn create_safety(directory: &Path) -> Result<PathBuf, String> {
+pub(crate) fn create_safety(directory: &Path, keeper: Keeper) -> Result<PathBuf, String> {
     let path = safety_path(directory, &crate::backup_archive::identifier()?)?;
     #[cfg(unix)]
     let mut builder = std::fs::DirBuilder::new();
@@ -150,7 +151,7 @@ pub(crate) fn create_safety(directory: &Path) -> Result<PathBuf, String> {
     builder
         .create(&path)
         .map_err(|_| "restore safety directory must be new")?;
-    crate::file_owner::operator_private(&path)?;
+    crate::file_owner::private_to(&path, keeper)?;
     Ok(path)
 }
 
@@ -454,7 +455,7 @@ mod tests {
             _lock: lock_file, ..
         } = data;
         drop(lock_file);
-        let safety = create_safety(directory.path()).unwrap();
+        let safety = create_safety(directory.path(), Keeper::Operator).unwrap();
         assert_eq!(
             safety.parent(),
             directory.path().canonicalize().unwrap().parent()
@@ -500,7 +501,7 @@ mod tests {
         } = data;
         drop(lock_file);
         let original = std::fs::read(directory.path().join("elzevir.db")).unwrap();
-        let safety = create_safety(directory.path()).unwrap();
+        let safety = create_safety(directory.path(), Keeper::Operator).unwrap();
         let journal = Journal::begin(
             directory.path(),
             &safety,
@@ -542,7 +543,7 @@ mod tests {
         let original = std::fs::read(&database).unwrap();
         let config = root.path().join("server.toml");
         std::fs::write(&config, b"original configuration").unwrap();
-        let safety = create_safety(&directory).unwrap();
+        let safety = create_safety(&directory, Keeper::Operator).unwrap();
         let journal = Journal::begin(&directory, &safety, &config).unwrap();
         journal.preserve(&directory, &database).unwrap();
         journal.preserve(&directory, &config).unwrap();

@@ -18,7 +18,9 @@ use elzevir_app::circulation_rules::{
 };
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
-use elzevir_app::loans::{CheckedIn, CheckinRefusal, CheckinRequest, CheckoutRequest};
+use elzevir_app::loans::{
+    CheckedIn, CheckinRefusal, CheckinRequest, CheckoutRequest, LoanDesk, ReturnDate,
+};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
@@ -232,6 +234,14 @@ impl Library {
         &self,
         barcode: &str,
         returned: Option<Zoned>,
+    ) -> Result<CheckedIn, CheckinRefusal> {
+        self.check_in(barcode, returned.map(ReturnDate::Given))
+    }
+
+    fn check_in(
+        &self,
+        barcode: &str,
+        returned: Option<ReturnDate>,
     ) -> Result<CheckedIn, CheckinRefusal> {
         match submit(
             &self.store,
@@ -476,4 +486,76 @@ fn the_return_date_ends_the_loan_and_the_rest_happens_now() {
         .give_back(&barcode, Some(zoned("2026-12-02T12:00:00")))
         .unwrap();
     assert_eq!(again.loan, LoanOutcome::NotOnLoan);
+}
+
+#[test]
+fn a_reading_of_the_return_box_counts_from_the_last_open_day() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    // Monday 2026-12-28 at 10:00: Sunday is closed, so the box counts from Saturday, at the
+    // same time of day.
+    let box_date = library
+        .store
+        .return_box(library.branch, &zoned(NOW))
+        .unwrap()
+        .unwrap();
+    assert_eq!(box_date, zoned("2026-12-26T10:00:00"));
+
+    let (patron, barcode) = library.loan(1);
+    let back = library
+        .check_in(&barcode, Some(ReturnDate::ReturnBox(box_date.clone())))
+        .unwrap();
+    assert_eq!(back.loan, LoanOutcome::Ended { overdue: true });
+    assert_eq!(back.returned, Some("2026-12-26T10:00:00".parse().unwrap()));
+    // The oracle's `after_holidays` case: the same fine as a return given on that day.
+    let given = cases()
+        .into_iter()
+        .find(|case| case.name == "after_holidays")
+        .unwrap();
+    assert_eq!(back.fine.map(|fine| fine.0), Some(cents(given.fine)));
+    // The audit entry says the box gave the date.
+    let command: Option<String> = library.read(
+        "SELECT command FROM audit_log WHERE kind = 'circ.checkin' AND ?1 > 0",
+        patron,
+    );
+    assert!(
+        command.as_deref().is_some_and(|command| command.contains(
+            "\"returned\":{\"ReturnBox\":\"2026-12-26T10:00:00-03:00[America/Sao_Paulo]\"}"
+        )),
+        "{command:?}"
+    );
+
+    // An Item lent after the box's day cannot have waited in it since then: its loan ends
+    // at the check-in, where the same date typed by the operator is refused.
+    let (_, barcode) = library.loan(2);
+    let before = ReturnDate::ReturnBox(zoned("2026-11-30T10:00:00"));
+    let back = library.check_in(&barcode, Some(before)).unwrap();
+    assert_eq!(back.loan, LoanOutcome::Ended { overdue: true });
+    assert_eq!(back.returned, None);
+}
+
+#[test]
+fn a_branch_that_never_opens_has_no_return_box_date() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    for weekday in 1..=6 {
+        submit(
+            &library.store,
+            WriteCommand::Circulation(CirculationCommand::ChangeCalendar(CalendarChange {
+                branch: library.branch,
+                action: CalendarAction::CloseWeekday {
+                    weekday,
+                    text: HolidayText {
+                        title: "Fechado".to_owned(),
+                        description: None,
+                    },
+                },
+            })),
+        )
+        .unwrap();
+    }
+    assert_eq!(
+        library.store.return_box(library.branch, &zoned(NOW)),
+        Ok(None)
+    );
 }
