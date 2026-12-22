@@ -3905,6 +3905,7 @@ trail-patrons-update-category = Category saved: { $name }
 trail-patrons-delete-category = Category deleted
 trail-patrons-set-category-guarantee = Guarantor rules changed
 trail-patrons-set-category-long-overdue = Whether overdue Items are declared lost by themselves changed
+trail-patrons-set-category-expiry-notice = Whether everyone is told that the enrolment is about to end changed
 trail-circ-set-due-notices = Due date notices changed
 trail-catalog-settings-profile = Call number profile changed
 trail-catalog-settings-save = Catalog settings saved
