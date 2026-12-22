@@ -30,10 +30,10 @@ fn library(hubs: u32) -> Library {
     writer
         .execute_batch(
             "INSERT INTO staff_accounts (id, login, password_hash) VALUES
-                (7, 'author', 'x'), (8, 'desk', 'x');
+                (7, 'author', 'x'), (8, 'desk', 'x'), (9, 'reader', 'x');
              INSERT INTO staff_permissions (staff_id, permission) VALUES
                 (7, 'staff_interface'), (7, 'report_studio'), (7, 'report_export'),
-                (8, 'staff_interface'), (8, 'report_studio');",
+                (8, 'staff_interface'), (9, 'staff_interface'), (9, 'report_studio');",
         )
         .unwrap();
     writer
@@ -282,8 +282,9 @@ fn every_line_is_visited_in_order_until_the_visitor_breaks() {
 
     let mut none = |_| panic!("a line was read");
     let mut db = library.reader();
-    let desk = visit(&mut db, StaffId(8), &report, &[], DEADLINE, &mut none);
-    assert_eq!(desk, Err(RunError::NotAllowed));
+    // This account opens reports and does not take them away.
+    let reader = visit(&mut db, StaffId(9), &report, &[], DEADLINE, &mut none);
+    assert_eq!(reader, Err(RunError::NotAllowed));
     // The time of the visitor counts, so a file that is slow to write ends as well.
     let mut slow = |_| {
         std::thread::sleep(Duration::from_millis(20));
