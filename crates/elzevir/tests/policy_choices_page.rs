@@ -1116,8 +1116,8 @@ fn the_files_values_are_brought_by_group_and_hidden_by_a_saved_choice() {
             "In force: From the moment of the renewal, from elzevir.toml ([circulation] renewal_base)",
             "name=\"group\" value=\"choice-group-loans-and-due-dates\"",
             "name=\"group\" value=\"choice-group-enrolment\"",
-            "From when does a renewal count its new period? From the moment of the renewal; \
-             Does the desk lend items to be used inside the library, due the same day? Yes",
+            "Does the desk lend items to be used inside the library, due the same day? Yes; \
+             From when does a renewal count its new period? From the moment of the renewal",
         ],
     );
     let token = csrf(&page);
