@@ -317,6 +317,6 @@ mod tests {
         );
         assert_eq!(found, ["Desk", "Enrolment"]);
         assert_eq!(quoted(&found), "“Desk”, “Enrolment”");
-        assert!(holders(&[Permission::Administration], &profiles).is_empty());
+        assert!(holders(&[Permission::System], &profiles).is_empty());
     }
 }

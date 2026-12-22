@@ -65,6 +65,7 @@ async fn pending_chips(state: &AppState, session: &ActiveSession) -> Vec<Pending
     [
         ("home-pending-overdue", counts.overdue),
         ("home-pending-holds", counts.waiting_holds),
+        ("home-pending-cancellations", counts.cancellation_requests),
         ("home-pending-notices", counts.notices_to_print),
     ]
     .into_iter()
@@ -72,12 +73,13 @@ async fn pending_chips(state: &AppState, session: &ActiveSession) -> Vec<Pending
     .map(|(key, count)| PendingChip {
         module: "hub-circulation",
         text: t.get_numbers(key, &[("count", count)]),
-        // The waiting holds open their work list for those who act on holds
-        // (holds.md, item 26).
-        href: (key == "home-pending-holds" && opens_waiting).then(|| match branch {
-            Some(branch) => format!("{}?biblioteca={}", crate::waiting_holds::PATH, branch.0),
-            None => crate::waiting_holds::PATH.to_owned(),
-        }),
+        // The waiting holds, and those whose patrons asked to cancel, open their work list
+        // for those who act on holds (holds.md, item 26).
+        href: (opens_waiting && matches!(key, "home-pending-holds" | "home-pending-cancellations"))
+            .then(|| match branch {
+                Some(branch) => format!("{}?biblioteca={}", crate::waiting_holds::PATH, branch.0),
+                None => crate::waiting_holds::PATH.to_owned(),
+            }),
     })
     .collect()
 }
@@ -87,8 +89,8 @@ pub(crate) async fn memory(State(state): State<AppState>, headers: HeaderMap) ->
     let Some(session) = current_session(&state, &headers) else {
         return Redirect::to("/equipe/login").into_response();
     };
-    if !session.identity.can(Permission::Administration) {
-        return crate::refusal::lacks(&[Permission::Administration]);
+    if !session.identity.can(Permission::System) {
+        return crate::refusal::lacks(&[Permission::System]);
     }
     axum::Json(state.inner.memory.report()).into_response()
 }

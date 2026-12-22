@@ -1528,22 +1528,7 @@ fn patron_routes() -> Router<AppState> {
         )
         .route("/conta", get(opac_account::account))
         .route("/conta/renovar", post(opac_account::renew))
-        .route(
-            "/conta/reservar/{id}",
-            get(opac_holds::hold_form).post(opac_holds::place_hold),
-        )
-        .route(
-            "/conta/reservas/{hold}/cancelar",
-            post(opac_holds::cancel_hold),
-        )
-        .route(
-            "/conta/reservas/{hold}/suspender",
-            post(opac_holds::suspend_hold),
-        )
-        .route(
-            "/conta/reservas/{hold}/retomar",
-            post(opac_holds::resume_hold),
-        )
+        .merge(opac_holds::routes())
         .route("/conta/historico", opac_reading_history::routes())
         .route("/conta/avisos", post(due_notices::set_own_due_notices))
         .route("/conta/renovacao", post(due_notices::set_own_auto_renew))

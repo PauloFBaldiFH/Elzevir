@@ -205,6 +205,24 @@ fn the_authority_file_is_exported_by_class_and_format() {
     assert_eq!(xml.matches(code).count(), count(&some));
     assert!(!xml.contains("tag=\"100\"") && !xml.contains("tag=\"150\""));
 
+    // The same authorities as MADS/RDF, whose IRIs need a base.
+    let rdf = [
+        "export-authorities",
+        "--data-dir",
+        &data,
+        "--format",
+        "turtle",
+    ];
+    let refused = elzevir(&rdf);
+    assert!(!refused.status.success());
+    assert!(text(&refused.stderr).contains("--iri-base"));
+    let base = ["--iri-base", "https://biblioteca.example/bibframe"];
+    let turtle = elzevir(&[&rdf[..], &base[..]].concat());
+    assert!(turtle.status.success(), "{}", text(&turtle.stderr));
+    assert_eq!(count(&turtle), count(&whole));
+    let named = "\n<https://biblioteca.example/bibframe/authorities/";
+    assert_eq!(text(&turtle.stdout).matches(named).count(), count(&whole));
+
     // A code no `$0` could quote is refused before the file is touched.
     let refused = elzevir(&[
         "export-authorities",
@@ -294,7 +312,7 @@ fn a_koha_dump_brings_its_patrons_once() {
         "  issue_id 6: a number, patron, Item or date missing",
         "  issue_id 3: patron not migrated",
         "  issue_id 1: no Item, or two, with its itemnumber or barcode",
-        "holds: 0 migrated, 6 left out, 1 suspended, 1 queued with an end date (dropped)",
+        "holds: 0 migrated, 6 left out, 1 suspended, 2 with a cancellation request (1 repeated requests dropped), 1 queued with an end date (dropped)",
         "  reserve_id 4: no record, or two, with its biblionumber",
         "loans and holds already migrated: 0",
         "patron accounts: 2 migrated with 5 lines and 4 offsets, 0 already migrated, 1 left out",

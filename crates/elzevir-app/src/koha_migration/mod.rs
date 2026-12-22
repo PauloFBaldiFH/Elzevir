@@ -219,6 +219,10 @@ pub struct KohaCategory {
     /// when they are the default.
     #[serde(default, skip_serializing_if = "KohaGuarantee::is_default")]
     pub guarantee: KohaGuarantee,
+    /// `enforce_expiry_notice`: every patron is told that the enrolment is about to end
+    /// (expiry-notices.md, item 9); left out of the record when off.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub expiry_notice: bool,
 }
 
 /// A restriction of a migrated patron, one per kind (item 15).
@@ -464,6 +468,10 @@ pub struct KohaPlan {
     pub holds_left: Vec<(u64, CirculationLeftover)>,
     /// Suspended holds, which come suspended.
     pub suspended_holds: usize,
+    /// Holds whose patrons asked to cancel them, which come with the request.
+    pub holds_with_cancellation_request: usize,
+    /// Requests to cancel a hold that already had an earlier one, which stay behind.
+    pub repeated_cancellation_requests: usize,
     /// Queued holds with an end date, which comes without it.
     pub holds_with_end: usize,
     /// The patrons' accounts, by `borrowernumber`.
@@ -492,6 +500,11 @@ pub struct KohaPlan {
     pub rules: Vec<KohaRule>,
     /// Circulation rules left out, by `id`.
     pub rules_left: Vec<(u64, RuleLeftover)>,
+    /// The fine values of a library that charges no fines, by `id` (koha-cutover.md, item
+    /// 7c).
+    pub fines_off: Vec<KohaRule>,
+    /// The rules that take the place of a preference, for any scope and without an `id`.
+    pub rules_of_preferences: Vec<KohaRule>,
     /// Calendar entries that come, weekly and annual first (troca-do-koha.md, item 7b).
     pub holidays: Vec<KohaHoliday>,
     /// Calendar rows left out, by table and `id`.
@@ -825,6 +838,7 @@ fn category(row: &Row) -> Option<(KohaCategory, bool)> {
             enrolment,
             due_notices: DueNotices::default(),
             guarantee: KohaGuarantee::default(),
+            expiry_notice: text(row, "enforce_expiry_notice").as_deref() == Some("1"),
         },
         default,
     ))

@@ -367,7 +367,7 @@ fn commit(
             Refused::from(refusal).answer(state, &section)
         }
         Err(CatalogSettingsError::Denied) => {
-            crate::refusal::lacks(&[elzevir_app::staff::Permission::Administration])
+            crate::refusal::lacks(&[elzevir_app::staff::Permission::CatalogPolicy])
         }
         Err(CatalogSettingsError::Busy) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),

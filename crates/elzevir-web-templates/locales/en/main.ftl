@@ -122,6 +122,7 @@ help-deposit-collection = Find the collection by name or create it first. Select
 help-other = There is no documented procedure for this screen yet.
 bar-lists = Lists
 bar-user-menu = Open operator menu
+privacy-policy = Privacy policy
 active-branch = Active branch
 active-branch-change = Active branch: change where this session works
 active-branch-choose = Work at:
@@ -1274,6 +1275,19 @@ call-apply = Apply to draft
 call-cancel = Cancel
 items-suggested-call-number = Suggested call number:
 items-suggested-entry = table entry
+call-why-main = Entry: the Work's main entry.
+call-why-no-main = Entry: the title, because the Work has no main entry.
+call-why-profile-title = Entry: the title, by the profile's rule.
+call-why-chosen-title = Entry: the title, chosen for this preview.
+call-why-chosen-agent = Entry: a saved contributor, chosen for this preview.
+call-why-local = Entry: the local heading typed for this preview.
+call-why-whole = The whole heading was used.
+call-why-element = Only the first name element was used, by the profile's rule.
+call-why-unstructured = The whole heading was used, because its name elements are not recorded separately.
+call-why-surname = Only the part before the first comma was used, by the profile's rule.
+call-why-first-word = Only the first word was used, by the profile's rule.
+call-why-article = The initial article “{ $word }” of the title was left out, by the Work's language.
+call-why-article-unsure = The title's first word “{ $word }” was counted, but it may be an initial article. Check the Work's language.
 items-column-home-branch = Home branch
 items-barcode-automatic = automatic
 items-column-holding-branch = Current branch
@@ -1852,6 +1866,7 @@ rules-not-scoped-branch = Not set per branch.
 rules-not-scoped-category = Not set per patron category.
 rules-not-scoped-policy = Not set per circulation policy.
 rules-save = Save the rules
+policy-locked = Only an account with the “{ $permission }” permission changes this.
 rules-saved = Saved.
 rules-group-loans = Loans
 rules-group-renewals = Renewals
@@ -1901,6 +1916,8 @@ koha-switch-step-covers = Read by the switch for the covers.
 koha-switch-step-label-templates = Read by the switch for the label templates.
 koha-switch-step-authority-records = Read by the switch for the authority records.
 koha-switch-step-appearance = Read by the switch for the library's name.
+koha-switch-step-fine-values = Read by the switch: fine values come only when Koha charges fines (production).
+koha-switch-step-general-rule = Read by the switch: it became the circulation rule for any branch, category and circulation policy, where no rule had a value.
 koha-switch-no-field = Kept in [koha_legacy]: Elzevir does not have the setting for it yet.
 koha-switch-becomes-rule = Kept in [koha_legacy]: it becomes the default of a circulation rule.
 koha-switch-later-module = Kept in [koha_legacy]: it belongs to a module this version does not have.
@@ -1927,6 +1944,7 @@ koha-switch-left-empty = Not brought: empty, which Koha deletes for this rule.
 koha-switch-left-unknown-branch = Not brought: Elzevir has no branch with this code.
 koha-switch-left-unknown-category = Not brought: Elzevir has no patron category with this code.
 koha-switch-left-unknown-item-type = Not brought: Elzevir has no circulation policy with this item type.
+koha-switch-left-fines-off = Not brought: Koha was not charging fines (finesMode is not production). To charge them, write the value in the circulation rules.
 rules-error-unknown-branch = That branch no longer exists.
 rules-error-unknown-category = That patron category no longer exists.
 rules-error-unknown-policy = That circulation policy no longer exists.
@@ -1987,6 +2005,9 @@ choice-decrease-loan-high-holds-ignore-statuses-damaged = Damaged
 choice-decrease-loan-high-holds-ignore-statuses-itemlost = Lost
 choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Withdrawn
 choice-decrease-loan-high-holds-ignore-statuses-notforloan = Not for loan
+choice-group-enrolment = Enrolment
+choice-membership-expiry-days-notice = How many days before an enrolment ends does its notice go to the patron? Zero sends no notice.
+choice-membership-expiry-days-notice-search = enrolment, membership, expiry, end, notice, days, renew, MembershipExpiryDaysNotice
 choice-no-limit = No limit
 choice-limit-of = Limit of
 choice-number = Number
@@ -2001,6 +2022,8 @@ choice-preview-fine-cap =
     Patrons whose overdue fines already reach the cap: { $now } now, { $after } with { $value }; their fines stop growing. Fines already charged do not change.
 choice-preview-not-renewing =
     Open loans whose renewal the overdues refuse: { $now } now, { $after } with "{ $value }". Counted at this moment; only the next renewals change.
+choice-preview-expiry-notice =
+    Enrolments that end on { $date }, the day the run would look at today: { $ending }. Patrons it would tell: { $told }. The others did not ask for this notice, and their category does not require it.
 choice-yes = Yes
 choice-no = No
 choice-unsaved = nothing saved (the file or Koha's default)
@@ -2122,6 +2145,7 @@ notices-text-advance = Notice before the due date
 notices-text-due = Notice on the due date
 notices-text-renewal = Automatic renewal notice
 notices-text-hold = Hold waiting notice
+notices-text-membership-expiry = Notice that an enrolment is about to end
 notices-text-checkout = Checkout notice
 notices-text-checkin = Return notice
 notices-text-suggestion-accepted = Purchase suggestion accepted
@@ -2199,7 +2223,7 @@ waiting-intro = Holds set aside on the shelf of their pickup branch. Tick holds 
 waiting-branch = Pickup at
 waiting-every-branch = Every branch
 waiting-show = Show
-waiting-counts = Last day today: { $today }. Waiting: { $waiting }. Past the pickup day: { $past }. In all: { $total }.
+waiting-counts = Last day today: { $today }. Waiting: { $waiting }. Past the pickup day: { $past }. Patron asked to cancel: { $asked }. In all: { $total }.
 waiting-range = Holds { $first } to { $last } of { $total }.
 waiting-empty = No hold is waiting for pickup.
 waiting-due-today = Last day today ({ $count })
@@ -2208,6 +2232,8 @@ waiting-waiting = Waiting ({ $count })
 waiting-waiting-hint = Still within the pickup period.
 waiting-past = Past the pickup day, to collect ({ $count })
 waiting-past-hint = The last day has passed. Take the Item off the hold shelf and read its barcode above, which cancels the hold; when waiting holds expire, the hourly run cancels it.
+waiting-asked = Patron asked to cancel, to collect ({ $count })
+waiting-asked-hint = Take the Item off the hold shelf and read its barcode above, or check it in: either cancels the hold and says where the Item goes.
 waiting-last-day = Last day
 waiting-patron = Patron
 waiting-hold-title = Title
@@ -2222,7 +2248,7 @@ waiting-to-pull = Holds to pull
 # Actions on the holds ticked on the list (docs/specs/circulation/holds.md, items 32 to 35).
 waiting-collect = Collect past holds by barcode
 waiting-collect-button = Collect
-waiting-collect-hint = Read each Item past its pickup day as you take it off the hold shelf: its hold is cancelled and the line says where the Item goes.
+waiting-collect-hint = Read each Item past its pickup day, or whose patron asked to cancel, as you take it off the hold shelf: its hold is cancelled and the line says where the Item goes.
 waiting-collect-next-here = { $barcode }: hold cancelled. Another hold waits for this Item at { $branch }. Next: keep it and check it in to set it aside.
 waiting-collect-next-away = { $barcode }: hold cancelled. Another hold asks for this Item at { $branch }. Next: keep it and check it in to send it there.
 waiting-collect-transfer = { $barcode }: hold cancelled. Next: send the Item to { $branch }, its home branch; the transfer is recorded.
@@ -3185,9 +3211,9 @@ loan-next-pay = Next: receive a payment in the patron's account.
 loan-next-return-loan = Next: return a loan first.
 loan-next-confirm-limit = Next: confirm to lend past the limit, or return a loan first.
 loan-next-change-rule = The rule is changed under Administration › Circulation rules.
-loan-next-ask-rule = Only an account with the Administration permission changes this rule.
+loan-next-ask-rule = Only an account with the Circulation policy permission changes this rule.
 loan-next-change-choice = The choice is changed under Administration › Policy choices.
-loan-next-ask-choice = Only an account with the Administration permission changes this choice.
+loan-next-ask-choice = Only an account with the Money and patron blocks permission changes this choice.
 loan-next-item-status = Next: change the item's status in the catalog.
 loan-next-renew-instead = Next: renew the loan instead.
 loan-next-confirm-or-check-in = Next: confirm to return it and lend it here, or check it in first.
@@ -3671,6 +3697,7 @@ holds-pickup-label = Pick up at
 holds-place = Place hold
 hold-placed = Hold placed, place { $position } in the queue.
 hold-cancelled = Hold cancelled.
+checkin-hold-cancelled-on-request = The hold that waited for this Item was cancelled, as its patron had asked.
 checkin-hold-reserved = It fills a hold to pick up at { $branch }.
 checkin-hold-in-transit = It was sent for a hold to pick up at { $branch }.
 checkin-hold-waiting = It is already waiting here for its hold.
@@ -3680,6 +3707,7 @@ hold-set-aside-transit = Send it to { $branch } for the hold.
 hold-error-wrong-item = This item cannot fill this hold.
 hold-error-item-on-loan = This item was lent in the meantime, so the hold was not set aside and keeps its place in the queue. The next return of the item offers the hold again.
 holds-waiting = Waiting until { $date }
+holds-asked-to-cancel = the patron asked to cancel; check the Item in to end the hold
 holds-in-transit = In transit to the pickup branch
 hold-error-unknown-branch = No such pickup branch.
 hold-error-unknown-hold = This patron has no such hold.
@@ -3701,6 +3729,7 @@ hold-error-other-on-shelf = An item of this record is on the shelf, and the rule
 hold-error-item-choice-not-allowed = The rule “Item-level holds in the OPAC” here is “N”: the patron holds the next item available only. Hold the record, or change the rule under Administration, Circulation rules.
 hold-error-item-choice-required = The rule “Item-level holds in the OPAC” here is “F”: the patron must choose the item. Hold one item, or change the rule under Administration, Circulation rules.
 hold-error-set-aside = The item is set aside for the patron; only the desk can cancel it now.
+hold-error-not-set-aside = The hold is in the queue, not waiting for pickup, so it can be cancelled at once.
 
 ## Overdue notices by e-mail (docs/specs/circulation/notices.md)
 
@@ -3730,6 +3759,15 @@ notice-hold-body =
 
     { $library }
 notice-hold-item = - { $title } ({ $barcode })
+notice-expiry-subject = Your enrolment at { $library } is about to end
+notice-expiry-body =
+    Dear { $name },
+
+    Your enrolment at { $library } ends on { $date }.
+
+    Come to the library to renew it and keep borrowing.
+
+    { $library }
 notice-advance-subject = Items due soon at { $library }
 notice-advance-body =
     Dear { $name },
@@ -3799,6 +3837,7 @@ notice-renewal-owing = you owe more than the library allows.
 notice-renewal-on-hold = another patron has a hold on it.
 notice-mobile-overdue = { $library }: overdue items: { $items }.
 notice-mobile-hold = { $library }: your hold { $items } is waiting for you until { $date }.
+notice-mobile-expiry = { $library }: your enrolment ends on { $date }. Renew it to keep borrowing.
 notice-mobile-advance = { $library }: due soon: { $items }.
 notice-mobile-due = { $library }: due today: { $items }.
 notice-mobile-renewal = { $library }: automatic renewal: { $items }.
@@ -3894,6 +3933,7 @@ due-notices-checkout = E-mail at each checkout and renewal at the desk
 due-notices-checkin = E-mail at each return
 due-notices-suggestion = E-mail with the library's answer to each purchase suggestion
 due-notices-serial = E-mail when a new issue arrives of a periodical with an alert asked for
+due-notices-expiry = E-mail when the enrolment is about to end
 due-notices-mobile = Message to the phone
 auto-renew-patron = Renew this patron's loans automatically
 auto-renew-own = Renew my loans automatically
@@ -3932,6 +3972,10 @@ home-pending-overdue = { $count ->
 home-pending-holds = { $count ->
     [one] 1 hold on the shelf
    *[other] { $count } holds on the shelf
+}
+home-pending-cancellations = { $count ->
+    [one] 1 patron asked to cancel a waiting hold
+   *[other] { $count } waiting holds whose patrons asked to cancel
 }
 home-pending-notices = { $count ->
     [one] 1 notice to print
@@ -4028,6 +4072,8 @@ opac-privacy-download-hint = A file with everything the library keeps about you,
 opac-privacy-password = Password
 opac-privacy-download = Download my data
 opac-privacy-wrong-password = The password is not right.
+opac-privacy-program-title = About the program
+opac-privacy-program-hint = This page is about what your library keeps. What the Elzevir program connects to over the internet, such as the services book covers come from, is in its own policy.
 opac-privacy-forget-title = Forget my history
 opac-privacy-forget-hint = Take your name off the items you returned and the holds of yours that ended. The library keeps them without your name, for its statistics, and neither you nor the staff will see them as yours again.
 opac-privacy-forget-which = What to forget
@@ -4087,6 +4133,10 @@ opac-hold-cancelled = Hold cancelled.
 opac-hold-suspended = Hold suspended. It keeps its place in the queue.
 opac-hold-resumed = Hold resumed.
 opac-hold-suspend-set-aside = This item is already set aside for you, so the hold cannot be suspended.
+opac-hold-ask-cancel = Ask to cancel
+opac-hold-asked = You asked to cancel this hold. It ends when the library takes the item off the hold shelf.
+opac-hold-cancel-asked = Request made. The hold ends when the library takes the item off the hold shelf.
+opac-hold-back-in-queue = This hold went back to the queue; you can cancel it now.
 opac-hold-set-aside = This item is already set aside for you; to cancel, please ask at the library desk.
 opac-hold-unavailable = This record cannot be held online.
 opac-hold-pickup = The item cannot be picked up at that library; choose another.
@@ -5658,7 +5708,12 @@ staff-profile-in-use = Accounts still follow this profile: { $count }. Give them
 staff-profile-gone = That profile or account no longer exists.
 staff-profile-last-administrator = No account would keep the staff profiles and accounts permission with access to the staff interface.
 staff-permission-staff_interface = Staff interface
-staff-permission-administration = Administration
+staff-permission-system = System: Koha switch report and previous copies
+staff-permission-circulation_policy = Circulation policy: loan, renewal and hold rules, calendar and transfer limits
+staff-permission-money_policy = Money and patron blocks: fines, fees, suspensions, debt limits and exception reasons
+staff-permission-notices_policy = Notices: their texts and when they go out
+staff-permission-catalog_policy = Catalog policy: automatic barcodes, call number profiles and author tables
+staff-permission-opac_appearance = Portal and appearance: how the portal looks, public notes and the capture station
 staff-permission-cataloguing = Cataloging
 staff-permission-public_lists = Library lists in the OPAC
 staff-permission-operate_desk = Operate the desk: lend, take back and renew
@@ -5774,6 +5829,7 @@ guarantee-rule-required = Required
 guarantee-may-guarantee = May be guarantors
 guarantee-limit-guarantees = Guarantees' debt limit
 guarantee-limit-family = Family debt limit
+patron-category-expiry-notice = Always tell these patrons that their enrolment is about to end
 guarantor-view-title = What the guarantors see
 guarantor-view-staff-hint = The guarantors who are patrons see these on their own OPAC account.
 guarantor-view-checkouts = Current loans

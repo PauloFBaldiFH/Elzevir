@@ -47,10 +47,15 @@ pub(super) fn name_elements(kind: AgentKind, name: &str, parts: &[NamePart]) -> 
     Some(Object::List(elements))
 }
 
+/// The parts of a subject's heading: its first term, then its subdivisions.
+pub(super) fn components(heading: &str) -> Vec<&str> {
+    heading.split(SUBDIVISION).collect()
+}
+
 /// The structure of `subject` added to `node`: its subdivisions as a complex subject, and
 /// the parts of the name it names.
 pub(super) fn describe_subject(subject: &NewSubject, node: &mut Node) {
-    let components: Vec<&str> = subject.heading.split(SUBDIVISION).collect();
+    let components = components(&subject.heading);
     let agent = subject.kind.agent();
     if components.len() < 2 {
         if let Some(elements) =
@@ -111,8 +116,8 @@ const fn part_element(kind: NamePartKind) -> &'static str {
     }
 }
 
-/// The MADS class of a component of a complex subject.
-const fn component_class(kind: SubjectKind) -> &'static str {
+/// The MADS class of a heading, or of a component of a complex subject.
+pub(super) const fn component_class(kind: SubjectKind) -> &'static str {
     match kind {
         SubjectKind::Topic => "Topic",
         SubjectKind::Place => "Geographic",

@@ -272,6 +272,8 @@ pub(super) enum Table {
     Items,
     Issues,
     Reserves,
+    /// `hold_cancellation_requests` (koha-circulation.md, item 5a).
+    HoldCancellationRequests,
     AccountLines,
     AccountOffsets,
     OldIssues,
@@ -746,6 +748,9 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "LocalCoverImages",
     "OPACLocalCoverImages",
     "DefaultClassificationSource",
+    "finesMode",
+    "useDaysMode",
+    "ReservesMaxPickUpDelay",
 ];
 
 impl Table {
@@ -763,6 +768,7 @@ impl Table {
                 "can_be_guarantee",
                 "noissueschargeguarantees",
                 "noissueschargeguarantorswithguarantees",
+                "enforce_expiry_notice",
             ],
             Self::Borrowers => BORROWER_COLUMNS,
             Self::Debarments => &["borrowernumber", "type", "expiration", "created"],
@@ -792,6 +798,7 @@ impl Table {
                 "auto_renew_error",
             ],
             Self::Reserves => RESERVES,
+            Self::HoldCancellationRequests => &["hold_id", "creation_date"],
             Self::AccountLines => ACCOUNT_LINES,
             Self::OldIssues => OLD_ISSUES,
             Self::OldReserves => OLD_RESERVES,
@@ -972,6 +979,7 @@ impl Table {
             Self::Items | Self::SerialItems => "itemnumber",
             Self::Issues | Self::OldIssues => "issue_id",
             Self::Reserves | Self::OldReserves => "reserve_id",
+            Self::HoldCancellationRequests => "hold_id",
             Self::Statistics => "type",
             Self::TransferLimits => "limitid",
             Self::Preferences => "variable",
@@ -1138,6 +1146,7 @@ impl Target for KohaTables {
             "items" => Some(Table::Items),
             "issues" => Some(Table::Issues),
             "reserves" => Some(Table::Reserves),
+            "hold_cancellation_requests" => Some(Table::HoldCancellationRequests),
             "accountlines" => Some(Table::AccountLines),
             "account_offsets" => Some(Table::AccountOffsets),
             "old_issues" => Some(Table::OldIssues),

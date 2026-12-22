@@ -41,7 +41,7 @@ fn institution() -> (tempfile::TempDir, ElzevirStore, rusqlite::Connection) {
     .unwrap();
     for (staff, grant) in [
         (ADMIN, Permission::StaffInterface),
-        (ADMIN, Permission::Administration),
+        (ADMIN, Permission::OpacAppearance),
         (CLERK, Permission::StaffInterface),
         (CLERK, Permission::NewsAndPages),
     ] {

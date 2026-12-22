@@ -32,7 +32,7 @@
    | `effect` | `decides`, `annotation`, `{"stored_without_effect": item}` or `{"hidden": item}`, where `item` is the roadmap card that gives the value an effect or brings its module. |
    | `moment` | When a saved value applies. Today only `next_operations`: the next operations, while what was recorded does not change. |
    | `group`, `question`, `search_words` | Fluent IDs of the screen's group, the question the choice answers and the words of the task search, in both languages. |
-   | `permission` | The staff permission that changes it, by its `snake_case` name. |
+   | `permission` | The staff permission that changes it: `circulation_policy` or `money_policy` ([staff profiles](staff-profiles.md), item 43d). |
    | `sensitivity` | `ordinary`, `money` or `patron_block`; the last two require a reason and an impact preview when the value changes. |
    | `consumers` | The channels whose operations it decides: `desk`, `opac`, `api`, `sip2`, `periodic_run`. |
 
@@ -110,8 +110,10 @@
     Each statement is chosen by an exhaustive match on the choice, so a
     choice added to the registry does not compile until it names its column.
     A command naming a choice of another domain, or a value of another
-    type, is refused before any write. The commands need the
-    `administration` permission, the registry's for every choice so far.
+    type, is refused before any write. Each command
+    needs the permission the registry names for its choice: money and
+    patron blocks for a choice that moves money or blocks patrons, and
+    circulation policy for the others.
 14. **Precedence.** For each choice, the value in force is the institution
     row's, else the file's, else Koha's default (ADR 0021, item 5). A value
     from the row carries the source `Institution` with the row's version;
@@ -131,8 +133,8 @@
     the same loan; a store test saves, refuses a stale save, resets and
     migrates, and checks each step at the next checkout or renewal.
 17. **The choices screen.** `/equipe/admin/escolhas` ("Policy choices",
-    hub Administration, kind `policy`, permission `administration`, reached
-    from the Administration page and the tools drawer) lists every choice
+    hub Administration, kind `policy`, with either permission of item 13,
+    reached from the Administration page and the tools drawer) lists every choice
     of the registry under its group, in registry order. Each shows its
     question, a yes and a no, the value in force with its source (Koha's
     default, the `elzevir.toml` key, or the library's row at its version),
@@ -140,8 +142,10 @@
     a saved value applies ("the next operations; what was recorded does not
     change"). The value comes from the same resolution the operations use
     (`CirculationPolicy::resolve`), so the screen cannot show a value the
-    desk does not apply. Without the permission the page is the refusal page
-    that names it; without the store it answers 404.
+    desk does not apply. A choice that the account may not change
+    shows its value with its fields disabled, no button, and the name of the
+    permission that changes it. With neither permission the page is the refusal
+    page that names them; without the store it answers 404.
 18. **Saving and using the default.** Each choice is its own form, with the
     version of the row read: "Save" sends `save` with the chosen value;
     "Use the default", shown only when the library saved a value, sends
@@ -345,6 +349,14 @@
     impact preview: which loans a change shortens depends on the holds at
     each future checkout.
 
+27. **The group "Enrolment"** (evolution roadmap item `W2-24`, PR 1;
+    [the notice that an enrolment is about to end](../circulation/expiry-notices.md),
+    items 1 and 8). Its choice, `membership_expiry_days_notice`, comes from
+    `MembershipExpiryDaysNotice`: a whole number of days, zero for no
+    notice. Its impact preview counts the patrons whose enrolment ends that
+    many days from today, and how many of them the run would tell; a preview
+    is asked with the moment the screen was opened, never the store's clock.
+
 ## 2. Koha origins
 
 Koha keeps its preferences as rows of one key and value table,
@@ -390,13 +402,14 @@ both values by the recording of item 22
 - an exception by level before `R-03`;
 - an effect without effect that names no roadmap card;
 - a channel named twice, an unknown channel, or no channel;
-- a permission that is not a `snake_case` name;
+- a permission that does not change choices;
 - a Fluent ID missing from the English or the Portuguese file.
 
 Unit tests of `elzevir-data` check that every key round-trips through
 `from_key`, that keys are sorted and unique, that every origin's Koha default
-matches, and that no choice allows an exception. A test of `elzevir-app`
-checks that every permission name is a staff permission.
+matches, and that no choice allows an exception. Another checks
+that a choice names money and patron blocks exactly when a change of it needs a
+reason.
 
 With `ReturnBeforeExpiry` on and a patron without an enrolment end, Koha
 caps the due date at 23:59 of the current day, because

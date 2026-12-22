@@ -15,6 +15,10 @@ pub struct DueNoticeChoice {
 }
 
 /// What the fields show.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag shows the boxes of one message, on its own"
+)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DueNoticesForm {
     /// Added to each field's name: empty, or `.` and the category's id.
@@ -28,6 +32,9 @@ pub struct DueNoticesForm {
     /// Whether the new serial issue message is shown: only with serials
     /// (docs/specs/serials/history-and-alerts.md, item 28).
     pub serials: bool,
+    /// Whether the message of an enrolment about to end is shown: only while the library
+    /// tells it (docs/specs/circulation/expiry-notices.md, item 2).
+    pub expiries: bool,
     /// The notice before the due date.
     pub advance: DueNoticeChoice,
     /// Its days before the due date.
@@ -46,6 +53,8 @@ pub struct DueNoticesForm {
     pub suggestion: DueNoticeChoice,
     /// The alert of a new serial issue; no digest.
     pub serial: DueNoticeChoice,
+    /// The enrolment is about to end; no digest.
+    pub expiry: DueNoticeChoice,
 }
 
 /// The part of a page that sets a patron's notices before and on the due date.

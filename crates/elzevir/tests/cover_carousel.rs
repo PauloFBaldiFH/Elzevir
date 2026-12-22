@@ -53,7 +53,7 @@ fn library() -> (tempfile::TempDir, ElzevirStore, TantivyIndex) {
     db.execute_batch(
         "INSERT INTO staff_accounts (id, login, password_hash) VALUES (1, 'ana', 'fixture');
          INSERT INTO staff_permissions VALUES (1, 'staff_interface'), (1, 'cataloguing'),
-                                              (1, 'operate_desk'), (1, 'administration');
+                                              (1, 'operate_desk'), (1, 'opac_appearance');
          INSERT INTO branches (id, name) VALUES (1, 'Central');
          INSERT INTO circulation_policies (id, name) VALUES (1, 'Empréstimo');
          WITH RECURSIVE n(id) AS (SELECT 1 UNION ALL SELECT id + 1 FROM n WHERE id < 8)

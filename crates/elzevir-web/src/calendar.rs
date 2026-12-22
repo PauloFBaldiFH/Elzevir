@@ -37,9 +37,9 @@ fn open(
     let Some(session) = current_session(state, headers) else {
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
     };
-    if !session.identity.can(Permission::Administration) {
+    if !session.identity.can(Permission::CirculationPolicy) {
         return Err(Box::new(crate::refusal::lacks(&[
-            Permission::Administration,
+            Permission::CirculationPolicy,
         ])));
     }
     let Some(book) = state.calendar.clone() else {

@@ -278,6 +278,9 @@ fn change_category(
             may_guarantee,
             limits,
         } => crate::guarantors::set_category(connection, category, (rule, may_guarantee), limits),
+        CategoryChange::SetExpiryNotice { category, always } => {
+            crate::expiry_notices::set_category(connection, category, always)
+        }
         CategoryChange::Delete(category) => {
             let users: i64 = connection
                 .query_row(
