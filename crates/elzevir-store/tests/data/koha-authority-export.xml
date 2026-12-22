@@ -1,0 +1,281 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<collection
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.loc.gov/MARC21/slim http://www.loc.gov/standards/marcxml/schema/MARC21slim.xsd"
+  xmlns="http://www.loc.gov/MARC21/slim">
+
+<record>
+  <leader>     nz  a22     o  4500</leader>
+  <controlfield tag="001">7</controlfield>
+  <controlfield tag="003">XX-Ficticia</controlfield>
+  <controlfield tag="005">20261221204150.0</controlfield>
+  <datafield tag="040" ind1=" " ind2=" ">
+    <subfield code="a">XX-Ficticia</subfield>
+    <subfield code="b">por</subfield>
+    <subfield code="c">XX-Ficticia</subfield>
+  </datafield>
+  <controlfield tag="008">261221|| azannaabn          |a aaa      </controlfield>
+  <datafield tag="100" ind1="1" ind2=" ">
+    <subfield code="a">Valente, Ana,</subfield>
+    <subfield code="d">1961-</subfield>
+  </datafield>
+  <datafield tag="400" ind1="1" ind2=" ">
+    <subfield code="a">Valente, A.</subfield>
+  </datafield>
+  <datafield tag="400" ind1="1" ind2=" ">
+    <subfield code="a">Valente, Ana Fictícia,</subfield>
+    <subfield code="d">1961-</subfield>
+  </datafield>
+  <datafield tag="670" ind1=" " ind2=" ">
+    <subfield code="a">Almanaque fictício, 2001</subfield>
+  </datafield>
+  <datafield tag="678" ind1="0" ind2=" ">
+    <subfield code="a">Nota biográfica fictícia.</subfield>
+  </datafield>
+  <datafield tag="942" ind1=" " ind2=" ">
+    <subfield code="a">PERSO_NAME</subfield>
+  </datafield>
+</record>
+
+<record>
+  <leader>     nz  a22     o  4500</leader>
+  <controlfield tag="001">8</controlfield>
+  <controlfield tag="003">XX-Ficticia</controlfield>
+  <controlfield tag="005">20261221204150.0</controlfield>
+  <controlfield tag="008">261221|| aca||aabn           | a|a     d</controlfield>
+  <datafield tag="040" ind1=" " ind2=" ">
+    <subfield code="a">XX-Ficticia</subfield>
+    <subfield code="b">por</subfield>
+    <subfield code="c">XX-Ficticia</subfield>
+  </datafield>
+  <datafield tag="110" ind1="2" ind2=" ">
+    <subfield code="a">Cooperativa Fictícia do Vale.</subfield>
+    <subfield code="b">Núcleo de Hortas</subfield>
+  </datafield>
+  <datafield tag="410" ind1="2" ind2=" ">
+    <subfield code="a">Hortas do Vale (Cooperativa)</subfield>
+  </datafield>
+  <datafield tag="500" ind1="1" ind2=" ">
+    <subfield code="w">r</subfield>
+    <subfield code="i">Fundadora:</subfield>
+    <subfield code="a">Valente, Ana,</subfield>
+    <subfield code="d">1961-</subfield>
+    <subfield code="9">7</subfield>
+  </datafield>
+  <datafield tag="942" ind1=" " ind2=" ">
+    <subfield code="a">CORPO_NAME</subfield>
+  </datafield>
+</record>
+
+<record>
+  <leader>     nz  a22     o  4500</leader>
+  <controlfield tag="001">9</controlfield>
+  <controlfield tag="003">XX-Ficticia</controlfield>
+  <controlfield tag="005">20261221204150.0</controlfield>
+  <controlfield tag="008">261221|| aca||aabn           | a|a     d</controlfield>
+  <datafield tag="040" ind1=" " ind2=" ">
+    <subfield code="a">XX-Ficticia</subfield>
+    <subfield code="b">por</subfield>
+    <subfield code="c">XX-Ficticia</subfield>
+  </datafield>
+  <datafield tag="111" ind1="2" ind2=" ">
+    <subfield code="a">Encontro Fictício de Hortas</subfield>
+    <subfield code="n">(3. :</subfield>
+    <subfield code="d">2004 :</subfield>
+    <subfield code="c">Vale)</subfield>
+  </datafield>
+  <datafield tag="942" ind1=" " ind2=" ">
+    <subfield code="a">MEETI_NAME</subfield>
+  </datafield>
+</record>
+
+<record>
+  <leader>     nz  a22     o  4500</leader>
+  <controlfield tag="001">10</controlfield>
+  <controlfield tag="003">XX-Ficticia</controlfield>
+  <controlfield tag="005">20261221204150.0</controlfield>
+  <controlfield tag="008">261221|| aca||aabn           | a|a     d</controlfield>
+  <datafield tag="040" ind1=" " ind2=" ">
+    <subfield code="a">XX-Ficticia</subfield>
+    <subfield code="b">por</subfield>
+    <subfield code="c">XX-Ficticia</subfield>
+  </datafield>
+  <datafield tag="130" ind1=" " ind2="0">
+    <subfield code="a">Cancioneiro fictício</subfield>
+  </datafield>
+  <datafield tag="942" ind1=" " ind2=" ">
+    <subfield code="a">UNIF_TITLE</subfield>
+  </datafield>
+</record>
+
+<record>
+  <leader>     nz  a22     o  4500</leader>
+  <controlfield tag="001">11</controlfield>
+  <controlfield tag="003">XX-Ficticia</controlfield>
+  <controlfield tag="005">20261221204150.0</controlfield>
+  <controlfield tag="008">261221|| aca||aabn           | a|a     d</controlfield>
+  <datafield tag="040" ind1=" " ind2=" ">
+    <subfield code="a">XX-Ficticia</subfield>
+    <subfield code="b">por</subfield>
+    <subfield code="c">XX-Ficticia</subfield>
+  </datafield>
+  <datafield tag="100" ind1="1" ind2=" ">
+    <subfield code="a">Pinto, Rui.</subfield>
+    <subfield code="t">Crônicas</subfield>
+  </datafield>
+  <datafield tag="942" ind1=" " ind2=" ">
+    <subfield code="a">PERSO_NAME</subfield>
+  </datafield>
+</record>
+
+<record>
+  <leader>     nz  a22     o  4500</leader>
+  <controlfield tag="001">12</controlfield>
+  <controlfield tag="003">XX-Ficticia</controlfield>
+  <controlfield tag="005">20261221204150.0</controlfield>
+  <controlfield tag="008">261221|| aca||aabn           | a|a     d</controlfield>
+  <datafield tag="040" ind1=" " ind2=" ">
+    <subfield code="a">XX-Ficticia</subfield>
+    <subfield code="b">por</subfield>
+    <subfield code="c">XX-Ficticia</subfield>
+  </datafield>
+  <datafield tag="150" ind1=" " ind2=" ">
+    <subfield code="a">Agricultura urbana</subfield>
+  </datafield>
+  <datafield tag="942" ind1=" " ind2=" ">
+    <subfield code="a">TOPIC_TERM</subfield>
+  </datafield>
+</record>
+
+<record>
+  <leader>     nz  a22     o  4500</leader>
+  <controlfield tag="001">13</controlfield>
+  <controlfield tag="003">XX-Ficticia</controlfield>
+  <controlfield tag="005">20261221204150.0</controlfield>
+  <controlfield tag="008">261221|| aca||aabn           | a|a     d</controlfield>
+  <datafield tag="040" ind1=" " ind2=" ">
+    <subfield code="a">XX-Ficticia</subfield>
+    <subfield code="b">por</subfield>
+    <subfield code="c">XX-Ficticia</subfield>
+  </datafield>
+  <datafield tag="150" ind1=" " ind2=" ">
+    <subfield code="a">Hortas comunitárias</subfield>
+  </datafield>
+  <datafield tag="450" ind1=" " ind2=" ">
+    <subfield code="a">Hortas coletivas</subfield>
+  </datafield>
+  <datafield tag="550" ind1=" " ind2=" ">
+    <subfield code="a">Agricultura urbana</subfield>
+    <subfield code="9">12</subfield>
+  </datafield>
+  <datafield tag="550" ind1=" " ind2=" ">
+    <subfield code="a">Jardinagem</subfield>
+    <subfield code="9">999999</subfield>
+  </datafield>
+  <datafield tag="550" ind1=" " ind2=" ">
+    <subfield code="a">Compostagem</subfield>
+  </datafield>
+  <datafield tag="680" ind1=" " ind2=" ">
+    <subfield code="i">Use para hortas cuidadas por moradores.</subfield>
+  </datafield>
+  <datafield tag="942" ind1=" " ind2=" ">
+    <subfield code="a">TOPIC_TERM</subfield>
+  </datafield>
+</record>
+
+<record>
+  <leader>     nz  a22     o  4500</leader>
+  <controlfield tag="001">14</controlfield>
+  <controlfield tag="003">XX-Ficticia</controlfield>
+  <controlfield tag="005">20261221204150.0</controlfield>
+  <controlfield tag="008">261221|| aca||aabn           | a|a     d</controlfield>
+  <datafield tag="040" ind1=" " ind2=" ">
+    <subfield code="a">XX-Ficticia</subfield>
+    <subfield code="b">por</subfield>
+    <subfield code="c">XX-Ficticia</subfield>
+  </datafield>
+  <datafield tag="150" ind1=" " ind2=" ">
+    <subfield code="a">Hortas</subfield>
+    <subfield code="x">História</subfield>
+  </datafield>
+  <datafield tag="942" ind1=" " ind2=" ">
+    <subfield code="a">TOPIC_TERM</subfield>
+  </datafield>
+</record>
+
+<record>
+  <leader>     nz  a22     o  4500</leader>
+  <controlfield tag="001">15</controlfield>
+  <controlfield tag="003">XX-Ficticia</controlfield>
+  <controlfield tag="005">20261221204150.0</controlfield>
+  <controlfield tag="008">261221|| aca||aabn           | a|a     d</controlfield>
+  <datafield tag="040" ind1=" " ind2=" ">
+    <subfield code="a">XX-Ficticia</subfield>
+    <subfield code="b">por</subfield>
+    <subfield code="c">XX-Ficticia</subfield>
+  </datafield>
+  <datafield tag="151" ind1=" " ind2=" ">
+    <subfield code="a">Vale Fictício</subfield>
+  </datafield>
+  <datafield tag="942" ind1=" " ind2=" ">
+    <subfield code="a">GEOGR_NAME</subfield>
+  </datafield>
+</record>
+
+<record>
+  <leader>     nz  a22     o  4500</leader>
+  <controlfield tag="001">16</controlfield>
+  <controlfield tag="003">XX-Ficticia</controlfield>
+  <controlfield tag="005">20261221204150.0</controlfield>
+  <controlfield tag="008">261221|| aca||aabn           | a|a     d</controlfield>
+  <datafield tag="040" ind1=" " ind2=" ">
+    <subfield code="a">XX-Ficticia</subfield>
+    <subfield code="b">por</subfield>
+    <subfield code="c">XX-Ficticia</subfield>
+  </datafield>
+  <datafield tag="155" ind1=" " ind2=" ">
+    <subfield code="a">Almanaques</subfield>
+  </datafield>
+  <datafield tag="942" ind1=" " ind2=" ">
+    <subfield code="a">GENRE/FORM</subfield>
+  </datafield>
+</record>
+
+<record>
+  <leader>     nz  a22     o  4500</leader>
+  <controlfield tag="001">17</controlfield>
+  <controlfield tag="003">XX-Ficticia</controlfield>
+  <controlfield tag="005">20261221204150.0</controlfield>
+  <controlfield tag="008">261221|| aca||aabn           | a|a     d</controlfield>
+  <datafield tag="040" ind1=" " ind2=" ">
+    <subfield code="a">XX-Ficticia</subfield>
+    <subfield code="b">por</subfield>
+    <subfield code="c">XX-Ficticia</subfield>
+  </datafield>
+  <datafield tag="148" ind1=" " ind2=" ">
+    <subfield code="a">1961-1999</subfield>
+  </datafield>
+  <datafield tag="942" ind1=" " ind2=" ">
+    <subfield code="a">CHRON_TERM</subfield>
+  </datafield>
+</record>
+
+<record>
+  <leader>     nz  a22     o  4500</leader>
+  <controlfield tag="001">18</controlfield>
+  <controlfield tag="003"></controlfield>
+  <controlfield tag="005">20261221204150.0</controlfield>
+  <controlfield tag="008">261221|| aca||aabn           | a|a     d</controlfield>
+  <datafield tag="040" ind1=" " ind2=" ">
+    <subfield code="a"></subfield>
+    <subfield code="c"></subfield>
+  </datafield>
+  <datafield tag="150" ind1=" " ind2=" ">
+    <subfield code="a">Sementes crioulas</subfield>
+  </datafield>
+  <datafield tag="942" ind1=" " ind2=" ">
+    <subfield code="a">TOPIC_TERM</subfield>
+  </datafield>
+</record>
+
+</collection>
