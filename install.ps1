@@ -235,6 +235,15 @@ function Install-ElzevirForUser([string] $Payload, [string] $BinDirectory, [stri
         $menu = New-ElzevirShortcut ([Environment]::GetFolderPath('Programs')) $destination 'start'
         $desktop = New-ElzevirShortcut ([Environment]::GetFolderPath('Desktop')) $destination 'start'
         if ($menu -or $desktop) { Write-Output 'Elzevir is in the Start menu and on the desktop.' }
+        # A right click on a backup opens it. Other .zst files keep their program.
+        if (Test-ElzevirCommand $destination open) {
+            try {
+                Invoke-ElzevirNative $destination @('desktop','install') | Out-Null
+                Write-Output 'Right-click a backup (.elzevir.zst) to open it in Elzevir.'
+            } catch {
+                Write-Output 'Backups can be opened from the panel.'
+            }
+        }
         # The server starts at sign-in: through the tray icon, which starts it and
         # opens no console, or else directly, with its short-lived console minimized.
         $startup = [Environment]::GetFolderPath('Startup')
