@@ -326,7 +326,7 @@ Target: 60 FPS in transitions and perceptible response < 100 ms on a basic circu
 
 | Shortcut | Action |
 |---|---|
-| `/` | Go to search |
+| `/` | Go to search. In a record form, outside a text field, go to a field by its name; `Ctrl+/` does it from a text field ([editing](specs/catalog/editing.md), item 67) |
 | `↑` / `↓` | On the family row, previous / next family. In a block, the block above / below in the same column (another authority, Instance or Item), stopping at the column's ends |
 | `→` on the family row | Opens the family if it is closed and focuses its first block, so no `Tab` crosses the record toolbar |
 | `←` / `→` | Block to the left / right in the family (Entities ↔ Hub ↔ Work ↔ Instance ↔ Items). The block linked to this one is chosen: a Work's first Instance, an Instance's first Item, an Item's Instance, a Work's authority or Hub |
@@ -339,7 +339,8 @@ Target: 60 FPS in transitions and perceptible response < 100 ms on a basic circu
 | `C` | On a block, Items included, open its relationships ([list of cords](specs/catalog/cord-list.md)): `↑`, `↓`, `Home` and `End` go through the lines, `Enter` goes to the block at the other end, `F2` or `E` gives or changes the role of a contribution, `Esc` returns to the block |
 | `M` | Merge or move mode, the alternative to dragging (§7.1) |
 | `Ctrl+D` | In the grid, copy the cell above |
-| `Alt+↑` / `Alt+↓` | Reorder the selected chip or row |
+| `Alt+↑` / `Alt+↓` | Reorder the selected chip or row. In a record form, outside a row, previous / next group |
+| `Alt+PgUp` / `Alt+PgDn` | In a record form, previous / next group of fields |
 | `Alt+Z` | Toggle compact and full modes (§24) |
 | `?` | Show shortcuts: the staff keyboard help of §22 item 6, with this screen's keys under the header's, both from the screen registry |
 

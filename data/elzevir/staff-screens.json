@@ -328,6 +328,8 @@
     { "screen": "/equipe/acervo", "keys": "Ctrl+Enter", "label": "keys-block-save", "access": "staff_bar::catalogues" },
     { "screen": "/equipe/acervo", "keys": "Ctrl+D", "label": "keys-grid-copy", "access": "staff_bar::catalogues" },
     { "screen": "/equipe/acervo", "keys": "Alt+↑ Alt+↓", "label": "keys-block-reorder", "access": "staff_bar::catalogues" },
+    { "screen": "/equipe/acervo", "keys": "Alt+PgUp Alt+PgDn", "label": "keys-form-groups", "access": "staff_bar::catalogues" },
+    { "screen": "/equipe/acervo", "keys": "Ctrl+/", "label": "keys-form-find", "access": "staff_bar::catalogues" },
     { "screen": "/equipe/acervo", "keys": "Alt+Z", "label": "keys-zoom", "access": "staff_bar::any_staff" },
     { "screen": "/equipe/acervo", "keys": "Esc", "label": "keys-block-escape", "access": "staff_bar::any_staff" },
     { "screen": "/equipe/leitores/{id}", "keys": "Ctrl+← Ctrl+→", "label": "keys-record-section", "access": "staff_bar::circulates" },

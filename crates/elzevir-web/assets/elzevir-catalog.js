@@ -5,6 +5,7 @@
 // convenience kept in localStorage. No inline script or style: the CSP forbids them, so
 // everything is set from this module.
 import { closePhotos, photoAction } from "/static/elzevir-capture.js";
+import "/static/elzevir-form.js";
 import { chain, draw, element, light, measure, nodeId, redrawAll, unlight, watch } from "/static/elzevir-cords.js";
 // Column toggles: `data-toggle` names the class set on the catalog when the column is hidden.
 function storedHidden(name) {
@@ -1266,7 +1267,7 @@ async function openNew(url, place) {
   panel.scrollIntoView({ block: "nearest" });
   // The cursor goes to the first empty field (item 13).
   const empty = [...form.querySelectorAll(".form-field input[type=text], .form-field textarea")].find((input) => !input.value);
-  (empty ?? form.querySelector("input, textarea, select"))?.focus();
+  (empty ?? form.querySelector(".form-field :is(input, textarea, select)"))?.focus();
 }
 
 async function newFamily(isbn) {
@@ -1474,7 +1475,7 @@ function toggleStation(form, open) {
   const station = stationOf(form);
   if (!station) return;
   station.hidden = !open;
-  for (const part of form.querySelectorAll(".form-part, .form-actions, .draft-tools")) part.hidden = open;
+  for (const part of form.querySelectorAll(".form-index, .form-part, .form-actions, .draft-tools")) part.hidden = open;
   if (!open) {
     form.querySelector(".form-field input, .form-field textarea")?.focus();
     return;
@@ -1697,7 +1698,7 @@ document.addEventListener("click", (event) => {
         break;
       case "keep":
         form.querySelector(".form-discard").hidden = true;
-        form.querySelector("input, textarea, select")?.focus();
+        form.querySelector(".form-field :is(input, textarea, select)")?.focus();
         break;
       case "photo-open":
       case "photo-read":
@@ -2950,7 +2951,7 @@ class ItemGridElement extends HTMLElement {
     box.className = "card item-describe";
     box.dataset.fields = `/equipe/acervo/exemplar/${id}/campos`;
     this.after(box);
-    loadFields(box).then(() => box.querySelector("input, select, textarea")?.focus());
+    loadFields(box).then(() => box.querySelector(".form-field :is(input, select, textarea)")?.focus());
   }
 
   // "Delete Item" for the current row asks first, naming its barcode; the second click
