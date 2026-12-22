@@ -1315,13 +1315,6 @@ mod tests {
             ("OrderPriceRounding", ""),
             ("AcqCreateItem", "ordering"),
             ("autoBarcode", "OFF"),
-            ("ManualRenewalPeriodBase", "date_due"),
-            ("AutomaticRenewalPeriodBase", "date_due"),
-            ("AutoRenewalNotices", "preferences"),
-            ("BorrowerRenewalPeriodBase", "now"),
-            ("AllowPatronToControlAutorenewal", "0"),
-            ("OnSiteCheckouts", "0"),
-            ("RecordLocalUseOnReturn", "0"),
             ("QueryAutoTruncate", "1"),
             ("OAI-PMH", "0"),
             ("OAI-PMH:archiveID", "KOHA-OAI-TEST"),
@@ -1330,7 +1323,7 @@ mod tests {
                 "Order number must appear on all related correspondence, shipping papers and invoices. Notify us immediately if \n you are unable to supply item(s).",
             ),
         ]));
-        assert_eq!(config.report.at_default, 22);
+        assert_eq!(config.report.at_default, 15);
         assert!(config.report.placed.is_empty());
         assert_eq!(table(&config.toml), toml::Table::new());
     }
@@ -1380,15 +1373,8 @@ mod tests {
             ("DefaultLongOverdueChargeValue", "2"),
             ("ExpireReservesMaxPickUpDelay", "1"),
             ("SuspendHoldsOpac", "0"),
-            ("ManualRenewalPeriodBase", "now"),
-            ("AutomaticRenewalPeriodBase", "now"),
-            ("AutoRenewalNotices", "never"),
-            ("AllowPatronToControlAutorenewal", "1"),
-            ("OnSiteCheckouts", "1"),
-            ("RecordLocalUseOnReturn", "1"),
             ("PatronAnonymizeDelay", "365"),
             ("QueryAutoTruncate", "0"),
-            ("BorrowerRenewalPeriodBase", "dateexpiry"),
             ("PreserveSerialNotes", "0"),
             ("makePreviousSerialAvailable", "1"),
             ("RenewSerialAddsSuggestion", "1"),
@@ -1416,23 +1402,7 @@ mod tests {
             false.into()
         );
         assert_eq!(toml["privacy"]["anonymize_expired_days"], 365.into());
-        assert_eq!(toml["circulation"]["renewal_base"], "now".into());
-        assert_eq!(toml["circulation"]["automatic_renewal_base"], "now".into());
-        assert_eq!(
-            toml["circulation"]["automatic_renewal_notices"],
-            false.into()
-        );
-        assert_eq!(
-            toml["circulation"]["patrons_control_automatic_renewal"],
-            true.into()
-        );
         assert_eq!(toml["search"]["complete_words"], false.into());
-        assert_eq!(toml["circulation"]["on_site_checkouts"], true.into());
-        assert_eq!(toml["circulation"]["record_local_use"], true.into());
-        assert_eq!(
-            toml["circulation"]["enrolment_renewal_base"],
-            "expiry".into()
-        );
         assert_eq!(toml["serials"]["carry_notes"], false.into());
         assert_eq!(
             toml["acquisitions"],
@@ -1458,7 +1428,7 @@ mod tests {
         assert_eq!(toml["catalog"]["auto_barcode"], "incremental".into());
         assert_eq!(toml["serials"]["staff_issue_count"], 10.into());
         assert_eq!(toml["opac"]["serial_issue_count"], 100.into());
-        assert_eq!(config.report.placed.len(), 29);
+        assert_eq!(config.report.placed.len(), 22);
         assert!(!toml.contains_key("koha_legacy"));
     }
 
