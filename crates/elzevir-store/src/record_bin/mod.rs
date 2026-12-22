@@ -8,6 +8,7 @@ mod fitting;
 mod image;
 mod listing;
 mod purge;
+mod renaming;
 mod restore;
 mod undo;
 

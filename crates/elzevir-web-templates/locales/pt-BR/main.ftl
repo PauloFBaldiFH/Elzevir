@@ -2351,6 +2351,7 @@ label-batch-item-type = Tipo de material
 label-batch-branch = Unidade de origem
 label-batch-pages = Páginas do lote
 label-batch-add-to = Adicionar a um lote de etiquetas
+label-print-new-items = Imprimir as etiquetas dos exemplares novos
 label-batch-add-new-items = Adicionar os exemplares novos a um lote de etiquetas
 label-batch-choose-items = { $count ->
     [0] Nenhum exemplar será adicionado.
@@ -6437,6 +6438,7 @@ new-family-hint = N
 pile = Processar uma pilha
 pile-finish = Encerrar
 pile-count = Livros: {"{books}"} · Exemplares: {"{items}"}
+pile-labels = Etiquetas desta pilha: {"{items}"}
 pile-step-scan = Leia o ISBN do próximo livro.
 pile-step-draft = As fontes estão sendo consultadas. ↓ vai para os rascunhos e Enter aprova um. Esc leva ao formulário, para catalogar à mão.
 pile-step-check = Preencha ou confira o registro e tecle Ctrl+Enter.
