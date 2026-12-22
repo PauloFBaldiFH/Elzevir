@@ -40,6 +40,8 @@ pub enum SettingsError {
 /// Activity by the library's day of the authorization. Token sums cover reported counters only.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct DailyUsage {
+    /// Authorized questions to the assistant.
+    pub questions: u64,
     /// Authorized batches, regardless of the number of photos.
     pub photos: u64,
     /// Authorized missing-field requests.
