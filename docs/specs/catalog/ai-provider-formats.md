@@ -418,7 +418,7 @@ An unavailable or failed exchange leaves manual cataloging usable.
 
 This section holds for an institution whose `elzevir.toml` has an `[ai]`
 or `[[ai_profiles]]` table. Without one, the same address is the
-[AI Center](../interface/assistant.md#2-the-ai-center), and what is chosen
+[AI Center](../interface/assistant.md#2-configuration-the-ai-center), and what is chosen
 there takes effect without a restart.
 
 An administrator with the system permission opens `/equipe/admin/ia` and

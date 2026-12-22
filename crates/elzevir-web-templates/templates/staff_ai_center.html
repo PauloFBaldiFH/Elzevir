@@ -48,7 +48,7 @@
   </fieldset>
   <label for="ai-key">{{ t.get("ai-center-key") }}</label>
   <input type="password" id="ai-key" name="key" maxlength="4096" autocomplete="off" spellcheck="false" aria-describedby="ai-key-hint">
-  <p class="form-hint" id="ai-key-hint">{{ t.get("ai-center-key-hint") }}</p>
+  <p class="form-hint" id="ai-key-hint">{{ t.get("ai-center-key-hint") }}{% if has_key %} {{ t.get("ai-center-key-keep") }}{% endif %}</p>
   <details class="ai-center-keys"><summary>{{ t.get("ai-center-keys-where") }}</summary>
     <ul>{% for preset in presets %}<li><a href="{{ preset.keys }}" rel="noopener noreferrer external" target="_blank">{{ preset.name }}</a></li>{% endfor %}</ul>
   </details>

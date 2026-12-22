@@ -159,6 +159,9 @@ jobs:
       - name: Check that the patron record's Situation agrees with the desk's answers in Chromium and Firefox
         working-directory: e2e
         run: npm run patron-record-zones -- ../target/debug/elzevir chromium firefox
+      - name: Check that AI goes on and off from the AI Center, with the key on no page, in Chromium and Firefox
+        working-directory: e2e
+        run: npm run ai-center -- ../target/debug/elzevir chromium firefox
       - name: Start Elzevir with a test account
         env:
           ELZEVIR_STAFF_PASSWORD: e2e-password-123

@@ -280,7 +280,10 @@ fn use_shown(t: &I18n, view: &AiView, function: AiFunction) -> AiUseShown {
     let id = id_of(function);
     let AiUse { model, proven, on } = view.settings.of(function).clone();
     let needs_image = function == AiFunction::Photos;
-    let can = model.is_some() && (!needs_image || proven == Some(true));
+    // Suggestions are asked for while a photograph is reviewed.
+    let photos = view.settings.of(AiFunction::Photos);
+    let reads = photos.model.is_some() && photos.proven == Some(true);
+    let can = model.is_some() && reads;
     let hint = match (&model, needs_image, proven) {
         (None, ..) => "ai-proof-no-model",
         (Some(_), false, _) => "ai-proof-text",
@@ -292,17 +295,20 @@ fn use_shown(t: &I18n, view: &AiView, function: AiFunction) -> AiUseShown {
         Some("ai-center-needs-model")
     } else if can {
         None
-    } else {
+    } else if needs_image {
         Some("ai-center-needs-test")
+    } else {
+        Some("ai-refused-need-photos")
     };
+    let chosen = photos.on || view.settings.of(AiFunction::Suggestions).on;
     AiUseShown {
         id,
         label: t.get(&format!("ai-use-{id}")),
         model: model.unwrap_or_default(),
         hint: t.get(hint),
         sends: t.get(&format!("ai-sends-{id}")),
-        // Before AI is first turned on, what can work comes checked.
-        on: on || (can && !view.settings.enabled),
+        // Until something was chosen, what can work comes checked.
+        on: on || (can && !chosen),
         can,
         missing: missing.map(|key| t.get(key)),
     }
