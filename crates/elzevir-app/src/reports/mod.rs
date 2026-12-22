@@ -2,6 +2,7 @@
 //! Fixed reports, each also as CSV (docs/specs/operations/reports.md).
 
 pub mod catalog;
+pub mod compiler;
 mod conversion;
 pub mod definition;
 pub mod explanation;
@@ -14,7 +15,7 @@ pub mod studio;
 mod summary;
 
 use elzevir_domain::catalog::BranchId;
-use jiff::civil::Date;
+use jiff::civil::{Date, DateTime};
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 use crate::material::ContentKind;
@@ -171,17 +172,29 @@ impl BranchTotal for PatronsLine {
 
 /// One open checkout at an assigned lending branch.
 pub struct OpenLoanLine {
-    /// Stable loan ID used for pagination.
-    pub id: i64,
     /// Issuing branch.
     pub branch: String,
-    /// Catalog item ID.
-    pub item: i64,
-    /// Due date as stored by circulation.
-    pub due: String,
+    /// The Item's barcode, if it has one.
+    pub barcode: Option<String>,
+    /// The title of the Item's Instance.
+    pub title: String,
+    /// When the loan is due, on the library's clock.
+    pub due: DateTime,
     /// Calendar days past the due date when the operator filters by date.
     pub days_overdue: Option<i64>,
 }
+
+/// A page of the open loans at the operator's assigned branches, the first due first.
+#[derive(Default)]
+pub struct OpenLoansPage {
+    /// How many loans the whole list has.
+    pub total: u64,
+    /// The page's rows, at most [`OPEN_LOANS_PER_PAGE`].
+    pub rows: Vec<OpenLoanLine>,
+}
+
+/// Rows a page of the open loans shows.
+pub const OPEN_LOANS_PER_PAGE: usize = 50;
 
 /// A check-in at one of the operator's assigned receiving branches.
 pub struct ReturnLine {
@@ -189,10 +202,12 @@ pub struct ReturnLine {
     pub id: i64,
     /// Branch where the item was checked in.
     pub branch: String,
-    /// Catalog item ID.
-    pub item: i64,
-    /// Timestamp recorded at check-in.
-    pub returned_at: String,
+    /// The Item's barcode, if it has one and still exists.
+    pub barcode: Option<String>,
+    /// The title of the Item's Instance; `None` when the Item was deleted.
+    pub title: Option<String>,
+    /// When the loan ended, on the library's clock.
+    pub returned_at: DateTime,
 }
 
 /// Why a report could not be read.
@@ -285,16 +300,17 @@ pub trait ReportReader: Send + Sync {
         grouping: catalog::CirculationGrouping,
     ) -> Result<Option<Vec<catalog::CirculationRow>>, ReportError>;
 
-    /// Reads up to 51 open loans after the cursor for the current operator's assigned branches.
+    /// Page `page` (from 1) of the open loans at the current operator's assigned branches,
+    /// with the whole list's total; past the end, the total and no rows.
     ///
     /// # Errors
     /// On storage failure.
     fn open_loans(
         &self,
         operator: crate::staff::StaffId,
-        after: i64,
+        page: usize,
         due_before: Option<Date>,
-    ) -> Result<Vec<OpenLoanLine>, ReportError>;
+    ) -> Result<OpenLoansPage, ReportError>;
 
     /// Reads up to 51 check-ins on the given local day, after the exclusive return ID.
     ///

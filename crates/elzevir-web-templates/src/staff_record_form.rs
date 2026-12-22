@@ -26,6 +26,13 @@ pub struct RecordForm<'a> {
     pub authority: Option<AuthorityNote>,
 }
 
+impl RecordForm<'_> {
+    /// Whether the form is long enough to have an index of its groups.
+    fn indexed(&self) -> bool {
+        self.sections.len() > 1
+    }
+}
+
 /// What an authority's block says before its field.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AuthorityNote {
@@ -132,11 +139,23 @@ pub struct FormField {
     pub input: FormInput,
     /// The BIBFRAME property whose statements the field holds; empty for a typed part.
     pub property: &'static str,
-    /// The property's label in the ontology, shown in place of `label_key`'s message.
+    /// The property's label in the ontology, shown in the interface's language in place of
+    /// `label_key`'s message.
     pub ontology_label: &'static str,
+    /// The ontology's term, shown beside the label; empty for what is no property.
+    pub term: &'static str,
     /// Whether the value came from the previous record and is not confirmed yet
     /// (docs/specs/catalog/record-creation.md, item 17).
     pub inherited: Option<&'static str>,
+}
+
+impl FormSection {
+    /// Whether one of its fields holds a value, which the form's index marks
+    /// (docs/specs/catalog/editing.md, item 65).
+    #[must_use]
+    pub fn filled(&self) -> bool {
+        self.fields.iter().any(|field| field.input.filled())
+    }
 }
 
 impl FormField {
@@ -146,7 +165,7 @@ impl FormField {
         if self.ontology_label.is_empty() {
             t.get(self.label_key)
         } else {
-            self.ontology_label.to_owned()
+            t.ontology(self.property, self.ontology_label)
         }
     }
 }
@@ -179,6 +198,17 @@ pub struct NewRecordForm<'a> {
     /// How the new Work stands to a stored one, in the "+ Work" form
     /// (docs/specs/catalog/record-creation.md, item 24).
     pub relation: Option<RelationChoice>,
+}
+
+impl NewRecordForm<'_> {
+    /// Whether the form is long enough to have an index of its groups.
+    fn indexed(&self) -> bool {
+        self.parts
+            .iter()
+            .map(|part| part.sections.len())
+            .sum::<usize>()
+            > 1
+    }
 }
 
 /// The choice of how a new Work stands to the stored Work it was opened from.
@@ -341,6 +371,8 @@ pub enum FormInput {
     Values {
         /// The stored values.
         values: Vec<String>,
+        /// What each value can be, one of an official list (complete-bibframe.md, item 13).
+        options: Vec<FormOption>,
     },
     /// A yes or no, sent as `true` or `false`.
     Check {
@@ -352,6 +384,22 @@ pub enum FormInput {
         /// Its parts, with their stored values.
         cells: Vec<FormCell>,
     },
+}
+
+impl FormInput {
+    /// Whether it holds a value.
+    #[must_use]
+    pub fn filled(&self) -> bool {
+        match self {
+            Self::Text { value, .. } | Self::LongText { value } | Self::Select { value, .. } => {
+                !value.is_empty()
+            }
+            Self::Rows { rows, .. } => !rows.is_empty(),
+            Self::Values { values, .. } => !values.is_empty(),
+            Self::Check { checked } => *checked,
+            Self::Group { cells } => cells.iter().any(|cell| !cell.value.is_empty()),
+        }
+    }
 }
 
 /// One column of a row or part of a group.

@@ -395,6 +395,10 @@ pub(crate) enum Action {
         endpoint: String,
         username: String,
         password: String,
+        /// Bucket and folder in an S3-compatible service, whose access key ID and secret
+        /// are then the account and the password.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bucket: Option<crate::object_storage::Bucket>,
     },
     DailyWebdav {
         binding: String,
@@ -484,10 +488,15 @@ pub(crate) fn execute(
             endpoint,
             username,
             password,
+            bucket,
         } => {
             require_limited_account()?;
             return crate::object_storage::configure_initial(
-                directory, endpoint, username, password,
+                directory,
+                endpoint,
+                username,
+                password,
+                bucket.clone(),
             );
         }
         Action::DailyWebdav { binding, enabled } => {
@@ -1160,6 +1169,20 @@ fn tested_at(directory: &Path, id: &str) -> Option<String> {
     at.parse::<jiff::Timestamp>().ok()?;
     Some(at.to_owned())
 }
+fn remote_folder(
+    endpoint: &str,
+    account: &str,
+    secret: &str,
+    bucket: Option<(&str, &str)>,
+) -> Action {
+    Action::ConfigureWebdav {
+        endpoint: endpoint.to_owned(),
+        username: account.to_owned(),
+        password: secret.to_owned(),
+        bucket: bucket.map(|(name, region)| crate::object_storage::Bucket::new(name, region)),
+    }
+}
+
 pub(crate) fn intention(operation: &elzevir_panel::CloudOperation) -> Result<Action, String> {
     use elzevir_panel::CloudOperation as Panel;
     Ok(match operation {
@@ -1177,11 +1200,14 @@ pub(crate) fn intention(operation: &elzevir_panel::CloudOperation) -> Result<Act
             endpoint,
             username,
             password,
-        } => Action::ConfigureWebdav {
-            endpoint: endpoint.clone(),
-            username: username.clone(),
-            password: password.as_str().to_owned(),
-        },
+        } => remote_folder(endpoint, username, password, None),
+        Panel::ConfigureS3 {
+            endpoint,
+            bucket,
+            region,
+            key,
+            secret,
+        } => remote_folder(endpoint, key, secret, Some((bucket, region))),
         Panel::DailyWebdav {
             binding, enabled, ..
         } => Action::DailyWebdav {

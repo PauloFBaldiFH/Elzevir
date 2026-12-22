@@ -324,18 +324,31 @@ async fn form_page_with(
     extras: DeskExtras,
 ) -> Response {
     let catalog = Arc::clone(&state.inner.opac.catalog);
+    let mut privacy = page.anonymize;
+    let deletion = privacy
+        .as_ref()
+        .and_then(|section| section.delete.as_ref())
+        .map(|delete| PatronId(delete.patron));
     let lists = tokio::task::spawn_blocking(move || {
         let codes = catalog
             .codes()
             .map_err(|error| PatronDeskError::Unavailable(error.to_string()))?;
-        Ok::<_, PatronDeskError>((codes.branches, desk.categories()?, desk.fields()?))
+        // What stops the deletion of a record made by mistake (lgpd.md, item 46).
+        let movement = deletion.map_or(Ok(Vec::new()), |id| desk.movement(id))?;
+        Ok::<_, PatronDeskError>((codes.branches, desk.categories()?, desk.fields()?, movement))
     })
     .await;
-    let (branches, categories, fields) = match lists {
+    let (branches, categories, fields, movement) = match lists {
         Ok(Ok(lists)) => lists,
         Ok(Err(error)) => return failed(&error),
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
+    if let Some(delete) = privacy.as_mut().and_then(|section| section.delete.as_mut()) {
+        delete.movement = movement
+            .into_iter()
+            .map(crate::patron_privacy::movement_key)
+            .collect();
+    }
     let refused = match (page.refused, categories.is_empty()) {
         (None, true) => Some("patron-error-no-category"),
         (refused, _) => refused,
@@ -366,7 +379,7 @@ async fn form_page_with(
         saved: page.saved,
         refused,
         password: page.password,
-        anonymize: page.anonymize,
+        anonymize: privacy,
         mobile: state.phone.is_some(),
         notice: extras.notice,
         first_category,

@@ -39,7 +39,30 @@ pub(crate) fn run(args: PanelArgs, no_self_update: bool) -> Result<(), String> {
     }
     let mut input = crate::server_config::ServeArgs::for_status(args.config, args.data_dir);
     input.lang = args.lang;
-    crate::panel_startup::open(&input, args.ascii, false, no_self_update)
+    crate::panel_startup::open(&input, args.ascii, false, no_self_update, None)
+}
+
+/// Arguments of `elzevir open`.
+#[derive(clap::Args)]
+pub(crate) struct OpenArgs {
+    /// The backup file.
+    file: PathBuf,
+    /// Interface language.
+    #[arg(long, value_parser = ["en", "pt-BR"])]
+    lang: Option<String>,
+}
+
+/// Opens the panel with a backup file in the restore form. The file manager runs this, so
+/// it must never check, restore or start anything by itself.
+pub(crate) fn open_backup(args: OpenArgs, no_self_update: bool) -> Result<(), String> {
+    if !crate::first_use::interactive() {
+        return Err("open requires an interactive terminal".into());
+    }
+    let file = crate::installation::absolute(&args.file)?;
+    let file = file.to_str().ok_or("the file name cannot be shown")?;
+    let mut input = crate::server_config::ServeArgs::default();
+    input.lang = args.lang;
+    crate::panel_startup::open(&input, false, false, no_self_update, Some(file))
 }
 
 fn institution(settings: &crate::server_config::Settings, config: Option<&Path>) -> Institution {
@@ -63,7 +86,7 @@ pub(crate) fn connected(
     config: Option<PathBuf>,
     ascii: bool,
     no_self_update: bool,
-    page: elzevir_panel::InitialPage,
+    backup: Option<&str>,
 ) -> Result<(), String> {
     let institution = institution(settings, config.as_deref());
     let mut collector = Collector::new(settings.data_dir.clone());
@@ -74,11 +97,11 @@ pub(crate) fn connected(
         .name("elzevir-release-check".into())
         .spawn(|| crate::release::latest(&crate::release::Metadata))
         .ok();
-    elzevir_panel::run_live_at(
+    elzevir_panel::run_live_until(
         &settings.lang,
         ascii,
         institution,
-        page,
+        backup,
         move |request| collector.collect(&request),
         || false,
     )
@@ -108,7 +131,7 @@ fn restore_refusal(error: &str) -> &'static str {
     }
 }
 
-fn restore_notice(error: &crate::backup_archive::ReadError) -> &'static str {
+pub(crate) fn restore_notice(error: &crate::backup_archive::ReadError) -> &'static str {
     use crate::backup_archive::ReadError;
     match error {
         ReadError::Source(_) => "restore-input-unavailable",
@@ -375,6 +398,7 @@ impl Collector {
                 (State::Queued | State::Running, _) => "dav-checking",
                 (State::Completed, _) => "dav-ready",
                 (_, Some(StorageFailure::RemoteDenied)) => "dav-denied",
+                (_, Some(StorageFailure::RemoteMissing)) => "dav-missing",
                 _ => "dav-failed",
             });
         }
@@ -725,6 +749,7 @@ impl Collector {
             if matches!(
                 action,
                 elzevir_panel::CloudOperation::ConfigureWebdav { .. }
+                    | elzevir_panel::CloudOperation::ConfigureS3 { .. }
             ) {
                 self.webdav_setup = Some(job.id);
             } else if matches!(action, elzevir_panel::CloudOperation::RecoverObject { .. }) {
@@ -1025,6 +1050,7 @@ fn observe_schedule(
         .as_ref()
         .map_or_else(Default::default, |daily| daily.days);
     result.next_daily = crate::operations::next_daily(directory, view, jiff::Timestamp::now());
+    result.failed_backup = failed_backup(view, jiff::Timestamp::now());
     // Queue order survives clock corrections. Uploads have separate outcomes.
     result.last_local_request = view
         .jobs
@@ -1032,6 +1058,27 @@ fn observe_schedule(
         .rev()
         .find(|job| matches!(job.task, crate::operations::Task::Backup { .. }))
         .map(|job| (job_time(&job.at), job_state(job.state)));
+}
+
+/// What the panel says while the automatic backup has not succeeded.
+fn failed_backup(
+    view: &crate::operations::View,
+    now: jiff::Timestamp,
+) -> Option<elzevir_panel::FailedBackup> {
+    use crate::{backup_retries::Retry, operations::Task};
+    let retry = crate::backup_retries::local(&view.policy, &view.jobs, now)?;
+    let last = view
+        .jobs
+        .iter()
+        .rev()
+        .find(|job| matches!(job.task, Task::Backup { .. }))?;
+    Some(elzevir_panel::FailedBackup {
+        full_disk: last.storage_failure.is_some(),
+        retry: match retry {
+            Retry::At(at) => Some(job_time(&at.to_string())),
+            Retry::Exhausted => None,
+        },
+    })
 }
 
 fn plan_attempts(
@@ -1470,6 +1517,45 @@ mod tests {
         assert!(next().is_none());
         std::fs::write(&path, b"unreadable").unwrap();
         assert!(next().is_none());
+    }
+
+    #[test]
+    fn a_failed_automatic_backup_tells_the_panel_its_reason_and_next_attempt() {
+        use crate::operations::{Job, State, StorageFailure, Task, View};
+        use crate::operations_config::{Daily, Policy};
+        let failed = |at: &str| Job {
+            id: "a".repeat(32),
+            state: State::Failed,
+            task: Task::Backup {
+                options: elzevir_panel::BackupOptions::default(),
+            },
+            at: at.into(),
+            phase: None,
+            storage_failure: Some(StorageFailure::DestinationFull),
+        };
+        let mut view = View {
+            policy: Policy {
+                daily: Some(Daily {
+                    hour: 10,
+                    minute: 0,
+                    time_zone: "UTC".into(),
+                    days: elzevir_panel::Weekdays::default(),
+                }),
+                ..Policy::default()
+            },
+            jobs: vec![failed("2026-12-22T10:00:05Z")],
+            authorization_uri: None,
+        };
+        let now = "2026-12-22T10:01:00Z".parse().unwrap();
+        let told = failed_backup(&view, now).unwrap();
+        assert!(told.full_disk);
+        assert_eq!(told.retry.as_deref(), Some("2026-12-22 10:10 UTC"));
+        for at in ["10:10:10", "11:11:00", "15:11:30"] {
+            view.jobs.push(failed(&format!("2026-12-22T{at}Z")));
+        }
+        assert_eq!(failed_backup(&view, now).unwrap().retry, None);
+        view.jobs.last_mut().unwrap().state = State::Completed;
+        assert_eq!(failed_backup(&view, now), None);
     }
 
     #[test]

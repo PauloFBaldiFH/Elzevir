@@ -9,7 +9,7 @@ mod access_center;
 mod addresses;
 mod backup_center;
 mod backup_options;
-mod manual_backup;
+mod explorer;
 mod schedule_view;
 mod webdav_view;
 pub use backup_center::{BackupCenter, BackupPage};
@@ -31,7 +31,7 @@ mod overview;
 mod port;
 mod provider_picker;
 pub use port::{MIN_PORT, PortForm, PortStep, Refusal, choose_port};
-mod folder_picker;
+mod entry_labels;
 mod inspection;
 mod restore_paths;
 mod restore_view;
@@ -42,8 +42,8 @@ mod settings_view;
 mod setup;
 pub use inspection::{Inspection, InspectionAction, InstallationIssue};
 pub use setup::{
-    Setup, SetupDestination, SetupLoanRule, SetupProfile, setup, setup_at, setup_complete,
-    setup_with_login,
+    Setup, SetupDestination, SetupLoanRule, SetupOutcome, SetupProfile, setup, setup_at,
+    setup_complete, setup_with_login,
 };
 mod transfer;
 mod ui;
@@ -62,10 +62,10 @@ pub use live::{
 };
 pub use messages::Messages;
 pub use operations::{
-    BackupArtifact, BackupFormat, DailyRun, Form, Job, LocalBackup, Operation, Operations,
-    PlanAttempt, RestoreReview, ServerAction, WebdavAttempt, WebdavRecovery,
+    BackupArtifact, BackupFormat, DailyRun, FailedBackup, Form, Job, LocalBackup, Operation,
+    Operations, PlanAttempt, RestoreReview, ServerAction, WebdavAttempt, WebdavRecovery,
 };
-pub use runtime::{InitialPage, inspect_installation, run, run_live, run_live_at, run_live_until};
+pub use runtime::{RestoreSource, inspect_installation, run, run_live, run_live_until};
 pub use view::draw;
 pub use weekdays::{InvalidWeekdays, Weekdays};
 
@@ -247,6 +247,9 @@ impl Panel {
         if (self.form.is_some() && self.handle_form(event)) || provider_picker::input(self, event) {
             return;
         }
+        if self.busy(event) {
+            return;
+        }
         let previous = self.section;
         match event {
             Event::Key(key) if key.kind != KeyEventKind::Release => {
@@ -403,6 +406,17 @@ impl Panel {
         } else {
             None
         }
+    }
+    /// Leaving, or starting another setup, would lose the library being restored. Ctrl+C
+    /// still leaves, and nothing of it is kept.
+    pub(crate) fn busy(&self, event: &Event) -> bool {
+        self.creating_library()
+            && !matches!(event, Event::Key(key) if key.code == KeyCode::Char('c')
+                && key.modifiers.contains(KeyModifiers::CONTROL))
+    }
+    /// A confirmed backup is becoming the library of a new installation.
+    fn creating_library(&self) -> bool {
+        self.inspection.is_some() && self.diagnostics.pending && self.backups.waiting_ack
     }
     fn cloud_view(&self) -> Option<&CloudView> {
         self.observed_operations()?.cloud.as_ref()
@@ -633,14 +647,20 @@ impl Panel {
         let Some(inspection) = &self.inspection else {
             return false;
         };
-        if self.palette || key != 'c' {
+        if self.palette {
+            return false;
+        }
+        if matches!(key, 'o' | 'r') && self.section == Section::Backup {
+            if inspection.can_restore() && !self.diagnostics.pending {
+                self.choose_first_backup(key == 'r');
+            }
+            return true;
+        }
+        if key != 'c' {
             return false;
         }
         if self.section == Section::Dashboard {
             self.select(Section::Settings);
-        } else if self.section == Section::Backup && inspection.can_prepare_restore() {
-            self.inspection_action = Some(InspectionAction::PrepareRestore);
-            self.quit = true;
         } else if self.section == Section::Settings {
             self.inspection_action = if inspection.issue == InstallationIssue::New {
                 Some(InspectionAction::Create)
@@ -652,6 +672,32 @@ impl Panel {
             self.quit = self.inspection_action.is_some();
         }
         true
+    }
+    /// Shows the restore form with `path` in it. Checking the file is the operator's next step.
+    pub(crate) fn open_backup(&mut self, path: &str) {
+        self.select(Section::Backup);
+        match &self.inspection {
+            Some(inspection) if !inspection.can_restore() => {
+                return self.select(Section::Dashboard);
+            }
+            Some(_) => {}
+            None => self.backups.page = BackupPage::Restore,
+        }
+        self.form = Some(Form::new(Operation::Restore {
+            input: path.to_owned(),
+            key: String::new(),
+        }));
+    }
+    /// Opens the file form, or the review of the file already checked.
+    fn choose_first_backup(&mut self, review: bool) {
+        let operation = if review {
+            backup_center::sample(self)
+                .and_then(|s| s.operations.review.clone())
+                .map(Operation::ApplyRestore)
+        } else {
+            Some(backup_operation('o'))
+        };
+        self.form = operation.map(Form::new);
     }
     fn begin_operation(&mut self, key: char) -> bool {
         if self.inspection.is_some() {
@@ -764,14 +810,13 @@ impl Panel {
             return;
         }
         if let Some(form) = &mut self.form {
-            if matches!(
-                form.operation,
-                Operation::Cloud(CloudOperation::ConfigureWebdav { .. })
-            ) && let Some(index) = form.values.iter().enumerate().position(|(i, value)| {
-                value.is_empty() || (i == 0 && !value.trim().starts_with("https://"))
-            }) {
+            if let Some(index) = form.missing_folder_field() {
                 form.field = index;
-                form.notice = Some("dav-required");
+                form.notice = Some(if form.labels.contains(&"s3-url") {
+                    "s3-required"
+                } else {
+                    "dav-required"
+                });
                 return;
             }
             if matches!(
@@ -808,6 +853,8 @@ impl Panel {
             Some(Operation::Restore { .. } | Operation::ApplyRestore(_))
         ) {
             self.backups.page = BackupPage::Restore;
+            self.backups.waiting_ack =
+                self.inspection.is_some() && matches!(operation, Some(Operation::ApplyRestore(_)));
             self.backups.offset = 0;
             self.access_notice = None;
         }
@@ -913,6 +960,7 @@ impl Panel {
                 };
                 if let Some((choice, _)) = choices.get(next) {
                     (*choice).clone_into(value);
+                    form.follow_kind();
                 }
             } else if matches!(key.code, KeyCode::Enter | KeyCode::Tab) {
                 form.field += 1;

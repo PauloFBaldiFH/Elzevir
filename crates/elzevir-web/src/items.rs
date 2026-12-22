@@ -9,7 +9,7 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::call_number::{ShelfArea, ShelfProbe, Tables, suggest};
-use elzevir_app::catalog::{CodeLists, Named, Place};
+use elzevir_app::catalog::{CodeLists, HubLink, Named, Place};
 use elzevir_app::editing::Edit;
 use elzevir_app::export::stored_record;
 use elzevir_app::items::{
@@ -324,7 +324,7 @@ impl PreviewRow {
 
 /// What the person reads about how the entry was chosen (CN-08).
 fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reasons) -> String {
-    use elzevir_app::call_number::{Article, EntrySource, Form};
+    use elzevir_app::call_number::{Article, EntrySource, Form, TitleUsed};
     let mut said = vec![t.get(match reasons.source {
         EntrySource::Main => "call-why-main",
         EntrySource::NoMain => "call-why-no-main",
@@ -345,11 +345,33 @@ fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reas
     if let Some(article) = &reasons.article {
         let (key, word) = match article {
             Article::Skipped(word) => ("call-why-article", word),
+            // The Work's language says nothing about a uniform title's.
+            Article::Unsure(word) if matches!(reasons.title, Some(TitleUsed::Uniform(_))) => {
+                ("call-why-article-uniform", word)
+            }
             Article::Unsure(word) => ("call-why-article-unsure", word),
         };
         said.push(t.get_with(key, "word", word));
     }
+    if let Some(used) = &reasons.title {
+        let (key, title) = match used {
+            TitleUsed::Uniform(title) => ("call-why-uniform", title),
+            TitleUsed::Work(title) => ("call-why-work-title", title),
+            TitleUsed::Typed(title) => ("call-why-typed-title", title),
+        };
+        said.push(t.get_with(key, "title", &shortened(title)));
+    }
     said.join(" ")
+}
+
+/// A catalogued text as a message quotes it: a long one would push the next step out of
+/// sight.
+fn shortened(text: &str) -> String {
+    let mut shown: String = text.chars().take(80).collect();
+    if shown.len() < text.len() {
+        shown.push('…');
+    }
+    shown
 }
 
 /// The refusal of an entry: the fact, the text it is about, and what to do next.
@@ -362,17 +384,14 @@ fn no_entry(
         EntryIssue::Gone => return t.get("call-entry-gone"),
         EntryIssue::Several => return t.get("call-entry-several"),
         EntryIssue::Local => return t.get("call-entry-local"),
+        EntryIssue::TypedTitle => return t.get("call-entry-typed-title"),
         EntryIssue::Heading => return t.get("call-entry-heading"),
+        EntryIssue::Uniform => return t.get("call-entry-uniform"),
         EntryIssue::NoLetter(text) => ("call-entry-no-letter", text),
         EntryIssue::NoRow(text) => ("call-entry-no-row", text),
         EntryIssue::NoMark(text) => ("call-entry-no-mark", text),
     };
-    // A long title would push the next step out of sight.
-    let mut shown: String = text.chars().take(80).collect();
-    if shown.len() < text.len() {
-        shown.push('…');
-    }
-    t.get_with(key, "text", &shown)
+    t.get_with(key, "text", &shortened(text))
 }
 
 impl Preview {
@@ -481,9 +500,15 @@ pub(crate) async fn preview(
     let result = tokio::task::spawn_blocking(move || {
         let profiles = store.profiles().map_err(drop)?;
         let tables = author_tables(Some(&*store), table)?;
-        let Some(stored) = stored_record(&*records, InstanceId(id)).map_err(drop)? else {
+        let Some(mut stored) = stored_record(&*records, InstanceId(id)).map_err(drop)? else {
             return Ok::<_, ()>(Err(Issue::Layout));
         };
+        // A profile may file by the uniform title, which the record only points to.
+        if let Some(HubLink::Stored(hub)) = stored.record.hub
+            && let Some(title) = items.hub_title(hub).map_err(drop)?
+        {
+            stored.record.hub = Some(HubLink::Titled(title));
+        }
         Ok(body.compose(
             &texts.inner.i18n,
             &profiles,
@@ -596,7 +621,7 @@ mod tests {
 
     #[test]
     fn every_reason_of_a_preview_reads_in_both_languages() {
-        use elzevir_app::call_number::{Article, EntrySource, Form, Reasons};
+        use elzevir_app::call_number::{Article, EntrySource, Form, Reasons, TitleUsed};
         let portuguese = I18n::portuguese().unwrap();
         for t in [I18n::english().unwrap(), portuguese] {
             let said = |source, form, article| {
@@ -604,6 +629,7 @@ mod tests {
                     source,
                     form,
                     article,
+                    title: None,
                 };
                 super::why(&t, &reasons)
             };
@@ -633,6 +659,27 @@ mod tests {
                 assert!(text.contains("Os"), "{text}");
                 assert!(seen.insert(text));
             }
+            for (article, title) in [
+                (None, TitleUsed::Uniform("Título um".into())),
+                (None, TitleUsed::Work("Título um".into())),
+                (None, TitleUsed::Typed("Título um".into())),
+                (
+                    Some(Article::Unsure("The".into())),
+                    TitleUsed::Uniform("Título um".into()),
+                ),
+            ] {
+                let text = super::why(
+                    &t,
+                    &Reasons {
+                        source: EntrySource::NoMain,
+                        form: None,
+                        article,
+                        title: Some(title),
+                    },
+                );
+                assert!(text.contains("“Título um”"), "{text}");
+                assert!(seen.insert(text));
+            }
             assert!(!seen.iter().any(|text| text.contains("call-why")));
         }
     }
@@ -647,7 +694,9 @@ mod tests {
                 EntryIssue::Gone,
                 EntryIssue::Several,
                 EntryIssue::Local,
+                EntryIssue::TypedTitle,
                 EntryIssue::Heading,
+                EntryIssue::Uniform,
             ] {
                 assert!(seen.insert(super::no_entry(&t, &issue)), "{issue:?}");
             }

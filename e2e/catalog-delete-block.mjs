@@ -5,11 +5,13 @@
 // question about the blocks left empty above has no answer chosen; something changed since the
 // preview deletes nothing and is read again; and the listing is read again once it is done.
 // "Delete…" in the selection bar does the same for the selected families: the ones that go
-// leave the selection, and the ones that stay remain in it (items 32 to 34).
+// leave the selection, and the ones that stay remain in it (items 32 to 34). The Bin finds what
+// went by its barcode and brings it back, all by keyboard (section 6).
 //
 // Usage: node catalog-delete-block.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -169,6 +171,29 @@ async function check(name, browser, base, dir) {
   assert.equal(await page.locator("li.family", { hasText: "Caderno avulso" }).count(), 0, `${name}: out of the listing`);
   assert.ok(await page.locator("li.family", { hasText: "Caderno em viagem" }).locator("input.family-select").isChecked(), `${name}: still selected`);
   assert.equal(db.prepare("SELECT count(*) AS n FROM deleted_works").get().n, 2, `${name}: both in the bin`);
+
+  // The Bin, from its hub, by keyboard: found by the barcode, opened and restored whole.
+  await page.goto(`${base}/equipe/modulo/catalogo`);
+  await page.locator('main a[href="/equipe/acervo/lixeira"]').focus();
+  await page.keyboard.press("Enter");
+  await page.waitForURL(`${base}/equipe/acervo/lixeira`);
+  assert.equal(await page.evaluate(() => document.activeElement?.name), "q", `${name}: the focus is on the search`);
+  assert.equal(await page.locator(".bin-table tbody tr").count(), 2, `${name}: two deletions`);
+  await page.keyboard.type("000301");
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/lixeira\?q=000301/);
+  assert.equal(await page.locator(".bin-table tbody tr").count(), 1, `${name}: found by its barcode`);
+  await page.locator(".bin-table a").focus();
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/lixeira\/\d+$/);
+  await page.getByRole("button", { name: "Restore everything" }).focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("heading", { name: "Restored" }).waitFor();
+  assert.equal(await page.locator(".bin-unfit").count(), 0, `${name}: everything fits`);
+  await page.locator(".bin-back a").first().click();
+  await page.locator("li.family", { hasText: "Caderno repetido" }).waitFor();
+  const back = db.prepare("SELECT (SELECT count(*) FROM items WHERE barcode = '000301') AS items, (SELECT count(*) FROM deleted_items) AS bin").get();
+  assert.deepEqual({ ...back }, { items: 1, bin: 0 }, `${name}: back in the catalog`);
   db.close();
   await context.close();
 }
@@ -179,10 +204,12 @@ for (const name of browsers) {
   const browser = await playwright[name].launch();
   try {
     await check(name, browser, base, dir);
-    console.log(`${name}: a block is deleted from its dialog, never by accident`);
+    console.log(`${name}: a block is deleted from its dialog, never by accident, and comes back from the bin`);
   } finally {
     await browser.close();
+    const exited = server.exitCode === null && server.signalCode === null ? once(server, "exit") : null;
     server.kill();
+    await exited;
     rmSync(dir, { recursive: true, force: true });
   }
 }

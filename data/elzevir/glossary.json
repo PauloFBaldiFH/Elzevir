@@ -25,8 +25,7 @@
           "import-junction-delimiter": "the file parser the import uses, not a person"
         },
         "pt-BR": {
-          "transfer-alias": "the account on an SSH server",
-          "storage-failed-denied": "the account on a WebDAV server"
+          "transfer-alias": "the account on an SSH server"
         }
       }
     },
@@ -111,6 +110,7 @@
       "en": "fee",
       "pt-BR": "tarifa",
       "definition": "What is charged for a service (a hold, a lost item's processing, an article request).",
+      "except": { "pt-BR": { "bf-EncodedBitrate": "bit rate, a technical measure, not a charge" } },
       "avoid": {
         "pt-BR": [
           "taxa",
@@ -335,7 +335,8 @@
           "import-recipe-help": "excluir means to leave out here (a search exclusion, a record left out of an import), not to delete",
           "import-summary": "excluir means to leave out here (a search exclusion, a record left out of an import), not to delete",
           "import-excluded": "excluir means to leave out here (a search exclusion, a record left out of an import), not to delete",
-          "import-exclude": "excluir means to leave out here (a search exclusion, a record left out of an import), not to delete"
+          "import-exclude": "excluir means to leave out here (a search exclusion, a record left out of an import), not to delete",
+          "bf-exclusionGRing": "the area a map leaves out (excluded G-ring), a term of cartography"
         }
       }
     },

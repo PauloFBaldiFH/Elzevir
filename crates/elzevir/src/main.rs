@@ -14,6 +14,7 @@ mod auto_renew_koha_cli;
 mod background;
 mod backup_archive;
 mod backup_cli;
+mod backup_retries;
 mod cancellation;
 mod catalog_cli;
 mod cloud;
@@ -53,6 +54,7 @@ mod koha_codes;
 mod koha_contents_cli;
 mod koha_covers_cli;
 mod koha_currencies_cli;
+mod koha_dump_id;
 mod koha_guarantors_cli;
 mod koha_invoices_cli;
 mod koha_issues_cli;
@@ -72,6 +74,7 @@ mod koha_serials_cli;
 mod koha_staff_cli;
 mod koha_statuses_cli;
 mod koha_suggestions_cli;
+mod koha_switch_preview_cli;
 mod koha_switch_report_cli;
 mod koha_uploads_cli;
 mod koha_vendors_cli;
@@ -110,6 +113,7 @@ mod repository_public;
 mod restore_access;
 mod restore_journal;
 mod restore_leftovers;
+mod restore_new;
 mod runtime_info;
 mod server_config;
 mod service;
@@ -192,6 +196,8 @@ enum Command {
     Start(server_config::ServeArgs),
     /// Initializes a new institution and its first administrator.
     Init(init::InitArgs),
+    /// Opens a backup file in the panel, to review it before any restore.
+    Open(panel_cli::OpenArgs),
     /// Reports local server status without opening its database.
     Status(status::StatusArgs),
     /// Native administrative terminal panel.
@@ -240,6 +246,9 @@ enum Command {
     ImportPatronSheet(patron_sheet_cli::PatronSheetArgs),
     /// Writes an `elzevir.toml` from the system preferences of a Koha database dump.
     ImportKohaPrefs(koha_prefs_cli::ImportKohaPrefsArgs),
+    /// Says, before the switch, what a whole Koha database dump has that will not come and
+    /// what will come differently, for the library to read and accept.
+    ReportKohaSwitch(koha_switch_preview_cli::ReportKohaSwitchArgs),
     /// Brings preferences, patrons, catalog and circulation from a whole Koha database
     /// dump into a new data directory, and builds the search index.
     SwitchFromKoha(switch_cli::SwitchFromKohaArgs),
@@ -336,6 +345,7 @@ fn main() -> ExitCode {
         Command::Init(args) => init::run(&args),
         Command::Status(args) => status::run(args),
         Command::Panel(args) => panel_cli::run(args, no_self_update),
+        Command::Open(args) => panel_cli::open_backup(args, no_self_update),
         Command::Diagnose(args) => diagnostics::run(args),
         Command::Addresses(args) => addresses::run(args),
         Command::Service(args) => service::run(args),
@@ -383,6 +393,7 @@ fn main() -> ExitCode {
         Command::MigrateKoha(args) => koha_migration_cli::run(&args),
         Command::ImportPatronSheet(args) => patron_sheet_cli::run(&args),
         Command::ImportKohaPrefs(args) => koha_prefs_cli::run(&args),
+        Command::ReportKohaSwitch(args) => koha_switch_preview_cli::run(&args),
         Command::SwitchFromKoha(args) => switch_cli::run(&args),
         Command::VerifyKoha(args) => verify_cli::run(&args),
         Command::ParityKoha(args) => parity_cli::run(&args),
@@ -1003,7 +1014,7 @@ fn web_app(
     .with_loans(Arc::clone(store) as _)
     .with_item_statuses(Arc::clone(store) as _)
     .with_rules(Arc::clone(store) as _)
-    .with_switch_reports(Arc::clone(store) as _)
+    .with_switch_reports(Arc::clone(store) as _, Arc::clone(store) as _)
     .with_calendar(Arc::clone(store) as _)
     .with_notices(Arc::clone(store) as _)
     .with_board(Arc::clone(store) as _)

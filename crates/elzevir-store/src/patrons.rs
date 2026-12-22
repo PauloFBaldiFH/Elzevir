@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `patrons.*`: patrons and patron categories (docs/specs/circulation/patrons.md).
 
+use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronField, PatronFields, PatronOutput, PatronRefusal,
@@ -81,6 +82,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::Anonymize(patron) => {
             crate::patron_privacy::anonymize(tx.connection(), *patron)?
         }
+        PatronCommand::Delete(patron) => crate::patron_deletion::delete(tx.connection(), *patron)?,
         PatronCommand::SetReadingHistory {
             patron,
             reading_history,
@@ -448,23 +450,36 @@ fn values(fields: &PatronFields, expires: Date) -> [Box<dyn rusqlite::ToSql + '_
     ]
 }
 
+/// The number after every patron on file and every one the audit log names, so that the
+/// number of a deleted or merged record is never given again: the log about it would show in
+/// another person's History (docs/specs/circulation/lgpd.md, item 45).
+fn next_id(connection: &Connection) -> rusqlite::Result<i64> {
+    connection
+        .prepare_cached(
+            "SELECT 1 + max(
+                 coalesce((SELECT max(id) FROM patrons), 0),
+                 coalesce((SELECT max(entity_id) FROM audit_entities WHERE entity_kind = ?1), 0))",
+        )?
+        .query_row([AuditEntity::Patron.number()], |row| row.get(0))
+}
+
 /// Adds a patron whose fields pass every check.
 pub(crate) fn add(
     connection: &Connection,
     fields: &PatronFields,
 ) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
     let (fields, expires) = ready(connection, fields, 0)?;
+    let patron = next_id(connection).map_err(StoreError::from)?;
     let values = values(&fields, expires);
     connection
         .execute(
             &format!(
-                "INSERT INTO patrons ({COLUMNS})
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)"
+                "INSERT INTO patrons (id, {COLUMNS})
+                 VALUES ({patron}, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)"
             ),
             rusqlite::params_from_iter(values.iter()),
         )
         .map_err(StoreError::from)?;
-    let patron = connection.last_insert_rowid();
     crate::patron_fields::write_values(connection, patron, &fields)?;
     crate::due_notices::start_from_category(connection, PatronId(patron), fields.category)
         .map_err(StoreError::from)?;

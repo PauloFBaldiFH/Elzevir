@@ -53,6 +53,12 @@ fn scheduled(on: bool, stored: Option<String>) -> rusqlite::Result<Option<Schedu
 }
 
 impl LoanDesk for ElzevirStore {
+    fn loans_held_by_others(&self, patron: PatronId) -> Result<Vec<ItemId>, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::renewals::held_by_others(c, &read_rules(c)?, patron))
+            .map_err(|error| unavailable(&error))
+    }
+
     fn loans(&self, patron: PatronId) -> Result<Vec<PatronLoan>, CirculationDeskError> {
         self.readers()
             .read(|c| {
@@ -246,6 +252,15 @@ impl LoanDesk for ElzevirStore {
     ) -> Result<Vec<elzevir_app::waiting_holds::WaitingHold>, CirculationDeskError> {
         self.readers()
             .read(|c| crate::waiting_holds::waiting_holds(c, branch))
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn hold_slip(
+        &self,
+        hold: elzevir_app::holds::HoldId,
+    ) -> Result<Option<elzevir_app::holds::HoldSlip>, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::hold_slip::hold_slip(c, hold))
             .map_err(|error| unavailable(&error))
     }
 

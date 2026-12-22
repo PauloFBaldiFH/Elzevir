@@ -31,6 +31,7 @@ mod basket_groups;
 mod basket_order_mail;
 mod baskets;
 mod batch;
+mod bin_pages;
 mod block_deletion;
 mod block_matrix;
 mod board;
@@ -52,11 +53,13 @@ mod card_summary;
 mod carousel_settings;
 mod catalog;
 mod catalog_settings;
+mod checkin_line;
 mod checkout_slip;
 mod circulation;
 mod circulation_choices;
 mod circulation_rules;
 mod citation;
+mod concepts;
 mod content_blocks;
 mod content_history;
 mod content_media;
@@ -90,6 +93,7 @@ mod generated;
 mod history;
 mod hold_history;
 mod hold_reasons;
+mod hold_slip;
 mod holds_to_pull;
 mod home_carousel;
 mod host_choice;
@@ -121,7 +125,7 @@ mod item_status;
 mod item_trail;
 mod items;
 mod koha_addresses;
-mod koha_switch;
+pub mod koha_switch;
 mod label_batch_entries;
 mod label_batch_ways;
 mod label_batches;
@@ -139,6 +143,7 @@ mod move_search;
 mod new_record;
 mod new_work;
 mod notice_center;
+mod notice_preview;
 mod notice_rules;
 mod oai;
 mod opac;
@@ -162,6 +167,7 @@ mod order_line_search;
 mod order_line_subscription;
 mod order_line_transfer;
 mod order_receipt_form;
+mod overdue_loans;
 mod own_list_adding;
 mod own_list_invitation;
 mod own_lists;
@@ -435,6 +441,7 @@ pub struct AppState {
     item_statuses: Option<Arc<dyn elzevir_app::item_status::ItemStatusDesk>>,
     rules: Option<Arc<dyn elzevir_app::circulation_rules::RuleBook>>,
     switch_reports: Option<koha_switch::Reader>,
+    switch_previews: Option<koha_switch::preview::Previews>,
     calendar: Option<Arc<dyn elzevir_app::calendar::CalendarBook>>,
     notices: Option<Arc<dyn elzevir_app::notices::NoticeQueue>>,
     phone: Option<Arc<dyn elzevir_app::notices::PhoneTest>>,
@@ -620,6 +627,7 @@ impl AppState {
             item_statuses: None,
             rules: None,
             switch_reports: None,
+            switch_previews: None,
             calendar: None,
             notices: None,
             phone: None,
@@ -768,14 +776,17 @@ impl AppState {
         self
     }
 
-    /// Connects the switch report (docs/specs/migration/koha-cutover.md, item 11a).
-    /// Without it the switch page answers 404.
+    /// Connects the switch report (docs/specs/migration/koha-cutover.md, item 11a) and the
+    /// report accepted before it (docs/specs/migration/before-the-switch.md). Without them
+    /// the switch page answers 404.
     #[must_use]
     pub fn with_switch_reports(
         mut self,
         reader: Arc<dyn elzevir_app::koha_switch_report::SwitchReportReader>,
+        previews: Arc<dyn elzevir_app::koha_switch_report::preview::SwitchPreviews>,
     ) -> Self {
         self.switch_reports = Some(reader);
+        self.switch_previews = Some(previews);
         self
     }
 
@@ -1639,6 +1650,7 @@ fn patron_routes() -> Router<AppState> {
             "/equipe/leitores/{id}/anonimizar",
             post(patron_privacy::anonymize),
         )
+        .route("/equipe/leitores/{id}/apagar", post(patron_privacy::delete))
         .route(
             "/equipe/leitores/{id}/exportar",
             post(patron_privacy::export),
@@ -2191,6 +2203,7 @@ fn export_routes() -> Router<AppState> {
 fn block_routes() -> Router<AppState> {
     Router::new()
         .merge(block_deletion::routes())
+        .merge(bin_pages::routes())
         .merge(family_deletion::routes())
         .route(
             "/equipe/acervo/instancia/{id}/campos",
@@ -2250,6 +2263,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/htmx.min.js", get(assets::htmx))
         .route("/static/elzevir-catalog.js", get(assets::catalog_script))
         .route("/static/elzevir-cords.js", get(assets::cords_script))
+        .route("/static/elzevir-form.js", get(assets::form_script))
         .route("/static/elzevir-advanced.js", get(assets::advanced_script))
         .route("/static/elzevir-pages.js", get(assets::pages_script))
         .route("/static/elzevir-markdown.js", get(assets::markdown_script))
@@ -2306,13 +2320,25 @@ fn admin_routes() -> Router<AppState> {
         )
         .route(koha_switch::PATH, get(koha_switch::page))
         .route(
+            "/equipe/admin/troca-koha/aceite",
+            post(koha_switch::preview::accept),
+        )
+        .route(
             "/equipe/admin/avisos",
             get(notice_rules::notices).post(notice_rules::set_overdue_rule),
         )
         .route("/equipe/admin/avisos/textos", post(notice_rules::set_text))
         .route(
+            "/equipe/admin/avisos/textos/previa",
+            post(notice_rules::preview_text),
+        )
+        .route(
             "/equipe/admin/avisos/textos-curtos",
             post(notice_rules::set_short_text),
+        )
+        .route(
+            "/equipe/admin/avisos/textos-curtos/previa",
+            post(notice_rules::preview_short_text),
         )
         .route("/equipe/admin/avisos/teste", post(notice_rules::send_test))
         .route(
@@ -2330,6 +2356,10 @@ fn admin_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/perfis/contas/{id}",
             get(staff_account::page).post(staff_account::change),
+        )
+        .route(
+            "/equipe/admin/perfis/contas/{id}/alcance",
+            post(staff_account::change_reach),
         )
 }
 

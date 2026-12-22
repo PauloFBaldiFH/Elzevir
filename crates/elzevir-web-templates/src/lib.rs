@@ -54,6 +54,7 @@ mod staff_authority_works;
 mod staff_bar;
 mod staff_basket_groups;
 mod staff_baskets;
+mod staff_bin;
 mod staff_block_deletion;
 mod staff_budget_copy;
 mod staff_budget_funds;
@@ -82,6 +83,7 @@ mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
 mod staff_expiry_worklist;
+mod staff_hold_slip;
 mod staff_hub_series;
 mod staff_import;
 mod staff_instance_move;
@@ -102,6 +104,7 @@ mod staff_notice_center;
 mod staff_notice_rules;
 mod staff_order_file;
 mod staff_order_lines;
+mod staff_overdue_loans;
 mod staff_patrons;
 mod staff_print_images;
 mod staff_print_settings;
@@ -174,7 +177,7 @@ pub use purchase_suggestions::{
     SuggestedBy, SuggestionChoice, SuggestionCostFields, SuggestionDuplicate, SuggestionHolder,
     SuggestionInput, SuggestionInputKind, WorklistLine, WorklistReader, WorklistTab,
 };
-pub use staff_account::{BranchBox, StaffAccountPage};
+pub use staff_account::{BranchBox, ReachView, StaffAccountPage};
 pub use staff_authority_duplicates::{
     AuthorityDuplicatesPage, DuplicateGroupView, DuplicateMemberView,
 };
@@ -186,8 +189,8 @@ pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
 pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{
-    BarBranch, BarKey, BarLink, BarScope, BarSearch, HubLink, HubSection, MapHub, ReturnMode,
-    ReturnWhen, ScopeKind, StaffBar, StaffBarLine, StaffHub, StaffMap,
+    BarBranch, BarKey, BarLink, BarScope, BarSearch, HubLink, HubSection, MapHub, ReadingLine,
+    ReturnMode, ReturnWhen, ScopeKind, StaffBar, StaffBarLine, StaffHub, StaffMap,
 };
 pub use staff_basket_groups::{
     BasketGroupForm, BasketGroupRow, GroupActions, GroupBasketLink, StaffBasketGroup,
@@ -197,6 +200,9 @@ pub use staff_baskets::{
     BasketChoice, BasketClosing, BasketDeleting, BasketFact, BasketForm, BasketRow,
     BasketUsersForm, OrderVendorRow, StaffBasket, StaffCancelReasons, StaffOrderVendors,
     StaffVendorBaskets,
+};
+pub use staff_bin::{
+    BinBack, BinBlockView, BinDeletionPage, BinListPage, BinRestoredPage, BinRowView,
 };
 pub use staff_block_deletion::{
     BlockDeletedDialog, BlockDeletionDialog, EmptiedAnswer, EmptiedQuestion, FamiliesDeletedDialog,
@@ -238,6 +244,7 @@ pub use staff_detail_lines::{
 };
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
+pub use staff_hold_slip::{HoldSlipView, StaffHoldSlip};
 pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};
 pub use staff_host_parts::{HostChoiceDialog, HostPartView, HostPartsDialog};
 pub use staff_hub_series::{HubSeriesDialog, SeriesWorkView};
@@ -267,7 +274,10 @@ pub use staff_item_status::{
     ItemStatusView, StaffHoldReasons, StaffItemStatus, StaffStatusNames, StatusForm,
     StatusKindNames,
 };
-pub use staff_koha_switch::{StaffKohaSwitch, SwitchListLink, SwitchRow};
+pub use staff_koha_switch::{
+    StaffKohaPreview, StaffKohaPreviewGroup, StaffKohaSwitch, SwitchGap, SwitchGroup,
+    SwitchListLink, SwitchRow,
+};
 pub use staff_label_batches::{
     BatchAdded, BatchEntryRow, BatchPageLink, BatchRow, PrintDefaultsBox, StaffLabelBatch,
     StaffLabelBatchChoose, StaffLabelBatchNew, StaffLabelBatches,
@@ -284,8 +294,8 @@ pub use staff_library_lists::{
 };
 pub use staff_notice_center::{NoticeRow, NoticeTab, RunRow, StaffNoticeCenter};
 pub use staff_notice_rules::{
-    NoticeLevelRow, NoticeRuleLine, NoticeTextForm, PrintedNotice, StaffNoticeRules,
-    StaffPrintNotices,
+    NoticeLevelRow, NoticePreview, NoticePreviewCase, NoticePreviewMessage, NoticeRuleLine,
+    NoticeTextForm, NoticeTextState, PrintedNotice, StaffNoticeRules, StaffPrintNotices,
 };
 pub use staff_order_file::{
     OrderFileBatch, OrderFileChosen, OrderFileMade, OrderFileRecord, StaffOrderFile,
@@ -297,8 +307,9 @@ pub use staff_order_lines::{
     TransferBasket, TransferVendor,
 };
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
+pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
 pub use staff_patrons::{
-    AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, DuplicateRow,
+    AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeleteSection, DeskOption, DuplicateRow,
     DuplicatesView, ExtraInput, FieldRule, FirstCategoryView, GuarantorRow, HoldHistoryRow,
     HoldRow, HoldSuspensionAction, LoanLine, Notice, PasswordSection, PatronFieldForm,
     PatronFormRules, PatronFormValues, PatronHeader, PatronLine, RestrictionRow, SheetChoices,
@@ -365,6 +376,10 @@ use unic_langid::{LanguageIdentifier, langid};
 /// English messages, compiled into the binary.
 const EN_MESSAGES: &str = include_str!("../locales/en/main.ftl");
 const PT_BR_MAIN: &str = include_str!("../locales/pt-BR/main.ftl");
+/// The labels of the BIBFRAME ontology, which publishes them in English only.
+const PT_BR_ONTOLOGY: &str = include_str!("../locales/pt-BR/ontology.ftl");
+/// The values of the Library of Congress vocabularies, published in English only.
+const PT_BR_VOCABULARIES: &str = include_str!("../locales/pt-BR/vocabularies.ftl");
 
 /// Interface texts for one language, and the library's brand they are shown under.
 pub struct I18n {
@@ -478,12 +493,14 @@ impl I18n {
     /// Reports invalid embedded Fluent resources.
     pub fn portuguese() -> Result<Self, I18nError> {
         let mut localized = Self::load(langid!("pt-BR"), EN_MESSAGES)?;
-        let resource =
-            FluentResource::try_new(PT_BR_MAIN.to_owned()).map_err(|(_, errors)| I18nError {
-                lang: "pt-BR".into(),
-                detail: format!("{errors:?}"),
-            })?;
-        localized.bundle.add_resource_overriding(resource);
+        for source in [PT_BR_MAIN, PT_BR_ONTOLOGY, PT_BR_VOCABULARIES] {
+            let resource =
+                FluentResource::try_new(source.to_owned()).map_err(|(_, errors)| I18nError {
+                    lang: "pt-BR".into(),
+                    detail: format!("{errors:?}"),
+                })?;
+            localized.bundle.add_resource_overriding(resource);
+        }
         Ok(localized)
     }
 
@@ -508,6 +525,32 @@ impl I18n {
             repository: AtomicBool::new(false),
             public_lists: AtomicBool::new(false),
         })
+    }
+
+    /// The label of a class or property of the BIBFRAME ontology in this language, or
+    /// `english`, the ontology's own, when the language has none
+    /// (docs/specs/catalog/complete-bibframe.md, item 27b).
+    #[must_use]
+    pub fn ontology(&self, term: &str, english: &str) -> String {
+        let key = format!("bf-{term}");
+        if self.bundle.has_message(&key) {
+            self.get(&key)
+        } else {
+            english.to_owned()
+        }
+    }
+
+    /// The name of the value `code` of a Library of Congress vocabulary in this language,
+    /// or `english`, the vocabulary's own, when the language has none
+    /// (docs/specs/catalog/complete-bibframe.md, item 27e).
+    #[must_use]
+    pub fn concept(&self, scheme: &str, code: &str, english: &str) -> String {
+        let key = format!("v-{scheme}-{code}");
+        if self.bundle.has_message(&key) {
+            self.get(&key)
+        } else {
+            english.to_owned()
+        }
     }
 
     /// The library's brand as the pages show it now.
@@ -1088,7 +1131,7 @@ pub struct OpacRecordBody<'a> {
     /// Identifiers.
     pub identifiers: Vec<&'a str>,
     /// Language codes.
-    pub languages: Vec<&'a str>,
+    pub languages: Vec<String>,
     /// Summary.
     pub summary: Option<&'a str>,
     /// Target audience.

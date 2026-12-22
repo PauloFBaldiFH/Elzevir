@@ -334,6 +334,8 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         // The report of the switch names preferences and Koha's rules, which its own page
         // reads (koha-cutover.md, item 11a).
         | WriteCommand::KohaSwitchReported(_)
+        | WriteCommand::KohaSwitchPreviewed(_)
+        | WriteCommand::KohaSwitchAccepted(_)
         | WriteCommand::ImportMovements(_)
         | WriteCommand::ImportPatrons(_)
         | WriteCommand::ImportRegistrations(_)
@@ -409,6 +411,15 @@ fn staff(command: &StaffCommand, output: &WriteOutput) -> Touched {
     }
 }
 
+/// The Items a save of the grid wrote.
+fn saved_items(output: &CatalogOutput) -> Vec<i64> {
+    if let CatalogOutput::ItemsSaved { items, .. } = output {
+        items.iter().map(|item| item.0).collect()
+    } else {
+        Vec::new()
+    }
+}
+
 fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
     use AuditEntity as E;
     let records = Touches::default().catalog(crate::history::touched(command, output));
@@ -434,6 +445,7 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::ChangeItems(_)
         | CatalogCommand::DeleteBlock(_)
         | CatalogCommand::Restore(_)
+        | CatalogCommand::RestoreDeletion(_)
         | CatalogCommand::ConfirmIdentifier(_)
         | CatalogCommand::ConfirmIdentifiers(_)
         | CatalogCommand::MoveInstance(_)
@@ -441,14 +453,7 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::EditStatements(_)
         | CatalogCommand::HubToSeries(_) => records,
         // Each saved row is in its Item's History too (history.md, section 6).
-        CatalogCommand::SaveItems(_) => {
-            let saved = if let CatalogOutput::ItemsSaved { items, .. } = output {
-                items.iter().map(|item| item.0).collect()
-            } else {
-                Vec::new()
-            };
-            records.ids(E::Item, saved)
-        }
+        CatalogCommand::SaveItems(_) => records.ids(E::Item, saved_items(output)),
         CatalogCommand::DeleteItems(_) | CatalogCommand::ChangeItemList(_) => {
             records.ids(E::Item, items_changed(output))
         }
@@ -528,6 +533,7 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         PatronCommand::View(id)
         | PatronCommand::RevealCpf(id)
         | PatronCommand::Anonymize(id)
+        | PatronCommand::Delete(id)
         | PatronCommand::Export(id)
         | PatronCommand::SetPassword { patron: id, .. }
         | PatronCommand::ChangeOwnPassword { patron: id, .. }

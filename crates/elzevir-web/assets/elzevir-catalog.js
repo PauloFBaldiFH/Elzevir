@@ -5,6 +5,7 @@
 // convenience kept in localStorage. No inline script or style: the CSP forbids them, so
 // everything is set from this module.
 import { closePhotos, photoAction } from "/static/elzevir-capture.js";
+import "/static/elzevir-form.js";
 import { chain, draw, element, light, measure, nodeId, redrawAll, unlight, watch } from "/static/elzevir-cords.js";
 // Column toggles: `data-toggle` names the class set on the catalog when the column is hidden.
 function storedHidden(name) {
@@ -1019,7 +1020,7 @@ function fieldValue(field) {
     case "select":
       return part.querySelector("select").value || null;
     case "values":
-      return [...part.querySelectorAll(".form-rows input")].map((input) => input.value).filter((value) => value.trim());
+      return [...part.querySelectorAll(".form-rows select")].map((input) => input.value).filter((value) => value.trim());
     case "rows":
       return [...part.querySelectorAll(".form-rows > .form-row")].map(rowObject);
     case "group":
@@ -1266,7 +1267,7 @@ async function openNew(url, place) {
   panel.scrollIntoView({ block: "nearest" });
   // The cursor goes to the first empty field (item 13).
   const empty = [...form.querySelectorAll(".form-field input[type=text], .form-field textarea")].find((input) => !input.value);
-  (empty ?? form.querySelector("input, textarea, select"))?.focus();
+  (empty ?? form.querySelector(".form-field :is(input, textarea, select)"))?.focus();
 }
 
 async function newFamily(isbn) {
@@ -1474,7 +1475,7 @@ function toggleStation(form, open) {
   const station = stationOf(form);
   if (!station) return;
   station.hidden = !open;
-  for (const part of form.querySelectorAll(".form-part, .form-actions, .draft-tools")) part.hidden = open;
+  for (const part of form.querySelectorAll(".form-index, .form-part, .form-actions, .draft-tools")) part.hidden = open;
   if (!open) {
     form.querySelector(".form-field input, .form-field textarea")?.focus();
     return;
@@ -1697,7 +1698,7 @@ document.addEventListener("click", (event) => {
         break;
       case "keep":
         form.querySelector(".form-discard").hidden = true;
-        form.querySelector("input, textarea, select")?.focus();
+        form.querySelector(".form-field :is(input, textarea, select)")?.focus();
         break;
       case "photo-open":
       case "photo-read":
@@ -2290,6 +2291,9 @@ class ItemGridElement extends HTMLElement {
       if (event.target.matches(".call-source")) {
         this.callTools.querySelector(".call-local").closest("label").hidden = event.target.value !== "local";
       }
+      if (event.target.matches(".call-title")) {
+        this.callTools.querySelector(".call-title-text").closest("label").hidden = event.target.value !== "typed";
+      }
       if (event.target.matches(".call-profile-name")) this.callTools.querySelector(".call-choice").hidden = true;
     });
     const template = this.querySelector("template.grid-columns");
@@ -2634,12 +2638,15 @@ class ItemGridElement extends HTMLElement {
       JSON.stringify(before) === JSON.stringify(snapshot());
     const choices = tools.querySelector(".call-choice");
     const sourceChoice = tools.querySelector(".call-source").value;
+    const titleChoice = tools.querySelector(".call-title").value;
     const request = {
       name: tools.querySelector(".call-profile-name").value,
       adjustment: {
         source: sourceChoice,
         local: sourceChoice === "local" ? tools.querySelector(".call-local").value : "",
         mark: tools.querySelector(".call-mark").value || null,
+        title: titleChoice === "typed" ? null : titleChoice || null,
+        typed_title: titleChoice === "typed" ? tools.querySelector(".call-title-text").value : null,
       },
       volume: tools.querySelector(".call-volume").value,
       choice: choices.hidden ? "" : choices.querySelector("select").value,
@@ -2944,7 +2951,7 @@ class ItemGridElement extends HTMLElement {
     box.className = "card item-describe";
     box.dataset.fields = `/equipe/acervo/exemplar/${id}/campos`;
     this.after(box);
-    loadFields(box).then(() => box.querySelector("input, select, textarea")?.focus());
+    loadFields(box).then(() => box.querySelector(".form-field :is(input, select, textarea)")?.focus());
   }
 
   // "Delete Item" for the current row asks first, naming its barcode; the second click

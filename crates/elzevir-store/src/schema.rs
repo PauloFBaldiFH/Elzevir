@@ -1104,11 +1104,20 @@ const MIGRATIONS: &[&str] = &[
     // (docs/specs/catalog/linking-entries.md, item 11); data only, filled by
     // `linking_entries::backfill`.
     "SELECT 1;",
-    // 241: the messages about and to a patron (patron-messages.md).
+    // 241: what the notice of a cancelled hold says until it goes (holds.md, item 24).
+    include_str!("hold_cancellation_notice.sql"),
+    // 242: the messages about and to a patron (patron-messages.md).
     include_str!("patron_messages.sql"),
-    // 242: the patron form of the library (patron-form.md), two columns added by
-    // `circulation_settings::add_patron_form_columns` when missing.
+    // 243: how many characters of a title do not count in order (title-order.md), columns
+    // added by `title_order::migrate` when missing, and every title put in order again.
     "SELECT 1;",
+    // 244: the reach of a staff account (staff-profiles.md, item 42a).
+    include_str!("staff_reach.sql"),
+    // 245: the index of the numbers that linking entries give (linking-entries.md, item
+    // 13), filled by `links::backfill`.
+    include_str!("links.sql"),
+    // 246: the patron form of the library (patron-form.md), two columns added by
+    // `circulation_settings::add_patron_form_columns` when missing.
 ];
 
 /// The migration that creates `match_keys`.
@@ -1222,8 +1231,12 @@ const BACKGROUND_VERSION: i64 = 235;
 const ENROLMENT_NOTICE_VERSION: i64 = 236;
 /// The migration that reads the linking entries of the stored source records (W3-11).
 const LINKING_ENTRIES_VERSION: i64 = 240;
+/// The migration that orders titles without their initial article (W3-14).
+const TITLE_ORDER_VERSION: i64 = 243;
+/// The migration that indexes the numbers of the linking entries (W3-11).
+pub(crate) const LINK_KEYS_VERSION: i64 = 245;
 /// The migration of the library's patron form (W2-24).
-const PATRON_FORM_VERSION: i64 = 242;
+const PATRON_FORM_VERSION: i64 = 246;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1449,6 +1462,8 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         BACKGROUND_VERSION => crate::appearance::add_background_columns(connection)?,
         ENROLMENT_NOTICE_VERSION => crate::circulation_settings::add_enrolment_columns(connection)?,
         LINKING_ENTRIES_VERSION => crate::linking_entries::backfill(connection)?,
+        TITLE_ORDER_VERSION => crate::title_order::migrate(connection)?,
+        LINK_KEYS_VERSION => crate::links::backfill(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
         _ => {}
     }

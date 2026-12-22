@@ -13,9 +13,9 @@ The cords of the canvas ([listing](listing.md), items 45j to 45l) say how the bl
 
 | Block | Relations |
 |---|---|
-| Work | its Hub ("expression of"); each contributor, the main entry first ("written by" for a main entry, "contribution" for the others); each subject ("about"); its Instances ("edition"); its relations to other Works, then those other Works have to it; its series |
+| Work | its Hub ("expression of"); each contributor, the main entry first ("written by" for a main entry, "contribution" for the others); each subject ("about"); its Instances ("edition"); its relations to other Works, then those other Works have to it; its linking entries and those that name it ([linking entries](linking-entries.md), item 16); its series |
 | Hub | its Works ("work") |
-| Instance | its Work ("edition of"); its digital files; its hosts ("in", or the entry's own relationship text); its Items ("item"); its parts ("part") |
+| Instance | its Work ("edition of"); its digital files; its hosts ("in", or the entry's own relationship text); its Items ("item"); its parts ("part"); its linking entries and those that name it |
 | Item | its Instance ("item of") |
 | Agent | the Works that name it ("main entry of", "contributes to") |
 | Subject | the Works about it ("subject of") |
