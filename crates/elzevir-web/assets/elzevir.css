@@ -1113,6 +1113,7 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .record-form .form-field[data-change="Link"] { grid-column: 1 / -1; }
 .record-form .form-field:has([data-shape="rows"]), .record-form .form-field:has(textarea) { grid-column: 1 / -1; }
 .record-form .form-label { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.record-form .form-term { font-weight: 400; letter-spacing: 0; text-transform: none; font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.65rem; }
 .record-form .form-label > span, .record-form legend { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); padding: 0; }
 .record-form .form-check { flex-direction: row; align-items: center; gap: 8px; }
 .record-form .form-check > input { width: auto; margin: 0; }

@@ -8,7 +8,7 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 197] = [
+pub(crate) static SCREENS: [Screen; 198] = [
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -51,6 +51,15 @@ pub(crate) static SCREENS: [Screen; 197] = [
             "reservas",
         ],
         allowed: crate::staff_bar::waits_holds,
+    },
+    Screen {
+        route: "/equipe/circulacao/atrasados",
+        name_key: "overdue-title",
+        hub: "circulation",
+        kind: "worklist",
+        from: None,
+        words: &["overdue", "late", "atraso", "vencidos"],
+        allowed: crate::staff_bar::circulates,
     },
     Screen {
         route: "/equipe/circulacao/avisos",
@@ -2314,13 +2323,20 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 22] = [
 ];
 
 /// The lines of the hub pages' "Pending" sections (§22 item 19).
-pub(crate) const PENDING: [PendingEntry; 12] = [
+pub(crate) const PENDING: [PendingEntry; 13] = [
     PendingEntry {
         route: "/equipe/circulacao/separar",
         text_key: "hub-pending-holds-to-pull",
         hub: "circulation",
         count: Count::HoldsToPull,
         allowed: crate::staff_bar::backs_circulation,
+    },
+    PendingEntry {
+        route: "/equipe/circulacao/atrasados",
+        text_key: "home-pending-overdue",
+        hub: "circulation",
+        count: Count::OverdueLoans,
+        allowed: crate::staff_bar::circulates,
     },
     PendingEntry {
         route: "/equipe/circulacao/aguardando",
