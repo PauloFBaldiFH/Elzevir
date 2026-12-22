@@ -9,12 +9,9 @@ use super::{
     assert_status, csrf, library, open, request, selected_desk, sign_in, start, stock, submit,
 };
 
-#[test]
-fn a_rule_of_the_desk_is_written_applied_at_the_return_and_taken_out() {
-    let data = tempfile::tempdir().unwrap();
-    let ana = library(data.path());
-    stock(data.path());
-    let store = open(data.path());
+/// Creates the account `balcao`, which changes the rules of circulation.
+fn balcao(data: &std::path::Path) {
+    let store = open(data);
     submit(
         &store,
         WriteCommand::Staff(StaffCommand::Create {
@@ -31,6 +28,14 @@ fn a_rule_of_the_desk_is_written_applied_at_the_return_and_taken_out() {
         }),
     );
     store.shutdown().unwrap();
+}
+
+#[test]
+fn a_rule_of_the_desk_is_written_applied_at_the_return_and_taken_out() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    stock(data.path());
+    balcao(data.path());
     let (server, address) = start(data.path());
     let page = "/equipe/circulacao/situacoes";
     let rules = "/equipe/circulacao/situacoes/balcao";
@@ -97,30 +102,55 @@ fn a_rule_of_the_desk_is_written_applied_at_the_return_and_taken_out() {
         &format!("csrf={cir_token}&policy=0&momento=devolucao&from=1&to=0"),
     );
     assert_status(&blocked, 403);
-    // The statuses that fill no hold, with what was typed kept when it is refused.
-    let refused = send("momento=reservas&from=2");
-    assert_status(&refused, 422);
-    assert!(
-        refused.contains("Only a status below zero") && refused.contains(r#"value="2" autofocus"#),
-        "{refused}"
-    );
-    let kept = send("momento=reservas&from=-7");
-    assert_status(&kept, 200);
-    assert!(
-        kept.contains("Fill holds again: Not for loan (-7)"),
-        "{kept}"
-    );
-    let taken = send("momento=reservas&from=-7&remove=1");
-    assert_status(&taken, 200);
-    assert!(
-        taken.contains("None: every status below zero fills holds."),
-        "{taken}"
-    );
     let removed = send("momento=devolucao&from=0&remove=1");
     assert_status(&removed, 200);
     assert!(
         removed.contains("No rule: returning and lending"),
         "{removed}"
+    );
+    drop(server);
+}
+
+#[test]
+fn the_statuses_that_fill_no_hold_are_listed_on_the_page() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    balcao(data.path());
+    let (server, address) = start(data.path());
+    let own = sign_in(address, "balcao");
+    let shown = request(address, "GET", "/equipe/circulacao/situacoes", &own, "");
+    assert!(
+        shown.contains("None: every status below zero fills holds."),
+        "{shown}"
+    );
+    let token = csrf(&shown).to_owned();
+    let send = |fields: &str| {
+        request(
+            address,
+            "POST",
+            "/equipe/circulacao/situacoes/balcao",
+            &format!("{own}Content-Type: application/x-www-form-urlencoded\r\n"),
+            &format!("csrf={token}&momento=reservas&{fields}"),
+        )
+    };
+    // What was typed stays when it is refused.
+    let refused = send("from=2");
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains("Only a status below zero") && refused.contains(r#"value="2" autofocus"#),
+        "{refused}"
+    );
+    let listed = send("from=-7");
+    assert_status(&listed, 200);
+    assert!(
+        listed.contains("Fill holds again: Not for loan (-7)"),
+        "{listed}"
+    );
+    let back = send("from=-7&remove=1");
+    assert_status(&back, 200);
+    assert!(
+        back.contains("None: every status below zero fills holds."),
+        "{back}"
     );
     drop(server);
 }
