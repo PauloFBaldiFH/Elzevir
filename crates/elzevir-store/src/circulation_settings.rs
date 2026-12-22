@@ -180,7 +180,45 @@ pub(crate) fn add_enrolment_columns(connection: &Connection) -> rusqlite::Result
     Ok(())
 }
 
-/// Whether a payment states its method (migration 252; account.md, item 54); empty means
+/// The reminder of a hold waiting for pickup (migration 237; hold-reminder.md): how many
+/// days before the last day it goes; empty means none.
+const HOLD_REMINDER_COLUMNS: [(&str, &str); 1] = [(
+    "hold_reminder_days",
+    "ALTER TABLE circulation_settings ADD COLUMN hold_reminder_days INTEGER
+         CHECK (hold_reminder_days BETWEEN 0 AND 4294967295)",
+)];
+
+/// Migration 237: adds the column of the hold reminder when the row lacks it.
+pub(crate) fn add_hold_reminder_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HOLD_REMINDER_COLUMNS)
+}
+
+/// The messages about the account (migration 238; account-messages.md, item 1): whether the
+/// library sends each; empty means Koha's value.
+const ACCOUNT_MESSAGE_COLUMNS: [(&str, &str); 3] = [
+    (
+        "welcome_email",
+        "ALTER TABLE circulation_settings ADD COLUMN welcome_email INTEGER
+             CHECK (welcome_email IN (0, 1))",
+    ),
+    (
+        "password_change_email",
+        "ALTER TABLE circulation_settings ADD COLUMN password_change_email INTEGER
+             CHECK (password_change_email IN (0, 1))",
+    ),
+    (
+        "payment_receipt_email",
+        "ALTER TABLE circulation_settings ADD COLUMN payment_receipt_email INTEGER
+             CHECK (payment_receipt_email IN (0, 1))",
+    ),
+];
+
+/// Migration 238: adds the columns of the messages about the account that the row lacks.
+pub(crate) fn add_account_message_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &ACCOUNT_MESSAGE_COLUMNS)
+}
+
+/// Whether a payment states its method (migration 255; account.md, item 54); empty means
 /// Koha's default, no.
 const PAYMENT_METHOD_COLUMN: [(&str, &str); 1] = [(
     "require_payment_method",
@@ -188,7 +226,7 @@ const PAYMENT_METHOD_COLUMN: [(&str, &str); 1] = [(
          CHECK (require_payment_method IN (0, 1))",
 )];
 
-/// Migration 252: adds the column of the choice to require a payment method.
+/// Migration 255: adds the column of the choice to require a payment method.
 pub(crate) fn add_payment_method_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PAYMENT_METHOD_COLUMN)
 }
@@ -261,6 +299,10 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::DecreaseLoanHighHoldsValue => "decrease_loan_high_holds_value",
         ChoiceKey::DecreaseLoanHighHoldsDuration => "decrease_loan_high_holds_duration",
         ChoiceKey::MembershipExpiryDaysNotice => "membership_expiry_days_notice",
+        ChoiceKey::HoldReminderDays => "hold_reminder_days",
+        ChoiceKey::WelcomeEmail => "welcome_email",
+        ChoiceKey::PasswordChangeEmail => "password_change_email",
+        ChoiceKey::PaymentReceiptEmail => "payment_receipt_email",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             "decrease_loan_high_holds_ignore_statuses"
         }
@@ -543,6 +585,10 @@ impl CirculationSettingsStore for ElzevirStore {
             (ChoiceKey::MembershipExpiryDaysNotice, ChoiceValue::WholeNumber(days)) => self
                 .readers()
                 .read(|connection| crate::expiry_notices::impact(connection, at.date(), days))
+                .map_err(|e| unavailable(&e)),
+            (ChoiceKey::HoldReminderDays, ChoiceValue::WholeNumber(days)) => self
+                .readers()
+                .read(|connection| crate::hold_reminders::impact(connection, at.date(), days))
                 .map_err(|e| unavailable(&e)),
             // A value of another type: `check` refuses it before any write.
             (_, _) => Ok(None),

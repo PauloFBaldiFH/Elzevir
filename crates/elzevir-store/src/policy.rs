@@ -42,7 +42,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     overdue_notice_calendar, decrease_loan_high_holds,
                     decrease_loan_high_holds_control, decrease_loan_high_holds_value,
                     decrease_loan_high_holds_duration, decrease_loan_high_holds_ignore_statuses,
-                    membership_expiry_days_notice, require_payment_method
+                    membership_expiry_days_notice, hold_reminder_days,
+                    welcome_email, password_change_email, payment_receipt_email,
+                    require_payment_method
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -100,7 +102,13 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     membership_expiry_days_notice: row
                         .get::<_, Option<i64>>(20)?
                         .and_then(|saved| u32::try_from(saved).ok()),
-                    require_payment_method: row.get::<_, Option<i64>>(21)?.map(|saved| saved != 0),
+                    hold_reminder_days: row
+                        .get::<_, Option<i64>>(21)?
+                        .and_then(|saved| u32::try_from(saved).ok()),
+                    welcome_email: row.get(22)?,
+                    password_change_email: row.get(23)?,
+                    payment_receipt_email: row.get(24)?,
+                    require_payment_method: row.get::<_, Option<i64>>(25)?.map(|saved| saved != 0),
                 })
             },
         )
