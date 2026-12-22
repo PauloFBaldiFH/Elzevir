@@ -66,20 +66,28 @@ fn a_checkout_is_in_the_patron_and_the_item_history() {
         keep_loan_period: false,
         at: now(),
     }));
-    let output = WriteOutput::Circulation(CirculationOutput::CheckedOut(CheckedOut {
-        loan: LoanId(9),
-        due: now(),
-        alerts: Vec::new(),
-    }));
+    let touched_by = |returned_from: Option<PatronId>| {
+        let output = WriteOutput::Circulation(CirculationOutput::CheckedOut(CheckedOut {
+            loan: LoanId(9),
+            due: now(),
+            alerts: Vec::new(),
+            returned_from,
+        }));
+        touched(&command, &output)
+    };
+    let item = Touch {
+        entity: AuditEntity::Item,
+        key: EntityKey::Barcode("0042".to_owned()),
+    };
+    let borrower = id(AuditEntity::Patron, 5);
     assert_eq!(
-        touched(&command, &output),
-        Touched::Entities(vec![
-            Touch {
-                entity: AuditEntity::Item,
-                key: EntityKey::Barcode("0042".to_owned()),
-            },
-            id(AuditEntity::Patron, 5),
-        ])
+        touched_by(None),
+        Touched::Entities(vec![item.clone(), borrower.clone()])
+    );
+    // Whoever had the Item, when the checkout returned it first, has it in their History too.
+    assert_eq!(
+        touched_by(Some(PatronId(7))),
+        Touched::Entities(vec![item, borrower, id(AuditEntity::Patron, 7)])
     );
 }
 
