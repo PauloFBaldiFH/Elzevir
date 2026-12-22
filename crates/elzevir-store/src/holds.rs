@@ -185,10 +185,18 @@ fn kept_out(
     policy: &CirculationPolicy,
 ) -> rusqlite::Result<bool> {
     let on_damaged = policy.holds_on_damaged_items().value;
+    let left_out = crate::desk_statuses::without_holds(connection)?;
     connection.query_row(
         "SELECT not_for_loan, damaged <> 0 FROM items WHERE id = ?1",
         [item.0],
-        |row| Ok(kept_from_holds(row.get(0)?, row.get(1)?, on_damaged)),
+        |row| {
+            Ok(kept_from_holds(
+                row.get(0)?,
+                &left_out,
+                row.get(1)?,
+                on_damaged,
+            ))
+        },
     )
 }
 

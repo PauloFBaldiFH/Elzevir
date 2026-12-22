@@ -80,7 +80,12 @@ fn a_damaged_item_and_a_title_on_loan_are_held_as_in_koha() {
             ..CirculationRow::EMPTY
         };
         let policy = CirculationPolicy::resolve(&CirculationFile::default(), &row);
-        let kept = kept_from_holds(0, damaged == "1", policy.holds_on_damaged_items().value);
+        let kept = kept_from_holds(
+            0,
+            &[],
+            damaged == "1",
+            policy.holds_on_damaged_items().value,
+        );
         assert_eq!(!kept, fills == "1", "{fields:?}");
         assert_eq!(!kept, offered == "1", "{fields:?}");
         let other = if lent == "1" {

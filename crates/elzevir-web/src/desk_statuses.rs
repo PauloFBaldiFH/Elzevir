@@ -25,15 +25,19 @@ use crate::session::ActiveSession;
 /// The option of a rule that only tells the staff.
 const TELL: &str = "avisar";
 
+/// The part of the form that says which statuses fill no hold.
+const HOLDS: &str = "reservas";
+
 /// A rule written or taken out.
 #[derive(Deserialize)]
 pub(crate) struct RuleForm {
     csrf: String,
-    /// `devolucao` or `emprestimo`.
+    /// `devolucao` or `emprestimo`, or [`HOLDS`] for a status that fills no hold.
     momento: String,
     /// The policy, `0` for all.
+    #[serde(default)]
     policy: i64,
-    from: i64,
+    from: String,
     /// The new status, or [`TELL`].
     #[serde(default)]
     to: String,
@@ -48,6 +52,10 @@ impl RuleForm {
         } else {
             Some(PolicyId(self.policy))
         }
+    }
+
+    fn status(&self) -> Option<i64> {
+        self.from.trim().parse().ok()
     }
 }
 
@@ -76,9 +84,14 @@ pub(crate) fn part(
     t: &I18n,
     session: &ActiveSession,
     (names, scopes): (&[StatusName], &Names),
-    rules: &[DeskStatusRule],
+    (rules, left_out): (&[DeskStatusRule], &[i64]),
     typed: Option<&RuleForm>,
 ) -> DeskStatusPart {
+    // What was refused belongs to one of the two forms.
+    let (holds, typed) = match typed {
+        Some(form) if form.momento == HOLDS => (Some(form), None),
+        typed => (None, typed),
+    };
     let label_of = |number| label(t, names, StatusKind::NotForLoan, number);
     let mut numbers = vec![ON_ORDER, 0, 1];
     numbers.extend(
@@ -129,8 +142,13 @@ pub(crate) fn part(
                 .map(|row| (row.id, row.id.0, row.name.clone())),
             typed.and_then(RuleForm::scope),
         ),
-        from: options(Some(typed.map_or(ON_ORDER, |form| form.from))),
+        from: options(typed.map_or(Some(ON_ORDER), RuleForm::status)),
         to: options(Some(typed.map_or(0, |form| form.to.parse().unwrap_or(0)))),
+        without_holds: left_out
+            .iter()
+            .map(|status| (*status, label_of(*status)))
+            .collect(),
+        typed_status: holds.map(|form| form.from.clone()).unwrap_or_default(),
         only_tell: typed.is_some_and(|form| form.to == TELL),
         refused: typed.is_some(),
         locked: crate::staff_bar::locked(t, session, Permission::CirculationPolicy),
@@ -139,13 +157,20 @@ pub(crate) fn part(
 
 /// The rule or the removal the form asks for; `None` when a field is not one of the page's.
 fn asked(form: &RuleForm) -> Option<DeskStatusChange> {
+    let from = form.status()?;
+    if form.momento == HOLDS {
+        return Some(DeskStatusChange::FillsHolds {
+            status: from,
+            fills: form.remove.is_some(),
+        });
+    }
     let moment = moment(&form.momento)?;
     let policy = form.scope();
     if form.remove.is_some() {
         return Some(DeskStatusChange::Remove {
             moment,
             policy,
-            from: form.from,
+            from,
         });
     }
     let to = if form.to == TELL {
@@ -156,7 +181,7 @@ fn asked(form: &RuleForm) -> Option<DeskStatusChange> {
     Some(DeskStatusChange::Set(DeskStatusRule {
         moment,
         policy,
-        from: form.from,
+        from,
         to,
     }))
 }

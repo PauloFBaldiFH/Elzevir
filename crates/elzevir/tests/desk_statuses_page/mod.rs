@@ -97,6 +97,25 @@ fn a_rule_of_the_desk_is_written_applied_at_the_return_and_taken_out() {
         &format!("csrf={cir_token}&policy=0&momento=devolucao&from=1&to=0"),
     );
     assert_status(&blocked, 403);
+    // The statuses that fill no hold, with what was typed kept when it is refused.
+    let refused = send("momento=reservas&from=2");
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains("Only a status below zero") && refused.contains(r#"value="2" autofocus"#),
+        "{refused}"
+    );
+    let kept = send("momento=reservas&from=-7");
+    assert_status(&kept, 200);
+    assert!(
+        kept.contains("Fill holds again: Not for loan (-7)"),
+        "{kept}"
+    );
+    let taken = send("momento=reservas&from=-7&remove=1");
+    assert_status(&taken, 200);
+    assert!(
+        taken.contains("None: every status below zero fills holds."),
+        "{taken}"
+    );
     let removed = send("momento=devolucao&from=0&remove=1");
     assert_status(&removed, 200);
     assert!(

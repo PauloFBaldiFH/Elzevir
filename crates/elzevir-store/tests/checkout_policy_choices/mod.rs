@@ -48,6 +48,7 @@ mod several_copies;
 mod shelf_pickup;
 mod situation;
 mod staff_access;
+mod statuses_without_holds;
 mod withdrawal;
 
 /// When the choices screen is opened, after every loan of these tests is due.

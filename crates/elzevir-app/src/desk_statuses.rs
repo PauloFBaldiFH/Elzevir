@@ -22,6 +22,13 @@ pub enum DeskStatusChange {
         /// The status it reads.
         from: i64,
     },
+    /// Says whether an Item with a status fills holds (holds.md, item 13).
+    FillsHolds {
+        /// The status, below zero: the ones above never do.
+        status: i64,
+        /// Whether it fills them.
+        fills: bool,
+    },
 }
 
 impl DeskStatusChange {
@@ -31,6 +38,7 @@ impl DeskStatusChange {
         match self {
             Self::Set(rule) => rule.policy,
             Self::Remove { policy, .. } => *policy,
+            Self::FillsHolds { .. } => None,
         }
     }
 }
@@ -47,6 +55,10 @@ pub enum DeskStatusRefusal {
     /// A loan has nobody to tell: its rule gives a status.
     #[error("a rule for checkout gives a status")]
     CheckoutOnlyTells,
+    /// Only a status below zero may fill holds or not: an Item with one above fills none,
+    /// and one without a status fills them.
+    #[error("only a status below zero may be left out of the holds")]
+    NotBeforeTheShelf,
 }
 
 impl DeskStatusRefusal {
@@ -57,6 +69,7 @@ impl DeskStatusRefusal {
             Self::BadNumber => "desk-status-error-number",
             Self::SameStatus => "desk-status-error-same",
             Self::CheckoutOnlyTells => "desk-status-error-checkout",
+            Self::NotBeforeTheShelf => "desk-status-error-fills",
         }
     }
 }
@@ -79,6 +92,20 @@ pub fn checked(rule: &DeskStatusRule) -> Result<(), DeskStatusRefusal> {
         return Err(DeskStatusRefusal::CheckoutOnlyTells);
     }
     Ok(())
+}
+
+/// Checks a status before the library says whether it fills holds.
+///
+/// # Errors
+///
+/// [`DeskStatusRefusal::NotBeforeTheShelf`] for a status that is not below zero, or
+/// [`DeskStatusRefusal::BadNumber`] for one out of range.
+pub fn checked_fills(status: i64) -> Result<(), DeskStatusRefusal> {
+    match status {
+        0.. => Err(DeskStatusRefusal::NotBeforeTheShelf),
+        _ if status < -MAX_STATUS_NUMBER => Err(DeskStatusRefusal::BadNumber),
+        _ => Ok(()),
+    }
 }
 
 #[cfg(test)]
@@ -106,6 +133,19 @@ mod tests {
             ),
         ] {
             assert_eq!(checked(&rule), Err(refusal));
+        }
+    }
+
+    #[test]
+    fn only_a_status_below_zero_may_be_left_out_of_the_holds() {
+        assert_eq!(checked_fills(-1), Ok(()));
+        assert_eq!(checked_fills(-99), Ok(()));
+        assert_eq!(checked_fills(-100), Err(DeskStatusRefusal::BadNumber));
+        for status in [0, 1] {
+            assert_eq!(
+                checked_fills(status),
+                Err(DeskStatusRefusal::NotBeforeTheShelf)
+            );
         }
     }
 }

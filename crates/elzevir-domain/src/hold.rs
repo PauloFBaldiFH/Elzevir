@@ -124,13 +124,20 @@ pub fn may_travel(
     from == to || !limits.contains(&TransferLimit { policy, from, to })
 }
 
-/// Whether an Item fills no hold at all: it is not for loan, or damaged in a library where
-/// `holds_on_damaged` is off. An Item on order (a negative status) may fill one.
+/// Whether an Item fills no hold at all: it is not for loan, its status is one of the library's
+/// `left_out`, or it is damaged in a library where `holds_on_damaged` is off. An Item with
+/// another negative status, such as on order, may fill one.
 ///
-/// Koha: `C4::Reserves::CheckReserves` (`AllowHoldsOnDamagedItems`; `TrapHoldsOnOrder` on).
+/// Koha: `C4::Reserves::CheckReserves` (`AllowHoldsOnDamagedItems`,
+/// `SkipHoldTrapOnNotForLoanValue`; `TrapHoldsOnOrder` on).
 #[must_use]
-pub const fn kept_from_holds(not_for_loan: i64, damaged: bool, holds_on_damaged: bool) -> bool {
-    not_for_loan > 0 || (damaged && !holds_on_damaged)
+pub fn kept_from_holds(
+    not_for_loan: i64,
+    left_out: &[i64],
+    damaged: bool,
+    holds_on_damaged: bool,
+) -> bool {
+    not_for_loan > 0 || left_out.contains(&not_for_loan) || (damaged && !holds_on_damaged)
 }
 
 /// The hold the Item answers, if any: a hold already set aside with it, or else the first
@@ -1230,13 +1237,25 @@ mod tests {
             Some(HoldMatch::Waiting(HoldId(4)))
         );
         assert_eq!(
-            hold_for_item(&[], &[], &queue, &book, kept_from_holds(1, false, true)),
+            hold_for_item(
+                &[],
+                &[],
+                &queue,
+                &book,
+                kept_from_holds(1, &[], false, true)
+            ),
             None,
             "not for loan"
         );
         assert_eq!(
-            hold_for_item(&[], &[], &queue, &book, kept_from_holds(-1, true, true))
-                .map(HoldMatch::hold),
+            hold_for_item(
+                &[],
+                &[],
+                &queue,
+                &book,
+                kept_from_holds(-1, &[-2], true, true)
+            )
+            .map(HoldMatch::hold),
             Some(HoldId(2))
         );
     }

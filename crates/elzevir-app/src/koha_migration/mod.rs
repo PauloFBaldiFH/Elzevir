@@ -611,6 +611,8 @@ pub struct KohaPlan {
     pub loss_charges: Vec<KohaLossCharge>,
     /// The status an item gets at the desk (lost-items.md, item 2a).
     pub desk_statuses: Vec<KohaDeskStatus>,
+    /// The statuses below zero whose items fill no hold (holds.md, item 13).
+    pub statuses_without_holds: Vec<i64>,
     /// Lines of those rules that could not be read or that change nothing.
     pub desk_statuses_left: usize,
     /// Item types with a default replacement cost that Koha does not use.

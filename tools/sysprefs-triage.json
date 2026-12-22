@@ -3499,9 +3499,8 @@
       "nota": "The answer to a check-in has no sorting bin (sip2.md, item 27). Libraries with a sorter need it, so it comes with the terminals as registered accounts."
     },
     "SkipHoldTrapOnNotForLoanValue": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "An item with a positive \"not for loan\" status fills no hold, and one on order may (holds.md, item 13). Keeping out only some of those statuses, such as an item still being processed, becomes a choice of the group \"Holds\"."
+      "destino": "regra",
+      "nota": "The library lists, on the page of the status names, the statuses below zero whose items fill no hold (holds.md, item 13), and the switch brings the ones of Koha. A status above zero never fills one. Zero is not taken: in Koha it would leave every available item out of the holds."
     },
     "SMSSendAdditionalOptions": {
       "destino": "config",

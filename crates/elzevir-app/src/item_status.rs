@@ -304,6 +304,15 @@ pub trait ItemStatusDesk: Send + Sync {
         crate::circulation_rules::CirculationDeskError,
     >;
 
+    /// The statuses below zero whose Items fill no hold (holds.md, item 13), in order.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn statuses_without_holds(
+        &self,
+    ) -> Result<Vec<i64>, crate::circulation_rules::CirculationDeskError>;
+
     /// The Item with this barcode, if any.
     ///
     /// # Errors

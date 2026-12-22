@@ -1241,6 +1241,8 @@ const MIGRATIONS: &[&str] = &[
     // 288: the note of a hold and whether patrons write one (holds.md, item 7a), added by
     // `circulation_settings::add_hold_note_columns`.
     "",
+    // 289: the statuses whose Items fill no hold (holds.md, item 13).
+    include_str!("statuses_without_holds.sql"),
 ];
 
 /// The migration that creates `match_keys`.

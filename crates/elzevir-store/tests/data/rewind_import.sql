@@ -1,3 +1,5 @@
+-- Undo migration 289 (the statuses whose Items fill no hold).
+DROP TABLE statuses_without_holds;
 -- Undo migration 288 (the note of a hold).
 ALTER TABLE circulation_settings DROP COLUMN patron_notes;
 ALTER TABLE holds DROP COLUMN note;
