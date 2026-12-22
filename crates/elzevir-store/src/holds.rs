@@ -667,34 +667,12 @@ pub(crate) fn set_aside(
         .optional()
         .map_err(storage)?;
     let set_aside = if hold.pickup == request.desk {
-        let today = request.at.date();
         let since = match &hold.waiting_since {
             Some(day) => date(day, 0).map_err(storage)?,
-            None => today,
+            None => request.at.date(),
         };
-        let scope = RuleScopeKey {
-            branch: Some(hold.pickup),
-            category: Some(PatronCategoryId(hold.category)),
-            policy: Some(PolicyId(policy)),
-        };
-        let rules = read_rules(connection).map_err(storage)?;
-        let calendar = circulation
-            .pickup_skips_closed_days()
-            .value
-            .then(|| read_calendar(connection, hold.pickup.0))
-            .transpose()
+        let expires = waits_until(connection, (&hold, PolicyId(policy)), since, circulation)
             .map_err(storage)?;
-        let mode = loan_rule(&rules, &scope, USE_DAYS_MODE).days_mode;
-        let wanted_until = hold.wanted_until.as_deref();
-        let wanted_until = wanted_until.map(|day| date(day, 0)).transpose();
-        let expires = waiting_end(
-            last_pickup_day(
-                since,
-                pickup_days(&rules, &scope),
-                calendar.as_ref().map(|calendar| (mode, calendar)),
-            ),
-            wanted_until.map_err(storage)?,
-        );
         connection
             .execute(
                 "UPDATE holds SET found = 'W', priority = 0, item_id = ?2, waiting_since = ?3,
@@ -731,6 +709,37 @@ pub(crate) fn set_aside(
     };
     fix_priority(connection, instance).map_err(storage)?;
     Ok(set_aside)
+}
+
+/// The last day the Item waits for its patron, from the day it began to wait.
+fn waits_until(
+    connection: &Connection,
+    (hold, policy): (&Aside, PolicyId),
+    since: Date,
+    circulation: &CirculationPolicy,
+) -> rusqlite::Result<Date> {
+    let scope = RuleScopeKey {
+        branch: Some(hold.pickup),
+        category: Some(PatronCategoryId(hold.category)),
+        policy: Some(policy),
+    };
+    let rules = read_rules(connection)?;
+    let calendar = circulation
+        .pickup_skips_closed_days()
+        .value
+        .then(|| read_calendar(connection, hold.pickup.0))
+        .transpose()?;
+    let mode = loan_rule(&rules, &scope, USE_DAYS_MODE).days_mode;
+    let wanted_until = hold.wanted_until.as_deref();
+    let wanted_until = wanted_until.map(|day| date(day, 0)).transpose()?;
+    Ok(waiting_end(
+        last_pickup_day(
+            since,
+            pickup_days(&rules, &scope),
+            calendar.as_ref().map(|calendar| (mode, calendar)),
+        ),
+        wanted_until,
+    ))
 }
 
 /// Sends the Item in transit to the hold's pickup branch: the hold is set aside in transit,
@@ -962,7 +971,7 @@ fn past_last_day(
             .map(|text| date(&text, column))
             .transpose()
     };
-    let read = connection
+    connection
         .prepare_cached(
             "SELECT id, instance_id, pickup_id, expires_on, wanted_until, found IS 'W'
              FROM holds WHERE expires_on < ?1 OR wanted_until < ?1 ORDER BY id",
@@ -975,8 +984,7 @@ fn past_last_day(
             Ok(Some((row.get(0)?, row.get(1)?, row.get(2)?, last)))
         })?
         .filter_map(Result::transpose)
-        .collect();
-    read
+        .collect()
 }
 
 /// Applies `circ.expire_holds`: every hold past its last day in the queue, and where the
