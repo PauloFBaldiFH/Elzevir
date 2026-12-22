@@ -628,7 +628,9 @@ async function lists(name, browser, base, dir) {
   await still.click(".code-list > summary");
   await still.fill("#code-list", `${codes[0]}\n\n${codes[1]}`);
   await still.click("[data-lend-list]");
-  await still.waitForURL(/circulacao/);
+  // Done, it answers with the record's own address (item 31).
+  await still.locator(".code-lines").waitFor();
+  assert.equal(still.url(), record, `${name}: without scripts, back on the record`);
   assert.deepEqual(await still.locator(".code-lines .strip-code").allTextContents(), codes.slice(0, 2), `${name}: without scripts`);
   assert.equal(count("loans"), 2, name);
   // Free the Items for the next browser.
