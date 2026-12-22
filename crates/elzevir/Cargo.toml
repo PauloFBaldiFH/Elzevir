@@ -13,7 +13,7 @@ opendal-http-transport-reqwest = { version = "=0.59.5", default-features = false
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 futures-util = { version = "0.3", default-features = false, features = ["io"] }
 url.workspace = true
-opendal = { version = "=0.59.5", default-features = false, features = ["services-webdav", "executors-tokio"] }
+opendal = { version = "=0.59.5", default-features = false, features = ["services-s3", "services-webdav", "executors-tokio"] }
 sys-locale = "0.3.2"
 semver = "1"
 elzevir-ai.workspace = true
