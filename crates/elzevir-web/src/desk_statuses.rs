@@ -79,7 +79,7 @@ pub(crate) fn part(
     rules: &[DeskStatusRule],
     typed: Option<&RuleForm>,
 ) -> DeskStatusPart {
-    let named = |number| label(t, names, StatusKind::NotForLoan, number);
+    let label_of = |number| label(t, names, StatusKind::NotForLoan, number);
     let mut numbers = vec![ON_ORDER, 0, 1];
     numbers.extend(
         names
@@ -100,7 +100,7 @@ pub(crate) fn part(
             .iter()
             .map(|number| Choice {
                 id: *number,
-                name: named(*number),
+                name: label_of(*number),
                 chosen: chosen == Some(*number),
             })
             .collect()
@@ -114,10 +114,10 @@ pub(crate) fn part(
                 policy: rule.policy.map_or(0, |policy| policy.0),
                 policy_name: scopes.policy(t, rule.policy),
                 from: rule.from,
-                from_name: named(rule.from),
+                from_name: label_of(rule.from),
                 to_name: rule
                     .to
-                    .map_or_else(|| t.get("desk-status-only-tell"), named),
+                    .map_or_else(|| t.get("desk-status-only-tell"), label_of),
             })
             .collect(),
         lending: typed.is_some_and(|form| moment(&form.momento) == Some(DeskMoment::CheckOut)),
@@ -207,12 +207,12 @@ pub(crate) async fn moved_notice(state: &AppState, moved: Option<StatusMove>) ->
         .ok()?
         .unwrap_or_default();
     let t = &state.inner.i18n;
-    let named = |number| label(t, &names, StatusKind::NotForLoan, number);
+    let label_of = |number| label(t, &names, StatusKind::NotForLoan, number);
     Some(match moved.to {
         Some(to) => ok(t.get_texts(
             "checkin-status-moved",
-            &[("from", &named(moved.from)), ("to", &named(to))],
+            &[("from", &label_of(moved.from)), ("to", &label_of(to))],
         )),
-        None => refused(t.get_with("checkin-status-told", "status", &named(moved.from))),
+        None => refused(t.get_with("checkin-status-told", "status", &label_of(moved.from))),
     })
 }
