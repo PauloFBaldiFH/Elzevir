@@ -313,6 +313,7 @@ fn return_first(
         desk: request.desk,
         at: request.at.clone(),
         returned: None,
+        at_desk: false,
         fill_hold: false,
     };
     let settings = policy.checkin().at_checkout();
