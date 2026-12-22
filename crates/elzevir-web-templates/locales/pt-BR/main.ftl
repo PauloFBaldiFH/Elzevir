@@ -6016,7 +6016,7 @@ items-describe = Descrição completa do exemplar
 items-close = Fechar
 items-delete = Apagar exemplar
 items-delete-question = Apagar o exemplar desta linha?
-items-delete-hint = Ele é conferido como no lote: um exemplar emprestado, separado ou pedido por uma reserva, ligado a outra descrição, último de um registro com reservas ou em trânsito é mantido. Um exemplar apagado não volta; o histórico guarda o número dele.
+items-delete-hint = Ele é conferido como no lote: um exemplar emprestado, separado ou pedido por uma reserva, ligado a outra descrição, último de um registro com reservas ou em trânsito é mantido. Um exemplar apagado vai para a lixeira e pode ser trazido de volta dela.
 items-delete-confirm = Apagar
 items-delete-cancel = Cancelar
 items-delete-not-saved = Esta linha ainda não foi salva, então não há exemplar para apagar.
@@ -7118,10 +7118,20 @@ bin-items-back = { $count ->
     [one] 1 exemplar voltou.
    *[other] { $count } exemplares voltaram.
 }
+bin-described-title = Apagado antes de a lixeira guardar tudo
+bin-described-intro = Só a descrição foi guardada. A volta é feita a partir dela, com o mesmo número e o mesmo endereço.
+bin-described-lost-instance = Não foi guardado e não volta: as capas, os lugares em listas, o arquivo e os números de origem, a sugestão de compra que atendia e o que o MARC não diz da descrição.
+bin-described-lost-item = Não foi guardado e não volta: o fascículo e a numeração, a linha de pedido, os lotes de etiquetas e os números em outros sistemas.
+bin-described-items = Exemplares deste registro na lixeira. Escolha quais voltam com ele.
+bin-described-record-first = O exemplar é de { $block }, que não está no acervo. Restaure a Instância primeiro.
+bin-described-record-gone = O exemplar era de { $block }, apagada para sempre. Não há registro para o qual ele possa voltar.
+bin-described-record = Ver a Instância na lixeira
+bin-unfit-described-instance = { $block } voltou a partir da descrição. As capas, as listas, o arquivo de origem e o que o MARC não diz não foram guardados. Confira o registro.
+bin-unfit-described-item = { $block } voltou a partir da descrição. O fascículo, a linha de pedido e os lotes de etiquetas não foram guardados. Confira o exemplar.
 bin-unfit = O que não pôde voltar como era
 bin-rest = Ver o que ainda está na lixeira
 bin-refused-gone = Não está mais na lixeira: { $block }. Nada foi restaurado.
-bin-refused-description = Só a descrição foi guardada: { $block }. Nada foi restaurado.
+bin-refused-unreadable = O registro guardado de { $block } não pode ser lido. Nada foi restaurado. O título e o número continuam na lixeira, para você catalogar de novo.
 bin-refused-newer = Uma versão mais nova do Elzevir apagou este bloco: { $block }. Atualize esta para restaurá-lo. Nada foi restaurado.
 bin-refused-record = O exemplar é de um registro que não está no acervo: { $block }. Restaure primeiro a instância.
 bin-refused-work = A obra desta instância não está no acervo nem na lixeira: { $block }. Nada foi restaurado.
@@ -10128,16 +10138,16 @@ item-batches-refused = Recusado
 item-batches-gone = Não encontrado
 item-batches-gone-detail = O exemplar foi apagado depois da leitura da lista.
 item-batches-delete = Apagar estes exemplares
-item-batches-delete-hint = Cada exemplar é conferido sozinho, como no Koha. Um exemplar emprestado, separado para uma reserva, pedido por uma reserva, ligado a outra descrição, último de um registro com reservas ou em trânsito é mantido, e o resultado diz por quê. Um exemplar apagado não volta; o histórico guarda o número dele.
+item-batches-delete-hint = Cada exemplar é conferido sozinho, como no Koha. Um exemplar emprestado, separado para uma reserva, pedido por uma reserva, ligado a outra descrição, último de um registro com reservas ou em trânsito é mantido, e o resultado diz por quê. Um exemplar apagado vai para a lixeira e pode ser trazido de volta dela.
 item-batches-delete-ask = { $count ->
     [0] Apagar 0 exemplares…
     [one] Apagar 1 exemplar…
    *[other] Apagar { $count } exemplares…
 }
 item-batches-delete-question = { $count ->
-    [0] Apagar 0 exemplares? Não é possível desfazer.
-    [one] Apagar 1 exemplar? Não é possível desfazer.
-   *[other] Apagar { $count } exemplares? Não é possível desfazer.
+    [0] Apagar 0 exemplares? Eles vão para a lixeira.
+    [one] Apagar 1 exemplar? Ele vai para a lixeira.
+   *[other] Apagar { $count } exemplares? Eles vão para a lixeira.
 }
 item-batches-delete-confirm = { $count ->
     [0] Sim, apagar 0 exemplares
