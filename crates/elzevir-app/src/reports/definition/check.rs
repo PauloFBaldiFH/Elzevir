@@ -2,9 +2,10 @@
 //! What makes a written definition a report that can be compiled.
 
 use super::{
-    Column, Condition, Definition, Filter, MAX_TEXT, Operand, Order, Path, Question, Reach, Test,
+    Column, Condition, Definition, Filter, MAX_TEXT, Operand, Order, Path, Question, Reach,
+    ReachMany, Related, Test,
 };
-use crate::reports::model::{EntityId, Kind};
+use crate::reports::model::{EntityId, Kind, Relation};
 
 const MAX_COLUMNS: usize = 64;
 const MAX_QUESTIONS: usize = 16;
@@ -48,6 +49,9 @@ pub enum Flaw {
     /// The report model has no field there.
     #[error("no field at {0}")]
     UnknownField(String),
+    /// The report model has no link to many rows there.
+    #[error("no list at {0}")]
+    UnknownList(String),
     /// Two columns, or two levels of sorting, on one field.
     #[error("{0} is repeated")]
     Repeated(String),
@@ -127,7 +131,9 @@ impl Kind {
             Self::Text => Answer::Text,
             Self::Date => Answer::Day,
             Self::Money => Answer::Amount,
-            Self::Identifier | Self::YesNo | Self::Coded(_) | Self::Fixed(_) => Answer::Number,
+            Self::Identifier | Self::Number | Self::YesNo | Self::Coded(_) | Self::Fixed(_) => {
+                Answer::Number
+            }
         }
     }
 }
@@ -145,14 +151,14 @@ pub struct Asked {
 /// fits the field it is compared with. Only [`Definition::check`] makes one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Checked {
-    definition: Definition<Reach>,
+    definition: Definition<Reach, ReachMany>,
     asked: Vec<Asked>,
 }
 
 impl Checked {
     /// The report, with its fields found.
     #[must_use]
-    pub const fn definition(&self) -> &Definition<Reach> {
+    pub const fn definition(&self) -> &Definition<Reach, ReachMany> {
         &self.definition
     }
 
@@ -196,7 +202,6 @@ impl Definition {
         within(Part::Columns, columns.len(), MAX_COLUMNS)?;
         within(Part::Order, order.len(), MAX_ORDER)?;
         let mut check = Check {
-            entity,
             questions: named(&questions)?,
             parts: 0,
         };
@@ -209,15 +214,17 @@ impl Definition {
             .into_iter()
             .map(|Column { field, title }| {
                 titled(title.as_deref())?;
-                let field = check.reach(&field)?;
+                let field = reach(entity, &field)?;
                 Ok(Column { field, title })
             })
             .collect::<Result<_, Flaw>>()?;
-        let filter = filter.map(|filter| check.filter(filter, 1)).transpose()?;
+        let filter = filter
+            .map(|filter| check.filter(entity, filter, 1))
+            .transpose()?;
         let order = order
             .into_iter()
             .map(|Order { by, descending }| {
-                let by = check.reach(&by)?;
+                let by = reach(entity, &by)?;
                 Ok(Order { by, descending })
             })
             .collect::<Result<_, Flaw>>()?;
@@ -242,40 +249,56 @@ impl Definition {
 }
 
 struct Check {
-    entity: EntityId,
     /// Each question, with what the fields seen so far ask of it.
     questions: Vec<(String, Option<Asked>)>,
     parts: usize,
 }
 
 impl Check {
-    fn reach(&self, path: &Path) -> Result<Reach, Flaw> {
-        find(self.entity, &path.0).ok_or_else(|| Flaw::UnknownField(path.0.clone()))
-    }
-
-    fn filter(&mut self, filter: Filter, depth: usize) -> Result<Filter<Reach>, Flaw> {
+    /// `entity` is what the fields of this part are named from.
+    fn filter(
+        &mut self,
+        entity: EntityId,
+        filter: Filter,
+        depth: usize,
+    ) -> Result<Filter<Reach, ReachMany>, Flaw> {
         within(Part::Depth, depth, MAX_FILTER_DEPTH)?;
         self.parts += 1;
         within(Part::Conditions, self.parts, MAX_FILTER_PARTS)?;
         Ok(match filter {
-            Filter::All(parts) => Filter::All(self.group(parts, depth)?),
-            Filter::Any(parts) => Filter::Any(self.group(parts, depth)?),
-            Filter::Not(part) => Filter::Not(Box::new(self.filter(*part, depth + 1)?)),
+            Filter::All(parts) => Filter::All(self.group(entity, parts, depth)?),
+            Filter::Any(parts) => Filter::Any(self.group(entity, parts, depth)?),
+            Filter::Not(part) => Filter::Not(Box::new(self.filter(entity, *part, depth + 1)?)),
             Filter::Where(Condition { field: path, is }) => {
-                let field = self.reach(&path)?;
+                let field = reach(entity, &path)?;
                 self.test(path, &field, &is)?;
                 Filter::Where(Condition { field, is })
+            }
+            Filter::Some(Related { of, filter }) => {
+                let of = follow(entity, &of.0, |entity, name| entity.entity().many(name))
+                    .map(|(steps, many)| ReachMany { steps, many })
+                    .ok_or(Flaw::UnknownList(of.0))?;
+                let filter = filter
+                    .map(|filter| self.filter(of.many.target, *filter, depth + 1))
+                    .transpose()?
+                    .map(Box::new);
+                Filter::Some(Related { of, filter })
             }
         })
     }
 
-    fn group(&mut self, parts: Vec<Filter>, depth: usize) -> Result<Vec<Filter<Reach>>, Flaw> {
+    fn group(
+        &mut self,
+        entity: EntityId,
+        parts: Vec<Filter>,
+        depth: usize,
+    ) -> Result<Vec<Filter<Reach, ReachMany>>, Flaw> {
         if parts.is_empty() {
             return Err(Flaw::EmptyGroup);
         }
         parts
             .into_iter()
-            .map(|part| self.filter(part, depth + 1))
+            .map(|part| self.filter(entity, part, depth + 1))
             .collect()
     }
 
@@ -354,10 +377,21 @@ impl Check {
     }
 }
 
-/// The field at a path, following declared relations only.
-fn find(mut entity: EntityId, path: &str) -> Option<Reach> {
+fn reach(entity: EntityId, path: &Path) -> Result<Reach, Flaw> {
+    follow(entity, &path.0, |entity, name| entity.entity().field(name))
+        .map(|(steps, field)| Reach { steps, field })
+        .ok_or_else(|| Flaw::UnknownField(path.0.clone()))
+}
+
+/// What a path leads to, following declared relations only: all its names but the last are
+/// relations, and `last` finds the last one in the entity they lead to.
+fn follow<T>(
+    mut entity: EntityId,
+    path: &str,
+    last: impl FnOnce(EntityId, &str) -> Option<T>,
+) -> Option<(Vec<&'static Relation>, T)> {
     let mut names = path.split('.');
-    let field = names.next_back()?;
+    let end = names.next_back()?;
     let mut steps = Vec::new();
     for name in names {
         let relation = entity.entity().relation(name)?;
@@ -367,8 +401,7 @@ fn find(mut entity: EntityId, path: &str) -> Option<Reach> {
         steps.push(relation);
         entity = relation.target;
     }
-    let field = entity.entity().field(field)?;
-    Some(Reach { steps, field })
+    Some((steps, last(entity, end)?))
 }
 
 fn within(part: Part, count: usize, limit: usize) -> Result<(), Flaw> {

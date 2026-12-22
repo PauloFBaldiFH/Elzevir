@@ -59,7 +59,9 @@ def exercise_late_start(binary, output, root):
             term.send(b"4")
             term.click("Agendamentos", last=True)
             term.wait_for("Último pedido local · Falhou")
-            term.wait_for(f"Próxima · {tomorrow:%d/%m/%Y} 00:00")
+            # The next attempt takes the place of tomorrow's run until one succeeds.
+            term.wait_for("Repete · ")
+            assert not term.contains("Próxima ·")
             if attempt == 0:
                 assert folder.read_bytes() == b"unrelated operator file"
                 failed_id = failure["id"]

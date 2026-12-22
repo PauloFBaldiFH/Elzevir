@@ -30,6 +30,28 @@ impl Restore {
     }
 }
 
+/// `catalog.restore_deletion`: everything one command deleted comes back, with the links its
+/// blocks had to each other (item 36).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RestoreDeletion {
+    /// The audit entry of the deletion (item 7).
+    pub deletion: i64,
+    /// Whether it took a Hub, a Work or an Instance, or only Items: the permission differs.
+    pub records: bool,
+}
+
+impl RestoreDeletion {
+    /// The permission it needs, as [`Restore::permission`].
+    #[must_use]
+    pub const fn permission(&self) -> Permission {
+        if self.records {
+            Permission::DeleteRecords
+        } else {
+            Permission::DeleteItems
+        }
+    }
+}
+
 /// Which Items of the bin come back with their Instance (item 11). Koha: the `restore_all`
 /// and `item_ids` of `Koha::Old::Biblio::restore`.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -50,6 +72,12 @@ pub enum RestoreRefusal {
     /// It is not in the bin: it was never deleted, it is back, or it was purged.
     #[error("{:?} {} is not in the bin", .0.entity, .0.id)]
     NotInBin(EntityRef),
+    /// Nothing of this deletion is in the bin: it came back, or was purged.
+    #[error("nothing of deletion {0} is in the bin")]
+    DeletionGone(i64),
+    /// This deletion took records, and the command was for one of Items only.
+    #[error("deletion {0} took records")]
+    DeletionOfRecords(i64),
     /// It was deleted before images were kept, so only its description is (item 10).
     #[error("{:?} {} has no image", .0.entity, .0.id)]
     DescriptionOnly(EntityRef),
@@ -72,7 +100,7 @@ pub enum RestoreRefusal {
     PlaceMissing(MissingPlace),
 }
 
-/// The registry row an Item cannot do without, deleted since; with its name.
+/// What an Item cannot do without, deleted since; with its name.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MissingPlace {
@@ -80,6 +108,8 @@ pub enum MissingPlace {
     Branch(String),
     /// Its circulation policy.
     Policy(String),
+    /// Its record, which another deletion took; with its title.
+    Record(String),
 }
 
 impl MissingPlace {
@@ -89,6 +119,7 @@ impl MissingPlace {
         match self {
             Self::Branch(_) => "branch",
             Self::Policy(_) => "policy",
+            Self::Record(_) => "record",
         }
     }
 }
@@ -171,14 +202,14 @@ pub enum MissingLink {
 /// What a restoration brought back.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Restored {
-    /// The Hub, when it came back.
-    pub hub: Option<HubId>,
-    /// The Work, when it came back.
-    pub work: Option<WorkId>,
-    /// The Instance, when it came back.
-    pub instance: Option<InstanceId>,
-    /// The Instance of an Item that came back alone, already in the catalog.
-    pub record: Option<InstanceId>,
+    /// The Hubs that came back.
+    pub hubs: Vec<HubId>,
+    /// The Works that came back.
+    pub works: Vec<WorkId>,
+    /// The Instances that came back.
+    pub instances: Vec<InstanceId>,
+    /// The Instances, already in the catalog, of the Items that came back without them.
+    pub records: Vec<InstanceId>,
     /// The Items that came back, by number.
     pub items: Vec<ItemId>,
     /// What no longer fits, in the order it was found.
@@ -190,12 +221,13 @@ impl Restored {
     #[must_use]
     pub fn entities(&self) -> Vec<EntityRef> {
         let one = |entity, id| EntityRef { entity, id };
-        self.hub
+        self.hubs
+            .iter()
             .map(|hub| one(EntityKind::Hub, hub.0))
-            .into_iter()
-            .chain(self.work.map(|work| one(EntityKind::Work, work.0)))
+            .chain(self.works.iter().map(|work| one(EntityKind::Work, work.0)))
             .chain(
-                self.instance
+                self.instances
+                    .iter()
                     .map(|instance| one(EntityKind::Instance, instance.0)),
             )
             .chain(self.items.iter().map(|item| one(EntityKind::Item, item.0)))
@@ -217,8 +249,8 @@ mod tests {
     #[test]
     fn the_entities_restored_go_from_the_hub_to_the_items() {
         let restored = Restored {
-            work: Some(WorkId(2)),
-            instance: Some(InstanceId(3)),
+            works: vec![WorkId(2)],
+            instances: vec![InstanceId(3)],
             items: vec![ItemId(4), ItemId(5)],
             ..Restored::default()
         };

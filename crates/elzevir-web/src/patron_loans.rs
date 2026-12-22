@@ -14,13 +14,13 @@ use elzevir_app::circulation_rules::{
 };
 use elzevir_app::loans::{LoanDesk, RenewRequest};
 use elzevir_app::staff::StaffId;
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{Notice, PatronSection};
 use jiff::Zoned;
 
 use crate::AppState;
-use crate::circulation::{Outcome, due_text, now, ok, open, page, refused};
+use crate::circulation::{Outcome, due_text, fined, now, ok, open, page, refused};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 
@@ -67,6 +67,8 @@ struct NotRenewed {
 struct Batch {
     /// The new due date of each renewed loan.
     renewed: Vec<Zoned>,
+    /// The overdue fines of the loans renewed late.
+    fines: i64,
     not_renewed: Vec<NotRenewed>,
     /// Marked barcodes that are not on loan to this patron any more.
     gone: Vec<String>,
@@ -103,7 +105,10 @@ fn renew_each(
             by_patron: None,
         });
         match loans.circulate(actor, command) {
-            Ok(CirculationOutput::Renewed(renewed)) => batch.renewed.push(renewed.due),
+            Ok(CirculationOutput::Renewed(renewed)) => {
+                batch.fines += renewed.fine.map_or(0, |fine| fine.0);
+                batch.renewed.push(renewed.due);
+            }
             Ok(_) => {}
             Err(CirculationDeskError::Refused(refusal)) => batch.not_renewed.push(NotRenewed {
                 barcode: loan.barcode,
@@ -149,6 +154,7 @@ async fn lines(state: &AppState, session: &ActiveSession, batch: Batch) -> Vec<N
             &[("date", date)],
         )));
     }
+    notices.extend(fined(t, (batch.fines > 0).then_some(Money(batch.fines))));
     let mut reasons = Vec::new();
     for loan in batch.not_renewed {
         let why = crate::loan_refusals::explained(state, session, &loan.refusal)

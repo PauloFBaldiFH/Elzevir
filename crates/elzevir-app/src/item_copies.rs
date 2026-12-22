@@ -164,6 +164,13 @@ mod tests {
             Ok(vec![Vec::new(); probes.len()])
         }
 
+        fn hub_title(
+            &self,
+            _: elzevir_domain::catalog::HubId,
+        ) -> Result<Option<String>, CatalogReadError> {
+            Ok(None)
+        }
+
         fn grid_items(&self, _: InstanceId) -> Result<Vec<GridItem>, CatalogReadError> {
             Ok(Vec::new())
         }

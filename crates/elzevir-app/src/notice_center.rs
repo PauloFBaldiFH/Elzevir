@@ -177,6 +177,10 @@ pub enum ResendRefusal {
     /// It already waits.
     #[error("the notice already waits to go out")]
     StillPending,
+    /// The notice of a cancelled hold went out, and what it said is not kept (holds.md,
+    /// item 24).
+    #[error("what the notice said is no longer kept")]
+    Forgotten,
     /// The patron has no address or number for its channel.
     #[error("the patron has no address for this channel")]
     NoAddress {
@@ -194,6 +198,7 @@ impl ResendRefusal {
         match self {
             Self::Gone => "notice-center-refused-gone",
             Self::StillPending => "notice-center-refused-pending",
+            Self::Forgotten => "notice-center-refused-forgotten",
             Self::NoAddress {
                 channel: Transport::Mobile,
                 ..

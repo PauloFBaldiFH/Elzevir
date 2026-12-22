@@ -89,6 +89,8 @@ pub(super) struct Picker {
     kind: Kind,
     owned: Vec<String>,
     catalog: bool,
+    /// A new installation has no backup folder and no cloud connection to offer.
+    library: bool,
     all: bool,
     entries: Vec<String>,
     labels: Vec<EntryLabel>,
@@ -108,6 +110,12 @@ impl Picker {
         let initial =
             (!draft.is_empty()).then(|| PathBuf::from(crate::restore_paths::clipboard_path(draft)));
         Self::start(managed, Kind::Recovery(Review::Draft), Vec::new(), initial)
+    }
+
+    /// The same picker where no library exists yet.
+    pub(super) fn before_library(mut self) -> Self {
+        self.library = false;
+        self
     }
 
     fn recovering(&self) -> bool {
@@ -159,6 +167,7 @@ impl Picker {
             managed: managed.clone(),
             kind,
             catalog: kind == Kind::Archive && !owned.is_empty() && initial.is_none(),
+            library: true,
             owned,
             all: false,
             entries: Vec::new(),
@@ -435,14 +444,16 @@ impl Picker {
                 true,
             ),
             ("restore-home", key(KeyCode::F(3)), Variant::Secondary, true),
-            (
+        ];
+        if self.library {
+            places.push((
                 "restore-library",
                 key(KeyCode::F(4)),
                 Variant::Secondary,
                 true,
-            ),
-        ];
-        if self.kind == Kind::Archive {
+            ));
+        }
+        if self.library && self.kind == Kind::Archive {
             places.push((
                 "restore-cloud",
                 key(KeyCode::F(6)),
