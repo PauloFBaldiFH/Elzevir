@@ -16,19 +16,11 @@ pub struct Institution {
     pub language: Option<String>,
     /// Time zone the library works in; moments are shown in it.
     pub time_zone: Option<jiff::tz::TimeZone>,
+    /// Whether the library chose that zone; otherwise it is the computer's.
+    pub zone_chosen: bool,
     /// Run by the system's service manager; otherwise a personal
     /// installation whose server the panel starts and stops itself.
     pub managed: bool,
-}
-
-impl Institution {
-    /// Name of the library's time zone, when it is a named one.
-    pub(crate) fn time_zone_name(&self) -> Option<String> {
-        self.time_zone
-            .as_ref()?
-            .iana_name()
-            .map(crate::dashboard::text)
-    }
 }
 
 /// Last observed component state.
