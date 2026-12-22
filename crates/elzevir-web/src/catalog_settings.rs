@@ -229,8 +229,8 @@ fn page(
         scopes,
         profiles: profiles
             .iter()
-            .map(|(name, p)| profile_form(name, p))
-            .chain(std::iter::once(profile_form("", &starting_profile())))
+            .map(|(name, p)| profile_form(t, name, p))
+            .chain(std::iter::once(profile_form(t, "", &starting_profile())))
             .collect(),
         inspection: tables
             .available()
@@ -375,17 +375,23 @@ pub(crate) async fn save(
 }
 
 /// What the form of a new profile starts with (call-number.md, section 8). Manuals file an
-/// organization or event by its name, not by its first word. `Corporate::First` stays the
-/// default of the model, because a profile saved without the rule means it.
+/// organization or event by its name, not by its first word, and a translation by its
+/// original title with the letter of its language (section 25). `Corporate::First` and the
+/// others stay the defaults of the model, because a profile saved without a rule means them.
 fn starting_profile() -> Profile {
+    use elzevir_app::call_number::{Corporate, LanguageMark, TitleRule};
     Profile {
-        corporate: elzevir_app::call_number::Corporate::Base,
+        corporate: Corporate::Base,
+        title: TitleRule::Preferred,
+        translation: LanguageMark::Point,
         ..Profile::default()
     }
 }
 
-fn profile_form(name: &str, p: &Profile) -> ProfileForm {
-    use elzevir_app::call_number::{Corporate, Personal, ShelfArea, TableDigits, TitleRule};
+fn profile_form(t: &I18n, name: &str, p: &Profile) -> ProfileForm {
+    use elzevir_app::call_number::{
+        Corporate, LanguageMark, Personal, ShelfArea, TableDigits, TitleRule,
+    };
     let frequency = |f| match f {
         Frequency::All => "all",
         Frequency::Later => "later",
@@ -412,6 +418,19 @@ fn profile_form(name: &str, p: &Profile) -> ProfileForm {
         title: match p.title {
             TitleRule::Instance => "instance",
             TitleRule::Preferred => "preferred",
+        },
+        translation: match p.translation {
+            LanguageMark::None => "none",
+            LanguageMark::Joined => "joined",
+            LanguageMark::Point => "point",
+            LanguageMark::Colon => "colon",
+        },
+        // A list to start from. Once saved it belongs to the profile, so the language of
+        // the interface never changes a call number.
+        language_letters: if p.language_letters.is_empty() {
+            t.get("call-language-letters-start")
+        } else {
+            p.language_letters.clone()
         },
         shelf: match p.shelf {
             ShelfArea::Library => "library",
@@ -454,7 +473,7 @@ pub(crate) struct ProfileFields {
 pub(crate) async fn profile(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Form(fields): Form<ProfileFields>,
+    Form(mut fields): Form<ProfileFields>,
 ) -> Response {
     let (session, store) = match open(&state, &headers) {
         Ok(pair) => pair,
@@ -478,6 +497,13 @@ pub(crate) async fn profile(
         };
     }
     let name = fields.name.trim().to_owned();
+    if fields.profile.translation == elzevir_app::call_number::LanguageMark::None {
+        // The form always shows a list to start from; without the rule it is not a choice.
+        fields.profile.language_letters.clear();
+    } else if !fields.profile.valid_languages() && fields.action != "remove" {
+        let message = t.get("call-language-letters-invalid");
+        return (StatusCode::UNPROCESSABLE_ENTITY, message).into_response();
+    }
     if fields.action == "create" {
         let check = Arc::clone(&store);
         let candidate = name.clone();
