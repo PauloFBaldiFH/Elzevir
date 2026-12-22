@@ -334,8 +334,8 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `HoldsQueueParallelLoopsCount` | `1` | Platform: It splits the work of Koha's nightly program that builds the queue. The list is a direct reading of the database and needs no program. |
 | `HoldsQueuePrioritizeBranch` | `homebranch` | Planned choice (`R-04`): It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers. |
 | `HoldsQueueSkipClosed` | `0` | Planned choice (`R-04`): It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers. |
-| `HoldsSplitQueue` | `nothing` | Planned choice (`W2-21`): The card shows the queue of a title to staff. Whether it is split by pickup branch or material is decided with that screen. |
-| `HoldsSplitQueueNumbering` | `actual` | Planned choice (`W2-21`): The card shows the queue of a title to staff. Whether it is split by pickup branch or material is decided with that screen. |
+| `HoldsSplitQueue` | `nothing` | Interface: The queue of a title is one, as the check-in reads it, and the page narrows it to one pickup branch (holds.md, item 54). |
+| `HoldsSplitQueueNumbering` | `actual` | Fixed behavior: The positions shown are always those of the whole queue, Koha's actual numbering: one that starts again in each group shows a position the hold does not have (holds.md, item 54). |
 | `HoldsToPullStartDate` | `2` | Interface: The list starts two days back, Koha's default, and staff change both days on the page (holds-to-pull.md, item 1). |
 | `HomeOrHoldingBranch` | `holdingbranch` | Planned choice (`R-03`): The rules of the branch where the item is apply today, as in Koha by default (checkout.md, item 13). In a network the institution chooses whose rules decide. |
 | `HouseboundModule` | `0` | Deferred: Home delivery needs routes and volunteers, a service of its own. Resumes when a public library in use delivers books at home. |

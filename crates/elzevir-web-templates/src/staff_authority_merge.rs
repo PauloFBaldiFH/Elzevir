@@ -27,8 +27,11 @@ pub struct AuthorityMergeDialog<'a> {
     pub into: Option<MergeSide>,
     /// What was typed in the search field.
     pub query: String,
-    /// The authorities of the same class the search suggests.
+    /// The authorities of the same class the search suggests; before a search, the likely
+    /// duplicates of the one removed.
     pub choices: Vec<MoveChoice>,
+    /// Before a search, how many likely duplicates there are, or that there is none.
+    pub likely: Option<String>,
     /// Message key of why the chosen authority cannot be kept, or why none was found.
     pub problem: Option<&'static str>,
     /// How many Works name both.
