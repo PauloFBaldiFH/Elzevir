@@ -265,7 +265,10 @@ pub use staff_item_status::{
     ItemStatusView, StaffHoldReasons, StaffItemStatus, StaffStatusNames, StatusForm,
     StatusKindNames,
 };
-pub use staff_koha_switch::{StaffKohaSwitch, SwitchListLink, SwitchRow};
+pub use staff_koha_switch::{
+    StaffKohaPreview, StaffKohaPreviewGroup, StaffKohaSwitch, SwitchGap, SwitchGroup,
+    SwitchListLink, SwitchRow,
+};
 pub use staff_label_batches::{
     BatchAdded, BatchEntryRow, BatchPageLink, BatchRow, PrintDefaultsBox, StaffLabelBatch,
     StaffLabelBatchChoose, StaffLabelBatchNew, StaffLabelBatches,
