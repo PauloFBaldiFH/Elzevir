@@ -10,8 +10,8 @@ use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_domain::account::{
-    CreditType, DebitType, FineUpdate, ManualKind, OverdueStatus, adjusted_outstanding, apply_credit,
-    check_payment, update_fine,
+    CreditType, DebitType, FineUpdate, ManualKind, OverdueStatus, adjusted_outstanding,
+    apply_credit, check_payment, update_fine,
 };
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::patron::PatronId;
@@ -278,7 +278,7 @@ pub(crate) fn add_send_id(connection: &Connection) -> rusqlite::Result<()> {
 
 /// What an earlier sending of the same form left on the account, if anything (account.md,
 /// item 37): `kind` is the code of the line the form asks for now.
-fn recorded(
+pub(crate) fn recorded(
     connection: &Connection,
     send: &SendId,
     (patron, kind, amount): (PatronId, &str, Money),
@@ -309,7 +309,7 @@ fn recorded(
 /// took, and what is left.
 ///
 /// Koha: `Koha::Account::Line::apply`.
-fn settle(
+pub(crate) fn settle(
     connection: &Connection,
     credit: i64,
     amount: Money,
@@ -486,12 +486,7 @@ pub(crate) fn post_manual(connection: &Connection, entry: &ManualEntry) -> Appli
         .execute(
             "INSERT INTO account_offsets (debit_id, credit_id, kind, amount, created_at)
              VALUES (?1, ?2, 'CREATE', ?3, ?4)",
-            params![
-                debit.map(|_| line),
-                credit.map(|_| line),
-                amount,
-                at
-            ],
+            params![debit.map(|_| line), credit.map(|_| line), amount, at],
         )
         .map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::ManualPosted(
@@ -544,8 +539,7 @@ pub(crate) fn use_credits(connection: &Connection, request: &UseCredits) -> Appl
         if debts.is_empty() {
             break;
         }
-        let (applied, left) =
-            settle(connection, credit, waiting, &debts, &at).map_err(storage)?;
+        let (applied, left) = settle(connection, credit, waiting, &debts, &at).map_err(storage)?;
         connection
             .execute(
                 "UPDATE account_lines SET outstanding = ?2, updated_at = ?3 WHERE id = ?1",
@@ -699,9 +693,12 @@ pub(crate) fn scrub_history(connection: &Connection, patron: PatronId) -> rusqli
     connection.execute(
         "UPDATE audit_log SET command = CASE kind
              WHEN 'circ.void' THEN json_remove(command, '$.Circulation.VoidCredit.note')
+             WHEN 'circ.discount' THEN json_set(command, '$.Circulation.ReduceCharge.reason', '')
+             WHEN 'circ.refund' THEN json_set(command, '$.Circulation.ReduceCharge.reason', '')
              ELSE json_set(command, '$.Circulation.PostManual.reason', '')
              END
-         WHERE kind IN ('circ.void', 'circ.manual_charge', 'circ.manual_credit')
+         WHERE kind IN ('circ.void', 'circ.manual_charge', 'circ.manual_credit', 'circ.discount',
+                        'circ.refund')
            AND seq IN (SELECT audit_seq FROM audit_entities
                        WHERE entity_kind = ?2 AND entity_id = ?1)",
         params![patron.0, AuditEntity::Patron.number()],
@@ -717,7 +714,8 @@ pub(crate) fn lines(
     let mut statement = connection.prepare_cached(
         "SELECT a.id, a.debit_type, a.credit_type, a.created_at, a.amount, a.outstanding,
                 i.barcode, a.status = 'VOID',
-                CASE WHEN a.debit_type = 'MANUAL' OR a.credit_type = 'CREDIT' THEN a.note END
+                CASE WHEN a.debit_type IN ('MANUAL', 'PAYOUT')
+                       OR a.credit_type IN ('CREDIT', 'DISCOUNT', 'REFUND') THEN a.note END
          FROM account_lines a LEFT JOIN items i ON i.id = a.item_id
          WHERE a.patron_id = ?1
          ORDER BY a.created_at DESC, a.id DESC",
@@ -760,8 +758,10 @@ pub(crate) fn lines(
             outstanding: Money(outstanding),
             barcode,
             reason,
+            refundable: Money(0),
             void,
         });
     }
+    crate::account_reductions::mark_refundable(connection, patron, &mut lines)?;
     Ok(lines)
 }

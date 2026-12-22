@@ -281,13 +281,14 @@ pub use staff_order_lines::{
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, DuplicateRow,
-    DuplicatesView, EntryTyped, ExtraInput, FirstCategoryView, GuarantorRow, HoldHistoryRow, HoldRow,
-    HoldSuspensionAction, LoanLine, Notice, PasswordSection, PatronFieldForm, PatronFormValues,
-    PatronHeader, PatronLine, RestrictionLift, RestrictionRow, RestrictionTyped, SheetChoices,
-    SheetLineView, SheetResult, SituationAction, SituationRow, SlipLine, SlipSection, StaffCheckin,
-    StaffCheckoutSlip, StaffHoldHistory, StaffManualEntry, StaffPatron, StaffPatronCategories, StaffPatronFields,
-    StaffPatronForm, StaffPatronGuarantors, StaffPatronRestrictions, StaffPatronSheet,
-    StaffPatrons, StaffRenewal, StaffRestrictionTypes, StatusChip,
+    DuplicatesView, EntryTyped, ExtraInput, FirstCategoryView, GuarantorRow, HoldHistoryRow,
+    HoldRow, HoldSuspensionAction, LoanLine, Notice, PasswordSection, PatronFieldForm,
+    PatronFormValues, PatronHeader, PatronLine, ReductionTyped, RestrictionLift, RestrictionRow,
+    RestrictionTyped, SheetChoices, SheetLineView, SheetResult, SituationAction, SituationRow,
+    SlipLine, SlipSection, StaffChargeReduction, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory,
+    StaffManualEntry, StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm,
+    StaffPatronGuarantors, StaffPatronRestrictions, StaffPatronSheet, StaffPatrons, StaffRenewal,
+    StaffRestrictionTypes, StatusChip,
 };
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
 pub use staff_print_settings::{

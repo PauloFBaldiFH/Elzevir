@@ -2,7 +2,7 @@
 //! Setting and reading circulation rules (docs/specs/circulation/rules.md).
 
 pub use elzevir_data::RuleKind;
-use elzevir_domain::account::ManualKind;
+use elzevir_domain::account::{ManualKind, Reduction};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::circulation_rules::{
     CirculationRule, RuleEffect, RuleScopeKey, RuleValueError, charges_or_blocks, checked_value,
@@ -19,7 +19,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::accounts::{
     CreditsUsed, ManualEntry, ManualEntryRefusal, ManualPosted, Paid, PayRefusal, PaymentRequest,
-    UseCredits, UseCreditsRefusal, VoidRefusal, VoidRequest, Voided,
+    ReduceCharge, ReduceRefusal, Reduced, UseCredits, UseCreditsRefusal, VoidRefusal, VoidRequest,
+    Voided,
 };
 use crate::calendar::CalendarChange;
 use crate::holds::{
@@ -55,6 +56,9 @@ pub enum CirculationCommand {
     VoidCredit(VoidRequest),
     /// Posts a manual charge or credit (docs/specs/circulation/account.md, items 38 to 42).
     PostManual(ManualEntry),
+    /// Discounts a charge or refunds what was paid of it
+    /// (docs/specs/circulation/account.md, items 45 to 49).
+    ReduceCharge(ReduceCharge),
     /// Pays debts with the credits waiting (docs/specs/circulation/account.md, item 40).
     UseCredits(UseCredits),
     /// Changes the lost, damaged or withdrawn status of an Item
@@ -217,6 +221,7 @@ impl CirculationCommand {
             Self::Pay(request) => Some(request.desk),
             Self::VoidCredit(request) => Some(request.desk),
             Self::PostManual(entry) => Some(entry.desk),
+            Self::ReduceCharge(request) => Some(request.desk),
             Self::UseCredits(request) => Some(request.desk),
             Self::SetHoldAside(aside) => Some(aside.desk),
             Self::Transfer(request) => Some(request.from),
@@ -240,6 +245,11 @@ impl CirculationCommand {
                 ..
             }) => "circ.manual_charge",
             Self::PostManual(_) => "circ.manual_credit",
+            Self::ReduceCharge(ReduceCharge {
+                reduction: Reduction::Discount,
+                ..
+            }) => "circ.discount",
+            Self::ReduceCharge(_) => "circ.refund",
             Self::UseCredits(_) => "circ.use_credits",
             Self::SetItemStatus(_) => "circ.set_item_status",
             Self::Transfer(_) => "circ.transfer",
@@ -408,6 +418,8 @@ pub enum CirculationOutput {
     Voided(Voided),
     /// A manual charge or credit was posted.
     ManualPosted(ManualPosted),
+    /// A charge was discounted or refunded.
+    Reduced(Reduced),
     /// Credits paid debts.
     CreditsUsed(CreditsUsed),
     /// The daily run went through the overdue loans.
@@ -576,6 +588,9 @@ pub enum CirculationRefusal {
     /// A manual charge or credit was refused.
     #[error(transparent)]
     Manual(#[from] ManualEntryRefusal),
+    /// A discount or a refund was refused.
+    #[error(transparent)]
+    Reduce(#[from] ReduceRefusal),
     /// The credits were not used.
     #[error(transparent)]
     UseCredits(#[from] UseCreditsRefusal),
@@ -639,6 +654,7 @@ impl CirculationRefusal {
             Self::Pay(refusal) => refusal.message_key(),
             Self::Void(refusal) => refusal.message_key(),
             Self::Manual(refusal) => refusal.message_key(),
+            Self::Reduce(refusal) => refusal.message_key(),
             Self::UseCredits(refusal) => refusal.message_key(),
             Self::Hold(refusal) => refusal.message_key(),
             Self::Transfer(refusal) => refusal.message_key(),

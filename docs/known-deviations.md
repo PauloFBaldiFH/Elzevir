@@ -163,3 +163,16 @@ date: 2026-12-21
 ```
 
 Koha stores one row each time a patron asks to cancel a waiting hold, so a request sent twice (a repeated API call) gives the hold two. Its check-in then meets the hold twice, and the second cancellation stops the check-in with an error, as seen on the oracle (`tools/koha-parity/hold_cancellation_requests.pl`; the recording keeps the two rows, case "asked twice"). Elzevir keeps the first request and answers the second one the same way, so the check-in works. The switch from Koha does the same: a hold with repeated requests comes with the first one, and the report counts the others. Koha's SIP2 server also writes the fixed English text "Cancelled by SIP" as the cancellation reason; Elzevir's reasons are the library's own list, and no one chose one here, so the ended hold has none, as when the desk checks the Item in ([holds](specs/circulation/holds.md), items 43 and 44).
+
+## DEV-0011: A discount on a fine still growing does not start a second fine
+
+```deviation
+id: DEV-0011
+area: multas
+koha: Koha::Account::Line::reduce, C4::Overdues::UpdateFine
+scenarios: crates/elzevir-store/tests/checkout_reductions/mod.rs
+decided_by: proposed
+date: 2026-12-21
+```
+
+Koha writes `DISCOUNTED` or `REFUNDED` over the state of the charge. `UpdateFine` looks for the growing fine of a loan by its state `UNRETURNED`, so after a discount it finds none and charges the whole fine again in a new line: the patron owes more than before the discount. Elzevir keeps the state of the charge. The fine goes on growing from its own amount and the discount stays ([account](specs/circulation/account.md), item 49). For a charge that no longer grows, the amounts are the same as Koha's.

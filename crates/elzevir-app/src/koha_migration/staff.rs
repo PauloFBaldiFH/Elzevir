@@ -175,6 +175,17 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
                     && sub(UPDATE_CHARGES, "manual_credit")
                     && sub(BORROWERS, "edit_borrowers")
             }
+            // Koha: `members/boraccount.pl` opens with these two, and then asks for its own.
+            Permission::Discount | Permission::Refund => {
+                let own = if permission == Permission::Refund {
+                    "refund"
+                } else {
+                    "discount"
+                };
+                sub(UPDATE_CHARGES, own)
+                    && sub(UPDATE_CHARGES, "remaining_permissions")
+                    && sub(BORROWERS, "edit_borrowers")
+            }
             Permission::SeePatrons => {
                 sub(BORROWERS, "list_borrowers") || sub(BORROWERS, "edit_borrowers")
             }
@@ -320,6 +331,8 @@ mod tests {
                 Permission::ReceivePayments,
                 Permission::WriteOff,
                 Permission::ManualCharges,
+                Permission::Discount,
+                Permission::Refund,
             ]
             .into()
         );

@@ -50,6 +50,7 @@ mod card_summary;
 mod carousel_settings;
 mod catalog;
 mod catalog_settings;
+mod charge_reduction;
 mod checkout_slip;
 mod circulation;
 mod circulation_choices;

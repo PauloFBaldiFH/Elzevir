@@ -140,7 +140,8 @@ pub(crate) fn money(t: &I18n, Money(cents): Money) -> String {
 /// The notices of a refused command. A refused checkout or renewal is explained by
 /// [`crate::loan_refusals::loan_refusal_notices`], which names the rule that decided.
 pub(crate) fn refusal_notices(t: &I18n, refusal: &CirculationRefusal) -> Vec<Notice> {
-    vec![refused(t.get(refusal.message_key()))]
+    let most = crate::charge_reduction::most_notice(t, refusal);
+    vec![most.unwrap_or_else(|| refused(t.get(refusal.message_key())))]
 }
 
 /// What finding a lost Item did to its charges
@@ -355,6 +356,14 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route(
             "/equipe/leitores/{id}/conta/credito",
             get(crate::manual_entry::credit_form).post(crate::manual_entry::credit),
+        )
+        .route(
+            "/equipe/leitores/{id}/conta/{line}/desconto",
+            get(crate::charge_reduction::discount_form).post(crate::charge_reduction::discount),
+        )
+        .route(
+            "/equipe/leitores/{id}/conta/{line}/reembolso",
+            get(crate::charge_reduction::refund_form).post(crate::charge_reduction::refund),
         )
         .route(
             "/equipe/leitores/{id}/restricoes",
@@ -672,6 +681,8 @@ pub(crate) async fn page(
             .on_site_checkouts
             .then_some(outcome.on_site),
         credits_wait: crate::patron_account::credits_wait(&account),
+        may_discount: session.identity.can(Permission::Discount),
+        may_refund: session.identity.can(Permission::Refund),
         may_charge: session.identity.can(Permission::ManualCharges),
         account: account_rows(t, &account),
         holds: crate::patron_holds::hold_rows(t, &holds),

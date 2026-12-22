@@ -3,7 +3,7 @@
 //! (docs/specs/circulation/account.md, items 38 to 44; evolution roadmap item W2-12).
 
 use elzevir_app::accounts::{
-    CreditsUsed, ManualEntry, ManualEntryRefusal, ManualPosted, SendId, UseCredits,
+    BadReason, CreditsUsed, ManualEntry, ManualEntryRefusal, ManualPosted, SendId, UseCredits,
     UseCreditsRefusal,
 };
 use elzevir_app::audit_entities::AuditEntity;
@@ -151,7 +151,10 @@ fn a_manual_charge_is_paid_and_a_manual_credit_is_voided_like_any_other() {
         .map(|line| (line.id.0, line.reason.as_deref()))
         .collect();
     assert_eq!(
-        reasons.iter().filter(|(_, reason)| reason.is_some()).count(),
+        reasons
+            .iter()
+            .filter(|(_, reason)| reason.is_some())
+            .count(),
         2,
         "{reasons:?}"
     );
@@ -179,10 +182,13 @@ fn a_manual_entry_is_refused_with_nothing_posted() {
             },
             ManualEntryRefusal::NotPositive,
         ),
-        (with_reason("  ".to_owned()), ManualEntryRefusal::NoReason),
+        (
+            with_reason("  ".to_owned()),
+            ManualEntryRefusal::Reason(BadReason::Missing),
+        ),
         (
             with_reason("x".repeat(501)),
-            ManualEntryRefusal::ReasonTooLong,
+            ManualEntryRefusal::Reason(BadReason::TooLong),
         ),
         (
             ManualEntry {
@@ -234,10 +240,22 @@ fn anonymizing_clears_what_was_written_and_keeps_the_amounts() {
     let library = library(&dir);
     let credit = post(&library, entry(&library, ManualKind::Credit, 200, 1)).unwrap();
     post(&library, entry(&library, ManualKind::Charge, 200, 2)).unwrap();
-    void(&library, credit.line.0, Some("Capa molhada por outra pessoa")).unwrap();
+    void(
+        &library,
+        credit.line.0,
+        Some("Capa molhada por outra pessoa"),
+    )
+    .unwrap();
     pay(&library, PaymentKind::Payment, 200, &[2]).unwrap();
     // The entries are in the History of the patron and of each line (rule b).
-    let entries = |entity, id| library.store.trail(entity, id, 0, 50).unwrap().entries.len();
+    let entries = |entity, id| {
+        library
+            .store
+            .trail(entity, id, 0, 50)
+            .unwrap()
+            .entries
+            .len()
+    };
     assert_eq!(entries(AuditEntity::Patron, library.patron.0), 5);
     assert_eq!(entries(AuditEntity::AccountLine, credit.line.0), 2);
 

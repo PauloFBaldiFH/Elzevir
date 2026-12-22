@@ -1109,6 +1109,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("manual_restrictions.sql"),
     // 243: the permission to post manual charges and credits (account.md, item 38).
     include_str!("manual_charges.sql"),
+    // 244: the permissions to discount and to refund a charge (account.md, items 45 and 46).
+    include_str!("charge_reductions.sql"),
 ];
 
 /// The migration that creates `match_keys`.

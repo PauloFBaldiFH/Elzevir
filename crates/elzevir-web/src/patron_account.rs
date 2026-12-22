@@ -10,14 +10,14 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::accounts::{
     AccountLine, AccountLineId, AlreadyRecorded, LineKind, MAX_LINES_PER_PAYMENT,
-    ManualEntryRefusal, PayRefusal, PaymentRequest, SendId, UseCredits, VoidRequest,
+    ManualEntryRefusal, PayRefusal, PaymentRequest, ReduceRefusal, SendId, UseCredits, VoidRequest,
 };
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
 use elzevir_app::loans::LoanDesk;
 use elzevir_app::staff::{Permission, StaffId};
-use elzevir_domain::account::PaymentKind;
+use elzevir_domain::account::{DebitType, PaymentKind};
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{AccountRow, I18n, Notice, PatronSection};
@@ -61,6 +61,11 @@ pub(crate) fn account_rows(t: &I18n, lines: &[AccountLine]) -> Vec<AccountRow> {
                 amount: money(t, line.amount),
                 outstanding: money(t, line.outstanding),
                 payable: matches!(line.kind, LineKind::Debit(_)) && line.outstanding.0 > 0,
+                discountable: matches!(
+                    line.kind,
+                    LineKind::Debit(kind) if !matches!(kind, DebitType::Payout | DebitType::Void)
+                ) && line.outstanding.0 > 0,
+                refundable: line.refundable.0 > 0,
                 voidable: matches!(line.kind, LineKind::Credit(_)) && !line.void,
                 receipt: matches!(line.kind, LineKind::Credit(_)),
             }
@@ -202,7 +207,8 @@ pub(crate) async fn circulate(
         Ok(Ok(output)) => Ok(Ok(output)),
         Ok(Err(CirculationDeskError::Refused(
             CirculationRefusal::Pay(PayRefusal::AlreadyRecorded(recorded))
-            | CirculationRefusal::Manual(ManualEntryRefusal::AlreadyRecorded(recorded)),
+            | CirculationRefusal::Manual(ManualEntryRefusal::AlreadyRecorded(recorded))
+            | CirculationRefusal::Reduce(ReduceRefusal::AlreadyRecorded(recorded)),
         ))) => Ok(Err(already_recorded(t, &recorded))),
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
             Ok(Err(refusal_notices(t, &refusal).into()))
@@ -382,7 +388,7 @@ async fn recorded(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use elzevir_domain::account::{CreditType, DebitType};
+    use elzevir_domain::account::CreditType;
 
     #[test]
     fn every_type_of_line_has_a_name_in_both_languages() {

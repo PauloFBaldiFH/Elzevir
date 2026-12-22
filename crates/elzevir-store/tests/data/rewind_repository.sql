@@ -1,3 +1,6 @@
+-- Undo migration 244 (the permissions to discount and to refund a charge).
+DELETE FROM staff_permissions WHERE permission IN ('discount', 'refund');
+DELETE FROM staff_profile_permissions WHERE permission IN ('discount', 'refund');
 -- Undo migration 243 (the permission to post manual charges and credits).
 DELETE FROM staff_permissions WHERE permission = 'manual_charges';
 DELETE FROM staff_profile_permissions WHERE permission = 'manual_charges';

@@ -68,6 +68,17 @@ pub(crate) fn charges(state: &AppState, session: &ActiveSession) -> bool {
     circulates(state, session) && session.identity.can(Permission::ManualCharges)
 }
 
+/// Whether the operator discounts charges, at the desk (account.md, item 45).
+pub(crate) fn discounts(state: &AppState, session: &ActiveSession) -> bool {
+    circulates(state, session) && session.identity.can(Permission::Discount)
+}
+
+/// Whether the operator gives back what was paid of a charge, at the desk (account.md, item
+/// 46).
+pub(crate) fn refunds(state: &AppState, session: &ActiveSession) -> bool {
+    circulates(state, session) && session.identity.can(Permission::Refund)
+}
+
 pub(crate) fn waits_holds(state: &AppState, session: &ActiveSession) -> bool {
     state.patrons.is_some()
         && state.loans.is_some()

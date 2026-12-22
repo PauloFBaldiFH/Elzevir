@@ -93,6 +93,8 @@
     { "route": "/equipe/leitores/{id}/restricoes", "patron_data": true, "hub": "patrons", "kind": "operation", "access": "staff_bar::restricts", "name": "restrictions-title" },
     { "route": "/equipe/leitores/{id}/conta/debito", "patron_data": true, "hub": "patrons", "kind": "operation", "access": "staff_bar::charges", "name": "account-manual-charge-title" },
     { "route": "/equipe/leitores/{id}/conta/credito", "patron_data": true, "hub": "patrons", "kind": "operation", "access": "staff_bar::charges", "name": "account-manual-credit-title" },
+    { "route": "/equipe/leitores/{id}/conta/{line}/desconto", "patron_data": true, "hub": "patrons", "kind": "operation", "access": "staff_bar::discounts", "name": "account-discount-title" },
+    { "route": "/equipe/leitores/{id}/conta/{line}/reembolso", "patron_data": true, "hub": "patrons", "kind": "operation", "access": "staff_bar::refunds", "name": "account-refund-title" },
     { "route": "/equipe/leitores/{id}/historico", "patron_data": true, "hub": "patrons", "kind": "record", "access": "staff_bar::circulates", "name": "trail-patron-title" },
     { "route": "/equipe/leitores/{id}/reservas/historico", "patron_data": true, "hub": "patrons", "kind": "record", "access": "staff_bar::circulates", "name": "hold-history-title" },
     { "route": "/equipe/leitores/alteracoes", "patron_data": true, "hub": "patrons", "kind": "worklist", "access": "patron_details::reviews_requests", "name": "detail-requests-title" },

@@ -130,6 +130,10 @@ pub struct StaffPatron<'a> {
     pub account: Vec<AccountRow>,
     /// Whether credits wait while the patron owes (account.md, item 40).
     pub credits_wait: bool,
+    /// Whether the staff member may discount a charge (account.md, item 45).
+    pub may_discount: bool,
+    /// Whether the staff member may refund a charge (account.md, item 46).
+    pub may_refund: bool,
     /// Whether the staff member may post manual charges and credits (account.md, item 38).
     pub may_charge: bool,
     /// The patron's holds, oldest first.
@@ -285,6 +289,10 @@ pub struct AccountRow {
     pub outstanding: String,
     /// Whether it still owes, so it can be chosen for a payment.
     pub payable: bool,
+    /// Whether it is a charge that may be discounted (account.md, item 45).
+    pub discountable: bool,
+    /// Whether it is a charge with something to give back (account.md, item 47).
+    pub refundable: bool,
     /// Whether it is a credit that may be voided (account.md, item 32).
     pub voidable: bool,
     /// Whether it is a credit, which has a receipt (receipts.md, item 6).
@@ -406,6 +414,50 @@ pub struct StaffManualEntry<'a> {
     pub desks: Vec<DeskOption>,
     /// What was typed in a form that was refused.
     pub typed: EntryTyped,
+}
+
+/// The form of a discount on a charge or of a refund of it (docs/specs/circulation/account.md,
+/// items 45 to 49).
+#[derive(Template)]
+#[template(path = "staff_charge_reduction.html")]
+pub struct StaffChargeReduction<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The name of this sending of the form (account.md, item 37).
+    pub send: String,
+    /// The patron's id.
+    pub id: i64,
+    /// The charge.
+    pub line: i64,
+    /// The patron's name.
+    pub name: String,
+    /// Whether it is a refund; otherwise a discount.
+    pub refund: bool,
+    /// The charge as the account shows it: one row.
+    pub charge: Vec<AccountRow>,
+    /// The most it may be; `None` when there is nothing to discount or give back.
+    pub most: Option<String>,
+    /// Why the last sending was refused.
+    pub notices: Vec<Notice>,
+    /// The branches; the selected one is where it is posted.
+    pub desks: Vec<DeskOption>,
+    /// What the fields start with.
+    pub typed: ReductionTyped,
+    /// Whether the form came back refused, so leaving it asks first.
+    pub warns: bool,
+}
+
+/// The form of a discount or a refund, as typed.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ReductionTyped {
+    /// The amount.
+    pub amount: String,
+    /// The reason.
+    pub reason: String,
+    /// Whether a refund stays as credit; otherwise the patron takes it away.
+    pub credit: bool,
 }
 
 /// The form of a manual charge or credit, as typed.
