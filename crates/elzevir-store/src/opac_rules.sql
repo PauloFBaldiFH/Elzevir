@@ -122,6 +122,21 @@ CREATE TRIGGER IF NOT EXISTS opac_rules_item_moved AFTER UPDATE OF instance_id O
     UPDATE instance_datestamps SET changed_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
         WHERE instance_id IN (OLD.instance_id, NEW.instance_id);
 END;
+-- Whether the public saw a record before the command being written took its first Item: a
+-- record goes to the bin after its Items, when no rule reads anything of it any more
+-- (record-bin.md, item 58). Emptied by the command handler, as `opac_copy_changes`.
+CREATE TABLE IF NOT EXISTS opac_record_changes (
+    instance_id INTEGER PRIMARY KEY,
+    was_hidden INTEGER NOT NULL CHECK (was_hidden IN (0, 1))
+) STRICT;
+CREATE TRIGGER IF NOT EXISTS opac_rules_item_removing BEFORE DELETE ON items
+    WHEN EXISTS (SELECT 1 FROM opac_item_rules) BEGIN
+    INSERT INTO opac_record_changes (instance_id, was_hidden)
+        SELECT OLD.instance_id,
+               EXISTS (SELECT 1 FROM opac_hidden_instances WHERE id = OLD.instance_id)
+        WHERE NOT EXISTS (SELECT 1 FROM opac_record_changes
+                          WHERE instance_id = OLD.instance_id);
+END;
 CREATE TRIGGER IF NOT EXISTS opac_rules_item_removed AFTER DELETE ON items
     WHEN EXISTS (SELECT 1 FROM opac_item_rules) BEGIN
     UPDATE instance_datestamps SET changed_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')

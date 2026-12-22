@@ -153,6 +153,7 @@ fn shown(drafts: &Drafts, t: &I18n, outcome: SourceOutcome, page: u32) -> DraftO
             total,
             drafts: found,
             skipped,
+            missing,
         } => {
             if total == 0 && found.is_empty() && skipped == 0 {
                 return DraftOutcome::Nothing;
@@ -181,6 +182,7 @@ fn shown(drafts: &Drafts, t: &I18n, outcome: SourceOutcome, page: u32) -> DraftO
                 total: t.get_numbers("draft-found", &[("total", total)]),
                 drafts: lines,
                 skipped,
+                missing,
                 next_page: (shown_so_far < total && page < MAX_DRAFT_PAGE).then_some(page + 1),
             }
         }

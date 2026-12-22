@@ -61,6 +61,7 @@ fn view(id: i64, title: &str) -> InstanceView {
         work: WorkId(id),
         work_version: 1,
         work_title: title.to_owned(),
+        title_key: title.to_lowercase(),
         hub: None,
         material: Material {
             content: Some(ContentKind::Text),

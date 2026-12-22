@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The "Bin" screen: the deletions, one of them, and restoring from it
-//! (docs/specs/catalog/record-bin.md, items 35 to 40).
+//! (docs/specs/catalog/record-bin.md, items 35 to 40), or deleting it for good (item 45).
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -18,15 +18,16 @@ use elzevir_app::block_deletion::Neighbor;
 use elzevir_app::catalog::{CatalogOutput, CatalogReadError, CatalogReader, CatalogRefusal};
 use elzevir_app::editing::{Edit, EditFailed};
 use elzevir_app::record_bin::{
-    MissingLink, MissingPlace, Restore, RestoreDeletion, RestoreRefusal, Restored, RestoredItems,
-    Unfit,
+    MissingLink, MissingPlace, Needed, PurgeDeletion, PurgeRefusal, Restore, RestoreDeletion,
+    RestoreRefusal, Restored, RestoredItems, Unfit,
 };
 use elzevir_app::staff::Permission;
+use elzevir_domain::bin_period::BinPeriod;
 use elzevir_domain::catalog::ItemId;
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use elzevir_web_templates::{
-    BinBack, BinBlockView, BinDeletionPage, BinListPage, BinRestoredPage, BinRowView, I18n,
-    url_encode,
+    BinBack, BinBlockView, BinDeletionPage, BinListPage, BinNeededView, BinPeriodView,
+    BinPurgePage, BinPurgedPage, BinRestoredPage, BinRowView, I18n, url_encode,
 };
 use serde::Deserialize;
 
@@ -36,18 +37,34 @@ use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
 
-const PATH: &str = "/equipe/acervo/lixeira";
+pub(crate) const PATH: &str = "/equipe/acervo/lixeira";
 
 /// The address of the list and of one deletion.
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route(PATH, get(list))
+        .route(
+            crate::bin_past::PATH,
+            get(crate::bin_past::confirm).post(crate::bin_past::purge),
+        )
         .route("/equipe/acervo/lixeira/{deletion}", get(show).post(restore))
+        .route(
+            "/equipe/acervo/lixeira/{deletion}/para-sempre",
+            get(confirm_purge).post(purge),
+        )
 }
 
-/// Whether `session` may restore anything, and so sees the bin (item 35).
+/// Whether `session` may restore anything, or delete it for good, and so sees the bin (item
+/// 35).
 pub(crate) fn opens_bin(_: &AppState, session: &ActiveSession) -> bool {
-    session.identity.can(Permission::DeleteRecords) || session.identity.can(Permission::DeleteItems)
+    session.identity.can(Permission::DeleteRecords)
+        || session.identity.can(Permission::DeleteItems)
+        || session.identity.can(Permission::PurgeBin)
+}
+
+/// Whether `session` may delete for good what is in the bin (item 44).
+pub(crate) fn purges(_: &AppState, session: &ActiveSession) -> bool {
+    session.identity.can(Permission::PurgeBin)
 }
 
 /// The session that sees the bin, or the answer to who does not.
@@ -96,19 +113,55 @@ async fn list(
     headers: HeaderMap,
     Query(query): Query<ListQuery>,
 ) -> Response {
-    if let Err(refused) = admitted(&state, &headers) {
-        return *refused;
-    }
+    let session = match admitted(&state, &headers) {
+        Ok(session) => session,
+        Err(refused) => return *refused,
+    };
     let query = query.read();
     let asked = query.clone();
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let Ok(Ok(found)) = tokio::task::spawn_blocking(move || catalog.deletions(&asked)).await else {
         return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
     };
-    render(&list_page(&state.inner.i18n, &query, &found))
+    let period = period(&state, &session).await;
+    render(&list_page(&state.inner.i18n, &query, &found, period))
 }
 
-fn list_page<'a>(t: &'a I18n, query: &'a BinQuery, found: &BinPage) -> BinListPage<'a> {
+/// How long the bin keeps what the list shows, and what is past it (item 50).
+async fn period(state: &AppState, session: &ActiveSession) -> Option<BinPeriodView> {
+    let t = &state.inner.i18n;
+    let settings = crate::bin_period::in_force(state).await?;
+    let period = settings.bin_period_in_force();
+    let past = crate::bin_period::past(state, period)
+        .await
+        .filter(|past| past.count > 0);
+    Some(BinPeriodView {
+        kept: t.get_with(
+            if settings.bin_auto_purge && period != BinPeriod::ForEver {
+                "bin-period-kept-then-purged"
+            } else {
+                "bin-period-kept"
+            },
+            "value",
+            &crate::bin_period::period_text(t, period),
+        ),
+        purge: (past.is_some() && purges(state, session)).then_some(crate::bin_past::PATH),
+        past: past.map(|past| {
+            (
+                past.href(),
+                t.get_numbers("bin-period-past", &[("count", count(past.count))]),
+            )
+        }),
+        change: crate::catalog_settings::offered(state, session).then_some(crate::bin_period::PAGE),
+    })
+}
+
+fn list_page<'a>(
+    t: &'a I18n,
+    query: &'a BinQuery,
+    found: &BinPage,
+    period: Option<BinPeriodView>,
+) -> BinListPage<'a> {
     let date = |date: Option<jiff::civil::Date>| date.map(|date| date.to_string());
     let (from, to) = (
         date(query.from).unwrap_or_default(),
@@ -130,6 +183,7 @@ fn list_page<'a>(t: &'a I18n, query: &'a BinQuery, found: &BinPage) -> BinListPa
             .then(|| page(found.page + 1)),
         from,
         to,
+        period,
     }
 }
 
@@ -148,7 +202,7 @@ fn row(t: &I18n, row: &BinRow) -> BinRowView {
     }
 }
 
-fn what_is_left(t: &I18n, left: &BinCounts) -> String {
+pub(crate) fn what_is_left(t: &I18n, left: &BinCounts) -> String {
     counts(t, |kind| left.of(kind)).join(", ")
 }
 
@@ -157,7 +211,7 @@ fn who(t: &I18n, by: Option<&str>) -> String {
 }
 
 /// `2026-12-21T15:32:22Z` reads `2026-12-21 15:32 UTC`.
-fn shown(at: &str) -> String {
+pub(crate) fn shown(at: &str) -> String {
     format!(
         "{} {} UTC",
         at.get(..10).unwrap_or(at),
@@ -226,6 +280,10 @@ fn deletion_page<'a>(
         ),
         counts: what_is_left(t, &left),
         refused,
+        purge: session
+            .identity
+            .can(Permission::PurgeBin)
+            .then(|| format!("{PATH}/{}/para-sempre", found.deletion)),
         withheld: (!session.identity.can(needed)).then(|| {
             t.get_with(
                 "bin-no-permission",
@@ -412,6 +470,132 @@ async fn restore(
             let mut page = render(&deletion_page(t, &session, &again, Some(text)));
             *page.status_mut() = StatusCode::CONFLICT;
             page
+        }
+        Ok(Ok(_)) => (StatusCode::INTERNAL_SERVER_ERROR, "unexpected answer").into_response(),
+        Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
+
+/// How many of what other deletions need the page names, with the total (item 43).
+const NEEDED_SHOWN: usize = 20;
+
+/// The deletion a session may delete for good, or the answer to who may not.
+async fn to_purge(
+    state: &AppState,
+    headers: &HeaderMap,
+    deletion: i64,
+) -> Result<(ActiveSession, BinDeletion), Box<Response>> {
+    let session = admitted(state, headers)?;
+    if !purges(state, &session) {
+        return Err(Box::new(crate::refusal::lacks(&[Permission::PurgeBin])));
+    }
+    match read(state, deletion).await {
+        Ok(Some(found)) => Ok((session, found)),
+        Ok(None) => Err(Box::new(nothing_left(&state.inner.i18n))),
+        Err(failed) => Err(Box::new(failed)),
+    }
+}
+
+/// `GET /equipe/acervo/lixeira/{deletion}/para-sempre`: what would go for good (item 45).
+async fn confirm_purge(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(deletion): Path<i64>,
+) -> Response {
+    match to_purge(&state, &headers, deletion).await {
+        Ok((session, found)) => render(&purge_page(&state.inner.i18n, &session, &found)),
+        Err(answer) => *answer,
+    }
+}
+
+fn purge_page<'a>(
+    t: &'a I18n,
+    session: &'a ActiveSession,
+    found: &BinDeletion,
+) -> BinPurgePage<'a> {
+    let titled = found.blocks.first();
+    BinPurgePage {
+        t,
+        csrf: &session.csrf,
+        endpoint: format!("{PATH}/{}/para-sempre", found.deletion),
+        back: format!("{PATH}/{}", found.deletion),
+        title: titled
+            .map(|block| known_as(t, block, false))
+            .unwrap_or_default(),
+        counts: what_is_left(t, &found.counts()),
+        needed_total: t.get_numbers("bin-purge-needed", &[("count", count(found.needed.len()))]),
+        needed: found
+            .needed
+            .iter()
+            .take(NEEDED_SHOWN)
+            .map(|needed| needed_view(t, needed))
+            .collect(),
+        more: (found.needed.len() > NEEDED_SHOWN).then(|| {
+            t.get_numbers(
+                "bin-purge-needed-more",
+                &[("count", count(found.needed.len() - NEEDED_SHOWN))],
+            )
+        }),
+    }
+}
+
+/// What needs a block, with the page where it is solved.
+fn needed_view(t: &I18n, needed: &Needed) -> BinNeededView {
+    BinNeededView {
+        text: t.get_texts(
+            "bin-purge-needed-by",
+            &[
+                ("name", &needed.known_as),
+                ("by", &number_text(t, needed.by)),
+                ("block", &number_text(t, needed.block)),
+            ],
+        ),
+        href: needed.deletion.map(|deletion| format!("{PATH}/{deletion}")),
+    }
+}
+
+/// `POST /equipe/acervo/lixeira/{deletion}/para-sempre`: `catalog.purge_deletion`.
+async fn purge(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(deletion): Path<i64>,
+    body: Bytes,
+) -> Response {
+    let (session, found) = match to_purge(&state, &headers, deletion).await {
+        Ok(asked) => asked,
+        Err(answer) => return *answer,
+    };
+    let sent = serde_urlencoded::from_bytes::<Vec<(String, String)>>(&body).unwrap_or_default();
+    let token = sent.iter().find(|(name, _)| name == "csrf");
+    if !token.is_some_and(|(_, token)| tokens_match(&session.csrf, token)) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let t = &state.inner.i18n;
+    let editor = Arc::clone(&state.inner.staff_ports.editor);
+    let actor = session.identity.id;
+    let edit = Edit::PurgeDeletion(PurgeDeletion { deletion });
+    match tokio::task::spawn_blocking(move || editor.apply(actor, edit)).await {
+        Ok(Ok(CatalogOutput::Purged(purged))) => {
+            let mut gone = BinCounts::default();
+            for block in &purged.blocks {
+                gone.add(block.entity);
+            }
+            render(&BinPurgedPage {
+                t,
+                counts: what_is_left(t, &gone),
+            })
+        }
+        Ok(Err(EditFailed::Refused(CatalogRefusal::Purge(refusal)))) => {
+            match refusal {
+                PurgeRefusal::DeletionGone(_) => nothing_left(t),
+                // Something was deleted since the page was read: it is shown now.
+                PurgeRefusal::Needed(needed) => {
+                    let found = BinDeletion { needed, ..found };
+                    let mut page = render(&purge_page(t, &session, &found));
+                    *page.status_mut() = StatusCode::CONFLICT;
+                    page
+                }
+            }
         }
         Ok(Ok(_)) => (StatusCode::INTERNAL_SERVER_ERROR, "unexpected answer").into_response(),
         Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),

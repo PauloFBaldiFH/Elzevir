@@ -122,6 +122,9 @@ pub struct HubImage {
     pub row_version: i64,
     /// Its title.
     pub title: String,
+    /// How many characters of the title do not count in order, when it was said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nonsort: Option<u8>,
     /// Its classes and statements.
     pub description: Description,
     /// The saved lists it is in, as the head of its family.
@@ -192,6 +195,9 @@ pub struct WorkImage {
     pub row_version: i64,
     /// Its title.
     pub title: String,
+    /// How many characters of the title do not count in order, when it was said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nonsort: Option<u8>,
     /// Its Hub.
     pub hub: Option<HubId>,
     /// The classification number.
@@ -379,6 +385,9 @@ pub struct InstanceImage {
     pub work: WorkId,
     /// Its title.
     pub title: String,
+    /// How many characters of the title do not count in order, when it was said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nonsort: Option<u8>,
     /// The edition statement.
     pub edition: Option<String>,
     /// The place of publication.
@@ -538,6 +547,7 @@ mod tests {
             id: HubId(7),
             row_version: 3,
             title: "Dom Casmurro".to_owned(),
+            nonsort: None,
             description: Description::default(),
             saved_lists: vec![SavedPlace {
                 list: "Revisão".to_owned(),

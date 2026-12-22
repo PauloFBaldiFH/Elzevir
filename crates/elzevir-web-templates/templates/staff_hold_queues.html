@@ -1,0 +1,37 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("queues-title") }}{% endblock %}
+{% block content %}
+<div class="registries hold-queues">
+<h1>{{ t.get("queues-title") }}</h1>
+<p class="form-hint">{{ t.get("queues-intro") }}</p>
+<p class="muted" role="status">{{ summary }}</p>
+{% if !rows.is_empty() %}
+<nav class="queue-orders" aria-label="{{ t.get("queues-order") }}">
+  <span>{{ t.get("queues-order") }}</span>
+  {% for (url, label, current) in orders %}<a href="{{ url }}"{% if *current %} aria-current="true"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+{% if let Some(range) = range %}<p class="muted">{{ range }}</p>{% endif %}
+{# Opening a queue is logged, so passing over its link must not fetch it. #}
+<table class="waiting-table" data-no-prefetch>
+  <thead><tr>
+    <th scope="col">{{ t.get("waiting-hold-title") }}</th>
+    <th scope="col">{{ t.get("queues-holds") }}</th>
+    <th scope="col">{{ t.get("queues-copies") }}</th>
+    <th scope="col">{{ t.get("queues-oldest") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr><td><a href="{{ row.url }}"{% if loop.first %} autofocus{% endif %}>{{ row.title }}</a>{% if let Some(author) = row.author %} <span class="muted">{{ author }}</span>{% endif %}</td><td>{{ row.queued }}</td><td>{{ row.copies }}</td><td>{{ row.oldest }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% if previous_url.is_some() || next_url.is_some() %}
+<nav class="patron-pages" aria-label="{{ t.get("waiting-pages") }}">
+  {% if let Some(url) = previous_url %}<a href="{{ url }}" rel="prev">{{ t.get("waiting-previous") }}</a>{% endif %}
+  {% if let Some(url) = next_url %}<a href="{{ url }}" rel="next">{{ t.get("waiting-next") }}</a>{% endif %}
+</nav>
+{% endif %}
+</div>
+{% endblock %}

@@ -52,6 +52,10 @@ impl HistoryReader for ElzevirStore {
                             logged.deleted_items =
                                 deleted_from(c, entity.id, seq, &logged.command)?;
                         }
+                        if kind == "catalog.purge_deletion" && entity.entity == EntityKind::Instance
+                        {
+                            logged.deleted_items = purged_of(c, entity.id, seq)?;
+                        }
                         Ok(logged)
                     })
                     .collect::<rusqlite::Result<Vec<_>>>()
@@ -120,6 +124,24 @@ fn deleted_from(
         )?
         .query_map(
             params![instance, command, seq, kind_number(EntityKind::Item)],
+            |row| row.get(0),
+        )?
+        .collect()
+}
+
+/// The Items of `instance` that the command numbered `seq` deleted for good, as
+/// [`deleted_from`] names them: they never come back (record-bin.md, item 46).
+fn purged_of(connection: &Connection, instance: i64, seq: i64) -> rusqlite::Result<Vec<String>> {
+    connection
+        .prepare_cached(
+            "SELECT coalesce(d.barcode, d.inventory_number, CAST(d.id AS TEXT))
+             FROM deleted_items d
+             JOIN audit_entities e ON e.entity_kind = ?3 AND e.entity_id = d.id
+                                  AND e.audit_seq = ?2
+             WHERE d.instance_id = ?1 ORDER BY d.id",
+        )?
+        .query_map(
+            params![instance, seq, kind_number(EntityKind::Item)],
             |row| row.get(0),
         )?
         .collect()

@@ -6,13 +6,16 @@
 use std::collections::BTreeSet;
 
 use elzevir_domain::catalog::{BranchId, IdentifierKind, InstanceId, isbn13};
+use elzevir_domain::suggestion::SuggestionStatus;
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
 use crate::catalog::{CatalogReader, InstanceView};
 use crate::opac::{self, OpacError, OpacScope, OpacSearch};
 use crate::opac_rules::OpacSight;
-use crate::purchase_suggestions::{MAX_ISBN_CHARS, MAX_TEXT_CHARS, SuggestionFields};
+use crate::purchase_suggestions::{
+    MAX_ISBN_CHARS, MAX_QUANTITY, MAX_TEXT_CHARS, Suggestion, SuggestionFields,
+};
 use crate::search::SearchIndex;
 
 /// The first `max` characters of `text`, so a long catalog field still fits the form.
@@ -163,6 +166,42 @@ where
         }
     }
     Ok(None)
+}
+
+/// The purchase suggestion a long hold queue calls for: what the record says of the title,
+/// the Items that would bring the queue down, and the queue itself in the note
+/// (docs/specs/acquisitions/suggestions.md, item 12a).
+#[must_use]
+pub fn queue_suggestion(
+    instance: &InstanceView,
+    more: Option<u32>,
+    note: String,
+) -> SuggestionFields {
+    SuggestionFields {
+        quantity: more.map(|more| {
+            u16::try_from(more)
+                .unwrap_or(MAX_QUANTITY)
+                .min(MAX_QUANTITY)
+        }),
+        note: Some(note),
+        ..prefill(instance)
+    }
+}
+
+/// The suggestion the library still works on among `made`: neither declined, nor already
+/// on the shelf, nor archived.
+#[must_use]
+pub fn in_progress(made: &[Suggestion]) -> Option<&Suggestion> {
+    made.iter().find(|suggestion| {
+        !suggestion.archived
+            && match suggestion.status {
+                SuggestionStatus::Pending
+                | SuggestionStatus::Checked
+                | SuggestionStatus::Accepted
+                | SuggestionStatus::Ordered => true,
+                SuggestionStatus::Rejected | SuggestionStatus::Available => false,
+            }
+    })
 }
 
 #[cfg(test)]

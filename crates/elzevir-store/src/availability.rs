@@ -30,5 +30,6 @@ pub(crate) fn announce(tx: &WriteTx<'_>) -> Result<(), StoreError> {
     )?;
     connection.execute_cached("DELETE FROM availability_changes", [])?;
     connection.execute_cached("DELETE FROM opac_copy_changes", [])?;
+    connection.execute_cached("DELETE FROM opac_record_changes", [])?;
     Ok(())
 }
