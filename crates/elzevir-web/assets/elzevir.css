@@ -3689,7 +3689,7 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 .relation-map .card-top { margin-bottom: 4px; padding-bottom: 4px; }
 .relation-instance, .relation-item { --card-border: var(--inst-border); --card-tint: var(--inst-bg); --pill-bg: var(--inst-pill); --pill-text: var(--inst-accent); }
 .relation-subscription { --card-border: var(--work-border); --card-tint: var(--work-bg); --pill-bg: var(--work-pill); --pill-text: var(--work-accent); }
-.relation-issue { --card-border: var(--hub-border); --card-tint: var(--hub-bg); --pill-bg: var(--hub-pill); --pill-text: var(--hub-accent); }
+.relation-issue, .relation-origin { --card-border: var(--hub-border); --card-tint: var(--hub-bg); --pill-bg: var(--hub-pill); --pill-text: var(--hub-accent); }
 .relation-detail, .relation-more { color: var(--text-muted); font-size: 0.78rem; }
 .relation-more { margin: 0; }
 .relation-map .cord-path.missing { stroke: var(--elzevir-color-out-text); opacity: 1; }

@@ -109,6 +109,7 @@ mod order_line_suggestions;
 mod order_lines;
 mod order_receipt_undo;
 mod order_receipts;
+mod order_relations;
 mod order_transfers;
 mod own_ai_key;
 pub use elzevir::{can_review_mixed_import, cli_mixed_import_access, cli_operator_standing};

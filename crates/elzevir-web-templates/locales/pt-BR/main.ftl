@@ -10516,6 +10516,35 @@ order-line-remove = Retirar esta linha
 order-line-saved = A linha foi salva.
 order-line-read-only = Só quem gerencia a cesta muda as linhas dela, e só enquanto a cesta está aberta.
 order-line-status = Situação
+order-line-relations = A que este pedido está ligado
+relation-column-origin = De onde vem
+relation-column-result = O que resultou
+relation-kind-suggestion = Sugestão
+relation-line-number = Linha { $number }
+relation-line-copies = { $received } de { $quantity } recebidos
+relation-order-of = pedido de
+relation-ordered-as = pedida em
+relation-in-basket = na cesta
+relation-has-line = tem a linha
+relation-paid-by = paga por
+relation-pays-for = paga
+relation-part-of = parte de
+relation-received-in-part = recebida em parte
+relation-received-on = recebida em
+relation-received = trouxe
+relation-buys = compra
+relation-bought-by = comprada por
+relation-from-line = veio de
+relation-broken-cancelled = cancelada
+relation-part-copies = { $count ->
+    [one] { $count } exemplar
+   *[other] { $count } exemplares
+}
+relation-part-invoice = na nota fiscal { $number }
+relation-more-parts = { $count ->
+    [one] { $count } outra parte recebida
+   *[other] { $count } outras partes recebidas
+}
 order-line-status-new = nova
 order-line-status-ordered = encomendada
 order-line-status-partial = recebida em parte
