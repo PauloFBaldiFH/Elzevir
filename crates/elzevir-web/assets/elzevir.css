@@ -1441,6 +1441,8 @@ a.card-works { text-decoration: none; }
 .bin-block { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 0; }
 .bin-block form { margin: 0 0 0 auto; }
 .bin-block form button { min-height: 0; padding: 4px 10px; font-size: 0.85rem; }
+.bin-page .form-actions button.danger { background: transparent; border: 1px solid var(--elzevir-color-error); color: var(--elzevir-color-error); }
+.bin-needed li { margin: 6px 0; }
 .bin-depth-1 { padding-inline-start: 24px; }
 .bin-depth-2 { padding-inline-start: 48px; }
 .bin-depth-3 { padding-inline-start: 72px; }
