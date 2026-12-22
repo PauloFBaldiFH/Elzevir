@@ -90,11 +90,7 @@ fn an_exception_places_what_koha_places() {
         if allowed == "1" {
             allow(&library);
         }
-        let exception = if asked == "1" {
-            because("Teacher")
-        } else {
-            None
-        };
+        let exception = (asked == "1").then(|| because("Teacher"));
         let placed = hold(&library, pickup, exception, false);
         let page_refuses = case == "already on hold";
         assert_eq!(
