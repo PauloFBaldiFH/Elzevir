@@ -260,6 +260,9 @@ pub struct PrefsReport {
     /// Every preference that differs from Koha's default, in one of the three lists, by
     /// name (items 10 to 12).
     pub lines: Vec<PreferenceLine>,
+    /// What Koha hid from the public, which `switch-from-koha` turns into rules
+    /// (docs/specs/catalog/opac-visibility.md, item 22).
+    pub hiding: crate::koha_opac_rules::KohaHiding,
     /// The policy choices of the registry whose Koha preference the dump has, with the
     /// value Koha applied, default included, for the switch to save
     /// (docs/specs/operations/policy-choices.md, item 22).
@@ -973,6 +976,21 @@ fn notices(values: &mut Values) -> Option<Section> {
     (!settings.is_empty()).then(|| Section::new("notices", settings))
 }
 
+/// The holds' settings that differ from the Elzevir's defaults.
+fn holds(values: &mut Values<'_>) -> Vec<(&'static str, Setting)> {
+    let mut holds = Vec::new();
+    if is_on(values.get("ExpireReservesMaxPickUpDelay")) {
+        values.place("ExpireReservesMaxPickUpDelay");
+        holds.push(("expire_waiting", Setting::Boolean(true)));
+    }
+    // On is the Elzevir's default too; only Koha's 0 is written.
+    if values.get("SuspendHoldsOpac").trim() == "0" {
+        values.place("SuspendHoldsOpac");
+        holds.push(("patrons_suspend", Setting::Boolean(false)));
+    }
+    holds
+}
+
 /// The `elzevir.toml` for these preferences (items 4 to 8).
 #[must_use]
 pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
@@ -986,16 +1004,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
     if let Some(settings) = long_overdue(&mut values) {
         sections.push(Section::new("circulation.long_overdue", settings));
     }
-    let mut holds = Vec::new();
-    if is_on(values.get("ExpireReservesMaxPickUpDelay")) {
-        values.place("ExpireReservesMaxPickUpDelay");
-        holds.push(("expire_waiting", Setting::Boolean(true)));
-    }
-    // On is the Elzevir's default too; only Koha's 0 is written.
-    if values.get("SuspendHoldsOpac").trim() == "0" {
-        values.place("SuspendHoldsOpac");
-        holds.push(("patrons_suspend", Setting::Boolean(false)));
-    }
+    let holds = holds(&mut values);
     if !holds.is_empty() {
         sections.push(Section::new("circulation.holds", holds));
     }
@@ -1064,6 +1073,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         cover_sources,
         lists_review: lists_review(&values, opac.sharing),
         policy_choices: policy_choices(&values),
+        hiding: hiding(&values),
         ..PrefsReport::default()
     };
     let legacy = legacy(&values, &mut report);
@@ -1103,6 +1113,18 @@ fn appearance_review(values: &Values) -> Vec<&'static str> {
         })
         .map(|(name, _)| name)
         .collect()
+}
+
+/// What Koha hid from the public (docs/specs/catalog/opac-visibility.md, item 22).
+fn hiding(values: &Values) -> crate::koha_opac_rules::KohaHiding {
+    let hides_record = "OpacHiddenItemsHidesRecord";
+    crate::koha_opac_rules::KohaHiding::read(
+        values.get("OpacHiddenItems"),
+        is_on(values.get("hidelostitems")),
+        values
+            .has(hides_record)
+            .then(|| is_on(values.get(hides_record))),
+    )
 }
 
 /// The registry's choice whose Koha preference is `name`, if any.
