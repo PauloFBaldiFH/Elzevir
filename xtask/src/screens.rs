@@ -116,7 +116,7 @@ pub(crate) struct Support {
     pub(crate) patron_data: bool,
 }
 
-/// A key of the header itself, beside the scopes' letters: `/`, `?` or `Alt` with a
+/// A key of the header itself, beside the scopes' letters: `/`, `?`, `F6` or `Alt` with a
 /// reserved letter (§22 item 6). The keyboard help lists it for staff whose access test
 /// passes.
 pub(crate) struct Key {
@@ -376,7 +376,7 @@ fn scope(value: &Value, index: usize, screens: &[Screen]) -> Result<Scope, Strin
     })
 }
 
-/// A key of the header, checked: `/`, `?`, or `Alt+` and an upper-case reserved letter,
+/// A key of the header, checked: `/`, `?`, `F6` (the Check-in scope's), or `Alt+` and an upper-case reserved letter,
 /// which no scope may take.
 fn key(value: &Value, index: usize) -> Result<Key, String> {
     let at = format!("keys[{index}]");
@@ -388,11 +388,11 @@ fn key(value: &Value, index: usize) -> Result<Key, String> {
                 if letter.is_ascii_uppercase()
                     && RESERVED_SHORTCUTS.contains(&letter.to_ascii_lowercase()))
         }
-        None => keys == "/" || keys == "?",
+        None => ["/", "?", "F6"].contains(&keys),
     };
     if !valid {
         return Err(format!(
-            "{JSON}: {at}: {keys:?} is not `/`, `?` or Alt with a reserved letter"
+            "{JSON}: {at}: {keys:?} is not `/`, `?`, `F6` or Alt with a reserved letter"
         ));
     }
     Ok(Key {
@@ -1021,12 +1021,16 @@ mod tests {
         let key = |keys: &str| {
             format!(r#"{{ "keys": "{keys}", "label": "l", "access": "staff_bar::any_staff" }}"#)
         };
-        assert_eq!(with(&[key("/"), key("?"), key("Alt+K")].join(",")), Ok(3));
+        assert_eq!(
+            with(&[key("/"), key("?"), key("F6"), key("Alt+K")].join(",")),
+            Ok(4)
+        );
         // A letter a scope may take, a lower-case letter, another key or the same key twice.
         for refused in [
             key("Alt+U"),
             key("Alt+k"),
             key("Ctrl+K"),
+            key("F7"),
             key("Alt+KL"),
             [key("Alt+K"), key("Alt+K")].join(","),
         ] {
