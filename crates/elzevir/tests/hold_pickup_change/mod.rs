@@ -102,7 +102,7 @@ fn the_patron_moves_a_hold_in_the_queue_to_another_branch() {
     let account = request(address, "GET", ACCOUNT, &patron, "");
     assert!(
         account.contains(&format!("<a href=\"{path}\">{LINK}</a>"))
-            && account.contains("pick up at Central"),
+            && account.contains("pick up at Biblioteca Central"),
         "{account}"
     );
     let page = request(address, "GET", &path, &patron, "");
@@ -110,8 +110,8 @@ fn the_patron_moves_a_hold_in_the_queue_to_another_branch() {
     assert!(
         page.to_lowercase().contains("cache-control: no-store")
             && page.contains("Dom Casmurro")
-            && page.contains("It is picked up at Central now.")
-            && page.contains("<option value=\"1\" selected>Central</option>")
+            && page.contains("It is picked up at Biblioteca Central now.")
+            && page.contains("<option value=\"1\" selected>Biblioteca Central</option>")
             && page.contains("<option value=\"2\">Anexo</option>"),
         "{page}"
     );
@@ -122,7 +122,7 @@ fn the_patron_moves_a_hold_in_the_queue_to_another_branch() {
     assert_status(&refused, 422);
     assert!(
         refused.contains("The item cannot be picked up at that library; choose another.")
-            && refused.contains("It is picked up at Central now."),
+            && refused.contains("It is picked up at Biblioteca Central now."),
         "{refused}"
     );
     assert_status(&send(address, &patron, &path, "forged", 2), 403);
@@ -183,7 +183,7 @@ fn a_hold_the_library_or_the_shelf_keeps_does_not_move() {
             assert!(
                 page.contains(why)
                     && page.contains("sk at the library desk")
-                    && page.contains("pick up at Central"),
+                    && page.contains("pick up at Biblioteca Central"),
                 "{page}"
             );
         }
@@ -217,7 +217,7 @@ fn an_application_moves_the_hold_through_the_api() {
     assert_eq!((status, &answer["reason"]), (409, &"pickup".into()));
     let gone = format!("{HOLDS}/999/pickup");
     assert_eq!(put(&gone, me, r#"{"pickup": 2}"#).0, 404);
-    assert_eq!(list()["pickup"], "Central");
+    assert_eq!(list()["pickup"], "Biblioteca Central");
     assert_eq!(put(&uri, me, r#"{"pickup": 2}"#).0, 204);
     assert_eq!(list()["pickup"], "Anexo");
 }

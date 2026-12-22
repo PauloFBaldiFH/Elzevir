@@ -588,9 +588,9 @@ async fn history(
         let mut branches = desks(trail.as_ref(), &read.entries)?;
         for what in &whats {
             let named: &[i64] = match what {
-                What::Reports { branch, .. }
-                | What::ActiveBranch { branch }
-                | What::HoldPickup { branch } => std::slice::from_ref(branch),
+                What::Reports { branch, .. } | What::ActiveBranch { branch } => {
+                    std::slice::from_ref(branch)
+                }
                 What::Reach {
                     branches: Some(branches),
                 } => branches,

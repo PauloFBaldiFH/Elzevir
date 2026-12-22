@@ -9,19 +9,24 @@ use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::item_status::StatusName;
 use elzevir_app::loans::ReturnDate;
-use elzevir_app::trail::{Part, PartChange, PatronPart, TrailEntry, TrailReader, VendorPart, What};
+use elzevir_app::trail::{
+    Part, PartChange, PatronPart, TrailEntry, TrailReader, VendorPart, What, describe,
+};
 use elzevir_domain::account::PaymentKind;
 use elzevir_web_templates::{I18n, TrailChange, TrailLine};
 
-/// The names of the branches where the page's operations were made, by id. A branch that is
-/// gone has none, and its line gives its number.
+/// The names of the branches where the page's operations were made, and of those its holds
+/// were moved to, by id. A branch that is gone has none, and its line gives its number.
 pub(crate) fn desks(
     trail: &dyn TrailReader,
     entries: &[TrailEntry],
 ) -> Result<BTreeMap<i64, String>, CatalogReadError> {
     let desks: BTreeSet<i64> = entries
         .iter()
-        .filter_map(|entry| entry.desk().map(|desk| desk.0))
+        .filter_map(|entry| match describe(entry, None) {
+            What::HoldPickup { branch } => Some(branch),
+            _ => entry.desk().map(|desk| desk.0),
+        })
         .collect();
     let mut names = BTreeMap::new();
     for desk in desks {
