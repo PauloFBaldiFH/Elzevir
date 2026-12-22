@@ -100,6 +100,7 @@ impl Shelf<'_> {
                     Way::ExtraDigit => "alternative-extra-digit",
                     Way::Translator => "alternative-translator",
                     Way::LongerMark => "alternative-longer-mark",
+                    Way::LongerWriter => "alternative-longer-writer",
                     Way::Year => "alternative-year",
                 }),
                 place: self.place(&other.number),
