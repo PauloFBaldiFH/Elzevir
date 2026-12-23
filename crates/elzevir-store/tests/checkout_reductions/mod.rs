@@ -33,7 +33,7 @@ fn charge(library: &Library, amount: i64, form: u8) {
 }
 
 /// A reduction of the line, from a form of its own named after `form`.
-fn asked(
+pub(super) fn asked(
     library: &Library,
     line: i64,
     reduction: Reduction,
@@ -52,7 +52,7 @@ fn asked(
     }
 }
 
-fn reduce(library: &Library, asked: ReduceCharge) -> Result<Reduced, ReduceRefusal> {
+pub(super) fn reduce(library: &Library, asked: ReduceCharge) -> Result<Reduced, ReduceRefusal> {
     let command = WriteCommand::Circulation(CirculationCommand::ReduceCharge(asked));
     match submit(&library.store, command) {
         Ok(WriteOutput::Circulation(CirculationOutput::Reduced(reduced))) => Ok(reduced),
