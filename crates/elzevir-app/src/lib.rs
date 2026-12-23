@@ -77,6 +77,7 @@ pub mod discovery;
 pub mod drafts;
 pub mod duplicates;
 pub mod editing;
+pub mod enrolments_ending;
 pub mod entity_image;
 pub mod export;
 pub mod expression;
