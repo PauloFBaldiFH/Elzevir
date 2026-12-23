@@ -74,6 +74,8 @@ pub enum ReportAnswer {
 pub struct ReportRunLines {
     /// How many lines there are, and which page this is.
     pub count: String,
+    /// Which branches they are of, for a report of what belongs to a branch.
+    pub branches: Option<String>,
     /// The heading of each column.
     pub headings: Vec<ReportHeading>,
     /// The cells of each line.

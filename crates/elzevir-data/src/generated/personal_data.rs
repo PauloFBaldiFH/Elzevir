@@ -175,7 +175,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
         table: "account_lines",
         links: &["patron_id"],
         through: None,
-        personal: &[],
+        personal: &["note"],
         other: &[
             "id",
             "debit_type",
@@ -189,14 +189,15 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
             "staff_id",
             "created_at",
             "updated_at",
-            "note",
             "send_id",
         ],
         export: &["account_lines"],
-        anonymized: Anonymized::Kept,
+        anonymized: Anonymized::Cleared,
         movement: &[("patron_id", Movement::Account)],
-        why: Some("A debt stays on the anonymized record's account (edge case 3)."),
-        statement: None,
+        why: Some(
+            "A debt stays on the anonymized record's account (edge case 3); what the staff wrote about the person goes, here and in the audit log (item 5).",
+        ),
+        statement: Some("UPDATE account_lines SET note = NULL WHERE patron_id = ?1"),
     },
     PersonalTable {
         table: "account_offsets",

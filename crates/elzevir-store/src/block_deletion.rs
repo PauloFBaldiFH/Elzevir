@@ -398,7 +398,7 @@ fn record_reasons(
 }
 
 /// The block as the screen names it: an Item by its Instance.
-fn neighbor(connection: &Connection, other: EntityRef) -> Result<Neighbor, StoreError> {
+pub(crate) fn neighbor(connection: &Connection, other: EntityRef) -> Result<Neighbor, StoreError> {
     let sql = match other.entity {
         EntityKind::Hub => "SELECT id, title FROM hubs WHERE id = ?1",
         EntityKind::Work => "SELECT id, title FROM works WHERE id = ?1",
