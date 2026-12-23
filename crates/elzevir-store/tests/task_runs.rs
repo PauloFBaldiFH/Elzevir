@@ -267,7 +267,7 @@ fn a_run_that_was_asked_for_keeps_who_asked() {
     let past = library.store.past(task).unwrap();
     let last = past.last.unwrap();
     assert_eq!(last.asked_by.as_deref(), Some("ana"));
-    assert_eq!(last.outcome(), Some(TaskOutcome::Done));
+    assert_eq!(last.outcome, Some(TaskOutcome::Done));
     assert_eq!((last.handled, last.left_out), (4, 1));
     assert_eq!(past.last_done, Some(DAY));
     let again = library.ask(task, DAY);
@@ -294,6 +294,31 @@ fn a_run_that_was_asked_for_keeps_who_asked() {
             Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(_)))
         ),
         "{denied:?}"
+    );
+}
+
+/// Item 21: a copy that was asked for leaves who asked, and no run.
+#[test]
+fn a_copy_that_was_asked_for_leaves_only_who_asked() {
+    let library = Library::new().with_ana();
+    let at = at(DAY).timestamp();
+    let ask = |task| library.ana(TaskCommand::AskCopy { task, at });
+    assert!(matches!(
+        ask(Task::Backup),
+        Ok(WriteOutput::Tasks(TaskOutput::Asked))
+    ));
+    assert_eq!(library.logged(), 1);
+    assert!(library.history(Task::Backup).is_empty());
+    // A task of the server cannot be marked as asked for without its run.
+    let fines = ask(Task::Fines);
+    assert!(
+        matches!(
+            fines,
+            Err(CommandFailed::Rejected(WriteRefusal::Tasks(
+                TaskRefusal::HasRuns
+            )))
+        ),
+        "{fines:?}"
     );
 }
 
@@ -339,7 +364,7 @@ fn the_runs_come_in_pages_and_without_those_that_did_nothing() {
     let outcomes = |runs: elzevir_app::tasks::RunsPage| -> Vec<_> {
         runs.runs
             .iter()
-            .map(|run| (run.outcome().unwrap(), run.handled, run.left_out))
+            .map(|run| (run.outcome.unwrap(), run.handled, run.left_out))
             .collect()
     };
     let rest = [

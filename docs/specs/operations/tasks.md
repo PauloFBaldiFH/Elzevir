@@ -1,6 +1,6 @@
 # The tasks the system runs by itself (v0)
 
-> Status: v0, item `W4-06` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit), in three parts: the registry and the history of the runs (items 1 to 13), the screen with "Run now" (items 14 to 20), and the operation tasks (backups, covers and index) on the same screen. Based on: [notices](../circulation/notices.md) (item 48), [scheduling and history](scheduler.md), [account](../circulation/account.md) (items 14 and 20), [LGPD](../circulation/lgpd.md) (item 15). Based on Koha 26.05.06.
+> Status: v0, item `W4-06` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit), in three parts: the registry and the history of the runs (items 1 to 13), the screen with "Run now" (items 14 to 20), and the operation tasks (backups, covers and index) on the same screen (items 21 to 23). Based on: [notices](../circulation/notices.md) (item 48), [scheduling and history](scheduler.md), [account](../circulation/account.md) (items 14 and 20), [LGPD](../circulation/lgpd.md) (item 15). Based on Koha 26.05.06.
 
 Fines, notices, automatic renewals, retention and other work run while nobody asks for them. The library has to be able to say what ran, when, and with what result, without opening the server.
 
@@ -28,9 +28,12 @@ Fines, notices, automatic renewals, retention and other work run while nobody as
    | `unused_images` | Images no text mentions ([news and pages](../interface/news-and-pages.md), item 19) | hourly | never |
    | `bin_purge` | The bin past its period ([record bin](../catalog/record-bin.md), item 56) | daily | the library did not choose it |
    | `import_batches` | Staged import batches past their retention ([import recipe](../catalog/import-recipe.md)) | daily | never |
+   | `covers` | Covers looked up in the outside sources ([covers](../catalog/covers.md), item 21) | hourly | the library chose no source |
+   | `backup` | The backup on the server ([scheduling and history](scheduler.md)) | on the chosen days | only when asked, if no day was chosen |
+   | `remote_copy` | The copy of the backup that leaves the computer (scheduler) | after the backup, or by its own plan | the library chose no place |
 
 3. **The rules do not change.** A task runs the same command as before, in the same order, with the same clock and time zone as parameters. This item only records it.
-4. **What is not here.** The sending of notices that already wait is continuous, and the [notice center](../circulation/notices.md) shows it. Backups, covers and the index come in the third part.
+4. **What is not here.** The sending of notices that already wait is continuous, and the [notice center](../circulation/notices.md) shows it. The search index follows each change (item 22).
 
 ### The history
 
@@ -58,6 +61,17 @@ Fines, notices, automatic renewals, retention and other work run while nobody as
 19. **What needs attention.** A task whose last run failed, or that has not been done since before yesterday, is marked on the page and counted in Administration, Pending. A task that is off never is, nor one the history knows nothing of. In the first hour after the server starts only a failure counts, because the server is still catching up. A run that ends well clears it.
 20. **Who may.** The pages and "Run now" need the permission **automatic tasks** ([staff profiles](staff-profiles.md), item 43k). Asking for a run is a command of its own (`tasks.run_now`), so the History of the task has who asked and when, and not what the server does every hour.
 
+### The operation tasks
+
+21. **The copies.** The operations worker makes the backup and the copy that leaves the computer, and keeps their history in the file that the server's panel shows ([scheduling and history](scheduler.md)). The page reads that same history, so the two never disagree, and `task_runs` has no line of them.
+    - **Backup:** the last backup with all the data, whoever asked for it; the next one, which is the chosen time or the next try after a failure; and "Run now", which asks the same worker for the same backup. One job at a time: while the worker is busy the request is refused. Without chosen days the page says that a backup is made only when somebody asks, and the button stays.
+    - **Copy outside the computer:** the last one sent, whatever the service. It has no button, because it follows the backup or its plan. When it is off, the page says what the library risks.
+    - **What needs attention:** a last copy that failed; or a backup not done two hours after the last chosen time, which leaves room for the first retries. A copy being made is not late.
+    - The worker keeps the latest 64 jobs, with no end time and no name. Who asked for a backup on this page is in the History of the task, as in item 20.
+    - The page names no folder, address, account or file. The panel does, for whoever looks after the server.
+22. **The search index** follows each change within seconds, so it has no runs and no button. The page says how many changes are still on their way, and it needs attention when the last try failed. The desk goes on working by barcode.
+23. **Covers** is a task like the others. The covers found are what it handled, and the titles looked up without one are what it had to leave. A run fails when no source answered; one that stops at its number of requests is done, and the next goes on from there.
+
 ## 2. Origin in Koha
 
 - `debian/koha-common.cron.daily` and `misc/cronjobs/`: each task is a script the system runs. Koha keeps no record of whether they ran; the administrator reads the cron mail on the server.
@@ -80,3 +94,5 @@ Not a parity area: each task keeps the rule of its own specification, and its pa
 6. The disk is full and the end cannot be written: the log says so, and the open run becomes `interrupted` the next time the task begins.
 7. Somebody asks for a run and the server stops in the middle: the run is `interrupted`, with who asked, and the task runs again under item 8.
 8. The server was off for a week: for an hour after it starts nothing is late, and by then each task was tried.
+9. The panel starts a backup and, at the same moment, somebody uses "Run now": the second is refused, because the worker is busy.
+10. The history of the copies cannot be read: the page answers that it is not available, and the tasks go on running.
