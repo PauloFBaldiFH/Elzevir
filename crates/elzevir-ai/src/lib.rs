@@ -15,6 +15,7 @@ use thiserror::Error;
 
 pub mod capture;
 pub mod provider;
+pub mod subjects;
 pub mod suggestions;
 
 mod wire;

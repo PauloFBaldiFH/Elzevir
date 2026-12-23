@@ -31,6 +31,7 @@ mod authority_merge;
 mod authority_own_identifiers;
 mod authority_search_terms;
 mod authority_unlink;
+mod authority_unmerge;
 mod authority_unrecorded;
 mod authority_unused;
 mod authority_works;

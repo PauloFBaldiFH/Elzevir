@@ -1275,12 +1275,14 @@ const MIGRATIONS: &[&str] = &[
     include_str!("return_claims.sql"),
     // 299: the login of the servers records are copied from (copy-cataloging.md, item 10).
     include_str!("source_server_logins.sql"),
-    // 300: the channel each hold was placed through (holds.md, item 7), two columns and an
+    // 300: what undoes a merge of authorities (authority-merge.md, item 56).
+    include_str!("authority_merge_undo.sql"),
+    // 301: the channel each hold was placed through (holds.md, item 7), two columns and an
     // index that `hold_channel::migrate` adds when missing.
     "SELECT 1;",
-    // 301: each renewal of a loan (renewal.md, item 6c), filled in by `loan_renewals::migrate`.
+    // 302: each renewal of a loan (renewal.md, item 6c), filled in by `loan_renewals::migrate`.
     include_str!("loan_renewals.sql"),
-    // 302: the desk exceptions and the sign-ins to the OPAC as rows (reports.md, "Desk
+    // 303: the desk exceptions and the sign-ins to the OPAC as rows (reports.md, "Desk
     // exceptions and OPAC sign-ins in a report"), the first filled in by
     // `desk_exceptions::migrate`.
     include_str!("desk_counts.sql"),
@@ -1408,11 +1410,11 @@ const ACCOUNT_MESSAGES_VERSION: i64 = 248;
 /// The migration that adds the name of the form a payment came from (W2-07).
 const PAYMENT_SEND_VERSION: i64 = 249;
 /// The migration that keeps the channel of a hold (RS4-04).
-const HOLD_CHANNEL_VERSION: i64 = 300;
+const HOLD_CHANNEL_VERSION: i64 = 301;
 /// The migration that keeps each renewal of a loan (RS4-06).
-const LOAN_RENEWALS_VERSION: i64 = 301;
+const LOAN_RENEWALS_VERSION: i64 = 302;
 /// The migration that keeps each desk exception (RS5-04).
-const DESK_COUNTS_VERSION: i64 = 302;
+const DESK_COUNTS_VERSION: i64 = 303;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
