@@ -74,6 +74,8 @@ pub struct ReportFile<W: Write + Seek> {
     body: Body<W>,
     lines: u64,
     bytes: u64,
+    /// What JSON has after the lines.
+    totals: Option<String>,
 }
 
 impl<W: Write + Seek> ReportFile<W> {
@@ -114,6 +116,7 @@ impl<W: Write + Seek> ReportFile<W> {
             body,
             lines: 0,
             bytes: 0,
+            totals: None,
         };
         if !matches!(file.body, Body::Json(_)) {
             let headings: Vec<_> = headings.iter().cloned().map(FileCell::Text).collect();
@@ -130,6 +133,23 @@ impl<W: Write + Seek> ReportFile<W> {
         self.write(cells)?;
         self.lines += 1;
         Ok(())
+    }
+
+    /// Writes what the columns come to, after the last line. In a table it is one line more,
+    /// with `label` in its first empty cell; in JSON it is apart, because it is not a line of
+    /// the report.
+    ///
+    /// # Errors
+    /// On a failure to write, or a file that would be over a limit.
+    pub fn totals(&mut self, label: &str, mut cells: Vec<FileCell>) -> Result<(), FileError> {
+        if matches!(self.body, Body::Json(_)) {
+            self.totals = Some(json_line(&cells));
+            return Ok(());
+        }
+        if let Some(empty) = (cells.iter_mut()).find(|cell| matches!(cell, FileCell::Empty)) {
+            *empty = FileCell::Text(label.to_owned());
+        }
+        self.write(&cells)
     }
 
     fn write(&mut self, cells: &[FileCell]) -> Result<(), FileError> {
@@ -149,20 +169,7 @@ impl<W: Write + Seek> ReportFile<W> {
                 (line.len(), MAX_TEXT)
             }
             Body::Json(out) => {
-                let mut line = String::from(if self.lines == 0 { "[" } else { ",\n[" });
-                for (at, cell) in cells.iter().enumerate() {
-                    if at > 0 {
-                        line.push(',');
-                    }
-                    match cell {
-                        FileCell::Empty => line.push_str("null"),
-                        FileCell::Text(text) => {
-                            line.push_str(&serde_json::Value::from(text.as_str()).to_string());
-                        }
-                        FileCell::Number { plain, .. } => line.push_str(plain),
-                    }
-                }
-                line.push(']');
+                let line = if self.lines == 0 { "" } else { ",\n" }.to_owned() + &json_line(cells);
                 out.write_all(line.as_bytes())?;
                 (line.len(), MAX_TEXT)
             }
@@ -198,13 +205,28 @@ impl<W: Write + Seek> ReportFile<W> {
         let out = match self.body {
             Body::Delimited { out, .. } => out,
             Body::Json(mut out) => {
-                write!(out, "],\"total\":{}}}", self.lines)?;
+                write!(out, "],\"total\":{}", self.lines)?;
+                if let Some(totals) = self.totals {
+                    write!(out, ",\"totals\":{totals}")?;
+                }
+                out.write_all(b"}")?;
                 out
             }
             Body::Sheet(sheet) => sheet.finish()?,
         };
         Ok((out, self.lines))
     }
+}
+
+fn json_line(cells: &[FileCell]) -> String {
+    let cells: Vec<_> = (cells.iter())
+        .map(|cell| match cell {
+            FileCell::Empty => "null".to_owned(),
+            FileCell::Text(text) => serde_json::Value::from(text.as_str()).to_string(),
+            FileCell::Number { plain, .. } => plain.clone(),
+        })
+        .collect();
+    format!("[{}]", cells.join(","))
 }
 
 /// The title within what Excel takes for a sheet: 31 characters, without some signs.
@@ -310,6 +332,41 @@ mod tests {
             serde_json::json!({
                 "version": 2, "title": "Preços {2026}", "columns": ["Título", "Preço"],
                 "rows": [["=Été; & <x>\u{1}", 1050.50], [null, "-7"]], "total": 2
+            })
+        );
+    }
+
+    #[test]
+    fn totals_end_a_table_and_stay_apart_in_json() {
+        let write = |format| {
+            let headings = ["A", "B", "C"].map(str::to_owned);
+            let mut file =
+                ReportFile::new(Cursor::new(Vec::new()), format, "x", &headings).unwrap();
+            let number = |plain: &str| FileCell::Number {
+                plain: plain.to_owned(),
+                shown: plain.replace('.', ","),
+            };
+            file.line(&[text("a"), number("1"), number("2.5")]).unwrap();
+            let totals = vec![FileCell::Empty, number("1"), FileCell::Empty];
+            file.totals("Total", totals).unwrap();
+            let (out, lines) = file.finish().unwrap();
+            assert_eq!(lines, 1);
+            out.into_inner()
+        };
+        let csv = FileFormat::Delimited {
+            separator: ';',
+            bom: false,
+        };
+        assert_eq!(
+            String::from_utf8(write(csv)).unwrap(),
+            "A;B;C\r\na;1;2,5\r\nTotal;1;\r\n"
+        );
+        let json: serde_json::Value = serde_json::from_slice(&write(FileFormat::Json)).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "version": 2, "title": "x", "columns": ["A", "B", "C"],
+                "rows": [["a", 1, 2.5]], "total": 1, "totals": [null, 1, null]
             })
         );
     }

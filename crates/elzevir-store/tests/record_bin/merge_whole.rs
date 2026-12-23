@@ -145,7 +145,7 @@ fn every_table_that_refers_to_an_instance_says_what_a_merge_does() {
 
 /// Everything else that may name the absorbed record: a loan, holds, a subscription of its
 /// own, a deposit, a part that names it, and a list with both.
-fn surrounded() -> Library {
+pub(crate) fn surrounded() -> Library {
     let library = Library::new();
     library.write(
         "INSERT INTO patron_categories (id, name, enrolment_months) VALUES (50, 'Leitor fictício', 12);
