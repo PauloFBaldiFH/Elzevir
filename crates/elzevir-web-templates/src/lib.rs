@@ -36,6 +36,7 @@ pub use assistant::{
 mod appearance;
 mod board;
 mod catalog_settings;
+mod category_ages;
 mod circulation_choices;
 mod contents;
 mod covers;
@@ -174,6 +175,7 @@ pub use catalog_settings::{
     BarcodeFormatChoice, ProfileForm, StaffCatalogSettings, StarterChoice, TableInspection,
     VersionRow,
 };
+pub use category_ages::{CategoryAgesForm, OutsideAgesLine, StaffCategoryAges};
 pub use circulation_choices::{
     ChoiceGroupShown, ChoiceShown, FileValues, MatrixRowShown, StaffBlockMatrix,
     StaffCirculationChoices, StaffExceptionReasons,
@@ -398,12 +400,13 @@ pub use staff_patrons::{
     DuplicatesView, EnrolmentEnding, EntryTyped, ExtraInput, FieldRule, FirstCategoryView,
     GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow, ListedCode,
     LoanCountLine, LoanLine, Notice, PasswordSection, PatronFieldForm, PatronFormRules,
-    PatronFormValues, PatronHeader, PatronLine, ReductionTyped, RestrictionLift, RestrictionRow,
-    RestrictionTyped, SheetChoices, SheetLineView, SheetResult, SituationAction, SituationRow,
-    SlipLine, SlipSection, StaffChargeReduction, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory,
-    StaffLoanCounts, StaffManualEntry, StaffPatron, StaffPatronCategories, StaffPatronFields,
-    StaffPatronForm, StaffPatronGuarantors, StaffPatronPaymentMethods, StaffPatronRestrictions,
-    StaffPatronSheet, StaffPatrons, StaffRenewal, StaffRestrictionTypes, StatusChip,
+    PatronFormValues, PatronHeader, PatronLine, PatronWarnings, ReductionTyped, RestrictionLift,
+    RestrictionRow, RestrictionTyped, SheetChoices, SheetLineView, SheetResult, SituationAction,
+    SituationRow, SlipLine, SlipSection, StaffChargeReduction, StaffCheckin, StaffCheckoutSlip,
+    StaffHoldHistory, StaffLoanCounts, StaffManualEntry, StaffPatron, StaffPatronCategories,
+    StaffPatronFields, StaffPatronForm, StaffPatronGuarantors, StaffPatronPaymentMethods,
+    StaffPatronRestrictions, StaffPatronSheet, StaffPatrons, StaffRenewal, StaffRestrictionTypes,
+    StatusChip,
 };
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
 pub use staff_print_settings::{
