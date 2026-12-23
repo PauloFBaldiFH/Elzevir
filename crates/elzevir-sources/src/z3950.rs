@@ -6,6 +6,7 @@ use elzevir_app::drafts::{DraftField, DraftQuery};
 use elzevir_app::source_servers::QuerySettings;
 pub use elzevir_app::source_servers::RecordSyntax;
 
+use crate::Credentials;
 use crate::ber::{
     self, BerError, Class, EXTERNAL, Element, INTEGER, OBJECT_IDENTIFIER, OCTET_STRING, context,
     context_integer, context_of, sequence,
@@ -107,23 +108,25 @@ pub enum Pdu {
     Other(u32),
 }
 
-/// The Init (item 4), naming `version` as this implementation's version.
+/// The Init (item 4), naming `version` as this implementation's version, for whoever
+/// `credentials` says.
 #[must_use]
-pub fn init_request(version: &str) -> Vec<u8> {
-    context_of(
-        INIT_REQUEST,
-        &[
-            // Versions 1, 2 and 3 (bits 0 to 2); five unused bits.
-            context(3, &[0x05, 0xE0]),
-            // Options search and present (bits 0 and 1).
-            context(4, &[0x06, 0xC0]),
-            context_integer(5, MESSAGE_SIZE),
-            context_integer(6, MESSAGE_SIZE),
-            context(110, b"Elzevir"),
-            context(111, b"Elzevir"),
-            context(112, version.as_bytes()),
-        ],
-    )
+pub fn init_request(version: &str, credentials: &Credentials) -> Vec<u8> {
+    let mut parts = vec![
+        // Versions 1, 2 and 3 (bits 0 to 2); five unused bits.
+        context(3, &[0x05, 0xE0]),
+        // Options search and present (bits 0 and 1).
+        context(4, &[0x06, 0xC0]),
+        context_integer(5, MESSAGE_SIZE),
+        context_integer(6, MESSAGE_SIZE),
+    ];
+    parts.extend(credentials.id_authentication());
+    parts.extend([
+        context(110, b"Elzevir"),
+        context(111, b"Elzevir"),
+        context(112, version.as_bytes()),
+    ]);
+    context_of(INIT_REQUEST, &parts)
 }
 
 /// The Search of `query` in `databases` with the usual attributes (items 6 and 7).
@@ -600,7 +603,7 @@ mod tests {
 
     #[test]
     fn the_init_and_close_carry_what_the_spec_names() {
-        let encoded = init_request("0.1.0");
+        let encoded = init_request("0.1.0", &Credentials::default());
         let fields = ber::read(&encoded).unwrap().0.children().unwrap();
         assert_eq!(field(&fields, 3).unwrap().content, [0x05, 0xE0]);
         assert_eq!(field(&fields, 4).unwrap().content, [0x06, 0xC0]);

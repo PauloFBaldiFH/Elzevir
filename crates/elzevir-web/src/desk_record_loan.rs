@@ -143,7 +143,10 @@ pub(crate) async fn register_and_lend(
             };
             let (session, patrons, loans) = opened;
             let ports = (patrons, loans);
-            circulation::page(&state, &session, &headers, ports, patron, outcome).await
+            Box::pin(circulation::page(
+                &state, &session, &headers, ports, patron, outcome,
+            ))
+            .await
         }
         Err(Stopped::Answer(response)) => *response,
     }

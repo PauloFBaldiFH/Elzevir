@@ -32,15 +32,21 @@ pub struct StaffVendors<'a> {
     pub t: &'a I18n,
     /// What the last change did.
     pub notices: Vec<Notice>,
-    /// The vendors shown, by name.
+    /// The vendors of this page, by name.
     pub rows: Vec<VendorRow>,
+    /// Which vendors this page shows, in words; `None` when it shows them all.
+    pub range: Option<String>,
+    /// The page before.
+    pub previous_url: Option<String>,
+    /// The page after.
+    pub next_url: Option<String>,
     /// The filter as typed.
     pub filter: String,
     /// Whether inactive vendors are shown.
     pub inactive: bool,
     /// Whether the library has no vendor at all.
     pub none: bool,
-    /// How many vendors are shown out of how many, in words.
+    /// How many vendors the box found out of how many, in words.
     pub count: String,
     /// Whether the list counts invoices, for staff who see them.
     pub invoices: bool,

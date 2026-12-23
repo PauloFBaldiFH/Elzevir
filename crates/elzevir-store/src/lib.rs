@@ -31,6 +31,7 @@ mod authority_merge;
 mod authority_own_identifiers;
 mod authority_search_terms;
 mod authority_unlink;
+mod authority_unmerge;
 mod authority_unrecorded;
 mod authority_unused;
 mod authority_works;
@@ -72,6 +73,7 @@ mod capture_confirmation;
 mod capture_lookup;
 mod capture_usage;
 mod catalog;
+mod category_ages;
 mod circulation_rules;
 mod codes;
 mod config;
@@ -87,6 +89,7 @@ mod desk_day;
 mod desk_notices;
 mod desk_records;
 mod digest;
+mod donors;
 mod due_notices;
 mod due_preview;
 mod editing;
@@ -199,6 +202,7 @@ mod loan_notes;
 mod loans;
 mod local_subjects;
 mod long_overdue;
+mod lost_credits;
 mod lost_found;
 mod manual_restrictions;
 mod matching;
@@ -277,6 +281,7 @@ mod renewals;
 mod reports;
 pub mod repository;
 mod restrictions;
+mod return_claims;
 mod returns;
 mod routing_holds;
 mod routing_list_privacy;
@@ -348,6 +353,8 @@ pub struct Store<H: CommandHandler> {
     duplicate_records: versioned::Versioned<Vec<elzevir_app::record_duplicates::RecordGroup>>,
     /// The file's circulation values, which every read of the policy resolves with.
     circulation: elzevir_domain::policy::CirculationFile,
+    /// The file's values about the patron's account in the OPAC.
+    opac: elzevir_domain::opac_policy::OpacFile,
 }
 
 impl<H: CommandHandler> Store<H> {
@@ -364,6 +371,7 @@ impl<H: CommandHandler> Store<H> {
             duplicate_groups: _,
             duplicate_records: _,
             circulation: _,
+            opac: _,
         } = self;
         drop(readers);
         writer.shutdown()
@@ -387,6 +395,7 @@ impl<H: CommandHandler> Store<H> {
             duplicate_groups: versioned::Versioned::default(),
             duplicate_records: versioned::Versioned::default(),
             circulation: config.circulation,
+            opac: config.opac,
         })
     }
 
