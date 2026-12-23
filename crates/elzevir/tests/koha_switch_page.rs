@@ -30,8 +30,8 @@ CREATE TABLE `saved_sql` (`id` int(11) NOT NULL, `savedsql` mediumtext, `last_ru
 `report_name` varchar(255) NOT NULL);
 INSERT INTO `saved_sql` VALUES (1,'SELECT example_column FROM items',NULL,'Shelf check'),\
 (2,'SELECT example_column FROM issues','2026-11-30 08:00:00','Loans of the month');
-CREATE TABLE `z3950servers` (`id` int(11) NOT NULL, `host` varchar(255));
-INSERT INTO `z3950servers` VALUES (1,'server.example'),(2,'other.example');
+CREATE TABLE `smtp_servers` (`id` int(11) NOT NULL, `host` varchar(255));
+INSERT INTO `smtp_servers` VALUES (1,'server.example'),(2,'other.example');
 CREATE TABLE `letter` (`id` int(11) NOT NULL, `module` varchar(20) NOT NULL, `code` varchar(20) NOT NULL, \
 `branchcode` varchar(10) NOT NULL, `is_html` tinyint(1), `title` varchar(200), `content` mediumtext, \
 `message_transport_type` varchar(20) NOT NULL, `lang` varchar(25) NOT NULL);
@@ -42,6 +42,20 @@ CREATE TABLE `borrower_files` (`file_id` int(11) NOT NULL, `file_name` varchar(2
 INSERT INTO `borrower_files` VALUES (1,'example-patron.pdf');
 CREATE TABLE `koha_plugin_example_table` (`id` int(11) NOT NULL);
 INSERT INTO `koha_plugin_example_table` VALUES (1),(2),(3);";
+
+/// The servers records are copied from (docs/specs/catalog/copy-cataloging.md, item 9).
+const SERVER_TABLES: &str = "\
+CREATE TABLE `z3950servers` (`id` int(11) NOT NULL, `host` varchar(255) NOT NULL, `port` int(11), \
+`db` varchar(255), `userid` varchar(255), `password` varchar(255), `servername` longtext NOT NULL, \
+`checked` smallint(6), `rank` int(11), `syntax` varchar(80) NOT NULL, `timeout` int(11) NOT NULL, \
+`servertype` enum('zed','sru') NOT NULL, `encoding` mediumtext NOT NULL, \
+`recordtype` enum('authority','biblio') NOT NULL, `add_xslt` longtext);
+INSERT INTO `z3950servers` VALUES \
+(1,'z.example.org',210,'books','example-user','example-secret','Members only',1,2,'USMARC',0,'zed','utf8','biblio',NULL),\
+(2,'z.example.org',210,'open',NULL,NULL,'Open to all',1,1,'USMARC',0,'zed','utf8','biblio','Example.xsl'),\
+(3,'pica.example.org',210,'open',NULL,NULL,'Another format',1,3,'PICAMARC',0,'zed','utf8','biblio',NULL);
+CREATE TABLE `z3950servers_branches` (`server_id` int(11) NOT NULL, `branchcode` varchar(10) NOT NULL);
+INSERT INTO `z3950servers_branches` VALUES (2,'CTR');";
 
 /// When the overdue notices go out (docs/specs/migration/koha-cutover.md, item 7d).
 const OVERDUE_TABLES: &str = "\
@@ -104,7 +118,7 @@ fn dump() -> String {
              (4,NULL,'ADU',NULL,'recalls_allowed','2'),(5,'LUA',NULL,NULL,'issuelength','7'),\
              (6,NULL,NULL,NULL,'no_such_rule','1'),(7,NULL,NULL,NULL,'fine','0.75'),\
              (8,'CTR',NULL,NULL,'daysmode','');\n\
-             {left}\n{OVERDUE_TABLES}\n-- Dump completed",
+             {left}\n{OVERDUE_TABLES}\n{SERVER_TABLES}\n-- Dump completed",
             left = LEFT_TABLES,
             locals = locals.join(","),
             first = record(10, "O cortiço"),
@@ -293,6 +307,7 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
     assert!(!report.contains("fictional"), "{report}");
     the_report_names_the_overdue_notice_rules(&report);
     the_report_ends_with_what_stays_in_koha(&report);
+    the_servers_come_and_the_report_names_what_needs_attention(&data, &report);
 
     // The audit log keeps the same lists, rule values included.
     let store = open_store(&data);
@@ -409,7 +424,7 @@ fn the_report_ends_with_what_stays_in_koha(report: &str) {
     for line in [
         "To finish in Koha before the switch: none",
         "To set up again in Elzevir (1): Elzevir has them, but the switch does not bring them: write them down and make them again.",
-        "  Z39.50 and SRU servers to search records in: 2",
+        "  mail servers: 2",
         "Saved SQL reports (2): None is brought; the last to run come first. See whether Elzevir's reports answer the ones in use, and keep the results you need.",
         "  \"Loans of the month\": last run on 2026-11-30",
         "  \"Shelf check\": never run",
@@ -426,6 +441,50 @@ fn the_report_ends_with_what_stays_in_koha(report: &str) {
     }
     for private in ["example_column", "An example text", "example-patron.pdf"] {
         assert!(!report.contains(private), "{private} in\n{report}");
+    }
+}
+
+/// docs/specs/catalog/copy-cataloging.md, items 9 to 9i.
+fn the_servers_come_and_the_report_names_what_needs_attention(data: &Path, report: &str) {
+    use elzevir_app::source_servers::{ServerState, SourceServers as _};
+
+    for line in [
+        "servers to copy records from: 2 brought, 1 of them in use",
+        "servers that need a user or a password, which does not come: type it again, then ask the server: Members only",
+        "servers that had an XSLT over their records, which has no equivalent: check a record of each: Open to all",
+        "servers that were limited to some libraries and come for all: each operator chooses the servers asked: Open to all",
+        "server left out because Elzevir does not read its record format: Another format",
+    ] {
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line} not in\n{report}"
+        );
+    }
+    let store = open_store(data);
+    let servers: Vec<_> = store
+        .servers()
+        .unwrap()
+        .into_iter()
+        .map(|server| (server.entry.name, server.entry.state))
+        .collect();
+    assert_eq!(
+        servers,
+        [
+            ("Open to all".to_owned(), ServerState::InUse),
+            ("Members only".to_owned(), ServerState::Listed),
+        ]
+    );
+    store.shutdown().unwrap();
+    // The password and its user are nowhere: not in the report, not in the database.
+    let database = std::fs::read(data.join("elzevir.db")).unwrap();
+    for private in ["example-user", "example-secret"] {
+        assert!(!report.contains(private), "{private} in\n{report}");
+        assert!(
+            !database
+                .windows(private.len())
+                .any(|bytes| bytes == private.as_bytes()),
+            "{private} is in the database"
+        );
     }
 }
 
