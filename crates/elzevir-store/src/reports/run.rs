@@ -101,25 +101,23 @@ pub(super) fn visit(
         filled,
         limit,
         |tx, query, heads, _| {
-            let personal = query.personal().to_vec();
             let mut whole = visit(Piece::Heads(heads)).is_continue();
-            if !whole {
-                return Ok(Visited {
-                    totals: None,
-                    personal,
-                });
+            if whole {
+                read(tx, &query.lines(0, u64::MAX), |line| {
+                    let next = visit(Piece::Line(line));
+                    whole = next.is_continue();
+                    next
+                })?;
             }
-            read(tx, &query.lines(0, u64::MAX), |line| {
-                let next = visit(Piece::Line(line));
-                whole = next.is_continue();
-                next
-            })?;
             let totals = if whole && query.totals() {
                 totals(tx, query)?.1
             } else {
                 None
             };
-            Ok(Visited { totals, personal })
+            Ok(Visited {
+                totals,
+                personal: query.personal().to_vec(),
+            })
         },
     )
 }
