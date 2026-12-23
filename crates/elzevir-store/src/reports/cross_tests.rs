@@ -9,6 +9,7 @@ use elzevir_app::description::concept;
 use elzevir_app::material::ContentKind;
 use elzevir_app::reports::compiler::{Filled, MAX_ACROSS};
 use elzevir_app::reports::definition::{Checked, open};
+use elzevir_app::reports::ready::Ready;
 use elzevir_app::reports::run::{Asked, DEADLINE, Heads, ReportPage, RunError};
 use elzevir_app::reports::studio::Cell;
 use elzevir_app::staff::StaffId;
@@ -100,7 +101,7 @@ fn number(cell: Option<&Cell>) -> Option<i64> {
     })
 }
 
-/// The proof of `RS2-05`.
+/// The proof of `RS2-05` and `RS2-06`, with the report the product brings.
 #[test]
 fn a_cross_of_class_by_content_has_the_cells_of_the_fixed_report() {
     let (_dir, mut db) = library();
@@ -112,20 +113,8 @@ fn a_cross_of_class_by_content_has_the_cells_of_the_fixed_report() {
         .collect();
     // Four classes, one of them none, by four contents, without the music about music.
     assert_eq!(fixed.len(), 15, "{fixed:?}");
-    let page = run(
-        &mut db,
-        &json!({
-            "version": 2, "entity": "item",
-            "show": {"summary": {
-                "groups": [{"field": "main_class"}],
-                "across": "instance.content",
-                "measures": [{"of": {"count": "id"}}],
-                "totals": true
-            }},
-            "filter": {"where": {"field": "withdrawn", "is": "no"}}
-        }),
-    )
-    .unwrap();
+    let ready: Value = serde_json::from_str(Ready::Collection.definition()).unwrap();
+    let page = run(&mut db, &ready).unwrap();
     let mut cross = BTreeMap::new();
     for line in &page.lines {
         let class = number(line[0].as_ref());
