@@ -1629,6 +1629,14 @@ mod tests {
             Ok(None)
         }
 
+        fn merge_preview(
+            &self,
+            _: elzevir_domain::statement::EntityRef,
+            _: elzevir_domain::statement::EntityRef,
+        ) -> Result<Option<crate::record_merge::MergePreview>, CatalogReadError> {
+            Ok(None)
+        }
+
         fn deletions(
             &self,
             _: &crate::bin_listing::BinQuery,

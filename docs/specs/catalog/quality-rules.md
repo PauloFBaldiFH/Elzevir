@@ -75,23 +75,19 @@
     - A Koha in UNIMARC, told by the title it keeps in `200`: the same numbers mean other things there, and `switch-from-koha` reads MARC21.
 33. **Broader than the field, never narrower.** A property gathers what MARC spreads over several fields, so `100$a` suggests a contribution, which an entry in `700` also meets, and `020$a` suggests an identifier, which an ISSN also meets.
 
-## 7. What comes in the last part of the item
-
-- Default values of a new record.
-
-## 8. Out of scope
+## 7. Out of scope
 
 - A rule by content or carrier type ("sound recordings need a duration"). It needs a condition beside the property; the first version asks the same of every record.
 - A rule about the value: a format, a list, a minimum number of subjects.
 - Required fields that stop a save, as in Koha (item 2).
 
-## 9. Source in Koha
+## 8. Source in Koha
 
 - `marc_subfield_structure.mandatory` and `marc_tag_structure.mandatory`: a field a framework requires. `cataloguing/addbiblio.pl` marks it in the form, and the check runs in the browser before the form is sent, so that a record that comes by import or through the API is never held to it. The suggestion of section 6 reads both.
-- `marc_subfield_structure.defaultvalue`: the last part.
+- `marc_subfield_structure.defaultvalue`: the default values of a new record are in [creating from the screen](record-creation.md), items 37 to 46.
 - Koha keeps no list of the records that miss a required field, nor of the titles received that wait for cataloging.
 
-## 10. Parity
+## 9. Parity
 
 `livre`: configuration and interface. Intentional differences: the rule cites the ontology and not a MARC tag; there is one set and not one per framework; the rule marks and never blocks; and it holds for every record, whichever way it came in.
 

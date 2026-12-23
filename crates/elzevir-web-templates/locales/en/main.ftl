@@ -4515,6 +4515,38 @@ situation-hold-limit = The patron has as many holds as allowed: { $limit }.
 situation-source-hold-settings = Source: the library's hold settings ({ $setting }).
 situation-next-cancel-hold = Next: cancel a hold, or wait until one is filled.
 patron-suspended = Suspended until { $date }.
+patron-suspended-late = Suspended until { $date }: { $late ->
+    [one] 1 day late
+   *[other] { $late } days late
+}, { $days ->
+    [one] 1 day of suspension
+   *[other] { $days } days of suspension
+} for { $period ->
+    [one] each
+   *[other] every { $period }
+}.
+suspension-since = Since { $date }.
+suspension-origin-unknown = Its origin was not recorded.
+suspension-origin-koha = It came from Koha, which does not say which rule made it.
+suspension-origin-failed = The library chose to restrict a patron whose address is missing or wrong.
+suspension-origin-sheet = It came from a patron spreadsheet.
+suspension-late = An item due on { $due } came back on { $returned }, { $late ->
+    [one] 1 day late.
+   *[other] { $late } days late.
+}
+suspension-grace = { $grace ->
+    [one] 1 day of grace does not count.
+   *[other] { $grace } days of grace do not count.
+}
+suspension-rule = The circulation rule “{ $rule }”, { $value }, set for { $branch } · { $category } · { $policy }, decided it.
+suspension-rule-gone = (no longer registered)
+suspension-limited = The longest suspension, { $max ->
+    [one] 1 day
+   *[other] { $max } days
+}, limited it.
+suspension-added = It was counted from { $date }, the end of the suspension before it.
+suspension-open-days = The days the library is closed do not count.
+suspension-notice = Overdue notice { $level } restricted the patron, by the overdue rule set for { $branch } · { $category }.
 patron-suspended-lifted = Suspended until the staff lift it.
 patron-restricted-overdues = Restricted for overdue items until the staff lift it.
 patron-restricted-failed-notice = Restricted because a notice did not reach the patron, until the staff lift it. Next: correct the e-mail address or the mobile number on the record, then lift it.
@@ -5991,6 +6023,19 @@ opac-owes = You owe { $amount }.
 opac-suspended = Your borrowing is suspended until { $date }.
 opac-suspended-lifted = Your borrowing is suspended; please talk to the library.
 opac-restricted-overdues = Your borrowing is blocked because of overdue items; please return them and talk to the library.
+opac-suspension-ask = Ask the library for the reason.
+opac-suspension-late = You returned on { $returned } an item due on { $due }, { $late ->
+    [one] 1 day late.
+   *[other] { $late } days late.
+}
+opac-suspension-days = { $period ->
+    [one] Each day late suspends
+   *[other] Every { $period } days late suspend
+} for { $days ->
+    [one] 1 day.
+   *[other] { $days } days.
+}
+opac-suspension-notice = Overdue notice { $level } was sent to you.
 opac-restricted-failed-notice = Your borrowing is blocked because a message from the library did not reach you; check your e-mail address and mobile number and talk to the library.
 opac-messages-title = { $count ->
     [one] A message from the library
@@ -7111,6 +7156,8 @@ studio-measure-sum = { $field }: sum
 studio-measure-mean = { $field }: mean
 studio-measure-least = { $field }: least
 studio-field-or = { $first }, or { $second }
+studio-measure-share = { $measure } (%)
+studio-run-totals = Total of the report
 studio-measure-greatest = { $field }: greatest
 studio-block-rows = List each { $entity }
 studio-block-summary = Summarize by group each { $entity }
@@ -9466,6 +9513,26 @@ to-catalog-done = Off the list: { $title }.
 to-catalog-done-untitled = The title is off the list.
 to-catalog-gone = Nothing changed: this title was no longer on the list. Someone finished it, its record became complete, or its receipt was undone.
 to-catalog-pages = Pages of the titles received
+
+## Default values of a new record (docs/specs/catalog/record-creation.md, items 37 to 46).
+defaults-title = Default values of a new record
+defaults-intro = What a new record starts with, one set for each content type. Each value comes marked in the form until who catalogs confirms or changes it. Stored records never change.
+defaults-open-catalog = To add or change a set, open a new record in the catalog, fill in what repeats and choose “Keep as default values”.
+defaults-none = No default values yet: a new record starts as a printed book.
+defaults-remove = Remove
+defaults-remove-of = Remove the default values of { $content }
+defaults-removed = Default values removed: { $content }.
+defaults-stale = Nothing was removed: someone changed these values meanwhile. The page shows them as they are now.
+defaults-yes = yes
+defaults-start = Start with
+defaults-keep = Keep as default values
+defaults-replace = Replace the default values
+defaults-kept = Kept as the default values of { $content }. Titles, identifiers and links to other records were left out. This record was not created yet.
+defaults-replace-ask = { $content } already has default values. Nothing was kept yet: press again to replace them.
+defaults-error-content = Choose one content type: the default values are kept for it.
+trail-defaults-kept = kept the default values of { $content }
+trail-defaults-removed = removed the default values of { $content }
+edit-default = default value
 
 ## What the library expects of a record (docs/specs/catalog/quality-rules.md).
 quality-rules-title = What the library expects of a record

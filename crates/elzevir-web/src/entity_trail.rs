@@ -263,6 +263,19 @@ const SOURCE_SERVER: Kept = Kept {
     back: "trail-source-server-back",
 };
 
+/// The default values of a new record, one entity.
+const RECORD_DEFAULTS: Kept = Kept {
+    entity: AuditEntity::Settings,
+    access: crate::record_defaults::offered,
+    scope: "",
+    page: |_| crate::record_defaults::PAGE.to_owned(),
+    address: |_| format!("{}/historico", crate::record_defaults::PAGE),
+    about: "defaults-title",
+    gone: "defaults-title",
+    list: crate::record_defaults::PAGE,
+    back: "trail-opac-rules-back",
+};
+
 /// What the library expects of a record, one entity.
 const QUALITY_RULES: Kept = Kept {
     entity: AuditEntity::Settings,
@@ -383,6 +396,11 @@ const RECENT: &[(&str, &Kept, Option<i64>)] = &[
     ),
     (
         "administration",
+        &RECORD_DEFAULTS,
+        Some(elzevir_app::audit_entities::RECORD_DEFAULTS),
+    ),
+    (
+        "administration",
         &APPEARANCE,
         Some(elzevir_app::audit_entities::APPEARANCE),
     ),
@@ -468,6 +486,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/admin/catalogo/historico", get(catalog_settings))
         .route("/equipe/admin/visibilidade/historico", get(opac_rules))
         .route("/equipe/admin/qualidade/historico", get(quality_rules))
+        .route(
+            "/equipe/admin/valores-padrao/historico",
+            get(record_defaults),
+        )
         .route("/equipe/admin/aparencia/historico", get(appearance))
         .route("/equipe/admin/escolhas/historico", get(circulation_choices))
         .route("/equipe/admin/ia/historico", get(ai_center))
@@ -608,6 +630,13 @@ one!(
     quality_rules,
     QUALITY_RULES,
     elzevir_app::audit_entities::QUALITY_SETTINGS
+);
+one!(
+    /// `GET /equipe/admin/valores-padrao/historico`: the History of the default values of
+    /// a new record.
+    record_defaults,
+    RECORD_DEFAULTS,
+    elzevir_app::audit_entities::RECORD_DEFAULTS
 );
 one!(
     /// `GET /equipe/admin/escolhas/historico`: the policy choices' History.
