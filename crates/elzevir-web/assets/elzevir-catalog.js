@@ -1710,6 +1710,9 @@ function joinLines(station, slot) {
       const key = document.activeElement.dataset.draft;
       old.replaceWith(line);
       const same = [...line.querySelectorAll("[data-draft]")].find((button) => button.dataset.draft === key);
+      // A record that is no longer the first is behind it now, in sight.
+      const behind = same?.closest(".draft-others");
+      if (behind) behind.open = true;
       (same ?? line.querySelector('[data-action="draft-approve"]')).focus();
     } else {
       old?.remove();

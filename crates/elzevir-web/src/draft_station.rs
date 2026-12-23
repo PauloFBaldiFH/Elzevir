@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use elzevir_app::draft_lines::{Completeness, DraftLines, LineRecord, LinesChanged};
+use elzevir_app::draft_lines::{Completeness, DraftLines, LineRecord, LinesChanged, Part};
 use elzevir_app::drafts::{
     DRAFTS_PER_PAGE, Draft, DraftField, DraftQuery, DraftQueryError, DraftSource, DraftSummary,
     MAX_DRAFT_PAGE, SourceOutcome, SourceResult, TypedQuery,
@@ -412,23 +412,19 @@ fn completeness_words(t: &I18n, said: &Completeness) -> String {
         ("draft-has-contributors", said.contributors),
         ("draft-has-subjects", said.subjects),
     ];
-    let present = [
-        ("draft-has-edition", said.edition),
-        ("draft-has-language", said.language),
-        ("draft-has-extent", said.extent),
-        ("draft-has-classification", said.classification),
-        ("draft-has-rules", said.rules),
-    ];
     let parts: Vec<String> = counted
         .into_iter()
         .filter(|(_, many)| *many > 0)
         .map(|(key, many)| t.get_numbers(key, &[("count", u64::from(many))]))
-        .chain(
-            present
-                .into_iter()
-                .filter(|(_, has)| *has)
-                .map(|(key, _)| t.get(key)),
-        )
+        .chain(said.parts.iter().map(|part| {
+            t.get(match part {
+                Part::Edition => "draft-has-edition",
+                Part::Language => "draft-has-language",
+                Part::Extent => "draft-has-extent",
+                Part::Classification => "draft-has-classification",
+                Part::Rules => "draft-has-rules",
+            })
+        }))
         .collect();
     let numbers = [
         ("points", u64::from(said.points())),

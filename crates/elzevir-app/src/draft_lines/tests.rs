@@ -29,7 +29,7 @@ fn field(text: &str) -> Field {
 
 fn record(fields: &[&str]) -> Record {
     Record {
-        leader: b"00000nam a2200000 a 4500".to_vec(),
+        leader: *b"00000nam a2200000 a 4500",
         fields: fields.iter().map(|text| field(text)).collect(),
     }
 }
@@ -125,7 +125,8 @@ fn a_number_joins_only_with_its_agency_and_a_title_never_does() {
 fn completeness_is_a_sum_with_its_parts() {
     let bare = found(1, &["245 $aDom Casmurro"]).completeness;
     // The sample says AACR2 in the leader.
-    assert_eq!((bare.points(), bare.rules), (1, true));
+    assert_eq!(bare.parts, BTreeSet::from([Part::Rules]));
+    assert_eq!(bare.points(), 1);
     let mut fields = vec![
         "040 $aX$erda",
         "041 $apor",

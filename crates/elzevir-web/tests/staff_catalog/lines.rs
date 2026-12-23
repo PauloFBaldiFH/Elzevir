@@ -31,7 +31,10 @@ async fn each_answer_joins_the_lines_of_its_search() {
     assert_eq!(attribute(&second, "data-line"), line);
     assert!(second.contains("2 records from 1 source"), "{second}");
     let keys = second.matches(r#"data-action="draft-approve""#).count();
-    assert_eq!(keys, 2 * first.matches(r#"data-action="draft-approve""#).count());
+    assert_eq!(
+        keys,
+        2 * first.matches(r#"data-action="draft-approve""#).count()
+    );
 
     // Asked again, the page takes the place of what it had brought.
     let again = ask(&format!("&page=2&again=1&search={search}")).await;

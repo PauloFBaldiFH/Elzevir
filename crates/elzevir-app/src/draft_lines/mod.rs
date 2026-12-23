@@ -112,23 +112,31 @@ fn years(date: &str) -> BTreeSet<String> {
         .collect()
 }
 
+/// A part of a description that a record either has or does not (item 24), in the order
+/// they are shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Part {
+    /// An edition statement.
+    Edition,
+    /// The language.
+    Language,
+    /// A physical description.
+    Extent,
+    /// A classification number.
+    Classification,
+    /// The rules it was described by.
+    Rules,
+}
+
 /// How much a record says, by what it says (item 24).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Completeness {
     /// How many contributors it names.
     pub contributors: u32,
     /// How many subjects it has.
     pub subjects: u32,
-    /// Whether it has an edition statement.
-    pub edition: bool,
-    /// Whether it says its language.
-    pub language: bool,
-    /// Whether it has a physical description.
-    pub extent: bool,
-    /// Whether it has a classification number.
-    pub classification: bool,
-    /// Whether it says the rules it was described by.
-    pub rules: bool,
+    /// The other parts it has.
+    pub parts: BTreeSet<Part>,
 }
 
 impl Completeness {
@@ -139,30 +147,28 @@ impl Completeness {
         let count = |many: usize| u32::try_from(many).unwrap_or(u32::MAX);
         let filled =
             |text: &Option<String>| text.as_deref().is_some_and(|text| !text.trim().is_empty());
+        let parts = [
+            (Part::Edition, filled(&mapped.instance.edition)),
+            (Part::Language, !mapped.languages.is_empty()),
+            (Part::Extent, filled(&mapped.instance.extent)),
+            (Part::Classification, filled(&mapped.classification)),
+            (Part::Rules, says_its_rules(record)),
+        ];
         Self {
             contributors: count(mapped.contributions.len()),
             subjects: count(mapped.subjects.len()),
-            edition: filled(&mapped.instance.edition),
-            language: !mapped.languages.is_empty(),
-            extent: filled(&mapped.instance.extent),
-            classification: filled(&mapped.classification),
-            rules: says_its_rules(record),
+            parts: parts
+                .into_iter()
+                .filter_map(|(part, has)| has.then_some(part))
+                .collect(),
         }
     }
 
     /// A point for each contributor and subject, up to a limit, and for each other part.
     #[must_use]
     pub fn points(&self) -> u32 {
-        let parts = [
-            self.edition,
-            self.language,
-            self.extent,
-            self.classification,
-            self.rules,
-        ];
-        self.contributors.min(MOST_CONTRIBUTORS)
-            + self.subjects.min(MOST_SUBJECTS)
-            + parts.into_iter().map(u32::from).sum::<u32>()
+        let parts = u32::try_from(self.parts.len()).unwrap_or(u32::MAX);
+        self.contributors.min(MOST_CONTRIBUTORS) + self.subjects.min(MOST_SUBJECTS) + parts
     }
 }
 
