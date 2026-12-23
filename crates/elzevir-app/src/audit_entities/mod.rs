@@ -11,13 +11,16 @@
 mod families;
 
 use elzevir_domain::guarantor::Guarantor;
+use elzevir_domain::patron::PatronId;
 use elzevir_domain::statement::{EntityKind, EntityRef};
 
 use crate::authority_unlink::LinkedAuthority;
 use crate::catalog::{CatalogCommand, CatalogOutput};
 use crate::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange};
 use crate::commands::{StaffCommand, WriteCommand, WriteOutput};
+use crate::holds::HoldId;
 use crate::patrons::{PatronCommand, PatronOutput};
+use crate::quality_rules::QualityRulesCommand;
 use crate::restrictions::StaffRestrictionCommand;
 
 /// A kind of entity whose history the audit log is read for. The number is what
@@ -87,6 +90,8 @@ pub const CIRCULATION_SETTINGS: i64 = 3;
 pub const AI_CENTER: i64 = 4;
 /// The id of the OPAC settings row as an [`AuditEntity::Settings`] entity.
 pub const OPAC_SETTINGS: i64 = 5;
+/// The id of the quality settings row as an [`AuditEntity::Settings`] entity.
+pub const QUALITY_SETTINGS: i64 = 6;
 
 impl AuditEntity {
     /// Every kind, in number order.
@@ -377,11 +382,14 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         | WriteCommand::LibraryLists(_)
         | WriteCommand::PrintSettings(_)
         | WriteCommand::LabelBatches(_)
-        | WriteCommand::CardBatches(_) => Touched::Nothing(Untouched::NoHistory),
+        | WriteCommand::CardBatches(_)
+        // Reading the catalog for a rule is nobody's decision.
+        | WriteCommand::QualityRules(QualityRulesCommand::Measure) => Touched::Nothing(Untouched::NoHistory),
         WriteCommand::PatronLists(_) => Touched::Nothing(Untouched::PatronPrivate),
         WriteCommand::Appearance(_) => one(E::Settings, APPEARANCE),
         WriteCommand::AuthorTable(_) | WriteCommand::CatalogSettings(_) => one(E::Settings, CATALOG_SETTINGS),
         WriteCommand::OpacRules(_) => one(E::Settings, OPAC_SETTINGS),
+        WriteCommand::QualityRules(_) => one(E::Settings, QUALITY_SETTINGS),
         WriteCommand::CirculationSettings(_) => one(E::Settings, CIRCULATION_SETTINGS),
         WriteCommand::Cover(command) => families::cover(command),
         WriteCommand::Subscriptions(command) => families::subscription(command, output),
@@ -574,6 +582,7 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         ),
         PatronCommand::Update(update) => patron(update.patron.0),
         PatronCommand::View(id)
+        | PatronCommand::Consult(id)
         | PatronCommand::EndService(id)
         | PatronCommand::RevealCpf(id)
         | PatronCommand::Anonymize(id)
@@ -699,6 +708,21 @@ fn moved(change: &crate::hold_queue::HoldMove, output: &CirculationOutput) -> To
 
 /// The patron of a notice that failed or was put to go out again. A delivery that went well
 /// shows in the notice center, not in the History.
+/// The Items whose notes the staff marked (docs/specs/circulation/loan-notes.md, item 12).
+fn marked_notes(output: &CirculationOutput) -> Touched {
+    let items = if let CirculationOutput::LoanNotesMarked { items } = output {
+        items.as_slice()
+    } else {
+        &[]
+    };
+    items
+        .iter()
+        .fold(Touches::default(), |touches, item| {
+            touches.id(AuditEntity::Item, item.0)
+        })
+        .or(Untouched::Run)
+}
+
 fn notice(output: &CirculationOutput) -> Touched {
     let patron = if let CirculationOutput::NoticeMarked { undelivered } = output {
         *undelivered
@@ -725,6 +749,14 @@ fn rules(change: &RuleChange) -> Touched {
             AuditEntity::CirculationPolicy,
             change.scope.policy.map(|p| p.0),
         )
+        .or(Untouched::Run)
+}
+
+/// A change of a patron's hold: both show it.
+fn own_hold(patron: PatronId, hold: HoldId) -> Touched {
+    Touches::default()
+        .id(AuditEntity::Patron, patron.0)
+        .id(AuditEntity::Hold, hold.0)
         .or(Untouched::Run)
 }
 
@@ -778,14 +810,10 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
                 .maybe(E::Hold, hold)
                 .or(Untouched::Run)
         }
-        CirculationCommand::CancelHold(cancel) => Touches::default()
-            .id(E::Patron, cancel.patron.0)
-            .id(E::Hold, cancel.hold.0)
-            .or(Untouched::Run),
-        CirculationCommand::RequestHoldCancellation(request) => Touches::default()
-            .id(E::Patron, request.patron.0)
-            .id(E::Hold, request.hold.0)
-            .or(Untouched::Run),
+        CirculationCommand::CancelHold(cancel) => own_hold(cancel.patron, cancel.hold),
+        CirculationCommand::RequestHoldCancellation(request) => {
+            own_hold(request.patron, request.hold)
+        }
         CirculationCommand::ActOnWaitingHolds(change) => waiting_holds(change, output),
         CirculationCommand::CollectWaitingHold(collect) => collected(collect, output),
         CirculationCommand::MoveHold(change) => moved(change, output),
@@ -793,10 +821,15 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .id(E::Hold, aside.hold.0)
             .barcode(&aside.barcode)
             .or(Untouched::Run),
-        CirculationCommand::SuspendHold(request) => Touches::default()
-            .id(E::Patron, request.patron.0)
-            .id(E::Hold, request.hold.0)
-            .or(Untouched::Run),
+        CirculationCommand::SuspendHold(request) => own_hold(request.patron, request.hold),
+        CirculationCommand::ChangeHoldPickup(change) => own_hold(change.patron, change.hold),
+        CirculationCommand::LoanNote(command) => match command.audited() {
+            Some((patron, item)) => Touches::default()
+                .id(E::Patron, patron.0)
+                .id(E::Item, item.0)
+                .or(Untouched::Run),
+            None => marked_notes(output),
+        },
         CirculationCommand::LiftRestriction { patron, .. } => one(E::Patron, patron.0),
         CirculationCommand::StaffRestriction(command) => staff_restriction(command),
         CirculationCommand::SetOverdueNoticeRule(rule) => Touches::default()

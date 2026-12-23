@@ -253,7 +253,7 @@ const FOLDED_COLUMN: [(&str, &str); 1] = [(
          CHECK (length(patron_folded_fields) <= 200)",
 )];
 
-/// Migration 275: adds the column of the folded fields when the row lacks it.
+/// Migration 278: adds the column of the folded fields when the row lacks it.
 pub(crate) fn add_folded_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &FOLDED_COLUMN)
 }
@@ -381,6 +381,36 @@ pub(crate) fn add_category_move_columns(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &CATEGORY_MOVE_COLUMNS)
 }
 
+/// What the library lets its patrons do, and what a failed notice does to them; empty means
+/// Koha's value.
+const PATRON_CHOICE_COLUMNS: [(&str, &str); 3] = [
+    // Whether a failed notice restricts its patron (notices.md, item 17a).
+    (
+        "restrict_failed_notices",
+        "ALTER TABLE circulation_settings ADD COLUMN restrict_failed_notices INTEGER
+         CHECK (restrict_failed_notices IN (0, 1))",
+    ),
+    // In which states a patron moves their hold to another pickup branch (patron-account.md,
+    // item 25b), Koha's names joined by commas.
+    (
+        "patron_changes_pickup",
+        "ALTER TABLE circulation_settings ADD COLUMN patron_changes_pickup
+         TEXT CHECK (length(patron_changes_pickup) <= 64)",
+    ),
+    // Whether patrons write notes about their loans (loan-notes.md, item 1).
+    (
+        "patron_loan_notes",
+        "ALTER TABLE circulation_settings ADD COLUMN patron_loan_notes
+         INTEGER CHECK (patron_loan_notes IN (0, 1))",
+    ),
+];
+
+/// Adds the columns of those choices that the row lacks (schema.rs,
+/// `PATRON_CHOICES_VERSION`).
+pub(crate) fn add_patron_choice_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PATRON_CHOICE_COLUMNS)
+}
+
 /// The greatest age at which someone is registered, at the desk and on the portal
 /// (patrons.md, item 63); empty means Koha's default, no limit.
 const AGE_COLUMNS: [(&str, &str); 2] = [
@@ -397,7 +427,7 @@ const AGE_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 272: adds each column of the age limits that the row lacks.
+/// Migration 275: adds each column of the age limits that the row lacks.
 pub(crate) fn add_age_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &AGE_COLUMNS)
 }
@@ -410,7 +440,7 @@ const FIRST_NAME_COLUMN: [(&str, &str); 1] = [(
          CHECK (show_patron_first_name IN (0, 1))",
 )];
 
-/// Migration 273: adds that column when the row lacks it.
+/// Migration 276: adds that column when the row lacks it.
 pub(crate) fn add_first_name_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &FIRST_NAME_COLUMN)
 }
@@ -424,7 +454,7 @@ const NOTICE_EMAIL_COLUMN: [(&str, &str); 1] = [(
                 ('first_then_second', 'second_then_first', 'first', 'second', 'both'))",
 )];
 
-/// Migration 274: adds that column when the row lacks it.
+/// Migration 277: adds that column when the row lacks it.
 pub(crate) fn add_notice_email_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &NOTICE_EMAIL_COLUMN)
 }
@@ -524,6 +554,9 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::UpdateMessagingPrefsOnCategoryChange => {
             "update_messaging_prefs_on_category_change"
         }
+        ChoiceKey::RestrictFailedNotices => "restrict_failed_notices",
+        ChoiceKey::PatronChangesPickup => "patron_changes_pickup",
+        ChoiceKey::PatronLoanNotes => "patron_loan_notes",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             "decrease_loan_high_holds_ignore_statuses"
         }
@@ -717,11 +750,16 @@ fn notice_impact(
             crate::hold_reminders::impact(connection, today, days)
         }
         (
-            ChoiceKey::HoldPlacedLibraryEmail | ChoiceKey::EmailOverduesNoEmail,
+            ChoiceKey::HoldPlacedLibraryEmail
+            | ChoiceKey::EmailOverduesNoEmail
+            | ChoiceKey::PatronLoanNotes,
             ChoiceValue::Boolean(true),
         ) => crate::hold_placed_notices::impact(connection).map(Some),
         (ChoiceKey::PrintNoticesMaxLines, ChoiceValue::WholeNumber(most)) => {
             crate::notices::prints_shortened(connection, most).map(Some)
+        }
+        (ChoiceKey::RestrictFailedNotices, ChoiceValue::Boolean(true)) => {
+            crate::restrictions::impact(connection).map(Some)
         }
         (ChoiceKey::ServiceIdle, ChoiceValue::Option(_)) => Ok(Some(Impact::NextServices)),
         // A value of another type: `check` refuses it before any write.
@@ -743,6 +781,29 @@ fn departure_impact(
         now: crate::expiry_notices::ending_soon(connection, today, now)?,
         after: crate::expiry_notices::ending_soon(connection, today, days)?,
     })
+}
+
+impl ElzevirStore {
+    /// The previews that need the policy in force and the moment, and those of the notices.
+    fn other_impact(
+        &self,
+        connection: &Connection,
+        choice: ChoiceKey,
+        value: ChoiceValue,
+        at: &jiff::Zoned,
+    ) -> rusqlite::Result<Option<Impact>> {
+        match (choice, value) {
+            (ChoiceKey::PatronChangesPickup, ChoiceValue::OptionSet(statuses)) => {
+                let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
+                let in_force = policy.patron_changes_pickup().value;
+                crate::hold_pickup::impact(connection, in_force, statuses).map(Some)
+            }
+            (ChoiceKey::NotifyBorrowerDeparture, ChoiceValue::WholeNumber(days)) => {
+                departure_impact(connection, &self.circulation, at.date(), days).map(Some)
+            }
+            _ => notice_impact(connection, choice, value, at.date()),
+        }
+    }
 }
 
 impl CirculationSettingsStore for ElzevirStore {
@@ -846,14 +907,9 @@ impl CirculationSettingsStore for ElzevirStore {
                     .map(Some)
                     .map_err(|e| unavailable(&e))
             }
-            (ChoiceKey::NotifyBorrowerDeparture, ChoiceValue::WholeNumber(days)) => self
-                .readers()
-                .read(|connection| departure_impact(connection, &self.circulation, at.date(), days))
-                .map(Some)
-                .map_err(|e| unavailable(&e)),
             _ => self
                 .readers()
-                .read(|connection| notice_impact(connection, choice, value, at.date()))
+                .read(|connection| self.other_impact(connection, choice, value, at))
                 .map_err(|e| unavailable(&e)),
         }
     }

@@ -11,6 +11,7 @@ use elzevir_domain::catalog::BranchId;
 use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
 use elzevir_domain::hold::HoldMatch;
 use elzevir_web_templates::{DeskOption, I18n, Notice};
+use jiff::tz::TimeZone;
 
 use crate::AppState;
 use crate::circulation::{fined, found_notices, ok, refused};
@@ -68,12 +69,24 @@ fn branch_name(branches: &[DeskOption], id: BranchId) -> String {
         .unwrap_or_default()
 }
 
+/// What the patron wrote about the loan that ended, told while the Item is in hand
+/// (docs/specs/circulation/loan-notes.md, item 7).
+fn patron_note(t: &I18n, done: &CheckedIn, zone: &TimeZone) -> Option<Notice> {
+    let note = done.note.as_ref()?;
+    let day = crate::loan_notes::day(t, note.at, zone);
+    Some(refused(t.get_texts(
+        "checkin-patron-note",
+        &[("date", &day), ("note", &note.text)],
+    )))
+}
+
 /// Everything the check-in found, the return first.
 pub(crate) fn facts(
     t: &I18n,
     barcode: &str,
     done: &CheckedIn,
     branches: &[DeskOption],
+    zone: &TimeZone,
 ) -> Vec<Notice> {
     let mut notices = vec![match (done.loan, done.repeats) {
         (LoanOutcome::NotOnLoan, Some(at)) => ok(t.get_texts(
@@ -94,6 +107,7 @@ pub(crate) fn facts(
     if done.loan == (LoanOutcome::Ended { overdue: true }) {
         notices.push(refused(t.get("checkin-overdue")));
     }
+    notices.extend(patron_note(t, done, zone));
     notices.extend(fined(t, done.fine));
     if let Some(until) = done.suspended_until {
         notices.push(refused(t.get_with(
@@ -191,12 +205,14 @@ pub(crate) fn refused_next_step(
 /// The notices of a check-in on the patron's record: the same facts and, when the Item does
 /// not simply go back on the shelf, the step.
 pub(crate) fn card_notices(
-    t: &I18n,
+    state: &AppState,
     barcode: &str,
     done: &CheckedIn,
     branches: &[DeskOption],
 ) -> Vec<Notice> {
-    let mut notices = facts(t, barcode, done, branches);
+    let t = &state.inner.i18n;
+    let zone = &state.inner.config.time_zone;
+    let mut notices = facts(t, barcode, done, branches, zone);
     let desk = BranchId(0);
     let step = next_step(t, done, branches, (desk, false, None));
     if step.attention {

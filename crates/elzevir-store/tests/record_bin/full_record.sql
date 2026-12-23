@@ -108,3 +108,7 @@ INSERT INTO order_lines (id, basket_id, instance_id, fund_id, quantity, rate, li
     VALUES (9, 1, {instance}, 1, 2, 100000, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
             'cancelled', '2026-01-05');
 INSERT INTO order_line_items (item_id, line_id) VALUES ({item}, 9), ({plain}, 9);
+
+-- A rule that neither record has: none continues another Work.
+INSERT INTO quality_rules (id, entity, property) VALUES (1, 2, 'continues');
+INSERT INTO quality_misses (instance_id, rule_id) VALUES ({instance}, 1), ({other}, 1);

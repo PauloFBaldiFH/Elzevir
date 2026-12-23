@@ -8,6 +8,7 @@ pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{ChoiceDomain, ChoicePermission, ChoiceType, Sensitivity};
 use elzevir_domain::guarantor::SharedField;
 use elzevir_domain::high_holds::IgnoredStatus;
+use elzevir_domain::hold_pickup::MovableStatus;
 use elzevir_domain::patron_form::{FormField, FormFields};
 pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, Resolved, Source};
@@ -468,6 +469,24 @@ pub enum Impact {
         /// How many with the value previewed.
         after: u64,
     },
+    /// Restricting a patron whose notice failed: the patrons who asked for notices by e-mail
+    /// or on the phone and whose record has no address for one of them, so that their next
+    /// notice restricts them (docs/specs/circulation/notices.md, item 17d).
+    PatronsWithoutAddress {
+        /// How many patrons.
+        patrons: u64,
+    },
+    /// A patron moving their hold to another pickup branch: how many of the holds there are
+    /// now their patrons may move, now and with the value previewed
+    /// (docs/specs/opac/patron-account.md, item 25b).
+    HoldsThatMayMove {
+        /// With the value in force.
+        now: u64,
+        /// With the value previewed.
+        after: u64,
+        /// Every hold.
+        holds: u64,
+    },
     /// Overdue loans and renewals: the open loans whose renewal the overdues refuse now and
     /// with the value previewed, at the time of the preview.
     LoansNotRenewing {
@@ -626,30 +645,40 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
                 source: resolved.source,
             }
         }
+        ChoiceKey::RestrictFailedNotices => boolean(policy.restrict_failed_notices()),
+        ChoiceKey::PatronLoanNotes => boolean(policy.patron_loan_notes()),
+        ChoiceKey::PatronChangesPickup => {
+            let resolved = policy.patron_changes_pickup();
+            set_of(
+                resolved.value.iter().map(MovableStatus::koha_name),
+                resolved.source,
+            )
+        }
         ChoiceKey::DecreaseLoanHighHoldsDuration => {
             whole(policy.decrease_loan_high_holds_duration())
         }
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             let resolved = policy.decrease_loan_high_holds_ignore_statuses();
-            // The registry declares every status's name, which a test keeps true.
-            let set = OptionSet::of(resolved.value.iter().map(IgnoredStatus::koha_name))
-                .unwrap_or(OptionSet::EMPTY);
-            Resolved {
-                value: ChoiceValue::OptionSet(set),
-                source: resolved.source,
-            }
+            set_of(
+                resolved.value.iter().map(IgnoredStatus::koha_name),
+                resolved.source,
+            )
         }
     }
 }
 
-/// Fields of the patron form as a set choice, with its source; the registry declares every
-/// field's name, which a test keeps true.
-fn form_fields(resolved: Resolved<FormFields>) -> Resolved<ChoiceValue> {
-    let set = OptionSet::of(resolved.value.iter().map(FormField::name));
+/// The value of a set choice, from the names of its values. The registry declares each of
+/// them, which a test keeps true.
+fn set_of(names: impl Iterator<Item = &'static str>, source: Source) -> Resolved<ChoiceValue> {
     Resolved {
-        value: ChoiceValue::OptionSet(set.unwrap_or(OptionSet::EMPTY)),
-        source: resolved.source,
+        value: ChoiceValue::OptionSet(OptionSet::of(names).unwrap_or(OptionSet::EMPTY)),
+        source,
     }
+}
+
+/// Fields of the patron form as a set choice, with its source.
+fn form_fields(resolved: Resolved<FormFields>) -> Resolved<ChoiceValue> {
+    set_of(resolved.value.iter().map(FormField::name), resolved.source)
 }
 
 const fn whole(resolved: Resolved<u32>) -> Resolved<ChoiceValue> {

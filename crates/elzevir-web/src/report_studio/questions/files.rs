@@ -11,12 +11,12 @@ use elzevir_app::reports::compiler::{Filled, Given};
 use elzevir_app::reports::definition::Checked;
 use elzevir_app::reports::file::{FileError, FileFormat, ReportFile};
 use elzevir_app::reports::run::RunError;
-use elzevir_app::reports::studio::{Download, Operation};
+use elzevir_app::reports::studio::Download;
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::{CsvOptions, I18n, url_encode};
 
 use super::super::lines::{View, headings};
-use super::{Opened, Outcome, Typed, refusal, values};
+use super::{Refused, Running, Typed, refusal, values};
 use crate::AppState;
 
 /// Lines written between two looks at whether someone still waits for the file.
@@ -35,6 +35,11 @@ pub(super) fn csv_options(t: &I18n, typed: &Typed) -> CsvOptions {
             bom: ticked("csv_bom"),
         };
     }
+    first_csv(t)
+}
+
+/// How a CSV file is written until somebody says otherwise.
+pub(in crate::report_studio) fn first_csv(t: &I18n) -> CsvOptions {
     CsvOptions {
         // Where the comma is the decimal mark, Excel takes the semicolon between cells.
         semicolon: t.get("money-decimal-separator") == ",",
@@ -42,46 +47,59 @@ pub(super) fn csv_options(t: &I18n, typed: &Typed) -> CsvOptions {
     }
 }
 
-/// The kind of file one of the buttons asks for: how to write it, how to note it, its media
-/// type, and the end of its name.
-fn kind(
-    format: &str,
-    csv: &CsvOptions,
-) -> Option<(FileFormat, Download, &'static str, &'static str)> {
-    Some(match format {
-        "csv" => (
-            FileFormat::Delimited {
-                separator: if csv.semicolon { ';' } else { ',' },
-                bom: csv.bom,
-            },
-            Download::Csv,
-            "text/csv; charset=utf-8",
-            "csv",
-        ),
-        "tsv" => (
-            FileFormat::Delimited {
-                separator: '\t',
-                bom: false,
-            },
-            Download::Tsv,
-            "text/tab-separated-values; charset=utf-8",
-            "tsv",
-        ),
-        "json" => (FileFormat::Json, Download::Json, "application/json", "json"),
-        "ods" => (
-            FileFormat::Ods,
-            Download::Ods,
-            "application/vnd.oasis.opendocument.spreadsheet",
-            "ods",
-        ),
-        "xlsx" => (
-            FileFormat::Xlsx,
-            Download::Xlsx,
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            "xlsx",
-        ),
-        _ => return None,
-    })
+/// The kind of file one of the buttons asks for.
+#[derive(Clone, Copy)]
+pub(in crate::report_studio) struct Format {
+    /// How the history of runs calls it.
+    pub(in crate::report_studio) noted: Download,
+    written: FileFormat,
+    media_type: &'static str,
+    ending: &'static str,
+}
+
+impl Format {
+    pub(in crate::report_studio) fn named(name: &str, csv: &CsvOptions) -> Option<Self> {
+        let (written, noted, media_type, ending) = match name {
+            "csv" => (
+                FileFormat::Delimited {
+                    separator: if csv.semicolon { ';' } else { ',' },
+                    bom: csv.bom,
+                },
+                Download::Csv,
+                "text/csv; charset=utf-8",
+                "csv",
+            ),
+            "tsv" => (
+                FileFormat::Delimited {
+                    separator: '\t',
+                    bom: false,
+                },
+                Download::Tsv,
+                "text/tab-separated-values; charset=utf-8",
+                "tsv",
+            ),
+            "json" => (FileFormat::Json, Download::Json, "application/json", "json"),
+            "ods" => (
+                FileFormat::Ods,
+                Download::Ods,
+                "application/vnd.oasis.opendocument.spreadsheet",
+                "ods",
+            ),
+            "xlsx" => (
+                FileFormat::Xlsx,
+                Download::Xlsx,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "xlsx",
+            ),
+            _ => return None,
+        };
+        Some(Self {
+            noted,
+            written,
+            media_type,
+            ending,
+        })
+    }
 }
 
 /// Why there is no file.
@@ -104,26 +122,21 @@ impl From<io::Error> for Failed {
     }
 }
 
-impl Opened {
+impl Running {
     /// Reads the whole report into a temporary file and hands that over.
-    pub(super) async fn download(
+    pub(in crate::report_studio) async fn download(
         &self,
         state: &AppState,
-        typed: &Typed,
         answers: Vec<Vec<Given>>,
         view: View,
-        format: &str,
-    ) -> Response {
+        format: Format,
+    ) -> Result<Response, Refused> {
         let t = &state.inner.i18n;
-        let Some((format, noted, media_type, ending)) = kind(format, &csv_options(t, typed)) else {
-            return StatusCode::BAD_REQUEST.into_response();
-        };
-        let refuse = |status, why| self.page(state, status, typed, Outcome::Refused(why));
         if !self.can_export {
-            return refuse(StatusCode::FORBIDDEN, not_allowed(t));
+            return Err((StatusCode::FORBIDDEN, not_allowed(t)));
         }
         let Ok(slot) = Arc::clone(&state.inner.report_slots).try_acquire_owned() else {
-            return refuse(StatusCode::TOO_MANY_REQUESTS, t.get("studio-run-busy"));
+            return Err((StatusCode::TOO_MANY_REQUESTS, t.get("studio-run-busy")));
         };
         let report = self.sorted(view).1;
         // Dropping this request closes the channel, which stops the read.
@@ -131,10 +144,10 @@ impl Opened {
         let job = Job {
             state: state.clone(),
             opened: (Arc::clone(&self.reader), self.operator),
-            title: self.draft.name.clone(),
+            title: self.name.clone(),
             report,
             answers,
-            format,
+            format: format.written,
         };
         let written = tokio::task::spawn_blocking(move || {
             job.write(|| !waited_for.is_closed())
@@ -143,22 +156,16 @@ impl Opened {
         .await;
         let ((file, bytes), slot) = match written {
             Ok(Ok(written)) => written,
-            Ok(Err(failed)) => {
-                let (status, why) = explain(t, &failed, ending);
-                return refuse(status, why);
-            }
+            Ok(Err(failed)) => return Err(explain(t, &failed, format.ending)),
             Err(_) => {
-                return refuse(StatusCode::SERVICE_UNAVAILABLE, t.get("studio-run-failed"));
+                return Err((StatusCode::SERVICE_UNAVAILABLE, t.get("studio-run-failed")));
             }
         };
-        if !self.record(Operation::Full, Some(noted)).await {
-            return StatusCode::SERVICE_UNAVAILABLE.into_response();
-        }
         let reader: Box<dyn Read + Send> = Box::new(file);
-        let name = url_encode(&format!("{}.{ending}", file_name(&self.draft.name)));
-        (
+        let name = url_encode(&format!("{}.{}", file_name(&self.name), format.ending));
+        Ok((
             [
-                (header::CONTENT_TYPE, media_type.to_owned()),
+                (header::CONTENT_TYPE, format.media_type.to_owned()),
                 (
                     header::CONTENT_DISPOSITION,
                     format!("attachment; filename*=UTF-8''{name}"),
@@ -168,7 +175,7 @@ impl Opened {
             ],
             crate::repository::stream(reader.take(bytes), slot),
         )
-            .into_response()
+            .into_response())
     }
 }
 

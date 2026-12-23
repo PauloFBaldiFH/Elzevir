@@ -245,6 +245,7 @@ fn add_patron(
         let (kind, type_name, comment) = match &restriction.kind {
             KohaRestrictionKind::Suspension => ("SUSPENSION", None, None),
             KohaRestrictionKind::Overdues => ("OVERDUES", None, None),
+            KohaRestrictionKind::FailedNotice => ("NOTICE_FAILURE_SUSPENSION", None, None),
             KohaRestrictionKind::Manual { type_name, comment } => {
                 ("MANUAL", type_name.as_deref(), comment.as_deref())
             }

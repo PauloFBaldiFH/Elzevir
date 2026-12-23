@@ -267,3 +267,16 @@ date: 2026-12-22
 ```
 
 Koha orders the queue of the record that stays again by date even when the absorbed record had no hold, which undoes in silence an order the staff had given to it (case "nothing on the absorbed one" of the recording). In Elzevir a queue that gains no hold does not change ([merging records](specs/catalog/record-merge.md), item 6). When holds do come from the absorbed record, the queue is ordered by date, as in Koha.
+
+## DEV-0019: A failed notice restricts the patron only for the patron's own address
+
+```deviation
+id: DEV-0019
+area: circulacao
+koha: Koha::Notice::Message::restrict_patron_when_notice_fails, C4::Letters::SendQueuedMessages
+scenarios: crates/elzevir-store/tests/event_notices/failed.rs
+decided_by: Paulo
+date: 2026-12-22
+```
+
+With `RestrictPatronsWithFailedNotices` on, Koha restricts the patron of every e-mail or SMS that failed, whatever the reason but a repeated message, and its daily job reads the failures of the last seven days again, so a patron freed by the staff is restricted again for the same notice. Elzevir restricts when the notice fails, once, and only when the record has no address, the address cannot be read, or the mail server says that nobody receives there. A wrong server password, a missing phone channel, or a refusal by a phone channel restricts nobody, because the fault may be the library's ([notices](specs/circulation/notices.md), items 17b and 17c).
