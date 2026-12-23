@@ -305,6 +305,15 @@
       "anonymize": "unlink"
     },
     {
+      "table": "donors",
+      "links": ["patron_id"],
+      "personal": ["name", "address", "email", "phone", "notes"],
+      "other": ["id", "row_version", "kind", "created_on"],
+      "export": ["donor"],
+      "movement": {"patron_id": "donor"},
+      "anonymize": "unlink"
+    },
+    {
       "table": "serial_alerts",
       "links": ["patron_id"],
       "personal": [],

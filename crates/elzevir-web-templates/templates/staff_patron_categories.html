@@ -31,6 +31,7 @@
       <button type="submit" name="action" value="delete" formnovalidate>{{ t.get("registries-delete") }}</button>
     </form>
     <a href="/equipe/leitores/categorias/{{ category.id }}/renovacao" aria-label="{{ t.get("self-renewal-title") }}: {{ category.name }}">{{ t.get("self-renewal-title") }}</a>
+    <a href="/equipe/leitores/categorias/{{ category.id }}/idades" aria-label="{{ t.get("category-ages-title") }}: {{ category.name }}">{{ t.get("category-ages-title") }}</a>
     <a class="registry-history" href="/equipe/leitores/categorias/{{ category.id }}/historico">{{ t.get("trail-item-link") }}</a>
   </li>
 {% endfor %}
