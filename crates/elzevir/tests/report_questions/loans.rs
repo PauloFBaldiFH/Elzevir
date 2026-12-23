@@ -5,7 +5,7 @@ use serde_json::json;
 
 use super::super::report_favorites::sharing_accounts;
 use super::super::{assert_status, sign_in, start};
-use super::{STUDIO, import, run, shelve};
+use super::{STUDIO, keep, run, shelve};
 
 #[test]
 fn a_report_of_loans_says_its_branches_and_asks_for_the_desk() {
@@ -46,7 +46,7 @@ fn a_report_of_loans_says_its_branches_and_asks_for_the_desk() {
         }},
         "filter": {"where": {"field": "issued_at", "is": {"at_least": {"question": "since"}}}}
     });
-    assert_status(&import(addr, &sender, "Loans", &loans), 303);
+    assert_status(&keep(addr, &sender, "Loans", &loans), 303);
     let path = format!("{STUDIO}/1/rodar");
     let ask = |form: &str| run(addr, &sender, &path, &format!("q.since=2026-03-01{form}"));
 
