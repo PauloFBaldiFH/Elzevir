@@ -39,6 +39,8 @@
       <select name="branch"><option value="">{{ t.get("patron-batch-any") }}</option>{% for (id, name) in branches %}<option value="{{ id }}"{% if form.branch.as_ref() == Some(id) %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label></p>
     <p><label>{{ t.get("patron-batch-from") }} <input type="date" name="from" value="{{ form.from }}"></label>
     <label>{{ t.get("patron-batch-to") }} <input type="date" name="to" value="{{ form.to }}"></label></p>
+    <p><label>{{ t.get("patron-batch-ages") }}
+      <select name="ages"><option value="">{{ t.get("patron-batch-any") }}</option>{% for (side, key, chosen) in form.ages %}<option value="{{ side }}"{% if *chosen %} selected{% endif %}>{{ t.get(key) }}</option>{% endfor %}</select></label></p>
   </fieldset>
   <fieldset>
     <legend>{{ t.get("patron-batch-what") }}</legend>

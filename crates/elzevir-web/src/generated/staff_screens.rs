@@ -1229,6 +1229,23 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::staff_bar::manages_patrons,
     },
     Screen {
+        route: "/equipe/leitores/idades",
+        name_key: "outside-ages-title",
+        hub: "patrons",
+        kind: "worklist",
+        from: None,
+        words: &[
+            "age",
+            "birthday",
+            "grown",
+            "category",
+            "idade",
+            "aniversário",
+            "categoria",
+        ],
+        allowed: crate::staff_bar::manages_patrons,
+    },
+    Screen {
         route: "/equipe/leitores/lotes",
         name_key: "patron-batches-title",
         hub: "patrons",
@@ -3193,6 +3210,13 @@ pub(crate) const PENDING: &[PendingEntry] = &[
         text_key: "hub-pending-enrolments-ending",
         hub: "patrons",
         count: Count::EnrolmentsEnding,
+        allowed: crate::staff_bar::manages_patrons,
+    },
+    PendingEntry {
+        route: "/equipe/leitores/idades",
+        text_key: "hub-pending-grown-patrons",
+        hub: "patrons",
+        count: Count::GrownPatrons,
         allowed: crate::staff_bar::manages_patrons,
     },
     PendingEntry {

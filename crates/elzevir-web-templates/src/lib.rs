@@ -134,6 +134,7 @@ mod staff_notice_rules;
 mod staff_opac_rules;
 mod staff_order_file;
 mod staff_order_lines;
+mod staff_outside_ages;
 mod staff_overdue_loans;
 mod staff_patrons;
 mod staff_print_images;
@@ -389,6 +390,7 @@ pub use staff_order_lines::{
     StaffOrderLineTransfer, TransferBasket, TransferVendor,
 };
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
+pub use staff_outside_ages::{OutsideAgesCount, OutsideAgesRow, StaffOutsideAges};
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, CategoryMoveView, ChosenDueField,
