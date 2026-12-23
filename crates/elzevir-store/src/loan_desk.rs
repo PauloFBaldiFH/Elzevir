@@ -367,11 +367,13 @@ impl LoanDesk for ElzevirStore {
     fn holds_to_pull(
         &self,
         filter: elzevir_app::holds_to_pull::PullFilter,
-    ) -> Result<Vec<elzevir_app::holds_to_pull::PullListRow>, CirculationDeskError> {
+        order: elzevir_app::holds_to_pull::PullOrder,
+        part: elzevir_app::holds_to_pull::PullPart,
+    ) -> Result<elzevir_app::holds_to_pull::PullPage, CirculationDeskError> {
         self.readers()
             .read(|c| {
                 let policy = crate::policy::circulation_policy(c, &self.circulation)?;
-                crate::holds_to_pull::pull_list(c, filter, &policy)
+                crate::holds_to_pull::pull_list(c, filter, &policy, order, part)
             })
             .map_err(|error| unavailable(&error))
     }

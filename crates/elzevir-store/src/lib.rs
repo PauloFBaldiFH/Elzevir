@@ -130,6 +130,7 @@ mod expression;
 mod history;
 mod hold_cancellation_notice;
 mod hold_cancellation_requests;
+mod hold_channel;
 mod hold_fees;
 mod hold_history;
 mod hold_pickup;

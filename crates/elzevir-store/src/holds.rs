@@ -7,8 +7,8 @@ use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::holds::{
-    CheckinHold, HoldAside, HoldCancellation, HoldExceptionRefusal, HoldId, HoldLevel, HoldPlaced,
-    HoldRefused, HoldRequest, PassedOn, PatronHold, SetAside, Suspension,
+    CheckinHold, HoldAside, HoldCancellation, HoldChannel, HoldExceptionRefusal, HoldId, HoldLevel,
+    HoldPlaced, HoldRefused, HoldRequest, PassedOn, PatronHold, SetAside, Suspension,
 };
 use elzevir_app::loans::checked_barcode;
 use elzevir_app::undo_checkout::FilledHold;
@@ -362,6 +362,7 @@ fn check_rules(
 fn join_queue(
     connection: &Connection,
     hold: &NewHold<'_>,
+    channel: HoldChannel,
     (starts, note): (Option<Date>, Option<&str>),
     end: Option<DefaultHoldEnd>,
 ) -> rusqlite::Result<i64> {
@@ -374,8 +375,9 @@ fn join_queue(
     )?;
     connection.execute(
         "INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, priority, placed_on,
-                            created_at, item_level, wanted_until, expires_on, starts_on, note)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?3 IS NOT NULL, ?8, ?9, ?10, ?11)",
+                            created_at, item_level, channel, wanted_until, expires_on,
+                            starts_on, note)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?3 IS NOT NULL, ?8, ?9, ?10, ?11, ?12)",
         params![
             hold.patron.0,
             hold.instance.0,
@@ -387,6 +389,7 @@ fn join_queue(
             queued + 1,
             today.to_string(),
             hold.at.to_string(),
+            channel.code(),
             until.map(|day| day.to_string()),
             queue_end(starts.unwrap_or(today), until, end).map(|day| day.to_string()),
             starts.map(|day| day.to_string()),
@@ -417,6 +420,11 @@ pub(crate) fn place_hold(
         .optional()
         .map_err(storage)?
         .ok_or_else(|| refused(HoldRefused::UnknownBarcode))?;
+    let (placer, channel) = if request.by_patron {
+        (HoldPlacer::Patron, HoldChannel::Patron)
+    } else {
+        (HoldPlacer::Staff, HoldChannel::Staff)
+    };
     let hold = NewHold {
         patron: request.patron,
         instance: InstanceId(instance),
@@ -425,17 +433,13 @@ pub(crate) fn place_hold(
             HoldLevel::Record => HoldTarget::Record,
         },
         pickup: request.pickup,
-        placer: if request.by_patron {
-            HoldPlacer::Patron
-        } else {
-            HoldPlacer::Staff
-        },
+        placer,
         days: Some((request.from, request.until)),
         note: request.note.as_deref(),
         exception: Some((actor, request.exception.as_ref())),
         at: &request.at,
     };
-    place(connection, &hold, policy)
+    place(connection, &hold, channel, policy)
         .map(|placed| WriteOutput::Circulation(CirculationOutput::HoldPlaced(placed)))
 }
 
@@ -514,16 +518,19 @@ fn check(
     })
 }
 
-/// Places `hold` at the end of its Instance's queue when the rules allow it, and charges its
-/// fee when the library charges it then (docs/specs/circulation/hold-fees.md).
+/// Places `hold` at the end of its Instance's queue when the rules allow it, keeps the channel
+/// it came through, and charges its fee when the library charges it then
+/// (docs/specs/circulation/hold-fees.md).
 pub(crate) fn place(
     connection: &Connection,
     hold: &NewHold<'_>,
+    channel: HoldChannel,
     policy: &CirculationPolicy,
 ) -> Result<HoldPlaced, CommandFailed<WriteRefusal>> {
     let allowed = check(connection, hold, policy)?;
     let placing = (allowed.starts, allowed.note.as_deref());
-    let placed = join_queue(connection, hold, placing, policy.hold_end()).map_err(storage)?;
+    let placed =
+        join_queue(connection, hold, channel, placing, policy.hold_end()).map_err(storage)?;
     fix_priority(connection, hold.instance.0).map_err(storage)?;
     crate::hold_placed_notices::queue(connection, placed, hold.at, policy).map_err(storage)?;
     let fee = match allowed.fee {
@@ -1194,9 +1201,9 @@ pub(crate) fn fill_at_checkout(
     let mut filled = crate::undo_checkout::whole_hold(connection, hold)?;
     connection.execute(
         "INSERT INTO ended_holds (patron_id, instance_id, item_id, pickup_id, placed_on,
-                                  ended_at, outcome)
+                                  ended_at, outcome, channel)
          SELECT CASE WHEN p.reading_history = 1 THEN h.patron_id END,
-                h.instance_id, ?2, h.pickup_id, h.placed_on, ?3, 'FILLED'
+                h.instance_id, ?2, h.pickup_id, h.placed_on, ?3, 'FILLED', h.channel
          FROM holds h JOIN patrons p ON p.id = h.patron_id
          WHERE h.id = ?1",
         params![hold.0, item.id.0, at],
@@ -1345,9 +1352,10 @@ pub(crate) fn end_hold(
 ) -> rusqlite::Result<()> {
     connection.execute(
         "INSERT INTO ended_holds (patron_id, instance_id, item_id, pickup_id, placed_on,
-                                  ended_at, outcome, cancellation_reason)
+                                  ended_at, outcome, cancellation_reason, channel)
          SELECT CASE WHEN p.reading_history = 1 THEN h.patron_id END,
-                h.instance_id, h.item_id, h.pickup_id, h.placed_on, ?2, ?3, ?4
+                h.instance_id, h.item_id, h.pickup_id, h.placed_on, ?2, ?3, ?4,
+                h.channel
          FROM holds h JOIN patrons p ON p.id = h.patron_id
          WHERE h.id = ?1",
         params![hold, at, outcome, reason],
