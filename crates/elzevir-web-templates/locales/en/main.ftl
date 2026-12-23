@@ -10211,6 +10211,14 @@ claims-column-claimed = Last claim
 claims-never = Never
 claims-tick-label = Claim { $number } of { $title }
 claims-send = Claim the ticked issues
+claims-see = See the message
+claims-see-all = Tick all and see the message
+claims-preview = { $count ->
+    [one] The message for { $count } issue
+   *[other] The message for { $count } issues
+}
+claims-preview-hint = Nothing was sent yet. This is the e-mail the vendor will receive, a single one for all these issues.
+claims-send-this = Send this message
 claims-done = { $count ->
     [one] The claim of { $count } issue went by e-mail.
    *[other] The claim of { $count } issues went by e-mail.
