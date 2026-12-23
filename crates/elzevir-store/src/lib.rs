@@ -283,6 +283,7 @@ mod rental_fees;
 mod reports;
 pub mod repository;
 mod restrictions;
+mod return_claims;
 mod returns;
 mod routing_holds;
 mod routing_list_privacy;
