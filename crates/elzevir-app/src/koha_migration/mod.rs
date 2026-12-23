@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::BufRead;
 
 use elzevir_domain::catalog::{BranchId, Money};
+use elzevir_domain::category_ages::{AgeRange, MAX_AGE};
 use elzevir_domain::due_notice::DueNotices;
 use elzevir_domain::guarantor::GuarantorView;
 use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults, NumberKind};
@@ -252,6 +253,9 @@ pub struct KohaCategory {
     /// record when Koha does not offer it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub self_renewal: Option<SelfRenewal>,
+    /// `dateofbirthrequired` and `upperagelimit`, when Koha has one of them and they are in
+    /// order (docs/specs/circulation/category-ages.md, item 22).
+    pub ages: Option<AgeRange>,
     /// Its patrons' overdue Items are never declared lost by the periodic run (account.md,
     /// item 25a); left out of the record when they are, as in a new Koha.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -1042,6 +1046,22 @@ fn self_renewal(row: &Row) -> Option<SelfRenewal> {
     .ok()
 }
 
+/// The ages of the category, when Koha has them. Koha takes any number and any order; an age
+/// over the greatest one Elzevir names limits nobody.
+fn category_ages(row: &Row) -> Option<AgeRange> {
+    let age = |column| {
+        text(row, column)
+            .and_then(|age| age.parse::<u32>().ok())
+            .filter(|age| (1..=MAX_AGE).contains(age))
+    };
+    let range = AgeRange {
+        from: age("dateofbirthrequired"),
+        to: age("upperagelimit"),
+    };
+    let ordered = range.from.zip(range.to).is_none_or(|(from, to)| from <= to);
+    (!range.is_open() && ordered).then_some(range)
+}
+
 /// The category, and whether it took the default period.
 fn category(row: &Row) -> Option<(KohaCategory, bool)> {
     let code = text(row, "categorycode")?;
@@ -1063,6 +1083,7 @@ fn category(row: &Row) -> Option<(KohaCategory, bool)> {
             guarantee: KohaGuarantee::default(),
             expiry_notice: text(row, "enforce_expiry_notice").as_deref() == Some("1"),
             self_renewal: self_renewal(row),
+            ages: category_ages(row),
             long_overdue_spared: false,
             shelf_pickup_allowed: false,
         },

@@ -35,10 +35,13 @@ pub use assistant::{
 mod appearance;
 mod board;
 mod catalog_settings;
+mod category_ages;
 mod circulation_choices;
 mod contents;
 mod covers;
+mod photo_subjects;
 pub use covers::{ChoiceRow, CoverRow, LinkRow, StaffCoverChoices, StaffCovers};
+pub use photo_subjects::{PhotoSubject, StaffPhotoSubjects};
 mod link_lines;
 pub use link_lines::{LinkLines, TitleLine};
 mod drawn_cover;
@@ -172,6 +175,7 @@ pub use catalog_settings::{
     BarcodeFormatChoice, ProfileForm, StaffCatalogSettings, StarterChoice, TableInspection,
     VersionRow,
 };
+pub use category_ages::{CategoryAgesForm, OutsideAgesLine, StaffCategoryAges};
 pub use circulation_choices::{
     ChoiceGroupShown, ChoiceShown, FileValues, MatrixRowShown, StaffBlockMatrix,
     StaffCirculationChoices, StaffExceptionReasons,
@@ -289,8 +293,8 @@ pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
     ActiveFilter, AuthorityLine, BatchChoices, BlockOffer, CompactMeta, Cord, DepositSegment,
     DigitalFiles, FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine,
-    ListAdding, PillInstance, PillLine, SavedListLink, SavedSearchLink, ScanLine, SignalCountLine,
-    StaffCatalog, StaffItemPill, StaffLendServed, WorkLine, WorkListLink,
+    ListAdding, PhotoSubjects, PillInstance, PillLine, SavedListLink, SavedSearchLink, ScanLine,
+    SignalCountLine, StaffCatalog, StaffItemPill, StaffLendServed, WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
     Choice, LossPart, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
@@ -392,11 +396,11 @@ pub use staff_patrons::{
     DuplicateRow, DuplicatesView, EnrolmentEnding, EntryTyped, ExtraInput, FieldRule,
     FirstCategoryView, GuarantorRow, HoldExceptionForm, HoldHistoryRow, HoldRow,
     HoldSuspensionAction, LentNowRow, ListedCode, LoanCountLine, LoanLine, Notice, PasswordSection,
-    PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader, PatronLine, ReductionTyped,
-    RestrictionLift, RestrictionRow, RestrictionTyped, SheetChoices, SheetLineView, SheetResult,
-    SituationAction, SituationRow, SlipLine, SlipSection, StaffChargeReduction, StaffCheckin,
-    StaffCheckoutSlip, StaffHoldHistory, StaffLoanCounts, StaffManualEntry, StaffPatron,
-    StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors,
+    PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader, PatronLine, PatronWarnings,
+    ReductionTyped, RestrictionLift, RestrictionRow, RestrictionTyped, SheetChoices, SheetLineView,
+    SheetResult, SituationAction, SituationRow, SlipLine, SlipSection, StaffChargeReduction,
+    StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffLoanCounts, StaffManualEntry,
+    StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors,
     StaffPatronPaymentMethods, StaffPatronRestrictions, StaffPatronSheet, StaffPatrons,
     StaffRenewal, StaffRestrictionTypes, StatusChip,
 };
