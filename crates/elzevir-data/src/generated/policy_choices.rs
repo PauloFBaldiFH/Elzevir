@@ -1736,7 +1736,7 @@ const CLAIM_RETURNED_TERM_DAYS: ChoiceInfo = ChoiceInfo {
     question: "choice-claim-returned-term-days",
     search_words: "choice-claim-returned-term-days-search",
     permission: ChoicePermission::MoneyPolicy,
-    sensitivity: Sensitivity::Ordinary,
+    sensitivity: Sensitivity::Money,
     consumers: &[Channel::Desk],
 };
 

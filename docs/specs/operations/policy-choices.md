@@ -530,6 +530,8 @@
     the days a settled claim is kept. Zero is the default of each: no term,
     a warning at the first claim, and claims kept always. The first and the
     last have a preview of the claims the next run gives up or erases.
+    Saving the term asks for a reason, because giving an Item up may charge
+    for it.
 
 28. **`require_payment_method`** (evolution roadmap item `W2-13`;
     [the patron's account](../circulation/account.md), item 54), in the group

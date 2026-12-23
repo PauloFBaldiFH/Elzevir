@@ -627,7 +627,7 @@
       "question": "choice-claim-returned-term-days",
       "search_words": "choice-claim-returned-term-days-search",
       "permission": "money_policy",
-      "sensitivity": "ordinary",
+      "sensitivity": "money",
       "consumers": ["desk"]
     },
     {
