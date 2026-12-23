@@ -196,8 +196,18 @@ impl TantivyIndex {
         };
         started
             .searchable
-            .store(started.cursor()?, AtomicOrdering::Release);
+            .store(started.committed()?, AtomicOrdering::Release);
         Ok(started)
+    }
+
+    /// The cursor of the last commit (0 for a new index).
+    fn committed(&self) -> Result<i64, SearchError> {
+        let metas = self.index.load_metas().map_err(error)?;
+        metas.payload.map_or(Ok(0), |payload| {
+            payload
+                .parse()
+                .map_err(|_| SearchError(format!("index cursor `{payload}` is not a number")))
+        })
     }
 
     /// Makes the search box complete each word it is given, or not: `histor` then finds
@@ -747,16 +757,9 @@ fn counted_facets(repository: bool, scope: SearchScope) -> Vec<Facet> {
 }
 
 impl SearchIndex for TantivyIndex {
+    /// The cursor a search now answers from. The one of the last commit is ahead of it until
+    /// the reload, when what a page keeps by the cursor would be from before.
     fn cursor(&self) -> Result<i64, SearchError> {
-        let metas = self.index.load_metas().map_err(error)?;
-        metas.payload.map_or(Ok(0), |payload| {
-            payload
-                .parse()
-                .map_err(|_| SearchError(format!("index cursor `{payload}` is not a number")))
-        })
-    }
-
-    fn searchable(&self) -> Result<i64, SearchError> {
         Ok(self.searchable.load(AtomicOrdering::Acquire))
     }
 

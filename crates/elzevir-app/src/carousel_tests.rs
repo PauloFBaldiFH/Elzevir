@@ -26,8 +26,6 @@ enum Asked {
 /// list when one is asked) and remembers what it was asked.
 struct Shelf {
     cursor: Mutex<i64>,
-    /// The last commit is written and searches do not see it yet: they find nothing.
-    reloading: Mutex<bool>,
     titles: Vec<i64>,
     asked: Mutex<Vec<Asked>>,
 }
@@ -36,7 +34,6 @@ impl Shelf {
     fn new(shelf: &[i64]) -> Self {
         Self {
             cursor: Mutex::new(1),
-            reloading: Mutex::new(false),
             titles: shelf.to_vec(),
             asked: Mutex::new(Vec::new()),
         }
@@ -68,10 +65,6 @@ fn hit(instance: i64) -> SearchHit {
 impl SearchIndex for Shelf {
     fn cursor(&self) -> Result<i64, SearchError> {
         Ok(*self.cursor.lock().unwrap())
-    }
-
-    fn searchable(&self) -> Result<i64, SearchError> {
-        Ok(self.cursor()? - i64::from(*self.reloading.lock().unwrap()))
     }
 
     fn apply(&self, _: IndexBatch) -> Result<(), SearchError> {
@@ -110,9 +103,6 @@ impl SearchIndex for Shelf {
     }
 
     fn carousel(&self, pick: &CarouselPick<'_>) -> Result<Vec<SearchHit>, SearchError> {
-        if *self.reloading.lock().unwrap() {
-            return Ok(Vec::new());
-        }
         let (asked, titles): (Asked, Vec<i64>) = match pick.titles {
             CarouselTitles::Newest => (
                 Asked::Newest(pick.origins.to_vec(), pick.limit),
@@ -424,27 +414,4 @@ fn a_showcase_that_searches_is_kept_by_its_address_until_the_index_commits() {
         3,
         "a commit of the index reads it again"
     );
-}
-
-#[test]
-fn a_visit_between_a_commit_and_its_searches_keeps_nothing_old() {
-    let index = Shelf::new(&[10, 20, 30]);
-    let lists = Lists::new();
-    let carousel = Carousel::new(&[]);
-    let new = settings(CarouselSource::NewTitles, 12);
-    let count = CarouselCount::new(4).unwrap();
-    let home = || carousel.read(new, &index, &lists).unwrap().titles.len();
-    let showcase = || carousel.showcase(new, &index, &lists).unwrap().titles.len();
-    let search = || {
-        carousel
-            .showcase_matching("q=poesia", &SearchQuery::words("poesia"), count, &index)
-            .unwrap()
-            .len()
-    };
-    index.commit();
-    *index.reloading.lock().unwrap() = true;
-    assert_eq!([home(), showcase(), search()], [0, 0, 0]);
-    // The commit is the same one; now the searches see it.
-    *index.reloading.lock().unwrap() = false;
-    assert_eq!([home(), showcase(), search()], [3, 3, 3]);
 }

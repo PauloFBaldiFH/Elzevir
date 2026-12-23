@@ -73,6 +73,7 @@ mod koha_prefs_cli;
 mod koha_print_settings_cli;
 mod koha_search_filters_cli;
 mod koha_serials_cli;
+mod koha_source_servers_cli;
 mod koha_staff_cli;
 mod koha_statuses_cli;
 mod koha_suggestions_cli;

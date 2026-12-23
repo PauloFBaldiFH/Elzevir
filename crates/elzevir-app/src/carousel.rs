@@ -267,9 +267,7 @@ pub enum CarouselError {
 }
 
 /// What a read depends on besides the index: the same key at the same index commit
-/// gives the same titles. Its cursor is the one searches already see: a commit is written
-/// a moment before that, and a visit in between would keep the older titles as the new
-/// commit's.
+/// gives the same titles.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ReadKey {
     cursor: i64,
@@ -414,7 +412,7 @@ impl Carousel {
         index: &dyn SearchIndex,
     ) -> Result<Vec<SearchHit>, CarouselError> {
         let key = SearchKey {
-            cursor: index.searchable()?,
+            cursor: index.cursor()?,
             address: address.to_owned(),
             count,
         };
@@ -489,7 +487,7 @@ fn read_key(
         CarouselSource::List(id) => Some((id, lists.library_list(id)?)),
     };
     let key = ReadKey {
-        cursor: index.searchable()?,
+        cursor: index.cursor()?,
         settings,
         list: list
             .as_ref()
