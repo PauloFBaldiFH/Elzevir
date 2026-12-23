@@ -1428,7 +1428,7 @@ mod tests {
         assert_eq!(brought("", ""), Some(Vec::new()));
         assert_eq!(
             brought("952$c 952$x", ""),
-            Some(vec!["location", "staff_note"])
+            Some(vec!["staff_note", "location"])
         );
         assert_eq!(
             brought("952$c 952$x", "952$x  952$7"),
@@ -1597,7 +1597,7 @@ mod tests {
         assert_eq!(toml["catalog"]["auto_barcode"], "incremental".into());
         assert_eq!(toml["serials"]["staff_issue_count"], 10.into());
         assert_eq!(toml["opac"]["serial_issue_count"], 100.into());
-        assert_eq!(config.report.placed.len(), 23);
+        assert_eq!(config.report.placed.len(), 24);
         assert!(!toml.contains_key("koha_legacy"));
     }
 
