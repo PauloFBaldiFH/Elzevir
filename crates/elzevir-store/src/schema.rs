@@ -1270,20 +1270,23 @@ const MIGRATIONS: &[&str] = &[
     include_str!("records_apart.sql"),
     // 297: the batches that change one property in many records (record-batches.md).
     include_str!("record_batches.sql"),
-    // 298: the choices about the patron's account in the OPAC (policy-choices.md, item 36).
+    // 298: what patrons say they already returned (return-claims.md), and its two choices,
+    // columns added by `circulation_settings::add_return_claim_columns` when missing.
+    include_str!("return_claims.sql"),
+    // 299: the choices about the patron's account in the OPAC (policy-choices.md, item 36).
     include_str!("opac_account_settings.sql"),
-    // 299: the choices about the money of a lost Item and about credits (lost-items.md, items 4
+    // 300: the choices about the money of a lost Item and about credits (lost-items.md, items 4
     // and 16; account.md, item 40), columns added by
     // `circulation_settings::add_lost_item_columns`,
     // `circulation_settings::add_auto_credits_column`.
     "",
-    // 300: the second copy of a title, holds filled at check-in and what may be held
+    // 301: the second copy of a title, holds filled at check-in and what may be held
     // (desk-exceptions.md, item 33; holds.md, items 6a and 14a), columns added by
     // `circulation_settings::add_several_copies_column`,
     // `circulation_settings::add_fill_holds_column`,
     // `circulation_settings::add_hold_subject_columns`.
     "",
-    // 301: the choices about staff accounts (policy-choices.md, item 42).
+    // 302: the choices about staff accounts (policy-choices.md, item 42).
     include_str!("staff_settings.sql"),
 ];
 
@@ -1464,10 +1467,12 @@ const BLOCK_ROWS_VERSION: i64 = 292;
 const SUGGESTER_HOLD_VERSION: i64 = 293;
 /// The version that adds how a category's patrons renew their own enrolment.
 const SELF_RENEWAL_VERSION: i64 = 295;
+/// The migration of the claims of returned Items and of their choices (W3-19).
+const RETURN_CLAIMS_VERSION: i64 = 298;
 /// The migration that adds the choices about the money of a lost Item and about credits.
-const MONEY_CHOICES_VERSION: i64 = 299;
+const MONEY_CHOICES_VERSION: i64 = 300;
 /// The migration that adds the second copy of a title, holds filled at check-in and what may be held.
-const HOLD_SUBJECTS_VERSION: i64 = 300;
+const HOLD_SUBJECTS_VERSION: i64 = 301;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1716,6 +1721,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         EXTERNAL_ID_VERSION => crate::patrons::add_external_id(connection)?,
         EVENT_NOTICES_VERSION => {
             crate::circulation_settings::add_event_notice_columns(connection)?;
+        }
+        RETURN_CLAIMS_VERSION => {
+            crate::circulation_settings::add_return_claim_columns(connection)?;
         }
         DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,

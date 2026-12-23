@@ -25,6 +25,7 @@ use elzevir_domain::patron_form::{FormFields, PatronForm};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::policy_consent::PolicyConsent;
 use elzevir_domain::renewal::OverduesBlockRenewing;
+use elzevir_domain::return_claim::ClaimCharge;
 use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_domain::suspension::SuspensionsCalendar;
 use rusqlite::{Connection, OptionalExtension, Row};
@@ -156,10 +157,10 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     total_holds_limit, allow_too_many_override, allow_not_for_loan_override,
                     lost_item_checkout, block_withdrawn_returns, block_lost_returns,
                     overdues_block_checkout, restriction_blocks_renewing, auto_return_checked_out,
-                    hold_for_suggester, charge_lost_items, forgive_lost_item_fine,
-                    lost_refund_days, paid_lost_refund_days, auto_use_credits,
-                    allow_several_copies, fill_holds_at_checkin, holds_on_damaged_items,
-                    holds_on_own_loans
+                    hold_for_suggester, claim_returned_charge_fee, claim_returned_lost_value,
+                    charge_lost_items, forgive_lost_item_fine, lost_refund_days,
+                    paid_lost_refund_days, auto_use_credits, allow_several_copies,
+                    fill_holds_at_checkin, holds_on_damaged_items, holds_on_own_loans
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -244,15 +245,17 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     restriction_blocks_renewing: flag(row, 69)?,
                     auto_return_checked_out: flag(row, 70)?,
                     hold_for_suggester: flag(row, 71)?,
-                    charge_lost_items: flag(row, 72)?,
-                    forgive_lost_item_fine: flag(row, 73)?,
-                    lost_refund_days: whole(row, 74)?,
-                    paid_lost_refund_days: whole(row, 75)?,
-                    auto_use_credits: flag(row, 76)?,
-                    allow_several_copies: flag(row, 77)?,
-                    fill_holds_at_checkin: flag(row, 78)?,
-                    holds_on_damaged_items: flag(row, 79)?,
-                    holds_on_own_loans: flag(row, 80)?,
+                    claim_returned_charge_fee: named(row, 72, ClaimCharge::from_koha)?,
+                    claim_returned_lost_value: whole(row, 73)?,
+                    charge_lost_items: flag(row, 74)?,
+                    forgive_lost_item_fine: flag(row, 75)?,
+                    lost_refund_days: whole(row, 76)?,
+                    paid_lost_refund_days: whole(row, 77)?,
+                    auto_use_credits: flag(row, 78)?,
+                    allow_several_copies: flag(row, 79)?,
+                    fill_holds_at_checkin: flag(row, 80)?,
+                    holds_on_damaged_items: flag(row, 81)?,
+                    holds_on_own_loans: flag(row, 82)?,
                 })
             },
         )
