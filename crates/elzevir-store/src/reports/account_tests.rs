@@ -120,6 +120,33 @@ fn the_patrons_who_owe_the_most_add_up_to_the_lines() {
     assert_eq!(lines(ask(&dir, DESK, &total).unwrap()), ["3615 | 3385"]);
 }
 
+/// What a period received by each method, whatever the register offers today.
+#[test]
+fn what_was_received_adds_up_by_the_name_of_its_method() {
+    let (dir, db) = accounts();
+    db.execute_batch(
+        "INSERT INTO account_lines (id, patron_id, credit_type, amount, outstanding, branch_id,
+                                    created_at, updated_at, payment_method) VALUES
+            (90, 1, 'PAYMENT', -250, 0, 1, '2024-03-05T09:00:00-05:00',
+             '2024-03-05T09:00:00-05:00', 'Pix'),
+            (91, 2, 'PAYMENT', -100, 0, 1, '2024-03-06T09:00:00-05:00',
+             '2024-03-06T09:00:00-05:00', 'Pix'),
+            (92, 2, 'PAYMENT', -40, 0, 1, '2024-03-06T10:00:00-05:00',
+             '2024-03-06T10:00:00-05:00', 'Cash');",
+    )
+    .unwrap();
+    let received = json!({
+        "version": 2, "entity": "account_line",
+        "show": {"summary": {"groups": [{"field": "payment_method"}],
+                             "measures": [{"of": {"sum": "amount"}}]}},
+        "filter": {"where": {"field": "kind", "is": {"equal": {"number": 108}}}}
+    });
+    assert_eq!(
+        lines(ask(&dir, DESK, &received).unwrap()),
+        ["- | -500", "Cash | -40", "Pix | -350"]
+    );
+}
+
 #[test]
 fn each_type_of_line_has_the_number_its_name_has() {
     let (dir, db) = library();

@@ -1104,6 +1104,7 @@ pub(super) static ACCOUNT_LINE: Entity = Entity {
             ),
             ("created_at", "created_at"),
             ("updated_at", "updated_at"),
+            ("payment_method", "payment_method"),
         ],
     }]),
     key: &["id"],
@@ -1125,6 +1126,13 @@ pub(super) static ACCOUNT_LINE: Entity = Entity {
         Field::new("created_on", "studio-field-line-created-on", Kind::Date).clock("created_at"),
         Field::new("created_at", "studio-field-line-created-at", Kind::Moment).clock("created_at"),
         Field::new("changed_on", "studio-field-line-changed-on", Kind::Date).clock("updated_at"),
+        // The name the method had, which the library may have taken off its list since.
+        Field::new(
+            "payment_method",
+            "studio-field-line-payment-method",
+            Kind::Text,
+        )
+        .optional(),
     ],
     relations: &[
         // Whoever has the account, wherever they are registered, as with a loan.

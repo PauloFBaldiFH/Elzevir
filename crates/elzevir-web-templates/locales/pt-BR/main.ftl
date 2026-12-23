@@ -5666,6 +5666,7 @@ studio-field-line-owed = Valor devido
 studio-field-line-created-on = Lançado em
 studio-field-line-created-at = Dia e hora do lançamento
 studio-field-line-changed-on = Última alteração em
+studio-field-line-payment-method = Forma de pagamento
 studio-relation-line-branch = Unidade do lançamento
 studio-export = Baixar prévia
 studio-rerun = Cada download executa novamente o rascunho atual. Inclui até 100 linhas de resultado da amostra atual.
