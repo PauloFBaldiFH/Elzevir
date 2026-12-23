@@ -9696,6 +9696,22 @@ opac-rules-error-too-many = Nada foi salvo: há { $given } regras marcadas e a b
 opac-rules-error-unregistered = Nada foi salvo: uma unidade, localização, coleção ou política de circulação que você marcou foi apagada enquanto isso. Ela já não está na lista; salve de novo.
 opac-rules-error-category = Nada foi salvo: uma categoria de leitores que você marcou foi apagada enquanto isso. Ela já não está na lista; salve de novo.
 opac-rules-error-no-status = Nada foi salvo: o número 0 de “{ $status }” é o exemplar sem problema. Marque outro número.
+opac-on-order-title = Exemplares a caminho
+choice-opac-on-order = Dizer no OPAC quantos exemplares de um título foram encomendados e ainda não chegaram?
+choice-opac-on-order-search = opac, portal, encomendado, encomenda, a caminho, compra, aquisição, pedido, OPACAcquisitionDetails
+opac-on-order-no = Não: o público vê um título só pelos exemplares que a biblioteca tem
+opac-on-order-yes = Sim: “A caminho”, com a quantidade, na busca e no registro. Nunca o fornecedor nem o preço
+opac-on-order-titles = { $count ->
+    [0] Nenhum título do OPAC tem exemplares a caminho agora.
+    [one] 1 título do OPAC tem exemplares a caminho agora.
+   *[other] { $count } títulos do OPAC têm exemplares a caminho agora.
+}
+opac-on-order-saved = Salvo. Já está valendo.
+opac-on-order-error-stale = Nada foi salvo: alguém mudou as configurações do catálogo enquanto isso. A escolha abaixo é a que vale agora; escolha de novo e salve.
+opac-on-the-way = { $count ->
+    [one] A caminho: 1 exemplar encomendado
+   *[other] A caminho: { $count } exemplares encomendados
+}
 
 ## O que espera o catalogador (docs/specs/catalog/quality-rules.md, seção 5).
 to-catalog-title = Títulos recebidos a catalogar

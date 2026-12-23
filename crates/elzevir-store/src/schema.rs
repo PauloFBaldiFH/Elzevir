@@ -1247,7 +1247,10 @@ const MIGRATIONS: &[&str] = &[
     // (policy-choices.md, items 29 and 31), columns added by
     // `circulation_settings::add_loan_columns`, `circulation_settings::add_hold_columns`.
     "",
-    // 291: the rows of the block matrix (desk-exceptions.md, items 21 to 31), columns added by
+    // 291: whether the OPAC says how many copies of a title are on the way (orders.md, item
+    // 24a), a column added by `on_the_way::add_choice` when missing.
+    "SELECT 1;",
+    // 292: the rows of the block matrix (desk-exceptions.md, items 21 to 31), columns added by
     // `circulation_settings::add_checkout_block_columns`,
     // `circulation_settings::add_checkin_block_columns`,
     // `circulation_settings::add_patron_block_columns`,
@@ -1424,8 +1427,10 @@ const RESTRICTION_ORIGIN_VERSION: i64 = 286;
 const LOAN_COUNTS_VERSION: i64 = 289;
 /// The migration that adds the loan, enrolment and hold choices that `elzevir.toml` could already set.
 const LIBRARY_CHOICES_VERSION: i64 = 290;
+/// The migration that adds the choice of showing the copies on the way.
+const ON_THE_WAY_VERSION: i64 = 291;
 /// The migration that adds the rows of the block matrix.
-const BLOCK_ROWS_VERSION: i64 = 291;
+const BLOCK_ROWS_VERSION: i64 = 292;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1707,6 +1712,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_loan_columns(connection)?;
             crate::circulation_settings::add_hold_columns(connection)?;
         }
+        ON_THE_WAY_VERSION => crate::on_the_way::add_choice(connection)?,
         BLOCK_ROWS_VERSION => {
             crate::circulation_settings::add_checkout_block_columns(connection)?;
             crate::circulation_settings::add_checkin_block_columns(connection)?;

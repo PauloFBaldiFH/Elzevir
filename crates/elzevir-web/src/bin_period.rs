@@ -104,8 +104,10 @@ pub(crate) fn value_text(t: &I18n, choice: CatalogChoice) -> String {
     match choice {
         CatalogChoice::BinDays(Some(period)) => period_text(t, period),
         CatalogChoice::BinDays(None) => t.get("bin-period-unsaved"),
-        CatalogChoice::BinAutoPurge(true) => t.get("choice-yes"),
-        CatalogChoice::BinAutoPurge(false) => t.get("choice-no"),
+        CatalogChoice::BinAutoPurge(true) | CatalogChoice::OpacOnOrder(true) => t.get("choice-yes"),
+        CatalogChoice::BinAutoPurge(false) | CatalogChoice::OpacOnOrder(false) => {
+            t.get("choice-no")
+        }
     }
 }
 
@@ -228,7 +230,7 @@ async fn page(
 }
 
 /// Who changed a choice, when, and from what to what.
-fn last_text(t: &I18n, last: &LastCatalogChoice) -> String {
+pub(crate) fn last_text(t: &I18n, last: &LastCatalogChoice) -> String {
     t.get_texts(
         "choice-last-change",
         &[
@@ -370,6 +372,8 @@ pub(crate) async fn change(
                 CatalogChoice::BinDays(None) => "padrao",
                 CatalogChoice::BinAutoPurge(true) => "sozinha",
                 CatalogChoice::BinAutoPurge(false) => "revisao",
+                // Changed on its own page.
+                CatalogChoice::OpacOnOrder(_) => "",
             };
             Redirect::to(&format!("{PAGE}?feito={done}")).into_response()
         }
