@@ -93,6 +93,7 @@ mod currencies;
 mod delivery;
 mod dependents;
 mod described;
+mod desk_records;
 mod desk_registration;
 mod desk_search;
 mod detail_lines;
@@ -146,6 +147,7 @@ mod item_move;
 mod item_status;
 mod item_trail;
 mod items;
+mod items_found;
 mod koha_addresses;
 pub mod koha_switch;
 mod label_batch_entries;
@@ -161,6 +163,7 @@ mod late_orders;
 mod library_list_adding;
 mod library_lists;
 mod link_lines;
+mod loan_counts;
 mod loan_notes;
 mod loan_refusals;
 mod manual_entry;
@@ -204,6 +207,7 @@ mod own_list_invitation;
 mod own_lists;
 mod page_contact;
 mod patron_account;
+mod patron_batches;
 mod patron_card;
 mod patron_cards;
 mod patron_details;
@@ -241,9 +245,11 @@ mod print_sheets;
 mod purchase_suggestions;
 mod quality_rules;
 mod quick_labels;
+mod record_comparing;
 mod record_defaults;
 mod record_fields;
 mod record_form;
+mod record_merging;
 mod record_order_lines;
 mod record_use;
 mod refusal;
@@ -356,6 +362,9 @@ pub struct WebConfig {
     /// The address of the library's privacy policy (docs/specs/opac/privacy-policy-consent.md,
     /// item 1); without one no patron is asked to accept it.
     pub policy_url: Option<String>,
+    /// The library gets a hidden copy of the notices sent by e-mail; the Privacy page says so
+    /// (docs/specs/circulation/notices.md, item 18e).
+    pub notices_copied: bool,
     /// The server sends the e-mail notices: `[notices.email]` is set
     /// (docs/specs/circulation/notices.md, item 47).
     pub notices_by_email: bool,
@@ -428,6 +437,7 @@ impl Default for WebConfig {
             anonymize_expired_days: None,
             suggestions_days: None,
             policy_url: None,
+            notices_copied: false,
             notices_by_email: false,
             carry_notes: true,
             previous_issue_loanable: false,
@@ -506,6 +516,8 @@ pub struct AppState {
     label_batches: Option<Arc<dyn elzevir_app::label_batches::LabelBatches>>,
     /// The inventory sessions at the shelf (docs/specs/catalog/inventory.md, section 6).
     shelf_inventories: Option<Arc<dyn elzevir_app::shelf_inventory::ShelfInventories>>,
+    /// The Items of a search, one by one.
+    items_found: Option<Arc<dyn elzevir_app::items_found::ItemsFoundReader>>,
     /// Card batches (docs/specs/circulation/patron-cards.md, section 3).
     card_batches: Option<Arc<dyn elzevir_app::card_batches::CardBatches>>,
     /// What labels print, read from the catalog (docs/specs/catalog/labels.md, item 60).
@@ -577,10 +589,11 @@ pub struct AppState {
     /// The patrons' answers to the privacy policy (privacy-policy-consent.md).
     policy_answers: Option<Arc<dyn elzevir_app::policy_answers::PolicyAnswers>>,
     erasures: Option<Arc<dyn elzevir_app::patron_erasure::ErasureRequests>>,
+    patron_batches: Option<Arc<dyn elzevir_app::patron_batches::PatronBatches>>,
     own_passwords: Option<Arc<dyn elzevir_app::own_password::OwnPasswords>>,
     account_messages: Option<Arc<dyn elzevir_app::account_messages::AccountMessages>>,
     drafts: Option<Arc<draft_station::Drafts>>,
-    authority_sources: Option<Arc<dyn elzevir_app::authority_sources::AuthoritySource>>,
+    authority_sources: Option<authority_station::AuthoritySourcesOf>,
     /// The list the top bar's Authorities scope opens (authorities.md, item 33).
     authority_lookup: Option<Arc<dyn elzevir_app::authority_search::AuthorityLookup>>,
     /// The authority file as a download (authority-export.md, item 25).
@@ -737,6 +750,7 @@ impl AppState {
             print_settings: None,
             label_batches: None,
             shelf_inventories: None,
+            items_found: None,
             card_batches: None,
             label_reader: None,
             serial_claims: None,
@@ -778,6 +792,7 @@ impl AppState {
             erasures: None,
             loan_notes: None,
             policy_answers: None,
+            patron_batches: None,
             own_passwords: None,
             account_messages: None,
             drafts: None,
@@ -1013,6 +1028,17 @@ impl AppState {
         sessions: Arc<dyn elzevir_app::shelf_inventory::ShelfInventories>,
     ) -> Self {
         self.shelf_inventories = Some(sessions);
+        self
+    }
+
+    /// Connects the list of Items (docs/specs/catalog/items-as-a-list.md). Without it the
+    /// page answers 404 and the catalog has no link to it.
+    #[must_use]
+    pub fn with_items_found(
+        mut self,
+        items: Arc<dyn elzevir_app::items_found::ItemsFoundReader>,
+    ) -> Self {
+        self.items_found = Some(items);
         self
     }
 
@@ -1495,6 +1521,18 @@ impl AppState {
         self
     }
 
+    /// Connects the changes of many patrons at once
+    /// (docs/specs/circulation/patron-batches.md). Without them `/equipe/leitores/lotes`
+    /// answers 404.
+    #[must_use]
+    pub fn with_patron_batches(
+        mut self,
+        batches: Arc<dyn elzevir_app::patron_batches::PatronBatches>,
+    ) -> Self {
+        self.patron_batches = Some(batches);
+        self
+    }
+
     /// Connects the signed-in patrons' own passwords
     /// (docs/specs/opac/patron-account.md, items 59 to 63). Without them
     /// `/conta/senha/trocar` answers 404.
@@ -1523,8 +1561,21 @@ impl AppState {
     /// Connects the institution's draft sources (docs/specs/catalog/capture-station.md).
     /// Without them the new family's form has no capture station and its routes answer 404.
     #[must_use]
-    pub fn with_draft_sources(mut self, source: Arc<dyn elzevir_app::drafts::DraftSource>) -> Self {
-        self.drafts = Some(Arc::new(draft_station::Drafts::new(source)));
+    pub fn with_draft_sources(self, source: Arc<dyn elzevir_app::drafts::DraftSource>) -> Self {
+        self.with_draft_sources_of(move |_| Arc::clone(&source))
+    }
+
+    /// As [`Self::with_draft_sources`], with the sources each operator chose
+    /// (docs/specs/catalog/copy-cataloging.md, item 4a).
+    #[must_use]
+    pub fn with_draft_sources_of(
+        mut self,
+        sources: impl Fn(elzevir_app::staff::StaffId) -> Arc<dyn elzevir_app::drafts::DraftSource>
+        + Send
+        + Sync
+        + 'static,
+    ) -> Self {
+        self.drafts = Some(Arc::new(draft_station::Drafts::new(Arc::new(sources))));
         self
     }
 
@@ -1556,10 +1607,24 @@ impl AppState {
     /// "+ Authority" form has no search and its route answers 404.
     #[must_use]
     pub fn with_authority_sources(
-        mut self,
+        self,
         source: Arc<dyn elzevir_app::authority_sources::AuthoritySource>,
     ) -> Self {
-        self.authority_sources = Some(source);
+        self.with_authority_sources_of(move |_| Arc::clone(&source))
+    }
+
+    /// As [`Self::with_authority_sources`], with the sources each operator chose.
+    #[must_use]
+    pub fn with_authority_sources_of(
+        mut self,
+        sources: impl Fn(
+            elzevir_app::staff::StaffId,
+        ) -> Arc<dyn elzevir_app::authority_sources::AuthoritySource>
+        + Send
+        + Sync
+        + 'static,
+    ) -> Self {
+        self.authority_sources = Some(Arc::new(sources));
         self
     }
 
@@ -1724,7 +1789,7 @@ pub fn router(state: AppState) -> Router {
     layered(routes, state)
 }
 
-/// The inventory, by lists of barcodes and at the shelf.
+/// The inventory, by lists of barcodes and at the shelf, and the Items as a list.
 fn shelf_routes() -> Router<AppState> {
     Router::new()
         .route(
@@ -1732,6 +1797,7 @@ fn shelf_routes() -> Router<AppState> {
             get(inventory::form).post(inventory::read),
         )
         .merge(shelf_inventory::routes())
+        .merge(items_found::routes())
 }
 
 fn item_grid_routes() -> Router<AppState> {
@@ -1829,6 +1895,7 @@ fn patron_routes() -> Router<AppState> {
                 axum::extract::DefaultBodyLimit::max(patron_sheet::MAX_SHEET_UPLOAD),
             )),
         )
+        .merge(patron_batches::routes())
         .route("/conta", get(opac_account::account))
         .route("/conta/renovar", post(opac_account::renew))
         .merge(opac_holds::routes())
@@ -2459,8 +2526,10 @@ fn export_routes() -> Router<AppState> {
 fn block_routes() -> Router<AppState> {
     Router::new()
         .merge(block_deletion::routes())
+        .merge(record_merging::routes())
         .merge(bin_pages::routes())
         .merge(titles_to_catalog::routes())
+        .merge(desk_records::routes())
         .merge(record_defaults::routes())
         .merge(undoing::routes())
         .merge(family_deletion::routes())

@@ -296,6 +296,11 @@ pub struct RenewRequest {
     /// restriction may hold (docs/specs/opac/patron-account.md). `None` at the desk.
     #[serde(default)]
     pub by_patron: Option<PatronId>,
+    /// What was shown to whoever confirms it: the renewal gives exactly that or is refused
+    /// (docs/specs/circulation/renewal.md, item 25). `None` where the renewal is asked for
+    /// directly.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub as_shown: Option<crate::renewal_rehearsal::ShownRenewal>,
 }
 
 /// A renewal that happened.
@@ -337,6 +342,10 @@ pub enum RenewRefusal {
     /// The exception's reason was refused.
     #[error(transparent)]
     ExceptionReason(crate::desk_exceptions::DeskExceptionRefusal),
+    /// The loan, or what its renewal gives, is no longer what was shown to whoever
+    /// confirmed it (renewal.md, item 25).
+    #[error("the loan changed since it was shown")]
+    Changed,
 }
 
 impl RenewRefusal {
@@ -356,6 +365,7 @@ impl RenewRefusal {
             Self::NoDueDate => "checkout-error-no-due-date",
             Self::Restricted => "renew-error-restricted",
             Self::ExceptionNotPermitted => "renew-error-exception-not-permitted",
+            Self::Changed => "renew-error-changed",
             Self::ExceptionReason(refusal) => refusal.message_key(),
         }
     }
@@ -674,6 +684,18 @@ pub trait LoanDesk: Send + Sync {
         &self,
         patron: PatronId,
     ) -> Result<crate::holds::HoldHistory, CirculationDeskError>;
+
+    /// How many loans the patron had, took, brought back and has `today`, by the fields the
+    /// library chose (docs/specs/circulation/loan-counts.md).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn loan_counts(
+        &self,
+        patron: PatronId,
+        today: Date,
+    ) -> Result<elzevir_domain::loan_counts::LoanCounts, CirculationDeskError>;
 
     /// The Items on the shelves that fill holds in the queue
     /// (docs/specs/circulation/holds-to-pull.md), in shelf order.

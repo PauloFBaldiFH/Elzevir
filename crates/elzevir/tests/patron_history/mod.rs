@@ -14,6 +14,8 @@ use elzevir_domain::patron::PatronId;
 
 use super::{assert_status, library, open, request, sign_in, start, stock, submit};
 
+/// The day's loan counts of a patron (evolution roadmap item W2-26).
+mod loan_counts;
 /// The patron's own reading history on the OPAC (evolution roadmap item W1-13).
 mod reading_history;
 

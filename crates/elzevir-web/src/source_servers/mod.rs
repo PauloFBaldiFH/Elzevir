@@ -26,10 +26,12 @@ use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
 
+mod choice;
 mod form;
 mod list;
 mod testing;
 
+pub(crate) use choice::station_sources;
 use form::Typed;
 use list::ListParams;
 use list::list;
@@ -46,6 +48,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/admin/servidores/{id}/situacao", post(set_state))
         .route("/equipe/admin/servidores/{id}/mover", post(step))
         .route("/equipe/admin/servidores/{id}/remover", post(remove))
+        .route("/equipe/acervo/servidores-da-busca", post(choice::choose))
 }
 
 /// The page of a server.
