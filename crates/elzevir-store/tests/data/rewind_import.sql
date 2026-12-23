@@ -1,4 +1,5 @@
 -- Undo migration 292 (the ages of the patron categories).
+DROP INDEX patrons_by_category_and_birth;
 ALTER TABLE patron_categories DROP COLUMN next_category_id;
 ALTER TABLE patron_categories DROP COLUMN age_from;
 ALTER TABLE patron_categories DROP COLUMN age_to;

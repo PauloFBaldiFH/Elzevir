@@ -1250,8 +1250,8 @@ const MIGRATIONS: &[&str] = &[
     // 291: how the patrons of a category renew their own enrolment (self-renewal.md, item
     // 1), columns added by `self_renewal::add_columns` when missing.
     "SELECT 1;",
-    // 292: the ages of the patron categories (category-ages.md, item 1), columns added by
-    // `category_ages::add_columns` when missing.
+    // 292: the ages of the patron categories (category-ages.md, item 1), columns and index
+    // added by `category_ages::add_columns` when missing.
     "SELECT 1;",
 ];
 

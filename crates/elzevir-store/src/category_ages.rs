@@ -33,7 +33,12 @@ const COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// Adds the columns of [`COLUMNS`] the table lacks.
+/// The patrons of a category by date of birth: who is over its greatest age, or under its
+/// least one, is a range of it.
+const BY_BIRTH: &str = "CREATE INDEX IF NOT EXISTS patrons_by_category_and_birth
+     ON patrons (category_id, date_of_birth)";
+
+/// Adds the columns of [`COLUMNS`] the table lacks, and the index of [`BY_BIRTH`].
 pub(crate) fn add_columns(connection: &Connection) -> rusqlite::Result<()> {
     for (column, statement) in COLUMNS {
         let present: bool = connection.query_row(
@@ -46,7 +51,7 @@ pub(crate) fn add_columns(connection: &Connection) -> rusqlite::Result<()> {
             connection.execute_batch(statement)?;
         }
     }
-    Ok(())
+    connection.execute_batch(BY_BIRTH)
 }
 
 /// The ages in the three columns of `row` from `first` on, in the order of [`COLUMNS`].
