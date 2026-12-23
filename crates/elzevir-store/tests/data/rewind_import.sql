@@ -1,5 +1,14 @@
--- Undo migration 295 (the claims; its choices go with `circulation_settings` below).
+-- Undo migration 297 (the claims; its choices go with `circulation_settings` below).
 DROP TABLE return_claims;
+-- Undo migration 296 (records told apart).
+DROP TABLE records_apart;
+-- Undo migration 295 (the renewal by the patron).
+ALTER TABLE patron_categories DROP COLUMN self_renewal;
+ALTER TABLE patron_categories DROP COLUMN self_renewal_before;
+ALTER TABLE patron_categories DROP COLUMN self_renewal_after;
+ALTER TABLE patron_categories DROP COLUMN self_renewal_debt;
+ALTER TABLE patron_categories DROP COLUMN self_renewal_questions;
+ALTER TABLE patron_categories DROP COLUMN self_renewal_refusal;
 -- Undo migration 294 (what arrived of what a staff member ordered).
 DROP TABLE order_arrivals;
 -- Undo migration 293 (its columns go with `circulation_settings` and `notice_suggestions`

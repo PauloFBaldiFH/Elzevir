@@ -9,6 +9,7 @@ mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
 mod report_editor;
 mod report_run;
+mod self_renewal;
 mod staff_invoices;
 mod staff_repository;
 pub use staff_invoices::{
@@ -137,6 +138,7 @@ mod staff_print_settings;
 mod staff_profiles;
 mod staff_quality_rules;
 mod staff_record_defaults;
+mod staff_record_duplicates;
 mod staff_record_fields;
 mod staff_record_form;
 mod staff_record_merge;
@@ -226,6 +228,9 @@ pub use relation_map::{
 };
 pub use report_editor::ReportEditor;
 pub use report_run::{ReportAnswer, ReportHeading, ReportQuestion, ReportRun, ReportRunLines};
+pub use self_renewal::{
+    OpacSelfRenewal, OwnRenewalOffer, OwnRenewalStep, SelfRenewalForm, StaffSelfRenewal,
+};
 pub use staff_account::{BranchBox, ReachView, StaffAccountPage};
 pub use staff_authority_duplicates::{
     AuthorityDuplicatesPage, DuplicateGroupView, DuplicateMemberView,
@@ -406,6 +411,9 @@ pub use staff_quality_rules::{
     QualityRulesPage, QualitySuggestion,
 };
 pub use staff_record_defaults::{DefaultsLine, DefaultsPart, DefaultsSet, RecordDefaultsPage};
+pub use staff_record_duplicates::{
+    ApartPairView, RecordDuplicateView, RecordDuplicatesPage, RecordGroupView,
+};
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
 pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,
