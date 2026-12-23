@@ -211,8 +211,15 @@ async fn post(
     };
     match done {
         Ok(outcome) => {
-            crate::circulation::page(state, &session, headers, (patrons, loans), patron, outcome)
-                .await
+            Box::pin(crate::circulation::page(
+                state,
+                &session,
+                headers,
+                (patrons, loans),
+                patron,
+                outcome,
+            ))
+            .await
         }
         Err(notices) => {
             page(
