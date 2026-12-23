@@ -1,0 +1,3 @@
+{% if rows.is_empty() %}<p>{{ t.get("assistant-patrons-none") }}</p>{% else %}<ul{% if only %} data-only{% endif %}>{% for row in rows %}
+  <li><button type="button" class="tool-btn" data-assistant="pick" data-patron="{{ row.id }}"><bdi>{{ row.name }}</bdi> <small>{{ row.cardnumber }} · {{ row.category }}</small></button></li>{% endfor %}
+</ul>{% if self.more > 0 %}<p>{{ self.rest() }}</p>{% endif %}{% endif %}
