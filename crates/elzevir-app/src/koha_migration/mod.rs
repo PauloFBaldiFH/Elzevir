@@ -860,14 +860,7 @@ pub fn plan_with(
     serials::subscriptions::alerts::read(&tables.rows, &mut plan);
     serials::subscriptions::routing::read(&tables.rows, &mut plan);
     serials::issues::read(&tables.rows, &mut plan);
-    suggestions::read(&tables.rows, &mut plan);
-    currencies::read(&tables.rows, &mut plan);
-    budgets::read(&tables.rows, &mut plan);
-    vendors::read(&tables.rows, &mut plan);
-    invoices::read(&tables.rows, &mut plan);
-    baskets::read(&tables.rows, &mut plan);
-    order_lines::read(&tables.rows, &mut plan);
-    order_claims::read(&tables.rows, &mut plan);
+    acquisitions(&tables.rows, &mut plan);
     lists::read(&tables.rows, zone, &mut plan);
     print_settings::read(&tables.rows, &mut plan);
     label_layouts::read(&tables.rows, &mut plan);
@@ -887,6 +880,18 @@ pub fn plan_with(
     place_names::read(&tables.rows, &mut plan);
     guarantors::read(&tables.rows, &mut plan);
     Ok(plan)
+}
+
+/// The purchases: suggestions, currencies, budgets, vendors, invoices, baskets and their lines.
+fn acquisitions(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+    suggestions::read(tables, plan);
+    currencies::read(tables, plan);
+    budgets::read(tables, plan);
+    vendors::read(tables, plan);
+    invoices::read(tables, plan);
+    baskets::read(tables, plan);
+    order_lines::read(tables, plan);
+    order_claims::read(tables, plan);
 }
 
 /// The cell `column` as trimmed text; `None` when NULL, empty or not UTF-8.
