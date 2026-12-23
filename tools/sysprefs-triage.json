@@ -1729,9 +1729,8 @@
       "nota": "`circulation.desk_blocks.lost_item_checkout` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 23), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "IssuingInProcess": {
-      "destino": "planejada",
-      "item": "W2-33",
-      "nota": "It asks whether the rental fee of the loan being made counts for the debt limit. Rental fees come with this card."
+      "destino": "escolha",
+      "nota": "`circulation.debt.list_asks_debt_once` of data/elzevir/policy-choices.json (docs/specs/circulation/rental-fees.md, item 12), set under Administration."
     },
     "item-level_itypes": {
       "destino": "fixo",
@@ -3131,9 +3130,8 @@
       "nota": "See docs/specs/serials/renewal-and-expiry.md, item 10."
     },
     "RentalFeesCheckoutConfirmation": {
-      "destino": "planejada",
-      "item": "W2-33",
-      "nota": "Rental fees come with this card, which states the fee before charging it."
+      "destino": "escolha",
+      "nota": "`circulation.debt.confirm_rental_fee` of data/elzevir/policy-choices.json (docs/specs/circulation/rental-fees.md, item 11), set under Administration."
     },
     "ReplytoDefault": {
       "destino": "config",

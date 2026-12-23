@@ -55,6 +55,7 @@ pub mod policy;
 pub mod print_sheet;
 pub mod record_list;
 pub mod renewal;
+pub mod rental_fee;
 pub mod repeated_reading;
 pub mod serial;
 pub mod service_idle;

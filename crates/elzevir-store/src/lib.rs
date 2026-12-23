@@ -256,6 +256,7 @@ mod record_lists;
 mod record_use;
 mod registries;
 mod renewals;
+mod rental_fees;
 mod reports;
 pub mod repository;
 mod restrictions;

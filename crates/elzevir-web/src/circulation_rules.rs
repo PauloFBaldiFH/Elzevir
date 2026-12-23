@@ -44,7 +44,7 @@ const OVERVIEW: [&str; 5] = [
 ];
 
 /// The groups of the screen, each with its rules by name; every kind is in one group.
-const GROUPS: [(&str, &[&str]); 8] = [
+const GROUPS: [(&str, &[&str]); 9] = [
     (
         "rules-group-loans",
         &[
@@ -58,7 +58,6 @@ const GROUPS: [(&str, &[&str]); 8] = [
             "patron_maxissueqty",
             "patron_maxonsiteissueqty",
             "decreaseloanholds",
-            "rentaldiscount",
             "note",
         ],
     ),
@@ -90,6 +89,17 @@ const GROUPS: [(&str, &[&str]); 8] = [
         ],
     ),
     (
+        "rules-group-fees",
+        &[
+            "rental_fee",
+            "rental_fee_daily",
+            "rental_fee_hourly",
+            "rentaldiscount",
+            "hold_fee",
+            "expire_reserves_charge",
+        ],
+    ),
+    (
         "rules-group-holds",
         &[
             "reservesallowed",
@@ -101,8 +111,6 @@ const GROUPS: [(&str, &[&str]); 8] = [
             "onshelfholds",
             "opacitemholds",
             "holds_pickup_period",
-            "hold_fee",
-            "expire_reserves_charge",
             "waiting_hold_cancellation",
             "fill_other_biblio_holds_policy",
         ],

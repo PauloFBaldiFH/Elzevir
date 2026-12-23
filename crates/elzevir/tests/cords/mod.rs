@@ -274,6 +274,7 @@ fn the_list_stays_on_the_catalogs_side_and_unknown_blocks_are_explained() {
             confirmed: true,
             exception: None,
             keep_loan_period: false,
+            later_in_list: false,
             chosen_due: None,
             automatic_renewal: false,
             at: "2026-11-19T10:00:00-03:00[America/Sao_Paulo]"

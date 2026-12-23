@@ -1266,6 +1266,9 @@ const MIGRATIONS: &[&str] = &[
     // 292: the choices about the fees of holds (policy-choices.md, item 65), columns added by
     // `circulation_settings::add_hold_fee_columns`.
     "",
+    // 293: the choices about the fees of loans (policy-choices.md, item 66), columns added by
+    // `circulation_settings::add_rental_fee_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1438,6 +1441,8 @@ const LIMITED_ITEM_FIELDS_VERSION: i64 = 291;
 
 /// The migration that adds the choices about the fees of holds.
 const HOLD_FEES_VERSION: i64 = 292;
+/// The migration that adds the choices about the fees of loans.
+const RENTAL_FEES_VERSION: i64 = 293;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1747,6 +1752,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_limited_item_fields_column(connection)?;
         }
         HOLD_FEES_VERSION => crate::circulation_settings::add_hold_fee_columns(connection)?,
+        RENTAL_FEES_VERSION => crate::circulation_settings::add_rental_fee_columns(connection)?,
         _ => {}
     }
     Ok(())

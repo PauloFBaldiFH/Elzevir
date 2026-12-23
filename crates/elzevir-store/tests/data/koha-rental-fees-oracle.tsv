@@ -1,0 +1,232 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/rental_fees.pl
+# fixed: the charge	discount at the desk	charged
+# time: units	the daily or hourly charge	skips closed days	from	to	charged
+# loan: units	fixed	daily	hourly	discount at the desk	discount at the Item's branch	at the checkout	at the renewal
+# debt: owed	not the first of the list	IssuingInProcess	what the checkout says
+# asked: RentalFeesCheckoutConfirmation	fixed	daily	what the checkout asks to confirm
+fixed	0	none	0.00
+fixed	0	0	0.00
+fixed	0	10	0.00
+fixed	0	12.5	0.00
+fixed	0	15	0.00
+fixed	0	33	0.00
+fixed	0	50	0.00
+fixed	0	100	0.00
+fixed	0	110	-0.00
+fixed	0.05	none	0.05
+fixed	0.05	0	0.05
+fixed	0.05	10	0.04
+fixed	0.05	12.5	0.04
+fixed	0.05	15	0.04
+fixed	0.05	33	0.03
+fixed	0.05	50	0.03
+fixed	0.05	100	0.00
+fixed	0.05	110	-0.01
+fixed	0.25	none	0.25
+fixed	0.25	0	0.25
+fixed	0.25	10	0.23
+fixed	0.25	12.5	0.22
+fixed	0.25	15	0.21
+fixed	0.25	33	0.17
+fixed	0.25	50	0.12
+fixed	0.25	100	0.00
+fixed	0.25	110	-0.03
+fixed	1.25	none	1.25
+fixed	1.25	0	1.25
+fixed	1.25	10	1.12
+fixed	1.25	12.5	1.09
+fixed	1.25	15	1.06
+fixed	1.25	33	0.84
+fixed	1.25	50	0.62
+fixed	1.25	100	0.00
+fixed	1.25	110	-0.12
+fixed	2.00	none	2.00
+fixed	2.00	0	2.00
+fixed	2.00	10	1.80
+fixed	2.00	12.5	1.75
+fixed	2.00	15	1.70
+fixed	2.00	33	1.34
+fixed	2.00	50	1.00
+fixed	2.00	100	0.00
+fixed	2.00	110	-0.20
+fixed	2.25	none	2.25
+fixed	2.25	0	2.25
+fixed	2.25	10	2.02
+fixed	2.25	12.5	1.97
+fixed	2.25	15	1.91
+fixed	2.25	33	1.51
+fixed	2.25	50	1.12
+fixed	2.25	100	0.00
+fixed	2.25	110	-0.23
+fixed	2.35	none	2.35
+fixed	2.35	0	2.35
+fixed	2.35	10	2.12
+fixed	2.35	12.5	2.06
+fixed	2.35	15	2.00
+fixed	2.35	33	1.57
+fixed	2.35	50	1.18
+fixed	2.35	100	0.00
+fixed	2.35	110	-0.23
+fixed	33.33	none	33.33
+fixed	33.33	0	33.33
+fixed	33.33	10	30.00
+fixed	33.33	12.5	29.16
+fixed	33.33	15	28.33
+fixed	33.33	33	22.33
+fixed	33.33	50	16.66
+fixed	33.33	100	0.00
+fixed	33.33	110	-3.33
+time	days	0	yes	2026-12-07 10:00	2026-12-07 23:59	0
+time	days	0	yes	2026-12-07 10:00	2026-12-08 23:59	0
+time	days	0	yes	2026-12-07 10:00	2026-12-10 23:59	0
+time	days	0	yes	2026-12-07 10:00	2026-12-14 23:59	0
+time	days	0	yes	2026-12-06 10:00	2026-12-06 23:59	0
+time	days	0	yes	2026-12-05 10:00	2026-12-06 23:59	0
+time	days	0	yes	2026-12-10 23:59	2026-12-07 23:59	0
+time	days	0	yes	2026-12-07 10:00	2026-12-07 10:59	0
+time	days	0	yes	2026-12-07 10:00	2026-12-07 11:00	0
+time	days	0	yes	2026-12-07 10:30	2026-12-07 13:15	0
+time	days	0	yes	2026-12-07 22:00	2026-12-08 03:00	0
+time	days	0	yes	2026-12-08 22:00	2026-12-10 03:00	0
+time	days	0	yes	2026-12-09 10:00	2026-12-09 15:00	0
+time	days	0.30	yes	2026-12-07 10:00	2026-12-07 23:59	0
+time	days	0.30	yes	2026-12-07 10:00	2026-12-08 23:59	0.3
+time	days	0.30	yes	2026-12-07 10:00	2026-12-10 23:59	0.6
+time	days	0.30	yes	2026-12-07 10:00	2026-12-14 23:59	1.5
+time	days	0.30	yes	2026-12-06 10:00	2026-12-06 23:59	-0.3
+time	days	0.30	yes	2026-12-05 10:00	2026-12-06 23:59	0
+time	days	0.30	yes	2026-12-10 23:59	2026-12-07 23:59	0.6
+time	days	0.30	yes	2026-12-07 10:00	2026-12-07 10:59	0
+time	days	0.30	yes	2026-12-07 10:00	2026-12-07 11:00	0
+time	days	0.30	yes	2026-12-07 10:30	2026-12-07 13:15	0
+time	days	0.30	yes	2026-12-07 22:00	2026-12-08 03:00	0.3
+time	days	0.30	yes	2026-12-08 22:00	2026-12-10 03:00	0.3
+time	days	0.30	yes	2026-12-09 10:00	2026-12-09 15:00	-0.3
+time	days	0.30	no	2026-12-07 10:00	2026-12-07 23:59	0
+time	days	0.30	no	2026-12-07 10:00	2026-12-08 23:59	0.3
+time	days	0.30	no	2026-12-07 10:00	2026-12-10 23:59	0.9
+time	days	0.30	no	2026-12-07 10:00	2026-12-14 23:59	2.1
+time	days	0.30	no	2026-12-06 10:00	2026-12-06 23:59	0
+time	days	0.30	no	2026-12-05 10:00	2026-12-06 23:59	0.3
+time	days	0.30	no	2026-12-10 23:59	2026-12-07 23:59	0.9
+time	days	0.30	no	2026-12-07 10:00	2026-12-07 10:59	0
+time	days	0.30	no	2026-12-07 10:00	2026-12-07 11:00	0
+time	days	0.30	no	2026-12-07 10:30	2026-12-07 13:15	0
+time	days	0.30	no	2026-12-07 22:00	2026-12-08 03:00	0.3
+time	days	0.30	no	2026-12-08 22:00	2026-12-10 03:00	0.6
+time	days	0.30	no	2026-12-09 10:00	2026-12-09 15:00	0
+time	days	1.25	yes	2026-12-07 10:00	2026-12-07 23:59	0
+time	days	1.25	yes	2026-12-07 10:00	2026-12-08 23:59	1.25
+time	days	1.25	yes	2026-12-07 10:00	2026-12-10 23:59	2.5
+time	days	1.25	yes	2026-12-07 10:00	2026-12-14 23:59	6.25
+time	days	1.25	yes	2026-12-06 10:00	2026-12-06 23:59	-1.25
+time	days	1.25	yes	2026-12-05 10:00	2026-12-06 23:59	0
+time	days	1.25	yes	2026-12-10 23:59	2026-12-07 23:59	2.5
+time	days	1.25	yes	2026-12-07 10:00	2026-12-07 10:59	0
+time	days	1.25	yes	2026-12-07 10:00	2026-12-07 11:00	0
+time	days	1.25	yes	2026-12-07 10:30	2026-12-07 13:15	0
+time	days	1.25	yes	2026-12-07 22:00	2026-12-08 03:00	1.25
+time	days	1.25	yes	2026-12-08 22:00	2026-12-10 03:00	1.25
+time	days	1.25	yes	2026-12-09 10:00	2026-12-09 15:00	-1.25
+time	days	1.25	no	2026-12-07 10:00	2026-12-07 23:59	0
+time	days	1.25	no	2026-12-07 10:00	2026-12-08 23:59	1.25
+time	days	1.25	no	2026-12-07 10:00	2026-12-10 23:59	3.75
+time	days	1.25	no	2026-12-07 10:00	2026-12-14 23:59	8.75
+time	days	1.25	no	2026-12-06 10:00	2026-12-06 23:59	0
+time	days	1.25	no	2026-12-05 10:00	2026-12-06 23:59	1.25
+time	days	1.25	no	2026-12-10 23:59	2026-12-07 23:59	3.75
+time	days	1.25	no	2026-12-07 10:00	2026-12-07 10:59	0
+time	days	1.25	no	2026-12-07 10:00	2026-12-07 11:00	0
+time	days	1.25	no	2026-12-07 10:30	2026-12-07 13:15	0
+time	days	1.25	no	2026-12-07 22:00	2026-12-08 03:00	1.25
+time	days	1.25	no	2026-12-08 22:00	2026-12-10 03:00	2.5
+time	days	1.25	no	2026-12-09 10:00	2026-12-09 15:00	0
+time	hours	0	yes	2026-12-07 10:00	2026-12-07 23:59	0
+time	hours	0	yes	2026-12-07 10:00	2026-12-08 23:59	0
+time	hours	0	yes	2026-12-07 10:00	2026-12-10 23:59	0
+time	hours	0	yes	2026-12-07 10:00	2026-12-14 23:59	0
+time	hours	0	yes	2026-12-06 10:00	2026-12-06 23:59	0
+time	hours	0	yes	2026-12-05 10:00	2026-12-06 23:59	0
+time	hours	0	yes	2026-12-10 23:59	2026-12-07 23:59	0
+time	hours	0	yes	2026-12-07 10:00	2026-12-07 10:59	0
+time	hours	0	yes	2026-12-07 10:00	2026-12-07 11:00	0
+time	hours	0	yes	2026-12-07 10:30	2026-12-07 13:15	0
+time	hours	0	yes	2026-12-07 22:00	2026-12-08 03:00	0
+time	hours	0	yes	2026-12-08 22:00	2026-12-10 03:00	0
+time	hours	0	yes	2026-12-09 10:00	2026-12-09 15:00	0
+time	hours	0.30	yes	2026-12-07 10:00	2026-12-07 23:59	3.9
+time	hours	0.30	yes	2026-12-07 10:00	2026-12-08 23:59	11.1
+time	hours	0.30	yes	2026-12-07 10:00	2026-12-10 23:59	18.3
+time	hours	0.30	yes	2026-12-07 10:00	2026-12-14 23:59	39.9
+time	hours	0.30	yes	2026-12-06 10:00	2026-12-06 23:59	-3
+time	hours	0.30	yes	2026-12-05 10:00	2026-12-06 23:59	3.9
+time	hours	0.30	yes	2026-12-10 23:59	2026-12-07 23:59	21.6
+time	hours	0.30	yes	2026-12-07 10:00	2026-12-07 10:59	0
+time	hours	0.30	yes	2026-12-07 10:00	2026-12-07 11:00	0.3
+time	hours	0.30	yes	2026-12-07 10:30	2026-12-07 13:15	0.6
+time	hours	0.30	yes	2026-12-07 22:00	2026-12-08 03:00	1.5
+time	hours	0.30	yes	2026-12-08 22:00	2026-12-10 03:00	1.5
+time	hours	0.30	yes	2026-12-09 10:00	2026-12-09 15:00	-5.7
+time	hours	0.30	no	2026-12-07 10:00	2026-12-07 23:59	3.9
+time	hours	0.30	no	2026-12-07 10:00	2026-12-08 23:59	11.1
+time	hours	0.30	no	2026-12-07 10:00	2026-12-10 23:59	25.5
+time	hours	0.30	no	2026-12-07 10:00	2026-12-14 23:59	54.3
+time	hours	0.30	no	2026-12-06 10:00	2026-12-06 23:59	3.9
+time	hours	0.30	no	2026-12-05 10:00	2026-12-06 23:59	11.1
+time	hours	0.30	no	2026-12-10 23:59	2026-12-07 23:59	21.6
+time	hours	0.30	no	2026-12-07 10:00	2026-12-07 10:59	0
+time	hours	0.30	no	2026-12-07 10:00	2026-12-07 11:00	0.3
+time	hours	0.30	no	2026-12-07 10:30	2026-12-07 13:15	0.6
+time	hours	0.30	no	2026-12-07 22:00	2026-12-08 03:00	1.5
+time	hours	0.30	no	2026-12-08 22:00	2026-12-10 03:00	8.7
+time	hours	0.30	no	2026-12-09 10:00	2026-12-09 15:00	1.5
+time	hours	1.25	yes	2026-12-07 10:00	2026-12-07 23:59	16.25
+time	hours	1.25	yes	2026-12-07 10:00	2026-12-08 23:59	46.25
+time	hours	1.25	yes	2026-12-07 10:00	2026-12-10 23:59	76.25
+time	hours	1.25	yes	2026-12-07 10:00	2026-12-14 23:59	166.25
+time	hours	1.25	yes	2026-12-06 10:00	2026-12-06 23:59	-12.5
+time	hours	1.25	yes	2026-12-05 10:00	2026-12-06 23:59	16.25
+time	hours	1.25	yes	2026-12-10 23:59	2026-12-07 23:59	90
+time	hours	1.25	yes	2026-12-07 10:00	2026-12-07 10:59	0
+time	hours	1.25	yes	2026-12-07 10:00	2026-12-07 11:00	1.25
+time	hours	1.25	yes	2026-12-07 10:30	2026-12-07 13:15	2.5
+time	hours	1.25	yes	2026-12-07 22:00	2026-12-08 03:00	6.25
+time	hours	1.25	yes	2026-12-08 22:00	2026-12-10 03:00	6.25
+time	hours	1.25	yes	2026-12-09 10:00	2026-12-09 15:00	-23.75
+time	hours	1.25	no	2026-12-07 10:00	2026-12-07 23:59	16.25
+time	hours	1.25	no	2026-12-07 10:00	2026-12-08 23:59	46.25
+time	hours	1.25	no	2026-12-07 10:00	2026-12-10 23:59	106.25
+time	hours	1.25	no	2026-12-07 10:00	2026-12-14 23:59	226.25
+time	hours	1.25	no	2026-12-06 10:00	2026-12-06 23:59	16.25
+time	hours	1.25	no	2026-12-05 10:00	2026-12-06 23:59	46.25
+time	hours	1.25	no	2026-12-10 23:59	2026-12-07 23:59	90
+time	hours	1.25	no	2026-12-07 10:00	2026-12-07 10:59	0
+time	hours	1.25	no	2026-12-07 10:00	2026-12-07 11:00	1.25
+time	hours	1.25	no	2026-12-07 10:30	2026-12-07 13:15	2.5
+time	hours	1.25	no	2026-12-07 22:00	2026-12-08 03:00	6.25
+time	hours	1.25	no	2026-12-08 22:00	2026-12-10 03:00	36.25
+time	hours	1.25	no	2026-12-09 10:00	2026-12-09 15:00	6.25
+loan	days	2.00	0	0	none	none	RENT:2.000000:desk	RENT_RENEW:2.000000:desk
+loan	days	2.00	0	0	10	50	RENT:1.800000:desk	RENT_RENEW:1.800000:desk
+loan	days	2.00	0	0	none	50	RENT:2.000000:desk	RENT_RENEW:2.000000:desk
+loan	days	2.00	0	0	100	none	-	-
+loan	days	0	0.30	0.01	none	none	RENT_DAILY:1.500000:desk	RENT_DAILY_RENEW:0.900000:desk
+loan	hours	0	0.30	0.01	none	none	RENT_DAILY:0.050000:desk	RENT_DAILY_RENEW:0.030000:desk
+loan	days	2.00	0.30	0	50	none	RENT:1.000000:desk RENT_DAILY:1.500000:desk	RENT_RENEW:1.000000:desk RENT_DAILY_RENEW:0.900000:desk
+loan	days	0	0	0	10	none	-	-
+debt	5.00	no	0	-
+debt	5.00	yes	0	-
+debt	5.00	no	1	-
+debt	5.00	yes	1	-
+debt	6.00	no	0	refuses 6
+debt	6.00	yes	0	refuses 6
+debt	6.00	no	1	refuses 6
+debt	6.00	yes	1	-
+asked	0	0	0	-
+asked	0	2.00	0	-
+asked	0	0	0.30	-
+asked	0	2.00	0.30	-
+asked	1	0	0	-
+asked	1	2.00	0	asks 2.00
+asked	1	0	0.30	asks 1.5
+asked	1	2.00	0.30	asks 3.5

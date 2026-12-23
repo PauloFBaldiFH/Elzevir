@@ -44,6 +44,7 @@ fn lend_until(
         confirmed: asked.confirmed,
         exception: asked.exception,
         keep_loan_period: false,
+        later_in_list: false,
         chosen_due: asked.due,
         automatic_renewal: false,
         at: at.parse().unwrap(),

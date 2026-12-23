@@ -949,6 +949,31 @@ pub(crate) fn add_hold_fee_columns(connection: &Connection) -> rusqlite::Result<
     add_missing(connection, &HOLD_FEE_COLUMNS)
 }
 
+/// The choices about the fees of loans (migration 293; policy-choices.md, item 66), empty at
+/// first.
+const RENTAL_FEE_COLUMNS: [(&str, &str); 3] = [
+    (
+        "rental_skips_closed_days",
+        "ALTER TABLE circulation_settings ADD COLUMN rental_skips_closed_days INTEGER
+             CHECK (rental_skips_closed_days IN (0, 1))",
+    ),
+    (
+        "confirm_rental_fee",
+        "ALTER TABLE circulation_settings ADD COLUMN confirm_rental_fee INTEGER
+             CHECK (confirm_rental_fee IN (0, 1))",
+    ),
+    (
+        "list_asks_debt_once",
+        "ALTER TABLE circulation_settings ADD COLUMN list_asks_debt_once INTEGER
+             CHECK (list_asks_debt_once IN (0, 1))",
+    ),
+];
+
+/// Migration 293: adds the columns of the choices above.
+pub(crate) fn add_rental_fee_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &RENTAL_FEE_COLUMNS)
+}
+
 /// Adds the column `name` to the holds with `statement`, unless it is already there.
 fn add_hold_column(connection: &Connection, name: &str, statement: &str) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -1066,6 +1091,9 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::LaterDay => "later_day",
         ChoiceKey::PatronNotes => "patron_notes",
         ChoiceKey::HoldFeeMode => "hold_fee_mode",
+        ChoiceKey::RentalSkipsClosedDays => "rental_skips_closed_days",
+        ChoiceKey::ConfirmRentalFee => "confirm_rental_fee",
+        ChoiceKey::ListAsksDebtOnce => "list_asks_debt_once",
         ChoiceKey::TitleHoldFee => "title_hold_fee",
         ChoiceKey::SeveralItems => "several_items",
         ChoiceKey::SeveralTitles => "several_titles",

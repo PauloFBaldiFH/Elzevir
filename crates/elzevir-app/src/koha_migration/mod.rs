@@ -56,6 +56,7 @@ mod order_lines;
 mod overdue_rules;
 mod place_names;
 mod print_settings;
+mod rental_fees;
 mod restrictions;
 mod rules;
 mod search_filters;
@@ -162,6 +163,7 @@ pub use print_settings::{
     KohaAdjustment, KohaPrintBatch, KohaProfileRow, KohaSheet, KohaTemplateRow, KohaUnit, LeftOut,
     LeftOutRow, PrintSettingsRead, profile_column, template_column,
 };
+pub use rental_fees::KohaRentalCalendar;
 use restrictions::RestrictionTypes;
 pub use rules::{
     KohaRule, KohaRulesBatch, KohaRulesMigrated, RuleLeftover, checked as checked_rule,
@@ -580,6 +582,10 @@ pub struct KohaPlan {
     pub fines_off: Vec<KohaRule>,
     /// The rules that take the place of a preference, for any scope and without an `id`.
     pub rules_of_preferences: Vec<KohaRule>,
+    /// The rules made of the fees of the item types, without an `id` (item 7e).
+    pub rules_of_item_types: Vec<KohaRule>,
+    /// Whether the fees by day or by hour of the item types count the closed days.
+    pub rental_calendar: KohaRentalCalendar,
     /// The overdue notice rules that come, by `overduerules_id` (koha-cutover.md, item 7d).
     pub overdue_rules: Vec<KohaOverdueRule>,
     /// What reading the overdue notice rules left out or changed.
@@ -854,6 +860,7 @@ pub fn plan_with(
     overdue_rules::read(&tables.rows, &mut plan);
     transfer_limits::read(&tables.rows, &mut plan);
     loss_charges::read(&tables.rows, &mut plan);
+    rental_fees::read(&tables.rows, &mut plan);
     desk_statuses::read(&tables.rows, &mut plan);
     shelf_rules::read(&tables.rows, &mut plan);
     no_renewal::read(&tables.rows, &mut plan);

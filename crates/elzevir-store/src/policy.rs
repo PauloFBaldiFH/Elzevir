@@ -175,7 +175,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     staff_set_automatic_renewal, renew_when_fine_is_paid, pickup_where_on_shelf,
                     patron_notes, terminal_holds_wait,
                     allow_hold_policy_override, pass_expired_hold_on, print_slip_when_set_aside, several_titles, several_items,
-                    hold_fee_mode, title_hold_fee
+                    hold_fee_mode, title_hold_fee, rental_skips_closed_days, confirm_rental_fee,
+                    list_asks_debt_once
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -290,6 +291,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     several_items: flag(row, 90)?,
                     hold_fee_mode: named(row, 91, HoldFeeMoment::from_koha)?,
                     title_hold_fee: named(row, 92, TitleHoldFee::from_koha)?,
+                    rental_skips_closed_days: flag(row, 93)?,
+                    confirm_rental_fee: flag(row, 94)?,
+                    list_asks_debt_once: flag(row, 95)?,
                 })
             },
         )

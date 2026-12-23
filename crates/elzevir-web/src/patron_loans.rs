@@ -70,6 +70,8 @@ struct Batch {
     renewed: Vec<Zoned>,
     /// The overdue fines of the loans renewed late.
     fines: i64,
+    /// The fees of the renewals.
+    fees: i64,
     not_renewed: Vec<NotRenewed>,
     /// Marked barcodes that are not on loan to this patron any more.
     gone: Vec<String>,
@@ -108,6 +110,7 @@ fn renew_each(
         match loans.circulate(actor, command) {
             Ok(CirculationOutput::Renewed(renewed)) => {
                 batch.fines += renewed.fine.map_or(0, |fine| fine.0);
+                batch.fees += renewed.rental.total().map_or(0, |fee| fee.0);
                 batch.renewed.push(renewed.due);
             }
             Ok(_) => {}
@@ -139,6 +142,7 @@ pub(crate) async fn paid_renewals(
         match loan.outcome {
             Ok(renewed) => {
                 batch.fines += renewed.fine.map_or(0, |fine| fine.0);
+                batch.fees += renewed.rental.total().map_or(0, |fee| fee.0);
                 batch.renewed.push(renewed.due);
             }
             Err(refusal) => batch.not_renewed.push(NotRenewed {
@@ -180,6 +184,8 @@ async fn lines(state: &AppState, session: &ActiveSession, batch: Batch) -> Vec<N
         )));
     }
     notices.extend(fined(t, (batch.fines > 0).then_some(Money(batch.fines))));
+    let fees = (batch.fees > 0).then_some(Money(batch.fees));
+    notices.extend(crate::rental_fee_texts::renewed(t, fees));
     let mut reasons = Vec::new();
     for loan in batch.not_renewed {
         let why = crate::loan_refusals::explained(state, session, &loan.refusal)

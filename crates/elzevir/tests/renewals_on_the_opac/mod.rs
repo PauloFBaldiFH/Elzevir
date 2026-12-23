@@ -37,6 +37,7 @@ fn the_patron_renews_a_loan_on_the_opac_while_renewals_are_left() {
             confirmed: true,
             exception: None,
             keep_loan_period: false,
+            later_in_list: false,
             chosen_due: None,
             automatic_renewal: false,
             at: "2026-11-19T10:00:00-03:00[America/Sao_Paulo]"

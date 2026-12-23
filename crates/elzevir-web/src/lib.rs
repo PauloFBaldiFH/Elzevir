@@ -242,6 +242,7 @@ mod record_use;
 mod refusal;
 mod registries;
 mod renewal_desk;
+mod rental_fee_texts;
 mod report_download;
 mod report_studio;
 mod reports;

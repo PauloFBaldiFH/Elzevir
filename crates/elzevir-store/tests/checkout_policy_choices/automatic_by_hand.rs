@@ -21,6 +21,7 @@ fn lend(library: &Library, automatic_renewal: bool) {
             confirmed: true,
             exception: None,
             keep_loan_period: false,
+            later_in_list: false,
             chosen_due: None,
             automatic_renewal,
             at: format!("{LENT}[America/Sao_Paulo]").parse().unwrap(),
