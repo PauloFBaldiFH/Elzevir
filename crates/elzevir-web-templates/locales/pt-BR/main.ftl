@@ -238,6 +238,14 @@ hub-pending-unused-authorities = { $count ->
     [one] 1 autoridade que nenhuma obra cita
    *[other] { $count } autoridades que nenhuma obra cita
 }
+hub-pending-incomplete-records = { $count ->
+        [one] 1 registro incompleto
+       *[other] { $count } registros incompletos
+    }
+hub-pending-titles-to-catalog = { $count ->
+        [one] 1 título recebido a catalogar
+       *[other] { $count } títulos recebidos a catalogar
+    }
 hub-pending-past-bin = { $count ->
     [one] Lixeira: 1 linha passou do prazo
    *[other] Lixeira: { $count } linhas passaram do prazo
@@ -6560,6 +6568,7 @@ history-merged = Fundidos: { $absorbed } em { $kept }
 history-merge-undone = Desfez uma fusão de registros
 history-items-purged = Exemplares apagados para sempre da lixeira: { $items }
 history-item-moved = Exemplar movido para outro registro
+history-cataloging-finished = Catalogação dada como pronta
 history-other = Outra alteração
 edit-done-hint = Ctrl+Enter
 edit-saved = Salvo
@@ -8788,6 +8797,24 @@ opac-rules-error-too-many = Nada foi salvo: há { $given } regras marcadas e a b
 opac-rules-error-unregistered = Nada foi salvo: uma unidade, localização, coleção ou política de circulação que você marcou foi apagada enquanto isso. Ela já não está na lista; salve de novo.
 opac-rules-error-category = Nada foi salvo: uma categoria de leitores que você marcou foi apagada enquanto isso. Ela já não está na lista; salve de novo.
 opac-rules-error-no-status = Nada foi salvo: o número 0 de “{ $status }” é o exemplar sem problema. Marque outro número.
+
+## O que espera o catalogador (docs/specs/catalog/quality-rules.md, seção 5).
+to-catalog-title = Títulos recebidos a catalogar
+to-catalog-intro = O primeiro exemplar de cada um destes títulos chegou por um pedido, e o registro pode ainda estar tão curto quanto o pedido o escreveu. O título sai sozinho quando o registro tem tudo o que a biblioteca espera, ou quando você diz que a catalogação está pronta.
+to-catalog-total = { $count ->
+        [0] Nenhum título espera catalogação.
+        [one] 1 título espera catalogação.
+       *[other] { $count } títulos esperam catalogação.
+    }
+to-catalog-what = Título
+to-catalog-received = Recebido em
+to-catalog-missing = Ainda falta
+to-catalog-finish = Catalogação pronta
+to-catalog-finish-of = Catalogação pronta: { $title }
+to-catalog-done = Saiu da lista: { $title }.
+to-catalog-done-untitled = O título saiu da lista.
+to-catalog-gone = Nada mudou: este título já não estava na lista. Alguém o concluiu, o registro ficou completo ou o recebimento foi desfeito.
+to-catalog-pages = Páginas dos títulos recebidos
 
 ## O que a biblioteca espera de um registro (docs/specs/catalog/quality-rules.md).
 quality-rules-title = O que a biblioteca espera de um registro
