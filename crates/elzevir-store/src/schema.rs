@@ -1191,12 +1191,17 @@ const MIGRATIONS: &[&str] = &[
         include_str!("failed_notice_restrictions.sql"),
         include_str!("loan_notes.sql")
     ),
-    // 273: what patrons answered to the library's privacy policy, and closing the account of
+    // 273: questions about patrons to the assistant (assistant.md, item 2.12).
+    include_str!("ai_patrons.sql"),
+    // 274: what the library expects of a record, and the records that miss it
+    // (docs/specs/catalog/quality-rules.md).
+    include_str!("quality_rules.sql"),
+    // 275: what patrons answered to the library's privacy policy, and closing the account of
     // who refused it or asked to be erased and did not change their mind
     // (privacy-policy-consent.md), with the columns `account_closing::add_columns` adds when
     // missing.
     include_str!("policy_answers.sql"),
-    // 274: whose password the staff set, and whether such a patron has to choose another one
+    // 276: whose password the staff set, and whether such a patron has to choose another one
     // (patron-account.md, items 84 to 90): the two columns
     // `staff_set_passwords::add_columns` adds when missing.
     "",
@@ -1346,11 +1351,13 @@ const CATEGORY_MOVE_VERSION: i64 = 271;
 /// The migration of the failed notices that restrict, of the patron's change of pickup branch
 /// and of the notes about loans (W2-25 and W2-26).
 const PATRON_CHOICES_VERSION: i64 = 272;
+/// Migration that adds the choice of accepting questions about patrons.
+const AI_PATRONS_VERSION: i64 = 273;
 /// The migration of the patrons' answers to the privacy policy and of the accounts closed
 /// after a refusal (W2-26).
-const POLICY_ANSWERS_VERSION: i64 = 273;
+const POLICY_ANSWERS_VERSION: i64 = 275;
 /// The migration of the passwords the staff set (W2-26).
-const STAFF_PASSWORDS_VERSION: i64 = 274;
+const STAFF_PASSWORDS_VERSION: i64 = 276;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1595,7 +1602,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
         PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
-        OWN_KEYS_VERSION => crate::own_ai_key::add_choice_column(connection)?,
+        OWN_KEYS_VERSION => crate::ai_center::add_choice(connection, "own_keys")?,
         EXTERNAL_ID_VERSION => crate::patrons::add_external_id(connection)?,
         EVENT_NOTICES_VERSION => {
             crate::circulation_settings::add_event_notice_columns(connection)?;
@@ -1609,6 +1616,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         PATRON_CHOICES_VERSION => {
             crate::circulation_settings::add_patron_choice_columns(connection)?;
         }
+        AI_PATRONS_VERSION => crate::ai_center::add_choice(connection, "patrons")?,
         POLICY_ANSWERS_VERSION => crate::account_closing::add_columns(connection)?,
         STAFF_PASSWORDS_VERSION => crate::staff_set_passwords::add_columns(connection)?,
         _ => {}

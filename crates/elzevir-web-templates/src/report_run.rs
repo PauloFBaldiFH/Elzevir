@@ -26,8 +26,6 @@ pub struct ReportRun<'a> {
     pub refusal: Option<String>,
     /// A page of its lines, once it ran.
     pub result: Option<ReportRunLines>,
-    /// How a CSV file starts out, for an account that may download the report.
-    pub csv: Option<CsvOptions>,
 }
 
 /// One question with what was answered so far.
@@ -86,6 +84,8 @@ pub struct ReportRunLines {
     pub pages: u64,
     /// Lines of a page, and whether they are the ones chosen.
     pub sizes: Vec<(u64, bool)>,
+    /// How a CSV file starts out, for an account that may download the report.
+    pub file: Option<CsvOptions>,
 }
 
 /// The heading of a column.
