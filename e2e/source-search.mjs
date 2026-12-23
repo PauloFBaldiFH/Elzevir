@@ -225,6 +225,12 @@ async function intoTheCatalog(page, base) {
   };
   const first = await bring("9780000000019", "1");
   assert.equal(first.library, "", "the catalog has nothing of it");
+  // The search index follows the catalog a moment later.
+  for (let turn = 0; turn < 40; turn += 1) {
+    await page.goto(`${base}/equipe/acervo?q=ponte`);
+    if (await page.locator(".card-instance").count()) break;
+    await page.waitForTimeout(250);
+  }
   const second = await bring("9780000000026", "2", true);
   assert.match(second.library, /Same title, author and language:\s*A ponte de pedra/);
   assert.match(second.note, /New Instance of the Work “A ponte de pedra”, which does not change\./);
