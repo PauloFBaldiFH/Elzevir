@@ -32,7 +32,9 @@ type Site = assistant_site::Site<Simulated>;
 
 const OWN: &str = "/equipe/ia/minha-chave";
 const CENTER: &str = "/equipe/admin/ia";
-const KEY: &str = "fictional-personal-key-222-cccc";
+// The last four characters are no hexadecimal digits: a page also holds random tokens, and
+// one of them may have any four digits in a row.
+const KEY: &str = "fictional-personal-key-222-qrst";
 const OTHER_KEY: &str = "fictional-personal-key-333-dddd";
 
 #[derive(Clone, Default)]
@@ -162,7 +164,7 @@ async fn a_key_of_ones_own_answers_its_owner_and_nobody_else() {
     site.act(&desk, OWN, "", &typed).await;
     holds(
         &site.get(&desk, OWN).await.body,
-        &["ending in cccc", "does not answer yet", "listed 2 models"],
+        &["ending in qrst", "does not answer yet", "listed 2 models"],
     );
     site.act(&desk, OWN, "/modelo", "model=mine/mute").await;
     holds(
@@ -193,7 +195,7 @@ async fn a_key_of_ones_own_answers_its_owner_and_nobody_else() {
     holds(&center, &["One person has a key of their own"]);
     let other = site.get(&shelver, OWN).await.body;
     for page in [center, other] {
-        assert!(!page.contains("cccc") && !page.contains("mine/talker"));
+        assert!(!page.contains("qrst") && !page.contains("mine/talker"));
     }
     let db = std::fs::read(site.dir.path().join("elzevir.db")).unwrap();
     assert!(!String::from_utf8_lossy(&db).contains(KEY));

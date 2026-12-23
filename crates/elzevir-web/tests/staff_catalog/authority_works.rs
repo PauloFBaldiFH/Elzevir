@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The Works dialog of an authority (docs/specs/catalog/authorities.md, items 28 to 32)
-//! and the search-only terms of its block (items 56 to 64).
+//! and the search-only terms and own identifiers of its block (items 56 to 73).
 
 use super::*;
 
@@ -132,5 +132,41 @@ async fn the_block_of_an_authority_edits_its_search_only_terms() {
     let mut fifty = many[..50].to_vec();
     fifty.extend(["TERMO  1", " "]);
     let saved = send(&app, post(&fifty)).await;
+    assert_eq!(saved.status(), StatusCode::OK);
+}
+
+/// The authority's own identifiers, edited in its block (docs/specs/catalog/authorities.md,
+/// items 65 to 67).
+#[tokio::test]
+async fn the_block_of_an_authority_edits_its_own_identifiers() {
+    let app = app();
+    let ana = signed_in(&app).await;
+    let path = "/equipe/acervo/autoridade/1/campos";
+    let form = body(send(&app, get(path, Some(&ana), None)).await).await;
+    assert!(form.contains(r#"data-change="Identifiers" data-error="identifiers""#));
+    assert!(form.contains("Identifiers in other databases"));
+    assert!(form.contains(r#"<input type="text" value="http://viaf.org/viaf/49225309""#));
+    let token = page_token(&app, &ana).await;
+    let post = |values: &[String]| {
+        let json = format!(
+            r#"{{"version": 1, "changes": [{{"Identifiers": {}}}]}}"#,
+            serde_json::to_string(values).unwrap()
+        );
+        post_json(
+            "/equipe/acervo/autoridade/1",
+            Some(&ana),
+            Some(&token),
+            &json,
+        )
+    };
+    let refused = send(&app, post(&["12".to_owned()])).await;
+    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let refused = body(refused).await;
+    assert!(refused.contains(r#""field":"identifiers","key":"edit-error-identifier""#));
+    assert!(refused.contains("“12” is not an identifier this field can read"));
+    let many: Vec<String> = (0..51).map(|n| format!("Q{n}")).collect();
+    let refused = body(send(&app, post(&many)).await).await;
+    assert!(refused.contains(r#""field":"identifiers","key":"edit-error-identifiers""#));
+    let saved = send(&app, post(&many[..50])).await;
     assert_eq!(saved.status(), StatusCode::OK);
 }
