@@ -939,8 +939,11 @@ mod tests {
                  VALUES (1, '1', 'Fictícia', 1, 1, '2026-01-31', '2027-01-31');
                  INSERT INTO works (id, title) VALUES (1, 'Obra fictícia');
                  INSERT INTO instances (id, work_id, title) VALUES (1, 1, 'Obra fictícia');
-                 INSERT INTO items (id, instance_id, barcode, home_branch, holding_branch)
-                 VALUES (1, 1, '0001', 1, 1), (2, 1, '0002', 1, 1), (3, 1, '0003', 1, 1);",
+                 INSERT INTO circulation_policies (id, name) VALUES (1, 'Livros');
+                 INSERT INTO items (id, instance_id, barcode, home_branch, holding_branch,
+                                    policy_id)
+                 VALUES (1, 1, '0001', 1, 1, 1), (2, 1, '0002', 1, 1, 1),
+                        (3, 1, '0003', 1, 1, 1);",
             )
             .unwrap();
         // Both wait at "Central": one passed on by the run, the other set aside by the staff.
@@ -1001,8 +1004,9 @@ mod tests {
         // To be picked up at "Central" and still at "Anexo", which has to send it.
         database
             .execute_batch(
-                "INSERT INTO items (id, instance_id, barcode, home_branch, holding_branch)
-                 VALUES (4, 1, '0004', 1, 1);
+                "INSERT INTO items (id, instance_id, barcode, home_branch, holding_branch,
+                                    policy_id)
+                 VALUES (4, 1, '0004', 1, 1, 1);
                  INSERT INTO transfers (item_id, from_branch, to_branch, reason, sent_at)
                  VALUES (4, 1, 2, 'Reserve', '2026-11-22T06:00:00-03:00[America/Sao_Paulo]');",
             )
