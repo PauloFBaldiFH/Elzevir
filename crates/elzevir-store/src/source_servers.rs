@@ -7,14 +7,21 @@ use std::collections::BTreeMap;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::drafts::DraftField;
 use elzevir_app::source_servers::{
-    RecordCharset, RecordSyntax, ServerAccess, ServerCommand, ServerEntry, ServerError, ServerId,
-    ServerOutput, ServerRecords, ServerRefusal, ServerState, SourceServer, SourceServers,
-    SruAccess, SruVersion, Step, Z3950Access,
+    Brought, QuerySettings, RecordCharset, RecordSyntax, ServerAccess, ServerCommand, ServerEntry,
+    ServerError, ServerId, ServerOutput, ServerRecords, ServerRefusal, ServerState, SourceServer,
+    SourceServers, SruAccess, SruVersion, Step, Z3950Access,
 };
 use elzevir_app::staff::{Permission, StaffId};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Row, named_params, params, types::Type};
 
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
+
+/// The stored name of the attributes a Z39.50 server gets in every term, among those of
+/// the search fields.
+const EVERY_TERM: &str = "every";
+
+/// The rows of one server in `source_server_fields`, by their stored name.
+type StoredFields = BTreeMap<String, String>;
 
 type Failed = CommandFailed<WriteRefusal>;
 
@@ -26,17 +33,17 @@ fn refused(refusal: ServerRefusal) -> Failed {
     CommandFailed::Rejected(refusal.into())
 }
 
-/// Applies `command`. Only the installation enters the servers of the file, and only a
-/// staff account does the rest.
+/// Applies `command`. Only the installation enters the servers of the file and those of
+/// Koha, and only a staff account does the rest.
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &ServerCommand) -> Result<WriteOutput, Failed> {
     let db = tx.connection();
     match command {
-        ServerCommand::EnterFromFile(_) if tx.actor().is_some() => {
+        ServerCommand::EnterFromFile(_) | ServerCommand::MigrateKoha(_) if tx.actor().is_some() => {
             return Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
                 Permission::CatalogServers,
             )));
         }
-        ServerCommand::EnterFromFile(_) => {}
+        ServerCommand::EnterFromFile(_) | ServerCommand::MigrateKoha(_) => {}
         ServerCommand::Mark { .. } => {
             crate::ai_settings::staff_account(tx, Permission::Cataloguing)?;
         }
@@ -75,6 +82,17 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ServerCommand) -> Result<WriteOu
             mark(db, tx.actor(), *id, *asked).map_err(storage)?
         }
         ServerCommand::EnterFromFile(entries) => enter(db, entries)?,
+        ServerCommand::MigrateKoha(entries) => ServerOutput::Brought(bring(db, entries)?),
+        ServerCommand::Import(entries) => {
+            let listed: Vec<ServerEntry> = entries
+                .iter()
+                .map(|entry| ServerEntry {
+                    state: ServerState::Listed,
+                    ..entry.clone()
+                })
+                .collect();
+            ServerOutput::Brought(bring(db, &listed)?)
+        }
     };
     Ok(WriteOutput::SourceServers(output))
 }
@@ -205,13 +223,33 @@ fn write(
         let row = rows.next()?.ok_or(rusqlite::Error::QueryReturnedNoRows)?;
         (row.get(0)?, row.get(1)?)
     };
-    for (field, index) in sru.into_iter().flat_map(|sru| &sru.fields) {
+    for (field, index) in stored_fields(&entry.access) {
         db.execute(
             "INSERT INTO source_server_fields (server_id, field, index_name) VALUES (?1, ?2, ?3)",
-            params![id, field.name(), index],
+            params![id, field, index],
         )?;
     }
     Ok((ServerId(id), row_version))
+}
+
+/// The rows of `source_server_fields`: the index of each search field in SRU and its
+/// attributes in Z39.50, where [`EVERY_TERM`] holds those of every term.
+fn stored_fields(access: &ServerAccess) -> Vec<(&'static str, String)> {
+    match access {
+        ServerAccess::Sru(sru) => sru
+            .fields
+            .iter()
+            .map(|(field, index)| (field.name(), index.clone()))
+            .collect(),
+        ServerAccess::Z3950(z3950) => {
+            let fields = z3950.query.fields.iter();
+            let every = &z3950.query.every;
+            fields
+                .map(|(field, attributes)| (field.name(), attributes.to_string()))
+                .chain((!every.is_empty()).then(|| (EVERY_TERM, every.to_string())))
+                .collect()
+        }
+    }
 }
 
 fn set_state(db: &Connection, id: ServerId, state: ServerState) -> rusqlite::Result<ServerOutput> {
@@ -294,6 +332,38 @@ fn enter(db: &Connection, entries: &[ServerEntry]) -> Result<ServerOutput, Faile
     Ok(ServerOutput::Entered(ids))
 }
 
+/// The servers of another list enter after those listed, in their order. The same server
+/// does not enter twice, and one whose name is taken gets a number (items 9b and 9c).
+fn bring(db: &Connection, entries: &[ServerEntry]) -> Result<Brought, Failed> {
+    let mut brought = Brought::default();
+    let mut listed: Vec<ServerEntry> = read(db)
+        .map_err(storage)?
+        .into_iter()
+        .map(|server| server.entry)
+        .collect();
+    for entry in entries {
+        let mut entry = checked(entry)?;
+        if listed.iter().any(|server| server.is_same_server(&entry)) {
+            brought.listed.push(entry.name);
+            continue;
+        }
+        let kind = entry.access.kind();
+        let name = entry.free_name(|name| {
+            listed
+                .iter()
+                .any(|server| server.access.kind() == kind && server.name == name)
+        });
+        if name != entry.name {
+            brought.renamed.push((entry.name, name.clone()));
+            entry.name = name;
+        }
+        brought.entered.push(add(db, &entry)?);
+        brought.in_use += usize::from(entry.state == ServerState::InUse);
+        listed.push(entry);
+    }
+    Ok(brought)
+}
+
 fn entered(db: &Connection) -> rusqlite::Result<bool> {
     db.query_row(
         "SELECT EXISTS(SELECT 1 FROM source_server_entry)",
@@ -303,7 +373,7 @@ fn entered(db: &Connection) -> rusqlite::Result<bool> {
 }
 
 fn read(db: &Connection) -> rusqlite::Result<Vec<SourceServer>> {
-    let mut fields: BTreeMap<i64, BTreeMap<DraftField, String>> = BTreeMap::new();
+    let mut fields: BTreeMap<i64, StoredFields> = BTreeMap::new();
     let mut statement =
         db.prepare_cached("SELECT server_id, field, index_name FROM source_server_fields")?;
     let mut rows = statement.query([])?;
@@ -311,7 +381,7 @@ fn read(db: &Connection) -> rusqlite::Result<Vec<SourceServer>> {
         fields
             .entry(row.get(0)?)
             .or_default()
-            .insert(named(row, "field", DraftField::from_name)?, row.get(2)?);
+            .insert(row.get(1)?, row.get(2)?);
     }
     db.prepare_cached("SELECT * FROM source_servers ORDER BY position, id")?
         .query_map([], |row| {
@@ -321,18 +391,14 @@ fn read(db: &Connection) -> rusqlite::Result<Vec<SourceServer>> {
         .collect()
 }
 
-fn server(
-    row: &Row<'_>,
-    id: i64,
-    fields: BTreeMap<DraftField, String>,
-) -> rusqlite::Result<SourceServer> {
+fn server(row: &Row<'_>, id: i64, fields: StoredFields) -> rusqlite::Result<SourceServer> {
     let kind: String = row.get("kind")?;
     let access = if kind == "sru" {
         ServerAccess::Sru(SruAccess {
             url: row.get("url")?,
             version: named(row, "version", SruVersion::from_name)?,
             record_schema: row.get("record_schema")?,
-            fields,
+            fields: search_fields(fields)?,
         })
     } else {
         ServerAccess::Z3950(Z3950Access {
@@ -345,6 +411,7 @@ fn server(
                 .collect(),
             syntax: named(row, "syntax", RecordSyntax::from_name)?,
             charset: named(row, "encoding", RecordCharset::from_name)?,
+            query: query(fields)?,
         })
     };
     Ok(SourceServer {
@@ -361,15 +428,34 @@ fn server(
     })
 }
 
+/// The search field of each stored name.
+fn search_fields(fields: StoredFields) -> rusqlite::Result<BTreeMap<DraftField, String>> {
+    let known = |(name, index): (String, String)| {
+        let field = DraftField::from_name(&name).ok_or_else(|| unknown("field"))?;
+        Ok((field, index))
+    };
+    fields.into_iter().map(known).collect()
+}
+
+/// The attributes of a Z39.50 server.
+fn query(mut fields: StoredFields) -> rusqlite::Result<QuerySettings> {
+    let every = fields.remove(EVERY_TERM).unwrap_or_default();
+    let fields = search_fields(fields)?;
+    QuerySettings::read(&every, fields.iter().map(|(field, own)| (*field, &**own)))
+        .map_err(|_| unknown("attributes"))
+}
+
 fn named<T>(row: &Row<'_>, column: &str, parse: impl Fn(&str) -> Option<T>) -> rusqlite::Result<T> {
     let name: String = row.get(column)?;
-    parse(&name).ok_or_else(|| {
-        rusqlite::Error::FromSqlConversionFailure(
-            0,
-            Type::Text,
-            format!("unknown {column} in the list of servers").into(),
-        )
-    })
+    parse(&name).ok_or_else(|| unknown(column))
+}
+
+fn unknown(column: &str) -> rusqlite::Error {
+    rusqlite::Error::FromSqlConversionFailure(
+        0,
+        Type::Text,
+        format!("unknown {column} in the list of servers").into(),
+    )
 }
 
 /// The list in the database at `path`, read without opening the store, so that a command

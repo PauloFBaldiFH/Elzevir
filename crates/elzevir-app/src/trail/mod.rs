@@ -249,6 +249,17 @@ pub struct PartChange {
     pub values: Option<(String, String)>,
 }
 
+/// Whose report was opened with personal data of patrons.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpenedReport {
+    /// One of the account's own, by its number.
+    Own(i64),
+    /// One that a colleague shared.
+    Received,
+    /// Blocks in their editor, not saved yet.
+    Unsaved,
+}
+
 /// What a logged command did, in the words of the screen.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum What {
@@ -350,11 +361,30 @@ pub enum What {
         /// The branch's number.
         branch: i64,
     },
+    /// A batch changed the patron, or its undoing gave a value back (patron-batches.md,
+    /// item 15).
+    Batch {
+        /// The command kind.
+        kind: String,
+        /// The number of the batch.
+        number: i64,
+        /// Whether it is the undoing.
+        undone: bool,
+    },
     /// The branches where an account's permissions hold were set (staff-profiles.md,
     /// item 42a).
     Reach {
         /// The branches' numbers; `None` is every branch.
         branches: Option<Vec<i64>>,
+    },
+    /// A report with personal data of patrons was opened or downloaded.
+    OpenedPatrons {
+        /// Whose report it was.
+        report: OpenedReport,
+        /// The personal fields it read, by their names in the report model.
+        fields: Vec<String>,
+        /// Whether it left as a file.
+        file: bool,
     },
     /// Policy choices were saved (`Some`) or emptied back to the file or Koha's default
     /// (`None`), in the order the command gives them (policy-choices.md, item 21).
@@ -427,7 +457,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         chosen_due: None,
     };
     let done = |barcode: Option<&String>| named(barcode, None);
-    if let Some(line) = ai_line(entry) {
+    if let Some(line) = ai_line(entry).or_else(|| report_line(entry)) {
         return line;
     }
     let Ok(command) = serde_json::from_str::<WriteCommand>(&entry.command) else {
@@ -446,6 +476,14 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             on: *on,
         },
         WriteCommand::Patrons(PatronCommand::Update(update)) => updated(update, earlier),
+        WriteCommand::Patrons(PatronCommand::Batch(batch)) => match batch.batch() {
+            Some((number, undone)) => What::Batch {
+                kind: entry.kind.clone(),
+                number: number.0,
+                undone,
+            },
+            None => done(None),
+        },
         WriteCommand::Vendors(crate::vendors::VendorCommand::Edit { vendor, .. }) => {
             records::vendor(vendor, earlier.map(|earlier| earlier.command.as_str()))
         }
@@ -560,6 +598,25 @@ fn staff_line(kind: &str, staff: &crate::commands::StaffCommand) -> Option<What>
         },
         StaffCommand::ActiveBranch(change) => What::ActiveBranch { branch: change.to },
         _ => return None,
+    })
+}
+
+/// The line of a report that read personal data of patrons
+/// (docs/specs/operations/reports.md, "Patrons in a report"). Any other run is a line of its
+/// kind.
+fn report_line(entry: &TrailEntry) -> Option<What> {
+    if entry.kind != "reports.run" {
+        return None;
+    }
+    let run = serde_json::from_str::<crate::reports::studio::Run>(&entry.command).ok()?;
+    (!run.patron_fields.is_empty()).then(|| What::OpenedPatrons {
+        report: match run.saved {
+            Some(saved) => OpenedReport::Own(saved.report_id),
+            None if run.unsaved => OpenedReport::Unsaved,
+            None => OpenedReport::Received,
+        },
+        fields: run.patron_fields,
+        file: run.download.is_some(),
     })
 }
 
@@ -780,7 +837,7 @@ fn chosen(
             choice: Choice(key),
             ..
         } => vec![(*key, None)],
-        C::MigrateKoha { values } => values
+        C::MigrateKoha { values } | C::TakeFile { values, .. } => values
             .iter()
             .map(|(Choice(key), value)| (*key, Some(*value)))
             .collect(),

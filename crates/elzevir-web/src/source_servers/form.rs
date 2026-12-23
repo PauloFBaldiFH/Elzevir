@@ -7,14 +7,15 @@ use std::collections::BTreeMap;
 use elzevir_app::drafts::DraftField;
 use elzevir_app::server_test::MAX_WORD_CHARS;
 use elzevir_app::source_servers::{
-    DEFAULT_TIMEOUT_SECONDS, DEFAULT_Z3950_PORT, MAX_ADDRESS_CHARS, MAX_DATABASE_CHARS,
-    MAX_NAME_CHARS, MAX_TIMEOUT_SECONDS, RecordCharset, RecordSyntax, ServerAccess, ServerEntry,
-    ServerProblem, ServerRecords, ServerState, SourceServer, SruAccess, SruVersion, Z3950Access,
+    Cells, DEFAULT_TIMEOUT_SECONDS, DEFAULT_Z3950_PORT, LineProblem, MAX_ADDRESS_CHARS,
+    MAX_ATTRIBUTES, MAX_DATABASE_CHARS, MAX_NAME_CHARS, MAX_TIMEOUT_SECONDS, QuerySettings,
+    RecordCharset, RecordSyntax, ServerAccess, ServerEntry, ServerProblem, ServerRecords,
+    ServerState, SourceServer, SruAccess, SruVersion, Z3950Access, usual_attributes,
 };
 use elzevir_web_templates::{I18n, ServerChoice, ServerForm, ServerIndex};
 use serde::Deserialize;
 
-/// The search fields an SRU server may have an index for, in the order of the form.
+/// The search fields a server may have an index or attributes for, in the order of the form.
 const INDEXES: [DraftField; 11] = [
     DraftField::Any,
     DraftField::Isbn,
@@ -50,6 +51,8 @@ pub(crate) struct Typed {
     bases: String,
     sintaxe: String,
     caracteres: String,
+    /// The attributes of every term.
+    atributos: String,
     url: String,
     versao: String,
     esquema: String,
@@ -57,7 +60,7 @@ pub(crate) struct Typed {
     pub(super) testar: String,
     /// The word a test looks for.
     pub(super) palavra: String,
-    /// The search indexes, by the name of their field in the form.
+    /// The search indexes and the attributes of each field, by the name of their field in the form.
     #[serde(flatten)]
     others: BTreeMap<String, String>,
     /// The field a refusal is about.
@@ -84,6 +87,14 @@ pub(super) enum Problem {
 /// The name of the form's field for the index of `field`.
 fn index_field(field: DraftField) -> String {
     format!("indice_{}", field.name())
+}
+
+/// The name of the form's field for the attributes of `field`, or of every term.
+fn attributes_field(field: Option<DraftField>) -> String {
+    field.map_or_else(
+        || "atributos".to_owned(),
+        |field| format!("atributos_{}", field.name()),
+    )
 }
 
 const fn protocol_label(kind: &str) -> &'static str {
@@ -153,9 +164,80 @@ impl Typed {
                 typed.bases = z3950.databases.join(", ");
                 z3950.syntax.as_str().clone_into(&mut typed.sintaxe);
                 z3950.charset.as_str().clone_into(&mut typed.caracteres);
+                typed.atributos = z3950.query.every.to_string();
+                typed.others = z3950
+                    .query
+                    .fields
+                    .iter()
+                    .map(|(field, own)| (attributes_field(Some(*field)), own.to_string()))
+                    .collect();
             }
         }
         typed
+    }
+
+    /// The fields of a server of a file, for the words of its problem.
+    pub(super) fn of_cells(cells: &Cells) -> Self {
+        let value = |key: &str| cells.get(key).cloned().unwrap_or_default();
+        Self {
+            nome: value("name"),
+            pais: value("country"),
+            limite: value("timeout_seconds"),
+            tipo: value("records"),
+            protocolo: value("kind"),
+            host: value("host"),
+            porta: value("port"),
+            bases: value("database"),
+            sintaxe: value("syntax"),
+            caracteres: value("encoding"),
+            atributos: value("attributes"),
+            url: value("url"),
+            versao: value("version"),
+            esquema: value("record_schema"),
+            ..Self::default()
+        }
+    }
+
+    /// Why a server of a file cannot enter (item 7b).
+    pub(super) fn imported(&self, t: &I18n, problem: &LineProblem) -> String {
+        // Each opens the cell, where the form writes them after a colon.
+        let own = |problem| sentence(&self.refusal(t, &problem).1);
+        match problem {
+            LineProblem::Timeout => own(Problem::Timeout),
+            LineProblem::Port => own(Problem::Port),
+            LineProblem::Entry(problem) => own(Problem::Entry(problem.clone())),
+            LineProblem::Choice("kind") if self.protocolo.is_empty() => {
+                t.get("sources-import-no-kind")
+            }
+            LineProblem::Choice(key) => {
+                let value = match *key {
+                    "kind" => &self.protocolo,
+                    "records" => &self.tipo,
+                    "version" => &self.versao,
+                    "syntax" => &self.sintaxe,
+                    _ => &self.caracteres,
+                };
+                let takes = match *key {
+                    "kind" => "z3950, sru",
+                    "records" => "bibliographic, authority",
+                    "version" => "1.2, 2.0",
+                    "syntax" => "usmarc, unimarc",
+                    _ => "auto, utf-8, marc-8, iso-5426",
+                };
+                t.get_texts(
+                    "sources-import-choice",
+                    &[("field", key), ("value", value.trim()), ("takes", takes)],
+                )
+            }
+            LineProblem::OtherProtocol(key) => t.get_texts(
+                "sources-import-other-protocol",
+                &[
+                    ("field", key),
+                    ("protocol", protocol_label(self.protocolo.trim())),
+                ],
+            ),
+            LineProblem::Koha(why) => t.get(super::transfer::left_out_key(*why)),
+        }
     }
 
     /// The version the edit started from; zero, which no server has, when it says none.
@@ -196,7 +278,10 @@ impl Typed {
                 url: self.url.clone(),
                 version: chosen(&self.versao, SruVersion::from_name)?,
                 record_schema: self.esquema.clone(),
-                fields: self.indexes(records),
+                fields: self
+                    .of_fields(records, index_field)
+                    .map(|(field, index)| (field, index.to_owned()))
+                    .collect(),
             }),
             "z3950" => ServerAccess::Z3950(Z3950Access {
                 host: self.host.clone(),
@@ -204,6 +289,11 @@ impl Typed {
                 databases: self.bases.split(',').map(str::to_owned).collect(),
                 syntax: chosen(&self.sintaxe, RecordSyntax::from_name)?,
                 charset: chosen(&self.caracteres, RecordCharset::from_name)?,
+                query: QuerySettings::read(
+                    &self.atributos,
+                    self.of_fields(records, |field| attributes_field(Some(field))),
+                )
+                .map_err(Problem::Entry)?,
             }),
             _ => return Err(Problem::Choice),
         };
@@ -220,13 +310,17 @@ impl Typed {
         .map_err(Problem::Entry)
     }
 
-    fn indexes(&self, records: ServerRecords) -> BTreeMap<DraftField, String> {
+    /// What was typed for each search field of `records`, by the name `named` gives it.
+    fn of_fields(
+        &self,
+        records: ServerRecords,
+        named: fn(DraftField) -> String,
+    ) -> impl Iterator<Item = (DraftField, &str)> {
         let authority = records == ServerRecords::Authority;
         INDEXES
             .into_iter()
-            .filter(|field| *field == DraftField::Any || field.is_authority() == authority)
-            .filter_map(|field| Some((field, self.others.get(&index_field(field))?.clone())))
-            .collect()
+            .filter(move |field| *field == DraftField::Any || field.is_authority() == authority)
+            .filter_map(move |field| Some((field, self.others.get(&named(field))?.as_str())))
     }
 
     /// The words of a refusal: the value, the rule and what to do; it also marks the field.
@@ -285,6 +379,17 @@ impl Typed {
                     "sources-error-index",
                     MAX_ADDRESS_CHARS,
                 ),
+                ServerProblem::Attributes { field, written } => (
+                    attributes_field(*field),
+                    t.get_texts(
+                        "sources-error-attributes",
+                        &[("value", written), ("limit", &MAX_ATTRIBUTES.to_string())],
+                    ),
+                ),
+                ServerProblem::NoUse(field) => (
+                    attributes_field(Some(*field)),
+                    t.get("sources-error-attributes-use"),
+                ),
                 ServerProblem::Host(_) => given("host", "sources-error-host", &self.host),
                 ServerProblem::Database => {
                     limit("bases", "sources-error-databases", MAX_DATABASE_CHARS)
@@ -309,6 +414,33 @@ impl Typed {
                 }
             },
         }
+    }
+
+    /// What was typed for each search field, by the name `named` gives it, and what holds
+    /// when it is left blank.
+    fn search_fields(
+        &self,
+        t: &I18n,
+        named: fn(DraftField) -> String,
+        usual: fn(DraftField) -> String,
+    ) -> Vec<ServerIndex> {
+        INDEXES
+            .into_iter()
+            .map(|field| {
+                let name = named(field);
+                ServerIndex {
+                    label: t.get(&format!("sources-index-{}", field.name().replace('_', "-"))),
+                    value: self.others.get(&name).cloned().unwrap_or_default(),
+                    name,
+                    usual: usual(field),
+                    records: match field {
+                        DraftField::Any => "both",
+                        field if field.is_authority() => "authority",
+                        _ => "bibliographic",
+                    },
+                }
+            })
+            .collect()
     }
 
     /// The form as the page draws it.
@@ -358,22 +490,13 @@ impl Typed {
                 .map(|value| choice(value, value.to_owned(), &self.versao))
                 .collect(),
             schema: self.esquema.clone(),
-            indexes: INDEXES
-                .into_iter()
-                .map(|field| {
-                    let name = index_field(field);
-                    ServerIndex {
-                        label: t.get(&format!("sources-index-{}", field.name().replace('_', "-"))),
-                        value: self.others.get(&name).cloned().unwrap_or_default(),
-                        name,
-                        records: match field {
-                            DraftField::Any => "both",
-                            field if field.is_authority() => "authority",
-                            _ => "bibliographic",
-                        },
-                    }
-                })
-                .collect(),
+            indexes: self.search_fields(t, index_field, |_| String::new()),
+            attributes: self.atributos.clone(),
+            field_attributes: self.search_fields(
+                t,
+                |field| attributes_field(Some(field)),
+                |field| attributes_text(usual_attributes(field)),
+            ),
             timeout: self.limite.clone(),
             country: self.pais.clone(),
             word: self.palavra.clone(),
@@ -381,6 +504,24 @@ impl Typed {
             refused: self.refused.clone(),
         }
     }
+}
+
+/// Attributes as the form reads them.
+fn attributes_text(attributes: &[(u8, u16)]) -> String {
+    let words: Vec<String> = attributes
+        .iter()
+        .map(|(kind, value)| format!("{kind}={value}"))
+        .collect();
+    words.join(" ")
+}
+
+/// `text` starting with a capital letter.
+fn sentence(text: &str) -> String {
+    let mut chars = text.chars();
+    chars
+        .next()
+        .map(|first| first.to_uppercase().chain(chars).collect())
+        .unwrap_or_default()
 }
 
 /// The value of a select; empty, as a script may send, is its first choice.

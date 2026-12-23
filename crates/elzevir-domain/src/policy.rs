@@ -20,7 +20,7 @@ use crate::calendar::Calendar;
 use crate::catalog::Money;
 use crate::category_move::{CategoryMove, OnCategoryChange};
 use crate::checkin::CheckinSettings;
-use crate::checkout::{CheckoutSettings, LostItemCheckout};
+use crate::checkout::{CheckoutSettings, LostItemCheckout, OverduesBlockCheckout};
 use crate::circulation::RenewalBase;
 use crate::due_date::{ConsiderLibraryHours, DueDateContext, LibraryHours, LoanRule};
 use crate::fine::{FineSettings, FinesCalendar};
@@ -28,6 +28,7 @@ use crate::guarantor::SharedFields;
 use crate::high_holds::{HighHoldsControl, HighHoldsSettings, IgnoredStatuses};
 use crate::hold::HoldSettings;
 use crate::hold_pickup::MovableStatuses;
+use crate::loan_counts::LoanCountFields;
 use crate::notice::NoticeSettings;
 use crate::notice_email::NoticeEmail;
 use crate::patron::{AgeLimit, CardLength, EnrolmentRenewalBase};
@@ -95,6 +96,20 @@ const fn resolve<T: Copy>(file: Option<T>, key: &'static str, koha_default: T) -
     }
 }
 
+/// The first value that is set of a choice that `elzevir.toml` sets too: the institution
+/// row, the file, then Koha's default (ADR 0021, item 4).
+const fn saved_or_file<T: Copy>(
+    saved: Option<Resolved<T>>,
+    file: Option<T>,
+    key: &'static str,
+    koha_default: T,
+) -> Resolved<T> {
+    match saved {
+        Some(resolved) => resolved,
+        None => resolve(file, key, koha_default),
+    }
+}
+
 /// An amount above which something stops, or no limit: the value of a money choice
 /// (Koha's amount preferences, where empty and zero both mean no limit).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -148,6 +163,26 @@ pub struct CirculationRow {
     pub allow_fine_override: Option<bool>,
     /// `circulation.desk_blocks.all_fines_need_override` (Koha: `AllFinesNeedOverride`).
     pub all_fines_need_override: Option<bool>,
+    /// `circulation.desk_blocks.allow_too_many_override` (Koha: `AllowTooManyOverride`).
+    pub allow_too_many_override: Option<bool>,
+    /// `circulation.desk_blocks.allow_not_for_loan_override` (Koha:
+    /// `AllowNotForLoanOverride`).
+    pub allow_not_for_loan_override: Option<bool>,
+    /// `circulation.desk_blocks.lost_item_checkout` (Koha: `IssueLostItem`).
+    pub lost_item_checkout: Option<LostItemCheckout>,
+    /// `circulation.desk_blocks.auto_return_checked_out` (Koha:
+    /// `AutoReturnCheckedOutItems`).
+    pub auto_return_checked_out: Option<bool>,
+    /// `circulation.desk_blocks.overdues_block_checkout` (Koha: `OverduesBlockCirc`).
+    pub overdues_block_checkout: Option<OverduesBlockCheckout>,
+    /// `circulation.desk_blocks.restriction_blocks_renewing` (Koha:
+    /// `RestrictionBlockRenewing`).
+    pub restriction_blocks_renewing: Option<bool>,
+    /// `circulation.desk_blocks.block_withdrawn_returns` (Koha:
+    /// `BlockReturnOfWithdrawnItems`).
+    pub block_withdrawn_returns: Option<bool>,
+    /// `circulation.desk_blocks.block_lost_returns` (Koha: `BlockReturnOfLostItems`).
+    pub block_lost_returns: Option<bool>,
     /// `circulation.desk_blocks.overdues_block_renewing` (Koha: `OverduesBlockRenewing`).
     pub overdues_block_renewing: Option<OverduesBlockRenewing>,
     /// `circulation.closed_days.fines_calendar` (Koha: `finesCalendar`).
@@ -257,6 +292,35 @@ pub struct CirculationRow {
     /// `circulation.enrolment.change_staff_password` (Koha:
     /// `ForcePasswordResetWhenSetByStaff`).
     pub change_staff_password: Option<bool>,
+    /// `circulation.loans.loan_count_fields` (Koha: `StatisticsFields`).
+    pub loan_count_fields: Option<LoanCountFields>,
+    /// `circulation.loans.renewal_base` (Koha:
+    /// `ManualRenewalPeriodBase`).
+    pub renewal_base: Option<RenewalBase>,
+    /// `circulation.loans.automatic_renewal_base` (Koha:
+    /// `AutomaticRenewalPeriodBase`).
+    pub automatic_renewal_base: Option<RenewalBase>,
+    /// `circulation.loans.automatic_renewal_notices` (Koha:
+    /// `AutoRenewalNotices`).
+    pub automatic_renewal_notices: Option<bool>,
+    /// `circulation.loans.patrons_control_automatic_renewal` (Koha:
+    /// `AllowPatronToControlAutorenewal`).
+    pub patrons_control_automatic_renewal: Option<bool>,
+    /// `circulation.loans.on_site_checkouts` (Koha:
+    /// `OnSiteCheckouts`).
+    pub on_site_checkouts: Option<bool>,
+    /// `circulation.loans.record_local_use` (Koha:
+    /// `RecordLocalUseOnReturn`).
+    pub record_local_use: Option<bool>,
+    /// `circulation.enrolment.enrolment_renewal_base` (Koha:
+    /// `BorrowerRenewalPeriodBase`).
+    pub enrolment_renewal_base: Option<EnrolmentRenewalBase>,
+    /// `circulation.holds.patrons_suspend_holds` (Koha: `SuspendHoldsOpac`).
+    pub patrons_suspend_holds: Option<bool>,
+    /// `circulation.holds.expire_waiting_holds` (Koha: `ExpireReservesMaxPickUpDelay`).
+    pub expire_waiting_holds: Option<bool>,
+    /// `circulation.holds.total_holds_limit` (Koha: `maxreserves`).
+    pub total_holds_limit: Option<u32>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -272,6 +336,14 @@ impl CirculationRow {
         require_payment_method: None,
         allow_fine_override: None,
         all_fines_need_override: None,
+        allow_too_many_override: None,
+        allow_not_for_loan_override: None,
+        lost_item_checkout: None,
+        auto_return_checked_out: None,
+        overdues_block_checkout: None,
+        restriction_blocks_renewing: None,
+        block_withdrawn_returns: None,
+        block_lost_returns: None,
         overdues_block_renewing: None,
         fines_calendar: None,
         fines_include_grace_period: None,
@@ -315,6 +387,17 @@ impl CirculationRow {
         policy_consent: None,
         unsubscribe_reflection_days: None,
         change_staff_password: None,
+        loan_count_fields: None,
+        renewal_base: None,
+        automatic_renewal_base: None,
+        automatic_renewal_notices: None,
+        patrons_control_automatic_renewal: None,
+        on_site_checkouts: None,
+        record_local_use: None,
+        enrolment_renewal_base: None,
+        patrons_suspend_holds: None,
+        expire_waiting_holds: None,
+        total_holds_limit: None,
         row_version: 0,
     };
 
@@ -380,6 +463,14 @@ pub struct CirculationPolicy {
     require_payment_method: Resolved<bool>,
     allow_fine_override: Resolved<bool>,
     all_fines_need_override: Resolved<bool>,
+    allow_too_many_override: Resolved<bool>,
+    allow_not_for_loan_override: Resolved<bool>,
+    lost_item_checkout: Resolved<LostItemCheckout>,
+    auto_return_checked_out: Resolved<bool>,
+    overdues_block_checkout: Resolved<OverduesBlockCheckout>,
+    restriction_blocks_renewing: Resolved<bool>,
+    block_withdrawn_returns: Resolved<bool>,
+    block_lost_returns: Resolved<bool>,
     overdues_block_renewing: Resolved<OverduesBlockRenewing>,
     fines_calendar: Resolved<FinesCalendar>,
     fines_include_grace_period: Resolved<bool>,
@@ -415,6 +506,7 @@ pub struct CirculationPolicy {
     policy_consent: Resolved<PolicyConsent>,
     unsubscribe_reflection_days: Resolved<u32>,
     change_staff_password: Resolved<bool>,
+    loan_count_fields: Resolved<LoanCountFields>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -424,6 +516,7 @@ pub struct CirculationPolicy {
     enrolment_renewal_base: Resolved<EnrolmentRenewalBase>,
     expire_waiting_holds: Resolved<bool>,
     patrons_suspend_holds: Resolved<bool>,
+    total_holds_limit: Resolved<u32>,
 }
 
 /// The value a new Koha installation has for a yes-or-no choice of the registry. Each
@@ -435,6 +528,38 @@ const fn koha_boolean(choice: ChoiceKey) -> bool {
         | ChoiceType::Options { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => false,
+    }
+}
+
+/// The value a new Koha installation has for `IssueLostItem`, from the registry.
+const fn koha_lost_item() -> LostItemCheckout {
+    match ChoiceKey::LostItemCheckout.info().value {
+        ChoiceType::Options { koha_default, .. } => {
+            match LostItemCheckout::from_koha(koha_default) {
+                Some(value) => value,
+                None => LostItemCheckout::Alert,
+            }
+        }
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => LostItemCheckout::Alert,
+    }
+}
+
+/// Koha's default for `OverduesBlockCirc`, as the registry declares it.
+const fn koha_overdues_at_checkout() -> OverduesBlockCheckout {
+    match ChoiceKey::OverduesBlockCheckout.info().value {
+        ChoiceType::Options { koha_default, .. } => {
+            match OverduesBlockCheckout::from_koha(koha_default) {
+                Some(value) => value,
+                None => OverduesBlockCheckout::Allow,
+            }
+        }
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => OverduesBlockCheckout::Allow,
     }
 }
 
@@ -661,6 +786,17 @@ const fn koha_movable_statuses() -> MovableStatuses {
     }
 }
 
+/// The value a new Koha installation has for `StatisticsFields`, from the registry.
+const fn koha_loan_count_fields() -> LoanCountFields {
+    match ChoiceKey::LoanCountFields.info().value {
+        ChoiceType::OptionSet { koha_default, .. } => LoanCountFields::from_names(koha_default),
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::Options { .. }
+        | ChoiceType::WholeNumber { .. } => LoanCountFields::NONE,
+    }
+}
+
 /// The value a new Koha installation has for a money choice of the registry.
 const fn koha_money(choice: ChoiceKey) -> MoneyLimit {
     match choice.info().value {
@@ -741,6 +877,35 @@ impl CirculationPolicy {
             all_fines_need_override: saved_or_koha(
                 row.saved(row.all_fines_need_override),
                 koha_boolean(ChoiceKey::AllFinesNeedOverride),
+            ),
+            allow_too_many_override: saved_or_koha(
+                row.saved(row.allow_too_many_override),
+                koha_boolean(ChoiceKey::AllowTooManyOverride),
+            ),
+            allow_not_for_loan_override: saved_or_koha(
+                row.saved(row.allow_not_for_loan_override),
+                koha_boolean(ChoiceKey::AllowNotForLoanOverride),
+            ),
+            lost_item_checkout: saved_or_koha(row.saved(row.lost_item_checkout), koha_lost_item()),
+            auto_return_checked_out: saved_or_koha(
+                row.saved(row.auto_return_checked_out),
+                koha_boolean(ChoiceKey::AutoReturnCheckedOut),
+            ),
+            overdues_block_checkout: saved_or_koha(
+                row.saved(row.overdues_block_checkout),
+                koha_overdues_at_checkout(),
+            ),
+            restriction_blocks_renewing: saved_or_koha(
+                row.saved(row.restriction_blocks_renewing),
+                koha_boolean(ChoiceKey::RestrictionBlocksRenewing),
+            ),
+            block_withdrawn_returns: saved_or_koha(
+                row.saved(row.block_withdrawn_returns),
+                koha_boolean(ChoiceKey::BlockWithdrawnReturns),
+            ),
+            block_lost_returns: saved_or_koha(
+                row.saved(row.block_lost_returns),
+                koha_boolean(ChoiceKey::BlockLostReturns),
             ),
             overdues_block_renewing: saved_or_koha(
                 row.saved(row.overdues_block_renewing),
@@ -846,6 +1011,10 @@ impl CirculationPolicy {
                 row.saved(row.change_staff_password),
                 koha_boolean(ChoiceKey::ChangeStaffPassword),
             ),
+            loan_count_fields: saved_or_koha(
+                row.saved(row.loan_count_fields),
+                koha_loan_count_fields(),
+            ),
             patron_changes_pickup: saved_or_koha(
                 row.saved(row.patron_changes_pickup),
                 koha_movable_statuses(),
@@ -863,50 +1032,63 @@ impl CirculationPolicy {
                 koha_boolean(ChoiceKey::ShowPatronFirstName),
             ),
             notice_email: saved_or_koha(row.saved(row.notice_email), NoticeEmail::FirstThenSecond),
-            renewal_base: resolve(
+            renewal_base: saved_or_file(
+                row.saved(row.renewal_base),
                 file.renewal_base,
                 "[circulation] renewal_base",
                 RenewalBase::DueDate,
             ),
-            automatic_renewal_base: resolve(
+            automatic_renewal_base: saved_or_file(
+                row.saved(row.automatic_renewal_base),
                 file.automatic_renewal_base,
                 "[circulation] automatic_renewal_base",
                 RenewalBase::DueDate,
             ),
-            automatic_renewal_notices: resolve(
+            automatic_renewal_notices: saved_or_file(
+                row.saved(row.automatic_renewal_notices),
                 file.automatic_renewal_notices,
                 "[circulation] automatic_renewal_notices",
                 true,
             ),
-            patrons_control_automatic_renewal: resolve(
+            patrons_control_automatic_renewal: saved_or_file(
+                row.saved(row.patrons_control_automatic_renewal),
                 file.patrons_control_automatic_renewal,
                 "[circulation] patrons_control_automatic_renewal",
                 false,
             ),
-            on_site_checkouts: resolve(
+            on_site_checkouts: saved_or_file(
+                row.saved(row.on_site_checkouts),
                 file.on_site_checkouts,
                 "[circulation] on_site_checkouts",
                 false,
             ),
-            record_local_use: resolve(
+            record_local_use: saved_or_file(
+                row.saved(row.record_local_use),
                 file.record_local_use,
                 "[circulation] record_local_use",
                 false,
             ),
-            enrolment_renewal_base: resolve(
+            enrolment_renewal_base: saved_or_file(
+                row.saved(row.enrolment_renewal_base),
                 file.enrolment_renewal_base,
                 "[circulation] enrolment_renewal_base",
                 EnrolmentRenewalBase::Now,
             ),
-            expire_waiting_holds: resolve(
+            expire_waiting_holds: saved_or_file(
+                row.saved(row.expire_waiting_holds),
                 file.expire_waiting_holds,
                 "[circulation.holds] expire_waiting",
                 false,
             ),
-            patrons_suspend_holds: resolve(
+            patrons_suspend_holds: saved_or_file(
+                row.saved(row.patrons_suspend_holds),
                 file.patrons_suspend_holds,
                 "[circulation.holds] patrons_suspend",
                 true,
+            ),
+            total_holds_limit: saved_or_koha(
+                row.saved(row.total_holds_limit),
+                koha_whole_number(ChoiceKey::TotalHoldsLimit),
             ),
         }
     }
@@ -955,6 +1137,60 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn all_fines_need_override(&self) -> Resolved<bool> {
         self.all_fines_need_override
+    }
+
+    /// Whether the desk may lend past the loan limit through an exception (Koha:
+    /// `AllowTooManyOverride`, on).
+    #[must_use]
+    pub const fn allow_too_many_override(&self) -> Resolved<bool> {
+        self.allow_too_many_override
+    }
+
+    /// Whether the desk may lend an Item not for loan through an exception (Koha:
+    /// `AllowNotForLoanOverride`, off).
+    #[must_use]
+    pub const fn allow_not_for_loan_override(&self) -> Resolved<bool> {
+        self.allow_not_for_loan_override
+    }
+
+    /// What a lost Item does to a checkout (Koha: `IssueLostItem`, `alert`).
+    #[must_use]
+    pub const fn lost_item_checkout(&self) -> Resolved<LostItemCheckout> {
+        self.lost_item_checkout
+    }
+
+    /// Whether an Item on loan to another patron is returned and lent without asking (Koha:
+    /// `AutoReturnCheckedOutItems`, off).
+    #[must_use]
+    pub const fn auto_return_checked_out(&self) -> Resolved<bool> {
+        self.auto_return_checked_out
+    }
+
+    /// What an overdue loan does to a checkout (Koha: `OverduesBlockCirc`, `noblock`).
+    #[must_use]
+    pub const fn overdues_block_checkout(&self) -> Resolved<OverduesBlockCheckout> {
+        self.overdues_block_checkout
+    }
+
+    /// Whether a suspended or restricted patron renews nothing (Koha:
+    /// `RestrictionBlockRenewing`, off).
+    #[must_use]
+    pub const fn restriction_blocks_renewing(&self) -> Resolved<bool> {
+        self.restriction_blocks_renewing
+    }
+
+    /// Whether the check-in of a withdrawn Item is refused (Koha:
+    /// `BlockReturnOfWithdrawnItems`, on).
+    #[must_use]
+    pub const fn block_withdrawn_returns(&self) -> Resolved<bool> {
+        self.block_withdrawn_returns
+    }
+
+    /// Whether the check-in of a lost Item leaves it lost and on loan (Koha:
+    /// `BlockReturnOfLostItems`, off).
+    #[must_use]
+    pub const fn block_lost_returns(&self) -> Resolved<bool> {
+        self.block_lost_returns
     }
 
     /// Which overdue loans refuse a renewal (Koha: `OverduesBlockRenewing`, `allow`).
@@ -1300,6 +1536,13 @@ impl CirculationPolicy {
         self.change_staff_password
     }
 
+    /// The fields of the Item that split the loan counts of the patron record (Koha:
+    /// `StatisticsFields`, `location|itype|ccode`).
+    #[must_use]
+    pub const fn loan_count_fields(&self) -> Resolved<LoanCountFields> {
+        self.loan_count_fields
+    }
+
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).
     #[must_use]
     pub const fn renewal_base(&self) -> Resolved<RenewalBase> {
@@ -1361,6 +1604,13 @@ impl CirculationPolicy {
         self.patrons_suspend_holds
     }
 
+    /// The most holds a patron has at one time, zero for no limit (Koha: `maxreserves`,
+    /// 50).
+    #[must_use]
+    pub const fn total_holds_limit(&self) -> Resolved<u32> {
+        self.total_holds_limit
+    }
+
     /// How a patron's debt limits checkouts and fines.
     ///
     /// Koha: `noissuescharge`, `AllowFineOverride`, `AllFinesNeedOverride` and `MaxFine`
@@ -1377,15 +1627,16 @@ impl CirculationPolicy {
 
     /// What a checkout checks.
     ///
-    /// Koha: `AllowTooManyOverride` on, `AllowNotForLoanOverride` off, `IssueLostItem`
-    /// `alert`, `AutoReturnCheckedOutItems` off.
+    /// Koha: `AllowTooManyOverride`, `AllowNotForLoanOverride` and `IssueLostItem` as
+    /// resolved, `AutoReturnCheckedOutItems` off.
     #[must_use]
     pub const fn checkout(&self) -> CheckoutSettings {
         CheckoutSettings {
-            allow_too_many_override: true,
-            allow_not_for_loan_override: false,
-            lost_item: Resolved::koha_default(LostItemCheckout::Alert),
-            auto_return_checked_out: false,
+            allow_too_many_override: self.allow_too_many_override.value,
+            allow_not_for_loan_override: self.allow_not_for_loan_override.value,
+            lost_item: self.lost_item_checkout,
+            overdues: self.overdues_block_checkout,
+            auto_return_checked_out: self.auto_return_checked_out.value,
             debt: self.debt(),
         }
     }
@@ -1400,6 +1651,7 @@ impl CirculationPolicy {
             overdues: self.overdues_block_renewing,
             precision: NoRenewalBeforePrecision::ExactTime,
             fine_limit: amount(self.renewal_debt_limit),
+            restriction: self.restriction_blocks_renewing,
         }
     }
 
@@ -1414,18 +1666,22 @@ impl CirculationPolicy {
                 HoldPlacer::Staff => None,
                 HoldPlacer::Patron => self.hold_debt_limit.value.amount(),
             },
-            max_reserves: Some(50),
+            max_reserves: match self.total_holds_limit.value {
+                0 => None,
+                limit => Some(limit),
+            },
         }
     }
 
     /// What a check-in checks.
     ///
-    /// Koha: `BlockReturnOfWithdrawnItems` on, `BlockReturnOfLostItems` off, `AutomaticItemReturn` on.
+    /// Koha: `BlockReturnOfWithdrawnItems` and `BlockReturnOfLostItems` as resolved,
+    /// `AutomaticItemReturn` on.
     #[must_use]
     pub const fn checkin(&self) -> CheckinSettings {
         CheckinSettings {
-            block_withdrawn: true,
-            block_lost: false,
+            block_withdrawn: self.block_withdrawn_returns.value,
+            block_lost: self.block_lost_returns.value,
             automatic_return: true,
         }
     }
@@ -1589,6 +1845,57 @@ mod tests {
             Source::File("[circulation] record_local_use")
         );
         assert_eq!(policy.on_site_checkouts(), defaults.on_site_checkouts());
+    }
+
+    /// Koha: `Koha::Patron::can_place_holds`, where an empty or zero `maxreserves` is false.
+    #[test]
+    fn a_total_of_zero_holds_is_no_limit() {
+        for (saved, limit) in [(None, Some(50)), (Some(0), None), (Some(3), Some(3))] {
+            let row = CirculationRow {
+                total_holds_limit: saved,
+                ..CirculationRow::EMPTY
+            };
+            let policy = CirculationPolicy::resolve(&CirculationFile::default(), &row);
+            for placer in [HoldPlacer::Staff, HoldPlacer::Patron] {
+                assert_eq!(policy.hold(placer).max_reserves, limit, "{saved:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_saved_value_wins_over_the_file() {
+        let file = CirculationFile {
+            renewal_base: Some(RenewalBase::Now),
+            on_site_checkouts: Some(true),
+            ..CirculationFile::default()
+        };
+        let row = CirculationRow {
+            renewal_base: Some(RenewalBase::DueDate),
+            enrolment_renewal_base: Some(EnrolmentRenewalBase::Combination),
+            row_version: 7,
+            ..CirculationRow::EMPTY
+        };
+        let policy = CirculationPolicy::resolve(&file, &row);
+        let saved = Source::Institution { row_version: 7 };
+        assert_eq!(
+            policy.renewal_base(),
+            Resolved {
+                value: RenewalBase::DueDate,
+                source: saved
+            }
+        );
+        assert_eq!(
+            policy.enrolment_renewal_base(),
+            Resolved {
+                value: EnrolmentRenewalBase::Combination,
+                source: saved
+            }
+        );
+        // A column left empty still reads the file.
+        assert_eq!(
+            policy.on_site_checkouts().source,
+            Source::File("[circulation] on_site_checkouts")
+        );
     }
 
     #[test]
@@ -1768,6 +2075,26 @@ mod oracle;
 #[cfg(test)]
 #[path = "policy_debt_oracle.rs"]
 mod debt_oracle;
+
+#[cfg(test)]
+#[path = "policy_holds_oracle.rs"]
+mod holds_oracle;
+
+#[cfg(test)]
+#[path = "policy_checkout_blocks_oracle.rs"]
+mod checkout_blocks_oracle;
+
+#[cfg(test)]
+#[path = "policy_checkin_blocks_oracle.rs"]
+mod checkin_blocks_oracle;
+
+#[cfg(test)]
+#[path = "policy_auto_return_oracle.rs"]
+mod auto_return_oracle;
+
+#[cfg(test)]
+#[path = "policy_patron_blocks_oracle.rs"]
+mod patron_blocks_oracle;
 
 #[cfg(test)]
 #[path = "policy_desk_blocks_oracle.rs"]

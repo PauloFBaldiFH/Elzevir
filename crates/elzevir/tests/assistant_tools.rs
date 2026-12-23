@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The tools of the assistant over a real database and a real index, with a fictional
-//! catalog (docs/specs/interface/assistant.md, sections 5.2 to 5.8).
+//! catalog (docs/specs/interface/assistant.md, sections 5.2 to 5.8 and 5.10 to 5.15).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -8,20 +8,31 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+mod assistant_deposit_tools;
+mod assistant_edit_tools;
+mod assistant_name_tools;
 mod fictional_catalog;
+mod files_desk;
+
+use std::sync::Arc;
 
 use elzevir_app::advanced_search::Mode;
 use elzevir_app::assistant::guide::{
     DeskCount, DeskCounts, Opening, Place, ScreenEntry, SystemGuide, Topic, TopicKind,
 };
 use elzevir_app::assistant::tools::{Tool, Toolbox};
-use elzevir_app::assistant::{Call, ItemSide, References, SearchShown, Shown};
+use elzevir_app::assistant::{
+    Call, DepositSide, EditSide, ItemSide, References, SearchShown, Shown,
+};
 use elzevir_app::catalog::{CatalogCommand, CatalogReader as _, NewInstance, NewInstanceOfWork};
+use elzevir_app::repository::Operator;
 use elzevir_app::search::Sort;
+use elzevir_app::staff::{Permission, StaffId, StaffIdentity};
 use elzevir_domain::catalog::InstanceId;
 use elzevir_search::TantivyIndex;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use fictional_catalog::{BOOKS, INJECTED, stock, submit};
+use files_desk::files_desk;
 use serde_json::{Value, json};
 
 /// Two screens and two things to explain.
@@ -45,6 +56,13 @@ impl SystemGuide for Registries {
             ),
             screen("Etiquetas", "imprimir", Opening::Closed(Vec::new())),
         ]
+    }
+
+    fn deposit(&self, instance: InstanceId) -> Place {
+        Place {
+            href: format!("/deposit-of/{}", instance.0),
+            ..calendar()
+        }
     }
 
     fn desk(&self) -> DeskCounts {
@@ -90,10 +108,20 @@ fn calendar() -> Place {
 
 struct Library {
     _dir: tempfile::TempDir,
-    store: ElzevirStore,
+    store: Arc<ElzevirStore>,
     index: TantivyIndex,
     /// Whether the operator may open the hold queues.
     sees_holds: bool,
+    /// Whether the library keeps digital files.
+    keeps_files: bool,
+}
+
+const fn editing(store: &ElzevirStore) -> EditSide<'_> {
+    EditSide {
+        records: store,
+        suggestions: store,
+        authorities: store,
+    }
 }
 
 fn library() -> Library {
@@ -107,10 +135,21 @@ fn library() -> Library {
     let index = stock(dir.path(), &store, &BOOKS);
     Library {
         _dir: dir,
-        store,
+        store: Arc::new(store),
         index,
         sees_holds: true,
+        keeps_files: true,
     }
+}
+
+/// Somebody who catalogues.
+fn operator() -> Operator {
+    let identity = StaffIdentity {
+        id: StaffId(1),
+        login: "fictional".to_owned(),
+        permissions: [Permission::StaffInterface, Permission::Cataloguing].into(),
+    };
+    Operator::try_from(&identity).unwrap()
 }
 
 impl Library {
@@ -121,15 +160,21 @@ impl Library {
         tool: Tool,
         arguments: &Value,
     ) -> (bool, Value, Option<Shown>) {
+        let files = files_desk(&self.store);
         let tools = Toolbox {
             index: &self.index,
-            catalog: &self.store,
-            listing: &self.store,
+            catalog: &*self.store,
+            listing: &*self.store,
             guide: &Registries,
             patrons: None,
             items: Some(ItemSide {
-                loans: &self.store,
+                loans: &*self.store,
                 sees_holds: self.sees_holds,
+            }),
+            editing: editing(&self.store),
+            deposits: self.keeps_files.then(|| DepositSide {
+                desk: &*files,
+                actor: operator(),
             }),
         };
         let call = Call {

@@ -131,6 +131,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::Erasure(command) => crate::patron_erasure::apply(connection, command)?,
         PatronCommand::AnswerPolicy(answer) => crate::policy_answers::apply(connection, answer)?,
         PatronCommand::CloseAccount(close) => crate::account_closing::apply(tx, close)?,
+        PatronCommand::Batch(command) => {
+            crate::patron_batches::apply(connection, tx.actor(), command)?
+        }
     };
     Ok(WriteOutput::Patrons(output))
 }

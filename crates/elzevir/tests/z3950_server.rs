@@ -27,6 +27,7 @@ use elzevir_app::drafts::{DraftQuery, DraftSource, SourceOutcome, TypedQuery};
 use elzevir_app::opac_rules::{ItemRule, OpacRulesCommand};
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::search::{IndexOptions, SearchIndex, SearchQuery, SearchScope, index_pending};
+use elzevir_app::source_servers::QuerySettings;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_search::TantivyIndex;
 use elzevir_sources::ber::{self, context, context_integer, context_of, sequence};
@@ -268,6 +269,7 @@ fn elzevirs_own_client_finds_the_records() {
             databases: vec![database.to_owned()],
             syntax: RecordSyntax::Usmarc,
             charset: RecordCharset::Auto,
+            query: QuerySettings::default(),
             timeout: Duration::from_secs(10),
         })
     };
@@ -404,6 +406,34 @@ fn a_deleted_instance_is_absent_until_it_is_restored() {
     bin::restore_all(&catalog.store);
     catalog.reindex();
     assert_eq!(total(&client.search("biblios", 4, &title)), before);
+}
+
+/// Of two records merged, only the one that stayed is sent, also for what the other was
+/// found by (record-merge.md, item 43).
+#[test]
+fn of_two_records_merged_only_the_one_that_stayed_is_sent() {
+    let catalog = Catalog::new();
+    let (address, _) = catalog.listen(100);
+    let mut client = Client::new(address);
+    let absorbed = catalog.first("anuario estatistico");
+    let kept = catalog.first("9788560342013");
+    let title = catalog.store.instance(kept).unwrap().unwrap().title;
+    let titled = total(&client.search("biblios", 4, &title));
+    let other = total(&client.search("biblios", 4, "anuario estatistico"));
+    let batch = bin::merge(&catalog.store, absorbed, kept);
+    catalog.reindex();
+    // By the barcode of an Item that was the other's.
+    assert_eq!(total(&client.search("biblios", 1028, "1511")), 1);
+    let (_, bytes) = client.ask(&present_request(1, 1, &USMARC, "F"));
+    assert!(contains(&bytes, b"9788560342013"));
+    assert_eq!(total(&client.search("biblios", 4, &title)), titled);
+    let left = total(&client.search("biblios", 4, "anuario estatistico"));
+    assert_eq!(left, other - 1);
+
+    bin::unmerge(&catalog.store, batch);
+    catalog.reindex();
+    let back = total(&client.search("biblios", 4, "anuario estatistico"));
+    assert_eq!(back, other);
 }
 
 #[test]
