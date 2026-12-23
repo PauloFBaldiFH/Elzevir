@@ -239,6 +239,7 @@ fn a_lifted_restriction_comes_back_only_with_a_new_failure() {
         keep_loan_period: false,
         at: at(DAY),
         chosen_due: None,
+        automatic_renewal: false,
     }));
     assert!(
         matches!(refused, Err(CommandFailed::Rejected(_))),

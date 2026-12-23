@@ -283,6 +283,25 @@ struct Shown {
     held_for: Option<PatronId>,
 }
 
+impl Shown {
+    /// The one patron found, when nothing refuses the hold yet; what the page says otherwise.
+    fn held_by(&mut self, t: &I18n, found: For) -> Option<PatronId> {
+        match found {
+            For::One(patron) if self.notices.is_empty() => Some(patron),
+            For::One(_) => None,
+            For::Pick(picks) => {
+                self.picks = picks;
+                self.notices.push(refused(t.get("title-holds-pick")));
+                None
+            }
+            For::Nobody(why) => {
+                self.notices.push(refused(t.get(why)));
+                None
+            }
+        }
+    }
+}
+
 /// The page for `titles`.
 async fn page(
     state: &AppState,
@@ -426,20 +445,7 @@ async fn one_patron(
         Ok((Err(error), _)) => return Err(Box::new(crate::patrons::failed(&error))),
         Err(_) => return Err(Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response())),
     };
-    let patron = match found {
-        For::One(patron) if shown.notices.is_empty() => Some(patron),
-        For::One(_) => None,
-        For::Pick(picks) => {
-            shown.picks = picks;
-            shown.notices.push(refused(t.get("title-holds-pick")));
-            None
-        }
-        For::Nobody(why) => {
-            shown.notices.push(refused(t.get(why)));
-            None
-        }
-    };
-    Ok((patron, typed))
+    Ok((shown.held_by(t, found), typed))
 }
 
 /// `POST /equipe/circulacao/reservar`: one record-level hold on each title for the patron,

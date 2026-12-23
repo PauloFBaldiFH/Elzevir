@@ -35,7 +35,7 @@ enum Body {
 #[derive(Deserialize, Serialize)]
 #[serde(untagged)]
 enum Blocks {
-    Version2(definition::Definition),
+    Version2(Box<definition::Definition>),
     Version1(Definition),
 }
 

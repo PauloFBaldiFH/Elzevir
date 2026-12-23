@@ -257,25 +257,6 @@ mod tests {
     use elzevir_app::desk_exceptions::ExceptionReason;
     use elzevir_domain::opac_policy::{OpacFile, OpacPolicy};
     use elzevir_domain::opac_policy::{OpacFile, OpacPolicy};
-    use elzevir_domain::opac_policy::{OpacFile, OpacPolicy};
-    use elzevir_domain::opac_policy::{OpacFile, OpacPolicy};
-    use elzevir_domain::opac_policy::{OpacFile, OpacPolicy};
-    use elzevir_domain::opac_policy::{OpacFile, OpacPolicy};
-    use elzevir_domain::opac_policy::{OpacFile, OpacPolicy};
-    use elzevir_domain::opac_policy::{OpacFile, OpacPolicy};
-    use elzevir_domain::opac_policy::{OpacFile, OpacPolicy};
-    use elzevir_domain::opac_policy::{OpacFile, OpacPolicy};
-    use elzevir_domain::opac_policy::{OpacFile, OpacPolicy};
-    use elzevir_domain::opac_policy::{OpacFile, OpacPolicy};
-    use elzevir_domain::staff_policy::StaffPolicy;
-    use elzevir_domain::staff_policy::StaffPolicy;
-    use elzevir_domain::staff_policy::StaffPolicy;
-    use elzevir_domain::staff_policy::StaffPolicy;
-    use elzevir_domain::staff_policy::StaffPolicy;
-    use elzevir_domain::staff_policy::StaffPolicy;
-    use elzevir_domain::staff_policy::StaffPolicy;
-    use elzevir_domain::staff_policy::StaffPolicy;
-    use elzevir_domain::staff_policy::StaffPolicy;
     use elzevir_domain::staff_policy::StaffPolicy;
     use elzevir_domain::staff_policy::StaffPolicy;
 
@@ -325,10 +306,6 @@ mod tests {
 
         fn file_policies(&self) -> Policies {
             self.resolved(&PolicyRows::EMPTY)
-        }
-
-        fn file_policy(&self) -> CirculationPolicy {
-            CirculationPolicy::koha_defaults()
         }
 
         fn impact(
