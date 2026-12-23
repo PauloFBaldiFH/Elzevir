@@ -1247,10 +1247,26 @@ const MIGRATIONS: &[&str] = &[
     // (policy-choices.md, items 29 and 31), columns added by
     // `circulation_settings::add_loan_columns`, `circulation_settings::add_hold_columns`.
     "",
-    // 291: how the patrons of a category renew their own enrolment (self-renewal.md, item
+    // 291: whether the OPAC says how many copies of a title are on the way (orders.md, item
+    // 24a), a column added by `on_the_way::add_choice` when missing.
+    "SELECT 1;",
+    // 292: the rows of the block matrix (desk-exceptions.md, items 21 to 31), columns added by
+    // `circulation_settings::add_checkout_block_columns`,
+    // `circulation_settings::add_checkin_block_columns`,
+    // `circulation_settings::add_patron_block_columns`,
+    // `circulation_settings::add_auto_return_column`.
+    "",
+    // 293: the hold of who suggested a purchase (suggestions.md, item 24a): the choice's
+    // column and what the notice says of it, both added when missing by
+    // `circulation_settings::add_suggester_hold_column` and
+    // `suggestion_decisions::add_hold_column`.
+    "SELECT 1;",
+    // 294: what arrived of what a staff member ordered (noticeboard.md, item 10).
+    include_str!("order_arrivals.sql"),
+    // 295: how the patrons of a category renew their own enrolment (self-renewal.md, item
     // 1), columns added by `self_renewal::add_columns` when missing.
     "SELECT 1;",
-    // 292: the ages of the patron categories (category-ages.md, item 1), columns and index
+    // 296: the ages of the patron categories (category-ages.md, item 1), columns and index
     // added by `category_ages::add_columns` when missing.
     "SELECT 1;",
 ];
@@ -1424,10 +1440,16 @@ const RESTRICTION_ORIGIN_VERSION: i64 = 286;
 const LOAN_COUNTS_VERSION: i64 = 289;
 /// The migration that adds the loan, enrolment and hold choices that `elzevir.toml` could already set.
 const LIBRARY_CHOICES_VERSION: i64 = 290;
+/// The migration that adds the choice of showing the copies on the way.
+const ON_THE_WAY_VERSION: i64 = 291;
+/// The migration that adds the rows of the block matrix.
+const BLOCK_ROWS_VERSION: i64 = 292;
+/// The migration of the hold for who suggested a purchase (W3-24).
+const SUGGESTER_HOLD_VERSION: i64 = 293;
 /// The version that adds how a category's patrons renew their own enrolment.
-const SELF_RENEWAL_VERSION: i64 = 291;
+const SELF_RENEWAL_VERSION: i64 = 295;
 /// The version that adds the ages of the patron categories.
-const CATEGORY_AGES_VERSION: i64 = 292;
+const CATEGORY_AGES_VERSION: i64 = 296;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1708,6 +1730,17 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         LIBRARY_CHOICES_VERSION => {
             crate::circulation_settings::add_loan_columns(connection)?;
             crate::circulation_settings::add_hold_columns(connection)?;
+        }
+        ON_THE_WAY_VERSION => crate::on_the_way::add_choice(connection)?,
+        BLOCK_ROWS_VERSION => {
+            crate::circulation_settings::add_checkout_block_columns(connection)?;
+            crate::circulation_settings::add_checkin_block_columns(connection)?;
+            crate::circulation_settings::add_patron_block_columns(connection)?;
+            crate::circulation_settings::add_auto_return_column(connection)?;
+        }
+        SUGGESTER_HOLD_VERSION => {
+            crate::circulation_settings::add_suggester_hold_column(connection)?;
+            crate::suggestion_decisions::add_hold_column(connection)?;
         }
         SELF_RENEWAL_VERSION => crate::self_renewal::add_columns(connection)?,
         CATEGORY_AGES_VERSION => crate::category_ages::add_columns(connection)?,

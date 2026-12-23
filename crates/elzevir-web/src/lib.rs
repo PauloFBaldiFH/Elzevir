@@ -94,6 +94,7 @@ mod currencies;
 mod delivery;
 mod dependents;
 mod described;
+mod desk_record_loan;
 mod desk_records;
 mod desk_registration;
 mod desk_search;
@@ -184,6 +185,7 @@ mod opac_holds;
 mod opac_hosts;
 mod opac_lists;
 mod opac_loan_note;
+mod opac_on_order;
 mod opac_password_change;
 mod opac_privacy;
 mod opac_reading_history;
@@ -2000,6 +2002,7 @@ fn board_routes() -> Router<AppState> {
     Router::new()
         .route("/equipe/mural", post(board::add_note))
         .route("/equipe/mural/nova", get(board::new_note))
+        .route("/equipe/mural/chegadas", post(board::arrivals_seen))
         .route(
             "/equipe/mural/{id}",
             get(board::edit_note).post(board::update_note),
@@ -2056,6 +2059,10 @@ fn appearance_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/visibilidade",
             get(opac_rules::form).post(opac_rules::change),
+        )
+        .route(
+            "/equipe/admin/visibilidade/a-caminho",
+            post(opac_on_order::change),
         )
         .route(
             "/equipe/admin/qualidade",
@@ -2624,6 +2631,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-cords.js", get(assets::cords_script))
         .route("/static/elzevir-pile.js", get(assets::pile_script))
         .route("/static/elzevir-shelf.js", get(assets::shelf_script))
+        .route("/static/elzevir-items.js", get(assets::items_script))
         .route("/static/elzevir-covers.js", get(assets::covers_script))
         .route(
             "/static/elzevir-relations.js",

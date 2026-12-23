@@ -76,6 +76,16 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ServerCommand) -> Result<WriteOu
         }
         ServerCommand::EnterFromFile(entries) => enter(db, entries)?,
         ServerCommand::MigrateKoha(entries) => ServerOutput::Brought(bring(db, entries)?),
+        ServerCommand::Import(entries) => {
+            let listed: Vec<ServerEntry> = entries
+                .iter()
+                .map(|entry| ServerEntry {
+                    state: ServerState::Listed,
+                    ..entry.clone()
+                })
+                .collect();
+            ServerOutput::Brought(bring(db, &listed)?)
+        }
     };
     Ok(WriteOutput::SourceServers(output))
 }

@@ -1,0 +1,22 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/patron_blocks.pl
+# preference	value	overdue	suspended	override	answer
+OverduesBlockCirc	noblock	0	0	0	none
+OverduesBlockCirc	noblock	1	0	0	none
+OverduesBlockCirc	noblock	0	1	0	none
+OverduesBlockCirc	noblock	1	1	0	none
+OverduesBlockCirc	confirmation	0	0	0	none
+OverduesBlockCirc	confirmation	1	0	0	confirm
+OverduesBlockCirc	confirmation	0	1	0	none
+OverduesBlockCirc	confirmation	1	1	0	none
+OverduesBlockCirc	block	0	0	0	none
+OverduesBlockCirc	block	1	0	0	impossible
+OverduesBlockCirc	block	0	1	0	none
+OverduesBlockCirc	block	1	1	0	none
+RestrictionBlockRenewing	0	0	0	0	renews
+RestrictionBlockRenewing	0	0	0	1	renews
+RestrictionBlockRenewing	0	0	1	0	renews
+RestrictionBlockRenewing	0	0	1	1	renews
+RestrictionBlockRenewing	1	0	0	0	renews
+RestrictionBlockRenewing	1	0	0	1	renews
+RestrictionBlockRenewing	1	0	1	0	restriction
+RestrictionBlockRenewing	1	0	1	1	renews

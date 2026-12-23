@@ -1,0 +1,12 @@
+{# A book of the library that nobody cataloged is registered here and lent (desk-record.md, items 18 to 23). Its fields go with a form of their own, so Enter in the barcode box still lends. #}
+{% if let Some(form) = offer.form %}<details class="codes-alert desk-record-offer"{% if offer.open %} open{% endif %}>
+  <summary>{{ t.get("desk-record-offer") }}</summary>
+  <div class="registry-contact">
+  <p class="form-hint">{{ t.get("desk-record-offer-hint") }}</p>
+  {% if let Some(refused) = offer.refused %}<p class="form-error" role="alert">{{ refused }}{% if let Some(href) = offer.refused_href %} <a href="{{ href }}">{{ t.get("desk-record-open") }}</a>{% endif %}</p>{% endif %}
+  {% include "desk_record_fields.html" %}
+  <button form="patron-desk-record-form" type="submit">{{ t.get("desk-record-create-lend") }}</button>
+  {% if !form.findings.is_empty() %}<button form="patron-desk-record-form" type="submit" name="confirmado" value="{{ form.confirming }}">{{ t.get("desk-record-create-anyway-lend") }}</button>{% endif %}
+  </div>
+</details>
+{% else %}<p class="form-hint">{{ t.get("desk-record-offer-ask") }}</p>{% endif %}

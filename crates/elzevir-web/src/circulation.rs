@@ -69,8 +69,12 @@ pub(crate) struct Outcome {
     /// What the exception form does: lend (`except`), renew (`renew-except`) or undo a
     /// checkout (`undo`), which asks for a reason too.
     pub(crate) exception_op: &'static str,
+    /// The minimal record offered when nothing has the code read (desk-record.md, item 18).
+    pub(crate) desk_record: Option<elzevir_web_templates::DeskRecordOffer>,
     /// The note typed in that form, which a missing reason does not lose.
     pub(crate) exception_note: String,
+    /// Whether the focus goes to the exception's reason instead of the barcode field.
+    pub(crate) exception_focus: bool,
     /// The on-site box stays ticked while a checkout waits for confirmation.
     pub(crate) on_site: bool,
     /// What the catalog has for a code no Item has (desk-search.md).
@@ -109,6 +113,16 @@ impl Outcome {
         }
     }
 
+    /// The status the record answers with: a minimal record sent back to be corrected or
+    /// confirmed is a refusal too.
+    fn status(&self) -> StatusCode {
+        if self.desk_record.as_ref().is_some_and(|offer| offer.open) {
+            StatusCode::UNPROCESSABLE_ENTITY
+        } else {
+            status_of(&self.notices)
+        }
+    }
+
     /// The page as the form left it, with what a refused reading `found`. When the patron
     /// already has the Item nothing is left to lend, so its code leaves the list and the
     /// chosen date goes as after a checkout.
@@ -136,6 +150,7 @@ impl Outcome {
         status_of(&self.notices) == StatusCode::OK
             && !self.confirm
             && self.exception.is_none()
+            && self.desk_record.is_none()
             && !self.reveal_cpf
     }
 }
@@ -354,6 +369,10 @@ fn loan_routes() -> axum::Router<AppState> {
     use axum::routing::post;
     axum::Router::new()
         .route("/equipe/leitores/{id}/circulacao", post(circulate))
+        .route(
+            "/equipe/leitores/{id}/registro-minimo",
+            post(crate::desk_record_loan::register_and_lend),
+        )
         .route(
             "/equipe/leitores/{id}/emprestimos",
             post(crate::patron_loans::renew),
@@ -795,19 +814,27 @@ async fn told(
     (alerts, lists, notices)
 }
 
-/// The desks of the forms, the patron's messages and the library's choices, or the answer
+/// What the record needs besides the patron: the desks of the forms, the messages and the
+/// library's choices.
+type Around = (Vec<DeskOption>, Option<MessagesPanel>, CirculationPolicy);
+
+/// Reads it, with the name of the account form (account.md, item 37), or gives the answer
 /// that ends the request.
 async fn around(
     state: &AppState,
-    desk: Option<BranchId>,
+    at: Option<BranchId>,
     patron: &Patron,
     messages: crate::patron_messages::Shown,
-) -> Result<(Vec<DeskOption>, Option<MessagesPanel>, CirculationPolicy), Response> {
+) -> Result<(Around, String), Response> {
     let policy = crate::policy_in_force::read(state)
         .await
         .map_err(IntoResponse::into_response)?;
     let messages = crate::patron_messages::panel(state, patron, messages).await?;
-    Ok((desks(state, desk).await?, messages, policy))
+    // The patron's own branch stands in only without branches to read.
+    let desks = desks(state, at.or(Some(patron.fields.branch))).await?;
+    let send = crate::security::random_token()
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE.into_response())?;
+    Ok(((desks, messages, policy), send))
 }
 
 pub(crate) async fn page(
@@ -818,8 +845,8 @@ pub(crate) async fn page(
     id: PatronId,
     outcome: Outcome,
 ) -> Response {
-    let (actor, reveal_cpf) = (session.identity.id, outcome.reveal_cpf);
-    let (day, moment) = (today(state), now(state));
+    let (actor, reveal_cpf, status) = (session.identity.id, outcome.reveal_cpf, outcome.status());
+    let (day, moment, t) = (today(state), now(state), &state.inner.i18n);
     let at = desk_at(state, session, outcome.desk).await;
     let (instant, awaiting) = (moment.clone(), outcome.awaiting);
     let who = (actor, id, reveal_cpf);
@@ -838,14 +865,10 @@ pub(crate) async fn page(
     };
     // The record is open: this patron is the service in progress (interface §24.4, item 5).
     crate::service::begin(state, session, headers, id).await;
-    // The patron's own branch stands in only without branches to read.
-    let desk = at.or(Some(patron.fields.branch));
-    let (desks, messages, policy) = match around(state, desk, &patron, outcome.messages).await {
+    let around = around(state, at, &patron, outcome.messages).await;
+    let ((desks, messages, policy), send) = match around {
         Ok(read) => read,
         Err(response) => return response,
-    };
-    let Ok(send) = crate::security::random_token() else {
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let (serial_alerts, routing_lists, sent_notices) = told(state, session, id).await;
     let unsent = sent_notices.is_empty() && serial_alerts.is_empty() && routing_lists.is_empty();
@@ -856,9 +879,7 @@ pub(crate) async fn page(
         PatronSection::Notices => !unsent,
         PatronSection::Account | PatronSection::History | PatronSection::Registration => true,
     });
-    let t = &state.inner.i18n;
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
-    let status = status_of(&outcome.notices);
     let [due_preview, due_awaiting] = due_told(t, dues);
     let [edit_url, suggest_url, card_batch_url, card_print_url] = record_links(state, session, id);
     let response = render(&StaffPatron {
@@ -895,9 +916,11 @@ pub(crate) async fn page(
         keep_offer: outcome.keep_offer,
         exception: outcome.exception,
         exception_op: outcome.exception_op,
+        desk_record: outcome.desk_record,
         exception_note: outcome.exception_note,
         takes_words: crate::desk_search::chosen(state).await,
         found: outcome.found,
+        exception_focus: outcome.exception_focus,
         on_site: policy.on_site_checkouts().value.then_some(outcome.on_site),
         credits_wait: crate::patron_account::credits_wait(&account),
         may_discount: session.identity.can(Permission::Discount),
@@ -997,6 +1020,29 @@ pub(crate) struct CirculationForm {
 }
 
 impl CirculationForm {
+    /// Lending `barcode` at `desk`, as the barcode box does.
+    pub(crate) fn lending(
+        barcode: String,
+        desk: BranchId,
+        on_site: bool,
+        codes: String,
+        (due, keep_due): (String, Option<String>),
+    ) -> Self {
+        Self {
+            csrf: String::new(),
+            op: "lend".to_owned(),
+            barcode,
+            desk: desk.0,
+            codes,
+            on_site: on_site.then(|| "1".to_owned()),
+            exception_reason: String::new(),
+            exception_note: String::new(),
+            keep_loan_period: None,
+            due,
+            keep_due,
+        }
+    }
+
     /// The code this form acts on: the one its button carries (`confirm:`, `renew:`,
     /// `return:`), or else what is in the field.
     fn code(&self) -> &str {
@@ -1172,18 +1218,14 @@ pub(crate) async fn circulate(
     {
         return refusal;
     }
-    let at = now(&state);
-    let on_site = form.on_site.is_some()
-        && match crate::policy_in_force::read(&state).await {
-            Ok(policy) => policy,
-            Err(status) => return status.into_response(),
-        }
-        .on_site_checkouts()
-        .value;
     let Some(chosen) = ChosenDue::posted(&form.due, form.keep_due.is_some()) else {
         return (StatusCode::BAD_REQUEST, "invalid due date").into_response();
     };
     if form.op == crate::code_list::LEND {
+        let on_site = match lends_on_site(&state, form.on_site.is_some()).await {
+            Ok(on_site) => on_site,
+            Err(status) => return status.into_response(),
+        };
         let lending = crate::code_list::Lending {
             patron,
             desk,
@@ -1195,8 +1237,48 @@ pub(crate) async fn circulate(
         let desks = (patrons, loans);
         return answer(&state, &session, &headers, desks, patron, outcome).await;
     }
-    let Some(command) = desk_command(&form, (patron, desk), at.clone(), (on_site, chosen.day))
-    else {
+    let opened = (session, patrons, loans);
+    operate(
+        &state,
+        &headers,
+        opened,
+        (patron, params.section()),
+        &form,
+        None,
+    )
+    .await
+}
+
+/// Whether the loan is on site: the desk `asked` for it and the library lends that way
+/// (checkout.md, item 19), or 503 when its choices cannot be read.
+pub(crate) async fn lends_on_site(state: &AppState, asked: bool) -> Result<bool, StatusCode> {
+    Ok(asked
+        && crate::policy_in_force::read(state)
+            .await?
+            .on_site_checkouts()
+            .value)
+}
+
+/// Runs what `form` asks for on the record of `patron`, whose access was checked already,
+/// and answers with what happened, then `said`.
+pub(crate) async fn operate(
+    state: &AppState,
+    headers: &HeaderMap,
+    (session, patrons, loans): Opened,
+    (patron, section): (PatronId, Option<PatronSection>),
+    form: &CirculationForm,
+    said: Option<Notice>,
+) -> Response {
+    let desk = BranchId(form.desk);
+    let on_site = match lends_on_site(state, form.on_site.is_some()).await {
+        Ok(on_site) => on_site,
+        Err(status) => return status.into_response(),
+    };
+    let Some(chosen) = ChosenDue::posted(&form.due, form.keep_due.is_some()) else {
+        return (StatusCode::BAD_REQUEST, "invalid due date").into_response();
+    };
+    let (at, asked) = (now(state), (on_site, chosen.day));
+    let Some(command) = desk_command(form, (patron, desk), at.clone(), asked) else {
         return (StatusCode::BAD_REQUEST, "unknown action").into_response();
     };
     let actor = session.identity.id;
@@ -1205,7 +1287,7 @@ pub(crate) async fn circulate(
     let t = &state.inner.i18n;
     let mut outcome = Outcome {
         desk: Some(desk),
-        section: params.section(),
+        section,
         chosen_due: Some(chosen),
         codes: CodeList::kept(form.codes.clone()),
         ..Outcome::default()
@@ -1214,7 +1296,7 @@ pub(crate) async fn circulate(
         Ok(Ok(CirculationOutput::CheckedOut(lent))) => {
             outcome.notices = checkout_notices(t, form.code().trim(), &lent);
             let kept = LentNow::of(form.code(), (desk, at), &lent);
-            crate::undo_checkout::note(&state, &session, &headers, patron, [kept]).await;
+            crate::undo_checkout::note(state, &session, headers, patron, [kept]).await;
             outcome.lent = Some(form.code().trim().to_owned());
             outcome.codes.text = without(&form.codes, form.code());
             outcome.chosen_due = Some(chosen.after_checkout(&outcome.codes.text));
@@ -1224,17 +1306,17 @@ pub(crate) async fn circulate(
         }
         Ok(Ok(CirculationOutput::CheckedIn(back))) => {
             let barcode = form.op.split_once(':').map_or("", |(_, barcode)| barcode);
-            let names = match desks(&state, None).await {
+            let names = match desks(state, None).await {
                 Ok(names) => names,
                 Err(response) => return response,
             };
-            outcome.notices = crate::checkin_line::card_notices(&state, barcode, &back, &names);
+            outcome.notices = crate::checkin_line::card_notices(state, barcode, &back, &names);
         }
         Ok(Ok(_)) => {}
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
-            let asked = (&form, patron, on_site);
-            match refused_checkout(&state, &session, (&patrons, &loans), asked, &refusal).await {
-                Ok(found) => outcome = outcome.refused(found, (&form, chosen), &refusal),
+            let asked = (form, patron, on_site);
+            match refused_checkout(state, &session, (&patrons, &loans), asked, &refusal).await {
+                Ok(found) => outcome = outcome.refused(found, (form, chosen), &refusal),
                 Err(response) => return response,
             }
         }
@@ -1245,8 +1327,9 @@ pub(crate) async fn circulate(
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
     }
+    outcome.notices.extend(said);
     let desks = (patrons, loans);
-    answer(&state, &session, &headers, desks, patron, outcome).await
+    answer(state, &session, headers, desks, patron, outcome).await
 }
 
 /// A hold cancellation reason as the form offers it.
@@ -1286,6 +1369,21 @@ fn lends_once_confirmed(refusal: &CirculationRefusal) -> bool {
             .any(|reason| matches!(reason, Confirm::Renew | Confirm::IssuedToAnother)),
         CirculationRefusal::Checkout(_) => true,
         _ => false,
+    }
+}
+
+/// Whether the desk goes on from this refusal in the exception's reason. The loan limit
+/// and an Item not for loan stop one reading in a sequence, so the barcode field keeps the
+/// focus and the next reading is not written into the reason (desk-exceptions.md, item 21).
+fn asks_for_the_reason(refusal: &CirculationRefusal) -> bool {
+    match refusal {
+        CirculationRefusal::Checkout(
+            CheckoutRefusal::NeedsConfirmation(reasons) | CheckoutRefusal::NeedsException(reasons),
+        ) => reasons.iter().any(|reason| {
+            reason.needs_exception()
+                && !matches!(reason, Confirm::TooMany(_) | Confirm::NotForLoan(_))
+        }),
+        _ => true,
     }
 }
 
@@ -1339,8 +1437,12 @@ async fn refused_checkout(
         ..Outcome::default()
     };
     let Some(pending) = pending(refusal) else {
+        // What the catalog has comes first; the book may also be one nobody cataloged.
         outcome.found = crate::desk_search::offer(state, refusal, &code).await;
-        outcome.on_site = on_site && outcome.found.is_some();
+        if form.op == "lend" && is_unknown_code(refusal) {
+            outcome.desk_record = crate::desk_record_loan::offer(state, session, &code).await;
+        }
+        outcome.on_site = on_site && (outcome.found.is_some() || outcome.desk_record.is_some());
         return Ok(outcome);
     };
     outcome.barcode = code;
@@ -1355,6 +1457,7 @@ async fn refused_checkout(
         Pending::Exception(op) if session.identity.can(Permission::DeskException) => {
             outcome.exception_op = op;
             outcome.exception_note.clone_from(&form.exception_note);
+            outcome.exception_focus = asks_for_the_reason(refusal);
             outcome.exception = Some(offered_reasons(state).await?);
         }
         // The lines say who can open it; no button the server would refuse.

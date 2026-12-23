@@ -10,7 +10,8 @@ use super::*;
 use crate::account::DebtSettings;
 use crate::catalog::{BranchId, PolicyId};
 use crate::checkout::{
-    CurrentLoan, HeldFor, LimitQuery, LimitedDebt, LoanHolder, patron_limit, too_many,
+    CurrentLoan, HeldFor, LimitQuery, LimitedDebt, LoanHolder, OverduesBlockCheckout, patron_limit,
+    too_many,
 };
 use crate::circulation_rules::{CirculationRule, RuleScopeKey};
 use crate::patron::PatronCategoryId;
@@ -35,7 +36,7 @@ fn in_good_standing() -> SituationFacts {
         owed: Money(0),
         family: FamilyDebt::default(),
         limit: None,
-        any_overdue: false,
+        overdue: 0,
         balance: Money(0),
         hold: hold_patron(false, Money(0)),
         holds: 0,
@@ -58,7 +59,7 @@ fn several_situations_come_in_the_operations_order() {
         suspended: Some(SuspensionEnd::WhenLifted),
         expired_on: Some(day),
         owed: Money(2_300),
-        any_overdue: true,
+        overdue: 1,
         balance: Money(2_300),
         hold: hold_patron(true, Money(2_300)),
         ..in_good_standing()
@@ -115,9 +116,21 @@ fn checkout_settings() -> impl Strategy<Value = CheckoutSettings> {
         any::<bool>(),
         any::<bool>(),
         any::<bool>(),
+        prop_oneof![
+            Just(OverduesBlockCheckout::Allow),
+            Just(OverduesBlockCheckout::Confirm),
+            Just(OverduesBlockCheckout::Block),
+        ],
     )
         .prop_map(
-            |(limit, allow_override, all_need_override, too_many_override, nfl_override)| {
+            |(
+                limit,
+                allow_override,
+                all_need_override,
+                too_many_override,
+                nfl_override,
+                overdues,
+            )| {
                 let mut settings = CirculationPolicy::koha_defaults().checkout();
                 settings.debt = DebtSettings {
                     limit: resolved(limit),
@@ -127,6 +140,7 @@ fn checkout_settings() -> impl Strategy<Value = CheckoutSettings> {
                 };
                 settings.allow_too_many_override = too_many_override;
                 settings.allow_not_for_loan_override = nfl_override;
+                settings.overdues = resolved(overdues);
                 settings
             },
         )
@@ -205,6 +219,7 @@ fn is_patron_reason(reason: &Impossible) -> bool {
     matches!(
         reason,
         Impossible::Suspended(_)
+            | Impossible::Overdue(_)
             | Impossible::PatronExpired(_)
             | Impossible::Debt(_)
             | Impossible::GuaranteesDebt(_)
@@ -212,30 +227,43 @@ fn is_patron_reason(reason: &Impossible) -> bool {
     )
 }
 
-fn is_debt_confirmation(reason: &Confirm) -> bool {
+fn is_patron_confirmation(reason: &Confirm) -> bool {
     matches!(
         reason,
-        Confirm::Debt(_) | Confirm::GuaranteesDebt(_) | Confirm::FamilyDebt(_)
+        Confirm::Overdue(_)
+            | Confirm::Debt(_)
+            | Confirm::GuaranteesDebt(_)
+            | Confirm::FamilyDebt(_)
     )
 }
 
 #[derive(Debug)]
 struct Patron {
     suspended: Option<SuspensionEnd>,
+    overdue: usize,
     expired_on: Option<Date>,
     owed: Money,
     family: FamilyDebt,
 }
 
 fn patron() -> impl Strategy<Value = Patron> {
-    (any::<bool>(), any::<bool>(), money(), limited(), limited()).prop_map(
-        |(suspended, expired, owed, guarantees, family)| Patron {
-            suspended: suspended.then_some(SuspensionEnd::WhenLifted),
-            expired_on: expired.then_some(Date::constant(2026, 12, 1)),
-            owed,
-            family: FamilyDebt { guarantees, family },
-        },
+    (
+        any::<bool>(),
+        0_usize..3,
+        any::<bool>(),
+        money(),
+        limited(),
+        limited(),
     )
+        .prop_map(
+            |(suspended, overdue, expired, owed, guarantees, family)| Patron {
+                suspended: suspended.then_some(SuspensionEnd::WhenLifted),
+                overdue,
+                expired_on: expired.then_some(Date::constant(2026, 12, 1)),
+                owed,
+                family: FamilyDebt { guarantees, family },
+            },
+        )
 }
 
 proptest! {
@@ -262,6 +290,7 @@ proptest! {
         let decided = check_checkout(
             &CheckoutFacts {
                 suspended: patron.suspended,
+                overdue: patron.overdue,
                 expired_on: patron.expired_on,
                 owed: patron.owed,
                 family: patron.family,
@@ -273,6 +302,7 @@ proptest! {
         );
         let facts = SituationFacts {
             suspended: patron.suspended,
+            overdue: patron.overdue,
             expired_on: patron.expired_on,
             owed: patron.owed,
             family: patron.family,
@@ -299,8 +329,8 @@ proptest! {
             listed_impossible.iter().copied().filter(|reason| is_patron_reason(reason)).collect::<Vec<_>>()
         );
         prop_assert_eq!(
-            decided.confirm.iter().filter(|reason| is_debt_confirmation(reason)).collect::<Vec<_>>(),
-            listed_confirm.iter().copied().filter(|reason| is_debt_confirmation(reason)).collect::<Vec<_>>()
+            decided.confirm.iter().filter(|reason| is_patron_confirmation(reason)).collect::<Vec<_>>(),
+            listed_confirm.iter().copied().filter(|reason| is_patron_confirmation(reason)).collect::<Vec<_>>()
         );
         prop_assert_eq!(
             decided.alerts.iter().filter(|alert| matches!(alert, Alert::Debt(_))).collect::<Vec<_>>(),
@@ -330,6 +360,8 @@ proptest! {
     #[test]
     fn the_renewal_line_is_the_renewal_decision(
         overdue in prop::collection::vec(any::<bool>(), 1..5),
+        restricted in any::<bool>(),
+        restriction_blocks in any::<bool>(),
         balance in money(),
         fine_limit in limit(),
         mode in prop_oneof![
@@ -341,9 +373,11 @@ proptest! {
         let mut renewal = CirculationPolicy::koha_defaults().renewal();
         renewal.overdues = resolved(mode);
         renewal.fine_limit = resolved(fine_limit);
+        renewal.restriction = resolved(restriction_blocks);
         let settings = SituationSettings { renewal, ..koha() };
         let facts = SituationFacts {
-            any_overdue: overdue.contains(&true),
+            suspended: restricted.then_some(SuspensionEnd::WhenLifted),
+            overdue: overdue.iter().filter(|late| **late).count(),
             balance,
             hold: hold_patron(false, balance),
             ..in_good_standing()
@@ -368,6 +402,7 @@ proptest! {
                     due,
                     renewals: 0,
                     on_site: false,
+                    restricted,
                     other_overdue,
                     balance,
                     on_hold: false,
