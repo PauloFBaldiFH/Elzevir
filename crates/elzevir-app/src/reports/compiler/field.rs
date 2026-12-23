@@ -7,7 +7,9 @@ use super::joins::{Builder, From, Reached, rows};
 use super::text::{TextOrder, YEAR};
 use super::{Statement, described};
 use crate::reports::definition::Reach;
-use crate::reports::model::{CodeList, EntryOf, FixedList, Kind, Pick, Rows, Source, Stored};
+use crate::reports::model::{
+    CodeList, EntryOf, Exposure, FixedList, Kind, Pick, Rows, Source, Stored,
+};
 
 /// A field as expressions. An expression is NULL when the row is not there.
 pub(super) struct FieldSql {
@@ -142,8 +144,24 @@ impl Builder<'_> {
         self.expose(reach.field);
         let row = self.follow(from, &reach.steps);
         let kind = reach.field.kind;
+        let of = |column: &str| format!("{}.{column}", row.alias);
         let column = match reach.field.source {
-            Source::Column(column) => format!("{}.{column}", row.alias),
+            Source::Column(column) => of(column),
+            Source::Name(surname, first) => {
+                format!(
+                    "{} || coalesce(', ' || nullif({}, ''), '')",
+                    of(surname),
+                    of(first)
+                )
+            }
+            Source::Set(column) => {
+                let value = format!("({} IS NOT NULL)", of(column));
+                return if row.optional {
+                    FieldSql::guarded(value, format!("{} IS NOT NULL", row.key()))
+                } else {
+                    FieldSql::plain(value)
+                };
+            }
             Source::Rows(rows) => {
                 let value = self.rows(&row, rows, kind);
                 // Counting for a row that is not there would answer zero.
@@ -163,6 +181,14 @@ impl Builder<'_> {
             Source::Content => return FieldSql::plain(described::content(&row)),
             Source::Carrier => return FieldSql::plain(described::carrier(&row)),
             Source::Note(of) => return FieldSql::text(described::note(&row, of)),
+        };
+        // Whatever the anonymization left in the column, such as the number that took the place
+        // of the card, is not data of the person.
+        let column = match (reach.field.exposure, row.entity.erased) {
+            (Exposure::Personal(_), Some(erased)) => {
+                format!("CASE WHEN {} IS NULL THEN {column} END", of(erased))
+            }
+            _ => column,
         };
         match kind {
             Kind::Identifier | Kind::Number | Kind::Money | Kind::Moment => FieldSql::plain(column),

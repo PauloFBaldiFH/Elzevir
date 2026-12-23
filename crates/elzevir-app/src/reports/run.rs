@@ -39,6 +39,8 @@ pub struct ReportPage {
     /// The names of the branches it read, those granted to the account, when it reads only
     /// what belongs to them.
     pub branches: Option<Vec<String>>,
+    /// The names of the personal fields of a patron it read.
+    pub personal: Vec<&'static str>,
 }
 
 /// Why there is no page.

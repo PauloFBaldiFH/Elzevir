@@ -57,6 +57,7 @@ pub struct Query {
     total: Statement,
     limit: Option<u32>,
     of_branches: bool,
+    personal: Vec<&'static str>,
 }
 
 impl Query {
@@ -81,6 +82,12 @@ impl Query {
     #[must_use]
     pub const fn of_branches(&self) -> bool {
         self.of_branches
+    }
+
+    /// The names of the personal fields it reads, to show them or in a test.
+    #[must_use]
+    pub fn personal(&self) -> &[&'static str] {
+        &self.personal
     }
 
     /// How many lines there are in all: one number.
@@ -158,7 +165,7 @@ pub enum CompileError {
     /// A field the account may not see.
     #[error("the field {field} needs the permission {}", permission.as_str())]
     Forbidden {
-        /// The field.
+        /// The Fluent message with the name of the field.
         field: &'static str,
         /// What the account lacks.
         permission: Permission,
@@ -203,10 +210,11 @@ fn compile_under(
     let definition = filled.report.definition();
     let builder = || Builder::new(filled, access, rules);
     let limit = definition.limit.map(std::num::NonZeroU32::get);
-    let (lines, of_branches) = builder().lines(definition)?;
+    let (lines, of_branches, personal) = builder().lines(definition)?;
     Ok(Query {
         lines,
         of_branches,
+        personal,
         total: builder().total(definition, limit)?,
         limit,
     })

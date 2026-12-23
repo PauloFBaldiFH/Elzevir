@@ -17,7 +17,11 @@ const NOBODY: Access<'static> = Access {
 
 /// An account that may see every field, and the loans.
 fn everything() -> BTreeSet<Permission> {
-    BTreeSet::from([Permission::Cataloguing, Permission::OperateDesk])
+    BTreeSet::from([
+        Permission::Cataloguing,
+        Permission::OperateDesk,
+        Permission::SeePatrons,
+    ])
 }
 
 /// These answers on a Sunday in March.
@@ -135,7 +139,7 @@ fn a_field_with_a_permission_is_refused_without_it_even_in_a_filter() {
     assert_eq!(
         compile_under(filled(&report, &[]), NOBODY, rules).unwrap_err(),
         CompileError::Forbidden {
-            field: "heading",
+            field: "edit-column-heading",
             permission: Permission::OperateDesk
         }
     );
@@ -384,4 +388,99 @@ fn an_item_says_whether_it_is_on_loan_to_whoever_sees_it() {
     let lent = compile(filled(&lent, &[]), access).unwrap().lines.sql;
     // Each table finds the loans of the Item in its own index.
     assert_eq!(lent.matches(" WHERE item_id = t1.id").count(), 2);
+}
+
+#[test]
+fn the_patron_of_a_loan_is_read_whatever_their_branch_and_shows_nothing_once_anonymized() {
+    let body = json!({
+        "version": 2, "entity": "loan",
+        "show": {"rows": {"columns": [{"field": "patron.name"}, {"field": "patron.category"}]}}
+    });
+    let report = open(&body.to_string()).unwrap();
+    let query = compile(
+        filled(&report, &[]),
+        Access {
+            permissions: &everything(),
+            ..NOBODY
+        },
+    );
+    let query = query.unwrap();
+    assert_eq!(query.personal(), ["name"]);
+    let sql = &query.lines.sql;
+    let name = "CASE WHEN t2.anonymized_at IS NULL \
+                THEN t2.surname || coalesce(', ' || nullif(t2.first_name, ''), '') END";
+    assert!(
+        sql.starts_with(&format!("SELECT CASE WHEN {name} <> '' THEN {name} END, ")),
+        "{sql}"
+    );
+    assert!(
+        sql.contains("\nLEFT JOIN patrons t2 ON t2.id = t1.patron_id\n"),
+        "{sql}"
+    );
+
+    // The patrons themselves are those registered at the branches of the account.
+    let body = json!({
+        "version": 2, "entity": "patron",
+        "show": {"summary": {"groups": [{"field": "category"}],
+                             "measures": [{"of": {"count": "id"}}]}}
+    });
+    let report = open(&body.to_string()).unwrap();
+    let query = compile(
+        filled(&report, &[]),
+        Access {
+            permissions: &everything(),
+            ..NOBODY
+        },
+    );
+    let query = query.unwrap();
+    assert!(query.personal().is_empty() && query.of_branches());
+    let within = "\nWHERE t1.branch_id IN (SELECT value FROM json_each(?1))";
+    assert!(query.lines.sql.contains(within), "{}", query.lines.sql);
+}
+
+#[test]
+fn a_patron_is_closed_to_the_desk_alone_wherever_the_report_uses_one() {
+    let desk = BTreeSet::from([Permission::OperateDesk]);
+    let of_loans = |show: Value, filter: Value| {
+        let mut body = json!({"version": 2, "entity": "loan", "show": show});
+        if !filter.is_null() {
+            body["filter"] = filter;
+        }
+        let report = open(&body.to_string()).unwrap();
+        compile(
+            filled(&report, &[]),
+            Access {
+                permissions: &desk,
+                ..NOBODY
+            },
+        )
+        .map(|_| ())
+    };
+    let ids = || json!({"rows": {"columns": [{"field": "id"}]}});
+    let none = Value::Null;
+    assert_eq!(of_loans(ids(), none.clone()), Ok(()));
+    let named = json!({"where": {"field": "patron.surname", "is": {"equal": {"text": "Ada"}}}});
+    for (show, filter) in [
+        (
+            json!({"rows": {"columns": [{"field": "patron.category"}]}}),
+            none.clone(),
+        ),
+        (
+            json!({"rows": {"columns": [{"field": "id"}], "order": [{"by": "patron.name"}]}}),
+            none,
+        ),
+        (
+            json!({"summary": {"measures": [{"of": {"distinct": "patron.id"}}]}}),
+            Value::Null,
+        ),
+        (ids(), named),
+    ] {
+        let refused = of_loans(show, filter).unwrap_err();
+        let (CompileError::Closed { permission, .. } | CompileError::Forbidden { permission, .. }) =
+            refused
+        else {
+            panic!("{refused}");
+        };
+        assert_eq!(permission, Permission::SeePatrons);
+    }
 }

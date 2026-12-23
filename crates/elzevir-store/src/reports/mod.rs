@@ -17,6 +17,8 @@ mod loan_tests;
 #[cfg(test)]
 mod model_tests;
 #[cfg(test)]
+mod patron_tests;
+#[cfg(test)]
 mod population_compiled_tests;
 #[cfg(test)]
 mod population_tests;
@@ -169,7 +171,7 @@ impl ReportReader for ElzevirStore {
         visit: &mut dyn FnMut(
             Vec<Option<elzevir_app::reports::studio::Cell>>,
         ) -> std::ops::ControlFlow<()>,
-    ) -> Result<(), RunError> {
+    ) -> Result<Vec<&'static str>, RunError> {
         let mut reader = self
             .readers()
             .export_reader()

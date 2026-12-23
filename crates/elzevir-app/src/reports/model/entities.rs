@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The entities of the catalog, the branches, and the loans, one line per field
+//! The entities of the catalog, the branches, the loans, and the patrons, one line per field
 //! (docs/specs/operations/reports.md, "Report model").
 
 use elzevir_domain::catalog::{IdentifierKind, Vocabulary};
@@ -92,8 +92,8 @@ const fn identifier(name: &'static str, label: &'static str, kind: IdentifierKin
     }))
 }
 
-/// The loans of an Item. Whoever sees the Item in the catalog sees whether it is on loan, so
-/// this says nothing of them that the Item does not.
+/// The loans of an Item or of a patron. Whoever sees the Item in the catalog, or the record of
+/// the patron, sees whether there are any, so this says nothing that the row does not.
 const fn lent(
     name: &'static str,
     label: &'static str,
@@ -124,6 +124,7 @@ const OF_WORK: Relation = Relation {
     link: Link::Column("work_id"),
     target: EntityId::Work,
     optional: false,
+    whole: false,
 };
 
 pub(super) static ITEM: Entity = Entity {
@@ -134,6 +135,7 @@ pub(super) static ITEM: Entity = Entity {
     needs: None,
     stored: Stored::Table("items"),
     key: &["id"],
+    erased: None,
     fields: &[
         Field::new("id", "studio-item", Kind::Identifier),
         Field::new("barcode", "items-column-barcode", Kind::Text).optional(),
@@ -213,6 +215,7 @@ pub(super) static ITEM: Entity = Entity {
             link: Link::Column("instance_id"),
             target: EntityId::Instance,
             optional: false,
+            whole: false,
         },
         Relation {
             name: "home_branch",
@@ -220,6 +223,7 @@ pub(super) static ITEM: Entity = Entity {
             link: Link::Column("home_branch"),
             target: EntityId::Branch,
             optional: false,
+            whole: false,
         },
         Relation {
             name: "holding_branch",
@@ -227,6 +231,7 @@ pub(super) static ITEM: Entity = Entity {
             link: Link::Column("holding_branch"),
             target: EntityId::Branch,
             optional: false,
+            whole: false,
         },
     ],
     many: &[Many {
@@ -245,6 +250,7 @@ pub(super) static INSTANCE: Entity = Entity {
     needs: None,
     stored: Stored::Table("instances"),
     key: &["id"],
+    erased: None,
     fields: &[
         Field::new("id", "studio-instance", Kind::Identifier),
         Field::new("title", "staff-fields-title", Kind::Text),
@@ -291,6 +297,7 @@ pub(super) static INSTANCE: Entity = Entity {
         link: Link::Column("work_id"),
         target: EntityId::Work,
         optional: false,
+        whole: false,
     }],
     many: &[
         Many {
@@ -316,6 +323,7 @@ pub(super) static WORK: Entity = Entity {
     needs: None,
     stored: Stored::Table("works"),
     key: &["id"],
+    erased: None,
     fields: &[
         Field::new("id", "studio-work", Kind::Identifier),
         Field::new("title", "staff-fields-preferred-title", Kind::Text),
@@ -345,6 +353,7 @@ pub(super) static WORK: Entity = Entity {
             link: Link::Column("hub_id"),
             target: EntityId::Hub,
             optional: true,
+            whole: false,
         },
         // `bf:PrimaryContribution`: the main entry, which a Work can lack.
         Relation {
@@ -359,6 +368,7 @@ pub(super) static WORK: Entity = Entity {
             }),
             target: EntityId::Agent,
             optional: true,
+            whole: false,
         },
     ],
     many: &[
@@ -403,6 +413,7 @@ pub(super) static HUB: Entity = Entity {
     needs: None,
     stored: Stored::Table("hubs"),
     key: &["id"],
+    erased: None,
     fields: &[
         Field::new("id", "studio-hub-id", Kind::Identifier),
         Field::new("title", "staff-fields-title", Kind::Text),
@@ -431,6 +442,7 @@ pub(super) static AGENT: Entity = Entity {
     needs: None,
     stored: Stored::Table("agents"),
     key: &["id"],
+    erased: None,
     fields: &[
         Field::new("id", "studio-agent-id", Kind::Identifier),
         Field::new("heading", "edit-column-heading", Kind::Text),
@@ -463,6 +475,7 @@ pub(super) static SUBJECT: Entity = Entity {
     needs: None,
     stored: Stored::Table("subjects"),
     key: &["id"],
+    erased: None,
     fields: &[
         Field::new("id", "studio-subject-id", Kind::Identifier),
         // As the library writes it, its subdivisions after ` -- `.
@@ -503,6 +516,7 @@ pub(super) static CONTRIBUTION: Entity = Entity {
     needs: None,
     stored: Stored::Table("contributions"),
     key: &["work_id", "position"],
+    erased: None,
     fields: &[
         POSITION,
         Field::new("role", "edit-column-role", terms(Vocabulary::Relator)).optional(),
@@ -518,6 +532,7 @@ pub(super) static CONTRIBUTION: Entity = Entity {
             link: Link::Column("agent_id"),
             target: EntityId::Agent,
             optional: false,
+            whole: false,
         },
     ],
     many: &[],
@@ -531,6 +546,7 @@ pub(super) static WORK_SUBJECT: Entity = Entity {
     needs: None,
     stored: Stored::Table("work_subjects"),
     key: &["work_id", "position"],
+    erased: None,
     fields: &[POSITION],
     relations: &[
         OF_WORK,
@@ -540,6 +556,7 @@ pub(super) static WORK_SUBJECT: Entity = Entity {
             link: Link::Column("subject_id"),
             target: EntityId::Subject,
             optional: false,
+            whole: false,
         },
     ],
     many: &[],
@@ -553,6 +570,7 @@ pub(super) static WORK_LANGUAGE: Entity = Entity {
     needs: None,
     stored: Stored::Table("work_languages"),
     key: &["work_id", "position"],
+    erased: None,
     fields: &[
         POSITION,
         Field::new(
@@ -581,6 +599,7 @@ pub(super) static WORK_RELATION: Entity = Entity {
     needs: None,
     stored: Stored::Table("work_relations"),
     key: &["work_id", "position"],
+    erased: None,
     fields: &[
         POSITION,
         Field::new(
@@ -604,6 +623,7 @@ pub(super) static WORK_RELATION: Entity = Entity {
             link: Link::Column("related_work_id"),
             target: EntityId::Work,
             optional: false,
+            whole: false,
         },
     ],
     many: &[],
@@ -617,6 +637,7 @@ pub(super) static IDENTIFIER: Entity = Entity {
     needs: None,
     stored: Stored::Table("instance_identifiers"),
     key: &["instance_id", "position"],
+    erased: None,
     fields: &[
         POSITION,
         Field::new(
@@ -641,6 +662,7 @@ pub(super) static IDENTIFIER: Entity = Entity {
         link: Link::Column("instance_id"),
         target: EntityId::Instance,
         optional: false,
+        whole: false,
     }],
     many: &[],
 };
@@ -653,6 +675,7 @@ pub(super) static BRANCH: Entity = Entity {
     needs: None,
     stored: Stored::Table("branches"),
     key: &["id"],
+    erased: None,
     fields: &[
         Field::new("id", "studio-field-branch-id", Kind::Identifier),
         Field::new("name", "registries-name", Kind::Text),
@@ -689,6 +712,7 @@ pub(super) static LOAN: Entity = Entity {
                 ("renewed_at", "renewed_at"),
                 ("auto_renew", "auto_renew"),
                 ("on_site", "on_site"),
+                ("patron_id", "patron_id"),
                 (
                     "category_id",
                     "(SELECT p.category_id FROM patrons p WHERE p.id = loans.patron_id)",
@@ -713,6 +737,7 @@ pub(super) static LOAN: Entity = Entity {
                 ("renewed_at", "renewed_at"),
                 ("auto_renew", "NULL"),
                 ("on_site", "on_site"),
+                ("patron_id", "patron_id"),
                 ("category_id", "category_id"),
                 ("returned_at", "returned_at"),
                 ("return_branch_id", "return_branch_id"),
@@ -720,6 +745,7 @@ pub(super) static LOAN: Entity = Entity {
         },
     ]),
     key: &["id"],
+    erased: None,
     fields: &[
         Field::new("id", "studio-field-loan-id", Kind::Identifier),
         Field::new("open", "studio-field-loan-open", Kind::YesNo),
@@ -760,6 +786,17 @@ pub(super) static LOAN: Entity = Entity {
             link: Link::Column("item_id"),
             target: EntityId::Item,
             optional: true,
+            whole: false,
+        },
+        // Whoever has the Item, or had it and keeps a reading history: the desk that lent it
+        // knows them, wherever they are registered.
+        Relation {
+            name: "patron",
+            label: "studio-entity-patron",
+            link: Link::Column("patron_id"),
+            target: EntityId::Patron,
+            optional: true,
+            whole: true,
         },
         Relation {
             name: "branch",
@@ -767,6 +804,7 @@ pub(super) static LOAN: Entity = Entity {
             link: Link::Column("branch_id"),
             target: EntityId::Branch,
             optional: false,
+            whole: false,
         },
         Relation {
             name: "return_branch",
@@ -774,7 +812,62 @@ pub(super) static LOAN: Entity = Entity {
             link: Link::Column("return_branch_id"),
             target: EntityId::Branch,
             optional: true,
+            whole: false,
         },
     ],
     many: &[],
+};
+
+pub(super) static PATRON: Entity = Entity {
+    name: "patron",
+    label: "studio-entity-patron",
+    owner: Owner::Patrons,
+    scope: Scope::GrantedBranch(&["branch_id"]),
+    needs: Some(Permission::SeePatrons),
+    stored: Stored::Table("patrons"),
+    key: &["id"],
+    erased: Some("anonymized_at"),
+    fields: &[
+        Field::new("id", "studio-field-patron-id", Kind::Identifier),
+        Field::new("name", "studio-field-patron-name", Kind::Text)
+            .from(Source::Name("surname", "first_name"))
+            .personal(),
+        Field::new("surname", "patron-surname", Kind::Text).personal(),
+        Field::new("first_name", "patron-first-name", Kind::Text).personal(),
+        Field::new("card_number", "patron-cardnumber", Kind::Text)
+            .column("cardnumber")
+            .personal(),
+        Field::new("external_id", "patron-external-id", Kind::Text).personal(),
+        Field::new("date_of_birth", "patron-date-of-birth", Kind::Date).personal(),
+        Field::new("email", "patron-email", Kind::Text).personal(),
+        Field::new("phone", "patron-phone", Kind::Text).personal(),
+        Field::new("mobile_number", "patron-mobile-number", Kind::Text).personal(),
+        Field::new("address", "patron-address", Kind::Text).personal(),
+        Field::new("category", "patron-category", CATEGORIES).column("category_id"),
+        Field::new("enrolled_on", "patron-enrolled", Kind::Date).column("enrolled"),
+        Field::new("expires_on", "patron-expires", Kind::Date).column("expires"),
+        Field::new("last_issued_on", "studio-field-last-issued-on", Kind::Date).optional(),
+        lent(
+            "open_loan_count",
+            "studio-field-open-loan-count",
+            Kind::Number,
+            Some("open"),
+        ),
+        Field::new("reading_history", "patron-reading-history", Kind::YesNo),
+        Field::new("anonymized", "studio-field-anonymized", Kind::YesNo).set("anonymized_at"),
+    ],
+    relations: &[Relation {
+        name: "branch",
+        label: "patron-branch",
+        link: Link::Column("branch_id"),
+        target: EntityId::Branch,
+        optional: false,
+        whole: false,
+    }],
+    many: &[Many {
+        name: "loans",
+        label: "studio-many-loans",
+        target: EntityId::Loan,
+        column: "patron_id",
+    }],
 };

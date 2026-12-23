@@ -59,22 +59,24 @@ pub(super) fn page_with(
                 lines: page,
                 total: super::count(total),
                 branches: query.of_branches().then_some(branches),
+                personal: query.personal().to_vec(),
             })
         },
     )
 }
 
-/// Gives every line to `visit` until it breaks.
+/// Gives every line to `visit` until it breaks, and the personal fields read.
 pub(super) fn visit(
     db: &mut Connection,
     operator: StaffId,
     filled: Filled<'_>,
     limit: Duration,
     visit: &mut dyn FnMut(Vec<Option<Cell>>) -> ControlFlow<()>,
-) -> Result<(), RunError> {
+) -> Result<Vec<&'static str>, RunError> {
     let needed = [STUDIO, &[Permission::ReportExport]].concat();
     reading(db, operator, &needed, filled, limit, |tx, query, _| {
-        read(tx, &query.lines(0, u64::MAX), visit)
+        read(tx, &query.lines(0, u64::MAX), visit)?;
+        Ok(query.personal().to_vec())
     })
 }
 

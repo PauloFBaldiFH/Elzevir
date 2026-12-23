@@ -8,17 +8,19 @@ use crate::reports::definition::{Definition, Measurement, Reach, ReachMany, Rows
 
 type Report = Definition<Reach, ReachMany>;
 
+type Lines = (Statement, bool, Vec<&'static str>);
+
 impl Builder<'_> {
     /// Every line of the report, in its order, and whether the branches of the account limit
-    /// what it reads.
-    pub(super) fn lines(mut self, report: &Report) -> Result<(Statement, bool), CompileError> {
+    /// what it reads, and the personal fields it uses.
+    pub(super) fn lines(mut self, report: &Report) -> Result<Lines, CompileError> {
         let mut from = self.from(report.entity);
         let sql = match &report.show {
             Show::Rows(rows) => self.of_rows(&mut from, rows, report),
             Show::Summary(summary) => self.of_summary(&mut from, summary, report),
         };
-        let limited = self.limited();
-        Ok((self.finish(sql)?, limited))
+        let (limited, personal) = (self.limited(), self.personal());
+        Ok((self.finish(sql)?, limited, personal))
     }
 
     /// The number of lines. It joins only what decides them.

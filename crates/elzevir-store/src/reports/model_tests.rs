@@ -5,7 +5,9 @@
 
 use std::collections::BTreeMap;
 
-use elzevir_app::reports::model::{Entity, EntityId, FixedList, Kind, Link, Scope, Source, Stored};
+use elzevir_app::reports::model::{
+    Entity, EntityId, Exposure, FixedList, Kind, Link, Scope, Source, Stored,
+};
 use rusqlite::Connection;
 
 /// Columns no report field offers, each with why.
@@ -45,10 +47,28 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
         "auto_renew_result",
         "what the last automatic run answered, a code of the desk",
     ),
+    ("patrons", "cpf", "shown one at a time, each time noted"),
+    ("patrons", "password_hash", "a secret"),
     (
-        "returned_loans",
-        "patron_id",
-        "waits for the patron as an entity",
+        "patrons",
+        "staff_note",
+        "what the staff wrote about the person, in free words",
+    ),
+    ("patrons", "row_version", "edit control"),
+    (
+        "patrons",
+        "auto_renew",
+        "a choice of the patron, read by the renewal",
+    ),
+    (
+        "patrons",
+        "guarantor_sees_checkouts",
+        "a choice of the patron about the guarantor",
+    ),
+    (
+        "patrons",
+        "guarantor_sees_fines",
+        "a choice of the patron about the guarantor",
     ),
 ];
 
@@ -99,6 +119,9 @@ fn the_model_names_the_schema_as_it_is() {
                 assert!(references(&db, entity, column, EntityId::Branch.entity()));
             }
         }
+        if let Some(erased) = entity.erased {
+            assert!(!at(erased).required, "{}", entity.name);
+        }
         for field in entity.fields {
             let name = format!("{}.{}", entity.name, field.name);
             if let Source::Year(source) = field.source {
@@ -117,6 +140,18 @@ fn the_model_names_the_schema_as_it_is() {
             if let Source::Clock(source) = field.source {
                 assert_eq!(at(source).stored, "TEXT", "{name}");
                 assert_eq!(field.optional, !at(source).required, "{name}");
+                continue;
+            }
+            if let Source::Set(source) = field.source {
+                assert!(!at(source).required && !field.optional, "{name}");
+                continue;
+            }
+            if let Source::Name(surname, first) = field.source {
+                assert_eq!(
+                    [at(surname), at(first)].map(|column| &column.stored[..]),
+                    ["TEXT"; 2]
+                );
+                assert!(field.optional, "{name}");
                 continue;
             }
             let Source::Column(source) = field.source else {
@@ -150,7 +185,13 @@ fn the_model_names_the_schema_as_it_is() {
                 Kind::Fixed(FixedList::IdentifierClass | FixedList::WorkRelationProperty) => true,
                 _ => false,
             };
-            assert_eq!(field.optional, !column.required || can_be_missing, "{name}");
+            // Personal data goes with the anonymization, whatever the column asks for.
+            let can_be_lost = matches!(field.exposure, Exposure::Personal(_));
+            assert_eq!(
+                field.optional,
+                !column.required || can_be_missing || can_be_lost,
+                "{name}"
+            );
         }
         for relation in entity.relations {
             let name = format!("{}.{}", entity.name, relation.name);
@@ -287,7 +328,9 @@ fn a_column_a_report_cannot_read_has_a_reason() {
         let entity = id.entity();
         let offered = |column: &str| {
             let read = |source| match source {
-                Source::Column(source) | Source::Clock(source) => source == column,
+                Source::Column(source) | Source::Clock(source) | Source::Set(source) => {
+                    source == column
+                }
                 _ => false,
             };
             (entity.fields.iter()).any(|field| read(field.source))

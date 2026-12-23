@@ -136,7 +136,7 @@ pub(super) async fn run(
                 return StatusCode::BAD_REQUEST.into_response();
             };
             match running.download(state, answers, view, format).await {
-                Ok(file) => ((Operation::Full, Some(format.noted)), file),
+                Ok((file, _)) => ((Operation::Full, Some(format.noted)), file),
                 Err(refused) => return refuse(page, refused),
             }
         }

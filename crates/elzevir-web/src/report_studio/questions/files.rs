@@ -123,14 +123,15 @@ impl From<io::Error> for Failed {
 }
 
 impl Running {
-    /// Reads the whole report into a temporary file and hands that over.
+    /// Reads the whole report into a temporary file and hands that over, with the names of the
+    /// personal fields in it.
     pub(in crate::report_studio) async fn download(
         &self,
         state: &AppState,
         answers: Vec<Vec<Given>>,
         view: View,
         format: Format,
-    ) -> Result<Response, Refused> {
+    ) -> Result<(Response, Vec<&'static str>), Refused> {
         let t = &state.inner.i18n;
         if !self.can_export {
             return Err((StatusCode::FORBIDDEN, not_allowed(t)));
@@ -154,7 +155,7 @@ impl Running {
                 .map(|written| (written, slot))
         })
         .await;
-        let ((file, bytes), slot) = match written {
+        let ((file, bytes, personal), slot) = match written {
             Ok(Ok(written)) => written,
             Ok(Err(failed)) => return Err(explain(t, &failed, format.ending)),
             Err(_) => {
@@ -163,7 +164,7 @@ impl Running {
         };
         let reader: Box<dyn Read + Send> = Box::new(file);
         let name = url_encode(&format!("{}.{}", file_name(&self.name), format.ending));
-        Ok((
+        let response = (
             [
                 (header::CONTENT_TYPE, format.media_type.to_owned()),
                 (
@@ -174,8 +175,8 @@ impl Running {
                 (header::CONTENT_LENGTH, bytes.to_string()),
             ],
             crate::repository::stream(reader.take(bytes), slot),
-        )
-            .into_response())
+        );
+        Ok((response.into_response(), personal))
     }
 }
 
@@ -192,9 +193,11 @@ struct Job {
     format: FileFormat,
 }
 
+type Written = (std::fs::File, u64, Vec<&'static str>);
+
 impl Job {
-    /// The file, ready to be read from its start, and its bytes.
-    fn write(self, wanted: impl Fn() -> bool) -> Result<(std::fs::File, u64), Failed> {
+    /// The file, ready to be read from its start, its bytes, and the personal fields in it.
+    fn write(self, wanted: impl Fn() -> bool) -> Result<Written, Failed> {
         let t = &self.state.inner.i18n;
         let columns = headings(t, &self.report);
         let names: Vec<_> = columns.iter().map(|column| column.text.clone()).collect();
@@ -225,7 +228,7 @@ impl Job {
             answers: &self.answers,
             today: crate::patrons::today(&self.state),
         };
-        reader
+        let personal = reader
             .visit_report(*operator, filled, &mut visit)
             .map_err(Failed::Run)?;
         if let Some(stopped) = stopped {
@@ -235,7 +238,7 @@ impl Job {
         let mut file = out.into_inner().map_err(io::IntoInnerError::into_error)?;
         let bytes = file.seek(SeekFrom::End(0))?;
         file.rewind()?;
-        Ok((file, bytes))
+        Ok((file, bytes, personal))
     }
 }
 

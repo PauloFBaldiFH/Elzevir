@@ -221,6 +221,11 @@ impl<'a> Words<'a> {
                 said(&[("choices", &crate::bin_period::said(t, choice))]),
                 Vec::new(),
             ),
+            What::OpenedPatrons {
+                report,
+                fields,
+                file,
+            } => (opened_patrons(t, report, &fields, file), Vec::new()),
             What::Authority(edited) => (authority_edited(t, &edited), Vec::new()),
         }
     }
@@ -281,6 +286,30 @@ impl<'a> Words<'a> {
             _ => String::new(),
         }
     }
+}
+
+/// A report opened with personal data of patrons, by the labels of the fields.
+fn opened_patrons(t: &I18n, report: Option<i64>, fields: &[String], file: bool) -> String {
+    let patron = elzevir_app::reports::model::EntityId::Patron.entity();
+    let fields: Vec<_> = (fields.iter())
+        .map(|name| match patron.field(name) {
+            Some(field) => t.get(field.label),
+            // A field of an older version.
+            None => name.clone(),
+        })
+        .collect();
+    let report = report.map_or_else(
+        || t.get("trail-reports-run-received"),
+        |number| t.get_with("trail-reports-run-own", "number", &number.to_string()),
+    );
+    t.get_texts(
+        if file {
+            "trail-reports-run-patrons-file"
+        } else {
+            "trail-reports-run-patrons"
+        },
+        &[("report", &report), ("fields", &fields.join(", "))],
+    )
 }
 
 fn change(t: &I18n, change: &PartChange) -> TrailChange {
