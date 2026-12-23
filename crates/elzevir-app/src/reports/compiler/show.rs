@@ -12,6 +12,9 @@ use crate::reports::definition::{
 
 type Report = Definition<Reach, ReachMany>;
 
+/// The statement of the lines, whether the branches limit it, and the personal fields it reads.
+type Compiled = (Statement, bool, Vec<&'static str>);
+
 /// The rows of a report with their value of the field across.
 const ACROSS: &str = "across";
 
@@ -53,19 +56,19 @@ impl Lines {
 
 impl Builder<'_> {
     /// Every line of the report, in its order, and whether the branches of the account limit
-    /// what it reads.
+    /// what it reads, and the personal fields it uses.
     pub(super) fn lines(
         mut self,
         report: &Report,
         heads: &[Option<Bound>],
-    ) -> Result<(Statement, bool), CompileError> {
+    ) -> Result<Compiled, CompileError> {
         let mut from = self.from(report.entity);
         let lines = match &report.show {
             Show::Rows(rows) => self.of_rows(&mut from, rows, report),
             Show::Summary(summary) => self.of_summary(&mut from, summary, report, heads),
         };
-        let limited = self.limited();
-        Ok((self.finish(lines.sql())?, limited))
+        let (limited, personal) = (self.limited(), self.personal());
+        Ok((self.finish(lines.sql())?, limited, personal))
     }
 
     /// The number of lines and what their columns come to. It reads the very lines of the
@@ -300,6 +303,12 @@ impl Builder<'_> {
         }
         order.extend(ties);
         let kept = self.having(from, summary);
+        // The report uses this field also when no row has a value of it.
+        let mut across = summary.across.as_ref();
+        while let Some(reach) = across {
+            self.expose(reach.field);
+            across = reach.fallback.as_deref();
+        }
         let (with, rows) = match &summary.across {
             Some(across) if !heads.is_empty() => self.with_across(from, across, report, &set_down),
             _ => (String::new(), self.passing(from, report)),

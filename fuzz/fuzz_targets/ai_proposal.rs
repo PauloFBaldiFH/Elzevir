@@ -18,6 +18,8 @@ fuzz_target!(|bytes: &[u8]| {
             proposal.work_title().is_some()
                 || !proposal.contributions().is_empty()
                 || !proposal.isbns().is_empty()
+                || !proposal.stated().is_empty()
+                || !proposal.languages().is_empty()
         );
         for isbn in proposal.isbns() {
             assert!(isbn.len() == 13 && isbn.bytes().all(|byte| byte.is_ascii_digit()));

@@ -865,5 +865,7 @@ mod preferred_title;
 mod starters;
 #[path = "catalog_settings_page/translation.rs"]
 mod translation;
+#[path = "catalog_settings_page/trial.rs"]
+mod trial;
 #[path = "catalog_settings_page/volumes.rs"]
 mod volumes;

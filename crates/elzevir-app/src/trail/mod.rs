@@ -366,6 +366,15 @@ pub enum What {
         /// The branches' numbers; `None` is every branch.
         branches: Option<Vec<i64>>,
     },
+    /// A report with personal data of patrons was opened or downloaded.
+    OpenedPatrons {
+        /// The number of the report, for one of the account's own.
+        report: Option<i64>,
+        /// The personal fields it read, by their names in the report model.
+        fields: Vec<String>,
+        /// Whether it left as a file.
+        file: bool,
+    },
     /// Policy choices were saved (`Some`) or emptied back to the file or Koha's default
     /// (`None`), in the order the command gives them (policy-choices.md, item 21).
     Chose {
@@ -437,7 +446,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         chosen_due: None,
     };
     let done = |barcode: Option<&String>| named(barcode, None);
-    if let Some(line) = ai_line(entry) {
+    if let Some(line) = ai_line(entry).or_else(|| report_line(entry)) {
         return line;
     }
     let Ok(command) = serde_json::from_str::<WriteCommand>(&entry.command) else {
@@ -578,6 +587,21 @@ fn staff_line(kind: &str, staff: &crate::commands::StaffCommand) -> Option<What>
         },
         StaffCommand::ActiveBranch(change) => What::ActiveBranch { branch: change.to },
         _ => return None,
+    })
+}
+
+/// The line of a report that read personal data of patrons
+/// (docs/specs/operations/reports.md, "Patrons in a report"). Any other run is a line of its
+/// kind.
+fn report_line(entry: &TrailEntry) -> Option<What> {
+    if entry.kind != "reports.run" {
+        return None;
+    }
+    let run = serde_json::from_str::<crate::reports::studio::Run>(&entry.command).ok()?;
+    (!run.patron_fields.is_empty()).then(|| What::OpenedPatrons {
+        report: run.saved.map(|saved| saved.report_id),
+        fields: run.patron_fields,
+        file: run.download.is_some(),
     })
 }
 
