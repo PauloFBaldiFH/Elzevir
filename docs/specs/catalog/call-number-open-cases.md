@@ -76,6 +76,14 @@ preview says so (section 25 of the specification).
 | --- | --- | --- | --- |
 | 16. Name or title in another script (`Достоевский, Федор`) | No suggestion until a person types it in Latin letters | RDA 9.2.2.5.3: transliterate by the table the library adopted [A]. Its example uses the ALA-LC tables. No Brazilian source found | **Rule** on Latin letters. The table is decided below |
 
+## Order of the parts
+
+| Case | Rule in force | Basis | How sure |
+| --- | --- | --- | --- |
+| 22. Edition, volume and copy | The ready profiles write them in this order | IFRO, UFC and IESP [I, H, J]. UFES puts the volume before the edition or the year [S] | **Practice.** The layout can be changed |
+| 23. Where the year goes | University and specialized profiles: after the volume and before the copy. Library of Congress profile: after the notation, before the volume | IESP writes edition, volume, year, copy [J]. FURG writes the edition and the year together [F] | **Open.** Libraries differ, and the profile decides |
+| 24. Three letters of the author in place of a table | The school and personal profiles use them | UFES says libraries that skip the tables use the first letters, usually three [S]. An article in a UFPB journal says it can serve any kind of library [Q] | **Practice** |
+
 ## Decided without a settled rule
 
 Paulo asked for these to be decided (2026-12-22). A cataloger may change them.
@@ -103,6 +111,7 @@ Paulo asked for these to be decided (2026-12-22). A cataloger may change them.
 2. Case 9: whether proceedings leave the title mark out.
 3. Case 5: whether a profile should offer the first word of a compound surname.
 4. Case 16: whether ALA-LC suits the library's other catalogs.
+5. Case 23: where the year goes when a book has volumes.
 
 A confirmed answer becomes an example in the tests. Where two libraries differ, it
 becomes a choice in the profile, and the default changes only for a stated reason.
@@ -139,3 +148,6 @@ answer and were not read. AACR2 and RDA were read only as quoted by [P], [B] and
 - **[V]** IFSP Votuporanga, [Portaria 65/2024](https://vtp.ifsp.edu.br/index.php/portarias-2024/3762-portaria-n-65-2024.html), on authors with one surname.
 - **[Y]** University of Illinois, [Editions, conferences and translations in Dewey](https://guides.library.illinois.edu/callnumbers/ddc/edi-conf-trans).
 - **[Z]** Yale University Library, [Table P-PZ40 for authors with one Cutter](https://web.library.yale.edu/node/596) (extract), which follows the Library of Congress.
+- **[H]** UFC, [Manual de rotinas](https://biblioteca.ufc.br/wp-content/uploads/2022/12/manual-de-rotinas-para-conferEncia-de-material-bibliogrAfico-2022-versAo-3.pdf), 2022.
+- **[J]** IESP, [Como encontrar os livros nas estantes](https://www.iesp.edu.br/sistema/uploads/arquivos/biblioteca/tutoriais/como-encontrar-os-livros-nas-estantes.pdf).
+- **[Q]** [Article in Informação & Sociedade, UFPB](https://periodicos.ufpb.br/index.php/ies/article/download/50399/30284/135348), which cites Mey (1995), which we did not read.

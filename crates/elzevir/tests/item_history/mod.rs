@@ -23,6 +23,7 @@ mod bin_described;
 mod bin_pages;
 mod bin_past;
 mod bin_period;
+mod merge_pages;
 mod undo_pages;
 mod withdrawn;
 

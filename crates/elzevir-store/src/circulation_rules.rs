@@ -17,6 +17,7 @@ use crate::hold_suspension::{resume_suspended_holds, suspend_hold};
 use crate::item_status::set_status;
 use crate::overdue_fines::charge_overdues;
 use crate::patron_payment_methods::change as change_method;
+use crate::renewal_rehearsal::rehearse;
 use crate::undo_checkout::undo;
 use crate::{
     CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, account_messages,
@@ -71,6 +72,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::Renew(request) => {
             renewals::renew(connection, (request, tx.actor()), &policy)
         }
+        CirculationCommand::RehearseRenewals(asked) => rehearse(connection, asked, &policy),
         CirculationCommand::Pay(request) => accounts::pay(connection, request, &policy),
         CirculationCommand::VoidCredit(request) => accounts::void(connection, request),
         CirculationCommand::PostManual(entry) => accounts::post_manual(connection, entry),
