@@ -20,6 +20,7 @@ use crate::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange
 use crate::commands::{StaffCommand, WriteCommand, WriteOutput};
 use crate::holds::HoldId;
 use crate::patrons::{PatronCommand, PatronOutput};
+use crate::quality_rules::QualityRulesCommand;
 use crate::restrictions::StaffRestrictionCommand;
 
 /// A kind of entity whose history the audit log is read for. The number is what
@@ -89,6 +90,8 @@ pub const CIRCULATION_SETTINGS: i64 = 3;
 pub const AI_CENTER: i64 = 4;
 /// The id of the OPAC settings row as an [`AuditEntity::Settings`] entity.
 pub const OPAC_SETTINGS: i64 = 5;
+/// The id of the quality settings row as an [`AuditEntity::Settings`] entity.
+pub const QUALITY_SETTINGS: i64 = 6;
 
 impl AuditEntity {
     /// Every kind, in number order.
@@ -379,11 +382,14 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         | WriteCommand::LibraryLists(_)
         | WriteCommand::PrintSettings(_)
         | WriteCommand::LabelBatches(_)
-        | WriteCommand::CardBatches(_) => Touched::Nothing(Untouched::NoHistory),
+        | WriteCommand::CardBatches(_)
+        // Reading the catalog for a rule is nobody's decision.
+        | WriteCommand::QualityRules(QualityRulesCommand::Measure) => Touched::Nothing(Untouched::NoHistory),
         WriteCommand::PatronLists(_) => Touched::Nothing(Untouched::PatronPrivate),
         WriteCommand::Appearance(_) => one(E::Settings, APPEARANCE),
         WriteCommand::AuthorTable(_) | WriteCommand::CatalogSettings(_) => one(E::Settings, CATALOG_SETTINGS),
         WriteCommand::OpacRules(_) => one(E::Settings, OPAC_SETTINGS),
+        WriteCommand::QualityRules(_) => one(E::Settings, QUALITY_SETTINGS),
         WriteCommand::CirculationSettings(_) => one(E::Settings, CIRCULATION_SETTINGS),
         WriteCommand::Cover(command) => families::cover(command),
         WriteCommand::Subscriptions(command) => families::subscription(command, output),
