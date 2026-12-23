@@ -798,7 +798,7 @@ fn chosen(
             choice: Choice(key),
             ..
         } => vec![(*key, None)],
-        C::MigrateKoha { values } => values
+        C::MigrateKoha { values } | C::TakeFile { values, .. } => values
             .iter()
             .map(|(Choice(key), value)| (*key, Some(*value)))
             .collect(),
