@@ -11,13 +11,23 @@ export const LIBRARY = "blockly-13.5.1.min.js";
 export const library = readFileSync(new URL(LIBRARY, assets), "utf8");
 
 /**
+ * The names of the messages the library reads: `$.C.NAME`, and those it picks from a few by
+ * what happened, `$.C[…]`, which are plain strings in its code.
+ */
+export const messages = [
+  ...new Set(
+    [...library.matchAll(/\$\.C\.([A-Z0-9_]+)|"((?:ANNOUNCE|WORKSPACE_CONTENTS)_[A-Z_]+)"/g)].map((found) => found[1] ?? found[2]),
+  ),
+];
+
+/**
  * Fills each message the library reads with its own name. The library does not start
  * without them, and the real texts come from the language packs.
  */
 export const nameMessages = (page) =>
   page.evaluate((names) => {
     for (const name of names) window.Blockly.Msg[name] ??= name;
-  }, [...new Set([...library.matchAll(/\$\.C\.([A-Z0-9_]+)/g)].map((found) => found[1]))]);
+  }, messages);
 
 /** The style sheet for the library, read in a page that no policy covers. */
 export async function styleSheet(browser) {

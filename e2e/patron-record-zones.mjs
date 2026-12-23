@@ -6,7 +6,8 @@
 // permission; the payment that clears the Situation; two loans; and the next patron, with
 // nothing left of the first. Item W2-04 adds the sections and the steps by key: F9 to the
 // payment, and Ctrl+Down, Ctrl+Space and F4 to renew without leaving the barcode field; W2-16
-// adds F7 to the due date chosen for the service, which goes with the next patron; then
+// adds F7 to the due date chosen for the service, which goes with the next patron; W2-34 undoes
+// the checkout of the wrong Item; then
 // signing out, after which "back" shows no patron, and the History that says who did what.
 //
 // Usage: node patron-record-zones.mjs <elzevir binary> [browser ...]
@@ -177,7 +178,7 @@ function rows(dir, sql) {
   db.close();
   return found;
 }
-const loans = (dir) => rows(dir, "SELECT count(*) AS loans FROM loans WHERE patron_id = 1")[0].loans;
+const loans = (dir, patron = 1) => rows(dir, `SELECT count(*) AS loans FROM loans WHERE patron_id = ${patron}`)[0].loans;
 
 /** Signs in and opens a record by reading its card in the header's field. */
 async function open(browser, base, login, card) {
@@ -481,6 +482,7 @@ async function check(name, browser, base, dir) {
   const reasons = rows(dir, "SELECT seq FROM audit_log WHERE kind = 'circ.checkout' AND command LIKE '%Exam week%'");
   assert.equal(reasons.length, 1, `${name}: the exception's reason is in its audit entry`);
   await lentFromTheCatalog(name, page, base, dir);
+  await undone(name, page, dir);
   await nextCard(name, page);
   await endOfService(name, page);
   await signedOut(name, page, records);
@@ -534,6 +536,29 @@ async function lentFromTheCatalog(name, page, base, dir) {
   await page.keyboard.press("Alt+u");
   await page.waitForURL(/\/equipe\/leitores\/2$/);
   await ready(page, `${name}: back to the service after lending`);
+}
+
+/** The Item just lent was a mistake: Tab reaches its button, the reason is asked for with the
+ * focus in it, and the checkout is as if it had not been made (checkout.md, items 38 to 45). */
+async function undone(name, page, dir) {
+  const before = loans(dir, 2);
+  const row = page.locator(".lent-now li");
+  assert.equal(await row.count(), 1, `${name}: only what this service lent`);
+  assert.match(await row.innerText(), new RegExp(SHELF), `${name}: the Item lent from the catalog`);
+  await page.locator("#checkout-barcode").focus();
+  for (let step = 0; step < 12 && (await focus(page)).value !== `ask:${SHELF}`; step++) await page.keyboard.press("Tab");
+  assert.equal((await focus(page)).value, `ask:${SHELF}`, `${name}: Tab reaches the button from the barcode field`);
+  await page.keyboard.press("Enter");
+  await until(page, async () => (await focus(page)).id === "exception-note", "the focus in the reason to undo");
+  assert.equal(loans(dir, 2), before, `${name}: asking undoes nothing`);
+  await page.keyboard.type("Wrong book");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await until(page, async () => (await notices(page)).some((text) => /Checkout of 000304 undone/.test(text)), "the checkout undone");
+  assert.equal(loans(dir, 2), before - 1, `${name}: the loan is gone`);
+  assert.equal(await page.locator(".lent-now").count(), 0, `${name}: and so is its line`);
+  assert.equal(rows(dir, "SELECT 1 FROM returned_loans").length, 0, `${name}: it was not returned`);
+  await ready(page, `${name}: after the undo`);
 }
 
 /** The next card read in the checkout field changes the service, there and back. */

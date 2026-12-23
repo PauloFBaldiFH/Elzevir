@@ -288,6 +288,7 @@ mod subscriptions;
 mod suggestions;
 mod summary_holdings_import;
 mod title_order;
+mod titles_to_catalog;
 mod trail;
 mod transfers;
 mod undo_checkout;

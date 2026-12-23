@@ -480,6 +480,7 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::DeleteBlock(_)
         | CatalogCommand::Restore(_)
         | CatalogCommand::RestoreDeletion(_)
+        | CatalogCommand::FinishCataloging(_)
         | CatalogCommand::PurgeDeletion(_)
         | CatalogCommand::ConfirmIdentifier(_)
         | CatalogCommand::ConfirmIdentifiers(_)
