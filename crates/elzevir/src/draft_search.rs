@@ -12,11 +12,12 @@ use std::time::{Duration, Instant};
 use clap::Args;
 use elzevir_app::authority_sources::{AuthorityDraft, AuthorityQuery, AuthoritySource};
 use elzevir_app::drafts::{DraftQuery, DraftSource, SourceOutcome, SourceResult, TypedQuery};
-use elzevir_app::source_servers::{ServerRecords, ServerState};
+use elzevir_app::server_test::{ServerTest, ServerTester};
+use elzevir_app::source_servers::{ServerEntry, ServerRecords, ServerState};
 use elzevir_domain::catalog::SubjectKind;
 use elzevir_sources::{
     Dialer, DraftServer, DraftSources, HttpAnswer, MAX_RESPONSE_BYTES, MAX_TIMEOUT, Transport,
-    TransportError,
+    TransportError, test_server,
 };
 
 use crate::config;
@@ -235,23 +236,69 @@ impl Transport for HttpTransport {
             .timeout_global(Some(timeout))
             .build()
             .call()
-            .map_err(|_| TransportError::NoResponse)?;
+            .map_err(|error| unanswered(&error))?;
         let status = response.status().as_u16();
         let body = response
             .body_mut()
             .with_config()
             .limit(u64::try_from(MAX_RESPONSE_BYTES).unwrap_or(u64::MAX))
             .read_to_vec()
-            .map_err(|error| match error {
-                ureq::Error::BodyExceedsLimit(_) => TransportError::TooLarge,
-                _ => TransportError::NoResponse,
-            })?;
+            .map_err(|error| unanswered(&error))?;
         Ok(HttpAnswer { status, body })
+    }
+
+    fn direct(&self) -> bool {
+        self.agent.config().proxy().is_none()
+    }
+}
+
+/// Why a request got nothing, in the port's terms.
+fn unanswered(error: &ureq::Error) -> TransportError {
+    match error {
+        ureq::Error::BodyExceedsLimit(_) => TransportError::TooLarge,
+        ureq::Error::Timeout(_) => TransportError::TimedOut,
+        ureq::Error::HostNotFound => TransportError::UnknownName,
+        ureq::Error::Tls(_) | ureq::Error::Rustls(_) | ureq::Error::Pem(_) => {
+            TransportError::Insecure
+        }
+        ureq::Error::Io(error) => match error.kind() {
+            io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock => TransportError::TimedOut,
+            io::ErrorKind::ConnectionRefused => TransportError::NotListening,
+            // The TLS library reports a certificate it refuses as the cause of an I/O error.
+            _ if error
+                .get_ref()
+                .is_some_and(<dyn std::error::Error + Send + Sync>::is::<rustls::Error>) =>
+            {
+                TransportError::Insecure
+            }
+            _ => TransportError::NoResponse,
+        },
+        _ => TransportError::NoResponse,
     }
 }
 
 /// Plain TCP connections to Z39.50 servers, without TLS (cliente-z3950.md, item 24).
 pub(crate) struct TcpDialer;
+
+/// The test of one server from the screen (docs/specs/catalog/copy-cataloging.md, item 5).
+pub(crate) struct Tester {
+    transport: HttpTransport,
+}
+
+impl Tester {
+    /// The tester, or why TLS cannot be set up.
+    pub(crate) fn new() -> Result<Self, String> {
+        Ok(Self {
+            transport: HttpTransport::new()?,
+        })
+    }
+}
+
+impl ServerTester for Tester {
+    fn test(&self, server: &ServerEntry, word: &str) -> ServerTest {
+        test_server(&self.transport, &TcpDialer, server, word)
+    }
+}
 
 /// A TCP connection whose every read and write must end before the conversation's
 /// deadline.
@@ -289,12 +336,17 @@ fn addresses(
 impl Dialer for TcpDialer {
     type Stream = DeadlineStream;
 
-    fn dial(&self, host: &str, port: u16, deadline: Instant) -> io::Result<DeadlineStream> {
-        let mut last = io::Error::from(io::ErrorKind::NotFound);
+    fn resolve(&self, host: &str, port: u16, deadline: Instant) -> io::Result<Vec<SocketAddr>> {
         let name = host.to_owned();
-        let lookup = move || Ok((name.as_str(), port).to_socket_addrs()?.collect());
-        for address in addresses(deadline, lookup)? {
-            match TcpStream::connect_timeout(&address, remaining(deadline)?) {
+        addresses(deadline, move || {
+            Ok((name.as_str(), port).to_socket_addrs()?.collect())
+        })
+    }
+
+    fn connect(&self, addresses: &[SocketAddr], deadline: Instant) -> io::Result<DeadlineStream> {
+        let mut last = io::Error::from(io::ErrorKind::NotFound);
+        for address in addresses {
+            match TcpStream::connect_timeout(address, remaining(deadline)?) {
                 Ok(stream) => return Ok(DeadlineStream { stream, deadline }),
                 Err(error) => last = error,
             }

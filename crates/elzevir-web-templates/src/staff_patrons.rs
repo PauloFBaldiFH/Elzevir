@@ -1056,6 +1056,9 @@ pub struct PasswordSection {
     pub action: String,
     /// Whether the patron has a password.
     pub has_password: bool,
+    /// Whether the patron has to choose another one at the first sign-in (item 90); the form
+    /// fills it from the choice in force.
+    pub first_only: bool,
     /// Message key of what the last change did.
     pub notice: Option<&'static str>,
     /// Message key of why the last password was refused.

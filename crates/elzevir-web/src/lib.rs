@@ -573,6 +573,7 @@ pub struct AppState {
     catalog_settings: Option<Arc<dyn elzevir_app::catalog_settings::CatalogSettingsStore>>,
     opac_rules: Option<Arc<dyn elzevir_app::opac_rules::OpacRulesStore>>,
     source_servers: Option<Arc<dyn elzevir_app::source_servers::SourceServers>>,
+    server_tester: Option<Arc<dyn elzevir_app::server_test::ServerTester>>,
     quality_rules: Option<Arc<dyn elzevir_app::quality_rules::QualityRulesStore>>,
     record_defaults: Option<Arc<dyn elzevir_app::record_defaults::RecordDefaultsStore>>,
     /// The circulation choices (docs/specs/operations/policy-choices.md, items 17 to 21).
@@ -784,6 +785,7 @@ impl AppState {
             catalog_settings: None,
             opac_rules: None,
             source_servers: None,
+            server_tester: None,
             quality_rules: None,
             record_defaults: None,
             circulation_settings: None,
@@ -1312,6 +1314,17 @@ impl AppState {
         self
     }
 
+    /// Connects the test of a server (docs/specs/catalog/copy-cataloging.md, item 5).
+    /// Without it, the pages of the servers offer no test.
+    #[must_use]
+    pub fn with_server_tester(
+        mut self,
+        tester: Arc<dyn elzevir_app::server_test::ServerTester>,
+    ) -> Self {
+        self.server_tester = Some(tester);
+        self
+    }
+
     /// Connects what the library expects of a record (docs/specs/catalog/quality-rules.md,
     /// item 12). Without it, its page answers 404.
     #[must_use]
@@ -1773,6 +1786,11 @@ fn layered(routes: Router<AppState>, state: AppState) -> Router {
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             policy_consent::gate,
+        ))
+        // Before the policy: whoever set the password must not answer for the patron.
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            opac_password_change::gate,
         ))
         // Inside the header's layer, so the pages it writes get the header too.
         .layer(axum::middleware::from_fn_with_state(
