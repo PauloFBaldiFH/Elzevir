@@ -392,15 +392,6 @@ fn expired_holds(instance: &str, cancelled: Option<u64>) {
     }
 }
 
-/// How many suspended holds the run resumed; `None` when it failed.
-fn suspended_holds(instance: &str, resumed: Option<u64>) {
-    if let Some(resumed) = resumed {
-        tracing::info!(target: TARGET, institution = "local", instance, event = "holds.resumed", resumed, "suspended holds whose day came resumed");
-    } else {
-        tracing::warn!(target: TARGET, institution = "local", instance, event = "holds.resume_failed", "suspended holds run failed; retried next hour");
-    }
-}
-
 /// What the run of the hold reminders queued and took away; `None` when it failed.
 fn hold_reminders(instance: &str, done: Option<(u64, u64)>) {
     if let Some((queued, dropped)) = done {
