@@ -1277,7 +1277,12 @@ const MIGRATIONS: &[&str] = &[
     include_str!("source_server_logins.sql"),
     // 300: what undoes a merge of authorities (authority-merge.md, item 56).
     include_str!("authority_merge_undo.sql"),
-    // 301: the channel each hold was placed through (holds.md, item 7), two columns and an
+    // 301: the donors (gifts.md, items 1 to 14).
+    include_str!("donors.sql"),
+    // 302: the ages of the patron categories (category-ages.md, item 1), columns and index
+    // added by `category_ages::add_columns` when missing.
+    "SELECT 1;",
+    // 303: the channel each hold was placed through (holds.md, item 7), two columns and an
     // index that `hold_channel::migrate` adds when missing.
     "SELECT 1;",
 ];
@@ -1404,7 +1409,7 @@ const ACCOUNT_MESSAGES_VERSION: i64 = 248;
 /// The migration that adds the name of the form a payment came from (W2-07).
 const PAYMENT_SEND_VERSION: i64 = 249;
 /// The migration that keeps the channel of a hold (RS4-04).
-const HOLD_CHANNEL_VERSION: i64 = 301;
+const HOLD_CHANNEL_VERSION: i64 = 303;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1463,6 +1468,8 @@ const SUGGESTER_HOLD_VERSION: i64 = 293;
 const SELF_RENEWAL_VERSION: i64 = 295;
 /// The migration of the claims of returned Items and of their choices (W3-19).
 const RETURN_CLAIMS_VERSION: i64 = 298;
+/// The version that adds the ages of the patron categories.
+const CATEGORY_AGES_VERSION: i64 = 302;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1760,6 +1767,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::suggestion_decisions::add_hold_column(connection)?;
         }
         SELF_RENEWAL_VERSION => crate::self_renewal::add_columns(connection)?,
+        CATEGORY_AGES_VERSION => crate::category_ages::add_columns(connection)?,
         _ => {}
     }
     Ok(())

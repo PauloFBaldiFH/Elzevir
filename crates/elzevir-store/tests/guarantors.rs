@@ -340,6 +340,7 @@ fn categories_and_anonymizing_take_the_links_away() {
             patron: other,
             row_version: stored.row_version,
             category_notices: false,
+            checked_on: None,
             fields: fields(&library, "C3", none),
         })),
     )
