@@ -998,14 +998,47 @@ government, so it comes with Elzevir and needs no file of the library.
 6. **Every Cutter is a starting point.** The Library of Congress adjusts it to the books
    already on the shelf. The preview says so and shows the books on each side (section 22).
    When another author has the same Cutter, the ways out of sections 23 and 24 add one
-   figure or keep the author's own. Elzevir does not compare the alphabetical order of the
-   authors on each side yet: a person does.
+   figure or keep the author's own. The order of the authors is section 34.
 
-Out of this part: that comparison, the imported book number, the translation numbers of
+Out of this part: the imported book number, the translation numbers of
 G 150, and the schedules that have a table of their own, whose Cutters are typed by hand.
 
 Parity: `livre`. Evidence (N2): the examples of the manual and the order of the letters in
 `lc_cutter` (`elzevir-domain`); the point, a whole call number, the first word and the ways
 out in `call_number::lc` (`elzevir-app`); both languages in `elzevir-web`; imported records
 without an author table on the running server in
+`crates/elzevir/tests/catalog_settings_page/lc.rs`.
+
+## 34. A Cutter that fits on the shelf (CN-07 part 2)
+
+The books of a class of the Library of Congress stand in the alphabetical order of their
+entries, and G 63 asks for a Cutter that keeps it. The table alone does not: `Cobb` and
+`Cobblestone` both get `C63`.
+
+1. The preview of **one** call number with this notation reads the Items of the comparison
+   area (section 22) that have the same class and the same initial, of other Works, not
+   withdrawn. A class that goes on, `QA76.76` or `QA76.73.J38` for `QA76.73`, is another
+   class.
+2. Each one files by its main entry, or by its title without the initial article when it
+   has none, word by word, as written. The nearest name before the book and the nearest one
+   after give the span. The same name is left out: section 24 takes care of an author who
+   already has a number.
+3. When the Cutter of the table is inside the span, nothing is said. When it is not, the
+   preview offers the shortest Cutter inside it, the one nearest the middle, so that there
+   is room on both sides: between `C63` and `C66`, `C64`. It never ends in 0 or 1.
+4. The generated number stays chosen until the person picks the other one. This Cutter takes
+   the place of "one more digit" in the ways out of section 23, and is not offered when the
+   book shares the number with another of the same author, nor when the author already has a
+   number.
+5. **When it is not clear, a person decides.** If the two nearest names are out of order
+   themselves, nothing is suggested, and the preview says so and what to do.
+
+A profile that files an organization by its first word compares that word with the whole
+names of the others. An imported or typed Cutter that follows another table counts as it is.
+Nothing is renumbered.
+
+Parity: `livre`. Evidence (N2): what is read from a call number and the span in `lc_cutter`
+(`elzevir-domain`); the names, the order and what gives way in `call_number::lc`
+(`elzevir-app`); the area, the entry and the language in `shelf` (`elzevir-store`); a shelf
+in order and out of order on the running server in
 `crates/elzevir/tests/catalog_settings_page/lc.rs`.
