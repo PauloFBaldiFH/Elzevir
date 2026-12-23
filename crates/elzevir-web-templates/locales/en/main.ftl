@@ -253,6 +253,10 @@ hub-pending-titles-to-catalog = { $count ->
         [one] 1 title received to catalog
        *[other] { $count } titles received to catalog
     }
+hub-pending-desk-records = { $count ->
+        [one] 1 minimal record to review
+       *[other] { $count } minimal records to review
+    }
 hub-pending-past-bin = { $count ->
     [one] Bin: 1 deletion past its period
    *[other] Bin: { $count } deletions past their period
@@ -1272,6 +1276,9 @@ history-merge-undone = Undid a merge of records
 history-items-purged = Items deleted for good from the bin: { $items }
 history-item-moved = Item moved to another record
 history-cataloging-finished = Cataloging said to be done
+history-created-at-desk = Created at the desk, as a minimal record
+history-desk-record-shown = Minimal record reviewed: shown to the public
+history-desk-record-kept = Minimal record reviewed: kept hidden
 history-other = Other change
 edit-done-hint = Ctrl+Enter
 edit-saved = Saved
@@ -7938,6 +7945,7 @@ staff-permission-catalog_policy = Catalog policy: automatic barcodes, call numbe
 staff-permission-catalog_servers = Catalog servers: the list of catalogs of other libraries that records are copied from
 staff-permission-opac_appearance = Portal and appearance: how the portal looks, public notes and the capture station
 staff-permission-cataloguing = Cataloging
+staff-permission-fast_cataloging = Minimal records at the desk
 staff-permission-public_lists = Library lists in the OPAC
 staff-permission-operate_desk = Operate the desk: lend, take back and renew
 staff-permission-manage_restrictions = Manage restrictions: restrict a patron and lift a restriction
@@ -8002,6 +8010,7 @@ staff-permission-about-catalog_policy = Opens Catalog settings. The barcodes and
 staff-permission-about-catalog_servers = Adds, changes and removes the catalogs that a search for a new record asks. The change holds for the whole team at once.
 staff-permission-about-opac_appearance = Opens Appearance and AI for cataloging, and writes public notes. Whoever visits the portal sees the change at once.
 staff-permission-about-cataloguing = Add, edit and import records, Items and authorities; the inventory; branches and policies; label batches. Deleting Items is a permission of its own.
+staff-permission-about-fast_cataloging = On the desk, creates a minimal record for a book of the library that nobody cataloged, so that it can be lent. The record stays hidden from the public until whoever catalogs reviews it. Whoever has Cataloging does not need it.
 staff-permission-about-public_lists = Opens Library lists: create, fill, publish and delete them. The portal shows the published ones to everyone.
 staff-permission-about-operate_desk = Opens Return, Renewal, Printed notices and the patron's record at the desk, where it can show the full ID number. Each opening of a record is logged. Holds and payments are permissions of their own.
 staff-permission-about-manage_restrictions = On the patron's record, restricts a patron with a reason, and lifts a restriction or a suspension before its end. Goes together with the desk.
@@ -9503,6 +9512,45 @@ to-catalog-done = Off the list: { $title }.
 to-catalog-done-untitled = The title is off the list.
 to-catalog-gone = Nothing changed: this title was no longer on the list. Someone finished it, its record became complete, or its receipt was undone.
 to-catalog-pages = Pages of the titles received
+desk-record-heading = Minimal record at the desk
+desk-record-intro = For a book of the library that nobody has cataloged. The record is born hidden from the public and waits for the cataloger, and the book can be lent at once.
+desk-record-barcode = Barcode
+desk-record-title = Title
+desk-record-author = Author (optional)
+desk-record-isbn = ISBN (optional)
+desk-record-policy = Circulation policy
+desk-record-branch = The Item is created at { $branch }, the branch where you are working.
+desk-record-create = Create the record
+desk-record-create-anyway = Create anyway
+desk-record-no-branch = An Item needs a branch, and there is none where you may work. Whoever catalogs creates branches in Registers; whoever manages the staff accounts says where each account works.
+desk-record-findings = Check before creating
+desk-record-open = Open the record
+desk-record-found-isbn-barcode = The code { $code } is the ISBN printed on the book, the same on every copy of the edition. Read the library's label instead, if there is one.
+desk-record-found-alike = The collection already has the barcode { $barcode }, on “{ $title }”. It may be this same book, with a worn label.
+desk-record-found-same-isbn = “{ $title }” already has this ISBN. This may be one more copy of it, which whoever catalogs adds to that record.
+desk-record-taken = Nothing was created: the barcode { $barcode } is already on “{ $title }”.
+desk-record-created = Created: “{ $title }”, barcode { $barcode }. It can be lent now.
+desk-record-list = See the ones that wait for review
+desk-record-error-barcode-empty = Read or type the barcode of the label.
+desk-record-error-barcode = A barcode has at most 64 characters and no space in the middle.
+desk-record-error-policy = Choose the circulation policy.
+desk-records-title = Minimal records to review
+desk-records-intro = The desk created these records to lend a book that was not cataloged. The public does not see them. Complete each one in the catalog, and then say here whether the public may see it.
+desk-records-total = { $count ->
+        [one] 1 record waits for review
+       *[other] { $count } records wait for review
+    }
+desk-records-since = Created on
+desk-records-by = Created by
+desk-records-review = Review
+desk-records-show = Reviewed: show in the OPAC
+desk-records-show-of = Reviewed, show in the OPAC: { $title }
+desk-records-keep = Reviewed: keep hidden
+desk-records-keep-of = Reviewed, keep hidden: { $title }
+desk-records-done = Off the list: { $title }.
+desk-records-done-untitled = The record is off the list.
+desk-records-gone = Nothing changed: this record was no longer on the list. Someone reviewed it, or it went to the bin.
+desk-records-pages = Pages of the minimal records
 
 ## Default values of a new record (docs/specs/catalog/record-creation.md, items 37 to 46).
 defaults-title = Default values of a new record
