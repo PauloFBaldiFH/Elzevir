@@ -1061,6 +1061,7 @@ fn web_app(
     .with_patron_lists(Arc::clone(store) as _)
     .with_print_settings(Arc::clone(store) as _)
     .with_label_batches(Arc::clone(store) as _)
+    .with_shelf_inventories(Arc::clone(store) as _)
     .with_card_batches(Arc::clone(store) as _)
     .with_label_reader(Arc::clone(store) as _)
     .with_acquisitions_index(acquisitions)

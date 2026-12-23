@@ -176,6 +176,8 @@ pub struct RegistrationValues {
     pub surname: String,
     /// Given name.
     pub first_name: String,
+    /// The name the person uses in place of the given name.
+    pub preferred_name: String,
     /// Date of birth, as typed (`YYYY-MM-DD`).
     pub date_of_birth: String,
     /// E-mail address.
@@ -200,6 +202,9 @@ pub enum RegistrationStep {
         values: Box<RegistrationValues>,
         /// The fields the library requires and leaves out.
         rules: crate::PatronFormRules,
+        /// The greatest age the library registers here, said beside the date of birth when
+        /// it chose one.
+        age_limit: Option<String>,
         /// The branches offered, by id and name.
         branches: Vec<(i64, String)>,
         /// The address of the privacy policy to accept, while the library asks

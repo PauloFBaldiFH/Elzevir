@@ -56,9 +56,11 @@
   const theme = Blockly.Theme.defineTheme(name, { name, base: Blockly.Themes.Classic });
 
   window.ElzevirReportBlocks = {
-    /** Puts the editor in `container`, with the blocks offered by `toolbox`. */
-    inject(container, toolbox) {
+    /** Puts the editor in `container`, with the blocks offered by `toolbox`. `more` are the
+     * options of the library that depend on the blocks. */
+    inject(container, toolbox, more = {}) {
       return Blockly.inject(container, {
+        ...more,
         toolbox,
         media,
         theme,

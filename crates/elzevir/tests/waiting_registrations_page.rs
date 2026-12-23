@@ -100,6 +100,7 @@ fn library(data: &Path, registrations: usize) -> Library {
                 .register(SelfRegistration {
                     surname: format!("Souza{number}"),
                     first_name: "Bia".to_owned(),
+                    preferred_name: None,
                     date_of_birth: None,
                     email: None,
                     phone: None,

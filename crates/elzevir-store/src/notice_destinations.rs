@@ -4,11 +4,19 @@
 
 use elzevir_domain::due_notice::Transports;
 use elzevir_domain::notice::Transport;
+use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
 use rusqlite::{Connection, params};
 
 use crate::restrictions::restrict_for_failed_notice;
+
+/// Which of a patron's two e-mail addresses the notices go to (patrons.md, item 76), from
+/// the institution row: `elzevir.toml` has no key for it.
+pub(crate) fn notice_email(connection: &Connection) -> rusqlite::Result<NoticeEmail> {
+    let row = crate::policy::circulation_row(connection)?;
+    Ok(row.notice_email.unwrap_or_default())
+}
 
 /// Each transport of `by`, with the patron's e-mail address or mobile number for it, or
 /// `None` when the patron has none.
@@ -17,22 +25,22 @@ pub(crate) fn destinations(
     patron: PatronId,
     by: Transports,
 ) -> rusqlite::Result<Vec<(Transport, Option<String>)>> {
-    let (email, mobile): (Option<String>, Option<String>) = connection.query_row(
-        "SELECT email, mobile_number FROM patrons WHERE id = ?1",
-        [patron.0],
-        |row| Ok((row.get(0)?, row.get(1)?)),
-    )?;
-    let given = |value: Option<String>| {
-        value
-            .map(|value| value.trim().to_owned())
-            .filter(|value| !value.is_empty())
-    };
+    let (email, second, mobile): (Option<String>, Option<String>, Option<String>) = connection
+        .query_row(
+            "SELECT email, second_email, mobile_number FROM patrons WHERE id = ?1",
+            [patron.0],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )?;
     let mut out = Vec::new();
     if by.email {
-        out.push((Transport::Email, given(email)));
+        let to = notice_email(connection)?.pick(email.as_deref(), second.as_deref());
+        out.push((Transport::Email, to));
     }
     if by.sms {
-        out.push((Transport::Mobile, given(mobile)));
+        let mobile = mobile
+            .map(|value| value.trim().to_owned())
+            .filter(|value| !value.is_empty());
+        out.push((Transport::Mobile, mobile));
     }
     Ok(out)
 }

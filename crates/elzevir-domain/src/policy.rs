@@ -29,8 +29,8 @@ use crate::high_holds::{HighHoldsControl, HighHoldsSettings, IgnoredStatuses};
 use crate::hold::HoldSettings;
 use crate::hold_pickup::MovableStatuses;
 use crate::notice::NoticeSettings;
-use crate::patron::CardLength;
-use crate::patron::EnrolmentRenewalBase;
+use crate::notice_email::NoticeEmail;
+use crate::patron::{AgeLimit, CardLength, EnrolmentRenewalBase};
 use crate::patron_form::{FormFields, PatronForm};
 use crate::policy_consent::PolicyConsent;
 use crate::renewal::{NoRenewalBeforePrecision, OverduesBlockRenewing, RenewalSettings};
@@ -233,6 +233,17 @@ pub struct CirculationRow {
     pub patron_changes_pickup: Option<MovableStatuses>,
     /// `circulation.loans.patron_loan_notes` (Koha: `AllowCheckoutNotes`).
     pub patron_loan_notes: Option<bool>,
+    /// `circulation.enrolment.patron_age_restriction` (Koha: `PatronAgeRestriction`).
+    pub patron_age_restriction: Option<u32>,
+    /// `circulation.enrolment.patron_self_registration_age_restriction` (Koha:
+    /// `PatronSelfRegistrationAgeRestriction`).
+    pub patron_self_registration_age_restriction: Option<u32>,
+    /// `circulation.enrolment.show_patron_first_name` (Koha:
+    /// `ShowPatronFirstnameIfDifferentThanPreferredname`).
+    pub show_patron_first_name: Option<bool>,
+    /// `circulation.enrolment.notice_email` (Koha: `EmailFieldPrimary`,
+    /// `EmailFieldPrecedence` and `EmailFieldSelection`).
+    pub notice_email: Option<NoticeEmail>,
     /// `circulation.privacy.policy_consent` (Koha: `PrivacyPolicyConsent`).
     pub policy_consent: Option<PolicyConsent>,
     /// `circulation.privacy.unsubscribe_reflection_days` (Koha:
@@ -290,6 +301,10 @@ impl CirculationRow {
         restrict_failed_notices: None,
         patron_changes_pickup: None,
         patron_loan_notes: None,
+        patron_age_restriction: None,
+        patron_self_registration_age_restriction: None,
+        show_patron_first_name: None,
+        notice_email: None,
         policy_consent: None,
         unsubscribe_reflection_days: None,
         change_staff_password: None,
@@ -384,6 +399,10 @@ pub struct CirculationPolicy {
     restrict_failed_notices: Resolved<bool>,
     patron_changes_pickup: Resolved<MovableStatuses>,
     patron_loan_notes: Resolved<bool>,
+    patron_age_restriction: Resolved<u32>,
+    patron_self_registration_age_restriction: Resolved<u32>,
+    show_patron_first_name: Resolved<bool>,
+    notice_email: Resolved<NoticeEmail>,
     policy_consent: Resolved<PolicyConsent>,
     unsubscribe_reflection_days: Resolved<u32>,
     change_staff_password: Resolved<bool>,
@@ -814,6 +833,19 @@ impl CirculationPolicy {
                 row.saved(row.patron_changes_pickup),
                 koha_movable_statuses(),
             ),
+            patron_age_restriction: saved_or_koha(
+                row.saved(row.patron_age_restriction),
+                koha_whole_number(ChoiceKey::PatronAgeRestriction),
+            ),
+            patron_self_registration_age_restriction: saved_or_koha(
+                row.saved(row.patron_self_registration_age_restriction),
+                koha_whole_number(ChoiceKey::PatronSelfRegistrationAgeRestriction),
+            ),
+            show_patron_first_name: saved_or_koha(
+                row.saved(row.show_patron_first_name),
+                koha_boolean(ChoiceKey::ShowPatronFirstName),
+            ),
+            notice_email: saved_or_koha(row.saved(row.notice_email), NoticeEmail::FirstThenSecond),
             renewal_base: resolve(
                 file.renewal_base,
                 "[circulation] renewal_base",
@@ -1089,6 +1121,49 @@ impl CirculationPolicy {
         CategoryMove {
             expiry: self.update_expiry_date_on_category_change.value,
             notices: self.update_messaging_prefs_on_category_change.value,
+        }
+    }
+
+    /// The greatest age at which the library registers someone; zero for no limit (Koha:
+    /// `PatronAgeRestriction`).
+    #[must_use]
+    pub const fn patron_age_restriction(&self) -> Resolved<u32> {
+        self.patron_age_restriction
+    }
+
+    /// The greatest age at which someone registers on the portal; zero follows
+    /// [`Self::patron_age_restriction`] (Koha: `PatronSelfRegistrationAgeRestriction`).
+    #[must_use]
+    pub const fn patron_self_registration_age_restriction(&self) -> Resolved<u32> {
+        self.patron_self_registration_age_restriction
+    }
+
+    /// Whether a patron search also shows the first name of who uses a preferred name (Koha:
+    /// `ShowPatronFirstnameIfDifferentThanPreferredname`).
+    #[must_use]
+    pub const fn show_patron_first_name(&self) -> Resolved<bool> {
+        self.show_patron_first_name
+    }
+
+    /// Which of a patron's two e-mail addresses the notices go to (Koha:
+    /// `EmailFieldPrimary`).
+    #[must_use]
+    pub const fn notice_email(&self) -> Resolved<NoticeEmail> {
+        self.notice_email
+    }
+
+    /// The age limit of a registration at the desk.
+    #[must_use]
+    pub const fn age_limit(&self) -> AgeLimit {
+        AgeLimit::new(self.patron_age_restriction.value)
+    }
+
+    /// The age limit of a registration on the portal: its own, else the desk's.
+    #[must_use]
+    pub const fn portal_age_limit(&self) -> AgeLimit {
+        match self.patron_self_registration_age_restriction.value {
+            0 => self.age_limit(),
+            years => AgeLimit::new(years),
         }
     }
 

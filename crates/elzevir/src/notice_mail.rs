@@ -20,8 +20,8 @@ use elzevir_web::{notice_text, overdue_report_text};
 use elzevir_web_templates::I18n;
 use jiff::tz::TimeZone;
 use lettre::address::Envelope;
-use lettre::message::Mailbox;
 use lettre::message::header::ContentType;
+use lettre::message::{Mailbox, Mailboxes};
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::{Address, Message, SmtpTransport, Transport};
 
@@ -348,8 +348,9 @@ fn deliver(
 }
 
 /// Whom the notice goes to and where its answers go; `None` without an address that reads as
-/// one.
-fn addresses(notice: &PendingNotice) -> Option<(Mailbox, Option<Mailbox>)> {
+/// one. There are two when the library sends to both of the patron's (patrons.md, item 76),
+/// in one message.
+fn addresses(notice: &PendingNotice) -> Option<(Mailboxes, Option<Mailbox>)> {
     let to = notice.to.as_deref()?.parse().ok()?;
     let reply_to = notice
         .reply_to
@@ -363,7 +364,7 @@ fn deliver_to(
     transport: &SmtpTransport,
     settings: &MailSettings,
     text: (String, String),
-    addresses: (Mailbox, Option<Mailbox>),
+    addresses: (Mailboxes, Option<Mailbox>),
 ) -> Delivery {
     let Some(message) = compose(settings, text, addresses) else {
         return failed(NoticeFailure::NotWritten);
@@ -381,13 +382,15 @@ fn deliver_to(
 fn compose(
     settings: &MailSettings,
     (subject, body): (String, String),
-    (to, reply_to): (Mailbox, Option<Mailbox>),
+    (to, reply_to): (Mailboxes, Option<Mailbox>),
 ) -> Option<Message> {
     let mut builder = Message::builder()
         .from(settings.from.clone())
-        .to(to)
         .subject(subject)
         .header(ContentType::TEXT_PLAIN);
+    for to in to {
+        builder = builder.to(to);
+    }
     if let Some(reply_to) = reply_to.or_else(|| settings.reply_to.clone()) {
         builder = builder.reply_to(reply_to);
     }
@@ -403,7 +406,7 @@ fn send_copy(
     transport: &SmtpTransport,
     settings: &MailSettings,
     text: (String, String),
-    addresses: (Mailbox, Option<Mailbox>),
+    addresses: (Mailboxes, Option<Mailbox>),
     copy_to: &Address,
 ) -> bool {
     let Some(message) = compose(settings, text, addresses) else {
@@ -447,7 +450,7 @@ fn send_reports(
             &transport,
             settings,
             overdue_report_text(t, &report),
-            (to, None),
+            (to.into(), None),
         ) {
             Delivery::Done(NoticeOutcome::Sent) => sent += 1,
             Delivery::Done(_) => failed += 1,
@@ -469,7 +472,8 @@ fn send_reports(
 }
 
 /// Sends up to [`BATCH`] pending notices and records each outcome; how many were sent, how
-/// many failed and how many copies for the library did not go (item 18d), or `None` when the queue or the server could not be reached.
+/// many failed and how many copies for the library did not go (item 18d), or `None` when the
+/// queue or the server could not be reached.
 fn send_pending(
     store: &ElzevirStore,
     settings: &MailSettings,
@@ -1095,6 +1099,27 @@ mod tests {
         assert!(seen.contains("RCPT TO:<ana@example.org>"), "{seen}");
         assert!(!seen.contains("copias@example.org"), "{seen}");
         assert!(store.pending_emails(BATCH).unwrap().is_empty());
+    }
+
+    /// docs/specs/circulation/patrons.md, item 76: `both` is one message to the two.
+    #[test]
+    fn a_notice_to_two_addresses_is_one_message() {
+        let (port, server) = mail_server(false);
+        let settings = settings(port);
+        let transport = settings.transport().unwrap();
+        let mut both = notice();
+        both.to = Some("ana@home.example, ana@work.example".to_owned());
+        let text = ("Subject".to_owned(), "Olá, Ana.".to_owned());
+        assert_eq!(
+            deliver(&transport, &settings, text, &both),
+            Delivery::Done(NoticeOutcome::Sent)
+        );
+        drop(transport);
+        let seen = server.join().unwrap();
+        assert!(
+            seen.contains("To: ana@home.example, ana@work.example"),
+            "{seen}"
+        );
     }
 
     #[test]

@@ -50,10 +50,12 @@ pub(crate) struct PatronForm {
     cardnumber: String,
     surname: String,
     first_name: String,
+    preferred_name: String,
     cpf: String,
     external_id: String,
     date_of_birth: String,
     email: String,
+    second_email: String,
     phone: String,
     mobile_number: String,
     address: String,
@@ -96,10 +98,12 @@ impl PatronForm {
                 "cardnumber" => form.cardnumber = value,
                 "surname" => form.surname = value,
                 "first_name" => form.first_name = value,
+                "preferred_name" => form.preferred_name = value,
                 "cpf" => form.cpf = value,
                 "external_id" => form.external_id = value,
                 "date_of_birth" => form.date_of_birth = value,
                 "email" => form.email = value,
+                "second_email" => form.second_email = value,
                 "phone" => form.phone = value,
                 "mobile_number" => form.mobile_number = value,
                 "address" => form.address = value,
@@ -165,10 +169,12 @@ impl PatronForm {
             cardnumber: self.cardnumber.clone(),
             surname: self.surname.clone(),
             first_name: text(&self.first_name),
+            preferred_name: text(&self.preferred_name),
             external_id: text(&self.external_id),
             cpf,
             date_of_birth: date(&self.date_of_birth, PatronField::DateOfBirth)?,
             email: text(&self.email),
+            second_email: text(&self.second_email),
             phone: text(&self.phone),
             mobile_number: match (numbers, self.mobile_number.trim()) {
                 (Some(numbers), typed) if !typed.is_empty() => Some(
@@ -203,10 +209,14 @@ impl PatronForm {
             }
             match field {
                 FormField::FirstName => fields.first_name.clone_from(&stored.first_name),
+                FormField::PreferredName => {
+                    fields.preferred_name.clone_from(&stored.preferred_name);
+                }
                 FormField::Cpf => fields.cpf.clone_from(&stored.cpf),
                 FormField::ExternalId => fields.external_id.clone_from(&stored.external_id),
                 FormField::DateOfBirth => fields.date_of_birth = stored.date_of_birth,
                 FormField::Email => fields.email.clone_from(&stored.email),
+                FormField::SecondEmail => fields.second_email.clone_from(&stored.second_email),
                 FormField::Phone => fields.phone.clone_from(&stored.phone),
                 FormField::Address => fields.address.clone_from(&stored.address),
                 FormField::StaffNote => fields.staff_note.clone_from(&stored.staff_note),
@@ -240,10 +250,12 @@ impl PatronForm {
             cardnumber: self.cardnumber.clone(),
             surname: self.surname.clone(),
             first_name: self.first_name.clone(),
+            preferred_name: self.preferred_name.clone(),
             cpf: self.cpf.clone(),
             external_id: self.external_id.clone(),
             date_of_birth: self.date_of_birth.clone(),
             email: self.email.clone(),
+            second_email: self.second_email.clone(),
             phone: self.phone.clone(),
             mobile_number: self.mobile_number.clone(),
             address: self.address.clone(),
@@ -297,6 +309,7 @@ pub(crate) fn stored_values(patron: &Patron) -> PatronFormValues {
         cardnumber: fields.cardnumber.clone(),
         surname: fields.surname.clone(),
         first_name: fields.first_name.clone().unwrap_or_default(),
+        preferred_name: fields.preferred_name.clone().unwrap_or_default(),
         cpf: fields
             .cpf
             .as_ref()
@@ -305,6 +318,7 @@ pub(crate) fn stored_values(patron: &Patron) -> PatronFormValues {
         external_id: fields.external_id.clone().unwrap_or_default(),
         date_of_birth: day(fields.date_of_birth),
         email: fields.email.clone().unwrap_or_default(),
+        second_email: fields.second_email.clone().unwrap_or_default(),
         phone: fields.phone.clone().unwrap_or_default(),
         mobile_number: fields
             .mobile_number
@@ -419,6 +433,7 @@ pub(crate) async fn form_page_with(
     let mut response = render(&StaffPatronForm {
         extra_fields,
         card_length,
+        age_limit: crate::patron_form_rules::age_limit(state, false).await,
         t: &state.inner.i18n,
         csrf: &session.csrf,
         action: page.action,

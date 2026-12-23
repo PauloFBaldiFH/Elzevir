@@ -80,10 +80,12 @@ impl Library {
                     cardnumber: cardnumber.to_owned(),
                     surname: "Ávila".to_owned(),
                     first_name: Some("Ana".to_owned()),
+                    preferred_name: None,
                     cpf: None,
                     external_id: None,
                     date_of_birth: None,
                     email: None,
+                    second_email: None,
                     phone: None,
                     mobile_number: None,
                     address: None,
@@ -538,7 +540,7 @@ fn the_migration_asks_nobody_and_closes_no_account() {
         .unwrap();
     // The first migration that has to run again; the later ones run twice without harm.
     connection
-        .pragma_update(None, "user_version", version.min(274))
+        .pragma_update(None, "user_version", version.min(278))
         .unwrap();
     drop(connection);
     let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();

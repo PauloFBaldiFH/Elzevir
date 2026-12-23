@@ -74,7 +74,10 @@ fn shared(patron: &Patron, form: PatronForm, copied: SharedFields) -> PatronForm
     for field in copied.iter() {
         match field {
             SharedField::Surname => values.surname.clone_from(&fields.surname),
-            SharedField::Email => values.email = text(FormField::Email, &fields.email),
+            SharedField::Email => {
+                values.email = text(FormField::Email, &fields.email);
+                values.second_email = text(FormField::SecondEmail, &fields.second_email);
+            }
             SharedField::Phone => values.phone = text(FormField::Phone, &fields.phone),
             SharedField::Address => values.address = text(FormField::Address, &fields.address),
         }
@@ -98,7 +101,7 @@ impl Known {
             return Ok(None);
         };
         Ok(Some(Self {
-            name: full_name(&patron.fields.surname, patron.fields.first_name.as_deref()),
+            name: full_name(&patron.fields.surname, patron.fields.called()),
             relationships: desk.relationships()?,
         }))
     }
