@@ -358,6 +358,8 @@ pub enum What {
         rules: usize,
         /// Whether a record left without copies leaves the OPAC.
         hides_emptied_records: bool,
+        /// How many patron categories see what the rules hide.
+        exempt_categories: usize,
     },
     /// A policy choice of the catalog was saved, or emptied back to Koha's default
     /// (policy-choices.md, item 30).
@@ -450,14 +452,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         },
         WriteCommand::Staff(crate::commands::StaffCommand::Profile(
             crate::staff_profiles::ProfileCommand::SetReach { reach, .. },
-        )) => What::Reach {
-            branches: match reach {
-                crate::staff_profiles::Reach::Everywhere => None,
-                crate::staff_profiles::Reach::Only(branches) => {
-                    Some(branches.iter().map(|branch| branch.0).collect())
-                }
-            },
-        },
+        )) => reach_line(reach),
         WriteCommand::Staff(crate::commands::StaffCommand::SetReportBranch {
             login,
             branch,
@@ -473,16 +468,30 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         WriteCommand::OpacRules(crate::opac_rules::OpacRulesCommand::Save {
             rules,
             hide_emptied_records,
+            exempt_categories,
             ..
         }) => What::HidFromPublic {
             rules: rules.len(),
             hides_emptied_records: hide_emptied_records.unwrap_or(true),
+            exempt_categories: exempt_categories.len(),
         },
         WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
         WriteCommand::CatalogSettings(
             crate::catalog_settings::CatalogSettingsCommand::Choose { choice, .. },
         ) => What::ChoseForCatalog(*choice),
         _ => done(None),
+    }
+}
+
+/// The line of a change of the branches an account reaches.
+fn reach_line(reach: &crate::staff_profiles::Reach) -> What {
+    What::Reach {
+        branches: match reach {
+            crate::staff_profiles::Reach::Everywhere => None,
+            crate::staff_profiles::Reach::Only(branches) => {
+                Some(branches.iter().map(|branch| branch.0).collect())
+            }
+        },
     }
 }
 

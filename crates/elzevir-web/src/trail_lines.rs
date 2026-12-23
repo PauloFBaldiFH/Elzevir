@@ -209,8 +209,9 @@ impl<'a> Words<'a> {
             What::HidFromPublic {
                 rules,
                 hides_emptied_records,
+                exempt_categories,
             } => (
-                crate::opac_rules::said(t, rules, hides_emptied_records),
+                crate::opac_rules::said(t, rules, hides_emptied_records, exempt_categories),
                 Vec::new(),
             ),
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
