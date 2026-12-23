@@ -25,12 +25,14 @@ mod families;
 
 use elzevir_domain::catalog::PolicyId;
 use elzevir_domain::guarantor::Guarantor;
+use elzevir_domain::patron::PatronId;
 use elzevir_domain::statement::{EntityKind, EntityRef};
 
 use crate::authority_unlink::LinkedAuthority;
 use crate::catalog::{CatalogCommand, CatalogOutput};
 use crate::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange};
 use crate::commands::{StaffCommand, WriteCommand, WriteOutput};
+use crate::holds::HoldId;
 use crate::patrons::{PatronCommand, PatronOutput};
 use crate::restrictions::StaffRestrictionCommand;
 
@@ -770,14 +772,10 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
                 .maybe(E::Hold, hold)
                 .or(Untouched::Run)
         }
-        CirculationCommand::CancelHold(cancel) => Touches::default()
-            .id(E::Patron, cancel.patron.0)
-            .id(E::Hold, cancel.hold.0)
-            .or(Untouched::Run),
-        CirculationCommand::RequestHoldCancellation(request) => Touches::default()
-            .id(E::Patron, request.patron.0)
-            .id(E::Hold, request.hold.0)
-            .or(Untouched::Run),
+        CirculationCommand::CancelHold(cancel) => hold_of(cancel.patron, cancel.hold),
+        CirculationCommand::RequestHoldCancellation(request) => {
+            hold_of(request.patron, request.hold)
+        }
         CirculationCommand::ActOnWaitingHolds(change) => waiting_holds(change, output),
         CirculationCommand::CollectWaitingHold(collect) => collected(collect, output),
         CirculationCommand::MoveHold(change) => moved(change, output),
@@ -785,10 +783,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .id(E::Hold, aside.hold.0)
             .barcode(&aside.barcode)
             .or(Untouched::Run),
-        CirculationCommand::SuspendHold(request) => Touches::default()
-            .id(E::Patron, request.patron.0)
-            .id(E::Hold, request.hold.0)
-            .or(Untouched::Run),
+        CirculationCommand::SuspendHold(request) => hold_of(request.patron, request.hold),
         CirculationCommand::LiftRestriction { patron, .. } => one(E::Patron, patron.0),
         CirculationCommand::StaffRestriction(command) => staff_restriction(command),
         CirculationCommand::SetOverdueNoticeRule(rule) => Touches::default()
@@ -820,6 +815,14 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         | CirculationCommand::MigrateKohaNoticeTexts(_)
         | CirculationCommand::SetShortNoticeText { .. } => Touched::Nothing(Untouched::NoHistory),
     }
+}
+
+/// A hold and the patron who has it.
+fn hold_of(patron: PatronId, hold: HoldId) -> Touched {
+    Touches::default()
+        .id(AuditEntity::Patron, patron.0)
+        .id(AuditEntity::Hold, hold.0)
+        .or(Untouched::Run)
 }
 
 /// The circulation rules, and the item policy a rule is about.
