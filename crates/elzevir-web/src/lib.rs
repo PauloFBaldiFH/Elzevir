@@ -183,6 +183,7 @@ mod opac_holds;
 mod opac_hosts;
 mod opac_lists;
 mod opac_loan_note;
+mod opac_on_order;
 mod opac_password_change;
 mod opac_privacy;
 mod opac_reading_history;
@@ -2032,6 +2033,10 @@ fn appearance_routes() -> Router<AppState> {
             get(opac_rules::form).post(opac_rules::change),
         )
         .route(
+            "/equipe/admin/visibilidade/a-caminho",
+            post(opac_on_order::change),
+        )
+        .route(
             "/equipe/admin/qualidade",
             get(quality_rules::form).post(quality_rules::change),
         )
@@ -2615,6 +2620,10 @@ fn static_routes() -> Router<AppState> {
         .route(
             "/static/elzevir-report-editor.js",
             get(assets::report_editor_script),
+        )
+        .route(
+            "/static/elzevir-report-page.js",
+            get(assets::report_page_script),
         )
         .route(
             "/static/elzevir-report-editor.css",
