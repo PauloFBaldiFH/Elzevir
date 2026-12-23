@@ -482,6 +482,7 @@ fn a_copy_a_rule_hides_is_left_out_of_the_record_sent() {
         .submit(WriteCommand::OpacRules(OpacRulesCommand::Save {
             rules: vec![ItemRule::Policy(policy)],
             hide_emptied_records: Some(false),
+            exempt_categories: Vec::new(),
             row_version: 1,
         }))
         .unwrap()

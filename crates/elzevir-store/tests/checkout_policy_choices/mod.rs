@@ -36,6 +36,7 @@ mod renewal_fines;
 mod several_copies;
 mod situation;
 mod staff_access;
+mod undo;
 
 /// When the choices screen is opened, after every loan of these tests is due.
 fn previewed() -> Zoned {

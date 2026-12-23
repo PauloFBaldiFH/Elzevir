@@ -54,8 +54,10 @@ const fn input_of(field: PatronField) -> (&'static str, &'static str, &'static s
     match field {
         PatronField::Surname => ("patron-surname", "text", "family-name", 256),
         PatronField::FirstName => ("patron-first-name", "text", "given-name", 256),
+        PatronField::PreferredName => ("patron-preferred-name", "text", "nickname", 256),
         PatronField::DateOfBirth => ("patron-date-of-birth", "date", "bday", 10),
         PatronField::Email => ("patron-email", "email", "email", 254),
+        PatronField::SecondEmail => ("patron-second-email", "email", "off", 254),
         PatronField::Phone => ("patron-phone", "tel", "tel", 50),
         _ => ("patron-address", "text", "street-address", 512),
     }

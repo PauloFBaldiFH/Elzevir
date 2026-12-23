@@ -3,7 +3,7 @@
 
 use askama::Template;
 
-use crate::I18n;
+use crate::{I18n, ReportRunLines};
 
 /// The reports page.
 #[derive(Template)]
@@ -289,10 +289,10 @@ pub struct ReportStudio<'a> {
     pub message: Option<&'static str>,
     /// Line, column, and textarea caret offset of an unsupported SQL construct.
     pub sql_position: Option<(usize, usize, usize)>,
-    /// Generated query of the successful block run.
-    pub generated: Option<String>,
-    /// Navigation for the displayed inventory result.
-    pub scope: StudioScope,
+    /// Why the blocks did not run, in words.
+    pub refusal: Option<String>,
+    /// A page of the blocks over the catalog, once they ran.
+    pub lines: Option<ReportRunLines>,
     /// Matching entities by binary dimension from one full inventory snapshot.
     pub matching_items: Option<SourceCounts>,
     /// Localized notes for the last authorized circulation preview only.
@@ -442,29 +442,4 @@ pub struct ReportChart {
     pub maximum: u64,
     /// Number of additional groups outside the chart.
     pub omitted: usize,
-}
-
-/// A sampled preview or a page of the full live collection.
-pub enum StudioScope {
-    /// Exact counts over all matching rows in one snapshot.
-    Summary,
-    /// Run against the first sample.
-    Preview,
-    /// Exclusive continuation ID, or the end of the inventory.
-    Live(Option<(i64, Option<i64>)>),
-}
-
-impl StudioScope {
-    fn summary(&self) -> bool {
-        matches!(self, Self::Summary)
-    }
-    fn live(&self) -> bool {
-        matches!(self, Self::Live(_))
-    }
-    fn next_key(&self) -> Option<(i64, Option<i64>)> {
-        match self {
-            Self::Live(next) => *next,
-            Self::Preview | Self::Summary => None,
-        }
-    }
 }

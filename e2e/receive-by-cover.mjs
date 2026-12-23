@@ -61,12 +61,12 @@ function marcRecord(number) {
 }
 
 const now = new Date();
-/** The first day of the month `ago` months before this one. */
+/** The first day of the month `ago` months before this one, or after it when negative. */
 const firstDay = (ago) => {
   const day = new Date(Date.UTC(now.getFullYear(), now.getMonth() - ago, 1));
   return { text: day.toISOString().slice(0, 10), month: day.getUTCMonth() + 1 };
 };
-const [current, old] = [firstDay(0), firstDay(2)];
+const [current, old, next] = [firstDay(0), firstDay(2), firstDay(-1)];
 
 /** Twelve titles, each with a monthly subscription that waits for this month's issue. */
 function library() {
@@ -251,6 +251,43 @@ async function check(name, browser, base, dir) {
   await page.keyboard.press("Enter");
   await ready(page, `${name}: after Esc`);
   assert.deepEqual(arrived(dir), ten, `${name}: nothing else was received`);
+
+  // The issue after the expected one: the last answer says that the expected did not come.
+  await scan(page, cover(8, next.month));
+  await choice.waitFor();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  assert.match(await picked(), /did not come/, `${name}: the answer after the issue`);
+  await page.keyboard.press("Enter");
+  await until(page, async () => (await outcomes(page))[0] === "done", "the issue after the one that did not come");
+  assert.match(await page.locator("#cover-results li").first().textContent(), /marked as missing, never received/, name);
+  await ready(page, `${name}: after the issue that did not come`);
+  ten.splice(8, 0, "8: 12");
+  assert.deepEqual(arrived(dir), ten, `${name}: the one after it was received`);
+
+  // A supplement with the code of an issue that is here: F7, its name, Enter. A cover read
+  // while the name has the focus is still a reading.
+  const naming = () => page.evaluate(() => document.activeElement?.id === "cover-supplement");
+  await scan(page, cover(1, current.month));
+  await choice.waitFor();
+  await page.keyboard.press("F7");
+  assert.ok(await naming(), `${name}: F7 goes to the name`);
+  await page.keyboard.type("Sup");
+  await scan(page, cover(2, current.month));
+  await until(page, async () => /magazine 2/.test(await page.locator("#cover-results li").first().textContent()), "the reading");
+  await ready(page, `${name}: the reading leaves the supplement`);
+  await choice.waitFor();
+  await page.keyboard.press("ArrowUp");
+  assert.ok(await naming(), `${name}: the arrow goes to the name too`);
+  await page.keyboard.press("Enter");
+  assert.ok(await naming(), `${name}: without a name nothing is sent`);
+  await page.keyboard.type("Christmas supplement");
+  await page.keyboard.press("Enter");
+  await until(page, async () => (await outcomes(page))[0] === "done", "the supplement");
+  assert.match(await page.locator("#cover-results li").first().textContent(), /Christmas supplement received/, name);
+  await ready(page, `${name}: after the supplement`);
+  ten.splice(2, 0, "2: 12");
+  assert.deepEqual(arrived(dir), ten, `${name}: the supplement of title 2`);
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(wide <= 0, `${name}: the page fits a phone (${wide} px over)`);
   assert.deepEqual(errors, [], `${name}: no script error`);
@@ -280,7 +317,7 @@ for (const name of browsers) {
   const browser = await playwright[name].launch();
   try {
     await check(name, browser, base, dir);
-    console.log(`${name}: ten covers in a row, the choice, the repeated cover and the form without scripts`);
+    console.log(`${name}: ten covers in a row, the choice, the repeated cover, the issue that did not come, the supplement and the form without scripts`);
   } finally {
     await browser.close();
     server.kill("SIGKILL");

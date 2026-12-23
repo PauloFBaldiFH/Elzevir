@@ -6,19 +6,27 @@
 /// The registry's key of a choice, for the stores that write a column per choice.
 pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{ChoiceDomain, ChoicePermission, ChoiceType, Sensitivity};
+use elzevir_domain::category_move::OnCategoryChange;
 use elzevir_domain::checkout::LostItemCheckout;
 use elzevir_domain::checkout::OverduesBlockCheckout;
 use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::fine::FinesCalendar;
+use elzevir_domain::fine::FinesCalendar;
+use elzevir_domain::guarantor::SharedField;
 use elzevir_domain::high_holds::HighHoldsControl;
-use elzevir_domain::high_holds::IgnoredStatus;
+use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatus};
+use elzevir_domain::hold_pickup::MovableStatus;
+use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::opac_policy::{OpacPolicy, OpacRow};
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron_form::{FormField, FormFields};
 pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, CirculationRow, Resolved, Source};
+use elzevir_domain::policy_consent::PolicyConsent;
+use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::staff_policy::{StaffPolicy, StaffRow};
+use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::suspension::SuspensionsCalendar;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -493,6 +501,51 @@ pub enum Impact {
         /// How many of them would be cut.
         shortened: u64,
     },
+    /// The warning that an enrolment is about to end: the patrons who have it now and with
+    /// the value previewed (docs/specs/circulation/expiry-notices.md, item 15).
+    EnrolmentsEnding {
+        /// How many now.
+        now: u64,
+        /// How many with the value previewed.
+        after: u64,
+    },
+    /// Restricting a patron whose notice failed: the patrons who asked for notices by e-mail
+    /// or on the phone and whose record has no address for one of them, so that their next
+    /// notice restricts them (docs/specs/circulation/notices.md, item 17d).
+    PatronsWithoutAddress {
+        /// How many patrons.
+        patrons: u64,
+    },
+    /// Asking for the consent to the privacy policy: the patrons who can sign in and have
+    /// not accepted it (docs/specs/opac/privacy-policy-consent.md, item 3).
+    PatronsToAccept {
+        /// How many patrons.
+        patrons: u64,
+    },
+    /// The days to change one's mind: the accounts the next daily run would close with the
+    /// value previewed (docs/specs/opac/privacy-policy-consent.md, item 14).
+    AccountsToClose {
+        /// How many accounts.
+        accounts: u64,
+    },
+    /// Asking for another password after one the staff set: the patrons who still use the one
+    /// the staff set, so that their next page of the account asks
+    /// (docs/specs/opac/patron-account.md, item 89).
+    StaffPasswords {
+        /// How many patrons.
+        patrons: u64,
+    },
+    /// A patron moving their hold to another pickup branch: how many of the holds there are
+    /// now their patrons may move, now and with the value previewed
+    /// (docs/specs/opac/patron-account.md, item 25b).
+    HoldsThatMayMove {
+        /// With the value in force.
+        now: u64,
+        /// With the value previewed.
+        after: u64,
+        /// Every hold.
+        holds: u64,
+    },
     /// Overdue loans and renewals: the open loans whose renewal the overdues refuse now and
     /// with the value previewed, at the time of the preview.
     LoansNotRenewing {
@@ -635,6 +688,7 @@ impl Policies {
 /// The value of `choice` in force under `policies`, with its source (item 17). Each choice
 /// names its getter, so a new one does not compile without it.
 #[must_use]
+#[expect(clippy::too_many_lines, reason = "one arm for each choice")]
 pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue> {
     let policy = &policies.circulation;
     match choice {
@@ -654,9 +708,9 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::AllowTooManyOverride => boolean(policy.allow_too_many_override()),
         ChoiceKey::AllowNotForLoanOverride => boolean(policy.allow_not_for_loan_override()),
         ChoiceKey::LostItemCheckout => {
-            by_name(policy.lost_item_checkout(), LostItemCheckout::koha_name)
+            named_by(policy.lost_item_checkout(), LostItemCheckout::koha_name)
         }
-        ChoiceKey::OverduesBlockCheckout => by_name(
+        ChoiceKey::OverduesBlockCheckout => named_by(
             policy.overdues_block_checkout(),
             OverduesBlockCheckout::koha_name,
         ),
@@ -673,21 +727,21 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::RestrictionBlocksRenewing => boolean(policy.restriction_blocks_renewing()),
         ChoiceKey::BlockWithdrawnReturns => boolean(policy.block_withdrawn_returns()),
         ChoiceKey::BlockLostReturns => boolean(policy.block_lost_returns()),
-        ChoiceKey::OverduesBlockRenewing => by_name(
+        ChoiceKey::OverduesBlockRenewing => named_by(
             policy.overdues_block_renewing(),
             OverduesBlockRenewing::koha_name,
         ),
-        ChoiceKey::FinesCalendar => by_name(policy.fines_calendar(), FinesCalendar::koha_name),
+        ChoiceKey::FinesCalendar => named_by(policy.fines_calendar(), FinesCalendar::koha_name),
         ChoiceKey::FinesIncludeGracePeriod => boolean(policy.fines_include_grace_period()),
         ChoiceKey::ChargeFinesOnClosedDays => boolean(policy.charge_fines_on_closed_days()),
-        ChoiceKey::SuspensionsCalendar => by_name(
+        ChoiceKey::SuspensionsCalendar => named_by(
             policy.suspensions_calendar(),
             SuspensionsCalendar::koha_name,
         ),
         ChoiceKey::CumulativeRestrictionPeriods => boolean(policy.cumulative_restriction_periods()),
         ChoiceKey::OverdueNoticeCalendar => boolean(policy.overdue_notice_calendar()),
         ChoiceKey::DecreaseLoanHighHolds => boolean(policy.decrease_loan_high_holds()),
-        ChoiceKey::DecreaseLoanHighHoldsControl => by_name(
+        ChoiceKey::DecreaseLoanHighHoldsControl => named_by(
             policy.decrease_loan_high_holds_control(),
             HighHoldsControl::koha_name,
         ),
@@ -698,6 +752,15 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::WelcomeEmail => boolean(policy.welcome_email()),
         ChoiceKey::PasswordChangeEmail => boolean(policy.password_change_email()),
         ChoiceKey::PaymentReceiptEmail => boolean(policy.payment_receipt_email()),
+        ChoiceKey::NotifyBorrowerDeparture => whole(policy.notify_borrower_departure()),
+        ChoiceKey::CardnumberShortest => whole(policy.cardnumber_shortest()),
+        ChoiceKey::CardnumberLongest => whole(policy.cardnumber_longest()),
+        ChoiceKey::PatronAgeRestriction => whole(policy.patron_age_restriction()),
+        ChoiceKey::PatronSelfRegistrationAgeRestriction => {
+            whole(policy.patron_self_registration_age_restriction())
+        }
+        ChoiceKey::ShowPatronFirstName => boolean(policy.show_patron_first_name()),
+        ChoiceKey::NoticeEmail => named_by(policy.notice_email(), NoticeEmail::name),
         ChoiceKey::PatronRequiredFields => form_fields(policy.patron_required_fields()),
         ChoiceKey::PatronHiddenFields => form_fields(policy.patron_hidden_fields()),
         ChoiceKey::ServiceIdle => {
@@ -709,9 +772,37 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::HoldPlacedLibraryEmail => boolean(policy.hold_placed_library_email()),
         ChoiceKey::PrintNoticesMaxLines => whole(policy.print_notices_max_lines()),
         ChoiceKey::EmailOverduesNoEmail => boolean(policy.email_overdues_no_email()),
-        ChoiceKey::RenewalBase => by_name(policy.renewal_base(), RenewalBase::koha_name),
+        ChoiceKey::UpdateExpiryDateOnCategoryChange => named_by(
+            policy.update_expiry_date_on_category_change(),
+            OnCategoryChange::koha_name,
+        ),
+        ChoiceKey::UpdateMessagingPrefsOnCategoryChange => named_by(
+            policy.update_messaging_prefs_on_category_change(),
+            OnCategoryChange::koha_name,
+        ),
+        ChoiceKey::PatronFoldedFields => form_fields(policy.patron_folded_fields()),
+        ChoiceKey::DependentPrefillFields => {
+            let resolved = policy.dependent_prefill_fields();
+            set_of(
+                resolved.value.iter().map(SharedField::name),
+                resolved.source,
+            )
+        }
+        ChoiceKey::RestrictFailedNotices => boolean(policy.restrict_failed_notices()),
+        ChoiceKey::PatronLoanNotes => boolean(policy.patron_loan_notes()),
+        ChoiceKey::PolicyConsent => named_by(policy.policy_consent(), PolicyConsent::name),
+        ChoiceKey::UnsubscribeReflectionDays => whole(policy.unsubscribe_reflection_days()),
+        ChoiceKey::ChangeStaffPassword => boolean(policy.change_staff_password()),
+        ChoiceKey::PatronChangesPickup => {
+            let resolved = policy.patron_changes_pickup();
+            set_of(
+                resolved.value.iter().map(MovableStatus::koha_name),
+                resolved.source,
+            )
+        }
+        ChoiceKey::RenewalBase => named_by(policy.renewal_base(), RenewalBase::koha_name),
         ChoiceKey::AutomaticRenewalBase => {
-            by_name(policy.automatic_renewal_base(), RenewalBase::koha_name)
+            named_by(policy.automatic_renewal_base(), RenewalBase::koha_name)
         }
         ChoiceKey::AutomaticRenewalNotices => {
             let resolved = policy.automatic_renewal_notices();
@@ -731,7 +822,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::ExpireWaitingHolds => boolean(policy.expire_waiting_holds()),
         ChoiceKey::TotalHoldsLimit => whole(policy.total_holds_limit()),
         ChoiceKey::RecordLocalUse => boolean(policy.record_local_use()),
-        ChoiceKey::EnrolmentRenewalBase => by_name(
+        ChoiceKey::EnrolmentRenewalBase => named_by(
             policy.enrolment_renewal_base(),
             EnrolmentRenewalBase::koha_name,
         ),
@@ -740,25 +831,26 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         }
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             let resolved = policy.decrease_loan_high_holds_ignore_statuses();
-            // The registry declares every status's name, which a test keeps true.
-            let set = OptionSet::of(resolved.value.iter().map(IgnoredStatus::koha_name))
-                .unwrap_or(OptionSet::EMPTY);
-            Resolved {
-                value: ChoiceValue::OptionSet(set),
-                source: resolved.source,
-            }
+            set_of(
+                resolved.value.iter().map(IgnoredStatus::koha_name),
+                resolved.source,
+            )
         }
     }
 }
 
-/// Fields of the patron form as a set choice, with its source; the registry declares every
-/// field's name, which a test keeps true.
-fn form_fields(resolved: Resolved<FormFields>) -> Resolved<ChoiceValue> {
-    let set = OptionSet::of(resolved.value.iter().map(FormField::name));
+/// The value of a set choice, from the names of its values. The registry declares each of
+/// them, which a test keeps true.
+fn set_of(names: impl Iterator<Item = &'static str>, source: Source) -> Resolved<ChoiceValue> {
     Resolved {
-        value: ChoiceValue::OptionSet(set.unwrap_or(OptionSet::EMPTY)),
-        source: resolved.source,
+        value: ChoiceValue::OptionSet(OptionSet::of(names).unwrap_or(OptionSet::EMPTY)),
+        source,
     }
+}
+
+/// Fields of the patron form as a set choice, with its source.
+fn form_fields(resolved: Resolved<FormFields>) -> Resolved<ChoiceValue> {
+    set_of(resolved.value.iter().map(FormField::name), resolved.source)
 }
 
 const fn whole(resolved: Resolved<u32>) -> Resolved<ChoiceValue> {
@@ -780,17 +872,17 @@ pub fn in_file(file: &Policies, choice: ChoiceKey) -> Option<(ChoiceValue, &'sta
     }
 }
 
-/// A value of a list choice, by the name Koha gives it, with its source.
-fn by_name<T>(resolved: Resolved<T>, name: impl Fn(T) -> &'static str) -> Resolved<ChoiceValue> {
-    named(name(resolved.value), resolved.source)
-}
-
 /// A value of a list choice, by Koha's name, with its source.
 const fn named(name: &'static str, source: Source) -> Resolved<ChoiceValue> {
     Resolved {
         value: ChoiceValue::Option(OptionName(name)),
         source,
     }
+}
+
+/// A value of a list choice, by the name `name` gives it, with its source.
+fn named_by<T>(resolved: Resolved<T>, name: fn(T) -> &'static str) -> Resolved<ChoiceValue> {
+    named(name(resolved.value), resolved.source)
 }
 
 const fn boolean(resolved: Resolved<bool>) -> Resolved<ChoiceValue> {
@@ -1016,6 +1108,9 @@ mod tests {
             assert!(OptionSet::of([status.koha_name()]).is_some(), "{status:?}");
         }
         for field in FormField::ALL {
+            assert!(OptionSet::of([field.name()]).is_some(), "{field:?}");
+        }
+        for field in SharedField::ALL {
             assert!(OptionSet::of([field.name()]).is_some(), "{field:?}");
         }
         let set = OptionSet::from_text("notforloan,damaged").unwrap();

@@ -93,6 +93,21 @@ Part 11.5a goes in this order: **a1** the invoice kept, with its commands and th
     `tools/koha-parity/receiving_switch.pl` recorded it on the oracle (2026-12-18): 18 steps after the lines were ordered, and the switch's rows before the first receipt and after the last step. `crates/elzevir-store/tests/receiving_oracle.rs` switches the first, takes the same steps with the Elzevir's commands and finds every line, Item, invoice, adjustment and fund total as Koha stored them, the merge keeping the other invoice's adjustment (item 5); it switches the second and finds them as Koha left them, with verify-koha finding no difference. The Items' vendor and the day of their replacement price, which the Elzevir does not keep, are not compared. Koha keeps the prices on receiving of a line whose receipt was undone, and gives the line that keeps the awaited copies of a split the invoice price; the Elzevir does the same.
 23. **A confirmation sent twice (W1-2).** A receipt, or the undoing of one, that arrives again with the versions the person read the first time (a double click, a resent form, going back and confirming again) writes nothing, as items 12 and 20 already ensure through the line's version. The answer says what is true: when the same account already recorded that same command for that line, the receiving page opens with the neutral notice "This receipt was already recorded" (or "This receipt was already undone"), and nothing asks the person to do the work again. Only a change by another account, or a different change by the same account, is answered as a line changed since it was opened. The writer tells the two apart by the audit log: the command itself, with its versions, by the same account, linked to the order line.
 
+### Receiving with the book in hand (evolution item W3-22)
+
+24. **The code read.** The receiving page of an open invoice (item 19) starts with a field that has the focus and takes the code of the book in hand (`?leitura=`). The catalog's own rule says what the code is ([barcode scan](../catalog/barcode-scan.md), items 3 to 5: the barcode of an Item first, then an ISBN), and the vendor's lines waiting (item 11) say what to do with it. A line waits for the book when its record has that ISBN, any of the record's and in ten or thirteen digits, or when the code is the barcode of an Item of its record, for books that come already labelled:
+    - **one line** opens its receipt form, with the copies still awaited filled in and the focus on them, so `Enter` receives them;
+    - **several lines** are listed alone, for staff to choose the one to receive;
+    - **no line** is item 27, and a code that is neither an ISBN nor an Item's barcode is refused, naming it.
+    The receipt is the receipt form's own (items 12 to 18): reading the book is another way to the form, never another way to receive, so prices, funds, Items, the suggestion and every refusal are the same. The field is empty after every answer. Koha: `parcel.pl` filters the pending orders by ISBN; it opens nothing by itself.
+25. **After the receipt.** The receiving page names the title and the copies received, with the focus back in the field, and offers staff who keep label batches to put every Item of the lines received on the invoice in one ([labels](../catalog/labels.md), item 56), so the labels are asked for once, when the whole shipment is in.
+26. **The fields of the Items made.** When the basket makes Items on receiving (item 17), the form starts with the library, location, collection and circulation policy of the last Item received on the same invoice, since a shipment usually goes to one place. The call number, the copy number and the barcode are each book's own and are never carried over. The first receipt on an invoice offers none, as before.
+27. **A book nobody waits for.** The answer names the title, when the catalog has it, and says what is known of it: the copies this invoice already received, the Items in the library, the holds waiting and the copies on order from each vendor ([orders](orders.md), item 13a). Then it offers the ways on, each only to staff who may take it:
+    - when a line of the same vendor has the record but its basket is still open, the basket, to close it: a line waits only once ordered (item 11);
+    - a new line for the book in one of the vendor's open baskets, up to five that the staff member manages, or in a new basket: the record goes with the link when the catalog has it, and otherwise the ISBN, which the line's search looks for in the sources (orders.md, item 12a);
+    - the catalog, without an order, to add copies to the record or to catalog the book.
+    Nothing is received, and nothing is created, by the reading itself.
+
 ## 2. Edge cases
 
 1. Receiving 2 of 5 copies, then 3: the first receipt splits the line (3 awaited, 2 received on a new line); the second receives the original in full, which becomes complete with 3 received. The fund's ordered amount goes from five copies to three to none, and its spent amount from none to two to five.
@@ -106,6 +121,11 @@ Part 11.5a goes in this order: **a1** the invoice kept, with its commands and th
 9. The same partial receipt confirmed three times: one split line, one set of Items and one audit entry; the second and third answers say the receipt was already recorded (item 23).
 10. Two staff members open the same line and each confirms a receipt of 2 copies: the second, by another account, is refused as a line changed since it was opened, since it is not a repetition.
 11. One account receives 2 copies, opens the line again and receives 2 more, then resends the first form: already recorded, since that command by that account is in the line's history.
+12. The same book on two lines of the vendor, of two baskets: both are listed, and neither is chosen for staff (item 24).
+13. Two records of the catalog repeat one ISBN and the line has the newer: the line is found, since every record's ISBNs are compared, not only the oldest record's (item 24).
+14. A book read again after its receipt: nothing waits, the copies already received on the invoice are counted, and nothing is received twice (item 27).
+15. A second code read into the copies field is not a number of copies: the form is refused with what was typed (item 12).
+16. A code read on an invoice closed meanwhile: the page says that it receives nothing more (item 4).
 
 ## 3. Origin in Koha
 

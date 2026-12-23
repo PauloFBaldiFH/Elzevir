@@ -4,9 +4,10 @@
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::patrons::{
-    CategoryChange, PatronCommand, PatronField, PatronFields, PatronOutput, PatronRefusal,
-    PatronUpdate, ReadingHistory, checked_category, checked_patron,
+    CategoryChange, NewDependent, PatronCommand, PatronField, PatronFields, PatronOutput,
+    PatronRefusal, PatronUpdate, ReadingHistory, checked_category, checked_patron,
 };
+use elzevir_domain::guarantor::Guarantor;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_domain::patron_form::FormField;
 use jiff::civil::Date;
@@ -47,20 +48,14 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
     let output = match command {
         PatronCommand::ChangeCategory(change) => change_category(connection, change)?,
         PatronCommand::ChangeField(change) => crate::patron_fields::change(connection, change)?,
-        PatronCommand::Add(fields) => {
-            check_form(connection, fields, &FormField::ALL)?;
-            crate::patron_fields::check_required(connection, fields)?;
-            add(connection, fields)?
-        }
-        PatronCommand::Update(update) => {
-            check_form(connection, &update.fields, &FormField::ALL)?;
-            crate::patron_fields::check_required(connection, &update.fields)?;
-            update_patron(connection, update)?
-        }
+        PatronCommand::Add(fields) => enrol(connection, fields)?,
+        PatronCommand::AddDependent(new) => add_dependent(connection, new)?,
+        PatronCommand::Update(update) => edit(connection, update)?,
         PatronCommand::SetGuarantors { .. } | PatronCommand::SetRelationships(_) => {
             crate::guarantors::apply(connection, command)?
         }
         PatronCommand::View(patron)
+        | PatronCommand::Consult(patron)
         | PatronCommand::EndService(patron)
         | PatronCommand::RevealCpf(patron)
         | PatronCommand::Export(patron) => opening(connection, command, *patron)?,
@@ -71,7 +66,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::SetPassword {
             patron,
             password_hash,
-        } => set_password(connection, *patron, password_hash.as_deref())?,
+        } => set_password(connection, *patron, password_hash.as_deref(), tx.actor())?,
         PatronCommand::ChangeOwnPassword {
             patron,
             password_hash,
@@ -134,8 +129,29 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
             crate::patron_messages::apply(connection, tx.actor(), command)?
         }
         PatronCommand::Erasure(command) => crate::patron_erasure::apply(connection, command)?,
+        PatronCommand::AnswerPolicy(answer) => crate::policy_answers::apply(connection, answer)?,
+        PatronCommand::CloseAccount(close) => crate::account_closing::apply(tx, close)?,
     };
     Ok(WriteOutput::Patrons(output))
+}
+
+/// Replaces a patron's details after the checks of the form, the card number and the fields
+/// the library requires.
+fn edit(
+    connection: &Connection,
+    update: &PatronUpdate,
+) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    check_form(connection, &update.fields, &FormField::ALL)?;
+    check_card(connection, &update.fields.cardnumber, Some(update.patron))?;
+    check_age(connection, &update.fields, Some(update.patron))?;
+    crate::patron_fields::check_required(connection, &update.fields)?;
+    let output = update_patron(connection, update)?;
+    if update.category_notices {
+        // Item 59: the new category's in place of the patron's.
+        crate::due_notices::start_from_category(connection, update.patron, update.fields.category)
+            .map_err(StoreError::from)?;
+    }
+    Ok(output)
 }
 
 /// Refuses a record without a field the library requires, among those `asked`
@@ -147,6 +163,78 @@ pub(crate) fn check_form(
 ) -> Result<(), CommandFailed<WriteRefusal>> {
     let form = crate::policy::patron_form(connection)?;
     elzevir_app::patrons::check_form(fields, form, asked).map_err(refused)
+}
+
+/// Refuses a card number typed for `patron`, or for a new one, that has not the length of
+/// the library's; the number the patron already has stays (patrons.md, items 54 and 55).
+///
+/// Koha: `Koha::Policy::Patrons::Cardnumber::is_valid`.
+pub(crate) fn check_card(
+    connection: &Connection,
+    cardnumber: &str,
+    patron: Option<PatronId>,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let cardnumber = cardnumber.trim();
+    if crate::policy::card_length(connection)?.takes(cardnumber) {
+        return Ok(());
+    }
+    let kept = match patron {
+        Some(patron) => connection
+            .query_row(
+                "SELECT cardnumber = ?2 FROM patrons WHERE id = ?1",
+                params![patron.0, cardnumber],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(StoreError::from)?
+            // Whoever is not on file is refused as such, by the write itself.
+            .unwrap_or(true),
+        None => false,
+    };
+    if kept {
+        Ok(())
+    } else {
+        Err(refused(PatronRefusal::CardnumberLength))
+    }
+}
+
+/// Refuses who is past the library's age limit on the day of their enrolment; a patron on
+/// file keeps the date of birth they have (patrons.md, items 64 and 66).
+///
+/// Koha: `members/memberentry.pl`, `ERROR_age_out_of_range`.
+fn check_age(
+    connection: &Connection,
+    fields: &PatronFields,
+    patron: Option<PatronId>,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let Some(born) = fields.date_of_birth else {
+        return Ok(());
+    };
+    let (limit, _) = crate::policy::age_limits(connection)?;
+    if !limit.refuses(born, fields.enrolled) {
+        return Ok(());
+    }
+    let kept = match patron {
+        Some(patron) => born_on_file(connection, patron)? == Some(born.to_string()),
+        None => false,
+    };
+    if kept {
+        Ok(())
+    } else {
+        Err(refused(PatronRefusal::AboveAgeLimit))
+    }
+}
+
+/// The date of birth a patron has on file.
+fn born_on_file(connection: &Connection, patron: PatronId) -> Result<Option<String>, StoreError> {
+    let born: Option<Option<String>> = connection
+        .query_row(
+            "SELECT date_of_birth FROM patrons WHERE id = ?1",
+            [patron.0],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(born.flatten())
 }
 
 fn set_reading_history(
@@ -168,10 +256,14 @@ fn set_reading_history(
     Ok(PatronOutput::ReadingHistorySet(patron))
 }
 
+/// The staff setting the password or taking it away. Without a staff member it is the same
+/// password in the current format, after a sign-in with Koha's hash (patron-account.md, item
+/// 4a), and who set it does not change.
 fn set_password(
     connection: &Connection,
     patron: PatronId,
     password_hash: Option<&str>,
+    actor: Option<i64>,
 ) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
     let changed = connection
         .execute(
@@ -181,6 +273,10 @@ fn set_password(
         .map_err(StoreError::from)?;
     if changed == 0 {
         return Err(refused(PatronRefusal::UnknownPatron));
+    }
+    if actor.is_some() {
+        crate::staff_set_passwords::mark(connection, patron, password_hash.is_some())
+            .map_err(StoreError::from)?;
     }
     Ok(PatronOutput::PasswordSet(patron))
 }
@@ -196,7 +292,7 @@ fn change_own_password(
 ) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
     let changed = connection
         .execute(
-            "UPDATE patrons SET password_hash = ?1
+            "UPDATE patrons SET password_hash = ?1, password_set_by_staff = 0
              WHERE id = ?2 AND password_hash = ?3 AND anonymized_at IS NULL",
             params![password_hash, patron.0, replaces],
         )
@@ -435,12 +531,40 @@ pub(crate) fn add_external_id(connection: &Connection) -> rusqlite::Result<()> {
     )
 }
 
+/// Migration of the preferred name (patrons.md, item 68): the column when missing, and the
+/// index of names that reads it.
+pub(crate) fn add_preferred_name(connection: &Connection) -> rusqlite::Result<()> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('patrons') WHERE name = 'preferred_name')",
+        [],
+        |row| row.get(0),
+    )?;
+    if !present {
+        connection.execute_batch("ALTER TABLE patrons ADD COLUMN preferred_name TEXT;")?;
+    }
+    connection.execute_batch(include_str!("preferred_name.sql"))
+}
+
+/// Migration of patrons.md, item 75: the column when missing.
+pub(crate) fn add_second_email(connection: &Connection) -> rusqlite::Result<()> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('patrons') WHERE name = 'second_email')",
+        [],
+        |row| row.get(0),
+    )?;
+    if present {
+        return Ok(());
+    }
+    connection.execute_batch("ALTER TABLE patrons ADD COLUMN second_email TEXT;")
+}
+
 /// The columns of `patrons` after `id`, in the order [`values`] gives them.
 const COLUMNS: &str = "cardnumber, surname, first_name, cpf, date_of_birth, email, phone, \
                        address, branch_id, category_id, enrolled, expires, staff_note, \
-                       reading_history, mobile_number, external_id";
+                       reading_history, mobile_number, external_id, preferred_name, \
+                       second_email";
 
-fn values(fields: &PatronFields, expires: Date) -> [Box<dyn rusqlite::ToSql + '_>; 16] {
+fn values(fields: &PatronFields, expires: Date) -> [Box<dyn rusqlite::ToSql + '_>; 18] {
     [
         Box::new(&fields.cardnumber),
         Box::new(&fields.surname),
@@ -466,6 +590,8 @@ fn values(fields: &PatronFields, expires: Date) -> [Box<dyn rusqlite::ToSql + '_
                 .map(|number| number.as_str().to_owned()),
         ),
         Box::new(&fields.external_id),
+        Box::new(&fields.preferred_name),
+        Box::new(&fields.second_email),
     ]
 }
 
@@ -494,7 +620,7 @@ pub(crate) fn add(
         .execute(
             &format!(
                 "INSERT INTO patrons (id, {COLUMNS})
-                 VALUES ({patron}, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)"
+                 VALUES ({patron}, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)"
             ),
             rusqlite::params_from_iter(values.iter()),
         )
@@ -503,6 +629,38 @@ pub(crate) fn add(
     crate::due_notices::start_from_category(connection, PatronId(patron), fields.category)
         .map_err(StoreError::from)?;
     Ok(PatronOutput::Added(PatronId(patron)))
+}
+
+/// Enrols a new patron typed at the desk: the library's form and card length, then
+/// [`add`].
+fn enrol(
+    connection: &Connection,
+    fields: &PatronFields,
+) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    check_form(connection, fields, &FormField::ALL)?;
+    check_card(connection, &fields.cardnumber, None)?;
+    check_age(connection, fields, None)?;
+    crate::patron_fields::check_required(connection, fields)?;
+    add(connection, fields)
+}
+
+/// Enrols a new patron and links their guarantor (guarantors.md, item 19). A refusal of
+/// the link undoes the enrolment with the command's savepoint.
+///
+/// Koha: `members/memberentry.pl`, `add_form` with a `guarantor_id`.
+fn add_dependent(
+    connection: &Connection,
+    new: &NewDependent,
+) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    let output = enrol(connection, &new.fields)?;
+    if let PatronOutput::Added(patron) = output {
+        let guarantor = Guarantor::Patron {
+            patron: new.guarantor,
+            relationship: new.relationship.clone(),
+        };
+        crate::guarantors::set(connection, patron, &[guarantor])?;
+    }
+    Ok(output)
 }
 
 pub(crate) fn update_patron(
@@ -539,7 +697,7 @@ pub(crate) fn update_patron(
         .execute(
             &format!(
                 "UPDATE patrons SET {assignments}, row_version = row_version + 1
-                 WHERE id = ?17"
+                 WHERE id = ?19"
             ),
             rusqlite::params_from_iter(values.iter()),
         )

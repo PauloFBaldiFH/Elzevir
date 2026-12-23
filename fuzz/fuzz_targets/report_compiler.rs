@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 
 use elzevir_app::reports::compiler::{Access, Filled, Given, Query, compile};
 use elzevir_app::reports::definition::{Answer, open};
+use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::Money;
 use libfuzzer_sys::fuzz_target;
 use serde_json::{Value, json};
@@ -37,7 +38,7 @@ fn compiled(text: &str, other: bool) -> Option<Query> {
             vec![given(asked.answer, other); count]
         })
         .collect();
-    let permissions = BTreeSet::new();
+    let permissions = BTreeSet::from([Permission::Cataloguing]);
     let access = Access {
         branches: &[],
         permissions: &permissions,

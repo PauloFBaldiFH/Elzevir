@@ -30,6 +30,14 @@ const LISTS: &[(&str, &str)] = &[
          LEFT JOIN items i ON i.id = t.item_id LEFT JOIN instances n ON n.id = i.instance_id
          WHERE t.patron_id = ?1 ORDER BY t.id",
     ),
+    // What the patron wrote about the loans they have (loan-notes.md, item 14).
+    (
+        "loan_notes",
+        "SELECT o.loan_id, o.note, o.noted_at, o.seen, i.barcode AS item_barcode
+         FROM loan_notes o JOIN loans l ON l.id = o.loan_id
+         LEFT JOIN items i ON i.id = o.item_id
+         WHERE l.patron_id = ?1 ORDER BY o.loan_id",
+    ),
     (
         "returned_loans",
         // A deleted Item is read from `deleted_items` (item-batches.md, item 27).
@@ -153,6 +161,12 @@ const LISTS: &[(&str, &str)] = &[
          WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
          ORDER BY notice_id",
     ),
+    (
+        "notice_loan_notes",
+        "SELECT * FROM notice_loan_notes
+         WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
+         ORDER BY notice_id",
+    ),
     // The patron's Telegram chats (message-preferences.md, item 27).
     (
         "telegram_links",
@@ -192,7 +206,14 @@ const LISTS: &[(&str, &str)] = &[
     // A request to erase their data, with the library's answer (patron-account.md, item 83).
     (
         "erasure_request",
-        "SELECT asked_at, answered_at, answer FROM patron_erasure_requests WHERE patron_id = ?1",
+        "SELECT asked_at, answered_at, answer, closed_at FROM patron_erasure_requests
+         WHERE patron_id = ?1",
+    ),
+    // Their answer to the library's privacy policy (privacy-policy-consent.md, item 10).
+    (
+        "policy_consent",
+        "SELECT accepted, answered_at, policy_url, closed_at FROM patron_policy_answers
+         WHERE patron_id = ?1",
     ),
     // A pending link to choose a password, without the key's hash (patron-account.md,
     // item 34).
@@ -218,8 +239,9 @@ const LISTS: &[(&str, &str)] = &[
     (
         "record_access",
         "SELECT at, kind FROM audit_log
-         WHERE kind IN ('patrons.view', 'patrons.reveal_cpf', 'patrons.export')
+         WHERE kind IN ('patrons.view', 'patrons.consult', 'patrons.reveal_cpf', 'patrons.export')
            AND coalesce(json_extract(command, '$.Patrons.View'),
+                        json_extract(command, '$.Patrons.Consult'),
                         json_extract(command, '$.Patrons.RevealCpf'),
                         json_extract(command, '$.Patrons.Export')) = ?1
          ORDER BY seq",

@@ -27,7 +27,7 @@
   {% for row in rows %}
   <li class="patron-line">
     <span class="patron-initials" aria-hidden="true">{{ row.initials }}</span>
-    <span class="patron-line-name"><a href="/equipe/leitores/{{ row.id }}">{{ row.name }}</a></span>
+    <span class="patron-line-name"><a href="/equipe/leitores/{{ row.id }}">{{ row.name }}</a>{% if let Some(text) = row.registered_name %} <small>{{ text }}</small>{% endif %}</span>
     <span class="patron-line-card z-compact">{{ row.cardnumber }}</span>
     <span class="z-compact" title="{{ row.category }}">{{ row.category }}</span>
     <span class="z-compact" title="{{ row.branch }}">{{ row.branch }}</span>
