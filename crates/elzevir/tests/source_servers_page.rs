@@ -8,7 +8,8 @@
 
 mod running_server;
 
-use std::net::SocketAddr;
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpListener};
 use std::path::Path;
 
 use elzevir_app::commands::{StaffCommand, WriteCommand};
@@ -330,4 +331,91 @@ fn only_who_keeps_the_list_opens_it_and_a_forged_form_changes_nothing() {
     };
     assert!(forged.add("Alfa", "").starts_with("HTTP/1.0 403"));
     assert!(forged.get(LIST).contains("No server yet."));
+}
+
+/// A Z39.50 server on this computer that takes one conversation and answers each message
+/// with the next of `answers`, then closes.
+fn neighbour(answers: &'static [&'static [u8]]) -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut message = vec![0_u8; 4096];
+        for answer in answers {
+            // Each request of the client is one short write.
+            if stream.read(&mut message).unwrap_or(0) == 0 {
+                return;
+            }
+            stream.write_all(answer).unwrap();
+        }
+    });
+    port
+}
+
+const GREETING: &[u8] = include_bytes!("../../elzevir-sources/tests/data/z3950-init-accepted.ber");
+const FOUND: &[u8] = include_bytes!("../../elzevir-sources/tests/data/z3950-search-found.ber");
+const RECORDS: &[u8] = include_bytes!("../../elzevir-sources/tests/data/z3950-present-records.ber");
+const REFUSED: &[u8] =
+    include_bytes!("../../elzevir-sources/tests/data/z3950-search-diagnostic.ber");
+
+#[test]
+fn a_test_reads_one_record_and_saves_nothing() {
+    let data = tempfile::tempdir().unwrap();
+    let (_server, address) = library(data.path());
+    let ana = Person::of(address, "ana");
+
+    // A server not yet in the list, with a word of the operator's.
+    let port = neighbour(&[GREETING, FOUND, RECORDS]);
+    let here = format!("host=127.0.0.1&porta={port}&testar=digitado&palavra=rio");
+    let page = ana.add("Vizinha", &here);
+    assert!(page.starts_with("HTTP/1.0 200"), "{page}");
+    assert!(page.contains("It works. The search for “rio”"), "{page}");
+    assert!(page.contains("<li>Read a record: "), "{page}");
+    assert!(page.contains("which is not saved yet"), "{page}");
+    assert!(page.contains("data-unsaved=\"true\""));
+    assert!(page.contains("name=\"nome\" value=\"Vizinha\""));
+    assert!(names(&ana.get(LIST)).is_empty());
+
+    // From the list, as it is kept, and in the step it stops at.
+    let port = neighbour(&[GREETING, REFUSED]);
+    ana.add("Vizinha", &format!("host=127.0.0.1&porta={port}"));
+    let list = ana.get(LIST);
+    assert!(list.contains("aria-label=\"Test: Vizinha\""), "{list}");
+    let page = ana.post(&format!("{LIST}/1"), "testar=guardado");
+    assert!(
+        page.contains("The test stopped at “Search”. The server refused"),
+        "{page}"
+    );
+    assert!(page.contains("(stopped here)</li></ol>"), "{page}");
+    assert!(page.contains("data-unsaved=\"false\""), "{page}");
+    assert!(!page.contains("which is not saved yet"));
+
+    // Nothing listens there any more.
+    let page = ana.post(&format!("{LIST}/1"), "testar=guardado");
+    assert!(page.contains("The test stopped at “Connect”"), "{page}");
+    assert!(page.contains(&format!("127.0.0.1:{port}/livros")), "{page}");
+    // A test is no change: the History holds the adding alone.
+    let history = ana.get(&format!("{LIST}/1/historico"));
+    assert_eq!(
+        history.matches("class=\"history-when\"").count(),
+        1,
+        "{history}"
+    );
+}
+
+#[test]
+fn a_test_that_cannot_start_says_what_to_correct() {
+    let data = tempfile::tempdir().unwrap();
+    let (_server, address) = library(data.path());
+    let ana = Person::of(address, "ana");
+    let page = ana.add("Vizinha", "porta=muitas&testar=digitado");
+    assert!(page.starts_with("HTTP/1.0 422"), "{page}");
+    assert!(page.contains("Not tested: the port “muitas”"), "{page}");
+    let word = "a".repeat(101);
+    let page = ana.add("Vizinha", &format!("testar=digitado&palavra={word}"));
+    assert!(page.contains("Not tested: the word to look for"), "{page}");
+
+    let cata = Person::of(address, "cata");
+    let page = cata.add("Vizinha", "testar=digitado");
+    assert!(page.starts_with("HTTP/1.0 403"), "{page}");
 }
