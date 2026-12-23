@@ -61,7 +61,7 @@ fn a_report_with_patrons_needs_the_permission_and_is_kept_in_the_history() {
     ] {
         let refused = run(addr, who, path, form);
         assert_status(&refused, 403);
-        let why = "This report reads the field Name (surname, first name), which needs the \
+        let why = "This report reads the field Name (surname, preferred or first name), which needs the \
                    permission “See patrons: find them and open their records”.";
         assert!(refused.contains(why), "{refused}");
         assert!(!refused.contains("Fictional") && !refused.contains("P71"));
@@ -103,7 +103,7 @@ fn a_report_with_patrons_needs_the_permission_and_is_kept_in_the_history() {
         request(addr, "GET", &path, &manager, "")
     };
     let of_sender = trail("sender");
-    let read = "with patron data: Name (surname, first name), Card number";
+    let read = "with patron data: Name (surname, preferred or first name), Card number";
     for line in ["Opened report 1", "Downloaded report 1"] {
         let line = format!("{line} {read}");
         assert_eq!(of_sender.matches(&line).count(), 1, "{line}: {of_sender}");
