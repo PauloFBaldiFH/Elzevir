@@ -66,6 +66,7 @@ mod card_summary;
 mod carousel_settings;
 mod catalog;
 mod catalog_settings;
+mod category_ages;
 mod category_move;
 mod charge_reduction;
 mod checkin_line;
@@ -1958,6 +1959,7 @@ fn patron_routes() -> Router<AppState> {
         )
         .merge(patron_details::staff_routes())
         .merge(self_renewal::routes())
+        .merge(category_ages::routes())
         .route(
             "/conta/entrar",
             get(patron_login::login_form).post(patron_login::log_in_patron),
