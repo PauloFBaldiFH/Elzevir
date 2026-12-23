@@ -155,7 +155,15 @@ impl Draw<'_> {
                 measures.push(measure);
             }
         }
-        json!({"summary": {"groups": groups, "measures": measures}})
+        let mut order = Vec::new();
+        for (kind, by) in (measures.iter().map(|measure| ("measure", &measure["of"])))
+            .chain(groups.iter().map(|group| ("group", &group["field"])))
+        {
+            if order.len() < 8 && self.below(3) == 1 {
+                order.push(json!({"by": {kind: by}, "descending": self.below(2) == 1}));
+            }
+        }
+        json!({"summary": {"groups": groups, "measures": measures, "order": order}})
     }
 
     fn filter(&mut self, entity: EntityId, depth: usize) -> Value {

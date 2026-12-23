@@ -4,7 +4,9 @@
 use super::field::FieldSql;
 use super::joins::{Builder, From};
 use super::{Bound, CompileError, Statement};
-use crate::reports::definition::{Definition, Measurement, Reach, ReachMany, Rows, Show, Summary};
+use crate::reports::definition::{
+    Definition, Measurement, Rank, Ranked, Reach, ReachMany, Rows, Show, Summary,
+};
 
 type Report = Definition<Reach, ReachMany>;
 
@@ -61,13 +63,8 @@ impl Builder<'_> {
             .collect();
         let mut order = Vec::new();
         for by in &rows.order {
-            // A column sorted by what it shows is so by its place, and worked out once.
             let place = rows.columns.iter().position(|column| column.field == by.by);
-            let field = self.field(from, &by.by);
-            let what = match place {
-                Some(at) if field.sorted() == field.shown() => (at + 1).to_string(),
-                _ => field.sorted(),
-            };
+            let what = in_order(&self.field(from, &by.by), place);
             order.push(if by.descending { what + " DESC" } else { what });
         }
         order.extend(from.key());
@@ -91,14 +88,34 @@ impl Builder<'_> {
         }
         let keys: Vec<_> = groups.iter().map(FieldSql::held).collect();
         let mut order = Vec::new();
+        for Rank { by, descending } in &summary.order {
+            let what = match by {
+                Ranked::Group(reach) => {
+                    let at = summary
+                        .groups
+                        .iter()
+                        .position(|group| group.field == *reach);
+                    in_order(&self.field(from, reach), at)
+                }
+                // Sorted by its place, a measure is worked out once.
+                Ranked::Measure(of) => {
+                    match summary.measures.iter().position(|one| one.of == *of) {
+                        Some(at) => (groups.len() + at + 1).to_string(),
+                        None => self.measured(from, of),
+                    }
+                }
+            };
+            order.push(if *descending { what + " DESC" } else { what });
+        }
         let mut ties = Vec::new();
-        for (at, group) in groups.iter().enumerate() {
-            let sorted = group.sorted();
-            if sorted == group.shown() {
-                order.push((at + 1).to_string());
-            } else {
+        for (at, (column, group)) in summary.groups.iter().zip(&groups).enumerate() {
+            let named =
+                |level: &Rank<_>| matches!(&level.by, Ranked::Group(by) if *by == column.field);
+            if !summary.order.iter().any(named) {
+                order.push(in_order(group, Some(at)));
+            }
+            if group.sorted() != group.shown() {
                 // Two texts, or two names of a list, can stand in the same place.
-                order.push(sorted);
                 ties.push(group.held());
             }
         }
@@ -142,6 +159,15 @@ impl Builder<'_> {
         } else {
             format!("FROM {}\nWHERE {}", from.sql(), conditions.join(" AND "))
         }
+    }
+}
+
+/// What sorts by a field shown in the column `at`. One sorted by what it shows is so by its
+/// place, and worked out once.
+fn in_order(field: &FieldSql, at: Option<usize>) -> String {
+    match at {
+        Some(at) if field.sorted() == field.shown() => (at + 1).to_string(),
+        _ => field.sorted(),
     }
 }
 
