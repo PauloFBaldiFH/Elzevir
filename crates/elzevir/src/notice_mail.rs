@@ -969,7 +969,7 @@ mod tests {
         let central = ("Central".to_owned(), 1);
         assert_eq!(waiting(&store), std::slice::from_ref(&central));
         // Nobody listens on the port: tried again later.
-        let nobody = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let nobody = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = nobody.local_addr().unwrap().port();
         drop(nobody);
         assert_eq!(send_reports(&store, &settings(port), &t, day(19)), None);
