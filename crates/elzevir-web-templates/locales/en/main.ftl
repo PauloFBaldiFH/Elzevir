@@ -1388,10 +1388,12 @@ alternatives-heading = Another book has this number. Choose another one, or keep
 alternatives-none = Another book has this number, and Elzevir found no other one to suggest. Check the edition, year and volume, or keep the number and edit it in the grid.
 alternatives-author = This author already has another number on this shelf. Choose it, or keep the generated one:
 alternatives-order = The generated number would leave this author out of alphabetical order among the books of this class. Choose the one that fits, or keep the generated one:
+alternatives-recorded = The record came with another book number, which does not start with the letter of this entry. Choose it, or keep the generated one:
 alternative-keep = Keep the shared number
 alternative-keep-generated = Keep the generated number
 alternative-established = The number this author already has on the shelf
 alternative-ordered = Between the authors that come before and after this one
+alternative-recorded = The book number that came with the record
 alternative-whole-number = The whole number of the author table, which this profile shortens
 alternative-extra-digit = One more digit in the author number
 alternative-translator = The translator's initial after the language
@@ -1557,6 +1559,9 @@ call-why-event-no-year = It is an event, but its name in the record does not hav
 call-why-lc = The Cutter comes from the Library of Congress table. It is a starting point: compare it with the books on each side.
 call-why-lc-between = The Library of Congress table leaves out one of the first letters, so the Cutter was placed between the nearest ones. Check the books on each side before using it.
 call-why-lc-numeral = It starts with a numeral, which goes before the letter A. The Cutter is the middle of the span .A12 to .A19. Check the other numerals of this class before using it.
+call-why-lc-book = The Cutter is the one that came with the record, “{ $book }”. A date in it is left out, because the layout decides the date. Compare it with the books on each side.
+call-why-lc-book-other = The record came with the book number “{ $book }”, which does not start with the letter of this entry, so it was not used.
+call-why-lc-book-unread = The record also has “{ $book }” after the class. It is not a single Cutter, so it was not used. Check the record.
 call-why-volume = The volume is the one saved with the item. Under “Volume” you can type another for this preview.
 call-why-volume-left-out = The typed volume was left out, because the layout of this profile has no place for it.
 call-why-chronology = The date of the issue is the one saved with the item.
@@ -2248,6 +2253,11 @@ patron-new = New patron
 patron-edit = Edit patron
 patron-surname = Surname
 patron-first-name = First name
+patron-more-fields = More fields
+patron-more-fields-filled = { $count ->
+    [one] 1 field filled in
+   *[other] { $count } fields filled in
+ }
 patron-preferred-name = Preferred name
 patron-preferred-name-hint = The name the person uses, such as a chosen name, when it is not the first name. The library calls the person by it everywhere.
 patron-registered-name = first name: { $name }
@@ -2772,6 +2782,12 @@ choice-patron-required-fields-second_email = Second e-mail
 choice-patron-required-fields-phone = Phone
 choice-patron-required-fields-address = Address
 choice-patron-required-fields-staff_note = Staff note
+choice-change-staff-password = When the staff set a patron's password, does the patron have to choose another one the first time they sign in?
+choice-change-staff-password-search = password, first sign-in, change, reset, force, staff, OPAC, patron, ForcePasswordResetWhenSetByStaff
+choice-preview-staff-passwords = { $patrons ->
+    [one] One patron uses a password the staff set, and would be asked for another the next time they use the account.
+   *[other] { $patrons } patrons use a password the staff set, and would be asked for another the next time they use the account.
+}
 choice-patron-hidden-fields = Which fields does the library leave out of the patron form? What is already on file stays, and a field left out is never required.
 choice-patron-hidden-fields-search = patron form, registration, fields, hidden, leave out, unwanted, BorrowerUnwantedField
 choice-patron-hidden-fields-first_name = First name
@@ -2784,6 +2800,18 @@ choice-patron-hidden-fields-second_email = Second e-mail
 choice-patron-hidden-fields-phone = Phone
 choice-patron-hidden-fields-address = Address
 choice-patron-hidden-fields-staff_note = Staff note
+choice-patron-folded-fields = Which fields does the desk form keep folded under "More fields"? A required field is never folded.
+choice-patron-folded-fields-search = patron form, registration, fields, fold, collapse, short, quick add, CollapseFieldsPatronAddForm, PatronQuickAddFields
+choice-patron-folded-fields-first_name = First name
+choice-patron-folded-fields-preferred_name = Preferred name
+choice-patron-folded-fields-cpf = ID number
+choice-patron-folded-fields-external_id = External identifier
+choice-patron-folded-fields-date_of_birth = Date of birth
+choice-patron-folded-fields-email = E-mail
+choice-patron-folded-fields-second_email = Second e-mail
+choice-patron-folded-fields-phone = Phone
+choice-patron-folded-fields-address = Address
+choice-patron-folded-fields-staff_note = Staff note
 choice-dependent-prefill-fields = When a dependent is registered, which fields come filled in from the guarantor's record? The staff may change them before saving.
 choice-dependent-prefill-fields-search = dependent, guarantor, guarantee, family, child, minor, fill in, copy, PrefillGuaranteeField
 choice-dependent-prefill-fields-surname = Surname
@@ -5530,6 +5558,8 @@ opac-password-done = Your password changed. You can sign in with it now.
 opac-password-change = Change password
 opac-password-current = Current password
 opac-password-wrong-current = The current password is not right.
+opac-password-staff-set = The library set this password for you. Choose one that only you know to go on to your account.
+opac-password-unchanged = The new password is the one you already have. Choose another one.
 opac-password-changed = Your password changed. Other places where you were signed in were signed out.
 opac-policy = Privacy policy
 opac-policy-read = Read the library's privacy policy (opens in another tab)
@@ -5900,6 +5930,7 @@ patron-password-none = This patron has no password and cannot sign in to the OPA
 patron-password-set = This patron can sign in to the OPAC with the card number and a password.
 patron-password-new = New password
 patron-password-hint = At least 8 characters, and not the card number or the ID number. Tell the patron in person; it is never shown again.
+patron-password-first = The first time they sign in, the patron has to choose another one.
 patron-password-save = Set password
 patron-password-remove = Remove OPAC access
 patron-password-saved = The OPAC password was saved.
@@ -8992,6 +9023,14 @@ quality-rules-missing = { $count ->
     }
 quality-rules-saved = Rules saved. They are in force now.
 quality-rules-error-stale = Nothing was saved: someone changed these rules meanwhile. What you marked is still here; the counts above are of the rules saved now. Save again to replace them.
+quality-mark = { $count ->
+        [one] { $count } missing
+       *[other] { $count } missing
+    }
+quality-field = The library expects a value here
+quality-filter = To fill in
+quality-filter-any = Any expected property
+quality-filter-measuring = The catalog is still being read for a new rule: this list may still grow.
 
 ## The library's appearance (docs/specs/interface/appearance.md).
 tool-appearance = Appearance

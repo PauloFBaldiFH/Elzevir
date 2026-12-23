@@ -1,4 +1,4 @@
--- Undo migration 285 (the rows of the block matrix).
+-- Undo migration 287 (the rows of the block matrix).
 ALTER TABLE circulation_settings DROP COLUMN auto_return_checked_out;
 ALTER TABLE circulation_settings DROP COLUMN restriction_blocks_renewing;
 ALTER TABLE circulation_settings DROP COLUMN overdues_block_checkout;
@@ -7,7 +7,7 @@ ALTER TABLE circulation_settings DROP COLUMN block_withdrawn_returns;
 ALTER TABLE circulation_settings DROP COLUMN lost_item_checkout;
 ALTER TABLE circulation_settings DROP COLUMN allow_not_for_loan_override;
 ALTER TABLE circulation_settings DROP COLUMN allow_too_many_override;
--- Undo migration 284 (the loan, enrolment and hold choices that elzevir.toml could already set).
+-- Undo migration 286 (the loan, enrolment and hold choices that elzevir.toml could already set).
 ALTER TABLE circulation_settings DROP COLUMN total_holds_limit;
 ALTER TABLE circulation_settings DROP COLUMN expire_waiting_holds;
 ALTER TABLE circulation_settings DROP COLUMN patrons_suspend_holds;
@@ -18,11 +18,14 @@ ALTER TABLE circulation_settings DROP COLUMN patrons_control_automatic_renewal;
 ALTER TABLE circulation_settings DROP COLUMN automatic_renewal_notices;
 ALTER TABLE circulation_settings DROP COLUMN automatic_renewal_base;
 ALTER TABLE circulation_settings DROP COLUMN renewal_base;
--- Undo migration 283 (the choice to require a payment method).
+-- Undo migration 285 (the choice to require a payment method).
 ALTER TABLE circulation_settings DROP COLUMN require_payment_method;
--- Undo migration 282 (the methods payments are received in).
+-- Undo migration 284 (the methods payments are received in).
 DROP TABLE IF EXISTS patron_payment_methods;
 ALTER TABLE account_lines DROP COLUMN payment_method;
+-- Undo migration 283 (its column goes with `circulation_settings` below).
+-- Undo migration 282 (its other column goes with `circulation_settings` below).
+ALTER TABLE patrons DROP COLUMN password_set_by_staff;
 -- Undo migration 281 (the permissions to discount and to refund a charge).
 DELETE FROM staff_permissions WHERE permission IN ('discount', 'refund');
 DELETE FROM staff_profile_permissions WHERE permission IN ('discount', 'refund');

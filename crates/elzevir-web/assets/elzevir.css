@@ -1656,6 +1656,14 @@ a.card-works { text-decoration: none; }
 .form-field { position: relative; }
 .form-field[data-inherited] input, .form-field[data-inherited] select, .form-field[data-inherited] textarea { border-style: dashed; background: var(--elzevir-color-hub-bg); }
 .inherited-mark { position: absolute; right: 0; top: 0; font-size: 0.66rem; font-style: italic; color: var(--text-muted); }
+/* What the library expects and the record misses (docs/specs/catalog/quality-rules.md, items 16 and 17). */
+.missing-mark { flex: none; display: inline-flex; align-items: center; gap: 4px; font: inherit; font-size: 0.72rem; padding: 2px 8px; border: 1px dashed var(--pill-text); border-radius: 999px; background: transparent; color: var(--pill-text); cursor: pointer; }
+.missing-mark .badge-icon { width: 13px; height: 13px; }
+.missing-text { font-size: 0.72rem; font-style: italic; color: var(--text-muted); }
+.items-missing { list-style: none; }
+.glance .missing-mark, .rail .missing-mark { display: none; }
+.expected-mark { margin: 0 0 2px; font-size: 0.75rem; font-weight: 600; color: var(--pill-text); }
+.form-field[data-expected] { border-inline-start: 3px solid var(--pill-text); padding-inline-start: 8px; }
 
 /* Item grid (docs/specs/catalog/items.md, items 17 to 28). */
 .items-stack.editing > .item-pill { display: none; }
@@ -1753,6 +1761,7 @@ main:has(.notice-center) { max-width: 72rem; }
 .registry-branch > .code-rows input[type=text] { font-weight: 600; }
 .registry-contact { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 8px; margin: 8px 0; }
 .registry-contact label { display: grid; gap: 2px; font-size: 0.85rem; }
+.registry-contact > .patron-more { grid-column: 1 / -1; }
 .registry-contact input { font: inherit; padding: 4px 8px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; min-width: 0; }
 .registry-contact button { justify-self: start; align-self: end; font: inherit; color: inherit; padding: 4px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; background: transparent; cursor: pointer; }
 .registry-prefix-hint { grid-column: 1 / -1; margin: 0; }

@@ -402,6 +402,9 @@
     name of who uses a preferred name ([patrons](../circulation/patrons.md),
     item 71). It has no preview: it changes
     what a list says, not a record.
+    `patron_folded_fields` says which fields the desk form keeps folded
+    ([patron form](../circulation/patron-form.md), items 11 to 14), from Koha's
+    `CollapseFieldsPatronAddForm` and `PatronQuickAddFields`. It has no preview: it changes how a form is drawn.
     `notice_email` says which of a patron's two addresses the notices go to,
     from Koha's three preferences on the same question
     ([patrons](../circulation/patrons.md), items 75 to 81). It has no preview: it changes the next notices, not a
@@ -536,7 +539,7 @@
     (`ReasonRequired`), since the file gives none. A group with nothing to
     bring answers 422 and says so.
 31. **The group "Holds"** (evolution roadmap item `W2-28`, second group).
-    Migration 284 adds three columns, empty at first:
+    Migration 286 adds three columns, empty at first:
     - `circulation.holds.patrons_suspend_holds` (Koha: `SuspendHoldsOpac`,
       yes): whether patrons suspend and resume their own holds in the OPAC
       and the API ([patron account](../opac/patron-account.md), item 25a).
@@ -562,7 +565,7 @@
     with 0 to 3 holds; the domain test replays each line through
     `CirculationPolicy::resolve` with the value the switch saves.
 32. **The checkout rows of the group "Desk blocks"** (evolution roadmap item
-    `W2-28`, third group). Migration 285 adds three columns, empty at first:
+    `W2-28`, third group). Migration 287 adds three columns, empty at first:
     `circulation.desk_blocks.allow_too_many_override` (Koha:
     `AllowTooManyOverride`, yes),
     `circulation.desk_blocks.allow_not_for_loan_override` (Koha:
@@ -573,7 +576,7 @@
     effect and their proof against the oracle are in
     [desk exceptions](../circulation/desk-exceptions.md), items 21 to 24.
 33. **The check-in rows of the group "Desk blocks"** (evolution roadmap item
-    `W2-28`, fourth group). Migration 285 adds two columns, empty at first:
+    `W2-28`, fourth group). Migration 287 adds two columns, empty at first:
     `circulation.desk_blocks.block_withdrawn_returns` (Koha:
     `BlockReturnOfWithdrawnItems`, yes) and
     `circulation.desk_blocks.block_lost_returns` (Koha:
@@ -582,7 +585,7 @@
     the desk and over SIP2 and their proof are in
     [desk exceptions](../circulation/desk-exceptions.md), items 25 to 27.
 34. **The patron rows of the group "Desk blocks"** (evolution roadmap item
-    `W2-28`, fifth group). Migration 285 adds two columns, empty at first:
+    `W2-28`, fifth group). Migration 287 adds two columns, empty at first:
     `circulation.desk_blocks.overdues_block_checkout` (Koha:
     `OverduesBlockCirc`, `noblock`, `confirmation` or `block`; `noblock`) and
     `circulation.desk_blocks.restriction_blocks_renewing` (Koha:
@@ -591,7 +594,7 @@
     their proof are in
     [desk exceptions](../circulation/desk-exceptions.md), items 28 to 30.
 35. **The row of an Item on loan to another patron** (evolution roadmap item
-    `W2-28`, sixth group). Migration 285 adds one column, empty at first:
+    `W2-28`, sixth group). Migration 287 adds one column, empty at first:
     `circulation.desk_blocks.auto_return_checked_out` (Koha:
     `AutoReturnCheckedOutItems`, no). It has no key in the file, a change
     needs its reason, and the switch from Koha saves it. Its effect and its

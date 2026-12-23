@@ -269,6 +269,9 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
         Impact::PatronsToAccept { patrons } => {
             return t.get_numbers("choice-preview-patrons-to-accept", &[("patrons", patrons)]);
         }
+        Impact::StaffPasswords { patrons } => {
+            return t.get_numbers("choice-preview-staff-passwords", &[("patrons", patrons)]);
+        }
         Impact::AccountsToClose { accounts: n } => {
             return t.get_numbers("choice-preview-accounts-to-close", &[("accounts", n)]);
         }
@@ -469,6 +472,7 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::HoldPlacedLibraryEmail => row.hold_placed_library_email.is_some(),
         ChoiceKey::PrintNoticesMaxLines => row.print_notices_max_lines.is_some(),
         ChoiceKey::EmailOverduesNoEmail => row.email_overdues_no_email.is_some(),
+        ChoiceKey::PatronFoldedFields => row.patron_folded_fields.is_some(),
         ChoiceKey::DependentPrefillFields => row.dependent_prefill_fields.is_some(),
         ChoiceKey::UpdateExpiryDateOnCategoryChange => {
             row.update_expiry_date_on_category_change.is_some()
@@ -481,6 +485,7 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::PatronLoanNotes => row.patron_loan_notes.is_some(),
         ChoiceKey::PolicyConsent => row.policy_consent.is_some(),
         ChoiceKey::UnsubscribeReflectionDays => row.unsubscribe_reflection_days.is_some(),
+        ChoiceKey::ChangeStaffPassword => row.change_staff_password.is_some(),
         ChoiceKey::RenewalBase => row.renewal_base.is_some(),
         ChoiceKey::AutomaticRenewalBase => row.automatic_renewal_base.is_some(),
         ChoiceKey::AutomaticRenewalNotices => row.automatic_renewal_notices.is_some(),
