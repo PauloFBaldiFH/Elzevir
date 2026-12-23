@@ -354,6 +354,8 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 .shelf-list { display: grid; gap: 6px; padding: 0; list-style: none; }
 .shelf-list li { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
 .shelf-end { margin-top: 18px; }
+.shelf-links { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; }
+.inventory-marks { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0; }
 .strip-action button, a.strip-action { padding: 2px 8px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; background: var(--elzevir-color-soft); color: inherit; font-size: 12px; }
 .strip-count { margin: 6px 0 0; color: var(--elzevir-color-muted); }
 .cover-line { border-left-color: var(--elzevir-color-signal-available); }
@@ -3567,6 +3569,7 @@ main:has(.print-sheet-layout) { max-width: 84rem; }
 .server-form:has([name="protocolo"][value="sru"]:checked) .of-z3950,
 .server-form:has([name="tipo"][value="bibliographic"]:checked) .for-authority,
 .server-form:has([name="tipo"][value="authority"]:checked) .for-bibliographic { display: none; }
+.server-tested ol { margin: 8px 0; padding-left: 1.4em; font-variant-numeric: tabular-nums; }
 .servers-conflict table { margin: 8px 0; border-collapse: collapse; }
 .servers-conflict th, .servers-conflict td { padding: 4px 12px 4px 0; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 .vendor-contracts .vendors-head h2 { margin: 0; }
@@ -3736,7 +3739,7 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 .relation-map .card-top { margin-bottom: 4px; padding-bottom: 4px; }
 .relation-instance, .relation-item { --card-border: var(--inst-border); --card-tint: var(--inst-bg); --pill-bg: var(--inst-pill); --pill-text: var(--inst-accent); }
 .relation-subscription { --card-border: var(--work-border); --card-tint: var(--work-bg); --pill-bg: var(--work-pill); --pill-text: var(--work-accent); }
-.relation-issue { --card-border: var(--hub-border); --card-tint: var(--hub-bg); --pill-bg: var(--hub-pill); --pill-text: var(--hub-accent); }
+.relation-issue, .relation-origin { --card-border: var(--hub-border); --card-tint: var(--hub-bg); --pill-bg: var(--hub-pill); --pill-text: var(--hub-accent); }
 .relation-detail, .relation-more { color: var(--text-muted); font-size: 0.78rem; }
 .relation-more { margin: 0; }
 .relation-map .cord-path.missing { stroke: var(--elzevir-color-out-text); opacity: 1; }
