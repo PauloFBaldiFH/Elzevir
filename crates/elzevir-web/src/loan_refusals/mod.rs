@@ -13,7 +13,7 @@ use elzevir_app::staff::Permission;
 use elzevir_data::RuleKind;
 use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_domain::catalog::Money;
-use elzevir_domain::checkout::{Confirm, HeldFor, Impossible, Owed, Passed, TooMany};
+use elzevir_domain::checkout::{Confirm, HeldFor, Impossible, OverdueLoans, Owed, Passed, TooMany};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::policy::Source;
 use elzevir_domain::renewal::RenewalRefusal;
@@ -159,6 +159,9 @@ pub(crate) fn impossible(t: &I18n, reason: &Impossible, sources: &Sources<'_>) -
             t.get("loan-source-restriction"),
             t.get("loan-next-lift"),
         ),
+        Impossible::Overdue(overdue) => {
+            overdue_loans(t, overdue, "loan-next-return-overdue", sources)
+        }
         Impossible::PatronExpired(day) => line(
             t.get_with("checkout-impossible-expired", "date", &shown(t, *day)),
             t.get("loan-source-patron-record"),
@@ -203,6 +206,9 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
             t.get("loan-source-loan"),
             t.get("loan-next-check-in-first"),
         ),
+        Confirm::Overdue(overdue) => {
+            overdue_loans(t, overdue, "loan-next-return-overdue-or-confirm", sources)
+        }
         Confirm::GuaranteesDebt(owed) => debt_to_confirm(
             t,
             "checkout-confirm-guarantees-debt",
@@ -226,17 +232,29 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
         Confirm::TooMany(too_many) => line(
             limit_text(t, "checkout-confirm-too-many", too_many),
             limit_source(t, too_many, sources),
-            next_for_rule(t, "loan-next-confirm-limit", sources),
+            next_for_rule(
+                t,
+                if sources.may_open_exception {
+                    "loan-next-open-exception-or-return"
+                } else {
+                    "loan-next-ask-exception-or-return"
+                },
+                sources,
+            ),
         ),
         Confirm::NotForLoan(_) => line(
             t.get("checkout-confirm-not-for-loan"),
             t.get("loan-source-item"),
-            t.get("loan-next-confirm-or-status"),
+            t.get(if sources.may_open_exception {
+                "loan-next-open-exception-or-status"
+            } else {
+                "loan-next-ask-exception-or-status"
+            }),
         ),
         Confirm::Lost { origin, .. } => line(
             t.get("checkout-confirm-lost"),
-            setting_source(t, Setting::LostItem, *origin),
-            t.get("loan-next-confirm-found"),
+            setting_source(t, Setting::Choice(ChoiceKey::LostItemCheckout), *origin),
+            next_for_choice(t, "loan-next-confirm-found", sources),
         ),
         Confirm::HighHolds { shortened, origin } => line(
             crate::circulation::shortened_text(t, "checkout-confirm-high-holds", shortened),
@@ -301,6 +319,15 @@ pub(crate) fn renewal(t: &I18n, reason: &RenewalRefusal, sources: &Sources<'_>) 
             },
             next_for_rule(t, "loan-next-return-and-lend", sources),
         ),
+        RenewalRefusal::Restricted { origin } => line(
+            t.get("renew-error-suspended"),
+            setting_source(
+                t,
+                Setting::Choice(ChoiceKey::RestrictionBlocksRenewing),
+                *origin,
+            ),
+            next_for_choice(t, "loan-next-lift", sources),
+        ),
         RenewalRefusal::Overdue { origin } => line(
             t.get("renew-error-overdue"),
             setting_source(
@@ -342,6 +369,19 @@ pub(crate) fn renewal(t: &I18n, reason: &RenewalRefusal, sources: &Sources<'_>) 
             )
         }
     }
+}
+
+/// The patron's overdue loans, with the choice that makes them stop or ask.
+fn overdue_loans(t: &I18n, overdue: &OverdueLoans, next: &str, sources: &Sources<'_>) -> Explained {
+    line(
+        t.get_with("checkout-why-overdue", "count", &overdue.count.to_string()),
+        setting_source(
+            t,
+            Setting::Choice(ChoiceKey::OverduesBlockCheckout),
+            overdue.origin,
+        ),
+        next_for_choice(t, next, sources),
+    )
 }
 
 fn item_line(t: &I18n, fact: &str) -> Explained {
@@ -474,8 +514,6 @@ fn rule_label(t: &I18n, kind: RuleKind) -> String {
 pub(crate) enum Setting {
     /// A choice of the choice registry, named by the question its screen asks.
     Choice(ChoiceKey),
-    /// Whether lending a lost Item warns, which has no choice yet.
-    LostItem,
 }
 
 impl Setting {
@@ -489,7 +527,6 @@ impl Setting {
                 let question = text.split_inclusive('?').next().unwrap_or_default();
                 t.get_with("loan-setting-choice", "question", question)
             }
-            Self::LostItem => t.get("loan-setting-lost-item"),
         }
     }
 }

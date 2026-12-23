@@ -120,7 +120,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'telegram_links', 'telegram_offset', 'patron_relationships', 'patron_guarantors',
                             'patron_password_recovery', 'patron_registration_requests', 'patron_former_cards', 'patron_detail_requests', 'patron_erasure_requests', 'patron_policy_answers',
                             'board_notes', 'contents', 'content_images', 'content_versions', 'appearance', 'page_former_slugs',
-                            'item_status_names', 'hold_cancellation_reasons', 'hold_cancellation_requests',
+                            'item_status_names', 'return_claims', 'hold_cancellation_reasons', 'hold_cancellation_requests',
                             'instance_datestamps', 'koha_keys', 'koha_external_id_type', 'covers', 'cover_lookups', 'cover_links', 'cover_searches',
                             'capture_confirmations', 'capture_institution', 'capture_settings', 'ai_center', 'ai_own_keys',
                             'source_servers', 'source_server_fields', 'source_server_logins', 'source_server_marks', 'source_server_entry', 'source_server_health', 'source_server_days',
@@ -128,7 +128,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'subscriptions', 'subscription_renewals', 'subscription_irregular', 'serial_issues', 'subscription_history',
                             'suggestions', 'suggestion_reasons', 'availability_changes', 'opac_item_rules', 'opac_settings', 'opac_exempt_categories', 'opac_copy_changes', 'opac_record_changes', 'suggestion_changes',
                             'authority_distinct', 'agent_search_terms', 'subject_search_terms', 'agent_own_identifiers', 'subject_own_identifiers', 'authority_withdrawn_identifiers', 'currencies', 'koha_currencies', 'vendors', 'vendor_contacts', 'subscription_vendors', 'vendor_purchasing', 'vendor_payment_methods', 'vendor_other_names', 'vendor_contact_acquisitions', 'payment_methods', 'vendor_contracts', 'baskets', 'basket_users', 'order_lines', 'order_line_suggestions', 'order_line_items', 'basket_order_mails', 'order_cancel_reasons', 'order_line_cancellations', 'basket_groups', 'basket_group_baskets', 'order_line_transfers', 'order_line_claims', 'invoices', 'invoice_adjustments', 'adjustment_reasons', 'order_line_receipts', 'order_line_subscriptions', 'vendor_changes', 'order_line_changes', 'invoice_changes',
-                            'quality_rules', 'quality_settings', 'quality_misses', 'instances_to_catalog', 'record_defaults',
+                            'quality_rules', 'quality_settings', 'quality_misses', 'instances_to_catalog', 'record_defaults', 'order_arrivals',
                             'record_lists', 'record_list_entries', 'record_list_sharees',
                             'record_list_invitations',
                             'print_sheets', 'printer_adjustments', 'label_designs',
@@ -137,7 +137,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'budgets', 'funds', 'fund_users', 'suggestion_costs',
                             'control_numbers', 'host_keys', 'instance_hosts',
                             'part_keys', 'instance_parts', 'work_link_keys', 'instance_link_keys', 'import_catalog_cursors', 'import_activities', 'import_source_rows', 'deleted_items',
-                            'deleted_instances', 'deleted_works', 'deleted_hubs', 'deleted_instance_files', 'operation_batches', 'record_merges', 'last_renamings', 'last_saves', 'serial_alerts', 'routing_lists', 'routing_list_patrons')
+                            'deleted_instances', 'deleted_works', 'deleted_hubs', 'deleted_instance_files', 'operation_batches', 'record_batches', 'record_batch_rows', 'record_merges', 'records_apart', 'last_renamings', 'last_saves', 'serial_alerts', 'routing_lists', 'routing_list_patrons')
          ORDER BY name",
     )?;
     statement

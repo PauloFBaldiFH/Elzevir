@@ -156,3 +156,150 @@ fn a_summary_by_parts_of_a_day_names_them_and_asks_for_one() {
     let mondays = run(addr, &sender, &path, "q.days=1&q.since=2026-03-20");
     assert!(mondays.contains("1 line in the whole report."));
 }
+
+#[test]
+fn a_cross_has_a_column_for_each_value_on_the_page_and_in_the_files() {
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    shelve(&db, 5);
+    db.execute_batch(
+        "UPDATE items SET call_number = '869.3 A1' WHERE barcode IN ('C0001', 'C0002');
+         UPDATE items SET call_number = '030 E1' WHERE barcode IN ('C0003');",
+    )
+    .unwrap();
+    let (_server, addr) = start(data.path());
+    let sender = sign_in(addr, "sender");
+    let cross = |across: &str, measures| {
+        json!({
+            "version": 2, "entity": "item",
+            "show": {"summary": {
+                "groups": [{"field": "home_branch.name"}],
+                "across": across, "measures": measures, "totals": true
+            }}
+        })
+    };
+    let one = json!([{"of": {"count": "id"}, "title": "Copies"}]);
+    let by_class = cross("main_class", one);
+    assert_status(&import(addr, &sender, "By class", &by_class), 303);
+    let path = format!("{STUDIO}/1/rodar");
+    let page = run(addr, &sender, &path, "");
+    let heads: Vec<_> = ["No value", "000\u{2013}099", "800\u{2013}899"].to_vec();
+    let mut last = page.find(">Copies</button>").expect(&page);
+    for head in &heads {
+        // These columns do not sort: only what is over the whole line does.
+        assert!(!page.contains(&format!(">{head}</button>")), "{page}");
+        let at = page.find(&format!(">{head}</th>")).expect(&page);
+        assert!(at > last, "{head}");
+        last = at;
+    }
+    assert!(
+        page.contains("Total of the report</th><td>5</td><td>2</td><td>1</td><td>2</td>"),
+        "{page}"
+    );
+    // Asked for by hand, such a column leaves the report in its own order.
+    let by_hand = run(addr, &sender, &path, "sort=3");
+    assert!(!by_hand.contains("aria-sort"), "{by_hand}");
+
+    let csv = run(addr, &sender, &path, "size=50&format=csv");
+    let line = format!("Copies,{}\r\n", heads.join(","));
+    assert!(
+        csv.contains(&line) && csv.contains("Total of the report,5,2,1,2\r\n"),
+        "{csv}"
+    );
+    let json = run(addr, &sender, &path, "size=50&format=json");
+    assert!(json.contains(r#""totals":[null,5,2,1,2]"#), "{json}");
+
+    let two = json!([{"of": {"count": "id"}}, {"of": {"count": "id"}, "share": true}]);
+    let named = cross("main_class", two);
+    assert_status(&import(addr, &sender, "Two measures", &named), 303);
+    let page = run(addr, &sender, &format!("{STUDIO}/2/rodar"), "");
+    assert!(
+        page.contains(">No value \u{b7} Item ID: how many (%)</th>"),
+        "{page}"
+    );
+}
+
+#[test]
+fn a_cross_with_too_many_columns_says_how_many_it_can_have() {
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    shelve(&db, 101);
+    let (_server, addr) = start(data.path());
+    let sender = sign_in(addr, "sender");
+    let by_barcode = json!({
+        "version": 2, "entity": "item",
+        "show": {"summary": {
+            "across": "barcode", "measures": [{"of": {"count": "id"}}]
+        }}
+    });
+    assert_status(&import(addr, &sender, "Too wide", &by_barcode), 303);
+    let path = format!("{STUDIO}/1/rodar");
+    let refused = "and here it can have 100. There are more.";
+    for asked in ["", "size=50&format=csv"] {
+        let page = run(addr, &sender, &path, asked);
+        assert_status(&page, 422);
+        assert!(page.contains(refused), "{page}");
+    }
+}
+
+#[test]
+fn a_ready_report_is_saved_as_a_copy_and_runs() {
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    shelve(&db, 5);
+    db.execute_batch(
+        "UPDATE items SET call_number = '869.3 A1' WHERE barcode IN ('C0001', 'C0002');
+         UPDATE instances SET publisher = 'Blue House';",
+    )
+    .unwrap();
+    let (_server, addr) = start(data.path());
+    let sender = sign_in(addr, "sender");
+    let templates = format!("{STUDIO}/modelos");
+    let take = |report: &str| run(addr, &sender, &templates, &format!("report={report}"));
+
+    let taken = take("collection");
+    assert_status(&taken, 303);
+    let own = format!("{STUDIO}/1/rodar");
+    assert!(taken.contains(&format!("location: {own}")), "{taken}");
+    let page = run(addr, &sender, &own, "");
+    for part in [
+        "<h1>Collection by class and content</h1>",
+        "<tr><td>800\u{2013}899</td><td>2</td><td>2</td></tr>",
+        "Total of the report</th><td>5</td><td>5</td>",
+    ] {
+        assert!(page.contains(part), "{part}: {page}");
+    }
+    // The same Items as the report on the fixed page.
+    let fixed = request(
+        addr,
+        "GET",
+        "/equipe/relatorios?relatorio=acervo",
+        &sender,
+        "",
+    );
+    for (class, items) in [("800\u{2013}899", 2), ("No class", 3)] {
+        let line = format!("<td>{class}</td><td>Not described</td><td>{items}</td>");
+        assert!(fixed.contains(&line), "{line}: {fixed}");
+    }
+
+    let again = take("collection");
+    assert_status(&again, 409);
+    assert!(again.contains("The report was not saved."), "{again}");
+    assert_status(&take("other"), 400);
+    let publishers = take("publishers");
+    assert_status(&publishers, 303);
+    let page = run(addr, &sender, &format!("{STUDIO}/2/rodar"), "");
+    assert!(
+        page.contains("<tr><td>Blue House</td><td>1</td></tr>"),
+        "{page}"
+    );
+
+    let forged = request(
+        addr,
+        "POST",
+        &templates,
+        &format!("{sender}Content-Type: application/x-www-form-urlencoded\r\n"),
+        "csrf=other&report=authors",
+    );
+    assert_status(&forged, 403);
+}

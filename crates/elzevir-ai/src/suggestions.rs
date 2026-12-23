@@ -81,6 +81,8 @@ values and return {{}} if the ISBN alone is insufficient. Never invent a value o
     let suggestion = match validate_proposal(reply.text.as_bytes()) {
         Ok(proposal) => {
             if !proposal.isbns().is_empty()
+                || !proposal.stated().is_empty()
+                || !proposal.languages().is_empty()
                 || (fields == MissingWorkFields::Title && !proposal.contributions().is_empty())
                 || (fields == MissingWorkFields::Contributions && proposal.work_title().is_some())
             {

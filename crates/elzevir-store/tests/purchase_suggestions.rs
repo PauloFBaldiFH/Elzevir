@@ -938,6 +938,7 @@ fn a_decision_queues_the_readers_notice_once() {
             title: "Rios do interior".to_owned(),
             author: Some("Clara Mendes".to_owned()),
             reason: Some("Para o acervo".to_owned()),
+            hold: None,
         })
     );
     assert_eq!(pending.first().unwrap().library, "Central");

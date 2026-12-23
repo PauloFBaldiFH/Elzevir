@@ -3,7 +3,7 @@
 //! read from the `audit_log`: each command names the entities it touched, and its JSON
 //! says which parts it changed.
 
-use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::catalog::{BatchId, InstanceId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use serde_json::Value as Json;
 
@@ -12,6 +12,7 @@ use crate::catalog::{
     AuthorityRole, CatalogCommand, CatalogOutput, CatalogReadError, ImportOutcome,
 };
 use crate::commands::WriteCommand;
+use crate::record_duplicates::TellApart;
 
 /// Most entries a history shows; older ones are left out.
 pub const HISTORY_LIMIT: usize = 100;
@@ -104,6 +105,7 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         // other of the two now (record-merge.md, item 19).
         CatalogOutput::Merged(merged) => merged.entities(),
         CatalogOutput::Unmerged(unmerged) => unmerged.entities(),
+        CatalogOutput::Batch(slice) => slice.changed.clone(),
         // Everything that went, and the block above that stayed (record-bin.md, item 31).
         CatalogOutput::BlockDeleted(deleted) => deleted
             .entities()
@@ -216,6 +218,14 @@ pub trait HistoryReader: Send + Sync {
     ///
     /// When storage fails.
     fn save(&self, seq: i64) -> Result<Option<crate::undo::KeptSave>, CatalogReadError>;
+
+    /// The entries of the log that merged `block` with another and that can still be undone
+    /// (docs/specs/catalog/record-merge.md, item 35).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn merges_of(&self, block: EntityRef) -> Result<Vec<i64>, CatalogReadError>;
 }
 
 /// Most source rows the "Import origin" panel shows for one Instance.
@@ -300,6 +310,14 @@ pub enum Change {
     },
     /// It undid a merge (docs/specs/catalog/record-merge.md, item 19).
     MergeUndone,
+    /// It changed one property of it, in this batch of many records
+    /// (docs/specs/catalog/record-batches.md, item 23).
+    InBatch(BatchId),
+    /// It said that records with a number in common are not one
+    /// (docs/specs/catalog/record-merge.md, item 46).
+    ToldApart,
+    /// It took that back (docs/specs/catalog/record-merge.md, item 47).
+    ListedAgain,
     /// It moved an Item from one Instance to another (docs/specs/catalog/moving.md).
     ItemMoved,
     /// It moved an Instance from one Work to another (docs/specs/catalog/moving.md, §4).
@@ -436,6 +454,11 @@ fn change_of(command: &WriteCommand) -> Change {
             kept: merge.kept.entity(),
         },
         CatalogCommand::UndoMerge(_) => Change::MergeUndone,
+        CatalogCommand::Batch(command) => command.batch().map_or(Change::Other, Change::InBatch),
+        CatalogCommand::TellApart(told) => match told {
+            TellApart::From { .. } => Change::ToldApart,
+            TellApart::Join(_) => Change::ListedAgain,
+        },
         CatalogCommand::MoveItem(_) => Change::ItemMoved,
         CatalogCommand::FinishCataloging(_) => Change::CatalogingFinished,
         CatalogCommand::AddDeskRecord(_) => Change::CreatedAtDesk,

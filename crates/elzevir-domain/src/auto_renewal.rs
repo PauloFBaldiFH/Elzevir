@@ -30,6 +30,8 @@ pub enum AutoRenewalRefusal {
     TooSoon,
     /// No renewals left (Koha: `too_many`).
     TooMany,
+    /// The patron is suspended or restricted (Koha: `restriction`).
+    Restricted,
     /// An overdue loan blocks it (Koha: `overdue`).
     Overdue,
     /// The balance is over the renewal limit (Koha: `too_much_owing`).
@@ -40,11 +42,12 @@ pub enum AutoRenewalRefusal {
 
 impl AutoRenewalRefusal {
     /// Every refusal.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::OnSite,
         Self::TooLate,
         Self::TooSoon,
         Self::TooMany,
+        Self::Restricted,
         Self::Overdue,
         Self::TooMuchOwing,
         Self::OnHold,
@@ -58,6 +61,7 @@ impl AutoRenewalRefusal {
             Self::TooLate => "auto_too_late",
             Self::TooSoon => "auto_too_soon",
             Self::TooMany => "too_many",
+            Self::Restricted => "restriction",
             Self::Overdue => "overdue",
             Self::TooMuchOwing => "too_much_owing",
             Self::OnHold => "on_reserve",
@@ -128,6 +132,7 @@ impl AutoRenewal {
                 | Self::Refused(
                     AutoRenewalRefusal::TooMany
                         | AutoRenewalRefusal::OnHold
+                        | AutoRenewalRefusal::Restricted
                         | AutoRenewalRefusal::Overdue
                         | AutoRenewalRefusal::TooLate
                 )
@@ -227,6 +232,7 @@ pub fn auto_renewal(
     }
     if let Err(refusal) = limits(facts, settings) {
         return AutoRenewal::Refused(match refusal {
+            RenewalRefusal::Restricted { .. } => Why::Restricted,
             RenewalRefusal::Overdue { .. } => Why::Overdue,
             RenewalRefusal::TooMuchOwing { .. } => Why::TooMuchOwing,
             _ => Why::TooMany,
@@ -367,6 +373,7 @@ mod tests {
                 .unwrap(),
             renewals: 0,
             on_site: false,
+            restricted: false,
             other_overdue: false,
             balance: Money(0),
             on_hold: false,
@@ -497,7 +504,7 @@ mod tests {
         {
             assert_eq!(AutoRenewal::from_code(result.code()), Some(result));
         }
-        assert_eq!(AutoRenewal::from_code("restriction"), None);
+        assert_eq!(AutoRenewal::from_code("too_unseen"), None);
     }
 
     #[test]

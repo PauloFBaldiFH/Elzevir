@@ -12,6 +12,7 @@
 
 use std::collections::BTreeSet;
 
+use elzevir_app::board::{BoardCommand, NoticeBoard};
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::editing::{CatalogEditor, Edit, EditFailed};
@@ -46,6 +47,9 @@ use elzevir_domain::statement::EntityKind;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 use rusqlite::Connection;
+
+#[path = "order_receipts/on_the_way.rs"]
+mod on_the_way;
 
 fn amount(text: &str) -> Amount {
     Amount::parse(text, DecimalMark::Point).unwrap()
@@ -1594,4 +1598,68 @@ fn the_list_of_titles_received_has_pages_and_starts_with_the_one_that_waits_long
     assert_eq!((last.page, last.titles.len()), (2, 1));
     // A page past the end, as after finishing the last title of it, is the last one.
     assert_eq!(page(9), last);
+}
+
+/// What the staff home of `staff` tells: the lines with their copies, and how many in all.
+fn told(library: &Library, staff: StaffId, limit: usize) -> (Vec<(i64, u16)>, usize) {
+    let arrivals = library.store.arrivals(staff, limit).unwrap();
+    let newest = arrivals
+        .newest
+        .iter()
+        .map(|arrival| (arrival.line.0, arrival.copies))
+        .collect();
+    (newest, arrivals.total)
+}
+
+#[test]
+fn whoever_created_the_line_is_told_what_arrived_until_they_say_they_saw_it() {
+    let library = library();
+    let (clerk, receiver) = (library.clerk, library.receiver);
+    library.line(1, 1, 5, false);
+    library.line(2, 1, 1, false);
+    library.line(3, 1, 1, false);
+    library
+        .connection()
+        .execute_batch(&format!(
+            "UPDATE order_lines SET creator_id = {} WHERE id = 1;
+             UPDATE order_lines SET creator_id = {} WHERE id = 2;",
+            clerk.0, receiver.0
+        ))
+        .unwrap();
+    let split = library.received(receipt(1, 1, 2, "29.99")).split.unwrap();
+    assert_eq!(told(&library, clerk, 5), (vec![(split.0, 2)], 1));
+    let first = library.store.arrivals(clerk, 5).unwrap().newest.remove(0);
+    assert_eq!(first.title, "Romance fictício");
+    assert_eq!(first.on, date(2027, 1, 5));
+    library.received(LineReceipt {
+        received_on: date(2027, 1, 6),
+        ..receipt(1, 2, 3, "29.99")
+    });
+    assert_eq!(told(&library, clerk, 5), (vec![(1, 3), (split.0, 2)], 2));
+    assert_eq!(told(&library, clerk, 1), (vec![(1, 3)], 2));
+    // Who received their own order knows it, and a line without a creator tells no one.
+    library.received(receipt(2, 1, 1, "29.99"));
+    library.received(receipt(3, 1, 1, "29.99"));
+    assert_eq!(told(&library, receiver, 5), (vec![], 0));
+
+    // Another person's button takes nothing from this home.
+    let seen = |staff: StaffId, line: i64| {
+        let command = BoardCommand::ArrivalsSeen(vec![LineId(line)]);
+        NoticeBoard::change(&library.store, staff, command).unwrap();
+    };
+    seen(receiver, 1);
+    assert_eq!(told(&library, clerk, 5).1, 2);
+    seen(clerk, 1);
+    seen(clerk, 1);
+    assert_eq!(told(&library, clerk, 5), (vec![(split.0, 2)], 1));
+
+    // Undoing the first receipt gives its copies to line 1 and takes the note away.
+    library.undone(LineId(1), ItemStatusChange::Unchanged);
+    library.undone(split, ItemStatusChange::Unchanged);
+    assert_eq!(told(&library, clerk, 5), (vec![], 0));
+    // Received in full again, it is told again, and undoing takes it away.
+    library.received(receipt(1, library.version(1), 5, "29.99"));
+    assert_eq!(told(&library, clerk, 5), (vec![(1, 5)], 1));
+    library.undone(LineId(1), ItemStatusChange::Unchanged);
+    assert_eq!(told(&library, clerk, 5), (vec![], 0));
 }
