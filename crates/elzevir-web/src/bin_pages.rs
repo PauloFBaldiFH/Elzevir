@@ -705,7 +705,10 @@ fn back(
 }
 
 /// The title of a block of another deletion that came along.
-fn title_of(catalog: &dyn CatalogReader, block: EntityRef) -> Result<String, CatalogReadError> {
+pub(crate) fn title_of(
+    catalog: &dyn CatalogReader,
+    block: EntityRef,
+) -> Result<String, CatalogReadError> {
     let found = match block.entity {
         EntityKind::Hub => catalog
             .series_hub(elzevir_domain::catalog::HubId(block.id))?

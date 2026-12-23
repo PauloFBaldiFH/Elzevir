@@ -264,13 +264,7 @@ fn compile_under(
         // Without groups, its one line is the total.
         Show::Summary(summary) => summary.totals && !summary.groups.is_empty(),
     };
-    let (lines, of_branches, mut personal) = builder().lines(definition, heads)?;
-    let (across, named) = builder().across(definition)?;
-    // Its values are read whatever the lines have.
-    let unnamed: Vec<_> = (named.into_iter())
-        .filter(|name| !personal.contains(name))
-        .collect();
-    personal.extend(unnamed);
+    let (lines, of_branches, personal) = builder().lines(definition, heads)?;
     Ok(Query {
         lines,
         of_branches,
@@ -282,7 +276,7 @@ fn compile_under(
         },
         totals,
         limit,
-        across,
+        across: builder().across(definition)?,
     })
 }
 
