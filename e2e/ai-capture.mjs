@@ -185,6 +185,75 @@ try {
   await page.keyboard.press("Escape");
   assert.ok(await focused(open));
 
+  // The wider reading: what neither side has starts left out, and one button takes the
+  // rest, except what differs and a language that no edition confirms.
+  const wide = (property, photo, edition, more = {}) =>
+    ({ property, name: property, photo, edition, status: "-", differs: false, optional: true, suggested: false, ...more });
+  const wider = { comparison: "wide", origin: "North source", kinds: [["person", "Person"]],
+    languages: [["por", "Portuguese (por)"], ["spa", "Spanish (spa)"]], fields: [
+      wide("title", ["Photo title"], ["Source title"], { optional: undefined, differs: true }),
+      wide("contributions", [], ["Person · Aster Vale"], { optional: undefined }),
+      wide("isbns", [isbn], [isbn], { optional: undefined }),
+      wide("edition", ["3ª edição"], []),
+      wide("place", [], ["Olinda"]),
+      wide("publisher", ["A publisher with a long name, printed whole on the title page"], ["Buriti"], { differs: true }),
+      wide("date", ["2008"], ["2008"]),
+      wide("extent", ["256 p."], []),
+      wide("series", [], []),
+      wide("languages", ["Portuguese (por)"], [], { suggested: true }),
+    ] };
+  async function openWider() {
+    await page.route(url + "/editions/comparar", route => route.fulfill({ json: wider }), { times: 1 });
+    await openComparison();
+  }
+  const pick = property => picks.locator(`[data-property="${property}"] > select`);
+  await openWider();
+  assert.equal(await pick("series").inputValue(), "omit");
+  // Nothing was chosen yet, so leaving asks nothing. An unexpected dialog would be dismissed
+  // and the comparison would stay.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  assert.ok(await focused(open));
+
+  await openWider();
+  const suggested = await picks.getAttribute("data-suggestion");
+  const languageRow = station.locator("[data-comparison] tbody tr").last();
+  assert.ok((await languageRow.innerText()).includes(suggested), "A judged language is called a suggestion");
+  const agreeing = picks.getByRole("button", { name: await picks.getAttribute("data-agreeing"), exact: true });
+  await agreeing.press("Enter");
+  const taken = {};
+  for (const { property } of wider.fields) taken[property] = await pick(property).inputValue();
+  assert.deepEqual(taken, { title: "", contributions: "edition", isbns: "photograph", edition: "photograph",
+    place: "edition", publisher: "", date: "photograph", extent: "photograph", series: "omit", languages: "" });
+  assert.ok(await focused(pick("title")), "The focus goes to the first property still open");
+  assert.ok((await picks.innerText()).includes(await picks.getAttribute("data-remaining")));
+
+  await pick("title").selectOption("photograph");
+  await pick("publisher").selectOption("replace");
+  await picks.locator('[data-property="publisher"] input').fill("Editora Buriti");
+  await pick("languages").selectOption("replace");
+  const spoken = picks.locator('[data-property="languages"] div select');
+  assert.ok(await focused(spoken), "A language is chosen from the list");
+  await spoken.selectOption("spa");
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    // The table scrolls inside its own area.
+    const over = await station.evaluate(el => [...el.querySelectorAll("*")]
+      .filter(one => !one.closest("[data-values] table") && one.checkVisibility() && one.getBoundingClientRect().right > document.documentElement.clientWidth + 1)
+      .map(one => `${one.tagName}.${one.className}`));
+    assert.deepEqual(over, [], `Wider than ${width}px`);
+  }
+  await agreeing.press("Enter");
+  assert.ok(await focused(prepare), "Nothing is left open");
+  await page.route(url + "/wide/previa", route => route.fulfill({ status: 422 }), { times: 1 });
+  const asked = page.waitForRequest(url + "/wide/previa");
+  await prepare.press("Enter");
+  assert.deepEqual((await asked).postDataJSON(), { choose: { ...taken, title: "photograph",
+    publisher: { replace: "Editora Buriti" }, languages: { replace: ["spa"] } } });
+  await page.waitForFunction(() => !document.querySelector("[data-picks] select").disabled);
+  assert.ok((await picks.innerText()).includes(await picks.getAttribute("data-invalid")));
+  await leaveComparison();
+
   // A late denial from an abandoned comparison must not close the next review.
   await compare();
   let release;

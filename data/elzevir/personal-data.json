@@ -118,7 +118,7 @@
       "table": "notice_suggestions",
       "through": "notices",
       "personal": [],
-      "other": ["notice_id", "title", "author", "reason"],
+      "other": ["notice_id", "title", "author", "reason", "hold"],
       "export": ["notice_suggestions"],
       "anonymize": "kept",
       "why": "What a kept notice said of a purchase suggestion (item 4)."

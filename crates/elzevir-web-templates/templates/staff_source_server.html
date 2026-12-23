@@ -59,6 +59,15 @@
     </div>
     <p class="form-hint" id="server-databases-hint">{{ t.get("sources-databases-hint") }}</p>
     <p class="form-hint" id="server-charset-hint">{{ t.get("sources-charset-hint") }}</p>
+    <details class="server-attributes"{% if form.shows_attributes() %} open{% endif %}>
+      <summary>{{ t.get("sources-attributes") }}</summary>
+      <p class="form-hint" id="server-attributes-hint">{{ t.get("sources-attributes-hint") }}</p>
+      <div class="currency-fields">
+        <label class="currency-field"><span>{{ t.get("sources-attributes-every") }}</span><input type="text" name="atributos" value="{{ form.attributes }}" maxlength="2000" autocomplete="off" spellcheck="false" aria-describedby="server-attributes-hint server-attributes-every-hint"{% if form.wrong("atributos") %} aria-invalid="true" autofocus{% endif %}></label>
+        {% for own in form.field_attributes %}<label class="currency-field for-{{ own.records }}"><span>{{ own.label }}</span><input type="text" name="{{ own.name }}" value="{{ own.value }}" maxlength="2000" autocomplete="off" spellcheck="false" placeholder="{{ own.usual }}" aria-describedby="server-attributes-hint"{% if form.wrong(own.name.as_str()) %} aria-invalid="true" autofocus{% endif %}></label>{% endfor %}
+      </div>
+      <p class="form-hint" id="server-attributes-every-hint">{{ t.get("sources-attributes-every-hint") }}</p>
+    </details>
   </section>
   <section class="currency-form of-sru" aria-labelledby="server-sru-title">
     <h2 id="server-sru-title">SRU</h2>

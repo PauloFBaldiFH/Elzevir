@@ -1557,6 +1557,28 @@ const FILL_HOLDS_AT_CHECKIN: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.holds.hold_for_suggester`.
+const HOLD_FOR_SUGGESTER: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.hold_for_suggester",
+    domain: ChoiceDomain::Circulation,
+    column: "hold_for_suggester",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PlaceHoldsOnOrdersFromSuggestions"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-hold-for-suggester",
+    search_words: "choice-hold-for-suggester-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.holds.holds_on_damaged_items`.
 const HOLDS_ON_DAMAGED_ITEMS: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.holds_on_damaged_items",
@@ -2245,6 +2267,8 @@ pub enum ChoiceKey {
     ExpireWaitingHolds,
     /// `circulation.holds.fill_holds_at_checkin`.
     FillHoldsAtCheckin,
+    /// `circulation.holds.hold_for_suggester`.
+    HoldForSuggester,
     /// `circulation.holds.holds_on_damaged_items`.
     HoldsOnDamagedItems,
     /// `circulation.holds.holds_on_own_loans`.
@@ -2299,7 +2323,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 90] = [
+    pub const ALL: [Self; 91] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -2365,6 +2389,7 @@ impl ChoiceKey {
         Self::HoldReminderDays,
         Self::ExpireWaitingHolds,
         Self::FillHoldsAtCheckin,
+        Self::HoldForSuggester,
         Self::HoldsOnDamagedItems,
         Self::HoldsOnOwnLoans,
         Self::PatronChangesPickup,
@@ -2463,6 +2488,7 @@ impl ChoiceKey {
             Self::HoldReminderDays => &HOLD_REMINDER_DAYS,
             Self::ExpireWaitingHolds => &EXPIRE_WAITING_HOLDS,
             Self::FillHoldsAtCheckin => &FILL_HOLDS_AT_CHECKIN,
+            Self::HoldForSuggester => &HOLD_FOR_SUGGESTER,
             Self::HoldsOnDamagedItems => &HOLDS_ON_DAMAGED_ITEMS,
             Self::HoldsOnOwnLoans => &HOLDS_ON_OWN_LOANS,
             Self::PatronChangesPickup => &PATRON_CHANGES_PICKUP,
