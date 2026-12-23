@@ -5364,6 +5364,70 @@ studio-measure-mean = { $field }: média
 studio-measure-least = { $field }: menor
 studio-field-or = { $first } ou { $second }
 studio-measure-greatest = { $field }: maior
+studio-block-rows = Listar cada { $entity }
+studio-block-summary = Resumir por grupo cada { $entity }
+studio-block-ask = perguntando
+studio-block-columns = mostrando
+studio-block-order = em ordem de
+studio-block-where = somente onde
+studio-block-groups = uma linha para cada
+studio-block-measures = medindo
+studio-block-limit = só as primeiras linhas: { $limit }
+studio-block-column = { $field } com o título { $title }
+studio-block-sort = { $field } { $direction }
+studio-block-ascending = em ordem crescente
+studio-block-descending = em ordem decrescente
+studio-block-measure = { $measure }: { $field } com o título { $title }
+studio-block-measure-count = quantos
+studio-block-measure-distinct = quantos diferentes
+studio-block-measure-sum = soma
+studio-block-measure-average = média
+studio-block-measure-least = menor ou mais antigo
+studio-block-measure-greatest = maior ou mais recente
+studio-block-question = perguntar por { $title }
+studio-block-test-equal = é
+studio-block-test-not-equal = não é
+studio-block-test-less = é menor que
+studio-block-test-at-most = é no máximo
+studio-block-test-more = é maior que
+studio-block-test-at-least = é no mínimo
+studio-block-test-less-text = vem antes de
+studio-block-test-at-most-text = é ou vem antes de
+studio-block-test-more-text = vem depois de
+studio-block-test-at-least-text = é ou vem depois de
+studio-block-test-less-day = é antes de
+studio-block-test-at-most-day = é até
+studio-block-test-more-day = é depois de
+studio-block-test-at-least-day = é a partir de
+studio-block-test-starts-with = começa com
+studio-block-test-contains = contém
+studio-block-test-one-of = é um destes
+studio-block-test-one-of-answers = é uma das respostas a
+studio-block-test-missing = não tem valor
+studio-block-test-present = tem valor
+studio-block-test-yes = é sim
+studio-block-test-no = é não
+studio-block-entry = o valor { $value }
+studio-block-all = todas estas
+studio-block-any = qualquer uma destas
+studio-block-not = não é verdade que
+studio-block-some = tem pelo menos um registro em { $many } onde
+studio-block-or = ou, sem valor,
+studio-block-or-add = Sem valor, ler outro campo
+studio-block-or-remove = Ler um campo a menos
+studio-block-answer = a resposta a { $question }
+studio-block-today = hoje, { $count } dias { $direction }
+studio-block-month = primeiro dia do mês, { $count } meses { $direction }
+studio-block-year = primeiro dia do ano, { $count } anos { $direction }
+studio-block-earlier = antes
+studio-block-later = depois
+studio-block-choose = escolha…
+studio-block-search = Digite para encontrar
+studio-block-found = Opções: { $count }
+studio-block-part-report = Relatório
+studio-block-part-shown = O que mostra
+studio-block-part-conditions = Condições
+studio-block-part-values = Valores e perguntas
 studio-mine = Meus relatórios
 studio-save-refused = Não foi possível salvar. Confira o título, o SQL e os limites da definição. Se outra revisão foi salva, reabra o relatório antes de editar.
 studio-to-sql = Substituir rascunho SQL por estes blocos
@@ -6506,9 +6570,11 @@ shelf-count = Instâncias encontradas
 alternatives-heading = Outro livro já tem este número. Escolha outro ou mantenha este:
 alternatives-none = Outro livro já tem este número, e o Elzevir não achou outro para sugerir. Confira a edição, o ano e o volume, ou mantenha o número e edite na planilha.
 alternatives-author = Este autor já tem outro número nesta estante. Escolha esse número ou mantenha o gerado:
+alternatives-order = O número gerado deixaria este autor fora da ordem alfabética entre os livros desta classe. Escolha o que cabe ou mantenha o gerado:
 alternative-keep = Manter o número repetido
 alternative-keep-generated = Manter o número gerado
 alternative-established = O número que este autor já tem na estante
+alternative-ordered = Entre os autores que vêm antes e depois deste
 alternative-whole-number = O número inteiro da tabela de autor, que este perfil abrevia
 alternative-extra-digit = Mais um dígito no número do autor
 alternative-translator = A inicial do tradutor depois do idioma
@@ -6521,6 +6587,7 @@ neighbors-first = Nada antes: seria o primeiro
 neighbors-last = Nada depois: seria o último
 neighbors-unknown = O Elzevir não sabe dizer o lugar deste número: ele não segue a classificação, ou a classificação não tem uma ordem de estante conhecida. Confira na estante.
 neighbors-failed = Não foi possível ler a estante. Confira antes de salvar.
+neighbors-unclear = Os autores desta classe mais próximos deste não estão em ordem alfabética na estante, e por isso o Elzevir não sugere outro número. Confira a estante e digite o número que cabe.
 neighbors-unread = { $count ->
     [one] 1 exemplar salvo ficou fora desta comparação, porque o número de chamada dele não segue esta classificação.
    *[other] { $count } exemplares salvos ficaram fora desta comparação, porque o número de chamada deles não segue esta classificação.
@@ -9224,6 +9291,37 @@ subscription-page-all-issues = { $count ->
     [one] Ver { $count } fascículo
    *[other] Ver todos os { $count } fascículos
 }
+subscription-page-relations = A que esta assinatura está ligada
+relation-map-list = Lista de relações
+relation-map-total = { $count ->
+    [one] { $count } relação
+   *[other] { $count } relações
+}
+relation-kind-subscription = Assinatura
+relation-kind-issue = Fascículo
+relation-column-issues = Fascículos
+relation-column-items = Exemplares
+relation-subscribes = assina
+relation-subscribed-by = assinada por
+relation-issue-of = fascículo de
+relation-issue = fascículo
+relation-became-item = virou exemplar
+relation-from-issue = veio do fascículo
+relation-broken-late = atrasado
+relation-broken-claimed = reclamado
+relation-broken-missing = não veio
+relation-broken-overdue = passou da data
+relation-more-issues = { $count ->
+    [one] { $count } outro fascículo
+   *[other] { $count } outros fascículos
+}
+relation-more-items = { $count ->
+    [one] e mais { $count } exemplar
+   *[other] e mais { $count } exemplares
+}
+keys-relation-move = Ir ao bloco ao lado, acima ou abaixo, no desenho das relações
+keys-relation-list = Ver as relações do bloco em lista e ir ao bloco da outra ponta
+keys-relation-back = Fechar a lista de relações e voltar ao bloco
 subscription-issues-title = Fascículos de { $title }
 subscription-issues-name = Fascículos da assinatura
 subscription-issues-back = Voltar à assinatura

@@ -201,11 +201,73 @@ pub fn class_cutters(class: &str) -> usize {
         .trim()
         .trim_start_matches(|c: char| c.is_ascii_alphabetic())
         .split(|c: char| !c.is_ascii_alphanumeric())
-        .filter(|word| {
-            let digits = word.trim_start_matches(|c: char| c.is_ascii_uppercase());
-            word.len() == digits.len() + 1 && digits.starts_with(|c: char| c.is_ascii_digit())
-        })
+        .filter(|word| is_cutter(word))
         .count()
+}
+
+/// One capital letter and a digit right after it.
+fn is_cutter(word: &str) -> bool {
+    let digits = word.trim_start_matches(|c: char| c.is_ascii_uppercase());
+    word.len() == digits.len() + 1 && digits.starts_with(|c: char| c.is_ascii_digit())
+}
+
+/// The figures of the Cutter that starts with `letter` in a call number, after `class`: `66`
+/// in `QA76.73 .C66d 2020`. `None` when the call number is of another class, such as
+/// `QA76.73.J38 C66` for `QA76.73`, or has another initial.
+#[must_use]
+pub fn figures_after<'a>(call_number: &'a str, class: &str, letter: char) -> Option<&'a str> {
+    let (before, rest) = call_number.split_once(class)?;
+    if class.is_empty() || before.ends_with(|c: char| c.is_ascii_alphanumeric()) {
+        return None;
+    }
+    let mut words = rest.split(|c: char| !c.is_ascii_alphanumeric());
+    // A class that goes on, as `QA7` in `QA76`, is another class.
+    if words.next() != Some("") {
+        return None;
+    }
+    let mut words = words.filter(|word| !word.is_empty());
+    let tail = words.next()?.strip_prefix(letter)?;
+    if words.next().is_some_and(is_cutter) {
+        return None;
+    }
+    let digits = tail.trim_start_matches(|c: char| c.is_ascii_digit());
+    tail.strip_suffix(digits).filter(|found| !found.is_empty())
+}
+
+/// The longest figures compared. No printed table comes near it.
+const MAX_FIGURES: usize = 8;
+
+/// The shortest figures strictly between two others, read as decimals, and among those the
+/// ones nearest the middle, so that there is room on both sides. They never end in 0 or 1.
+/// `None` for the end of the span: before `low` there is nothing, or nothing after `high`.
+///
+/// Returns `None` when `low` does not come before `high`, or a figure is too long to read.
+#[must_use]
+pub fn figures_between(low: Option<&str>, high: Option<&str>) -> Option<String> {
+    // Two places more than the figures read, so that there is always one between them.
+    const PLACES: usize = MAX_FIGURES + 2;
+    const WHOLE: u64 = 10_000_000_000;
+    let read = |figures: &str| -> Option<u64> {
+        if figures.is_empty() || figures.len() > MAX_FIGURES {
+            return None;
+        }
+        format!("{figures:0<PLACES$}").parse().ok()
+    };
+    // Below 1 there is no room: 0 and 1 are left for what comes before every other book.
+    let low = low.map_or(Some(WHOLE / 10), read)?;
+    let high = high.map_or(Some(WHOLE), read)?;
+    let middle = u64::midpoint(low, high);
+    let mut step = WHOLE;
+    (1..=PLACES).find_map(|length| {
+        step /= 10;
+        // Two steps on each side of the middle always hold one that does not end in 0 or 1.
+        let near = (middle / step).saturating_sub(2)..=middle / step + 3;
+        near.filter(|n| n % 10 > 1)
+            .map(|n| (n, n * step))
+            .filter(|(_, value)| low < *value && *value < high)
+            .min_by_key(|(_, value)| value.abs_diff(middle))
+            .map(|(n, _)| format!("{n:0length$}"))
+    })
 }
 
 #[cfg(test)]
@@ -317,7 +379,70 @@ mod tests {
         }
     }
 
+    #[test]
+    fn the_book_number_is_read_after_its_class_only() {
+        for (call_number, class, expected) in [
+            ("QA76.73 .C66 2020", "QA76.73", Some("66")),
+            ("QA76.73.C66d 2020", "QA76.73", Some("66")),
+            ("REF QA76.73 .C66", "QA76.73", Some("66")),
+            ("TX749.5.B43 C58 2020", "TX749.5.B43", Some("58")),
+            // Another class, another initial, or no Cutter at all.
+            ("QA76.73.C15 C66", "QA76.73", None),
+            ("QA76.73 .C66", "QA76", None),
+            ("QA76 .C66", "QA7", None),
+            ("BQA76 .C66", "QA76", None),
+            ("QA76 .D66", "QA76", None),
+            ("QA76 .C 2020", "QA76", None),
+            ("QA76", "QA76", None),
+            ("QA76 .C66", "", None),
+        ] {
+            assert_eq!(
+                figures_after(call_number, class, 'C'),
+                expected,
+                "{call_number}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_cutter_fits_between_two_others() {
+        for (low, high, expected) in [
+            (Some("58"), Some("63"), Some("6")),
+            (Some("58"), Some("6"), Some("59")),
+            (Some("58"), Some("59"), Some("585")),
+            (Some("5"), Some("52"), Some("509")),
+            (Some("58"), None, Some("8")),
+            (None, Some("3"), Some("2")),
+            (None, Some("2"), Some("15")),
+            (None, None, Some("5")),
+            // The shelf is not in order, or there is no room.
+            (Some("63"), Some("58"), None),
+            (Some("58"), Some("58"), None),
+            (Some("123456789"), None, None),
+            (Some(""), None, None),
+        ] {
+            assert_eq!(
+                figures_between(low, high).as_deref(),
+                expected,
+                "{low:?} {high:?}"
+            );
+        }
+    }
+
     proptest! {
+        #[test]
+        fn what_fits_is_strictly_between_and_leaves_room(
+            one in "[1-9][0-9]{0,6}[1-9]", other in "[1-9][0-9]{0,6}[1-9]",
+        ) {
+            let (low, high) = if one < other { (&one, &other) } else { (&other, &one) };
+            let found = figures_between(Some(low), Some(high));
+            prop_assert_eq!(found.is_some(), one != other);
+            if let Some(found) = found {
+                prop_assert!(low < &found && &found < high, "{} {} {}", low, found, high);
+                prop_assert!(!found.ends_with(['0', '1']), "{}", found);
+            }
+        }
+
         #[test]
         fn figures_leave_room_and_follow_the_order_of_the_letters(
             initial in "[a-z]", one in "[a-z]{0,6}", other in "[a-z]{0,6}",
