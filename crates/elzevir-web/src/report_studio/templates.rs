@@ -490,7 +490,7 @@ fn block_input(name: String, blocks: &Definition) -> Result<Input, StatusCode> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use elzevir_app::reports::definition::{self, OpenError, Show, Unconverted};
 
     use super::*;
@@ -550,6 +550,18 @@ mod tests {
             }
             _ => fixed_template(t, template).unwrap().definition,
         }
+    }
+
+    /// The version 2 of each template that has one, with the name of the template.
+    pub(in crate::report_studio) fn converted() -> Vec<(String, serde_json::Value)> {
+        let t = I18n::english().unwrap();
+        (ALL.into_iter())
+            .filter_map(|template| {
+                let old: Definition = serde_json::from_str(&blocks(&t, template)).unwrap();
+                let new = definition::convert(&old).ok()?;
+                Some((format!("{template:?}"), serde_json::to_value(new).unwrap()))
+            })
+            .collect()
     }
 
     #[test]

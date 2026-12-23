@@ -253,7 +253,7 @@ pub(crate) fn resend(
         email: channel == Transport::Email,
         sms: channel == Transport::Mobile,
     };
-    let to = if kind == Some(NoticeTextKind::HoldPlacedToLibrary) {
+    let to = if kind.is_some_and(NoticeTextKind::to_library) {
         let to = crate::hold_placed_notices::branch_address(connection, notice.0);
         let Some(to) = to.map_err(storage)? else {
             return refused(ResendRefusal::NoBranchAddress);

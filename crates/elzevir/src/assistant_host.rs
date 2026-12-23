@@ -15,10 +15,10 @@ use elzevir_app::{
     ai_center::AiLimits,
     ai_control::{AiCause, AiFailure, Waiting},
     assistant::{
-        Call, INSTRUCTIONS, ModelDialogue, Output, Progress, STEP_TOKENS, Step, StepFailure,
-        Stepped,
+        Call, ModelDialogue, Output, Progress, STEP_TOKENS, Step, StepFailure, Stepped,
         audit::TurnEvent,
         host::{AssistantHost, Destination, TurnEnd, TurnRefusal},
+        instructions,
         tools::Tool,
     },
     capture_usage::{Profile, ReportedUsage},
@@ -37,6 +37,7 @@ pub struct Host {
     client: HttpsProvider,
     provider: Arc<dyn Provider>,
     destination: Destination,
+    patrons: bool,
     profile: Profile,
     store: Arc<ElzevirStore>,
     scope: [u8; 16],
@@ -44,14 +45,14 @@ pub struct Host {
 }
 
 impl Host {
-    /// Joins an approved client with the model chosen for the conversation, from a blocking
-    /// context.
+    /// Joins an approved client with the model chosen for the conversation, and whether the
+    /// library accepts questions about `patrons`, from a blocking context.
     ///
     /// # Errors
     /// When the institution's binding cannot be read.
     pub fn new(
         (client, provider): (HttpsProvider, Arc<dyn Provider>),
-        destination: Destination,
+        (destination, patrons): (Destination, bool),
         store: Arc<ElzevirStore>,
         quota: Quota,
     ) -> Result<Self, StoreError> {
@@ -61,6 +62,7 @@ impl Host {
             provider,
             profile: Profile::new(&destination.provider, &destination.model),
             destination,
+            patrons,
             store,
             scope,
             quota,
@@ -73,20 +75,23 @@ impl AssistantHost for Host {
         self.destination.clone()
     }
 
+    fn patrons(&self) -> bool {
+        self.patrons
+    }
+
     fn dialogue(&self) -> Result<Box<dyn ModelDialogue>, TurnRefusal> {
         let model = self.destination.model.clone();
         if !valid_model(&model) {
             return Err(TurnRefusal::Unavailable);
         }
-        let tools = Tool::ALL.map(|tool| {
+        let tools = Tool::offered(self.patrons).map(|tool| {
             let offer = tool.offer();
             ProviderTool::new(offer.name, offer.description, offer.schema)
         });
         let setup = Setup {
             model,
-            instructions: INSTRUCTIONS.to_owned(),
+            instructions: instructions(self.patrons),
             tools: tools
-                .into_iter()
                 .collect::<Result<_, _>>()
                 .map_err(|_| TurnRefusal::Unavailable)?,
             output_tokens: STEP_TOKENS,

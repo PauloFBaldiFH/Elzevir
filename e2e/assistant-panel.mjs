@@ -3,7 +3,8 @@
 // with Alt+I, asks, reads the answer, goes to another page with a question half written,
 // goes back to the panel, starts again and closes it. The answer shows as it is written and
 // can be stopped, and the record open on the catalog screen, or the name of the screen,
-// goes with the question unless it is taken off. Then what is refused: a provider that
+// goes with the question unless it is taken off. A patron is found by the search of the
+// panel, by name or by card, once the library accepts such questions. Then what is refused: a provider that
 // does not answer and an AI that was turned off. The panel fits a phone and leaves room for
 // the page on a wide screen, in both languages.
 //
@@ -50,13 +51,20 @@ function record(title) {
 function library() {
   const dir = mkdtempSync(join(tmpdir(), "elzevir-assistant-"));
   writeFileSync(join(dir, "elzevir.lock"), "");
-  execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin", "--cataloguing"], {
+  execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin", "--cataloguing", "--circulation"], {
     env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password },
   });
   writeFileSync(join(dir, "records.mrc"), Buffer.concat(["Fictional porch", "Fictional bridge"].map(record)));
   execFileSync(binary, ["import", "--data-dir", dir, join(dir, "records.mrc")]);
   const db = new DatabaseSync(join(dir, "elzevir.db"));
   db.exec("INSERT OR IGNORE INTO staff_permissions SELECT id, 'assistant' FROM staff_accounts");
+  db.exec(`
+    INSERT INTO branches (id, name) VALUES (1, 'Central');
+    INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Comunidade', 12);
+    INSERT INTO patrons (id, cardnumber, surname, first_name, branch_id, category_id, enrolled, expires) VALUES
+      (1, '900401', 'Quintanilha de Albuquerque e Vasconcelos', 'Zuleica', 1, 1, '2020-01-31', '2099-12-31'),
+      (2, '900402', 'Quintanilha', 'Bento', 1, 1, '2020-01-31', '2099-12-31');
+  `);
   db.close();
   return dir;
 }
@@ -196,6 +204,92 @@ async function withRecord(page, name, base) {
   await page.fill(field, "");
 }
 
+/** The library accepts questions about patrons, one is chosen by keyboard, and only the
+    patron's own number goes with the question, to Elzevir. */
+async function withPatron(page, name, base) {
+  const tag = "#assistant .assistant-chosen";
+  const field = "#assistant-input";
+  const search = "#assistant-patron-search";
+  const choose = '[data-assistant="patrons"]';
+  assert.equal(await page.locator(choose).count(), 0, `${name}: off until the library chooses`);
+  await page.goto(base + center);
+  const offered = 'form[action$="/leitores"] input[name="offered"]';
+  assert.equal(await page.isChecked(offered), false);
+  await page.focus(offered);
+  await page.keyboard.press("Space");
+  await Promise.all([page.waitForURL(`${base}${center}?feito=leitores`), page.locator('form[action$="/leitores"] button').press("Enter")]);
+  assert.equal(await page.isChecked(offered), true);
+
+  await page.goto(`${base}/equipe`);
+  await page.waitForSelector("#assistant:not([hidden])");
+  assert.match(await page.innerText("#assistant-privacy"), /only numbers and dates go/);
+  assert.equal(await page.isVisible(tag), false);
+  await page.locator(choose).press("Enter");
+  assert.equal(await focused(page), "assistant-patron-search");
+  // Esc closes the search and not the panel.
+  await page.keyboard.press("Escape");
+  assert.equal(await page.isVisible(search), false);
+  assert.equal(await page.isVisible("#assistant"), true);
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.assistant), "patrons");
+
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("quintanilha");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#assistant [data-patron]");
+  assert.equal(await page.locator("#assistant [data-patron]").count(), 2);
+  await look(page, name, "patrons");
+  await page.locator('#assistant [data-patron="1"]').press("Enter");
+  assert.equal(await page.innerText(`${tag} bdi`), "Quintanilha de Albuquerque e Vasconcelos, Zuleica");
+  assert.equal(await focused(page), "assistant-input", `${name}: ready for the question`);
+  await look(page, name, "patron");
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  // A card read whole needs no choice from a list.
+  await page.locator(choose).press("Enter");
+  await page.keyboard.type("900402");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction((tag) => document.querySelector(`${tag} bdi`).textContent === "Quintanilha, Bento", tag);
+  assert.equal(await focused(page), "assistant-input");
+
+  // The conversation has the place of the card, and the card comes by its own address.
+  const bodies = [];
+  await page.route("**/equipe/ia/assistente", (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    bodies.push(new URLSearchParams(route.request().postData()));
+    const place = (number) => `<div class="assistant-patron" data-patron-card="${number}"><p>…</p></div>`;
+    const places = place(7) + place(8);
+    return route.fulfill({ status: 202, contentType: "text/html", body: turn(places).replace(" data-waiting", "") });
+  });
+  const reason = "The patron owes more than the limit of the library, which stops a checkout.";
+  await page.route("**/equipe/ia/assistente/leitor/7", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/html",
+      body: `<p><a href="/equipe/leitores/2"><bdi>Quintanilha, Bento</bdi></a></p><ul class="assistant-reasons"><li><strong>Checkout</strong> ${reason}</li></ul>`,
+    }));
+  await page.fill(field, "is anything overdue");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#assistant .assistant-reasons");
+  // The other card is asked of Elzevir, which has no such conversation any more.
+  await page.waitForFunction(() => /no longer here/.test(document.querySelector("#assistant .assistant-patron:last-child").textContent));
+  assert.equal(bodies[0].get("leitor"), "2");
+  assert.ok(![...bodies[0].values()].some((value) => value.includes("Quintanilha")), `${name}: no name in the question`);
+  await look(page, name, "patron-card");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.unrouteAll();
+
+  await page.locator('[data-assistant="leave-patron"]').press("Enter");
+  assert.equal(await page.isVisible(tag), false);
+  assert.equal(await focused(page), "assistant-input");
+  // On the record of a patron, that patron is the one the question is about.
+  await page.goto(`${base}/equipe/leitores/2`);
+  await page.waitForSelector(`${tag}:not([hidden])`);
+  assert.equal(await page.innerText(`${tag} bdi`), "Bento Quintanilha");
+  await page.goto(`${base}/equipe`);
+  await page.waitForSelector("#assistant:not([hidden])");
+  assert.equal(await page.isVisible(tag), false);
+}
+
 async function check(name, browser, base, dir) {
   const page = await signIn(browser, base);
   const errors = [];
@@ -313,6 +407,7 @@ async function check(name, browser, base, dir) {
   assert.equal(await focused(page), "assistant-input");
 
   await withRecord(page, name, base);
+  await withPatron(page, name, base);
   await page.focus("#bar-query");
   await page.keyboard.press("Alt+i");
   await page.fill(field, "and then");
