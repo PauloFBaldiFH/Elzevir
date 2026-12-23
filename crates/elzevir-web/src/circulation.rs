@@ -809,7 +809,7 @@ impl Beside {
 async fn beside(
     state: &AppState,
     session: &ActiveSession,
-    (at, patron): (Option<BranchId>, &elzevir_app::patrons::Patron),
+    (at, patron): (Option<BranchId>, &Patron),
     loans: Vec<elzevir_web_templates::LoanLine>,
     messages: crate::patron_messages::Shown,
 ) -> Result<Beside, Response> {
