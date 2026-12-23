@@ -201,13 +201,11 @@ fn key(columns: &BTreeMap<String, Column>) -> Vec<&str> {
         .collect()
 }
 
+/// The columns of an entity and what each is in one table.
+type ArmColumns = &'static [(&'static str, &'static str)];
+
 /// The tables of an entity, each with what a column of the entity is there.
-fn tables(
-    entity: &Entity,
-) -> Vec<(
-    &'static str,
-    Option<&'static [(&'static str, &'static str)]>,
-)> {
+fn tables(entity: &Entity) -> Vec<(&'static str, Option<ArmColumns>)> {
     match entity.stored {
         Stored::Table(table) => vec![(table, None)],
         Stored::Arms(arms) => (arms.iter())

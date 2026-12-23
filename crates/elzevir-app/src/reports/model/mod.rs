@@ -481,38 +481,7 @@ fn flaws(entity: &Entity) -> Vec<String> {
         }),
     };
     let stored_in = |table| entity.stored == Stored::Table(table);
-    let word =
-        |name: &str| !name.is_empty() && name.bytes().all(|b| b.is_ascii_lowercase() || b == b'_');
-    let mut flaws = Vec::new();
-    let names: Vec<_> = (entity.fields.iter().map(|field| field.name))
-        .chain(entity.relations.iter().map(|relation| relation.name))
-        .chain(entity.many.iter().map(|many| many.name))
-        .collect();
-    for (at, name) in names.iter().enumerate() {
-        if names.iter().take(at).any(|earlier| earlier == name) {
-            flaws.push(format!("{name} is declared twice"));
-        }
-        // A tag of an exchange format has digits; a name of the model never does.
-        if !word(name) {
-            flaws.push(format!("{name} is not a plain word"));
-        }
-    }
-    if let Stored::Arms([first, others @ ..]) = entity.stored {
-        let names = |arm: &Arm| {
-            arm.columns
-                .iter()
-                .map(|(name, _)| *name)
-                .collect::<Vec<_>>()
-        };
-        for arm in others {
-            if names(arm) != names(first) {
-                flaws.push(format!("{} has other columns", arm.table));
-            }
-        }
-    }
-    if let (Scope::GrantedBranch(_), None) = (entity.scope, entity.needs) {
-        flaws.push(format!("{} asks for no permission", entity.name));
-    }
+    let mut flaws = names_flaws(entity);
     for field in entity.fields {
         let personal = match field.source {
             Source::Column(column) | Source::Year(column) => personal_of(column),
@@ -583,6 +552,44 @@ fn flaws(entity: &Entity) -> Vec<String> {
         {
             flaws.push(format!("{} is named by personal data", field.name));
         }
+    }
+    flaws
+}
+
+/// What is wrong with the names of a declaration, and with how its rows are kept.
+#[cfg(test)]
+fn names_flaws(entity: &Entity) -> Vec<String> {
+    let word =
+        |name: &str| !name.is_empty() && name.bytes().all(|b| b.is_ascii_lowercase() || b == b'_');
+    let mut flaws = Vec::new();
+    let names: Vec<_> = (entity.fields.iter().map(|field| field.name))
+        .chain(entity.relations.iter().map(|relation| relation.name))
+        .chain(entity.many.iter().map(|many| many.name))
+        .collect();
+    for (at, name) in names.iter().enumerate() {
+        if names.iter().take(at).any(|earlier| earlier == name) {
+            flaws.push(format!("{name} is declared twice"));
+        }
+        // A tag of an exchange format has digits; a name of the model never does.
+        if !word(name) {
+            flaws.push(format!("{name} is not a plain word"));
+        }
+    }
+    if let Stored::Arms([first, others @ ..]) = entity.stored {
+        let names = |arm: &Arm| {
+            arm.columns
+                .iter()
+                .map(|(name, _)| *name)
+                .collect::<Vec<_>>()
+        };
+        for arm in others {
+            if names(arm) != names(first) {
+                flaws.push(format!("{} has other columns", arm.table));
+            }
+        }
+    }
+    if let (Scope::GrantedBranch(_), None) = (entity.scope, entity.needs) {
+        flaws.push(format!("{} asks for no permission", entity.name));
     }
     flaws
 }

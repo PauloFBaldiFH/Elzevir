@@ -121,7 +121,8 @@ fn rows(entity: &str, columns: &[&str], filter: Value) -> Value {
     body
 }
 
-fn is(field: &str, is: Value) -> Value {
+fn is(field: &str, is: impl Into<Value>) -> Value {
+    let is = is.into();
     json!({"where": {"field": field, "is": is}})
 }
 
@@ -201,7 +202,7 @@ fn the_loans_of_a_period_are_those_of_the_tables() {
     assert_eq!(returned, ["2 2"]);
     let day = is("returned_at", json!({"equal": {"day": "2024-03-10"}}));
     assert_eq!(desk.lines(BOTH, &rows("loan", &["id"], day)), ["12"]);
-    let out = is("returned_on", "missing".into());
+    let out = is("returned_on", "missing");
     assert_eq!(desk.lines(BOTH, &rows("loan", &["id"], out)), ["20"]);
 }
 
