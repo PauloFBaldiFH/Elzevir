@@ -63,6 +63,7 @@ mod payment_methods_page;
 mod payment_sent_again;
 mod refusal_pages;
 mod renewals_on_the_opac;
+mod rental_fees;
 mod report_favorites;
 mod report_questions;
 mod several_items;

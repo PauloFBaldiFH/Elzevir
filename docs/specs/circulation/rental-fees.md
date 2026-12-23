@@ -12,6 +12,7 @@ A library may charge for lending an Item, such as a film or a bestseller of the 
 4. **By the day or by the hour**, as the unit of the loan period (`lengthunit`) says: a loan by the day has the daily fee only, and one by the hour the hourly fee only (Koha: `Koha::Charges::Fees::accumulate_rentalcharge`).
    1. The days are the ones between the date of the checkout and the due date, so a loan due the same day costs nothing.
    2. The hours are the whole hours between the two moments.
+   3. A renewal may bring the due date forward. Both count the time between the two dates all the same, as in Koha, but then no closed day is taken off the hours.
 5. **Closed days cost nothing** by default: each closed day from the first to the last, both included, takes one day, or 24 hours, off the count. The choice `circulation.closed_days.rental_skips_closed_days` turns that off. Koha asks it of each item type (`rentalcharge_daily_calendar`, `rentalcharge_hourly_calendar`), both on at first; ADR 0023 makes it one choice of the library. A count that ends at or below zero is no fee.
 
 ## 2. When
@@ -23,7 +24,7 @@ A library may charge for lending an Item, such as a film or a bestseller of the 
 ## 3. Said before it is charged
 
 9. **The due date shown before the checkout** ([checkout](checkout.md), item 30) says the fee beside it: for the policy most lent, and for the Item that waits for confirmation. The checkout that charges it says the amount and where it comes from.
-10. **A loan that costs something to renew says so** beside the renewals left, on the patron record and in the portal, and the renewal says what it charged. The API gives `renewal_fee` for each loan and `fee` in the answer to a renewal ([api.md](../opac/api.md)).
+10. **A loan that costs something to renew says so** beside the renewals left, on the patron record and in the portal. At the desk the renewal says what it charged; in the portal the charge is a line of the account. The API gives `renewal_fee` for each loan and `fee` in the answer to a renewal ([api.md](../opac/api.md)).
 11. **Asking before lending** (Koha: `RentalFeesCheckoutConfirmation`, off), choice `circulation.debt.confirm_rental_fee`: a loan with a fee asks the desk to confirm it, with the amount. A renewal does not ask, as in Koha.
 
 ## 4. A list of Items lent at once
@@ -38,6 +39,7 @@ A library may charge for lending an Item, such as a film or a bestseller of the 
 ## 6. Proof
 
 - 226 cases recorded on the oracle with `tools/koha-parity/rental_fees.pl` in `crates/elzevir-store/tests/data/koha-rental-fees-oracle.tsv`: 72 of the fixed fee and its discount, 130 of the fee by time on open and closed days, 8 loans and renewals from end to end, 8 of the debt of a list and 8 of the confirmation. All are replayed by `checkout_policy_choices::rental_fees` with the same answers.
+- What the desk, the portal and the API say of a fee: `rental_fees` in `crates/elzevir/tests/patrons.rs`. What the switch brings: `koha_migration::rental_fees` and `crates/elzevir/tests/koha_switch_page.rs`.
 - What never happens (a discount above the fee, closed days that add): property tests in `elzevir-domain`, `rental_fee`.
 
 ## 7. Outside this part

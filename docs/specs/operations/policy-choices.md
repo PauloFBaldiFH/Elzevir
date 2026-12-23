@@ -851,6 +851,19 @@
     rule neither changes anything. Both move money, so a change states its
     reason. Their effect is in [hold fees](../circulation/hold-fees.md), items 3
     to 7.
+66. **The fee of a loan** (evolution roadmap item `W2-33`). In the group "Closed
+    days", `circulation.closed_days.rental_skips_closed_days` (on) says whether
+    the days the library is closed cost nothing in a fee by the day or by the
+    hour. Koha asks it of each item type (`rentalcharge_daily_calendar`,
+    `rentalcharge_hourly_calendar`), so it has no preference as its origin. In
+    the group "Debt and fines", `circulation.debt.confirm_rental_fee` (Koha:
+    `RentalFeesCheckoutConfirmation`, off) asks the desk to confirm a loan with
+    a fee, and `circulation.debt.list_asks_debt_once` (Koha:
+    `IssuingInProcess`, off) stops asking the patron's debt after the first
+    loan of a list. The amounts are circulation rules, so with no such rule
+    none of them changes anything but the third, which any debt can meet. They
+    move money, so a change states its reason. Their effect is in [fees of
+    loans](../circulation/rental-fees.md), items 5, 11 and 12.
 
 ## 2. Koha origins
 
