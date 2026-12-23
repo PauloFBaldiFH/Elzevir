@@ -82,18 +82,12 @@ impl Progress {
     /// Writes the links that still fit, now that everything is back, and answers.
     fn finish(mut self, connection: &Connection) -> Checked<Restored> {
         for links in &self.links {
-            let mut relations = Vec::with_capacity(links.relations.len());
-            for relation in &links.relations {
-                if exists(
-                    connection,
-                    "SELECT 1 FROM works WHERE id = ?1",
-                    relation.work.0,
-                )? {
-                    relations.push(*relation);
-                } else {
-                    self.unfits.add(Unfit::RelatedWorkMissing(relation.work));
-                }
-            }
+            let relations = fitting::relations(
+                connection,
+                WorkId(links.subject.id),
+                &links.relations,
+                &mut self.unfits,
+            )?;
             link_relations(connection, links.subject.id, &relations)?;
             let description = fitting::description(
                 connection,
@@ -410,6 +404,8 @@ fn restore_hub(connection: &Connection, hub: &HubImage, progress: &mut Progress)
 
 /// The Hub of a Work that comes back: in the catalog, or back from the bin with it.
 fn hub_of(connection: &Connection, hub: HubId, progress: &mut Progress) -> Checked<Option<HubId>> {
+    // One that was merged since is the one that stayed (record-merge.md, item 25).
+    let hub = HubId(crate::record_merge::standing(connection, entity(EntityKind::Hub, hub.0))?.id);
     if exists(connection, "SELECT 1 FROM hubs WHERE id = ?1", hub.0)? {
         return Ok(Some(hub));
     }
@@ -549,21 +545,27 @@ pub(super) fn name_subjects(
     Ok(())
 }
 
-/// Brings the Work of an Instance back when it is in the bin (item 12).
+/// The Work an Instance comes back to: another, if its own was merged since (record-merge.md,
+/// item 25), and back from the bin when it is there (item 12).
 pub(super) fn work_of(
     connection: &Connection,
     work: WorkId,
     progress: &mut Progress,
-) -> Checked<()> {
+) -> Checked<WorkId> {
+    let work =
+        WorkId(crate::record_merge::standing(connection, entity(EntityKind::Work, work.0))?.id);
     if exists(connection, "SELECT 1 FROM works WHERE id = ?1", work.0)? {
-        return Ok(());
+        return Ok(work);
     }
     match still_kept(connection, entity(EntityKind::Work, work.0))? {
         Some(Kept {
             image: EntityImage::Work(image),
             since,
             ..
-        }) => restore_work(connection, &image, since, progress),
+        }) => {
+            restore_work(connection, &image, since, progress)?;
+            Ok(work)
+        }
         _ => Err(stopped(RestoreRefusal::WorkMissing(work))),
     }
 }
@@ -575,7 +577,7 @@ fn restore_instance(
 ) -> Checked<()> {
     let connection = tx.connection();
     let id = instance.id.0;
-    work_of(connection, instance.work, progress)?;
+    let work = work_of(connection, instance.work, progress)?;
     connection
         .execute_cached(
             "INSERT INTO instances (id, work_id, title, edition, place, publisher, date, extent,
@@ -583,7 +585,7 @@ fn restore_instance(
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
             params![
                 id,
-                instance.work.0,
+                work.0,
                 instance.title,
                 instance.edition,
                 instance.place,

@@ -135,9 +135,11 @@ mod staff_reports;
 mod staff_routing_list;
 mod staff_serials;
 mod staff_shelf_inventory;
+mod staff_source_servers;
 mod staff_subscription_form;
 mod staff_subscription_history;
 mod staff_subscription_renew;
+mod staff_titles_to_catalog;
 mod staff_trail;
 mod staff_transfers;
 mod staff_undo;
@@ -357,14 +359,14 @@ pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, CategoryMoveView, ChosenDueField,
     CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption, DuplicateRow,
     DuplicatesView, EnrolmentEnding, EntryTyped, ExtraInput, FieldRule, FirstCategoryView,
-    GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, ListedCode, LoanCountLine,
-    LoanLine, Notice, PasswordSection, PatronFieldForm, PatronFormRules, PatronFormValues,
-    PatronHeader, PatronLine, ReductionTyped, RestrictionLift, RestrictionRow, RestrictionTyped,
-    SheetChoices, SheetLineView, SheetResult, SituationAction, SituationRow, SlipLine, SlipSection,
-    StaffChargeReduction, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffLoanCounts,
-    StaffManualEntry, StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm,
-    StaffPatronGuarantors, StaffPatronRestrictions, StaffPatronSheet, StaffPatrons, StaffRenewal,
-    StaffRestrictionTypes, StatusChip,
+    GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow, ListedCode,
+    LoanCountLine, LoanLine, Notice, PasswordSection, PatronFieldForm, PatronFormRules,
+    PatronFormValues, PatronHeader, PatronLine, ReductionTyped, RestrictionLift, RestrictionRow,
+    RestrictionTyped, SheetChoices, SheetLineView, SheetResult, SituationAction, SituationRow,
+    SlipLine, SlipSection, StaffChargeReduction, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory,
+    StaffLoanCounts, StaffManualEntry, StaffPatron, StaffPatronCategories, StaffPatronFields,
+    StaffPatronForm, StaffPatronGuarantors, StaffPatronRestrictions, StaffPatronSheet,
+    StaffPatrons, StaffRenewal, StaffRestrictionTypes, StatusChip,
 };
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
 pub use staff_print_settings::{
@@ -376,7 +378,7 @@ pub use staff_profiles::{
 };
 pub use staff_quality_rules::{
     IncompleteMenu, IncompleteOption, MissingMark, QualityEntity, QualityGroup, QualityOption,
-    QualityRulesPage,
+    QualityRulesPage, QualitySuggestion,
 };
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
 pub use staff_record_form::{
@@ -404,7 +406,12 @@ pub use staff_serials::{
     SubscriptionLink, SubscriptionOrderRow, SubscriptionRow, SuccessorView,
 };
 pub use staff_shelf_inventory::{
-    ShelfAnswer, ShelfLineView, ShelfSessionRow, StaffShelfSession, StaffShelfSessions,
+    ShelfAnswer, ShelfLineView, ShelfListLine, ShelfSessionRow, StaffShelfList, StaffShelfSession,
+    StaffShelfSessions,
+};
+pub use staff_source_servers::{
+    ServerAction, ServerChoice, ServerConflict, ServerForm, ServerIndex, ServerLink, ServerRow,
+    ServerTab, ServerTestResult, ServerTestStep, SourceServerPage, SourceServersPage,
 };
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
@@ -412,6 +419,7 @@ pub use staff_subscription_form::{
 };
 pub use staff_subscription_history::StaffSubscriptionHistory;
 pub use staff_subscription_renew::{RenewSuggestionFields, StaffSubscriptionRenew};
+pub use staff_titles_to_catalog::{TitleToCatalogView, TitlesToCatalogPage};
 pub use staff_trail::{StaffEntityTrail, StaffPatronTrail, TrailChange, TrailLine};
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
 pub use staff_undo::{UndoPage, UndonePage};
@@ -1537,6 +1545,7 @@ mod tests {
             include_str!("../templates/inventory_area.html"),
             include_str!("../templates/staff_shelf_sessions.html"),
             include_str!("../templates/staff_shelf_session.html"),
+            include_str!("../templates/staff_shelf_list.html"),
             include_str!("../templates/shelf_line.html"),
             include_str!("../templates/staff_item_batches.html"),
             include_str!("../templates/staff_reports.html"),
