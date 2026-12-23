@@ -126,7 +126,7 @@ fn words_typed_at_the_checkout_offer_the_items_of_the_catalog() {
     assert!(again.contains("<strong>On loan</strong>"), "{again}");
     let over = at_desk("lend%3A0002", "");
     assert!(over.contains("The loan limit is reached"), "{over}");
-    assert!(over.contains("value=\"confirm:0002\""), "{over}");
+    assert!(over.contains("to open an exception"), "{over}");
     assert!(!over.contains("desk-found"), "{over}");
 
     // A record without a barcode to lend leads to the catalog; a text nothing has says so;

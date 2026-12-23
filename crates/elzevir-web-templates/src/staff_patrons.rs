@@ -223,6 +223,9 @@ pub struct StaffPatron<'a> {
     pub desk_record: Option<crate::DeskRecordOffer>,
     /// The note already typed in that form, when it comes back for its reason.
     pub exception_note: String,
+    /// Whether the focus goes to the exception's reason; the barcode field keeps it when
+    /// the refusal stops one reading of a sequence.
+    pub exception_focus: bool,
     /// The on-site box and whether it is ticked; `None` when the library does not lend on
     /// site (docs/specs/circulation/checkout.md, item 19).
     pub on_site: Option<bool>,
@@ -300,7 +303,7 @@ impl StaffPatron<'_> {
     /// Whether the focus starts in the barcode box: not when another field waits for a
     /// correction or a reason.
     fn starts_at_barcode(&self) -> bool {
-        self.exception.is_none()
+        (self.exception.is_none() || !self.exception_focus)
             && !self.message_refused()
             && !self.desk_record.as_ref().is_some_and(|offer| offer.open)
     }

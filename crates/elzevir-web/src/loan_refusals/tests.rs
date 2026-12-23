@@ -81,6 +81,10 @@ fn impossible_reasons() -> Vec<Impossible> {
         Impossible::NotForLoan(1),
         Impossible::Withdrawn,
         Impossible::Restricted,
+        Impossible::Overdue(OverdueLoans {
+            count: 1,
+            origin: Source::KohaDefault,
+        }),
     ]
 }
 
@@ -88,6 +92,10 @@ fn confirm_reasons() -> Vec<Confirm> {
     vec![
         Confirm::Renew,
         Confirm::IssuedToAnother,
+        Confirm::Overdue(OverdueLoans {
+            count: 2,
+            origin: Source::Institution { row_version: 3 },
+        }),
         Confirm::GuaranteesDebt(owed(300, None)),
         Confirm::FamilyDebt(owed(300, None)),
         Confirm::Debt(owed(250, None)),
@@ -118,6 +126,9 @@ fn renewal_reasons() -> Vec<RenewalRefusal> {
         RenewalRefusal::TooMany {
             renewals: 0,
             rule: None,
+        },
+        RenewalRefusal::Restricted {
+            origin: Source::Institution { row_version: 3 },
         },
         RenewalRefusal::Overdue {
             origin: Source::KohaDefault,
@@ -248,10 +259,10 @@ fn each_refusal_carries_its_value_and_limit() {
         };
         assert!(limit_line.contains(count), "{limit_line}");
         assert!(limit_line.contains(&rule_label(&t, RuleKind::Maxissueqty)));
-        let too_soon = renewal_texts(&t, renewal_reasons().remove(6)).concat();
+        let too_soon = renewal_texts(&t, renewal_reasons().remove(7)).concat();
         assert!(too_soon.contains(&due_text(&t, &soonest())), "{too_soon}");
         assert!(too_soon.contains(&rule_label(&t, RuleKind::Norenewalbefore)));
-        let owing = renewal_texts(&t, renewal_reasons().remove(4)).concat();
+        let owing = renewal_texts(&t, renewal_reasons().remove(5)).concat();
         let separator = t.get("money-decimal-separator");
         assert!(owing.contains(&format!("100{separator}50")), "{owing}");
         assert!(owing.contains(&format!("100{separator}00")), "{owing}");
@@ -386,8 +397,8 @@ fn the_rule_step_depends_on_the_account() {
         )]));
     let admin = texts(&t, &refusal, true).concat();
     assert!(admin.ends_with(
-        "Next: confirm to lend past the limit, or return a loan first. The rule is changed \
-         under Administration › Circulation rules."
+        "Next: return a loan first, or ask someone with the Desk exceptions permission to \
+         open an exception. The rule is changed under Administration › Circulation rules."
     ));
     let desk = texts(&t, &refusal, false).concat();
     assert!(
@@ -496,8 +507,9 @@ fn the_source_is_the_one_the_operation_was_given() {
     .concat();
     assert!(
         lost.contains(
-            "Origem: o tratamento de exemplar perdido no empréstimo, com o valor que a \
-             biblioteca salvou (versão 4 das escolhas)."
+            "Origem: a escolha de política “O que o balcão faz ao emprestar um exemplar \
+             marcado como perdido?”, com o valor que a biblioteca salvou (versão 4 das \
+             escolhas)."
         ) && !lost.contains("Administração"),
         "{lost}"
     );

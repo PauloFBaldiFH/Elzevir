@@ -253,6 +253,10 @@ hub-pending-desk-records = { $count ->
         [one] 1 registro mínimo a revisar
        *[other] { $count } registros mínimos a revisar
     }
+hub-pending-duplicate-records = { $count ->
+    [one] 1 grupo de registros que podem ser um só
+   *[other] { $count } grupos de registros que podem ser um só
+}
 hub-pending-past-bin = { $count ->
     [one] Lixeira: 1 linha passou do prazo
    *[other] Lixeira: { $count } linhas passaram do prazo
@@ -1334,6 +1338,28 @@ choice-require-payment-method = O balcão precisa informar a forma ao receber um
 choice-require-payment-method-search = pagamento, forma, tipo, dinheiro, cartão, Pix, receber, exigir, RequirePaymentType
 choice-all-fines-need-override = Abaixo do teto de dívida para empréstimo, o balcão precisa confirmar antes de emprestar a um leitor que deve algo? Com "Não", o balcão só é avisado.
 choice-all-fines-need-override-search = dívida, confirmar, avisar, deve, balcão, impedimento, matriz, AllFinesNeedOverride
+choice-allow-too-many-override = Quando o leitor já tem todos os empréstimos que as regras permitem, quem tem a permissão de exceção no balcão pode emprestar mesmo assim, dando um motivo?
+choice-allow-too-many-override-search = empréstimo, limite, máximo, exceção, passar por cima, impedimento, balcão, matriz, AllowTooManyOverride
+choice-allow-not-for-loan-override = Quem tem a permissão de exceção no balcão pode emprestar um exemplar não emprestável, dando um motivo?
+choice-allow-not-for-loan-override-search = não emprestável, consulta local, exemplar, exceção, passar por cima, impedimento, balcão, matriz, AllowNotForLoanOverride
+choice-lost-item-checkout = O que o balcão faz ao emprestar um exemplar marcado como perdido?
+choice-lost-item-checkout-search = perdido, exemplar, encontrado, confirmar, avisar, balcão, matriz, IssueLostItem
+choice-lost-item-checkout-confirm = Pede confirmação antes de emprestar
+choice-lost-item-checkout-alert = Empresta e avisa
+choice-lost-item-checkout-nothing = Empresta e não diz nada
+choice-auto-return-checked-out = Quando se empresta um exemplar que ainda está com outro leitor, o balcão devolve e empresta sem perguntar? Com "Não", o balcão pede confirmação antes.
+choice-auto-return-checked-out-search = emprestado, outro, devolver, devolução, emprestar, exemplar, confirmar, balcão, matriz, AutoReturnCheckedOutItems
+choice-overdues-block-checkout = O que o balcão faz quando o leitor tem empréstimo atrasado e quer levar mais um? Um leitor suspenso é recusado antes desta pergunta.
+choice-overdues-block-checkout-search = atraso, atrasado, empréstimo, leitor, impedimento, confirmar, balcão, matriz, OverduesBlockCirc
+choice-overdues-block-checkout-noblock = Empresta
+choice-overdues-block-checkout-confirmation = Pede confirmação antes de emprestar
+choice-overdues-block-checkout-block = Recusa o empréstimo
+choice-restriction-blocks-renewing = O leitor suspenso é impedido de renovar o que já está com ele? Vale também para a renovação automática e o autoatendimento. Na própria conta, o leitor suspenso sempre é enviado ao balcão.
+choice-restriction-blocks-renewing-search = suspenso, suspensão, restrição, renovar, renovação, leitor, impedimento, balcão, matriz, RestrictionBlockRenewing
+choice-block-withdrawn-returns = O balcão recusa a devolução de um exemplar retirado do acervo? Recusar deixa o empréstimo aberto para o leitor, com a multa correndo. Com "Não", o exemplar é devolvido e o balcão é avisado.
+choice-block-withdrawn-returns-search = retirado, baixa, devolução, exemplar, impedimento, balcão, matriz, BlockReturnOfWithdrawnItems
+choice-block-lost-returns = O balcão recusa a devolução de um exemplar marcado como perdido, que continua perdido e emprestado? Com "Não", ele é devolvido e encontrado, e vale a regra de reembolso.
+choice-block-lost-returns-search = perdido, encontrado, devolução, reembolso, exemplar, impedimento, balcão, matriz, BlockReturnOfLostItems
 choice-overdues-block-renewing = Quando um leitor tem empréstimos em atraso, quais renovações são recusadas? Uma conta com a permissão Exceções no balcão ainda pode renovar, dando um motivo.
 choice-overdues-block-renewing-search = atraso, atrasado, renovação, renovar, impedimento, matriz, OverduesBlockRenewing
 choice-overdues-block-renewing-allow = Nenhuma: empréstimos em atraso não impedem a renovação
@@ -1394,6 +1420,8 @@ choice-preview-holds-that-may-move = { $holds ->
 }
 choice-hold-reminder-days = Quantos dias antes do último dia para retirada o leitor recebe um lembrete da reserva que ainda espera? Zero não envia lembrete.
 choice-hold-reminder-days-search = reserva, reservas, lembrete, retirada, espera, último dia, aviso, dias, HOLD_REMINDER
+choice-hold-for-suggester = O leitor que sugeriu uma compra ganha a reserva do título quando ele é encomendado, ou quando chega, se antes não havia exemplar para reservar?
+choice-hold-for-suggester-search = reserva, reservas, sugestão de aquisição, sugestão de compra, sugeriu, encomenda, automática, PlaceHoldsOnOrdersFromSuggestions
 choice-group-event-notices = Avisos de renovação e de reserva nova
 choice-renewal-notice = A renovação envia um aviso ao leitor que pediu a mensagem de empréstimo?
 choice-renewal-notice-search = renovação, renovar, empréstimo, aviso, mensagem, e-mail, RenewalSendNotice
@@ -1656,7 +1684,15 @@ block-matrix-change = Mudar
 block-matrix-change-label = Mudar a resposta de: { $situation }
 block-matrix-debt-over = O leitor deve mais que o teto de dívida para empréstimo
 block-matrix-debt-under = O leitor deve algo, dentro do teto de dívida para empréstimo
+block-matrix-loan-limit = O leitor tem todos os empréstimos que as regras permitem
+block-matrix-not-for-loan = O exemplar não é emprestável
+block-matrix-lost-item = Emprestar um exemplar marcado como perdido
 block-matrix-overdue-renewal = Renovar quando o leitor tem empréstimos atrasados
+block-matrix-on-loan-to-another = Emprestar um exemplar que ainda está com outro leitor
+block-matrix-overdue-checkout = Emprestar a um leitor com empréstimos atrasados
+block-matrix-restricted-renewal = Renovar para um leitor suspenso
+block-matrix-withdrawn-return = Devolver um exemplar retirado do acervo
+block-matrix-lost-return = Devolver um exemplar marcado como perdido
 block-matrix-answer-blocks = Impede
 block-matrix-answer-needs-exception = Exige exceção
 block-matrix-answer-asks-to-confirm = Pede confirmação
@@ -2164,10 +2200,17 @@ checkout-error-due-not-permitted = Esta conta não tem a permissão Escolher a d
 # O mesmo exemplar lido de novo para o mesmo leitor pouco depois do empréstimo.
 checkout-already-done = { $barcode } já tinha sido emprestado a este leitor às { $time }, com devolução até { $date }. Nada foi registrado de novo.
 checkout-error-no-due-date = Não há data de devolução: o calendário não tem dia aberto.
-checkin-error-withdrawn = Este exemplar foi retirado do acervo e não pode ser devolvido.
+checkin-error-withdrawn = Este exemplar foi retirado do acervo, e a biblioteca escolheu recusar a devolução dele. Próximo passo: separá-lo, ou tirar a situação de retirado do exemplar.
 renew-error-not-on-loan = Este exemplar não está emprestado.
 renew-error-on-site = Empréstimo para uso local não é renovado.
 renew-error-too-many = Este empréstimo não tem mais renovações.
+renew-error-suspended = O leitor está suspenso, e a biblioteca não renova para leitor suspenso.
+checkout-why-overdue = { $count ->
+    [1] O leitor tem 1 empréstimo atrasado.
+   *[other] O leitor tem { $count } empréstimos atrasados.
+}
+loan-next-return-overdue = Próximo passo: devolver os empréstimos atrasados e depois emprestar.
+loan-next-return-overdue-or-confirm = Próximo passo: devolver os empréstimos atrasados, ou confirmar para emprestar mesmo assim.
 renew-error-overdue = Um empréstimo atrasado impede a renovação.
 renew-error-exception-not-permitted = Esta conta não tem a permissão Exceções no balcão, então a renovação não foi forçada e nada mudou.
 renew-error-too-soon = Ainda é cedo para renovar este empréstimo.
@@ -2815,7 +2858,9 @@ label-design-ellipsis = Terminar uma linha cortada com "…"
 label-design-split = Dividir o número de chamada para a lombada
 label-design-split-method = Dividir como
 label-design-split-dewey = Dewey (CDD)
+label-design-split-dewey-together = Dewey (CDD), com “v. 3” e “2. ed.” na mesma linha
 label-design-split-lc = Library of Congress (LC, também NLM)
+label-design-split-lc-together = Library of Congress, com “v. 3” e “2. ed.” na mesma linha
 label-design-move-up = Subir
 label-design-move-down = Descer
 label-design-remove = Retirar
@@ -3037,7 +3082,6 @@ checkout-confirm-due-beyond = A data escolhida, { $chosen }, passa do prazo do e
 loan-source-rule = Origem: a regra de circulação “{ $rule }”, { $value }, definida para { $branch } · { $category } · { $policy }.
 loan-source-no-rule = Origem: nenhuma regra de circulação “{ $rule }” cobre esta unidade, categoria de leitor e política, então o valor é 0.
 loan-setting-choice = a escolha de política “{ $question }”
-loan-setting-lost-item = o tratamento de exemplar perdido no empréstimo
 loan-source-koha-default = Origem: { $setting }, no padrão do Koha; a biblioteca não salvou outro valor.
 loan-source-file = Origem: { $setting }, com o valor que o elzevir.toml dá em { $key }.
 loan-source-institution = Origem: { $setting }, com o valor que a biblioteca salvou (versão { $version } das escolhas).
@@ -3057,7 +3101,8 @@ loan-next-lift = Próximo passo: retirar a suspensão no cadastro do leitor.
 loan-next-renew-enrolment = Próximo passo: renovar a inscrição no cadastro do leitor.
 loan-next-pay = Próximo passo: receber um pagamento na conta do leitor.
 loan-next-return-loan = Próximo passo: devolver um empréstimo antes.
-loan-next-confirm-limit = Próximo passo: confirmar para emprestar acima do limite, ou devolver um empréstimo antes.
+loan-next-open-exception-or-return = Próximo passo: abrir uma exceção no balcão, com o motivo, para emprestar acima do limite, ou devolver um empréstimo antes.
+loan-next-ask-exception-or-return = Próximo passo: devolver um empréstimo antes, ou pedir a quem tem a permissão Exceções no balcão que abra uma exceção.
 loan-next-change-rule = A regra é alterada em Administração › Regras de circulação.
 loan-next-ask-rule = Só uma conta com a permissão Política de circulação altera esta regra.
 loan-next-change-choice = A escolha é alterada em Administração › Escolhas de política.
@@ -3071,7 +3116,8 @@ loan-next-open-exception-or-sooner = Abra uma exceção no balcão, ou escolha u
 loan-next-ask-exception-or-pay = Próximo passo: receber um pagamento antes, ou pedir a quem tem a permissão Exceções no balcão que abra uma exceção.
 loan-next-ask-exception-or-sooner = Uma conta com a permissão Exceções no balcão pode abri-la; ou escolha uma data mais próxima.
 loan-next-confirm = Próximo passo: confirmar para emprestar mesmo assim.
-loan-next-confirm-or-status = Próximo passo: confirmar para emprestar mesmo assim, ou mudar a situação do exemplar no catálogo.
+loan-next-open-exception-or-status = Próximo passo: abrir uma exceção no balcão, com o motivo, para emprestar mesmo assim, ou mudar a situação do exemplar no catálogo.
+loan-next-ask-exception-or-status = Próximo passo: mudar a situação do exemplar no catálogo, ou pedir a quem tem a permissão Exceções no balcão que abra uma exceção.
 loan-next-confirm-past-date = Próximo passo: confirmar para emprestar até essa data, como num empréstimo anotado antes no papel, ou escolher outra data.
 loan-next-confirm-found = Próximo passo: confirmar para emprestar; o empréstimo o marca como encontrado.
 loan-next-confirm-shortened = Próximo passo: confirmar para emprestar pelo prazo reduzido, ou marcar “Manter o prazo” antes de confirmar.
@@ -3427,7 +3473,9 @@ receipt-total = Total
 receipt-owed = Ainda deve
 receipt-void = Estornado
 checkin-found = Estava perdido; agora foi encontrado.
-checkin-kept-lost = Continua perdido e emprestado.
+checkin-not-returned = Não devolvido: { $barcode }.
+checkin-withdrawn = Este exemplar foi retirado do acervo.
+checkin-kept-lost = Continua perdido, e emprestado se estava: a biblioteca escolheu recusar a devolução de exemplares perdidos.
 checkin-send = Envie para { $branch }.
 checkin-needs = Ele é de { $branch }: envie para lá.
 checkin-arrived = A transferência de { $branch } chegou.
@@ -3436,7 +3484,7 @@ checkin-wrong-branch = Está em trânsito para { $branch }: envie para lá.
 checkin-next = Próximo passo:
 checkin-next-shelve = Devolva à estante, em { $branch }.
 checkin-next-look = Confira o exemplar antes de voltar à estante; a situação dele é “{ $status }”.
-checkin-next-stays-lost = Deixe no balcão até resolver a perda na situação do exemplar.
+checkin-next-stays-lost = Deixe no balcão, tire a situação de perdido do exemplar e depois devolva-o.
 checkin-next-set-aside = Separe para a reserva.
 checkin-next-keep-for-hold = Deixe à parte para a reserva, para quem separa as reservas.
 checkin-next-hold-shelf = Coloque na estante de reservas.
@@ -3542,6 +3590,7 @@ trail-patrons-start-password-recovery = Recuperação de senha iniciada
 trail-patrons-recover-password = Senha escolhida pela recuperação
 trail-patrons-withdraw-password-recovery = Recuperação de senha retirada
 trail-patrons-renew-enrolment = Matrícula renovada
+trail-patrons-renew-own-enrolment = Inscrição renovada pelo leitor
 trail-patrons-replace-card = Carteirinha substituída
 trail-patrons-merge = Mesclado com outro cadastro
 trail-patrons-ask-details = Alteração de dados pedida
@@ -3569,6 +3618,7 @@ trail-desk-exception-note = por exceção no balcão: { $reason } ({ $note }).
 trail-circ-undo-checkout = Empréstimo de { $barcode } desfeito
 trail-undo-reason = pelo motivo: { $reason }.
 trail-undo-reason-note = pelo motivo: { $reason } ({ $note }).
+trail-circ-returned-at-checkout = Devolvido { $barcode }, ao ser emprestado a outra pessoa
 trail-circ-checkin = Devolvido { $barcode }
 trail-return-date-box = com a data da caixa de devolução, { $date }.
 trail-return-date-given = com a data de devolução informada no balcão, { $date }.
@@ -3621,6 +3671,9 @@ trail-catalog-purge-deletion = Apagado para sempre da lixeira
 trail-catalog-undo-save = Desfez uma alteração
 trail-catalog-merge-instances = Fundido com outro registro
 trail-catalog-undo-merge = Desfez uma fusão de registros
+trail-catalog-open-batch = Abriu um lote de registros
+trail-catalog-change-batch = Alterado em um lote
+trail-catalog-tell-records-apart = Marcado como registro diferente, ou de volta à lista
 trail-acquisitions-receive-order-line = Recebido de um pedido
 trail-hold-about = Reserva número { $number } de { $patron }
 trail-line-about = Lançamento número { $number } da conta de { $patron }
@@ -3723,6 +3776,7 @@ trail-reports-run-patrons = Abriu { $report } com dados de leitores: { $fields }
 trail-reports-run-patrons-file = Baixou { $report } com dados de leitores: { $fields }
 trail-reports-run-own = o relatório { $number }
 trail-reports-run-received = um relatório compartilhado por um colega
+trail-reports-run-unsaved = um relatório ainda não salvo
 trail-reports-save = Relatório salvo
 trail-catalog-create-branch = Unidade cadastrada: { $name }
 trail-catalog-create-policy = Política de circulação cadastrada: { $name }
@@ -3774,6 +3828,7 @@ trail-patrons-update-category = Categoria salva: { $name }
 trail-patrons-delete-category = Categoria apagada
 trail-patrons-set-category-guarantee = Regras de fiadores alteradas
 trail-patrons-set-category-expiry-notice = Mudou se todos são avisados de que a inscrição está perto do fim
+trail-patrons-set-category-self-renewal = Renovação pelo leitor alterada
 trail-circ-set-due-notices = Avisos de vencimento alterados
 trail-catalog-settings-profile = Perfil de número de chamada alterado
 trail-catalog-settings-save = Configurações do catálogo salvas
@@ -4094,6 +4149,7 @@ notice-renewal-on-site = é um empréstimo para uso local.
 notice-renewal-too-late = passou do prazo permitido para a renovação automática.
 notice-renewal-too-soon = ainda é cedo para renová-lo.
 notice-renewal-too-many = você atingiu o número máximo de renovações.
+notice-renewal-restricted = o seu cadastro está suspenso.
 notice-renewal-overdue = você tem empréstimos em atraso.
 notice-renewal-owing = você deve mais do que a biblioteca permite.
 notice-renewal-on-hold = outro leitor tem uma reserva para ele.
@@ -4128,11 +4184,13 @@ notice-suggestion-rejected-body =
 
     Motivo: { $reason }
 notice-suggestion-ordered-subject = Sua sugestão de aquisição foi encomendada
-notice-suggestion-ordered-body = A biblioteca fez a encomenda. Avisaremos de novo quando estiver disponível para empréstimo.
+notice-suggestion-ordered-body = A biblioteca fez a encomenda. Avisaremos de novo quando estiver disponível para empréstimo. { $hold }
 notice-suggestion-available-subject = Sua sugestão de aquisição está disponível
-notice-suggestion-available-body = Agora ela faz parte do acervo e está disponível para empréstimo.
+notice-suggestion-available-body = Agora ela faz parte do acervo e está disponível para empréstimo. { $hold }
 notice-suggestion-no-author = não informado
 notice-suggestion-no-reason = não informado
+notice-suggestion-hold-offered = Para guardá-la para você, faça a reserva em sua conta, em Sugestões de aquisição.
+notice-suggestion-hold-placed = Você já tem uma reserva, e avisaremos quando puder retirar.
 notice-claim-subject = Reclamação de fascículos não recebidos
 notice-claim-body =
     À { $vendor },
@@ -4167,8 +4225,8 @@ notice-order-claim-line-isbn = { $title } (ISBN { $isbn }): cesta { $basket }, f
 notice-order-claim-price = { $price } { $currency }
 notice-mobile-suggestion-accepted = { $library }: sua sugestão { $title } foi aceita.
 notice-mobile-suggestion-rejected = { $library }: sua sugestão { $title } foi recusada. Motivo: { $reason }
-notice-mobile-suggestion-ordered = { $library }: sua sugestão { $title } foi encomendada.
-notice-mobile-suggestion-available = { $library }: sua sugestão { $title } está disponível para empréstimo.
+notice-mobile-suggestion-ordered = { $library }: sua sugestão { $title } foi encomendada. { $hold }
+notice-mobile-suggestion-available = { $library }: sua sugestão { $title } está disponível para empréstimo. { $hold }
 notice-mobile-serial-alert = { $library }: chegou o fascículo { $issue } de { $title }, em { $branch }.
 notice-serial-alert-subject = Novo fascículo disponível: { $title }
 notice-serial-alert-body =
@@ -4228,6 +4286,16 @@ board-cancel = Cancelar
 board-remove = Apagar recado
 board-edit = Editar
 board-opac-badge = OPAC
+board-arrivals = Chegou o que você pediu
+board-arrival = { $count ->
+    [one] 1 exemplar, { $day }
+   *[other] { $count } exemplares, { $day }
+}
+board-arrivals-more = { $count ->
+    [one] E mais 1.
+   *[other] E mais { $count }.
+}
+board-arrivals-seen = Já vi
 board-error-empty = O recado não pode ficar vazio.
 board-error-long = O recado passa de 1.400 caracteres.
 board-error-full = O mural já guarda 50 recados. Apague um antigo antes.
@@ -4457,6 +4525,23 @@ opac-account-category = Categoria
 opac-account-expires = Inscrição válida até
 opac-enrolment-ending = Sua inscrição termina em { $date }. Fale com a biblioteca para renovar.
 opac-enrolment-ended = Sua inscrição terminou em { $date }. Fale com a biblioteca para renovar.
+opac-enrolment-ending-renewable = Sua inscrição termina em { $date }. Você pode renovar aqui.
+opac-enrolment-ended-renewable = Sua inscrição terminou em { $date }. Você ainda pode renovar aqui.
+opac-self-renewal-title = Renovar minha inscrição
+opac-self-renewal-dates = Sua inscrição vale até { $now }. Depois de renovada, valerá até { $renewed }.
+opac-self-renewal-check = Confira o que a biblioteca sabe sobre você
+opac-self-renewal-change = Algo mudou: pedir a correção
+opac-self-renewal-missing = não informado
+opac-self-renewal-unanswered = Responda a todas as perguntas com sim ou não.
+opac-self-renewal-do = Renovar
+opac-self-renewal-done = Sua inscrição foi renovada até { $date }.
+opac-self-renewal-answered-no = Esta renovação precisa ser feita na biblioteca. Traga um documento.
+opac-self-renewal-not-offered = Sua inscrição é renovada na biblioteca. Fale com a equipe.
+opac-self-renewal-restricted = Você não pode renovar a inscrição aqui enquanto sua conta tiver uma restrição. Fale com a biblioteca.
+opac-self-renewal-early = Sua inscrição pode ser renovada aqui a partir de { $date }.
+opac-self-renewal-late = Sua inscrição podia ser renovada aqui até { $date }. Fale com a biblioteca para renovar.
+opac-self-renewal-debt = Você não pode renovar a inscrição aqui: a dívida é de { $owed }, e o limite é { $limit }. Fale com a biblioteca.
+opac-self-renewal-no-later-day = Renovar agora não daria mais tempo à sua inscrição. Fale com a biblioteca.
 opac-hold-place = Reservar
 opac-save-record = Salvar registro
 opac-hold-hint = O primeiro exemplar que ficar livre é separado para você na biblioteca escolhida; avisamos quando estiver à sua espera.
@@ -5933,13 +6018,23 @@ studio-editor-edit = Mudar os blocos
 studio-editor-start = Abra o primeiro grupo de blocos e pegue o que lista ou o que resume. Os outros encaixam dentro dele.
 studio-editor-noscript = Montar um relatório com blocos precisa de JavaScript, que está desligado neste navegador. Um relatório salvo roda sem ele.
 studio-editor-failed = Não foi possível abrir os blocos. Carregue a página de novo. O relatório salvo não mudou.
-studio-editor-gaps = Não foi salvo: um bloco tem um lugar vazio ou está fora do relatório. O primeiro deles está selecionado.
+studio-editor-gaps = Ainda não está pronto: falta terminar os blocos marcados abaixo. Escolha um para ir até ele.
 studio-editor-saved = Salvo como revisão { $revision }.
+studio-editor-sound = Todos os lugares estão preenchidos agora.
+studio-editor-undo = Desfazer
+studio-editor-redo = Refazer
+studio-editor-newer-open = Ver a revisão { $revision } em outra aba
+studio-editor-newer-over = Salvar a minha por cima
+studio-try-title = Resultado dos blocos
+studio-try-none = Rode o relatório para ver as primeiras linhas aqui. Ele não precisa estar salvo.
+studio-try-answer = Este relatório pergunta algo. Responda e rode.
+studio-try-refused = O servidor não aceitou este relatório, e ele não rodou. Procure um bloco que diz algo que outro não permite.
+studio-try-failed = O relatório não rodou. Confira a conexão e se você ainda está na sua conta, e tente de novo. Seus blocos não mudaram.
 studio-editor-source = Estes são os blocos da revisão { $revision }. Salvar faz deles a revisão mais recente.
 studio-editor-refused-name = Não foi salvo: o relatório precisa de um nome de até { $limit } caracteres.
 studio-editor-refused-long = Não foi salvo: o relatório é longo demais. Por extenso ele ocupa { $size } caracteres, e o limite é { $limit }. Tire colunas, condições ou valores.
 studio-editor-refused-invalid = Não foi salvo: o servidor não aceitou este relatório. Procure um bloco que diz algo que outro não permite.
-studio-editor-refused-newer = Não foi salvo: a revisão { $revision } foi salva depois que você abriu este relatório. Seus blocos continuam aqui. Abra o relatório de novo em outra aba para ver o que mudou.
+studio-editor-refused-newer = Não foi salvo: a revisão { $revision } foi salva depois que você abriu este relatório. Seus blocos continuam aqui. Veja o que mudou e salve os seus por cima, se forem os certos.
 studio-editor-refused-same-name = Não foi salvo: você já tem um relatório com este nome. Escolha outro nome.
 studio-editor-refused-revisions = Não foi salvo: este relatório chegou ao limite de revisões. Monte-o como um relatório novo.
 studio-editor-refused-reports = Não foi salvo: você tem { $limit } relatórios, que é o limite para cada pessoa.
@@ -5953,6 +6048,23 @@ studio-block-where = somente onde
 studio-block-groups = uma linha para cada
 studio-block-measures = medindo
 studio-block-limit = só as primeiras linhas: { $limit }
+studio-block-gap-in = { $gap } Em “{ $block }”.
+studio-block-gap-report = O relatório ainda não tem bloco. Comece pelo que lista ou pelo que resume.
+studio-block-gap-second = Já existe um relatório. Tire este bloco ou o outro.
+studio-block-gap-loose = Este bloco está fora do relatório. Encaixe-o no lugar dele ou apague-o.
+studio-block-gap-entity = Escolha do que o relatório trata.
+studio-block-gap-column = Ponha pelo menos uma coluna em “mostrando”.
+studio-block-gap-measure = Ponha pelo menos uma medida em “medindo”.
+studio-block-gap-field = Escolha um campo.
+studio-block-gap-shown = Escolha um dos grupos ou medidas deste resumo para dar a ordem.
+studio-block-gap-instead = Escolha outro campo para ler quando o primeiro não tem valor.
+studio-block-gap-list = Escolha o que o relatório procura.
+studio-block-gap-test = Escolha como o campo é comparado.
+studio-block-gap-value = Dê o valor da comparação.
+studio-block-gap-question = Escolha a pergunta cuja resposta é usada aqui.
+studio-block-gap-unused = Nenhuma condição usa a resposta desta pergunta. Use-a ou apague a pergunta.
+studio-block-gap-condition = Ponha uma condição aqui dentro.
+studio-block-gap-limit = Escreva quantas linhas, de 1 a 4.294.967.295.
 studio-block-column = { $field } com o título { $title }
 studio-block-sort = { $field } { $direction }
 studio-block-ascending = em ordem crescente
@@ -6222,6 +6334,11 @@ studio-template-search-hint = Digite palavras do título em qualquer ordem. Ente
 studio-template-clear = Limpar busca de modelos
 studio-template-count = Modelos encontrados:
 studio-template-empty = Nenhum modelo encontrado. Use menos palavras ou limpe a busca.
+studio-ready = Relatórios prontos
+studio-ready-hint = Cada um abre como uma cópia salva em Meus relatórios, pronta para rodar.
+studio-ready-authors = Títulos por autor
+studio-ready-publishers = Editoras com mais títulos
+studio-ready-not-saved = O relatório não foi salvo. Ou já existe um com este título em Meus relatórios, e você pode abri-lo ali, ou já há 100 relatórios, o máximo que cabe.
 studio-templates = Modelos de relatório
 studio-patrons = Leitores cadastrados e ativos
 studio-fund-editor = Editar saldos por fundo
@@ -7176,6 +7293,9 @@ history-deletion-restored = Tudo o que foi apagado junto voltou da lixeira
 history-undone = Desfez uma alteração
 history-merged = Fundidos: { $absorbed } em { $kept }
 history-merge-undone = Desfez uma fusão de registros
+history-in-batch = Alterado no lote { $batch }
+history-told-apart = Marcado como registro diferente
+history-listed-again = Voltou à lista de possíveis duplicados
 history-items-purged = Exemplares apagados para sempre da lixeira: { $items }
 history-item-moved = Exemplar movido para outro registro
 history-cataloging-finished = Catalogação dada como pronta
@@ -8312,6 +8432,26 @@ guarantee-may-guarantee = Podem ser fiadores
 guarantee-limit-guarantees = Limite de dívida dos dependentes
 guarantee-limit-family = Limite de dívida da família
 patron-category-expiry-notice = Sempre avisar estes leitores de que a inscrição está perto do fim
+self-renewal-title = Renovação pelo leitor
+self-renewal-intro = Os leitores desta categoria podem renovar a própria inscrição pela conta deles, sem ir ao balcão. Uma restrição impede, e também uma dívida que impediria um empréstimo.
+self-renewal-offered = Os leitores desta categoria podem renovar a própria inscrição
+self-renewal-before = A partir de quantos dias antes do último dia
+self-renewal-before-hint = { $count ->
+    [0] Vazio: só no último dia, porque a biblioteca não avisa antes.
+    [one] Vazio: a partir de 1 dia antes, quando a biblioteca começa a avisar.
+   *[other] Vazio: a partir de { $count } dias antes, quando a biblioteca começa a avisar.
+}
+self-renewal-after = Até quantos dias depois do último dia
+self-renewal-after-hint = Vazio: até o último dia, e não depois que a inscrição termina.
+self-renewal-debt-below = Mesmo acima do limite de dívida, enquanto dever menos de
+self-renewal-debt-hint = Vazio: valem os limites de dívida do empréstimo.
+self-renewal-questions = Perguntas que o leitor responde antes
+self-renewal-questions-hint = Uma por linha, no máximo 10, para responder com sim ou não: "Você ainda mora no mesmo endereço?" Quem responde não a alguma delas não renova.
+self-renewal-refusal = O que dizer a quem responde não
+self-renewal-refusal-hint = Vazio: "Esta renovação precisa ser feita na biblioteca. Traga um documento."
+self-renewal-error-days = Os dias vão de 0 a 32.767, em números inteiros.
+self-renewal-error-debt = Digite a dívida como um valor, por exemplo 12,50.
+self-renewal-error-text = São no máximo 10 perguntas, e cada texto tem no máximo 500 caracteres.
 guarantor-view-title = O que os fiadores veem
 guarantor-view-staff-hint = Os fiadores que são leitores veem isto na própria conta do OPAC.
 guarantor-view-checkouts = Empréstimos atuais
@@ -8897,6 +9037,44 @@ merge-record-done-emptied = Foi para a lixeira por ficar sem nada: { $block }.
 merge-record-open-kept = Abrir o bloco que ficou
 
 ## Autoridades provavelmente duplicadas (docs/specs/catalog/authority-merge.md, itens 17 e 18)
+record-duplicates-title = Possíveis duplicados
+record-duplicates-hint = Registros com o mesmo ISBN ou ISSN. Funda os que são o mesmo, ou marque os que não são: os volumes de uma coleção, por exemplo, podem trazer todos o ISBN da coleção.
+record-duplicates-apart-hint = Registros com o mesmo número que alguém marcou como diferentes. “Listar de novo” volta atrás.
+record-duplicates-view-groups = Para rever
+record-duplicates-view-apart = Marcados como diferentes
+record-duplicates-none = Não há dois registros com o mesmo ISBN ou ISSN.
+record-duplicates-apart-none = Nada foi marcado como diferente.
+record-duplicates-total = { $count ->
+    [one] { $count } grupo
+   *[other] { $count } grupos
+}
+record-duplicates-pairs = { $count ->
+    [one] { $count } par
+   *[other] { $count } pares
+}
+record-duplicates-same-isbn = Mesmo ISBN { $value }
+record-duplicates-same-issn = Mesmo ISSN { $value }
+record-duplicates-items = { $count ->
+    [0] nenhum exemplar
+    [one] 1 exemplar
+   *[other] { $count } exemplares
+}
+record-duplicates-more = { $count ->
+    [one] E mais 1 registro com o mesmo número.
+   *[other] E mais { $count } registros com o mesmo número.
+}
+record-duplicates-wrong-number = Tantos registros com um só número costuma ser sinal de que o número está errado. Corrija-o nos registros em vez de fundi-los.
+record-duplicates-merge = Fundir…
+record-duplicates-merge-label = Fundir “{ $title }” no primeiro registro do grupo
+record-duplicates-first = Mais exemplares
+record-duplicates-apart = Não é o mesmo
+record-duplicates-apart-label = Manter este registro separado dos outros do grupo
+record-duplicates-join = Listar de novo
+record-duplicates-told-apart = Marcado. Está em “Marcados como diferentes”, onde dá para voltar atrás.
+record-duplicates-listed-again = Desfeito. Os dois voltaram a ser possíveis duplicados.
+record-duplicates-gone = Nada foi marcado: { $record } não está mais no acervo. A lista abaixo está atualizada.
+record-duplicates-too-many = Nada foi marcado: no máximo { $limit } registros por vez.
+record-duplicates-pages = Páginas de possíveis duplicados
 tool-authority-duplicates = Autoridades duplicadas
 authority-duplicates-title = Autoridades provavelmente duplicadas
 authority-duplicates-hint = Autoridades da mesma classe cujos nomes coincidem sem contar maiúsculas, acentos e pontuação final, ou que têm o mesmo identificador. Funda-as na mais usada ou marque as que não são a mesma.
@@ -11209,6 +11387,8 @@ opac-suggestion-reason = Motivo da biblioteca: { $reason }
 opac-suggestion-delete = Apagar
 opac-suggestion-sent = Sua sugestão foi enviada.
 opac-suggestion-deleted = Sua sugestão foi apagada.
+opac-suggestion-hold = Reservar, para retirar em { $branch }
+opac-suggestion-waiting = Você tem uma reserva
 staff-suggestion-title = Sugerir uma aquisição
 staff-suggestion-hint = Para um leitor, digite o número da carteirinha; deixe vazio para uma sugestão da própria biblioteca. Os limites do leitor não valem aqui.
 staff-suggestion-card = Carteirinha do leitor

@@ -829,6 +829,22 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::staff_bar::catalogues,
     },
     Screen {
+        route: "/equipe/acervo/duplicados",
+        name_key: "record-duplicates-title",
+        hub: "catalog",
+        kind: "worklist",
+        from: None,
+        words: &[
+            "merge",
+            "repeated",
+            "isbn",
+            "fundir",
+            "repetidos",
+            "duplicatas",
+        ],
+        allowed: crate::record_duplicates::compares,
+    },
+    Screen {
         route: "/equipe/acervo/lixeira",
         name_key: "bin-title",
         hub: "catalog",
@@ -1241,6 +1257,15 @@ pub(crate) static SCREENS: &[Screen] = &[
     Screen {
         route: "/equipe/leitores/campos",
         name_key: "patron-fields-title",
+        hub: "administration",
+        kind: "register",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::manages_patrons,
+    },
+    Screen {
+        route: "/equipe/leitores/categorias/{id}/renovacao",
+        name_key: "self-renewal-title",
         hub: "administration",
         kind: "register",
         from: None,
@@ -3186,6 +3211,13 @@ pub(crate) const PENDING: &[PendingEntry] = &[
         hub: "catalog",
         count: Count::StagedBatches,
         allowed: crate::importing::inventories_imports,
+    },
+    PendingEntry {
+        route: "/equipe/acervo/duplicados",
+        text_key: "hub-pending-duplicate-records",
+        hub: "catalog",
+        count: Count::DuplicateRecords,
+        allowed: crate::record_duplicates::compares,
     },
     PendingEntry {
         route: "/equipe/acervo/lixeira",
