@@ -64,8 +64,9 @@
 <option value="table"{% if profile.method == "table" %} selected{% endif %}>{{ t.get("call-table") }}</option>
 <option value="title"{% if profile.method == "title" %} selected{% endif %}>{{ t.get("call-title") }}</option>
 <option value="letters"{% if profile.method == "letters" %} selected{% endif %}>{{ t.get("call-letters") }}</option>
+<option value="lc"{% if profile.method == "lc" %} selected{% endif %}>{{ t.get("call-lc") }}</option>
 <option value="none"{% if profile.method == "none" %} selected{% endif %}>{{ t.get("call-none") }}</option>
-</select></label>
+</select><small>{{ t.get("call-method-help") }}</small></label>
 {% if !table_names.is_empty() || !profile.table_name.is_empty() %}
 <label>{{ t.get("call-table-source") }}<select name="table_name">
 <option value="">{{ t.get("call-table-default") }}</option>

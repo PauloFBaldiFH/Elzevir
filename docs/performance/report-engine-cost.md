@@ -39,14 +39,16 @@ Median and 95th percentile, in milliseconds.
 
 An export of every Item with title, first author, and branch, streamed row by row as delimited text: 39 ms for 30,000 rows, 450 ms for 300,000, and 3.2 s for 2,000,000 rows (154 MB of text).
 
-## Results: today's Studio on the same database
+## Results: the Studio before `RS1-08`, on the same database
 
 | Path | 30,000 | 300,000 | 2,000,000 |
 |---|---|---|---|
 | Sampled preview (`inventory_preview`, Items by branch) | 1.2 / 1.4 | 1.0 / 2.9 | 1.2 / 1.3 |
 | Whole-collection scan of three integer columns (`visit_inventory_snapshot`) | 280 / 292 | 2,204 / 2,210 | 16,958 / 19,826 |
 
-The sampled preview is fast because it reads 1,000 rows whatever the size, which is also why its numbers do not describe the collection. The whole-collection path takes 17 s at 2 million Items for three integers per Item; the compiled export above reads the same Items with a title, an author, and a branch name in 3.2 s.
+The whole-collection scan left the product, and this test, with `RS1-08`.
+
+The sampled preview is fast because it reads 1,000 rows whatever the size, which is also why its numbers do not describe the collection. The whole-collection path took 17 s at 2 million Items for three integers per Item; the compiled export above reads the same Items with a title, an author, and a branch name in 3.2 s.
 
 ## Results: what the compiler emits (`RS1-08`)
 
