@@ -229,6 +229,9 @@
       "other": ["asked_at", "answered_at"],
       "export": ["erasure_request"],
       "movement": {"patron_id": "requests"},
+      "anonymize": "delete"
+    },
+    {
       "table": "patron_batch_rows",
       "links": ["patron_id"],
       "personal": ["before", "after"],
