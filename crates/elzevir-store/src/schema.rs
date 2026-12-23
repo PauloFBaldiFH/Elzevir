@@ -1268,36 +1268,38 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 296: records with a number in common that are not one (record-merge.md, item 46).
     include_str!("records_apart.sql"),
-    // 297: the choices about the patron's account in the OPAC (policy-choices.md, item 36).
+    // 297: the batches that change one property in many records (record-batches.md).
+    include_str!("record_batches.sql"),
+    // 298: the choices about the patron's account in the OPAC (policy-choices.md, item 36).
     include_str!("opac_account_settings.sql"),
-    // 298: the choices about the money of a lost Item and about credits (lost-items.md, items 4
+    // 299: the choices about the money of a lost Item and about credits (lost-items.md, items 4
     // and 16; account.md, item 40), columns added by
     // `circulation_settings::add_lost_item_columns`,
     // `circulation_settings::add_auto_credits_column`.
     "",
-    // 299: the second copy of a title, holds filled at check-in and what may be held
+    // 300: the second copy of a title, holds filled at check-in and what may be held
     // (desk-exceptions.md, item 33; holds.md, items 6a and 14a), columns added by
     // `circulation_settings::add_several_copies_column`,
     // `circulation_settings::add_fill_holds_column`,
     // `circulation_settings::add_hold_subject_columns`.
     "",
-    // 300: the choices about staff accounts (policy-choices.md, item 42).
+    // 301: the choices about staff accounts (policy-choices.md, item 42).
     include_str!("staff_settings.sql"),
-    // 301: the choices about closed days, overdue restrictions, renewals and withdrawing
+    // 302: the choices about closed days, overdue restrictions, renewals and withdrawing
     // (policy-choices.md, items 43 to 46), columns added by
     // `circulation_settings::add_hold_closed_days_columns`,
     // `circulation_settings::add_overdue_ends_columns`,
     // `circulation_settings::add_renew_with_copies_columns`,
     // `circulation_settings::add_block_withdrawing_columns`.
     "",
-    // 302: the choices about held Items, sign-ins, long overdues and scanned barcodes
+    // 303: the choices about held Items, sign-ins, long overdues and scanned barcodes
     // (policy-choices.md, items 47 to 49; account.md, item 25a), columns added by
     // `circulation_settings::add_held_items_columns`,
     // `circulation_settings::add_sign_in_columns`,
     // `circulation_settings::add_long_overdue_column`,
     // `circulation_settings::add_barcode_filter_column`.
     "",
-    // 303: what a circulation policy says of its lost Items (lost-items.md, item 4a).
+    // 304: what a circulation policy says of its lost Items (lost-items.md, item 4a).
     "CREATE TABLE IF NOT EXISTS policy_loss_charges (
          policy_id           INTEGER PRIMARY KEY
              REFERENCES circulation_policies (id) ON DELETE CASCADE,
@@ -1305,9 +1307,9 @@ const MIGRATIONS: &[&str] = &[
          fee_note            TEXT CHECK (length(fee_note) BETWEEN 1 AND 255),
          CHECK (default_price_cents IS NOT NULL OR fee_note IS NOT NULL)
      ) STRICT;",
-    // 304: the "not for loan" status an Item gets at the desk (lost-items.md, item 2a).
+    // 305: the "not for loan" status an Item gets at the desk (lost-items.md, item 2a).
     include_str!("desk_status_rules.sql"),
-    // 305: the pickup branch a hold starts with (policy-choices.md, item 50), added by
+    // 306: the pickup branch a hold starts with (policy-choices.md, item 50), added by
     // `circulation_settings::add_default_pickup_column`.
     "",
 ];
@@ -1490,15 +1492,15 @@ const SUGGESTER_HOLD_VERSION: i64 = 293;
 /// The version that adds how a category's patrons renew their own enrolment.
 const SELF_RENEWAL_VERSION: i64 = 295;
 /// The migration that adds the choices about the money of a lost Item and about credits.
-const MONEY_CHOICES_VERSION: i64 = 298;
+const MONEY_CHOICES_VERSION: i64 = 299;
 /// The migration that adds the second copy of a title, holds filled at check-in and what may be held.
-const HOLD_SUBJECTS_VERSION: i64 = 299;
+const HOLD_SUBJECTS_VERSION: i64 = 300;
 /// The migration that adds the choices about closed days, overdue restrictions, renewals and withdrawing.
-const LOAN_ENDS_VERSION: i64 = 301;
+const LOAN_ENDS_VERSION: i64 = 302;
 /// The migration that adds the choices about held Items, sign-ins, long overdues and scanned barcodes.
-const DESK_CHOICES_VERSION: i64 = 302;
+const DESK_CHOICES_VERSION: i64 = 303;
 /// The migration that adds the pickup branch a hold starts with.
-const DEFAULT_PICKUP_VERSION: i64 = 305;
+const DEFAULT_PICKUP_VERSION: i64 = 306;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
