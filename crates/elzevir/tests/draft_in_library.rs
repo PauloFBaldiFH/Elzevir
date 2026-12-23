@@ -18,6 +18,7 @@ use elzevir_app::drafts::{Draft, DraftSummary, approved};
 use elzevir_app::duplicates::{Creating, Sources, candidates};
 use elzevir_app::editing::{CatalogEditor, Edit, EditFailed};
 use elzevir_app::export::stored_record;
+use elzevir_app::history::HistoryReader;
 use elzevir_app::history::{Change, entry};
 use elzevir_app::in_library::{InLibrary, Tie, in_library};
 use elzevir_app::instance_move::{EmptiedWork, InstanceMove};

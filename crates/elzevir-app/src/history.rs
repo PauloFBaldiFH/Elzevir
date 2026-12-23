@@ -63,14 +63,8 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
             instance: i,
             ..
         } => {
-            let mut entities = vec![
-                EntityRef {
-                    entity: EntityKind::Hub,
-                    id: hub.0,
-                },
-                work(w.0),
-                instance(i.0),
-            ];
+            let hub = one(EntityKind::Hub, hub.0);
+            let mut entities = vec![hub, work(w.0), instance(i.0)];
             if let CatalogCommand::AddExpression(new) = command {
                 entities.push(work(new.of.0));
             }
