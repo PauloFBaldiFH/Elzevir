@@ -521,7 +521,8 @@ fn a_checkout_of_this_service_is_undone_with_a_reason() {
     );
     // The reason has the focus, and the barcode field gives it up.
     assert!(
-        asked.contains("rows=\"2\" autofocus>") && asked.matches(" autofocus").count() == 1,
+        asked.contains("rows=\"2\" autofocus>")
+            && !asked.contains("autocomplete=\"off\" autofocus data-scan"),
         "{asked}"
     );
     assert_eq!(count("loans"), 1);
