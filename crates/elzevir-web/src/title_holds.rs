@@ -395,7 +395,7 @@ async fn tell_fees(
     state: &AppState,
     loans: Arc<dyn LoanDesk>,
     patron: PatronId,
-    titles: &mut [Title],
+    titles: &mut [AskedTitle],
 ) {
     let instances: Vec<InstanceId> = titles.iter().map(|title| title.instance).collect();
     let (worker, today) = (state.clone(), now(state).date());

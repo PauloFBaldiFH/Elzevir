@@ -21,6 +21,7 @@ use elzevir_domain::hold::{
     last_pickup_day, others_fill_queue, passes_by_exception, pickup_days,
 };
 use elzevir_domain::hold_days::{check_days, state_in_queue};
+use elzevir_domain::hold_end::DefaultHoldEnd;
 use elzevir_domain::hold_end::{past_end, queue_end, waiting_end};
 use elzevir_domain::hold_note::check_note;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
@@ -244,7 +245,7 @@ pub(crate) fn hold_choices(
         (patron, HoldPlacer::Patron),
         instance,
         when,
-        |facts| elzevir_domain::hold::hold_choices(facts),
+        elzevir_domain::hold::hold_choices,
     )
 }
 
@@ -350,6 +351,41 @@ fn check_rules(
         .map_err(|refusal| exception(HoldExceptionRefusal::Reason(refusal)))
 }
 
+/// Puts the hold at the end of the queue of the Instance and says its id.
+fn join_queue(
+    connection: &Connection,
+    request: &HoldRequest,
+    (item, instance): (i64, i64),
+    (starts, note, end): (Option<Date>, Option<String>, Option<DefaultHoldEnd>),
+) -> rusqlite::Result<i64> {
+    let today = request.at.date();
+    let queued: i64 = connection.query_row(
+        "SELECT count(*) FROM holds WHERE instance_id = ?1 AND found IS NULL",
+        [instance],
+        |row| row.get(0),
+    )?;
+    connection.execute(
+        "INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, priority, placed_on,
+                                created_at, item_level, wanted_until, expires_on, starts_on,
+                                note)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?3 IS NOT NULL, ?8, ?9, ?10, ?11)",
+        params![
+            request.patron.0,
+            instance,
+            (request.level == HoldLevel::Item).then_some(item),
+            request.pickup.0,
+            queued + 1,
+            today.to_string(),
+            request.at.to_string(),
+            request.until.map(|day| day.to_string()),
+            queue_end(starts.unwrap_or(today), request.until, end).map(|day| day.to_string()),
+            starts.map(|day| day.to_string()),
+            note
+        ],
+    )?;
+    Ok(connection.last_insert_rowid())
+}
+
 /// Applies `circ.place_hold`: checks the hold as Koha's REST API does and puts it at the end
 /// of the Instance's queue.
 ///
@@ -411,36 +447,13 @@ pub(crate) fn place_hold(
         closed: &closed,
     };
     check_rules(connection, (request, actor), (&facts, target), policy)?;
-    let queued: i64 = connection
-        .query_row(
-            "SELECT count(*) FROM holds WHERE instance_id = ?1 AND found IS NULL",
-            [instance],
-            |row| row.get(0),
-        )
-        .map_err(storage)?;
-    connection
-        .execute(
-            "INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, priority, placed_on,
-                                created_at, item_level, wanted_until, expires_on, starts_on,
-                                note)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?3 IS NOT NULL, ?8, ?9, ?10, ?11)",
-            params![
-                request.patron.0,
-                instance,
-                (request.level == HoldLevel::Item).then_some(item),
-                request.pickup.0,
-                queued + 1,
-                today.to_string(),
-                request.at.to_string(),
-                request.until.map(|day| day.to_string()),
-                queue_end(starts.unwrap_or(today), request.until, policy.hold_end())
-                    .map(|day| day.to_string()),
-                starts.map(|day| day.to_string()),
-                note
-            ],
-        )
-        .map_err(storage)?;
-    let hold = connection.last_insert_rowid();
+    let hold = join_queue(
+        connection,
+        request,
+        (item, instance),
+        (starts, note, policy.hold_end()),
+    )
+    .map_err(storage)?;
     fix_priority(connection, instance).map_err(storage)?;
     crate::hold_placed_notices::queue(connection, hold, &request.at, policy).map_err(storage)?;
     let fee = crate::hold_fees::at_placement(
