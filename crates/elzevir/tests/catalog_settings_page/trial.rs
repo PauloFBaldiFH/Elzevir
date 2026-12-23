@@ -83,8 +83,17 @@ fn an_unsaved_profile_is_tried_with_a_book_of_the_library() {
     };
     let full = "{class};{notation};{edition}. ed.;v. {volume};{year};ex. {copy}";
 
-    let said = ask(&chief, &token, " b1 ", full);
-    assert_status(&said, 200);
+    let answered = |barcode: &str, layout: &str| -> (String, serde_json::Value) {
+        let response = ask(&chief, &token, barcode, layout);
+        assert_status(&response, 200);
+        let body = response.split_once("\r\n\r\n").unwrap().1;
+        let answer: serde_json::Value = serde_json::from_str(body).unwrap();
+        (
+            answer["said"].as_str().unwrap().to_owned(),
+            answer["label"].clone(),
+        )
+    };
+    let (said, label) = answered(" b1 ", full);
     assert!(
         said.contains("Tratado\nWith this profile: 340 ASS v. 2\nOn the book today: 340 OLD\n"),
         "{said}"
@@ -99,7 +108,7 @@ fn an_unsaved_profile_is_tried_with_a_book_of_the_library() {
     );
 
     // Two classification numbers: the first is used, and the person reads which.
-    let several = ask(&chief, &token, "B2", "{class};{notation}");
+    let (several, _) = answered("B2", "{class};{notation}");
     assert!(
         several.contains("(340, 869.3). This example uses 340."),
         "{several}"
@@ -110,8 +119,21 @@ fn an_unsaved_profile_is_tried_with_a_book_of_the_library() {
         "{several}"
     );
 
-    let none = ask(&chief, &token, "B3", full);
-    assert_status(&none, 200);
+    // The label is the library's, with the number proposed and not the one saved.
+    assert_eq!(label["alt"], "Lines of the label: 340 | ASS | v. | 2");
+    assert!(
+        label["svg"].as_str().unwrap().starts_with("<svg"),
+        "{label}"
+    );
+    assert_eq!(label["note"], serde_json::Value::Null);
+    let (_, long) = answered("B1", "{class};SUPERCALIFRAGILISTICEXPIALIDOCIOUS{notation}");
+    assert!(
+        long["note"].as_str().unwrap().contains("does not fit"),
+        "{long}"
+    );
+
+    let (none, label) = answered("B3", full);
+    assert_eq!(label, serde_json::Value::Null);
     assert!(none.contains("lacks the selected classification"), "{none}");
     assert!(!none.contains("With this profile"), "{none}");
 
