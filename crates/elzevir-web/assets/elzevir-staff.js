@@ -1884,6 +1884,14 @@ document.addEventListener("submit", async (event) => {
   });
 })();
 
+// Enter in a field that belongs to a button other than the first of its form presses that
+// button (docs/specs/catalog/copy-cataloging.md, item 5a).
+document.addEventListener("keydown", event => {
+  if (event.key !== "Enter" || event.isComposing || !event.target.matches?.("input[data-enter]")) return;
+  event.preventDefault();
+  document.getElementById(event.target.dataset.enter)?.click();
+});
+
 // The hold queue of a title (docs/specs/circulation/holds.md, item 60): Alt+Up and Alt+Down
 // take the hold chosen one row up or down and fill in the new position. Nothing is saved
 // until the reason is written and the form sent; choosing another hold puts the rows back.
@@ -1930,6 +1938,13 @@ document.addEventListener("submit", async (event) => {
     said.textContent = preview && said.dataset.text.replace("{position}", to);
   });
 })();
+
+// A field the browser refuses inside a folded part opens it, or the form would not send and
+// nothing would say why (docs/specs/circulation/patron-form.md, item 13).
+document.addEventListener("invalid", (event) => {
+  const part = event.target.closest("details:not([open])");
+  if (part) part.open = true;
+}, true);
 
 // A form marked data-warn-unsaved asks before the page is left with what was typed in it
 // (interaction patterns, "form with unsaved changes"). The value "typed" says the server gave

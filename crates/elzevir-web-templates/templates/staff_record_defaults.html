@@ -1,0 +1,36 @@
+{# The values a new record starts with (docs/specs/catalog/record-creation.md, item 45). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("defaults-title") }}{% endblock %}
+{% block content %}
+<div class="content-form record-defaults">
+<h1>{{ t.get("defaults-title") }}</h1>
+<p class="entity-history-link"><a href="/equipe/admin/valores-padrao/historico">{{ t.get("trail-item-link") }}</a></p>
+<p class="muted">{{ t.get("defaults-intro") }}</p>
+<p><a href="/equipe/acervo">{{ t.get("defaults-open-catalog") }}</a></p>
+{% if let Some(message) = notice %}<p class="codes-alert codes-saved" role="status" tabindex="-1" autofocus>{{ message }}</p>{% endif %}
+{% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert" tabindex="-1" autofocus>{{ message }}</p>{% endif %}
+{% if sets.is_empty() %}<p>{{ t.get("defaults-none") }}</p>{% endif %}
+{% for set in sets %}
+<section aria-labelledby="defaults-{{ set.content }}">
+  <h2 id="defaults-{{ set.content }}">{{ set.name }}</h2>
+  {% for part in set.parts %}
+  {% if !part.lines.is_empty() %}
+  <h3>{{ t.get(part.heading_key) }}</h3>
+  <dl class="record-defaults-values">
+    {% for line in part.lines %}
+    <div><dt>{{ line.label }}</dt><dd>{{ line.value }}</dd></div>
+    {% endfor %}
+  </dl>
+  {% endif %}
+  {% endfor %}
+  <form method="post" action="/equipe/admin/valores-padrao">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="conteudo" value="{{ set.content }}">
+    <input type="hidden" name="row_version" value="{{ set.row_version }}">
+    <button type="submit" class="quiet" aria-label="{{ self.remove_label(set) }}">{{ t.get("defaults-remove") }}</button>
+  </form>
+</section>
+{% endfor %}
+</div>
+{% endblock %}

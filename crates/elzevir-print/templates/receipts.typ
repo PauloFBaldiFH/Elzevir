@@ -6,10 +6,10 @@
 //   [printing]
 //   receipts = "modelos/recibo.typ"
 //
-// `receipt` has `title`, `branch`, `day`, `number`, `patron`, `cardnumber`, `void`,
-// `paid` (each with `what` and `amount`), `available`, `total`, `owed` and `texts`, the
-// words around the data in the interface's language. `branch` and `available` may be
-// `none`; every amount is already written out.
+// `receipt` has `title`, `branch`, `day`, `number`, `patron`, `cardnumber`, `method`,
+// `void`, `paid` (each with `what` and `amount`), `available`, `total`, `owed` and `texts`, the
+// words around the data in the interface's language. `branch`, `method` and `available` may
+// be `none`; every amount is already written out.
 
 // A strip of 80 mm, as receipt printers take, as long as the receipt.
 #let width = 80mm
@@ -46,6 +46,8 @@
 #texts.number #data.number \
 #data.patron \
 #texts.cardnumber #data.cardnumber
+#if data.at("method", default: none) != none [\
+  #data.method]
 
 #if data.paid.len() > 0 {
   v(2mm)

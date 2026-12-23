@@ -605,6 +605,16 @@ pub(crate) async fn catalog(
         with_saved(strip, &page, &saved.lists, &codes, can_catalogue, rows_only);
     let csrf = (can_catalogue && !rows_only).then_some(session.csrf.as_str());
     saved_searches::with_searches(&mut strip, &saved.searches, &pairs, &params.listing(), csrf);
+    if let Some(strip) = &mut strip
+        && strip.families.is_some()
+        && crate::items_found::lists_items(&state, &session)
+    {
+        let items = facets::Asked {
+            path: facets::STAFF_ITEMS,
+            ..params.listing()
+        };
+        strip.items_url = Some(items.url());
+    }
     let zoom = crate::patron_card::zoom(&headers, crate::patron_card::ZoomScreen::Catalog);
     let shown = shown(&page, &params, &decor, &codes, t, can_catalogue);
     let page = StaffCatalog {
@@ -633,7 +643,7 @@ pub(crate) async fn catalog(
         strip,
         batch,
         zoom,
-        authority_sources: source_names(&state),
+        authority_sources: source_names(&state, session.identity.id),
         notice_key,
         headings: shown.headings,
         suggestion: suggestion
@@ -764,11 +774,11 @@ async fn read_with_covers(
 }
 
 /// The names of the authority sources a form row searches (editing.md, item 51).
-fn source_names(state: &AppState) -> Vec<String> {
+fn source_names(state: &AppState, staff: elzevir_app::staff::StaffId) -> Vec<String> {
     state
         .authority_sources
         .as_ref()
-        .map(|sources| sources.authority_sources())
+        .map(|sources| sources(staff).authority_sources())
         .unwrap_or_default()
 }
 

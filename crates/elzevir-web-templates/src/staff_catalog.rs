@@ -127,6 +127,9 @@ pub struct FacetStrip {
     pub list_empty: bool,
     /// Families matching in all; `None` on a work list, which is not counted.
     pub families: Option<usize>,
+    /// The same search as a list of Items, for who may see it
+    /// (docs/specs/catalog/items-as-a-list.md, item 1).
+    pub items_url: Option<String>,
     /// The advanced rows and filters in force, each with the address that drops it.
     pub active: Vec<ActiveFilter>,
     /// The advanced rows, the filters (`f=facet:value`) and the year range's ends as

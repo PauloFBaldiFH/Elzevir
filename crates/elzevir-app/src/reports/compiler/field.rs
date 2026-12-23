@@ -3,11 +3,13 @@
 
 use elzevir_domain::catalog::{IdentifierKind, WorkRelationKind};
 
-use super::joins::{Builder, From, Reached};
+use super::joins::{Builder, From, Reached, rows};
 use super::text::{TextOrder, YEAR};
 use super::{Statement, described};
 use crate::reports::definition::Reach;
-use crate::reports::model::{CodeList, EntryOf, FixedList, Kind, Pick, Rows, Source};
+use crate::reports::model::{
+    CodeList, DayPart, EntryOf, FixedList, Kind, Pick, Rows, Source, Stored,
+};
 
 /// A field as expressions. An expression is NULL when the row is not there.
 pub(super) struct FieldSql {
@@ -19,8 +21,12 @@ pub(super) struct FieldSql {
     pub(super) guard: Option<String>,
     /// How its values are ordered, when they are texts.
     pub(super) text: Option<TextOrder>,
+    /// The day of a moment, which is what it is compared by.
+    pub(super) day: Option<String>,
     /// The name shown for a coded value.
     name: Option<String>,
+    /// What is read of a day.
+    pub(super) part: Option<DayPart>,
 }
 
 impl FieldSql {
@@ -31,6 +37,8 @@ impl FieldSql {
             guard: None,
             text: None,
             name: None,
+            day: None,
+            part: None,
         }
     }
 
@@ -50,6 +58,8 @@ impl FieldSql {
             guard: Some(guard),
             text: None,
             name: None,
+            day: None,
+            part: None,
         }
     }
 
@@ -83,6 +93,24 @@ impl FieldSql {
         )
     }
 
+    /// A part of this day. A text that is no day of the calendar has none.
+    fn part(&self, part: DayPart) -> Self {
+        let day = self.compared();
+        let number = |sign: &str| format!("CAST(strftime('{sign}', {day}) AS INTEGER)");
+        Self {
+            part: Some(part),
+            ..Self::plain(match part {
+                DayPart::Year => number("%Y"),
+                DayPart::Month => format!("date({day}, 'start of month')"),
+                // The first Sunday from six days before is the last one up to the day.
+                DayPart::Week => format!("date({day}, '-6 days', 'weekday 0')"),
+                DayPart::MonthOfYear => number("%m"),
+                DayPart::DayOfMonth => number("%d"),
+                DayPart::Weekday => number("%w"),
+            })
+        }
+    }
+
     /// This value, or that of `next` for a row that has none. Both are of one type.
     fn or(self, next: &Self) -> Self {
         let present = &self.present;
@@ -104,11 +132,15 @@ impl FieldSql {
             present: format!("({present} OR {})", next.present),
             guard,
             text: self.text,
+            day: (self.day.as_ref())
+                .zip(next.day.as_ref())
+                .map(|(this, next)| either(this, next)),
             name: self
                 .name
                 .as_ref()
                 .zip(next.name.as_ref())
                 .map(|(this, next)| either(this, next)),
+            part: self.part,
         }
     }
 
@@ -124,7 +156,10 @@ impl FieldSql {
 impl Builder<'_> {
     /// The field, or what is read instead of it in a row with no value there.
     pub(super) fn field(&mut self, from: &mut From, reach: &Reach) -> FieldSql {
-        let field = self.one(from, reach);
+        let mut field = self.one(from, reach);
+        if let Some(part) = reach.part {
+            field = field.part(part);
+        }
         match &reach.fallback {
             Some(next) => field.or(&self.field(from, next)),
             None => field,
@@ -151,13 +186,14 @@ impl Builder<'_> {
                 let (year, _) = YEAR;
                 return FieldSql::plain(format!("{year}({}.{column})", row.alias));
             }
+            Source::Clock(column) => return clock(&format!("{}.{column}", row.alias), kind),
             Source::Entry(entry) => return FieldSql::text(self.entry(&row, entry)),
             Source::Content => return FieldSql::plain(described::content(&row)),
             Source::Carrier => return FieldSql::plain(described::carrier(&row)),
             Source::Note(of) => return FieldSql::text(described::note(&row, of)),
         };
         match kind {
-            Kind::Identifier | Kind::Number | Kind::Money => FieldSql::plain(column),
+            Kind::Identifier | Kind::Number | Kind::Money | Kind::Moment => FieldSql::plain(column),
             Kind::YesNo => FieldSql::plain(format!("({column} <> 0)")),
             Kind::Text | Kind::CallNumber => {
                 let filled = format!("{column} <> ''");
@@ -177,6 +213,8 @@ impl Builder<'_> {
                 value: column,
                 text: None,
                 name: None,
+                day: None,
+                part: None,
             },
             Kind::Coded(list) => self.coded(column, list),
             Kind::Fixed(list) => match terms(list) {
@@ -208,7 +246,7 @@ impl Builder<'_> {
             .collect();
         format!(
             "(NOT EXISTS (SELECT 1 FROM {} {earlier} WHERE {}))",
-            entity.table,
+            rows(entity, None),
             same.join(" AND ")
         )
     }
@@ -230,6 +268,8 @@ impl Builder<'_> {
                 value: column,
                 text: None,
                 name: Some(name),
+                day: None,
+                part: None,
             };
         }
         // A number the library has not named yet is shown as itself, not as nothing.
@@ -270,7 +310,7 @@ impl Builder<'_> {
         format!(
             "nullif((SELECT {alias}.{value} FROM {} {alias} WHERE {alias}.{} = {} \
              AND {alias}.{kind} = {is}{scope} ORDER BY {} LIMIT 1), '')",
-            list.table,
+            rows(list, None),
             many.column,
             row.key(),
             order.join(", ")
@@ -287,10 +327,32 @@ impl Builder<'_> {
             // The test of the model follows every declared count to its end.
             let Some(many) = entity.many(name) else { break };
             entity = many.target.entity();
+            let table = match entity.stored {
+                Stored::Table(table) => table,
+                Stored::Arms(arms) => {
+                    let counted: Vec<_> = arms
+                        .iter()
+                        // One that has none of the rows that count is not read.
+                        .filter(|arm| rows.only.is_none_or(|only| arm.column(only) != Some("0")))
+                        .map(|arm| {
+                            let alias = self.alias();
+                            let mut tables = tables.clone();
+                            let mut links = links.clone();
+                            tables.push(format!("{} {alias}", arm.table));
+                            links.push(format!("{alias}.{} = {last}", many.column));
+                            counted(kind, &tables, &links)
+                        })
+                        .collect();
+                    let with = if kind == Kind::YesNo { " OR " } else { " + " };
+                    return format!("({})", counted.join(with));
+                }
+            };
             let alias = self.alias();
-            tables.push(format!("{} {alias}", entity.table));
+            tables.push(format!("{table} {alias}"));
             links.push(format!("{alias}.{} = {last}", many.column));
-            links.extend(self.scope(entity, &alias));
+            if !rows.whole {
+                links.extend(self.scope(entity, &alias));
+            }
             last = format!("{alias}.{}", entity.identifier());
             if let (Some(only), true) = (rows.only, rows.through.last() == Some(name))
                 && let Some(Source::Column(column)) = entity.field(only).map(|field| field.source)
@@ -298,12 +360,31 @@ impl Builder<'_> {
                 links.push(format!("{alias}.{column} <> 0"));
             }
         }
-        let (tables, belongs) = (tables.join(" JOIN "), links.join(" AND "));
-        if kind == Kind::YesNo {
-            format!("(EXISTS (SELECT 1 FROM {tables} WHERE {belongs}))")
-        } else {
-            format!("(SELECT count(*) FROM {tables} WHERE {belongs})")
-        }
+        counted(kind, &tables, &links)
+    }
+}
+
+/// How many rows of these tables are linked so, or whether there is any.
+fn counted(kind: Kind, tables: &[String], links: &[String]) -> String {
+    let (tables, belongs) = (tables.join(" JOIN "), links.join(" AND "));
+    if kind == Kind::YesNo {
+        format!("(EXISTS (SELECT 1 FROM {tables} WHERE {belongs}))")
+    } else {
+        format!("(SELECT count(*) FROM {tables} WHERE {belongs})")
+    }
+}
+
+/// What a column that holds a moment says: its day, its hour, or both to the second. It is
+/// written with the offset of the library's clock then, so its own digits are the time there.
+fn clock(column: &str, kind: Kind) -> FieldSql {
+    let day = format!("substr({column}, 1, 10)");
+    match kind {
+        Kind::Moment => FieldSql {
+            day: Some(day),
+            ..FieldSql::plain(format!("substr({column}, 1, 19)"))
+        },
+        Kind::Number => FieldSql::plain(format!("CAST(substr({column}, 12, 2) AS INTEGER)")),
+        _ => FieldSql::plain(day),
     }
 }
 
@@ -345,7 +426,9 @@ fn terms(list: FixedList) -> Option<String> {
         | FixedList::IdentifierKind
         | FixedList::WorkRelationKind
         | FixedList::ContentKind
-        | FixedList::CarrierKind => return None,
+        | FixedList::CarrierKind
+        | FixedList::Weekday
+        | FixedList::MonthOfYear => return None,
     };
     let codes = (0..=u8::MAX).filter(|&code| known(code));
     Some(

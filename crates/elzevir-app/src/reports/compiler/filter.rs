@@ -9,7 +9,7 @@ use jiff::ToSpan;
 use jiff::civil::Date;
 
 use super::field::FieldSql;
-use super::joins::{Builder, From, Reached};
+use super::joins::{Builder, From};
 use super::text::place;
 use super::{Bound, Given};
 use crate::reports::definition::{
@@ -29,11 +29,8 @@ impl Builder<'_> {
             }
             Filter::Some(list) => {
                 let row = self.follow(from, &list.of.steps);
-                let mut rows = self.from(list.of.many.target);
-                format!(
-                    "(EXISTS (SELECT 1 {}))",
-                    self.belonging(&mut rows, list, &row)
-                )
+                let mut rows = self.list(list.of.many, &row);
+                format!("(EXISTS (SELECT 1 {}))", self.belonging(&mut rows, list))
             }
         }
     }
@@ -56,21 +53,21 @@ impl Builder<'_> {
         }
     }
 
-    /// The rows of a list that belong to this row and pass its filter. It comes last, once
-    /// what is read of them has joined what it needs.
+    /// The rows of a list ([`Builder::list`]) that pass its filter. It comes last, once what
+    /// is read of them has joined what it needs.
     pub(super) fn belonging(
         &mut self,
         rows: &mut From,
-        Related { of, filter }: &Related<Reach, ReachMany>,
-        row: &Reached,
+        list: &Related<Reach, ReachMany>,
     ) -> String {
-        let belongs = format!("{}.{} = {}", rows.alias(), of.many.column, row.key());
-        let filter = filter.as_ref().map(|filter| self.filter(rows, filter));
-        let conditions: Vec<_> = std::iter::once(belongs)
-            .chain(rows.within())
-            .chain(filter)
-            .collect();
-        format!("FROM {} WHERE {}", rows.sql(), conditions.join(" AND "))
+        let filter = (list.filter.as_ref()).map(|filter| self.filter(rows, filter));
+        let conditions: Vec<_> = rows.within().into_iter().chain(filter).collect();
+        let passing = if conditions.is_empty() {
+            String::new()
+        } else {
+            format!(" WHERE {}", conditions.join(" AND "))
+        };
+        format!("FROM {}{passing}", rows.sql())
     }
 
     fn group(&mut self, from: &mut From, parts: &[Filter<Reach, ReachMany>], with: &str) -> String {
@@ -79,10 +76,10 @@ impl Builder<'_> {
     }
 
     fn test(&mut self, field: &FieldSql, test: &Test) -> String {
-        let value = &field.value;
+        let value = field.day.as_ref().unwrap_or(&field.value);
         let compared = match test {
-            Test::Equal(operand) => format!("{value} = {}", self.operand(operand)),
-            Test::NotEqual(operand) => format!("{value} <> {}", self.operand(operand)),
+            Test::Equal(operand) => format!("{value} = {}", self.operand(field, operand)),
+            Test::NotEqual(operand) => format!("{value} <> {}", self.operand(field, operand)),
             Test::Less(operand) => self.beside(field, "<", operand),
             Test::AtMost(operand) => self.beside(field, "<=", operand),
             Test::More(operand) => self.beside(field, ">", operand),
@@ -90,11 +87,18 @@ impl Builder<'_> {
             Test::StartsWith(operand) => format!("{} = 1", self.found(value, operand)),
             Test::Contains(operand) => format!("{} > 0", self.found(value, operand)),
             Test::OneOf(operands) => {
-                let values = operands.iter().map(|operand| self.value(operand)).collect();
+                let values = operands
+                    .iter()
+                    .map(|operand| self.comparable(field, operand))
+                    .collect();
                 self.one_of(value, values)
             }
             Test::OneOfAnswers(name) => {
-                let values = self.answers(name).iter().map(Given::bound).collect();
+                let values = self
+                    .answers(name)
+                    .iter()
+                    .map(|answer| within(field, answer.bound()))
+                    .collect();
                 self.one_of(value, values)
             }
             Test::Yes => value.clone(),
@@ -110,12 +114,15 @@ impl Builder<'_> {
 
     /// A comparison by order. A text is compared by its key, as rows are sorted.
     fn beside(&mut self, field: &FieldSql, sign: &str, operand: &Operand) -> String {
-        match (field.text, self.value(operand)) {
+        match (field.text, self.comparable(field, operand)) {
             (Some(order), Bound::Text(text)) => {
                 let key = self.bind(Bound::Text(order.key(&text)));
                 format!("{} {sign} {key}", order.of(&field.value))
             }
-            (_, value) => format!("{} {sign} {}", field.value, self.bind(value)),
+            (_, given) => {
+                let value = field.day.as_ref().unwrap_or(&field.value);
+                format!("{value} {sign} {}", self.bind(given))
+            }
         }
     }
 
@@ -128,9 +135,13 @@ impl Builder<'_> {
         place(&self.bind(text), value)
     }
 
-    fn operand(&mut self, operand: &Operand) -> String {
-        let value = self.value(operand);
+    fn operand(&mut self, field: &FieldSql, operand: &Operand) -> String {
+        let value = self.comparable(field, operand);
         self.bind(value)
+    }
+
+    fn comparable(&self, field: &FieldSql, operand: &Operand) -> Bound {
+        within(field, self.value(operand))
     }
 
     fn value(&self, operand: &Operand) -> Bound {
@@ -164,6 +175,16 @@ impl Builder<'_> {
             .collect();
         let list = self.bind(Bound::Text(list.to_string()));
         format!("{value} IN (SELECT value FROM json_each({list}))")
+    }
+}
+
+/// A day compared with a month or a week stands for the one it is in.
+fn within(field: &FieldSql, value: Bound) -> Bound {
+    match (field.part, &value) {
+        (Some(part), Bound::Text(text)) => text
+            .parse()
+            .map_or(value, |given: Date| day(part.start(given))),
+        _ => value,
     }
 }
 
