@@ -95,6 +95,8 @@ fn fields(branch: BranchId, category: PatronCategoryId) -> PatronFields {
         cardnumber: "000123".to_owned(),
         surname: "Silva".to_owned(),
         first_name: Some("Ana".to_owned()),
+        preferred_name: None,
+        second_email: None,
         external_id: None,
         cpf: Some(Cpf::parse("529.982.247-25").unwrap()),
         date_of_birth: Some(date(2010, 5, 1)),

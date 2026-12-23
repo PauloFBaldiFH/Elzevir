@@ -213,6 +213,7 @@ fn field(
         ontology_label: "",
         term: "",
         inherited: None,
+        expected: false,
     }
 }
 
@@ -444,6 +445,7 @@ pub(crate) fn work_form<'a>(
         sections: work_sections(t, record),
         history: Some(format!("/equipe/acervo/obra/{work}/historico")),
         authority: None,
+        missing: None,
     }
 }
 
@@ -461,6 +463,7 @@ pub(crate) fn instance_form<'a>(
         sections: crate::host_field::edited_instance_sections(t, record),
         history: Some(format!("/equipe/acervo/instancia/{instance}/historico")),
         authority: None,
+        missing: None,
     }
 }
 
@@ -932,6 +935,7 @@ mod tests {
             }],
             history: None,
             authority: None,
+            missing: None,
         };
         let html = form.render().unwrap();
         assert!(html.contains(r#"data-name="heading" value="Contos""#));
@@ -962,6 +966,7 @@ mod tests {
                 }],
                 history: None,
                 authority: None,
+                missing: None,
             }
             .render()
             .unwrap()

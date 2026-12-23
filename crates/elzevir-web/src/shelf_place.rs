@@ -110,13 +110,14 @@ impl Shelf<'_> {
             .shelf_matches(self.instance, &probes)
             .unwrap_or_default();
         let free = first_free(found, &taken);
-        let ordered = free.first().is_some_and(|other| other.way == Way::Ordered);
+        let first = free.first().map(|other| other.way);
         let options: Vec<Choice> = free
             .into_iter()
             .map(|other| Choice {
                 why: self.t.get(match other.way {
                     Way::Established => "alternative-established",
                     Way::Ordered => "alternative-ordered",
+                    Way::Recorded => "alternative-recorded",
                     Way::WholeNumber => "alternative-whole-number",
                     Way::ExtraDigit => "alternative-extra-digit",
                     Way::Translator => "alternative-translator",
@@ -130,8 +131,14 @@ impl Shelf<'_> {
             .collect();
         let (heading, keep) = match (closest, options.is_empty()) {
             (None, true) => return None,
-            (None, false) if ordered => ("alternatives-order", "alternative-keep-generated"),
-            (None, false) => ("alternatives-author", "alternative-keep-generated"),
+            (None, false) => (
+                match first {
+                    Some(Way::Ordered) => "alternatives-order",
+                    Some(Way::Recorded) => "alternatives-recorded",
+                    _ => "alternatives-author",
+                },
+                "alternative-keep-generated",
+            ),
             (Some(_), true) => ("alternatives-none", "alternative-keep"),
             (Some(_), false) => ("alternatives-heading", "alternative-keep"),
         };

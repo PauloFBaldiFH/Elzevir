@@ -5,6 +5,7 @@ mod blocks;
 mod circulation;
 mod fund_orders;
 mod guided;
+mod library_words;
 mod lines;
 #[cfg(test)]
 mod model_tests;

@@ -120,6 +120,8 @@ struct Own {
     document: Value,
     /// The request to erase the data, while the library answers such requests.
     erasure: Option<OwnErasure>,
+    /// Where the library's policy is answered, while patrons are asked.
+    policy: Option<&'static str>,
 }
 
 /// The "Erase my data" part (items 79 to 82).
@@ -127,6 +129,10 @@ fn erasure(state: &AppState, own: &OwnErasure, said: &Said) -> PrivacyErasure {
     let t = &state.inner.i18n;
     let zone = &state.inner.config.time_zone;
     let day = |at: jiff::Timestamp| crate::patrons::shown(t, at.to_zoned(zone.clone()).date());
+    let asked = match &own.state {
+        Some(ErasureState::Waiting { asked_at }) => Some((*asked_at, own.closed)),
+        Some(ErasureState::Declined { .. }) | None => None,
+    };
     let (waiting, declined) = match &own.state {
         Some(ErasureState::Waiting { asked_at }) => (Some(day(*asked_at)), None),
         Some(ErasureState::Declined {
@@ -141,6 +147,16 @@ fn erasure(state: &AppState, own: &OwnErasure, said: &Said) -> PrivacyErasure {
         loans: own.obstacles.loans,
         holds: own.obstacles.holds,
         owed: crate::patron_erasure::owed(t, &own.obstacles),
+        closing: crate::policy_consent::closing(
+            state,
+            asked,
+            own.reflection_days,
+            [
+                "opac-privacy-erase-closing-before",
+                "opac-privacy-erase-closing-until",
+                "opac-privacy-erase-closing-done",
+            ],
+        ),
         error: said.erase,
         done: said.erased,
     }
@@ -158,6 +174,7 @@ fn view(state: &AppState, csrf: &str, own: &Own, said: Said, status: StatusCode)
             .map(|section| (section_name(t, section), section.rows))
             .collect(),
         periods: periods(t, &state.inner.config, keeps_history(document)),
+        policy: own.policy,
         openings: openings(document, &state.inner.config.time_zone)
             .iter()
             .map(|openings| month(t, openings))
@@ -187,10 +204,14 @@ async fn own_data(state: &AppState, patron: PatronId) -> Result<Own, Response> {
             Some(erasures) => erasures.own(patron)?,
             None => None,
         };
-        Ok::<_, PatronAccountError>(Some(Own { document, erasure }))
+        Ok::<_, PatronAccountError>(Some((document, erasure)))
     };
     match tokio::task::spawn_blocking(read).await {
-        Ok(Ok(Some(own))) => Ok(own),
+        Ok(Ok(Some((document, erasure)))) => Ok(Own {
+            document,
+            erasure,
+            policy: crate::policy_consent::on_account(state, patron).await.link,
+        }),
         Ok(Ok(None)) => Err(no_store(crate::opac::not_found(state))),
         Ok(Err(_)) | Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
     }

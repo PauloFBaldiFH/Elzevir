@@ -64,9 +64,10 @@ fn ending(connection: &Connection, (first, last): (Date, Date)) -> rusqlite::Res
             .map(|value| value.trim().to_owned())
             .filter(|value| !value.is_empty())
     };
+    let choice = crate::notice_destinations::notice_email(connection)?;
     let mut statement = connection.prepare_cached(
         "SELECT p.id, p.branch_id, p.expires, p.email, p.mobile_number, c.tell_enrolment_end,
-                d.email, d.sms
+                d.email, d.sms, p.second_email
          FROM patrons p
          JOIN patron_categories c ON c.id = p.category_id
          LEFT JOIN due_notice_preferences d
@@ -77,11 +78,12 @@ fn ending(connection: &Connection, (first, last): (Date, Date)) -> rusqlite::Res
     statement
         .query_map(params![first.to_string(), last.to_string()], |row| {
             let wanted: (Option<bool>, Option<bool>) = (row.get(6)?, row.get(7)?);
+            let (first, second): (Option<String>, Option<String>) = (row.get(3)?, row.get(8)?);
             Ok(Ending {
                 patron: row.get(0)?,
                 branch: row.get(1)?,
                 expires: row.get(2)?,
-                email: given(row.get(3)?),
+                email: choice.pick(first.as_deref(), second.as_deref()),
                 mobile: given(row.get(4)?),
                 required: row.get(5)?,
                 wanted: match wanted {

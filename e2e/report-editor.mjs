@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The blocks of a report (docs/specs/operations/reports.md, "Blocks of a report"): every
 // report of report-definitions.json opens as blocks and reads back the same, and a report is
-// built with keys alone, its fields found by typing.
+// built with keys alone, its fields found by typing. In Portuguese, nothing the editor shows
+// or says is in English ("Texts of the library", item 4).
 //
 // It starts its own institution, with a fictional account:
 //   node report-editor.mjs ../target/debug/elzevir [chromium|firefox ...]
@@ -14,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import * as playwright from "playwright";
-import { LIBRARY, nameMessages } from "./blockly-style.mjs";
+import { LIBRARY, messages } from "./blockly-style.mjs";
 
 const [binary, ...names] = process.argv.slice(2);
 assert.ok(binary, "usage: node report-editor.mjs <elzevir binary> [browser ...]");
@@ -32,21 +33,35 @@ const db = new DatabaseSync(join(dir, "elzevir.db"));
 db.exec("INSERT INTO branches (id, name) VALUES (1, 'Central'), (2, 'Sul')");
 db.exec("INSERT INTO circulation_policies (id, name) VALUES (31, 'Reference'), (32, 'Regular')");
 db.close();
-const server = spawn(binary, ["serve", "--data-dir", dir, "--listen", "127.0.0.1:0", "--insecure-cookies"]);
-const base = await new Promise((resolve, reject) => {
-  let output = "";
-  const read = (chunk) => {
-    output += chunk;
-    const found = output.match(/listening on (http:\/\/\S+)/);
-    if (found) resolve(found[1]);
-  };
-  server.stdout.on("data", read);
-  server.stderr.on("data", read);
-  server.on("exit", (code) => reject(new Error(`server exited ${code}: ${output}`)));
-});
+const servers = [];
+/** A server of that institution in one language. */
+async function serve(language) {
+  const server = spawn(binary, ["serve", "--data-dir", dir, "--listen", "127.0.0.1:0", "--insecure-cookies", "--lang", language]);
+  servers.push(server);
+  return new Promise((resolve, reject) => {
+    let output = "";
+    const read = (chunk) => {
+      output += chunk;
+      const found = output.match(/listening on (http:\/\/\S+)/);
+      if (found) resolve(found[1]);
+    };
+    server.stdout.on("data", read);
+    server.stderr.on("data", read);
+    server.on("exit", (code) => reject(new Error(`server exited ${code}: ${output}`)));
+  });
+}
+/** Stops the servers, one at a time on the same institution. */
+async function stop() {
+  for (const server of servers.splice(0)) {
+    server.removeAllListeners("exit");
+    const gone = new Promise((done) => server.once("exit", done));
+    server.kill();
+    await gone;
+  }
+}
 
 /** A page with the editor started, and what goes wrong in it. */
-async function open(context) {
+async function open(context, base) {
   const page = await context.newPage();
   page.setDefaultTimeout(10_000);
   const wrong = [];
@@ -72,15 +87,22 @@ async function open(context) {
     }),
   );
   await page.goto(address);
-  await nameMessages(page);
-  await page.evaluate(async () => {
+  await page.exposeFunction("notWritten", (name) => wrong.push(`the library asks for ${name}`));
+  await page.evaluate(async (names) => {
     const editor = document.getElementById("editor");
     editor.style.width = "1200px";
     editor.style.height = "700px";
     const answer = await fetch("/equipe/relatorios/estudio/blocos");
-    window.vocabulary = await answer.json();
-    window.editor = window.ElzevirReportEditor.start(editor, window.vocabulary);
-  });
+    const vocabulary = await answer.json();
+    for (const name of names.filter((one) => !Object.hasOwn(vocabulary.library, one))) {
+      const get = () => {
+        window.notWritten(name);
+        return name;
+      };
+      Object.defineProperty(window.Blockly.Msg, name, { get });
+    }
+    window.editor = window.ElzevirReportEditor.start(editor, vocabulary);
+  }, messages);
   return { page, wrong };
 }
 
@@ -308,19 +330,79 @@ async function byKeyboard(page, name) {
   assert.deepEqual((await read()).definition, where("policy", { equal: { number: 31 } }));
 }
 
+/** Every text and label of the editor, on a walk through its parts. */
+async function said(page) {
+  const all = new Set();
+  const note = async () => {
+    const found = await page.evaluate(() => {
+      const parts = document.querySelectorAll("#editor, .blocklyDropDownDiv, .blocklyWidgetDiv, .blocklyToastDiv, [aria-live]");
+      const texts = [];
+      for (const part of parts) {
+        const walk = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+        while (walk.nextNode()) texts.push(walk.currentNode.data);
+        for (const name of ["aria-label", "aria-roledescription", "placeholder", "title"]) {
+          for (const element of part.querySelectorAll(`[${name}]`)) texts.push(element.getAttribute(name));
+        }
+      }
+      return texts;
+    });
+    // A label joins the texts of the fields of a block.
+    for (const text of found) for (const piece of text.split(/, |\u00a0/)) if (/\p{L}{2}/u.test(piece)) all.add(piece.trim());
+  };
+  for (const sample of ["odd", "C-01", "C-16"]) {
+    await page.evaluate((definition) => window.editor.show(definition), samples.find((one) => one.name === sample).definition);
+    await page.evaluate(() => window.Blockly.renderManagement.finishQueuedRenders());
+    await note();
+  }
+  const focus = (type) =>
+    page.evaluate((wanted) => {
+      const { workspace } = window.editor;
+      window.Blockly.getFocusManager().focusNode(wanted ? workspace.getBlocksByType(wanted)[0] : workspace);
+    }, type);
+  for (const type of [null, "summary", "measure"]) {
+    await focus(type);
+    await note();
+    for (const key of ["i", "Shift+I", "m", "Escape", "Shift+F10"]) {
+      await press(page, key);
+      await note();
+    }
+    await press(page, "Escape");
+  }
+  await focus("measure");
+  await press(page, "ArrowRight", "Enter");
+  await note();
+  await press(page, "Escape", "ArrowRight", "Enter");
+  await note();
+  await press(page, "Escape", "t");
+  for (let part = 0; part < 4; part += 1) {
+    await press(page, "ArrowRight");
+    await note();
+    await press(page, "ArrowLeft", "ArrowDown");
+  }
+  return all;
+}
+
+/** The same in both languages: names of the ontology and of keys, */
+const SHARED = ["BIBFRAME", "ID", "Control + Y", "Control + Z", "Delete"];
+/** and what a person typed in the sample reports, or named in the library. */
+const TYPED = ["Codes", '"more"', 'Codes <b> & "more"', "no", "Shelf", "Título", "Titles"];
+
 async function run(name) {
   const browser = await playwright[name].launch(name === "chromium" ? { executablePath: process.env.CHROMIUM_PATH } : {});
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "en-US" });
-    const login = await context.newPage();
-    await login.goto(`${base}/equipe/login`);
-    await login.fill("#login", "admin");
-    await login.fill("#password", password);
-    await login.click("form.login button[type=submit]");
-    await login.waitForURL(`${base}/equipe`);
-    await login.close();
+    const signIn = async (base) => {
+      const login = await context.newPage();
+      await login.goto(`${base}/equipe/login`);
+      await login.fill("#login", "admin");
+      await login.fill("#password", password);
+      await login.click("form.login button[type=submit]");
+      await login.waitForURL(`${base}/equipe`);
+      await login.close();
+      return open(context, base);
+    };
 
-    const { page, wrong } = await open(context);
+    const { page, wrong } = await signIn(await serve("en"));
     await thereAndBack(page, name);
     assert.deepEqual(wrong, [], name);
     console.log(`${name}: ${samples.length} reports open as blocks and read back the same`);
@@ -328,15 +410,26 @@ async function run(name) {
     await byKeyboard(page, name);
     assert.deepEqual(wrong, [], name);
     console.log(`${name}: a report is built with keys alone`);
+
+    const english = await said(page);
+    assert.deepEqual(wrong, [], name);
+    await stop();
+    const other = await signIn(await serve("pt-BR"));
+    const portuguese = await said(other.page);
+    assert.deepEqual(other.wrong, [], name);
+    assert.ok(portuguese.size > 100, `${name}: ${portuguese.size}`);
+    const same = [...portuguese].filter((text) => english.has(text));
+    assert.deepEqual(same.sort(), [...SHARED, ...TYPED].sort(), `${name}: the same in both languages`);
+    console.log(`${name}: ${portuguese.size} texts and labels in Portuguese, none of them in English`);
   } finally {
     await browser.close();
+    await stop();
   }
 }
 
 try {
   for (const name of browsers) await run(name);
 } finally {
-  server.removeAllListeners("exit");
-  server.kill();
+  await stop();
   rmSync(dir, { recursive: true, force: true });
 }

@@ -476,6 +476,18 @@ pub enum Impact {
         /// How many patrons.
         patrons: u64,
     },
+    /// Asking for the consent to the privacy policy: the patrons who can sign in and have
+    /// not accepted it (docs/specs/opac/privacy-policy-consent.md, item 3).
+    PatronsToAccept {
+        /// How many patrons.
+        patrons: u64,
+    },
+    /// The days to change one's mind: the accounts the next daily run would close with the
+    /// value previewed (docs/specs/opac/privacy-policy-consent.md, item 14).
+    AccountsToClose {
+        /// How many accounts.
+        accounts: u64,
+    },
     /// A patron moving their hold to another pickup branch: how many of the holds there are
     /// now their patrons may move, now and with the value previewed
     /// (docs/specs/opac/patron-account.md, item 25b).
@@ -608,6 +620,15 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         ChoiceKey::NotifyBorrowerDeparture => whole(policy.notify_borrower_departure()),
         ChoiceKey::CardnumberShortest => whole(policy.cardnumber_shortest()),
         ChoiceKey::CardnumberLongest => whole(policy.cardnumber_longest()),
+        ChoiceKey::PatronAgeRestriction => whole(policy.patron_age_restriction()),
+        ChoiceKey::PatronSelfRegistrationAgeRestriction => {
+            whole(policy.patron_self_registration_age_restriction())
+        }
+        ChoiceKey::ShowPatronFirstName => boolean(policy.show_patron_first_name()),
+        ChoiceKey::NoticeEmail => {
+            let resolved = policy.notice_email();
+            named(resolved.value.name(), resolved.source)
+        }
         ChoiceKey::PatronRequiredFields => form_fields(policy.patron_required_fields()),
         ChoiceKey::PatronHiddenFields => form_fields(policy.patron_hidden_fields()),
         ChoiceKey::ServiceIdle => {
@@ -637,6 +658,11 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         }
         ChoiceKey::RestrictFailedNotices => boolean(policy.restrict_failed_notices()),
         ChoiceKey::PatronLoanNotes => boolean(policy.patron_loan_notes()),
+        ChoiceKey::PolicyConsent => {
+            let resolved = policy.policy_consent();
+            named(resolved.value.name(), resolved.source)
+        }
+        ChoiceKey::UnsubscribeReflectionDays => whole(policy.unsubscribe_reflection_days()),
         ChoiceKey::PatronChangesPickup => {
             let resolved = policy.patron_changes_pickup();
             set_of(

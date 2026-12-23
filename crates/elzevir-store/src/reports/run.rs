@@ -47,7 +47,7 @@ pub(super) fn page_with(
         STUDIO,
         asked.filled,
         limit,
-        |tx, query, heads| {
+        |tx, query, heads, branches| {
             let lines = query.lines(asked.skip, asked.most.min(MAX_PAGE));
             let mut page = Vec::new();
             read(tx, &lines, |line| {
@@ -61,6 +61,7 @@ pub(super) fn page_with(
                 lines: page,
                 total,
                 totals,
+                branches: query.of_branches().then_some(branches),
             })
         },
     )
@@ -88,22 +89,29 @@ pub(super) fn visit(
     visit: &mut dyn FnMut(Piece) -> ControlFlow<()>,
 ) -> Result<Option<Totals>, RunError> {
     let needed = [STUDIO, &[Permission::ReportExport]].concat();
-    reading(db, operator, &needed, filled, limit, |tx, query, heads| {
-        let mut whole = visit(Piece::Heads(heads)).is_continue();
-        if !whole {
-            return Ok(None);
-        }
-        read(tx, &query.lines(0, u64::MAX), |line| {
-            let next = visit(Piece::Line(line));
-            whole = next.is_continue();
-            next
-        })?;
-        if whole && query.totals() {
-            Ok(totals(tx, query)?.1)
-        } else {
-            Ok(None)
-        }
-    })
+    reading(
+        db,
+        operator,
+        &needed,
+        filled,
+        limit,
+        |tx, query, heads, _| {
+            let mut whole = visit(Piece::Heads(heads)).is_continue();
+            if !whole {
+                return Ok(None);
+            }
+            read(tx, &query.lines(0, u64::MAX), |line| {
+                let next = visit(Piece::Line(line));
+                whole = next.is_continue();
+                next
+            })?;
+            if whole && query.totals() {
+                Ok(totals(tx, query)?.1)
+            } else {
+                Ok(None)
+            }
+        },
+    )
 }
 
 /// Gives this connection the rules a compiled report applies to a text.
@@ -150,7 +158,7 @@ fn reading<T>(
     needed: &[Permission],
     filled: Filled<'_>,
     limit: Duration,
-    read: impl FnOnce(&Connection, &Query, Heads) -> rusqlite::Result<T>,
+    read: impl FnOnce(&Connection, &Query, Heads, Vec<String>) -> rusqlite::Result<T>,
 ) -> Result<T, RunError> {
     let failed = |error: rusqlite::Error| {
         if error.sqlite_error_code() == Some(ErrorCode::OperationInterrupted) {
@@ -182,11 +190,10 @@ fn reading<T>(
     if !needed.iter().all(|needed| permissions.contains(needed)) {
         return Err(RunError::NotAllowed);
     }
-    let branches: Vec<BranchId> = super::circulation::branches(&tx, operator)
+    let (branches, names): (Vec<BranchId>, _) = super::circulation::branches(&tx, operator)
         .map_err(failed)?
         .into_iter()
-        .map(|(branch, _)| branch)
-        .collect();
+        .unzip();
     let access = Access {
         branches: &branches,
         permissions: &permissions,
@@ -204,7 +211,7 @@ fn reading<T>(
         query = compile_across(filled, access, &values)?;
         shown = cells;
     }
-    read(&tx, &query, shown).map_err(failed)
+    read(&tx, &query, shown, names).map_err(failed)
 }
 
 /// Each value of the field across, as it is stored and as it is shown.
