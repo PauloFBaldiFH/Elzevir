@@ -513,7 +513,7 @@ fn a_checkout_that_charged_the_fee_of_a_hold_is_not_undone() {
     let dir = tempfile::tempdir().unwrap();
     let library = lending(&dir);
     library.rules(&[("reservesallowed", "5"), ("hold_fee", "1.50")]);
-    super::hold_fees::option(&library, ChoiceKey::HoldFeeMode, "any_time_is_collected");
+    hold_fees::option(&library, ChoiceKey::HoldFeeMode, "any_time_is_collected");
     let ana = library.patron;
     library
         .hold(ana, "0001", HoldLevel::Record, library.annex)
