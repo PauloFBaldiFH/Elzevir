@@ -4390,6 +4390,38 @@ situation-hold-limit = The patron has as many holds as allowed: { $limit }.
 situation-source-hold-settings = Source: the library's hold settings ({ $setting }).
 situation-next-cancel-hold = Next: cancel a hold, or wait until one is filled.
 patron-suspended = Suspended until { $date }.
+patron-suspended-late = Suspended until { $date }: { $late ->
+    [one] 1 day late
+   *[other] { $late } days late
+}, { $days ->
+    [one] 1 day of suspension
+   *[other] { $days } days of suspension
+} for { $period ->
+    [one] each
+   *[other] every { $period }
+}.
+suspension-since = Since { $date }.
+suspension-origin-unknown = Its origin was not recorded.
+suspension-origin-koha = It came from Koha, which does not say which rule made it.
+suspension-origin-failed = The library chose to restrict a patron whose address is missing or wrong.
+suspension-origin-sheet = It came from a patron spreadsheet.
+suspension-late = An item due on { $due } came back on { $returned }, { $late ->
+    [one] 1 day late.
+   *[other] { $late } days late.
+}
+suspension-grace = { $grace ->
+    [one] 1 day of grace does not count.
+   *[other] { $grace } days of grace do not count.
+}
+suspension-rule = The circulation rule “{ $rule }”, { $value }, set for { $branch } · { $category } · { $policy }, decided it.
+suspension-rule-gone = (no longer registered)
+suspension-limited = The longest suspension, { $max ->
+    [one] 1 day
+   *[other] { $max } days
+}, limited it.
+suspension-added = It was counted from { $date }, the end of the suspension before it.
+suspension-open-days = The days the library is closed do not count.
+suspension-notice = Overdue notice { $level } restricted the patron, by the overdue rule set for { $branch } · { $category }.
 patron-suspended-lifted = Suspended until the staff lift it.
 patron-restricted-overdues = Restricted for overdue items until the staff lift it.
 patron-restricted-failed-notice = Restricted because a notice did not reach the patron, until the staff lift it. Next: correct the e-mail address or the mobile number on the record, then lift it.
@@ -5586,6 +5618,7 @@ opac-privacy-suggestions-days = A purchase suggestion that no longer waits for a
 } after its last change.
 opac-privacy-suggestions-kept = Your purchase suggestions stay until the library deletes them.
 opac-privacy-account = Your debts and payments stay as the library's financial record, also after your record is anonymized.
+opac-privacy-notices-copied = The library receives a copy of each notice it sends you by e-mail. That copy stays in the library's mailbox for as long as the library keeps it there, also after your data are erased here.
 opac-privacy-openings-title = Who opened your record
 opac-privacy-openings-intro = How many times library staff opened your record, saw your full ID number or copied your data, per month. Staff names are not shown.
 opac-privacy-openings-none = Library staff have not opened your record.
@@ -5857,6 +5890,19 @@ opac-owes = You owe { $amount }.
 opac-suspended = Your borrowing is suspended until { $date }.
 opac-suspended-lifted = Your borrowing is suspended; please talk to the library.
 opac-restricted-overdues = Your borrowing is blocked because of overdue items; please return them and talk to the library.
+opac-suspension-ask = Ask the library for the reason.
+opac-suspension-late = You returned on { $returned } an item due on { $due }, { $late ->
+    [one] 1 day late.
+   *[other] { $late } days late.
+}
+opac-suspension-days = { $period ->
+    [one] Each day late suspends
+   *[other] Every { $period } days late suspend
+} for { $days ->
+    [one] 1 day.
+   *[other] { $days } days.
+}
+opac-suspension-notice = Overdue notice { $level } was sent to you.
 opac-restricted-failed-notice = Your borrowing is blocked because a message from the library did not reach you; check your e-mail address and mobile number and talk to the library.
 opac-messages-title = { $count ->
     [one] A message from the library
@@ -6973,6 +7019,13 @@ studio-measure-least = { $field }: least
 studio-field-or = { $first }, or { $second }
 studio-measure-share = { $measure } (%)
 studio-run-totals = Total of the report
+studio-part-year = { $field }: year
+studio-part-month = { $field }: month
+studio-part-week = { $field }: week from
+studio-part-month-of-year = { $field }: month of the year
+studio-part-day-of-month = { $field }: day of the month
+studio-part-weekday = { $field }: day of the week
+studio-month = { $month } { $year }
 studio-measure-greatest = { $field }: greatest
 studio-block-rows = List each { $entity }
 studio-block-summary = Summarize by group each { $entity }
@@ -8690,7 +8743,7 @@ authority-sources-close = Close the authority sources
 
 # The servers records are copied from (docs/specs/catalog/copy-cataloging.md, items 6b to 6h)
 sources-title = Servers of other catalogs
-sources-hint = A search for a new record asks these catalogs of other libraries, in this order. A change holds for the whole team from the next search on.
+sources-hint = A search for a new record asks these catalogs of other libraries, in this order. A change holds for the whole team from the next search on. Each person may choose others in the search itself.
 sources-add = New server
 sources-new = New server of another catalog
 sources-one = Server { $name }
@@ -8836,6 +8889,11 @@ sources-test-unreadable = A record came, and it is not one Elzevir can use. Next
 sources-not-saved = Not saved: { $why }
 sources-not-tested = Not tested: { $why }
 sources-error-word = the word to look for has more than { $limit } characters. Write one word.
+sources-choice = Servers asked: { $asked } of { $total }
+sources-choice-hint = Choose which servers your searches ask. The choice is yours alone, and stays for the next searches.
+sources-choice-reset = Go back to the choice of the library
+sources-choice-none = No server is asked. Next step: tick at least one above.
+sources-choice-failed = The choice was not kept, because the system did not answer. Next step: tick it again.
 trail-source-server-about = Server { $name }
 trail-source-server-gone = Server number { $number }, deleted
 trail-source-server-back = Back to the server
@@ -9876,6 +9934,35 @@ subscription-preview-skip-issue = { $number } does not come out
 subscription-preview-incomplete = The issues show here once the prediction is filled in.
 subscription-page-back = All subscriptions
 subscription-continued = This title continues as
+subscription-situation-title = Situation
+subscription-situation-clear = Up to date: nothing to claim, and it does not end soon.
+subscription-situation-closed = Closed: no issue is expected or claimed until it is reopened.
+subscription-situation-to-claim = { $count ->
+    [one] { $count } issue to claim
+   *[other] { $count } issues to claim
+}
+subscription-situation-vendor = From { $name }.
+subscription-situation-no-vendor = No vendor: its late issues cannot be claimed.
+subscription-situation-choose-vendor = Choose a vendor
+subscription-situation-absent = { $count ->
+    [one] { $count } issue did not come.
+   *[other] { $count } issues did not come.
+}
+subscription-situation-days-left = { $count ->
+    [0] It ends today.
+    [one] { $count } day left.
+   *[other] { $count } days left.
+}
+subscription-situation-days-past = { $count ->
+    [one] { $count } day ago.
+   *[other] { $count } days ago.
+}
+subscription-situation-nothing-expected = No issue is expected, so none will be marked late.
+subscription-claim = Claim issues
+subscription-sections = Sections of this subscription
+subscription-panel-came = Issues that came
+subscription-panel-latest = the latest of { $date }
+subscription-panel-absent = Issues that did not come
 subscription-page-expected = Next expected issue
 subscription-page-none-expected = No issue is expected.
 subscription-page-delivery = Where issues go
@@ -9950,6 +10037,12 @@ subscription-history-lists-hint = Separate the issues with “; ”.
 subscription-history-save = Save history
 subscription-page-preview = Issue preview
 subscription-page-preview-intro = From the expected issue on, as the subscription predicts them.
+subscription-cost = Cost
+subscription-cost-none = No order line pays for this subscription.
+subscription-cost-unread = The cost could not be read now. Open the page again in a moment.
+subscription-cost-years = Cost by year
+subscription-cost-years-how = With tax, by the day each line was created, without cancelled lines.
+subscription-orders-invoice = Invoice
 subscription-orders-title = Order lines
 subscription-orders-line = Line
 subscription-orders-basket = Basket

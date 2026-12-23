@@ -3045,6 +3045,38 @@ situation-hold-limit = O leitor já tem todas as reservas permitidas: { $limit }
 situation-source-hold-settings = Origem: as configurações de reserva da biblioteca ({ $setting }).
 situation-next-cancel-hold = Próximo passo: cancelar uma reserva ou esperar que uma seja atendida.
 patron-suspended = Suspenso até { $date }.
+patron-suspended-late = Suspenso até { $date }: { $late ->
+    [one] 1 dia de atraso
+   *[other] { $late } dias de atraso
+}, { $days ->
+    [one] 1 dia de suspensão
+   *[other] { $days } dias de suspensão
+} { $period ->
+    [one] por dia
+   *[other] a cada { $period } dias
+}.
+suspension-since = Desde { $date }.
+suspension-origin-unknown = A origem não foi registrada.
+suspension-origin-koha = Veio do Koha, que não diz qual regra a criou.
+suspension-origin-failed = A biblioteca escolheu suspender o leitor com endereço ausente ou errado.
+suspension-origin-sheet = Veio de uma planilha de leitores.
+suspension-late = Um exemplar com prazo em { $due } voltou em { $returned }, com { $late ->
+    [one] 1 dia de atraso.
+   *[other] { $late } dias de atraso.
+}
+suspension-grace = { $grace ->
+    [one] 1 dia de carência não conta.
+   *[other] { $grace } dias de carência não contam.
+}
+suspension-rule = Quem decidiu foi a regra de circulação “{ $rule }”, { $value }, definida para { $branch } · { $category } · { $policy }.
+suspension-rule-gone = (não está mais no cadastro)
+suspension-limited = A suspensão máxima, de { $max ->
+    [one] 1 dia
+   *[other] { $max } dias
+}, a limitou.
+suspension-added = Foi contada a partir de { $date }, o fim da suspensão anterior.
+suspension-open-days = Os dias em que a biblioteca está fechada não contam.
+suspension-notice = O aviso de atraso { $level } suspendeu o leitor, pela regra de atraso definida para { $branch } · { $category }.
 patron-suspended-lifted = Suspenso até a equipe retirar a suspensão.
 patron-restricted-overdues = Suspenso por atraso até a equipe retirar a suspensão.
 patron-restricted-failed-notice = Suspenso porque um aviso não chegou ao leitor, até a equipe retirar a suspensão. Próximo passo: corrija o e-mail ou o celular no cadastro e retire a suspensão.
@@ -4242,6 +4274,7 @@ opac-privacy-suggestions-days = Uma sugestão de compra que não aguarda mais de
 } depois da última mudança.
 opac-privacy-suggestions-kept = As suas sugestões de compra ficam até a biblioteca apagá-las.
 opac-privacy-account = Os seus débitos e pagamentos ficam como registro financeiro da biblioteca, também depois que o cadastro é anonimizado.
+opac-privacy-notices-copied = A biblioteca recebe uma cópia de cada aviso que manda para você por e-mail. Essa cópia fica na caixa de e-mail da biblioteca enquanto ela a guardar lá, também depois que os seus dados são apagados aqui.
 opac-privacy-openings-title = Quem abriu o seu cadastro
 opac-privacy-openings-intro = Quantas vezes por mês a equipe da biblioteca abriu o seu cadastro, viu o seu CPF completo ou copiou os seus dados. Os nomes da equipe não aparecem.
 opac-privacy-openings-none = A equipe da biblioteca não abriu o seu cadastro.
@@ -4513,6 +4546,19 @@ opac-owes = Você deve { $amount }.
 opac-suspended = Seus empréstimos estão suspensos até { $date }.
 opac-suspended-lifted = Seus empréstimos estão suspensos; fale com a biblioteca.
 opac-restricted-overdues = Seus empréstimos estão bloqueados por exemplares em atraso; devolva-os e fale com a biblioteca.
+opac-suspension-ask = Pergunte o motivo à biblioteca.
+opac-suspension-late = Você devolveu em { $returned } um exemplar com prazo em { $due }, com { $late ->
+    [one] 1 dia de atraso.
+   *[other] { $late } dias de atraso.
+}
+opac-suspension-days = { $period ->
+    [one] Cada dia de atraso suspende
+   *[other] Cada { $period } dias de atraso suspendem
+} por { $days ->
+    [one] 1 dia.
+   *[other] { $days } dias.
+}
+opac-suspension-notice = O aviso de atraso { $level } foi enviado a você.
 opac-restricted-failed-notice = Seus empréstimos estão bloqueados porque uma mensagem da biblioteca não chegou até você; confira seu e-mail e seu celular e fale com a biblioteca.
 opac-messages-title = { $count ->
     [one] Uma mensagem da biblioteca
@@ -5671,6 +5717,13 @@ studio-measure-least = { $field }: menor
 studio-field-or = { $first } ou { $second }
 studio-measure-share = { $measure } (%)
 studio-run-totals = Total do relatório
+studio-part-year = { $field }: ano
+studio-part-month = { $field }: mês
+studio-part-week = { $field }: semana de
+studio-part-month-of-year = { $field }: mês do ano
+studio-part-day-of-month = { $field }: dia do mês
+studio-part-weekday = { $field }: dia da semana
+studio-month = { $month } de { $year }
 studio-measure-greatest = { $field }: maior
 studio-block-rows = Listar cada { $entity }
 studio-block-summary = Resumir por grupo cada { $entity }
@@ -8684,7 +8737,7 @@ authority-sources-close = Fechar as fontes de autoridade
 
 # Os servidores de onde se copiam registros (docs/specs/catalog/copy-cataloging.md, itens 6b a 6h)
 sources-title = Servidores de outros catálogos
-sources-hint = A busca de um registro novo consulta estes catálogos de outras bibliotecas, nesta ordem. Uma mudança vale para a equipe toda a partir da próxima busca.
+sources-hint = A busca de um registro novo consulta estes catálogos de outras bibliotecas, nesta ordem. Uma mudança vale para a equipe toda a partir da próxima busca. Cada pessoa pode escolher outros na própria busca.
 sources-add = Novo servidor
 sources-new = Novo servidor de outro catálogo
 sources-one = Servidor { $name }
@@ -8830,6 +8883,11 @@ sources-test-unreadable = Um registro veio, e não é um que o Elzevir consiga u
 sources-not-saved = Não foi salvo: { $why }
 sources-not-tested = Não foi testado: { $why }
 sources-error-word = a palavra procurada passa de { $limit } caracteres. Escreva uma palavra só.
+sources-choice = Servidores consultados: { $asked } de { $total }
+sources-choice-hint = Escolha quais servidores as suas buscas consultam. A escolha é só sua e vale para as próximas buscas.
+sources-choice-reset = Voltar à escolha da biblioteca
+sources-choice-none = Nenhum servidor é consultado. Próximo passo: marque pelo menos um acima.
+sources-choice-failed = A escolha não foi guardada, porque o sistema não respondeu. Próximo passo: marque de novo.
 trail-source-server-about = Servidor { $name }
 trail-source-server-gone = Servidor número { $number }, apagado
 trail-source-server-back = Voltar ao servidor
@@ -9871,6 +9929,35 @@ subscription-preview-skip-issue = { $number } não sai
 subscription-preview-incomplete = Os fascículos aparecem aqui quando a previsão estiver preenchida.
 subscription-page-back = Todas as assinaturas
 subscription-continued = Este título continua como
+subscription-situation-title = Situação
+subscription-situation-clear = Em dia: nada a reclamar, e não vence em breve.
+subscription-situation-closed = Encerrada: nenhum fascículo é esperado nem reclamado até ser reaberta.
+subscription-situation-to-claim = { $count ->
+    [one] { $count } fascículo a reclamar
+   *[other] { $count } fascículos a reclamar
+}
+subscription-situation-vendor = De { $name }.
+subscription-situation-no-vendor = Sem fornecedor: não dá para reclamar os fascículos atrasados.
+subscription-situation-choose-vendor = Escolher fornecedor
+subscription-situation-absent = { $count ->
+    [one] { $count } fascículo não veio.
+   *[other] { $count } fascículos não vieram.
+}
+subscription-situation-days-left = { $count ->
+    [0] Termina hoje.
+    [one] Falta { $count } dia.
+   *[other] Faltam { $count } dias.
+}
+subscription-situation-days-past = { $count ->
+    [one] Há { $count } dia.
+   *[other] Há { $count } dias.
+}
+subscription-situation-nothing-expected = Nenhum fascículo previsto, então nenhum será marcado como atrasado.
+subscription-claim = Reclamar fascículos
+subscription-sections = Seções desta assinatura
+subscription-panel-came = Fascículos que vieram
+subscription-panel-latest = o último de { $date }
+subscription-panel-absent = Fascículos que não vieram
 subscription-page-expected = Próximo fascículo
 subscription-page-none-expected = Nenhum fascículo previsto.
 subscription-page-delivery = Onde os fascículos chegam
@@ -9945,6 +10032,12 @@ subscription-history-lists-hint = Separe os fascículos com “; ”.
 subscription-history-save = Salvar histórico
 subscription-page-preview = Previsão dos fascículos
 subscription-page-preview-intro = Do fascículo esperado em diante, como a assinatura os prevê.
+subscription-cost = Custo
+subscription-cost-none = Nenhuma linha de pedido paga esta assinatura.
+subscription-cost-unread = Não deu para ler o custo agora. Abra a página de novo daqui a pouco.
+subscription-cost-years = Custo por ano
+subscription-cost-years-how = Com imposto, pelo dia em que cada linha foi criada, sem as linhas canceladas.
+subscription-orders-invoice = Nota fiscal
 subscription-orders-title = Linhas de pedido
 subscription-orders-line = Linha
 subscription-orders-basket = Cesta
