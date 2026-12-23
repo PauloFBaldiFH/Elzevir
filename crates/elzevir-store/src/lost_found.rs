@@ -279,7 +279,7 @@ pub(crate) fn found(
     (at, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<LostFound> {
     // Before the charges: the `charge` policy looks for the last loan among those ended.
-    crate::return_claims::item_found(connection, item, place, &at.to_string())?;
+    crate::return_claims::item_found(connection, item, place, (at, policy))?;
     give_back(connection, rules, item, place, (at, policy))
 }
 
