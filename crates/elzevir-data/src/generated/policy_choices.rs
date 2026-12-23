@@ -556,26 +556,6 @@ const ALLOW_NOT_FOR_LOAN_OVERRIDE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
-/// `circulation.desk_blocks.allow_several_copies`.
-const ALLOW_SEVERAL_COPIES: ChoiceInfo = ChoiceInfo {
-    key: "circulation.desk_blocks.allow_several_copies",
-    domain: ChoiceDomain::Circulation,
-    column: "allow_several_copies",
-    value: ChoiceType::Boolean { koha_default: true },
-    exceptions: NO_EXCEPTION,
-    koha_origin: &["AllowMultipleIssuesOnABiblio"],
-    koha_job: None,
-    no_koha_origin: None,
-    effect: ChoiceEffect::Decides,
-    moment: Moment::NextOperations,
-    group: "choice-group-desk-blocks",
-    question: "choice-allow-several-copies",
-    search_words: "choice-allow-several-copies-search",
-    permission: ChoicePermission::MoneyPolicy,
-    sensitivity: Sensitivity::PatronBlock,
-    consumers: &[Channel::Desk, Channel::Sip2],
-};
-
 /// `circulation.desk_blocks.allow_too_many_override`.
 const ALLOW_TOO_MANY_OVERRIDE: ChoiceInfo = ChoiceInfo {
     key: "circulation.desk_blocks.allow_too_many_override",
@@ -1425,66 +1405,26 @@ const EXPIRE_WAITING_HOLDS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::PeriodicRun],
 };
 
-/// `circulation.holds.fill_holds_at_checkin`.
-const FILL_HOLDS_AT_CHECKIN: ChoiceInfo = ChoiceInfo {
-    key: "circulation.holds.fill_holds_at_checkin",
+/// `circulation.holds.hold_for_suggester`.
+const HOLD_FOR_SUGGESTER: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.hold_for_suggester",
     domain: ChoiceDomain::Circulation,
-    column: "fill_holds_at_checkin",
+    column: "hold_for_suggester",
     value: ChoiceType::Boolean {
         koha_default: false,
     },
     exceptions: NO_EXCEPTION,
-    koha_origin: &["HoldsAutoFill"],
+    koha_origin: &["PlaceHoldsOnOrdersFromSuggestions"],
     koha_job: None,
     no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds",
-    question: "choice-fill-holds-at-checkin",
-    search_words: "choice-fill-holds-at-checkin-search",
+    question: "choice-hold-for-suggester",
+    search_words: "choice-hold-for-suggester-search",
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk],
-};
-
-/// `circulation.holds.holds_on_damaged_items`.
-const HOLDS_ON_DAMAGED_ITEMS: ChoiceInfo = ChoiceInfo {
-    key: "circulation.holds.holds_on_damaged_items",
-    domain: ChoiceDomain::Circulation,
-    column: "holds_on_damaged_items",
-    value: ChoiceType::Boolean { koha_default: true },
-    exceptions: NO_EXCEPTION,
-    koha_origin: &["AllowHoldsOnDamagedItems"],
-    koha_job: None,
-    no_koha_origin: None,
-    effect: ChoiceEffect::Decides,
-    moment: Moment::NextOperations,
-    group: "choice-group-holds",
-    question: "choice-holds-on-damaged-items",
-    search_words: "choice-holds-on-damaged-items-search",
-    permission: ChoicePermission::CirculationPolicy,
-    sensitivity: Sensitivity::Ordinary,
-    consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
-};
-
-/// `circulation.holds.holds_on_own_loans`.
-const HOLDS_ON_OWN_LOANS: ChoiceInfo = ChoiceInfo {
-    key: "circulation.holds.holds_on_own_loans",
-    domain: ChoiceDomain::Circulation,
-    column: "holds_on_own_loans",
-    value: ChoiceType::Boolean { koha_default: true },
-    exceptions: NO_EXCEPTION,
-    koha_origin: &["AllowHoldsOnPatronsPossessions"],
-    koha_job: None,
-    no_koha_origin: None,
-    effect: ChoiceEffect::Decides,
-    moment: Moment::NextOperations,
-    group: "choice-group-holds",
-    question: "choice-holds-on-own-loans",
-    search_words: "choice-holds-on-own-loans-search",
-    permission: ChoicePermission::CirculationPolicy,
-    sensitivity: Sensitivity::Ordinary,
-    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
 };
 
 /// `circulation.holds.patron_changes_pickup`.
@@ -1932,49 +1872,7 @@ const PATRON_DETAILS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac],
 };
 
-/// `staff.accounts.protect_system_accounts`.
-const PROTECT_SYSTEM_ACCOUNTS: ChoiceInfo = ChoiceInfo {
-    key: "staff.accounts.protect_system_accounts",
-    domain: ChoiceDomain::Staff,
-    column: "protect_system_accounts",
-    value: ChoiceType::Boolean { koha_default: true },
-    exceptions: NO_EXCEPTION,
-    koha_origin: &["ProtectSuperlibrarianPrivileges"],
-    koha_job: None,
-    no_koha_origin: None,
-    effect: ChoiceEffect::Decides,
-    moment: Moment::NextOperations,
-    group: "choice-group-staff-access",
-    question: "choice-protect-system-accounts",
-    search_words: "choice-protect-system-accounts-search",
-    permission: ChoicePermission::System,
-    sensitivity: Sensitivity::Ordinary,
-    consumers: &[Channel::Desk],
-};
-
-/// `staff.accounts.record_sign_ins`.
-const RECORD_SIGN_INS: ChoiceInfo = ChoiceInfo {
-    key: "staff.accounts.record_sign_ins",
-    domain: ChoiceDomain::Staff,
-    column: "record_sign_ins",
-    value: ChoiceType::Boolean {
-        koha_default: false,
-    },
-    exceptions: NO_EXCEPTION,
-    koha_origin: &["AuthSuccessLog"],
-    koha_job: None,
-    no_koha_origin: None,
-    effect: ChoiceEffect::Decides,
-    moment: Moment::NextOperations,
-    group: "choice-group-staff-access",
-    question: "choice-record-sign-ins",
-    search_words: "choice-record-sign-ins-search",
-    permission: ChoicePermission::System,
-    sensitivity: Sensitivity::Ordinary,
-    consumers: &[Channel::Desk],
-};
-
-/// A policy choice of `circulation` or `opac` or `staff`, one per entry of the registry.
+/// A policy choice of `circulation` or `opac`, one per entry of the registry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ChoiceKey {
     /// `circulation.account_messages.password_change_email`.
@@ -2021,8 +1919,6 @@ pub enum ChoiceKey {
     AllowFineOverride,
     /// `circulation.desk_blocks.allow_not_for_loan_override`.
     AllowNotForLoanOverride,
-    /// `circulation.desk_blocks.allow_several_copies`.
-    AllowSeveralCopies,
     /// `circulation.desk_blocks.allow_too_many_override`.
     AllowTooManyOverride,
     /// `circulation.desk_blocks.auto_return_checked_out`.
@@ -2095,12 +1991,8 @@ pub enum ChoiceKey {
     HoldReminderDays,
     /// `circulation.holds.expire_waiting_holds`.
     ExpireWaitingHolds,
-    /// `circulation.holds.fill_holds_at_checkin`.
-    FillHoldsAtCheckin,
-    /// `circulation.holds.holds_on_damaged_items`.
-    HoldsOnDamagedItems,
-    /// `circulation.holds.holds_on_own_loans`.
-    HoldsOnOwnLoans,
+    /// `circulation.holds.hold_for_suggester`.
+    HoldForSuggester,
     /// `circulation.holds.patron_changes_pickup`.
     PatronChangesPickup,
     /// `circulation.holds.patrons_suspend_holds`.
@@ -2141,15 +2033,11 @@ pub enum ChoiceKey {
     PasswordChange,
     /// `opac.account.patron_details`.
     PatronDetails,
-    /// `staff.accounts.protect_system_accounts`.
-    ProtectSystemAccounts,
-    /// `staff.accounts.record_sign_ins`.
-    RecordSignIns,
 }
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 84] = [
+    pub const ALL: [Self; 79] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -2172,7 +2060,6 @@ impl ChoiceKey {
         Self::AllFinesNeedOverride,
         Self::AllowFineOverride,
         Self::AllowNotForLoanOverride,
-        Self::AllowSeveralCopies,
         Self::AllowTooManyOverride,
         Self::AutoReturnCheckedOut,
         Self::BlockLostReturns,
@@ -2209,9 +2096,7 @@ impl ChoiceKey {
         Self::HoldPlacedPatronEmail,
         Self::HoldReminderDays,
         Self::ExpireWaitingHolds,
-        Self::FillHoldsAtCheckin,
-        Self::HoldsOnDamagedItems,
-        Self::HoldsOnOwnLoans,
+        Self::HoldForSuggester,
         Self::PatronChangesPickup,
         Self::PatronsSuspendHolds,
         Self::TotalHoldsLimit,
@@ -2232,8 +2117,6 @@ impl ChoiceKey {
         Self::ApproveDetails,
         Self::PasswordChange,
         Self::PatronDetails,
-        Self::ProtectSystemAccounts,
-        Self::RecordSignIns,
     ];
 
     /// What the registry declares about this choice.
@@ -2262,7 +2145,6 @@ impl ChoiceKey {
             Self::AllFinesNeedOverride => &ALL_FINES_NEED_OVERRIDE,
             Self::AllowFineOverride => &ALLOW_FINE_OVERRIDE,
             Self::AllowNotForLoanOverride => &ALLOW_NOT_FOR_LOAN_OVERRIDE,
-            Self::AllowSeveralCopies => &ALLOW_SEVERAL_COPIES,
             Self::AllowTooManyOverride => &ALLOW_TOO_MANY_OVERRIDE,
             Self::AutoReturnCheckedOut => &AUTO_RETURN_CHECKED_OUT,
             Self::BlockLostReturns => &BLOCK_LOST_RETURNS,
@@ -2301,9 +2183,7 @@ impl ChoiceKey {
             Self::HoldPlacedPatronEmail => &HOLD_PLACED_PATRON_EMAIL,
             Self::HoldReminderDays => &HOLD_REMINDER_DAYS,
             Self::ExpireWaitingHolds => &EXPIRE_WAITING_HOLDS,
-            Self::FillHoldsAtCheckin => &FILL_HOLDS_AT_CHECKIN,
-            Self::HoldsOnDamagedItems => &HOLDS_ON_DAMAGED_ITEMS,
-            Self::HoldsOnOwnLoans => &HOLDS_ON_OWN_LOANS,
+            Self::HoldForSuggester => &HOLD_FOR_SUGGESTER,
             Self::PatronChangesPickup => &PATRON_CHANGES_PICKUP,
             Self::PatronsSuspendHolds => &PATRONS_SUSPEND_HOLDS,
             Self::TotalHoldsLimit => &TOTAL_HOLDS_LIMIT,
@@ -2324,8 +2204,6 @@ impl ChoiceKey {
             Self::ApproveDetails => &APPROVE_DETAILS,
             Self::PasswordChange => &PASSWORD_CHANGE,
             Self::PatronDetails => &PATRON_DETAILS,
-            Self::ProtectSystemAccounts => &PROTECT_SYSTEM_ACCOUNTS,
-            Self::RecordSignIns => &RECORD_SIGN_INS,
         }
     }
 

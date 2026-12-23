@@ -18,7 +18,6 @@ use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
 use elzevir_domain::hold_pickup::MovableStatuses;
 use elzevir_domain::loan_counts::LoanCountFields;
 use elzevir_domain::notice_email::NoticeEmail;
-use elzevir_domain::opac_policy::OpacRow;
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron::{AgeLimit, CardLength};
 use elzevir_domain::patron_form::{FormFields, PatronForm};
@@ -26,7 +25,6 @@ use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow,
 use elzevir_domain::policy_consent::PolicyConsent;
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::service_idle::ServiceIdle;
-use elzevir_domain::staff_policy::StaffRow;
 use elzevir_domain::suspension::SuspensionsCalendar;
 use rusqlite::{Connection, OptionalExtension, Row};
 
@@ -105,47 +103,6 @@ fn named<T>(
         .and_then(from_koha))
 }
 
-/// The institution row of the `opac` domain, `opac_account_settings`; empty when a fixture rebuilt
-/// a schema without it.
-pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
-    Ok(connection
-        .query_row(
-            "SELECT patron_details, approve_details, password_change, row_version
-               FROM opac_account_settings WHERE id = 1",
-            [],
-            |row| {
-                Ok(OpacRow {
-                    patron_details: flag(row, 0)?,
-                    approve_details: flag(row, 1)?,
-                    password_change: flag(row, 2)?,
-                    row_version: row.get(3)?,
-                })
-            },
-        )
-        .optional()?
-        .unwrap_or(OpacRow::EMPTY))
-}
-
-/// The institution row of the `staff` domain, `staff_settings`; empty when a fixture rebuilt
-/// a schema without it.
-pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
-    Ok(connection
-        .query_row(
-            "SELECT protect_system_accounts, record_sign_ins, row_version
-               FROM staff_settings WHERE id = 1",
-            [],
-            |row| {
-                Ok(StaffRow {
-                    protect_system_accounts: flag(row, 0)?,
-                    record_sign_ins: flag(row, 1)?,
-                    row_version: row.get(2)?,
-                })
-            },
-        )
-        .optional()?
-        .unwrap_or(StaffRow::EMPTY))
-}
-
 /// The institution row, `circulation_settings`; empty when a fixture rebuilt a schema
 /// without it.
 #[expect(clippy::too_many_lines, reason = "one line for each column")]
@@ -177,9 +134,10 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     total_holds_limit, allow_too_many_override, allow_not_for_loan_override,
                     lost_item_checkout, block_withdrawn_returns, block_lost_returns,
                     overdues_block_checkout, restriction_blocks_renewing, auto_return_checked_out,
-                    charge_lost_items, forgive_lost_item_fine, lost_refund_days,
-                    paid_lost_refund_days, auto_use_credits, allow_several_copies,
-                    fill_holds_at_checkin, holds_on_damaged_items, holds_on_own_loans
+                    hold_for_suggester, charge_lost_items, forgive_lost_item_fine,
+                    lost_refund_days, paid_lost_refund_days, auto_use_credits,
+                    allow_several_copies, fill_holds_at_checkin, holds_on_damaged_items,
+                    holds_on_own_loans
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -203,9 +161,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     decrease_loan_high_holds_control: named(row, 16, HighHoldsControl::from_koha)?,
                     decrease_loan_high_holds_value: whole(row, 17)?,
                     decrease_loan_high_holds_duration: whole(row, 18)?,
-                    decrease_loan_high_holds_ignore_statuses: text(row, 19)?
-                        .as_deref()
-                        .map(IgnoredStatuses::from_koha),
+                    decrease_loan_high_holds_ignore_statuses: text(row, 19)?.as_deref().map(IgnoredStatuses::from_koha),
                     membership_expiry_days_notice: whole(row, 20)?,
                     hold_reminder_days: whole(row, 21)?,
                     welcome_email: row.get(22)?,
@@ -216,9 +172,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     notify_borrower_departure: whole(row, 27)?,
                     cardnumber_shortest: whole(row, 28)?,
                     cardnumber_longest: whole(row, 29)?,
-                    dependent_prefill_fields: text(row, 30)?
-                        .as_deref()
-                        .map(SharedFields::from_names),
+                    dependent_prefill_fields: text(row, 30)?.as_deref().map(SharedFields::from_names),
                     update_expiry_date_on_category_change: on_change(row, 31)?,
                     update_messaging_prefs_on_category_change: on_change(row, 32)?,
                     service_idle: named(row, 33, ServiceIdle::from_name)?,
@@ -229,9 +183,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     email_overdues_no_email: row.get(38)?,
                     item_barcode_fallback_search: row.get(39)?,
                     restrict_failed_notices: row.get(40)?,
-                    patron_changes_pickup: text(row, 41)?
-                        .as_deref()
-                        .map(MovableStatuses::from_koha),
+                    patron_changes_pickup: text(row, 41)?.as_deref().map(MovableStatuses::from_koha),
                     patron_loan_notes: row.get(42)?,
                     patron_age_restriction: whole(row, 43)?,
                     patron_self_registration_age_restriction: whole(row, 44)?,
@@ -245,9 +197,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     loan_count_fields: text(row, 52)?.as_deref().map(LoanCountFields::from_text),
                     renewal_base: named(row, 53, RenewalBase::from_koha)?,
                     automatic_renewal_base: named(row, 54, RenewalBase::from_koha)?,
-                    automatic_renewal_notices: row
-                        .get::<_, Option<String>>(55)?
-                        .map(|saved| saved == "preferences"),
+                    automatic_renewal_notices: row.get::<_, Option<String>>(55)?.map(|saved| saved == "preferences"),
                     patrons_control_automatic_renewal: flag(row, 56)?,
                     on_site_checkouts: flag(row, 57)?,
                     record_local_use: flag(row, 58)?,
@@ -263,15 +213,16 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     overdues_block_checkout: named(row, 68, OverduesBlockCheckout::from_koha)?,
                     restriction_blocks_renewing: flag(row, 69)?,
                     auto_return_checked_out: flag(row, 70)?,
-                    charge_lost_items: flag(row, 71)?,
-                    forgive_lost_item_fine: flag(row, 72)?,
-                    lost_refund_days: whole(row, 73)?,
-                    paid_lost_refund_days: whole(row, 74)?,
-                    auto_use_credits: flag(row, 75)?,
-                    allow_several_copies: flag(row, 76)?,
-                    fill_holds_at_checkin: flag(row, 77)?,
-                    holds_on_damaged_items: flag(row, 78)?,
-                    holds_on_own_loans: flag(row, 79)?,
+                    hold_for_suggester: flag(row, 71)?,
+                    charge_lost_items: flag(row, 72)?,
+                    forgive_lost_item_fine: flag(row, 73)?,
+                    lost_refund_days: whole(row, 74)?,
+                    paid_lost_refund_days: whole(row, 75)?,
+                    auto_use_credits: flag(row, 76)?,
+                    allow_several_copies: flag(row, 77)?,
+                    fill_holds_at_checkin: flag(row, 78)?,
+                    holds_on_damaged_items: flag(row, 79)?,
+                    holds_on_own_loans: flag(row, 80)?,
                 })
             },
         )

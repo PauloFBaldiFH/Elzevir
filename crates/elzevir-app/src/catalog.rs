@@ -134,6 +134,9 @@ pub enum CatalogCommand {
     MergeHubs(crate::record_merge::HubMerge),
     /// Undoes a merge, whole (docs/specs/catalog/record-merge.md, item 15).
     UndoMerge(crate::record_merge::UndoMerge),
+    /// Says that Instances with a number in common are not one, or takes that back
+    /// (docs/specs/catalog/record-merge.md, items 46 and 47).
+    TellApart(crate::record_duplicates::TellApart),
     /// Creates, fills, empties or deletes a saved list of families
     /// (docs/specs/catalog/batch.md, part c).
     ChangeSavedList(crate::worklist::SavedListChange),
@@ -1205,6 +1208,8 @@ pub enum CatalogOutput {
     },
     /// Authorities were marked as not the same; nothing else changed.
     MarkedDistinct,
+    /// The records were told apart, or the pair may be one again.
+    ToldApart,
     /// Unused authorities were deleted; no Work changed.
     AuthoritiesDeleted {
         /// How many.
@@ -1614,6 +1619,10 @@ pub struct InstanceView {
     /// The titles of the series the Work belongs to (`bf:relation` of relationship
     /// `series`), in order.
     pub series_titles: Vec<String>,
+    /// The edition statement, as written.
+    pub edition: Option<String>,
+    /// The extent, as written.
+    pub extent: Option<String>,
     /// Place of publication, as written.
     pub place: Option<String>,
     /// Publisher.

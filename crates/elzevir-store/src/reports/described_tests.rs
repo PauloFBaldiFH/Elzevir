@@ -197,7 +197,7 @@ fn the_notes_of_an_item_are_those_of_its_form() {
     assert_eq!(
         query("item", &["public_note", "staff_note"], &nobody),
         Err(CompileError::Forbidden {
-            field: "staff_note",
+            field: "item-batches-field-staff_note",
             permission: Permission::Cataloguing
         })
     );

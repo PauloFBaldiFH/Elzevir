@@ -1,18 +1,31 @@
--- Undo migration 296 (the choices about staff accounts).
+-- Undo migration 300 (the choices about staff accounts).
 DROP TABLE staff_settings;
--- Undo migration 295 (the second copy of a title, holds filled at check-in and what may be held).
+-- Undo migration 299 (the second copy of a title, holds filled at check-in and what may be held).
 ALTER TABLE circulation_settings DROP COLUMN holds_on_damaged_items;
 ALTER TABLE circulation_settings DROP COLUMN holds_on_own_loans;
 ALTER TABLE circulation_settings DROP COLUMN fill_holds_at_checkin;
 ALTER TABLE circulation_settings DROP COLUMN allow_several_copies;
--- Undo migration 294 (the choices about the money of a lost Item and about credits).
+-- Undo migration 298 (the choices about the money of a lost Item and about credits).
 ALTER TABLE circulation_settings DROP COLUMN auto_use_credits;
 ALTER TABLE circulation_settings DROP COLUMN paid_lost_refund_days;
 ALTER TABLE circulation_settings DROP COLUMN lost_refund_days;
 ALTER TABLE circulation_settings DROP COLUMN forgive_lost_item_fine;
 ALTER TABLE circulation_settings DROP COLUMN charge_lost_items;
--- Undo migration 293 (the choices about the patron's account in the OPAC).
+-- Undo migration 297 (the choices about the patron's account in the OPAC).
 DROP TABLE opac_account_settings;
+-- Undo migration 296 (records told apart).
+DROP TABLE records_apart;
+-- Undo migration 295 (the renewal by the patron).
+ALTER TABLE patron_categories DROP COLUMN self_renewal;
+ALTER TABLE patron_categories DROP COLUMN self_renewal_before;
+ALTER TABLE patron_categories DROP COLUMN self_renewal_after;
+ALTER TABLE patron_categories DROP COLUMN self_renewal_debt;
+ALTER TABLE patron_categories DROP COLUMN self_renewal_questions;
+ALTER TABLE patron_categories DROP COLUMN self_renewal_refusal;
+-- Undo migration 294 (what arrived of what a staff member ordered).
+DROP TABLE order_arrivals;
+-- Undo migration 293 (its columns go with `circulation_settings` and `notice_suggestions`
+-- below).
 -- Undo migration 292 (the rows of the block matrix).
 ALTER TABLE circulation_settings DROP COLUMN auto_return_checked_out;
 ALTER TABLE circulation_settings DROP COLUMN restriction_blocks_renewing;
