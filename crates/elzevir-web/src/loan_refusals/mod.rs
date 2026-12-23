@@ -216,6 +216,14 @@ const fn held_key(held: HeldFor) -> &'static str {
 
 /// The parts of a reason a checkout asks to confirm.
 pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Explained {
+    // Who may open an exception is told to, and the others whom to ask.
+    let next = |opens: &'static str, asks: &'static str| {
+        if sources.may_open_exception {
+            opens
+        } else {
+            asks
+        }
+    };
     match reason {
         Confirm::Renew => line(
             t.get("checkout-confirm-renew"),
@@ -255,22 +263,20 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
             limit_source(t, too_many, sources),
             next_for_rule(
                 t,
-                if sources.may_open_exception {
-                    "loan-next-open-exception-or-return"
-                } else {
-                    "loan-next-ask-exception-or-return"
-                },
+                next(
+                    "loan-next-open-exception-or-return",
+                    "loan-next-ask-exception-or-return",
+                ),
                 sources,
             ),
         ),
         Confirm::NotForLoan(_) => line(
             t.get("checkout-confirm-not-for-loan"),
             t.get("loan-source-item"),
-            t.get(if sources.may_open_exception {
-                "loan-next-open-exception-or-status"
-            } else {
-                "loan-next-ask-exception-or-status"
-            }),
+            t.get(next(
+                "loan-next-open-exception-or-status",
+                "loan-next-ask-exception-or-status",
+            )),
         ),
         Confirm::Lost { origin, .. } => line(
             t.get("checkout-confirm-lost"),
@@ -305,11 +311,10 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
                 ],
             ),
             t.get("loan-source-loan-period"),
-            t.get(if sources.may_open_exception {
-                "loan-next-open-exception-or-sooner"
-            } else {
-                "loan-next-ask-exception-or-sooner"
-            }),
+            t.get(next(
+                "loan-next-open-exception-or-sooner",
+                "loan-next-ask-exception-or-sooner",
+            )),
         ),
         Confirm::Held(held) => line(
             t.get(held_key(*held)),
