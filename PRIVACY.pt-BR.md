@@ -56,6 +56,7 @@ A biblioteca usa esses dados para emprestar, controlar reservas e multas, enviar
 | Conexão | O que é enviado | Quem recebe |
 | --- | --- | --- |
 | Avisos por e-mail, recuperação de senha e autocadastro | Nome e e-mail do leitor, títulos e datas de devolução, ou o link para escolher uma senha | O servidor de e-mail que a biblioteca escolheu |
+| Cópia dos avisos por e-mail para a própria biblioteca. **Vem desligada.** | O mesmo aviso, com nome e e-mail do leitor, títulos e datas de devolução | A caixa de e-mail que a biblioteca escolheu, pelo servidor de e-mail dela |
 | Avisos por WhatsApp e SMS | Celular do leitor e o texto do aviso | O serviço que a biblioteca escolheu |
 | Avisos por Telegram | A conversa do leitor no Telegram e o texto do aviso, só depois que o leitor compartilha o próprio contato com o robô da biblioteca | Telegram |
 | Pedidos e reclamações a fornecedores | Os dados do pedido ou da reclamação, enviados pela equipe | O fornecedor, pelo servidor de e-mail da biblioteca |

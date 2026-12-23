@@ -14,7 +14,7 @@
 {% for restriction in restrictions %}
   {% match restriction.lift %}
   {% when RestrictionLift::Kind(_) %}
-  <li><p>{{ restriction.text }}</p><p class="form-hint"><a href="/equipe/leitores/{{ id }}">{{ t.get("restrictions-lift-on-record") }}</a></p></li>
+  <li><p>{{ restriction.text }}{% if let Some(detail) = restriction.detail %} {{ detail }}{% endif %}</p><p class="form-hint"><a href="/equipe/leitores/{{ id }}">{{ t.get("restrictions-lift-on-record") }}</a></p></li>
   {% when RestrictionLift::Placed(placed) %}
   <li id="restriction-{{ placed }}"><p>{{ restriction.text }}{% if let Some(detail) = restriction.detail %} {{ detail }}{% endif %}</p>
     <form method="post" action="/equipe/leitores/{{ id }}/restricoes/{{ placed }}/retirar" class="registry-form">

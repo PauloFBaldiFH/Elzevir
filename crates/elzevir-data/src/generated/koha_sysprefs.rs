@@ -2943,7 +2943,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "NoticeBcc",
         default: "",
-        field: None,
+        field: Some("[notices] notice_copy_to"),
         secret: false,
         destination: SysprefDestination::Config,
     },

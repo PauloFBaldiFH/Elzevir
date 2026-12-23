@@ -15,6 +15,8 @@ use elzevir_app::trail::TrailReader;
 
 use super::*;
 
+mod origins;
+
 const PLACED: &str = "2026-11-12T10:00:00-03:00";
 
 fn at(moment: &str) -> Zoned {
