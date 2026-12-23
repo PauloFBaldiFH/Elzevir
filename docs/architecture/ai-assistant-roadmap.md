@@ -133,6 +133,9 @@ tools that Elzevir runs. Its contracts are in the
   needs a scenario on the oracle first.
 - **Pull requests.** Mechanism and renewal; then catalog edits; then the
   second group.
+- **Chosen in the first part.** No table for proposals: what makes a
+  confirmation safe is the command, which writes exactly what was shown or
+  nothing. The focus stays on the question and does not go to Confirm.
 - **Out.** A patron's personal data by value, loan rules, categories and
   other configuration, fines and money, batches without a checked list,
   deletions.

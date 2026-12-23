@@ -512,7 +512,8 @@ without both knowing it.
 | Patron situation | Counts and dates of one patron chosen locally | E5, first part |
 | Item situation | Status, place, due date and number of holds of one Item | E5, second part |
 | Desk counters | The fixed counters of the desk, such as holds to pull | E5, second part |
-| Prepare a proposal | The current state of what would change (section 7) | E6 |
+| Prepare a renewal | What the renewal of a patron's loans would give, as a proposal (sections 5.9 and 7) | E6, first part |
+| Prepare an edit of a record or of an authority | The current state of what would change (section 7) | E6 |
 | Find, open or prepare a report | The Report Studio's own contracts | E8 |
 
 The stage that delivers a tool writes its arguments and its outcome here
@@ -696,6 +697,34 @@ system: only counts, and no person is named.
 5. Without any list open to the account, the outcome says which
    permission opens one.
 
+### 5.9 Prepare a renewal (`prepare_renewal`)
+
+Prepares the renewal of the loans of the patron the person chose. It
+changes nothing: it leaves a proposal (section 7) for the person to
+confirm. The privacy class is patron.
+
+1. The arguments are `patron`, a reference such as `p1`, and optionally
+   `due_until`, a day: with it, only the loans due up to that day enter.
+   "The overdue ones" is the day before today, which the tool "Patron
+   situation" tells.
+2. The tool exists under the same conditions as "Patron situation"
+   (section 5.6): the choice of item 2.12 and the permission to operate
+   the desk.
+3. What would happen comes from the rehearsal of the renewal
+   ([renewal.md](../circulation/renewal.md), items 22 to 26), run by the
+   same function as the renewal itself. Its audit entry is the record of
+   the consultation.
+4. To the model: how many loans entered, how many would be renewed, the
+   first and the last new due day, how many would not, how many would
+   have a fine, and that nothing was changed and only the person's button
+   confirms. Never a title, an amount or a reason.
+5. To the screen, the card of the proposal: who the patron is, each loan
+   with its due date before and after, the fine it would have, and the
+   loans that would not be renewed, with the fact, the source and the
+   next step.
+6. When no loan would be renewed there is no proposal to confirm. The
+   card shows the reasons alone.
+
 ## 6. Privacy classes
 
 | Class | Examples | Returns to the model |
@@ -731,16 +760,29 @@ system: only counts, and no person is named.
    the state before and after, the rule applied, the operator, the
    session, a validity of minutes, a picture of the state it was built
    on, and an idempotency key.
-2. The card has Confirm and Discard, and Confirm receives the focus. It
-   follows the [preview](interaction-patterns.md#14-preview) and
-   [confirm](interaction-patterns.md#15-confirm) patterns.
+2. The card has a button that says what it does and to how many ("Renew 3
+   loans"), and Discard. It follows the
+   [preview](interaction-patterns.md#14-preview) and
+   [confirm](interaction-patterns.md#15-confirm) patterns. **The focus
+   does not move to it:** the answer may arrive while the person types or
+   a barcode is read, and an Enter meant for the question would confirm.
+   The card is announced, and the keyboard reaches it with `Shift+Tab`
+   from the question.
 3. Only the Confirm button executes. Text typed in the conversation,
    whatever it says, executes nothing.
 4. On Confirm, Elzevir checks the permission and the state again and
    runs the existing command through the writer thread. A proposal that
    expired, belongs to another operator or session, or was built on a
    state that changed, is refused with the explanation. Confirming twice
-   executes once.
+   executes once: the second time says what the first one did.
+   - A proposal is valid for 10 minutes and belongs to the conversation of
+     the session, in memory like the conversation itself, so another
+     person, another session or a server that started again has none to
+     confirm. No table keeps it: the command compares the state inside the
+     writer's transaction and refuses what is no longer as shown, so no
+     proposal can run twice even if the answer to the first is lost.
+   - The card has its own route, as the patron card (item 5.6), because it
+     says who the patron is and what they have.
 5. A refusal by a rule is the refusal of the existing command, stated
    with the fact, the value, the source and the next step
    ([refuse by rule](interaction-patterns.md#18-refuse-by-rule)).
@@ -809,7 +851,8 @@ typed in a form.
      neither the limits nor the page of use count it (item 2.11).
 2. Key changes, model choices, functions and limits are audited without
    secret values and show in the History of the AI Center.
-3. A confirmed proposal is audited by the command it ran.
+3. A confirmed proposal is audited by the command it ran, and one that
+   was prepared about a patron by its rehearsal.
 
 ## 11. Acceptance by scenarios
 
