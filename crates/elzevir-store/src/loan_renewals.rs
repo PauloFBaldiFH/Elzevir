@@ -29,10 +29,10 @@ pub(crate) fn note(
     Ok(())
 }
 
-/// The migration of the table, after it is there: the renewals from before that something still tells. The log
-/// has each one asked for at a desk or by the patron, with its Item and its moment, which is
-/// within the loan of that Item then. The automatic run only left the latest renewal of each
-/// loan, as did what came from another system; it is placed at the branch that lent, and who
+/// The migration of the table, after it is there: the renewals from before that something still
+/// tells. The log has each one asked for at a desk or by the patron, with its Item and its moment,
+/// which is within the loan of that Item then. The automatic run only left the latest renewal of
+/// each loan, as did what came from another system; it is placed at the branch that lent, and who
 /// made it is not known. Running it again changes nothing.
 pub(crate) fn migrate(connection: &Connection) -> rusqlite::Result<()> {
     connection.execute(
