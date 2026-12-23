@@ -22,6 +22,26 @@ use rusqlite::{Connection, OptionalExtension, params};
 /// ([`RestrictionKind`]).
 const MANUAL: &str = "MANUAL";
 
+/// Migration 286: why a rule restricted a patron, with the values the rule had then, as JSON
+/// ([`RestrictionOrigin`]; suspension.md, items 25 to 27). `NULL` on the restrictions made
+/// before it, whose origin was not recorded, and on the staff's, which have a reason and an
+/// author. Running it again changes nothing.
+pub(crate) fn add_origin(connection: &Connection) -> rusqlite::Result<()> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('patron_restrictions')
+                        WHERE name = 'origin')",
+        [],
+        |row| row.get(0),
+    )?;
+    if present {
+        return Ok(());
+    }
+    connection.execute_batch(
+        "ALTER TABLE patron_restrictions
+             ADD COLUMN origin TEXT CHECK (origin IS NULL OR kind <> 'MANUAL')",
+    )
+}
+
 /// A patron's suspension: how long it lasts, `None` until it is lifted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Suspension {
