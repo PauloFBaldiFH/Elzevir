@@ -1157,3 +1157,175 @@ pub(super) static ACCOUNT_LINE: Entity = Entity {
     ],
     many: &[],
 };
+
+pub(super) static TRANSFER: Entity = Entity {
+    name: "transfer",
+    label: "studio-entity-transfer",
+    owner: Owner::Circulation,
+    // Of the branch that sent it and of the one that waits for it.
+    scope: Scope::GrantedBranch(&["from_branch", "to_branch"]),
+    needs: Some(Permission::CirculationBackOffice),
+    stored: Stored::Arms(&[Arm {
+        table: "transfers",
+        columns: &[
+            ("id", "id"),
+            ("item_id", "item_id"),
+            ("from_branch", "from_branch"),
+            ("to_branch", "to_branch"),
+            (
+                "reason",
+                "CAST(CASE reason WHEN 'Manual' THEN 1 WHEN 'ReturnToHome' THEN 2 \
+                 WHEN 'ReturnToHolding' THEN 3 WHEN 'Reserve' THEN 4 WHEN 'CancelReserve' \
+                 THEN 5 END AS INTEGER)",
+            ),
+            (
+                "in_transit",
+                "CAST(CASE WHEN arrived_at IS NULL THEN 1 ELSE 0 END AS INTEGER)",
+            ),
+            ("sent_at", "sent_at"),
+            ("arrived_at", "arrived_at"),
+        ],
+    }]),
+    key: &["id"],
+    erased: None,
+    fields: &[
+        Field::new("id", "studio-field-transfer-id", Kind::Identifier),
+        Field::new("in_transit", "studio-field-in-transit", Kind::YesNo),
+        // Another system can have reasons this one does not name.
+        Field::new(
+            "reason",
+            "transfer-reason",
+            Kind::Fixed(FixedList::TransferWhy),
+        )
+        .optional(),
+        Field::new("sent_on", "studio-field-sent-on", Kind::Date).clock("sent_at"),
+        Field::new("sent_at", "studio-field-sent-at", Kind::Moment).clock("sent_at"),
+        Field::new("arrived_on", "studio-field-arrived-on", Kind::Date)
+            .clock("arrived_at")
+            .optional(),
+        Field::new("arrived_at", "studio-field-arrived-at", Kind::Moment)
+            .clock("arrived_at")
+            .optional(),
+    ],
+    relations: &[
+        // An Item can leave the catalog after it arrived.
+        Relation {
+            name: "item",
+            label: "studio-entity-item",
+            link: Link::Column("item_id"),
+            target: EntityId::Item,
+            optional: true,
+            whole: false,
+        },
+        Relation {
+            name: "from_branch",
+            label: "studio-relation-from-branch",
+            link: Link::Column("from_branch"),
+            target: EntityId::Branch,
+            optional: false,
+            whole: false,
+        },
+        Relation {
+            name: "to_branch",
+            label: "studio-relation-to-branch",
+            link: Link::Column("to_branch"),
+            target: EntityId::Branch,
+            optional: false,
+            whole: false,
+        },
+    ],
+    many: &[],
+};
+
+pub(super) static NOTICE: Entity = Entity {
+    name: "notice",
+    label: "studio-entity-notice",
+    owner: Owner::Circulation,
+    scope: Scope::GrantedBranch(&["branch_id"]),
+    needs: Some(Permission::OperateDesk),
+    stored: Stored::Arms(&[Arm {
+        table: "notices",
+        columns: &[
+            ("id", "id"),
+            ("patron_id", "patron_id"),
+            ("branch_id", "branch_id"),
+            (
+                "kind",
+                "CAST(CASE kind || coalesce(level, '') WHEN 'CHECKOUT' THEN 1 WHEN 'RENEWED' \
+                 THEN 2 WHEN 'CHECKOUT_NOTE' THEN 3 WHEN 'CHECKIN' THEN 4 WHEN 'ADVANCE' THEN 5 \
+                 WHEN 'DUE' THEN 6 WHEN 'RENEWAL' THEN 7 WHEN 'OVERDUE1' THEN 8 WHEN 'OVERDUE2' \
+                 THEN 9 WHEN 'OVERDUE3' THEN 10 WHEN 'HOLD' THEN 11 WHEN 'HOLDPLACED_PATRON' \
+                 THEN 12 WHEN 'HOLDPLACED' THEN 13 WHEN 'HOLD_CANCELLATION' THEN 14 WHEN \
+                 'HOLD_REMINDER' THEN 15 WHEN 'MEMBERSHIP_EXPIRY' THEN 16 WHEN 'WELCOME' THEN \
+                 17 WHEN 'PASSWORD_CHANGE' THEN 18 WHEN 'ACCOUNT_PAYMENT' THEN 19 WHEN \
+                 'ACCOUNT_WRITEOFF' THEN 20 WHEN 'SUGGESTION_ACCEPTED' THEN 21 WHEN \
+                 'SUGGESTION_REJECTED' THEN 22 WHEN 'SUGGESTION_ORDERED' THEN 23 WHEN \
+                 'SUGGESTION_AVAILABLE' THEN 24 WHEN 'SERIAL_ALERT' THEN 26 END AS INTEGER)",
+            ),
+            (
+                "channel",
+                "CAST(CASE transport WHEN 'email' THEN 1 WHEN 'mobile' THEN 2 ELSE 3 END \
+                 AS INTEGER)",
+            ),
+            (
+                "state",
+                "CAST(CASE WHEN status = 'sent' THEN 3 WHEN status = 'failed' THEN 4 \
+                 WHEN transport = 'print' THEN 2 ELSE 1 END AS INTEGER)",
+            ),
+            ("day", "day"),
+            (
+                "sent_at",
+                "CAST(CASE WHEN status = 'sent' THEN sent_at END AS TEXT)",
+            ),
+        ],
+    }]),
+    key: &["id"],
+    erased: None,
+    fields: &[
+        Field::new("id", "studio-field-notice-id", Kind::Identifier),
+        // A notice of a kind this version does not know has none.
+        Field::new(
+            "kind",
+            "studio-field-notice-kind",
+            Kind::Fixed(FixedList::NoticeKind),
+        )
+        .optional(),
+        Field::new(
+            "channel",
+            "studio-field-notice-channel",
+            Kind::Fixed(FixedList::NoticeChannel),
+        ),
+        Field::new(
+            "state",
+            "studio-field-notice-state",
+            Kind::Fixed(FixedList::NoticeState),
+        ),
+        Field::new("queued_on", "studio-field-queued-on", Kind::Date).column("day"),
+        Field::new("sent_on", "studio-field-sent-on", Kind::Date)
+            .clock("sent_at")
+            .optional(),
+        Field::new("sent_at", "studio-field-sent-at", Kind::Moment)
+            .clock("sent_at")
+            .optional(),
+    ],
+    relations: &[
+        // The branch that wrote to the patron knows whom, wherever they are registered.
+        Relation {
+            name: "patron",
+            label: "studio-entity-patron",
+            link: Link::Column("patron_id"),
+            target: EntityId::Patron,
+            optional: false,
+            whole: true,
+        },
+        Relation {
+            name: "branch",
+            label: "studio-relation-notice-branch",
+            link: Link::Column("branch_id"),
+            target: EntityId::Branch,
+            optional: false,
+            whole: false,
+        },
+    ],
+    many: &[],
+};

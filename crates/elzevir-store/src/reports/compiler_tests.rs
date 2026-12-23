@@ -85,6 +85,7 @@ fn compile(report: &Checked, answers: &[Vec<Given>]) -> Result<Query, CompileErr
             Permission::OperateDesk,
             Permission::SeePatrons,
             Permission::Holds,
+            Permission::CirculationBackOffice,
         ]),
     };
     let filled = Filled {

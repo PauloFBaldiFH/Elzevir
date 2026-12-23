@@ -49,11 +49,15 @@ pub enum EntityId {
     Hold,
     /// One debit or credit of a patron's account.
     AccountLine,
+    /// One travel of an Item from a branch to another.
+    Transfer,
+    /// One notice to a patron, whatever became of it.
+    Notice,
 }
 
 impl EntityId {
     /// Every entity, in the order they are offered.
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 18] = [
         Self::Item,
         Self::Instance,
         Self::Work,
@@ -70,6 +74,8 @@ impl EntityId {
         Self::Patron,
         Self::Hold,
         Self::AccountLine,
+        Self::Transfer,
+        Self::Notice,
     ];
 
     /// The declaration of this entity.
@@ -92,6 +98,8 @@ impl EntityId {
             Self::Patron => &entities::PATRON,
             Self::Hold => &entities::HOLD,
             Self::AccountLine => &entities::ACCOUNT_LINE,
+            Self::Transfer => &entities::TRANSFER,
+            Self::Notice => &entities::NOTICE,
         }
     }
 }
@@ -242,6 +250,14 @@ pub enum FixedList {
     HoldChannel,
     /// `crate::accounts::LineKind`.
     AccountLineKind,
+    /// `crate::transfers::TransferWhy`.
+    TransferWhy,
+    /// `elzevir_domain::notice_text::NoticeTextKind`, those that go to a patron.
+    NoticeKind,
+    /// `elzevir_domain::notice::Transport`.
+    NoticeChannel,
+    /// `crate::notice_center::NoticeState`.
+    NoticeState,
 }
 
 /// The list that names the values of a coded field.
@@ -588,9 +604,7 @@ fn flaws(entity: &Entity) -> Vec<String> {
                 false
             }
             Source::Overdue => {
-                let loan = (["open", "due", "returned_at"].iter())
-                    .all(|column| matches!(entity.stored, Stored::Arms(arms) if arms.iter().all(|arm| arm.column(column).is_some())));
-                if !loan || !matches!(field.kind, Kind::Number | Kind::YesNo) {
+                if !of_a_loan(entity) || !matches!(field.kind, Kind::Number | Kind::YesNo) {
                     flaws.push(format!("{} is not of a loan", field.name));
                 }
                 false
@@ -626,6 +640,16 @@ fn exposure_flaw(field: &Field, personal: bool) -> Option<String> {
         _ => return None,
     };
     Some(format!("{} {wrong}", field.name))
+}
+
+/// Whether the rows have what says that a loan is late.
+#[cfg(test)]
+fn of_a_loan(entity: &Entity) -> bool {
+    let Stored::Arms(arms) = entity.stored else {
+        return false;
+    };
+    let mut needed = ["open", "due", "returned_at"].iter();
+    needed.all(|column| arms.iter().all(|arm| arm.column(column).is_some()))
 }
 
 /// What is wrong with the names of a declaration, and with how its rows are kept.

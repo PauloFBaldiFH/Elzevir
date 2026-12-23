@@ -30,6 +30,17 @@ impl NoticeState {
     /// Every state, in the order the page shows them.
     pub const ALL: [Self; 4] = [Self::ToSend, Self::ToPrint, Self::Sent, Self::Failed];
 
+    /// The number a report has for it.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::ToSend => 1,
+            Self::ToPrint => 2,
+            Self::Sent => 3,
+            Self::Failed => 4,
+        }
+    }
+
     /// The state of a notice stored as `status` that goes by `transport`; `None` for a
     /// status the store never writes.
     #[must_use]

@@ -31,6 +31,8 @@ mod projection_tests;
 mod run;
 #[cfg(test)]
 mod run_tests;
+#[cfg(test)]
+mod sent_tests;
 mod studio;
 #[cfg(test)]
 mod subject_tests;

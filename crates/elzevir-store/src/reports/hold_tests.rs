@@ -8,7 +8,6 @@ use elzevir_app::staff::Permission;
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
-use super::corpus;
 use super::patron_tests::{DESK, EAST, ask, library, lines, rows};
 
 /// Both accounts work on the holds of the first branch. Title 1 has a queue there, with one
@@ -80,11 +79,38 @@ fn a_hold_is_one_row_active_or_ended() {
     );
 }
 
-/// Entry C-06 of the acceptance corpus.
+/// Entry C-06 of the acceptance corpus: the active holds patrons placed themselves, by title and place in the queue.
+fn c_06() -> Value {
+    let shown = [
+        "patron.name",
+        "patron.card_number",
+        "instance.title",
+        "item.barcode",
+        "pickup_branch.name",
+        "standing",
+        "expires_on",
+        "position",
+    ];
+    let columns: Vec<_> = (shown.iter())
+        .map(|field| json!({ "field": field }))
+        .collect();
+    json!({
+        "version": 2, "entity": "hold",
+        "show": {"rows": {
+            "columns": columns,
+            "order": [{"by": "instance.title"}, {"by": "position"}]
+        }},
+        "filter": {"all": [
+            {"where": {"field": "active", "is": "yes"}},
+            {"where": {"field": "channel", "is": {"equal": {"number": 2}}}}
+        ]}
+    })
+}
+
 #[test]
 fn the_holds_patrons_placed_come_with_the_patron_and_the_place() {
     let (dir, db) = holds();
-    let page = ask(&dir, EAST, &corpus::c_06()).unwrap();
+    let page = ask(&dir, EAST, &c_06()).unwrap();
     assert_eq!(page.personal, ["name", "card_number"]);
     assert_eq!(
         lines(page),
@@ -115,7 +141,7 @@ fn the_holds_patrons_placed_come_with_the_patron_and_the_place() {
     assert_eq!(how_many(active("yes")), [of_active]);
     assert_eq!(how_many(active("no")), [of_ended]);
     // Who does not see patrons gets no name, and who does not work on holds gets no hold.
-    let refused = ask(&dir, DESK, &corpus::c_06()).unwrap_err();
+    let refused = ask(&dir, DESK, &c_06()).unwrap_err();
     assert!(matches!(refused, RunError::Refused(_)), "{refused:?}");
     db.execute(
         "DELETE FROM staff_permissions WHERE permission = 'holds'",
