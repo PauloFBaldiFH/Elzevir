@@ -682,6 +682,47 @@
       "consumers": ["desk", "sip2"]
     },
     {
+      "key": "circulation.privacy.policy_consent",
+      "type": "options",
+      "options": [
+        "not_asked",
+        "Permissive",
+        "Enforced"
+      ],
+      "koha_default": "not_asked",
+      "koha_empty": "not_asked",
+      "exceptions": [],
+      "koha_origin": [
+        "PrivacyPolicyConsent"
+      ],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-privacy",
+      "question": "choice-policy-consent",
+      "search_words": "choice-policy-consent-search",
+      "permission": "privacy_policy",
+      "sensitivity": "ordinary",
+      "consumers": [
+        "opac",
+        "api"
+      ]
+    },
+    {
+      "key": "circulation.privacy.unsubscribe_reflection_days",
+      "type": "whole_number",
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": ["UnsubscribeReflectionDelay"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-privacy",
+      "question": "choice-unsubscribe-reflection-days",
+      "search_words": "choice-unsubscribe-reflection-days-search",
+      "permission": "privacy_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac", "periodic_run"]
+    },
+    {
       "key": "circulation.service.service_idle",
       "type": "options",
       "options": [

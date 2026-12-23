@@ -162,6 +162,9 @@ jobs:
       - name: Check that a pile of books is processed by barcode reader and keyboard in Chromium and Firefox
         working-directory: e2e
         run: npm run pile-cataloging -- ../target/debug/elzevir chromium firefox
+      - name: Check the servers of other catalogs by keyboard in Chromium and Firefox
+        working-directory: e2e
+        run: npm run source-servers -- ../target/debug/elzevir chromium firefox
       - name: Check that a shelf is read with the barcode reader alone and loses nothing without the network in Chromium and Firefox
         working-directory: e2e
         run: npm run shelf-inventory -- ../target/debug/elzevir chromium firefox
@@ -201,9 +204,9 @@ jobs:
       - name: Check the pages of rules the library marks in Chromium and Firefox
         working-directory: e2e
         run: npm run opac-rules -- ../target/debug/elzevir chromium firefox
-      - name: Check the servers of other catalogs by keyboard in Chromium and Firefox
+      - name: Check that the mark of an incomplete record leads to the field to fill in Chromium and Firefox
         working-directory: e2e
-        run: npm run source-servers -- ../target/debug/elzevir chromium firefox
+        run: npm run quality-marks -- ../target/debug/elzevir chromium firefox
       - name: Check that AI goes on and off from the AI Center, with the key on no page, in Chromium and Firefox
         working-directory: e2e
         run: npm run ai-center -- ../target/debug/elzevir chromium firefox
