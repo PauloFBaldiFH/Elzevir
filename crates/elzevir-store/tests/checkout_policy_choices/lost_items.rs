@@ -336,7 +336,7 @@ fn policy_of(library: &Library) -> PolicyId {
 /// Every case of `tools/koha-parity/default_replacement_cost.pl`: what the loss charges, by
 /// the Item's price, the policy's and the note, and where a capped fine stops. A policy
 /// has a price only above zero, and a preference turned off is a policy without a price.
-/// The fine stops elsewhere in the four cases of `DEV-0024`.
+/// The fine stops elsewhere in the four cases of `DEV-0026`.
 #[test]
 fn the_policy_answers_for_an_item_without_a_price_as_koha_does() {
     let mut compared = 0;
