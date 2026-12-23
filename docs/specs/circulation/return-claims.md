@@ -45,10 +45,10 @@ A patron says a book on loan was already returned, and it is not on the shelf. E
 ### At the desk (part 3)
 
 22. The page **Returns the patron claims**, `/equipe/leitores/{id}/alegacoes`, is reached from each loan on the patron record, with the book of that loan already chosen. It lists the claims, newest first, with the day, the note, the outcome and its day, and records new ones. Opening it is logged as opening the record is.
-23. **Recording a claim** takes the loan and a note. The form asks whether to charge for the loss only when the library's choice is to ask, and says so when it always charges. It offers to give back an earlier charge only when a loan on the list has one. A refusal keeps what was typed.
+23. **Recording a claim** takes the loan and a note. The form asks whether to charge for the loss only when the library's choice is to ask, and says so when it always charges, or when the library does not charge for lost Items at all. It offers to give back an earlier charge only when a loan on the list has one. A refusal keeps what was typed.
 24. **Settling one** offers only what still applies: an open claim may be given up, choosing the lost status the Item gets, or withdrawn while the loan is open; one found may be said to have been brought by the patron. The lost statuses offered are the ones the library named, without the one that means "claimed", unless there is no other. To say the book was found there is no button: checking it in does it.
 25. **On the record**, a loan with an open claim says so where the others offer the link, and a line says how many claims the patron made and how many are open. Withdrawn ones do not count (item 15).
-26. After a change the browser goes back to the page's address, which says once what was done and what was charged or given back, so a reload repeats nothing ([barcode-scan](../catalog/barcode-scan.md), item 31).
+26. After a change the browser goes back to the page's address, which says once what was done and what was charged, forgiven or given back, so a reload repeats nothing ([barcode-scan](../catalog/barcode-scan.md), item 31).
 
 ## 2. Edge cases
 

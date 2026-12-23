@@ -5142,6 +5142,7 @@ return-claims-note = O que o leitor contou
 return-claims-note-hint = Opcional: quando e onde devolveu, e a quem. Só a equipe lê.
 return-claims-charge = Cobrar agora a perda do leitor
 return-claims-always-charges = A biblioteca escolheu cobrar a perda em toda alegação. O valor volta ao leitor se o livro aparecer.
+return-claims-never-charges = A biblioteca escolheu não cobrar por exemplares perdidos, então a alegação não cobra nada.
 return-claims-give-back = Devolver o que já foi cobrado pela perda deste livro
 return-claims-open = Registrar a alegação
 return-claims-made-title = Alegações

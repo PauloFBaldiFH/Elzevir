@@ -6518,6 +6518,7 @@ return-claims-note = What the patron said
 return-claims-note-hint = Optional: when and where it was returned, and to whom. Only the staff read it.
 return-claims-charge = Charge the patron now for the loss
 return-claims-always-charges = The library chose to charge for the loss at each claim. The charge is given back if the book turns up.
+return-claims-never-charges = The library chose not to charge for lost items, so the claim charges nothing.
 return-claims-give-back = Give back what was already charged for the loss of this book
 return-claims-open = Record the claim
 return-claims-made-title = Claims

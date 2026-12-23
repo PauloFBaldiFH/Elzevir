@@ -28,8 +28,8 @@ pub struct StaffReturnClaims<'a> {
     pub statuses: Vec<(i64, String)>,
     /// Whether each claim says if it charges for the loss.
     pub asks_charge: bool,
-    /// Whether every claim charges for the loss.
-    pub charges: bool,
+    /// What the library chose about charging, when the form does not ask.
+    pub charge_chosen: Option<String>,
     /// Whether some loan has a charge for its loss that a claim may give back.
     pub gives_back: bool,
     /// The loans that may be claimed.

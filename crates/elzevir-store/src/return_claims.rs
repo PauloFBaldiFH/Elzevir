@@ -605,6 +605,7 @@ impl ReturnClaimReader for ElzevirStore {
                 let policy = crate::policy::circulation_policy(c, &self.circulation)?;
                 Ok::<_, rusqlite::Error>(ClaimChoices {
                     charge: policy.return_claim_charge().value,
+                    charges_losses: policy.charge_lost_items().value,
                     status: policy.return_claim_status(),
                 })
             })

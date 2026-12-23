@@ -238,3 +238,46 @@ fn a_book_given_up_ends_the_loan_and_charges_and_odd_requests_do_nothing() {
     let lei = sign_in(address, "lei");
     assert_status(&request(address, "GET", &page, &lei, ""), 403);
 }
+
+#[test]
+fn a_library_that_does_not_charge_for_losses_says_so_and_what_it_forgave() {
+    let data = tempfile::tempdir().unwrap();
+    let (ana, item) = lent(data.path());
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute(
+        "UPDATE circulation_settings SET claim_returned_charge_fee = 'charge',
+                charge_lost_items = 0, forgive_lost_item_fine = 1",
+        [],
+    )
+    .unwrap();
+    db.execute(
+        "INSERT INTO account_lines (patron_id, item_id, loan_id, debit_type, amount, outstanding,
+                                    status, created_at, updated_at)
+         SELECT patron_id, item_id, id, 'OVERDUE', 300, 300, 'UNRETURNED',
+                '2026-12-20T10:00:00-03:00', '2026-12-20T10:00:00-03:00' FROM loans",
+        [],
+    )
+    .unwrap();
+    drop(db);
+    let (_server, address) = start(data.path());
+    let page = format!("/equipe/leitores/{ana}/alegacoes");
+    let desk = Desk {
+        address,
+        who: sign_in(address, "cir"),
+        page: page.clone(),
+    };
+    let form = desk.get(&page);
+    contains(&form, &["The library chose not to charge for lost items"]);
+    assert!(!form.contains("name=\"charge\""), "{form}");
+    assert!(!form.contains("to charge for the loss at each"), "{form}");
+    let made = desk.done(&page, &format!("item={item}"));
+    contains(
+        &made,
+        &[
+            "Claim recorded.",
+            "The overdue fine still owed was forgiven: ",
+            "3.00",
+        ],
+    );
+    assert!(!made.contains("40.00"), "{made}");
+}

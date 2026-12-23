@@ -222,6 +222,8 @@ pub struct ClaimableLoan {
 pub struct ClaimChoices {
     /// Whether a claim charges for the loss.
     pub charge: ClaimCharge,
+    /// Whether the library charges for a lost Item at all (lost-items.md, item 4).
+    pub charges_losses: bool,
     /// The lost status a claimed Item gets.
     pub status: i64,
 }
