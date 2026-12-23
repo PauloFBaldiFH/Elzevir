@@ -450,7 +450,8 @@ fn terms(list: FixedList) -> Option<String> {
         | FixedList::TransferWhy
         | FixedList::NoticeKind
         | FixedList::NoticeChannel
-        | FixedList::NoticeState => return None,
+        | FixedList::NoticeState
+        | FixedList::IssueState => return None,
     };
     let codes = (0..=u8::MAX).filter(|&code| known(code));
     Some(
