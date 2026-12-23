@@ -6741,10 +6741,12 @@ alternatives-heading = Outro livro já tem este número. Escolha outro ou manten
 alternatives-none = Outro livro já tem este número, e o Elzevir não achou outro para sugerir. Confira a edição, o ano e o volume, ou mantenha o número e edite na planilha.
 alternatives-author = Este autor já tem outro número nesta estante. Escolha esse número ou mantenha o gerado:
 alternatives-order = O número gerado deixaria este autor fora da ordem alfabética entre os livros desta classe. Escolha o que cabe ou mantenha o gerado:
+alternatives-recorded = O registro veio com outro número do livro, que não começa com a letra desta entrada. Escolha esse número ou mantenha o gerado:
 alternative-keep = Manter o número repetido
 alternative-keep-generated = Manter o número gerado
 alternative-established = O número que este autor já tem na estante
 alternative-ordered = Entre os autores que vêm antes e depois deste
+alternative-recorded = O número do livro que veio com o registro
 alternative-whole-number = O número inteiro da tabela de autor, que este perfil abrevia
 alternative-extra-digit = Mais um dígito no número do autor
 alternative-translator = A inicial do tradutor depois do idioma
@@ -6910,6 +6912,9 @@ call-why-event-no-year = É um evento, mas o nome dele no registro não tem um s
 call-why-lc = O número de Cutter vem da tabela da Biblioteca do Congresso. É um ponto de partida: compare com os livros de cada lado.
 call-why-lc-between = A tabela da Biblioteca do Congresso não traz uma das primeiras letras, e por isso o número ficou entre as mais próximas. Confira os livros de cada lado antes de usar.
 call-why-lc-numeral = Começa com um numeral, que fica antes da letra A. O número é o meio do intervalo .A12 a .A19. Confira os outros numerais desta classe antes de usar.
+call-why-lc-book = O número de Cutter é o que veio com o registro, “{ $book }”. Se há uma data nele, ela fica de fora, porque quem decide a data é o modelo de composição. Compare com os livros de cada lado.
+call-why-lc-book-other = O registro veio com o número do livro “{ $book }”, que não começa com a letra desta entrada, e por isso não foi usado.
+call-why-lc-book-unread = O registro traz também “{ $book }” depois da classe. Não é um número de Cutter sozinho, e por isso não foi usado. Confira o registro.
 call-why-volume = O volume é o que está gravado no exemplar. Digite outro em “Volume” para trocar nesta prévia.
 call-why-volume-left-out = O volume digitado ficou de fora, porque a composição deste perfil não tem lugar para ele.
 call-why-chronology = A data do fascículo é a que está gravada no exemplar.
@@ -8874,6 +8879,14 @@ quality-rules-missing = { $count ->
     }
 quality-rules-saved = Regras salvas. Já estão valendo.
 quality-rules-error-stale = Nada foi salvo: alguém mudou estas regras enquanto isso. O que você marcou continua aqui; os números acima são das regras salvas agora. Salve de novo para substituí-las.
+quality-mark = { $count ->
+        [one] falta { $count }
+       *[other] faltam { $count }
+    }
+quality-field = A biblioteca espera um valor aqui
+quality-filter = Falta preencher
+quality-filter-any = Qualquer campo esperado
+quality-filter-measuring = O acervo ainda está sendo lido para uma regra nova: esta lista pode crescer.
 
 ## A aparência da biblioteca (docs/specs/interface/appearance.md).
 tool-appearance = Aparência

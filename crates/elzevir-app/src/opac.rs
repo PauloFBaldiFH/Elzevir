@@ -274,6 +274,7 @@ where
         years: refined.years,
         sort: refined.sort,
         acquired: None,
+        within: None,
     };
     let offset = (page - 1).saturating_mul(PAGE_SIZE);
     let results = index.search(&words, asked.sight.scope(), offset, PAGE_SIZE)?;
