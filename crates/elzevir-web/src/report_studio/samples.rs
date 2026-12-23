@@ -176,7 +176,7 @@ fn held(definition: &Value) -> bool {
         return only(rows, &["columns", "order"]) && each(&rows["columns"], &column);
     }
     let summary = &definition["show"]["summary"];
-    only(summary, &["groups", "measures", "order"])
+    only(summary, &["groups", "measures", "order", "keep"])
         && each(&summary["groups"], &column)
         && each(&summary["measures"], &|one| only(one, &["of", "title"]))
 }
