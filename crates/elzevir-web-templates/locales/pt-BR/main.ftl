@@ -1386,6 +1386,12 @@ choice-patron-required-fields-second_email = Segundo e-mail
 choice-patron-required-fields-phone = Telefone
 choice-patron-required-fields-address = Endereço
 choice-patron-required-fields-staff_note = Observação interna
+choice-change-staff-password = Quando a equipe cria a senha do leitor, ele precisa escolher outra na primeira vez que entra?
+choice-change-staff-password-search = senha, primeiro acesso, trocar, obrigar, equipe, OPAC, leitor, ForcePasswordResetWhenSetByStaff
+choice-preview-staff-passwords = { $patrons ->
+    [one] Um leitor usa a senha criada pela equipe e teria de escolher outra na próxima vez que usar a conta.
+   *[other] { $patrons } leitores usam a senha criada pela equipe e teriam de escolher outra na próxima vez que usarem a conta.
+}
 choice-patron-hidden-fields = Quais campos a biblioteca deixa fora do formulário de leitor? O que já está no cadastro fica, e um campo deixado de fora nunca é obrigatório.
 choice-patron-hidden-fields-search = formulário de leitor, cadastro, campos, esconder, oculto, deixar de fora, BorrowerUnwantedField
 choice-patron-hidden-fields-first_name = Nome
@@ -4107,6 +4113,8 @@ opac-password-done = Sua senha foi trocada. Você já pode entrar com ela.
 opac-password-change = Trocar a senha
 opac-password-current = Senha atual
 opac-password-wrong-current = A senha atual não está certa.
+opac-password-staff-set = Esta senha foi criada pela biblioteca. Escolha uma que só você conheça para continuar na sua conta.
+opac-password-unchanged = A senha nova é igual à atual. Escolha outra.
 opac-password-changed = Sua senha foi trocada. Os outros lugares em que você estava conectado saíram da conta.
 opac-policy = Política de privacidade
 opac-policy-read = Ler a política de privacidade da biblioteca (abre em outra aba)
@@ -4477,6 +4485,7 @@ patron-password-none = Este leitor não tem senha e não entra no OPAC.
 patron-password-set = Este leitor entra no OPAC com o número do cartão e uma senha.
 patron-password-new = Nova senha
 patron-password-hint = Pelo menos 8 caracteres, diferente do número do cartão e do CPF. Informe ao leitor pessoalmente; ela não aparece de novo.
+patron-password-first = Na primeira vez que entrar, o leitor terá de escolher outra.
 patron-password-save = Definir senha
 patron-password-remove = Tirar o acesso ao OPAC
 patron-password-saved = A senha do OPAC foi salva.
@@ -5605,6 +5614,8 @@ studio-measure-sum = { $field }: soma
 studio-measure-mean = { $field }: média
 studio-measure-least = { $field }: menor
 studio-field-or = { $first } ou { $second }
+studio-measure-share = { $measure } (%)
+studio-run-totals = Total do relatório
 studio-measure-greatest = { $field }: maior
 studio-block-rows = Listar cada { $entity }
 studio-block-summary = Resumir por grupo cada { $entity }
@@ -9262,6 +9273,26 @@ to-catalog-done = Saiu da lista: { $title }.
 to-catalog-done-untitled = O título saiu da lista.
 to-catalog-gone = Nada mudou: este título já não estava na lista. Alguém o concluiu, o registro ficou completo ou o recebimento foi desfeito.
 to-catalog-pages = Páginas dos títulos recebidos
+
+## Valores padrão do registro novo (docs/specs/catalog/record-creation.md, itens 37 a 46).
+defaults-title = Valores padrão do registro novo
+defaults-intro = Com o que o registro novo começa, um conjunto para cada tipo de conteúdo. Cada valor vem marcado no formulário até quem cataloga confirmar ou mudar. Os registros já guardados nunca mudam.
+defaults-open-catalog = Para criar ou mudar um conjunto, abra um registro novo no catálogo, preencha o que se repete e escolha “Guardar como valores padrão”.
+defaults-none = Ainda não há valores padrão: o registro novo começa como livro impresso.
+defaults-remove = Retirar
+defaults-remove-of = Retirar os valores padrão de { $content }
+defaults-removed = Valores padrão retirados: { $content }.
+defaults-stale = Nada foi retirado: alguém mudou estes valores enquanto isso. A página mostra como estão agora.
+defaults-yes = sim
+defaults-start = Começar com
+defaults-keep = Guardar como valores padrão
+defaults-replace = Substituir os valores padrão
+defaults-kept = Guardados como valores padrão de { $content }. Títulos, identificadores e ligações com outros registros ficaram de fora. Este registro ainda não foi criado.
+defaults-replace-ask = { $content } já tem valores padrão. Nada foi guardado ainda: aperte de novo para substituir.
+defaults-error-content = Escolha um tipo de conteúdo: os valores padrão são guardados para ele.
+trail-defaults-kept = guardou os valores padrão de { $content }
+trail-defaults-removed = retirou os valores padrão de { $content }
+edit-default = valor padrão
 
 ## O que a biblioteca espera de um registro (docs/specs/catalog/quality-rules.md).
 quality-rules-title = O que a biblioteca espera de um registro

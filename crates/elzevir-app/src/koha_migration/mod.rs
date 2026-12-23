@@ -3,7 +3,7 @@
 //! whole Koha database dump (docs/specs/migration/koha-patrons.md). Koha's codes stay
 //! at this edge: the writer keeps them in its edge tables, never in the core.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::BufRead;
 
 use elzevir_domain::catalog::BranchId;
@@ -320,6 +320,9 @@ pub struct KohaPatron {
     pub due_notices: DueNotices,
     /// Koha's bcrypt hash of the OPAC password, kept until the patron signs in (item 12).
     pub password_hash: Option<String>,
+    /// Whether the staff set that password and the patron has not changed it (item 12b).
+    #[serde(default)]
+    pub password_set_by_staff: bool,
     /// `autorenew_checkouts`: whether the loans are renewed automatically
     /// (automatic-renewal.md, item 18).
     pub auto_renew: bool,
@@ -785,6 +788,7 @@ pub fn plan_with(
             plan.categories.push(category);
         }
     }
+    let expiring = expiring_categories(rows(Table::Categories));
     let types = RestrictionTypes::read(rows(Table::RestrictionTypes));
     plan.restriction_types.clone_from(&types.made);
     let mut restrictions =
@@ -813,6 +817,8 @@ pub fn plan_with(
                 patron.messages = messages.remove(&patron.borrowernumber).unwrap_or_default();
                 patron.policy_answer = policy_answers.remove(&patron.borrowernumber);
                 patron.password_hash = bcrypt;
+                patron.password_set_by_staff =
+                    !expiring.contains(&patron.category) && password_ended(row, today);
                 patron.mobile_number = text(row, "smsalertnumber")
                     .and_then(|raw| plan.mobile_numbers.read(&raw, numbers));
                 plan.old_passwords += usize::from(old.is_some());
@@ -949,6 +955,22 @@ fn category(row: &Row) -> Option<(KohaCategory, bool)> {
     ))
 }
 
+/// Whether the patron has to choose another password from `today` on.
+fn password_ended(row: &Row, today: Date) -> bool {
+    date(text(row, "password_expiration_date").as_deref()).is_some_and(|day| day <= today)
+}
+
+/// The categories where passwords expire by themselves, so that the day of one says nothing
+/// about who set it (item 12b).
+fn expiring_categories(rows: &[Row]) -> BTreeSet<String> {
+    rows.iter()
+        .filter(|row| {
+            number(text(row, "password_expiry_days").as_deref()).is_some_and(|days| days > 0)
+        })
+        .filter_map(|row| text(row, "categorycode"))
+        .collect()
+}
+
 /// The patron as Koha has it, or why it does not come (item 11).
 fn patron(row: &Row, today: Date, plan: &KohaPlan) -> Result<KohaPatron, (u64, Leftover)> {
     let borrowernumber =
@@ -1016,6 +1038,7 @@ fn patron(row: &Row, today: Date, plan: &KohaPlan) -> Result<KohaPatron, (u64, L
         policy_answer: None,
         due_notices: DueNotices::default(),
         password_hash: None,
+        password_set_by_staff: false,
         // Koha's column is on by default.
         auto_renew: text(row, "autorenew_checkouts").as_deref() != Some("0"),
         guarantor_view: GuarantorView::default(),

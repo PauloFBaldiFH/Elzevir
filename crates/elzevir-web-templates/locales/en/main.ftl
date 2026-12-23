@@ -2736,6 +2736,12 @@ choice-patron-required-fields-second_email = Second e-mail
 choice-patron-required-fields-phone = Phone
 choice-patron-required-fields-address = Address
 choice-patron-required-fields-staff_note = Staff note
+choice-change-staff-password = When the staff set a patron's password, does the patron have to choose another one the first time they sign in?
+choice-change-staff-password-search = password, first sign-in, change, reset, force, staff, OPAC, patron, ForcePasswordResetWhenSetByStaff
+choice-preview-staff-passwords = { $patrons ->
+    [one] One patron uses a password the staff set, and would be asked for another the next time they use the account.
+   *[other] { $patrons } patrons use a password the staff set, and would be asked for another the next time they use the account.
+}
 choice-patron-hidden-fields = Which fields does the library leave out of the patron form? What is already on file stays, and a field left out is never required.
 choice-patron-hidden-fields-search = patron form, registration, fields, hidden, leave out, unwanted, BorrowerUnwantedField
 choice-patron-hidden-fields-first_name = First name
@@ -5451,6 +5457,8 @@ opac-password-done = Your password changed. You can sign in with it now.
 opac-password-change = Change password
 opac-password-current = Current password
 opac-password-wrong-current = The current password is not right.
+opac-password-staff-set = The library set this password for you. Choose one that only you know to go on to your account.
+opac-password-unchanged = The new password is the one you already have. Choose another one.
 opac-password-changed = Your password changed. Other places where you were signed in were signed out.
 opac-policy = Privacy policy
 opac-policy-read = Read the library's privacy policy (opens in another tab)
@@ -5821,6 +5829,7 @@ patron-password-none = This patron has no password and cannot sign in to the OPA
 patron-password-set = This patron can sign in to the OPAC with the card number and a password.
 patron-password-new = New password
 patron-password-hint = At least 8 characters, and not the card number or the ID number. Tell the patron in person; it is never shown again.
+patron-password-first = The first time they sign in, the patron has to choose another one.
 patron-password-save = Set password
 patron-password-remove = Remove OPAC access
 patron-password-saved = The OPAC password was saved.
@@ -6907,6 +6916,8 @@ studio-measure-sum = { $field }: sum
 studio-measure-mean = { $field }: mean
 studio-measure-least = { $field }: least
 studio-field-or = { $first }, or { $second }
+studio-measure-share = { $measure } (%)
+studio-run-totals = Total of the report
 studio-measure-greatest = { $field }: greatest
 studio-block-rows = List each { $entity }
 studio-block-summary = Summarize by group each { $entity }
@@ -9267,6 +9278,26 @@ to-catalog-done = Off the list: { $title }.
 to-catalog-done-untitled = The title is off the list.
 to-catalog-gone = Nothing changed: this title was no longer on the list. Someone finished it, its record became complete, or its receipt was undone.
 to-catalog-pages = Pages of the titles received
+
+## Default values of a new record (docs/specs/catalog/record-creation.md, items 37 to 46).
+defaults-title = Default values of a new record
+defaults-intro = What a new record starts with, one set for each content type. Each value comes marked in the form until who catalogs confirms or changes it. Stored records never change.
+defaults-open-catalog = To add or change a set, open a new record in the catalog, fill in what repeats and choose “Keep as default values”.
+defaults-none = No default values yet: a new record starts as a printed book.
+defaults-remove = Remove
+defaults-remove-of = Remove the default values of { $content }
+defaults-removed = Default values removed: { $content }.
+defaults-stale = Nothing was removed: someone changed these values meanwhile. The page shows them as they are now.
+defaults-yes = yes
+defaults-start = Start with
+defaults-keep = Keep as default values
+defaults-replace = Replace the default values
+defaults-kept = Kept as the default values of { $content }. Titles, identifiers and links to other records were left out. This record was not created yet.
+defaults-replace-ask = { $content } already has default values. Nothing was kept yet: press again to replace them.
+defaults-error-content = Choose one content type: the default values are kept for it.
+trail-defaults-kept = kept the default values of { $content }
+trail-defaults-removed = removed the default values of { $content }
+edit-default = default value
 
 ## What the library expects of a record (docs/specs/catalog/quality-rules.md).
 quality-rules-title = What the library expects of a record
