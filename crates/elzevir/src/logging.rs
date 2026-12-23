@@ -381,6 +381,7 @@ fn hold_reminders(instance: &str, done: Option<(u64, u64)>) {
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "one arm for each event")]
 pub(crate) fn emit(instance: &str, event: Event) {
     match event {
         Event::ServerStarted | Event::ServerStopped | Event::ServerFailed => {
