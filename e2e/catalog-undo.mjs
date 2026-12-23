@@ -141,11 +141,10 @@ async function check(name, browser, base, dir) {
   const before = await version();
   await notice.getByRole("button", { name: "Undo" }).click();
   await says("The authority is as it was before that change");
+  // The notice speaks only once the block being edited took the version its save needs.
+  assert.notEqual(await version(), before, `${name}: once it is said, the block being edited can be saved`);
   assert.equal(heading(), author, `${name}: the heading went back`);
   assert.equal(await family("Caderno do rio").locator(".card-auth .field-value").first().textContent(), author, `${name}: shown in the block`);
-  // The notice speaks first; the block being edited is read again after it, and only then takes
-  // the version its save needs.
-  await until(page, async () => (await version()) !== before, `${name}: the version of the block being edited`);
   // What was typed is still there, and is saved as if nothing had happened.
   assert.equal(await typed.inputValue(), "Caderno do mar aberto", `${name}: what was typed is kept`);
   await typed.press("Control+Enter");
@@ -169,8 +168,17 @@ async function check(name, browser, base, dir) {
     // The Instance changes its title; the family keeps the Work's.
     await open("Caderno do mar");
     await family("Caderno do mar").locator("details[open] .card-instance").first().focus();
+    // What the notice says in the page that is about to be read again.
+    await page.evaluate(() => {
+      const said = document.querySelector(".undo-said");
+      const heard = [];
+      new MutationObserver(() => heard.push(said.textContent)).observe(said, { childList: true, characterData: true, subtree: true });
+      window.addEventListener("pagehide", () => sessionStorage.setItem("e2e.heard", JSON.stringify([...heard, said.textContent])));
+    });
     await Promise.all([page.waitForEvent("load"), page.keyboard.press("Control+z")]);
     await says(answer);
+    const heard = await page.evaluate(() => sessionStorage.getItem("e2e.heard"));
+    assert.ok(heard && !heard.includes("Undone"), `${name}: said only in the page read again: ${heard}`);
     assert.ok(titles().includes(title), `${name}: Ctrl+Z gives ${title}: ${titles()}`);
   }
 
