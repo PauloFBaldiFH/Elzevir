@@ -5,24 +5,25 @@ use super::{AppState, CaptureApprovalError, SESSION_COOKIE, cookie, failed};
 use crate::session::capture::Evidence;
 use axum::{
     Json, Router,
-    extract::{DefaultBodyLimit, Multipart, Path, State},
+    extract::{DefaultBodyLimit, Multipart, Path, State, multipart::Field},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, post},
 };
 use elzevir_app::capture_lookup::CaptureCatalog;
 use elzevir_app::staff::StaffId;
-use elzevir_domain::capture::{CaptureFields, GapRequest};
+use elzevir_domain::capture::{CaptureFields, GapRequest, StatedText};
 use futures_util::future::BoxFuture;
 use std::{
-    sync::{Arc, PoisonError, RwLock},
+    sync::{Arc, OnceLock, PoisonError, RwLock},
     time::Duration,
 };
 use tokio::sync::Semaphore;
 
-mod edition;
+pub(super) mod edition;
 mod lookup;
 mod preview;
+pub(super) mod subjects;
 
 const PHOTO: usize = 2 * 1024 * 1024;
 const TOTAL: usize = 2 * PHOTO;
@@ -33,6 +34,11 @@ type Suggest =
 type Reader =
     dyn Fn(StaffId, Vec<Vec<u8>>) -> BoxFuture<'static, ResultFields<Evidence>> + Send + Sync;
 
+/// The headings that some photographs suggest, in the language with this tag.
+type Subjects = dyn Fn(StaffId, Vec<Vec<u8>>, String) -> BoxFuture<'static, ResultFields<Vec<String>>>
+    + Send
+    + Sync;
+
 pub(crate) struct Photos {
     institution: [u8; 16],
     slot: Arc<Semaphore>,
@@ -40,6 +46,7 @@ pub(crate) struct Photos {
     matches: Option<Arc<dyn elzevir_app::capture_matches::CaptureMatches + Send + Sync>>,
     read: Box<Reader>,
     suggest: Option<Box<Suggest>>,
+    subjects: OnceLock<Box<Subjects>>,
 }
 
 /// The photographic reader in service. Replacing it takes effect on the next request,
@@ -64,6 +71,22 @@ impl PhotoStation {
     #[must_use]
     pub fn is_open(&self) -> bool {
         self.reader().is_some()
+    }
+
+    /// Lets the reader in service also suggest subject headings from photographs. The
+    /// reader gets the language of the headings, checks them and commits both ends of the
+    /// exchange to the audit. It leaves with the station that it was given to.
+    pub fn read_subjects<R>(
+        &self,
+        reader: impl Fn(StaffId, Vec<Vec<u8>>, String) -> R + Send + Sync + 'static,
+    ) where
+        R: Future<Output = ResultFields<Vec<String>>> + Send + 'static,
+    {
+        if let Some(photos) = self.reader() {
+            photos.subjects.get_or_init(|| {
+                Box::new(move |actor, images, language| Box::pin(reader(actor, images, language)))
+            });
+        }
     }
 
     /// Closes the station. Cataloging by hand is not affected.
@@ -126,6 +149,7 @@ impl Photos {
             slot: Arc::new(Semaphore::new(1)),
             matches: None,
             suggest: None,
+            subjects: OnceLock::new(),
             read: Box::new(move |actor, images| {
                 let result = reader(actor, images);
                 Box::pin(async move { result.await.map(Into::into) })
@@ -155,6 +179,24 @@ pub(super) fn routes() -> Router<AppState> {
             "/equipe/acervo/captura/fotos/{key}/previa",
             post(preview::prepare).layer(DefaultBodyLimit::max(16 * 1024)),
         )
+        .merge(subjects::routes())
+}
+
+/// One JPEG of a form, out of what `remaining` bytes the batch still has.
+async fn photo(field: &mut Field<'_>, remaining: &mut usize) -> Result<Vec<u8>, StatusCode> {
+    let mut image = Vec::new();
+    while let Some(chunk) = field.chunk().await.map_err(|error| error.status())? {
+        if chunk.len() > (*remaining).min(PHOTO - image.len()) {
+            return Err(StatusCode::PAYLOAD_TOO_LARGE);
+        }
+        *remaining -= chunk.len();
+        image.extend_from_slice(&chunk);
+    }
+    if image.starts_with(&[0xff, 0xd8, 0xff]) {
+        Ok(image)
+    } else {
+        Err(StatusCode::UNPROCESSABLE_ENTITY)
+    }
 }
 
 async fn batch(mut form: Multipart) -> Result<Vec<Vec<u8>>, StatusCode> {
@@ -167,18 +209,7 @@ async fn batch(mut form: Multipart) -> Result<Vec<Vec<u8>>, StatusCode> {
         if images.len() == 3 {
             return Err(StatusCode::PAYLOAD_TOO_LARGE);
         }
-        let mut image = Vec::new();
-        while let Some(chunk) = field.chunk().await.map_err(|error| error.status())? {
-            if chunk.len() > remaining.min(PHOTO - image.len()) {
-                return Err(StatusCode::PAYLOAD_TOO_LARGE);
-            }
-            remaining -= chunk.len();
-            image.extend_from_slice(&chunk);
-        }
-        if !image.starts_with(&[0xff, 0xd8, 0xff]) {
-            return Err(StatusCode::UNPROCESSABLE_ENTITY);
-        }
-        images.push(image);
+        images.push(photo(&mut field, &mut remaining).await?);
     }
     if images.is_empty() {
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
@@ -277,11 +308,19 @@ fn display(
         Ok(fields) => fields,
         Err(e) => return failed(t, &e),
     };
+    let stated = |text| fields.observed(text);
     Json(serde_json::json!({
         "id": format!("{:032x}", u128::from_be_bytes(id)),
         "title": fields.work_title,
         "authors": contributors(t, &fields),
         "isbns": fields.isbns,
+        "edition": stated(StatedText::Edition),
+        "place": stated(StatedText::Place),
+        "publisher": stated(StatedText::Publisher),
+        "date": stated(StatedText::Date),
+        "extent": stated(StatedText::Extent),
+        "series": stated(StatedText::Series),
+        "languages": crate::concepts::language_names(t, &fields.languages),
         "lookup": state.photos.reader().is_some_and(|p| p.catalog.is_some()),
     }))
     .into_response()

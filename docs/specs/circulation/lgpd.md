@@ -36,6 +36,7 @@
    - `message_preferences`: the patron's own choices of messages, without the category's defaults ([message preferences](message-preferences.md));
    - `messages`: the messages for the patron and those about the patron for the desk, with their days ([patron messages](patron-messages.md), item 7);
    - `batches`: what each batch changed in the patron, with its number and day and the value before and after ([changing many patrons](patron-batches.md), item 2);
+   - `donor`: whether the patron is a donor of the library, with the staff's notes and the day registered ([gifts](../acquisitions/gifts.md), item 12);
    - `origins`: where an import plan brought the patron from, with the ID they have in that system;
    - `record_access`: when the record was opened, the CPF shown, or a copy made, without identifying who did it (the login is staff data, not patron data).
    Each list includes every table column, so a new column appears automatically.
@@ -44,18 +45,21 @@
 
 ### Retention periods
 
-12. Two periods in `[privacy]` in `elzevir.toml`, in days, both off by default:
+12. Three periods in `[privacy]` in `elzevir.toml`, in days, both off by default:
 
     ```toml
     [privacy]
     reading_history_days = 730      # histórico com leitor por até 2 anos
     anonymize_expired_days = 1095   # leitor vencido há 3 anos é anonimizado
+    donor_days = 1825               # doador (pessoa) de há 5 anos perde nome e contato
     ```
+
+    The third is for the donors who are not patrons ([gifts](../acquisitions/gifts.md), item 11).
 
     An unknown key in the section is a server startup error.
 13. **History.** With `reading_history_days`, a returned loan or ended hold dated (in the library time zone) before today minus the period loses its patron link, even for a patron who consented to retention. The record stays without the patron, as in item 3. The lines of the audit log follow item 37.
 14. **Expired patrons.** With `anonymize_expired_days`, a patron whose expiry is today minus the period or earlier is anonymized as in item 2, with `audit_log` cleanup (item 5). A patron with an open loan, active hold, or outstanding debt on the account stays as is and is counted separately. Staff resolve the outstanding issue and the next run anonymizes the patron.
-15. **When it runs.** The server applies retention on startup and then hourly, alongside fines and notices, via `patrons.apply_retention`. The command only acts on the first run each day (`daily_runs`). The operational log records `patrons.retention_applied` with counts of history entries that lost their patron links, patrons anonymized, patrons skipped for outstanding issues, and purchase suggestions deleted under `keep_days` of `[suggestions]` ([suggestions](../acquisitions/suggestions.md), item 28), or `patrons.retention_failed`.
+15. **When it runs.** The server applies retention on startup and then hourly, alongside fines and notices, via `patrons.apply_retention`. The command only acts on the first run each day (`daily_runs`). The operational log records `patrons.retention_applied` with counts of history entries that lost their patron links, patrons anonymized, patrons skipped for outstanding issues, and purchase suggestions deleted under `keep_days` of `[suggestions]` ([suggestions](../acquisitions/suggestions.md), item 28), and donors whose data was erased (`donors`), or `patrons.retention_failed`.
 16. An anonymized patron is never deleted. The record stays for statistics and the account. Deletion exists only for a record made by mistake (items 40 to 47).
 
 ### What the browser never keeps
@@ -94,8 +98,10 @@
 ### Which report columns may show a patron
 
 31. **Each report source declares its projection (evolution roadmap item W2-09).** The Report Studio builds reports on projections, not on tables. Each source it offers declares, in one place (`elzevir_app::reports::projections`, `BlockSource::projection`): the **domain that owns it** (catalog for the inventory sources, circulation and patrons for the totals per assigned branch, acquisitions for the fund comparison), the **permissions** it asks for, the **column that restricts it to a unit** (none for the institution-wide catalog, the branch name for the branch totals, the fund code for the fund comparison), and its **personal fields**, each with the personal column of item 22 it comes from. The web and the store read the permissions from the declaration: the circulation totals need the staff interface, the Studio and circulation permissions, and the fund comparison needs the staff interface and Studio permissions plus one of budgets, funds or all funds, as before. A source added to the Studio does not compile until it declares its projection.
-32. **A projection that shows a patron asks for a permission that may see patrons.** A projection with a personal field asks for the patrons or the circulation permission (doc 05, section 6, rule 3). No projection has a personal field today: every source is either the catalog or an aggregate count. The overdue report with the patron (W2-19) is the first that will.
+32. **A projection that shows a patron asks for a permission that may see patrons.** A projection with a personal field asks for the patrons or the circulation permission (doc 05, section 6, rule 3). No projection has a personal field: every source is either the catalog or an aggregate count. Patrons are read by the reports of blocks, whose fields are declared in the report model (item 33a).
 33. **No projection reads a personal column it does not declare.** A store test opens a migrated database, records through SQLite's authorizer every column each projection reads while it runs (the inventory sources, the patron and circulation totals per branch with both groupings, the fund comparison), and fails when one of them is a personal column of item 22 that the projection does not declare as a personal field. A projection may read the column that links a row to a patron to count or to join, never the person's data. The test also fails when a declared personal field's origin is not a personal column of the declaration.
+
+33a. **The report model declares each personal field (evolution roadmap item RS4-02).** A report of blocks reads entities declared in `elzevir_app::reports::model`. A field that comes from a personal column of item 22 is declared personal, with the permission it needs, which must be one that sees patrons: today **see patrons** for all of them. Tests compare the two declarations both ways, and run some thousand reports drawn at random while SQLite's authorizer refuses every personal column to a report that does not say it reads one. An anonymized patron has no value in any of them, whatever is left in the columns. Each page and each file with one writes a line in the History of the staff account that asked for it, with the fields and without the patrons ([reports](../operations/reports.md#patrons-in-a-report)).
 
 ### The patron's own copy
 
@@ -131,6 +137,7 @@ Decided by Paulo on 2026-12-21, before the Microsoft Store release: what a patro
     | cards | a replaced card, an entry in a card batch |
     | lists | an OPAC list of theirs, shared with them or with a title they added, a place on a routing list |
     | guarantor | the patron is the guarantor of another patron |
+    | donor | the patron is a donor of the library ([gifts](../acquisitions/gifts.md)) |
     | desk | a circulation command in the audit log that still names the patron |
 
     What only describes the record is not movement and goes with it: additional fields, message preferences, the password and its recovery link, linked Telegram chats, the patron's own guarantors, the note of where an import brought the record from, and the values a batch changed ([changing many patrons](patron-batches.md), item 2).

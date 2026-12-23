@@ -9,8 +9,9 @@ use std::sync::Arc;
 
 use elzevir_app::drafts::DraftField;
 use elzevir_app::source_servers::{
-    DEFAULT_TIMEOUT_SECONDS, DEFAULT_Z3950_PORT, MAX_TIMEOUT_SECONDS, RecordCharset, RecordSyntax,
-    ServerAccess, ServerEntry, ServerRecords, ServerState, SruAccess, SruVersion, Z3950Access,
+    DEFAULT_TIMEOUT_SECONDS, DEFAULT_Z3950_PORT, MAX_TIMEOUT_SECONDS, PasswordState, QuerySettings,
+    RecordCharset, RecordSyntax, ServerAccess, ServerEntry, ServerLogin, ServerRecords,
+    ServerState, SruAccess, SruVersion, Z3950Access,
 };
 use elzevir_domain::call_number::{AuthorTable, MAX_TABLE_LINES, TableReport};
 use elzevir_domain::long_overdue::{DEFAULT_MAX_DAYS, LongOverdueSettings};
@@ -131,7 +132,8 @@ struct DraftSourceEntry {
     version: Option<String>,
     /// SRU: `marcxml` when absent.
     record_schema: Option<String>,
-    /// SRU: the server's CQL index of each query field.
+    /// The server's CQL index of each query field in SRU, and its Bib-1 attributes in
+    /// Z39.50, such as `1=4 5=100`.
     fields: Option<DraftFields>,
     /// Z39.50: host name or address, without scheme or port.
     host: Option<String>,
@@ -143,6 +145,14 @@ struct DraftSourceEntry {
     syntax: Option<String>,
     /// Z39.50: `auto` (when absent), `utf-8`, `marc-8` (USMARC) or `iso-5426` (UNIMARC).
     encoding: Option<String>,
+    /// Z39.50: Bib-1 attributes added to every term, such as `4=1`.
+    attributes: Option<String>,
+    /// Z39.50: the group of the login.
+    group: Option<String>,
+    /// The login the other library gave (copy-cataloging.md, item 10).
+    login: Option<String>,
+    /// Whether it asks for a password, which is typed on the screen and never here.
+    needs_password: Option<bool>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -223,6 +233,15 @@ impl DraftSourceEntry {
             } else {
                 ServerState::Listed
             },
+            login: ServerLogin {
+                group: self.group.clone().unwrap_or_default(),
+                name: self.login.clone().unwrap_or_default(),
+                password: if self.needs_password.unwrap_or_default() {
+                    PasswordState::Needed
+                } else {
+                    PasswordState::None
+                },
+            },
         }
         .checked()
         .map_err(|problem| problem.to_string())
@@ -238,6 +257,8 @@ impl DraftSourceEntry {
                 ("database", self.database.is_some()),
                 ("syntax", self.syntax.is_some()),
                 ("encoding", self.encoding.is_some()),
+                ("attributes", self.attributes.is_some()),
+                ("group", self.group.is_some()),
             ],
         )?;
         Ok(SruAccess {
@@ -253,12 +274,8 @@ impl DraftSourceEntry {
                 .clone()
                 .unwrap_or_else(|| "marcxml".to_owned()),
             fields: self
-                .fields
-                .as_ref()
-                .map(DraftFields::entries)
-                .unwrap_or_default()
-                .into_iter()
-                .filter_map(|(field, index)| Some((field, index?.to_owned())))
+                .search_fields()
+                .map(|(field, index)| (field, index.to_owned()))
                 .collect(),
         })
     }
@@ -271,7 +288,6 @@ impl DraftSourceEntry {
                 ("url", self.url.is_some()),
                 ("version", self.version.is_some()),
                 ("record_schema", self.record_schema.is_some()),
-                ("fields", self.fields.is_some()),
             ],
         )?;
         Ok(Z3950Access {
@@ -296,7 +312,20 @@ impl DraftSourceEntry {
                 self.encoding.as_deref(),
                 RecordCharset::from_name,
             )?,
+            query: QuerySettings::read(
+                self.attributes.as_deref().unwrap_or_default(),
+                self.search_fields(),
+            )
+            .map_err(|problem| problem.to_string())?,
         })
+    }
+
+    /// The search fields `fields` sets, with what it says of each.
+    fn search_fields(&self) -> impl Iterator<Item = (DraftField, &str)> {
+        self.fields
+            .iter()
+            .flat_map(DraftFields::entries)
+            .filter_map(|(field, text)| Some((field, text?)))
     }
 }
 
@@ -734,6 +763,9 @@ struct Privacy {
     /// The public page with the library's privacy policy
     /// (docs/specs/opac/privacy-policy-consent.md, item 1; Koha: `PrivacyPolicyURL`).
     policy_url: Option<String>,
+    /// Days after which a person who is a donor and not a patron loses their data; never
+    /// when absent (docs/specs/acquisitions/gifts.md, item 11).
+    donor_days: Option<u32>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -1252,6 +1284,7 @@ fn retention(config: &Config, path: &Path) -> Result<elzevir_app::patrons::Reten
     Ok(elzevir_app::patrons::Retention {
         reading_history_days: config.privacy.reading_history_days,
         anonymize_expired_days: config.privacy.anonymize_expired_days,
+        donor_days: config.privacy.donor_days,
         suggestions_days: config
             .suggestions
             .keep_days()
@@ -1567,12 +1600,14 @@ mod tests {
         let config = dir.path().join("elzevir.toml");
         std::fs::write(
             &config,
-            "[privacy]\nreading_history_days = 730\nanonymize_expired_days = 1095\n",
+            "[privacy]\nreading_history_days = 730\nanonymize_expired_days = 1095\n\
+             donor_days = 1825\n",
         )
         .unwrap();
         let retention = load(dir.path()).unwrap().retention;
         assert_eq!(retention.reading_history_days, Some(730));
         assert_eq!(retention.anonymize_expired_days, Some(1095));
+        assert_eq!(retention.donor_days, Some(1825));
         std::fs::write(
             &config,
             "[privacy]\npolicy_url = \" https://biblioteca.example.org/privacidade \"\n",
@@ -2179,7 +2214,8 @@ mod tests {
              [[draft_sources]]\nname = \"V6\"\nkind = \"z3950\"\nhost = \"::1\"\nport = 2100\n\
              database = \"db\"\nencoding = \"marc-8\"\ntimeout_seconds = 3\n\
              [[draft_sources]]\nname = \"U\"\nkind = \"z3950\"\nhost = \"u.example.org\"\n\
-             database = \"db\"\nsyntax = \"unimarc\"\nencoding = \"iso-5426\"\n",
+             database = \"db\"\nsyntax = \"unimarc\"\nencoding = \"iso-5426\"\n\
+             attributes = \"4=1\"\n[draft_sources.fields]\ntitle = \"1=4, 5=100\"\n",
         )
         .unwrap();
         let servers = load(dir.path()).unwrap().draft_sources;
@@ -2196,9 +2232,18 @@ mod tests {
             databases: databases.iter().map(|name| (*name).to_owned()).collect(),
             syntax,
             charset,
+            query: QuerySettings::default(),
         };
+        let mut own = access(
+            "u.example.org",
+            210,
+            &["db"],
+            RecordSyntax::Unimarc,
+            RecordCharset::Iso5426,
+        );
+        own.query = QuerySettings::read("4=1", [(DraftField::Title, "1=4 5=100")]).unwrap();
         let books = ["livros", "periodicos"];
-        let (marc21, unimarc) = (RecordSyntax::Usmarc, RecordSyntax::Unimarc);
+        let marc21 = RecordSyntax::Usmarc;
         assert_eq!(
             read,
             [
@@ -2210,16 +2255,7 @@ mod tests {
                     access("::1", 2100, &["db"], marc21, RecordCharset::Marc8),
                     3
                 ),
-                (
-                    access(
-                        "u.example.org",
-                        210,
-                        &["db"],
-                        unimarc,
-                        RecordCharset::Iso5426
-                    ),
-                    DEFAULT_TIMEOUT_SECONDS
-                ),
+                (own, DEFAULT_TIMEOUT_SECONDS),
             ]
         );
     }
@@ -2267,6 +2303,13 @@ mod tests {
             (sru(2).version, servers[2].timeout_seconds),
             (SruVersion::V2_0, DEFAULT_TIMEOUT_SECONDS)
         );
+    }
+
+    #[test]
+    fn a_draft_source_that_cannot_be_asked_is_refused_by_its_key() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = dir.path().join("elzevir.toml");
+        let write = |text: &str| std::fs::write(&config, text).unwrap();
         let entry = |extra: &str| format!("[[draft_sources]]\nname = \"A\"\n{extra}");
         for (wrong, says) in [
             (entry("kind = \"wais\"\nurl = \"https://a\"\n"), "kind"),
@@ -2295,6 +2338,10 @@ mod tests {
             (
                 entry("kind = \"z3950\"\nhost = \"z\"\ndatabase = \"a\"\nencoding = \"latin1\"\n"),
                 "encoding",
+            ),
+            (
+                entry("kind = \"z3950\"\nhost = \"z\"\ndatabase = \"a\"\nattributes = \"4\"\n"),
+                "attributes",
             ),
             (entry("kind = \"sru\"\nurl = \"ftp://a\"\n"), "url"),
             (entry("kind = \"sru\"\nurl = \"https://a?x=1\"\n"), "url"),

@@ -1,8 +1,24 @@
--- Undo migration 296 (the ages of the patron categories).
+-- Undo migration 302 (the ages of the patron categories).
 DROP INDEX patrons_by_category_and_birth;
 ALTER TABLE patron_categories DROP COLUMN next_category_id;
 ALTER TABLE patron_categories DROP COLUMN age_from;
 ALTER TABLE patron_categories DROP COLUMN age_to;
+-- Undo migration 301 (the donors and the permission `gifts`).
+DROP TABLE donors;
+DELETE FROM staff_permissions WHERE permission = 'gifts';
+DELETE FROM staff_profile_permissions WHERE permission = 'gifts';
+-- Undo migration 300 (what undoes a merge of authorities).
+DROP TABLE authority_merge_works;
+DROP TABLE authority_merge_undo;
+-- Undo migration 299 (the login of the servers records are copied from).
+DROP TABLE source_server_logins;
+-- Undo migration 298 (the claims; its choices go with `circulation_settings` below).
+DROP TABLE return_claims;
+-- Undo migration 297 (the batches of records).
+DROP TABLE record_batch_rows;
+DROP TABLE record_batches;
+-- Undo migration 296 (records told apart).
+DROP TABLE records_apart;
 -- Undo migration 295 (the renewal by the patron).
 ALTER TABLE patron_categories DROP COLUMN self_renewal;
 ALTER TABLE patron_categories DROP COLUMN self_renewal_before;

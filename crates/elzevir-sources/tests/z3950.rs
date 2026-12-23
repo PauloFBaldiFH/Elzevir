@@ -16,13 +16,14 @@ use std::time::{Duration, Instant};
 
 use elzevir_app::authority_sources::{AuthorityQuery, AuthoritySource};
 use elzevir_app::drafts::{DraftQuery, DraftSource, SourceOutcome, TypedQuery};
+use elzevir_app::source_servers::QuerySettings;
 use elzevir_domain::catalog::SubjectKind;
 use elzevir_marc::{Field, Record, Subfield, Tag};
 use elzevir_sources::ber;
 use elzevir_sources::z3950;
 use elzevir_sources::{
-    DEFAULT_TIMEOUT, Dialer, DraftServer, DraftSources, HttpAnswer, RecordCharset, RecordSyntax,
-    Transport, TransportError, Z3950Server,
+    Credentials, DEFAULT_TIMEOUT, Dialer, DraftServer, DraftSources, HttpAnswer, RecordCharset,
+    RecordSyntax, Transport, TransportError, Z3950Server,
 };
 
 const INIT_ACCEPTED: &[u8] = include_bytes!("data/z3950-init-accepted.ber");
@@ -38,7 +39,7 @@ const PRESENT_AUTHORITIES: &[u8] = include_bytes!("data/z3950-present-authoritie
 struct NoTransport;
 
 impl Transport for NoTransport {
-    fn get(&self, _: &str, _: Duration) -> Result<HttpAnswer, TransportError> {
+    fn get(&self, _: &str, _: Option<&str>, _: Duration) -> Result<HttpAnswer, TransportError> {
         Err(TransportError::NoResponse)
     }
 }
@@ -137,6 +138,8 @@ fn server(name: &str, host: &str) -> DraftServer {
         databases: vec!["catalogo".to_owned()],
         syntax: RecordSyntax::Usmarc,
         charset: RecordCharset::Auto,
+        query: QuerySettings::default(),
+        credentials: Credentials::default(),
         timeout: DEFAULT_TIMEOUT,
     })
 }

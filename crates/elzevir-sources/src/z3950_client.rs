@@ -7,13 +7,13 @@ use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
 use elzevir_app::drafts::{DraftField, ReceivedRecord, SourceOutcome, is_unimarc};
-use elzevir_app::source_servers::{RecordCharset, RecordSyntax};
+use elzevir_app::source_servers::{QuerySettings, RecordCharset, RecordSyntax};
 use elzevir_app::unimarc::UnimarcCharset;
 use elzevir_marc::{Field, Limits, Record, RecordRef, marc8_to_utf8};
 
-use crate::Page;
 use crate::ber::{BerError, Frame, Progress};
-use crate::z3950::{self, Pdu, PresentRecord};
+use crate::z3950::{self, Diagnostic, Pdu, PresentRecord};
+use crate::{Credentials, Page};
 
 /// Bytes asked from the connection at a time.
 const READ_CHUNK: usize = 64 * 1024;
@@ -33,6 +33,10 @@ pub struct Z3950Server {
     pub syntax: RecordSyntax,
     /// How the records' characters are read.
     pub charset: RecordCharset,
+    /// The attributes it is asked with.
+    pub query: QuerySettings,
+    /// Who it is told is asking.
+    pub credentials: Credentials,
     /// How long the whole conversation may take.
     pub timeout: Duration,
 }
@@ -119,8 +123,11 @@ pub(crate) fn close(stream: &mut impl Write) {
 }
 
 /// The greeting that starts the conversation.
-pub(crate) fn init(stream: &mut (impl Read + Write)) -> Result<(), Stop> {
-    stream.write_all(&z3950::init_request(env!("CARGO_PKG_VERSION")))?;
+pub(crate) fn init(stream: &mut (impl Read + Write), server: &Z3950Server) -> Result<(), Stop> {
+    stream.write_all(&z3950::init_request(
+        env!("CARGO_PKG_VERSION"),
+        &server.credentials,
+    ))?;
     match read_pdu(stream)? {
         Pdu::InitResponse { accepted: true } => Ok(()),
         Pdu::InitResponse { accepted: false } => Err(Stop::Refused("init refused".to_owned())),
@@ -134,18 +141,34 @@ pub(crate) fn search(
     server: &Z3950Server,
     fields: &[(DraftField, &str)],
 ) -> Result<u64, Stop> {
-    stream.write_all(&z3950::search_request_of(&server.databases, fields))?;
+    stream.write_all(&z3950::search_request_of(
+        &server.databases,
+        fields,
+        &server.query,
+    ))?;
     match read_pdu(stream)? {
         Pdu::SearchResponse {
             diagnostic: Some(diagnostic),
             ..
-        } => Err(Stop::Refused(diagnostic.message())),
+        } => Err(said(server, diagnostic)),
         Pdu::SearchResponse {
             succeeded: false, ..
         } => Err(Stop::Refused("search failed".to_owned())),
         Pdu::SearchResponse { total, .. } => Ok(total),
         other => Err(unexpected(&other)),
     }
+}
+
+/// A refusal in the words of the server, without the password it may have sent back.
+fn said(server: &Z3950Server, diagnostic: Diagnostic) -> Stop {
+    let addinfo = diagnostic
+        .addinfo
+        .map(|words| server.credentials.hidden_in(words));
+    let shown = Diagnostic {
+        addinfo,
+        ..diagnostic
+    };
+    Stop::Refused(shown.message())
 }
 
 /// Init, Search and, while the page lacks records, Present.
@@ -156,7 +179,7 @@ fn converse<R>(
     page: u32,
     read: &dyn Fn(ReceivedRecord, &str) -> Option<R>,
 ) -> Result<SourceOutcome<R>, Stop> {
-    init(stream)?;
+    init(stream, server)?;
     let total = search(stream, server, fields)?;
     let mut found = Page::new(page, total);
     // A page past the total asks for nothing more (item 20). A server sends only what fits
@@ -190,7 +213,7 @@ pub(crate) fn present(
         Pdu::PresentResponse {
             records,
             diagnostic: Some(diagnostic),
-        } if records.is_empty() => return Err(Stop::Refused(diagnostic.message())),
+        } if records.is_empty() => return Err(said(server, diagnostic)),
         Pdu::PresentResponse { records, .. } => records,
         other => return Err(unexpected(&other)),
     };

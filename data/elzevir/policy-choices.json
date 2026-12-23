@@ -584,6 +584,37 @@
       "consumers": ["opac", "api"]
     },
     {
+      "key": "circulation.return_claims.claim_returned_charge_fee",
+      "type": "options",
+      "options": ["ask", "charge", "no_charge"],
+      "koha_default": "ask",
+      "exceptions": [],
+      "koha_origin": ["ClaimReturnedChargeFee"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-return-claims",
+      "question": "choice-claim-returned-charge-fee",
+      "search_words": "choice-claim-returned-charge-fee-search",
+      "permission": "money_policy",
+      "sensitivity": "money",
+      "consumers": ["desk"]
+    },
+    {
+      "key": "circulation.return_claims.claim_returned_lost_value",
+      "type": "whole_number",
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": ["ClaimReturnedLostValue"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-return-claims",
+      "question": "choice-claim-returned-lost-value",
+      "search_words": "choice-claim-returned-lost-value-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.hold_notices.hold_reminder_days",
       "type": "whole_number",
       "koha_default": "",

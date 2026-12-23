@@ -18,6 +18,13 @@
       <dt>{{ t.get("draft-title") }}</dt><dd data-field="title"></dd>
       <dt>{{ t.get("draft-author") }}</dt><dd data-field="authors"></dd>
       <dt>{{ t.get("draft-isbn") }}</dt><dd data-field="isbns"></dd>
+      <dt>{{ t.get("staff-fields-edition") }}</dt><dd data-field="edition"></dd>
+      <dt>{{ t.get("staff-fields-place") }}</dt><dd data-field="place"></dd>
+      <dt>{{ t.get("staff-fields-publisher") }}</dt><dd data-field="publisher"></dd>
+      <dt>{{ t.get("staff-fields-date") }}</dt><dd data-field="date"></dd>
+      <dt>{{ t.get("staff-fields-extent") }}</dt><dd data-field="extent"></dd>
+      <dt>{{ t.get("staff-fields-series") }}</dt><dd data-field="series"></dd>
+      <dt>{{ t.get("staff-fields-languages") }} <small>{{ t.get("capture-suggestion") }}</small></dt><dd data-field="languages"></dd>
     </dl>
     <div data-lookup hidden data-check="{{ t.get("capture-isbn-check") }}" data-searching="{{ t.get("draft-waiting") }}"
       data-failed="{{ t.get("capture-isbn-failed") }}" data-local="{{ t.get("capture-matches") }}"
@@ -48,6 +55,8 @@
           data-suggestion="{{ t.get("capture-suggestion") }}"
           data-choose="{{ t.get("capture-choose") }}" data-photo="{{ t.get("capture-photo") }}"
           data-replace="{{ t.get("capture-replace") }}" data-omit="{{ t.get("capture-omit") }}"
+          data-leave="{{ t.get("capture-leave-out") }}" data-agreeing="{{ t.get("capture-take-agreeing") }}"
+          data-remaining="{{ t.get("capture-remaining") }}" data-ready="{{ t.get("capture-all-chosen") }}"
           data-add="{{ t.get("edit-add-row") }}" data-remove="{{ t.get("edit-remove-row") }}"
           data-kind="{{ t.get("edit-column-kind") }}" data-prepare="{{ t.get("capture-prepare") }}"
           data-invalid="{{ t.get("capture-fields-invalid") }}" data-matches="{{ t.get("capture-matches") }}"

@@ -441,6 +441,10 @@ pub struct Retention {
     /// `PurgeSuggestionsOlderThan`).
     #[serde(default)]
     pub suggestions_days: Option<u32>,
+    /// Days after which a person who is a donor and not a patron loses their data
+    /// (docs/specs/acquisitions/gifts.md, item 11).
+    #[serde(default)]
+    pub donor_days: Option<u32>,
 }
 
 /// How long a self-registered patron may wait in the waiting category
@@ -472,6 +476,8 @@ pub struct RetentionApplied {
     pub waiting: usize,
     /// Purchase suggestions deleted (docs/specs/acquisitions/suggestions.md, item 28).
     pub suggestions: usize,
+    /// Donors whose data was erased (docs/specs/acquisitions/gifts.md, item 11).
+    pub donors: usize,
 }
 
 /// What a patron command returns.

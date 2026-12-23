@@ -58,13 +58,17 @@ impl Class {
         }
     }
 
-    /// Whether a command after `?2` deleted authority `?1` or merged it into another.
+    /// Whether a command after `?2` deleted authority `?1` or merged it into another, and it
+    /// did not come back by its number since.
     const fn gone_since(self) -> &'static str {
         match self {
             Self::Agent => {
                 "SELECT EXISTS (
                      SELECT 1 FROM audit_entities e JOIN audit_log l ON l.seq = e.audit_seq
                      WHERE e.entity_kind = 8 AND e.entity_id = ?1 AND e.audit_seq > ?2
+                       AND NOT EXISTS (SELECT 1 FROM authority_merge_undo m
+                                       WHERE m.audit_seq = l.seq AND m.class = 'agent'
+                                         AND m.removed = ?1 AND m.returned_as = ?1)
                        AND (l.kind = 'catalog.delete_authorities'
                             OR (l.kind = 'catalog.merge_authorities'
                                 AND json_extract(l.command,
@@ -78,6 +82,9 @@ impl Class {
                 "SELECT EXISTS (
                      SELECT 1 FROM audit_entities e JOIN audit_log l ON l.seq = e.audit_seq
                      WHERE e.entity_kind = 9 AND e.entity_id = ?1 AND e.audit_seq > ?2
+                       AND NOT EXISTS (SELECT 1 FROM authority_merge_undo m
+                                       WHERE m.audit_seq = l.seq AND m.class = 'subject'
+                                         AND m.removed = ?1 AND m.returned_as = ?1)
                        AND (l.kind = 'catalog.delete_authorities'
                             OR (l.kind = 'catalog.merge_authorities'
                                 AND json_extract(l.command,
