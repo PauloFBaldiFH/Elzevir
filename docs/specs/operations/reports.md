@@ -723,7 +723,7 @@ Blocks over the catalog run on the whole collection, from the editor as from the
    | Hold number | see item 1 |
    | Active | yes until it is filled or cancelled |
    | State of the hold | in the queue, suspended, in transit to the pickup branch, waiting for pickup; and, once ended, filled or cancelled |
-   | Placed by | the channel: the staff, the patron (on the OPAC or by the API), a routing list, or another system it was brought from. It is recorded with the hold ([holds](../circulation/holds.md), item 7); one that ended before it was recorded has none |
+   | Placed by | the channel: the staff, the patron (on the OPAC or by the API), a routing list, a purchase suggestion, or another system it was brought from. It is recorded with the hold ([holds](../circulation/holds.md), item 7); one that ended before it was recorded has none |
    | Placed on, ended on | the day; the end also with its time |
    | Place in the queue | of an active hold not yet set aside |
    | For one Item | whether the patron asked for that Item and no other |

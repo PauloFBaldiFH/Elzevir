@@ -8,9 +8,9 @@ A patron says a book on loan was already returned, and it is not on the shelf. E
 
 ### Claiming (part 2)
 
-1. A claim is about one **loan**: its patron and its Item. It keeps the moment, the account that recorded it, and a note of up to 1,000 characters. A loan has at most one claim, whatever became of it: a second is refused, saying the day of the first (Koha: the unique key `item_issue`).
+1. A claim is about one **loan**: its patron and its Item. It keeps the moment, the account that recorded it, and a note of up to 1,000 characters. A loan has at most one claim: a second is refused, saying the day of the first (Koha: the unique key `item_issue`). One withdrawn as a mistake (item 14) does not count.
 2. **The loan stays open**, on the patron's record, as in Koha, whose `MarkLostItemsAsReturned` does not hold `claim_returned` by default. This is kept fixed: Koha ends the loan there when a library asks, and then nobody can be charged if the book is never found (recorded case "claimed, loan ended, then lost").
-3. **The Item gets the lost status of claims**, a number the library chooses, unless it already has a lost status, which is kept. That takes it out of what looks for books on loan: the OPAC shows it unavailable, and overdue notices and daily fines pass over it.
+3. **The Item gets the lost status of claims**, a number the library chooses (Koha: `ClaimReturnedLostValue`), unless it already has a lost status, which is kept. With none chosen it gets 1, so claims work in a new library; Koha offers no claims until a number is chosen. That takes it out of what looks for books on loan: the OPAC shows it unavailable, and overdue notices and daily fines pass over it. The run that declares long overdue Items lost passes over it too while the claim is open: the claim has a term of its own (item 12).
 4. **The fine stops at the claim.** Nothing is added for the days after it: the daily run passes over a lost Item, and a check-in does not calculate the fine of one. What the last run had posted stays owed. A loan already late when it is claimed and never reached by the daily run owes no fine.
 5. **The charge for the loss** follows the library's choice: never at the claim, always, or asked each time (Koha's default). When charged, the fine posted so far becomes `LOST`, and the patron is charged the processing fee and the replacement price, as in lost-items.md, item 4, never twice for the same loan. The loan stays open here too.
 6. **Paying the charge ends the loan** when nothing of the `LOST` debit is left to pay, whether by payment or write-off (Koha: `onpayment` in `MarkLostItemsAsReturned`). The claim stays open: the book is still looked for.
@@ -18,13 +18,13 @@ A patron says a book on loan was already returned, and it is not on the shelf. E
 
 ### The two outcomes (part 2)
 
-8. **Found.** The claim is settled by itself, in the patron's favor, when the Item is checked in at any desk, lent to somebody else, or seen by an inventory. The loan ends, the lost status goes back to 0, and the charges of the loss are given back as lost-items.md, items 10 to 14 say. A fine posted before the claim stays owed. Koha settles by itself only when a preference names a resolution; without one, it asks the staff. Here there is nothing to ask: the book is in hand.
+8. **Found.** The claim is settled by itself, in the patron's favor, when the Item is checked in at any desk, lent again, seen by an inventory, or has its lost status taken off at the Item's page or in a batch. An Item still on loan to the patron is checked in before it is lent to another, as always ([checkout](checkout.md), item 29). The loan ends, the lost status goes back to 0, and the charges of the loss are given back as lost-items.md, items 10 to 14 say. A fine posted before the claim stays owed. Koha settles by itself only when a preference names a resolution; without one, it asks the staff. Here there is nothing to ask: the book is in hand.
 9. **An inventory that sees the Item** settles the claim even when it was told not to check in what is on loan: a claimed book standing on the shelf is the proof the patron was right.
 10. **Brought by the patron.** The same check-in happens when the patron finds the book at home. The staff can then say so on the claim, which changes only its outcome, for the count of item 15; the account is the same (Koha ships two resolutions, "Returned by patron" and "Found in library").
-11. **Lost.** The staff give the book up, and the claim becomes lost. The Item gets the library's lost status, the loan ends, and the patron is charged as in lost-items.md, item 4, unless the claim had already charged them, or the library chose not to charge for a claimed book. A fine posted before becomes `LOST`.
+11. **Lost.** The staff give the book up, on the claim, where they choose the lost status the Item gets, or at the Item's page or in a batch, by giving it another one. The claim becomes lost, the loan ends, and the patron is charged as in lost-items.md, item 4, unless the claim had already charged them, or the library chose not to charge for a claimed book. A fine posted before becomes `LOST`.
 12. **The term.** The library may choose a number of days after which an open claim becomes lost by itself, in the hourly run, as in item 11. With none, a claim stays open until somebody settles it. Koha has no such term.
 13. A book found after its claim became lost is found as any lost Item, and the charges are given back. The claim keeps its outcome, and gets the day the Item was found.
-14. **Withdrawn.** A claim recorded by mistake is withdrawn: the lost status the claim gave goes back to 0, a charge it made is given back, and the loan goes on, with its fine counted from the due date as if there had been no claim (Koha: deleting the claim, which leaves the status and the charge behind).
+14. **Withdrawn.** A claim recorded by mistake is withdrawn: the lost status the claim gave goes back to 0, a charge it made is given back whole, whatever the rules of a finding say, and the loan goes on, with its fine counted from the due date as if there had been no claim (Koha: deleting the claim, which leaves the status and the charge behind).
 
 ### Counting (parts 2 and 3)
 
@@ -36,6 +36,12 @@ A patron says a book on loan was already returned, and it is not on the shelf. E
 17. `tools/koha-parity/return_claims.pl` runs Koha's own `Koha::Checkout::claim_returned`, `LostItem`, `AddReturn` and `AddIssue` over cases with a fictional patron and Item, in a transaction rolled back, and prints after each step the lost status, the loan, the claim, the suspension and the lines of the account. The recording is `crates/elzevir-domain/tests/data/koha-return-claims-oracle.tsv`.
 18. It shows, besides the items above, that a **suspension** for lateness (`finedays`) does not stop at the claim: a loan due 8 days ago, claimed at 5 and found at 8, stops its fine at 5 days and suspends for 8. See section 5.
 
+### Choices, privacy and permission (part 2)
+
+19. Two choices of the library, in the group "Returns the patron claims" of the [policy choices](../operations/policy-choices.md): `circulation.return_claims.claim_returned_charge_fee` (Koha: `ClaimReturnedChargeFee`; `ask`, `charge` or `no_charge`, item 5) and `claim_returned_lost_value` (Koha: `ClaimReturnedLostValue`, item 3).
+20. Making and settling a claim need the permission to operate the desk (Koha: `circulate_remaining_permissions`). Both show in the History of the patron and of the Item, without the note.
+21. A claim is personal data of the patron: it is in the copy of their data, it moves with the record kept by a merge, and a record with claims is not deleted as one made by mistake. Anonymizing the patron erases the notes, here and in the audit log, and leaves the claims without a name ([lgpd](lgpd.md)).
+
 ## 2. Edge cases
 
 1. The same loan claimed twice: refused, and nothing is charged (item 1).
@@ -44,6 +50,8 @@ A patron says a book on loan was already returned, and it is not on the shelf. E
 4. An Item claimed on two loans, one after the other: two claims, each settled by its own finding.
 5. A charge paid, and the book found: the patron is in credit for what was paid, or not, as the rule `lostreturn` says. A charge written off gives nothing back.
 6. The rule `lostreturn` as `charge`: the fine is calculated up to the day the book was found, in a new line beside the one stopped by the claim, as Koha does.
+7. An Item deleted while its claim is open, after the charge was paid: the claim is still given up, and touches nothing else.
+8. Two desks settle the same claim: the second is refused, saying it was settled meanwhile.
 
 ## 3. Origin in Koha
 
@@ -53,13 +61,13 @@ A patron says a book on loan was already returned, and it is not on the shelf. E
 
 ## 4. Parity
 
-`required` for the account and the suspension (items 4 to 8, 11, 13 and 18). Evidence so far, in the domain: `crates/elzevir-domain/src/return_claim_oracle.rs` reads the recording and compares what a claim does to the Item and what it charges, what never changes while a claim is open, and what a finding gives back. The account itself, through the store's commands, is compared in part 2.
+`required` for the account and the suspension (items 4 to 8, 11, 13 and 18). Evidence so far, in the domain: `crates/elzevir-domain/src/return_claim_oracle.rs` reads the recording and compares what a claim does to the Item and what it charges, what never changes while a claim is open, and what a finding gives back. `crates/elzevir-store/tests/return_claims.rs` replays the recording through the store's commands, twice, giving the book up on the claim and at the Item's page: after each of 89 steps of 27 cases, the lost status, the loan, the suspension, what is owed, the credit waiting and every line of the account are the ones Koha left. The 9 cases left out end the loan at the claim (5, item 2), give a new lost status once paid (2), or settle the claim without the Item (2), which has no counterpart here.
 
 `free` for the outcomes, the term, the counting and the screens.
 
 ## 5. Deviations
 
-None in part 1. Paulo decided on 2026-12-23 that the suspension stops at the claim too, as the fine does; until that part is delivered, Koha's answer holds.
+None in the account. Paulo decided on 2026-12-23 that the suspension stops at the claim too, as the fine does; until that part is delivered, Koha's answer holds.
 
 ## 6. Out of this version
 
