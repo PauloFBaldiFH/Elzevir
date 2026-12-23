@@ -81,6 +81,51 @@ One run on 2026-12-22 on the same kind of container. It was compiling other work
 2. **At 2,000,000 one is refused on the screen: a range of call numbers.** The table of phase R0 has it under a millisecond because that query compared `upper(trim(call_number))`, which has an index. A report compares call numbers as the shelf orders them, by the rule of the inventory, which no index holds, so it works out the key of every Item, for the page and again for the total. The refusal says to narrow the filter, and the file has 60 seconds instead of 5 (that one was not measured). A stored key with its index would bring it back to the first table; it needs a migration, and no library of that size asks for it yet.
 3. **A summary by branch takes 2.4 s at 2,000,000 Items**, the slowest that answers. It reads every Item twice, once for the page and once for the number of groups.
 
+### Loans, and the index by day of issue (`RS4-01`)
+
+The same test runs four reports of loans, then drops the two indexes by day of issue and runs them again. A report of loans reads the open and the closed ones together, and its month has 177,000 loans at the largest size. Median and 95th percentile, in milliseconds.
+
+| Report | 30,000 | 300,000 | 2,000,000 |
+|---|---|---|---|
+| Loans of one month, with title and branch | 10.2 / 10.6 | 150 / 172 | 1,343 / 1,369 |
+| The same, with no index | 26 / 29 | 262 / 298 | 1,797 / 1,851 |
+| Loans of one month, by day | 8.2 / 8.6 | 87 / 88 | 720 / 750 |
+| The same, with no index | 24 / 25 | 194 / 219 | 1,273 / 1,286 |
+| Every loan, by branch | 70 / 80 | 663 / 802 | refused at 5 s |
+| The same, with no index | 68 / 73 | 658 / 666 | 4,759 / 4,834 |
+| Items by times lent | 36 / 41 | 374 / 387 | 2,781 / 2,896 |
+| The same, with no index | 35 / 36 | 416 / 637 | 2,766 / 2,812 |
+
+One run on 2026-12-23 on the same kind of container, from the branch of `RS4-01`.
+
+1. **A month of loans is three times faster in a single library and about twice as fast in a large one.** Both indexes are used, by the same expression of the day, whatever the branches ("Why it is not 47 ms", below).
+2. **The two reports with no period do not use the index**, as expected: their times with and without it are the same, within the noise of one run.
+3. **Every loan ever made, by branch, stands at the limit at 2,000,000 Items** (4,000,000 loans): it answered in 4.8 s in one half of the run and was refused at 5 s in the other. The refusal says to add a filter, and a period is the natural one.
+
+**Why it is not 47 ms.** In phase R0 the count of a month by weekday fell from 666 ms to 47 ms with the same two indexes. Here it falls from 1,273 ms to 720 ms. The plan of what the compiler emits for "Loans of one month, by day" is right:
+
+```text
+CO-ROUTINE t1
+  COMPOUND QUERY
+    SEARCH loans USING INDEX loans_by_issue_day (<expr>>? AND <expr><?)
+    UNION ALL
+    SEARCH returned_loans USING INDEX returned_loans_by_issue_day (<expr>>? AND <expr><?)
+SCAN t1
+USE TEMP B-TREE FOR GROUP BY
+```
+
+The difference is what happens to each loan found. The query of phase R0 read only the day, which the index holds, and never opened the table. A report also asks which branch lent and which received, to show only what the account may see, so it opens the row of each loan of the month in the table, copies it out of the union, and works out its day again. A run does all of it twice, once for the page and once for the total. Taken apart by hand on 300,000 Items, median of nine runs:
+
+| Lines of the month by day, page only | Time |
+|---|---|
+| The query of phase R0, over the returned loans | 1.7 ms |
+| The compiled query | 43 ms |
+| The same, without the test of the branches | 38 ms |
+| The same, with the branches and the loan number also in the indexes | 42 to 46 ms |
+| With those indexes, and the union giving only the day and the columns the report uses | 10 ms |
+
+So the test of the branches costs little by itself, and a wider index alone changes nothing: the gain needs the wider index and a compiler that asks the union for less. It is not done here, because a month answers in 8 ms in a single library and in less than a second at 2,000,000 Items. It is the first thing to do if a library finds these reports slow, and it needs a migration.
+
 ## Results: a deadline, and the writer beside a report
 
 **Deadline.** A progress handler that checks the clock every 1,000 virtual machine steps interrupted a deliberately hopeless join 100 ms after it started, at all three sizes, with SQLite's "interrupted" error. This is the mechanism the Studio's isolated database already uses; it works the same on a read connection.
@@ -114,7 +159,7 @@ A reader does not block the writer. Each write slows by some tens of microsecond
 
 - **R1** sets the deadline and the page ceiling from these numbers. A first proposal, to be fixed in its specification: an interactive run is interrupted at 5 s with a refusal that says what to narrow; an export gets a longer deadline of its own.
 - **R1 and R2** give each query shape the compiler emits a test that reads the query plan on a seeded database, so a change that turns an index search into a scan fails a test. This measurement stays as the wider check.
-- **R4** asks for an index by day of issue on open and closed loans, as a migration through whoever holds the migration queue. The index by day of return already exists.
+- **R4** asked for an index by day of issue on open and closed loans. `RS4-01` brought it, and the table of loans above has what it changed. The index by day of return already existed.
 - **R8** repeats the writer measurement through the real store, with desks lending while reports run, as [T-MED-05](t-med-05-volume.md) did for the desk alone.
 
 ## What this record does not show

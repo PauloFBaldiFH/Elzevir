@@ -24,6 +24,7 @@
     "catalog-cords": "node catalog-cords.mjs",
     "catalog-delete-block": "node catalog-delete-block.mjs",
     "blocks-acceptance": "node blocks-acceptance.mjs",
+    "catalog-merge": "node catalog-merge.mjs",
     "catalog-undo": "node catalog-undo.mjs",
     "item-grid-batch": "node item-grid-batch.mjs",
     "pile-cataloging": "node pile-cataloging.mjs",

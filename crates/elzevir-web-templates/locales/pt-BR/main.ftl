@@ -246,6 +246,10 @@ hub-pending-titles-to-catalog = { $count ->
         [one] 1 título recebido a catalogar
        *[other] { $count } títulos recebidos a catalogar
     }
+hub-pending-desk-records = { $count ->
+        [one] 1 registro mínimo a revisar
+       *[other] { $count } registros mínimos a revisar
+    }
 hub-pending-past-bin = { $count ->
     [one] Lixeira: 1 linha passou do prazo
    *[other] Lixeira: { $count } linhas passaram do prazo
@@ -865,6 +869,10 @@ patron-error-unknown-message = Este leitor não tem essa mensagem.
 patron-error-message-ended = Esta mensagem já foi encerrada; o cadastro mostra quando, nas mensagens anteriores.
 patron-error-registration-not-waiting = Este cadastro não aguarda mais: alguém já o confirmou.
 patron-error-erasure-answer = Escreva o motivo da recusa, em até 500 caracteres.
+patron-error-batch-size = Uma parte de um lote tem de 1 a 500 leitores.
+patron-error-unknown-batch = Não há lote com este número.
+patron-error-batch-ended = Este lote já terminou e não recebe mais leitores.
+patron-error-batch-undone = Este lote já tinha sido desfeito. Nada mudou agora.
 patron-error-cpf-taken = Outro leitor já tem esse CPF.
 patron-error-external-id-taken = Outro leitor já tem este identificador externo. Busque por ele para ver de quem é, ou corrija o número.
 patron-error-unknown-category = Essa categoria não existe mais.
@@ -3482,6 +3490,9 @@ trail-patrons-ask-erasure = Apagamento dos dados pedido pelo leitor
 trail-patrons-withdraw-erasure = Pedido de apagamento retirado pelo leitor
 trail-patrons-approve-erasure = Anonimizado a pedido do leitor
 trail-patrons-decline-erasure = Pedido de apagamento dos dados recusado
+trail-patrons-open-batch = Lote de leitores aberto
+trail-patrons-change-batch = Alterado no lote { $batch }:
+trail-patrons-undo-batch = Lote { $batch } desfeito:
 trail-circ-checkout = Emprestado { $barcode }
 trail-chosen-due = com a data de devolução { $date } pedida no balcão
 trail-desk-exception = por exceção no balcão: { $reason }.
@@ -4240,6 +4251,7 @@ opac-privacy-kept-notice-payments = Pagamentos citados nos seus recibos por e-ma
 opac-privacy-kept-notice-payment-lines = Valores listados nos seus recibos por e-mail
 opac-privacy-kept-message-preferences = Suas escolhas de mensagens
 opac-privacy-kept-messages = Mensagens para você e sobre você
+opac-privacy-kept-batches = O que a biblioteca mudou no seu cadastro junto com o de outros leitores
 opac-privacy-kept-telegram-links = Conversas do Telegram ligadas a você
 opac-privacy-kept-suggestions = Suas sugestões de compra
 opac-privacy-kept-lists = Listas que você mantém ou que foram compartilhadas com você
@@ -5269,6 +5281,82 @@ import-authority-pending = Relações pendentes
 import-authority-unprojected = Campos com informação sem projeção
 import-patron-plan = Mapeamento de leitores (JSON)
 import-patron-review = Revisar cadastros de leitores
+patron-batches-title = Alterações de vários leitores
+patron-batches-hint = Cada alteração de vários leitores de uma vez tem um número. Abra uma para ver quem mudou ou para desfazê-la por inteiro.
+patron-batches-found = { $count ->
+    [0] Nenhuma alteração de vários leitores ainda
+    [one] 1 lote
+   *[other] { $count } lotes
+}
+patron-batch-pages = Páginas
+patron-batch-number = Lote
+patron-batch-change = Alteração
+patron-batch-made = Feita em
+patron-batch-state = Resultado
+patron-batch-state-done = { $changed } de { $asked } leitores alterados
+patron-batch-state-stopped = Não terminou: { $changed } de { $asked } leitores alterados
+patron-batch-state-undone = Desfeito; { $changed } de { $asked } leitores tinham sido alterados
+patron-batch-change-expires = Fim da inscrição: { $day }
+patron-batch-title = Lote { $batch }
+patron-batch-new-title = Alterar vários leitores
+patron-batch-new-hint = Escolha os leitores e a alteração e veja o que ela faria. Nada é gravado antes de você confirmar.
+patron-batch-who = Quais leitores
+patron-batch-by-cards = Os números de carteirinha abaixo
+patron-batch-cards = Números de carteirinha
+patron-batch-cards-hint = Um por linha, digitados, colados ou lidos com o leitor de código de barras. No máximo 1.000.
+patron-batch-by-filter = Todos os que atendem ao que estiver preenchido abaixo
+patron-batch-any = Qualquer
+patron-batch-from = Inscrição termina de
+patron-batch-to = até
+patron-batch-what = O que alterar
+patron-batch-expires = Novo fim da inscrição
+patron-batch-year = Daqui a 12 meses é { $day }.
+patron-batch-see = Ver o que vai mudar
+patron-batch-preview = O que vai mudar
+patron-batch-changing = { $count ->
+    [0] Nenhum leitor mudaria
+    [one] 1 leitor muda
+   *[other] { $count } leitores mudam
+}
+patron-batch-right = { $count ->
+    [one] 1 leitor já está com este valor
+   *[other] { $count } leitores já estão com este valor
+}
+patron-batch-unknown = { $count } números de carteirinha não foram encontrados; os primeiros estão abaixo
+patron-batch-not-found = Números de carteirinha não encontrados:
+patron-batch-shown = Os primeiros { $shown } de { $total }:
+patron-batch-do = { $count ->
+    [one] Alterar 1 leitor
+   *[other] Alterar { $count } leitores
+}
+patron-batch-before = Antes
+patron-batch-after = Depois
+patron-batch-since = (mudou depois: { $value })
+patron-batch-moved = Nada foi alterado. A prévia dizia { $seen } leitores, e agora { $now } mudariam: alguém editou um leitor nesse meio-tempo. Veja a nova prévia e confirme de novo.
+patron-batch-stopped = A alteração parou antes do fim. O que foi feito está na lista de lotes, onde pode ser desfeito.
+patron-batch-done = Feito.
+patron-batch-undone-now = O lote foi desfeito.
+patron-batch-undone = Desfeito em { $about }
+patron-batch-changed-since = { $count ->
+    [one] 1 leitor mudou depois; desfazer o deixa como está
+   *[other] { $count } leitores mudaram depois; desfazer os deixa como estão
+}
+patron-batch-undo = Desfazer este lote…
+patron-batch-undo-hint = { $count ->
+    [one] 1 leitor volta ao valor que tinha antes do lote.
+   *[other] { $count } leitores voltam ao valor que tinham antes do lote.
+}
+patron-batch-undo-do = { $count ->
+    [one] Desfazer para 1 leitor
+   *[other] Desfazer para { $count } leitores
+}
+patron-batch-nobody = Não há leitor deste lote para mostrar: ele não alterou ninguém, ou os cadastros foram anonimizados ou apagados.
+patron-batch-error-empty = Nenhum leitor foi escolhido. Digite os números de carteirinha ou preencha pelo menos um campo do filtro.
+patron-batch-error-list = Foram digitados { $count } números de carteirinha, e uma lista aceita no máximo { $limit }. Divida a lista ou use o filtro.
+patron-batch-error-many = O filtro encontra { $count } leitores, e um lote aceita no máximo { $limit }. Preencha outro campo do filtro.
+patron-batch-error-date = Não foi possível ler uma data. Escolha-a de novo.
+patron-batch-error-no-date = Falta o novo fim da inscrição. Escolha a data.
+patron-batch-error-form = Não foi possível ler a categoria ou a unidade. Escolha de novo.
 tool-patron-sheet = Importar leitores de planilha do Koha
 patron-sheet-title = Importar leitores de planilha do Koha
 patron-sheet-intro = Um CSV cuja primeira linha traz os nomes das colunas de leitores do Koha (cardnumber, surname, firstname, branchcode, categorycode, patron_attributes, guarantor_id…). Faça primeiro a prévia: nada é gravado até você enviar o arquivo de novo com Importar.
@@ -6960,6 +7048,9 @@ history-merge-undone = Desfez uma fusão de registros
 history-items-purged = Exemplares apagados para sempre da lixeira: { $items }
 history-item-moved = Exemplar movido para outro registro
 history-cataloging-finished = Catalogação dada como pronta
+history-created-at-desk = Criado no balcão, como registro mínimo
+history-desk-record-shown = Registro mínimo revisado: mostrado ao público
+history-desk-record-kept = Registro mínimo revisado: mantido oculto
 history-other = Outra alteração
 edit-done-hint = Ctrl+Enter
 edit-saved = Salvo
@@ -7288,6 +7379,25 @@ items-column-collection = Coleção
 items-column-policy = Política de circulação
 items-column-copy = Exemplar
 items-column-price = Preço
+
+## Os exemplares de uma busca em lista (docs/specs/catalog/items-as-a-list.md)
+items-found = Exemplares em lista
+items-found-hint = Uma linha para cada exemplar, com as mesmas palavras e filtros do acervo. Os números dos menus contam títulos.
+items-found-as-items = Ver como exemplares
+items-found-as-titles = Ver como títulos
+items-found-words = Palavras
+items-found-acquired-from = Adquirido de
+items-found-acquired-to = até
+items-found-show = Mostrar
+items-found-title = Título
+items-found-place = Unidade e lugar
+items-found-acquired = Adquirido em
+items-found-total = { $count ->
+    [one] { $count } exemplar
+   *[other] { $count } exemplares
+}
+items-found-none = Nenhum exemplar atende a esta busca. Tire um filtro ou mude as palavras.
+items-found-shelf-limit = A ordem da estante vale para até { $limit } exemplares, por isso estes vieram pelo código de barras. Escolha uma unidade, uma localização ou uma classe para usá-la.
 items-keys-hint = As setas movem o foco, Enter edita e desce, F2 edita, Ctrl+D copia a célula acima e Esc cancela. Ler um código de barras na última linha adiciona uma linha. Ctrl+V cola um bloco de células copiado de uma planilha.
 items-error-price = Digite o preço como 12,50 ou 12.50.
 items-error-branch = Nenhuma unidade tem esse ID.
@@ -7814,6 +7924,7 @@ staff-permission-catalog_policy = Política do catálogo: códigos de barras aut
 staff-permission-catalog_servers = Servidores de catálogos: a lista de catálogos de outras bibliotecas de onde se copiam registros
 staff-permission-opac_appearance = Portal e aparência: a cara do portal, notas públicas e a estação de captura
 staff-permission-cataloguing = Catalogação
+staff-permission-fast_cataloging = Registros mínimos no balcão
 staff-permission-public_lists = Listas da biblioteca no OPAC
 staff-permission-operate_desk = Operar o balcão: emprestar, receber de volta e renovar
 staff-permission-manage_restrictions = Gerir restrições: restringir um leitor e retirar uma restrição
@@ -7878,6 +7989,7 @@ staff-permission-about-catalog_policy = Abre Configurações do catálogo. Os c�
 staff-permission-about-catalog_servers = Inclui, altera e retira os catálogos consultados ao procurar um registro novo. A mudança vale na hora para toda a equipe.
 staff-permission-about-opac_appearance = Abre Aparência e IA para catalogação, e escreve recados públicos. Quem visita o portal vê a mudança na hora.
 staff-permission-about-cataloguing = Criar, editar e importar registros, exemplares e autoridades; inventário; unidades e políticas; lotes de etiquetas. Apagar exemplares é uma permissão à parte.
+staff-permission-about-fast_cataloging = No balcão, cria um registro mínimo para um livro da biblioteca que ninguém catalogou, para que possa ser emprestado. O registro fica oculto do público até quem cataloga revisar. Quem tem Catalogação não precisa dela.
 staff-permission-about-public_lists = Abre Listas da biblioteca: criar, preencher, publicar e apagar. O portal mostra as publicadas a todos.
 staff-permission-about-operate_desk = Abre Devolução, Renovação, Avisos impressos e o cadastro do leitor no balcão, onde pode mostrar o CPF completo. Cada abertura de cadastro fica registrada. Reservas e pagamentos são permissões à parte.
 staff-permission-about-manage_restrictions = No cadastro do leitor, restringe com um motivo e retira uma restrição ou suspensão antes do fim. Anda junto com o balcão.
@@ -8502,6 +8614,89 @@ merge-error-itself = Escolha outra autoridade: esta é a mesma.
 merge-error-kind = Só autoridades da mesma classe se fundem: pessoa com pessoa, tópico com tópico.
 merge-error-records = As duas têm registro de autoridade. Revise os dois registros antes de fundir.
 merge-with-it = Fundir com ela…
+
+## Fundir blocos do acervo (docs/specs/catalog/record-merge.md, seção 8)
+merge-record-button = Fundir…
+merge-record-label = Fundir este bloco com outro igual
+merge-record-title-hub = Fundir hub
+merge-record-title-work = Fundir obra
+merge-record-title-instance = Fundir instância
+merge-record-find-hub = Hub que fica: busque por uma das obras dele
+merge-record-find-work = Obra que fica: busque por título, autor, ISBN ou código de barras
+merge-record-find-instance = Instância que fica: busque por título, autor, ISBN ou código de barras
+merge-record-not-found = Nada encontrado. Tente outras palavras do título ou do autor.
+merge-record-itself = Escolha outro bloco: este é o mesmo.
+merge-record-hindered = Estes dois não podem ser fundidos agora
+merge-record-related = Um dos dois faz parte do outro ou aponta para ele. Tire essa ligação antes de fundir.
+merge-record-both-deposited = Os dois têm depósito no repositório digital, e cada registro só pode ter um. Resolva os depósitos antes de fundir.
+merge-record-too-much = Juntos, os dois têm mais informações do que cabe em um registro. Tire o que não serve antes de fundir.
+merge-record-choose = Escolha o que fica
+merge-record-choose-why = Aqui os dois dizem coisas diferentes, e só cabe um valor.
+merge-record-all-kept = Usar tudo do bloco que fica
+merge-record-of-kept = do bloco que fica
+merge-record-of-absorbed = do bloco que sai
+merge-record-main = Entrada principal
+merge-record-no = Não
+merge-record-hub-classes = Classes do Hub
+merge-record-gains = O bloco que fica ganha
+merge-record-gains-nothing = Nada: ele já tem tudo o que o outro diz.
+merge-record-moves = O que muda de lugar
+merge-record-moves-nothing = Nada além da descrição.
+merge-record-holds = { $count ->
+    [one] 1 reserva
+   *[other] { $count } reservas
+}
+merge-record-subscriptions = { $count ->
+    [one] 1 assinatura
+   *[other] { $count } assinaturas
+}
+merge-record-order-lines = { $count ->
+    [one] 1 linha de pedido
+   *[other] { $count } linhas de pedido
+}
+merge-record-suggestions = { $count ->
+    [one] 1 sugestão de compra
+   *[other] { $count } sugestões de compra
+}
+merge-record-lists = { $count ->
+    [one] O lugar em 1 lista
+   *[other] O lugar em { $count } listas
+}
+merge-record-covers = { $count ->
+    [one] 1 capa
+   *[other] { $count } capas
+}
+merge-record-deposits = { $count ->
+    [one] 1 depósito no repositório digital, com os arquivos
+   *[other] { $count } depósitos no repositório digital, com os arquivos
+}
+merge-record-named = { $count ->
+    [one] 1 outra descrição que aponta para o bloco que sai
+   *[other] { $count } outras descrições que apontam para o bloco que sai
+}
+merge-record-queue = A fila de reservas passa a seguir a data de cada reserva: { $places }.
+merge-record-queue-kept = { $place }ª do bloco que fica
+merge-record-queue-absorbed = { $place }ª do bloco que sai
+merge-record-queue-more = { $count ->
+    [one] E mais 1.
+   *[other] E mais { $count }.
+}
+merge-record-hub-left = As duas obras estão em hubs diferentes. Se você escolher o outro, “{ $title }” fica sem obras. O que acontece com ele?
+merge-record-hubs-left = As duas obras estão em hubs diferentes, e o hub que você não escolher fica sem obras. O que acontece com ele?
+merge-record-side-by-side = Ver os dois lado a lado
+merge-record-property = Propriedade
+merge-record-added = entra
+merge-record-undecided = Nada foi fundido: ainda falta escolher o que fica.
+merge-record-emptied = Nada foi fundido: diga o que acontece com o bloco que ficaria vazio.
+merge-record-emptied-kept = Nada foi fundido: o bloco que ficaria vazio não pode ir para a lixeira, porque “{ $title }” aponta para ele.
+merge-record-stale = Alguém mudou um dos dois desde que você abriu esta janela, e nada foi fundido. Confira de novo.
+merge-record-gone = Um dos dois não está mais no acervo, e nada foi fundido.
+merge-record-failed = Não foi possível fundir. Tente de novo.
+merge-record-done = Fundidos
+merge-record-done-into = { $absorbed } agora faz parte de { $kept }.
+merge-record-done-moved = Mudou de lugar: { $what }.
+merge-record-done-emptied = Foi para a lixeira por ficar sem nada: { $block }.
+merge-record-open-kept = Abrir o bloco que ficou
 
 ## Autoridades provavelmente duplicadas (docs/specs/catalog/authority-merge.md, itens 17 e 18)
 tool-authority-duplicates = Autoridades duplicadas
@@ -9471,6 +9666,45 @@ to-catalog-done = Saiu da lista: { $title }.
 to-catalog-done-untitled = O título saiu da lista.
 to-catalog-gone = Nada mudou: este título já não estava na lista. Alguém o concluiu, o registro ficou completo ou o recebimento foi desfeito.
 to-catalog-pages = Páginas dos títulos recebidos
+desk-record-heading = Registro mínimo no balcão
+desk-record-intro = Para um livro da biblioteca que ninguém catalogou. O registro nasce oculto do público e espera o catalogador, e o livro já pode ser emprestado.
+desk-record-barcode = Código de barras
+desk-record-title = Título
+desk-record-author = Autor (opcional)
+desk-record-isbn = ISBN (opcional)
+desk-record-policy = Política de circulação
+desk-record-branch = O exemplar é criado em { $branch }, a unidade em que você está trabalhando.
+desk-record-create = Criar o registro
+desk-record-create-anyway = Criar mesmo assim
+desk-record-no-branch = Um exemplar precisa de uma unidade, e não há nenhuma em que você possa trabalhar. Quem cataloga cria unidades em Cadastros; quem cuida das contas da equipe diz onde cada conta trabalha.
+desk-record-findings = Confira antes de criar
+desk-record-open = Abrir o registro
+desk-record-found-isbn-barcode = O código { $code } é o ISBN impresso no livro, igual em todos os exemplares da edição. Leia a etiqueta da biblioteca, se houver.
+desk-record-found-alike = O acervo já tem o código de barras { $barcode }, em “{ $title }”. Pode ser este mesmo livro, com a etiqueta gasta.
+desk-record-found-same-isbn = “{ $title }” já tem este ISBN. Este pode ser mais um exemplar dele, que quem cataloga acrescenta àquele registro.
+desk-record-taken = Nada foi criado: o código de barras { $barcode } já está em “{ $title }”.
+desk-record-created = Criado: “{ $title }”, código de barras { $barcode }. Já pode ser emprestado.
+desk-record-list = Ver os que esperam revisão
+desk-record-error-barcode-empty = Leia ou digite o código de barras da etiqueta.
+desk-record-error-barcode = Um código de barras tem no máximo 64 caracteres e nenhum espaço no meio.
+desk-record-error-policy = Escolha a política de circulação.
+desk-records-title = Registros mínimos a revisar
+desk-records-intro = O balcão criou estes registros para emprestar um livro que não estava catalogado. O público não os vê. Complete cada um no acervo e depois diga aqui se o público pode ver.
+desk-records-total = { $count ->
+        [one] 1 registro espera revisão
+       *[other] { $count } registros esperam revisão
+    }
+desk-records-since = Criado em
+desk-records-by = Criado por
+desk-records-review = Revisar
+desk-records-show = Revisado: mostrar no OPAC
+desk-records-show-of = Revisado, mostrar no OPAC: { $title }
+desk-records-keep = Revisado: manter oculto
+desk-records-keep-of = Revisado, manter oculto: { $title }
+desk-records-done = Saiu da lista: { $title }.
+desk-records-done-untitled = O registro saiu da lista.
+desk-records-gone = Nada mudou: este registro já não estava na lista. Alguém o revisou, ou ele foi para a lixeira.
+desk-records-pages = Páginas dos registros mínimos
 
 ## Valores padrão do registro novo (docs/specs/catalog/record-creation.md, itens 37 a 46).
 defaults-title = Valores padrão do registro novo
@@ -10359,6 +10593,14 @@ claims-column-claimed = Última reclamação
 claims-never = Nunca
 claims-tick-label = Reclamar { $number } de { $title }
 claims-send = Reclamar os fascículos marcados
+claims-see = Ver a mensagem
+claims-see-all = Marcar todos e ver a mensagem
+claims-preview = { $count ->
+    [one] A mensagem de { $count } fascículo
+   *[other] A mensagem de { $count } fascículos
+}
+claims-preview-hint = Nada foi enviado ainda. Este é o e-mail que o fornecedor vai receber, um só para todos estes fascículos.
+claims-send-this = Enviar esta mensagem
 claims-done = { $count ->
     [0] A reclamação de { $count } fascículos foi enviada por e-mail.
     [one] A reclamação de { $count } fascículo foi enviada por e-mail.
