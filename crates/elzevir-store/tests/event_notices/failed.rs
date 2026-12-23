@@ -35,7 +35,7 @@ impl Library {
             .unwrap()
             .into_iter()
             .map(|held| match held.cause {
-                RestrictionCause::Rule(kind) => (kind, held.end),
+                RestrictionCause::Rule(made) => (made.kind, held.end),
                 RestrictionCause::Staff(placed) => panic!("{placed:?}"),
             })
             .collect()
@@ -229,6 +229,13 @@ fn a_lifted_restriction_comes_back_only_with_a_new_failure() {
     let notice = library.waiting(ana, "email", DAY);
     library.mark(notice, NoticeOutcome::NotDelivered(REFUSED));
     assert_eq!(library.restrictions(ana), RESTRICTED);
+    let origin: String = library
+        .sql()
+        .query_row("SELECT origin FROM patron_restrictions", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(origin, "\"failed_notice\"");
     let refused = library.circulate(CirculationCommand::Checkout(CheckoutRequest {
         patron: ana,
         barcode: "0001".to_owned(),

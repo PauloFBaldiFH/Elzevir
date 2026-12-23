@@ -1,6 +1,6 @@
 # Creating from the screen: "+ New" and continuous cataloging (v0)
 
-> Status: v0, task 2.6. Based on the [interaction spec](../../UI_BIBFRAME_INTERACTION_SPEC.md) §6.1, §6.2, and §20 (items 5, 7, and 9), [editing](editing.md), and the [bibliographic model](bibliographic-model.md). Task criterion: **a record created on screen exports as valid MARC and enters the index**.
+> Status: v0, task 2.6, with the default values of evolution roadmap item W3-15 (items 37 to 46). Based on the [interaction spec](../../UI_BIBFRAME_INTERACTION_SPEC.md) §6.1, §6.2, and §20 (items 5, 7, and 9), [editing](editing.md), and the [bibliographic model](bibliographic-model.md). Task criterion: **a record created on screen exports as valid MARC and enters the index**.
 
 Task 2.6 has two parts, each in its own PR:
 
@@ -75,6 +75,19 @@ Deferred: suggesting "Group into a Hub" for Works that already exist (§20 item 
 35. **While typing.** When an ISBN field of a new Instance loses focus, the check of [editing](editing.md) item 38 (`GET /equipe/acervo/isbn?q=…&nova=1`) also answers the stored Instance with that ISBN, and the field shows "Already in the catalog:" with its title and "Open". Editing an existing Instance does not ask.
 36. Out of scope: candidates for authority headings (part 8), for records the capture station or the import bring (they have their own matching), and merging two records that already exist.
 
+### Default values
+
+37. **One set for each content type.** The library may keep the values a new record starts with: the language, the place, the carrier, whatever repeats in what it catalogs. There is one set for each content type of the official list (`bf:content`: text, performed music, two-dimensional moving image), and it belongs to the library, not to who saved it. A new library has none, and a new family starts as the printed book of item 14.
+38. **Saved from the form.** In the form of a new family, who has the catalog policy permission sees **"Keep as default values"** beside Create. It keeps what the form holds, as the set of the content type chosen in it, and creates nothing. The form must name one content type; without one, or with several, it refuses on that field. The same validation as creating applies (item 8), except that the title is not asked for.
+39. **What is never kept**, because it names one record and not a kind of record: the titles, the identifiers, the administrative metadata, the relations to other Works and "Contained in". The answer says so.
+40. **Replacing asks first.** When the content type already has a set, nothing is written and the button becomes "Replace the default values". The second press replaces the set the person was told about: if someone else saved another one meanwhile, it asks again.
+41. **Where they fill.** A new family (item 14), a new part, and an ISBN scanned that the catalog lacks start with the set of text, as they started with the printed book. When other content types have a set, the form offers to start with each of them ("Start with: text · performed music"), and changing after typing asks first (item 16). A draft approved from another catalog or a photograph is a description of its own and takes nothing from them. Neither does a new Instance of a stored Work, "+ Work", an import or the API.
+42. **In continuous cataloging** (item 17) the set is the one of the previous record's content type, under what that record gives: a publisher carried over wins over the default one, and the defaults fill what the previous record left empty or does not carry.
+43. **Never unseen.** Each value that came from the defaults is marked **"default value"** until confirmed or changed, as an inherited one is (item 18), unless it is what the printed book has anyway. A default is a proposal: it is stored only by creating the record, and changing the set changes no stored record.
+44. **Headings follow their authority.** A person or a subject chosen from the authorities keeps the link, so a set saved before the authority was renamed fills the new heading. An authority that is gone leaves its words.
+45. **The page** `/equipe/admin/valores-padrao` ("Default values of a new record", hub Administration, catalog policy permission) lists the sets by content type, with every value, and removes one. Changing a set is done in the form, where the values are seen as they will be. **History**, `/equipe/admin/valores-padrao/historico`: who saved or removed the set of each content type, and when.
+46. **What Koha had.** Koha keeps a default per subfield in each framework (`defaultvalue`), and `ApplyFrameworkDefaults` says when it applies: new records, duplicates, changes of framework, imports. Here it is always new records and nothing else. `switch-from-koha` does not bring the values: they are MARC subfields, many of them local codes of that installation (branch, item type), and the library sets up in one form what it wants again.
+
 ## 2. Origin in Koha
 
 - Adding: `C4::Biblio::AddBiblio` (called by `cataloguing/addbiblio.pl`).
@@ -86,4 +99,4 @@ Deferred: suggesting "Group into a Hub" for Works that already exist (§20 item 
 
 `livre`: creation is an interface and internal model concern. The record created on screen has no source record. Export constructs it solely from the mapping ([mapping](marc21-mapping.md)), and the test verifies that the resulting MARC is valid.
 
-Tests: `crates/elzevir-app/src/creating.rs` (conversion and validation), `crates/elzevir-app/src/expression.rs` and `crates/elzevir-store/tests/expression.rs` ("+ Work"), `crates/elzevir/tests/creating.rs` (command, keys, index, and export, end to end), and `crates/elzevir-web/tests/staff_catalog.rs` (routes).
+Tests: `crates/elzevir-app/src/creating.rs` (conversion and validation), `crates/elzevir-app/src/expression.rs` and `crates/elzevir-store/tests/expression.rs` ("+ Work"), `crates/elzevir/tests/creating.rs` (command, keys, index, and export, end to end), and `crates/elzevir-web/tests/staff_catalog.rs` (routes). Default values: `crates/elzevir-app/src/record_defaults.rs` (what is kept), `crates/elzevir-store/tests/quality_rules.rs` (replacing, removing, and headings that follow their authority), `crates/elzevir/tests/quality_rules_page.rs` (the form, the page, permission and History through the server) and, in the browser, `e2e/record-defaults.mjs`.

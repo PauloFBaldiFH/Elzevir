@@ -365,6 +365,16 @@ fn each_table_of_loans_is_read_once_and_from_its_index() {
         "SEARCH returned_loans USING INDEX returned_loans_by_item (item_id=?)",
     ];
     let since = is("issued_on", json!({"at_least": {"day": "2024-03-01"}}));
+    let period = rows("loan", &columns, since.clone());
+    let of_day = [
+        "SEARCH loans USING INDEX loans_by_issue_day (<expr>>?)",
+        "SEARCH returned_loans USING INDEX returned_loans_by_issue_day (<expr>>?)",
+    ];
+    assert_eq!(reads(&period), of_day);
+    // A moment is compared by its day, so it is found the same way.
+    let at = is("issued_at", json!({"at_least": {"day": "2024-03-01"}}));
+    assert_eq!(reads(&rows("loan", &columns, at.clone())), of_day);
+    assert_eq!(reads(&how_many(at)), of_day);
     let some = json!({"some": {"of": "loans", "where": since}});
     assert_eq!(reads(&rows("item", &["id"], some)), of_item);
     let joined = lent(&json!({"joined": "branch.name"}));
