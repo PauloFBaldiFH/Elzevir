@@ -3,6 +3,7 @@
 //! library can check its servers before cataloguing (docs/specs/catalog/draft-sources.md,
 //! item 23), and the HTTP transport and TCP connections the sources talk through.
 
+use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
@@ -12,12 +13,16 @@ use std::time::{Duration, Instant};
 use clap::Args;
 use elzevir_app::authority_sources::{AuthorityDraft, AuthorityQuery, AuthoritySource};
 use elzevir_app::drafts::{DraftQuery, DraftSource, SourceOutcome, SourceResult, TypedQuery};
-use elzevir_app::source_servers::{ServerRecords, ServerState};
+use elzevir_app::server_test::{ServerTest, ServerTester};
+use elzevir_app::source_servers::{ServerEntry, ServerRecords, ServerState};
+use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::SubjectKind;
 use elzevir_sources::{
     Dialer, DraftServer, DraftSources, HttpAnswer, MAX_RESPONSE_BYTES, MAX_TIMEOUT, Transport,
-    TransportError,
+    TransportError, test_server,
 };
+
+use elzevir_web::AppState;
 
 use crate::config;
 use crate::http_client::agent;
@@ -56,7 +61,7 @@ fn listed(data_dir: &Path, records: ServerRecords) -> Result<Vec<DraftServer>, S
     let list = elzevir_store::source_servers_at(&data_dir.join("elzevir.db"))
         .map_err(|e| e.to_string())?;
     let servers = if let Some(servers) = list {
-        source_directory::asked(&servers, records)
+        source_directory::asked(&servers, &BTreeMap::new(), records)
     } else {
         config::load(data_dir)?
             .draft_sources
@@ -235,23 +240,69 @@ impl Transport for HttpTransport {
             .timeout_global(Some(timeout))
             .build()
             .call()
-            .map_err(|_| TransportError::NoResponse)?;
+            .map_err(|error| unanswered(&error))?;
         let status = response.status().as_u16();
         let body = response
             .body_mut()
             .with_config()
             .limit(u64::try_from(MAX_RESPONSE_BYTES).unwrap_or(u64::MAX))
             .read_to_vec()
-            .map_err(|error| match error {
-                ureq::Error::BodyExceedsLimit(_) => TransportError::TooLarge,
-                _ => TransportError::NoResponse,
-            })?;
+            .map_err(|error| unanswered(&error))?;
         Ok(HttpAnswer { status, body })
+    }
+
+    fn direct(&self) -> bool {
+        self.agent.config().proxy().is_none()
+    }
+}
+
+/// Why a request got nothing, in the port's terms.
+fn unanswered(error: &ureq::Error) -> TransportError {
+    match error {
+        ureq::Error::BodyExceedsLimit(_) => TransportError::TooLarge,
+        ureq::Error::Timeout(_) => TransportError::TimedOut,
+        ureq::Error::HostNotFound => TransportError::UnknownName,
+        ureq::Error::Tls(_) | ureq::Error::Rustls(_) | ureq::Error::Pem(_) => {
+            TransportError::Insecure
+        }
+        ureq::Error::Io(error) => match error.kind() {
+            io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock => TransportError::TimedOut,
+            io::ErrorKind::ConnectionRefused => TransportError::NotListening,
+            // The TLS library reports a certificate it refuses as the cause of an I/O error.
+            _ if error
+                .get_ref()
+                .is_some_and(<dyn std::error::Error + Send + Sync>::is::<rustls::Error>) =>
+            {
+                TransportError::Insecure
+            }
+            _ => TransportError::NoResponse,
+        },
+        _ => TransportError::NoResponse,
     }
 }
 
 /// Plain TCP connections to Z39.50 servers, without TLS (cliente-z3950.md, item 24).
 pub(crate) struct TcpDialer;
+
+/// The test of one server from the screen (docs/specs/catalog/copy-cataloging.md, item 5).
+struct Tester {
+    transport: HttpTransport,
+}
+
+impl Tester {
+    /// The tester, or why TLS cannot be set up.
+    pub(crate) fn new() -> Result<Self, String> {
+        Ok(Self {
+            transport: HttpTransport::new()?,
+        })
+    }
+}
+
+impl ServerTester for Tester {
+    fn test(&self, server: &ServerEntry, word: &str) -> ServerTest {
+        test_server(&self.transport, &TcpDialer, server, word)
+    }
+}
 
 /// A TCP connection whose every read and write must end before the conversation's
 /// deadline.
@@ -289,12 +340,17 @@ fn addresses(
 impl Dialer for TcpDialer {
     type Stream = DeadlineStream;
 
-    fn dial(&self, host: &str, port: u16, deadline: Instant) -> io::Result<DeadlineStream> {
-        let mut last = io::Error::from(io::ErrorKind::NotFound);
+    fn resolve(&self, host: &str, port: u16, deadline: Instant) -> io::Result<Vec<SocketAddr>> {
         let name = host.to_owned();
-        let lookup = move || Ok((name.as_str(), port).to_socket_addrs()?.collect());
-        for address in addresses(deadline, lookup)? {
-            match TcpStream::connect_timeout(&address, remaining(deadline)?) {
+        addresses(deadline, move || {
+            Ok((name.as_str(), port).to_socket_addrs()?.collect())
+        })
+    }
+
+    fn connect(&self, addresses: &[SocketAddr], deadline: Instant) -> io::Result<DeadlineStream> {
+        let mut last = io::Error::from(io::ErrorKind::NotFound);
+        for address in addresses {
+            match TcpStream::connect_timeout(address, remaining(deadline)?) {
                 Ok(stream) => return Ok(DeadlineStream { stream, deadline }),
                 Err(error) => last = error,
             }
@@ -326,32 +382,64 @@ impl Write for DeadlineStream {
 /// The sources the staff screen asks, each answer logged with the source's position,
 /// outcome and time, never the query (docs/specs/catalog/capture-station.md, item 15,
 /// and fontes-de-autoridade.md, item 24).
-pub(crate) struct LoggedSources {
+struct LoggedSources {
     list: Arc<Directory>,
+    staff: StaffId,
     records: ServerRecords,
-    transport: HttpTransport,
-    instance: String,
+    transport: Arc<HttpTransport>,
+    instance: Arc<str>,
 }
 
-impl LoggedSources {
-    /// The servers in use of `list` that answer with `records`, logged under the server's
-    /// `instance`.
-    pub(crate) fn new(
-        list: Arc<Directory>,
-        records: ServerRecords,
-        instance: &str,
-    ) -> Result<Self, String> {
+/// The sources of each operator, over one transport.
+struct OperatorSources {
+    list: Arc<Directory>,
+    transport: Arc<HttpTransport>,
+    instance: Arc<str>,
+}
+
+/// Connects the screens to the servers of `list`: the searches of each operator, the screen
+/// that keeps the list and its test.
+pub(crate) fn connect(
+    state: AppState,
+    list: &Arc<Directory>,
+    instance: &str,
+) -> Result<AppState, String> {
+    let sources = Arc::new(OperatorSources::new(Arc::clone(list), instance)?);
+    let of_authorities = Arc::clone(&sources);
+    Ok(state
+        .with_draft_sources_of(move |staff| sources.of(staff, ServerRecords::Bibliographic))
+        .with_authority_sources_of(move |staff| of_authorities.of(staff, ServerRecords::Authority))
+        .with_source_servers(Arc::clone(list) as _)
+        .with_server_tester(Arc::new(Tester::new()?)))
+}
+
+impl OperatorSources {
+    /// The servers of `list`, logged under the server's `instance`.
+    pub(crate) fn new(list: Arc<Directory>, instance: &str) -> Result<Self, String> {
         Ok(Self {
             list,
-            records,
-            transport: HttpTransport::new()?,
-            instance: instance.to_owned(),
+            transport: Arc::new(HttpTransport::new()?),
+            instance: instance.into(),
         })
     }
 
-    /// The servers in use now.
+    /// The servers that answer with `records` and that `staff` asks.
+    pub(crate) fn of(&self, staff: StaffId, records: ServerRecords) -> Arc<LoggedSources> {
+        Arc::new(LoggedSources {
+            list: Arc::clone(&self.list),
+            staff,
+            records,
+            transport: Arc::clone(&self.transport),
+            instance: Arc::clone(&self.instance),
+        })
+    }
+}
+
+impl LoggedSources {
+    /// The servers the operator asks now.
     fn now(&self) -> DraftSources<&HttpTransport, TcpDialer> {
-        DraftSources::new(self.list.asked(self.records), &self.transport, TcpDialer)
+        let servers = self.list.asked(self.staff, self.records);
+        DraftSources::new(servers, &self.transport, TcpDialer)
     }
 
     /// Logs the answer of source `index`, asked at `started`, as `event`.

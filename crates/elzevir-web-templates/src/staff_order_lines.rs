@@ -260,6 +260,9 @@ pub struct StaffOrderLine<'a> {
     pub notices: Vec<Notice>,
     /// The line's facts and prices, for a stored line.
     pub facts: Vec<BasketFact>,
+    /// A stored line's relation map, already drawn
+    /// (docs/specs/interface/relation-map.md, item 15).
+    pub relations: String,
     /// The form, for staff who may change the line.
     pub form: Option<OrderLineForm>,
     /// The button that removes a stored line that may be.

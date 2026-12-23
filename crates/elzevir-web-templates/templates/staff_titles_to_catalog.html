@@ -1,0 +1,41 @@
+{% extends "staff_base.html" %}
+{% block scope %}acervo{% endblock %}
+{% block title %}{{ t.get("to-catalog-title") }}{% endblock %}
+{% block content %}
+<div class="registries bin-page">
+<h1>{{ t.get("to-catalog-title") }}</h1>
+<p class="form-hint">{{ t.get("to-catalog-intro") }}</p>
+{% if let Some(notice) = notice %}<p class="codes-alert codes-saved" role="status">{{ notice }}</p>{% endif %}
+{% if let Some(refused) = refused %}<p class="form-error" role="alert">{{ refused }}</p>{% endif %}
+<p class="muted">{{ total }}</p>
+{% if !rows.is_empty() %}
+<table class="bin-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("to-catalog-what") }}</th>
+    <th scope="col">{{ t.get("to-catalog-received") }}</th>
+    {% if expects %}<th scope="col">{{ t.get("to-catalog-missing") }}</th>{% endif %}
+    <th scope="col"><span class="visually-hidden">{{ t.get("to-catalog-finish") }}</span></th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td>{% if let Some(href) = row.href %}<a href="{{ href }}"{% if loop.first && self.opens() %} autofocus{% endif %}>{{ row.title }}</a>{% else %}{{ row.title }}{% endif %}</td>
+      <td>{{ row.received }}</td>
+      {% if expects %}<td>{{ row.missing }}</td>{% endif %}
+      <td><form method="post" action="/equipe/acervo/a-catalogar">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="instancia" value="{{ row.instance }}">
+        <input type="hidden" name="pagina" value="{{ page }}">
+        <input type="hidden" name="linha" value="{{ loop.index0 }}">
+        <button type="submit" class="quiet" aria-label="{{ self.done_label(row) }}"{% if row.focused %} autofocus{% endif %}>{{ t.get("to-catalog-finish") }}</button>
+      </form></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% if previous.is_some() || next.is_some() %}
+<nav class="duplicate-pages" aria-label="{{ t.get("to-catalog-pages") }}">{% if let Some(url) = previous %}<a href="{{ url }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if let Some(url) = next %}<a href="{{ url }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>
+{% endif %}
+</div>
+{% endblock %}

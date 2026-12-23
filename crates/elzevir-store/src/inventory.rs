@@ -2,16 +2,21 @@
 //! `catalog.inventory` (docs/specs/catalog/inventory.md): the Items read off the shelf
 //! are seen, and the report says what is wrong.
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::inventory::{
-    BranchSide, InventoryLine, InventoryReport, InventoryScan, MAX_INVENTORY_BARCODES,
+    BranchSide, InventoryArea, InventoryFilters, InventoryLine, InventoryReport, InventoryScan,
+    MAX_INVENTORY_BARCODES,
 };
+use elzevir_app::item_status::StatusKind;
 use elzevir_domain::catalog::{InstanceId, ItemId};
-use elzevir_domain::inventory::{ReadItem, in_call_number_range, read_problems, shelf_key, unread};
+use elzevir_domain::inventory::{ReadItem, read_problems, unread};
 use elzevir_domain::policy::CirculationPolicy;
+use elzevir_domain::shelf_order::{Placement, ShelfMark, ShelfScheme};
+use elzevir_domain::shelf_reading::ShelfRange;
 use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::{Connection, params};
@@ -19,39 +24,77 @@ use rusqlite::{Connection, params};
 use crate::catalog::{record_changed, refused};
 use crate::{CommandFailed, StoreError, WriteTx};
 
-/// Every Item with what the inventory looks at, in shelf order once sorted.
-const ITEMS: &str = "SELECT i.id, i.instance_id, i.barcode, i.home_branch, i.holding_branch,
+/// Every Item with what the inventory looks at.
+pub(crate) const ITEMS: &str =
+    "SELECT i.id, i.instance_id, i.barcode, i.home_branch, i.holding_branch,
             i.sublocation_id, i.collection_id, i.call_number, i.lost, i.withdrawn, i.last_seen,
             EXISTS (SELECT 1 FROM loans WHERE item_id = i.id),
             EXISTS (SELECT 1 FROM holds WHERE item_id = i.id AND found = 'W'),
-            n.title
+            n.title, i.damaged, i.not_for_loan, i.policy_id
      FROM items i JOIN instances n ON n.id = i.instance_id";
 
 /// An Item as the inventory sees it.
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "a row of the items query: each flag is a column or a fact read with it"
-)]
-struct Shelved {
-    item: ItemId,
+pub(crate) struct Shelved {
+    pub(crate) item: ItemId,
     instance: InstanceId,
-    barcode: Option<String>,
+    pub(crate) barcode: Option<String>,
     branches: (i64, i64),
     sublocation: Option<i64>,
     collection: Option<i64>,
-    call_number: Option<String>,
-    lost: bool,
-    withdrawn: bool,
-    last_seen: Option<String>,
-    on_loan: bool,
-    waiting: bool,
-    title: String,
+    pub(crate) call_number: Option<String>,
+    lost: i64,
+    withdrawn: i64,
+    pub(crate) last_seen: Option<String>,
+    pub(crate) on_loan: bool,
+    pub(crate) waiting: bool,
+    pub(crate) title: String,
+    damaged: i64,
+    not_for_loan: i64,
+    policy: Option<i64>,
+}
+
+/// What an inventory counts, ready to compare.
+pub(crate) struct Counted<'a> {
+    pub(crate) area: &'a InventoryArea,
+    pub(crate) filters: &'a InventoryFilters,
+    pub(crate) range: ShelfRange,
 }
 
 impl Shelved {
+    pub(crate) fn from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Self> {
+        Ok(Self {
+            item: ItemId(row.get(0)?),
+            instance: InstanceId(row.get(1)?),
+            barcode: row.get(2)?,
+            branches: (row.get(3)?, row.get(4)?),
+            sublocation: row.get(5)?,
+            collection: row.get(6)?,
+            call_number: row.get(7)?,
+            lost: row.get(8)?,
+            withdrawn: row.get(9)?,
+            last_seen: row.get(10)?,
+            on_loan: row.get(11)?,
+            waiting: row.get(12)?,
+            title: row.get(13)?,
+            damaged: row.get(14)?,
+            not_for_loan: row.get(15)?,
+            policy: row.get(16)?,
+        })
+    }
+
+    /// The number of each status it has or could have.
+    pub(crate) fn statuses(&self) -> [(StatusKind, i64); 4] {
+        [
+            (StatusKind::Lost, self.lost),
+            (StatusKind::Damaged, self.damaged),
+            (StatusKind::Withdrawn, self.withdrawn),
+            (StatusKind::NotForLoan, self.not_for_loan),
+        ]
+    }
+
     /// Item 3: in the part of the collection being counted.
-    fn in_area(&self, scan: &InventoryScan) -> bool {
-        let area = &scan.area;
+    fn in_area(&self, counted: &Counted<'_>) -> bool {
+        let area = counted.area;
         let branch = match area.side {
             BranchSide::Home => self.branches.0,
             BranchSide::Holding => self.branches.1,
@@ -63,17 +106,13 @@ impl Shelved {
             && area
                 .collection
                 .is_none_or(|wanted| Some(wanted.0) == self.collection)
-            && in_call_number_range(
-                &shelf_key(self.call_number.as_deref().unwrap_or_default()),
-                area.call_number_from.as_deref(),
-                area.call_number_to.as_deref(),
-            )
+            && counted.range.holds(self.call_number.as_deref())
     }
 
     /// Item 4: in the area and expected on the shelf.
-    fn expected(&self, scan: &InventoryScan) -> bool {
-        let filters = &scan.filters;
-        self.in_area(scan)
+    pub(crate) fn expected(&self, counted: &Counted<'_>) -> bool {
+        let filters = counted.filters;
+        self.in_area(counted)
             && !(filters.skip_on_loan && self.on_loan)
             && !(filters.skip_waiting_holds && self.waiting)
             && filters.not_seen_since.is_none_or(|day| {
@@ -82,6 +121,15 @@ impl Shelved {
                     .as_deref()
                     .is_none_or(|seen| seen < day.to_string().as_str())
             })
+            && (filters.policies.is_empty()
+                || filters
+                    .policies
+                    .iter()
+                    .any(|wanted| Some(wanted.0) == self.policy))
+            && self
+                .statuses()
+                .into_iter()
+                .all(|(kind, number)| filters.takes_status(kind, number))
     }
 
     fn line(&self, problems: Vec<elzevir_domain::inventory::InventoryProblem>) -> InventoryLine {
@@ -97,24 +145,23 @@ impl Shelved {
 
 fn shelved(tx: &WriteTx<'_>) -> Result<Vec<Shelved>, StoreError> {
     let mut statement = tx.connection().prepare_cached(ITEMS)?;
-    let rows = statement.query_map([], |row| {
-        Ok(Shelved {
-            item: ItemId(row.get(0)?),
-            instance: InstanceId(row.get(1)?),
-            barcode: row.get(2)?,
-            branches: (row.get(3)?, row.get(4)?),
-            sublocation: row.get(5)?,
-            collection: row.get(6)?,
-            call_number: row.get(7)?,
-            lost: row.get::<_, i64>(8)? != 0,
-            withdrawn: row.get::<_, i64>(9)? != 0,
-            last_seen: row.get(10)?,
-            on_loan: row.get(11)?,
-            waiting: row.get(12)?,
-            title: row.get(13)?,
-        })
-    })?;
+    let rows = statement.query_map([], Shelved::from_row)?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+/// Puts Items in shelf order: those that read by the scheme first, then the ones whose
+/// place is not certain, by their text, and last the ones without a call number.
+pub(crate) fn in_shelf_order(items: &mut [Shelved], scheme: ShelfScheme) {
+    items.sort_by_cached_key(|item| {
+        let mark = item
+            .call_number
+            .as_deref()
+            .and_then(|text| ShelfMark::read(text, scheme));
+        let certain = mark
+            .as_ref()
+            .is_some_and(|mark| mark.placement() == Placement::ByScheme);
+        (Reverse(certain), mark.is_none(), mark, item.item)
+    });
 }
 
 /// Item 5: the Item is seen on `day` and, if it was lost, found at `found_at`.
@@ -153,6 +200,37 @@ pub(crate) fn seen(
     Ok(())
 }
 
+/// Item 5: every Item read that is not withdrawn is seen that day, and found if it was
+/// lost. Gives how many were marked.
+fn mark_all(
+    tx: &WriteTx<'_>,
+    scan: &InventoryScan,
+    found: &[&Shelved],
+) -> Result<usize, CommandFailed<WriteRefusal>> {
+    let policy = tx.circulation_policy()?;
+    let mut marked = 0;
+    let mut changed = BTreeSet::new();
+    for item in found.iter().filter(|item| item.withdrawn == 0) {
+        let lost = item.lost != 0;
+        mark(
+            tx.connection(),
+            item.item,
+            lost,
+            scan.seen_on,
+            (&scan.at, &policy),
+        )
+        .map_err(StoreError::from)?;
+        marked += 1;
+        if lost {
+            changed.insert(item.instance);
+        }
+    }
+    for instance in changed {
+        record_changed(tx, instance)?;
+    }
+    Ok(marked)
+}
+
 /// Items 5 to 8.
 pub(crate) fn scan(
     tx: &WriteTx<'_>,
@@ -168,7 +246,12 @@ pub(crate) fn scan(
         }));
     }
     let mut items = shelved(tx)?;
-    items.sort_by_cached_key(|item| shelf_key(item.call_number.as_deref().unwrap_or_default()));
+    in_shelf_order(&mut items, scan.scheme);
+    let counted = Counted {
+        area: &scan.area,
+        filters: &scan.filters,
+        range: scan.area.range(scan.scheme),
+    };
     // Koha finds a barcode whatever its case.
     let by_barcode: BTreeMap<String, usize> = items
         .iter()
@@ -190,11 +273,11 @@ pub(crate) fn scan(
             Some(item) => {
                 read.push(ReadItem {
                     item: item.item,
-                    sort_key: shelf_key(item.call_number.as_deref().unwrap_or_default()),
-                    in_place: item.in_area(scan),
+                    call_number: item.call_number.clone().unwrap_or_default(),
+                    in_place: item.in_area(&counted),
                     on_loan: item.on_loan,
-                    was_lost: item.lost,
-                    withdrawn: item.withdrawn,
+                    was_lost: item.lost != 0,
+                    withdrawn: item.withdrawn != 0,
                 });
                 found.push(item);
                 lines.push(None);
@@ -209,28 +292,8 @@ pub(crate) fn scan(
             })),
         }
     }
-    let policy = tx.circulation_policy()?;
-    let found_at = (&scan.at, &policy);
-    let mut changed = BTreeSet::new();
-    for item in found.iter().filter(|item| !item.withdrawn) {
-        // Item 5: seen that day, and found if it was lost.
-        mark(
-            tx.connection(),
-            item.item,
-            item.lost,
-            scan.seen_on,
-            found_at,
-        )
-        .map_err(StoreError::from)?;
-        report.marked += 1;
-        if item.lost {
-            changed.insert(item.instance);
-        }
-    }
-    for instance in changed {
-        record_changed(tx, instance)?;
-    }
-    let mut problems = read_problems(&read, scan.out_of_order).into_iter();
+    report.marked = mark_all(tx, scan, &found)?;
+    let mut problems = read_problems(&read, scan.out_of_order.then_some(scan.scheme)).into_iter();
     let mut found = found.into_iter();
     for slot in &mut lines {
         if slot.is_none()
@@ -241,7 +304,10 @@ pub(crate) fn scan(
         }
     }
     report.lines = lines.into_iter().flatten().collect();
-    let expected: Vec<&Shelved> = items.iter().filter(|item| item.expected(scan)).collect();
+    let expected: Vec<&Shelved> = items
+        .iter()
+        .filter(|item| item.expected(&counted))
+        .collect();
     report.expected = expected.len();
     if scan.compare {
         let read: BTreeSet<ItemId> = read.iter().map(|item| item.item).collect();

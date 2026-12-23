@@ -437,7 +437,7 @@ fn label(t: &I18n, asked: Asked) -> String {
             t.get(relation.label)
         }
         (_, through) => {
-            let name = lines::heading(t, through, asked.field);
+            let name = lines::heading(t, through, asked.field, asked.part);
             match asked.measure {
                 Some(of) => lines::measuring(t, &of, &name),
                 None => name,

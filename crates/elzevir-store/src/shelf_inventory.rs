@@ -10,10 +10,10 @@ use elzevir_app::call_number::Neighbors;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::inventory::{BranchSide, InventoryArea};
 use elzevir_app::shelf_inventory::{
-    ReadBefore, SHOWN, ShelfCounts, ShelfHome, ShelfInventories, ShelfInventoryCommand,
-    ShelfInventoryError, ShelfInventoryOutput, ShelfInventoryRefusal, ShelfItemRead, ShelfNeighbor,
-    ShelfNeighbors, ShelfPlan, ShelfReading, ShelfScan, ShelfSession, ShelfSessionId,
-    ShelfSessionPage,
+    ReadBefore, SHOWN, ShelfAttention, ShelfCounts, ShelfHome, ShelfInventories,
+    ShelfInventoryCommand, ShelfInventoryError, ShelfInventoryOutput, ShelfInventoryRefusal,
+    ShelfItemRead, ShelfList, ShelfMissing, ShelfNeighbor, ShelfNeighbors, ShelfPlan, ShelfReading,
+    ShelfScan, ShelfSession, ShelfSessionId, ShelfSessionPage,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::{InstanceId, ItemId};
@@ -22,6 +22,7 @@ use elzevir_domain::shelf_reading::out_of_order;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
+use crate::inventory::{Counted, ITEMS, Shelved, in_shelf_order};
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
 type Checked<T> = Result<T, CommandFailed<WriteRefusal>>;
@@ -496,12 +497,15 @@ fn sessions(connection: &Connection) -> rusqlite::Result<Vec<ShelfSession>> {
     Ok(found)
 }
 
-fn page(connection: &Connection, id: ShelfSessionId) -> rusqlite::Result<Option<ShelfSessionPage>> {
-    let Some(session) = connection
+fn one(connection: &Connection, id: ShelfSessionId) -> rusqlite::Result<Option<ShelfSession>> {
+    connection
         .prepare_cached(&format!("{SESSIONS} WHERE s.id = ?1"))?
         .query_row([id.0], |row| session(connection, row))
-        .optional()?
-    else {
+        .optional()
+}
+
+fn page(connection: &Connection, id: ShelfSessionId) -> rusqlite::Result<Option<ShelfSessionPage>> {
+    let Some(session) = one(connection, id)? else {
         return Ok(None);
     };
     let holding = session.plan.area.side == BranchSide::Holding;
@@ -513,6 +517,91 @@ fn page(connection: &Connection, id: ShelfSessionId) -> rusqlite::Result<Option<
         })?
         .collect::<rusqlite::Result<_>>()?;
     Ok(Some(ShelfSessionPage { session, latest }))
+}
+
+/// Item 27: the Items the session expects and nobody read in it, in shelf order.
+fn missing(
+    connection: &Connection,
+    id: ShelfSessionId,
+    (offset, limit): (usize, usize),
+) -> rusqlite::Result<Option<ShelfList<ShelfMissing>>> {
+    let Some(session) = one(connection, id)? else {
+        return Ok(None);
+    };
+    let plan = &session.plan;
+    let counted = Counted {
+        area: &plan.area,
+        filters: &plan.filters,
+        range: plan.range(),
+    };
+    let mut items = Vec::new();
+    // The branch is asked of the database, so that a large collection is not read whole.
+    let mut statement = connection.prepare_cached(&format!(
+        "{ITEMS} WHERE (?1 IS NULL OR CASE WHEN ?2 THEN i.holding_branch ELSE i.home_branch END = ?1)
+           AND NOT EXISTS (SELECT 1 FROM inventory_readings
+                           WHERE item_id = i.id AND session_id = ?3)"
+    ))?;
+    let mut rows = statement.query(params![
+        plan.area.branch.map(|branch| branch.0),
+        plan.area.side == BranchSide::Holding,
+        id.0,
+    ])?;
+    while let Some(row) = rows.next()? {
+        let item = Shelved::from_row(row)?;
+        if item.expected(&counted) {
+            items.push(item);
+        }
+    }
+    in_shelf_order(&mut items, plan.scheme);
+    Ok(Some(ShelfList {
+        total: items.len(),
+        lines: items
+            .into_iter()
+            .skip(offset)
+            .take(limit)
+            .map(|item| ShelfMissing {
+                statuses: item
+                    .statuses()
+                    .into_iter()
+                    .filter(|(_, number)| *number != 0)
+                    .collect(),
+                item: item.item,
+                barcode: item.barcode,
+                title: item.title,
+                call_number: item.call_number,
+                last_seen: item.last_seen,
+                on_loan: item.on_loan,
+                waiting: item.waiting,
+            })
+            .collect(),
+        session,
+    }))
+}
+
+/// Item 28: the readings with a problem.
+fn attention(
+    connection: &Connection,
+    id: ShelfSessionId,
+    (offset, limit): (usize, usize),
+) -> rusqlite::Result<Option<ShelfList<ShelfAttention>>> {
+    let Some(session) = one(connection, id)? else {
+        return Ok(None);
+    };
+    let holding = session.plan.area.side == BranchSide::Holding;
+    let whole = |number: usize| i64::try_from(number).unwrap_or(i64::MAX);
+    let lines = connection
+        .prepare_cached(&format!(
+            "{READINGS} AND r.problems <> '[]' ORDER BY r.number LIMIT ?3 OFFSET ?4"
+        ))?
+        .query_map(params![holding, id.0, whole(limit), whole(offset)], |row| {
+            stored(row).map(|(reading, _, by)| ShelfAttention { reading, by })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(Some(ShelfList {
+        total: usize::try_from(session.counts.attention).unwrap_or(usize::MAX),
+        lines,
+        session,
+    }))
 }
 
 fn unavailable(error: &dyn std::error::Error) -> ShelfInventoryError {
@@ -532,6 +621,28 @@ impl ShelfInventories for ElzevirStore {
     ) -> Result<Option<ShelfSessionPage>, ShelfInventoryError> {
         self.readers()
             .read(|connection| page(connection, id))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn shelf_missing(
+        &self,
+        id: ShelfSessionId,
+        offset: usize,
+        limit: usize,
+    ) -> Result<Option<ShelfList<ShelfMissing>>, ShelfInventoryError> {
+        self.readers()
+            .read(|connection| missing(connection, id, (offset, limit)))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn shelf_attention(
+        &self,
+        id: ShelfSessionId,
+        offset: usize,
+        limit: usize,
+    ) -> Result<Option<ShelfList<ShelfAttention>>, ShelfInventoryError> {
+        self.readers()
+            .read(|connection| attention(connection, id, (offset, limit)))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 
