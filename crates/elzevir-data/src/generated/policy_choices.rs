@@ -272,6 +272,48 @@ const SUSPENSIONS_CALENDAR: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
+/// `circulation.debt.auto_use_credits`.
+const AUTO_USE_CREDITS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.auto_use_credits",
+    domain: ChoiceDomain::Circulation,
+    column: "auto_use_credits",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AccountAutoReconcile"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-auto-use-credits",
+    search_words: "choice-auto-use-credits-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.debt.charge_lost_items`.
+const CHARGE_LOST_ITEMS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.charge_lost_items",
+    domain: ChoiceDomain::Circulation,
+    column: "charge_lost_items",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["WhenLostChargeReplacementFee"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-charge-lost-items",
+    search_words: "choice-charge-lost-items-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::PeriodicRun],
+};
+
 /// `circulation.debt.checkout_debt_limit`.
 const CHECKOUT_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     key: "circulation.debt.checkout_debt_limit",
@@ -292,6 +334,28 @@ const CHECKOUT_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.debt.forgive_lost_item_fine`.
+const FORGIVE_LOST_ITEM_FINE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.forgive_lost_item_fine",
+    domain: ChoiceDomain::Circulation,
+    column: "forgive_lost_item_fine",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["WhenLostForgiveFine"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-forgive-lost-item-fine",
+    search_words: "choice-forgive-lost-item-fine-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::PeriodicRun],
 };
 
 /// `circulation.debt.hold_debt_limit`.
@@ -316,6 +380,26 @@ const HOLD_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::Api],
 };
 
+/// `circulation.debt.lost_refund_days`.
+const LOST_REFUND_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.lost_refund_days",
+    domain: ChoiceDomain::Circulation,
+    column: "lost_refund_days",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["NoRefundOnLostReturnedItemsAge"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-lost-refund-days",
+    search_words: "choice-lost-refund-days-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
 /// `circulation.debt.overdue_fine_cap`.
 const OVERDUE_FINE_CAP: ChoiceInfo = ChoiceInfo {
     key: "circulation.debt.overdue_fine_cap",
@@ -336,6 +420,26 @@ const OVERDUE_FINE_CAP: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::Money,
     consumers: &[Channel::Desk, Channel::Sip2, Channel::PeriodicRun],
+};
+
+/// `circulation.debt.paid_lost_refund_days`.
+const PAID_LOST_REFUND_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.paid_lost_refund_days",
+    domain: ChoiceDomain::Circulation,
+    column: "paid_lost_refund_days",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["NoRefundOnLostFinesPaidAge"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-paid-lost-refund-days",
+    search_words: "choice-paid-lost-refund-days-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::Sip2],
 };
 
 /// `circulation.debt.renewal_debt_limit`.
@@ -1749,7 +1853,69 @@ const SERVICE_IDLE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
-/// A policy choice of the domain `circulation`, one per entry of the registry.
+/// `opac.account.approve_details`.
+const APPROVE_DETAILS: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.approve_details",
+    domain: ChoiceDomain::Opac,
+    column: "approve_details",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AutoApprovePatronProfileSettings"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-approve-details",
+    search_words: "choice-approve-details-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `opac.account.password_change`.
+const PASSWORD_CHANGE: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.password_change",
+    domain: ChoiceDomain::Opac,
+    column: "password_change",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OpacPasswordChange"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-password-change",
+    search_words: "choice-password-change-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.account.patron_details`.
+const PATRON_DETAILS: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.patron_details",
+    domain: ChoiceDomain::Opac,
+    column: "patron_details",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACPatronDetails"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-patron-details",
+    search_words: "choice-patron-details-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// A policy choice of `circulation` or `opac`, one per entry of the registry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ChoiceKey {
     /// `circulation.account_messages.password_change_email`.
@@ -1770,12 +1936,22 @@ pub enum ChoiceKey {
     OverdueNoticeCalendar,
     /// `circulation.closed_days.suspensions_calendar`.
     SuspensionsCalendar,
+    /// `circulation.debt.auto_use_credits`.
+    AutoUseCredits,
+    /// `circulation.debt.charge_lost_items`.
+    ChargeLostItems,
     /// `circulation.debt.checkout_debt_limit`.
     CheckoutDebtLimit,
+    /// `circulation.debt.forgive_lost_item_fine`.
+    ForgiveLostItemFine,
     /// `circulation.debt.hold_debt_limit`.
     HoldDebtLimit,
+    /// `circulation.debt.lost_refund_days`.
+    LostRefundDays,
     /// `circulation.debt.overdue_fine_cap`.
     OverdueFineCap,
+    /// `circulation.debt.paid_lost_refund_days`.
+    PaidLostRefundDays,
     /// `circulation.debt.renewal_debt_limit`.
     RenewalDebtLimit,
     /// `circulation.debt.require_payment_method`.
@@ -1898,11 +2074,17 @@ pub enum ChoiceKey {
     ClaimReturnedLostValue,
     /// `circulation.service.service_idle`.
     ServiceIdle,
+    /// `opac.account.approve_details`.
+    ApproveDetails,
+    /// `opac.account.password_change`.
+    PasswordChange,
+    /// `opac.account.patron_details`.
+    PatronDetails,
 }
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 73] = [
+    pub const ALL: [Self; 81] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -1912,9 +2094,14 @@ impl ChoiceKey {
         Self::FinesIncludeGracePeriod,
         Self::OverdueNoticeCalendar,
         Self::SuspensionsCalendar,
+        Self::AutoUseCredits,
+        Self::ChargeLostItems,
         Self::CheckoutDebtLimit,
+        Self::ForgiveLostItemFine,
         Self::HoldDebtLimit,
+        Self::LostRefundDays,
         Self::OverdueFineCap,
+        Self::PaidLostRefundDays,
         Self::RenewalDebtLimit,
         Self::RequirePaymentMethod,
         Self::AllFinesNeedOverride,
@@ -1976,6 +2163,9 @@ impl ChoiceKey {
         Self::ClaimReturnedChargeFee,
         Self::ClaimReturnedLostValue,
         Self::ServiceIdle,
+        Self::ApproveDetails,
+        Self::PasswordChange,
+        Self::PatronDetails,
     ];
 
     /// What the registry declares about this choice.
@@ -1991,9 +2181,14 @@ impl ChoiceKey {
             Self::FinesIncludeGracePeriod => &FINES_INCLUDE_GRACE_PERIOD,
             Self::OverdueNoticeCalendar => &OVERDUE_NOTICE_CALENDAR,
             Self::SuspensionsCalendar => &SUSPENSIONS_CALENDAR,
+            Self::AutoUseCredits => &AUTO_USE_CREDITS,
+            Self::ChargeLostItems => &CHARGE_LOST_ITEMS,
             Self::CheckoutDebtLimit => &CHECKOUT_DEBT_LIMIT,
+            Self::ForgiveLostItemFine => &FORGIVE_LOST_ITEM_FINE,
             Self::HoldDebtLimit => &HOLD_DEBT_LIMIT,
+            Self::LostRefundDays => &LOST_REFUND_DAYS,
             Self::OverdueFineCap => &OVERDUE_FINE_CAP,
+            Self::PaidLostRefundDays => &PAID_LOST_REFUND_DAYS,
             Self::RenewalDebtLimit => &RENEWAL_DEBT_LIMIT,
             Self::RequirePaymentMethod => &REQUIRE_PAYMENT_METHOD,
             Self::AllFinesNeedOverride => &ALL_FINES_NEED_OVERRIDE,
@@ -2057,6 +2252,9 @@ impl ChoiceKey {
             Self::ClaimReturnedChargeFee => &CLAIM_RETURNED_CHARGE_FEE,
             Self::ClaimReturnedLostValue => &CLAIM_RETURNED_LOST_VALUE,
             Self::ServiceIdle => &SERVICE_IDLE,
+            Self::ApproveDetails => &APPROVE_DETAILS,
+            Self::PasswordChange => &PASSWORD_CHANGE,
+            Self::PatronDetails => &PATRON_DETAILS,
         }
     }
 
@@ -2067,7 +2265,7 @@ impl ChoiceKey {
     }
 }
 
-/// A policy choice of the domain `catalog`, one per entry of the registry.
+/// A policy choice of `catalog`, one per entry of the registry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum CatalogChoiceKey {
     /// `catalog.bin.bin_auto_purge`.

@@ -85,9 +85,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ReturnClaimCommand) -> Applied {
         ReturnClaimCommand::Make(asked) => {
             make(connection, asked, (tx.actor(), &tx.circulation_policy()?))
         }
-        ReturnClaimCommand::Settle(asked) => {
-            settle(connection, asked, &tx.circulation_policy()?)
-        }
+        ReturnClaimCommand::Settle(asked) => settle(connection, asked, &tx.circulation_policy()?),
     }
 }
 
@@ -310,11 +308,7 @@ fn close(
 }
 
 /// Settles a claim by hand (items 10, 11 and 14).
-fn settle(
-    connection: &Connection,
-    asked: &SettleClaim,
-    policy: &CirculationPolicy,
-) -> Applied {
+fn settle(connection: &Connection, asked: &SettleClaim, policy: &CirculationPolicy) -> Applied {
     let claim = connection
         .query_row(
             &format!("{CLAIM} WHERE id = ?1 AND patron_id = ?2 AND item_id = ?3"),
@@ -365,9 +359,8 @@ fn give_up(
     }
     let at = asked.at.to_string();
     set_lost(connection, asked.item, status, &at).map_err(storage)?;
-    let changed =
-        crate::item_status::declare_lost(connection, asked.item, (&asked.at, policy))
-            .map_err(storage)?;
+    let changed = crate::item_status::declare_lost(connection, asked.item, (&asked.at, policy))
+        .map_err(storage)?;
     // An Item deleted since the claim has nothing to declare; its claim ends all the same.
     item_given_up(connection, asked.item, &at).map_err(storage)?;
     Ok(answer(ClaimDone {

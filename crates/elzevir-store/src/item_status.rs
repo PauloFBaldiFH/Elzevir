@@ -232,7 +232,13 @@ pub(crate) fn declare_lost(
             to: found.current,
             at: at.clone(),
         };
-        lose(connection, &change, &found, (&at.to_string(), policy), &mut done)?;
+        lose(
+            connection,
+            &change,
+            &found,
+            (&at.to_string(), policy),
+            &mut done,
+        )?;
     }
     Ok(done)
 }

@@ -898,9 +898,8 @@ fn anonymizing_the_patron_takes_the_note_out_of_the_claim_and_of_the_history() {
 #[test]
 fn a_claim_charges_and_forgives_as_the_library_chose_for_a_loss() {
     let library = library();
-    library.sql(
-        "UPDATE circulation_settings SET charge_lost_items = 0, forgive_lost_item_fine = 1",
-    );
+    library
+        .sql("UPDATE circulation_settings SET charge_lost_items = 0, forgive_lost_item_fine = 1");
     let lent = library.lent();
     let (claimed, withdrawn) = (date(2026, 12, 18), date(2026, 12, 20));
     library.night(claimed);
