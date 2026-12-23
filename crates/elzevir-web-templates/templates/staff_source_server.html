@@ -19,6 +19,13 @@
   <p><a href="{{ conflict.theirs }}">{{ t.get("sources-conflict-theirs") }}</a></p>
 </section>
 {% endif %}
+{% if let Some(tested) = tested %}
+<section class="codes-alert{% if tested.failed %} codes-refused{% endif %} server-tested" role="{% if tested.failed %}alert{% else %}status{% endif %}" tabindex="-1" autofocus>
+  <p>{{ tested.text }}</p>
+  {% if !tested.steps.is_empty() %}<ol>{% for step in tested.steps %}<li>{{ step.name }}: {{ step.time }}{% if step.failed %} ({{ t.get("sources-test-stopped") }}){% endif %}</li>{% endfor %}</ol>{% endif %}
+  {% if tested.unsaved %}<p>{{ t.get("sources-test-unsaved") }}</p>{% endif %}
+</section>
+{% endif %}
 <form class="vendor-form server-form" method="post" action="{{ form.action }}" data-unsaved="{{ unsaved }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% if let Some(row_version) = form.row_version %}<input type="hidden" name="row_version" value="{{ row_version }}">{% endif %}
@@ -66,8 +73,16 @@
       {% for index in form.indexes %}<label class="currency-field for-{{ index.records }}"><span>{{ index.label }}</span><input type="text" name="{{ index.name }}" value="{{ index.value }}" maxlength="2000" autocomplete="off" spellcheck="false"{% if form.wrong(index.name.as_str()) %} aria-invalid="true" autofocus{% endif %}></label>{% endfor %}
     </div>
   </section>
+  {% if can_test %}<section class="currency-form" aria-labelledby="server-test-title">
+    <h2 id="server-test-title">{{ t.get("sources-test") }}</h2>
+    <div class="currency-fields">
+      <label class="currency-field"><span>{{ t.get("sources-test-word") }}</span><input type="text" name="palavra" value="{{ form.word }}" maxlength="100" autocomplete="off" data-enter="server-test" aria-describedby="server-test-hint"{% if form.wrong("palavra") %} aria-invalid="true" autofocus{% endif %}></label>
+    </div>
+    <p class="form-hint" id="server-test-hint">{{ t.get("sources-test-hint") }}</p>
+  </section>{% endif %}
   <div class="currency-buttons">
     <button type="submit">{{ t.get("registries-save") }}</button>
+    {% if can_test %}<button type="submit" class="tool-btn" id="server-test" name="testar" value="digitado">{{ t.get("sources-test-do") }}</button>{% endif %}
     <a class="currency-link" href="{{ back }}">{{ t.get("vendor-cancel") }}</a>
   </div>
 </form>
