@@ -64,6 +64,27 @@ fn suspension(t: &I18n) -> Vec<RestrictionRow> {
     )
 }
 
+/// docs/specs/circulation/notices.md, item 17e.
+#[test]
+fn a_failed_notice_says_what_to_correct_in_both_languages() {
+    for ((t, _, next), mobile) in languages().into_iter().zip(["mobile", "celular"]) {
+        let rows = restriction_rows(
+            &t,
+            &[HeldRestriction {
+                cause: RestrictionCause::Rule(RestrictionKind::FailedNotice),
+                end: SuspensionEnd::WhenLifted,
+            }],
+        );
+        assert!(matches!(
+            rows[0].lift,
+            RestrictionLift::Kind("NOTICE_FAILURE_SUSPENSION")
+        ));
+        for part in [next, "e-mail", mobile] {
+            assert!(rows[0].text.contains(part), "{}", rows[0].text);
+        }
+    }
+}
+
 #[test]
 fn every_line_states_operation_fact_source_and_next_step_in_both_languages() {
     for (t, source, next) in languages() {

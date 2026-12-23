@@ -384,6 +384,89 @@ fn the_subscription_page_shows_the_latest_issues_and_links_to_all_of_them() {
     assert_eq!(preview.matches("<tr").count(), 1 + 8, "{preview}");
 }
 
+/// The opening tag of the block `id` of the relation map.
+fn map_block<'p>(page: &'p str, id: &str) -> Option<&'p str> {
+    page.split("<article ")
+        .skip(1)
+        .find(|block| block.contains(&format!("id=\"{id}\"")))
+        .map(|block| block.split_once("</article>").unwrap().0)
+}
+
+/// docs/specs/interface/relation-map.md, items 9 to 13.
+#[test]
+fn the_subscription_page_joins_its_instance_its_issues_and_their_items() {
+    let data = tempfile::tempdir().unwrap();
+    let id = library(data.path());
+    adds_items(data.path(), id, &["R0101"]);
+    let [missing, ninth, tenth] = ["No. 8", "No. 9", "No. 10"].map(|n| issue_id(data.path(), n));
+    let instance = instance_of(data.path(), id);
+    let item: i64 = {
+        let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+        db.execute(
+            "INSERT INTO serial_items (item_id, issue_id) SELECT id, ?1 FROM items",
+            [tenth],
+        )
+        .unwrap();
+        db.query_row("SELECT id FROM items", [], |row| row.get(0))
+            .unwrap()
+    };
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "recebe");
+    let own = format!("/equipe/periodicos/assinaturas/{}", id.0);
+    let page = get(address, &session, &own);
+    assert_status(&page, 200);
+
+    let block = map_block(&page, &format!("instancia-{instance}")).unwrap();
+    assert!(!block.contains("data-parent"), "{block}");
+    assert!(block.contains("href=\"/equipe/acervo?at="), "{block}");
+    let block = map_block(&page, &format!("assinatura-{}", id.0)).unwrap();
+    assert!(block.contains("aria-current=\"page\""), "{block}");
+    let subscribes =
+        format!("data-parent=\"instancia-{instance}\" data-cord-label=\"subscribes to\"");
+    assert!(block.contains(&subscribes), "{block}");
+    let of_it = format!("data-parent=\"assinatura-{}\"", id.0);
+    let block = map_block(&page, &format!("fasciculo-{tenth}")).unwrap();
+    assert!(
+        block.contains(&format!("{of_it} data-cord-label=\"issue of\">")),
+        "{block}"
+    );
+    assert!(
+        block.contains(&format!("href=\"{own}/fasciculos#linha-{tenth}\"")),
+        "{block}"
+    );
+    // The lost issue is older than the three latest ones, and its cord is broken.
+    let block = map_block(&page, &format!("fasciculo-{missing}")).unwrap();
+    let broken = format!(
+        "{of_it} data-cord-label=\"did not come\" data-cord-missing=\"assinatura-{}\"",
+        id.0
+    );
+    assert!(block.contains(&broken), "{block}");
+    // An older issue that arrived is not in the map, which says that there is another.
+    let seventh = issue_id(data.path(), "No. 7");
+    assert_eq!(map_block(&page, &format!("fasciculo-{seventh}")), None);
+    assert!(page.contains("1 other issue<"), "{page}");
+    let block = map_block(&page, &format!("exemplar-{item}")).unwrap();
+    let became = format!("data-parent=\"fasciculo-{tenth}\" data-cord-label=\"became the item\"");
+    assert!(block.contains(&became), "{block}");
+    assert!(block.contains("href=\"/equipe/acervo?q=R0101\""), "{block}");
+
+    // The same relations as text, once at each end, the broken one with its reason.
+    let relations = page.split_once("class=\"relation-list\"").unwrap().1;
+    let relations = relations.split_once("</details>").unwrap().0;
+    let lines = |to: &str| relations.matches(&format!("href=\"#{to}\"")).count();
+    assert_eq!(lines(&format!("instancia-{instance}")), 1, "{relations}");
+    assert_eq!(lines(&format!("fasciculo-{tenth}")), 2, "{relations}");
+    assert_eq!(lines(&format!("fasciculo-{ninth}")), 1, "{relations}");
+    assert_eq!(lines(&format!("exemplar-{item}")), 1, "{relations}");
+    assert_eq!(
+        relations.matches("· did not come").count(),
+        2,
+        "{relations}"
+    );
+    assert_eq!(lines(&format!("assinatura-{}", id.0)), 5, "{relations}");
+    assert!(relations.contains("6 relationships"), "{relations}");
+}
+
 #[test]
 fn the_list_of_issues_shows_every_issue_with_its_state() {
     let data = tempfile::tempdir().unwrap();

@@ -31,6 +31,7 @@ pub(crate) fn section(
     PasswordSection {
         action: format!("/equipe/leitores/{id}/senha"),
         has_password,
+        first_only: false,
         notice,
         error,
     }
