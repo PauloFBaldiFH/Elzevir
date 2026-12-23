@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 
 use elzevir_app::catalog::{CodeLists, ItemNotes, ItemView, Movement};
 use elzevir_app::material::{CarrierKind, ContentKind, Material};
-use elzevir_app::opac::{self, RecordPage, ResultsPage};
+use elzevir_app::opac::{self, Missing, RecordPage, ResultsPage};
 use elzevir_app::opac_rules::OpacSight;
 use elzevir_domain::catalog::{
     AgentKind, IdentifierKind, InstanceId, ItemId, NoteKind, SubjectKind, WorkRelationKind,
@@ -415,9 +415,14 @@ async fn instance(State(state): State<AppState>, Path(id): Path<String>) -> Resp
     .await;
     match read {
         Ok(Ok(Some(record))) => Json(record).into_response(),
-        Ok(Ok(None)) => match crate::opac::withdrawn(&state, id).await {
-            Some(true) => crate::opac::gone(error(StatusCode::GONE, "gone")),
-            Some(false) => error(StatusCode::NOT_FOUND, "not_found"),
+        Ok(Ok(None)) => match crate::opac::why_missing(&state, id, None).await {
+            Some(Missing::Merged(InstanceId(kept))) => {
+                let address = INSTANCE_PATH.replace("{id}", &kept.to_string());
+                let body = error(StatusCode::MOVED_PERMANENTLY, "merged");
+                crate::opac::merged(&address, body)
+            }
+            Some(Missing::Withdrawn) => crate::opac::gone(error(StatusCode::GONE, "gone")),
+            Some(Missing::Unknown) => error(StatusCode::NOT_FOUND, "not_found"),
             None => unavailable(),
         },
         Ok(Err(())) | Err(_) => unavailable(),

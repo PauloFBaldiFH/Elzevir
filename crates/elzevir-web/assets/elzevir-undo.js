@@ -7,6 +7,8 @@ import { changes, dirtyForm, reloadFields, showAlert, snapshot } from "/static/e
 const KEPT = "elzevir.catalog.undo";
 /** A notice follows the page only when it is read again at once, not to a later visit. */
 const FRESH = 15000;
+/** How long the page takes to leave, at most, before it is taken as staying. */
+const STAYED = 5000;
 
 const notice = document.querySelector(".undo-notice");
 const said = notice?.querySelector(".undo-said");
@@ -26,11 +28,15 @@ function show(text, address, redo) {
 
 document.addEventListener("elzevir-saved", (event) => show(notice?.dataset.saved, event.detail, false));
 
+/** What the notice is to say on the page being read again, when it does not say it here. */
+let next = null;
+
 // Some saves read the page again: the notice comes back with it.
 window.addEventListener("pagehide", () => {
   if (!notice || notice.hidden) return;
+  const now = next ?? { text: said.textContent, address: notice.dataset.address, redo: Boolean(notice.dataset.again) };
   try {
-    sessionStorage.setItem(KEPT, JSON.stringify({ at: Date.now(), text: said.textContent, address: notice.dataset.address, redo: Boolean(notice.dataset.again) }));
+    sessionStorage.setItem(KEPT, JSON.stringify({ at: Date.now(), ...now }));
   } catch {
     // Storage blocked: the change is still in the History, with its "Undo…".
   }
@@ -54,28 +60,41 @@ async function undo() {
     const response = await fetch(address, {
       method: "POST",
       credentials: "same-origin",
-      headers: { Accept: "application/json", "X-Elzevir-Csrf": document.querySelector(".catalog")?.dataset.csrf ?? "" },
+      headers: { Accept: "application/json", "X-Elzevir-Csrf": document.querySelector(".catalog, .record-duplicates")?.dataset.csrf ?? "" },
     });
     if (response.ok || response.status === 409) outcome = await response.json();
   } catch {
     outcome = null;
   }
-  button.disabled = false;
-  if (!outcome) {
-    show(notice.dataset.failed, address, Boolean(notice.dataset.again));
-    return;
-  }
   // Undoing an undoing gives the change back, so it offers "Undo" again.
-  show([outcome.said, ...outcome.lines].join("\n"), outcome.redo, !notice.dataset.again);
-  if (!outcome.done) {
-    button.focus();
+  const answer = outcome
+    ? { text: [outcome.said, ...outcome.lines].join("\n"), address: outcome.redo, redo: !notice.dataset.again }
+    : { text: notice.dataset.failed, address, redo: Boolean(notice.dataset.again) };
+  const tell = () => {
+    next = null;
+    button.disabled = false;
+    show(answer.text, answer.address, answer.redo);
+  };
+  if (!outcome?.done) {
+    tell();
+    if (outcome) button.focus();
     return;
   }
+  // Said only once the page is read again: until then, a save of a block being edited would
+  // still carry the version from before, and be refused as changed underneath; and what is
+  // done in a page about to be left is lost.
   if (!dirtyForm(document)) {
+    next = answer;
     location.reload();
+    // Whoever stays, asked about something else not saved in the page, is told here.
+    setTimeout(tell, STAYED);
     return;
   }
-  await readAgain(outcome.shown);
+  try {
+    await readAgain(outcome.shown);
+  } finally {
+    tell();
+  }
   button.focus();
 }
 

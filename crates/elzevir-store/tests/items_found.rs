@@ -12,7 +12,7 @@ use elzevir_app::export::item_codes;
 use elzevir_app::import::{ImportOptions, import_marc21};
 use elzevir_app::items_found::{ItemOrder, ItemsAsked, ItemsFoundReader, SHELF_ORDER_LIMIT};
 use elzevir_app::search::DayRange;
-use elzevir_domain::catalog::{BranchId, InstanceId, Money};
+use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money};
 use elzevir_marc::Limits;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
@@ -214,6 +214,20 @@ fn a_filter_of_the_item_chooses_the_items_and_not_all_of_their_titles() {
         "L1 L6"
     );
     assert_eq!(with(|asked| asked.instances = Some(Vec::new())), "");
+    let picked = |ids: Vec<ItemId>| {
+        let asked = ItemsAsked {
+            items: Some(ids),
+            ..ItemsAsked::default()
+        };
+        barcodes(&store, &asked).join(" ")
+    };
+    let asked = ItemsAsked {
+        branches: vec![branch],
+        ..ItemsAsked::default()
+    };
+    let items = store.items_found(&asked, 0, 100).unwrap().items;
+    assert_eq!(picked(vec![items[5].view.id, items[2].view.id]), "L2 L5");
+    assert_eq!(picked(Vec::new()), "");
     // Outside the branch the same titles have other copies, which the filter leaves out.
     let all = store.items_found(&ItemsAsked::default(), 0, 1).unwrap();
     assert!(all.total > COPIES.len());

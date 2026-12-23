@@ -21,10 +21,19 @@ Some days before a patron's enrolment ends, the library tells the patron, who ca
 
 11. **The choice.** `circulation.enrolment.notify_borrower_departure` (Koha: `NotifyBorrowerDeparture`, 30 by default), a whole number in the group "Enrolment": how many days before the last day of the enrolment the screens start to say so. Zero never warns. It is apart from the notice of items 1 to 10, as in Koha: one tells whoever opens a screen, the other goes to the patron.
 12. **On the desk.** The patron's record says "The enrolment ends on ..." under the situation, from that many days before the last day until the last day itself, with "Renew enrolment" for whoever edits patrons. It stops nothing, so it is no line of the situation ([patrons](patrons.md), item 37) and the patron stays in good standing. Once the enrolment ended, the situation says it instead. When the library makes no loan due after the enrolment (`return_before_expiry`), the warning says that too, as Koha's does.
-13. **In the patron's account.** The page says the same to the patron, who is asked to talk to the library, and also when the enrolment ended (Koha: `opac-user.pl`, `warndeparture` and `warnexpired`).
+13. **In the patron's account.** The page says the same to the patron, who is asked to talk to the library, and also when the enrolment ended (Koha: `opac-user.pl`, `warndeparture` and `warnexpired`). A patron who may renew their own enrolment is told so instead ([self-renewal](self-renewal.md), item 6).
 14. **On the SIP2 terminal.** The screen message says "Your card will expire on ..." where it says that the account has expired ([sip2](sip2.md), item 21). Koha starts it one day later there than on the desk: with 30, the desk warns from 30 days before and the terminal from 29. The terminal keeps Koha's count, and with 1 it warns on the last day only.
 15. **The impact preview** says how many patrons have the warning on the desk now and how many would have it with the number typed.
 16. **The switch from Koha** brings `NotifyBorrowerDeparture` with the other choices.
+
+### The list of enrolments about to end
+
+17. **What it lists.** `GET /equipe/leitores/vencimentos`, a work list of the Patrons hub: the patrons whose enrolment ends from today until as many days ahead as the choice of item 11 says, so every patron on it has the warning of item 12 on their record and no other patron has. At zero, the library asked for no warning: the list has nobody and says why. An anonymized patron is not on it, nor a registration that waits for acceptance ([patron account](../opac/patron-account.md), item 40), which has its own list. An enrolment that already ended is not work about to come: the situation of the record says it, and the change of many patrons finds it by its dates.
+18. **Which branch.** The patrons of the session's active branch, as the loans overdue ([overdue list](overdue-list.md)); every patron in a library without branches.
+19. **What it shows.** The last day, the name, which opens the record, the card number and the category, 50 to a page with the total. It opens with the enrolment that ends first; it can also be sorted by name. A page past the end goes to the last one.
+20. **Who opens it.** Whoever registers and edits patrons, who are the ones who can renew. The page names patrons.
+21. **The count** is on the Patrons card of the staff home and on the Patrons hub, read by the same query as the list; zero is not shown.
+22. **From the list to the work.** The record renews one enrolment. "Change the end of all of them" opens the change of many patrons ([patron batches](patron-batches.md), item 5) with the filter filled in: the branch and the two dates of the list. Nothing is changed before its preview.
 
 ## 2. Edge cases
 
@@ -40,6 +49,8 @@ Some days before a patron's enrolment ends, the library tells the patron, who ca
 10. The warning at 30: 31 days before, nothing; 30, the desk and the account; 29 to the last day, the terminal too; the day after, the enrolment ended everywhere.
 11. The warning with a number past the last date a calendar holds: every enrolment that has not ended has it.
 12. An anonymized patron, without an enrolment: no warning.
+13. The list at 30: an enrolment that ended yesterday is not on it; one that ends today, tomorrow or in 30 days is; one that ends in 31 days is not.
+14. The list and an enrolment renewed while it was open: the next opening leaves the patron out, and the count goes down.
 
 ## 3. Origin in Koha
 
@@ -56,8 +67,12 @@ Some days before a patron's enrolment ends, the library tells the patron, who ca
 - **Phone calls** (`phone`, `itiva`) do not exist in Elzevir ([message preferences](message-preferences.md), item 2).
 - **The letter's own text does not come from Koha** (item 9), as the text of no circulation letter does ([cutover](../migration/koha-cutover.md), item 9d): the library writes it on the notices screen.
 
+- **The list** (items 17 to 22): Koha has no screen for it, only a guided report the library writes.
+
 ## 5. Parity
 
 Rules read in Koha's source and its test `t/db_dependent/Koha/Patrons.t` (`search_upcoming_membership_expires`, whose cases are edge cases 1 and 4). Exit class N2: `crates/elzevir-domain/src/expiry_notice.rs`, `crates/elzevir-store/tests/expiry_notices.rs` and `crates/elzevir/tests/expiry_notices_page.rs`.
 
 The warning (items 11 to 14) closes at N3: 28 cases recorded on Koha 26.05.06 by `tools/koha-parity/enrolment_departure.pl` in `crates/elzevir/tests/data/koha-enrolment-departure-oracle.tsv`, four values of the preference by seven distances to the last day, for the desk and for the terminal, compared by `crates/elzevir/tests/enrolment_choices.rs`.
+
+The list (items 17 to 22) closes at N2, awaiting N4: `crates/elzevir-store/tests/enrolments_ending.rs` and `crates/elzevir/tests/enrolments_ending_page.rs`.

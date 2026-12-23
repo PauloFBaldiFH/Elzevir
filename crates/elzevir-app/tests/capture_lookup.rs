@@ -194,6 +194,7 @@ fn review_uses_native_work_and_ordered_headings_and_preserves_both_sides() {
             (AgentKind::Organization, "Atlas Collective".into()),
         ],
         isbns: vec!["9780306406157".into(), "9788560342013".into()],
+        ..CaptureFields::default()
     };
     let review = lookup.review_source(photo.clone(), 0, 0).unwrap();
     assert_eq!(

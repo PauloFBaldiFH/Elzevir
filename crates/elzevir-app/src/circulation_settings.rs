@@ -9,7 +9,7 @@ use elzevir_data::policy_choice::{ChoiceDomain, ChoicePermission, ChoiceType, Se
 use elzevir_domain::category_move::OnCategoryChange;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::SharedField;
-use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatus};
+use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatus, IgnoredStatuses};
 use elzevir_domain::hold_pickup::MovableStatus;
 use elzevir_domain::loan_counts::LoanCountField;
 use elzevir_domain::notice_email::NoticeEmail;
@@ -18,6 +18,7 @@ pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, Resolved, Source};
 use elzevir_domain::policy_consent::PolicyConsent;
 use elzevir_domain::renewal::OverduesBlockRenewing;
+use elzevir_domain::return_claim::ClaimCharge;
 use elzevir_domain::suspension::SuspensionsCalendar;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -631,6 +632,20 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         ChoiceKey::RenewalDebtLimit => money(policy.renewal_debt_limit()),
         ChoiceKey::HoldDebtLimit => money(policy.hold_debt_limit()),
         ChoiceKey::OverdueFineCap => money(policy.overdue_fine_cap()),
+        ChoiceKey::AllowTooManyOverride => boolean(policy.allow_too_many_override()),
+        ChoiceKey::AllowNotForLoanOverride => boolean(policy.allow_not_for_loan_override()),
+        ChoiceKey::LostItemCheckout => {
+            let resolved = policy.lost_item_checkout();
+            named(resolved.value.koha_name(), resolved.source)
+        }
+        ChoiceKey::OverduesBlockCheckout => {
+            let resolved = policy.overdues_block_checkout();
+            named(resolved.value.koha_name(), resolved.source)
+        }
+        ChoiceKey::AutoReturnCheckedOut => boolean(policy.auto_return_checked_out()),
+        ChoiceKey::RestrictionBlocksRenewing => boolean(policy.restriction_blocks_renewing()),
+        ChoiceKey::BlockWithdrawnReturns => boolean(policy.block_withdrawn_returns()),
+        ChoiceKey::BlockLostReturns => boolean(policy.block_lost_returns()),
         ChoiceKey::OverduesBlockRenewing => named_by(
             policy.overdues_block_renewing(),
             OverduesBlockRenewing::koha_name,
@@ -653,6 +668,7 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         ChoiceKey::ItemBarcodeFallbackSearch => boolean(policy.item_barcode_fallback_search()),
         ChoiceKey::MembershipExpiryDaysNotice => whole(policy.membership_expiry_days_notice()),
         ChoiceKey::HoldReminderDays => whole(policy.hold_reminder_days()),
+        ChoiceKey::HoldForSuggester => boolean(policy.hold_for_suggester()),
         ChoiceKey::WelcomeEmail => boolean(policy.welcome_email()),
         ChoiceKey::PasswordChangeEmail => boolean(policy.password_change_email()),
         ChoiceKey::PaymentReceiptEmail => boolean(policy.payment_receipt_email()),
@@ -674,6 +690,8 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         ChoiceKey::RenewalNotice => boolean(policy.renewal_notice()),
         ChoiceKey::HoldPlacedPatronEmail => boolean(policy.hold_placed_patron_email()),
         ChoiceKey::HoldPlacedLibraryEmail => boolean(policy.hold_placed_library_email()),
+        ChoiceKey::ClaimReturnedChargeFee => claim_charge(policy.return_claim_charge()),
+        ChoiceKey::ClaimReturnedLostValue => whole(policy.claim_returned_lost_value()),
         ChoiceKey::PrintNoticesMaxLines => whole(policy.print_notices_max_lines()),
         ChoiceKey::EmailOverduesNoEmail => boolean(policy.email_overdues_no_email()),
         ChoiceKey::UpdateExpiryDateOnCategoryChange => named_by(
@@ -745,11 +763,7 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
             whole(policy.decrease_loan_high_holds_duration())
         }
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
-            let resolved = policy.decrease_loan_high_holds_ignore_statuses();
-            set_of(
-                resolved.value.iter().map(IgnoredStatus::koha_name),
-                resolved.source,
-            )
+            ignored_statuses(policy.decrease_loan_high_holds_ignore_statuses())
         }
     }
 }
@@ -761,6 +775,19 @@ fn set_of(names: impl Iterator<Item = &'static str>, source: Source) -> Resolved
         value: ChoiceValue::OptionSet(OptionSet::of(names).unwrap_or(OptionSet::EMPTY)),
         source,
     }
+}
+
+/// The Item statuses that high holds ignore as a set choice, with its source.
+fn ignored_statuses(resolved: Resolved<IgnoredStatuses>) -> Resolved<ChoiceValue> {
+    set_of(
+        resolved.value.iter().map(IgnoredStatus::koha_name),
+        resolved.source,
+    )
+}
+
+/// Whether a claim charges the patron as a choice, with its source.
+const fn claim_charge(resolved: Resolved<ClaimCharge>) -> Resolved<ChoiceValue> {
+    named(resolved.value.koha_name(), resolved.source)
 }
 
 /// Fields of the patron form as a set choice, with its source.

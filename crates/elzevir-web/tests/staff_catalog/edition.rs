@@ -239,7 +239,7 @@ async fn field_preview_requires_the_current_comparison_and_an_explicit_duplicate
     let preview = |view: &Value| format!("{ROOT}/{}/previa", view["comparison"].as_str().unwrap());
     let first = preview(&compared);
     let url = preview(&json(send(&app, select()).await).await);
-    let choices = r#"{"choose":{"title":"edition","contributions":{"replace":[["family","North"],["person","Alice"]]},"isbns":{"replace":["0-306-40615-2"]}}}"#;
+    let choices = r#"{"choose":{"title":"edition","contributions":{"replace":[["family","North"],["person","Alice"]]},"isbns":{"replace":["0-306-40615-2"]},"edition":"omit","place":"omit","publisher":"omit","date":"omit","extent":"omit","series":"omit","languages":"omit"}}"#;
     let another = signed_in(&app).await;
     let other = page_token(&app, &another).await;
     for (request, status) in [
@@ -260,7 +260,11 @@ async fn field_preview_requires_the_current_comparison_and_an_explicit_duplicate
         assert_eq!(send(&app, request).await.status(), status);
     }
     for bad in [
-        choices.replace("edition", "omit"),
+        choices.replace(r#""title":"edition""#, r#""title":"omit""#),
+        // A decision that is missing is not a decision to leave out.
+        choices.replace(r#","languages":"omit""#, ""),
+        choices.replace(r#""publisher":"omit""#, r#""publisher":{"replace":" "}"#),
+        choices.replace(r#""languages":"omit""#, r#""languages":{"replace":["PT"]}"#),
         choices.replace("family", "forged"),
         choices.replace("0-306-40615-2", "invalid"),
         choices.replace(
@@ -341,7 +345,9 @@ async fn incomplete_matches_block_a_preview_but_omission_uses_the_final_empty_se
     let view = json(send(&app, post(&page["page"], "comparar", SOURCE)).await).await;
     let choose = |isbns: Value| {
         let input = serde_json::json!({
-            "choose": {"title": "photograph", "contributions": "omit", "isbns": isbns}
+            "choose": {"title": "photograph", "contributions": "omit", "isbns": isbns,
+                "edition": "omit", "place": "omit", "publisher": "omit", "date": "omit",
+                "extent": "omit", "series": "omit", "languages": "omit"}
         });
         post(&view["comparison"], "previa", &input.to_string())
     };
@@ -367,3 +373,4 @@ async fn incomplete_matches_block_a_preview_but_omission_uses_the_final_empty_se
 }
 
 mod gaps;
+mod wider;
