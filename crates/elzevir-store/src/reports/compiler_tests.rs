@@ -581,6 +581,86 @@ fn a_ranking_has_every_group_or_the_first_ones_asked_for() {
 }
 
 #[test]
+fn a_summary_keeps_only_the_lines_whose_measures_pass() {
+    let (_dir, db) = catalog();
+    let kept = |keep: serde_json::Value, answers: &[Vec<Given>]| {
+        let mut body = serde_json::json!({
+            "version": 2, "entity": "item",
+            "show": {"summary": {
+                "groups": [{"field": "instance.id"}],
+                "measures": [{"of": {"count": "id"}}, {"of": {"sum": "price"}}],
+                "keep": keep
+            }}
+        });
+        if !answers.is_empty() {
+            body["questions"] = serde_json::json!([{"name": "least"}]);
+        }
+        let report = definition::open(&body.to_string()).unwrap();
+        // `run` also compares the number of lines with the total.
+        run(&db, &compile(&report, answers).unwrap())
+            .into_iter()
+            .map(|line| line.into_iter().next().unwrap())
+            .collect::<Vec<_>>()
+    };
+    let test = |measure: &str, field: &str, is: serde_json::Value| serde_json::json!({"where": {"field": {measure: field}, "is": is}});
+    // Instance 1 has two Items and one price, 1050; 2 has one, free; 3 has one, 990.
+    let more = |number: i64| serde_json::json!({"more": {"number": number}});
+    let cents = |cents: i64| serde_json::json!({"more": {"amount": cents}});
+    assert_eq!(kept(test("count", "id", more(1)), &[]), ids(&[1]));
+    assert_eq!(kept(test("sum", "price", cents(0)), &[]), ids(&[1, 3]));
+    assert_eq!(kept(test("average", "price", cents(1049)), &[]), ids(&[1]));
+    // What decides needs neither to be shown nor to be of the entity itself.
+    assert_eq!(
+        kept(
+            test(
+                "greatest",
+                "acquired_on",
+                serde_json::json!({"less": {"day": "2025-01-01"}})
+            ),
+            &[]
+        ),
+        ids(&[1])
+    );
+    let hub = test("count", "instance.work.hub.id", more(0));
+    assert_eq!(kept(hub.clone(), &[]), ids(&[3]));
+    assert_eq!(kept(not(hub), &[]), ids(&[1, 2]));
+    // A measure of nothing passes no comparison, and its denial does.
+    let late = test(
+        "least",
+        "acquired_on",
+        serde_json::json!({"more": {"day": "1900-01-01"}}),
+    );
+    assert_eq!(kept(late.clone(), &[]), ids(&[1, 3]));
+    assert_eq!(kept(not(late), &[]), ids(&[2]));
+    assert_eq!(
+        kept(test("least", "acquired_on", "missing".into()), &[]),
+        ids(&[2])
+    );
+    let asked = test(
+        "count",
+        "id",
+        serde_json::json!({"at_least": {"question": "least"}}),
+    );
+    assert_eq!(kept(asked.clone(), &[vec![Given::Number(2)]]), ids(&[1]));
+    assert_eq!(kept(asked, &[vec![Given::Number(3)]]), ids(&[]));
+
+    // With a limit, the first of the lines kept; without groups, the one line or none.
+    let mut body = serde_json::json!({
+        "version": 2, "entity": "item", "limit": 1,
+        "show": {"summary": {
+            "groups": [{"field": "instance.id"}],
+            "measures": [{"of": {"count": "id"}}],
+            "keep": test("count", "id", serde_json::json!({"less": {"number": 2}}))
+        }}
+    });
+    assert_eq!(lines(&db, &body), ["2 1"]);
+    body["show"]["summary"]["groups"] = serde_json::json!([]);
+    assert!(lines(&db, &body).is_empty());
+    body["show"]["summary"]["keep"] = test("count", "id", more(3));
+    assert_eq!(lines(&db, &body), ["4"]);
+}
+
+#[test]
 fn a_work_of_three_contributors_counts_once() {
     let (_dir, db) = catalog();
     let mut body = serde_json::json!({

@@ -6,6 +6,7 @@ mod blocks;
 mod files;
 mod loans;
 mod pressed;
+mod summaries;
 
 use std::fmt::Write as _;
 use std::net::SocketAddr;

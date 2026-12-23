@@ -12,7 +12,9 @@ use super::field::FieldSql;
 use super::joins::{Builder, From};
 use super::text::place;
 use super::{Bound, Given};
-use crate::reports::definition::{Condition, Filter, Operand, Reach, ReachMany, Related, Test};
+use crate::reports::definition::{
+    Condition, Filter, Keep, Operand, Reach, ReachMany, Related, Test,
+};
 use crate::reports::search_text;
 
 impl Builder<'_> {
@@ -30,6 +32,24 @@ impl Builder<'_> {
                 let mut rows = self.list(list.of.many, &row);
                 format!("(EXISTS (SELECT 1 {}))", self.belonging(&mut rows, list))
             }
+        }
+    }
+
+    /// A filter of the lines of a summary, once their rows are together.
+    pub(super) fn kept(&mut self, from: &mut From, keep: &Keep<Reach>) -> String {
+        let mut group = |parts: &[Keep<Reach>], with: &str| {
+            let parts: Vec<_> = parts.iter().map(|part| self.kept(from, part)).collect();
+            format!("({})", parts.join(with))
+        };
+        match keep {
+            Filter::All(parts) => group(parts, " AND "),
+            Filter::Any(parts) => group(parts, " OR "),
+            Filter::Not(part) => format!("({} IS NOT TRUE)", self.kept(from, part)),
+            Filter::Where(Condition { field, is }) => {
+                let measure = FieldSql::plain(self.measured(from, field));
+                self.test(&measure, is)
+            }
+            Filter::Some(list) => match list.of {},
         }
     }
 

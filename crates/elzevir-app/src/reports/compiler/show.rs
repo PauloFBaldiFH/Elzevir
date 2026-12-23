@@ -34,13 +34,12 @@ impl Builder<'_> {
         let mut from = self.from(report.entity);
         let groups = match &report.show {
             Show::Rows(_) => None,
-            Show::Summary(summary) => Some(
-                summary
-                    .groups
-                    .iter()
+            Show::Summary(summary) => {
+                let groups: Vec<_> = (summary.groups.iter())
                     .map(|group| self.field(&mut from, &group.field).held())
-                    .collect::<Vec<_>>(),
-            ),
+                    .collect();
+                Some(grouped(&groups) + &self.having(&mut from, summary))
+            }
         };
         let counted = match limit {
             Some(limit) => format!("min(count(*), {})", self.bind(Bound::Integer(limit.into()))),
@@ -50,7 +49,7 @@ impl Builder<'_> {
         let sql = match groups {
             None => format!("SELECT {counted}\n{rows}"),
             Some(groups) => {
-                let lines = format!("SELECT count(*)\n{rows}{}", grouped(&groups));
+                let lines = format!("SELECT count(*)\n{rows}{groups}");
                 format!("SELECT {counted} FROM ({lines})")
             }
         };
@@ -146,6 +145,7 @@ impl Builder<'_> {
             }
         }
         order.extend(ties);
+        let kept = self.having(from, summary);
         let rows = self.passing(from, report);
         let order = if order.is_empty() {
             String::new()
@@ -153,10 +153,17 @@ impl Builder<'_> {
             format!("\nORDER BY {}", order.join(", "))
         };
         format!(
-            "SELECT {}\n{rows}{}{order}",
+            "SELECT {}\n{rows}{}{kept}{order}",
             shown.join(", "),
             grouped(&keys)
         )
+    }
+
+    /// Which lines of the summary stay.
+    fn having(&mut self, from: &mut From, summary: &Summary<Reach>) -> String {
+        summary.keep.as_ref().map_or_else(String::new, |keep| {
+            format!("\nHAVING {}", self.kept(from, keep))
+        })
     }
 
     /// What a list of the row comes to. The rows of the list are read apart, so they multiply
@@ -188,7 +195,7 @@ impl Builder<'_> {
         }
     }
 
-    fn measured(&mut self, from: &mut From, of: &Measurement<Reach>) -> String {
+    pub(super) fn measured(&mut self, from: &mut From, of: &Measurement<Reach>) -> String {
         match of {
             Measurement::Count(reach) => format!("count({})", self.field(from, reach).held()),
             Measurement::Distinct(reach) => {
