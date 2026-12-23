@@ -341,6 +341,9 @@ pub enum Permission {
     ///
     /// Koha: the `acquisition.group_manage` permission.
     BasketGroups,
+    /// May keep the donors and the material that comes without a purchase
+    /// (docs/specs/acquisitions/gifts.md, item 13). Koha has none: a gift is an order there.
+    Gifts,
 }
 
 impl Permission {
@@ -374,6 +377,7 @@ impl Permission {
         Self::ReceiveOrders,
         Self::DeleteBaskets,
         Self::BasketGroups,
+        Self::Gifts,
         Self::Cataloguing,
         Self::FastCataloging,
         Self::PublicLists,
@@ -494,6 +498,7 @@ impl Permission {
             Self::ReceiveOrders => "receive",
             Self::DeleteBaskets => "delete_baskets",
             Self::BasketGroups => "basket_groups",
+            Self::Gifts => "gifts",
         }
     }
 
@@ -567,6 +572,7 @@ impl Permission {
             "receive" => Some(Self::ReceiveOrders),
             "delete_baskets" => Some(Self::DeleteBaskets),
             "basket_groups" => Some(Self::BasketGroups),
+            "gifts" => Some(Self::Gifts),
             _ => None,
         }
     }
@@ -647,6 +653,7 @@ impl Permission {
                 Self::ReceiveOrders,
                 Self::DeleteBaskets,
                 Self::BasketGroups,
+                Self::Gifts,
             ],
             _ => &[],
         }

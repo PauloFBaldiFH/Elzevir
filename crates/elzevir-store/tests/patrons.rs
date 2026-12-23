@@ -257,6 +257,7 @@ fn an_edit_needs_the_version_it_read() {
                 patron,
                 row_version,
                 category_notices: false,
+                checked_on: None,
                 fields,
             })),
         )
@@ -283,6 +284,7 @@ fn an_edit_needs_the_version_it_read() {
                 patron: PatronId(99),
                 row_version: 1,
                 category_notices: false,
+                checked_on: None,
                 fields: changed,
             })),
         )),
@@ -543,6 +545,7 @@ fn anonymizing_follows_a_changed_card_number_and_spares_a_namesake() {
             patron: ana,
             row_version: 1,
             category_notices: false,
+            checked_on: None,
             fields: changed,
         })),
     )

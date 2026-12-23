@@ -83,6 +83,8 @@ pub(crate) enum Event {
         kept: u64,
         /// Purchase suggestions deleted (docs/specs/acquisitions/suggestions.md, item 28).
         suggestions: u64,
+        /// Donors whose data was erased (docs/specs/acquisitions/gifts.md, item 11).
+        donors: u64,
         /// Results of reports deleted at the end of their validity
         /// (docs/specs/operations/reports.md, "Kept results", item 5).
         report_results: u64,
@@ -293,10 +295,11 @@ fn retention_applied(
         anonymized,
         kept,
         suggestions,
+        donors,
         report_results,
-    ]: [u64; 6],
+    ]: [u64; 7],
 ) {
-    tracing::info!(target: TARGET, institution = "local", instance, event = "patrons.retention_applied", history, log_lines, anonymized, kept, suggestions, report_results, "retention periods applied");
+    tracing::info!(target: TARGET, institution = "local", instance, event = "patrons.retention_applied", history, log_lines, anonymized, kept, suggestions, donors, report_results, "retention periods applied");
 }
 
 /// What the late run of serial issues did (docs/specs/serials/late-issues.md, item 7).
@@ -407,6 +410,15 @@ fn hold_reminders(instance: &str, done: Option<(u64, u64)>) {
     }
 }
 
+/// The suspended holds whose day came and were resumed; `None` when the run failed.
+fn suspended_holds(instance: &str, resumed: Option<u64>) {
+    if let Some(resumed) = resumed {
+        tracing::info!(target: TARGET, institution = "local", instance, event = "holds.resumed", resumed, "suspended holds whose day came resumed");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "holds.resume_failed", "suspended holds run failed; retried next hour");
+    }
+}
+
 pub(crate) fn emit(instance: &str, event: Event) {
     match event {
         Event::ServerStarted | Event::ServerStopped | Event::ServerFailed => {
@@ -458,6 +470,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
             anonymized,
             kept,
             suggestions,
+            donors,
             report_results,
         } => retention_applied(
             instance,
@@ -467,6 +480,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
                 anonymized,
                 kept,
                 suggestions,
+                donors,
                 report_results,
             ],
         ),
