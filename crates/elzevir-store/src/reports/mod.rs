@@ -11,6 +11,8 @@ mod corpus_tests;
 #[cfg(test)]
 mod described_tests;
 mod fund_orders;
+#[cfg(test)]
+mod hold_tests;
 pub(crate) mod library;
 #[cfg(test)]
 mod loan_tests;
