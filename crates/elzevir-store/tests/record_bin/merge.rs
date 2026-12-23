@@ -105,8 +105,8 @@ fn the_answers_decide_and_the_rest_adds_up() {
         }
     }
     let merged = library.merge(staff, merge);
-    assert_eq!(merged.kept, InstanceId(full.other));
-    assert_eq!(merged.items.len(), 2);
+    assert_eq!(merged.kept, at(EntityKind::Instance, full.other));
+    assert_eq!(merged.moved.len(), 2);
     assert_eq!(
         merged.emptied,
         [
@@ -229,7 +229,7 @@ fn a_merge_is_undone_once_and_not_after_its_record_went_for_good() {
     let undone = library.unmerge(staff, first.batch);
     assert_eq!(undone.unfit, []);
     assert_eq!(
-        undone.above,
+        undone.restored,
         first.emptied.iter().rev().copied().collect::<Vec<_>>()
     );
     assert_eq!(

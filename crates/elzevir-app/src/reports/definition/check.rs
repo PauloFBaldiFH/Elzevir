@@ -159,7 +159,7 @@ impl Kind {
     pub const fn answer(self) -> Answer {
         match self {
             Self::Text | Self::CallNumber => Answer::Text,
-            Self::Date => Answer::Day,
+            Self::Date | Self::Moment => Answer::Day,
             Self::Money => Answer::Amount,
             Self::Identifier | Self::Number | Self::YesNo | Self::Coded(_) | Self::Fixed(_) => {
                 Answer::Number
@@ -211,6 +211,7 @@ impl Choice {
             | Kind::Text
             | Kind::CallNumber
             | Kind::Date
+            | Kind::Moment
             | Kind::Money => None,
         }
     }
@@ -447,7 +448,7 @@ fn measurement(entity: EntityId, of: Measurement) -> Result<Measurement<Reach>, 
         let field = reach(entity, &path)?;
         match field.field.kind {
             Kind::Number | Kind::Money => Ok(field),
-            Kind::Date if days => Ok(field),
+            Kind::Date | Kind::Moment if days => Ok(field),
             _ => Err(Flaw::NotMeasured(path.0)),
         }
     };
@@ -648,7 +649,7 @@ impl Check {
                     | Kind::Coded(_)
                     | Kind::Number
                     | Kind::Identifier => Read::Joined(field),
-                    Kind::Date | Kind::Money | Kind::YesNo | Kind::Fixed(_) => {
+                    Kind::Date | Kind::Moment | Kind::Money | Kind::YesNo | Kind::Fixed(_) => {
                         return Err(Flaw::NotJoined(path.0));
                     }
                 }
