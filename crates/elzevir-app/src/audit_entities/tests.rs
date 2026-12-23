@@ -113,6 +113,7 @@ fn before(hold: Option<i64>) -> BeforeCheckout {
                 expires_on: None,
                 suspended: false,
                 suspended_until: None,
+                channel: Some(1),
             })
         }),
     }
