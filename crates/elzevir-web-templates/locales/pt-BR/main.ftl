@@ -9929,6 +9929,22 @@ receiving-title = Receber na nota fiscal
 receiving-invoice = A nota fiscal
 receiving-closed = Esta nota fiscal está fechada e não recebe mais nada.
 receiving-closed-link = Abrir a nota fiscal para reabri-la
+receiving-read = Código do livro
+receiving-read-hint = Leia o ISBN da contracapa, ou o código de barras de um exemplar já etiquetado. A linha que espera por ele abre com os exemplares preenchidos.
+receiving-read-find = Achar a linha
+receiving-read-answer = Para que serve o código
+receiving-read-several = { $count } linhas deste fornecedor esperam este livro. Escolha a que será recebida.
+receiving-read-not-a-book = “{ $code }” não é um ISBN nem o código de barras de um exemplar. Leia de novo o código da contracapa, ou procure a linha pelo título.
+receiving-read-not-awaited = Nenhuma linha deste fornecedor espera o livro { $code }.
+receiving-read-title-not-awaited = Nenhuma linha deste fornecedor espera “{ $title }” ({ $code }).
+receiving-read-here = Exemplares já recebidos nesta nota fiscal
+receiving-read-close = Fechar a cesta { $name }, que tem o livro e ainda está aberta
+receiving-read-order = Pedir na cesta { $name }
+receiving-read-new-basket = Pedir em uma cesta nova
+receiving-read-add-copies = Acrescentar exemplares no acervo, sem pedido
+receiving-read-catalog = Catalogar, sem pedido
+receiving-read-ways-hint = Uma linha é recebida depois que a cesta dela é fechada, menos em um pedido permanente. Depois, leia o livro de novo.
+receiving-labels = Pôr os exemplares desta nota fiscal em um lote de etiquetas
 receiving-awaiting = Linhas à espera de recebimento
 receiving-awaiting-none = Nenhuma linha deste fornecedor espera recebimento.
 receiving-filter-title = Título
@@ -9941,6 +9957,10 @@ receiving-copies-standing = Pedido permanente
 receiving-receive = Receber
 receiving-by-fund = Recebido por fundo
 receipt-saved = Exemplares recebidos.
+receipt-saved-title = “{ $title }”: { $copies ->
+    [1] 1 exemplar recebido.
+   *[other] { $copies } exemplares recebidos.
+}
 receipt-undone = Recebimento desfeito: os exemplares aguardam recebimento de novo.
 receipt-already-saved = Este recebimento já foi registrado. Nada foi recebido duas vezes.
 receipt-already-undone = Este recebimento já foi desfeito. Nada mais mudou.
