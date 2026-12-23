@@ -101,6 +101,7 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
             }],
             instances: vec![FamilyInstance {
                 opac_hidden: false,
+                hidden_by_rule: false,
                 id: InstanceId(n * 10),
                 version: 1,
                 title: title.to_owned(),

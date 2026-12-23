@@ -7,10 +7,10 @@ expression: text
   1 verificação precisa de atenção
 
    Verificações                                                        Arquivo de suporte
-   * Banco de dados          Certo                                     Reúne o estado do servidor e os eventos recentes em um arquivo
-   * Busca do catálogo       Certo                                     ZIP, sem senhas nem dados de leitores. Envie-o a quem ajuda a sua
-   * Integridade do banco    Certo                                     biblioteca. O arquivo é salvo na pasta em que este painel foi
-   * Catálogo responde       Falhou                                    aberto.
+   * Banco de dados          Certo                                     Reúne o estado do servidor e os eventos recentes, sem senhas nem
+   * Busca do catálogo       Certo                                     dados de leitores. Envie-o a quem ajuda a sua biblioteca.
+   * Integridade do banco    Certo
+   * Catálogo responde       Falhou
    * Pasta da biblioteca     Ainda não verificado
    * Disco local             Ainda não verificado
    * Espaço livre            100.0 MiB

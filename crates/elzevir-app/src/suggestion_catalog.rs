@@ -12,6 +12,7 @@ use unicode_normalization::char::is_combining_mark;
 
 use crate::catalog::{CatalogReader, InstanceView};
 use crate::opac::{self, OpacError, OpacScope, OpacSearch};
+use crate::opac_rules::OpacSight;
 use crate::purchase_suggestions::{
     MAX_ISBN_CHARS, MAX_QUANTITY, MAX_TEXT_CHARS, Suggestion, SuggestionFields,
 };
@@ -154,10 +155,11 @@ where
         collection: None,
         page: 1,
         refined: opac::Refined::default(),
+        sight: OpacSight::Public,
     };
     let found = opac::search(index, catalog, None, &asked)?;
     for row in found.rows {
-        if let Some(page) = opac::record(catalog, row.hit.instance)?
+        if let Some(page) = opac::record(catalog, row.hit.instance, OpacSight::Public)?
             && same_title(fields, &page.instance)
         {
             return Ok(Some(row.hit.instance));
