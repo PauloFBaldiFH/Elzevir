@@ -755,14 +755,12 @@
       "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
     },
     "ClaimReturnedChargeFee": {
-      "destino": "planejada",
-      "item": "W3-19",
-      "nota": "The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices."
+      "destino": "escolha",
+      "nota": "`circulation.return_claims.claim_returned_charge_fee` of data/elzevir/policy-choices.json, in the group \"Returns the patron claims\" (docs/specs/circulation/return-claims.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "ClaimReturnedLostValue": {
-      "destino": "planejada",
-      "item": "W3-19",
-      "nota": "The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices."
+      "destino": "escolha",
+      "nota": "`circulation.return_claims.claim_returned_lost_value` of data/elzevir/policy-choices.json, in the group \"Returns the patron claims\" (docs/specs/circulation/return-claims.md), set under Administration > Policy choices; the switch saves the value Koha had; with none, a claimed Item gets the lost status 1, where Koha offers no claims."
     },
     "ClaimReturnedWarningThreshold": {
       "destino": "planejada",

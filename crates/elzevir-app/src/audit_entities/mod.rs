@@ -847,6 +847,13 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::ReduceCharge(request) => accounts::reduced(request, output),
         CirculationCommand::UseCredits(request) => accounts::credits_used(request, output),
         CirculationCommand::SetItemStatus(change) => one(E::Item, change.item.0),
+        CirculationCommand::ReturnClaim(command) => {
+            let (patron, item) = command.about();
+            Touches::default()
+                .id(E::Patron, patron.0)
+                .id(E::Item, item.0)
+                .or(Untouched::Run)
+        }
         CirculationCommand::Transfer(request) => Touches::default()
             .barcode(&request.barcode)
             .or(Untouched::Run),

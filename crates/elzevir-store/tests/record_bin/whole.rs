@@ -247,6 +247,10 @@ const FATES: &[(&str, Fate)] = &[
         "returned_loans",
         Elsewhere("history, which keeps the number"),
     ),
+    (
+        "return_claims",
+        Elsewhere("history, which keeps the number"),
+    ),
     ("local_uses", Elsewhere("history, which keeps the number")),
     ("transfers", Elsewhere("history, which keeps the number")),
     (

@@ -87,6 +87,16 @@
       "why": "Movements between the lines of an account that stays."
     },
     {
+      "table": "return_claims",
+      "links": ["patron_id"],
+      "personal": ["note"],
+      "other": ["id", "loan_id", "item_id", "made_at", "made_by", "status_given", "charged", "outcome", "settled_at", "found_at"],
+      "export": ["return_claims"],
+      "movement": {"patron_id": "loans"},
+      "anonymize": "clear",
+      "why": "The claim stays on the anonymized record, which names no one; what the staff wrote goes, here and in the audit log (return-claims.md, item 1)."
+    },
+    {
       "table": "patron_restrictions",
       "links": ["patron_id"],
       "personal": ["reason", "patron_text", "origin"],
