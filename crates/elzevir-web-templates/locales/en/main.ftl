@@ -5124,6 +5124,7 @@ trail-catalog-back = Back to the catalog
 trail-catalog-unlink-authority = Unlinked from records
 trail-catalog-name-in-work = Name corrected in one Work only
 trail-catalog-merge-authorities = Merged with another authority
+trail-catalog-undo-authority-merge = Undid a merge of authorities
 trail-catalog-mark-distinct-authorities = Marked as not a duplicate
 trail-catalog-delete-authorities = Deleted
 trail-catalog-link-to-authority-records = Linked to authority records

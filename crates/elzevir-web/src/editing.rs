@@ -614,7 +614,7 @@ fn accepted(output: CatalogOutput, new_family: bool) -> Response {
         CatalogOutput::AuthorityUnlinked { works } => {
             Json(UnlinkedAuthority { works: works.len() }).into_response()
         }
-        CatalogOutput::AuthoritiesMerged { kept, works } => Json(MergedAuthorities {
+        CatalogOutput::AuthoritiesMerged { kept, works, .. } => Json(MergedAuthorities {
             works: works.len(),
             kept: match kept {
                 LinkedAuthority::Agent(id) => format!("/equipe/acervo/autoridade/{}/campos", id.0),
