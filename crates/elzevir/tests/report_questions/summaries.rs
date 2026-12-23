@@ -43,3 +43,63 @@ fn a_summary_asks_what_a_line_must_measure_to_stay() {
     let none = run(addr, &sender, &path, "q.least=901");
     assert!(none.contains("No line passes the filter"));
 }
+
+#[test]
+fn percentages_add_up_and_the_total_is_of_the_whole_report() {
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    stacks(&db);
+    let (_server, addr) = start(data.path());
+    let sender = sign_in(addr, "sender");
+    let by_branch = json!({
+        "version": 2, "entity": "item",
+        "show": {"summary": {
+            "groups": [{"field": "home_branch.name"}],
+            "measures": [
+                {"of": {"count": "id"}, "title": "Copies"},
+                {"of": {"count": "id"}, "share": true},
+                {"of": {"sum": "price"}}
+            ],
+            "totals": true
+        }}
+    });
+    assert_status(&import(addr, &sender, "By branch", &by_branch), 303);
+    let path = format!("{STUDIO}/1/rodar");
+    let page = run(addr, &sender, &path, "");
+    for part in [
+        ">Item ID: how many (%)</button>",
+        "<tr><td>East</td><td>900</td><td>75.00</td><td>9450.00</td></tr>",
+        "<tr><td>West</td><td>300</td><td>25.00</td><td>3150.00</td></tr>",
+        r#"<tfoot><tr><th scope="row">Total of the report</th><td>1200</td><td>100.00</td><td>12600.00</td></tr></tfoot>"#,
+    ] {
+        assert!(page.contains(part), "{part}: {page}");
+    }
+    let csv = run(addr, &sender, &path, "size=50&format=csv");
+    assert!(
+        csv.contains("East,900,75.00,9450.00\r\nWest,300,25.00,3150.00\r\n")
+            && csv.contains("Total of the report,1200,100.00,12600.00\r\n"),
+        "{csv}"
+    );
+    let json = run(addr, &sender, &path, "size=50&format=json");
+    assert!(
+        json.contains(r#""total":2,"totals":[null,1200,100.00,12600.00]}"#),
+        "{json}"
+    );
+
+    // The rows themselves: 50 on the page, all of them in the total.
+    let prices = json!({
+        "version": 2, "entity": "item",
+        "show": {"rows": {
+            "columns": [{"field": "price"}, {"field": "barcode"}], "totals": [1]
+        }}
+    });
+    assert_status(&import(addr, &sender, "Prices", &prices), 303);
+    let page = run(addr, &sender, &format!("{STUDIO}/2/rodar"), "sort=-2");
+    assert_eq!(page.matches("<td>10.50</td>").count(), 50);
+    assert!(
+        page.contains(
+            r#"<tr><th scope="row">12600.00</th><td>Total of the report</td></tr></tfoot>"#
+        ),
+        "{page}"
+    );
+}
