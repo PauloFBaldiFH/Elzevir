@@ -174,6 +174,9 @@ jobs:
       - name: Check that the block editor of reports works under the staff security policy in Chromium and Firefox
         working-directory: e2e
         run: npm run report-blocks -- ../target/debug/elzevir chromium firefox
+      - name: Check that every kind of report opens as blocks and reads back the same in Chromium and Firefox
+        working-directory: e2e
+        run: npm run report-editor -- ../target/debug/elzevir chromium firefox
       - name: Check that the staff entries lead somewhere in Chromium and Firefox
         working-directory: e2e
         run: npm run staff-entries -- ../target/debug/elzevir chromium firefox
