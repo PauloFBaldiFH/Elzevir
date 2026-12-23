@@ -3,6 +3,8 @@
 //! "Report query"), beside today's Studio over the same fictional catalog.
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use elzevir_app::reports;
 use elzevir_app::reports::catalog::{Field, FieldComparison, InventorySource};
@@ -78,7 +80,11 @@ fn catalog() -> (tempfile::TempDir, Connection) {
 fn compile(report: &Checked, answers: &[Vec<Given>]) -> Result<Query, CompileError> {
     let access = Access {
         branches: &[BranchId(1)],
-        permissions: &BTreeSet::from([Permission::Cataloguing, Permission::OperateDesk]),
+        permissions: &BTreeSet::from([
+            Permission::Cataloguing,
+            Permission::OperateDesk,
+            Permission::SeePatrons,
+        ]),
     };
     let filled = Filled {
         report,
@@ -889,14 +895,17 @@ fn has_some_and_has_none_part_every_row() {
 #[test]
 fn whatever_the_model_allows_runs() {
     let (_dir, mut db) = catalog();
-    // No entity of the model declares a personal field yet, so none may be read.
-    db.authorizer(Some(|context: rusqlite::hooks::AuthContext<'_>| {
+    // A report reads a column with personal data only when it says so.
+    let says = Arc::new(AtomicBool::new(false));
+    let allowed = Arc::clone(&says);
+    db.authorizer(Some(move |context: rusqlite::hooks::AuthContext<'_>| {
         if let AuthAction::Read {
             table_name,
             column_name,
         } = context.action
             && (PERSONAL_TABLES.iter())
                 .any(|table| table.table == table_name && table.personal.contains(&column_name))
+            && !allowed.load(Ordering::Relaxed)
         {
             return Authorization::Deny;
         }
@@ -912,6 +921,7 @@ fn whatever_the_model_allows_runs() {
         u16::try_from(state >> 48).unwrap()
     };
     let mut with_lines = 0;
+    let mut with_patrons = 0;
     let mut crossed = 0;
     for _ in 0..1500 {
         let choices: Vec<_> = (0..80).map(|_| choice()).collect();
@@ -919,6 +929,8 @@ fn whatever_the_model_allows_runs() {
             let drawn = any_report::draw(&choices, other);
             let report = definition::open(&drawn.body.to_string()).unwrap();
             let query = compile(&report, &drawn.answers).unwrap();
+            says.store(!query.personal().is_empty(), Ordering::Relaxed);
+            with_patrons += usize::from(says.load(Ordering::Relaxed));
             let lines = run(&db, &query);
             with_lines += usize::from(!lines.is_empty());
             if let Some(wide) = wide(&db, &report, &drawn.answers) {
@@ -927,6 +939,7 @@ fn whatever_the_model_allows_runs() {
         }
     }
     assert!(with_lines > 1000, "{with_lines}");
+    assert!(with_patrons > 100, "{with_patrons}");
     assert!(crossed > 50, "{crossed}");
 }
 
@@ -939,10 +952,9 @@ fn wide(db: &Connection, report: &Checked, answers: &[Vec<Given>]) -> Option<Que
 }
 
 fn wide_with(report: &Checked, answers: &[Vec<Given>], heads: &[Option<Bound>]) -> Query {
-    let permissions = BTreeSet::from([Permission::Cataloguing, Permission::OperateDesk]);
     let access = Access {
         branches: &[BranchId(1)],
-        permissions: &permissions,
+        permissions: &BTreeSet::from(Permission::ALL),
     };
     let filled = Filled {
         report,
