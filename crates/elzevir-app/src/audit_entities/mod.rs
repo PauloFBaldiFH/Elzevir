@@ -116,7 +116,7 @@ pub const RECORD_DEFAULTS: i64 = 7;
 
 impl AuditEntity {
     /// Every kind, in number order.
-    pub const ALL: [Self; 25] = [
+    pub const ALL: [Self; 26] = [
         Self::Hub,
         Self::Work,
         Self::Instance,
