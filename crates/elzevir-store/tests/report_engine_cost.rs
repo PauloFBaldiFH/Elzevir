@@ -294,7 +294,8 @@ fn emitted_report_cost() {
                 "INSERT INTO staff_accounts (id, login, password_hash) VALUES (7, 'author', 'x');
                  INSERT INTO staff_permissions (staff_id, permission) VALUES
                     (7, 'staff_interface'), (7, 'report_studio'), (7, 'report_export'),
-                    (7, 'cataloguing'), (7, 'operate_desk');
+                    (7, 'cataloguing'), (7, 'operate_desk'),
+                    (7, 'see_patrons');
                  INSERT INTO report_branch_grants (staff_id, branch_id) SELECT 7, id FROM branches;",
             )
             .unwrap();
@@ -376,6 +377,11 @@ fn emitted() -> Vec<(&'static str, serde_json::Value, Vec<Given>)> {
         (
             "Instances by publisher",
             summary("instance", "publisher", serde_json::json!({"count": "id"})),
+            vec![],
+        ),
+        (
+            "C-05, overdue loans with the patron",
+            corpus::c_05(),
             vec![],
         ),
         (
