@@ -678,7 +678,7 @@ fn waiting_holds(
 /// A checkout or its undo: who borrowed, the Item, and the borrower's hold it filled or
 /// gave back (checkout.md, item 42).
 fn lent(
-    patron: elzevir_domain::patron::PatronId,
+    patron: PatronId,
     barcode: &str,
     output: &CirculationOutput,
 ) -> Touched {
