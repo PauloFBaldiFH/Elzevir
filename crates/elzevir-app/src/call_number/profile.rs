@@ -4,7 +4,7 @@
 use super::biography::Life;
 use super::filing::{TitleRule, typed};
 use super::reason::{EntryIssue, Reasons, TitleUsed, filed_title};
-use super::volume::says_what_it_numbers;
+use super::volume::{ItemParts, says_what_it_numbers};
 use super::{
     Adjustment, AuthorTable, BiographyRule, CompiledRule, Corporate, CriticismRule, EventRule,
     EventUsed, LanguageMark, MainEntry, NewRecord, Personal, TranslationIssue, TranslatorMark,
@@ -270,7 +270,14 @@ impl Profile {
                 || !used.insert(key)
                 || !matches!(
                     key,
-                    "class" | "notation" | "edition" | "year" | "volume" | "copy" | "inventory"
+                    "class"
+                        | "notation"
+                        | "edition"
+                        | "year"
+                        | "volume"
+                        | "chronology"
+                        | "copy"
+                        | "inventory"
                 )
             {
                 return Err(Issue::Layout);
@@ -343,7 +350,13 @@ impl Profile {
         } else {
             String::new()
         };
-        Ok([first, base.compose("2", "0002", "3")?])
+        let second = ItemParts {
+            copy: "2",
+            inventory: "0002",
+            volume: "3",
+            chronology: "2026",
+        };
+        Ok([first, base.compose_item(&second)?])
     }
 
     /// Resolve the bibliographic parts once, never changing the Work.
@@ -628,6 +641,12 @@ fn display(rule: Frequency, value: &str) -> bool {
 }
 
 impl Prepared<'_> {
+    /// Whether the layout has a place for the chronology.
+    #[must_use]
+    pub fn shows_chronology(&self) -> bool {
+        self.parts.iter().any(|part| part.key == "chronology")
+    }
+
     /// Whether the layout has a place for the volume.
     #[must_use]
     pub fn shows_volume(&self) -> bool {
@@ -653,11 +672,24 @@ impl Prepared<'_> {
         true
     }
 
+    /// [`Self::compose_item`] for an Item without a chronology.
+    ///
+    /// # Errors
+    /// As [`Self::compose_item`].
+    pub fn compose(&self, copy: &str, inventory: &str, volume: &str) -> Result<String, Issue> {
+        self.compose_item(&ItemParts {
+            copy,
+            inventory,
+            volume,
+            chronology: "",
+        })
+    }
+
     /// Render one draft row, preserving significant punctuation and zeroes.
     ///
     /// # Errors
     /// Refuses empty, oversized or multi-line results.
-    pub fn compose(&self, copy: &str, inventory: &str, volume: &str) -> Result<String, Issue> {
+    pub fn compose_item(&self, item: &ItemParts<'_>) -> Result<String, Issue> {
         let mut pieces = Vec::new();
         for p in &self.parts {
             let value = match p.key {
@@ -665,9 +697,10 @@ impl Prepared<'_> {
                 "notation" => &self.notation,
                 "year" => &self.year,
                 "edition" => &self.edition,
-                "inventory" => inventory,
-                "copy" if display(self.profile.copy, copy) => copy,
-                "volume" => volume,
+                "inventory" => item.inventory,
+                "copy" if display(self.profile.copy, item.copy) => item.copy,
+                "volume" => item.volume,
+                "chronology" => item.chronology,
                 _ => "",
             }
             .trim();

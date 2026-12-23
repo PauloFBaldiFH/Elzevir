@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 
 use super::biography::Life;
 use super::{
-    Adjustment, EntrySource, EventUsed, Issue, Mark, NewRecord, Prepared, Profile, ShelfKind,
-    ShelfMatch, Tables,
+    Adjustment, EntrySource, EventUsed, Issue, ItemParts, Mark, NewRecord, Prepared, Profile,
+    ShelfKind, ShelfMatch, Tables,
 };
 
 /// The digits that may extend an author number, in the order they are tried. 0 and 1 are
@@ -59,14 +59,13 @@ pub struct Request<'a> {
     pub choice: &'a str,
     /// The choices made for this preview only.
     pub adjustment: &'a Adjustment,
-    /// Copy, inventory number and volume of the row.
-    pub row: [&'a str; 3],
+    /// The parts of the row.
+    pub row: ItemParts<'a>,
 }
 
 impl Request<'_> {
     fn compose(&self, base: &Prepared<'_>) -> Result<String, Issue> {
-        let [copy, inventory, volume] = self.row;
-        base.compose(copy, inventory, volume)
+        base.compose_item(&self.row)
     }
 }
 
@@ -326,7 +325,11 @@ mod tests {
             tables: &Tables::file(Some(Arc::new(table))),
             choice: "",
             adjustment,
-            row: ["2", "", "3"],
+            row: ItemParts {
+                copy: "2",
+                volume: "3",
+                ..ItemParts::default()
+            },
         };
         let found = profile.alternatives(&request, closest, &author).unwrap();
         found
@@ -428,7 +431,7 @@ mod tests {
                 tables: &Tables::file(Some(Arc::new(table))),
                 choice: "",
                 adjustment,
-                row: ["", "", ""],
+                row: ItemParts::default(),
             };
             let found = profile.alternatives(&request, Some(closest), &[]).unwrap();
             let shown = |other: Alternative| format!("{:?} {}", other.way, other.number);
@@ -489,7 +492,7 @@ mod tests {
                 tables: &Tables::file(Some(Arc::new(table))),
                 choice: "",
                 adjustment: &Adjustment::default(),
-                row: ["", "", ""],
+                row: ItemParts::default(),
             };
             let profile = Profile {
                 biography: BiographyRule::Subject,
@@ -545,7 +548,7 @@ mod tests {
             tables: &Tables::file(Some(Arc::new(table))),
             choice: "",
             adjustment: &Adjustment::default(),
-            row: ["", "", ""],
+            row: ItemParts::default(),
         };
         let profile = Profile {
             compiled: CompiledRule::Title,
@@ -569,7 +572,7 @@ mod tests {
             tables: &Tables::file(Some(Arc::new(table))),
             choice: "",
             adjustment: &Adjustment::default(),
-            row: ["", "", ""],
+            row: ItemParts::default(),
         };
         let profile = Profile {
             corporate: Corporate::Full,
