@@ -1,0 +1,25 @@
+{% extends "staff_base.html" %}
+{% block scope %}leitores{% endblock %}
+{% block title %}{{ t.get("category-ages-title") }}: {{ name }}{% endblock %}
+{% block content %}
+<div class="registries category-ages">
+<p><a href="/equipe/leitores/categorias">{{ t.get("patron-categories-title") }}</a></p>
+<h1>{{ t.get("category-ages-title") }}: {{ name }}</h1>
+<p class="form-hint">{{ t.get("category-ages-intro") }}</p>
+{% if saved %}<p class="codes-alert codes-saved" role="status">{{ t.get("registries-saved") }}</p>{% endif %}
+{% if let Some(key) = refused %}<p class="codes-alert codes-refused" role="alert">{{ t.get(key) }}</p>{% endif %}
+<form method="post" action="/equipe/leitores/categorias/{{ id }}/idades" class="registry-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <p><label>{{ t.get("category-ages-field-from") }} <input type="number" name="de" value="{{ form.from }}" min="0" max="{{ max_age }}" autofocus aria-describedby="ages-hint"></label>
+  <label>{{ t.get("category-ages-field-to") }} <input type="number" name="ate" value="{{ form.to }}" min="0" max="{{ max_age }}" aria-describedby="ages-hint"></label>
+  <span class="form-hint" id="ages-hint">{{ t.get("category-ages-hint") }}</span></p>
+  <p><label>{{ t.get("category-ages-field-next") }} <select name="depois" aria-describedby="next-hint">
+    <option value="">{{ t.get("category-ages-next-none") }}</option>
+    {% for (other, label, chosen) in others %}<option value="{{ other }}"{% if *chosen %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select></label>
+  <span class="form-hint" id="next-hint">{{ t.get("category-ages-next-hint") }}</span></p>
+  <button type="submit">{{ t.get("registries-save") }}</button>
+</form>
+<p><a href="/equipe/leitores/categorias/{{ id }}/historico">{{ t.get("trail-item-link") }}</a></p>
+</div>
+{% endblock %}

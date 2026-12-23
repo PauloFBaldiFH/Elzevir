@@ -1,25 +1,34 @@
--- Undo migration 306 (the reports that answer by address).
+-- Undo migration 308 (the reports that answer by address).
 DROP TABLE report_answers;
 DROP TABLE report_keys;
 DROP TABLE report_addresses;
--- Undo migration 305 (the results of reports that are kept).
+-- Undo migration 307 (the results of reports that are kept).
 DROP TABLE report_result_patrons;
 DROP TABLE report_result_lines;
 DROP TABLE report_results;
 ALTER TABLE circulation_settings DROP COLUMN kept_patron_reports;
 ALTER TABLE circulation_settings DROP COLUMN kept_reports;
--- Undo migration 304 (the groups of the reports of the institution; its columns go with
+-- Undo migration 306 (the groups of the reports of the institution; its columns go with
 -- the reports below).
 DROP TABLE report_groups;
--- Undo migration 303 (the desk exceptions and the sign-ins to the OPAC).
+-- Undo migration 305 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;
--- Undo migration 302 (each renewal of a loan).
+-- Undo migration 304 (each renewal of a loan).
 DROP TABLE loan_renewals;
--- Undo migration 301 (the channel of a hold).
+-- Undo migration 303 (the channel of a hold).
 DROP INDEX IF EXISTS ended_holds_by_instance;
 ALTER TABLE ended_holds DROP COLUMN channel;
 ALTER TABLE holds DROP COLUMN channel;
+-- Undo migration 302 (the ages of the patron categories).
+DROP INDEX patrons_by_category_and_birth;
+ALTER TABLE patron_categories DROP COLUMN next_category_id;
+ALTER TABLE patron_categories DROP COLUMN age_from;
+ALTER TABLE patron_categories DROP COLUMN age_to;
+-- Undo migration 301 (the donors and the permission `gifts`).
+DROP TABLE donors;
+DELETE FROM staff_permissions WHERE permission = 'gifts';
+DELETE FROM staff_profile_permissions WHERE permission = 'gifts';
 -- Undo migration 300 (what undoes a merge of authorities).
 DROP TABLE authority_merge_works;
 DROP TABLE authority_merge_undo;

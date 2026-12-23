@@ -91,6 +91,8 @@ pub enum AuditEntity {
     Settings,
     /// A server records are copied from.
     SourceServer,
+    /// A donor of the library (docs/specs/acquisitions/gifts.md, item 14).
+    Donor,
     /// A saved report, of a person or of the institution.
     Report,
 }
@@ -114,7 +116,7 @@ pub const RECORD_DEFAULTS: i64 = 7;
 
 impl AuditEntity {
     /// Every kind, in number order.
-    pub const ALL: [Self; 25] = [
+    pub const ALL: [Self; 26] = [
         Self::Hub,
         Self::Work,
         Self::Instance,
@@ -139,6 +141,7 @@ impl AuditEntity {
         Self::CirculationRules,
         Self::Settings,
         Self::SourceServer,
+        Self::Donor,
         Self::Report,
     ];
 
@@ -171,7 +174,8 @@ impl AuditEntity {
             Self::CirculationRules => 22,
             Self::Settings => 23,
             Self::SourceServer => 24,
-            Self::Report => 25,
+            Self::Donor => 25,
+            Self::Report => 26,
         }
     }
 
@@ -450,6 +454,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::RoutingLists(command) => one(E::Subscription, command.subscription.0),
         WriteCommand::Vendors(command) => families::vendor(command, output),
         WriteCommand::SourceServers(command) => families::source_server(command, output),
+        WriteCommand::Donors(command) => families::donor(command, output),
         WriteCommand::Baskets(command) => families::basket(command, output),
         WriteCommand::BasketGroups(command) => families::group(command),
         WriteCommand::OrderLines(command) => families::line(command, output),

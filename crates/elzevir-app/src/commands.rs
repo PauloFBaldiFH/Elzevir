@@ -215,6 +215,10 @@ pub enum WriteCommand {
     Currencies(crate::currencies::CurrencyCommand),
     /// Adds, edits or deletes a vendor (docs/specs/acquisitions/vendors.md).
     Vendors(crate::vendors::VendorCommand),
+    /// A change of the donors, accepted only in process: the log keeps the donor's number
+    /// (docs/specs/acquisitions/gifts.md, item 14).
+    #[serde(skip)]
+    Donors(crate::donors::DonorCommand),
     /// Creates or changes a basket of orders (docs/specs/acquisitions/orders.md).
     Baskets(BasketCommand),
     /// Creates, changes or deletes a basket group (docs/specs/acquisitions/orders.md,
@@ -293,6 +297,7 @@ pub enum StaffCommand {
 #[derive(Serialize)]
 #[serde(untagged)]
 enum AuditPayload<'a> {
+    Donor(crate::donors::DonorAudit),
     CaptureUsage(&'a crate::capture_usage::Event),
     AssistantTurn(&'a crate::assistant::audit::TurnEvent),
     Capture {
@@ -563,6 +568,8 @@ pub enum WriteOutput {
     Currencies(crate::currencies::CurrencyOutput),
     /// A vendor command succeeded.
     Vendors(crate::vendors::VendorOutput),
+    /// The result of a donor command.
+    Donors(crate::donors::DonorOutput),
     /// A basket command succeeded.
     Baskets(crate::baskets::BasketOutput),
     /// A basket group command succeeded.
@@ -721,6 +728,9 @@ pub enum WriteRefusal {
     /// A vendor command was refused.
     #[error(transparent)]
     Vendors(#[from] crate::vendors::VendorChangeRefusal),
+    /// A donor command was refused.
+    #[error(transparent)]
+    Donors(#[from] crate::donors::DonorChangeRefusal),
     /// A basket command was refused.
     #[error(transparent)]
     Baskets(#[from] crate::baskets::BasketChangeRefusal),
@@ -786,6 +796,7 @@ const fn category_kind(change: &CategoryChange) -> &'static str {
         CategoryChange::SetGuarantee { .. } => "patrons.set_category_guarantee",
         CategoryChange::SetExpiryNotice { .. } => "patrons.set_category_expiry_notice",
         CategoryChange::SetSelfRenewal { .. } => "patrons.set_category_self_renewal",
+        CategoryChange::SetAges { .. } => "patrons.set_category_ages",
     }
 }
 
@@ -1163,6 +1174,7 @@ impl WriteCommand {
             }
             Self::PurchaseSuggestions(SuggestionCommand::Create(new)) => suggestion_audit(new),
             Self::Circulation(command) if let Some(payload) = circulation_audit(command) => payload,
+            Self::Donors(command) => AuditPayload::Donor(command.audited()),
             Self::Repository(cmd) => AuditPayload::Repository(cmd.audit_payload()),
             Self::Staff(
                 StaffCommand::Create { login, .. }
@@ -1238,6 +1250,7 @@ impl WriteCommand {
             Self::Serials(command) => command.kind(),
             Self::Currencies(command) => command.kind(),
             Self::Vendors(command) => command.kind(),
+            Self::Donors(command) => command.kind(),
             Self::Baskets(command) => command.kind(),
             Self::BasketGroups(command) => command.kind(),
             Self::OrderLines(command) => command.kind(),
@@ -1308,6 +1321,8 @@ impl WriteCommand {
             Self::Vendors(command) if command.changes_a_contract() => Permission::Contracts,
             // Koha: `acquisition.vendors_manage` (vendors.md, item 8).
             Self::Vendors(_) => Permission::Vendors,
+            // Koha has none: a gift there is an order (gifts.md, item 13).
+            Self::Donors(_) => Permission::Gifts,
             // Koha: `acquisition.group_manage`, to close into a new group too (orders.md,
             // item 9).
             Self::BasketGroups(_) | Self::Baskets(BasketCommand::Close { group: true, .. }) => {

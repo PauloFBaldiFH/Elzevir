@@ -36,6 +36,7 @@
    - `message_preferences`: the patron's own choices of messages, without the category's defaults ([message preferences](message-preferences.md));
    - `messages`: the messages for the patron and those about the patron for the desk, with their days ([patron messages](patron-messages.md), item 7);
    - `batches`: what each batch changed in the patron, with its number and day and the value before and after ([changing many patrons](patron-batches.md), item 2);
+   - `donor`: whether the patron is a donor of the library, with the staff's notes and the day registered ([gifts](../acquisitions/gifts.md), item 12);
    - `origins`: where an import plan brought the patron from, with the ID they have in that system;
    - `report_results`: the kept results of reports that name the patron, with the day each ran and the personal fields it read ([report studio](../operations/reports.md#kept-results), item 6);
    - `record_access`: when the record was opened, the CPF shown, or a copy made, without identifying who did it (the login is staff data, not patron data).
@@ -45,18 +46,21 @@
 
 ### Retention periods
 
-12. Two periods in `[privacy]` in `elzevir.toml`, in days, both off by default:
+12. Three periods in `[privacy]` in `elzevir.toml`, in days, both off by default:
 
     ```toml
     [privacy]
     reading_history_days = 730      # histórico com leitor por até 2 anos
     anonymize_expired_days = 1095   # leitor vencido há 3 anos é anonimizado
+    donor_days = 1825               # doador (pessoa) de há 5 anos perde nome e contato
     ```
+
+    The third is for the donors who are not patrons ([gifts](../acquisitions/gifts.md), item 11).
 
     An unknown key in the section is a server startup error.
 13. **History.** With `reading_history_days`, a returned loan or ended hold dated (in the library time zone) before today minus the period loses its patron link, even for a patron who consented to retention. The record stays without the patron, as in item 3. The lines of the audit log follow item 37.
 14. **Expired patrons.** With `anonymize_expired_days`, a patron whose expiry is today minus the period or earlier is anonymized as in item 2, with `audit_log` cleanup (item 5). A patron with an open loan, active hold, or outstanding debt on the account stays as is and is counted separately. Staff resolve the outstanding issue and the next run anonymizes the patron.
-15. **When it runs.** The server applies retention on startup and then hourly, alongside fines and notices, via `patrons.apply_retention`. The command only acts on the first run each day (`daily_runs`). The operational log records `patrons.retention_applied` with counts of history entries that lost their patron links, patrons anonymized, patrons skipped for outstanding issues, and purchase suggestions deleted under `keep_days` of `[suggestions]` ([suggestions](../acquisitions/suggestions.md), item 28), and kept results of reports whose validity is over ([report studio](../operations/reports.md#kept-results), item 5), or `patrons.retention_failed`.
+15. **When it runs.** The server applies retention on startup and then hourly, alongside fines and notices, via `patrons.apply_retention`. The command only acts on the first run each day (`daily_runs`). The operational log records `patrons.retention_applied` with counts of history entries that lost their patron links, patrons anonymized, patrons skipped for outstanding issues, and purchase suggestions deleted under `keep_days` of `[suggestions]` ([suggestions](../acquisitions/suggestions.md), item 28), donors whose data was erased (`donors`), and kept results of reports whose validity is over ([report studio](../operations/reports.md#kept-results), item 5), or `patrons.retention_failed`.
 16. An anonymized patron is never deleted. The record stays for statistics and the account. Deletion exists only for a record made by mistake (items 40 to 47).
 
 ### What the browser never keeps
@@ -135,6 +139,7 @@ Decided by Paulo on 2026-12-21, before the Microsoft Store release: what a patro
     | cards | a replaced card, an entry in a card batch |
     | lists | an OPAC list of theirs, shared with them or with a title they added, a place on a routing list |
     | guarantor | the patron is the guarantor of another patron |
+    | donor | the patron is a donor of the library ([gifts](../acquisitions/gifts.md)) |
     | desk | a circulation command in the audit log that still names the patron |
 
     What only describes the record is not movement and goes with it: additional fields, message preferences, the password and its recovery link, linked Telegram chats, the patron's own guarantors, the note of where an import brought the record from, and the values a batch changed ([changing many patrons](patron-batches.md), item 2).
