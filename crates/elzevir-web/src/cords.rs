@@ -496,7 +496,7 @@ fn target(cord: &Cord) -> Option<CordTarget> {
 }
 
 /// The listing page that starts at `family`, with it open and the focus on `block`.
-fn address(family: &CordFamily, block: Block) -> String {
+pub(crate) fn address(family: &CordFamily, block: Block) -> String {
     format!("{}/{}", family_page(family.head), block.name())
 }
 
