@@ -513,6 +513,64 @@
     default. Saving it asks for a reason, as every choice about money does.
     It has no impact preview: it changes no loan, hold or debt, only
     what the desk must say from then on.
+29. **The loan and enrolment choices the file could already set** (evolution
+    roadmap item `W2-28`, first group). Seven keys of `[circulation]` in
+    `elzevir.toml` become choices: `renewal_base`, `automatic_renewal_base`,
+    `automatic_renewal_notices`, `patrons_control_automatic_renewal`,
+    `on_site_checkouts` and `record_local_use` in the group "Loans and due
+    dates", and `enrolment_renewal_base` in the group "Enrolment". Migration
+    247 adds one column each, empty at first, so updating Elzevir changes
+    no value in force: the file keeps deciding until someone saves here. The
+    order is the saved value, then the file, then Koha's default (ADR 0021,
+    item 4). The values are Koha's words: `date_due` or `now`; `now`,
+    `dateexpiry` or `combination`; and for `AutoRenewalNotices`,
+    `preferences` (each patron's choice) or `never`. The switch from Koha
+    saves them in the row and no longer writes them to the file; `cron`
+    is saved as `never`, because it sends a notice only when the daily run
+    is given `--send-notices`, which Koha's packaged run is not. They change
+    no debt and block no one, so saving asks for no reason, and they have no
+    impact preview: nothing recorded changes. The desk, the patron's account
+    and the enrolment renewal read the policy at each request, so a saved
+    choice applies without a restart; the periodic run reads it when it runs.
+30. **What the server's file says.** For a choice that the file sets and
+    the library has not saved, the source line names the key (item 17). When
+    the library's saved value differs from the file's, the screen says which
+    value the file has and that it is not in use. A group with
+    values of the file still in force has the button "Bring from the
+    server's file", with the choices and values it will save: one
+    `circulation_settings.take_file` command, over the version read, that
+    saves them all or none, in the History like any change, each undone on
+    its own. It brings only what the account may change and never replaces a
+    saved value. The writer refuses values changed with different
+    permissions (`OtherPermission`), and one that needs a reason
+    (`ReasonRequired`), since the file gives none. A group with nothing to
+    bring answers 422 and says so.
+31. **The group "Holds"** (evolution roadmap item `W2-28`, second group).
+    Migration 290 adds three columns, empty at first:
+    - `circulation.holds.patrons_suspend_holds` (Koha: `SuspendHoldsOpac`,
+      yes): whether patrons suspend and resume their own holds in the OPAC
+      and the API ([patron account](../opac/patron-account.md), item 25a).
+      The file's `patrons_suspend` decides while nothing is saved.
+    - `circulation.holds.expire_waiting_holds` (Koha:
+      `ExpireReservesMaxPickUpDelay`, no): whether the hourly run cancels a
+      hold whose last day to pick up has passed
+      ([holds](../circulation/holds.md), item 18). The file's
+      `expire_waiting` decides while nothing is saved. The run reads the
+      choice each hour, so it applies without a restart.
+    - `circulation.holds.total_holds_limit` (Koha: `maxreserves`, 50): the
+      most holds a patron has at one time, at the desk, in the OPAC and in the
+      API ([holds](../circulation/holds.md), item 3). Zero, and Koha's empty
+      value, are no limit. It has no key in the file. The limits by category
+      and policy stay rules ([rules](../circulation/rules.md)) and apply on
+      top of it.
+
+    None asks for a reason. Item 30 applies to the two the file sets. The
+    switch from Koha saves the three and no longer writes the first two to
+    the file. Proof against the oracle for the total:
+    `tools/koha-parity/total_holds.pl` runs `Koha::Patron::can_place_holds`
+    with `maxreserves` empty, `0`, `1`, `2` and `50` for a fictional patron
+    with 0 to 3 holds; the domain test replays each line through
+    `CirculationPolicy::resolve` with the value the switch saves.
 
 ## 2. Koha origins
 

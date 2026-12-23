@@ -211,9 +211,8 @@
       "nota": "Blocked today, as in Koha by default (checkout.md, item 8). It becomes a row of the block matrix."
     },
     "AllowPatronToControlAutorenewal": {
-      "destino": "config",
-      "campo": "[circulation] patrons_control_automatic_renewal",
-      "nota": "See docs/specs/circulation/automatic-renewal.md, item 16."
+      "destino": "escolha",
+      "nota": "`circulation.loans.patrons_control_automatic_renewal` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/automatic-renewal.md, item 16), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AllowPatronToSetCheckoutsVisibilityForGuarantor": {
       "destino": "fixo",
@@ -488,9 +487,8 @@
       "nota": "On today, as in Koha by default: the check-in opens the transfer to the item's branch (check-in.md, item 8). Asking staff first matters only between branches."
     },
     "AutomaticRenewalPeriodBase": {
-      "destino": "config",
-      "campo": "[circulation] automatic_renewal_base",
-      "nota": "See docs/specs/circulation/automatic-renewal.md, item 6."
+      "destino": "escolha",
+      "nota": "`circulation.loans.automatic_renewal_base` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/automatic-renewal.md, item 6), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "autoMemberNum": {
       "destino": "interface",
@@ -506,9 +504,8 @@
       "nota": "A suspension made by an overdue notice ends only when staff lift it, as in Koha by default (notices.md, item 17). Ending it when the last overdue item comes back becomes a choice of the group \"Patron blocks\"."
     },
     "AutoRenewalNotices": {
-      "destino": "config",
-      "campo": "[circulation] automatic_renewal_notices",
-      "nota": "See docs/specs/circulation/automatic-renewal.md, item 13."
+      "destino": "escolha",
+      "nota": "`circulation.loans.automatic_renewal_notices` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/automatic-renewal.md, item 13), set under Administration > Policy choices; the switch saves the value Koha had. `cron` becomes `never`, since Koha's daily run is not given `--send-notices`."
     },
     "AutoResumeSuspendedHolds": {
       "destino": "fixo",
@@ -611,9 +608,8 @@
       "nota": "The library keeps its own list of relationships (guarantors.md, item 1), and the switch brings Koha's."
     },
     "BorrowerRenewalPeriodBase": {
-      "destino": "config",
-      "campo": "[circulation] enrolment_renewal_base",
-      "nota": "now, dateexpiry and combination become now, expiry and combination. See docs/specs/circulation/patrons.md, item 27."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.enrolment_renewal_base` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 27), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "BorrowersLog": {
       "destino": "fixo",
@@ -1298,9 +1294,8 @@
       "nota": "It is the address told when an expired hold passes to the next patron by itself, so it comes with that choice."
     },
     "ExpireReservesMaxPickUpDelay": {
-      "destino": "config",
-      "campo": "[circulation.holds] expire_waiting",
-      "nota": "See docs/specs/circulation/holds.md, item 18."
+      "destino": "escolha",
+      "nota": "`circulation.holds.expire_waiting_holds` of data/elzevir/policy-choices.json, in the group \"Holds\" (docs/specs/circulation/holds.md, item 18), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "ExpireReservesMaxPickUpDelayCharge": {
       "destino": "planejada",
@@ -1921,9 +1916,8 @@
       "segredo": true
     },
     "ManualRenewalPeriodBase": {
-      "destino": "config",
-      "campo": "[circulation] renewal_base",
-      "nota": "See docs/specs/circulation/renewal.md, item 5."
+      "destino": "escolha",
+      "nota": "`circulation.loans.renewal_base` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/renewal.md, item 5), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "MARCAuthorityControlField008": {
       "destino": "plataforma",
@@ -2017,9 +2011,8 @@
       "nota": "They cut Koha's work short, at the cost of wrong counts. Facets and availability are always computed over every record and every item (facets.md and search.md)."
     },
     "maxreserves": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "At most 50 holds for each patron, Koha's default (holds.md, item 3.4). The total becomes a choice of the group \"Holds\"; the limits by category and policy are rules already."
+      "destino": "escolha",
+      "nota": "`circulation.holds.total_holds_limit` of data/elzevir/policy-choices.json, in the group \"Holds\" (docs/specs/circulation/holds.md, item 3), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "MaxSearchResultsItemsPerRecordStatusCheck": {
       "destino": "plataforma",
@@ -2209,9 +2202,8 @@
       "nota": "The desk chooses \"on site\" for each loan. Keeping it chosen for the next one suits a reading room."
     },
     "OnSiteCheckouts": {
-      "destino": "config",
-      "campo": "[circulation] on_site_checkouts",
-      "nota": "See docs/specs/circulation/checkout.md, item 19."
+      "destino": "escolha",
+      "nota": "`circulation.loans.on_site_checkouts` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/checkout.md, item 19), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "OnSiteCheckoutsForce": {
       "destino": "planejada",
@@ -3128,9 +3120,8 @@
       "nota": "Asking a patron to bring a loan back early changes a due date already promised. The shorter loan for titles in demand exists (high-holds.md)."
     },
     "RecordLocalUseOnReturn": {
-      "destino": "config",
-      "campo": "[circulation] record_local_use",
-      "nota": "See docs/specs/circulation/check-in.md, item 10."
+      "destino": "escolha",
+      "nota": "`circulation.loans.record_local_use` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/check-in.md, item 10), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "RecordStaffUserOnCheckout": {
       "destino": "fixo",
@@ -3682,9 +3673,8 @@
       "nota": "Staff can always suspend and resume a hold on the patron record (holds.md, item 19). Without it a patron who travels would lose the place in the queue, and the permission of the desk already says who may act."
     },
     "SuspendHoldsOpac": {
-      "destino": "config",
-      "campo": "[circulation.holds] patrons_suspend",
-      "nota": "See docs/specs/opac/patron-account.md, item 25a."
+      "destino": "escolha",
+      "nota": "`circulation.holds.patrons_suspend_holds` of data/elzevir/policy-choices.json, in the group \"Holds\" (docs/specs/opac/patron-account.md, item 25a), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "SuspensionsCalendar": {
       "destino": "escolha",

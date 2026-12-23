@@ -332,9 +332,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "AllowPatronToControlAutorenewal",
         default: "0",
-        field: Some("[circulation] patrons_control_automatic_renewal"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "AllowPatronToSetCheckoutsVisibilityForGuarantor",
@@ -717,9 +717,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "AutoRenewalNotices",
         default: "preferences",
-        field: Some("[circulation] automatic_renewal_notices"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "AutoResumeSuspendedHolds",
@@ -801,9 +801,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "AutomaticRenewalPeriodBase",
         default: "date_due",
-        field: Some("[circulation] automatic_renewal_base"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "Babeltheque",
@@ -906,9 +906,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "BorrowerRenewalPeriodBase",
         default: "now",
-        field: Some("[circulation] enrolment_renewal_base"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "BorrowerUnwantedField",
@@ -1851,9 +1851,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "ExpireReservesMaxPickUpDelay",
         default: "0",
-        field: Some("[circulation.holds] expire_waiting"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "ExpireReservesMaxPickUpDelayCharge",
@@ -2740,9 +2740,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "ManualRenewalPeriodBase",
         default: "date_due",
-        field: Some("[circulation] renewal_base"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "MarcFieldDocURL",
@@ -3580,9 +3580,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "OnSiteCheckouts",
         default: "0",
-        field: Some("[circulation] on_site_checkouts"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "OnSiteCheckoutsForce",
@@ -4490,9 +4490,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "RecordLocalUseOnReturn",
         default: "0",
-        field: Some("[circulation] record_local_use"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "RecordStaffUserOnCheckout",
@@ -5253,9 +5253,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "SuspendHoldsOpac",
         default: "1",
-        field: Some("[circulation.holds] patrons_suspend"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "SuspensionsCalendar",
@@ -6165,7 +6165,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "50",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "minPasswordLength",

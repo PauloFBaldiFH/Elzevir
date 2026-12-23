@@ -96,6 +96,20 @@ const fn resolve<T: Copy>(file: Option<T>, key: &'static str, koha_default: T) -
     }
 }
 
+/// The first value that is set of a choice that `elzevir.toml` sets too: the institution
+/// row, the file, then Koha's default (ADR 0021, item 4).
+const fn saved_or_file<T: Copy>(
+    saved: Option<Resolved<T>>,
+    file: Option<T>,
+    key: &'static str,
+    koha_default: T,
+) -> Resolved<T> {
+    match saved {
+        Some(resolved) => resolved,
+        None => resolve(file, key, koha_default),
+    }
+}
+
 /// An amount above which something stops, or no limit: the value of a money choice
 /// (Koha's amount preferences, where empty and zero both mean no limit).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -260,6 +274,33 @@ pub struct CirculationRow {
     pub change_staff_password: Option<bool>,
     /// `circulation.loans.loan_count_fields` (Koha: `StatisticsFields`).
     pub loan_count_fields: Option<LoanCountFields>,
+    /// `circulation.loans.renewal_base` (Koha:
+    /// `ManualRenewalPeriodBase`).
+    pub renewal_base: Option<RenewalBase>,
+    /// `circulation.loans.automatic_renewal_base` (Koha:
+    /// `AutomaticRenewalPeriodBase`).
+    pub automatic_renewal_base: Option<RenewalBase>,
+    /// `circulation.loans.automatic_renewal_notices` (Koha:
+    /// `AutoRenewalNotices`).
+    pub automatic_renewal_notices: Option<bool>,
+    /// `circulation.loans.patrons_control_automatic_renewal` (Koha:
+    /// `AllowPatronToControlAutorenewal`).
+    pub patrons_control_automatic_renewal: Option<bool>,
+    /// `circulation.loans.on_site_checkouts` (Koha:
+    /// `OnSiteCheckouts`).
+    pub on_site_checkouts: Option<bool>,
+    /// `circulation.loans.record_local_use` (Koha:
+    /// `RecordLocalUseOnReturn`).
+    pub record_local_use: Option<bool>,
+    /// `circulation.enrolment.enrolment_renewal_base` (Koha:
+    /// `BorrowerRenewalPeriodBase`).
+    pub enrolment_renewal_base: Option<EnrolmentRenewalBase>,
+    /// `circulation.holds.patrons_suspend_holds` (Koha: `SuspendHoldsOpac`).
+    pub patrons_suspend_holds: Option<bool>,
+    /// `circulation.holds.expire_waiting_holds` (Koha: `ExpireReservesMaxPickUpDelay`).
+    pub expire_waiting_holds: Option<bool>,
+    /// `circulation.holds.total_holds_limit` (Koha: `maxreserves`).
+    pub total_holds_limit: Option<u32>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -319,6 +360,16 @@ impl CirculationRow {
         unsubscribe_reflection_days: None,
         change_staff_password: None,
         loan_count_fields: None,
+        renewal_base: None,
+        automatic_renewal_base: None,
+        automatic_renewal_notices: None,
+        patrons_control_automatic_renewal: None,
+        on_site_checkouts: None,
+        record_local_use: None,
+        enrolment_renewal_base: None,
+        patrons_suspend_holds: None,
+        expire_waiting_holds: None,
+        total_holds_limit: None,
         row_version: 0,
     };
 
@@ -429,6 +480,7 @@ pub struct CirculationPolicy {
     enrolment_renewal_base: Resolved<EnrolmentRenewalBase>,
     expire_waiting_holds: Resolved<bool>,
     patrons_suspend_holds: Resolved<bool>,
+    total_holds_limit: Resolved<u32>,
 }
 
 /// The value a new Koha installation has for a yes-or-no choice of the registry. Each
@@ -883,50 +935,63 @@ impl CirculationPolicy {
                 koha_boolean(ChoiceKey::ShowPatronFirstName),
             ),
             notice_email: saved_or_koha(row.saved(row.notice_email), NoticeEmail::FirstThenSecond),
-            renewal_base: resolve(
+            renewal_base: saved_or_file(
+                row.saved(row.renewal_base),
                 file.renewal_base,
                 "[circulation] renewal_base",
                 RenewalBase::DueDate,
             ),
-            automatic_renewal_base: resolve(
+            automatic_renewal_base: saved_or_file(
+                row.saved(row.automatic_renewal_base),
                 file.automatic_renewal_base,
                 "[circulation] automatic_renewal_base",
                 RenewalBase::DueDate,
             ),
-            automatic_renewal_notices: resolve(
+            automatic_renewal_notices: saved_or_file(
+                row.saved(row.automatic_renewal_notices),
                 file.automatic_renewal_notices,
                 "[circulation] automatic_renewal_notices",
                 true,
             ),
-            patrons_control_automatic_renewal: resolve(
+            patrons_control_automatic_renewal: saved_or_file(
+                row.saved(row.patrons_control_automatic_renewal),
                 file.patrons_control_automatic_renewal,
                 "[circulation] patrons_control_automatic_renewal",
                 false,
             ),
-            on_site_checkouts: resolve(
+            on_site_checkouts: saved_or_file(
+                row.saved(row.on_site_checkouts),
                 file.on_site_checkouts,
                 "[circulation] on_site_checkouts",
                 false,
             ),
-            record_local_use: resolve(
+            record_local_use: saved_or_file(
+                row.saved(row.record_local_use),
                 file.record_local_use,
                 "[circulation] record_local_use",
                 false,
             ),
-            enrolment_renewal_base: resolve(
+            enrolment_renewal_base: saved_or_file(
+                row.saved(row.enrolment_renewal_base),
                 file.enrolment_renewal_base,
                 "[circulation] enrolment_renewal_base",
                 EnrolmentRenewalBase::Now,
             ),
-            expire_waiting_holds: resolve(
+            expire_waiting_holds: saved_or_file(
+                row.saved(row.expire_waiting_holds),
                 file.expire_waiting_holds,
                 "[circulation.holds] expire_waiting",
                 false,
             ),
-            patrons_suspend_holds: resolve(
+            patrons_suspend_holds: saved_or_file(
+                row.saved(row.patrons_suspend_holds),
                 file.patrons_suspend_holds,
                 "[circulation.holds] patrons_suspend",
                 true,
+            ),
+            total_holds_limit: saved_or_koha(
+                row.saved(row.total_holds_limit),
+                koha_whole_number(ChoiceKey::TotalHoldsLimit),
             ),
         }
     }
@@ -1388,6 +1453,13 @@ impl CirculationPolicy {
         self.patrons_suspend_holds
     }
 
+    /// The most holds a patron has at one time, zero for no limit (Koha: `maxreserves`,
+    /// 50).
+    #[must_use]
+    pub const fn total_holds_limit(&self) -> Resolved<u32> {
+        self.total_holds_limit
+    }
+
     /// How a patron's debt limits checkouts and fines.
     ///
     /// Koha: `noissuescharge`, `AllowFineOverride`, `AllFinesNeedOverride` and `MaxFine`
@@ -1441,7 +1513,10 @@ impl CirculationPolicy {
                 HoldPlacer::Staff => None,
                 HoldPlacer::Patron => self.hold_debt_limit.value.amount(),
             },
-            max_reserves: Some(50),
+            max_reserves: match self.total_holds_limit.value {
+                0 => None,
+                limit => Some(limit),
+            },
         }
     }
 
@@ -1616,6 +1691,57 @@ mod tests {
             Source::File("[circulation] record_local_use")
         );
         assert_eq!(policy.on_site_checkouts(), defaults.on_site_checkouts());
+    }
+
+    /// Koha: `Koha::Patron::can_place_holds`, where an empty or zero `maxreserves` is false.
+    #[test]
+    fn a_total_of_zero_holds_is_no_limit() {
+        for (saved, limit) in [(None, Some(50)), (Some(0), None), (Some(3), Some(3))] {
+            let row = CirculationRow {
+                total_holds_limit: saved,
+                ..CirculationRow::EMPTY
+            };
+            let policy = CirculationPolicy::resolve(&CirculationFile::default(), &row);
+            for placer in [HoldPlacer::Staff, HoldPlacer::Patron] {
+                assert_eq!(policy.hold(placer).max_reserves, limit, "{saved:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_saved_value_wins_over_the_file() {
+        let file = CirculationFile {
+            renewal_base: Some(RenewalBase::Now),
+            on_site_checkouts: Some(true),
+            ..CirculationFile::default()
+        };
+        let row = CirculationRow {
+            renewal_base: Some(RenewalBase::DueDate),
+            enrolment_renewal_base: Some(EnrolmentRenewalBase::Combination),
+            row_version: 7,
+            ..CirculationRow::EMPTY
+        };
+        let policy = CirculationPolicy::resolve(&file, &row);
+        let saved = Source::Institution { row_version: 7 };
+        assert_eq!(
+            policy.renewal_base(),
+            Resolved {
+                value: RenewalBase::DueDate,
+                source: saved
+            }
+        );
+        assert_eq!(
+            policy.enrolment_renewal_base(),
+            Resolved {
+                value: EnrolmentRenewalBase::Combination,
+                source: saved
+            }
+        );
+        // A column left empty still reads the file.
+        assert_eq!(
+            policy.on_site_checkouts().source,
+            Source::File("[circulation] on_site_checkouts")
+        );
     }
 
     #[test]
@@ -1795,6 +1921,10 @@ mod oracle;
 #[cfg(test)]
 #[path = "policy_debt_oracle.rs"]
 mod debt_oracle;
+
+#[cfg(test)]
+#[path = "policy_holds_oracle.rs"]
+mod holds_oracle;
 
 #[cfg(test)]
 #[path = "policy_desk_blocks_oracle.rs"]
