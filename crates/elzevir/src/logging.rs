@@ -392,6 +392,15 @@ fn return_claims(instance: &str, done: Option<(u64, u64)>) {
     }
 }
 
+/// What the run of the long overdue loans did; `None` when it failed.
+fn long_overdue(instance: &str, done: Option<(u64, u64)>) {
+    if let Some((lost, charged)) = done {
+        tracing::info!(target: TARGET, institution = "local", instance, event = "long_overdue.marked", lost, charged, "long overdue items declared lost");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "long_overdue.failed", "long overdue run failed; retried next hour");
+    }
+}
+
 pub(crate) fn emit(instance: &str, event: Event) {
     match event {
         Event::ReturnClaims(done) => return_claims(instance, done),
@@ -418,11 +427,9 @@ pub(crate) fn emit(instance: &str, event: Event) {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "fines.failed", "overdue fines run failed; retried next hour");
         }
         Event::LongOverdueMarked { lost, charged } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "long_overdue.marked", lost, charged, "long overdue items declared lost");
+            long_overdue(instance, Some((lost, charged)));
         }
-        Event::LongOverdueFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "long_overdue.failed", "long overdue run failed; retried next hour");
-        }
+        Event::LongOverdueFailed => long_overdue(instance, None),
         Event::HoldsExpired { cancelled } => {
             tracing::info!(target: TARGET, institution = "local", instance, event = "holds.expired", cancelled, "waiting holds past their pickup day cancelled");
         }
