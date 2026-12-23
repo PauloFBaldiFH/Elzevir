@@ -34,7 +34,7 @@
       "table": "holds",
       "links": ["patron_id"],
       "personal": ["note"],
-      "other": ["id", "instance_id", "item_id", "pickup_id", "priority", "placed_on", "created_at", "item_level", "found", "waiting_since", "expires_on", "suspended", "suspended_until", "wanted_until", "starts_on"],
+      "other": ["id", "instance_id", "item_id", "pickup_id", "priority", "placed_on", "created_at", "item_level", "found", "waiting_since", "expires_on", "suspended", "suspended_until", "channel", "wanted_until", "starts_on"],
       "export": ["holds"],
       "movement": {"patron_id": "holds"},
       "anonymize": "refused",
@@ -62,7 +62,7 @@
       "table": "ended_holds",
       "links": ["patron_id"],
       "personal": [],
-      "other": ["id", "instance_id", "item_id", "pickup_id", "placed_on", "ended_at", "outcome", "cancellation_reason"],
+      "other": ["id", "instance_id", "item_id", "pickup_id", "placed_on", "ended_at", "outcome", "cancellation_reason", "channel"],
       "export": ["ended_holds"],
       "movement": {"patron_id": "holds"},
       "anonymize": "unlink"
