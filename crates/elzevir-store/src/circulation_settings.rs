@@ -470,6 +470,19 @@ pub(crate) fn add_privacy_choice_columns(connection: &Connection) -> rusqlite::R
     add_missing(connection, &PRIVACY_CHOICE_COLUMNS)
 }
 
+/// Adds whether a password the staff set has to be changed (patron-account.md, item 84) when
+/// the row lacks it (schema.rs, `STAFF_PASSWORDS_VERSION`).
+pub(crate) fn add_staff_password_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(
+        connection,
+        &[(
+            "change_staff_password",
+            "ALTER TABLE circulation_settings ADD COLUMN change_staff_password INTEGER
+             CHECK (change_staff_password IN (0, 1))",
+        )],
+    )
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -569,6 +582,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PatronLoanNotes => "patron_loan_notes",
         ChoiceKey::PolicyConsent => "policy_consent",
         ChoiceKey::UnsubscribeReflectionDays => "unsubscribe_reflection_days",
+        ChoiceKey::ChangeStaffPassword => "change_staff_password",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             "decrease_loan_high_holds_ignore_statuses"
         }
@@ -820,6 +834,9 @@ impl ElzevirStore {
                 let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
                 let asks = policy.policy_consent().value.asks();
                 crate::account_closing::impact(connection, at, days, asks)
+            }
+            (ChoiceKey::ChangeStaffPassword, ChoiceValue::Boolean(true)) => {
+                crate::staff_set_passwords::impact(connection).map(Some)
             }
             _ => notice_impact(connection, choice, value, at.date()),
         }
