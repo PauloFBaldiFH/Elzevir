@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Editable starting definitions for reports.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use axum::extract::{Form, Query, State};
@@ -129,15 +130,23 @@ async fn page(
         t: &state.inner.i18n,
         csrf: &session.csrf,
         refused,
-        ready: Ready::ALL
+        ready: (Ready::ALL.into_iter())
+            .filter(|ready| may_run(&account.permissions, *ready))
             .map(|ready| (ready.name(), ready.title()))
-            .to_vec(),
+            .collect(),
         branches,
         operational,
         can_sql: account.permissions.contains(&Permission::ReportSql),
     };
     let status = refused.map_or(StatusCode::OK, |_| StatusCode::CONFLICT);
     (status, [(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+}
+
+/// Whether an account with these permissions sees what a ready report is about.
+fn may_run(permissions: &BTreeSet<Permission>, ready: Ready) -> bool {
+    ready
+        .needs()
+        .is_none_or(|needed| permissions.contains(&needed))
 }
 
 #[derive(Deserialize)]
@@ -165,8 +174,15 @@ pub(super) async fn take(
     let Some(reader) = state.reports.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let title = state.inner.i18n.get(ready.title());
-    match super::transfer::keep(reader, who.1.id, title, ready.definition().to_owned()).await {
+    if !may_run(&who.1.permissions, ready) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let t = &state.inner.i18n;
+    let title = t.get(ready.title());
+    let Ok(definition) = ready.written(|key| t.get(key)) else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    match super::transfer::keep(reader, who.1.id, title, definition).await {
         Ok(address) => Redirect::to(&address).into_response(),
         Err(StatusCode::CONFLICT) => page(&state, &who, Some("studio-ready-not-saved")).await,
         Err(status) => status.into_response(),
@@ -491,7 +507,7 @@ fn block_input(name: String, blocks: &Definition) -> Result<Input, StatusCode> {
 
 #[cfg(test)]
 pub(super) mod tests {
-    use elzevir_app::reports::definition::{self, OpenError, Show, Unconverted};
+    use elzevir_app::reports::definition::{self, Show};
 
     use super::*;
 
@@ -558,7 +574,7 @@ pub(super) mod tests {
         (ALL.into_iter())
             .filter_map(|template| {
                 let old: Definition = serde_json::from_str(&blocks(&t, template)).unwrap();
-                let new = definition::convert(&old).ok()?;
+                let new = definition::convert(&old, &|_| None).ok()?;
                 Some((format!("{template:?}"), serde_json::to_value(new).unwrap()))
             })
             .collect()
@@ -574,14 +590,9 @@ pub(super) mod tests {
                     Show::Rows(_) => rows += 1,
                     Show::Summary(_) => summaries += 1,
                 },
-                // Loans and patrons by branch enter the report model with their own card.
-                Err(OpenError::Unconverted(Unconverted::NotInTheModel)) => assert!(
-                    matches!(template, Template::Circulation | Template::Patrons),
-                    "{template:?}"
-                ),
                 Err(error) => panic!("{template:?}: {error}"),
             }
         }
-        assert_eq!((rows, summaries), (36, 3));
+        assert_eq!((rows, summaries), (38, 3));
     }
 }

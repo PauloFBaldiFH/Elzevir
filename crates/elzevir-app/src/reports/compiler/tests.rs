@@ -382,6 +382,30 @@ fn a_loan_is_read_from_both_tables_and_only_at_the_desk() {
 }
 
 #[test]
+fn a_statement_has_no_value_it_does_not_read() {
+    let body = json!({
+        "version": 2, "entity": "fund",
+        "show": {"rows": {"columns": [{"field": "id"}]}},
+        "filter": {"where": {"field": "branch.granted", "is": "missing"}}
+    });
+    let report = open(&body.to_string()).unwrap();
+    let access = Access {
+        branches: &[BranchId(4)],
+        permissions: &everything(),
+        funds: &[],
+    };
+    let query = compile(filled(&report, &[]), access).unwrap();
+    assert!(
+        query
+            .lines
+            .sql
+            .contains("((t2.id IS NOT NULL) IS NOT TRUE)")
+    );
+    assert!(!query.lines.sql.contains("?2"), "{}", query.lines.sql);
+    assert_eq!(query.lines.values.len(), 1);
+}
+
+#[test]
 fn an_item_says_whether_it_is_on_loan_to_whoever_sees_it() {
     let body = json!({
         "version": 2, "entity": "item",

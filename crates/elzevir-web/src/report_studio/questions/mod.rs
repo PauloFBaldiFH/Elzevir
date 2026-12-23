@@ -11,7 +11,7 @@ use axum::extract::{Form, Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::compiler::{CompileError, Filled, Given};
-use elzevir_app::reports::definition::{self, Answer, Asked, Checked, Choice, Question};
+use elzevir_app::reports::definition::{self, Answer, Asked, Checked, Choice, Named, Question};
 use elzevir_app::reports::questions::{MAX_VALUES, Mistake, read};
 use elzevir_app::reports::run::{self, Narrow, ReportPage, RunError};
 use elzevir_app::reports::studio::{Download, Draft, Operation, PreviewError, Run, RunRevision};
@@ -112,6 +112,16 @@ struct Opened {
     offered: Vec<Option<Vec<(i64, String)>>>,
 }
 
+/// The key of what a report of version 1 calls something the names of its lists do not say.
+const fn word(named: Named) -> &'static str {
+    match named {
+        Named::Column(field) => field.dictionary_entry().1,
+        Named::From => "studio-ready-from",
+        Named::To => "studio-ready-to",
+        Named::Since => "studio-ready-since",
+    }
+}
+
 async fn open(
     state: &AppState,
     headers: &HeaderMap,
@@ -122,11 +132,14 @@ async fn open(
     let reader = (state.reports.clone()).ok_or_else(|| refuse(StatusCode::NOT_FOUND))?;
     let from = Arc::clone(&reader);
     let operator = account.id;
+    let words = state.clone();
     let loaded = tokio::task::spawn_blocking(move || {
         let Some(draft) = saved.load(from.as_ref(), operator)? else {
             return Ok(None);
         };
-        let Ok(report) = definition::open(&draft.body) else {
+        let Ok(report) = definition::open_in(&draft.body, &|named| {
+            Some(words.inner.i18n.get(word(named)))
+        }) else {
             return Ok(Some((draft, None)));
         };
         let lists = (report.questions())

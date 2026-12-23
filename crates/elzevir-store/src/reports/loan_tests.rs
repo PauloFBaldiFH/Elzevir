@@ -2,7 +2,7 @@
 //! Loans as rows of a report (docs/specs/operations/reports.md, "Loans in a report"), run as
 //! the Studio runs them, against the tables that hold them.
 
-use elzevir_app::reports::compiler::{CompileError, Filled};
+use elzevir_app::reports::compiler::{CompileError, Filled, Given};
 use elzevir_app::reports::definition::open;
 use elzevir_app::reports::run::{Asked, DEADLINE, ReportPage, RunError};
 use elzevir_app::staff::{Permission, StaffId};
@@ -12,21 +12,21 @@ use serde_json::{Value, json};
 use super::run::page;
 
 /// Lends and receives at the two branches granted to it.
-const BOTH: i64 = 7;
+pub(super) const BOTH: i64 = 7;
 /// Has only the second branch.
 const WEST: i64 = 8;
 /// Opens the Studio and not the desk.
 const CATALOGER: i64 = 9;
 
-struct Desk {
+pub(super) struct Desk {
     dir: tempfile::TempDir,
-    db: Connection,
+    pub(super) db: Connection,
 }
 
 /// Item 1 is on loan and was lent before, item 2 came back at the other branch, item 3 went
 /// out from the branch nobody is granted, item 4 was never lent, and the Item of the last
 /// returned loan is gone. The clock went forward on 10 March: 23:30 was still the day before.
-fn desk() -> Desk {
+pub(super) fn desk() -> Desk {
     let dir = tempfile::tempdir().unwrap();
     let db = crate::schema::open_writer(&dir.path().join("elzevir.db")).unwrap();
     db.execute_batch(
@@ -82,11 +82,20 @@ fn desk() -> Desk {
 
 impl Desk {
     fn page(&self, operator: i64, body: &Value) -> Result<ReportPage, RunError> {
-        let report = open(&body.to_string()).unwrap();
+        self.answered(operator, &body.to_string(), &[])
+    }
+
+    pub(super) fn answered(
+        &self,
+        operator: i64,
+        body: &str,
+        answers: &[Vec<Given>],
+    ) -> Result<ReportPage, RunError> {
+        let report = open(body).unwrap();
         let mut reader = crate::schema::open_reader(&self.dir.path().join("elzevir.db")).unwrap();
         let filled = Filled {
             report: &report,
-            answers: &[],
+            answers,
             today: jiff::civil::date(2024, 3, 15),
             funds: elzevir_domain::acquisitions::totals::FundValues::default(),
         };

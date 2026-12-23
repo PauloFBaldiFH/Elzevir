@@ -116,7 +116,11 @@ impl<'a> Builder<'a> {
     }
 
     /// The statement, unless a field in it is not for this account.
-    pub(super) fn finish(self, sql: String) -> Result<Statement, CompileError> {
+    pub(super) fn finish(mut self, sql: String) -> Result<Statement, CompileError> {
+        // Asking only whether a value is there does not read what was bound to work it out, and
+        // the database refuses more values than the statement has parameters.
+        let read = parameters(&sql);
+        self.values.truncate(read);
         self.refused.map_or(
             Ok(Statement {
                 sql,
@@ -174,6 +178,17 @@ impl<'a> Builder<'a> {
             Scope::PartOf(whole) => return Some(self.part_of(entity, alias, whole)),
             Scope::NamedFund(column) => return Some(self.named_fund(alias, column)),
         };
+        let of: Vec<_> = (columns.iter())
+            .map(|column| self.of_granted(&format!("{alias}.{column}")))
+            .collect();
+        Some(match of.as_slice() {
+            [one] => one.clone(),
+            several => format!("({})", several.join(" OR ")),
+        })
+    }
+
+    /// Whether this is the number of a branch granted to the account for reports.
+    fn of_granted(&mut self, branch: &str) -> String {
         let branches = if let Some(known) = &self.branches {
             known.clone()
         } else {
@@ -181,14 +196,12 @@ impl<'a> Builder<'a> {
             let list = self.bind(Bound::Text(list.to_string()));
             self.branches.insert(list).clone()
         };
-        let of: Vec<_> = columns
-            .iter()
-            .map(|column| format!("{alias}.{column} IN (SELECT value FROM json_each({branches}))"))
-            .collect();
-        Some(match of.as_slice() {
-            [one] => one.clone(),
-            several => format!("({})", several.join(" OR ")),
-        })
+        format!("{branch} IN (SELECT value FROM json_each({branches}))")
+    }
+
+    /// The same, as a value of its own.
+    pub(super) fn granted(&mut self, branch: &str) -> String {
+        format!("({})", self.of_granted(branch))
     }
 
     /// What keeps rows to those of the funds the account may use.
@@ -380,4 +393,14 @@ pub(super) fn rows(entity: &Entity, of: Option<(&str, &str)>) -> String {
         })
         .collect();
     format!("({})", arms.join(" UNION ALL "))
+}
+
+/// The number of the last parameter of a statement. Texts from outside are always values, so
+/// no other question mark is in it.
+fn parameters(sql: &str) -> usize {
+    let numbers = sql.split('?').skip(1).filter_map(|after| {
+        let digits = after.find(|next: char| !next.is_ascii_digit());
+        after.get(..digits.unwrap_or(after.len()))?.parse().ok()
+    });
+    numbers.max().unwrap_or(0)
 }

@@ -162,6 +162,10 @@ fn held(definition: &Value) -> bool {
     if (DayPart::ALL.iter()).any(|part| text.contains(&format!(".{}", part.name()))) {
         return false;
     }
+    // Nor does it have a block for a test of what a list comes to.
+    if text.contains("\"measured\":") {
+        return false;
+    }
     let only = |part: &Value, names: &[&str]| {
         let part = part.as_object().unwrap();
         part.keys().all(|name| names.contains(&name.as_str()))
@@ -203,7 +207,7 @@ fn drawn() -> impl Iterator<Item = (String, Value)> {
 #[test]
 fn the_browser_test_opens_every_kind_of_report() {
     let templates = super::templates::tests::converted();
-    assert_eq!(templates.len(), 39);
+    assert_eq!(templates.len(), 41);
     let all = (corpus().into_iter())
         .map(|(name, body)| (name.to_owned(), body))
         .chain([("odd".to_owned(), odd())])

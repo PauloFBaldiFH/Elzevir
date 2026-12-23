@@ -228,6 +228,14 @@ impl Builder<'_> {
                     FieldSql::price(value)
                 };
             }
+            Source::Granted => {
+                let value = self.granted(&row.key());
+                return if row.optional {
+                    FieldSql::guarded(value, format!("{} IS NOT NULL", row.key()))
+                } else {
+                    FieldSql::plain(value)
+                };
+            }
             Source::Overdue => {
                 let value = self.overdue(&row, kind);
                 return if row.optional {

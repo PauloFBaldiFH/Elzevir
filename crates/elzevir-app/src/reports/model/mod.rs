@@ -48,6 +48,8 @@ pub enum EntityId {
     Loan,
     /// One checkout, return, renewal, or in-house use of an Item.
     Movement,
+    /// One of the categories the library puts its patrons in.
+    PatronCategory,
     /// A person registered at the library, anonymized or not.
     Patron,
     /// What one additional field the library defined says of one patron.
@@ -82,7 +84,7 @@ pub enum EntityId {
 
 impl EntityId {
     /// Every entity, in the order they are offered.
-    pub const ALL: [Self; 29] = [
+    pub const ALL: [Self; 30] = [
         Self::Item,
         Self::Instance,
         Self::Work,
@@ -97,6 +99,7 @@ impl EntityId {
         Self::Branch,
         Self::Loan,
         Self::Movement,
+        Self::PatronCategory,
         Self::Patron,
         Self::PatronFieldValue,
         Self::Hold,
@@ -132,6 +135,7 @@ impl EntityId {
             Self::Branch => &entities::BRANCH,
             Self::Loan => &entities::LOAN,
             Self::Movement => &entities::MOVEMENT,
+            Self::PatronCategory => &entities::PATRON_CATEGORY,
             Self::Patron => &entities::PATRON,
             Self::PatronFieldValue => &entities::PATRON_FIELD_VALUE,
             Self::Hold => &entities::HOLD,
@@ -523,6 +527,8 @@ pub enum Source {
     /// Whether a loan still out was due before the day of the run, for a yes or no; or how many
     /// days after its due day it came back, or is today, for a number. Zero is on time.
     Overdue,
+    /// Whether the operator has this branch among those granted for reports.
+    Granted,
     /// What an order line charges its fund, or a fund was charged, as the library sums funds
     /// (docs/specs/acquisitions/budgets.md, items 17 to 19).
     Charged(Charge),
@@ -789,6 +795,12 @@ fn flaws(entity: &Entity) -> Vec<String> {
                 }
                 false
             }
+            Source::Granted => {
+                if !stored_in("branches") || field.kind != Kind::YesNo {
+                    flaws.push(format!("{} is not of a branch", field.name));
+                }
+                false
+            }
             Source::Charged(charge) => {
                 let of_a_line = matches!(charge, Charge::Ordered | Charge::Spent)
                     && entity.stored.table() == Some("order_lines");
@@ -1021,6 +1033,10 @@ mod tests {
                 Field::new("late", "", Kind::Number).from(Source::Overdue),
                 Field::new("spent", "", Kind::Price).from(Source::Charged(Charge::Spent)),
                 Field::new("hour", "", Kind::Text).clock("enrolled"),
+                Field {
+                    source: Source::Granted,
+                    ..Field::new("mine", "", Kind::YesNo)
+                },
             ],
             relations: &[],
             many: &[],
@@ -1047,6 +1063,7 @@ mod tests {
                 "late is not of a loan",
                 "spent is charged to no fund",
                 "hour is nothing of a moment",
+                "mine is not of a branch",
             ]
         );
     }

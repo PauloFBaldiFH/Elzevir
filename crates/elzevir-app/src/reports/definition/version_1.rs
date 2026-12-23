@@ -3,11 +3,13 @@
 //! items 10 to 13). A stored revision is never rewritten: it is converted each time it opens.
 
 use super::{
-    By, Checked, Column, Condition, Definition, Filter, MAX_TEXT, Measure, Measurement, Operand,
-    Order, Path, Question, ReadError, Related, Rows, Show, Shown, Summary, Test, Version2,
+    By, Checked, Column, Condition, Definition, Filter, ListColumn, MAX_TEXT, Measure, Measured,
+    Measurement, Operand, Order, Path, Question, Read, ReadError, Related, Rows, Show, Shown,
+    Summary, Test, Version2,
 };
+use crate::loans::MovementKind;
 use crate::reports::catalog::{
-    Aggregation, BlockSource, ColumnAggregate, Field, InventorySource, Membership,
+    Aggregation, BlockSource, BranchSource, ColumnAggregate, Field, InventorySource, Membership,
     MembershipOperand,
 };
 use crate::reports::model::EntityId;
@@ -18,6 +20,29 @@ const VALUE: &str = "value";
 
 /// The budget whose funds a version 1 report was of, as the question it becomes.
 const BUDGET: &str = "budget";
+
+/// The first and the last day, and the day a patron is active from, that a version 1 report by
+/// branch was given beside its number, as the questions they become.
+const FROM: &str = "from";
+const TO: &str = "to";
+const SINCE: &str = "since";
+
+/// What a report that adds up lists says in words of its own, since the names of the lists do
+/// not tell its columns apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Named {
+    /// A column of version 1.
+    Column(Field),
+    /// The first day of the period.
+    From,
+    /// The last day of the period.
+    To,
+    /// The day of the last checkout from which a patron is active.
+    Since,
+}
+
+/// Those words in the language of the operator, when it is known.
+pub type Words<'a> = &'a dyn Fn(Named) -> Option<String>;
 
 /// Why a definition does not open.
 #[derive(Debug, thiserror::Error)]
@@ -36,10 +61,6 @@ pub enum Unconverted {
     /// Version 1 itself refuses it, so no report was ever run from it.
     #[error("not a valid definition of format version 1")]
     Invalid,
-    /// It adds up loans or patrons by branch, which are not in the report model yet, and stays
-    /// on its own path.
-    #[error("the report model does not have the rows this definition adds up")]
-    NotInTheModel,
 }
 
 /// Opens a stored, imported, or submitted definition of either format.
@@ -47,6 +68,14 @@ pub enum Unconverted {
 /// # Errors
 /// Returns why the text is no report, or why its version 1 has no version 2.
 pub fn open(text: &str) -> Result<Checked, OpenError> {
+    open_in(text, &|_| None)
+}
+
+/// [`open`], with the words of a report that needs its own.
+///
+/// # Errors
+/// As [`open`].
+pub fn open_in(text: &str, words: Words) -> Result<Checked, OpenError> {
     // Only version 2 names an entity; in version 1 the number was the source.
     #[derive(serde::Deserialize)]
     struct Format {
@@ -61,7 +90,7 @@ pub fn open(text: &str) -> Result<Checked, OpenError> {
         return Ok(Definition::read(text)?);
     }
     let old: studio::Definition = serde_json::from_str(text).map_err(ReadError::from)?;
-    let new = convert(&old)?;
+    let new = convert(&old, words)?;
     Ok(new.check().map_err(ReadError::from)?)
 }
 
@@ -69,12 +98,12 @@ pub fn open(text: &str) -> Result<Checked, OpenError> {
 ///
 /// # Errors
 /// Returns why it has none.
-pub fn convert(old: &studio::Definition) -> Result<Definition, Unconverted> {
+pub fn convert(old: &studio::Definition, words: Words) -> Result<Definition, Unconverted> {
     // Whatever version 1 compiles is valid in it, and nothing else is.
     let source = match InventorySource::for_version(old.version) {
         Some(source) if old.sql().is_some() => source.into(),
         None if old.fund_sql().is_some() => BlockSource::FundOrders,
-        None if old.branch_sql().is_some() => return Err(Unconverted::NotInTheModel),
+        None if old.branch_sql().is_some() => return by_branch(old, words),
         _ => return Err(Unconverted::Invalid),
     };
     let of_a_budget = source == BlockSource::FundOrders;
@@ -108,7 +137,7 @@ pub fn convert(old: &studio::Definition) -> Result<Definition, Unconverted> {
             totals: false,
         }),
     };
-    let mut asks = false;
+    let mut asks = Asks::default();
     let filter = old
         .filter
         .as_ref()
@@ -125,7 +154,7 @@ pub fn convert(old: &studio::Definition) -> Result<Definition, Unconverted> {
         (Some(budget), Some(filter)) => Some(Filter::All(vec![budget, filter])),
         (budget, filter) => budget.or(filter),
     };
-    let asked = [(of_a_budget, BUDGET), (asks, VALUE)];
+    let asked = [(of_a_budget, BUDGET), (asks.value, VALUE)];
     Ok(Definition {
         version: Version2,
         entity,
@@ -142,11 +171,120 @@ pub fn convert(old: &studio::Definition) -> Result<Definition, Unconverted> {
     })
 }
 
+/// What a report of version 1 asks when it runs.
+#[derive(Debug, Default)]
+struct Asks {
+    value: bool,
+    period: bool,
+    since: bool,
+}
+
+/// One line for each branch granted to the operator, with what each count of version 1 was.
+fn by_branch(old: &studio::Definition, words: Words) -> Result<Definition, Unconverted> {
+    let mut asks = Asks::default();
+    let columns = (old.columns.iter())
+        .map(|&field| match counted(field, &mut asks) {
+            Some((list, measure)) => Shown::List(ListColumn {
+                list,
+                read: Read::Measure(measure),
+                title: words(Named::Column(field)),
+            }),
+            None => Shown::Field(Column {
+                field: Path("name".to_owned()),
+                title: None,
+            }),
+        })
+        .collect();
+    let granted = is("granted", Test::Yes);
+    let source = BranchSource::for_version(old.version).ok_or(Unconverted::Invalid)?;
+    let source = BlockSource::Assigned(source);
+    let filter = (old.filter.as_ref())
+        .map(|filter| part(source, filter, true, &mut asks))
+        .transpose()?;
+    let asked = [
+        (asks.period, FROM, words(Named::From)),
+        (asks.period, TO, words(Named::To)),
+        (asks.since, SINCE, words(Named::Since)),
+        (asks.value, VALUE, None),
+    ];
+    Ok(Definition {
+        version: Version2,
+        entity: EntityId::Branch,
+        questions: (asked.into_iter())
+            .filter(|(asks, ..)| *asks)
+            .map(|(_, name, title)| Question {
+                name: name.to_owned(),
+                title,
+            })
+            .collect(),
+        show: Show::Rows(Rows {
+            columns,
+            order: vec![Order {
+                by: By::Field(Path("name".to_owned())),
+                descending: false,
+            }],
+            totals: Vec::new(),
+        }),
+        filter: Some(match filter {
+            Some(filter) => Filter::All(vec![granted, filter]),
+            None => granted,
+        }),
+        limit: None,
+    })
+}
+
+/// The rows of a branch that a count of version 1 was of, and their count.
+fn counted(field: Field, asks: &mut Asks) -> Option<(Related, Measurement)> {
+    let asked = |name: &str| Operand::Question(name.to_owned());
+    let kind = match field {
+        Field::Checkouts => MovementKind::Checkout,
+        Field::Returns => MovementKind::Return,
+        Field::LocalUses => MovementKind::InHouseUse,
+        Field::Registered | Field::Active => {
+            let mut parts = vec![is("anonymized", Test::No)];
+            if field == Field::Active {
+                asks.since = true;
+                parts.push(is("last_issued_on", Test::AtLeast(asked(SINCE))));
+            }
+            return Some((
+                some_of("patrons", parts),
+                Measurement::Count(Path("id".into())),
+            ));
+        }
+        _ => return None,
+    };
+    asks.period = true;
+    let parts = vec![
+        is("kind", Test::Equal(Operand::Number(kind.code().into()))),
+        is("happened_on", Test::AtLeast(asked(FROM))),
+        is("happened_on", Test::AtMost(asked(TO))),
+    ];
+    Some((
+        some_of("movements", parts),
+        Measurement::Count(Path("kind".into())),
+    ))
+}
+
+fn some_of(list: &str, parts: Vec<Filter>) -> Related {
+    Related {
+        of: Path(list.to_owned()),
+        filter: Some(Box::new(Filter::All(parts))),
+    }
+}
+
+fn is(field: &str, is: Test) -> Filter {
+    Filter::Where(Condition {
+        field: Path(field.to_owned()),
+        is,
+    })
+}
+
 const fn entity(source: BlockSource) -> Result<EntityId, Unconverted> {
     let source = match source {
         BlockSource::Inventory(source) => source,
         BlockSource::FundOrders => return Ok(EntityId::Fund),
-        BlockSource::Assigned(_) => return Err(Unconverted::NotInTheModel),
+        // `by_branch` converts these.
+        BlockSource::Assigned(_) => return Err(Unconverted::Invalid),
     };
     Ok(match source {
         InventorySource::Inventory | InventorySource::Bibliographic => EntityId::Item,
@@ -233,13 +371,13 @@ fn path(source: BlockSource, field: Field) -> Result<Path, Unconverted> {
         | Field::OrderedAmount => field.name().to_owned(),
         Field::FundCode => "code".to_owned(),
         Field::FundName => "name".to_owned(),
-        // Fields of the sources that are not in the model.
+        // What `by_branch` counts.
         Field::Registered
         | Field::Active
         | Field::BranchName
         | Field::Checkouts
         | Field::Returns
-        | Field::LocalUses => return Err(Unconverted::NotInTheModel),
+        | Field::LocalUses => return Err(Unconverted::Invalid),
     }))
 }
 
@@ -294,12 +432,16 @@ fn part(
     source: BlockSource,
     old: &Predicate,
     wanted: bool,
-    asks: &mut bool,
+    asks: &mut Asks,
 ) -> Result<Filter, Unconverted> {
     let mut compare = |field: Field, yes: fn(Operand) -> Test, no: fn(Operand) -> Test| {
-        *asks = true;
+        asks.value = true;
         let test = if wanted { yes } else { no };
-        condition(source, field, test(Operand::Question(VALUE.to_owned())))
+        let is = test(Operand::Question(VALUE.to_owned()));
+        match counted(field, asks) {
+            Some((list, measure)) => Ok(Filter::Measured(Box::new(Measured { list, measure, is }))),
+            None => condition(source, field, is),
+        }
     };
     let fixed =
         |field: Field, yes: Test, no: Test| condition(source, field, if wanted { yes } else { no });
@@ -377,10 +519,10 @@ fn member(
     relation: Membership,
     list: &str,
     wanted: bool,
-    asks: &mut bool,
+    asks: &mut Asks,
 ) -> Result<Filter, Unconverted> {
     let wanted_values = MembershipOperand::parse(list).ok_or(Unconverted::Invalid)?;
-    *asks |= wanted_values.contains(&MembershipOperand::Parameter);
+    asks.value |= wanted_values.contains(&MembershipOperand::Parameter);
     let mut values = wanted_values.into_iter().map(|operand| match operand {
         MembershipOperand::Parameter => Operand::Question(VALUE.to_owned()),
         MembershipOperand::Id(id) => Operand::Number(id),
@@ -397,12 +539,6 @@ fn member(
         Membership::IdentifierKind | Membership::InstanceWithIdentifierKind => {
             ("identifiers", &["kind"])
         }
-    };
-    let is = |field: &str, is| {
-        Filter::Where(Condition {
-            field: Path(field.to_owned()),
-            is,
-        })
     };
     // One field takes any of the values; two fields take one value each.
     let entry = match fields {
@@ -455,7 +591,7 @@ mod tests {
     use crate::reports::model::BUDGETS;
 
     fn converted(text: &str) -> Definition {
-        convert(&serde_json::from_str(text).unwrap()).unwrap()
+        convert(&serde_json::from_str(text).unwrap(), &|_| None).unwrap()
     }
 
     #[test]
@@ -588,7 +724,7 @@ mod tests {
                     columns: source.fields().to_vec(),
                     filter: relation.predicate(list.to_owned()),
                 };
-                let new = convert(&old).unwrap().check();
+                let new = convert(&old, &|_| None).unwrap().check();
                 assert!(
                     new.is_ok(),
                     "{} {}: {new:?}",
@@ -618,7 +754,7 @@ mod tests {
             filter: Some(Predicate::Not(Box::new(level.remove(0)))),
         };
         assert!(old.sql().is_some());
-        let new = convert(&old).unwrap();
+        let new = convert(&old, &|_| None).unwrap();
         let text = serde_json::to_string(&new).unwrap();
         assert!(Definition::read(&text).is_ok(), "{} characters", text.len());
     }
@@ -666,14 +802,66 @@ mod tests {
     }
 
     #[test]
-    fn what_the_model_does_not_have_stays_where_it_is() {
-        for version in [101, 102] {
-            let old = json!({"version": version, "columns": ["branch_name"], "filter": null});
-            assert!(matches!(
-                open(&old.to_string()),
-                Err(OpenError::Unconverted(Unconverted::NotInTheModel))
-            ));
-        }
+    fn a_report_by_branch_counts_the_lists_of_each_branch() {
+        let old = r#"{"version":101,"columns":["branch_name","returns"],
+                      "filter":{"not":{"equal":"checkouts"}}}"#;
+        let words = |named| match named {
+            Named::Column(field) => Some(format!("the {}", field.name())),
+            Named::From => Some("the first day".to_owned()),
+            Named::To | Named::Since => None,
+        };
+        let checked = open_in(old, &words).unwrap();
+        let movements = |kind: u8| {
+            json!({"of": "movements", "where": {"all": [
+                {"where": {"field": "kind", "is": {"equal": {"number": kind}}}},
+                {"where": {"field": "happened_on", "is": {"at_least": {"question": "from"}}}},
+                {"where": {"field": "happened_on", "is": {"at_most": {"question": "to"}}}}
+            ]}})
+        };
+        let new = convert(&serde_json::from_str(old).unwrap(), &words).unwrap();
+        assert_eq!(
+            serde_json::to_value(new).unwrap(),
+            json!({
+                "version": 2, "entity": "branch",
+                "questions": [{"name": "from", "title": "the first day"}, {"name": "to"},
+                              {"name": "value"}],
+                "show": {"rows": {
+                    "columns": [
+                        {"field": "name"},
+                        {"list": movements(2), "read": {"measure": {"count": "kind"}},
+                         "title": "the returns"}
+                    ],
+                    "order": [{"by": "name"}]
+                }},
+                "filter": {"all": [
+                    {"where": {"field": "granted", "is": "yes"}},
+                    {"measured": {"list": movements(1), "measure": {"count": "kind"},
+                                  "is": {"not_equal": {"question": "value"}}}}
+                ]}
+            })
+        );
+        let asked = |text: &str| {
+            let checked = open(text).unwrap();
+            (checked.questions())
+                .map(|(question, asked)| (question.name.clone(), asked.answer))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(checked.questions().count(), 3);
+        // Only what the columns and the filter need is asked.
+        let names = r#"{"version":101,"columns":["branch_name"],"filter":null}"#;
+        assert_eq!(asked(names), []);
+        let registered = r#"{"version":102,"columns":["registered"],"filter":null}"#;
+        assert_eq!(asked(registered), []);
+        let active = r#"{"version":102,"columns":["registered"],"filter":{"less":"active"}}"#;
+        let since = [
+            ("since".to_owned(), Answer::Day),
+            ("value".to_owned(), Answer::Number),
+        ];
+        assert_eq!(asked(active), since);
+    }
+
+    #[test]
+    fn what_is_not_a_report_does_not_open() {
         for wrong in [
             r#"{"version":16,"columns":["item_id"],"filter":null}"#,
             r#"{"version":1,"columns":["hub_id"],"filter":null}"#,
@@ -759,7 +947,7 @@ mod tests {
             Filter::All(parts) => parts.iter().all(|part| after(part, row, value)),
             Filter::Any(parts) => parts.iter().any(|part| after(part, row, value)),
             Filter::Not(part) => !after(part, row, value),
-            Filter::Some(_) => panic!("not generated"),
+            Filter::Some(_) | Filter::Measured(_) => panic!("not generated"),
             Filter::Where(Condition { field, is }) => {
                 let mut name: Vec<_> = field.steps.iter().map(|step| step.name).collect();
                 name.push(field.field.name);
@@ -835,7 +1023,7 @@ mod tests {
                 filter: Some(filter),
             };
             prop_assume!(old.sql().is_some());
-            let new = convert(&old).unwrap().check().unwrap();
+            let new = convert(&old, &|_| None).unwrap().check().unwrap();
             let kept = before(old.filter.as_ref().unwrap(), &row, value) == Some(true);
             prop_assert_eq!(after(new.definition().filter.as_ref().unwrap(), &row, value), kept);
         }

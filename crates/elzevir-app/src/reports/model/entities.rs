@@ -713,9 +713,49 @@ pub(super) static BRANCH: Entity = Entity {
         Field::new("phone", "registries-phone", Kind::Text).optional(),
         Field::new("email", "registries-email", Kind::Text).optional(),
         Field::new("url", "registries-url", Kind::Text).optional(),
+        Field {
+            source: Source::Granted,
+            ..Field::new("granted", "studio-field-branch-granted", Kind::YesNo)
+        },
     ],
     relations: &[],
-    many: &[],
+    many: &[
+        Many {
+            name: "movements",
+            label: "studio-many-movements",
+            target: EntityId::Movement,
+            column: "branch_id",
+        },
+        Many {
+            name: "patrons",
+            label: "studio-many-patrons",
+            target: EntityId::Patron,
+            column: "branch_id",
+        },
+    ],
+};
+
+/// The categories the library gives its patrons, with the patrons of each.
+pub(super) static PATRON_CATEGORY: Entity = Entity {
+    name: "patron_category",
+    label: "patron-category",
+    owner: Owner::Institution,
+    scope: Scope::Institution,
+    needs: &[],
+    stored: Stored::Table("patron_categories"),
+    key: &["id"],
+    erased: None,
+    fields: &[
+        Field::new("id", "studio-field-patron-category-id", Kind::Identifier),
+        Field::new("name", "registries-name", Kind::Text),
+    ],
+    relations: &[],
+    many: &[Many {
+        name: "patrons",
+        label: "studio-many-patrons",
+        target: EntityId::Patron,
+        column: "category_id",
+    }],
 };
 
 /// Open loans are in one table and returned ones in another, so a loan is a row of either.

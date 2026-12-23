@@ -434,7 +434,7 @@ The report model is one declaration, in `elzevir_app::reports::model`, of what a
 4. **Who may see a field.** Whoever may open the entity; or only an account with one more permission; or, for personal data of a patron, only an account with a permission that sees patrons. The declaration has no way to mark a field as personal without naming the permission it needs. A personal field has no value in a row that was anonymized, whatever its columns still hold. No field of the catalog is personal. The staff note of an Item needs the cataloguing permission, as the form that writes it does.
 5. **Relation.** A link to at most one row of another entity: an Item's Instance, home branch, and current branch; an Instance's Work; a Work's Hub and main entry. It never multiplies rows, so columns, filters, and groups may follow it freely. What it leads to can be part of the row, and then it is read with the row, whatever its branch: the patron of a loan.
    - The main entry is the Agent of the Work's first contribution marked as primary, in the order of the record. A Work without a primary contribution has none: no other contributor takes its place ([authorities](../catalog/authorities.md), item 21).
-6. **Link to many rows.** A Hub's Works; a Work's Instances, contributions, subjects, languages, and relationships; an Instance's Items, identifiers, holds, order lines, and suggestions; an Item's loans; a patron's loans, holds, account lines, and additional fields; a budget's funds; the order lines of a fund and of a basket; the contributions of an Agent; the Works with a subject. No column, sorting, or test of one field can follow it. A filter asks whether some of its rows pass, and a computed field counts them. A column of the author measures them or joins one of their fields in one text ("Report definition", item 3).
+6. **Link to many rows.** A Hub's Works; a Work's Instances, contributions, subjects, languages, and relationships; an Instance's Items, identifiers, holds, order lines, and suggestions; an Item's loans; a branch's movements and patrons; a category's patrons; a patron's loans, holds, account lines, and additional fields; a budget's funds; the order lines of a fund and of a basket; the contributions of an Agent; the Works with a subject. No column, sorting, or test of one field can follow it. A filter asks whether some of its rows pass, and a computed field counts them. A column of the author measures them or joins one of their fields in one text ("Report definition", item 3).
 7. **Fields offered.**
 
    | Entity | Fields |
@@ -450,7 +450,8 @@ The report model is one declaration, in `elzevir_app::reports::model`, of what a
    | Language of a Work | position, language, its code, first on the record |
    | Relationship between Works | position, type, BIBFRAME property |
    | Identifier | position, type, BIBFRAME class, value, qualifier, first on the record |
-   | Branch | identifier, name, address, phone, e-mail, web page |
+   | Branch | identifier, name, address, phone, e-mail, web page, one of the operator's report branches |
+   | Patron category | identifier, name |
    | Loan | see "Loans in a report" |
    | Circulation movement | see "Circulation movements in a report" |
    | Patron, additional field of a patron | see "Patrons in a report" |
@@ -465,7 +466,7 @@ The report model is one declaration, in `elzevir_app::reports::model`, of what a
 
 ## Report definition
 
-> Status: `RS1-02`, `RS1-07`, and `RS2-01` to `RS2-05`. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 3. The editor of the Studio saves version 1 until it changes, and version 1 stays readable forever; a definition file brings version 2 ("Report questions", item 9).
+> Status: `RS1-02`, `RS1-07`, `RS2-01` to `RS2-05`, and `RS4-06`. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 3. The editor of the Studio saves version 1 until it changes, and version 1 stays readable forever; a definition file brings version 2 ("Report questions", item 9).
 
 A definition is what the author of a block report wrote. Format version 2, read by `elzevir_app::reports::definition`, names what one row is and then says what to show, which rows count, and how many lines of the result to keep.
 
@@ -516,6 +517,7 @@ A definition is what the author of a block report wrote. Format version 2, read 
    - Of rows, the author says which columns are added up, by their places from 1: `"totals": [3]`. A number, an amount, and a column with how many a list has, or the sum of it, can be; any other is refused.
 4. **Filter.** Groups where all the parts, or any part, must be true, the denial of a part, tests of one field, and tests of a list. Each part is true or false for a row, never unknown: a row with no value fails every test except "missing". So "the location is not the reading room" does not show an Item without a location, and the denial of "the location is the reading room" does. Version 1 left it out of both (item 11).
    - A test of a list names a link to many rows, after any relations that lead to it, and is true when some row there passes the conditions given, all in the same row: "some contribution whose Agent is this one and whose role is translator". Its conditions name their fields from the entity of the list. Without conditions, any row will do. "Has none" is its denial.
+   - A test of a measure of a list compares what its rows come to: `{"measured": {"list": {"of": "movements"}, "measure": {"count": "kind"}, "is": {"more": {"number": 10}}}}` is true for a branch with more than ten movements. The list is named and filtered as in any test of a list, and the measure and its tests are those of the lines of a summary (item 3).
 5. **Tests.** Equal, different, less, at most, more, at least, one of several values, starts with, contains, missing, present, yes, no.
    - Text is compared with text, a day with a day, and an amount with an amount in cents. A day with its time is compared by its day, so "at most 10 March" takes the whole of it. Identifiers, coded values, and values of a fixed list are compared by number, and so is a yes or no, where yes is 1 and no is 0, because version 1 compared them with its one number.
    - Equal, different, and one of several compare a text as it is written.
@@ -536,8 +538,8 @@ A definition is what the author of a block report wrote. Format version 2, read 
    - A denial. In version 1 a comparison with a missing value was unknown, and so was its denial, so the row was left out of both. The conversion carries each denial down to the comparisons and uses the opposite one, which leaves the row out as well.
    - A membership, such as "has any of these subjects", becomes a test of a list, on the Work or Instance the row belongs to. A pair, such as an Agent in a role, stays on one entry.
    - A role, a language, or another coded value was shown as a number and is now shown by its name; the filter still compares the number.
-12. **What has no version 2.** The definitions that add up loans or registered patrons by branch (sources 101 and 102), because those rows are not in the report model. They stay on their own path until the model has them (`RS4-06`), and opening one says so. A definition version 1 itself refuses is refused.
-13. **Templates.** The 41 templates still write version 1 or SQL. A test converts every one: 39 have a version 2, the one written in SQL by way of its blocks, and the other two are those of item 12.
+12. **Reports by branch.** The definitions that add up movements or patrons by branch (sources 101 and 102) become the list of the branches granted to the operator, in the order of their names, with a column over a list for each count, and a test of a measure of a list for each condition. The days and the date a patron is active from, which version 1 was given beside its number, become questions, and only those that the columns or the filter use are asked. Each count keeps the name it had. Two things change. Counting patrons now asks for the permission to see them, as every report about patrons does, and not only for the desk; the [fixed report](#registered-and-active-patrons-in-report-studio) still opens with the desk alone. And a period can be longer than 366 days. A definition version 1 itself refuses is refused.
+13. **Templates.** The 41 templates still write version 1 or SQL. A test converts every one, the one written in SQL by way of its blocks.
 
 ## Report query
 
@@ -638,14 +640,16 @@ The whole report as a file, from its result page, for an account that may export
 
 ## Ready reports
 
-> Status: `RS2-06`.
+> Status: `RS2-06` and `RS4-06`.
 
-Reports of the catalog the product brings written, on the page of templates (`/equipe/relatorios/estudio/modelos`). They are definitions of version 2, like one an operator writes.
+Reports the product brings written, on the page of templates (`/equipe/relatorios/estudio/modelos`). They are definitions of version 2, like one an operator writes.
 
 1. **Collection by class and content.** The fixed report of items 5 to 7, rebuilt: the Items not withdrawn, main classes down the side and kinds of content along the top, with totals. It has the same counts. What differs is the shape: a cell with no Item is 0, where the fixed report has no line, and what has no class or no content comes first, as in every report of the Studio. The fixed report stays on its page, because an account without the Studio opens it there.
 2. **Titles by author.** Each heading of an Agent with how many Works name it in any role, in the order of the headings. A Work that names it twice counts once (corpus `C-16`).
 3. **Publishers with the most titles.** The 50 publishers with the most Instances, the largest count first. An Instance with no publisher does not count (corpus `C-24`).
-4. **Opening one** saves a copy under its title in the operator's library and opens it where it runs. The copy is the operator's: it can be shared and downloaded, and a later version of the product does not change it. When the library already has a report with that title, or is full, nothing is saved and the page says so.
+4. **Checkouts, returns, renewals, and in-house uses by branch.** The fixed report of [circulation](#circulation), rebuilt: branches and patron categories down the side and each kind of movement along the top, for the days asked, with totals. It has the same counts for the account's report branches, and the renewals besides. A movement of nobody's category, as every in-house use, is in the line with no category. It is offered to whoever operates the desk.
+5. **Registered and active patrons by category.** The fixed report of patrons, rebuilt: each category with its patrons in the branches picked, and how many of them borrowed since the day asked, with totals. It has the same counts for the account's report branches, and a category without patrons shows zero. It is offered to whoever sees patrons. Both fixed reports stay on their page, for accounts without the Studio.
+6. **Opening one** saves a copy under its title in the operator's library and opens it where it runs. The copy is the operator's: it can be shared and downloaded, and a later version of the product does not change it. When the library already has a report with that title, or is full, nothing is saved and the page says so.
 
 ## Report in the editor
 

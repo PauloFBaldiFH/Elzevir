@@ -58,6 +58,42 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
         "tells apart equal headings when linking",
     ),
     ("branches", "row_version", "edit control"),
+    ("patron_categories", "row_version", "edit control"),
+    (
+        "patron_categories",
+        "enrolment_months",
+        "a rule of the category, not of what is reported",
+    ),
+    (
+        "patron_categories",
+        "enrolment_until",
+        "a rule of the category, not of what is reported",
+    ),
+    (
+        "patron_categories",
+        "guarantee",
+        "a rule of the category, not of what is reported",
+    ),
+    (
+        "patron_categories",
+        "may_guarantee",
+        "a rule of the category, not of what is reported",
+    ),
+    (
+        "patron_categories",
+        "guarantees_limit",
+        "a rule of the category, not of what is reported",
+    ),
+    (
+        "patron_categories",
+        "family_limit",
+        "a rule of the category, not of what is reported",
+    ),
+    (
+        "patron_categories",
+        "tell_enrolment_end",
+        "a rule of the category, not of what is reported",
+    ),
     (
         "notices",
         "to_address",
