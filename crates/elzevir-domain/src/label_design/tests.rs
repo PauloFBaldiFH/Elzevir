@@ -262,10 +262,9 @@ fn the_split_method_is_kept_so_older_designs_read_unchanged() {
     };
     assert_eq!(kept(None), serde_json::json!(false));
     assert_eq!(kept(Some(CallNumberSplit::Dewey)), serde_json::json!(true));
-    assert_eq!(
-        kept(Some(CallNumberSplit::LibraryOfCongress)),
-        serde_json::json!("lc")
-    );
+    for method in CallNumberSplit::ALL.into_iter().skip(1) {
+        assert_eq!(kept(Some(method)), serde_json::json!(method.code()));
+    }
     let mut unknown = serde_json::to_value(Element::of(Part::CallNumber)).unwrap();
     unknown["split"] = serde_json::json!("udc");
     assert!(serde_json::from_value::<Element>(unknown.clone()).is_err());
