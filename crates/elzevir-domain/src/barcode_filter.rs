@@ -212,7 +212,7 @@ mod tests {
     }
 
     /// Every barcode of `tools/koha-parity/barcode_filter.pl`, read as Koha's
-    /// `barcodedecode` read it; `DEV-0019` says why `TPrefix` leaves some text alone.
+    /// `barcodedecode` read it; `DEV-0023` says why `TPrefix` leaves some text alone.
     #[test]
     fn reads_what_koha_reads() {
         let mut compared = 0;
