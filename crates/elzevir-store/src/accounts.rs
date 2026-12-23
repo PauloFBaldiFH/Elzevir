@@ -350,10 +350,42 @@ pub(crate) fn settle(
     })
 }
 
+/// A payment refused.
+const fn refused_payment(refusal: PayRefusal) -> CommandFailed<WriteRefusal> {
+    CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Pay(refusal)))
+}
+
+/// The name of the method the money was received in, which `policy` may require (account.md,
+/// item 54).
+fn method_stated(
+    connection: &Connection,
+    request: &PaymentRequest,
+    policy: &CirculationPolicy,
+) -> Result<Option<String>, CommandFailed<WriteRefusal>> {
+    let refused = refused_payment;
+    let required = policy.require_payment_method();
+    let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
+    Ok(match request.method {
+        None if required.value && request.kind == PaymentKind::Payment => {
+            return Err(refused(PayRefusal::MethodRequired {
+                origin: required.source,
+                none_to_state: !crate::patron_payment_methods::any(connection).map_err(storage)?,
+            }));
+        }
+        None => None,
+        Some(_) if request.kind != PaymentKind::Payment => {
+            return Err(refused(PayRefusal::NothingReceived));
+        }
+        Some(method) => Some(
+            crate::patron_payment_methods::name(connection, method)
+                .map_err(storage)?
+                .ok_or_else(|| refused(PayRefusal::UnknownMethod))?,
+        ),
+    })
+}
+
 /// Applies `circ.pay`: a credit for the amount, applied to the debits chosen and then to
 /// any other debit, oldest first, while it lasts.
-///
-/// `policy` says whether a payment method is required (account.md, item 54).
 ///
 /// Koha: `Koha::Account::pay`, `Koha::Account::add_credit`, `Koha::Account::Line::apply`.
 pub(crate) fn pay(
@@ -361,10 +393,7 @@ pub(crate) fn pay(
     request: &PaymentRequest,
     policy: &CirculationPolicy,
 ) -> Applied {
-    let required = policy.require_payment_method();
-    let refused = |refusal: PayRefusal| {
-        CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Pay(refusal)))
-    };
+    let refused = refused_payment;
     let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
     if !exists(
         connection,
@@ -386,23 +415,7 @@ pub(crate) fn pay(
     if request.lines.len() > MAX_LINES_PER_PAYMENT {
         return Err(refused(PayRefusal::UnknownLine));
     }
-    let method = match request.method {
-        None if required.value && request.kind == PaymentKind::Payment => {
-            return Err(refused(PayRefusal::MethodRequired {
-                origin: required.source,
-                none_to_state: !crate::patron_payment_methods::any(connection).map_err(storage)?,
-            }));
-        }
-        None => None,
-        Some(_) if request.kind != PaymentKind::Payment => {
-            return Err(refused(PayRefusal::NothingReceived));
-        }
-        Some(method) => Some(
-            crate::patron_payment_methods::name(connection, method)
-                .map_err(storage)?
-                .ok_or_else(|| refused(PayRefusal::UnknownMethod))?,
-        ),
-    };
+    let method = method_stated(connection, request, policy)?;
     let chosen = owing(connection, request.patron, &request.lines)
         .map_err(storage)?
         .ok_or_else(|| refused(PayRefusal::UnknownLine))?;
