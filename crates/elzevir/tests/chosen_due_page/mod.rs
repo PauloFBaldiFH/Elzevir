@@ -87,10 +87,10 @@ fn the_date_is_chosen_only_with_the_permission_and_the_server_checks_it() {
             && beyond.contains("An account with the Desk exceptions permission can open it"),
         "{beyond}"
     );
-    assert!(!beyond.contains("value=\"except:0001\""), "{beyond}");
+    assert!(beyond.contains("name=\"authorizer_password\""), "{beyond}");
     let forged = at_desk("except%3A0001", "&due=2099-06-30&exception_note=forged");
     assert!(
-        forged.contains("This account does not have the Desk exceptions permission"),
+        forged.contains("Nothing was done: the username and the password of who authorizes"),
         "{forged}"
     );
     drop(server);
