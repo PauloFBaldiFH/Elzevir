@@ -1439,6 +1439,14 @@ choice-print-notices-max-lines = Quantos exemplares um aviso de atraso impresso 
 choice-print-notices-max-lines-search = aviso impresso, atraso, papel, formulário, linhas, exemplares, limite, PrintNoticesMaxLines
 choice-email-overdues-no-email = A biblioteca recebe por e-mail quantos avisos de atraso do dia esperam no papel porque o leitor não tem e-mail?
 choice-email-overdues-no-email-search = atraso, aviso, papel, impressão, sem e-mail, equipe, biblioteca, resumo, EmailOverduesNoEmail, AddressForFailedOverdueNotices
+choice-group-return-claims = Devoluções que o leitor alega
+choice-claim-returned-charge-fee = Quando o leitor diz que já devolveu um livro emprestado, a perda do livro é cobrada na hora?
+choice-claim-returned-charge-fee-search = alegação, devolvido, já devolvi, perdido, cobrança, tarifa, reposição, ClaimReturnedChargeFee
+choice-claim-returned-charge-fee-ask = O balcão decide a cada vez
+choice-claim-returned-charge-fee-charge = Sempre
+choice-claim-returned-charge-fee-no_charge = Nunca enquanto o livro é procurado
+choice-claim-returned-lost-value = Qual número de situação de perdido o exemplar recebe quando o leitor diz que já o devolveu? Zero usa o número 1.
+choice-claim-returned-lost-value-search = alegação, devolvido, já devolvi, perdido, situação, número, ClaimReturnedLostValue
 choice-preview-prints-shortened = { $waiting ->
     [0] Nenhum aviso de atraso espera impressão agora.
     [one] De { $waiting } aviso de atraso que espera impressão agora, { $shortened } listaria só parte dos exemplares.
@@ -4380,6 +4388,7 @@ opac-privacy-kept-holds = Reservas em aberto
 opac-privacy-kept-ended-holds = Reservas encerradas ligadas a você
 opac-privacy-kept-account-lines = Débitos e pagamentos
 opac-privacy-kept-account-offsets = Pagamentos aplicados a débitos
+opac-privacy-kept-return-claims = Livros que você disse já ter devolvido
 opac-privacy-kept-restrictions = Suspensões e bloqueios
 opac-privacy-kept-notices = Avisos enviados a você
 opac-privacy-kept-notice-items = Exemplares citados nos seus avisos
@@ -4623,6 +4632,10 @@ hub-pending-loan-notes = { $count ->
 checkin-patron-note = Nota do leitor, de { $date }: { $note }
 trail-circ-write-loan-note = Nota sobre o empréstimo escrita pelo leitor
 trail-circ-remove-loan-note = Nota sobre o empréstimo tirada pelo leitor
+trail-circ-claim-returned = O leitor disse que já devolveu o exemplar
+trail-circ-settle-return-claim-lost = Devolução alegada pelo leitor: o exemplar foi dado por perdido
+trail-circ-settle-return-claim-withdrawn = Devolução alegada pelo leitor: registrada por engano e retirada
+trail-circ-settle-return-claim-brought = Devolução alegada pelo leitor: o leitor trouxe o exemplar
 trail-circ-mark-loan-notes = { $state ->
     [on] Nota do leitor sobre o empréstimo marcada como vista
    *[off] Nota do leitor sobre o empréstimo marcada como não vista
@@ -5077,6 +5090,12 @@ item-status-saved = Salvo.
 item-status-charged = O leitor foi cobrado em { $amount }.
 item-status-loan-ended = O empréstimo foi encerrado.
 item-status-transfer-cancelled = A transferência dele foi cancelada.
+return-claim-error-loan = Este leitor não tem mais este empréstimo. Abra o cadastro de novo para ver como está agora.
+return-claim-error-claimed = Este empréstimo já tem uma alegação de devolução.
+return-claim-error-note = Uma nota tem no máximo 1.000 caracteres.
+return-claim-error-unknown = Este leitor não tem essa alegação.
+return-claim-error-open = Esta alegação ainda está aberta: o exemplar não foi encontrado.
+return-claim-error-settled = Esta alegação já foi encerrada enquanto isso. Abra o cadastro de novo para ver como.
 item-status-error-unknown = Exemplar inexistente.
 item-status-error-stale = Alguém mudou esta situação enquanto isso; confira e tente de novo.
 item-status-error-number = Escolha uma situação da lista.

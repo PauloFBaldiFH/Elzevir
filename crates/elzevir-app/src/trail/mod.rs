@@ -12,6 +12,7 @@ use crate::circulation_rules::CirculationCommand;
 use crate::commands::WriteCommand;
 use crate::patrons::{PatronCommand, PatronFields, ReadingHistory};
 use crate::restrictions::StaffRestrictionCommand;
+use crate::return_claims::{ClaimSettlement, ReturnClaimCommand};
 
 mod records;
 mod servers;
@@ -777,6 +778,14 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
                 reason: lift.reason.clone(),
             }
         }
+        CirculationCommand::ReturnClaim(ReturnClaimCommand::Settle(asked)) => What::Named {
+            kind: match asked.how {
+                ClaimSettlement::Lost { .. } => format!("{}.lost", entry.kind),
+                ClaimSettlement::Withdrawn => format!("{}.withdrawn", entry.kind),
+                ClaimSettlement::BroughtByPatron => format!("{}.brought", entry.kind),
+            },
+            name: String::new(),
+        },
         CirculationCommand::SetItemStatus(change) => What::Status {
             status: change.kind,
             from: change.from,

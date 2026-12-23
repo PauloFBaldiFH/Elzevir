@@ -195,6 +195,7 @@ pub mod renewal_rehearsal;
 pub mod reports;
 pub mod repository;
 pub mod restrictions;
+pub mod return_claims;
 pub mod routing_lists;
 pub mod saved_searches;
 pub mod search;

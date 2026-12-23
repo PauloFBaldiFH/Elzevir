@@ -471,6 +471,8 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::RenewalNotice => row.renewal_notice.is_some(),
         ChoiceKey::HoldPlacedPatronEmail => row.hold_placed_patron_email.is_some(),
         ChoiceKey::HoldPlacedLibraryEmail => row.hold_placed_library_email.is_some(),
+        ChoiceKey::ClaimReturnedChargeFee => row.claim_returned_charge_fee.is_some(),
+        ChoiceKey::ClaimReturnedLostValue => row.claim_returned_lost_value.is_some(),
         ChoiceKey::PrintNoticesMaxLines => row.print_notices_max_lines.is_some(),
         ChoiceKey::EmailOverduesNoEmail => row.email_overdues_no_email.is_some(),
         ChoiceKey::PatronFoldedFields => row.patron_folded_fields.is_some(),

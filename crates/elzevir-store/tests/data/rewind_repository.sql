@@ -1,3 +1,5 @@
+-- Undo migration 298 (the claims; its choices go with `circulation_settings` below).
+DROP TABLE return_claims;
 -- Undo migration 297 (the batches of records).
 DROP TABLE record_batch_rows;
 DROP TABLE record_batches;
