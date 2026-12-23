@@ -15,6 +15,7 @@ use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{
     AgentKind, IdentifierKind, InstanceId, NoteKind, SubjectKind, WorkId, WorkRelationKind,
 };
+use elzevir_domain::statement::EntityKind;
 use elzevir_web_templates::{FieldEntry, FieldGroup, FieldValue, I18n, ItemFields, RecordFields};
 use serde::Deserialize;
 
@@ -495,15 +496,30 @@ async fn form(
     instance: InstanceId,
     record: &NewRecord,
 ) -> Response {
-    let catalog = Arc::clone(&state.inner.opac.catalog);
-    let Ok(Ok(Some(view))) = tokio::task::spawn_blocking(move || catalog.instance(instance)).await
-    else {
+    let reading = state.clone();
+    let read = tokio::task::spawn_blocking(move || {
+        let view = reading.inner.opac.catalog.instance(instance);
+        let missed = crate::incomplete::page_misses(&reading, true, &[instance]);
+        view.map(|view| view.map(|view| (view, missed)))
+    });
+    let Ok(Ok(Some((view, mut missed)))) = read.await else {
         return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
     };
-    match level {
-        Level::Work => render(&work_form(t, record, view.work.0, view.work_version)),
-        Level::Instance => render(&instance_form(t, record, instance.0, view.version)),
-    }
+    let missed = missed.remove(&instance).unwrap_or_default();
+    let (mut form, entity) = match level {
+        Level::Work => (
+            work_form(t, record, view.work.0, view.work_version),
+            EntityKind::Work,
+        ),
+        Level::Instance => (
+            instance_form(t, record, instance.0, view.version),
+            EntityKind::Instance,
+        ),
+    };
+    let own = crate::incomplete::filled_here(&missed, entity);
+    crate::incomplete::mark_fields(&mut form.sections, &own);
+    form.missing = crate::incomplete::mark(t, &own, entity);
+    render(&form)
 }
 
 #[cfg(test)]

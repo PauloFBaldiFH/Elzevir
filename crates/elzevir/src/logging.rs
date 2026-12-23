@@ -100,6 +100,9 @@ pub(crate) enum Event {
     /// and that stayed because another needs them, or `None` when it failed
     /// (docs/specs/catalog/record-bin.md, item 56).
     BinPurged(Option<[u64; 2]>),
+    /// The accounts the daily run closed after a refusal of the privacy policy or a request to
+    /// erase, or `None` when it failed (docs/specs/opac/privacy-policy-consent.md, item 15).
+    AccountsClosed(Option<u64>),
     /// Notices sent and failed in one run, `by` e-mail or to the phone.
     NoticesSent {
         by: &'static str,
@@ -122,7 +125,7 @@ pub(crate) enum Event {
     /// addresses (docs/specs/acquisitions/orders.md, item 8).
     OrderMailFailed,
     /// One draft source answered the capture station (estacao-de-captura.md, item 15):
-    /// its position in `elzevir.toml`, never its name or the query.
+    /// its position among the draft sources in use, never its name or the query.
     DraftSourceAnswered {
         position: u64,
         outcome: &'static str,
@@ -243,6 +246,18 @@ fn bin_purged(instance: &str, counts: Option<[u64; 2]>) {
         }
         None => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "catalog.bin_purge_failed", "deleting for good what is past the period of the bin failed; retried next hour");
+        }
+    }
+}
+
+/// The accounts closed once the days to change one's mind were over.
+fn accounts_closed(instance: &str, closed: Option<u64>) {
+    match closed {
+        Some(closed) => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "patrons.accounts_closed", closed, "accounts closed after a refused privacy policy or a request to erase");
+        }
+        None => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "patrons.account_closing_failed", "closing accounts failed; retried next hour");
         }
     }
 }
@@ -430,6 +445,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::ImagesForgetFailed => images_forgotten(instance, None),
         Event::ImportBatchesExpired(counts) => import_batches_expired(instance, counts),
         Event::BinPurged(counts) => bin_purged(instance, counts),
+        Event::AccountsClosed(closed) => accounts_closed(instance, closed),
         Event::NoticesSent { by, sent, failed } => {
             tracing::info!(target: TARGET, institution = "local", instance, event = "notices.sent", by, sent, failed, "notices sent");
         }

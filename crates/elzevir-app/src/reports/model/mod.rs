@@ -302,9 +302,10 @@ pub enum Source {
     Column(&'static str),
     /// Yes when this column has a value.
     Set(&'static str),
-    /// The name of a person, from the columns of the surname and of the first name, which can
-    /// be missing: "Surname, First name", as every list of patrons writes it.
-    Name(&'static str, &'static str),
+    /// The name of a person, from the columns of the surname, of the name they prefer, and of
+    /// the first name that stands for it when there is none; the last two can be missing:
+    /// "Surname, Name", as every list of patrons writes it.
+    Name(&'static str, &'static str, &'static str),
     /// The rows of another entity that belong to this one: how many, for a number, or
     /// whether there is any, for a yes or no.
     Rows(Rows),
@@ -529,11 +530,11 @@ fn flaws(entity: &Entity) -> Vec<String> {
                 }
                 personal_of(column)
             }
-            Source::Name(surname, first) => {
+            Source::Name(surname, preferred, first) => {
                 if field.kind != Kind::Text {
                     flaws.push(format!("{} is no name", field.name));
                 }
-                personal_of(surname) || personal_of(first)
+                personal_of(surname) || personal_of(preferred) || personal_of(first)
             }
             Source::Rows(rows) => {
                 let counts = matches!(field.kind, Kind::Number | Kind::YesNo);
@@ -693,7 +694,11 @@ mod tests {
             erased: None,
             fields: &[
                 Field::new("surname", "", Kind::Text),
-                Field::new("name", "", Kind::Date).from(Source::Name("surname", "first_name")),
+                Field::new("name", "", Kind::Date).from(Source::Name(
+                    "surname",
+                    "preferred_name",
+                    "first_name",
+                )),
                 Field::new("gone", "", Kind::Date).set("anonymized_at"),
                 Field {
                     exposure: Exposure::Personal(Permission::Cataloguing),

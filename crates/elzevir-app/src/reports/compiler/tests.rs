@@ -408,7 +408,8 @@ fn the_patron_of_a_loan_is_read_whatever_their_branch_and_shows_nothing_once_ano
     assert_eq!(query.personal(), ["name"]);
     let sql = &query.lines.sql;
     let name = "CASE WHEN t2.anonymized_at IS NULL \
-                THEN t2.surname || coalesce(', ' || nullif(t2.first_name, ''), '') END";
+                THEN t2.surname || coalesce(', ' || \
+                nullif(coalesce(t2.preferred_name, t2.first_name), ''), '') END";
     assert!(
         sql.starts_with(&format!("SELECT CASE WHEN {name} <> '' THEN {name} END, ")),
         "{sql}"

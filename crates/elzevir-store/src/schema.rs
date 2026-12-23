@@ -1167,10 +1167,57 @@ const MIGRATIONS: &[&str] = &[
     // 265: the identifiers a library gives or takes from an authority (authorities.md,
     // items 65 to 73).
     include_str!("authority_own_identifiers.sql"),
-    // 266: the loans by the day they were made, for reports of a period (reports.md, "Loans in
+    // 266: restrictions placed by the staff (suspension.md, items 14 to 21).
+    include_str!("manual_restrictions.sql"),
+    // 267: the list of servers records are copied from (copy-cataloging.md, section 1).
+    include_str!("source_servers.sql"),
+    // 268: the register of batches and the merges of records (record-merge.md).
+    include_str!("record_merges.sql"),
+    // 269: how many days before its end an enrolment is marked (expiry-notices.md, item 11)
+    // and the length of the card numbers (patrons.md, item 53), three columns added by
+    // `circulation_settings::add_departure_columns` when missing.
+    "SELECT 1;",
+    // 270: the guarantor's fields copied into a dependent's form (guarantors.md, item 17),
+    // one column added by `circulation_settings::add_dependent_column` when missing.
+    "SELECT 1;",
+    // 271: what a change of category gives the patron (patrons.md, item 58), two columns
+    // added by `circulation_settings::add_category_move_columns` when missing.
+    "SELECT 1;",
+    // 272: the restriction of a patron whose notice failed (notices.md, items 17a to 17e) and
+    // the notes patrons write about their loans (loan-notes.md), with the columns
+    // `circulation_settings::add_patron_choice_columns` adds when missing: theirs, and in which
+    // states a patron moves their hold to another pickup branch (patron-account.md, item 25b).
+    concat!(
+        include_str!("failed_notice_restrictions.sql"),
+        include_str!("loan_notes.sql")
+    ),
+    // 273: questions about patrons to the assistant (assistant.md, item 2.12).
+    include_str!("ai_patrons.sql"),
+    // 274: what the library expects of a record, and the records that miss it
+    // (docs/specs/catalog/quality-rules.md).
+    include_str!("quality_rules.sql"),
+    // 275: the inventory sessions at the shelf (inventory.md, section 6).
+    include_str!("shelf_inventory.sql"),
+    // 276: the age limits of a registration (patrons.md, item 63), two columns added by
+    // `circulation_settings::add_age_columns` when missing.
+    "SELECT 1;",
+    // 277: the name a patron uses in place of the first name (patrons.md, item 68), a column
+    // added by `patrons::add_preferred_name`, and whether a search shows both, one added by
+    // `circulation_settings::add_first_name_column`, each when missing.
+    "SELECT 1;",
+    // 278: a patron's second e-mail address (patrons.md, item 75), a column added by
+    // `patrons::add_second_email`, and which of the two the notices go to, one added by
+    // `circulation_settings::add_notice_email_column`, each when missing.
+    "SELECT 1;",
+    // 279: what patrons answered to the library's privacy policy, and closing the account of
+    // who refused it or asked to be erased and did not change their mind
+    // (privacy-policy-consent.md), with the columns `account_closing::add_columns` adds when
+    // missing.
+    include_str!("policy_answers.sql"),
+    // 280: the loans by the day they were made, for reports of a period (reports.md, "Loans in
     // a report", item 7).
-    "CREATE INDEX loans_by_issue_day ON loans (substr(issued_at, 1, 10));
-     CREATE INDEX returned_loans_by_issue_day ON returned_loans (substr(issued_at, 1, 10));",
+    "CREATE INDEX IF NOT EXISTS loans_by_issue_day ON loans (substr(issued_at, 1, 10));
+     CREATE INDEX IF NOT EXISTS returned_loans_by_issue_day ON returned_loans (substr(issued_at, 1, 10));",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1307,8 +1354,31 @@ const EXTERNAL_ID_VERSION: i64 = 259;
 const EVENT_NOTICES_VERSION: i64 = 260;
 /// The migration that adds the column of the group "Search at the desk" (W2-10).
 const DESK_SEARCH_VERSION: i64 = 262;
+/// Migration that adds the days of the warning that an enrolment is about to end and the
+/// length of the card numbers.
+const DEPARTURE_VERSION: i64 = 269;
+/// Migration that adds the choice of the dependents' form.
+const DEPENDENT_VERSION: i64 = 270;
+/// Migration that adds the choices of a change of category.
+const CATEGORY_MOVE_VERSION: i64 = 271;
+/// The migration of the failed notices that restrict, of the patron's change of pickup branch
+/// and of the notes about loans (W2-25 and W2-26).
+const PATRON_CHOICES_VERSION: i64 = 272;
+/// Migration that adds the choice of accepting questions about patrons.
+const AI_PATRONS_VERSION: i64 = 273;
+/// Migration that adds the age limits of a registration.
+const AGE_LIMIT_VERSION: i64 = 276;
+/// The migration that adds the preferred name of a patron.
+const PREFERRED_NAME_VERSION: i64 = 277;
+/// The migration that adds the second e-mail address of a patron.
+const SECOND_EMAIL_VERSION: i64 = 278;
+/// The migration of the patrons' answers to the privacy policy and of the accounts closed
+/// after a refusal (W2-26).
+const POLICY_ANSWERS_VERSION: i64 = 279;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
+/// Migration that creates the register of batches and of merges.
+pub(crate) const MERGES_VERSION: i64 = 268;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
 const CLASSES_VERSION: i64 = 12;
 
@@ -1395,7 +1465,13 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
 
 /// The migrations that rebuild `notices`: for the decisions on purchase suggestions, for
 /// the alerts of new serial issues, and for the end of an enrolment.
-const NOTICE_REBUILDS: [i64; 4] = [132, 177, ENROLMENT_NOTICE_VERSION, EVENT_NOTICES_VERSION];
+const NOTICE_REBUILDS: [i64; 5] = [
+    132,
+    177,
+    ENROLMENT_NOTICE_VERSION,
+    EVENT_NOTICES_VERSION,
+    PATRON_CHOICES_VERSION,
+];
 
 fn migrate_range(
     connection: &mut Connection,
@@ -1543,12 +1619,31 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
         PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
-        OWN_KEYS_VERSION => crate::own_ai_key::add_choice_column(connection)?,
+        OWN_KEYS_VERSION => crate::ai_center::add_choice(connection, "own_keys")?,
         EXTERNAL_ID_VERSION => crate::patrons::add_external_id(connection)?,
         EVENT_NOTICES_VERSION => {
             crate::circulation_settings::add_event_notice_columns(connection)?;
         }
         DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
+        DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
+        DEPENDENT_VERSION => crate::circulation_settings::add_dependent_column(connection)?,
+        CATEGORY_MOVE_VERSION => {
+            crate::circulation_settings::add_category_move_columns(connection)?;
+        }
+        PATRON_CHOICES_VERSION => {
+            crate::circulation_settings::add_patron_choice_columns(connection)?;
+        }
+        AI_PATRONS_VERSION => crate::ai_center::add_choice(connection, "patrons")?,
+        AGE_LIMIT_VERSION => crate::circulation_settings::add_age_columns(connection)?,
+        PREFERRED_NAME_VERSION => {
+            crate::patrons::add_preferred_name(connection)?;
+            crate::circulation_settings::add_first_name_column(connection)?;
+        }
+        SECOND_EMAIL_VERSION => {
+            crate::patrons::add_second_email(connection)?;
+            crate::circulation_settings::add_notice_email_column(connection)?;
+        }
+        POLICY_ANSWERS_VERSION => crate::account_closing::add_columns(connection)?,
         _ => {}
     }
     Ok(())

@@ -25,12 +25,14 @@ use crate::holds::{
     HoldAside, HoldCancellation, HoldPlaced, HoldRefused, HoldRequest, HoldSuspensionRequest,
     SetAside,
 };
+use crate::loan_notes::LoanNoteCommand;
 use crate::loans::{
     CheckedIn, CheckedOut, CheckinRefusal, CheckinRequest, CheckoutRefusal, CheckoutRequest,
     RenewRefusal, RenewRequest, Renewed,
 };
 use crate::notices::{NoticeId, NoticeOutcome};
 use crate::staff::{Permission, StaffId};
+use crate::undo_checkout::{CheckoutUndone, UndoCheckout, UndoRefusal};
 
 /// Most rules one change may set.
 pub const MAX_RULES_PER_CHANGE: usize = RuleKind::ALL.len();
@@ -51,6 +53,9 @@ pub enum CirculationCommand {
     ChangeCalendar(CalendarChange),
     /// Lends an Item to a patron (docs/specs/circulation/checkout.md).
     Checkout(CheckoutRequest),
+    /// Undoes a checkout made by mistake (docs/specs/circulation/checkout.md, items 38 to
+    /// 43).
+    UndoCheckout(Box<UndoCheckout>),
     /// Takes an Item back (docs/specs/circulation/check-in.md).
     Checkin(CheckinRequest),
     /// Renews a loan (docs/specs/circulation/renewal.md).
@@ -94,6 +99,12 @@ pub enum CirculationCommand {
     MoveHold(crate::hold_queue::HoldMove),
     /// Suspends or resumes a hold (docs/specs/circulation/holds.md, item 19).
     SuspendHold(HoldSuspensionRequest),
+    /// Moves a patron's own hold to another pickup branch
+    /// (docs/specs/opac/patron-account.md, item 25b).
+    ChangeHoldPickup(crate::holds::HoldPickupChange),
+    /// A patron's note about a loan: written, removed or marked by the staff
+    /// (docs/specs/circulation/loan-notes.md).
+    LoanNote(LoanNoteCommand),
     /// Resumes the holds suspended until a day that has come
     /// (docs/specs/circulation/holds.md, item 19).
     ResumeSuspendedHolds {
@@ -129,6 +140,9 @@ pub enum CirculationCommand {
         /// Which restriction.
         kind: RestrictionKind,
     },
+    /// The restrictions the staff place by their own decision, and their types
+    /// (docs/specs/circulation/suspension.md, items 14 to 21).
+    StaffRestriction(crate::restrictions::StaffRestrictionCommand),
     /// Sets the library's text of a notice, or goes back to the built-in one
     /// (docs/specs/circulation/notices.md).
     SetNoticeText {
@@ -245,6 +259,7 @@ impl CirculationCommand {
     pub const fn desk(&self) -> Option<BranchId> {
         match self {
             Self::Checkout(request) => Some(request.desk),
+            Self::UndoCheckout(undo) => Some(undo.desk),
             Self::Checkin(request) => Some(request.desk),
             Self::Renew(request) => request.desk,
             Self::Pay(request) => Some(request.desk),
@@ -274,6 +289,7 @@ impl CirculationCommand {
             Self::SetStartingRules { .. } => "circ.set_starting_rules",
             Self::ChangeCalendar(_) => "circ.change_calendar",
             Self::Checkout(_) => "circ.checkout",
+            Self::UndoCheckout(_) => "circ.undo_checkout",
             Self::Checkin(_) => "circ.checkin",
             Self::Renew(_) => "circ.renew",
             Self::Pay(_) => "circ.pay",
@@ -295,6 +311,8 @@ impl CirculationCommand {
             Self::ExpireHolds { .. } => "circ.expire_holds",
             Self::MoveHold(_) => "circ.move_hold",
             Self::SuspendHold(_) => "circ.suspend_hold",
+            Self::ChangeHoldPickup(_) => "circ.change_hold_pickup",
+            Self::LoanNote(command) => command.kind(),
             Self::ResumeSuspendedHolds { .. } => "circ.resume_suspended_holds",
             Self::SetOverdueNoticeRule(_) => "circ.set_overdue_notice_rules",
             Self::MarkNotice { .. } => "circ.mark_notice",
@@ -304,6 +322,7 @@ impl CirculationCommand {
             Self::SetShortNoticeText { .. } => "circ.set_short_notice_text",
             Self::ReadTelegram { .. } => "circ.read_telegram",
             Self::LiftRestriction { .. } => "circ.lift_restriction",
+            Self::StaffRestriction(command) => command.kind(),
             Self::QueueOverdueNotices { .. } => "circ.queue_overdue_notices",
             Self::SetDueNotices { .. } => "circ.set_due_notices",
             Self::QueueDueNotices { .. } => "circ.queue_due_notices",
@@ -439,6 +458,8 @@ pub enum CirculationOutput {
     },
     /// An Item was lent.
     CheckedOut(CheckedOut),
+    /// A checkout was undone.
+    CheckoutUndone(CheckoutUndone),
     /// An Item was checked in.
     CheckedIn(CheckedIn),
     /// A loan was renewed.
@@ -471,6 +492,10 @@ pub enum CirculationOutput {
     HoldMoved(crate::hold_queue::HoldMoved),
     /// A cancellation reason was added, renamed or removed.
     CancellationReasonChanged,
+    /// The staff restricted a patron.
+    Restricted(crate::restrictions::RestrictionId),
+    /// A restriction type was added, renamed or removed.
+    RestrictionTypeChanged,
     /// An Item was set aside for a hold.
     HoldSetAside(SetAside),
     /// How many waiting holds were cancelled for being past their last day.
@@ -484,6 +509,18 @@ pub enum CirculationOutput {
     StatusNameChanged,
     /// A hold was suspended or resumed.
     HoldSuspensionChanged,
+    /// A hold is picked up at the branch its patron asked for.
+    HoldPickupChanged,
+    /// Whether the loan has a note after the patron's change.
+    LoanNoteWritten {
+        /// A note stays.
+        kept: bool,
+    },
+    /// Notes were marked as seen or not seen.
+    LoanNotesMarked {
+        /// The Item of each note marked.
+        items: Vec<elzevir_domain::catalog::ItemId>,
+    },
     /// How many suspended holds came back to the queue because their day came.
     SuspendedHoldsResumed {
         /// Holds resumed.
@@ -624,6 +661,9 @@ pub enum CirculationRefusal {
     /// A checkout was refused.
     #[error(transparent)]
     Checkout(#[from] CheckoutRefusal),
+    /// A checkout was not undone.
+    #[error(transparent)]
+    UndoCheckout(#[from] UndoRefusal),
     /// A checkin was refused.
     #[error(transparent)]
     Checkin(#[from] CheckinRefusal),
@@ -648,6 +688,9 @@ pub enum CirculationRefusal {
     /// The patron has no restriction of that kind.
     #[error("the patron has no such restriction")]
     NoRestriction,
+    /// A restriction by the staff, its lifting or a restriction type was refused.
+    #[error(transparent)]
+    Restriction(#[from] crate::restrictions::RestrictionRefusal),
     /// An Item's status or a status name was refused.
     #[error(transparent)]
     ItemStatus(#[from] crate::item_status::ItemStatusRefusal),
@@ -663,6 +706,9 @@ pub enum CirculationRefusal {
     /// A notice was not put to go out again.
     #[error(transparent)]
     Resend(#[from] crate::notice_center::ResendRefusal),
+    /// A patron's note about a loan was not saved or marked.
+    #[error(transparent)]
+    LoanNote(#[from] crate::loan_notes::LoanNoteRefusal),
 }
 
 impl CirculationRefusal {
@@ -692,6 +738,7 @@ impl CirculationRefusal {
             Self::BadHours { .. } => "calendar-error-hours",
             Self::BadWeekday | Self::BadDates => "calendar-error-dates",
             Self::Checkout(refusal) => refusal.message_key(),
+            Self::UndoCheckout(refusal) => refusal.message_key(),
             Self::Checkin(refusal) => refusal.message_key(),
             Self::Renew(refusal) => refusal.message_key(),
             Self::Pay(refusal) => refusal.message_key(),
@@ -710,8 +757,10 @@ impl CirculationRefusal {
             Self::DueNotices(DueNoticesError::Days) => "due-notices-error-days",
             Self::DueNotices(DueNoticesError::Digest) => "due-notices-error-digest",
             Self::NoRestriction => "restriction-error-none",
+            Self::Restriction(refusal) => refusal.message_key(),
             Self::ItemStatus(refusal) => refusal.message_key(),
             Self::Resend(refusal) => refusal.message_key(),
+            Self::LoanNote(refusal) => refusal.message_key(),
         }
     }
 }

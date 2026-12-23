@@ -1,6 +1,61 @@
--- Undo migration 266 (the loans by the day they were made).
+-- Undo migration 280 (the loans by the day they were made).
 DROP INDEX IF EXISTS returned_loans_by_issue_day;
 DROP INDEX IF EXISTS loans_by_issue_day;
+-- Undo migration 279 (its columns go with `patron_erasure_requests` and
+-- `circulation_settings` below).
+DROP TABLE patron_policy_answers;
+-- Undo migration 278 (its choice goes with `circulation_settings` below).
+ALTER TABLE patrons DROP COLUMN second_email;
+-- Undo migration 277 (its choice goes with `circulation_settings` below).
+DROP TRIGGER patron_names_changed;
+DROP VIEW patron_name_words;
+-- The other triggers name the view, and SQLite reads them when a column goes.
+CREATE VIEW patron_name_words AS SELECT id AS patron_id, surname AS name, '' AS fields FROM patrons;
+ALTER TABLE patrons DROP COLUMN preferred_name;
+-- Undo migration 276 (its columns go with `circulation_settings` below).
+-- Undo migration 275 (the inventory sessions at the shelf).
+DROP TABLE inventory_readings;
+DROP TABLE inventory_sessions;
+-- Undo migration 274 (what the library expects of a record).
+DROP TABLE IF EXISTS record_defaults;
+DROP TABLE IF EXISTS instances_to_catalog;
+DROP TABLE IF EXISTS quality_misses;
+DROP TABLE IF EXISTS quality_rules;
+DROP TABLE IF EXISTS quality_settings;
+-- Undo migration 273 (questions about patrons; its column goes with `ai_center` below).
+-- Undo migration 272. The kind of a failed notice in `patron_restrictions` rebuilds the table:
+-- run again, it gives the same one. Its columns go with `circulation_settings` below.
+DROP TABLE notice_loan_notes;
+DROP TABLE loan_notes;
+-- Undo migration 271 (its columns go with `circulation_settings` below).
+-- Undo migration 270 (its column goes with `circulation_settings` below).
+-- Undo migration 269 (its columns go with `circulation_settings` below).
+-- Undo migration 268 (batches and merges of records).
+DROP TABLE record_merges;
+DROP TABLE operation_batches;
+-- Undo migration 267 (the list of servers records are copied from).
+DROP TABLE source_server_entry;
+DROP TABLE source_server_marks;
+DROP TABLE source_server_fields;
+DROP TABLE source_servers;
+DELETE FROM staff_permissions WHERE permission = 'catalog_servers';
+DELETE FROM staff_profile_permissions WHERE permission = 'catalog_servers';
+-- Undo migration 266 (restrictions placed by the staff).
+DROP TABLE IF EXISTS restriction_types;
+DROP TABLE IF EXISTS patron_restrictions_new;
+CREATE TABLE patron_restrictions_new (
+    id         INTEGER PRIMARY KEY,
+    patron_id  INTEGER NOT NULL REFERENCES patrons (id),
+    kind       TEXT NOT NULL CHECK (kind IN ('SUSPENSION', 'OVERDUES')),
+    expires    TEXT,
+    created_at TEXT NOT NULL
+);
+INSERT INTO patron_restrictions_new
+    SELECT id, patron_id, kind, expires, created_at FROM patron_restrictions
+    WHERE kind <> 'MANUAL';
+DROP TABLE patron_restrictions;
+ALTER TABLE patron_restrictions_new RENAME TO patron_restrictions;
+CREATE UNIQUE INDEX patron_restrictions_one_per_kind ON patron_restrictions (patron_id, kind);
 -- Undo migration 265 (the identifiers a library gives to an authority or takes from it).
 DROP TABLE authority_withdrawn_identifiers;
 DROP TABLE agent_own_identifiers;

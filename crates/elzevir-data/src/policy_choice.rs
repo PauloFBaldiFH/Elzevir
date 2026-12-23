@@ -239,6 +239,17 @@ mod tests {
         }
     }
 
+    /// Koha's names of an option set that are no option here.
+    const NO_OPTION: [&str; 7] = [
+        "surname",
+        "cardnumber",
+        "streetnumber",
+        "city",
+        "state",
+        "zipcode",
+        "country",
+    ];
+
     #[test]
     fn every_key_round_trips_and_names_its_column() {
         for choice in ChoiceKey::ALL {
@@ -310,7 +321,14 @@ mod tests {
                         values,
                         koha_default,
                     } => {
-                        assert_eq!(preference.default, koha_default, "{}", choice.key());
+                        // One choice for several preferences has names of its own: `xtask` checks
+                        // Koha's text of each, and the switch's reader that they give this.
+                        // Koha may also install an empty value that the registry names, which
+                        // the code generator checks (`koha_empty`).
+                        let one = choice.info().koha_origin.len() == 1;
+                        if one && (!preference.default.is_empty() || values.contains(&"")) {
+                            assert_eq!(preference.default, koha_default, "{}", choice.key());
+                        }
                         assert!(values.contains(&koha_default), "{}", choice.key());
                     }
                     ChoiceType::WholeNumber { koha_default } => assert_eq!(
@@ -324,7 +342,8 @@ mod tests {
                         koha_default,
                     } => {
                         // Koha separates a set by commas or by bars. Its patron form also names
-                        // two fields that are always required here, so they are no option.
+                        // two fields that are always required here, and the fields a dependent
+                        // copies name the parts of the address, one field here: no options.
                         let (options, always): (Vec<&str>, Vec<&str>) = preference
                             .default
                             .split([',', '|'])
@@ -332,9 +351,7 @@ mod tests {
                             .partition(|value| values.contains(value));
                         assert_eq!(options, koha_default, "{}", choice.key());
                         assert!(
-                            always
-                                .iter()
-                                .all(|value| ["surname", "cardnumber"].contains(value)),
+                            always.iter().all(|value| NO_OPTION.contains(value)),
                             "{}: {always:?}",
                             choice.key()
                         );

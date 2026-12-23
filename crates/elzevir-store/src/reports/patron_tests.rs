@@ -34,12 +34,12 @@ fn library() -> (tempfile::TempDir, Connection) {
          INSERT INTO circulation_policies (id, name) VALUES (1, 'Regular');
          INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Adult', 12),
             (2, 'Child', 12);
-         INSERT INTO patrons (id, cardnumber, surname, first_name, phone, branch_id, category_id,
+         INSERT INTO patrons (id, cardnumber, surname, first_name, preferred_name, phone, branch_id, category_id,
                               enrolled, expires, anonymized_at) VALUES
-            (1, 'P1', 'Fictional', 'Ada', '555-0101', 1, 1, '2024-01-10', '2030-01-01', NULL),
-            (2, 'P2', 'Imaginary', 'Eva', NULL, 2, 2, '2024-02-10', '2030-01-01', NULL),
-            (3, 'P3', 'Fictional', '', '', 1, 2, '2023-01-10', '2024-01-10', NULL),
-            (4, 'anon-4', 'Leftover', 'Name', '555-0104', 1, 1, '2020-01-10', '2021-01-10',
+            (1, 'P1', 'Fictional', 'Ada', NULL, '555-0101', 1, 1, '2024-01-10', '2030-01-01', NULL),
+            (2, 'P2', 'Imaginary', 'Evangeline', 'Eva', NULL, 2, 2, '2024-02-10', '2030-01-01', NULL),
+            (3, 'P3', 'Fictional', '', NULL, '', 1, 2, '2023-01-10', '2024-01-10', NULL),
+            (4, 'anon-4', 'Leftover', 'Name', 'Called', '555-0104', 1, 1, '2020-01-10', '2021-01-10',
              '2023-05-05T10:00:00Z');
          INSERT INTO works (id, title) VALUES (1, 'Tides');
          INSERT INTO instances (id, work_id, title) VALUES (1, 1, 'Tides');

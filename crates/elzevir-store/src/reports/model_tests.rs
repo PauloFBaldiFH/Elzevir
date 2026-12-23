@@ -146,10 +146,10 @@ fn the_model_names_the_schema_as_it_is() {
                 assert!(!at(source).required && !field.optional, "{name}");
                 continue;
             }
-            if let Source::Name(surname, first) = field.source {
+            if let Source::Name(surname, preferred, first) = field.source {
                 assert_eq!(
-                    [at(surname), at(first)].map(|column| &column.stored[..]),
-                    ["TEXT"; 2]
+                    [at(surname), at(preferred), at(first)].map(|column| &column.stored[..]),
+                    ["TEXT"; 3]
                 );
                 assert!(field.optional, "{name}");
                 continue;

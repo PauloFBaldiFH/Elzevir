@@ -7,15 +7,14 @@
 use elzevir_app::accounts::LineKind;
 use elzevir_app::import::koha_sql::DumpProblem;
 use elzevir_app::koha_migration::{
-    CirculationLeftover, KohaHoldEnd, KohaHoldState, KohaItem, KohaPlan, Leftover,
-    MobileNumbersRead, PatronFieldName, RETURNED_PER_COMMAND, plan, plan_with,
+    CirculationLeftover, KohaHoldEnd, KohaHoldState, KohaItem, KohaPlan, KohaRestrictionKind,
+    Leftover, MobileNumbersRead, PatronFieldName, RETURNED_PER_COMMAND, plan, plan_with,
 };
 use elzevir_app::patrons::ReadingHistory;
 use elzevir_domain::account::{CreditType, DebitType};
 use elzevir_domain::catalog::Money;
 use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults};
 use elzevir_domain::patron::Enrolment;
-use elzevir_domain::suspension::RestrictionKind;
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 
@@ -105,7 +104,9 @@ fn patrons_follow_the_table() {
     // Born after enrolling and expiring before it: both emptied.
     let elisa = &plan.patrons[2];
     assert_eq!((elisa.date_of_birth, elisa.expires), (None, None));
-    assert_eq!(elisa.email.as_deref(), Some("elisa@example.org"));
+    // Koha has it in `emailpro` (patrons.md, item 81).
+    assert_eq!(elisa.email, None);
+    assert_eq!(elisa.second_email.as_deref(), Some("elisa@example.org"));
     assert_eq!(
         plan.cleared.into_iter().collect::<Vec<_>>(),
         [
@@ -206,31 +207,80 @@ fn mobile_numbers_come_complete_with_the_librarys_codes() {
 }
 
 #[test]
-fn restrictions_join_by_kind() {
+fn the_rules_restrictions_join_and_the_staffs_come_each_on_its_own() {
     let plan = read(DUMP);
     let ana = &plan.patrons[0];
     let restrictions: Vec<_> = ana
         .restrictions
         .iter()
-        .map(|r| (r.kind, r.expires, r.created_at.as_str()))
+        .map(|r| {
+            (
+                r.kind.clone(),
+                r.expires.map(|day| day.to_string()),
+                r.created_at.as_str(),
+            )
+        })
         .collect();
+    let placed = |type_name: Option<&str>, comment: Option<&str>| KohaRestrictionKind::Manual {
+        type_name: type_name.map(str::to_owned),
+        comment: comment.map(str::to_owned),
+    };
+    let end = |day: &str| Some(day.to_owned());
     assert_eq!(
         restrictions,
         [
             (
-                RestrictionKind::Overdues,
+                KohaRestrictionKind::Suspension,
+                end("2099-01-01"),
+                "2024-03-01T07:00:00-03:00[America/Sao_Paulo]"
+            ),
+            (
+                KohaRestrictionKind::Overdues,
                 None,
                 "2024-04-01T05:00:00-03:00[America/Sao_Paulo]"
             ),
             (
-                RestrictionKind::Suspension,
+                KohaRestrictionKind::FailedNotice,
+                None,
+                "2024-05-01T05:00:00-03:00[America/Sao_Paulo]"
+            ),
+            (
+                placed(None, Some("Bloqueio")),
                 None,
                 "2024-02-01T06:30:00-03:00[America/Sao_Paulo]"
+            ),
+            (
+                placed(Some("Discharge"), None),
+                end("2099-06-30"),
+                "2024-05-01T12:00:00-03:00[America/Sao_Paulo]"
+            ),
+            (
+                placed(Some("Dano ao acervo"), Some("Livro devolvido molhado")),
+                end("2099-06-30"),
+                "2024-05-02T12:00:00-03:00[America/Sao_Paulo]"
             ),
         ]
     );
     assert!(plan.patrons[2].restrictions.is_empty());
     assert_eq!(plan.ended_restrictions, 1);
+    assert_eq!(plan.restriction_types, ["Dano ao acervo"]);
+    assert_eq!(plan.cut_comments, 0);
+}
+
+#[test]
+fn a_long_comment_is_cut_and_counted() {
+    let long = "ç".repeat(501);
+    let dump = std::str::from_utf8(DUMP).unwrap();
+    let plan = read(dump.replace("'Bloqueio'", &format!("'{long}'")).as_bytes());
+    assert_eq!(plan.cut_comments, 1);
+    let kept = plan.patrons[0]
+        .restrictions
+        .iter()
+        .find_map(|r| match &r.kind {
+            KohaRestrictionKind::Manual { comment, .. } => comment.clone(),
+            _ => None,
+        });
+    assert_eq!(kept.unwrap().chars().count(), 500);
 }
 
 #[test]
@@ -547,4 +597,73 @@ fn ended_holds_come_with_how_they_ended() {
     assert_eq!(batches[0].reasons.len(), 3);
     plan.ended_holds.clear();
     assert_eq!(plan.history_batches().len(), 1);
+}
+
+/// docs/specs/circulation/patrons.md, item 81: each address goes to its own field, and a
+/// second one that is no address is emptied on its own.
+#[test]
+fn both_addresses_of_koha_come() {
+    let plan = read(
+        "CREATE TABLE branches (branchcode text, branchname text);
+         INSERT INTO branches VALUES ('CTR', 'Central');
+         CREATE TABLE categories (categorycode text, description text, enrolmentperiod int);
+         INSERT INTO categories VALUES ('ADU', 'Adulto', 12);
+         CREATE TABLE borrowers (borrowernumber int, cardnumber text, surname text,
+             email text, emailpro text, branchcode text, categorycode text);
+         INSERT INTO borrowers VALUES
+             (1, 'P1', 'Souza', 'a@home.example', 'a@work.example', 'CTR', 'ADU'),
+             (2, 'P2', 'Prado', NULL, 'b@work.example', 'CTR', 'ADU'),
+             (3, 'P3', 'Matos', 'c@home.example', 'work', 'CTR', 'ADU');"
+            .as_bytes(),
+    );
+    let kept: Vec<_> = plan
+        .patrons
+        .iter()
+        .map(|patron| (patron.email.as_deref(), patron.second_email.as_deref()))
+        .collect();
+    assert_eq!(
+        kept,
+        [
+            (Some("a@home.example"), Some("a@work.example")),
+            (None, Some("b@work.example")),
+            (Some("c@home.example"), None),
+        ]
+    );
+    assert_eq!(
+        plan.cleared.into_iter().collect::<Vec<_>>(),
+        [(PatronFieldName("emailpro"), 1)]
+    );
+}
+
+/// docs/specs/circulation/patrons.md, item 74: Koha's copy of the first name is none.
+#[test]
+fn the_preferred_name_comes_when_it_is_another_name() {
+    let plan = read(
+        "CREATE TABLE branches (branchcode text, branchname text);
+         INSERT INTO branches VALUES ('CTR', 'Central');
+         CREATE TABLE categories (categorycode text, description text, enrolmentperiod int);
+         INSERT INTO categories VALUES ('ADU', 'Adulto', 12);
+         CREATE TABLE borrowers (borrowernumber int, cardnumber text, surname text,
+             firstname text, preferred_name text, branchcode text, categorycode text);
+         INSERT INTO borrowers VALUES
+             (1, 'P1', 'Souza', 'José', 'Bia', 'CTR', 'ADU'),
+             (2, 'P2', 'Prado', 'Ana', 'Ana', 'CTR', 'ADU'),
+             (3, 'P3', NULL, 'Rui', 'Rui', 'CTR', 'ADU'),
+             (4, 'P4', 'Matos', NULL, NULL, 'CTR', 'ADU');"
+            .as_bytes(),
+    );
+    let names: Vec<_> = plan
+        .patrons
+        .iter()
+        .map(|patron| (patron.surname.as_str(), patron.preferred_name.as_deref()))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("Souza", Some("Bia")),
+            ("Prado", None),
+            ("Rui", None),
+            ("Matos", None),
+        ]
+    );
 }

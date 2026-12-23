@@ -20,16 +20,20 @@ const PERSONAL_KEYS: &[&str] = &[
     "cardnumber",
     "surname",
     "first_name",
+    "preferred_name",
     "cpf",
     "external_id",
     "date_of_birth",
     "email",
+    "second_email",
     "phone",
     "mobile_number",
     "address",
     "staff_note",
     "extra",
     "password_hash",
+    // The restrictions of a patron who came from Koha, with what the staff wrote.
+    "restrictions",
 ];
 
 /// Item 2: refused while the patron has loans or holds; else every personal field goes,
@@ -59,8 +63,11 @@ pub(crate) fn anonymize(
         return Err(refused(PatronRefusal::HasHolds));
     }
     forget_identity(connection, patron)?;
+    crate::manual_restrictions::scrub_history(connection, patron).map_err(StoreError::from)?;
     // Item 35: their loans and holds in the log, all ended by now.
     crate::patron_loan_log::forget(connection, patron, HistoryPart::All)?;
+    // Before the ended loans lose the patron, which is how their notes are found.
+    crate::loan_notes::forget_patron(connection, patron).map_err(StoreError::from)?;
     // The tables whose treatment the declaration of personal data decides alone (items 22
     // to 27): the history and the ended holds stay without the patron (item 3), a notice
     // keeps what it was about and not where it went (item 4), and the rest goes.
@@ -74,7 +81,9 @@ pub(crate) fn anonymize(
     connection
         .execute(
             "UPDATE patrons SET cardnumber = 'anon-' || id, surname = '', first_name = NULL,
-                    cpf = NULL, external_id = NULL, date_of_birth = NULL, email = NULL, phone = NULL,
+                    preferred_name = NULL,
+                    cpf = NULL, external_id = NULL, date_of_birth = NULL, email = NULL,
+                    second_email = NULL, phone = NULL,
                     mobile_number = NULL, address = NULL, staff_note = NULL,
                     password_hash = NULL, reading_history = 0,
                     anonymized_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),

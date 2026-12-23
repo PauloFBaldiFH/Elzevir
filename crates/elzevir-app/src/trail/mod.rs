@@ -11,6 +11,7 @@ use crate::catalog::CatalogReadError;
 use crate::circulation_rules::CirculationCommand;
 use crate::commands::WriteCommand;
 use crate::patrons::{PatronCommand, PatronFields, ReadingHistory};
+use crate::restrictions::StaffRestrictionCommand;
 
 mod records;
 
@@ -21,7 +22,8 @@ pub const TRAIL_PAGE_SIZE: usize = 50;
 
 /// The kinds of command that hold a patron's whole record, so that two of them in a row
 /// say what changed.
-pub const PATRON_RECORD_KINDS: [&str; 2] = ["patrons.add", "patrons.update"];
+pub const PATRON_RECORD_KINDS: [&str; 3] =
+    ["patrons.add", "patrons.add_dependent", "patrons.update"];
 
 /// One logged command in the trail of an entity.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -188,6 +190,8 @@ pub enum PatronPart {
     Surname,
     /// The first name.
     FirstName,
+    /// The name the person uses in place of the first name.
+    PreferredName,
     /// The ID number, never shown in a trail, as the record masks it.
     IdNumber,
     /// The number another institution gave the person.
@@ -196,6 +200,8 @@ pub enum PatronPart {
     DateOfBirth,
     /// The e-mail.
     Email,
+    /// The second e-mail.
+    SecondEmail,
     /// The phone.
     Phone,
     /// The mobile number.
@@ -216,6 +222,8 @@ pub enum PatronPart {
     ReadingHistory,
     /// The additional fields.
     AdditionalFields,
+    /// The notices the patron wants, taken from the new category.
+    CategoryNotices,
 }
 
 /// A part of a record whose changes the trail lists.
@@ -270,6 +278,14 @@ pub enum What {
         /// How much.
         amount: elzevir_domain::catalog::Money,
     },
+    /// The staff restricted the patron, or lifted a restriction they had placed
+    /// (docs/specs/circulation/suspension.md, item 20).
+    Restricted {
+        /// Until when; `None` until lifted. `None` too when it was lifted.
+        until: Option<jiff::civil::Date>,
+        /// Why; empty once the patron is anonymized.
+        reason: String,
+    },
     /// A status of an Item changed, from one number to another (0 is none).
     Status {
         /// Which status.
@@ -289,6 +305,12 @@ pub enum What {
         to: u32,
         /// Why.
         reason: String,
+    },
+    /// A patron moved their own hold to another pickup branch
+    /// (docs/specs/opac/patron-account.md, item 25b).
+    HoldPickup {
+        /// The branch chosen.
+        branch: i64,
     },
     /// A choice turned on or off.
     Turned {
@@ -361,6 +383,12 @@ pub enum What {
         /// How many patron categories see what the rules hide.
         exempt_categories: usize,
     },
+    /// What the library expects of a record was saved (docs/specs/catalog/
+    /// quality-rules.md, item 15).
+    Expects {
+        /// How many properties are expected from then on.
+        properties: usize,
+    },
     /// A policy choice of the catalog was saved, or emptied back to Koha's default
     /// (policy-choices.md, item 30).
     ChoseForCatalog(crate::catalog_settings::CatalogChoice),
@@ -413,12 +441,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             kind: entry.kind.clone(),
             on: *on,
         },
-        WriteCommand::Patrons(PatronCommand::Update(update)) => {
-            match earlier.and_then(|earlier| record_of(&earlier.command)) {
-                Some(before) => What::Changed(changes(&before, &update.fields)),
-                None => What::ChangedWhole,
-            }
-        }
+        WriteCommand::Patrons(PatronCommand::Update(update)) => updated(update, earlier),
         WriteCommand::Vendors(crate::vendors::VendorCommand::Edit { vendor, .. }) => {
             records::vendor(vendor, earlier.map(|earlier| earlier.command.as_str()))
         }
@@ -444,55 +467,87 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         WriteCommand::Catalog(crate::catalog::CatalogCommand::ChangeRegistry(change)) => {
             records::registry(&entry.kind, change)
         }
-        WriteCommand::Staff(crate::commands::StaffCommand::Profile(
-            crate::staff_profiles::ProfileCommand::SetActive { active, .. },
-        )) => What::Turned {
-            kind: entry.kind.clone(),
-            on: *active,
-        },
-        WriteCommand::Staff(crate::commands::StaffCommand::Profile(
-            crate::staff_profiles::ProfileCommand::SetReach { reach, .. },
-        )) => reach_line(reach),
-        WriteCommand::Staff(crate::commands::StaffCommand::SetReportBranch {
-            login,
-            branch,
-            grant,
-        }) => What::Reports {
-            login: login.clone(),
-            branch: *branch,
-            grant: *grant,
-        },
-        WriteCommand::Staff(crate::commands::StaffCommand::ActiveBranch(change)) => {
-            What::ActiveBranch { branch: change.to }
-        }
+        WriteCommand::Staff(staff) => staff_line(&entry.kind, staff).unwrap_or_else(|| done(None)),
+        WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
+        command => catalog_choice(command).unwrap_or_else(|| done(None)),
+    }
+}
+
+/// The line of what the library chose for its catalog; `None` for any other command.
+fn catalog_choice(command: &WriteCommand) -> Option<What> {
+    match command {
         WriteCommand::OpacRules(crate::opac_rules::OpacRulesCommand::Save {
             rules,
             hide_emptied_records,
             exempt_categories,
             ..
-        }) => What::HidFromPublic {
+        }) => Some(What::HidFromPublic {
             rules: rules.len(),
             hides_emptied_records: hide_emptied_records.unwrap_or(true),
             exempt_categories: exempt_categories.len(),
-        },
-        WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
+        }),
+        WriteCommand::QualityRules(crate::quality_rules::QualityRulesCommand::Save {
+            rules,
+            ..
+        }) => Some(What::Expects {
+            properties: rules.len(),
+        }),
         WriteCommand::CatalogSettings(
             crate::catalog_settings::CatalogSettingsCommand::Choose { choice, .. },
-        ) => What::ChoseForCatalog(*choice),
-        _ => done(None),
+        ) => Some(What::ChoseForCatalog(*choice)),
+        _ => None,
     }
 }
 
-/// The line of a change of the branches an account reaches.
-fn reach_line(reach: &crate::staff_profiles::Reach) -> What {
-    What::Reach {
-        branches: match reach {
-            crate::staff_profiles::Reach::Everywhere => None,
-            crate::staff_profiles::Reach::Only(branches) => {
-                Some(branches.iter().map(|branch| branch.0).collect())
-            }
-        },
+/// The line of an edit of a patron: what changed since `earlier`, and the notices taken from
+/// the new category.
+fn updated(update: &crate::patrons::PatronUpdate, earlier: Option<&TrailEntry>) -> What {
+    let Some(before) = earlier.and_then(|earlier| record_of(&earlier.command)) else {
+        return What::ChangedWhole;
+    };
+    let mut parts = changes(&before, &update.fields);
+    if update.category_notices {
+        parts.push(PartChange {
+            part: Part::Patron(PatronPart::CategoryNotices),
+            values: None,
+        });
     }
+    What::Changed(parts)
+}
+
+/// The line of a change of a staff account or profile that says more than its kind; `None`
+/// for the others.
+fn staff_line(kind: &str, staff: &crate::commands::StaffCommand) -> Option<What> {
+    use crate::commands::StaffCommand;
+    Some(match staff {
+        StaffCommand::Profile(crate::staff_profiles::ProfileCommand::SetActive {
+            active, ..
+        }) => What::Turned {
+            kind: kind.to_owned(),
+            on: *active,
+        },
+        StaffCommand::Profile(crate::staff_profiles::ProfileCommand::SetReach {
+            reach, ..
+        }) => What::Reach {
+            branches: match reach {
+                crate::staff_profiles::Reach::Everywhere => None,
+                crate::staff_profiles::Reach::Only(branches) => {
+                    Some(branches.iter().map(|branch| branch.0).collect())
+                }
+            },
+        },
+        StaffCommand::SetReportBranch {
+            login,
+            branch,
+            grant,
+        } => What::Reports {
+            login: login.clone(),
+            branch: *branch,
+            grant: *grant,
+        },
+        StaffCommand::ActiveBranch(change) => What::ActiveBranch { branch: change.to },
+        _ => return None,
+    })
 }
 
 /// The line of a report that read personal data of patrons
@@ -530,7 +585,7 @@ fn ai_line(entry: &TrailEntry) -> Option<What> {
             .get("provider")?
             .as_str()?
             .to_owned(),
-        "own_keys" => {
+        "own_keys" | "patrons" => {
             return Some(What::Turned {
                 kind: entry.kind.clone(),
                 on: change.as_bool()?,
@@ -577,6 +632,16 @@ fn minute(at: &jiff::Zoned) -> i64 {
 /// loan or hold loses its patron (docs/specs/circulation/lgpd.md, item 36).
 fn without_patron(entry: &TrailEntry) -> What {
     let command = serde_json::from_str::<Value>(&entry.command).unwrap_or_default();
+    // The log keeps whether the patron accepted, and nothing else of the answer
+    // (privacy-policy-consent.md, item 11).
+    if entry.kind == "patrons.answer_policy"
+        && let Some(on) = command.get("accepted").and_then(Value::as_bool)
+    {
+        return What::Turned {
+            kind: entry.kind.clone(),
+            on,
+        };
+    }
     let request = command
         .get("Circulation")
         .and_then(Value::as_object)
@@ -588,6 +653,7 @@ fn without_patron(entry: &TrailEntry) -> What {
         patron: None,
         // One that cannot be read is left out, as any other part of such a command.
         exception: field("exception")
+            .or_else(|| field("reason"))
             .and_then(|exception| serde_json::from_value(exception.clone()).ok()),
         // An on-site loan ends today whatever the field said.
         chosen_due: field("chosen_due")
@@ -616,6 +682,13 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             // An on-site loan ends today whatever the field said.
             chosen_due: request.chosen_due.filter(|_| !request.on_site),
         },
+        CirculationCommand::UndoCheckout(request) => What::Done {
+            kind: entry.kind.clone(),
+            barcode: Some(request.barcode.clone()),
+            patron: Some(request.patron.0),
+            exception: Some(request.reason.clone()),
+            chosen_due: None,
+        },
         CirculationCommand::Checkin(request) => match &request.returned {
             Some(date) if minute(date.moment()) != minute(&request.at) => What::Returned {
                 barcode: request.barcode.clone(),
@@ -643,6 +716,27 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             to: change.to,
             reason: change.reason.trim().to_owned(),
         },
+        CirculationCommand::LoanNote(crate::loan_notes::LoanNoteCommand::Mark { seen, .. }) => {
+            What::Turned {
+                kind: entry.kind.clone(),
+                on: *seen,
+            }
+        }
+        CirculationCommand::ChangeHoldPickup(change) => What::HoldPickup {
+            branch: change.pickup.0,
+        },
+        CirculationCommand::StaffRestriction(StaffRestrictionCommand::Place(asked)) => {
+            What::Restricted {
+                until: asked.until,
+                reason: asked.reason.clone(),
+            }
+        }
+        CirculationCommand::StaffRestriction(StaffRestrictionCommand::Lift(lift)) => {
+            What::Restricted {
+                until: None,
+                reason: lift.reason.clone(),
+            }
+        }
         CirculationCommand::SetItemStatus(change) => What::Status {
             status: change.kind,
             from: change.from,
@@ -700,6 +794,7 @@ fn chosen(
 fn record_of(command: &str) -> Option<PatronFields> {
     match serde_json::from_str::<WriteCommand>(command).ok()? {
         WriteCommand::Patrons(PatronCommand::Add(fields)) => Some(*fields),
+        WriteCommand::Patrons(PatronCommand::AddDependent(new)) => Some(new.fields),
         WriteCommand::Patrons(PatronCommand::Update(update)) => Some(update.fields),
         _ => None,
     }
@@ -733,6 +828,11 @@ pub fn changes(before: &PatronFields, after: &PatronFields) -> Vec<PartChange> {
         before.first_name.shown(),
         after.first_name.shown(),
     );
+    shown(
+        P::PreferredName,
+        before.preferred_name.shown(),
+        after.preferred_name.shown(),
+    );
     let id_number = (P::IdNumber, json(&before.cpf) != json(&after.cpf));
     shown(
         P::ExternalId,
@@ -745,6 +845,11 @@ pub fn changes(before: &PatronFields, after: &PatronFields) -> Vec<PartChange> {
         after.date_of_birth.shown(),
     );
     shown(P::Email, before.email.shown(), after.email.shown());
+    shown(
+        P::SecondEmail,
+        before.second_email.shown(),
+        after.second_email.shown(),
+    );
     shown(P::Phone, before.phone.shown(), after.phone.shown());
     shown(
         P::MobileNumber,
