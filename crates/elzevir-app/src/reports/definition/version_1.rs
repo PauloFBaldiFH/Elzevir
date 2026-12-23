@@ -4,7 +4,7 @@
 
 use super::{
     Checked, Column, Condition, Definition, Filter, MAX_TEXT, Measure, Measurement, Operand, Path,
-    Question, ReadError, Related, Rows, Show, Summary, Test, Version2,
+    Question, ReadError, Related, Rows, Show, Shown, Summary, Test, Version2,
 };
 use crate::reports::catalog::{
     Aggregation, ColumnAggregate, Field, InventorySource, Membership, MembershipOperand,
@@ -84,12 +84,15 @@ pub fn convert(old: &studio::Definition) -> Result<Definition, Unconverted> {
     };
     let show = match &old.count {
         None => Show::Rows(Rows {
-            columns: old.columns.iter().map(column).collect::<Result<_, _>>()?,
+            columns: (old.columns.iter())
+                .map(|field| column(field).map(Shown::Field))
+                .collect::<Result<_, _>>()?,
             order: Vec::new(),
         }),
         Some(aggregation) => Show::Summary(Summary {
-            groups: old.group_by.iter().map(column).collect::<Result<_, _>>()?,
+            groups: groups(source, &old.group_by)?,
             measures: measures(source, &old.columns, aggregation)?,
+            order: Vec::new(),
         }),
     };
     let mut asks = false;
@@ -208,6 +211,22 @@ fn path(source: InventorySource, field: Field) -> Result<Path, Unconverted> {
         | Field::Returns
         | Field::LocalUses => return Err(Unconverted::NotInTheModel),
     }))
+}
+
+/// What a summary groups by. Version 1 showed a branch as its number with the name beside it.
+fn groups(source: InventorySource, fields: &[Field]) -> Result<Vec<Column>, Unconverted> {
+    let mut groups = Vec::new();
+    for &field in fields {
+        groups.push(path(source, field)?);
+        let name = match field {
+            Field::HomeBranchId => "home_branch.name",
+            Field::HoldingBranchId => "holding_branch.name",
+            _ => continue,
+        };
+        groups.push(Path(name.to_owned()));
+    }
+    let column = |field| Column { field, title: None };
+    Ok(groups.into_iter().map(column).collect())
 }
 
 fn measures(
@@ -418,6 +437,9 @@ mod tests {
             };
             assert_eq!(rows.columns.len(), source.fields().len());
             for (column, &field) in rows.columns.iter().zip(source.fields()) {
+                let Shown::Field(column) = column else {
+                    panic!("a list");
+                };
                 assert_eq!(
                     column.field.optional(),
                     source.nullable(field),

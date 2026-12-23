@@ -15,7 +15,6 @@ pub use conversion::{ConversionDiagnostic, ConversionError, SqlPosition};
 pub mod run;
 pub mod spreadsheet;
 pub mod studio;
-mod summary;
 
 use elzevir_domain::catalog::{BranchId, Money};
 use jiff::civil::{Date, DateTime};
@@ -498,30 +497,6 @@ pub trait ReportReader: Send + Sync {
         owner: crate::staff::StaffId,
         draft: studio::Draft,
     ) -> Result<i64, studio::PreviewError>;
-
-    /// Reads the next live page of an institution-wide block report.
-    /// The continuation is the exclusive source row ID for the next call.
-    ///
-    /// # Errors
-    /// Returns a validation or storage failure.
-    fn inventory_page(
-        &self,
-        definition: studio::Definition,
-        value: i64,
-        after: Option<studio::PageCursor>,
-    ) -> Result<(studio::Preview, Option<studio::PageCursor>), studio::PreviewError>;
-
-    /// Visits bounded pages of a block report from one consistent inventory snapshot.
-    /// The flag is true on the final page, including for an empty inventory.
-    ///
-    /// # Errors
-    /// Stops on validation, storage or visitor failure.
-    fn visit_inventory_snapshot(
-        &self,
-        definition: &studio::Definition,
-        value: i64,
-        visit: &mut dyn FnMut(&studio::Preview, bool) -> Result<(), studio::PreviewError>,
-    ) -> Result<(), studio::PreviewError>;
 
     /// Runs one statement on an isolated, bounded inventory projection.
     ///

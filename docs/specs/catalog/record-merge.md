@@ -1,0 +1,79 @@
+# Merging duplicate records (v0)
+
+> Status: v0, evolution roadmap item `W3-04`, in five slices: Instances, the hold queue and the undoing; Works and Hubs; the comparison and the `M` key; the addresses of what was absorbed; possible duplicates and the undoing of an authority merge. This text covers the first slice. Governed by [ADR 0026](../../adr/0026-undoing-catalog-changes-and-merging-records.md), decisions 1 to 3 and 7 to 12. Basis: the [interaction specification](../../UI_BIBFRAME_INTERACTION_SPEC.md), §7; [deleting and the bin](record-bin.md); [undoing the last change](undo.md); [moving](moving.md); [holds](../circulation/holds.md). Criterion: **no reference is left to the absorbed record, nothing it said is lost in silence, and the merge is undone whole or refused with what stands in the way.**
+
+## 1. The command
+
+1. **`catalog.merge_instances`** names the Instance that stays (**kept**) and the one that goes (**absorbed**), each with the version the person read, and asks for `merge_records` (item 18). It is one transaction. Another version of either refuses it as any stale edit.
+2. **Description: union.** The kept Instance ends with everything the two said:
+
+    | Part | What it becomes |
+    |---|---|
+    | Title, edition, place, publisher, date, extent, series; whether the OPAC hides it | One value. Only one of the two has it: that one. Both have it, and equal: it. Both have it, and different: the person decides (item 3) |
+    | Identifiers, notes, classes, statements | The kept one's, in their order, then those of the absorbed one that it does not have yet |
+
+    The administrative metadata (`bf:adminMetadata`) is of the record, not of the resource, so the kept one keeps its own and takes none: with two, its control number would be ambiguous. The kept one also keeps its source record and its original record. Those of the absorbed one wait in the bin with it.
+3. **Decisions.** The command carries one answer for each part in conflict, "the kept one's" or "the absorbed one's". A conflict without an answer refuses the merge and names every part that waits for one. No answer is assumed.
+4. **The Work left empty.** When the absorbed Instance was the last of its Work, the command says what happens to that Work and its Hub, as a deletion does ([record-bin.md](record-bin.md), item 26). Without the answer it is refused. A Work that something else names cannot go.
+
+## 2. What moves
+
+5. Every reference to the absorbed Instance goes to the kept one:
+
+    | What | How |
+    |---|---|
+    | Items | They move with everything that names them: loans, item-level holds, transfers, labels, statuses, order and serial links. An Item keeps its number, barcode and state |
+    | Holds on the record | They move, and the queue is ordered again (item 6) |
+    | Subscriptions, order lines (cancelled ones too), purchase suggestions | They move |
+    | Lists | Each place moves. In a list that has both, the kept one's place stays and the other goes with the absorbed record |
+    | Covers | They go after the covers of the kept one. A cover link moves when the kept one has neither cover nor link |
+    | The deposit in the repository | It moves with its files and its identifier |
+    | Statements of other entities that name it | They name the kept one, without repeating a statement that already did. Those entities get a new version |
+    | Host and part entries (`773`, `774`) that name its control number | They lead to the kept one, now and whenever they are resolved again: the entry keeps the number its record says |
+    | Linking entries (`760` to `787`) that name its control number | They are read on both sides of the kept one ([linking entries](linking-entries.md), item 13); the entry keeps the number its record says |
+    | Match keys and origins of import, and the numbers it had in other systems | The kept one gains them, so importing the duplicate again finds the record that stayed |
+
+    What is history stays with the number it had: ended holds, returned loans, transfers, notices and the audit log. An Item that was already in the bin and is restored later comes back to the kept record.
+6. **The hold queue** is ordered by the date each hold was placed, and by the order of placing on the same date. A hold waiting for pickup or in transit keeps its state and stays out of the count. A suspended hold, one for an Item and one the staff had moved are ordered as the others. A patron with a hold on both records keeps both, each with its own place ([DEV-0017](../../known-deviations.md#dev-0017-merging-two-records-keeps-the-place-of-a-patron-who-had-a-hold-on-both)). When no hold moves, the queue stays as it is ([DEV-0018](../../known-deviations.md#dev-0018-merging-a-record-without-holds-leaves-the-queue-of-the-other-as-the-staff-arranged-it)). Koha: `C4::Reserves::MergeHolds`, called by `Koha::Biblio::merge_with`; its queue after 14 merges is recorded in `crates/elzevir-store/tests/record_bin/koha-merge-holds.tsv` by `tools/koha-parity/merge_holds.pl`.
+7. A schema test lists every table that refers to an Instance and fails when the merge does not say what it does with one.
+
+## 3. What refuses
+
+8. The two are the same record, or one is not in the catalog.
+9. One is the host or a part of the other, at any distance, or one names the other in a statement: the record that stayed would refer to itself. The person removes that relation first.
+10. Both have a deposit in the repository, which has one for each record.
+11. A conflict or an emptied Work without an answer (items 3 and 4).
+
+## 4. What is kept to undo it
+
+12. Each merge is a **batch**: a row in `operation_batches`, the common register of operations that are undone as a whole (ADR 0026, decision 10), which the change of many patrons uses too. It has the number, the domain `records`, which record went into which, who merged and when, and who undid it and when. It holds no image, and nothing of a patron.
+13. `record_merges` says which record was absorbed by which, in which batch and by which command of `audit_log`, and holds the **manifest**: the image of the kept record before and after, the number of each row that moved, the hold queue of the two records as it was, and each other entity whose statements changed, before and after. Holds are named by number only. The absorbed record is in the bin ([record-bin.md](record-bin.md)) with the merge as its deletion, and leaves the bin only by undoing the merge: `catalog.restore` and `catalog.restore_deletion` refuse it and say into which record it went. The bin also keeps whether the public saw it before its Items left, by its own flag or by the rules of [OPAC visibility](opac-visibility.md).
+14. Deleting for good what the merge put in the bin ([record-bin.md](record-bin.md), section 7) removes the manifest. The merge can no longer be undone, and what was absorbed still leads to the record that stayed.
+
+## 5. Undoing
+
+15. **`catalog.undo_merge`** names the batch and asks for `merge_records`, whoever merged. It is whole or refused. The absorbed record comes back under its number, with its Work and Hub if they went. Each row that moved goes back. The kept record gets back the parts the merge changed, and only those. The two hold queues have again the order they had, each followed by the holds placed since. A hold placed since for one Item goes with its Item. What no longer fits is told, as a restoration tells it. Both records get a new version.
+16. **It does not depend on circulation.** An Item goes back with the loan, the transfer or the status it has now. A hold that ended since stays ended. A row that no longer exists, such as a place in a list that was removed or a subscription that was deleted, has nothing to go back.
+17. **What stands in the way**, all listed at once:
+    - a part of the kept record that the merge changed and that changed since;
+    - the kept record is gone, or was itself absorbed: that merge is undone first;
+    - an Item, a subscription, an order line, a suggestion or the deposit that is now with a third record, or an Item in the bin;
+    - a hold that waits for pickup or is in transit with an Item of the other record;
+    - another entity whose changed statements changed since;
+    - the merge was undone already, or its manifest was deleted for good.
+
+## 6. Permission and History
+
+18. `merge_records` is a permission of its own ([staff profiles](../operations/staff-profiles.md), item 43i). The work did not exist, so nobody gets it from a migration. The switch from Koha gives it with `editcatalogue.edit_catalogue`, which is what Koha asks for.
+19. The merge and its undoing are in the History of both records, of the Work of the absorbed one, of each Item that moved, and of each record whose statements changed.
+
+## 7. Source in Koha
+
+`Koha::Biblio::merge_with`, `Koha::Items::move_to_biblio`, `C4::Reserves::MergeHolds`, `cataloguing/merge.pl`. There the person chooses the MARC of the result field by field, and nothing is undone. The order of the queue is a parity area (item 6). The rest is an improvement.
+
+## 8. Out of scope
+
+- Merging records of different levels, and more than two at a time: a second merge into the same record does it.
+- Merging Works and Hubs, the screen, the public addresses and the list of possible duplicates: the next slices of `W3-04`.
+
+Tests: `crates/elzevir-app/src/record_merge.rs`, `crates/elzevir-store/tests/record_bin/merge*.rs` (`merge_whole.rs` declares what happens to every table).

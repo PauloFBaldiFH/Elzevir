@@ -83,6 +83,8 @@ impl Library {
 
     fn fields(&self, cardnumber: &str) -> PatronFields {
         PatronFields {
+            preferred_name: None,
+            second_email: None,
             external_id: None,
             cardnumber: cardnumber.to_owned(),
             surname: "Quintanilha".to_owned(),
@@ -279,6 +281,7 @@ fn a_record_without_movement_goes_completely() {
     corrected.surname = "Quintanilho".to_owned();
     library
         .run(PatronCommand::Update(Box::new(PatronUpdate {
+            category_notices: false,
             patron,
             row_version: 1,
             fields: corrected,

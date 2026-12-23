@@ -255,6 +255,7 @@ impl CirculationPending for ElzevirStore {
                          JOIN branches b ON b.id = n.branch_id
                          WHERE n.status = 'pending' AND n.transport = 'print'",
                     )?,
+                    loan_notes: crate::loan_notes::unseen(c, branch)?,
                 })
             })
             .map_err(|error: rusqlite::Error| PendingError(error.to_string()))
