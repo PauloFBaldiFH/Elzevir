@@ -70,13 +70,15 @@ fn each(
     let mut query = db.prepare_cached(
         "WITH bounds AS MATERIALIZED (SELECT ?1 AS start, ?2 AS end)
          SELECT actor, kind='assistant.turn_authorized',
-                json_type(command,'$.operation.photos') IS NOT NULL, NULL, NULL
+                coalesce(json_type(command,'$.operation.photos'),
+                         json_type(command,'$.operation.subjects')) IS NOT NULL, NULL, NULL
          FROM bounds CROSS JOIN audit_log
          WHERE kind IN ('catalog.capture_authorized','assistant.turn_authorized')
            AND at>=start AND at<end AND json_extract(command,'$.own_key') IS NOT 1
          UNION ALL
          SELECT a.actor, a.kind='assistant.turn_authorized',
-                json_type(a.command,'$.operation.photos') IS NOT NULL,
+                coalesce(json_type(a.command,'$.operation.photos'),
+                         json_type(a.command,'$.operation.subjects')) IS NOT NULL,
                 json_extract(f.command,'$.outcome'), json_extract(f.command,'$.usage')
          FROM bounds CROSS JOIN audit_log f
          JOIN audit_log a ON a.seq=json_extract(f.command,'$.authorization')

@@ -9861,7 +9861,7 @@ ai-use-conversation = Conversation
 ai-use-photos = Reading photographs
 ai-use-suggestions = Cataloging suggestions
 ai-sends-conversation = Sends what the staff member asks, the catalog records, names and subjects found for it, how many digital files a record has and how many tasks wait at the desk when they ask about that. When asked, it prepares the change of a field, more subjects for a record, the correction of a name or the publication of digital files, which only the button of someone who may catalog makes. The conversation is not saved.
-ai-sends-photos = Sends the page images that the cataloger chooses.
+ai-sends-photos = Sends the images of the book that the cataloger chooses, of its pages or covers.
 ai-sends-suggestions = Sends the ISBN and the names of the missing fields, when the cataloger asks while reviewing a photograph.
 ai-proof-no-model = Without a model, this use stays off.
 ai-proof-tool-untested = Needs a model that can ask Elzevir for data. This one was not tested yet.
@@ -12859,6 +12859,41 @@ capture-omitted = Omitted
 capture-stale = This review has expired or changed. Open a fresh preview.
 capture-retry = This revision has been submitted. Retrying retrieves its outcome without creating another record.
 capture-repeat = Retry confirmation
+photo-subjects-menu = Subjects from a photograph
+photo-subjects-title = Subjects from a photograph
+photo-subjects-now = Subjects it has now: { $subjects }
+photo-subjects-read = Read the table of contents or the back cover
+photo-subjects-notice = Sending shares the images with the library’s AI provider, and nothing else of the record. Keep personal information out of the frame. The answer can take up to a minute.
+photo-subjects-send = Send and suggest subjects
+photo-subjects-found = Subjects the library already has
+photo-subjects-found-about = The model suggested the words, and Elzevir looked for them in the library’s subjects. Mark the ones that fit this book.
+photo-subjects-term = Suggested by the model: { $heading }
+photo-subjects-already = this work already has it
+photo-subjects-works = { $count ->
+    [one] { $count } work
+   *[other] { $count } works
+}
+photo-subjects-editions = { $count ->
+    [one] { $count } edition of this work shows them.
+   *[other] The { $count } editions of this work will show them.
+}
+photo-subjects-add = Add the marked subjects
+photo-subjects-unknown = Words the library has no subject for
+photo-subjects-unknown-about = These are only words to check. Nothing here creates a subject: search for another form, or create it in the form of the record.
+photo-subjects-search = Search the authorities
+photo-subjects-added = { $count ->
+    [one] { $count } subject was added.
+   *[other] { $count } subjects were added.
+}
+photo-subjects-none = The model found no subject in these photographs. Try the table of contents or the back cover, with the text legible.
+photo-subjects-choose = No subject was marked, so nothing was added. Send the photographs again and mark at least one.
+photo-subjects-present = The work already has these subjects, so nothing was added.
+photo-subjects-gone = One of the subjects is no longer in the library, so nothing was added. Send the photographs again.
+photo-subjects-changed = The record changed at the same moment, so nothing was added. Send the photographs again.
+photo-subjects-invalid = Choose from 1 to 3 legible JPEG photographs, up to 2 MiB each and 4 MiB in all. Nothing was sent to the provider.
+photo-subjects-denied = Your account no longer has the cataloging permission. Nothing was sent to the provider.
+photo-subjects-failed = No suggestion came back. You can try again, or choose the subjects in the form of the record.
+photo-subjects-unsure = It did not end as expected. See the subjects below before trying again.
 
 inspect-title = Inspect author tables
 inspect-help = Counts show the entries generation uses now: the selected saved version where one exists, otherwise the startup file. Search by filing text to see the original number without profile adjustments or a title mark.

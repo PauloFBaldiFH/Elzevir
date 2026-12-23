@@ -215,6 +215,7 @@ pub mod staff;
 pub mod staff_navigation;
 pub mod staff_profiles;
 pub mod statement_rows;
+pub mod subject_matching;
 pub mod subscription_expiry;
 pub mod subscription_panel;
 pub mod subscription_search;
