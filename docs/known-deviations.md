@@ -371,3 +371,16 @@ date: 2026-12-22
 ```
 
 With `ExpireReservesAutoFill`, Koha gives the Item of an expired hold to the next hold in the queue even when the Item is marked lost or withdrawn, and tells the patron it is ready. It also cancels the holds one by one, so an Item can go to a hold that is past its own day too: its patron is told to come, and the same run cancels the hold a moment later. In Elzevir a lost or withdrawn Item stays as it is, and the run ends every hold past its day before passing any Item on. These are 3 of the 26 recorded cases; the other 23 are the same as Koha's ([holds](specs/circulation/holds.md), item 18b).
+
+## DEV-0027: The fee of a hold on a title is always the one the patron was told
+
+```deviation
+id: DEV-0027
+area: reservas
+koha: Koha::Hold::calculate_hold_fee, C4::Reserves::AddReserve
+scenarios: crates/elzevir-store/tests/data/koha-hold-fees-oracle.tsv
+decided_by: Paulo
+date: 2026-12-22
+```
+
+Koha works out the fee of a hold on a title after placing it, from the Items the patron could still hold. The hold just placed counts against the patron's own limits, so with one hold allowed per record, Koha's default, or at the last hold the category allows, no Item is left and nothing is charged, though the portal had announced the fee. Koha also counts the Items that are lost. Elzevir works the fee out before placing the hold, from the Items that may answer it, and charges what it told the patron. These are 6 of the 120 recorded cases; the others are the same as Koha's ([hold fees](specs/circulation/hold-fees.md), item 7).
