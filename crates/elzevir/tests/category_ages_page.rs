@@ -408,6 +408,9 @@ fn the_library_may_let_elzevir_change_them() {
     assert!(page.contains("Lima, Bia"), "{page}");
     assert!(page.contains("/lotes/1/desfazer"), "{page}");
     assert!(get("/equipe/leitores/1").contains("Juvenil"));
+    let history = get("/equipe/leitores/1/historico");
+    assert!(history.contains("Changed in batch 1:"), "{history}");
+    assert!(history.contains("Juvenil"), "{history}");
     let page = get(PAGE);
     assert!(page.contains("change them by itself"), "{page}");
 }
