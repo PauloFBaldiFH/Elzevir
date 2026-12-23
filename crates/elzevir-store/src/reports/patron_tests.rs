@@ -305,3 +305,28 @@ fn the_loans_overdue_come_with_whom_to_ask() {
     late["filter"] = json!({"where": {"field": "open", "is": "no"}});
     assert_eq!(lines(ask(&dir, EAST, &late).unwrap()), ["12 | 0 | 10"]);
 }
+
+/// Each entity asks for its own permission; the branches granted are the same for all.
+#[test]
+fn patrons_need_no_permission_for_the_desk() {
+    let (dir, db) = library();
+    db.execute(
+        "DELETE FROM staff_permissions WHERE staff_id = 7 AND permission = 'operate_desk'",
+        [],
+    )
+    .unwrap();
+    let page = ask(&dir, EAST, &rows("patron", &["id"])).unwrap();
+    assert_eq!(page.branches, Some(vec!["East".to_owned()]));
+    assert_eq!(lines(page), ["1", "3", "4"]);
+    let refused = ask(&dir, EAST, &rows("loan", &["id"])).unwrap_err();
+    assert!(
+        matches!(
+            refused,
+            RunError::Refused(CompileError::Closed {
+                permission: Permission::OperateDesk,
+                ..
+            })
+        ),
+        "{refused:?}"
+    );
+}
