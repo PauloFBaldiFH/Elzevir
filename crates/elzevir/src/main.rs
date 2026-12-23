@@ -156,7 +156,6 @@ use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::page_search::index_pages_until;
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::search::{IndexOptions, SearchIndex, index_pending_until};
-use elzevir_app::source_servers::ServerRecords;
 use elzevir_app::staff::{Permission, hash_password};
 use elzevir_app::subscription_search::index_subscriptions_until;
 use elzevir_search::{
@@ -874,6 +873,10 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         anonymize_expired_days: loaded.retention.anonymize_expired_days,
         suggestions_days: loaded.retention.suggestions_days,
         policy_url: loaded.policy_url.clone(),
+        notices_copied: loaded
+            .mail
+            .as_ref()
+            .is_some_and(|mail| mail.notice_copy_to.is_some()),
         notices_by_email: loaded.mail.is_some(),
         carry_notes: loaded.carry_notes,
         previous_issue_loanable: loaded.previous_issue_loanable,
@@ -972,6 +975,7 @@ fn with_patron_account(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_erasure_requests(Arc::clone(store) as _)
         .with_loan_notes(Arc::clone(store) as _)
         .with_policy_answers(Arc::clone(store) as _)
+        .with_patron_batches(Arc::clone(store) as _)
         .with_own_passwords(Arc::clone(store) as _)
         .with_account_messages(Arc::clone(store) as _)
 }
@@ -1058,6 +1062,7 @@ fn web_app(
     .with_print_settings(Arc::clone(store) as _)
     .with_label_batches(Arc::clone(store) as _)
     .with_shelf_inventories(Arc::clone(store) as _)
+    .with_items_found(Arc::clone(store) as _)
     .with_card_batches(Arc::clone(store) as _)
     .with_label_reader(Arc::clone(store) as _)
     .with_acquisitions_index(acquisitions)
@@ -1086,14 +1091,7 @@ fn web_app(
         state.with_phone(Arc::new(notice_phone::Phone(phone)))
     };
     let state = extras.turn_on(state, store)?;
-    let servers = Arc::clone(sources);
-    let sources =
-        |records| draft_search::LoggedSources::new(Arc::clone(sources), records, instance);
-    let state = state
-        .with_draft_sources(Arc::new(sources(ServerRecords::Bibliographic)?))
-        .with_authority_sources(Arc::new(sources(ServerRecords::Authority)?))
-        .with_source_servers(servers)
-        .with_server_tester(Arc::new(draft_search::Tester::new()?));
+    let state = draft_search::connect(state, sources, instance)?;
     let state = match oai {
         Some(repository) => state.with_oai(repository),
         None => state,

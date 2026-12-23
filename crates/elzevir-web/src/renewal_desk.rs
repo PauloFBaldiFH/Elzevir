@@ -122,6 +122,7 @@ pub(crate) async fn renewed(
         desk,
         at: now(state),
         by_patron: None,
+        as_shown: None,
     });
     let actor = session.identity.id;
     let done = tokio::task::spawn_blocking(move || loans.circulate(actor, command)).await;

@@ -22,6 +22,7 @@ use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::due_date::return_box_day;
 use elzevir_domain::hold::HoldChoices;
 use elzevir_domain::hold_fee::HoldFees;
+use elzevir_domain::loan_counts::{LoanCounts, count_loans};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::renewal::{renewable_from, renewals_allowed};
 use elzevir_domain::situation::SituationLine;
@@ -344,6 +345,22 @@ impl LoanDesk for ElzevirStore {
     fn hold_history(&self, patron: PatronId) -> Result<HoldHistory, CirculationDeskError> {
         self.readers()
             .read(|c| crate::hold_history::hold_history(c, patron))
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn loan_counts(
+        &self,
+        patron: PatronId,
+        today: Date,
+    ) -> Result<LoanCounts, CirculationDeskError> {
+        self.readers()
+            .read(|c| {
+                let fields = crate::policy::circulation_policy(c, &self.circulation)?
+                    .loan_count_fields()
+                    .value;
+                let loans = crate::loan_counts::counted_loans(c, patron, today)?;
+                Ok::<_, rusqlite::Error>(count_loans(&loans, fields, today))
+            })
             .map_err(|error| unavailable(&error))
     }
 

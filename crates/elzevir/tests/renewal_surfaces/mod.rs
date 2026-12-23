@@ -165,6 +165,7 @@ fn four_reasons(data: &Path) -> i64 {
             desk: Some(desk),
             at: at.clone(),
             by_patron: None,
+            as_shown: None,
         }),
     );
     circulate(

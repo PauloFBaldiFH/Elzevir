@@ -359,6 +359,7 @@ pub fn renew_answer(result: Result<&Zoned, &RenewRefusal>) -> String {
         Err(RenewRefusal::UnknownBarcode) => "unknown".to_owned(),
         // Koha has no exception: the desk day runs without an account and never sends one.
         Err(RenewRefusal::ExceptionNotPermitted) => "exception not_permitted".to_owned(),
+        Err(RenewRefusal::Changed) => "changed".to_owned(),
         Err(RenewRefusal::ExceptionReason(refusal)) => {
             format!("exception {}", refusal.message_key())
         }

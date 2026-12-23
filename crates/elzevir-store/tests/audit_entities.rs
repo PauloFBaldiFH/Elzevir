@@ -197,6 +197,7 @@ fn script(patron: PatronId) -> Vec<WriteCommand> {
             desk: None,
             at: at("2026-03-05T10:00:00"),
             by_patron: None,
+            as_shown: None,
         })),
         WriteCommand::Circulation(CirculationCommand::Checkin(CheckinRequest {
             barcode: "0042".to_owned(),
