@@ -128,6 +128,18 @@ pub(super) fn yes_or_no(t: &I18n) -> Vec<(i64, String)> {
     vec![(1, t.get("choice-yes")), (0, t.get("choice-no"))]
 }
 
+/// The text for what is read of a day.
+pub(super) const fn part(part: DayPart) -> &'static str {
+    match part {
+        DayPart::Year => "studio-part-year",
+        DayPart::Month => "studio-part-month",
+        DayPart::Week => "studio-part-week",
+        DayPart::MonthOfYear => "studio-part-month-of-year",
+        DayPart::DayOfMonth => "studio-part-day-of-month",
+        DayPart::Weekday => "studio-part-weekday",
+    }
+}
+
 /// The name of a field, after the relation that leads to it: an Item has two branches. Of a
 /// day, what is read of it follows.
 pub(super) fn heading(
@@ -138,15 +150,7 @@ pub(super) fn heading(
 ) -> String {
     let mut name = t.get(field.label);
     if let Some(part) = part {
-        let key = match part {
-            DayPart::Year => "studio-part-year",
-            DayPart::Month => "studio-part-month",
-            DayPart::Week => "studio-part-week",
-            DayPart::MonthOfYear => "studio-part-month-of-year",
-            DayPart::DayOfMonth => "studio-part-day-of-month",
-            DayPart::Weekday => "studio-part-weekday",
-        };
-        name = t.get_with(key, "field", &name);
+        name = t.get_with(self::part(part), "field", &name);
     }
     match through {
         Some(relation) => format!("{} · {name}", t.get(relation.label)),
