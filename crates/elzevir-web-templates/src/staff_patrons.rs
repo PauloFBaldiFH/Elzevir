@@ -127,8 +127,8 @@ pub struct StaffPatron<'a> {
     /// each line with its reason and its action (docs/specs/circulation/patrons.md, items
     /// 37 to 46); empty when the patron is in good standing.
     pub situation: Vec<SituationRow>,
-    /// The warning that the enrolment is about to end.
-    pub ending: Option<EnrolmentEnding>,
+    /// What the record warns of without stopping anything.
+    pub warnings: PatronWarnings,
     /// The length of the library's card numbers, said beside the new card's field.
     pub card_length: Option<String>,
     /// The messages about and to the patron (docs/specs/circulation/patron-messages.md);
@@ -510,6 +510,15 @@ pub struct SituationRow {
     pub next: String,
     /// The action the record offers for it.
     pub action: SituationAction,
+}
+
+/// The warnings of a record that stop nothing.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PatronWarnings {
+    /// The enrolment is about to end (docs/specs/circulation/expiry-notices.md, item 12).
+    pub ending: Option<EnrolmentEnding>,
+    /// The age is not one of the category's (docs/specs/circulation/category-ages.md, item 9).
+    pub ages: Option<crate::OutsideAgesLine>,
 }
 
 /// The warning that the enrolment is about to end
