@@ -9158,6 +9158,37 @@ subscription-page-all-issues = { $count ->
     [one] Ver { $count } fascículo
    *[other] Ver todos os { $count } fascículos
 }
+subscription-page-relations = A que esta assinatura está ligada
+relation-map-list = Lista de relações
+relation-map-total = { $count ->
+    [one] { $count } relação
+   *[other] { $count } relações
+}
+relation-kind-subscription = Assinatura
+relation-kind-issue = Fascículo
+relation-column-issues = Fascículos
+relation-column-items = Exemplares
+relation-subscribes = assina
+relation-subscribed-by = assinada por
+relation-issue-of = fascículo de
+relation-issue = fascículo
+relation-became-item = virou exemplar
+relation-from-issue = veio do fascículo
+relation-broken-late = atrasado
+relation-broken-claimed = reclamado
+relation-broken-missing = não veio
+relation-broken-overdue = passou da data
+relation-more-issues = { $count ->
+    [one] { $count } outro fascículo
+   *[other] { $count } outros fascículos
+}
+relation-more-items = { $count ->
+    [one] e mais { $count } exemplar
+   *[other] e mais { $count } exemplares
+}
+keys-relation-move = Ir ao bloco ao lado, acima ou abaixo, no desenho das relações
+keys-relation-list = Ver as relações do bloco em lista e ir ao bloco da outra ponta
+keys-relation-back = Fechar a lista de relações e voltar ao bloco
 subscription-issues-title = Fascículos de { $title }
 subscription-issues-name = Fascículos da assinatura
 subscription-issues-back = Voltar à assinatura
