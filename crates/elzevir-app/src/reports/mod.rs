@@ -17,6 +17,7 @@ pub mod questions;
 pub mod ready;
 pub use conversion::{ConversionDiagnostic, ConversionError, SqlPosition};
 pub mod run;
+pub mod schedule;
 pub mod spreadsheet;
 pub mod studio;
 
