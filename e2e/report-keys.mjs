@@ -206,7 +206,9 @@ async function publishers(page, name) {
   await put(page, "What it shows", "order");
   await pick(page, "FIELD0", "how many different: Work · Work ID");
   await pick(page, "DIRECTION", "in descending order");
-  await reach(page, "ArrowDown", "field LIMIT");
+  // The limit is on the line of the totals.
+  await reach(page, "ArrowDown", "field TOTALS");
+  await reach(page, "ArrowRight", "field LIMIT");
   await write(page, "LIMIT", "50");
 
   // Two editions of one Work are one title.
