@@ -8,7 +8,7 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
-use elzevir_app::accounts::PaymentRequest;
+use elzevir_app::accounts::{ManualEntry, PaymentRequest, SendId};
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::catalog::{
     CatalogCommand, CatalogOutput, CatalogReader, ItemData, NewInstance, NewItem, NewRecord,
@@ -30,7 +30,7 @@ use elzevir_app::return_claims::{
     ClaimDone, ClaimSettlement, ClaimsDue, MakeClaim, ReturnClaimCommand, ReturnClaimId,
     ReturnClaimReader, ReturnClaimRefusal, SettleClaim,
 };
-use elzevir_domain::account::PaymentKind;
+use elzevir_domain::account::{ManualKind, PaymentKind};
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::long_overdue::LongOverdueSettings;
@@ -1157,6 +1157,44 @@ fn a_loss_paid_or_written_off_gives_the_status_the_library_chose() {
     library.checkin(&found.barcode, later);
     library.pay(found.patron, PaymentKind::Payment, later);
     assert_eq!(lost_status(&found), 0);
+}
+
+/// A credit the library uses by itself (account.md, item 40) settles a loss as a payment does.
+#[test]
+fn a_credit_that_pays_by_itself_settles_a_loss() {
+    let library = library();
+    library.sql(
+        "UPDATE circulation_settings SET auto_use_credits = 1,
+                                         update_item_lost_status_when_paid = 5",
+    );
+    let lent = library.lent();
+    library.set_lost(lent.item, 1, date(2026, 3, 5));
+    let owed: i64 = library.read(
+        "SELECT sum(outstanding) FROM account_lines WHERE patron_id = ?1",
+        lent.patron.0,
+    );
+    library
+        .circulation(CirculationCommand::PostManual(ManualEntry {
+            patron: lent.patron,
+            kind: ManualKind::Credit,
+            amount: Money(owed),
+            reason: "Doou outro exemplar".to_owned(),
+            barcode: None,
+            desk: library.branch,
+            at: on(date(2026, 3, 6)),
+            send: SendId::parse(&"a".repeat(64)).unwrap(),
+        }))
+        .unwrap();
+    assert_eq!(library.lost(lent.item), 5);
+    let told: i64 = library.read(
+        &format!(
+            "SELECT count(*) FROM audit_log l JOIN audit_entities e ON e.audit_seq = l.seq
+             WHERE l.kind = 'circ.manual_credit' AND e.entity_id = ?1 AND e.entity_kind = {}",
+            AuditEntity::Item.number()
+        ),
+        lent.item.0,
+    );
+    assert_eq!(told, 1, "the History of the Item tells it");
 }
 
 /// The library's choices about a lost Item hold for a claim that charges
