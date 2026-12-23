@@ -22,6 +22,7 @@ use crate::items::{ItemColumn, ItemFields, ItemsUpdate, RowProblem, RowRefusal};
 use crate::koha_types::TypeTranslations;
 use crate::matching::Matching;
 use crate::material::Material;
+use crate::opac_rules::{Hiding, OpacSight};
 use crate::registries::{BranchContact, RegistryChange, RegistryEntry, RegistryRefusal};
 use crate::repository::DigitalCollectionId;
 pub use elzevir_domain::item_note::ItemNotes;
@@ -116,6 +117,11 @@ pub enum CatalogCommand {
     PurgeDeletion(crate::record_bin::PurgeDeletion),
     /// Writes back what a save of blocks changed (docs/specs/catalog/undo.md, item 7).
     UndoSave(crate::undo::UndoSave),
+    /// Merges two Instances of the same resource (docs/specs/catalog/record-merge.md, item
+    /// 1).
+    MergeInstances(crate::record_merge::InstanceMerge),
+    /// Undoes a merge, whole (docs/specs/catalog/record-merge.md, item 15).
+    UndoMerge(crate::record_merge::UndoMerge),
     /// Creates, fills, empties or deletes a saved list of families
     /// (docs/specs/catalog/batch.md, part c).
     ChangeSavedList(crate::worklist::SavedListChange),
@@ -1269,6 +1275,10 @@ pub enum CatalogOutput {
     Purged(crate::record_bin::Purged),
     /// What a save changed went back (docs/specs/catalog/undo.md).
     Undone(crate::undo::Undone),
+    /// Two records are one (docs/specs/catalog/record-merge.md).
+    Merged(crate::record_merge::Merged),
+    /// A merged record is two again (docs/specs/catalog/record-merge.md, item 15).
+    Unmerged(crate::record_merge::Unmerged),
     /// A block went to the bin with everything under it.
     BlockDeleted(crate::block_deletion::DeletedBlock),
     /// A saved list changed (docs/specs/catalog/batch.md, item 21).
@@ -1389,6 +1399,12 @@ pub enum CatalogRefusal {
     /// Nothing of a save can go back (docs/specs/catalog/undo.md, item 15).
     #[error(transparent)]
     Undo(crate::undo::UndoRefusal),
+    /// The records were not merged (docs/specs/catalog/record-merge.md, items 8 to 11).
+    #[error("merge refused: {0}")]
+    Merge(crate::record_merge::MergeRefusal),
+    /// The merge was not undone (docs/specs/catalog/record-merge.md, item 17).
+    #[error("undoing the merge refused: {0}")]
+    Unmerge(crate::record_merge::UnmergeRefusal),
     /// The block was not deleted (docs/specs/catalog/record-bin.md, items 24 to 28).
     #[error("deletion refused: {0}")]
     Deletion(crate::block_deletion::DeletionRefusal),
@@ -1633,7 +1649,14 @@ impl InstanceView {
     /// (docs/specs/catalog/opac-visibility.md, item 9).
     #[must_use]
     pub const fn is_public(&self) -> bool {
-        !self.opac_hidden && !self.hidden_by_rule
+        self.is_seen(OpacSight::Public)
+    }
+
+    /// Whether `sight` sees this Instance in the OPAC (docs/specs/catalog/
+    /// opac-visibility.md, item 26).
+    #[must_use]
+    pub const fn is_seen(&self, sight: OpacSight) -> bool {
+        sight.sees_instance(Hiding::of(self.opac_hidden, self.hidden_by_rule))
     }
 }
 
@@ -1882,7 +1905,7 @@ pub trait CatalogReader: Send + Sync {
     /// When storage fails.
     fn work_title(&self, id: WorkId) -> Result<Option<String>, CatalogReadError>;
 
-    /// The status of every Item of these Instances that the public sees, in one read, for a
+    /// The status of every Item of these Instances that `sight` sees, in one read, for a
     /// page of the OPAC's results.
     ///
     /// # Errors
@@ -1891,6 +1914,7 @@ pub trait CatalogReader: Send + Sync {
     fn item_statuses(
         &self,
         instances: &[InstanceId],
+        sight: OpacSight,
     ) -> Result<Vec<(InstanceId, ItemState)>, CatalogReadError>;
 
     /// The address that opens each of `instances` online: its first electronic location

@@ -13,7 +13,8 @@ use elzevir_app::statement_rows::{StatementRow, is_literal, is_relation, row_of}
 use elzevir_data::bibframe::{Entity, Property, properties_of};
 use elzevir_domain::catalog::IdentifierKind;
 use elzevir_domain::initial_articles::starts;
-use elzevir_domain::statement::{Statement, Value, is_typed};
+use elzevir_domain::quality::{self, QualityRule};
+use elzevir_domain::statement::{EntityKind, Statement, Value, is_typed};
 use elzevir_web_templates::{
     ColumnKind, DetailCell, FormCell, FormColumn, FormField, FormInput, FormOption, FormSection,
     I18n,
@@ -209,8 +210,13 @@ fn item_section(property: &Property) -> Section {
         "contribution" | "subject" | "genreForm" | "classification" | "identifiedBy" => {
             Section::Content
         }
-        "physicalLocation" | "electronicLocator" | "enumerationAndChronology" => Section::Location,
+        "physicalLocation"
+        | "electronicLocator"
+        | "enumerationAndChronology"
+        | "shelfMark"
+        | "sublocation" => Section::Location,
         "adminMetadata" => Section::AdminMetadata,
+        "immediateAcquisition" => Section::Notes,
         _ if is_note(property) => Section::Notes,
         _ if is_relation(property) => Section::Relations,
         _ => Section::PhysicalDescription,
@@ -292,6 +298,40 @@ fn instance_section(property: &Property) -> Section {
         _ if is_note(property) => Section::Notes,
         _ if is_relation(property) => Section::Relations,
         _ => Section::PhysicalDescription,
+    }
+}
+
+/// What a library may expect of `entity`, in the sections of its form, each by the message
+/// key of its heading (docs/specs/catalog/quality-rules.md, item 12). A section with
+/// nothing to expect is left out.
+pub(crate) fn expected_sections(entity: EntityKind) -> Vec<(&'static str, Vec<QualityRule>)> {
+    fn grouped<F>(
+        layout: &Layout<F>,
+        rules: &[QualityRule],
+    ) -> Vec<(&'static str, Vec<QualityRule>)> {
+        let in_section = |section: Section| {
+            rules
+                .iter()
+                .filter(|rule| {
+                    elzevir_data::bibframe::property(rule.ontology_property())
+                        .is_some_and(|property| (layout.section_of)(property) == section)
+                })
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        layout
+            .sections
+            .iter()
+            .map(|(section, heading)| (*heading, in_section(*section)))
+            .filter(|(_, rules)| !rules.is_empty())
+            .collect()
+    }
+    let rules = quality::offered(entity);
+    match entity {
+        EntityKind::Hub => grouped(&HUB, &rules),
+        EntityKind::Work => grouped(&WORK, &rules),
+        EntityKind::Instance => grouped(&INSTANCE, &rules),
+        EntityKind::Item => grouped(&ITEM, &rules),
     }
 }
 
@@ -453,6 +493,7 @@ pub(crate) fn statement_field(
         ontology_label: property.label,
         term: property.name,
         inherited: None,
+        expected: false,
     }
 }
 

@@ -153,6 +153,8 @@ impl Library {
                 cardnumber: cardnumber.to_owned(),
                 surname: "Silva".to_owned(),
                 first_name: Some("Ana".to_owned()),
+                preferred_name: None,
+                second_email: None,
                 external_id: None,
                 cpf: None,
                 date_of_birth: None,
@@ -360,6 +362,26 @@ fn a_digest_comes_from_home_and_the_due_day_has_its_own_notice() {
             ),
         ]
     );
+}
+
+/// docs/specs/circulation/patrons.md, item 77.
+#[test]
+fn the_notice_of_the_due_day_goes_to_the_address_of_the_choice() {
+    let library = library();
+    let ana = library.patron("1", None);
+    let notices = DueNotices {
+        due: Some(DueNotice::email(true)),
+        ..DueNotices::default()
+    };
+    library.set(DueNoticeOwner::Patron(ana), notices).unwrap();
+    library.lend("0001", ana, library.central, "2026-11-19");
+    rusqlite::Connection::open(library.dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch("UPDATE patrons SET second_email = 'ana@work.example';")
+        .unwrap();
+    assert_eq!(library.run("2026-12-03"), 1);
+    let sent = library.store.pending_emails(10).unwrap().remove(0);
+    assert_eq!(sent.to.as_deref(), Some("ana@work.example"));
 }
 
 #[test]

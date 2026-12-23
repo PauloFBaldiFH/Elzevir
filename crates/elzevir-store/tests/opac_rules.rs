@@ -24,7 +24,7 @@ use elzevir_app::loans::CheckoutRequest;
 use elzevir_app::oai::OaiCatalog;
 use elzevir_app::opac_rules::{
     HiddenCount, ItemRule, MAX_RULES, OpacRulesCommand, OpacRulesRefusal, OpacRulesStore,
-    RuleStatus,
+    OpacSight, RuleStatus,
 };
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
@@ -33,7 +33,7 @@ use elzevir_app::registries::{RegistryChange, RegistryEntry, RegistryList};
 use elzevir_app::search::OpacVisibility;
 use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, ItemId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
-use elzevir_domain::patron::{Enrolment, PatronId};
+use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_domain::statement::{Description, EntityKind, EntityRef, Resource, Statement, Value};
 use elzevir_marc::Limits;
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
@@ -184,6 +184,7 @@ impl Library {
         self.submit(WriteCommand::OpacRules(OpacRulesCommand::Save {
             rules: rules.to_vec(),
             hide_emptied_records,
+            exempt_categories: Vec::new(),
             row_version: self.store.opac_rules().unwrap().row_version,
         }))
     }
@@ -236,6 +237,8 @@ impl Library {
         };
         let WriteOutput::Patrons(PatronOutput::Added(patron)) = self.run(WriteCommand::Patrons(
             PatronCommand::Add(Box::new(PatronFields {
+                preferred_name: None,
+                second_email: None,
                 external_id: None,
                 cardnumber: card.to_owned(),
                 surname: "Silva".to_owned(),
@@ -468,14 +471,23 @@ fn the_effect_says_when_a_copy_was_hidden_and_a_loan_takes_nothing_out() {
     library.save(&[ANY_LOST], None).unwrap();
     // Until the index is written, the record that lost a copy waits with the hidden one.
     assert_eq!(
-        library.store.hidden_after(before).unwrap(),
+        library
+            .store
+            .hidden_after(before, OpacSight::Public)
+            .unwrap(),
         [mixed, emptied]
     );
     let _ = other;
 
     // Indexed: only a change that hides something takes a record out again.
     let indexed = library.cursor();
-    assert!(library.store.hidden_after(indexed).unwrap().is_empty());
+    assert!(
+        library
+            .store
+            .hidden_after(indexed, OpacSight::Public)
+            .unwrap()
+            .is_empty()
+    );
     let patron = library.patron("000123");
     library.run(WriteCommand::Circulation(CirculationCommand::SetRules(
         RuleChange {
@@ -503,14 +515,32 @@ fn the_effect_says_when_a_copy_was_hidden_and_a_loan_takes_nothing_out() {
         },
     )));
     assert!(library.cursor() > indexed, "the loan reindexes the record");
-    assert!(library.store.hidden_after(indexed).unwrap().is_empty());
+    assert!(
+        library
+            .store
+            .hidden_after(indexed, OpacSight::Public)
+            .unwrap()
+            .is_empty()
+    );
     library.set_lost("K2", 0, 1);
-    assert_eq!(library.store.hidden_after(indexed).unwrap(), [mixed]);
+    assert_eq!(
+        library
+            .store
+            .hidden_after(indexed, OpacSight::Public)
+            .unwrap(),
+        [mixed]
+    );
     assert_eq!(library.number("SELECT count(*) FROM opac_copy_changes"), 0);
     // A copy shown again waits for the index, and takes no record out meanwhile.
     let indexed = library.cursor();
     library.set_lost("K2", 1, 0);
-    assert!(library.store.hidden_after(indexed).unwrap().is_empty());
+    assert!(
+        library
+            .store
+            .hidden_after(indexed, OpacSight::Public)
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[test]
@@ -673,6 +703,7 @@ fn a_change_is_refused_whole() {
     let stale = library.submit(WriteCommand::OpacRules(OpacRulesCommand::Save {
         rules: Vec::new(),
         hide_emptied_records: None,
+        exempt_categories: Vec::new(),
         row_version: kept.row_version - 1,
     }));
     assert_eq!(refusal(stale), OpacRulesRefusal::Stale);
@@ -707,6 +738,91 @@ fn a_change_is_refused_whole() {
     // The same rule twice is one rule.
     library.save(&[ANY_LOST, ANY_LOST], None).unwrap();
     assert_eq!(library.store.opac_rules().unwrap().rules, [ANY_LOST]);
+}
+
+#[test]
+fn a_category_the_library_marks_sees_what_the_rules_hide() {
+    // docs/specs/catalog/opac-visibility.md, items 26 and 27.
+    let library = Library::new();
+    let emptied = library.record("Cartas do cais", &[("E1", |item| item.status.lost = 1)]);
+    let mixed = library.record(
+        "O farol de vidro",
+        &[("H1", |item| item.status.lost = 1), ("K1", |_| ())],
+    );
+    let (exempt, other) = (library.patron("000001"), library.patron("000002"));
+    let category = PatronCategoryId(library.number(&format!(
+        "SELECT category_id FROM patrons WHERE id = {}",
+        exempt.0
+    )));
+    let save = |categories: Vec<PatronCategoryId>| {
+        library.submit(WriteCommand::OpacRules(OpacRulesCommand::Save {
+            rules: vec![ANY_LOST],
+            hide_emptied_records: None,
+            exempt_categories: categories,
+            row_version: library.store.opac_rules().unwrap().row_version,
+        }))
+    };
+    save(Vec::new()).unwrap();
+    let sight = |patron| library.store.sight_of(patron).unwrap();
+    assert_eq!(sight(exempt), OpacSight::Public);
+
+    // The first categories write again the documents of what the rules hide.
+    let before = library.cursor();
+    save(vec![category, category]).unwrap();
+    assert_eq!(
+        library.store.opac_rules().unwrap().exempt_categories,
+        [category]
+    );
+    assert_eq!(library.cursor() - before, 2, "the two records");
+    assert_eq!(
+        (sight(exempt), sight(other)),
+        (OpacSight::Exempt, OpacSight::Public)
+    );
+    assert_eq!(sight(PatronId(9_999)), OpacSight::Public);
+    let copies = |sight| {
+        let found = library.store.item_statuses(&[emptied, mixed], sight);
+        found.unwrap().len()
+    };
+    assert_eq!(
+        (copies(OpacSight::Public), copies(OpacSight::Exempt)),
+        (1, 3)
+    );
+    assert_eq!(
+        library.store.hidden_after(0, OpacSight::Public).unwrap(),
+        [emptied, mixed]
+    );
+    assert!(
+        library
+            .store
+            .hidden_after(0, OpacSight::Exempt)
+            .unwrap()
+            .is_empty()
+    );
+
+    // A category that is not there is refused, and one deleted leaves no exemption.
+    let unknown = PatronCategoryId(9_999);
+    let Err(CommandFailed::Rejected(WriteRefusal::OpacRules(refusal))) =
+        save(vec![category, unknown])
+    else {
+        panic!("not refused");
+    };
+    assert_eq!(refusal, OpacRulesRefusal::UnknownCategory(unknown));
+    let WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(empty))) = library.run(
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
+            name: "Pesquisa".to_owned(),
+            enrolment: Enrolment::Until(date(2027, 12, 31)),
+        })),
+    ) else {
+        panic!("no category");
+    };
+    save(vec![category, empty]).unwrap();
+    library.run(WriteCommand::Patrons(PatronCommand::ChangeCategory(
+        CategoryChange::Delete(empty),
+    )));
+    assert_eq!(
+        library.store.opac_rules().unwrap().exempt_categories,
+        [category]
+    );
 }
 
 #[test]

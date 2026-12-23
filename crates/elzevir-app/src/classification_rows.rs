@@ -162,6 +162,22 @@ pub(crate) fn numbers(record: &NewRecord, scheme: &str) -> std::collections::BTr
     values
 }
 
+/// The book number recorded with the class number `class` of `scheme` (`bf:itemPortion`,
+/// `$b` of `050`), the first one when several classifications have that class.
+pub(crate) fn book_number<'a>(record: &'a NewRecord, scheme: &str, class: &str) -> Option<&'a str> {
+    let main = record.classification_scheme.as_deref() == Some(scheme)
+        && record.classification.as_deref().map(str::trim) == Some(class);
+    classifications(&record.work_description.statements)
+        .filter(|resource| match number_of(resource) {
+            Some(number) => scheme_of(resource) == Some(scheme) && number.trim() == class,
+            // What the main classification says besides its number.
+            None => main && is_rest_of(resource, Some(scheme)),
+        })
+        .find_map(|resource| literal(resource, "itemPortion"))
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+}
+
 /// The scheme a profile's choice means for this record: `primary` is the scheme of the
 /// main classification, which may be missing.
 pub(crate) fn scheme_code<'a>(record: &'a NewRecord, scheme: &'a str) -> Option<&'a str> {

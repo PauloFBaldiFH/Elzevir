@@ -3,6 +3,7 @@
 //! facts of one preview for a person to check, never stored and never a new rule.
 
 use elzevir_domain::initial_articles::{RULED, articles, split};
+use elzevir_domain::lc_cutter::LcSource;
 
 /// Where the entry comes from.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -82,6 +83,10 @@ pub struct Reasons {
     pub criticism: Option<super::CriticismUsed>,
     /// What the rule of events did, when the entry is an event.
     pub event: Option<super::EventUsed>,
+    /// How sure the table of the Library of Congress is, when it gave the Cutter.
+    pub cutter: Option<LcSource>,
+    /// The book number that came with the classification, when there is one.
+    pub recorded: Option<super::Recorded>,
 }
 
 /// Why a heading or title gives no safe entry. Each one needs a person's decision, so a

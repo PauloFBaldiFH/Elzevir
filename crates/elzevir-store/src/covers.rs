@@ -12,6 +12,7 @@ use elzevir_app::covers::{
     CoverOutput, CoverRefusal, CoverSize, CoverSource, CoverSummary, CoverTally, MAX_COVERS,
     PreparedCover, ShownCover,
 };
+use elzevir_app::opac_rules::Hiding;
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::InstanceId;
 use jiff::Timestamp;
@@ -215,6 +216,15 @@ pub(crate) fn add(
         )
         .map_err(StoreError::from)?;
     Ok(CoverId(connection.last_insert_rowid()))
+}
+
+/// Numbers the covers of `instance` again, in their order, after some left it.
+pub(crate) fn close_gaps(connection: &Connection, instance: InstanceId) -> rusqlite::Result<()> {
+    let order = connection
+        .prepare_cached("SELECT id FROM covers WHERE instance_id = ?1 ORDER BY position")?
+        .query_map(params![instance.0], |row| row.get(0).map(CoverId))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    renumber(connection, instance, &order)
 }
 
 /// Gives the covers of `instance` the positions 1, 2, … of `order`. The positions are
@@ -442,15 +452,17 @@ impl CoverLibrary for ElzevirStore {
         &self,
         cover: CoverId,
         size: CoverSize,
-    ) -> Result<Option<(CoverFile, bool)>, CoverError> {
+    ) -> Result<Option<(CoverFile, Option<Hiding>)>, CoverError> {
         let sql = match size {
             CoverSize::Image => {
-                "SELECT covers.media_type, covers.image, EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = instances.id)
+                "SELECT covers.media_type, covers.image, instances.opac_hidden,
+                        EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = instances.id)
                  FROM covers JOIN instances ON instances.id = covers.instance_id
                  WHERE covers.id = ?1"
             }
             CoverSize::Thumbnail => {
-                "SELECT covers.media_type, covers.thumbnail, EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = instances.id)
+                "SELECT covers.media_type, covers.thumbnail, instances.opac_hidden,
+                        EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = instances.id)
                  FROM covers JOIN instances ON instances.id = covers.instance_id
                  WHERE covers.id = ?1"
             }
@@ -464,7 +476,7 @@ impl CoverLibrary for ElzevirStore {
                             format: format(&media_type)?,
                             bytes: row.get(1)?,
                         },
-                        row.get(2)?,
+                        Hiding::of(row.get(2)?, row.get(3)?),
                     ))
                 })
                 .optional()
