@@ -192,9 +192,12 @@ async function oneLine(page, base, silent) {
   assert.ok(await focused(), "the arrows walk what represents the line and what is behind it");
 }
 
+// Whether the last record brought asked for its Items next: the page remembers it.
+let itemsNext = false;
+
 // Brings the record of `isbn` by `key` on its line, and stores the form it fills in. Says
 // what the line told of the catalog and what the form told of the record.
-async function bring(page, base, isbn, key, items) {
+async function bring(page, base, isbn, key, items = false) {
   const line = page.locator(".draft-line").first();
   await page.goto(`${base}/equipe/acervo`);
   await page.locator('[data-action="new-family"]').first().focus();
@@ -213,10 +216,11 @@ async function bring(page, base, isbn, key, items) {
   await page.waitForFunction(() => document.activeElement.closest(".record-form"));
   const box = page.locator('[name="draft-items"]');
   if (key === "3") assert.equal(await box.count(), 0, "a Work has no Items");
-  else assert.equal(await box.isChecked(), false);
-  if (items) {
+  else assert.equal(await box.isChecked(), itemsNext);
+  if (key !== "3" && items !== itemsNext) {
     await box.focus();
     await page.keyboard.press("Space");
+    itemsNext = items;
   }
   const stored = page.waitForResponse((answer) => answer.request().method() === "POST");
   await page.keyboard.press("Control+Enter");
@@ -263,8 +267,7 @@ async function onlyTheWork(page, base) {
   assert.match(await lone.textContent(), /One Work with no Instance yet[\s\S]*A torre de vidro/);
   const book = await bring(page, base, "9780000000040", "2");
   assert.match(book.library, /Same title, author and language:\s*A torre de vidro/);
-  await page.goto(`${base}/equipe/acervo?q=torre`);
-  await page.locator(".card-instance").first().waitFor({ state: "attached" });
+  await indexed(page, base, "torre", ".card-instance");
   assert.equal(await page.locator(".card-work").count(), 1, "still one Work");
 }
 
