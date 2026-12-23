@@ -1077,6 +1077,18 @@ pub trait SearchIndex: Send + Sync {
     /// When the index cannot be read.
     fn cursor(&self) -> Result<i64, SearchError>;
 
+    /// The last outbox id that a search asked from now on holds at least. An index that
+    /// writes a commit before its searches see it answers less than [`Self::cursor`]
+    /// meanwhile, so what is kept until the index changes is kept by this one, read before
+    /// the search.
+    ///
+    /// # Errors
+    ///
+    /// When the index cannot be read.
+    fn searchable(&self) -> Result<i64, SearchError> {
+        self.cursor()
+    }
+
     /// Applies `batch` and commits it with its cursor, atomically: after a crash the index
     /// holds either the whole batch and its cursor, or neither.
     ///

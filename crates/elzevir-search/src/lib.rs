@@ -756,6 +756,10 @@ impl SearchIndex for TantivyIndex {
         })
     }
 
+    fn searchable(&self) -> Result<i64, SearchError> {
+        Ok(self.searchable.load(AtomicOrdering::Acquire))
+    }
+
     fn apply(&self, batch: IndexBatch) -> Result<(), SearchError> {
         // A poisoned lock means an earlier apply panicked; Tantivy discards uncommitted
         // work on the next commit or rollback, so the writer is still usable.
