@@ -62,7 +62,7 @@ async function queue(name, page, base, title) {
   database.exec("PRAGMA busy_timeout = 5000; DELETE FROM quality_rules; DELETE FROM instances_to_catalog");
   for (const [at, text] of received.entries()) {
     const { lastInsertRowid } = database.prepare("INSERT INTO instances (work_id, title) VALUES (?, ?)").run(work, text);
-    database.prepare("INSERT INTO instances_to_catalog VALUES (?, 'order', ?)").run(lastInsertRowid, `2027-01-0${at + 1}`);
+    database.prepare("INSERT INTO instances_to_catalog (instance_id, origin, since) VALUES (?, 'order', ?)").run(lastInsertRowid, `2027-01-0${at + 1}`);
   }
   database.close();
 
