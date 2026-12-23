@@ -281,6 +281,11 @@ const PAST: &[(&str, E, Found)] = &[
         Id("$.Patrons.ChangeCategory.SetExpiryNotice.category"),
     ),
     (
+        "patrons.set_category_self_renewal",
+        E::PatronCategory,
+        Id("$.Patrons.ChangeCategory.SetSelfRenewal.category"),
+    ),
+    (
         "patrons.set_category_long_overdue",
         E::PatronCategory,
         Id("$.Patrons.ChangeCategory.SetLongOverdue.category"),
@@ -306,6 +311,11 @@ const PAST: &[(&str, E, Found)] = &[
         "patrons.renew_enrolment",
         E::Patron,
         Id("$.Patrons.Enrolment.Renew.patron"),
+    ),
+    (
+        "patrons.renew_own_enrolment",
+        E::Patron,
+        Id("$.Patrons.Enrolment.RenewOwn.patron"),
     ),
     (
         "patrons.replace_card",

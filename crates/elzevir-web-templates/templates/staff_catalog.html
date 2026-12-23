@@ -9,7 +9,7 @@
 {% block content %}
 <div class="wide catalog" data-csrf="{{ csrf }}" data-works-label="{{ t.get("works-dialog") }}" data-works-title="{{ t.get("works-dialog-label") }}" data-zoom="{{ zoom }}" data-zoom-screen="catalog">
 {% if let Some(key) = notice_key %}<p class="catalog-notice" role="status">{{ t.get(key) }}</p>{% endif %}
-{% if can_catalogue || block_merging.offered() %}<div class="undo-notice" hidden data-saved="{{ t.get("undo-saved") }}" data-working="{{ t.get("undo-working") }}" data-failed="{{ t.get("undo-failed") }}" data-underneath="{{ t.get("undo-underneath") }}" data-undo="{{ t.get("undo-confirm") }}" data-redo="{{ t.get("undo-redo") }}"><p class="undo-said" role="status"></p><button type="button" data-action="undo-save" aria-keyshortcuts="Control+Z">{{ t.get("undo-confirm") }}</button> <kbd>Ctrl+Z</kbd> <button type="button" class="icon-button" data-action="undo-close" aria-label="{{ t.get("undo-close") }}">×</button></div>{% endif %}
+{% if can_catalogue || block_merging.offered() %}{% include "staff_undo_notice.html" %}{% endif %}
 {% if let Some(strip) = strip %}{% if let Some(panel) = strip.panel %}{% include "staff_advanced_panel.html" %}{% endif %}{% endif %}
 <div class="catalog-bar">
   {% if can_catalogue %}<button type="button" class="new-family" data-action="new-family" aria-keyshortcuts="N">+ {{ t.get("new-family") }} <kbd>{{ t.get("new-family-hint") }}</kbd></button>

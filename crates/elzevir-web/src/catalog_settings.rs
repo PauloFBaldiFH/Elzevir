@@ -505,8 +505,37 @@ pub(crate) struct ProfileFields {
     row_version: i64,
     name: String,
     action: String,
+    /// The barcode of a book to try the profile with, which is never saved.
+    #[serde(default)]
+    trial: String,
     #[serde(flatten)]
     profile: Profile,
+}
+
+/// The number the profile in the form gives one book of the library. Nothing is saved.
+async fn trial(
+    state: AppState,
+    store: Arc<dyn CatalogSettingsStore>,
+    profile: Profile,
+    barcode: String,
+) -> Response {
+    let read = tokio::task::spawn_blocking(move || {
+        let tables = store
+            .author_tables(state.inner.config.author_table.clone())
+            .map_err(drop)?;
+        let from = crate::items::Tried {
+            t: &state.inner.i18n,
+            records: &*state.inner.staff_ports.records,
+            items: &*state.inner.staff_ports.items,
+            tables: &tables,
+        };
+        crate::items::tried(&from, &profile, &barcode)
+    });
+    match read.await {
+        Ok(Ok(Ok(said))) => said.into_response(),
+        Ok(Ok(Err(why))) => (StatusCode::UNPROCESSABLE_ENTITY, why).into_response(),
+        _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
 }
 
 /// A separate form leaves the barcode setting and existing Items intact.
@@ -544,6 +573,12 @@ pub(crate) async fn profile(
     } else if !fields.profile.valid_languages() && fields.action != "remove" {
         let message = t.get("call-language-letters-invalid");
         return (StatusCode::UNPROCESSABLE_ENTITY, message).into_response();
+    }
+    if fields.action == "trial" {
+        if !fields.profile.valid() || fields.trial.len() > 256 {
+            return invalid();
+        }
+        return trial(state.clone(), store, fields.profile, fields.trial).await;
     }
     if fields.action == "create" {
         let check = Arc::clone(&store);

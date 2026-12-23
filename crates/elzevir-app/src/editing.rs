@@ -73,6 +73,9 @@ pub enum Edit {
     UndoSave(crate::undo::UndoSave),
     /// Undoes a merge of records.
     UndoMerge(crate::record_merge::UndoMerge),
+    /// Tells Instances with a number in common apart, or takes that back
+    /// (docs/specs/catalog/record-merge.md, items 46 and 47).
+    TellApart(crate::record_duplicates::TellApart),
     /// Merges an Instance into another (docs/specs/catalog/record-merge.md, item 1).
     MergeInstances(crate::record_merge::InstanceMerge),
     /// Merges a Work into another (docs/specs/catalog/record-merge.md, item 20).
@@ -145,6 +148,7 @@ impl From<Edit> for CatalogCommand {
             Edit::PurgeDeletion(purge) => Self::PurgeDeletion(purge),
             Edit::UndoSave(undo) => Self::UndoSave(undo),
             Edit::UndoMerge(undo) => Self::UndoMerge(undo),
+            Edit::TellApart(told) => Self::TellApart(told),
             Edit::MergeInstances(merge) => Self::MergeInstances(merge),
             Edit::MergeWorks(merge) => Self::MergeWorks(merge),
             Edit::MergeHubs(merge) => Self::MergeHubs(merge),

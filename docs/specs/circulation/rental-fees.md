@@ -1,6 +1,6 @@
 # Fees of loans
 
-> Status: evolution item `W2-33`, PR 2 of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit): the fee of a loan, by the loan, by the day or by the hour, and its discount. The fees of holds are [PR 1](hold-fees.md), and what a self-check terminal says of a fee is PR 3 ([SIP2](sip2.md), items 26a and 28a). Follows [ADR 0023](../../adr/0023-fees-as-circulation-policy.md). Based on Koha 26.05.06.
+> Status: evolution item `W2-33`, PR 2 of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit): the fee of a loan, by the loan, by the day or by the hour, and its discount. The fees of holds are [PR 1](hold-fees.md), and what a self-check terminal says of a fee is PR 3 ([SIP2](sip2.md), items 26a and 28b). Follows [ADR 0023](../../adr/0023-fees-as-circulation-policy.md). Based on Koha 26.05.06.
 
 A library may charge for lending an Item, such as a film or a bestseller of the rental shelf. A library with no such rule charges nothing and sees nothing of this page.
 

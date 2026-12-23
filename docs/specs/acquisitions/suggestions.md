@@ -57,7 +57,7 @@ The order line made from a suggestion and the receipt that makes it available be
 ### The reader in the OPAC (11.1a)
 
 5. **Who.** A signed-in patron who is not anonymized and whose category is not excluded. For anyone else, the routes of items 6 to 11 answer as Koha: no session redirects to `/conta/entrar`; an excluded category answers 404 (Koha redirects to `errors/404.pl`). Koha's anonymous suggestions (`AnonSuggestions`) and seeing other readers' suggestions (`OPACViewOthersSuggestions`) are both off in Koha by default and on the copy, and are left out (item 31).
-6. **The list.** `/conta` links to `GET /conta/sugestoes` (`Cache-Control: no-store`): the reader's own suggestions, newest first, with title, author, the day suggested, the status in the reader's words (item 15), and the staff reason when there is one, as Koha's OPAC list shows it. Archived suggestions are listed too, as Koha does. An empty list says so and offers the form.
+6. **The list.** `/conta` links to `GET /conta/sugestoes` (`Cache-Control: no-store`): the reader's own suggestions, newest first, with title, author, the day suggested, the status in the reader's words (item 15), and the staff reason when there is one, as Koha's OPAC list shows it. A suggestion available whose record the OPAC shows links to it and, when the hold form would offer the next Item available, has one button that places the hold for pickup at the reader's branch (`POST /conta/reservar/{id}`, the form's own address, so the rules and the refusals are the same); once the reader has a hold, the row says so (item 24a). Archived suggestions are listed too, as Koha does. An empty list says so and offers the form.
 7. **The form.** `GET /conta/sugestoes/nova` shows the fields of item 1 that `[suggestions]` does not hide, the required ones marked, and the branch preset to the patron's branch.
 8. **From a record.** The OPAC record page links to `/conta/sugestoes/nova?registro={id}`, the same link for every visitor, so the page stays cacheable. The form opens with title, author, publisher, place, series, ISBN and year read from the Instance, and the suggestion keeps the Instance (Koha: `opac-suggestions.pl` with `biblionumber`). An Instance hidden from the OPAC answers 404.
 9. **Checks, in Koha's order.** `POST /conta/sugestoes/nova` with the session token:
@@ -105,6 +105,12 @@ The order line made from a suggestion and the receipt that makes it available be
     4. It keeps the title, author and reason as they are when queued, as Koha writes the letter when it queues it: editing or deleting the suggestion later does not change a notice already queued. The kinds are `SUGGESTION_ACCEPTED`, `SUGGESTION_REJECTED`, `SUGGESTION_ORDERED` and `SUGGESTION_AVAILABLE`.
     5. The built-in text greets the reader, names the title and author, says the decision (the reason only in the rejected one, as Koha's `REJECTED` letter), and ends with the branch's name. An author or reason not given reads "not given". The notices screen shows the four texts and their short texts only while the library takes suggestions.
     6. The reader's data export lists what each of their notices kept (`notice_suggestions`).
+24a. **The hold of who suggested it** (evolution card `W3-24`). When a suggestion becomes ordered or available, the reader's hold on the ordered record is settled in the same transaction, before the notice is queued:
+    1. A reader who already waits for the record hears so ("You already have a hold on it"), and nothing is placed twice.
+    2. The library's choice `circulation.holds.hold_for_suggester` (Koha: `PlaceHoldsOnOrdersFromSuggestions`; off by default, as in Koha; [choice registry](../operations/policy-choices.md)) places the hold for a reader who has none: a hold of the record, picked up at the suggestion's branch, or else the reader's own. Koha places it on ordering, with `AddReserve` and no check of the rules. The Elzevir places it only when the hold rules let staff place it ([holds](../circulation/holds.md), items 3 to 6), and tries on ordering and again on the receipt, because an order may have no Item to hold until it arrives (`DEV-0024`). A refusal stops neither the order nor the receipt; the reader is then told of the decision without a word about a hold. The choices about the days a hold asks for ([holds](../circulation/holds.md)) do not refuse it, since nobody was asked for a day. The hold's History names the order or the receipt that placed it. A reader who turned the message off gets the hold and no notice.
+    3. A title that arrived is **offered** to a reader left without a hold: the notice says to place it in the account, under "Purchase suggestions", only when the rules would accept that reader's own hold of the next Item available, picked up at their branch, and the OPAC shows the record. Whoever cannot place a hold (restricted, over a limit, an Item that may not be held on the shelf) gets the notice without the offer.
+    4. The text takes it through the placeholder `{hold}` of the ordered and available notices, empty when there is nothing to say; a library's own text without it says nothing of holds. What the notice said (`offered` or `placed`) stays with it in `notice_suggestions.hold` (migration 274).
+    5. Cancelling the order leaves the hold, as in Koha; staff or the reader cancel it as any other.
 
 ### Search, LGPD, retention and the switch (11.1c)
 
@@ -142,6 +148,9 @@ The order line made from a suggestion and the receipt that makes it available be
 9. A patron without e-mail and without a phone channel: the notice is queued as failed, as Koha's queue ends with no address.
 12. A suggestion accepted, then rejected, then sent back to pending: two notices, the second with the rejection's reason; back to pending sends nothing.
 10. Anonymizing a patron with three suggestions: all three stay, without the patron and the note.
+13. The reader who suggested is restricted when the book arrives: the notice goes without the offer, and with the choice on no hold is placed.
+14. Two readers suggested the same book: both are told, and with the choice on whoever suggested first is first in the queue ([receiving](receiving.md), item 18a).
+15. The reader who suggested was anonymized: no notice and no hold; the suggestion still becomes available.
 11. `keep_days = 30` with a rejected suggestion changed 31 days ago and a pending one from last year: the rejected one goes, the pending one stays.
 
 ## 3. Origin in Koha
@@ -149,6 +158,7 @@ The order line made from a suggestion and the receipt that makes it available be
 - `opac/opac-suggestions.pl`: the OPAC list, form, limits, identical-suggestion and catalog checks, and deletion.
 - `Koha::Suggestion::store` (status default and allowed values, `suggesteddate`, `EmailPurchaseSuggestions`), `Koha::Suggestions` (`search_limited`, `filter_by_pending`), `Koha::Patron::Category::can_make_suggestions`.
 - `C4::Suggestions::ModSuggestion` (notice on a status change), `DelSuggestion`, `DelSuggestionsOlderThan`, `MarcRecordFromNewSuggestion`, `C4::Search::FindDuplicate`.
+- `Koha::Suggestion::place_hold`, called by `acqui/addorder.pl` and `acqui/newordersuggestion.pl` (item 24a).
 - `suggestion/suggestion.pl`: the staff worklist, status, reasons, manager and archive.
 - `Koha::Acquisition::Order::cancel` and `C4::Acquisition::ModReceiveOrder` for items 21 and 22.
 - `misc/cronjobs/purge_suggestions.pl`.
@@ -164,4 +174,3 @@ Purchase suggestions are not a parity area (CLAUDE.md, Koha parity): the interfa
 - Filling the form from an ISBN service (`OPACSuggestionAutoFill`, off on the copy).
 - Custom statuses (`SUGGEST_STATUS`, none on the copy).
 - E-mail to the library on a new suggestion (`EmailPurchaseSuggestions`, off on the copy), to a new manager (`NOTIFY_MANAGER`), and the reminder of unprocessed suggestions to a fund's owner (`TO_PROCESS`, `misc/cronjobs/notice_unprocessed_suggestions.pl`), which needs the funds of task 11.3.
-- A hold placed for the reader when the order arrives (`PlaceHoldsOnOrdersFromSuggestions`, off on the copy).

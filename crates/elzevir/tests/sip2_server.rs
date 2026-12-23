@@ -10,6 +10,7 @@
 )]
 
 mod oracle;
+mod sip2_renew_all;
 
 use std::collections::BTreeSet;
 use std::io::{self, Cursor, Read, Write};
@@ -263,7 +264,7 @@ fn a_terminal_signs_in_lends_renews_and_takes_back() {
     let greeting = "BHBRL|BV0|AFGreetings from Elzevir. |";
     let expected = [
         "941".to_owned(),
-        format!("98YYYYNN100005{NOW}2.00AOCentral|BXYYYNYYYYYNYNNNYN|"),
+        format!("98YYYYNN100005{NOW}2.00AOCentral|BXYYYNYYYYYNYNNNYY|"),
         // Koha joins the first name and the surname with a space, even without a first name.
         format!("24              001{NOW}AE Leitora|AA000001|BLY|CQY|{greeting}AOCentral|"),
         format!("121NNY{NOW}AOCentral|AA000001|AB1001|AJObra|AH20261210    235900|"),
@@ -837,8 +838,10 @@ fn prepare(dir: &tempfile::TempDir, setup: &Setup, loan: &str, rules: &[(&str, &
 }
 
 /// What a terminal is told of a fee and what is charged, against the cases recorded on the
-/// Koha oracle by `tools/koha-parity/sip_fees.pl` (sip2.md, items 26a and 28a).
-fn fees_as_koha(message: &str, expected: usize) {
+/// Koha oracle by `tools/koha-parity/sip_fees.pl` (sip2.md, items 26a and 28b).
+/// With `all`, the renewal is asked with "renew all", which renews with the same Koha function
+/// and says no fee.
+fn fees_as_koha(message: &str, all: bool, expected: usize) {
     let dir = tempfile::tempdir().unwrap();
     let setup = library(&dir);
     let cases = include_str!("data/koha-sip2-fees-oracle.tsv")
@@ -886,23 +889,26 @@ fn fees_as_koha(message: &str, expected: usize) {
             "checkout" => format!(
                 "11YN{NOW}                  AOCentral|AA000001|AB1001|{ack}ADleitura-segura|"
             ),
+            _ if all => format!("65{NOW}AOCentral|AA000001|{ack}"),
             _ => format!("29NN{NOW}                  AOCentral|AA000001|AB1001|{ack}"),
         };
         let (answers, _) = converse(&setup, &["9300CNterm1|COterminal-secret|", &sent]);
         let answer = &answers[1];
-        assert_eq!(
-            answer.chars().nth(2),
-            Some(if made == "yes" { '1' } else { '0' }),
-            "{case}: {answer}"
-        );
-        if amount == "-" {
+        if all {
+            let listed = if made == "yes" { "BM1001|" } else { "BN1001|" };
+            assert!(answer.contains(listed), "{case}: {answer}");
+        } else {
+            let done = if made == "yes" { '1' } else { '0' };
+            assert_eq!(answer.chars().nth(2), Some(done), "{case}: {answer}");
+        }
+        if amount == "-" || all {
             assert!(!answer.contains("|BV"), "{case}: {answer}");
         } else {
             let fee = format!("|BV{amount}|BHBRL|BT{kind}|");
             assert!(answer.contains(&fee), "{case}: {answer}");
         }
         // Koha names a limit by the first key of a hash, in an order of its own.
-        if loan != "too_many" {
+        if loan != "too_many" && !all {
             let words = answer.split_once("|AF").map_or("-", |(_, rest)| {
                 rest.split_once('|').map_or(rest, |(words, _)| words)
             });
@@ -923,12 +929,17 @@ fn fees_as_koha(message: &str, expected: usize) {
 
 #[test]
 fn a_terminal_asks_the_patron_to_accept_the_fee_of_a_loan_as_kohas_does() {
-    fees_as_koha("checkout", 51);
+    fees_as_koha("checkout", false, 51);
 }
 
 #[test]
 fn a_terminal_asks_the_patron_to_accept_the_fee_of_a_renewal_as_kohas_does() {
-    fees_as_koha("renewal", 22);
+    fees_as_koha("renewal", false, 22);
+}
+
+#[test]
+fn renewing_all_leaves_out_a_loan_whose_fee_the_patron_did_not_accept() {
+    fees_as_koha("renewal", true, 22);
 }
 
 #[test]
