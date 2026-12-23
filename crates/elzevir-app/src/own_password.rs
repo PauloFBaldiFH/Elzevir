@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A signed-in patron changing their own OPAC password
-//! (docs/specs/opac/patron-account.md, items 59 to 63).
+//! (docs/specs/opac/patron-account.md, items 59 to 63 and 87).
 //!
 //! Koha: `opac/opac-passwd.pl`.
 
@@ -20,6 +20,9 @@ pub struct OwnPassword {
     pub cpf: Option<Cpf>,
     /// The Argon2id hash, or Koha's bcrypt hash; `None` when the staff removed it.
     pub password_hash: Option<String>,
+    /// Whether the staff set the password and the library asks for another one before the
+    /// account opens (item 84).
+    pub must_change: bool,
 }
 
 /// The passwords as the OPAC reads and writes them for a signed-in patron.
@@ -64,6 +67,9 @@ pub enum ChangeRefused {
     /// The two new passwords differ.
     #[error("the two passwords are not the same")]
     Mismatch,
+    /// The password the staff set, typed again as the new one (item 87).
+    #[error("the new password is the current one")]
+    Unchanged,
     /// The new password breaks the rule of item 3.
     #[error(transparent)]
     Rule(#[from] PasswordRefusal),
@@ -107,6 +113,10 @@ pub fn new_hash(own: &OwnPassword, form: PasswordChange<'_>) -> Result<String, C
     if form.new != form.repeated {
         return Err(ChangeRefused::Mismatch);
     }
+    // Koha: `opac-reset-password.pl`, `no_change`.
+    if own.must_change && form.new == form.current {
+        return Err(ChangeRefused::Unchanged);
+    }
     check_password_of(form.new, &own.cardnumber, own.cpf.as_ref())?;
     hash_password(form.new).map_err(|error| PatronAccountError(error.to_string()).into())
 }
@@ -142,6 +152,7 @@ mod tests {
             cardnumber: "Z0001234".to_owned(),
             cpf: Cpf::parse("529.982.247-25").ok(),
             password_hash: password.map(|p| hash_password(p).unwrap()),
+            must_change: false,
         }
     }
 
@@ -178,6 +189,22 @@ mod tests {
         );
         let hash = new_hash(&own, form("old secret", "new secret", "new secret")).unwrap();
         assert!(verify_password("new secret", &hash));
+    }
+
+    /// Item 87: the password the staff set does not count as the patron's new one; who
+    /// changes a password of their own may keep it, as in Koha.
+    #[test]
+    fn the_password_the_staff_set_is_not_the_new_one() {
+        let mut own = own(Some("old secret"));
+        let same = form("old secret", "old secret", "old secret");
+        assert!(new_hash(&own, same).is_ok());
+        own.must_change = true;
+        assert_eq!(new_hash(&own, same), Err(ChangeRefused::Unchanged));
+        assert_eq!(
+            new_hash(&own, form("old secret", "old secret", "new secret")),
+            Err(ChangeRefused::Mismatch)
+        );
+        assert!(new_hash(&own, form("old secret", "new secret", "new secret")).is_ok());
     }
 
     #[test]

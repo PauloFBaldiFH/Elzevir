@@ -35,6 +35,7 @@ use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::long_overdue::LongOverdueSettings;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_domain::return_claim::ClaimOutcome;
+use elzevir_domain::shelf_order::ShelfScheme;
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::{Date, date};
 use jiff::{ToSpan, Zoned};
@@ -340,6 +341,7 @@ impl Library {
             desk: self.branch,
             at: on(day),
             send: None,
+            method: None,
         }))
         .unwrap();
     }
@@ -820,6 +822,7 @@ fn an_inventory_that_sees_the_item_settles_the_claim_and_ends_the_loan() {
             skip_on_loan: true,
             ..InventoryFilters::default()
         },
+        scheme: ShelfScheme::Dewey,
         compare: false,
         out_of_order: false,
     };

@@ -208,6 +208,7 @@ fn migrates_and_runs_again_without_doubling() {
             already_migrated: 0,
             restrictions: 6,
             restriction_types: 1,
+            payment_methods: 2,
             passwords: 1,
             cardnumber_taken: Vec::new(),
         }
@@ -239,6 +240,13 @@ fn migrates_and_runs_again_without_doubling() {
         ]
     );
     restrictions_come_with_their_types(&store);
+    assert_eq!(
+        rows(
+            &store,
+            "SELECT name FROM patron_payment_methods ORDER BY id"
+        ),
+        ["Pix", "Dinheiro"]
+    );
     assert_eq!(
         rows(
             &store,

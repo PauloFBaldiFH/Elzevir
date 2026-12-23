@@ -10,8 +10,8 @@ use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_domain::account::{
-    CreditType, DebitType, FineUpdate, ManualKind, OverdueStatus, adjusted_outstanding,
-    apply_credit, check_payment, update_fine,
+    CreditType, DebitType, FineUpdate, ManualKind, OverdueStatus, PaymentKind,
+    adjusted_outstanding, apply_credit, check_payment, update_fine,
 };
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::patron::PatronId;
@@ -337,12 +337,15 @@ pub(crate) fn settle(
 /// Applies `circ.pay`: a credit for the amount, applied to the debits chosen and then to
 /// any other debit, oldest first, while it lasts.
 ///
+/// `policy` says whether a payment method is required (account.md, item 54).
+///
 /// Koha: `Koha::Account::pay`, `Koha::Account::add_credit`, `Koha::Account::Line::apply`.
 pub(crate) fn pay(
     connection: &Connection,
     request: &PaymentRequest,
     policy: &CirculationPolicy,
 ) -> Applied {
+    let required = policy.require_payment_method();
     let refused = |refusal: PayRefusal| {
         CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Pay(refusal)))
     };
@@ -367,6 +370,23 @@ pub(crate) fn pay(
     if request.lines.len() > MAX_LINES_PER_PAYMENT {
         return Err(refused(PayRefusal::UnknownLine));
     }
+    let method = match request.method {
+        None if required.value && request.kind == PaymentKind::Payment => {
+            return Err(refused(PayRefusal::MethodRequired {
+                origin: required.source,
+                none_to_state: !crate::patron_payment_methods::any(connection).map_err(storage)?,
+            }));
+        }
+        None => None,
+        Some(_) if request.kind != PaymentKind::Payment => {
+            return Err(refused(PayRefusal::NothingReceived));
+        }
+        Some(method) => Some(
+            crate::patron_payment_methods::name(connection, method)
+                .map_err(storage)?
+                .ok_or_else(|| refused(PayRefusal::UnknownMethod))?,
+        ),
+    };
     let chosen = owing(connection, request.patron, &request.lines)
         .map_err(storage)?
         .ok_or_else(|| refused(PayRefusal::UnknownLine))?;
@@ -376,15 +396,16 @@ pub(crate) fn pay(
     connection
         .execute(
             "INSERT INTO account_lines (patron_id, credit_type, amount, outstanding, branch_id,
-                                        created_at, updated_at, send_id)
-             VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?5, ?6)",
+                                        created_at, updated_at, send_id, payment_method)
+             VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?5, ?6, ?7)",
             params![
                 request.patron.0,
                 request.kind.credit().code(),
                 -request.amount.0,
                 request.desk.0,
                 at,
-                request.send.as_ref().map(SendId::as_str)
+                request.send.as_ref().map(SendId::as_str),
+                method
             ],
         )
         .map_err(storage)?;
@@ -723,7 +744,8 @@ pub(crate) fn lines(
         "SELECT a.id, a.debit_type, a.credit_type, a.created_at, a.amount, a.outstanding,
                 i.barcode, a.status = 'VOID',
                 CASE WHEN a.debit_type IN ('MANUAL', 'PAYOUT')
-                       OR a.credit_type IN ('CREDIT', 'DISCOUNT', 'REFUND') THEN a.note END
+                       OR a.credit_type IN ('CREDIT', 'DISCOUNT', 'REFUND') THEN a.note END,
+                a.payment_method
          FROM account_lines a LEFT JOIN items i ON i.id = a.item_id
          WHERE a.patron_id = ?1
          ORDER BY a.created_at DESC, a.id DESC",
@@ -738,13 +760,14 @@ pub(crate) fn lines(
             credit,
             created,
             (row.get::<_, i64>(4)?, row.get::<_, i64>(5)?),
-            (row.get::<_, Option<String>>(6)?, row.get(8)?),
+            (row.get::<_, Option<String>>(6)?, row.get(8)?, row.get(9)?),
             row.get::<_, Option<bool>>(7)?.unwrap_or(false),
         ))
     })?;
     let mut lines = Vec::new();
     for row in rows {
-        let (id, debit, credit, created, (amount, outstanding), (barcode, reason), void) = row?;
+        let (id, debit, credit, created, (amount, outstanding), (barcode, reason, method), void) =
+            row?;
         let kind = match (debit.as_deref(), credit.as_deref()) {
             (Some(code), _) => DebitType::from_code(code).map(LineKind::Debit),
             (None, Some(code)) => CreditType::from_code(code).map(LineKind::Credit),
@@ -766,6 +789,7 @@ pub(crate) fn lines(
             outstanding: Money(outstanding),
             barcode,
             reason,
+            method,
             refundable: Money(0),
             void,
         });
