@@ -75,6 +75,50 @@ edition, so that the cataloger types less.
 Out: approval without review, classification, dimensions and illustrations, and a
 reading that creates a record with no edition to compare with.
 
+## Subjects from a photograph (E7)
+
+A table of contents or a back cover says what a book is about. A screen of the record
+reads their photographs and offers the subjects that the library already has. It serves
+a record of any age, so it stays apart from the station, which only creates records.
+
+1. **Screen.** `GET /equipe/acervo/instancia/{id}/assuntos-por-foto`, reached from the
+   card of the edition in the catalog. It takes the **cataloging** permission and exists
+   only while the photograph function is on. It shows the title, the subjects that the
+   Work has, and a form for one to three JPEG photographs, within the limits of the
+   station (2 MiB each, 4 MiB in all). It works without JavaScript.
+2. **What is asked of the model.** Up to eight headings, the most important first, in the
+   interface language, as a list of subjects writes them, judged only by what the
+   photographs show. The reply is `{"Work": {"subject": ["…"]}}`. Any other property, a
+   ninth heading, a blank text or a text outside the checks of a title refuses the whole
+   reply. Repeats are read once, case and accents ignored. The request has the page
+   images and nothing else: no title, no record number, no list of subjects.
+3. **Matching.** Elzevir, and not the model, looks each heading up among the library's
+   subjects, by the start of each word, case and accents ignored, with variant forms.
+   When nothing is found, a heading with a subdivision ("Brazil -- History") is looked up
+   again by what comes before it. Up to five subjects of each heading are shown, the one
+   with the same name first. A subject shown once is not repeated.
+4. **What the person sees.** Under each heading suggested by the model, the library's
+   subjects with what they name, their thesaurus and how many works have them, each with
+   its own box. No box comes marked: the model never chooses. One that the Work already
+   has is said so, with no box.
+5. **A heading with no match is text to check, never a link.** It is listed apart, with
+   the search of the authorities by its words. Nothing on this screen creates a subject.
+6. **Adding.** One button adds the subjects marked, as linked headings at the end of the
+   Work's list, by the ordinary command of cataloging, with the version read at that
+   moment. The answer says how many went in, that every edition of the Work shows them,
+   and offers the undo of any other edit. A subject that the Work got meanwhile is not
+   repeated, and one that left the library refuses the whole request.
+7. **Limits and audit.** A reading counts in the daily limits of the institution and of
+   the operator, and leaves the same two lines in the audit, with the operation
+   `subjects` and the number and size of the photographs. The headings are never stored
+   or logged. The completion of such a reading cannot confirm a capture.
+8. **Refusals.** No photograph, a file that is not JPEG, too many or too large ones, a
+   reading in progress, the daily limit, a provider that does not answer and a reading
+   with no subject are each said on the same screen, with what to do next.
+
+Out: creating subjects, choosing by the model, classification numbers, and names of
+persons as contributors.
+
 ## Safe review text and diagnostics (IA13c)
 
 Both photographic readings and gap suggestions must pass the same

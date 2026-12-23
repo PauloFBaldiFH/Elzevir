@@ -133,7 +133,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     enrolment_renewal_base, patrons_suspend_holds, expire_waiting_holds,
                     total_holds_limit, allow_too_many_override, allow_not_for_loan_override,
                     lost_item_checkout, block_withdrawn_returns, block_lost_returns,
-                    overdues_block_checkout, restriction_blocks_renewing, auto_return_checked_out
+                    overdues_block_checkout, restriction_blocks_renewing, auto_return_checked_out,
+                    hold_for_suggester
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -217,6 +218,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     overdues_block_checkout: named(row, 68, OverduesBlockCheckout::from_koha)?,
                     restriction_blocks_renewing: flag(row, 69)?,
                     auto_return_checked_out: flag(row, 70)?,
+                    hold_for_suggester: flag(row, 71)?,
                 })
             },
         )
