@@ -118,6 +118,7 @@ fn person(library: &Library, surname: &str, born: Option<Date>) -> SelfRegistrat
         category: library.waiting,
         enrolled: date(2026, 12, 5),
         password_hash: "$argon2id$synthetic".to_owned(),
+        accepted_policy: None,
     }
 }
 

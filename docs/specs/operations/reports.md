@@ -21,7 +21,7 @@
 ### Patrons
 
 8. **Active patrons.** For each home branch and category, count non-anonymized patrons and, within that group, active patrons who checked out an item on or after the given date.
-9. Each patron stores the date of their last checkout (`patrons.last_issued_on`, migration 68, as a checkout marks Koha's `borrowers.lastseen`). Each checkout updates it, including desk, self-checkout, and Koha migration. Migration fills the date from checkouts that still had a patron. "Active since a date" means the last checkout occurred on or after that date, so the count is exact without retaining history.
+9. Each patron stores the date of their last checkout (`patrons.last_issued_on`, migration 68, as a checkout marks Koha's `borrowers.lastseen`). Each checkout updates it, including desk, self-checkout, and Koha migration. Migration fills the date from checkouts that still had a patron. "Active since a date" means the last checkout occurred on or after that date, so the count is exact without retaining history. A checkout that was undone ([checkout](../circulation/checkout.md), items 38 to 43) counts nowhere, and gives the date back.
 
 ### Screen
 
