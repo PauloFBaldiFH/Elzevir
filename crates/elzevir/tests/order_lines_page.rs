@@ -38,6 +38,7 @@ use elzevir_domain::serial::subscription::Terms;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
 mod order_line_from_source;
+mod order_on_the_way;
 
 struct Server(Child);
 

@@ -107,6 +107,7 @@ fn a_page_comes_with_the_total_of_the_whole() {
             totals: None,
             drawn: Vec::new(),
             branches: None,
+            personal: Vec::new(),
         }
     );
     let ceiling = usize::try_from(MAX_PAGE).unwrap();

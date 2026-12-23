@@ -370,7 +370,7 @@ pub struct Draft {
 }
 
 /// Metadata for a prepared Studio response. No free text crosses the audit boundary.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Run {
     /// True for handwritten SQL, false for blocks.
     pub sql: bool,
@@ -380,6 +380,12 @@ pub struct Run {
     pub download: Option<Download>,
     /// Present only for a verified private definition.
     pub saved: Option<RunRevision>,
+    /// True for blocks run from their editor before they are saved.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unsaved: bool,
+    /// The personal fields of a patron it showed or used, by their names in the report model.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub patron_fields: Vec<String>,
 }
 
 /// The link is evaluated at read time and never stored in the audit.

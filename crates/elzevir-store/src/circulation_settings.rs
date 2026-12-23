@@ -495,6 +495,19 @@ pub(crate) fn add_staff_password_column(connection: &Connection) -> rusqlite::Re
     )
 }
 
+/// Adds the fields that split the loan counts (loan-counts.md, item 5), Koha's names joined
+/// by commas, when the row lacks them (schema.rs, `LOAN_COUNTS_VERSION`).
+pub(crate) fn add_loan_counts_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(
+        connection,
+        &[(
+            "loan_count_fields",
+            "ALTER TABLE circulation_settings ADD COLUMN loan_count_fields TEXT
+             CHECK (length(loan_count_fields) <= 64)",
+        )],
+    )
+}
+
 /// Whether a payment states its method (migration 285; account.md, item 54); empty means
 /// Koha's default, no.
 const PAYMENT_METHOD_COLUMN: [(&str, &str); 1] = [(
@@ -506,6 +519,155 @@ const PAYMENT_METHOD_COLUMN: [(&str, &str); 1] = [(
 /// Migration 285: adds the column of the choice to require a payment method.
 pub(crate) fn add_payment_method_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PAYMENT_METHOD_COLUMN)
+}
+
+/// The choices that `elzevir.toml` could already set of the groups "Loans and due dates" and
+/// "Enrolment" (migration 290; policy-choices.md, item 29), one column each: Koha's name of
+/// the value, or yes and no; empty means the file or Koha's default still gives the value.
+const LOAN_COLUMNS: [(&str, &str); 7] = [
+    (
+        "renewal_base",
+        "ALTER TABLE circulation_settings ADD COLUMN renewal_base TEXT
+             CHECK (renewal_base IN ('date_due', 'now'))",
+    ),
+    (
+        "automatic_renewal_base",
+        "ALTER TABLE circulation_settings ADD COLUMN automatic_renewal_base TEXT
+             CHECK (automatic_renewal_base IN ('date_due', 'now'))",
+    ),
+    (
+        "automatic_renewal_notices",
+        "ALTER TABLE circulation_settings ADD COLUMN automatic_renewal_notices TEXT
+             CHECK (automatic_renewal_notices IN ('preferences', 'never'))",
+    ),
+    (
+        "patrons_control_automatic_renewal",
+        "ALTER TABLE circulation_settings ADD COLUMN patrons_control_automatic_renewal INTEGER
+             CHECK (patrons_control_automatic_renewal IN (0, 1))",
+    ),
+    (
+        "on_site_checkouts",
+        "ALTER TABLE circulation_settings ADD COLUMN on_site_checkouts INTEGER
+             CHECK (on_site_checkouts IN (0, 1))",
+    ),
+    (
+        "record_local_use",
+        "ALTER TABLE circulation_settings ADD COLUMN record_local_use INTEGER
+             CHECK (record_local_use IN (0, 1))",
+    ),
+    (
+        "enrolment_renewal_base",
+        "ALTER TABLE circulation_settings ADD COLUMN enrolment_renewal_base TEXT
+             CHECK (enrolment_renewal_base IN ('now', 'dateexpiry', 'combination'))",
+    ),
+];
+
+/// Migration 290: adds each column of the choices the file could already set.
+pub(crate) fn add_loan_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &LOAN_COLUMNS)
+}
+
+/// The group "Holds" (migration 290; policy-choices.md, item 31), one column each: yes and
+/// no, and a whole number; empty means the file or Koha's default still gives the value.
+const HOLD_COLUMNS: [(&str, &str); 3] = [
+    (
+        "patrons_suspend_holds",
+        "ALTER TABLE circulation_settings ADD COLUMN patrons_suspend_holds INTEGER
+             CHECK (patrons_suspend_holds IN (0, 1))",
+    ),
+    (
+        "expire_waiting_holds",
+        "ALTER TABLE circulation_settings ADD COLUMN expire_waiting_holds INTEGER
+             CHECK (expire_waiting_holds IN (0, 1))",
+    ),
+    (
+        "total_holds_limit",
+        "ALTER TABLE circulation_settings ADD COLUMN total_holds_limit INTEGER
+             CHECK (total_holds_limit BETWEEN 0 AND 4294967295)",
+    ),
+];
+
+/// Migration 290: adds each column of the group "Holds".
+pub(crate) fn add_hold_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HOLD_COLUMNS)
+}
+
+/// The checkout rows of the block matrix (migration 292; policy-choices.md, item 32): two
+/// yes-or-no columns and Koha's name of what a lost Item does, each empty at first.
+const CHECKOUT_BLOCK_COLUMNS: [(&str, &str); 3] = [
+    (
+        "allow_too_many_override",
+        "ALTER TABLE circulation_settings ADD COLUMN allow_too_many_override INTEGER
+             CHECK (allow_too_many_override IN (0, 1))",
+    ),
+    (
+        "allow_not_for_loan_override",
+        "ALTER TABLE circulation_settings ADD COLUMN allow_not_for_loan_override INTEGER
+             CHECK (allow_not_for_loan_override IN (0, 1))",
+    ),
+    (
+        "lost_item_checkout",
+        "ALTER TABLE circulation_settings ADD COLUMN lost_item_checkout TEXT
+             CHECK (lost_item_checkout IN ('confirm', 'alert', 'nothing'))",
+    ),
+];
+
+/// Migration 292: adds each checkout column of the block matrix.
+pub(crate) fn add_checkout_block_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &CHECKOUT_BLOCK_COLUMNS)
+}
+
+/// The check-in rows of the block matrix (migration 292; policy-choices.md, item 33), each
+/// column empty at first.
+const CHECKIN_BLOCK_COLUMNS: [(&str, &str); 2] = [
+    (
+        "block_withdrawn_returns",
+        "ALTER TABLE circulation_settings ADD COLUMN block_withdrawn_returns INTEGER
+             CHECK (block_withdrawn_returns IN (0, 1))",
+    ),
+    (
+        "block_lost_returns",
+        "ALTER TABLE circulation_settings ADD COLUMN block_lost_returns INTEGER
+             CHECK (block_lost_returns IN (0, 1))",
+    ),
+];
+
+/// Migration 292: adds each check-in column of the block matrix.
+pub(crate) fn add_checkin_block_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &CHECKIN_BLOCK_COLUMNS)
+}
+
+/// The patron rows of the block matrix (migration 292; policy-choices.md, item 34), each
+/// column empty at first.
+const PATRON_BLOCK_COLUMNS: [(&str, &str); 2] = [
+    (
+        "overdues_block_checkout",
+        "ALTER TABLE circulation_settings ADD COLUMN overdues_block_checkout TEXT
+             CHECK (overdues_block_checkout IN ('noblock', 'confirmation', 'block'))",
+    ),
+    (
+        "restriction_blocks_renewing",
+        "ALTER TABLE circulation_settings ADD COLUMN restriction_blocks_renewing INTEGER
+             CHECK (restriction_blocks_renewing IN (0, 1))",
+    ),
+];
+
+/// The row of an Item on loan to another patron (migration 292; policy-choices.md, item 35),
+/// empty at first.
+const AUTO_RETURN_COLUMN: [(&str, &str); 1] = [(
+    "auto_return_checked_out",
+    "ALTER TABLE circulation_settings ADD COLUMN auto_return_checked_out INTEGER
+         CHECK (auto_return_checked_out IN (0, 1))",
+)];
+
+/// Migration 292: adds the column of the Items on loan to another patron.
+pub(crate) fn add_auto_return_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &AUTO_RETURN_COLUMN)
+}
+
+/// Migration 292: adds each patron column of the block matrix.
+pub(crate) fn add_patron_block_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PATRON_BLOCK_COLUMNS)
 }
 
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
@@ -564,6 +726,14 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::RequirePaymentMethod => "require_payment_method",
         ChoiceKey::AllowFineOverride => "allow_fine_override",
         ChoiceKey::AllFinesNeedOverride => "all_fines_need_override",
+        ChoiceKey::AllowTooManyOverride => "allow_too_many_override",
+        ChoiceKey::AllowNotForLoanOverride => "allow_not_for_loan_override",
+        ChoiceKey::LostItemCheckout => "lost_item_checkout",
+        ChoiceKey::AutoReturnCheckedOut => "auto_return_checked_out",
+        ChoiceKey::OverduesBlockCheckout => "overdues_block_checkout",
+        ChoiceKey::RestrictionBlocksRenewing => "restriction_blocks_renewing",
+        ChoiceKey::BlockWithdrawnReturns => "block_withdrawn_returns",
+        ChoiceKey::BlockLostReturns => "block_lost_returns",
         ChoiceKey::OverduesBlockRenewing => "overdues_block_renewing",
         ChoiceKey::FinesCalendar => "fines_calendar",
         ChoiceKey::FinesIncludeGracePeriod => "fines_include_grace_period",
@@ -610,6 +780,17 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PolicyConsent => "policy_consent",
         ChoiceKey::UnsubscribeReflectionDays => "unsubscribe_reflection_days",
         ChoiceKey::ChangeStaffPassword => "change_staff_password",
+        ChoiceKey::LoanCountFields => "loan_count_fields",
+        ChoiceKey::RenewalBase => "renewal_base",
+        ChoiceKey::AutomaticRenewalBase => "automatic_renewal_base",
+        ChoiceKey::AutomaticRenewalNotices => "automatic_renewal_notices",
+        ChoiceKey::PatronsControlAutomaticRenewal => "patrons_control_automatic_renewal",
+        ChoiceKey::OnSiteCheckouts => "on_site_checkouts",
+        ChoiceKey::RecordLocalUse => "record_local_use",
+        ChoiceKey::EnrolmentRenewalBase => "enrolment_renewal_base",
+        ChoiceKey::PatronsSuspendHolds => "patrons_suspend_holds",
+        ChoiceKey::ExpireWaitingHolds => "expire_waiting_holds",
+        ChoiceKey::TotalHoldsLimit => "total_holds_limit",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             "decrease_loan_high_holds_ignore_statuses"
         }
@@ -663,6 +844,19 @@ pub(crate) fn apply(
         CirculationSettingsCommand::MigrateKoha { values } => {
             for (choice, value) in values {
                 write(connection, *choice, Some(*value), None)?;
+            }
+        }
+        CirculationSettingsCommand::TakeFile {
+            values,
+            row_version,
+        } => {
+            // Each write raises the version, so only the first one compares it: all of
+            // them are in the command's transaction.
+            for (index, (choice, value)) in values.iter().enumerate() {
+                let version = (index == 0).then_some(*row_version);
+                if !write(connection, *choice, Some(*value), version)? {
+                    return Err(refused(CirculationSettingsRefusal::Stale));
+                }
             }
         }
         CirculationSettingsCommand::ExceptionReason(change) => {
@@ -881,6 +1075,10 @@ impl CirculationSettingsStore for ElzevirStore {
         self.readers()
             .read(|connection| crate::policy::circulation_policy(connection, &self.circulation))
             .map_err(|e| unavailable(&e))
+    }
+
+    fn file_policy(&self) -> CirculationPolicy {
+        CirculationPolicy::resolve(&self.circulation, &CirculationRow::EMPTY)
     }
 
     fn impact(

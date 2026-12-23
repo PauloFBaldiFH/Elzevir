@@ -153,6 +153,9 @@ jobs:
       - name: Check that a block is deleted from its dialog, and never by accident, in Chromium and Firefox
         working-directory: e2e
         run: npm run catalog-delete-block -- ../target/debug/elzevir chromium firefox
+      - name: Check that two blocks are compared and merged, and never by accident, in Chromium and Firefox
+        working-directory: e2e
+        run: npm run catalog-merge -- ../target/debug/elzevir chromium firefox
       - name: Check the acceptance journey of the catalog in blocks in Chromium and Firefox
         working-directory: e2e
         run: npm run blocks-acceptance -- ../target/debug/elzevir chromium firefox
@@ -171,6 +174,9 @@ jobs:
       - name: Check that a shelf is read with the barcode reader alone and loses nothing without the network in Chromium and Firefox
         working-directory: e2e
         run: npm run shelf-inventory -- ../target/debug/elzevir chromium firefox
+      - name: The Items of a search as a list
+        working-directory: e2e
+        run: npm run items-as-a-list -- ../target/debug/elzevir chromium firefox
       - name: Check that a call number preview applies only while its table and profile are current in Chromium and Firefox
         working-directory: e2e
         run: npm run call-number-apply -- ../target/debug/elzevir chromium firefox
@@ -222,6 +228,9 @@ jobs:
       - name: Check that default values start a new record in Chromium and Firefox
         working-directory: e2e
         run: npm run record-defaults -- ../target/debug/elzevir chromium firefox
+      - name: Check that a book nobody cataloged is lent at the desk and reviewed in Chromium and Firefox
+        working-directory: e2e
+        run: npm run desk-record -- ../target/debug/elzevir chromium firefox
       - name: Check that AI goes on and off from the AI Center, with the key on no page, in Chromium and Firefox
         working-directory: e2e
         run: npm run ai-center -- ../target/debug/elzevir chromium firefox

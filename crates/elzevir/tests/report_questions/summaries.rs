@@ -360,3 +360,65 @@ fn a_cross_with_too_many_columns_says_how_many_it_can_have() {
         assert!(page.contains(refused), "{page}");
     }
 }
+
+#[test]
+fn a_ready_report_is_saved_as_a_copy_and_runs() {
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    shelve(&db, 5);
+    db.execute_batch(
+        "UPDATE items SET call_number = '869.3 A1' WHERE barcode IN ('C0001', 'C0002');
+         UPDATE instances SET publisher = 'Blue House';",
+    )
+    .unwrap();
+    let (_server, addr) = start(data.path());
+    let sender = sign_in(addr, "sender");
+    let templates = format!("{STUDIO}/modelos");
+    let take = |report: &str| run(addr, &sender, &templates, &format!("report={report}"));
+
+    let taken = take("collection");
+    assert_status(&taken, 303);
+    let own = format!("{STUDIO}/1/rodar");
+    assert!(taken.contains(&format!("location: {own}")), "{taken}");
+    let page = run(addr, &sender, &own, "");
+    for part in [
+        "<h1>Collection by class and content</h1>",
+        "<tr><td>800\u{2013}899</td><td>2</td><td>2</td></tr>",
+        "Total of the report</th><td>5</td><td>5</td>",
+    ] {
+        assert!(page.contains(part), "{part}: {page}");
+    }
+    // The same Items as the report on the fixed page.
+    let fixed = request(
+        addr,
+        "GET",
+        "/equipe/relatorios?relatorio=acervo",
+        &sender,
+        "",
+    );
+    for (class, items) in [("800\u{2013}899", 2), ("No class", 3)] {
+        let line = format!("<td>{class}</td><td>Not described</td><td>{items}</td>");
+        assert!(fixed.contains(&line), "{line}: {fixed}");
+    }
+
+    let again = take("collection");
+    assert_status(&again, 409);
+    assert!(again.contains("The report was not saved."), "{again}");
+    assert_status(&take("other"), 400);
+    let publishers = take("publishers");
+    assert_status(&publishers, 303);
+    let page = run(addr, &sender, &format!("{STUDIO}/2/rodar"), "");
+    assert!(
+        page.contains("<tr><td>Blue House</td><td>1</td></tr>"),
+        "{page}"
+    );
+
+    let forged = request(
+        addr,
+        "POST",
+        &templates,
+        &format!("{sender}Content-Type: application/x-www-form-urlencoded\r\n"),
+        "csrf=other&report=authors",
+    );
+    assert_status(&forged, 403);
+}

@@ -1008,7 +1008,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
                 .layer(axum::extract::DefaultBodyLimit::max(40 * 1024)),
         )
         .merge(library_routes())
-        .route("/equipe/relatorios/estudio/modelos", get(templates::list))
+        .route(
+            "/equipe/relatorios/estudio/modelos",
+            get(templates::list).post(templates::take),
+        )
         .route(
             "/equipe/relatorios/estudio/assistente",
             get(guided::page)
