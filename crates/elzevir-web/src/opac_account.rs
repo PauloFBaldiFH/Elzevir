@@ -226,13 +226,13 @@ pub(crate) async fn account(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let routing_lists = crate::serials::routing_patron::account_link(&state, patron).await;
-    let policy = crate::policy_consent::on_account(&state, patron).await;
+    let privacy = crate::policy_consent::on_account(&state, patron).await;
     let t = &state.inner.i18n;
     let enrolment = enrolment(&state, account.expires, today).await;
     no_store(render(&OpacAccount {
         t,
-        policy: policy.link,
-        policy_reminder: policy.link.filter(|_| policy.reminds),
+        policy: privacy.link,
+        policy_reminder: privacy.link.filter(|_| privacy.reminds),
         csrf: &session.csrf,
         name: account.name,
         cardnumber: account.cardnumber,

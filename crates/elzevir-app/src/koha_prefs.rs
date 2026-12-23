@@ -1313,10 +1313,9 @@ fn koha_choice_value(
         // `--send-notices`, which Koha's packaged run is not: no notice, as `never`
         // (misc/cronjobs/automatic_renewals.pl).
         ChoiceType::Options { .. }
-            if choice == elzevir_data::policy_choice::ChoiceKey::AutomaticRenewalNotices
-                && text.trim() == "cron" =>
+            if choice == ChoiceKey::AutomaticRenewalNotices && text.trim() == "cron" =>
         {
-            crate::circulation_settings::OptionName::declared("never").map(ChoiceValue::Option)
+            OptionName::declared("never").map(ChoiceValue::Option)
         }
         // Koha compares the text with each name (`eq`); a text that is none of them is
         // not brought, so the report shows it rather than guessing.
