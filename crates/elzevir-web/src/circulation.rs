@@ -768,6 +768,20 @@ fn due_told(t: &I18n, [usual, awaited]: [Option<DuePreview>; 2]) -> [Option<Stri
     ]
 }
 
+/// [`read_record`] off the async workers.
+async fn read_record_aside(
+    (patrons, loans): (Arc<dyn PatronDesk>, Arc<dyn LoanDesk>),
+    who: (StaffId, PatronId, bool),
+    (day, at, instant): (jiff::civil::Date, Option<BranchId>, Zoned),
+    awaiting: Option<String>,
+) -> Result<Option<RecordRead>, elzevir_app::patrons::PatronDeskError> {
+    blocking(move || {
+        let when = (day, at, &instant);
+        read_record((&*patrons, &*loans), who, when, awaiting.as_deref())
+    })
+    .await
+}
+
 /// The record read off the async workers, or the answer without it.
 fn opened(
     read: Result<Option<RecordRead>, elzevir_app::patrons::PatronDeskError>,
@@ -878,15 +892,12 @@ pub(crate) async fn page(
     id: PatronId,
     outcome: Outcome,
 ) -> Response {
-    let (actor, reveal_cpf) = (session.identity.id, outcome.reveal_cpf);
+    let reveal_cpf = outcome.reveal_cpf;
     let (day, moment) = (today(state), now(state));
     let at = desk_at(state, session, outcome.desk).await;
-    let (instant, awaiting) = (moment.clone(), outcome.awaiting);
-    let who = (actor, id, reveal_cpf);
-    let read = blocking(move || {
-        let when = (day, at, &instant);
-        read_record((&*patrons, &*loans), who, when, awaiting.as_deref())
-    });
+    let who = (session.identity.id, id, reveal_cpf);
+    let when = (day, at, moment.clone());
+    let read = read_record_aside((patrons, loans), who, when, outcome.awaiting);
     let (
         patron,
         (current, held),
