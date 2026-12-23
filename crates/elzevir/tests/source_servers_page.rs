@@ -262,6 +262,49 @@ fn the_list_is_kept_filtered_and_ordered_on_the_screen() {
 }
 
 #[test]
+fn the_attributes_of_a_server_are_kept_shown_and_in_its_history() {
+    let data = tempfile::tempdir().unwrap();
+    let (_server, address) = library(data.path());
+    let ana = Person::of(address, "ana");
+
+    let blank = ana.get(&format!("{LIST}/novo"));
+    assert!(
+        blank.contains("<details class=\"server-attributes\">"),
+        "folded while there are none: {blank}"
+    );
+    assert!(blank.contains("placeholder=\"1=7 5=1\""), "{blank}");
+
+    // Koha's way of writing them is read, and a field of the other records is not.
+    ana.add(
+        "Alfa",
+        "em_uso=1&atributos=@attr 4=1&atributos_title=1=4, 5=100&atributos_subject=1=21",
+    );
+    let page = ana.get(&format!("{LIST}/1"));
+    assert!(
+        page.contains("<details class=\"server-attributes\" open>"),
+        "{page}"
+    );
+    assert!(page.contains("name=\"atributos\" value=\"4=1\""), "{page}");
+    assert!(
+        page.contains("name=\"atributos_title\" value=\"1=4 5=100\""),
+        "{page}"
+    );
+    assert!(
+        page.contains("name=\"atributos_subject\" value=\"\""),
+        "{page}"
+    );
+
+    ana.post(
+        &format!("{LIST}/1"),
+        &format!("row_version=1&{}", fields("Alfa", "")),
+    );
+    let page = ana.get(&format!("{LIST}/1"));
+    assert!(page.contains("name=\"atributos\" value=\"\""), "{page}");
+    let history = ana.get(&format!("{LIST}/1/historico"));
+    assert!(history.contains("Search attributes"), "{history}");
+}
+
+#[test]
 fn a_refusal_keeps_what_was_typed_and_marks_the_field() {
     let data = tempfile::tempdir().unwrap();
     let (_server, address) = library(data.path());
@@ -288,6 +331,21 @@ fn a_refusal_keeps_what_was_typed_and_marks_the_field() {
             "tipo=authority&sintaxe=unimarc",
             "sintaxe",
             "authority records in MARC 21 only",
+        ),
+        (
+            "atributos_title=1=titulo",
+            "atributos_title",
+            "“1=titulo” is not a list of attributes",
+        ),
+        (
+            "atributos=4",
+            "atributos",
+            "“4” is not a list of attributes",
+        ),
+        (
+            "atributos_isbn=5=100",
+            "atributos_isbn",
+            "need a pair that starts with 1",
         ),
         (
             "protocolo=sru&url=sru.example.org",
