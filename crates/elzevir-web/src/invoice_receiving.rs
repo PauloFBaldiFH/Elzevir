@@ -2,7 +2,7 @@
 //! Receiving lines into an invoice: the vendor's lines waiting, filtered by title, ISBN
 //! and basket, and the lines the invoice received, with what each fund received and the
 //! button that undoes each receipt (docs/specs/acquisitions/receiving.md, items 19 and
-//! 20; Koha: `parcel.pl`).
+//! 20; Koha: `parcel.pl`), and the field that reads the book in hand (items 24 to 27).
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -25,6 +25,7 @@ use serde::Deserialize;
 use crate::baskets::{basket_page, blocking};
 use crate::budgets::{amount_text, balance_text};
 use crate::circulation::{ok, refused};
+use crate::invoice_reading::{self, Reading};
 use crate::invoices::{Opened, invoice_page, open, open_to_post, read, send};
 use crate::session::ActiveSession;
 use crate::{AppState, render};
@@ -43,7 +44,10 @@ pub(crate) struct ReceivingParams {
     isbn: String,
     #[serde(default)]
     cesta: String,
-    /// Set after a receipt.
+    /// The code read from a book (item 24).
+    #[serde(default)]
+    leitura: String,
+    /// Set after a receipt: the line that holds the copies received, or `repetida`.
     #[serde(default)]
     recebida: Option<String>,
     /// Set after a receipt was undone.
@@ -70,9 +74,40 @@ impl ReceivingParams {
             && has(&line.basket_name, &self.cesta)
             && (isbn.is_empty()
                 || line
-                    .isbn
-                    .as_deref()
-                    .is_some_and(|stored| digits(stored).contains(&isbn)))
+                    .isbns
+                    .iter()
+                    .any(|stored| digits(stored).contains(&isbn)))
+    }
+
+    /// What the last receipt or undo did, in words (items 23 and 25).
+    fn done(&self, t: &I18n, received: &[InvoiceLine]) -> Vec<Notice> {
+        let receipt = self.recebida.as_deref().map(|recebida| {
+            if recebida == "repetida" {
+                return t.get("receipt-already-saved");
+            }
+            let line = recebida.parse().ok().map(LineId);
+            received
+                .iter()
+                .find(|row| Some(row.line) == line)
+                .map_or_else(
+                    || t.get("receipt-saved"),
+                    |row| {
+                        let copies = row.received.to_string();
+                        t.get_texts(
+                            "receipt-saved-title",
+                            &[("copies", &copies), ("title", &row.title)],
+                        )
+                    },
+                )
+        });
+        let undone = self.desfeito.as_deref().map(|desfeito| {
+            t.get(if desfeito == "repetido" {
+                "receipt-already-undone"
+            } else {
+                "receipt-undone"
+            })
+        });
+        [receipt, undone].into_iter().flatten().map(ok).collect()
     }
 }
 
@@ -104,30 +139,11 @@ pub(crate) async fn show(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let notices = [
-        params.recebida.as_deref().map(|recebida| {
-            if recebida == "repetida" {
-                "receipt-already-saved"
-            } else {
-                "receipt-saved"
-            }
-        }),
-        params.desfeito.as_deref().map(|desfeito| {
-            if desfeito == "repetido" {
-                "receipt-already-undone"
-            } else {
-                "receipt-undone"
-            }
-        }),
-    ]
-    .into_iter()
-    .flatten()
-    .map(|key| ok(state.inner.i18n.get(key)))
-    .collect();
-    page(&state, &opened, InvoiceId(id), &params, notices).await
+    page(&state, &opened, InvoiceId(id), &params, Vec::new()).await
 }
 
-/// The page of invoice `id` with `notices` above it.
+/// The page of invoice `id` with `notices` above it, or the receipt form of the one line
+/// that waits for the book read (item 24).
 async fn page(
     state: &AppState,
     opened: &Opened,
@@ -149,18 +165,44 @@ async fn page(
             invoices.awaiting_lines(vendor)?
         };
         let received = invoices.invoice_lines(invoice)?;
-        Ok::<_, elzevir_app::invoices::InvoicesError>((awaiting, received))
+        let items = invoices.received_items(invoice)?;
+        Ok::<_, elzevir_app::invoices::InvoicesError>((awaiting, received, items))
     })
     .await;
-    let (awaiting, received) = match read {
+    let (mut awaiting, received, items) = match read {
         Ok(read) => read,
         Err(response) => return *response,
     };
     let t = &state.inner.i18n;
+    let mut reading = None;
+    if !closed && !params.leitura.trim().is_empty() {
+        let listed = invoice_reading::Page {
+            vendor,
+            awaiting: &awaiting,
+            received: &received,
+        };
+        match invoice_reading::read(state, &opened.session, listed, &params.leitura).await {
+            Ok(Reading::Line(line)) => {
+                return Redirect::to(&format!("{}/{}", receiving_page(id), line.0)).into_response();
+            }
+            Ok(Reading::Said(answer, lines)) => {
+                if let Some(lines) = lines {
+                    awaiting.retain(|line| lines.contains(&line.line));
+                }
+                reading = Some(*answer);
+            }
+            Err(_) => return crate::baskets::unavailable(),
+        }
+    }
     let rounding = state.inner.config.fund_values.rounding;
     let mut view = view(t, &stored, params, (&awaiting, &received), rounding);
     view.csrf = &opened.session.csrf;
-    view.notices = notices;
+    view.notices = params.done(t, &received);
+    view.notices.extend(notices);
+    view.reading = reading;
+    if crate::label_batches::keeps_batches(state, &opened.session) {
+        view.label_items = items.iter().map(|received| received.item.0).collect();
+    }
     render(&view)
 }
 
@@ -188,6 +230,8 @@ fn view<'a>(
         shipments_href: crate::shipments::shipments_of(stored.vendor),
         notices: Vec::new(),
         closed: stored.state.closed_on().is_some(),
+        reading: None,
+        label_items: Vec::new(),
         title: params.titulo.clone(),
         isbn: params.isbn.clone(),
         basket: params.cesta.clone(),
@@ -231,7 +275,7 @@ fn awaiting_row(t: &I18n, invoice: InvoiceId, line: &AwaitingLine) -> AwaitingRo
     AwaitingRow {
         href: format!("{}/{}", receiving_page(invoice), line.line.0),
         title: line.title.clone(),
-        isbn: line.isbn.clone().unwrap_or_default(),
+        isbn: line.isbns.first().cloned().unwrap_or_default(),
         basket: line.basket_name.clone(),
         basket_href: basket_page(line.basket),
         fund: line.fund_code.clone(),
