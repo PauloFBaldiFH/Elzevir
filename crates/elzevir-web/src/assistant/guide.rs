@@ -10,6 +10,7 @@ use elzevir_app::catalog_settings::{CatalogChoice, CatalogChoiceKey, CatalogSett
 use elzevir_app::circulation_settings::{Policies, choice_permission};
 use elzevir_app::staff::Permission;
 use elzevir_data::policy_choice::{ChoiceInfo, ChoiceKey, ChoiceType};
+use elzevir_domain::catalog::InstanceId;
 
 use crate::generated::staff_screens::{HUBS, SCREEN_KEYS};
 use crate::screens::Screen;
@@ -181,6 +182,14 @@ impl Guide<'_> {
 }
 
 impl SystemGuide for Guide<'_> {
+    fn deposit(&self, instance: InstanceId) -> Place {
+        Place {
+            name: self.text("desk-title"),
+            area: self.area("repository"),
+            href: crate::repository_staff::deposit_page(instance),
+        }
+    }
+
     fn screens(&self) -> Vec<ScreenEntry> {
         system_map::listed()
             .map(|screen| self.screen(screen))
