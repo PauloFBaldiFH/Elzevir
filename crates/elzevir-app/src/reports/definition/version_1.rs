@@ -88,12 +88,14 @@ pub fn convert(old: &studio::Definition) -> Result<Definition, Unconverted> {
                 .map(|field| column(field).map(Shown::Field))
                 .collect::<Result<_, _>>()?,
             order: Vec::new(),
+            totals: Vec::new(),
         }),
         Some(aggregation) => Show::Summary(Summary {
             groups: groups(source, &old.group_by)?,
             measures: measures(source, &old.columns, aggregation)?,
             order: Vec::new(),
             keep: None,
+            totals: false,
         }),
     };
     let mut asks = false;
@@ -241,6 +243,7 @@ fn measures(
         .map(|(field, operation)| {
             let field = path(source, field)?;
             Ok(Measure {
+                share: false,
                 of: match operation {
                     ColumnAggregate::Present => Measurement::Count(field),
                     ColumnAggregate::Distinct => Measurement::Distinct(field),
