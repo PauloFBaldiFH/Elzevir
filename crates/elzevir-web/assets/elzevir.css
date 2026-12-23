@@ -354,6 +354,8 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 .shelf-list { display: grid; gap: 6px; padding: 0; list-style: none; }
 .shelf-list li { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
 .shelf-end { margin-top: 18px; }
+.shelf-links { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; }
+.inventory-marks { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0; }
 .strip-action button, a.strip-action { padding: 2px 8px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; background: var(--elzevir-color-soft); color: inherit; font-size: 12px; }
 .strip-count { margin: 6px 0 0; color: var(--elzevir-color-muted); }
 .cover-line { border-left-color: var(--elzevir-color-signal-available); }
@@ -1619,6 +1621,13 @@ a.card-works { text-decoration: none; }
 .relation-hint { font-size: .9em; color: var(--elzevir-color-muted); }
 /* Capture station (docs/specs/catalog/capture-station.md). */
 .draft-tools { margin: 0 0 10px; }
+.start-with { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
+.start-with button { font: inherit; border: 1px solid var(--card-border); border-radius: 8px; padding: 5px 12px; background: transparent; color: var(--text-main); cursor: pointer; }
+.start-with button[aria-pressed="true"] { font-weight: 700; border-color: currentColor; }
+.defaults-answer { margin: 10px 0 0; }
+.record-defaults-values > div { display: grid; grid-template-columns: minmax(8rem, 14rem) 1fr; gap: 12px; padding: 4px 0; }
+.record-defaults-values dt { font-weight: 700; }
+.record-defaults-values dd { margin: 0; overflow-wrap: anywhere; }
 .draft-tools button, .draft-query button, .draft-source button { font: inherit; border: 1px solid var(--card-border); border-radius: 8px; padding: 5px 12px; background: transparent; color: var(--text-main); cursor: pointer; }
 .draft-query { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
 .draft-query label { display: flex; flex-direction: column; gap: 2px; font-size: 0.8rem; color: var(--text-muted); }

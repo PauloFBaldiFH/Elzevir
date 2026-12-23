@@ -351,6 +351,8 @@ pub(crate) async fn link_form(
         draft: None,
         authority_station: sources.map(|sources| AuthorityStation { sources }),
         relation: None,
+        starts: Vec::new(),
+        keeps_defaults: false,
     })
 }
 

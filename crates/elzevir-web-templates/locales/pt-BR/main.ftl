@@ -1387,6 +1387,12 @@ choice-patron-required-fields-second_email = Segundo e-mail
 choice-patron-required-fields-phone = Telefone
 choice-patron-required-fields-address = Endereço
 choice-patron-required-fields-staff_note = Observação interna
+choice-change-staff-password = Quando a equipe cria a senha do leitor, ele precisa escolher outra na primeira vez que entra?
+choice-change-staff-password-search = senha, primeiro acesso, trocar, obrigar, equipe, OPAC, leitor, ForcePasswordResetWhenSetByStaff
+choice-preview-staff-passwords = { $patrons ->
+    [one] Um leitor usa a senha criada pela equipe e teria de escolher outra na próxima vez que usar a conta.
+   *[other] { $patrons } leitores usam a senha criada pela equipe e teriam de escolher outra na próxima vez que usarem a conta.
+}
 choice-patron-hidden-fields = Quais campos a biblioteca deixa fora do formulário de leitor? O que já está no cadastro fica, e um campo deixado de fora nunca é obrigatório.
 choice-patron-hidden-fields-search = formulário de leitor, cadastro, campos, esconder, oculto, deixar de fora, BorrowerUnwantedField
 choice-patron-hidden-fields-first_name = Nome
@@ -4108,6 +4114,8 @@ opac-password-done = Sua senha foi trocada. Você já pode entrar com ela.
 opac-password-change = Trocar a senha
 opac-password-current = Senha atual
 opac-password-wrong-current = A senha atual não está certa.
+opac-password-staff-set = Esta senha foi criada pela biblioteca. Escolha uma que só você conheça para continuar na sua conta.
+opac-password-unchanged = A senha nova é igual à atual. Escolha outra.
 opac-password-changed = Sua senha foi trocada. Os outros lugares em que você estava conectado saíram da conta.
 opac-policy = Política de privacidade
 opac-policy-read = Ler a política de privacidade da biblioteca (abre em outra aba)
@@ -4478,6 +4486,7 @@ patron-password-none = Este leitor não tem senha e não entra no OPAC.
 patron-password-set = Este leitor entra no OPAC com o número do cartão e uma senha.
 patron-password-new = Nova senha
 patron-password-hint = Pelo menos 8 caracteres, diferente do número do cartão e do CPF. Informe ao leitor pessoalmente; ela não aparece de novo.
+patron-password-first = Na primeira vez que entrar, o leitor terá de escolher outra.
 patron-password-save = Definir senha
 patron-password-remove = Tirar o acesso ao OPAC
 patron-password-saved = A senha do OPAC foi salva.
@@ -4705,6 +4714,31 @@ shelf-offline = Sem conexão. Continue lendo: elas são enviadas sozinhas quando
 shelf-sign-in = Sua entrada expirou. Carregue esta página de novo e entre: elas são enviadas então.
 shelf-ended-waiting = A sessão foi encerrada antes de elas chegarem. Elas continuam neste aparelho.
 shelf-unsaved = Este navegador não guarda dados, então não feche esta página antes do envio.
+shelf-missing = Faltantes
+shelf-missing-hint = Livros que esta sessão espera nas suas estantes e ninguém leu nela, na ordem da estante.
+shelf-missing-total = { $count ->
+    [0] Não falta nada.
+    [one] Falta um livro
+   *[other] Faltam { $count } livros
+}
+shelf-attention = Pedem atenção
+shelf-attention-hint = Leituras desta sessão com algo a resolver, na ordem em que foram feitas. A linha continua depois que o caso é resolvido.
+shelf-attention-total = { $count ->
+    [0] Nenhuma leitura pede atenção.
+    [one] Uma leitura
+   *[other] { $count } leituras
+}
+shelf-page = página { $page } de { $pages }
+shelf-csv = Baixar tudo em CSV
+shelf-check-in = Devolver no balcão
+shelf-is-on-loan = emprestado
+shelf-last-seen = Visto pela última vez
+shelf-when-read = Lido
+shelf-read-at = { $when }, { $who }
+shelf-read-at-unknown = { $when }
+shelf-sound = Som quando um livro pede atenção
+inventory-only-with = Só algumas políticas ou situações
+inventory-only-with-hint = Sem marcas, todo livro é esperado. Com marcas, o livro precisa ter uma das marcas de cada grupo.
 shelf-end = Encerrar a sessão
 shelf-end-hint = Nenhum livro mais pode ser lido nela. O que foi marcado como visto continua marcado.
 shelf-end-confirm = Encerrar agora
@@ -5581,6 +5615,8 @@ studio-measure-sum = { $field }: soma
 studio-measure-mean = { $field }: média
 studio-measure-least = { $field }: menor
 studio-field-or = { $first } ou { $second }
+studio-measure-share = { $measure } (%)
+studio-run-totals = Total do relatório
 studio-measure-greatest = { $field }: maior
 studio-block-rows = Listar cada { $entity }
 studio-block-summary = Resumir por grupo cada { $entity }
@@ -8990,7 +9026,7 @@ ai-center-key-removed = A chave da biblioteca foi apagada, e a IA dela está des
 ai-use-conversation = Conversa
 ai-use-photos = Leitura de fotografias
 ai-use-suggestions = Sugestões de catalogação
-ai-sends-conversation = Envia o que a pessoa da equipe perguntar e as fichas do acervo encontradas para a pergunta. A conversa não fica guardada.
+ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas do acervo encontradas para a pergunta e, quando ela pergunta isso, quantas tarefas esperam no balcão. A conversa não fica guardada.
 ai-sends-photos = Envia as imagens das páginas que o catalogador escolher.
 ai-sends-suggestions = Envia o ISBN e os nomes dos campos que faltam, quando o catalogador pede durante a revisão de uma fotografia.
 ai-proof-no-model = Sem modelo, este uso fica desligado.
@@ -9237,6 +9273,26 @@ to-catalog-done = Saiu da lista: { $title }.
 to-catalog-done-untitled = O título saiu da lista.
 to-catalog-gone = Nada mudou: este título já não estava na lista. Alguém o concluiu, o registro ficou completo ou o recebimento foi desfeito.
 to-catalog-pages = Páginas dos títulos recebidos
+
+## Valores padrão do registro novo (docs/specs/catalog/record-creation.md, itens 37 a 46).
+defaults-title = Valores padrão do registro novo
+defaults-intro = Com o que o registro novo começa, um conjunto para cada tipo de conteúdo. Cada valor vem marcado no formulário até quem cataloga confirmar ou mudar. Os registros já guardados nunca mudam.
+defaults-open-catalog = Para criar ou mudar um conjunto, abra um registro novo no catálogo, preencha o que se repete e escolha “Guardar como valores padrão”.
+defaults-none = Ainda não há valores padrão: o registro novo começa como livro impresso.
+defaults-remove = Retirar
+defaults-remove-of = Retirar os valores padrão de { $content }
+defaults-removed = Valores padrão retirados: { $content }.
+defaults-stale = Nada foi retirado: alguém mudou estes valores enquanto isso. A página mostra como estão agora.
+defaults-yes = sim
+defaults-start = Começar com
+defaults-keep = Guardar como valores padrão
+defaults-replace = Substituir os valores padrão
+defaults-kept = Guardados como valores padrão de { $content }. Títulos, identificadores e ligações com outros registros ficaram de fora. Este registro ainda não foi criado.
+defaults-replace-ask = { $content } já tem valores padrão. Nada foi guardado ainda: aperte de novo para substituir.
+defaults-error-content = Escolha um tipo de conteúdo: os valores padrão são guardados para ele.
+trail-defaults-kept = guardou os valores padrão de { $content }
+trail-defaults-removed = retirou os valores padrão de { $content }
+edit-default = valor padrão
 
 ## O que a biblioteca espera de um registro (docs/specs/catalog/quality-rules.md).
 quality-rules-title = O que a biblioteca espera de um registro

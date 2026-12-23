@@ -1,3 +1,5 @@
+-- Undo migration 282 (its other column goes with `circulation_settings` below).
+ALTER TABLE patrons DROP COLUMN password_set_by_staff;
 -- Undo migration 281 (the permissions to discount and to refund a charge).
 DELETE FROM staff_permissions WHERE permission IN ('discount', 'refund');
 DELETE FROM staff_profile_permissions WHERE permission IN ('discount', 'refund');
