@@ -66,6 +66,41 @@ pub struct PullListRow {
     pub items: Vec<PullListItem>,
 }
 
+/// Titles a page of the list shows.
+pub const ROWS_PER_PAGE: usize = 50;
+
+/// What the list is sorted by.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum PullOrder {
+    /// The order of the shelves of each row's first Item, then the title.
+    #[default]
+    Shelf,
+    /// By title, then the order of the shelves.
+    Title,
+}
+
+/// How much of the list is read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PullPart {
+    /// Every row, for the paper and for the comparison with Koha.
+    Whole,
+    /// Page `n`, from 1, of [`ROWS_PER_PAGE`] rows; the last page when it is past the end.
+    Page(usize),
+}
+
+/// The rows read and the size of the whole list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PullPage {
+    /// How many titles the whole list has.
+    pub titles: usize,
+    /// How many Items the whole list asks to pull.
+    pub to_pull: u64,
+    /// The page of the rows, from 1; 1 for the whole list.
+    pub page: usize,
+    /// The rows of [`PullPart`], in [`PullOrder`].
+    pub rows: Vec<PullListRow>,
+}
+
 /// One row of Koha's list of holds to pull, as `tools/holds-recorder/pull.py` records it
 /// from `circ/pendingreserves.pl`, or one of the Elzevir's put in Koha's keys.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

@@ -63,6 +63,9 @@ pub struct FilledHold {
     pub suspended: bool,
     /// Until when it was suspended, as stored.
     pub suspended_until: Option<String>,
+    /// The channel it was placed through, as stored.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub channel: Option<i64>,
     /// The day it starts on, when it is for a later day, as stored.
     #[serde(default)]
     pub starts_on: Option<String>,
