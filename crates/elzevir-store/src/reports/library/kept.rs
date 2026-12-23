@@ -312,7 +312,10 @@ fn answers(db: &Connection, id: i64, keep: &Keep, by_address: &ByAddress) -> rus
         "DELETE FROM report_results WHERE id IN (
              SELECT r.id FROM report_results r JOIN report_answers a ON a.result_id = r.id
              WHERE r.report_id = ?1 ORDER BY r.id DESC LIMIT -1 OFFSET ?2)",
-        params![keep.report_id, MOST_ANSWERS as i64],
+        params![
+            keep.report_id,
+            i64::try_from(MOST_ANSWERS).unwrap_or(i64::MAX)
+        ],
     )?;
     if let Some(key) = key {
         db.execute(
