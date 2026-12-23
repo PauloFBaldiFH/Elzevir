@@ -978,6 +978,7 @@ pub struct StaffPatronForm<'a> {
 }
 
 /// The questions a change of category leaves.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CategoryMoveView {
     /// The new category, which the answer names.
     pub category: i64,

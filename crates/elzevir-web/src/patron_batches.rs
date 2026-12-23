@@ -2,7 +2,6 @@
 //! Changing many patrons at once: the list of batches, the form with its preview, one
 //! batch and its undoing (docs/specs/circulation/patron-batches.md; task W2-23).
 
-use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};
@@ -11,24 +10,21 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use axum::{Form, Router};
 use elzevir_app::patron_batches::{
-    BATCH_PAGE, BatchId, BatchPage, BatchRow, ChangedPatron, Choice, ChoiceRefusal, MAX_LIST,
-    MAX_PATRONS, PatronBatches, PatronChange, PatronFilter, Preview, change_all, checked_choice,
-    typed_cards, undo_all,
+    BATCH_PAGE, BatchId, BatchPage, BatchRow, ChangedPatron, Obstacle, PatronBatches, PatronChange,
+    Preview, change_all, undo_all,
 };
 use elzevir_app::patrons::{PatronDesk, PatronDeskError, PatronRefusal};
-use elzevir_app::trail::{Part, PartChange, PatronPart};
-use elzevir_domain::catalog::BranchId;
-use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_web_templates::{
-    I18n, Notice, PatronBatchForm, PatronBatchLine, PatronBatchPreview, PatronBatchRow,
-    StaffPatronBatch, StaffPatronBatchNew, StaffPatronBatches,
+    Notice, PatronBatchForm, PatronBatchLine, PatronBatchPreview, PatronBatchRow, StaffPatronBatch,
+    StaffPatronBatchNew, StaffPatronBatches,
 };
 use jiff::Timestamp;
-use jiff::civil::Date;
 use serde::Deserialize;
 
 use crate::desk_registration::{opens_record, patron_url};
+use crate::patron_batch_change::{Library, Names, NewForm, Wanted, refusal_text};
 use crate::patron_form::manages;
+use crate::patron_form_rules::category_move;
 use crate::patrons::{failed, full_name, open, shown, today};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -79,6 +75,22 @@ async fn blocking<T: Send + 'static>(
     }
 }
 
+/// Reads the names of what a batch changes, and what `work` reads beside them.
+async fn with_names<T: Send + 'static>(
+    state: &AppState,
+    opened: &Opened,
+    work: impl FnOnce(&dyn PatronBatches) -> Result<T, PatronDeskError> + Send + 'static,
+) -> Result<(Names, T), Response> {
+    let catalog = Arc::clone(&state.inner.opac.catalog);
+    let desk = Arc::clone(&opened.desk);
+    let batches = Arc::clone(&opened.batches);
+    blocking(move || {
+        let done = work(&*batches)?;
+        Ok((Names::read(&*desk, &*catalog)?, done))
+    })
+    .await
+}
+
 /// Query string of the pages.
 #[derive(Default, Deserialize)]
 pub(crate) struct PageQuery {
@@ -103,7 +115,7 @@ fn around(base: &str, page: usize, total: usize) -> (Option<String>, Option<Stri
     )
 }
 
-fn count(number: usize) -> u64 {
+pub(crate) fn count(number: usize) -> u64 {
     u64::try_from(number).unwrap_or(u64::MAX)
 }
 
@@ -113,12 +125,13 @@ async fn list(
     headers: HeaderMap,
     Query(query): Query<PageQuery>,
 ) -> Response {
-    let Opened { batches, .. } = match opened(&state, &headers) {
+    let opened = match opened(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
     let page = query.page();
-    let (rows, total) = match blocking(move || batches.batches(page)).await {
+    let read = with_names(&state, &opened, move |batches| batches.batches(page));
+    let (names, (rows, total)) = match read.await {
         Ok(found) => found,
         Err(response) => return response,
     };
@@ -127,27 +140,10 @@ async fn list(
     render(&StaffPatronBatches {
         t,
         summary: t.get_numbers("patron-batches-found", &[("count", count(total))]),
-        rows: rows.iter().map(|row| line(&state, row)).collect(),
+        rows: rows.iter().map(|row| line(&state, &names, row)).collect(),
         previous_url,
         next_url,
     })
-}
-
-/// A stored value as the screens write it.
-fn value(t: &I18n, change: PatronChange, stored: &str) -> String {
-    match change {
-        PatronChange::Expires(_) => stored
-            .parse::<Date>()
-            .map_or_else(|_| stored.to_owned(), |day| shown(t, day)),
-    }
-}
-
-fn change_text(t: &I18n, change: PatronChange) -> String {
-    match change {
-        PatronChange::Expires(day) => {
-            t.get_with("patron-batch-change-expires", "day", &shown(t, day))
-        }
-    }
 }
 
 /// The moment and the account, when it still exists.
@@ -164,7 +160,7 @@ fn about(state: &AppState, at: Timestamp, who: Option<&String>) -> String {
     }
 }
 
-fn line(state: &AppState, row: &BatchRow) -> PatronBatchLine {
+fn line(state: &AppState, names: &Names, row: &BatchRow) -> PatronBatchLine {
     let t = &state.inner.i18n;
     let key = match (row.undone.is_some(), row.finished) {
         (true, _) => "patron-batch-state-undone",
@@ -173,7 +169,7 @@ fn line(state: &AppState, row: &BatchRow) -> PatronBatchLine {
     };
     PatronBatchLine {
         id: row.id.0,
-        change: change_text(t, row.change),
+        change: names.change(t, &row.change),
         about: about(state, row.started_at, row.author.as_ref()),
         state: t.get_numbers(key, &[("changed", row.changed), ("asked", row.asked)]),
     }
@@ -182,7 +178,8 @@ fn line(state: &AppState, row: &BatchRow) -> PatronBatchLine {
 fn patron_rows(
     state: &AppState,
     session: &ActiveSession,
-    change: PatronChange,
+    names: &Names,
+    change: &PatronChange,
     patrons: Vec<ChangedPatron>,
 ) -> Vec<PatronBatchRow> {
     let t = &state.inner.i18n;
@@ -193,152 +190,74 @@ fn patron_rows(
             url: patron_url(patron.patron, opens),
             name: full_name(&patron.surname, patron.first_name.as_deref()),
             cardnumber: patron.cardnumber,
-            before: value(t, change, &patron.before),
-            after: value(t, change, &patron.after),
-            since: patron.since.map(|stored| value(t, change, &stored)),
+            before: names.value(t, change, &patron.before),
+            after: names.value(t, change, &patron.after),
+            since: patron.since.map(|stored| names.value(t, change, &stored)),
         })
         .collect()
 }
 
-/// The posted form of a new batch; the button of the preview adds `seen`.
-#[derive(Deserialize)]
-pub(crate) struct NewForm {
-    csrf: String,
-    #[serde(default)]
-    way: String,
-    #[serde(default)]
-    cards: String,
-    #[serde(default)]
-    category: String,
-    #[serde(default)]
-    branch: String,
-    #[serde(default)]
-    from: String,
-    #[serde(default)]
-    to: String,
-    #[serde(default)]
-    expires: String,
-    /// How many patrons the preview said would change (item 11).
-    seen: Option<usize>,
+/// What came of a form: why nothing was previewed or changed, and the preview.
+#[derive(Default)]
+struct Outcome {
+    refused: Vec<String>,
+    preview: Option<PatronBatchPreview>,
+    status: StatusCode,
 }
 
-/// A typed date: none when empty.
-fn day(text: &str) -> Result<Option<Date>, &'static str> {
-    match text.trim() {
-        "" => Ok(None),
-        typed => typed
-            .parse()
-            .map(Some)
-            .map_err(|_| "patron-batch-error-date"),
-    }
-}
-
-/// A chosen row of a list: none when empty.
-fn chosen(text: &str) -> Result<Option<i64>, &'static str> {
-    match text.trim() {
-        "" => Ok(None),
-        typed => typed
-            .parse()
-            .map(Some)
-            .map_err(|_| "patron-batch-error-form"),
-    }
-}
-
-impl NewForm {
-    fn kept(&self) -> PatronBatchForm {
-        PatronBatchForm {
-            by_filter: self.way == "filter",
-            cards: self.cards.clone(),
-            category: chosen(&self.category).ok().flatten(),
-            branch: chosen(&self.branch).ok().flatten(),
-            from: self.from.clone(),
-            to: self.to.clone(),
-            expires: self.expires.clone(),
+impl Outcome {
+    fn refused(status: StatusCode, refused: Vec<String>) -> Self {
+        Self {
+            refused,
+            preview: None,
+            status,
         }
-    }
-
-    /// The choice and the change, or the text of what is wrong.
-    fn read(
-        &self,
-        t: &I18n,
-        waiting: Option<PatronCategoryId>,
-    ) -> Result<(Choice, PatronChange), String> {
-        let plain = |key: &'static str| t.get(key);
-        let choice = if self.way == "filter" {
-            Choice::Filter(PatronFilter {
-                category: chosen(&self.category).map_err(plain)?.map(PatronCategoryId),
-                branch: chosen(&self.branch).map_err(plain)?.map(BranchId),
-                expires_from: day(&self.from).map_err(plain)?,
-                expires_to: day(&self.to).map_err(plain)?,
-                waiting,
-            })
-        } else {
-            Choice::Cards(typed_cards(&self.cards))
-        };
-        let choice = checked_choice(choice).map_err(|refusal| refusal_text(t, refusal))?;
-        let Some(expires) = day(&self.expires).map_err(plain)? else {
-            return Err(plain("patron-batch-error-no-date"));
-        };
-        Ok((choice, PatronChange::Expires(expires)))
-    }
-}
-
-/// The fact, the limit and what to do.
-fn refusal_text(t: &I18n, refusal: ChoiceRefusal) -> String {
-    match refusal {
-        ChoiceRefusal::Empty => t.get("patron-batch-error-empty"),
-        ChoiceRefusal::ListTooLong(found) => t.get_numbers(
-            "patron-batch-error-list",
-            &[("count", count(found)), ("limit", count(MAX_LIST))],
-        ),
-        ChoiceRefusal::TooMany(found) => t.get_numbers(
-            "patron-batch-error-many",
-            &[("count", count(found)), ("limit", count(MAX_PATRONS))],
-        ),
     }
 }
 
 /// The page of a new batch, with what was typed and what came of it.
-async fn new_page(
+fn new_page(
     state: &AppState,
     opened: &Opened,
+    library: &Library<'_>,
     form: PatronBatchForm,
-    refused: Vec<String>,
-    preview: Option<PatronBatchPreview>,
-    status: StatusCode,
+    outcome: Outcome,
 ) -> Response {
-    let catalog = Arc::clone(&state.inner.opac.catalog);
-    let desk = Arc::clone(&opened.desk);
-    let lists = blocking(move || {
-        let codes = catalog
-            .codes()
-            .map_err(|error| PatronDeskError::Unavailable(error.to_string()))?;
-        Ok((desk.categories()?, codes.branches))
-    });
-    let (categories, branches) = match lists.await {
-        Ok(lists) => lists,
-        Err(response) => return response,
-    };
     let t = &state.inner.i18n;
-    let now = today(state);
+    let named = |(id, name): (i64, &String)| (id, name.clone());
+    let categories = &library.names.categories;
     let mut response = render(&StaffPatronBatchNew {
         t,
         csrf: &opened.session.csrf,
         form,
         categories: categories
-            .into_iter()
-            .map(|category| (category.id.0, category.name))
+            .iter()
+            .map(|c| named((c.id.0, &c.name)))
             .collect(),
-        branches: branches
-            .into_iter()
-            .map(|branch| (branch.id.0, branch.name))
+        offered: library
+            .offered()
+            .map(|c| named((c.id.0, &c.name)))
             .collect(),
-        year_from_now: shown(t, now.saturating_add(jiff::Span::new().years(1))),
-        refused,
-        preview,
+        branches: library.names.branches.clone(),
+        year_from_now: shown(t, library.today.saturating_add(jiff::Span::new().years(1))),
+        refused: outcome.refused,
+        preview: outcome.preview,
     });
-    *response.status_mut() = status;
+    *response.status_mut() = outcome.status;
     response
+}
+
+/// The library's side of the form, with the names already read.
+async fn library<'a>(state: &AppState, names: &'a Names) -> Library<'a> {
+    Library {
+        names,
+        waiting: state
+            .registration
+            .as_ref()
+            .map(|registration| registration.offer.category),
+        moves: category_move(state).await,
+        today: today(state),
+    }
 }
 
 /// `GET /equipe/leitores/lotes/novo` (item 5).
@@ -347,8 +266,13 @@ async fn new(State(state): State<AppState>, headers: HeaderMap) -> Response {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let form = PatronBatchForm::default();
-    new_page(&state, &opened, form, Vec::new(), None, StatusCode::OK).await
+    let names = match with_names(&state, &opened, |_| Ok(())).await {
+        Ok((names, ())) => names,
+        Err(response) => return response,
+    };
+    let library = library(&state, &names).await;
+    let form = NewForm::default().kept(&state.inner.i18n, &names, None);
+    new_page(&state, &opened, &library, form, Outcome::default())
 }
 
 /// `POST /equipe/leitores/lotes/novo`: the preview, or the change when the button of the
@@ -356,80 +280,107 @@ async fn new(State(state): State<AppState>, headers: HeaderMap) -> Response {
 async fn change(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Form(form): Form<NewForm>,
+    Form(pairs): Form<Vec<(String, String)>>,
 ) -> Response {
     let opened = match opened(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
+    let form = NewForm::from_pairs(pairs);
     if !tokens_match(&opened.session.csrf, &form.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let t = &state.inner.i18n;
-    let refuse = |text: String| {
-        let kept = form.kept();
-        let status = StatusCode::UNPROCESSABLE_ENTITY;
-        new_page(&state, &opened, kept, vec![text], None, status)
-    };
-    let waiting = state
-        .registration
-        .as_ref()
-        .map(|registration| registration.offer.category);
-    let (choice, change) = match form.read(t, waiting) {
-        Ok(read) => read,
-        Err(text) => return refuse(text).await,
-    };
-    let batches = Arc::clone(&opened.batches);
-    let preview = match blocking(move || batches.preview(&choice, &change)).await {
-        Ok(Ok(preview)) => preview,
-        Ok(Err(refusal)) => return refuse(refusal_text(t, refusal)).await,
+    let names = match with_names(&state, &opened, |_| Ok(())).await {
+        Ok((names, ())) => names,
         Err(response) => return response,
     };
-    let Some(seen) = form.seen else {
-        let shown = preview_of(&state, &opened.session, change, preview);
-        let kept = form.kept();
-        return new_page(
-            &state,
-            &opened,
-            kept,
-            Vec::new(),
-            Some(shown),
-            StatusCode::OK,
-        )
-        .await;
+    let library = library(&state, &names).await;
+    let t = &state.inner.i18n;
+    let page = |questions, outcome| {
+        let form = form.kept(t, &names, questions);
+        new_page(&state, &opened, &library, form, outcome)
     };
-    if seen != preview.changing.len() || seen == 0 {
-        let moved = t.get_numbers(
-            "patron-batch-moved",
-            &[
-                ("seen", count(seen)),
-                ("now", count(preview.changing.len())),
-            ],
-        );
-        let shown = preview_of(&state, &opened.session, change, preview);
-        let kept = form.kept();
-        let status = StatusCode::CONFLICT;
-        return new_page(&state, &opened, kept, vec![moved], Some(shown), status).await;
+    let refuse = |questions, text| {
+        let status = StatusCode::UNPROCESSABLE_ENTITY;
+        page(questions, Outcome::refused(status, vec![text]))
+    };
+    let (change, questions) = match form.change(t, &library) {
+        Ok(Wanted::Ready(change, questions)) => (change, questions),
+        Ok(Wanted::Ask(questions)) => return page(Some(questions), Outcome::default()),
+        Err(text) => return refuse(None, text),
+    };
+    let choice = match form.choice(t, library.waiting) {
+        Ok(choice) => choice,
+        Err(text) => return refuse(questions, text),
+    };
+    let batches = Arc::clone(&opened.batches);
+    let asked = change.clone();
+    let preview = match blocking(move || batches.preview(&choice, &asked)).await {
+        Ok(Ok(preview)) => preview,
+        Ok(Err(refusal)) => return refuse(questions, refusal_text(t, refusal)),
+        Err(response) => return response,
+    };
+    let now = preview.changing.len();
+    if form.seen != Some(now) || now == 0 {
+        let moved = form.seen.map(|seen| {
+            t.get_numbers(
+                "patron-batch-moved",
+                &[("seen", count(seen)), ("now", count(now))],
+            )
+        });
+        let status = if moved.is_some() {
+            StatusCode::CONFLICT
+        } else {
+            StatusCode::OK
+        };
+        let preview = preview_of(&state, &opened.session, &names, &change, preview);
+        let outcome = Outcome {
+            refused: moved.into_iter().collect(),
+            preview: Some(preview),
+            status,
+        };
+        return page(questions, outcome);
     }
+    match apply(&opened, preview, change).await {
+        Ok(batch) => Redirect::to(&format!("{LIST}/{}?feito=1", batch.0)).into_response(),
+        Err(refusal) => {
+            // Slices that ended stay; the list says how many (item 4). What was deleted
+            // meanwhile is the reason (edge case 8).
+            let mut lines: Vec<_> = refusal
+                .map(|refusal| t.get(refusal.message_key()))
+                .into_iter()
+                .collect();
+            lines.push(t.get("patron-batch-stopped"));
+            let status = refusal.map_or(StatusCode::SERVICE_UNAVAILABLE, |_| StatusCode::CONFLICT);
+            page(questions, Outcome::refused(status, lines))
+        }
+    }
+}
+
+/// Changes the patrons of the preview; the refusal, if it was one, that stopped it.
+async fn apply(
+    opened: &Opened,
+    preview: Preview,
+    change: PatronChange,
+) -> Result<BatchId, Option<PatronRefusal>> {
     let desk = Arc::clone(&opened.desk);
     let actor = opened.session.identity.id;
     let done = tokio::task::spawn_blocking(move || {
         change_all(&*desk, actor, &preview.changing, change, Timestamp::now())
     })
     .await;
-    if let Ok(Ok(Some(batch))) = done {
-        return Redirect::to(&format!("{LIST}/{}?feito=1", batch.0)).into_response();
+    match done {
+        Ok(Ok(Some(batch))) => Ok(batch),
+        Ok(Err(PatronDeskError::Refused(refusal))) => Err(Some(refusal)),
+        Ok(Ok(None) | Err(_)) | Err(_) => Err(None),
     }
-    // Slices that ended stay; the list says how many (item 4).
-    let stopped = vec![t.get("patron-batch-stopped")];
-    let status = StatusCode::SERVICE_UNAVAILABLE;
-    new_page(&state, &opened, form.kept(), stopped, None, status).await
 }
 
 fn preview_of(
     state: &AppState,
     session: &ActiveSession,
-    change: PatronChange,
+    names: &Names,
+    change: &PatronChange,
     found: Preview,
 ) -> PatronBatchPreview {
     let t = &state.inner.i18n;
@@ -437,6 +388,18 @@ fn preview_of(
     let mut counts = vec![t.get_numbers("patron-batch-changing", &[("count", count(changing))])];
     if found.right > 0 {
         counts.push(t.get_numbers("patron-batch-right", &[("count", count(found.right))]));
+    }
+    let field = match change {
+        PatronChange::Field(new) => names.field_name(t, new.field),
+        _ => String::new(),
+    };
+    for (obstacle, left) in &found.left_out {
+        let key = match obstacle {
+            Obstacle::OtherCategory => "patron-batch-left-category",
+            Obstacle::Waiting => "patron-batch-left-waiting",
+            Obstacle::Guarantor => "patron-batch-left-guarantor",
+        };
+        counts.push(t.get_count_and_texts(key, ("count", count(*left)), &[("field", &field)]));
     }
     let unknown = found.not_found.len();
     if unknown > NOT_FOUND_SHOWN {
@@ -455,7 +418,7 @@ fn preview_of(
         changing,
         counts,
         not_found: found.not_found.into_iter().take(NOT_FOUND_SHOWN).collect(),
-        rows: patron_rows(state, session, change, found.sample),
+        rows: patron_rows(state, session, names, change, found.sample),
         shown,
     }
 }
@@ -492,10 +455,12 @@ async fn batch_page(
     notice: Option<Notice>,
     status: StatusCode,
 ) -> Response {
-    let batches = Arc::clone(&opened.batches);
-    let found = match blocking(move || batches.batch(BatchId(id), page)).await {
-        Ok(Some(found)) => found,
-        Ok(None) => return StatusCode::NOT_FOUND.into_response(),
+    let read = with_names(state, opened, move |batches| {
+        batches.batch(BatchId(id), page)
+    });
+    let (names, found) = match read.await {
+        Ok((names, Some(found))) => (names, found),
+        Ok((_, None)) => return StatusCode::NOT_FOUND.into_response(),
         Err(response) => return response,
     };
     let BatchPage {
@@ -517,7 +482,7 @@ async fn batch_page(
     let mut response = render(&StaffPatronBatch {
         t,
         csrf: &opened.session.csrf,
-        batch: line(state, &batch),
+        batch: line(state, &names, &batch),
         notice,
         undone,
         to_undo,
@@ -527,7 +492,7 @@ async fn batch_page(
                 &[("count", count(changed_since))],
             )
         }),
-        rows: patron_rows(state, &opened.session, batch.change, patrons),
+        rows: patron_rows(state, &opened.session, &names, &batch.change, patrons),
         previous_url,
         next_url,
     });
@@ -579,30 +544,6 @@ async fn undo(
     }
 }
 
-/// What each batch changed in the patron, for their History (item 15).
-///
-/// # Errors
-/// When storage fails.
-pub(crate) fn history_changes(
-    batches: &dyn PatronBatches,
-    patron: PatronId,
-) -> Result<BTreeMap<i64, PartChange>, PatronDeskError> {
-    Ok(batches
-        .changes_of(patron)?
-        .into_iter()
-        .map(|(batch, change, before, after)| {
-            let part = match change {
-                PatronChange::Expires(_) => PatronPart::Expires,
-            };
-            let change = PartChange {
-                part: Part::Patron(part),
-                values: Some((before, after)),
-            };
-            (batch.0, change)
-        })
-        .collect())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -617,13 +558,5 @@ mod tests {
                 Some("/l?pagina=3".to_owned())
             )
         );
-    }
-
-    #[test]
-    fn an_empty_field_is_none_and_a_bad_one_is_refused() {
-        assert_eq!(day(" "), Ok(None));
-        assert!(day("31/12/2027").is_err());
-        assert_eq!(chosen("7"), Ok(Some(7)));
-        assert!(chosen("x").is_err());
     }
 }
