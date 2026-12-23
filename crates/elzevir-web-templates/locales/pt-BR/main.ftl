@@ -10416,6 +10416,14 @@ claims-column-claimed = Última reclamação
 claims-never = Nunca
 claims-tick-label = Reclamar { $number } de { $title }
 claims-send = Reclamar os fascículos marcados
+claims-see = Ver a mensagem
+claims-see-all = Marcar todos e ver a mensagem
+claims-preview = { $count ->
+    [one] A mensagem de { $count } fascículo
+   *[other] A mensagem de { $count } fascículos
+}
+claims-preview-hint = Nada foi enviado ainda. Este é o e-mail que o fornecedor vai receber, um só para todos estes fascículos.
+claims-send-this = Enviar esta mensagem
 claims-done = { $count ->
     [0] A reclamação de { $count } fascículos foi enviada por e-mail.
     [one] A reclamação de { $count } fascículo foi enviada por e-mail.
