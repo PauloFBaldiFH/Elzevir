@@ -24,6 +24,7 @@ mod bin_pages;
 mod bin_past;
 mod bin_period;
 mod merge_pages;
+mod merged_addresses;
 mod undo_pages;
 mod withdrawn;
 

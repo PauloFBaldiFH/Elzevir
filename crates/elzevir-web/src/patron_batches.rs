@@ -14,11 +14,13 @@ use elzevir_app::patron_batches::{
     Preview, change_all, undo_all,
 };
 use elzevir_app::patrons::{PatronDesk, PatronDeskError, PatronRefusal};
+use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{
     Notice, PatronBatchForm, PatronBatchLine, PatronBatchPreview, PatronBatchRow, StaffPatronBatch,
     StaffPatronBatchNew, StaffPatronBatches,
 };
 use jiff::Timestamp;
+use jiff::civil::Date;
 use serde::Deserialize;
 
 use crate::desk_registration::{opens_record, patron_url};
@@ -32,6 +34,16 @@ use crate::{AppState, render};
 
 const LIST: &str = "/equipe/leitores/lotes";
 
+/// The page of a new batch.
+const NEW: &str = "/equipe/leitores/lotes/novo";
+
+/// The page of a new batch with the filter filled in: a branch, and the end of the
+/// enrolment from one day to another (item 5).
+pub(crate) fn filled(branch: Option<BranchId>, from: Date, to: Date) -> String {
+    let branch = branch.map_or_else(String::new, |branch| format!("branch={}&", branch.0));
+    format!("{NEW}?way=filter&{branch}from={from}&to={to}")
+}
+
 /// Most digits of a card number shown back as "not found", and most of those numbers: the
 /// rest is a count.
 const NOT_FOUND_SHOWN: usize = 100;
@@ -40,7 +52,7 @@ const NOT_FOUND_SHOWN: usize = 100;
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/equipe/leitores/lotes", get(list))
-        .route("/equipe/leitores/lotes/novo", get(new).post(change))
+        .route(NEW, get(new).post(change))
         .route("/equipe/leitores/lotes/{id}", get(batch))
         .route("/equipe/leitores/lotes/{id}/desfazer", post(undo))
 }
@@ -260,8 +272,13 @@ async fn library<'a>(state: &AppState, names: &'a Names) -> Library<'a> {
     }
 }
 
-/// `GET /equipe/leitores/lotes/novo` (item 5).
-async fn new(State(state): State<AppState>, headers: HeaderMap) -> Response {
+/// `GET /equipe/leitores/lotes/novo`, empty or with the filter another list filled in
+/// (item 5).
+async fn new(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(filled): Query<Vec<(String, String)>>,
+) -> Response {
     let opened = match opened(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
@@ -271,7 +288,7 @@ async fn new(State(state): State<AppState>, headers: HeaderMap) -> Response {
         Err(response) => return response,
     };
     let library = library(&state, &names).await;
-    let form = NewForm::default().kept(&state.inner.i18n, &names, None);
+    let form = NewForm::from_pairs(filled).kept(&state.inner.i18n, &names, None);
     new_page(&state, &opened, &library, form, Outcome::default())
 }
 
