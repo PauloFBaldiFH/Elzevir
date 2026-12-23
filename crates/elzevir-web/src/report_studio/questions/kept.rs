@@ -94,7 +94,7 @@ async fn keep(
     Path(id): Path<i64>,
     form: Result<Form<Typed>, FormRejection>,
 ) -> Response {
-    let opened = match open(&state, &headers, Saved::Own(id)).await {
+    let opened = match open(&state, &headers, Saved::Own(id), None).await {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
@@ -265,6 +265,7 @@ impl Reading {
         };
         let run = Run {
             sql: false,
+            unsaved: false,
             operation: Operation::Kept,
             download,
             saved: Some(RunRevision {
