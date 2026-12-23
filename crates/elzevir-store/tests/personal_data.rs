@@ -60,6 +60,8 @@ fn library() -> (tempfile::TempDir, ElzevirStore, PatronId) {
             cardnumber: "0042".to_owned(),
             surname: "Quintanilha".to_owned(),
             first_name: Some("Zebedeu".to_owned()),
+            preferred_name: None,
+            second_email: None,
             external_id: None,
             cpf: Some(Cpf::parse("52998224725").unwrap()),
             date_of_birth: Some(date(1990, 5, 1)),
@@ -86,7 +88,8 @@ fn library() -> (tempfile::TempDir, ElzevirStore, PatronId) {
              INSERT INTO telegram_links VALUES ({id}, '+5511999998888', 77, '2026-12-01');
              INSERT INTO patron_former_cards VALUES ('0041', {id}, '2026-11-01');
              INSERT INTO patron_detail_requests VALUES ({id}, '{{\"email\":\"z@example.org\"}}', 1);
-             INSERT INTO patron_erasure_requests VALUES ({id}, 1, 2, 'Falta devolver um livro');
+             INSERT INTO patron_erasure_requests (patron_id, asked_at, answered_at, answer)
+                 VALUES ({id}, 1, 2, 'Falta devolver um livro');
              INSERT INTO patron_password_recovery VALUES ({id}, 'key', 1, 2);
              INSERT INTO due_notice_preferences (patron_id, kind, digest) VALUES ({id}, 'DUE', 0);
              INSERT INTO patron_origins VALUES ('sheet', 'Escola', 'E-77', {id}, 'digest', 1);

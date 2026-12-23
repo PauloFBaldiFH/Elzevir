@@ -26,8 +26,6 @@ pub struct ReportRun<'a> {
     pub refusal: Option<String>,
     /// A page of its lines, once it ran.
     pub result: Option<ReportRunLines>,
-    /// How a CSV file starts out, for an account that may download the report.
-    pub csv: Option<CsvOptions>,
 }
 
 /// One question with what was answered so far.
@@ -78,7 +76,8 @@ pub struct ReportRunLines {
     pub lines: Vec<Vec<String>>,
     /// The fields of the answers it ran with, to ask for another page of the same.
     pub answers: Vec<(String, String)>,
-    /// How it is sorted, as the form sends it. Empty for the order of the author.
+    /// How it is sorted, as the form sends it when no heading is pressed. Empty for the
+    /// order of the author.
     pub sort: String,
     /// The page shown, from 1.
     pub page: u64,
@@ -86,6 +85,8 @@ pub struct ReportRunLines {
     pub pages: u64,
     /// Lines of a page, and whether they are the ones chosen.
     pub sizes: Vec<(u64, bool)>,
+    /// How a CSV file starts out, for an account that may download the report.
+    pub file: Option<CsvOptions>,
 }
 
 /// The heading of a column.

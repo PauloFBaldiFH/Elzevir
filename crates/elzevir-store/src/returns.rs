@@ -355,6 +355,7 @@ pub(crate) fn close_loan(
          WHERE l.id = ?1",
         params![loan, at, branch.0],
     )?;
+    crate::loan_notes::close(connection, loan)?;
     connection.execute("DELETE FROM loans WHERE id = ?1", [loan])?;
     Ok(())
 }
@@ -426,7 +427,9 @@ pub(crate) fn checkin_with(
     let mut patron = None;
     let mut suspended_until = None;
     let mut fine = None;
+    let mut note = None;
     if let (LoanOutcome::Ended { overdue }, Some(loan)) = (done.loan, &loan) {
+        note = crate::loan_notes::of_loan(connection, loan.id).map_err(storage)?;
         end_loan(connection, loan, item.id, (returned, request)).map_err(storage)?;
         patron = Some(loan.patron);
         let late = (returned, request, circulation);
@@ -489,6 +492,7 @@ pub(crate) fn checkin_with(
             withdrawn: item.withdrawn != 0,
             cancelled_on_request,
             local_use,
+            note,
             repeats: repeats.map(|done| done.datetime()),
         },
     )))

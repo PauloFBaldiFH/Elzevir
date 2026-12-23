@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 
+use elzevir_app::call_number::SavedVolume;
 use elzevir_app::catalog::{
     CatalogOutput, CatalogReadError, CatalogRefusal, CodeLists, ItemData, ItemNotes, ItemStatus,
     Named, Place,
@@ -427,6 +428,17 @@ impl ItemGridSource for ElzevirStore {
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
+    fn class_entries(
+        &self,
+        instance: InstanceId,
+        area: &elzevir_app::call_number::ShelfProbe,
+        class: &str,
+    ) -> Result<Vec<elzevir_app::call_number::ClassEntry>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::shelf::class_entries(c, instance, area, class))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
     fn hub_title(
         &self,
         hub: elzevir_domain::catalog::HubId,
@@ -437,6 +449,33 @@ impl ItemGridSource for ElzevirStore {
                     row.get(0)
                 })
                 .optional()
+            })
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn volumes(
+        &self,
+        instance: InstanceId,
+    ) -> Result<HashMap<ItemId, SavedVolume>, CatalogReadError> {
+        self.readers()
+            .read(|c| {
+                let mut statement = c.prepare(
+                    "SELECT item_issues.item_id, enumeration, chronology, statement
+                     FROM items JOIN item_issues ON item_issues.item_id = items.id
+                     WHERE items.instance_id = ?1",
+                )?;
+                statement
+                    .query_map([instance.0], |row| {
+                        let part = |at| row.get::<_, Option<String>>(at);
+                        let [enumeration, chronology, designation] = [part(1)?, part(2)?, part(3)?];
+                        let saved = SavedVolume::new(
+                            enumeration.as_deref(),
+                            chronology.as_deref(),
+                            designation.as_deref(),
+                        );
+                        Ok((ItemId(row.get(0)?), saved))
+                    })?
+                    .collect()
             })
             .map_err(|e| CatalogReadError(e.to_string()))
     }

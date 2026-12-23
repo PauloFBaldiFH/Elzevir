@@ -51,6 +51,7 @@ mod order_claims;
 mod order_lines;
 mod overdue_rules;
 mod place_names;
+pub(crate) mod policy_answers;
 mod print_settings;
 mod restrictions;
 mod rules;
@@ -149,6 +150,7 @@ pub use lists::{
 pub use local_uses::KohaLocalUse;
 pub use messages::KohaMessage;
 pub use overdue_rules::{KohaOverdueRule, OverdueLeftover, OverdueRulesRead};
+pub use policy_answers::KohaPolicyAnswer;
 pub use print_settings::{
     KohaAdjustment, KohaPrintBatch, KohaProfileRow, KohaSheet, KohaTemplateRow, KohaUnit, LeftOut,
     LeftOutRow, PrintSettingsRead, profile_column, template_column,
@@ -240,6 +242,8 @@ pub enum KohaRestrictionKind {
     Suspension,
     /// An overdue notice.
     Overdues,
+    /// A notice that did not reach the patron.
+    FailedNotice,
     /// The staff, or a Koha process Elzevir has no rule for (item 14).
     Manual {
         /// The name of its type, when it had one other than Koha's `MANUAL`.
@@ -276,10 +280,16 @@ pub struct KohaPatron {
     pub surname: String,
     /// First name.
     pub first_name: Option<String>,
+    /// The name the person uses, when Koha has another than the first name (patrons.md, item 74).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preferred_name: Option<String>,
     /// Date of birth.
     pub date_of_birth: Option<Date>,
     /// E-mail address.
     pub email: Option<String>,
+    /// `emailpro`, the second address (patrons.md, item 81).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub second_email: Option<String>,
     /// Phone number.
     pub phone: Option<String>,
     /// `smsalertnumber`, completed with the library's country and area code; one that
@@ -300,6 +310,9 @@ pub struct KohaPatron {
     /// What the staff wrote about and to the patron (patron-messages.md, item 8).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub messages: Vec<KohaMessage>,
+    /// The answer to the privacy policy (privacy-policy-consent.md, item 13).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy_answer: Option<KohaPolicyAnswer>,
     /// The notices before and on the due date, in place of the category's
     /// (due-notices.md, item 16).
     pub due_notices: DueNotices,
@@ -332,10 +345,12 @@ impl KohaPatron {
             cardnumber: self.cardnumber.clone(),
             surname: self.surname.clone(),
             first_name: self.first_name.clone(),
+            preferred_name: self.preferred_name.clone(),
             external_id: None,
             cpf: None,
             date_of_birth: self.date_of_birth,
             email: self.email.clone(),
+            second_email: self.second_email.clone(),
             phone: self.phone.clone(),
             mobile_number: self.mobile_number.clone(),
             address: self.address.clone(),
@@ -352,8 +367,10 @@ impl KohaPatron {
     fn clear(&mut self, field: PatronField) -> bool {
         match field {
             PatronField::FirstName => self.first_name = None,
+            PatronField::PreferredName => self.preferred_name = None,
             PatronField::DateOfBirth => self.date_of_birth = None,
             PatronField::Email => self.email = None,
+            PatronField::SecondEmail => self.second_email = None,
             PatronField::Phone => self.phone = None,
             PatronField::MobileNumber => self.mobile_number = None,
             PatronField::Address => self.address = None,
@@ -406,6 +423,8 @@ pub struct KohaMigrated {
     pub messages: usize,
     /// Restriction types added to the register; one it already had is not counted.
     pub restriction_types: usize,
+    /// Answers to the privacy policy added.
+    pub policy_answers: usize,
     /// Payment methods added to the register; one it already had is not counted.
     pub payment_methods: usize,
     /// OPAC passwords brought, also to patrons a former run added without one.
@@ -426,6 +445,7 @@ impl KohaMigrated {
         self.restrictions += other.restrictions;
         self.messages += other.messages;
         self.restriction_types += other.restriction_types;
+        self.policy_answers += other.policy_answers;
         self.payment_methods += other.payment_methods;
         self.passwords += other.passwords;
         self.cardnumber_taken.extend(other.cardnumber_taken);
@@ -778,6 +798,7 @@ pub fn plan_with(
         restrictions::read(rows(Table::Debarments), &types, today, zone, &mut plan);
     let (mut messages, unreadable) = messages::read(&tables.rows);
     plan.messages_left = unreadable;
+    let mut policy_answers = policy_answers::read(rows(Table::PolicyAnswers), zone);
     for row in rows(Table::Borrowers) {
         plan.staff += usize::from(number(text(row, "flags").as_deref()).is_some());
         let password = text(row, "password").filter(|hash| hash != "!");
@@ -797,6 +818,7 @@ pub fn plan_with(
                     .remove(&patron.borrowernumber)
                     .unwrap_or_default();
                 patron.messages = messages.remove(&patron.borrowernumber).unwrap_or_default();
+                patron.policy_answer = policy_answers.remove(&patron.borrowernumber);
                 patron.password_hash = bcrypt;
                 patron.mobile_number = text(row, "smsalertnumber")
                     .and_then(|raw| plan.mobile_numbers.read(&raw, numbers));
@@ -946,6 +968,9 @@ fn patron(row: &Row, today: Date, plan: &KohaPlan) -> Result<KohaPatron, (u64, L
         Some(surname) => surname,
         None => first_name.take().ok_or(left(Leftover::Name))?,
     };
+    // Koha keeps a copy of the first name when the person has no other.
+    let preferred_name = text(row, "preferred_name")
+        .filter(|name| Some(name) != first_name.as_ref() && *name != surname);
     let branch = text(row, "branchcode")
         .filter(|code| plan.branches.iter().any(|branch| branch.code == *code))
         .ok_or(left(Leftover::UnknownBranch))?;
@@ -965,8 +990,10 @@ fn patron(row: &Row, today: Date, plan: &KohaPlan) -> Result<KohaPatron, (u64, L
         cardnumber,
         surname,
         first_name,
+        preferred_name,
         date_of_birth: date(text(row, "dateofbirth").as_deref()),
-        email: text(row, "email").or_else(|| text(row, "emailpro")),
+        email: text(row, "email"),
+        second_email: text(row, "emailpro"),
         phone: text(row, "phone")
             .or_else(|| text(row, "mobile"))
             .or_else(|| text(row, "phonepro")),
@@ -992,6 +1019,7 @@ fn patron(row: &Row, today: Date, plan: &KohaPlan) -> Result<KohaPatron, (u64, L
         },
         restrictions: Vec::new(),
         messages: Vec::new(),
+        policy_answer: None,
         due_notices: DueNotices::default(),
         password_hash: None,
         // Koha's column is on by default.
@@ -1026,10 +1054,12 @@ const fn field_name(field: PatronField) -> &'static str {
         PatronField::Cardnumber => "cardnumber",
         PatronField::Surname => "surname",
         PatronField::FirstName => "first_name",
+        PatronField::PreferredName => "preferred_name",
         PatronField::Cpf => "cpf",
         PatronField::ExternalId => "external_id",
         PatronField::DateOfBirth => "date_of_birth",
         PatronField::Email => "email",
+        PatronField::SecondEmail => "emailpro",
         PatronField::Phone => "phone",
         PatronField::MobileNumber => "mobile_number",
         PatronField::Address => "address",

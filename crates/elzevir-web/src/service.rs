@@ -156,7 +156,7 @@ async fn ask(
         item: asked.item,
         patron: patron.map(|fields| {
             (
-                full_name(&fields.surname, fields.first_name.as_deref()),
+                full_name(&fields.surname, fields.called()),
                 fields.cardnumber,
             )
         }),
@@ -302,6 +302,10 @@ mod tests {
 
         fn file_policies(&self) -> Policies {
             self.resolved(&PolicyRows::EMPTY)
+        }
+
+        fn file_policy(&self) -> CirculationPolicy {
+            CirculationPolicy::koha_defaults()
         }
 
         fn impact(

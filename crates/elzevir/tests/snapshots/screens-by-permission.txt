@@ -30,6 +30,8 @@
 /equipe/admin/ia/uso: system
 /equipe/admin/lixeira: catalog_policy
 /equipe/admin/perfis: staff_accounts
+/equipe/admin/qualidade: catalog_policy
+/equipe/admin/qualidade/historico: catalog_policy
 /equipe/admin/regras: circulation_policy money_policy
 /equipe/admin/regras/historico: circulation_policy money_policy
 /equipe/admin/troca-koha: system
@@ -62,6 +64,7 @@
 /equipe/circulacao/formas-de-pagamento: money_policy
 /equipe/circulacao/limites: circulation_policy
 /equipe/circulacao/motivos: circulation_back_office
+/equipe/circulacao/notas: circulation_back_office
 /equipe/circulacao/renovacao: operate_desk
 /equipe/circulacao/restricoes: circulation_back_office
 /equipe/circulacao/separar: circulation_back_office
