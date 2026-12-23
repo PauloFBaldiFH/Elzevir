@@ -601,6 +601,13 @@ fn refusal(t: &I18n, error: &RunError) -> (StatusCode, String) {
                 t.get_numbers(key, &[("seconds", limit.as_secs())]),
             )
         }
+        RunError::TooWide { most } => (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            t.get_numbers(
+                "studio-run-too-wide",
+                &[("most", u64::try_from(*most).unwrap_or(u64::MAX))],
+            ),
+        ),
         RunError::Unavailable(_) => (StatusCode::SERVICE_UNAVAILABLE, t.get("studio-run-failed")),
     }
 }

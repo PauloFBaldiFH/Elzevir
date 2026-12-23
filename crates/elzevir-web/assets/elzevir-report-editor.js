@@ -705,6 +705,7 @@
         [word("summary"), choice("ENTITY", "entities", model.order[0])],
         under("ask", "QUESTIONS", "question"),
         under("groups", "GROUPS", "column"),
+        under("across", "ACROSS", "across"),
         under("measures", "MEASURES", "measure"),
         under("where", "WHERE", "condition"),
         under("keep", "KEEP", "condition"),
@@ -727,6 +728,8 @@
         under("where", "WHERE", "condition"),
       ],
     },
+    // One only, so nothing goes under it.
+    across: { colour: COLOURS.shown, stacks: "across", last: true, lines: [[word("value"), choice("FIELD0", "fields")]] },
     order: {
       colour: COLOURS.shown,
       stacks: "order",
@@ -849,6 +852,7 @@
   const special = {
     column: instead,
     listed: instead,
+    across: instead,
     order: instead,
     measure: instead,
     test: compares,
@@ -866,9 +870,9 @@
   };
 
   function define() {
-    for (const [type, { colour, stacks, lines }] of Object.entries(shapes())) {
+    for (const [type, { colour, stacks, last, lines }] of Object.entries(shapes())) {
       const json = { colour, inputsInline: true };
-      if (stacks) Object.assign(json, { previousStatement: stacks, nextStatement: stacks });
+      if (stacks) Object.assign(json, { previousStatement: stacks, ...(!last && { nextStatement: stacks }) });
       else if (!ROOTS.includes(type)) json.output = "value";
       lines.forEach(([message, ...places], at) => {
         json[`message${at}`] = message;
@@ -903,7 +907,7 @@
       kind: "categoryToolbox",
       contents: [
         part("part-report", COLOURS.report, ROOTS),
-        part("part-shown", COLOURS.shown, ["column", "listed", "order", "total", "measure"]),
+        part("part-shown", COLOURS.shown, ["column", "listed", "across", "order", "total", "measure"]),
         part("part-conditions", COLOURS.condition, ["test", "some", "kept", "all", "any", "not", "entry"]),
         part("part-values", COLOURS.value, ["question", "answer", ...Object.keys(RELATIVE), "text", "number", "day", "amount"]),
       ],
@@ -1191,12 +1195,13 @@
       const [[kind, path]] = Object.entries(measure ?? { group });
       return { fields: { FIELD0: `${kind} ${path}` } };
     };
-    const measures = holding(show.summary, "groups", "measures", "order", "keep", "totals").measures.map((one) => {
+    const measures = holding(show.summary, "groups", "across", "measures", "order", "keep", "totals").measures.map((one) => {
       const { of, title, share } = holding(one, "of", "title", "share");
       const [[measure, path]] = Object.entries(of);
       return headed("measure", path, title, { MEASURE: share ? measure + SHARE : measure });
     });
     const stacks = { GROUPS: columns(show.summary.groups), MEASURES: chain(measures), ORDER: levels(show.summary.order, column), KEEP: stackState(show.summary.keep, entity) };
+    if (show.summary.across) stacks.ACROSS = { type: "across", ...namedField(show.summary.across) };
     fields.TOTALS = show.summary.totals ? "TRUE" : "FALSE";
     return { type: "summary", fields, inputs: inputs({ ...shared, ...stacks }) };
   }
@@ -1388,6 +1393,11 @@
         report.show = { summary: groups.length > 0 ? { groups, measures } : { measures } };
         this.once(block, "GROUPS", pathOf);
         this.once(block, "MEASURES", (one) => pathOf(one) && `${one.getFieldValue("MEASURE")} ${pathOf(one)}`);
+        const [across] = this.all(block, "ACROSS", this.path);
+        if (across) report.show.summary.across = across;
+        // Each line would have a value in one column only.
+        const beside = block.getInputTargetBlock("ACROSS");
+        if (groups.some(({ field }) => field && field === across)) this.gap(beside, "again");
         if (block.getFieldValue("TOTALS") === "TRUE") report.show.summary.totals = true;
         const keep = this.stack(block, "KEEP");
         if (keep) report.show.summary.keep = keep;
