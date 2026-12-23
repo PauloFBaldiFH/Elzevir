@@ -43,7 +43,7 @@ fn the_files_values_are_brought_together_and_the_file_no_longer_decides() {
     let store = &library.store;
     let set: Vec<_> = ChoiceKey::ALL
         .into_iter()
-        .filter_map(|choice| in_file(&store.file_policy(), choice).map(|value| (choice, value)))
+        .filter_map(|choice| in_file(&store.file_policies(), choice).map(|value| (choice, value)))
         .collect();
     assert_eq!(
         set,
