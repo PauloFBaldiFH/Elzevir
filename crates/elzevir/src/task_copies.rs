@@ -248,3 +248,74 @@ impl TaskHistory for History {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use jiff::civil::date;
+
+    use super::*;
+    use crate::operations_config::Daily;
+
+    const ZONE: &str = "America/Sao_Paulo";
+
+    fn at(text: &str) -> Timestamp {
+        format!("{text}[{ZONE}]")
+            .parse::<jiff::Zoned>()
+            .unwrap()
+            .timestamp()
+    }
+
+    /// Every day at two in the morning.
+    fn policy() -> Policy {
+        Policy {
+            daily: Some(Daily {
+                hour: 2,
+                minute: 0,
+                time_zone: ZONE.to_owned(),
+                days: elzevir_panel::Weekdays::default(),
+            }),
+            ..Policy::default()
+        }
+    }
+
+    fn backup(state: State, moment: Timestamp) -> Job {
+        Job {
+            id: "a".repeat(32),
+            task: Work::Backup {
+                options: elzevir_panel::BackupOptions::default(),
+            },
+            state,
+            phase: None,
+            storage_failure: None,
+            at: moment.to_string(),
+        }
+    }
+
+    #[test]
+    fn the_next_backup_is_the_chosen_time_or_the_next_try() {
+        let now = at("2026-12-23T02:05:00");
+        let claimed = Some(date(2026, 12, 23));
+        let tried = |state| [backup(state, at("2026-12-23T02:00:00"))];
+        let next = |jobs: &[Job]| next(&policy(), jobs, claimed, now);
+        let tomorrow = Some(at("2026-12-24T02:00:00"));
+        assert_eq!(next(&tried(State::Completed)), tomorrow);
+        let again = Some(at("2026-12-23T02:10:00"));
+        assert_eq!(next(&tried(State::Failed)), again);
+        // Without chosen days there is no next one.
+        assert_eq!(super::next(&Policy::default(), &[], None, now), None);
+    }
+
+    #[test]
+    fn a_backup_is_expected_two_hours_after_its_time() {
+        let zone = TimeZone::get(ZONE).unwrap();
+        let expected = |now| expected(&policy(), now, &zone);
+        let before = Some(date(2026, 12, 22));
+        assert_eq!(expected(at("2026-12-23T03:59:00")), before);
+        let after = Some(date(2026, 12, 23));
+        assert_eq!(expected(at("2026-12-23T04:00:00")), after);
+        assert_eq!(
+            super::expected(&Policy::default(), at("2026-12-23T04:00:00"), &zone),
+            None
+        );
+    }
+}

@@ -40,6 +40,9 @@ const FINES: i64 = 1;
 const EXPIRED_HOLDS: i64 = 2;
 const OVERDUE_NOTICES: i64 = 5;
 const IMPORT_BATCHES: i64 = 15;
+const BACKUP: i64 = 16;
+const COVERS: i64 = 17;
+const REMOTE_COPY: i64 = 18;
 
 fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
     store.submit(command).unwrap().wait().unwrap()
@@ -60,7 +63,8 @@ fn named(store: &ElzevirStore, table: CodeTable, code: &str, name: &str) {
 /// and sends its first notice on that day; Ana, who may run the tasks, and an account that
 /// only works at the desk.
 fn library(data: &Path) {
-    std::fs::write(data.join("elzevir.toml"), "").unwrap();
+    // No outside source of covers: a test asks nobody.
+    std::fs::write(data.join("elzevir.toml"), "[covers]\nsources = []\n").unwrap();
     let store = ElzevirStore::open(
         &data.join("elzevir.db"),
         &StoreConfig::default(),
@@ -395,7 +399,7 @@ fn a_failed_task_is_pending_until_it_runs_well() {
     let pending = "1 automatic task needs attention";
     says(&ana.get("/equipe/admin"), &[pending, PAGE]);
     let page = ana.get(PAGE);
-    says(&page, &["15 tasks.", "1 needs attention."]);
+    says(&page, &["19 tasks.", "1 needs attention."]);
     says(
         row(&page, IMPORT_BATCHES),
         &["The last try failed.", "Run now"],
@@ -427,4 +431,57 @@ fn a_failed_task_is_pending_until_it_runs_well() {
     says(&ana.get(&format!("{PAGE}/99/historico")), &["404"]);
     says(&ana.get(&format!("{PAGE}/1?mostrar=falhas")), &["400"]);
     says(&ana.run(99), &["404"]);
+}
+
+/// Items 21 to 23: the backup of the server's own worker, what leaves the computer, the
+/// covers and the search index.
+#[test]
+fn the_copies_the_covers_and_the_index_are_on_the_same_page() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    library(data);
+    let (_server, address) = start(data);
+    first_round(data);
+    let ana = Person::of(address, "ana");
+    let page = ana.get(PAGE);
+    // No days were chosen: it is not late, and may be asked for.
+    says(
+        row(&page, BACKUP),
+        &["Has not run yet", "No days chosen", "Run now"],
+    );
+    let remote = row(&page, REMOTE_COPY);
+    says(remote, &["no copy leaves this computer by itself"]);
+    assert!(!remote.contains("<button"), "{remote}");
+    says(row(&page, COVERS), &["no outside source of covers"]);
+    says(&page, &["Search index", "change", "Follows each change"]);
+    assert!(!page.contains("needs attention"), "{page}");
+    says(&ana.run(REMOTE_COPY), &["422", "nothing ran."]);
+    says(&ana.run(COVERS), &["422", "nothing ran."]);
+
+    let ran = ana.run(BACKUP);
+    says(&ran, &["200 OK", "Backup: "]);
+    let deadline = Instant::now() + Duration::from_mins(1);
+    let ready = loop {
+        let page = ana.get(PAGE);
+        if row(&page, BACKUP).contains(": done.") {
+            break page;
+        }
+        assert!(Instant::now() < deadline, "{page}");
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    let copies = std::fs::read_dir(data.join("backups")).unwrap().count();
+    assert!(copies > 0, "the copy is on the disk");
+    // Another history keeps it, with nothing of the server's disk on the page.
+    let runs = "SELECT count(*) FROM task_runs WHERE task = 'backup'";
+    assert_eq!(number(data, runs), 0);
+    let copies = ana.get(&format!("{PAGE}/{BACKUP}"));
+    says(&copies, &["Copies 1 to 1 of 1", "done", "Not kept here"]);
+    for shown in [&ready, &copies] {
+        assert!(!shown.contains(data.to_str().unwrap()), "{shown}");
+        assert!(!shown.contains(".zst"), "{shown}");
+    }
+    let history = ana.get(&format!("{PAGE}/{BACKUP}/historico"));
+    says(&history, &["Backup: who asked for it to run", "ana"]);
+    let refused = Person::of(address, "balcao").run(BACKUP);
+    says(&refused, &["403"]);
 }
