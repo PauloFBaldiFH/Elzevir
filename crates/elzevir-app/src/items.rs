@@ -363,6 +363,18 @@ pub trait ItemGridSource: Send + Sync {
         area: &crate::call_number::ShelfProbe,
     ) -> Result<Vec<String>, CatalogReadError>;
 
+    /// The Items of an area whose call number has `class` in it, of any Work but the
+    /// Instance's own. The number of `area` does not matter.
+    ///
+    /// # Errors
+    /// When the shelf cannot be read.
+    fn class_entries(
+        &self,
+        instance: InstanceId,
+        area: &crate::call_number::ShelfProbe,
+        class: &str,
+    ) -> Result<Vec<crate::call_number::ClassEntry>, CatalogReadError>;
+
     /// The uniform title of a Hub, or `None` when no Hub has this id.
     ///
     /// # Errors
