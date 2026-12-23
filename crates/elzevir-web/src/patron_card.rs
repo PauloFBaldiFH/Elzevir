@@ -9,6 +9,7 @@ use elzevir_domain::catalog::{ItemId, Money};
 use elzevir_domain::patron::is_expired;
 use elzevir_web_templates::{GuarantorRow, I18n, LoanLine, PatronHeader, PatronLine, StatusChip};
 use jiff::Zoned;
+use jiff::civil::Date;
 
 use crate::circulation::{due_text, money};
 use crate::patrons::{full_name, shown};
@@ -116,9 +117,10 @@ pub(crate) fn header(
     patron: &Patron,
     loans: &[PatronLoan],
     now: &Zoned,
-    (owed, expired, reveal_cpf): (Money, bool, bool),
+    (owed, today, reveal_cpf): (Money, Date, bool),
 ) -> PatronHeader {
     let fields = &patron.fields;
+    let expired = fields.expires.is_some_and(|day| is_expired(day, today));
     let overdue = loans
         .iter()
         .filter(|loan| loan.urgency(now) == LoanUrgency::Overdue)

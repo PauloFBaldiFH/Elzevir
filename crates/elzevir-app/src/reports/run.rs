@@ -36,6 +36,9 @@ pub struct ReportPage {
     pub lines: Vec<Vec<Option<Cell>>>,
     /// Lines of the report in all.
     pub total: u64,
+    /// The names of the branches it read, those granted to the account, when it reads only
+    /// what belongs to them.
+    pub branches: Option<Vec<String>>,
 }
 
 /// Why there is no page.
