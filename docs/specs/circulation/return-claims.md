@@ -59,7 +59,7 @@ A patron says a book on loan was already returned, and it is not on the shelf. E
 
 ## 5. Deviations
 
-None in part 1. Whether a suspension should stop at the claim, as the fine does, is a question for part 2: until it is decided, Koha's answer holds.
+None in part 1. Paulo decided on 2026-12-23 that the suspension stops at the claim too, as the fine does; until that part is delivered, Koha's answer holds.
 
 ## 6. Out of this version
 
