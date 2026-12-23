@@ -193,10 +193,7 @@ impl CaptureReview {
             })?;
         let preview = selected.preview;
         let mut links = Assistance::default();
-        for origin in [&preview.title, &preview.contributions, &preview.isbns]
-            .into_iter()
-            .flatten()
-        {
+        for origin in preview.origins() {
             match origin {
                 Origin::Photograph => links.photograph = Some(photo_seq),
                 Origin::Suggestion => {
@@ -219,8 +216,7 @@ impl CaptureReview {
         if !matches.candidates.is_empty() && !distinct_edition {
             return Err(PrepareError::Matches);
         }
-        let origins = serde_json::json!({"title": preview.title, "contributions": preview.contributions,
-            "isbns": preview.isbns});
+        let origins = origins(&preview)?;
         let local = match (&self.origin, self.local_work) {
             (EditionOrigin::Local(id, rev), Some((work, version))) => {
                 Some((*id, *rev, work, version))
@@ -254,6 +250,22 @@ impl CaptureReview {
             distinct_edition,
         ))?)
         .into();
+        // A confirmation with none of the later properties keeps the identity it had.
+        let fingerprint = if preview.stated.is_empty() && preview.languages.is_none() {
+            fingerprint
+        } else {
+            let instance = &preview.record.instance;
+            let stated = [
+                &instance.edition,
+                &instance.place,
+                &instance.publisher,
+                &instance.date,
+                &instance.extent,
+                &instance.series,
+            ];
+            let later = (3, fingerprint, stated, &preview.record.languages);
+            Sha256::digest(serde_json::to_vec(&later)?).into()
+        };
         // Preserve version one for every unlinked receipt, including existing retries.
         let fingerprint = if assistance.is_empty() {
             fingerprint
@@ -270,6 +282,26 @@ impl CaptureReview {
             fingerprint,
         })
     }
+}
+
+/// The origin of each property. The first three are always there; a later one only when it
+/// has a value.
+fn origins(preview: &Preview<'_>) -> Result<serde_json::Value, serde_json::Error> {
+    let mut origins = serde_json::Map::new();
+    for (property, origin) in [
+        ("title", &preview.title),
+        ("contributions", &preview.contributions),
+        ("isbns", &preview.isbns),
+    ] {
+        origins.insert(property.to_owned(), serde_json::to_value(origin)?);
+    }
+    for (text, origin) in &preview.stated {
+        origins.insert(text.name().to_owned(), serde_json::to_value(origin)?);
+    }
+    if let Some(origin) = &preview.languages {
+        origins.insert("languages".to_owned(), serde_json::to_value(origin)?);
+    }
+    Ok(origins.into())
 }
 
 impl Confirmation {

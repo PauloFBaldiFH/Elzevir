@@ -6,11 +6,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::BufRead;
 
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::due_notice::DueNotices;
 use elzevir_domain::guarantor::GuarantorView;
 use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults, NumberKind};
 use elzevir_domain::patron::{Enrolment, MAX_ENROLMENT_MONTHS, PatronCategoryId};
+use elzevir_domain::self_renewal::{MAX_DAYS, MAX_QUESTIONS, MAX_TEXT, SelfRenewal};
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
@@ -242,6 +243,10 @@ pub struct KohaCategory {
     /// (expiry-notices.md, item 9); left out of the record when off.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub expiry_notice: bool,
+    /// How its patrons renew their own enrolment (self-renewal.md, item 12); left out of the
+    /// record when Koha does not offer it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub self_renewal: Option<SelfRenewal>,
     /// Its patrons' overdue Items are never declared lost by the periodic run (account.md,
     /// item 25a); left out of the record when they are, as in a new Koha.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -968,6 +973,46 @@ pub(crate) fn category_name(description: Option<String>, code: &str) -> String {
         .collect()
 }
 
+/// The failure text the form of Koha's categories fills in by itself.
+const KOHA_SELF_RENEWAL_FAILURE: &str = "Your self-renewal can't be processed at this time. Please visit your library to complete your renewal.";
+
+/// How the patrons of the category renew their own enrolment, when Koha offers it
+/// (self-renewal.md, item 12). A value over a limit of the rule is cut to it.
+fn self_renewal(row: &Row) -> Option<SelfRenewal> {
+    if text(row, "self_renewal_enabled").as_deref() != Some("1") {
+        return None;
+    }
+    let days = |column| {
+        text(row, column)
+            .and_then(|days| days.parse::<i64>().ok())
+            .map(|days| u32::try_from(days).unwrap_or(0).min(MAX_DAYS))
+    };
+    let cut = |text: &str| text.trim().chars().take(MAX_TEXT).collect::<String>();
+    SelfRenewal {
+        offered: true,
+        days_before: days("self_renewal_availability_start"),
+        days_after: days("self_renewal_if_expired").unwrap_or(0),
+        debt: text(row, "self_renewal_fines_block")
+            .and_then(|amount| amount.parse::<i64>().ok())
+            .and_then(|units| units.checked_mul(100))
+            .filter(|cents| *cents > 0)
+            .map(Money),
+        questions: text(row, "self_renewal_information_message")
+            .unwrap_or_default()
+            .split('|')
+            .map(cut)
+            .filter(|question| !question.is_empty())
+            .take(MAX_QUESTIONS)
+            .collect(),
+        refusal: text(row, "self_renewal_failure_message")
+            .filter(|text| text.trim() != KOHA_SELF_RENEWAL_FAILURE)
+            .map(|text| cut(&text))
+            .unwrap_or_default(),
+    }
+    .checked()
+    .ok()
+}
+
 /// The category, and whether it took the default period.
 fn category(row: &Row) -> Option<(KohaCategory, bool)> {
     let code = text(row, "categorycode")?;
@@ -988,6 +1033,7 @@ fn category(row: &Row) -> Option<(KohaCategory, bool)> {
             due_notices: DueNotices::default(),
             guarantee: KohaGuarantee::default(),
             expiry_notice: text(row, "enforce_expiry_notice").as_deref() == Some("1"),
+            self_renewal: self_renewal(row),
             long_overdue_spared: false,
         },
         default,

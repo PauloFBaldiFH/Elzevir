@@ -265,7 +265,7 @@ impl Surfaces {
         request(self.address, "GET", to, &self.account, "")
     }
 
-    /// The terminal's answer to message `29`.
+    /// The terminal's answers to message `29` and then to `65`, which asks for all loans.
     fn terminal(&self, barcode: &str) -> String {
         let mut stream =
             TcpStream::connect_timeout(&self.terminal, Duration::from_secs(5)).unwrap();
@@ -275,12 +275,12 @@ impl Surfaces {
         write!(
             stream,
             "9300CNcir|COsynthetic-password|\r29NN20261126    143005                  \
-             AOCentral|AAW0001|AB{barcode}|\r"
+             AOCentral|AAW0001|AB{barcode}|\r6520261126    143005AOCentral|AAW0001|\r"
         )
         .unwrap();
         let mut answered = Vec::new();
         let mut buffer = [0_u8; 512];
-        while answered.split(|byte| *byte == b'\r').count() < 3 {
+        while answered.split(|byte| *byte == b'\r').count() < 4 {
             let read = stream.read(&mut buffer).unwrap();
             assert!(read > 0, "closed: {answered:?}");
             answered.extend(buffer.iter().take(read));
@@ -305,6 +305,11 @@ impl Surfaces {
         let terminal = self.terminal(barcode);
         assert!(
             terminal.contains("\r300NUN") && terminal.contains(&format!("|AF{}|", reason.terminal)),
+            "{barcode}: {terminal}"
+        );
+        // "Renew all" renews none of these loans, for the same reasons (sip2.md, item 28a).
+        assert!(
+            terminal.contains("\r6610000") && terminal.contains(&format!("|BN{barcode}|")),
             "{barcode}: {terminal}"
         );
     }

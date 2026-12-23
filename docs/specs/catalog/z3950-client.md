@@ -28,7 +28,7 @@ The task has two parts, each in its own PR:
 6. **Search**: database(s) from configuration, result set `default`, `smallSetUpperBound = 0`, `largeSetLowerBound = 1`, `mediumSetPresentNumber = 0` (search returns no records, which come in Present), and the Type-1 (RPN) query with the Bib-1 attribute set.
 7. **Type-1 query**, following Koha's rule (`C4::Breeding::_bib_build_query` and `_build_query`):
    1. filled-in fields in alphabetical order by their Koha names (`author`, `isbn`, `issn`, `srchany`, `title`; Elzevir's `any` is Koha's `srchany`);
-   2. each with Koha's attributes: ISBN `1=7 5=1`, ISSN `1=8 5=1`, title `1=4`, author `1=1003`, any field `1=1016`;
+   2. each with Koha's attributes: ISBN `1=7 5=1`, ISSN `1=8 5=1`, title `1=4`, author `1=1003`, any field `1=1016`. A server may have its own ([copy cataloging](copy-cataloging.md), item 12);
    3. terms joined by left-associative `and`, as in Koha's PQF `@and @and t1 t2 t3`: `(t1 and t2) and t3`;
    4. the term is sent as `general` (byte string) in UTF-8, with ISBN already normalized ([draft sources](draft-sources.md), item 7).
 8. **Search response**: total records, search status, and the diagnostic if present (Bib-1 condition number and additional text).
@@ -52,11 +52,15 @@ The task has two parts, each in its own PR:
     database = "catalogo"      # uma ou mais, separadas por vírgula
     syntax = "usmarc"          # opcional: usmarc ou unimarc
     encoding = "auto"          # opcional: auto, utf-8, marc-8 (usmarc) ou iso-5426 (unimarc)
+    attributes = "4=1"         # opcional: atributos de toda busca
     timeout_seconds = 10       # opcional, de 1 a 60
     enabled = true             # opcional
+
+    [draft_sources.fields]     # opcional: atributos de um campo
+    title = "1=4 5=100"
     ```
 
-16. `name`, `timeout_seconds`, and `enabled` work as in SRU. `host` is required (name or address, with no scheme or port, colons only in an IPv6 address). `port` goes from 1 to 65535. `database` is required, with each name at most 64 characters. `syntax` is Koha's setting of the same name; `unimarc` is refused on a server of authority records, because UNIMARC authorities are not read from servers yet. `encoding` accepts `marc-8` only with `usmarc` and `iso-5426` only with `unimarc`. SRU keys (`url`, `version`, `record_schema`, `fields`) are errors on a Z39.50 server, and Z39.50 keys are errors on an SRU server.
+16. `name`, `timeout_seconds`, and `enabled` work as in SRU. `host` is required (name or address, with no scheme or port, colons only in an IPv6 address). `port` goes from 1 to 65535. `database` is required, with each name at most 64 characters. `syntax` is Koha's setting of the same name; `unimarc` is refused on a server of authority records, because UNIMARC authorities are not read from servers yet. `encoding` accepts `marc-8` only with `usmarc` and `iso-5426` only with `unimarc`. `attributes` and `fields` are the attributes of [copy cataloging](copy-cataloging.md), item 12. SRU keys (`url`, `version`, `record_schema`) are errors on a Z39.50 server, and Z39.50 keys are errors on an SRU server.
 17. A draft's origin is `z3950:<name>`.
 18. The exchange is connect, Init, Search, and Present if the total reaches the requested page, then Close. The server timeout applies to the whole exchange, rather than each step.
 18a. **A page sent in parts.** A server sends only the records that fit its message size (`presentStatus` `partial-2`, for example) and may send fewer than asked for other reasons. Elzevir counts what came, without relying on the status, and asks again for the rest of the page, on the same connection and within the same deadline, until the page is whole. It stops when the server sends nothing, sends a diagnostic, closes, runs out of time, or repeats the page from its start. What already came is kept, and the number of records the server did not send goes to the result (**missing**), which the screen and the command show.

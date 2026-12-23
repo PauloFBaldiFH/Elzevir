@@ -27,6 +27,7 @@ use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::RestrictionKind;
 use elzevir_web_templates::{
     I18n, OpacAccount, OpacGuarantorView, OpacLoan, OpacNote, OpacNotice, OpacRelative,
+    OwnRenewalOffer,
 };
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -180,14 +181,27 @@ pub(crate) struct AccountParams {
 
 /// What the account says of an enrolment that ended or is about to end
 /// (docs/specs/circulation/expiry-notices.md, item 13).
-async fn enrolment(state: &AppState, expires: Date, today: Date) -> Option<String> {
+async fn enrolment(
+    state: &AppState,
+    expires: Date,
+    today: Date,
+    renewable: bool,
+) -> Option<String> {
     let t = &state.inner.i18n;
+    let (ended_key, ending_key) = if renewable {
+        (
+            "opac-enrolment-ended-renewable",
+            "opac-enrolment-ending-renewable",
+        )
+    } else {
+        ("opac-enrolment-ended", "opac-enrolment-ending")
+    };
     if is_expired(expires, today) {
         let ended = crate::patrons::shown(t, expires);
-        return Some(t.get_with("opac-enrolment-ended", "date", &ended));
+        return Some(t.get_with(ended_key, "date", &ended));
     }
     let ending = crate::enrolment_ending::warning(state, expires, today).await?;
-    Some(ending.text(t, "opac-enrolment-ending"))
+    Some(ending.text(t, ending_key))
 }
 
 /// The patron's automatic renewal, on or off, when the library lets patrons change it.
@@ -234,7 +248,9 @@ pub(crate) async fn account(
     let privacy = crate::policy_consent::on_account(&state, patron).await;
     let expired = left_to_the_desk(&policy, account.expires, today);
     let t = &state.inner.i18n;
-    let enrolment = enrolment(&state, account.expires, today).await;
+    let own_renewal = crate::opac_self_renewal::offer(&state, patron).await;
+    let renewable = matches!(own_renewal, Some(OwnRenewalOffer::Open(_)));
+    let enrolment = enrolment(&state, account.expires, today, renewable).await;
     no_store(render(&OpacAccount {
         t,
         policy: privacy.link,
@@ -251,11 +267,12 @@ pub(crate) async fn account(
             .map(|line| (line.name.clone(), line.value.clone()))
             .collect(),
         enrolment,
+        own_renewal,
         messages: crate::patron_messages::own_rows(&state, &messages),
         restrictions: restriction_lines(t, &circulation.restrictions, expired),
         owed: (circulation.owed.0 > 0)
             .then(|| t.get_with("opac-owes", "amount", &money(t, circulation.owed))),
-        notice: notice(t, &params, &circulation.loans),
+        notice: notice(t, &params, &circulation.loans, account.expires),
         can_renew: circulation.restrictions.is_empty() && !expired,
         loans: circulation
             .loans
@@ -437,7 +454,12 @@ fn loan_line(t: &I18n, loan: &PatronLoan, now: &Zoned) -> OpacLoan {
 }
 
 /// What the page says after a renewal; an unknown code or barcode says nothing.
-fn notice(t: &I18n, params: &AccountParams, loans: &[PatronLoan]) -> Option<OpacNotice> {
+fn notice(
+    t: &I18n,
+    params: &AccountParams,
+    loans: &[PatronLoan],
+    expires: Date,
+) -> Option<OpacNotice> {
     if let Some(barcode) = &params.renovado {
         let text = match loans.iter().find(|loan| &loan.barcode == barcode) {
             Some(loan) => t.get_texts(
@@ -449,6 +471,16 @@ fn notice(t: &I18n, params: &AccountParams, loans: &[PatronLoan]) -> Option<Opac
         return Some(OpacNotice {
             refused: false,
             text,
+        });
+    }
+    if params.aviso.as_deref() == Some("inscricao") {
+        return Some(OpacNotice {
+            refused: false,
+            text: t.get_with(
+                "opac-self-renewal-done",
+                "date",
+                &crate::patrons::shown(t, expires),
+            ),
         });
     }
     if let Some((refused, key)) = params.aviso.as_deref().and_then(done_key) {
