@@ -161,6 +161,9 @@ fn dispatch(
             report_id,
             change,
         } => crate::reports::library::apply_change(tx, *owner, *report_id, change),
+        WriteCommand::ChangeReportGroup { by, group, change } => {
+            crate::reports::library::institution::change_group(tx, *by, *group, change)
+        }
         WriteCommand::RecordReportRun(operator, run) => {
             crate::reports::library::record_run(tx, *operator, run)
         }

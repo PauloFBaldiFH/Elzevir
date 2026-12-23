@@ -1,3 +1,6 @@
+-- Undo migration 291 (the groups of the reports of the institution; its columns go with
+-- the reports below).
+DROP TABLE report_groups;
 -- Undo migration 290 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;

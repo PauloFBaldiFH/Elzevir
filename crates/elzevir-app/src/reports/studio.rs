@@ -305,11 +305,14 @@ pub struct Preview {
 }
 
 /// Failures safe to report to the operator without SQL or operational schema.
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum PreviewError {
     /// The request is invalid, unauthorized by the SQL policy, or exceeds the budget.
     #[error("query refused or preview budget exhausted")]
     Refused,
+    /// The report was not saved or moved, for a reason the person can do something about.
+    #[error(transparent)]
+    Told(#[from] super::institution::ReportRefusal),
     /// The operational reader could not take a snapshot.
     #[error("inventory preview unavailable")]
     Unavailable,
@@ -440,8 +443,23 @@ pub struct History {
     pub recipients: Vec<(i64, String)>,
     /// Stored definition at the requested revision, with the current report title.
     pub selected: Draft,
-    /// Revision number, authoring mode and UTC save time, newest first.
-    pub revisions: Vec<(i64, String, String)>,
+    /// Its revisions, newest first.
+    pub revisions: Vec<Revision>,
+    /// Whether it is of the institution, and not of the person who opened it.
+    pub of_institution: bool,
+}
+
+/// One revision of a report.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Revision {
+    /// Its number, from 1.
+    pub number: i64,
+    /// Its authoring mode.
+    pub mode: String,
+    /// When it was saved, in UTC.
+    pub saved_at: String,
+    /// The login of who saved it, if the account is still there.
+    pub saved_by: Option<String>,
 }
 
 /// A single owner preference, independent of the current report revision.
@@ -458,8 +476,26 @@ pub enum LibraryChange {
     },
     /// Mark or unmark a report.
     Favorite(bool),
-    /// Replace the category, clearing it when empty.
+    /// Replace the category of a report of this person, clearing it when empty.
     Category(String),
+    /// Give a report of this person to the institution.
+    Give {
+        /// The revision the person saw.
+        revision: i64,
+        /// Its title there, which no other report of the institution has.
+        name: String,
+        /// Where it stands.
+        shelf: Option<super::institution::Shelf>,
+    },
+    /// Put a report of the institution on a shelf, or on none.
+    Shelve(Option<super::institution::Shelf>),
+    /// Remove a report of the institution.
+    Remove {
+        /// The revision the person saw.
+        revision: i64,
+        /// The title the person saw, which its History keeps.
+        name: String,
+    },
 }
 
 impl LibraryChange {
@@ -470,6 +506,9 @@ impl LibraryChange {
             Self::Share { .. } => "reports.share",
             Self::Category(_) => "reports.category",
             Self::Favorite(_) => "reports.favorite",
+            Self::Give { .. } => "reports.give",
+            Self::Shelve(_) => "reports.shelve",
+            Self::Remove { .. } => "reports.remove",
         }
     }
 }

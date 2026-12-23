@@ -91,6 +91,8 @@ pub enum AuditEntity {
     Settings,
     /// A server records are copied from.
     SourceServer,
+    /// A saved report, of a person or of the institution.
+    Report,
 }
 
 /// The id of the one [`AuditEntity::CirculationRules`] entity.
@@ -112,7 +114,7 @@ pub const RECORD_DEFAULTS: i64 = 7;
 
 impl AuditEntity {
     /// Every kind, in number order.
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 25] = [
         Self::Hub,
         Self::Work,
         Self::Instance,
@@ -137,6 +139,7 @@ impl AuditEntity {
         Self::CirculationRules,
         Self::Settings,
         Self::SourceServer,
+        Self::Report,
     ];
 
     /// The number `audit_entities.entity_kind` stores. Hub to Item keep the numbers of
@@ -168,6 +171,7 @@ impl AuditEntity {
             Self::CirculationRules => 22,
             Self::Settings => 23,
             Self::SourceServer => 24,
+            Self::Report => 25,
         }
     }
 
@@ -346,7 +350,21 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
                 .id(E::Instance, family.instance.0)
                 .or(Untouched::Bulk)
         }
-        WriteCommand::RecordReportRun(staff, _) | WriteCommand::SaveReport(staff, _) | WriteCommand::ChangeReportLibrary { owner: staff, .. } => one(E::StaffAccount, staff.0),
+        WriteCommand::RecordReportRun(staff, _) | WriteCommand::ChangeReportGroup { by: staff, .. } => one(E::StaffAccount, staff.0),
+        WriteCommand::SaveReport(staff, _) => Touches::default()
+            .id(E::StaffAccount, staff.0)
+            .maybe(E::Report, as_variant!(output, WriteOutput::ReportSaved).copied())
+            .or(Untouched::Bulk),
+        WriteCommand::ChangeReportLibrary { owner: staff, report_id, change } => {
+            use crate::reports::studio::LibraryChange as C;
+            let touched = Touches::default().id(E::StaffAccount, staff.0);
+            match change {
+                // What a person keeps for themselves changes nothing of the report.
+                C::Favorite(_) | C::Category(_) | C::Share { .. } => touched,
+                C::Give { .. } | C::Shelve(_) | C::Remove { .. } => touched.id(E::Report, *report_id),
+            }
+            .or(Untouched::Bulk)
+        }
         WriteCommand::ImportAuthorities(_)
         | WriteCommand::MigrateKohaAuthorities(_)
         | WriteCommand::MigrateKohaList(_)

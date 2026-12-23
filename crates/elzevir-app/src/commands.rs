@@ -78,6 +78,16 @@ pub enum WriteCommand {
         /// Desired state, independent of the current revision.
         change: LibraryChange,
     },
+    /// A change to a group of the reports of the institution.
+    #[serde(skip)]
+    ChangeReportGroup {
+        /// Who asks.
+        by: StaffId,
+        /// Which group.
+        group: crate::reports::institution::GroupId,
+        /// What changes.
+        change: crate::reports::institution::GroupChange,
+    },
     /// In-process repository operation. Its operator must come from an authorized session.
     #[serde(skip)]
     Repository(Box<crate::repository::RepositoryCommand>),
@@ -283,6 +293,25 @@ enum AuditPayload<'a> {
     ReportFavorite {
         report_id: i64,
         favorite: bool,
+    },
+    ReportGiven {
+        report_id: i64,
+        revision: i64,
+        name: &'a str,
+        shelved: bool,
+    },
+    ReportShelved {
+        report_id: i64,
+        shelved: bool,
+    },
+    ReportRemoved {
+        report_id: i64,
+        revision: i64,
+        name: &'a str,
+    },
+    ReportGroup {
+        report_group: i64,
+        removed: bool,
     },
     Report {
         report_id: i64,
@@ -553,6 +582,9 @@ pub enum WriteRefusal {
     /// The report changed or this revision cannot be saved.
     #[error("report revision refused")]
     ReportRevision,
+    /// The report was not saved or moved, and the person can do something about it.
+    #[error(transparent)]
+    Report(#[from] crate::reports::institution::ReportRefusal),
     /// Domain refusal from the repository.
     #[error(transparent)]
     Repository(crate::repository::RepositoryError),
@@ -931,6 +963,42 @@ impl WriteCommand {
                 report_id: *report_id,
                 favorite: *favorite,
             },
+            Self::ChangeReportLibrary {
+                report_id,
+                change:
+                    LibraryChange::Give {
+                        revision,
+                        name,
+                        shelf,
+                    },
+                ..
+            } => AuditPayload::ReportGiven {
+                report_id: *report_id,
+                revision: *revision,
+                name,
+                shelved: shelf.is_some(),
+            },
+            Self::ChangeReportLibrary {
+                report_id,
+                change: LibraryChange::Shelve(shelf),
+                ..
+            } => AuditPayload::ReportShelved {
+                report_id: *report_id,
+                shelved: shelf.is_some(),
+            },
+            Self::ChangeReportLibrary {
+                report_id,
+                change: LibraryChange::Remove { revision, name },
+                ..
+            } => AuditPayload::ReportRemoved {
+                report_id: *report_id,
+                revision: *revision,
+                name,
+            },
+            Self::ChangeReportGroup { group, change, .. } => AuditPayload::ReportGroup {
+                report_group: group.0,
+                removed: matches!(change, crate::reports::institution::GroupChange::Remove),
+            },
             Self::RecordReportRun(_, run) => AuditPayload::ReportRun(run),
             Self::SaveReport(_, draft) => AuditPayload::Report {
                 report_id: draft.id,
@@ -1055,6 +1123,7 @@ impl WriteCommand {
             Self::RecordReportRun(_, _) => "reports.run",
             Self::SaveReport(_, _) => "reports.save",
             Self::ChangeReportLibrary { change, .. } => change.kind(),
+            Self::ChangeReportGroup { .. } => "reports.group",
             Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportRecipe(_) => "recipe.import",
@@ -1145,7 +1214,8 @@ impl WriteCommand {
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
             Self::RecordReportRun(_, _)
             | Self::SaveReport(_, _)
-            | Self::ChangeReportLibrary { .. } => Permission::ReportStudio,
+            | Self::ChangeReportLibrary { .. }
+            | Self::ChangeReportGroup { .. } => Permission::ReportStudio,
             // Koha: `tools.edit_additional_contents`.
             Self::Content(_) => Permission::NewsAndPages,
             // Koha: the `serials` module (frequencies-and-patterns.md, item 19).
