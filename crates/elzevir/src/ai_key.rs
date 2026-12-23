@@ -127,12 +127,15 @@ impl KeyFile {
     pub fn draw(folder: &Path) -> Result<String, KeyError> {
         let mut drawn = [0; 16];
         getrandom::fill(&mut drawn).map_err(|_| KeyError::Unavailable)?;
-        let mut folders = std::fs::DirBuilder::new();
         #[cfg(unix)]
-        {
+        let folders = {
             use std::os::unix::fs::DirBuilderExt as _;
+            let mut folders = std::fs::DirBuilder::new();
             folders.mode(0o700);
-        }
+            folders
+        };
+        #[cfg(not(unix))]
+        let folders = std::fs::DirBuilder::new();
         match folders.create(folder.join(OWN_KEYS)) {
             Err(error) if error.kind() != std::io::ErrorKind::AlreadyExists => {
                 Err(KeyError::Unavailable)

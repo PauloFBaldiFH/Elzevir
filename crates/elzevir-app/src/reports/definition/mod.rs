@@ -7,6 +7,7 @@
 //! compiler takes nothing else, so a name the author typed cannot reach a statement.
 
 mod check;
+mod offers;
 #[cfg(test)]
 mod tests;
 mod version_1;
@@ -70,7 +71,7 @@ pub struct Definition<F = Path, M = Path> {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub questions: Vec<Question>,
     /// The rows themselves, or what they add up to.
-    pub show: Show<F>,
+    pub show: Show<F, M>,
     /// Which rows count. Absent for all.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filter: Option<Filter<F, M>>,
@@ -81,27 +82,72 @@ pub struct Definition<F = Path, M = Path> {
 
 /// What one line of the result is.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Show<F = Path> {
+#[serde(
+    rename_all = "snake_case",
+    bound(deserialize = "F: Deserialize<'de>, M: Deserialize<'de>")
+)]
+pub enum Show<F = Path, M = Path> {
     /// One row of the entity.
-    Rows(Rows<F>),
+    Rows(Rows<F, M>),
     /// The rows that are alike in the groups.
     Summary(Summary<F>),
 }
 
 /// The columns of each row, and how rows are sorted.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields, bound(deserialize = "F: Deserialize<'de>"))]
-pub struct Rows<F = Path> {
+#[serde(
+    deny_unknown_fields,
+    bound(deserialize = "F: Deserialize<'de>, M: Deserialize<'de>")
+)]
+pub struct Rows<F = Path, M = Path> {
     /// What is shown, in order.
-    pub columns: Vec<Column<F>>,
+    pub columns: Vec<Shown<F, M>>,
     /// What rows are sorted by. Rows that tie, or all of them, follow the entity's key.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub order: Vec<Order<F>>,
 }
 
-/// The groups rows fall into, and what is measured in each. Lines follow the groups, smallest
-/// first, and rows with no value come before the others as a group of their own.
+/// One column of the rows.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    untagged,
+    bound(deserialize = "F: Deserialize<'de>, M: Deserialize<'de>")
+)]
+pub enum Shown<F = Path, M = Path> {
+    /// A field of the row, or of one it leads to.
+    Field(Column<F>),
+    /// What a list of the row comes to.
+    List(ListColumn<F, M>),
+}
+
+/// A column over the rows a link leads to. It never multiplies the rows of the report.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    deny_unknown_fields,
+    bound(deserialize = "F: Deserialize<'de>, M: Deserialize<'de>")
+)]
+pub struct ListColumn<F = Path, M = Path> {
+    /// Which rows count.
+    pub list: Related<F, M>,
+    /// What is read of them. Its field is named from the entity the link leads to.
+    pub read: Read<F>,
+    /// Its heading, in the author's words. Absent for the names of the list and the field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+}
+
+/// What a column reads of the rows of a list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Read<F = Path> {
+    /// A measure of them.
+    Measure(Measurement<F>),
+    /// The values of a field in one text, in the order of the list, each once.
+    Joined(F),
+}
+
+/// The groups rows fall into, and what is measured in each. Rows with no value in a group are
+/// a group of their own, before the others.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, bound(deserialize = "F: Deserialize<'de>"))]
 pub struct Summary<F = Path> {
@@ -110,6 +156,30 @@ pub struct Summary<F = Path> {
     pub groups: Vec<Column<F>>,
     /// What is measured, in order.
     pub measures: Vec<Measure<F>>,
+    /// What lines are sorted by. Lines that tie, or all of them, follow the groups.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub order: Vec<Rank<F>>,
+}
+
+/// One level of sorting of a summary.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rank<F = Path> {
+    /// What lines are sorted by, one of those the summary shows.
+    pub by: Ranked<F>,
+    /// Largest or latest first.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub descending: bool,
+}
+
+/// What sorts the lines of a summary.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Ranked<F = Path> {
+    /// The value of a group.
+    Group(F),
+    /// A measure.
+    Measure(Measurement<F>),
 }
 
 /// One measure of a summary.
@@ -306,9 +376,22 @@ pub enum Operand {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Order<F = Path> {
-    /// What rows are sorted by, shown as a column or not.
-    pub by: F,
+    /// What rows are sorted by.
+    pub by: By<F>,
     /// Largest or latest first.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub descending: bool,
+}
+
+/// What sorts the rows of a report.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum By<F = Path> {
+    /// A field, shown as a column or not.
+    Field(F),
+    /// A column over a list, which has no name of its own.
+    Column {
+        /// Its place among the columns, from 1.
+        column: usize,
+    },
 }
