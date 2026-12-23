@@ -260,6 +260,10 @@ hub-pending-desk-records = { $count ->
         [one] 1 minimal record to review
        *[other] { $count } minimal records to review
     }
+hub-pending-duplicate-records = { $count ->
+    [one] 1 group of records that may be one
+   *[other] { $count } groups of records that may be one
+}
 hub-pending-past-bin = { $count ->
     [one] Bin: 1 deletion past its period
    *[other] Bin: { $count } deletions past their period
@@ -283,6 +287,10 @@ hub-pending-self-registrations = { $count ->
 hub-pending-detail-requests = { $count ->
     [one] 1 request to change details
    *[other] { $count } requests to change details
+}
+hub-pending-enrolments-ending = { $count ->
+    [one] 1 enrolment about to end
+   *[other] { $count } enrolments about to end
 }
 hub-pending-erasure-requests = { $count ->
     [one] 1 request to erase data
@@ -1276,6 +1284,8 @@ history-deletion-restored = Everything deleted together restored from the bin
 history-undone = Undid a change
 history-merged = Merged: { $absorbed } into { $kept }
 history-merge-undone = Undid a merge of records
+history-told-apart = Marked as not the same record
+history-listed-again = Listed again as a possible duplicate
 history-items-purged = Items deleted for good from the bin: { $items }
 history-item-moved = Item moved to another record
 history-cataloging-finished = Cataloging said to be done
@@ -1520,6 +1530,18 @@ call-all = Always
 call-later = From the second
 call-never = Never
 call-separator = Separator between parts
+call-trial = Try with a book of the library
+call-trial-hint = Scan the barcode of a book to see the number this profile would give it. Nothing is saved, and the book keeps its number.
+call-trial-barcode = Barcode of a book
+call-trial-see = See its number
+call-trial-empty = Scan or type the barcode of a book.
+call-trial-unknown = No book has the barcode “{ $barcode }”. Check it and try again.
+call-trial-number = With this profile: { $number }
+call-trial-today = On the book today: { $number }
+call-trial-none = The book has no call number today.
+call-trial-classes = The record has more than one classification number ({ $numbers }). This example uses { $used }. When you generate the number of a book, Elzevir asks which one to use.
+call-trial-no-data = Not shown, because the record or the book does not have it: { $parts }.
+call-trial-rule = Left out by the rules of this profile: { $parts }.
 call-starters = Start from a ready profile
 call-starters-hint = Choose the one closest to your library. It fills the fields below, and nothing is saved until you save. The number beside each one is a fictional example.
 call-starter-school = School or small library, with the first three letters of the author
@@ -2030,6 +2052,16 @@ patron-enrolment-title = Enrolment and card
 patron-enrolment-renew = Renew enrolment
 patron-enrolment-ending = The enrolment ends on { $date }.
 enrolment-ending-loans = No loan is due after that day.
+ending-title = Enrolments about to end
+ending-intro = Patrons whose enrolment ends from today until { $date }. Those that already ended are not here.
+ending-intro-branch = Patrons of { $branch } whose enrolment ends from today until { $date }. Those that already ended are not here. To see another branch, change it in the header.
+ending-never = The library chose not to be told of enrolments about to end, so this list is empty. The number of days is in Administration, under Policy choices.
+ending-empty = No enrolment is about to end.
+ending-range = Patrons { $first } to { $last } of { $total }.
+ending-by-day = First to end first
+ending-by-name = By name
+ending-last-day = Ends on
+ending-change-all = Change the end of all of them
 patron-enrolment-renewed = Enrolment renewed until { $date }.
 patron-card-new = New card number
 patron-card-next = Empty: the next number
@@ -2727,6 +2759,28 @@ choice-require-payment-method = Must the desk state the method when it receives 
 choice-require-payment-method-search = payment, method, type, cash, card, Pix, receive, require, RequirePaymentType
 choice-all-fines-need-override = Below the checkout debt limit, must the desk confirm before lending to a patron who owes anything? With "No", the desk is only warned.
 choice-all-fines-need-override-search = debt, confirm, warn, owes, desk, block, matrix, AllFinesNeedOverride
+choice-allow-too-many-override = When the patron already has as many loans as the rules allow, may an account with the Desk exceptions permission lend anyway, giving a reason?
+choice-allow-too-many-override-search = loan, limit, maximum, exception, override, block, desk, matrix, AllowTooManyOverride
+choice-allow-not-for-loan-override = May an account with the Desk exceptions permission lend an item that is not for loan, giving a reason?
+choice-allow-not-for-loan-override-search = not for loan, reference, item, exception, override, block, desk, matrix, AllowNotForLoanOverride
+choice-lost-item-checkout = What does the desk do when it lends an item marked as lost?
+choice-lost-item-checkout-search = lost, item, found, confirm, warn, desk, matrix, IssueLostItem
+choice-lost-item-checkout-confirm = Asks to confirm before lending
+choice-lost-item-checkout-alert = Lends and warns
+choice-lost-item-checkout-nothing = Lends and says nothing
+choice-auto-return-checked-out = When an item still on loan to someone else is lent, does the desk return it and lend it without asking? With "No", the desk asks to confirm first.
+choice-auto-return-checked-out-search = on loan, another, return, lend, checkout, item, confirm, desk, matrix, AutoReturnCheckedOutItems
+choice-overdues-block-checkout = What does the desk do when the patron has an overdue loan and borrows again? A suspended patron is refused before this question.
+choice-overdues-block-checkout-search = overdue, late, borrow, loan, checkout, patron, block, confirm, desk, matrix, OverduesBlockCirc
+choice-overdues-block-checkout-noblock = Lends
+choice-overdues-block-checkout-confirmation = Asks to confirm before lending
+choice-overdues-block-checkout-block = Refuses the loan
+choice-restriction-blocks-renewing = Is a suspended patron refused the renewal of what they already have? This also holds for the automatic renewal and self-service. In their own account, a suspended patron is always sent to the desk.
+choice-restriction-blocks-renewing-search = suspended, restriction, restricted, renew, renewal, patron, block, desk, matrix, RestrictionBlockRenewing
+choice-block-withdrawn-returns = Does the desk refuse the return of an item withdrawn from the collection? Refusing leaves the loan open on the patron, with its fine running. With "No", the item is returned and the desk is told.
+choice-block-withdrawn-returns-search = withdrawn, return, item, block, desk, matrix, BlockReturnOfWithdrawnItems
+choice-block-lost-returns = Does the desk refuse the return of an item marked as lost, leaving it lost and on loan? With "No", it is returned and found, and the refund rule applies.
+choice-block-lost-returns-search = lost, found, return, refund, item, block, desk, matrix, BlockReturnOfLostItems
 choice-overdues-block-renewing = When a patron has overdue loans, which renewals are refused? An account with the Desk exceptions permission can still renew, giving a reason.
 choice-overdues-block-renewing-search = overdue, late, renewal, renew, block, matrix, OverduesBlockRenewing
 choice-overdues-block-renewing-allow = None: overdue loans do not stop a renewal
@@ -2787,6 +2841,8 @@ choice-preview-holds-that-may-move = { $holds ->
 }
 choice-hold-reminder-days = How many days before the last day for pickup does a patron get a reminder of a hold still waiting? Zero sends no reminder.
 choice-hold-reminder-days-search = hold, holds, reminder, pickup, waiting, last day, notice, days, HOLD_REMINDER
+choice-hold-for-suggester = Does the patron who suggested a purchase get a hold on the title when it is ordered, or when it arrives if there was no item to hold yet?
+choice-hold-for-suggester-search = hold, holds, purchase suggestion, suggested, order, acquisition, automatic, PlaceHoldsOnOrdersFromSuggestions
 choice-group-event-notices = Notices of renewals and new holds
 choice-renewal-notice = Does a renewal send a notice to a patron who asked for the checkout message?
 choice-renewal-notice-search = renewal, renew, loan, checkout, notice, message, e-mail, RenewalSendNotice
@@ -3055,7 +3111,15 @@ block-matrix-change = Change
 block-matrix-change-label = Change the answer to: { $situation }
 block-matrix-debt-over = A patron owes more than the checkout debt limit
 block-matrix-debt-under = A patron owes something, within the checkout debt limit
+block-matrix-loan-limit = The patron has as many loans as the rules allow
+block-matrix-not-for-loan = The item is not for loan
+block-matrix-lost-item = Lending an item marked as lost
 block-matrix-overdue-renewal = Renewing while the patron has overdue loans
+block-matrix-on-loan-to-another = Lending an item still on loan to someone else
+block-matrix-overdue-checkout = Lending to a patron with overdue loans
+block-matrix-restricted-renewal = Renewing for a suspended patron
+block-matrix-withdrawn-return = Returning an item withdrawn from the collection
+block-matrix-lost-return = Returning an item marked as lost
 block-matrix-answer-blocks = Blocks
 block-matrix-answer-needs-exception = Needs an exception
 block-matrix-answer-asks-to-confirm = Asks to confirm
@@ -3563,10 +3627,17 @@ checkout-error-due-not-permitted = This account does not have the Choose the due
 # The same Item read again for the same patron moments after the checkout.
 checkout-already-done = { $barcode } had already been lent to this patron at { $time }, due { $date }. Nothing was recorded again.
 checkout-error-no-due-date = No due date can be found: the calendar has no open day.
-checkin-error-withdrawn = This item is withdrawn and cannot be returned.
+checkin-error-withdrawn = This item is withdrawn, and the library chose to refuse its return. Next: set it aside, or take the withdrawn status off the item.
 renew-error-not-on-loan = This item is not on loan.
 renew-error-on-site = A loan inside the library is not renewed.
 renew-error-too-many = This loan has no renewals left.
+renew-error-suspended = The patron is suspended, and the library doesn't renew for a suspended patron.
+checkout-why-overdue = { $count ->
+    [1] The patron has 1 overdue loan.
+   *[other] The patron has { $count } overdue loans.
+}
+loan-next-return-overdue = Next: return the overdue loans, then lend.
+loan-next-return-overdue-or-confirm = Next: return the overdue loans, or confirm to lend anyway.
 renew-error-overdue = An overdue loan blocks the renewal.
 renew-error-exception-not-permitted = This account does not have the Desk exceptions permission, so the renewal was not overridden and nothing changed.
 renew-error-too-soon = It is too soon to renew this loan.
@@ -4431,7 +4502,6 @@ checkout-confirm-due-beyond = The date chosen, { $chosen }, is after the loan pe
 loan-source-rule = Source: the circulation rule “{ $rule }”, { $value }, set for { $branch } · { $category } · { $policy }.
 loan-source-no-rule = Source: no circulation rule “{ $rule }” covers this branch, patron category and policy, so the value is 0.
 loan-setting-choice = the policy choice “{ $question }”
-loan-setting-lost-item = the handling of a lost item at checkout
 loan-source-koha-default = Source: { $setting }, at Koha's default; the library saved no other value.
 loan-source-file = Source: { $setting }, with the value elzevir.toml gives in { $key }.
 loan-source-institution = Source: { $setting }, with the value the library saved (version { $version } of the choices).
@@ -4451,7 +4521,8 @@ loan-next-lift = Next: lift it on the patron's record.
 loan-next-renew-enrolment = Next: renew the enrolment on the patron's record.
 loan-next-pay = Next: receive a payment in the patron's account.
 loan-next-return-loan = Next: return a loan first.
-loan-next-confirm-limit = Next: confirm to lend past the limit, or return a loan first.
+loan-next-open-exception-or-return = Next: open a desk exception with its reason to lend past the limit, or return a loan first.
+loan-next-ask-exception-or-return = Next: return a loan first, or ask someone with the Desk exceptions permission to open an exception.
 loan-next-change-rule = The rule is changed under Administration › Circulation rules.
 loan-next-ask-rule = Only an account with the Circulation policy permission changes this rule.
 loan-next-change-choice = The choice is changed under Administration › Policy choices.
@@ -4465,7 +4536,8 @@ loan-next-open-exception-or-sooner = Open a desk exception, or choose an earlier
 loan-next-ask-exception-or-pay = Next: receive a payment first, or ask someone with the Desk exceptions permission to open an exception.
 loan-next-ask-exception-or-sooner = An account with the Desk exceptions permission can open it; or choose an earlier date.
 loan-next-confirm = Next: confirm to lend anyway.
-loan-next-confirm-or-status = Next: confirm to lend anyway, or change the item's status in the catalog.
+loan-next-open-exception-or-status = Next: open a desk exception with its reason to lend anyway, or change the item's status in the catalog.
+loan-next-ask-exception-or-status = Next: change the item's status in the catalog, or ask someone with the Desk exceptions permission to open an exception.
 loan-next-confirm-past-date = Next: confirm to lend until that date, such as for a loan written on paper before, or choose another date.
 loan-next-confirm-found = Next: confirm to lend it; the loan marks it found.
 loan-next-confirm-shortened = Next: confirm to lend for the shorter period, or tick “Keep the loan period” before confirming.
@@ -4824,7 +4896,9 @@ receipt-total = Total
 receipt-owed = Still owed
 receipt-void = Void
 checkin-found = It was lost; it is found now.
-checkin-kept-lost = It stays lost and on loan.
+checkin-not-returned = Not returned: { $barcode }.
+checkin-withdrawn = This item is withdrawn from the collection.
+checkin-kept-lost = It stays lost, and on loan if it was: the library chose to refuse the return of lost items.
 checkin-send = Send it to { $branch }.
 checkin-needs = It belongs at { $branch }: send it there.
 checkin-arrived = Its transfer from { $branch } has arrived.
@@ -4833,7 +4907,7 @@ checkin-wrong-branch = It is in transit to { $branch }: send it there.
 checkin-next = Next step:
 checkin-next-shelve = Put it back on the shelf at { $branch }.
 checkin-next-look = Look at it before it goes back on the shelf; its status is “{ $status }”.
-checkin-next-stays-lost = Keep it at the desk until the loss is settled on the item's status.
+checkin-next-stays-lost = Keep it at the desk, take the lost status off the item, then return it.
 checkin-next-set-aside = Set it aside for the hold.
 checkin-next-keep-for-hold = Keep it apart for the hold, for whoever sets holds aside.
 checkin-next-hold-shelf = Put it on the hold shelf.
@@ -4939,6 +5013,7 @@ trail-patrons-start-password-recovery = Password recovery started
 trail-patrons-recover-password = Password chosen through recovery
 trail-patrons-withdraw-password-recovery = Password recovery withdrawn
 trail-patrons-renew-enrolment = Enrolment renewed
+trail-patrons-renew-own-enrolment = Enrolment renewed by the patron
 trail-patrons-replace-card = Card replaced
 trail-patrons-merge = Merged with another record
 trail-patrons-ask-details = Change of details requested
@@ -4966,6 +5041,7 @@ trail-desk-exception-note = through a desk exception: { $reason } ({ $note }).
 trail-circ-undo-checkout = Checkout of { $barcode } undone
 trail-undo-reason = because: { $reason }.
 trail-undo-reason-note = because: { $reason } ({ $note }).
+trail-circ-returned-at-checkout = Returned { $barcode }, when it was lent to someone else
 trail-circ-checkin = Returned { $barcode }
 trail-return-date-box = with the return box's date, { $date }.
 trail-return-date-given = with the return date given at the desk, { $date }.
@@ -5018,6 +5094,7 @@ trail-catalog-purge-deletion = Deleted for good from the bin
 trail-catalog-undo-save = Undid a change
 trail-catalog-merge-instances = Merged with another record
 trail-catalog-undo-merge = Undid a merge of records
+trail-catalog-tell-records-apart = Marked as not the same record, or listed again
 trail-acquisitions-receive-order-line = Received from an order
 trail-hold-about = Hold number { $number } of { $patron }
 trail-line-about = Account line number { $number } of { $patron }
@@ -5116,6 +5193,10 @@ trail-reports-category = Report category updated
 trail-reports-share = Report sharing updated
 trail-reports-favorite = Report favorite updated
 trail-reports-run = Report response prepared
+trail-reports-run-patrons = Opened { $report } with patron data: { $fields }
+trail-reports-run-patrons-file = Downloaded { $report } with patron data: { $fields }
+trail-reports-run-own = report { $number }
+trail-reports-run-received = a report shared by a colleague
 trail-reports-save = Report saved
 trail-catalog-create-branch = Branch added: { $name }
 trail-catalog-create-policy = Circulation policy added: { $name }
@@ -5167,6 +5248,7 @@ trail-patrons-update-category = Category saved: { $name }
 trail-patrons-delete-category = Category deleted
 trail-patrons-set-category-guarantee = Guarantor rules changed
 trail-patrons-set-category-expiry-notice = Whether everyone is told that the enrolment is about to end changed
+trail-patrons-set-category-self-renewal = Renewal by the patron changed
 trail-circ-set-due-notices = Due date notices changed
 trail-catalog-settings-profile = Call number profile changed
 trail-catalog-settings-save = Catalog settings saved
@@ -5484,6 +5566,7 @@ notice-renewal-on-site = it is an on-site loan.
 notice-renewal-too-late = it is past the time allowed for automatic renewal.
 notice-renewal-too-soon = it is too soon to renew it.
 notice-renewal-too-many = you have reached the maximum number of renewals.
+notice-renewal-restricted = your registration is suspended.
 notice-renewal-overdue = you have overdue items.
 notice-renewal-owing = you owe more than the library allows.
 notice-renewal-on-hold = another patron has a hold on it.
@@ -5518,11 +5601,13 @@ notice-suggestion-rejected-body =
 
     Reason: { $reason }
 notice-suggestion-ordered-subject = Your purchase suggestion was ordered
-notice-suggestion-ordered-body = The library ordered it. You will hear from us again when it is ready for loan.
+notice-suggestion-ordered-body = The library ordered it. You will hear from us again when it is ready for loan. { $hold }
 notice-suggestion-available-subject = Your purchase suggestion is available
-notice-suggestion-available-body = It is now part of the collection and ready for loan.
+notice-suggestion-available-body = It is now part of the collection and ready for loan. { $hold }
 notice-suggestion-no-author = not given
 notice-suggestion-no-reason = not given
+notice-suggestion-hold-offered = To keep it for you, place a hold in your account, under Purchase suggestions.
+notice-suggestion-hold-placed = You already have a hold on it, and we will tell you when it is waiting for you.
 notice-claim-subject = Claim of serial issues not received
 notice-claim-body =
     To { $vendor },
@@ -5557,8 +5642,8 @@ notice-order-claim-line-isbn = { $title } (ISBN { $isbn }): basket { $basket }, 
 notice-order-claim-price = { $price } { $currency }
 notice-mobile-suggestion-accepted = { $library }: your suggestion { $title } was accepted.
 notice-mobile-suggestion-rejected = { $library }: your suggestion { $title } was declined. Reason: { $reason }
-notice-mobile-suggestion-ordered = { $library }: your suggestion { $title } was ordered.
-notice-mobile-suggestion-available = { $library }: your suggestion { $title } is available for loan.
+notice-mobile-suggestion-ordered = { $library }: your suggestion { $title } was ordered. { $hold }
+notice-mobile-suggestion-available = { $library }: your suggestion { $title } is available for loan. { $hold }
 notice-mobile-serial-alert = { $library }: new issue of { $title }: { $issue }, at { $branch }.
 notice-serial-alert-subject = New issue available: { $title }
 notice-serial-alert-body =
@@ -5618,6 +5703,16 @@ board-cancel = Cancel
 board-remove = Delete note
 board-edit = Edit
 board-opac-badge = OPAC
+board-arrivals = Your order arrived
+board-arrival = { $count ->
+    [one] 1 copy, { $day }
+   *[other] { $count } copies, { $day }
+}
+board-arrivals-more = { $count ->
+    [one] And 1 more.
+   *[other] And { $count } more.
+}
+board-arrivals-seen = Seen
 board-error-empty = The note cannot be empty.
 board-error-long = The note is longer than 1,400 characters.
 board-error-full = The board already keeps 50 notes. Delete an old one first.
@@ -5848,6 +5943,23 @@ opac-account-category = Category
 opac-account-expires = Enrolment valid until
 opac-enrolment-ending = Your enrolment ends on { $date }. Please talk to the library to renew it.
 opac-enrolment-ended = Your enrolment ended on { $date }. Please talk to the library to renew it.
+opac-enrolment-ending-renewable = Your enrolment ends on { $date }. You can renew it here.
+opac-enrolment-ended-renewable = Your enrolment ended on { $date }. You can still renew it here.
+opac-self-renewal-title = Renew my enrolment
+opac-self-renewal-dates = Your enrolment is valid until { $now }. Once renewed, it will be valid until { $renewed }.
+opac-self-renewal-check = Check what the library knows about you
+opac-self-renewal-change = Something changed: ask to correct it
+opac-self-renewal-missing = not given
+opac-self-renewal-unanswered = Answer every question with yes or no.
+opac-self-renewal-do = Renew
+opac-self-renewal-done = Your enrolment was renewed until { $date }.
+opac-self-renewal-answered-no = This renewal has to be made at the library. Please bring a document.
+opac-self-renewal-not-offered = Your enrolment is renewed at the library. Please talk to the staff.
+opac-self-renewal-restricted = You cannot renew your enrolment here while your account has a restriction. Please talk to the library.
+opac-self-renewal-early = Your enrolment can be renewed here from { $date } on.
+opac-self-renewal-late = Your enrolment could be renewed here until { $date }. Please talk to the library to renew it.
+opac-self-renewal-debt = You cannot renew your enrolment here: { $owed } is owed, and the limit is { $limit }. Please talk to the library.
+opac-self-renewal-no-later-day = Renewing now would not give your enrolment more time. Please talk to the library.
 opac-hold-place = Place a hold
 opac-save-record = Save record
 opac-hold-hint = The first copy to come free is set aside for you at the library you choose; we let you know when it is waiting.
@@ -7154,6 +7266,7 @@ studio-field-bibframe-property = BIBFRAME property
 studio-field-bibframe-class = BIBFRAME class
 studio-entity-loan = Loan
 studio-many-loans = Loans
+studio-entity-patron = Patron
 studio-field-on-loan = On loan
 studio-field-loan-count = Times lent
 studio-field-loan-id = Loan number
@@ -7172,6 +7285,11 @@ studio-field-renewed-at = Last renewed on, with the time
 studio-field-auto-renew = Renewed automatically
 studio-field-on-site = For use on site
 studio-field-loan-category = Patron category
+studio-field-patron-id = Patron number
+studio-field-patron-name = Name (surname, preferred or first name)
+studio-field-last-issued-on = Last checkout on
+studio-field-open-loan-count = Items on loan now
+studio-field-anonymized = Anonymized
 studio-relation-loan-branch = Checkout branch
 studio-relation-return-branch = Return branch
 studio-export = Download preview
@@ -8303,6 +8421,26 @@ guarantee-may-guarantee = May be guarantors
 guarantee-limit-guarantees = Guarantees' debt limit
 guarantee-limit-family = Family debt limit
 patron-category-expiry-notice = Always tell these patrons that their enrolment is about to end
+self-renewal-title = Renewal by the patron
+self-renewal-intro = Patrons of this category may renew their own enrolment from their account, without coming to the desk. A restriction stops it, and so does a debt that stops a checkout.
+self-renewal-offered = Patrons of this category may renew their own enrolment
+self-renewal-before = From how many days before the last day
+self-renewal-before-hint = { $count ->
+    [0] Empty: only on the last day, because the library does not warn before it.
+    [one] Empty: from 1 day before, when the library starts to warn.
+   *[other] Empty: from { $count } days before, when the library starts to warn.
+}
+self-renewal-after = Until how many days after the last day
+self-renewal-after-hint = Empty: until the last day, and not after the enrolment ends.
+self-renewal-debt-below = Even over the debt limit, while owing less than
+self-renewal-debt-hint = Empty: the debt limits of a checkout count.
+self-renewal-questions = Questions the patron answers first
+self-renewal-questions-hint = One to a line, at most 10, to be answered with yes or no: "Do you still live at the same address?" Who answers no to any of them does not renew.
+self-renewal-refusal = What to say to who answers no
+self-renewal-refusal-hint = Empty: "This renewal has to be made at the library. Please bring a document."
+self-renewal-error-days = The days go from 0 to 32,767, in whole numbers.
+self-renewal-error-debt = Type the debt as an amount, such as 12.50.
+self-renewal-error-text = There are at most 10 questions, and each text has at most 500 characters.
 guarantor-view-title = What the guarantors see
 guarantor-view-staff-hint = The guarantors who are patrons see these on their own OPAC account.
 guarantor-view-checkouts = Current loans
@@ -8888,6 +9026,44 @@ merge-record-done-emptied = Went to the bin, left with nothing in it: { $block }
 merge-record-open-kept = Open the block that stayed
 
 ## Likely duplicate authorities (docs/specs/catalog/authority-merge.md, items 17 and 18)
+record-duplicates-title = Possible duplicates
+record-duplicates-hint = Records with the same ISBN or ISSN. Merge the ones that are the same, or mark the ones that are not: the volumes of a set, for example, may all carry the ISBN of the set.
+record-duplicates-apart-hint = Records with the same number that somebody marked as not the same. “List again” takes that back.
+record-duplicates-view-groups = To review
+record-duplicates-view-apart = Marked as not the same
+record-duplicates-none = No two records share an ISBN or an ISSN.
+record-duplicates-apart-none = Nothing was marked as not the same.
+record-duplicates-total = { $count ->
+    [one] { $count } group
+   *[other] { $count } groups
+}
+record-duplicates-pairs = { $count ->
+    [one] { $count } pair
+   *[other] { $count } pairs
+}
+record-duplicates-same-isbn = Same ISBN { $value }
+record-duplicates-same-issn = Same ISSN { $value }
+record-duplicates-items = { $count ->
+    [0] no Items
+    [one] 1 Item
+   *[other] { $count } Items
+}
+record-duplicates-more = { $count ->
+    [one] And 1 more record with the same number.
+   *[other] And { $count } more records with the same number.
+}
+record-duplicates-wrong-number = So many records with one number usually means that the number is wrong. Correct it in the records instead of merging them.
+record-duplicates-merge = Merge…
+record-duplicates-merge-label = Merge “{ $title }” into the first record of the group
+record-duplicates-first = Most Items
+record-duplicates-apart = Not the same
+record-duplicates-apart-label = Keep this record apart from the others of the group
+record-duplicates-join = List again
+record-duplicates-told-apart = Marked. It is in “Marked as not the same”, where it can be taken back.
+record-duplicates-listed-again = Taken back. The two are possible duplicates again.
+record-duplicates-gone = Nothing was marked: { $record } is no longer in the catalog. The list below is up to date.
+record-duplicates-too-many = Nothing was marked: at most { $limit } records at a time.
+record-duplicates-pages = Pages of possible duplicates
 tool-authority-duplicates = Duplicate authorities
 authority-duplicates-title = Likely duplicate authorities
 authority-duplicates-hint = Authorities of one class whose headings match once case, accents and final punctuation are ignored, or that carry the same identifier. Merge them into the most used one, or mark the ones that are not the same.
@@ -9272,12 +9448,65 @@ sources-choice-hint = Choose which servers your searches ask. The choice is your
 sources-choice-reset = Go back to the choice of the library
 sources-choice-none = No server is asked. Next step: tick at least one above.
 sources-choice-failed = The choice was not kept, because the system did not answer. Next step: tick it again.
+sources-import = Import a list
+sources-export-json = Export the list (JSON)
+sources-export-csv = Export for a spreadsheet (CSV)
+sources-import-title = Import a list of servers
+sources-import-file = The file
+sources-import-other = Read another file
+sources-import-hint = Use the list exported from another Elzevir, a spreadsheet saved as CSV, a JSON or YAML file, or the “z3950servers” table of Koha in SQL. The file is read and shown first, and nothing enters until you confirm. A password in the file is not kept.
+sources-import-choose-file = File with the list
+sources-import-read = Read the file
+sources-import-summary = { $total ->
+        [one] 1 server in the file
+       *[other] { $total } servers in the file
+    }: { $new } new, { $listed } left out as repeated and { $problems } with a problem. Nothing has entered yet.
+sources-import-unread = The file has fields Elzevir does not use, and their content was not read: { $fields }.
+sources-import-new = New servers
+sources-import-new-hint = The ones ticked enter as listed: they are kept, and the search does not ask them until someone on the staff says so.
+sources-import-enters = Enters
+sources-import-choose = Import “{ $name }”
+sources-import-renamed = In the file its name is “{ $name }”. The list already has a server with that name.
+sources-import-confirm = Import the ones ticked
+sources-import-none-chosen = Nothing entered, because no new server is ticked. Next step: tick at least one.
+sources-import-done = { $count ->
+        [0] No server entered, because the list already had them all.
+        [one] 1 server entered, and the search does not ask it yet. Next step: test the server and press “Ask” if you want to use it.
+       *[other] { $count } servers entered, and the search does not ask them yet. Next step: test the ones you care about and press “Ask” on each.
+    }
+sources-import-problems = Servers with a problem
+sources-import-here = Repeated servers
+sources-import-number = No. in the file
+sources-import-why = Why it does not enter
+sources-import-listed = Already on the list, with the name “{ $name }”.
+sources-import-repeated = The same as no. { $number } of this file.
+sources-import-no-kind = The protocol is missing. Write z3950 or sru in the “kind” field.
+sources-import-choice = The “{ $field }” field says “{ $value }”. Write one of these: { $takes }.
+sources-import-other-protocol = A { $protocol } server has no “{ $field }” field. Delete its value or correct the protocol.
+sources-import-too-big = Nothing was read: the file has more than { $limit } MiB. Next step: split the list into smaller files.
+sources-import-too-many = Nothing was read: the file has more than { $limit } servers. Next step: split the list into smaller files.
+sources-import-not-text = Nothing was read: the file is not UTF-8 text. Next step: in a spreadsheet, save it as “CSV UTF-8”.
+sources-import-broken = Nothing was read: line { $line } of the file is incomplete or breaks the format. Next step: correct the line, or export the list again.
+sources-import-no-servers = Nothing was read: the file has no list of servers. Next step: export a list and use that file as a model. In CSV, the first line has the names of the columns.
+sources-koha-password = In Koha it had a login or a password, which were not kept. Without them the server may refuse the search.
+sources-koha-transformation = In Koha its records went through a transformation (XSLT), which does not come.
+sources-koha-attributes = In Koha its searches had attributes of their own, which do not come.
+sources-koha-libraries = In Koha only some libraries used it. Here it is for all of them.
+sources-koha-options = In Koha it had an SRU option Elzevir does not have.
+sources-koha-fields = In Koha it had a search index Elzevir does not use.
+sources-koha-charset = The character set of Koha does not come. Elzevir reads what the record says.
+sources-koha-time-limit = Its time limit was above the longest one and was reduced.
+sources-koha-name = Its name was missing or too long. Check how it is now.
+sources-koha-no-address = The address is empty or is not that of a server. Correct the address in the file.
+sources-koha-no-database = The database has a name the search does not take. Correct the name in the file.
+sources-koha-no-format = Elzevir does not read the record format it asks for. It reads MARC 21, and UNIMARC in bibliographic records only.
 trail-source-server-about = Server { $name }
 trail-source-server-gone = Server number { $number }, deleted
 trail-source-server-back = Back to the server
 trail-sources-add-server = Server added
 trail-sources-enter-servers-of-file = Server read from the elzevir.toml file
 trail-sources-migrate-koha-servers = Server brought from Koha
+trail-sources-import-servers = Server imported from a file
 trail-sources-edit-server = Server changed:
 trail-sources-edit-server-whole = Server changed (no earlier entry in the History to compare with)
 trail-sources-set-server-state-in-use = Put in use
@@ -9837,6 +10066,22 @@ opac-rules-error-too-many = Nothing was saved: { $given } rules are marked and t
 opac-rules-error-unregistered = Nothing was saved: a branch, shelving location, collection or circulation policy you marked was deleted meanwhile. It is no longer in the list; save again.
 opac-rules-error-category = Nothing was saved: a patron category you marked was deleted meanwhile. It is no longer in the list; save again.
 opac-rules-error-no-status = Nothing was saved: number 0 of “{ $status }” means an item with nothing wrong. Mark another number.
+opac-on-order-title = Items on the way
+choice-opac-on-order = Say in the OPAC how many items of a title were ordered and did not come yet?
+choice-opac-on-order-search = opac, on order, ordered, on the way, purchase, acquisition, coming, OPACAcquisitionDetails
+opac-on-order-no = No: the public sees a title only by the items the library has
+opac-on-order-yes = Yes: “On the way”, with how many, in the search and on the record. Never the vendor or the price
+opac-on-order-titles = { $count ->
+    [0] No title of the OPAC has items on the way now.
+    [one] 1 title of the OPAC has items on the way now.
+   *[other] { $count } titles of the OPAC have items on the way now.
+}
+opac-on-order-saved = Saved. It is already in force.
+opac-on-order-error-stale = Nothing was saved: someone changed the catalog settings meanwhile. The choice below is the one in force now; choose again and save.
+opac-on-the-way = { $count ->
+    [one] On the way: 1 item ordered
+   *[other] On the way: { $count } items ordered
+}
 
 ## What waits for the cataloger (docs/specs/catalog/quality-rules.md, section 5).
 to-catalog-title = Titles received to catalog
@@ -9873,7 +10118,13 @@ desk-record-found-alike = The collection already has the barcode { $barcode }, o
 desk-record-found-same-isbn = “{ $title }” already has this ISBN. This may be one more copy of it, which whoever catalogs adds to that record.
 desk-record-taken = Nothing was created: the barcode { $barcode } is already on “{ $title }”.
 desk-record-created = Created: “{ $title }”, barcode { $barcode }. It can be lent now.
+desk-record-created-patron = “{ $title }” has a minimal record now, with the barcode { $barcode }. The public does not see it, and it waits for the cataloger.
 desk-record-list = See the ones that wait for review
+desk-record-offer = The book is the library's and nobody has cataloged it?
+desk-record-offer-hint = Write a minimal record and lend it now. It is born hidden from the public and waits for the cataloger.
+desk-record-offer-ask = If the book is the library's and nobody has cataloged it, someone with the permission “Create a minimal record at the desk” registers it, and then it can be lent.
+desk-record-create-lend = Create and lend
+desk-record-create-anyway-lend = Create anyway and lend
 desk-record-error-barcode-empty = Read or type the barcode of the label.
 desk-record-error-barcode = A barcode has at most 64 characters and no space in the middle.
 desk-record-error-policy = Choose the circulation policy.
@@ -11109,6 +11360,8 @@ opac-suggestion-reason = Library's reason: { $reason }
 opac-suggestion-delete = Delete
 opac-suggestion-sent = Your suggestion was sent.
 opac-suggestion-deleted = Your suggestion was deleted.
+opac-suggestion-hold = Place a hold, to pick up at { $branch }
+opac-suggestion-waiting = You have a hold on it
 staff-suggestion-title = Suggest a purchase
 staff-suggestion-hint = For a patron, type their card number; leave it empty for a suggestion of the library itself. The patron's limits do not apply here.
 staff-suggestion-card = Patron's card number

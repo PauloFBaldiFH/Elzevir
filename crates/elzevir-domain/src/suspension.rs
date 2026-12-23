@@ -95,7 +95,7 @@ pub struct LateSuspension {
     /// The day it came back.
     pub returned: Date,
     /// The day the patron claimed they had already returned it, when the days late stop
-    /// there (DEV-0023).
+    /// there (DEV-0025).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub claimed: Option<Date>,
     /// The days late, as fines count them.
@@ -197,7 +197,7 @@ pub struct LateReturn<'a> {
     /// When it was returned, from which the suspension runs.
     pub returned: &'a Zoned,
     /// When it stopped being late: the return, or before it the day the patron claimed they
-    /// had already returned the Item (DEV-0023).
+    /// had already returned the Item (DEV-0025).
     pub late_until: &'a Zoned,
     /// The calendar of the control branch.
     pub calendar: &'a Calendar,

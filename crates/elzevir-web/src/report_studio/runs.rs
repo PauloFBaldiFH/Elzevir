@@ -62,6 +62,8 @@ pub(super) async fn release(
                 operation,
                 download,
                 saved,
+                // The form of the editor has no source with a patron.
+                patron_fields: Vec::new(),
             },
         )
     })

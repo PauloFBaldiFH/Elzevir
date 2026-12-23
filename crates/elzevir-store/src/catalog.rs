@@ -40,6 +40,17 @@ use elzevir_domain::statement::{EntityKind, EntityRef, Statement};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
 
+/// Creates a circulation policy with only a name.
+fn new_policy(connection: &Connection, name: &str) -> Result<CatalogOutput, StoreError> {
+    connection.execute_cached(
+        "INSERT INTO circulation_policies (name) VALUES (?1)",
+        params![name],
+    )?;
+    Ok(CatalogOutput::Policy(PolicyId(
+        connection.last_insert_rowid(),
+    )))
+}
+
 /// Applies one catalog command inside the writer's savepoint.
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
     let connection = tx.connection();
@@ -52,15 +63,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
                 .map_err(StoreError::from)?;
             CatalogOutput::Branch(BranchId(connection.last_insert_rowid()))
         }
-        CatalogCommand::CreatePolicy { name } => {
-            connection
-                .execute_cached(
-                    "INSERT INTO circulation_policies (name) VALUES (?1)",
-                    params![name],
-                )
-                .map_err(StoreError::from)?;
-            CatalogOutput::Policy(PolicyId(connection.last_insert_rowid()))
-        }
+        CatalogCommand::CreatePolicy { name } => new_policy(connection, name)?,
         CatalogCommand::CreateHub { title } => {
             CatalogOutput::Hub(new_hub(connection, title, None)?)
         }
@@ -112,6 +115,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::MergeWorks(merge) => crate::record_merge::merge_works(tx, merge)?,
         CatalogCommand::MergeHubs(merge) => crate::record_merge::merge_hubs(tx, merge)?,
         CatalogCommand::UndoMerge(undo) => crate::record_merge::undo_merge(tx, *undo)?,
+        CatalogCommand::TellApart(told) => crate::record_duplicates::tell_apart(tx, told)?,
         CatalogCommand::ChangeSavedList(change) => {
             crate::saved_lists::change_saved_list(tx, change)?
         }
@@ -1552,6 +1556,14 @@ impl CatalogReader for ElzevirStore {
     fn withdrawn(&self, id: InstanceId) -> Result<bool, CatalogReadError> {
         self.readers()
             .read(|c| crate::record_bin::withdrawn(c, id))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn standing(&self, id: InstanceId) -> Result<InstanceId, CatalogReadError> {
+        let named = crate::record_bin::entity(EntityKind::Instance, id.0);
+        self.readers()
+            .read(|c| crate::record_merge::standing(c, named))
+            .map(|stands| InstanceId(stands.id))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 

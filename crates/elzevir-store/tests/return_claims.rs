@@ -592,7 +592,7 @@ fn replay(given_up: GivenUp) -> (usize, usize) {
         let (_, replay) = current.as_mut().unwrap();
         replay.step(step);
         let lines = sorted(lines);
-        // The suspension stops at the claim, 5 days late, and not at the finding (DEV-0023).
+        // The suspension stops at the claim, 5 days late, and not at the finding (DEV-0025).
         let suspended = if claims != "-" && suspended == "8" {
             "5"
         } else {

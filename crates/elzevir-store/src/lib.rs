@@ -93,6 +93,7 @@ mod editing;
 mod editor;
 mod effects;
 mod elzevir;
+mod enrolments_ending;
 mod expiry_notices;
 mod funds;
 mod guarantors;
@@ -102,6 +103,7 @@ mod koha_serials;
 mod koha_serials_verify;
 mod koha_subscriptions;
 mod koha_suggestions;
+mod order_arrivals;
 mod order_cancellations;
 mod order_duplicates;
 mod order_line_funds;
@@ -206,6 +208,7 @@ mod notice_center;
 mod notice_destinations;
 mod notices;
 mod oai;
+mod on_the_way;
 mod opac_rules;
 mod overdue_fines;
 mod overdue_reports;
@@ -231,6 +234,7 @@ mod print_settings;
 mod purchase_suggestions;
 mod quality_rules;
 mod self_registration;
+mod self_renewal;
 mod serial_issues;
 mod serial_item_making;
 mod serial_settings;
@@ -238,6 +242,7 @@ mod shelf_inventory;
 mod source_servers;
 mod suggestion_costs;
 mod suggestion_decisions;
+mod suggestion_holds;
 mod suggestion_index;
 mod suggestion_record;
 mod suggestion_worklist;
@@ -261,6 +266,7 @@ mod readers;
 mod receipts;
 mod record_bin;
 mod record_defaults;
+mod record_duplicates;
 mod record_lists;
 mod record_merge;
 mod record_use;
@@ -337,6 +343,9 @@ pub struct Store<H: CommandHandler> {
     /// The groups of likely duplicates, computed once for each change outside the
     /// circulation desk.
     duplicate_groups: versioned::Versioned<Vec<elzevir_app::authority_duplicates::DuplicateGroup>>,
+    /// The groups of Instances that are possibly one, computed once for each change outside
+    /// the circulation desk.
+    duplicate_records: versioned::Versioned<Vec<elzevir_app::record_duplicates::RecordGroup>>,
     /// The file's circulation values, which every read of the policy resolves with.
     circulation: elzevir_domain::policy::CirculationFile,
 }
@@ -353,6 +362,7 @@ impl<H: CommandHandler> Store<H> {
             code_lists: _,
             shared_identifiers: _,
             duplicate_groups: _,
+            duplicate_records: _,
             circulation: _,
         } = self;
         drop(readers);
@@ -375,6 +385,7 @@ impl<H: CommandHandler> Store<H> {
             code_lists: versioned::Versioned::default(),
             shared_identifiers: versioned::Versioned::default(),
             duplicate_groups: versioned::Versioned::default(),
+            duplicate_records: versioned::Versioned::default(),
             circulation: config.circulation,
         })
     }
