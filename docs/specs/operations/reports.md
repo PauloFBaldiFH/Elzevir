@@ -914,14 +914,26 @@ What the fixed reports and the wizards of Koha leave to SQL: which rules the des
 In Koha every saved report belongs to everyone who opens reports. Until here every report of the Studio belonged to one person, and another could only take a copy. A library needs both.
 
 1. **A report belongs to a person or to the institution.** A personal report is as before: only its owner opens and changes it, and shares copies. A report of the institution is listed to every account that opens the Studio, which runs it, copies it, and changes it, as `create_reports` allows in Koha. A run still asks the account for what the report reads: the branches granted to it, and the permission of each entity and field.
-2. **Moving.** The owner moves a report to the institution, with a title no other report of the institution has. It leaves the owner's reports, with its revisions; its copies in the hands of others go, as after any new revision, because everyone opens the original now. Nobody owns it after that: an account that is disabled takes no report of the institution with it. The way back is a copy: any account can take one for itself, and removing the original is item 5.
-3. **Groups and subgroups.** The reports of the institution are listed by group and, inside it, by subgroup, two levels as in Koha. A report without a group is listed first. A group is a name the library writes, up to 60 characters, and no two of the same place are equal, letter case aside. A group is created when it is first used, and it can be renamed. Renaming one to a name that is there joins the two. One that no report uses is not listed, and it stays offered until it is removed.
+2. **Moving.** The owner moves a report to the institution, with a title no other report of the institution has. It leaves the owner's reports, with its revisions; its copies in the hands of others go, as after any new revision, because everyone opens the original now. Nobody owns it after that: an account that is disabled takes no report of the institution with it. The way back is a copy: any account can take one for itself, and deleting the original is item 5.
+3. **Groups and subgroups.** The reports of the institution are listed by group and, inside it, by subgroup, two levels as in Koha. A report without a group is listed first. A group is a name the library writes, up to 60 characters, and no two of the same place are equal, letter case aside. A group is created when it is first used, and it can be renamed. Renaming one to a name that is there joins the two. One that no report uses is not in the filter of the list, and it stays offered until it is deleted. Deleting a group leaves its reports without one and deletes the subgroups inside it.
 4. **SQL reports.** One written in SQL is of the institution as any other, and only accounts with the SQL permission see it in the list, open it, or change it, the rule of the personal library.
-5. **Removing.** Whoever changes a report of the institution can remove it, saying so in a second step. The History keeps that it existed, with its title.
-6. **Two people at once.** A change says the revision it started from. When someone saved in between, nothing is saved, the page says who is ahead, and what was typed stays.
-7. **History.** Every report has a History, read by the audit reader: created, each new revision, moved to the institution, put in a group, removed, and each run is in the History of the account that ran it. The History of a report of the institution is for whoever opens it; that of a personal one is its owner's. It says who and when, and never the text of the report.
+5. **Deleting.** Whoever changes a report of the institution can delete it, saying so in a second step. It stops existing for everyone, with its revisions. The History keeps that it existed, with its title.
+6. **Two people at once.** A change says the revision it started from. When someone saved in between, nothing is saved, the page says who is ahead and when that was saved, and what was typed stays.
+7. **History.** Every report has a History, read by the audit reader: created, each new revision, moved to the institution, put in a group, deleted. Each run is in the History of the account that ran it. The History of a report of the institution is for whoever opens it; that of a personal one is its owner's, and that of a deleted one is for every account with the Studio. It says who and when, and never the text of the report.
 8. **What comes from Koha.** The switch brings the groups and the subgroups with their names (`REPORT_GROUP`, `REPORT_SUBGROUP`, whose `lib_opac` is the code of the group above), so the library finds its shelves ready. The codes are read at the boundary and not kept. The SQL of the reports does not come (corpus, item 11), and what stays behind is on the [switch list](../migration/koha-left-behind.md).
 9. **Differences from Koha.** A report has an owner until it is given to everyone, so a draft does not crowd the list of the library. There are two levels with free names, without codes. Koha lets two people overwrite each other.
+10. **Limits.** The institution keeps up to 1,000 reports. A report keeps up to 100 revisions, as a personal one does. A title has up to 100 characters.
+11. **Screens.** All ask for the Studio permission, and none is in the hub of another area.
+
+| Address | What it is |
+|---|---|
+| `/equipe/relatorios/instituicao` | The list: search by title, by group, and by one's favorites; sorted by group, title, or last revision; 50 to a page |
+| `/equipe/relatorios/instituicao/{id}` | One report: who saved the current revision, its group, its deletion |
+| `/equipe/relatorios/instituicao/grupos` | The groups: another name, joining, deletion |
+| `/equipe/relatorios/estudio/{id}/instituicao` | Giving a report of one's own to the institution, reached from its revision history |
+| `/equipe/relatorios/estudio/{id}/alteracoes` | The History of a report |
+
+Running, editing, the revisions, and the copies are the pages of the Studio, the same for both kinds of report.
 
 ## Reporting Studio • first analytical surface
 

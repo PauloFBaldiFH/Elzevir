@@ -1,0 +1,26 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("report-groups-title") }}{% endblock %}
+{% block content %}
+<div class="report-studio">
+<nav><a href="/equipe/relatorios/instituicao">{{ t.get("report-all-title") }}</a></nav>
+<h1>{{ t.get("report-groups-title") }}</h1>
+<p>{{ t.get("report-groups-about") }}</p>
+{% if let Some(notice) = notice %}<p id="report-group-refused" class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if rows.is_empty() %}<p role="status">{{ t.get("report-groups-empty") }}</p>{% else %}
+<div class="studio-table"><table class="report-lines">
+<thead><tr><th scope="col">{{ t.get("report-group") }}</th><th scope="col">{{ t.get("reports-title") }}</th><th scope="col">{{ t.get("studio-actions") }}</th></tr></thead>
+<tbody>{% for row in rows %}<tr>
+<td><form method="post" class="studio-bar" action="/equipe/relatorios/instituicao/grupos" data-unsaved="{{ row.refused }}">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="guardar"><input type="hidden" name="group" value="{{ row.id }}">
+<label>{% if row.inside %}{{ t.get("report-subgroup") }}{% else %}{{ t.get("report-group") }}{% endif %}
+<input name="name" required maxlength="60" value="{{ row.typed }}"{% if row.refused %} aria-invalid="true" aria-describedby="report-group-refused" autofocus{% endif %}></label>
+<button type="submit">{{ t.get("report-group-rename") }}<span class="visually-hidden"> · {{ row.name }}</span></button></form></td>
+<td>{{ row.reports }}</td>
+<td><details><summary>{{ t.get("report-group-delete") }}<span class="visually-hidden"> · {{ row.name }}</span></summary>
+<p>{{ t.get("report-group-delete-about") }}</p>
+<form method="post" action="/equipe/relatorios/instituicao/grupos">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="apagar"><input type="hidden" name="group" value="{{ row.id }}">
+<button type="submit">{{ t.get("report-group-delete-now") }}<span class="visually-hidden"> · {{ row.name }}</span></button></form></details></td>
+</tr>{% endfor %}</tbody></table></div>{% endif %}
+</div>
+{% endblock %}

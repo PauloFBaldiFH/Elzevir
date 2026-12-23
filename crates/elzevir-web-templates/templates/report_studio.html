@@ -14,6 +14,7 @@
 <h1>{{ t.get("studio-title") }}</h1>
 <nav><a href="/equipe/relatorios/estudio">{{ t.get("studio-new") }}</a></nav>
 {% if id == 0 %}<p><a href="/equipe/relatorios/estudio/modelos">{{ t.get("studio-templates") }}</a></p>
+<p><a href="/equipe/relatorios/instituicao">{{ t.get("report-all-title") }}</a></p>
 <details><summary>{{ t.get("studio-import-definition") }}</summary>
 <form method="post" enctype="multipart/form-data" action="/equipe/relatorios/estudio/importar">
 <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -203,6 +204,7 @@
 </dl></details>
 {% if period.is_some() || funds.is_some() %}{% call sample_files() %}{% endcall %}{% endif %}
 </form>
+{% if let Some(text) = told %}<p role="alert" id="studio-error">{{ text }}</p>{% endif %}
 {% if let Some(key) = message %}<p role="alert" id="studio-error">{{ t.get(key) }}
 {% if let Some((line, column, offset)) = sql_position %}<a href="#studio-sql" data-sql-offset="{{ offset }}">{{ t.get_numbers("studio-sql-position", [("line", *line as u64), ("column", *column as u64)]) }}</a>{% endif %}</p>{% endif %}
 {% if let Some(refusal) = refusal %}<p role="alert" class="codes-alert codes-refused" tabindex="-1" autofocus>{{ refusal }}</p>{% endif %}

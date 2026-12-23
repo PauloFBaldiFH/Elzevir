@@ -135,7 +135,8 @@ fn a_list_of_values_the_switch_reads_is_not_left() {
         "CREATE TABLE `authorised_values` (`id` int, `category` varchar(32), \
          `authorised_value` varchar(80));\n\
          INSERT INTO `authorised_values` VALUES (1,'LOST','1'),(2,'BAIRRO','C'),\
-         (3,'BAIRRO','N'),(4,'CCODE','FIC'),(5,'SCHOOL','A'),(6,'LOC','EST');\n\
+         (3,'BAIRRO','N'),(4,'CCODE','FIC'),(5,'SCHOOL','A'),(6,'LOC','EST'),\
+         (7,'REPORT_GROUP','C'),(8,'REPORT_SUBGROUP','W');\n\
          CREATE TABLE `borrower_attribute_types` (`code` varchar(64), \
          `authorised_value_category` varchar(32));\n\
          INSERT INTO `borrower_attribute_types` VALUES ('SCHOOL','SCHOOL'),('NOTE',NULL);",

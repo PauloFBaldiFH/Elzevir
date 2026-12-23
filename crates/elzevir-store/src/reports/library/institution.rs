@@ -299,6 +299,25 @@ pub(crate) fn change_group(
     Ok(WriteOutput::ReportLibraryChanged)
 }
 
+/// Creates the groups the switch from Koha found, and counts those that were not here.
+pub(crate) fn bring_groups(
+    tx: &WriteTx<'_>,
+    shelves: &[Shelf],
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    let db = tx.connection();
+    let kept = || {
+        db.query_row("SELECT count(*) FROM report_groups", [], |row| row.get(0))
+            .map(crate::reports::count)
+            .map_err(StoreError::from)
+    };
+    let before = kept()?;
+    for shelf in shelves {
+        shelf_id(db, Some(shelf))?;
+    }
+    let brought = usize::try_from(kept()?.saturating_sub(before)).unwrap_or(usize::MAX);
+    Ok(WriteOutput::ReportGroupsBrought(brought))
+}
+
 /// Moves what stands in a group to another, and removes the group.
 fn join(db: &Connection, from: i64, to: i64) -> rusqlite::Result<()> {
     let subgroups: Vec<(i64, String)> = db

@@ -88,6 +88,10 @@ pub enum WriteCommand {
         /// What changes.
         change: crate::reports::institution::GroupChange,
     },
+    /// `reports.bring_groups`: the groups of reports the switch from Koha found, by name. One
+    /// already here stays as it is (reports.md, "Reports of the institution", item 8).
+    #[serde(skip)]
+    BringReportGroups(Vec<crate::reports::institution::Shelf>),
     /// In-process repository operation. Its operator must come from an authorized session.
     #[serde(skip)]
     Repository(Box<crate::repository::RepositoryCommand>),
@@ -436,6 +440,8 @@ pub enum WriteOutput {
     KohaAuthoritiesMigrated(usize),
     /// What the switch did with one Koha list.
     KohaListMigrated(crate::koha_migration::KohaListWritten),
+    /// How many groups of reports the switch created.
+    ReportGroupsBrought(usize),
     /// What the switch did with each Koha label batch, in Koha's order.
     KohaLabelBatchesMigrated(Vec<crate::koha_migration::KohaBatchWritten>),
     /// What the switch did with each Koha card batch, in Koha's order.
@@ -906,6 +912,7 @@ impl WriteCommand {
             Self::MigrateKohaAuthorities(batch) => Some(batch.len()),
             // A batch's description and Items stay at the edge, as the lists' do.
             Self::MigrateKohaLabelBatches(batches) => Some(batches.len()),
+            Self::BringReportGroups(shelves) => Some(shelves.len()),
             // Card batches name patrons: only their count is written (patron-cards.md,
             // item 44).
             Self::MigrateKohaCardBatches(batches) => Some(batches.len()),
@@ -980,11 +987,11 @@ impl WriteCommand {
             },
             Self::ChangeReportLibrary {
                 report_id,
-                change: LibraryChange::Shelve(shelf),
+                change: LibraryChange::Shelve(place),
                 ..
             } => AuditPayload::ReportShelved {
                 report_id: *report_id,
-                shelved: shelf.is_some(),
+                shelved: place.is_some(),
             },
             Self::ChangeReportLibrary {
                 report_id,
@@ -1133,6 +1140,7 @@ impl WriteCommand {
             Self::MigrateKohaAuthorities(_) => "catalog.migrate_koha_authorities",
             Self::MigrateKohaList(_) => "catalog.migrate_koha_list",
             Self::MigrateKohaLabelBatches(_) => "labels.migrate_koha_batches",
+            Self::BringReportGroups(_) => "reports.bring_groups",
             Self::MigrateKohaCardBatches(_) => "cards.migrate_koha_batches",
             Self::KohaSwitchReported(_) => "koha.switch_reported",
             Self::KohaSwitchPreviewed(_) => "koha.switch_previewed",
@@ -1303,6 +1311,7 @@ impl WriteCommand {
             | Self::LabelBatches(_)
             | Self::ShelfInventory(_)
             | Self::MigrateKohaLabelBatches(_)
+            | Self::BringReportGroups(_)
             | Self::Cover(_)
             | Self::CaptureUsage(_, _)
             | Self::ConfirmCapture(_)

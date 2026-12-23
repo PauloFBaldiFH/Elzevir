@@ -576,6 +576,14 @@ fn staff_line(kind: &str, staff: &crate::commands::StaffCommand) -> Option<What>
 /// (docs/specs/operations/reports.md, "Patrons in a report"). Any other run is a line of its
 /// kind.
 fn report_line(entry: &TrailEntry) -> Option<What> {
+    // These two name the report, which may have another title now or be gone.
+    if matches!(&*entry.kind, "reports.give" | "reports.remove") {
+        let command = serde_json::from_str::<Value>(&entry.command).ok()?;
+        return Some(What::Named {
+            kind: entry.kind.clone(),
+            name: command.get("name")?.as_str()?.to_owned(),
+        });
+    }
     if entry.kind != "reports.run" {
         return None;
     }

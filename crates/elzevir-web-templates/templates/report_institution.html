@@ -1,0 +1,47 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("report-all-title") }}{% endblock %}
+{% block content %}
+<div class="report-studio">
+<nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a>
+<a href="/equipe/relatorios/estudio">{{ t.get("studio-title") }}</a>
+<a href="/equipe/relatorios/instituicao/grupos">{{ t.get("report-groups-title") }}</a></nav>
+<h1>{{ t.get("report-all-title") }}</h1>
+<p>{{ t.get("report-all-about") }}</p>
+{% if any %}
+<form method="get" class="studio-bar" action="/equipe/relatorios/instituicao">
+<label>{{ t.get("studio-search") }} <input type="search" name="q" value="{{ search }}" maxlength="100"></label>
+{% if !groups.is_empty() %}<label>{{ t.get("report-group") }} <select name="grupo">
+<option value="">{{ t.get("report-group-any") }}</option>
+{% for (id, name, chosen) in groups %}<option value="{{ id }}"{% if *chosen %} selected{% endif %}>{{ name }}</option>{% endfor %}
+</select></label>{% endif %}
+<label><input type="checkbox" name="favoritos" value="true"{% if favorites %} checked{% endif %}> {{ t.get("studio-favorites-only") }}</label>
+<label>{{ t.get("studio-sort") }} <select name="ordem"><option value="grupo">{{ t.get("report-group") }}</option>
+<option value="titulo"{% if by_title %} selected{% endif %}>{{ t.get("studio-name") }}</option>
+<option value="recentes"{% if by_date %} selected{% endif %}>{{ t.get("studio-recent") }}</option></select></label>
+<button type="submit">{{ t.get("studio-search") }}</button>
+{% if narrowed %}<a href="/equipe/relatorios/instituicao">{{ t.get("facet-clear") }}</a>{% endif %}
+</form>
+{% if rows.is_empty() %}<p role="status">{{ t.get("studio-no-match") }}</p>{% else %}
+<div class="studio-table"><table class="report-lines"><caption>{{ count }}</caption>
+<thead><tr><th scope="col">{{ t.get("report-group") }}</th><th scope="col">{{ t.get("studio-name") }}</th>
+<th scope="col">{{ t.get("studio-method") }}</th><th scope="col">{{ t.get("studio-revision") }}</th>
+<th scope="col">{{ t.get("studio-saved-at") }}</th><th scope="col">{{ t.get("studio-actions") }}</th></tr></thead>
+<tbody>{% for row in rows %}<tr id="relatorio-{{ row.id }}">
+<td>{% if let Some(shelf) = row.shelf %}{{ shelf }}{% else %}{{ t.get("report-group-none") }}{% endif %}</td>
+<th scope="row"><a href="/equipe/relatorios/estudio{% if row.runs %}/{{ row.id }}/rodar{% else %}?id={{ row.id }}{% endif %}">{{ row.name }}</a></th>
+<td>{% if row.sql %}{{ t.get("studio-sql") }}{% else %}{{ t.get("studio-blocks") }}{% endif %}</td>
+<td>{{ row.revision }}</td><td>{{ row.saved_at }}</td>
+<td><a href="/equipe/relatorios/instituicao/{{ row.id }}">{{ t.get("report-all-open") }}<span class="visually-hidden"> · {{ row.name }}</span></a>
+<form method="post" action="/equipe/relatorios/instituicao">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="report_id" value="{{ row.id }}">
+<input type="hidden" name="volta" value="{{ back }}">
+<button name="favorite" value="{% if row.favorite %}false{% else %}true{% endif %}">{% if row.favorite %}{{ t.get("studio-unfavorite") }}{% else %}{{ t.get("studio-favorite") }}{% endif %}<span class="visually-hidden"> · {{ row.name }}</span></button>
+</form></td></tr>{% endfor %}</tbody></table></div>
+{% if previous.is_some() || next.is_some() %}<nav class="studio-bar">
+{% if let Some(url) = previous %}<a href="{{ url }}" rel="prev">{{ t.get("studio-prev") }}</a>{% endif %}
+{% if let Some(url) = next %}<a href="{{ url }}" rel="next">{{ t.get("studio-next") }}</a>{% endif %}
+</nav>{% endif %}
+{% endif %}
+{% else %}<p role="status">{{ t.get("report-all-empty") }} <a href="/equipe/relatorios/estudio">{{ t.get("studio-title") }}</a></p>{% endif %}
+</div>
+{% endblock %}

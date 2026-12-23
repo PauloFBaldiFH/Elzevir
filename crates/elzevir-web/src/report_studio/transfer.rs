@@ -131,7 +131,7 @@ pub(super) async fn keep(
     };
     match tokio::task::spawn_blocking(move || reader.save_draft(operator, draft)).await {
         Ok(Ok(id)) => Ok(Saved::Own(id).address()),
-        Ok(Err(PreviewError::Refused)) => Err(StatusCode::CONFLICT),
+        Ok(Err(PreviewError::Refused | PreviewError::Told(_))) => Err(StatusCode::CONFLICT),
         _ => Err(StatusCode::SERVICE_UNAVAILABLE),
     }
 }

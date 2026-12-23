@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The reports of the institution through the store, as the screens use them.
 
+use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::reports::ReportReader;
 use elzevir_app::reports::institution::{GroupChange, GroupId, ReportRefusal, Shelf};
 use elzevir_app::reports::studio::{Draft, LibraryChange, PreviewError};
@@ -313,6 +314,27 @@ fn shelves_have_two_levels_and_one_name_each() {
         let refused = library.store.change_report_group(who, group, change);
         assert_eq!(refused, Err(PreviewError::Refused));
     }
+}
+
+#[test]
+fn the_groups_of_koha_come_once_and_join_those_already_here() {
+    let library = library();
+    library.give("One", shelf("CIRCULATION", None));
+    let bring = || {
+        let shelves = [
+            shelf("Circulation", None),
+            shelf("Circulation", Some("Weekly")),
+            shelf("Fines", None),
+        ];
+        let shelves = shelves.into_iter().flatten().collect();
+        let sent = library
+            .store
+            .submit(WriteCommand::BringReportGroups(shelves));
+        sent.unwrap().wait().unwrap()
+    };
+    assert_eq!(bring(), WriteOutput::ReportGroupsBrought(2));
+    assert_eq!(library.groups(), ["CIRCULATION 1", "  Weekly 0", "Fines 0"]);
+    assert_eq!(bring(), WriteOutput::ReportGroupsBrought(0));
 }
 
 #[test]

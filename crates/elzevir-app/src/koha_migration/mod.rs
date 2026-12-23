@@ -53,6 +53,7 @@ mod overdue_rules;
 mod place_names;
 pub(crate) mod policy_answers;
 mod print_settings;
+mod report_groups;
 mod restrictions;
 mod rules;
 mod search_filters;
@@ -722,6 +723,10 @@ pub struct KohaPlan {
     pub uploads: Vec<KohaUpload>,
     /// The search filters (advanced-search.md, item 57).
     pub search_filters: Vec<KohaSearchFilter>,
+    /// The groups and subgroups of Koha's saved reports, by name.
+    pub report_groups: Vec<crate::reports::institution::Shelf>,
+    /// Those without a name, or in a group that is not there.
+    pub report_groups_left: usize,
     /// The acquisitions modules' letters (koha-cutover.md, item 9d).
     pub letters: Vec<KohaLetter>,
 }
@@ -867,6 +872,7 @@ pub fn plan_with(
     label_batches::read(&tables.rows, &mut plan);
     card_batches::read(&tables.rows, &mut plan);
     search_filters::read(&tables.rows, &mut plan);
+    report_groups::read(&tables.rows, &mut plan);
     letters::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);

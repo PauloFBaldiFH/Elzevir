@@ -178,6 +178,9 @@ fn dispatch(
         WriteCommand::ImportAuthorities(cmd) => crate::authority_import::apply(tx, cmd),
         WriteCommand::MigrateKohaAuthorities(batch) => crate::koha_authorities::apply(tx, batch),
         WriteCommand::MigrateKohaList(list) => crate::koha_lists::apply(tx, list),
+        WriteCommand::BringReportGroups(shelves) => {
+            crate::reports::library::institution::bring_groups(tx, shelves)
+        }
         WriteCommand::MigrateKohaLabelBatches(cmd) => crate::koha_label_batches::apply(tx, cmd),
         WriteCommand::MigrateKohaCardBatches(cmd) => crate::koha_card_batches::apply(tx, cmd),
         // The audit row the writer has just written is the whole effect (koha-cutover.md,

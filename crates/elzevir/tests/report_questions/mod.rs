@@ -4,6 +4,7 @@
 
 mod blocks;
 mod files;
+mod institution;
 mod loans;
 mod patrons;
 mod pressed;

@@ -305,7 +305,7 @@ pub(super) enum Table {
     /// `borrower_attributes`.
     Attributes,
     /// `authorised_values`, for the options of the attribute types and the names of the
-    /// item statuses.
+    /// item statuses and of the groups of reports.
     AuthorisedValues,
     /// `currency`, for the SIP2 currency (patron-attributes.md, item 20).
     Currencies,
@@ -846,7 +846,7 @@ impl Table {
             Self::AttributeTypes => ATTRIBUTE_TYPES,
             Self::AttributeTypeBranches => &["bat_code"],
             Self::Attributes => &["id", "borrowernumber", "code", "attribute"],
-            Self::AuthorisedValues => &["id", "category", "authorised_value", "lib"],
+            Self::AuthorisedValues => &["id", "category", "authorised_value", "lib", "lib_opac"],
             Self::Currencies => CURRENCY,
             Self::MessageAttributes => &["message_attribute_id", "message_name"],
             Self::MessagePreferences => MESSAGE_PREFERENCES,
