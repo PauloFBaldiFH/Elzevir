@@ -829,7 +829,8 @@ pub(crate) async fn answer(
             Err(_) => outcome = Outcome::default(),
         }
     }
-    page(state, session, headers, ports, id, outcome).await
+    // Boxed: the record reads much, and every operation on it awaits this.
+    Box::pin(page(state, session, headers, ports, id, outcome)).await
 }
 
 /// What the library told or sends the patron: the alerts of serials, the routing lists they
