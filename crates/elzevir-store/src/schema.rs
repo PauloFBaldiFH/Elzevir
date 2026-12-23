@@ -1247,42 +1247,45 @@ const MIGRATIONS: &[&str] = &[
     // (policy-choices.md, items 29 and 31), columns added by
     // `circulation_settings::add_loan_columns`, `circulation_settings::add_hold_columns`.
     "",
-    // 291: the rows of the block matrix (desk-exceptions.md, items 21 to 31), columns added by
+    // 291: whether the OPAC says how many copies of a title are on the way (orders.md, item
+    // 24a), a column added by `on_the_way::add_choice` when missing.
+    "SELECT 1;",
+    // 292: the rows of the block matrix (desk-exceptions.md, items 21 to 31), columns added by
     // `circulation_settings::add_checkout_block_columns`,
     // `circulation_settings::add_checkin_block_columns`,
     // `circulation_settings::add_patron_block_columns`,
     // `circulation_settings::add_auto_return_column`.
     "",
-    // 292: the choices about the patron's account in the OPAC (policy-choices.md, item 36).
+    // 293: the choices about the patron's account in the OPAC (policy-choices.md, item 36).
     include_str!("opac_account_settings.sql"),
-    // 293: the choices about the money of a lost Item and about credits (lost-items.md, items 4
+    // 294: the choices about the money of a lost Item and about credits (lost-items.md, items 4
     // and 16; account.md, item 40), columns added by
     // `circulation_settings::add_lost_item_columns`,
     // `circulation_settings::add_auto_credits_column`.
     "",
-    // 294: the second copy of a title, holds filled at check-in and what may be held
+    // 295: the second copy of a title, holds filled at check-in and what may be held
     // (desk-exceptions.md, item 33; holds.md, items 6a and 14a), columns added by
     // `circulation_settings::add_several_copies_column`,
     // `circulation_settings::add_fill_holds_column`,
     // `circulation_settings::add_hold_subject_columns`.
     "",
-    // 295: the choices about staff accounts (policy-choices.md, item 42).
+    // 296: the choices about staff accounts (policy-choices.md, item 42).
     include_str!("staff_settings.sql"),
-    // 296: the choices about closed days, overdue restrictions, renewals and withdrawing
+    // 297: the choices about closed days, overdue restrictions, renewals and withdrawing
     // (policy-choices.md, items 43 to 46), columns added by
     // `circulation_settings::add_hold_closed_days_columns`,
     // `circulation_settings::add_overdue_ends_columns`,
     // `circulation_settings::add_renew_with_copies_columns`,
     // `circulation_settings::add_block_withdrawing_columns`.
     "",
-    // 297: the choices about held Items, sign-ins, long overdues and scanned barcodes
+    // 298: the choices about held Items, sign-ins, long overdues and scanned barcodes
     // (policy-choices.md, items 47 to 49; account.md, item 25a), columns added by
     // `circulation_settings::add_held_items_columns`,
     // `circulation_settings::add_sign_in_columns`,
     // `circulation_settings::add_long_overdue_column`,
     // `circulation_settings::add_barcode_filter_column`.
     "",
-    // 298: what a circulation policy says of its lost Items (lost-items.md, item 4a).
+    // 299: what a circulation policy says of its lost Items (lost-items.md, item 4a).
     "CREATE TABLE IF NOT EXISTS policy_loss_charges (
          policy_id           INTEGER PRIMARY KEY
              REFERENCES circulation_policies (id) ON DELETE CASCADE,
@@ -1290,12 +1293,12 @@ const MIGRATIONS: &[&str] = &[
          fee_note            TEXT CHECK (length(fee_note) BETWEEN 1 AND 255),
          CHECK (default_price_cents IS NOT NULL OR fee_note IS NOT NULL)
      ) STRICT;",
-    // 299: the "not for loan" status an Item gets at the desk (lost-items.md, item 2a).
+    // 300: the "not for loan" status an Item gets at the desk (lost-items.md, item 2a).
     include_str!("desk_status_rules.sql"),
-    // 300: the pickup branch a hold starts with (policy-choices.md, item 50), added by
+    // 301: the pickup branch a hold starts with (policy-choices.md, item 50), added by
     // `circulation_settings::add_default_pickup_column`.
     "",
-    // 301: the days of a hold (holds.md, items 3b and 9a), columns added by
+    // 302: the days of a hold (holds.md, items 3b and 9a), columns added by
     // `circulation_settings::add_hold_end_columns`,
     // `circulation_settings::add_later_hold_columns`.
     "",
@@ -1470,20 +1473,22 @@ const RESTRICTION_ORIGIN_VERSION: i64 = 286;
 const LOAN_COUNTS_VERSION: i64 = 289;
 /// The migration that adds the loan, enrolment and hold choices that `elzevir.toml` could already set.
 const LIBRARY_CHOICES_VERSION: i64 = 290;
+/// The migration that adds the choice of showing the copies on the way.
+const ON_THE_WAY_VERSION: i64 = 291;
 /// The migration that adds the rows of the block matrix.
-const BLOCK_ROWS_VERSION: i64 = 291;
+const BLOCK_ROWS_VERSION: i64 = 292;
 /// The migration that adds the choices about the money of a lost Item and about credits.
-const MONEY_CHOICES_VERSION: i64 = 293;
+const MONEY_CHOICES_VERSION: i64 = 294;
 /// The migration that adds the second copy of a title, holds filled at check-in and what may be held.
-const HOLD_SUBJECTS_VERSION: i64 = 294;
+const HOLD_SUBJECTS_VERSION: i64 = 295;
 /// The migration that adds the choices about closed days, overdue restrictions, renewals and withdrawing.
-const LOAN_ENDS_VERSION: i64 = 296;
+const LOAN_ENDS_VERSION: i64 = 297;
 /// The migration that adds the choices about held Items, sign-ins, long overdues and scanned barcodes.
-const DESK_CHOICES_VERSION: i64 = 297;
+const DESK_CHOICES_VERSION: i64 = 298;
 /// The migration that adds the pickup branch a hold starts with.
-const DEFAULT_PICKUP_VERSION: i64 = 300;
+const DEFAULT_PICKUP_VERSION: i64 = 301;
 /// The migration that adds the days of a hold.
-const HOLD_DAYS_VERSION: i64 = 301;
+const HOLD_DAYS_VERSION: i64 = 302;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1765,6 +1770,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_loan_columns(connection)?;
             crate::circulation_settings::add_hold_columns(connection)?;
         }
+        ON_THE_WAY_VERSION => crate::on_the_way::add_choice(connection)?,
         BLOCK_ROWS_VERSION => {
             crate::circulation_settings::add_checkout_block_columns(connection)?;
             crate::circulation_settings::add_checkin_block_columns(connection)?;
