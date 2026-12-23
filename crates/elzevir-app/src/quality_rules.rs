@@ -188,6 +188,17 @@ pub trait QualityRulesStore: Send + Sync {
     /// [`QualityRulesError::Unavailable`] when storage fails.
     fn titles_to_catalog(&self, page: usize) -> Result<TitlesToCatalog, QualityRulesError>;
 
+    /// The page `page`, from 1, of the minimal records of the desk that wait for a cataloger
+    /// (docs/specs/circulation/desk-record.md, item 14).
+    ///
+    /// # Errors
+    ///
+    /// [`QualityRulesError::Unavailable`] when storage fails.
+    fn desk_records(
+        &self,
+        page: usize,
+    ) -> Result<crate::desk_record::WaitingDeskRecords, QualityRulesError>;
+
     /// What `rules` would find now, read as saving them reads, without saving them.
     ///
     /// # Errors

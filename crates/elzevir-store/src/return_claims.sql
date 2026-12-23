@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 286: what patrons say they already returned (docs/specs/circulation/return-claims.md;
+-- 287: what patrons say they already returned (docs/specs/circulation/return-claims.md;
 -- evolution roadmap item W3-19).
 --
 -- `loan_id` and `item_id` are history: they keep the number of an ended loan and of a

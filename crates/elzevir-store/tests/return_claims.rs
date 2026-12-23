@@ -36,6 +36,7 @@ use elzevir_domain::long_overdue::LongOverdueSettings;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_domain::return_claim::ClaimOutcome;
 use elzevir_domain::shelf_order::ShelfScheme;
+use elzevir_domain::suspension::RestrictionOrigin;
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::{Date, date};
 use jiff::{ToSpan, Zoned};
@@ -921,4 +922,27 @@ fn a_loan_claimed_before_it_was_due_does_not_suspend_and_a_withdrawn_claim_does_
         .unwrap();
     library.checkin(&mistaken.barcode, found);
     assert_eq!(library.suspended(mistaken.patron, found), "8");
+}
+
+#[test]
+fn a_suspension_keeps_the_day_of_the_claim_that_stopped_the_days_late() {
+    let library = library();
+    library.rules(&[("finedays", "1"), ("suspension_chargeperiod", "1")]);
+    let claimed = DUE.checked_add(5.days()).unwrap();
+    let found = DUE.checked_add(8.days()).unwrap();
+    let lent = library.lent();
+    library.claim(&lent, claimed).unwrap();
+    library.checkin(&lent.barcode, found);
+    assert_eq!(library.suspended(lent.patron, found), "5");
+    let origin: String = library.read(
+        "SELECT origin FROM patron_restrictions WHERE patron_id = ?1",
+        lent.patron.0,
+    );
+    let Ok(RestrictionOrigin::LateReturn(late)) = serde_json::from_str(&origin) else {
+        panic!("{origin}");
+    };
+    assert_eq!(
+        (late.claimed, late.returned, late.days_late),
+        (Some(claimed), found, 5)
+    );
 }

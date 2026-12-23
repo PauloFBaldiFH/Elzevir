@@ -77,7 +77,11 @@ fn periods(t: &I18n, config: &WebConfig, keeps_history: bool) -> Vec<String> {
         || t.get("opac-privacy-suggestions-kept"),
         |period| days("opac-privacy-suggestions-days", period),
     );
-    vec![history, expired, suggestions, t.get("opac-privacy-account")]
+    let mut said = vec![history, expired, suggestions, t.get("opac-privacy-account")];
+    if config.notices_copied {
+        said.push(t.get("opac-privacy-notices-copied"));
+    }
+    said
 }
 
 /// A month of openings, named in the interface language (item 67).
