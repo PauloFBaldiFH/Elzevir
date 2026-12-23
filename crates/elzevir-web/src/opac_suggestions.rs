@@ -397,7 +397,7 @@ async fn from_record(
     let worker_state = state.clone();
     let read = tokio::task::spawn_blocking(move || {
         let sight = crate::opac_rules::sight_of(&worker_state, Some(patron));
-        elzevir_app::opac::record(&*worker_state.inner.opac.catalog, id, sight)
+        elzevir_app::opac::standing_record(&*worker_state.inner.opac.catalog, id, sight)
     });
     match read.await {
         Ok(Ok(Some(page))) => Ok(prefill(&page.instance)),
