@@ -241,8 +241,22 @@ pub(crate) fn read(connection: &Connection, patron: PatronId) -> rusqlite::Resul
         guarantors,
         guarantees,
         missing,
+        may_have_dependents: may_have_dependents(connection, patron)?,
         view: own_view(connection, patron)?.unwrap_or_default(),
     })
+}
+
+/// Whether a new patron may be registered with this one as guarantor (item 16): their
+/// category lets them, they have no guarantors, and some category has guarantors.
+fn may_have_dependents(connection: &Connection, patron: PatronId) -> rusqlite::Result<bool> {
+    let allowed =
+        facts(connection, patron)?.is_some_and(|facts| facts.may_guarantee && !facts.is_guarantee);
+    Ok(allowed
+        && connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM patron_categories WHERE guarantee <> 0)",
+            [],
+            |row| row.get(0),
+        )?)
 }
 
 /// What the patron lets their guarantors see; `None` for no such patron.

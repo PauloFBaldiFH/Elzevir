@@ -89,6 +89,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::staff_bar::circulates,
     },
     Screen {
+        route: "/equipe/circulacao/notas",
+        name_key: "tool-loan-notes",
+        hub: "circulation",
+        kind: "worklist",
+        from: None,
+        words: &["note", "torn", "damage", "nota", "rasgada", "dano"],
+        allowed: crate::staff_bar::backs_circulation,
+    },
+    Screen {
         route: "/equipe/circulacao/avisos",
         name_key: "tool-printed-notices",
         hub: "circulation",
@@ -2525,6 +2534,12 @@ pub(crate) const HUBS: &[HubEntry] = &[
 /// The keys of single screens, for the keyboard help of each (§13, §22 item 6).
 pub(crate) const SCREEN_KEYS: &[ScreenKeyEntry] = &[
     ScreenKeyEntry {
+        screen: "/equipe/periodicos/receber",
+        keys: "F7",
+        label_key: "cover-supplement-key",
+        allowed: crate::serials::receive::receives_issues,
+    },
+    ScreenKeyEntry {
         screen: "/equipe/acervo",
         keys: "↑ ↓",
         label_key: "keys-block-rows",
@@ -2724,6 +2739,13 @@ pub(crate) const PENDING: &[PendingEntry] = &[
         allowed: crate::staff_bar::waits_holds,
     },
     PendingEntry {
+        route: "/equipe/circulacao/notas",
+        text_key: "hub-pending-loan-notes",
+        hub: "circulation",
+        count: Count::LoanNotes,
+        allowed: crate::staff_bar::backs_circulation,
+    },
+    PendingEntry {
         route: "/equipe/circulacao/avisos",
         text_key: "hub-pending-notices-to-print",
         hub: "circulation",
@@ -2830,6 +2852,7 @@ pub(crate) const PATRON_DATA_ROUTES: &[&str] = &[
     "/equipe/circulacao/separar",
     "/equipe/circulacao/aguardando",
     "/equipe/circulacao/filas/{instance}",
+    "/equipe/circulacao/notas",
     "/equipe/circulacao/avisos",
     "/equipe/circulacao/central-de-avisos",
     "/equipe/leitores",

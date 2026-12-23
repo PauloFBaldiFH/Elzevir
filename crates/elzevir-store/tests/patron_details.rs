@@ -212,6 +212,7 @@ fn approving_puts_only_the_fields_asked_on_the_record() {
             PatronCommand::Update(Box::new(PatronUpdate {
                 patron: library.ana,
                 row_version: record.row_version,
+                category_notices: false,
                 fields: edited,
             })),
         )

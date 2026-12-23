@@ -3,15 +3,17 @@
 //! questions", item 9). The query already names the coded values of the library; what is left
 //! is the names of the product, amounts, and days.
 
+use elzevir_app::material::{CarrierKind, ContentKind};
 use elzevir_app::reports::definition::{Checked, Column, Measure, Measurement, Reach, Show};
 use elzevir_app::reports::file::FileCell;
 use elzevir_app::reports::model::{Field, FixedList, Kind, Relation};
 use elzevir_app::reports::run::ReportPage;
 use elzevir_app::reports::studio::Cell;
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, Money, SubjectKind, WorkRelationKind};
-use elzevir_web_templates::{I18n, ReportHeading, ReportRunLines};
+use elzevir_web_templates::{CsvOptions, I18n, ReportHeading, ReportRunLines};
 
 use crate::circulation::money;
+use crate::icons::{carrier_badge, content_badge};
 use crate::record_fields::{agent_key, identifier_key, relation_key, subject_key};
 
 /// Every value of a list of the product with its name.
@@ -48,6 +50,12 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
                 kind.bibframe_property().to_owned()
             })
         }
+        FixedList::ContentKind => all(ContentKind::all(), ContentKind::code, |kind| {
+            t.get(content_badge(kind).label_key)
+        }),
+        FixedList::CarrierKind => all(CarrierKind::all(), CarrierKind::code, |kind| {
+            t.get(carrier_badge(kind).label_key)
+        }),
     }
 }
 
@@ -177,6 +185,7 @@ pub(super) fn shown(
     view: View,
     page: ReportPage,
     answers: Vec<(String, String)>,
+    file: Option<CsvOptions>,
 ) -> ReportRunLines {
     let headings = headings(t, report);
     let pages = page.total.div_ceil(view.size).max(1);
@@ -210,6 +219,7 @@ pub(super) fn shown(
         page: view.page,
         pages,
         sizes: SIZES.map(|size| (size, size == view.size)).to_vec(),
+        file,
     }
 }
 

@@ -243,6 +243,7 @@ async fn count(
         // The list is always the active branch's, so its address names none.
         Count::OverdueLoans => own(counts.circulation.map(|work| work.overdue)),
         Count::WaitingHolds => at_branch(counts.circulation.map(|work| work.waiting_holds)),
+        Count::LoanNotes => at_branch(counts.circulation.map(|work| work.loan_notes)),
         Count::NoticesToPrint => own(counts.circulation.map(|work| work.notices_to_print)),
         // The list opens to who answers any of its three kinds, and shows each its own.
         Count::DetailRequests | Count::SelfRegistrations if !edits => None,

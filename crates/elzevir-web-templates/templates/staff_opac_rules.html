@@ -31,6 +31,15 @@
     <label><input type="radio" name="vazio" value="fica"{% if !hides_emptied %} checked{% endif %}> {{ t.get("opac-rules-emptied-stays") }}</label>
   </fieldset>
   <p class="form-hint" id="opac-rules-emptied-hint">{{ source }} {{ t.get("opac-rules-emptied-hint") }}</p>
+  {% if !exempt.is_empty() %}
+  <fieldset aria-describedby="opac-rules-exempt-hint">
+    <legend>{{ t.get("opac-rules-exempt") }}</legend>
+    {% for category in exempt %}
+    <label><input type="checkbox" name="categoria" value="{{ category.id }}"{% if category.checked %} checked{% endif %}> {{ category.name }}</label>
+    {% endfor %}
+  </fieldset>
+  <p class="form-hint" id="opac-rules-exempt-hint">{{ t.get("opac-rules-exempt-hint") }}</p>
+  {% endif %}
   <div class="form-actions">
     <button type="submit" name="acao" value="previa">{{ t.get("choices-preview") }}</button>
     <button type="submit" name="acao" value="salvar">{{ t.get("choices-save") }}</button>

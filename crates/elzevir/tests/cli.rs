@@ -303,7 +303,7 @@ fn a_koha_dump_brings_its_patrons_once() {
          the profile limit), 0 left out for a login in use, 0 without Koha's staff interface, \
          0 without a login, 0 with a login the Elzevir does not accept",
         "staff profiles: 1 created, 0 existing used",
-        "restrictions: 5 migrated, 1 already ended",
+        "restrictions: 6 migrated, 1 already ended",
         "restriction types: 1 added to the register; 0 comments cut to 500 characters",
         "OPAC passwords: 1 migrated, 1 in a format older than bcrypt left out",
         "  email: 1",
@@ -1957,7 +1957,8 @@ fn the_switch_hides_from_the_public_what_koha_hid() {
     // docs/specs/catalog/opac-visibility.md, items 22 to 25.
     let (report, hidden, gone) = switched_with(
         "('OpacHiddenItems','itype: [DVD, ZZZ]\\nccode:\\n  - LIT # reserve\\n\
-         homebranch: [\"NRT\"]\\nbarcode: [B101]'),('hidelostitems','1')",
+         homebranch: [\"NRT\"]\\nbarcode: [B101]'),('hidelostitems','1'),\
+         ('OpacHiddenItemsExceptions','ADU,ZZZ')",
     );
     for line in [
         "  OpacHiddenItems: no rule of Elzevir hides by barcode; the rest came",
@@ -1965,6 +1966,9 @@ fn the_switch_hides_from_the_public_what_koha_hid() {
         "what the public does not see: 4 rules from Koha, hiding 3 items and 1 records left \
          without a visible one",
         "  itype: 1 of its values name nothing the switch brought",
+        "  OpacHiddenItemsExceptions: read by the switch: what the public does not see",
+        "  1 patron categories see them all the same in the OPAC, signed in, as in Koha",
+        "  OpacHiddenItemsExceptions: 1 of its codes name no patron category the switch brought",
     ] {
         assert!(
             report.lines().any(|found| found == line),

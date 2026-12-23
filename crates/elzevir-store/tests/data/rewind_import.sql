@@ -1,4 +1,14 @@
--- Undo migration 268 (questions about patrons; its column goes with `ai_center` below).
+-- Undo migration 273 (questions about patrons; its column goes with `ai_center` below).
+-- Undo migration 272. The kind of a failed notice in `patron_restrictions` rebuilds the table:
+-- run again, it gives the same one. Its columns go with `circulation_settings` below.
+DROP TABLE notice_loan_notes;
+DROP TABLE loan_notes;
+-- Undo migration 271 (its columns go with `circulation_settings` below).
+-- Undo migration 270 (its column goes with `circulation_settings` below).
+-- Undo migration 269 (its columns go with `circulation_settings` below).
+-- Undo migration 268 (batches and merges of records).
+DROP TABLE record_merges;
+DROP TABLE operation_batches;
 -- Undo migration 267 (the list of servers records are copied from).
 DROP TABLE source_server_entry;
 DROP TABLE source_server_marks;

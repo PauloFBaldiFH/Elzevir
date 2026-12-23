@@ -191,7 +191,10 @@ mod tests {
             Ok(Vec::new())
         }
 
-        fn volumes(&self, _: InstanceId) -> Result<HashMap<ItemId, String>, CatalogReadError> {
+        fn volumes(
+            &self,
+            _: InstanceId,
+        ) -> Result<HashMap<ItemId, crate::call_number::SavedVolume>, CatalogReadError> {
             Ok(HashMap::new())
         }
 

@@ -35,6 +35,9 @@ pub enum PatronCommand {
     ChangeField(Box<crate::patron_fields::FieldChange>),
     /// Enrols a new patron.
     Add(Box<PatronFields>),
+    /// Enrols a new patron and links the guarantor they come with, both or neither
+    /// (docs/specs/circulation/guarantors.md, item 19).
+    AddDependent(Box<NewDependent>),
     /// Replaces every field of a patron.
     Update(Box<PatronUpdate>),
     /// Records that a staff member opened the patron's record; changes nothing else
@@ -338,6 +341,18 @@ pub struct PatronFields {
     pub extra: Vec<crate::patron_fields::PatronExtra>,
 }
 
+/// A new patron someone on file answers for
+/// (docs/specs/circulation/guarantors.md, item 19).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewDependent {
+    /// Every field of the new patron.
+    pub fields: PatronFields,
+    /// Who answers for them.
+    pub guarantor: PatronId,
+    /// From the library's list; empty when the list is.
+    pub relationship: String,
+}
+
 /// New fields for a patron read at `row_version`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PatronUpdate {
@@ -345,6 +360,10 @@ pub struct PatronUpdate {
     pub patron: PatronId,
     /// The version the form was read at.
     pub row_version: i64,
+    /// Whether the notices the patron wants become those of `fields.category`, when the
+    /// category changes (docs/specs/circulation/patrons.md, item 59).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub category_notices: bool,
     /// Every field, as it should be.
     pub fields: PatronFields,
 }
@@ -601,6 +620,10 @@ pub enum PatronRefusal {
     /// Another patron has this card number.
     #[error("another patron has this card number")]
     CardnumberTaken,
+    /// The card number has not the length the library chose
+    /// (docs/specs/circulation/patrons.md, item 54).
+    #[error("the card number has not the length of the library's")]
+    CardnumberLength,
     /// Another patron has this CPF.
     #[error("another patron has this CPF")]
     CpfTaken,
@@ -750,6 +773,7 @@ impl PatronRefusal {
             Self::CategoryNameTaken => "patron-error-category-taken",
             Self::CategoryInUse => "patron-error-category-in-use",
             Self::CardnumberTaken => "patron-error-cardnumber-taken",
+            Self::CardnumberLength => "patron-error-cardnumber-length",
             Self::CpfTaken => "patron-error-cpf-taken",
             Self::ExternalIdTaken => "patron-error-external-id-taken",
             Self::UnknownCategory => "patron-error-unknown-category",
