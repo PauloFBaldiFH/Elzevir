@@ -101,7 +101,11 @@ pub(crate) async fn register_and_lend(
     let Some(chosen) = ChosenDue::posted(&form.due, form.keep_due.is_some()) else {
         return (StatusCode::BAD_REQUEST, "invalid due date").into_response();
     };
-    let on_site = circulation::lends_on_site(&state) && form.on_site.is_some();
+    // Read before the record is created, so nothing stays half done when it cannot be.
+    let on_site = match circulation::lends_on_site(&state, form.on_site.is_some()).await {
+        Ok(on_site) => on_site,
+        Err(status) => return status.into_response(),
+    };
     let typed = Typed {
         csrf: form.csrf,
         codigo: form.codigo,

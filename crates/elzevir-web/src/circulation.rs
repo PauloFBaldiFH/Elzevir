@@ -19,13 +19,14 @@ use elzevir_app::loans::{
     CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, DuePreview, LoanDesk,
     RenewRefusal, RenewRequest, Renewed,
 };
-use elzevir_app::patrons::{PatronCommand, PatronDesk, ReadingHistory};
+use elzevir_app::patrons::{Patron, PatronCommand, PatronDesk, ReadingHistory};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::checkout::{Alert, Confirm};
 use elzevir_domain::high_holds::HighHolds;
 use elzevir_domain::hold::HoldMatch;
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_web_templates::{
@@ -421,6 +422,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::hold_history::history),
         )
         .route(
+            "/equipe/leitores/{id}/contagens",
+            get(crate::loan_counts::page),
+        )
+        .route(
             "/equipe/leitores/{id}/recibo",
             get(crate::checkout_slip::slip),
         )
@@ -608,7 +613,7 @@ fn record_links(state: &AppState, session: &ActiveSession, id: PatronId) -> [Opt
 
 /// What the record shows, read through the ports.
 type RecordRead = (
-    elzevir_app::patrons::Patron,
+    Patron,
     (
         Vec<elzevir_app::loans::PatronLoan>,
         Vec<elzevir_domain::catalog::ItemId>,
@@ -807,16 +812,19 @@ async fn told(
     (alerts, lists, notices)
 }
 
-/// The branches the desk may stand at and the messages of the patron.
-async fn desks_and_messages(
+/// The desks of the forms, the patron's messages and the library's choices, or the answer
+/// that ends the request.
+async fn around(
     state: &AppState,
-    (at, patron): (Option<BranchId>, &elzevir_app::patrons::Patron),
+    desk: Option<BranchId>,
+    patron: &Patron,
     messages: crate::patron_messages::Shown,
-) -> Result<(Vec<DeskOption>, Option<MessagesPanel>), Response> {
-    // The patron's own branch stands in only without branches to read.
-    let desks = desks(state, at.or(Some(patron.fields.branch))).await?;
+) -> Result<(Vec<DeskOption>, Option<MessagesPanel>, CirculationPolicy), Response> {
+    let policy = crate::policy_in_force::read(state)
+        .await
+        .map_err(IntoResponse::into_response)?;
     let messages = crate::patron_messages::panel(state, patron, messages).await?;
-    Ok((desks, messages))
+    Ok((desks(state, desk).await?, messages, policy))
 }
 
 pub(crate) async fn page(
@@ -847,15 +855,16 @@ pub(crate) async fn page(
     };
     // The record is open: this patron is the service in progress (interface §24.4, item 5).
     crate::service::begin(state, session, headers, id).await;
-    let beside = desks_and_messages(state, (at, &patron), outcome.messages);
-    let (desks, messages) = match beside.await {
+    // The patron's own branch stands in only without branches to read.
+    let desk = at.or(Some(patron.fields.branch));
+    let (desks, messages, policy) = match around(state, desk, &patron, outcome.messages).await {
         Ok(read) => read,
         Err(response) => return response,
     };
-    let (serial_alerts, routing_lists, sent_notices) = told(state, session, id).await;
     let Ok(send) = crate::security::random_token() else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
+    let (serial_alerts, routing_lists, sent_notices) = told(state, session, id).await;
     let unsent = sent_notices.is_empty() && serial_alerts.is_empty() && routing_lists.is_empty();
     let may_hold = session.identity.can(Permission::Holds);
     let (zoom, sections, section) = sections(headers, outcome.section, |section| match section {
@@ -905,7 +914,7 @@ pub(crate) async fn page(
         exception_note: outcome.exception_note,
         takes_words: crate::desk_search::chosen(state).await,
         found: outcome.found,
-        on_site: lends_on_site(state).then_some(outcome.on_site),
+        on_site: policy.on_site_checkouts().value.then_some(outcome.on_site),
         credits_wait: crate::patron_account::credits_wait(&account),
         may_discount: session.identity.can(Permission::Discount),
         may_refund: session.identity.can(Permission::Refund),
@@ -1202,11 +1211,14 @@ pub(crate) async fn circulate(
     {
         return refusal;
     }
-    let on_site = lends_on_site(&state) && form.on_site.is_some();
     let Some(chosen) = ChosenDue::posted(&form.due, form.keep_due.is_some()) else {
         return (StatusCode::BAD_REQUEST, "invalid due date").into_response();
     };
     if form.op == crate::code_list::LEND {
+        let on_site = match lends_on_site(&state, form.on_site.is_some()).await {
+            Ok(on_site) => on_site,
+            Err(status) => return status.into_response(),
+        };
         let lending = crate::code_list::Lending {
             patron,
             desk,
@@ -1230,9 +1242,14 @@ pub(crate) async fn circulate(
     .await
 }
 
-/// Whether the library lends on site (checkout.md, item 19).
-pub(crate) fn lends_on_site(state: &AppState) -> bool {
-    state.inner.config.on_site_checkouts
+/// Whether the loan is on site: the desk `asked` for it and the library lends that way
+/// (checkout.md, item 19), or 503 when its choices cannot be read.
+pub(crate) async fn lends_on_site(state: &AppState, asked: bool) -> Result<bool, StatusCode> {
+    Ok(asked
+        && crate::policy_in_force::read(state)
+            .await?
+            .on_site_checkouts()
+            .value)
 }
 
 /// Runs what `form` asks for on the record of `patron`, whose access was checked already,
@@ -1246,7 +1263,10 @@ pub(crate) async fn operate(
     said: Option<Notice>,
 ) -> Response {
     let desk = BranchId(form.desk);
-    let on_site = lends_on_site(state) && form.on_site.is_some();
+    let on_site = match lends_on_site(state, form.on_site.is_some()).await {
+        Ok(on_site) => on_site,
+        Err(status) => return status.into_response(),
+    };
     let Some(chosen) = ChosenDue::posted(&form.due, form.keep_due.is_some()) else {
         return (StatusCode::BAD_REQUEST, "invalid due date").into_response();
     };
@@ -1301,7 +1321,8 @@ pub(crate) async fn operate(
         }
     }
     outcome.notices.extend(said);
-    answer(state, &session, headers, (patrons, loans), patron, outcome).await
+    let desks = (patrons, loans);
+    answer(state, &session, headers, desks, patron, outcome).await
 }
 
 /// A hold cancellation reason as the form offers it.
