@@ -26,7 +26,6 @@ use elzevir_domain::checkout::{Alert, Confirm};
 use elzevir_domain::high_holds::HighHolds;
 use elzevir_domain::hold::HoldMatch;
 use elzevir_domain::patron::PatronId;
-use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_web_templates::{
@@ -806,13 +805,13 @@ pub(crate) async fn answer(
     page(state, session, headers, ports, id, outcome).await
 }
 
-/// What the record shows beside the operations: the library's choices, the branches the desk
-/// may stand at, the messages of the patron, the loans as lines, what the patron says they
-/// already returned, what was sent to them or waits to be, and the name of the account form
-/// (account.md, item 37).
+/// What the record shows beside the operations: whether an Item may be used in the library
+/// without leaving it, the branches the desk may stand at, the messages of the patron, the
+/// loans as lines, what the patron says they already returned, what was sent to them or waits
+/// to be, and the name of the account form (account.md, item 37).
 struct Beside {
     send: String,
-    policy: CirculationPolicy,
+    on_site: bool,
     desks: Vec<DeskOption>,
     messages: Option<MessagesPanel>,
     loans: Vec<elzevir_web_templates::LoanLine>,
@@ -839,9 +838,12 @@ async fn beside(
     messages: crate::patron_messages::Shown,
 ) -> Result<Beside, Response> {
     let id = patron.id;
-    let policy = crate::policy_in_force::read(state)
+    // Only the choice asked for is kept: the whole policy would live through every wait below.
+    let on_site = crate::policy_in_force::read(state)
         .await
-        .map_err(IntoResponse::into_response)?;
+        .map_err(IntoResponse::into_response)?
+        .on_site_checkouts()
+        .value;
     // The patron's own branch stands in only without branches to read.
     let desks = desks(state, at.or(Some(patron.fields.branch))).await?;
     let messages = crate::patron_messages::panel(state, patron, messages).await?;
@@ -851,7 +853,7 @@ async fn beside(
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE.into_response())?;
     Ok(Beside {
         send,
-        policy,
+        on_site,
         desks,
         messages,
         loans,
@@ -945,7 +947,7 @@ pub(crate) async fn page(
         takes_words: crate::desk_search::chosen(state).await,
         found: outcome.found,
         exception_focus: outcome.exception_focus,
-        on_site: (beside.policy.on_site_checkouts().value).then_some(outcome.on_site),
+        on_site: beside.on_site.then_some(outcome.on_site),
         credits_wait: crate::patron_account::credits_wait(&account),
         may_discount: session.identity.can(Permission::Discount),
         may_refund: session.identity.can(Permission::Refund),
