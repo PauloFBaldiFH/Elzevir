@@ -308,7 +308,12 @@
     saves the value only when Koha's text is exactly one of the words. Its
     preview counts the open loans whose renewal the overdues refuse now and
     with the value previewed. Its effect and proof are in desk exceptions,
-    items 16 to 18.
+    items 16 to 18. Item `W2-25` adds one more choice about blocking a
+    patron, `circulation.desk_blocks.restrict_failed_notices` (Koha:
+    `RestrictPatronsWithFailedNotices`, default no), whether a notice that
+    fails for want of a good address restricts its patron. Its preview
+    counts the patrons who asked for notices and have no address for one of
+    them ([notices](../circulation/notices.md), items 17a to 17e).
 25. **The group "Closed days"** (evolution roadmap item `W1-8d`). Its
     choices decide how closed days count in fines, suspensions and notice
     deadlines; all change what patrons pay or how long they are blocked, so
@@ -350,7 +355,20 @@
     which differs from "Use the default". The History logs a set as the list
     of its words. Migration 231 adds the five columns. These choices have no
     impact preview: which loans a change shortens depends on the holds at
-    each future checkout.
+    each future checkout. Item `W2-26` adds a set of its own to the group,
+    `circulation.holds.patron_changes_pickup` (Koha:
+    `OPACAllowUserToChangeBranch`, default none): the states in which a
+    patron moves their own hold to another pickup branch, on the OPAC and
+    through the API ([patron account](../opac/patron-account.md), item 25b).
+    Its preview counts the holds there are now that their patrons may move,
+    with the value in force and with the one previewed. Its migration adds
+    its column. The same item adds `circulation.loans.patron_loan_notes`
+    (Koha: `AllowCheckoutNotes`, default no): whether patrons write notes
+    about their loans, on the OPAC and through the API
+    ([notes about loans](../circulation/loan-notes.md), item 1). It has no
+    preview, since what patrons will write is not known; turning it off
+    leaves the notes already written to the staff. Its migration adds its
+    column.
 
 27. **The group "Enrolment"** (evolution roadmap item `W2-24`, PR 1;
     [the notice that an enrolment is about to end](../circulation/expiry-notices.md),

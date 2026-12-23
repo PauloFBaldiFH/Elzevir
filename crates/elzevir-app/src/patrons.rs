@@ -43,6 +43,9 @@ pub enum PatronCommand {
     /// Records that a staff member opened the patron's record; changes nothing else
     /// (interface §18.1: who saw which patron, and when).
     View(PatronId),
+    /// Records that a staff member asked the assistant how the patron stands; changes
+    /// nothing else (docs/specs/interface/assistant.md, section 5.6).
+    Consult(PatronId),
     /// Records that a staff member ended the service of the patron, by the button or by
     /// reading the next card; changes nothing else (docs/specs/circulation/lgpd.md, item 38).
     EndService(PatronId),

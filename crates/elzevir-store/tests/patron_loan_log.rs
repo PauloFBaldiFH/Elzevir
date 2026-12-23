@@ -13,10 +13,14 @@ use elzevir_app::catalog::{
     CatalogCommand, CatalogOutput, ItemData, NewInstance, NewItem, NewRecord, RecordItems,
 };
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange};
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, OptionSet,
+};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::holds::{
-    HoldAside, HoldCancellation, HoldCancellationRequest, HoldId, HoldLevel, HoldRequest,
+    HoldAside, HoldCancellation, HoldCancellationRequest, HoldId, HoldLevel, HoldPickupChange,
+    HoldRequest,
 };
 use elzevir_app::loans::{CheckinRequest, CheckoutRequest, RenewRequest};
 use elzevir_app::patron_account::PatronAccounts;
@@ -331,7 +335,8 @@ impl Library {
                      json_extract(command, '$.Circulation.Renew.by_patron'),
                      json_extract(command, '$.Circulation.PlaceHold.patron'),
                      json_extract(command, '$.Circulation.CancelHold.patron'),
-                     json_extract(command, '$.Circulation.RequestHoldCancellation.patron')) IS NOT NULL",
+                     json_extract(command, '$.Circulation.RequestHoldCancellation.patron'),
+                     json_extract(command, '$.Circulation.ChangeHoldPickup.patron')) IS NOT NULL",
                 [],
                 |row| row.get(0),
             )
@@ -444,6 +449,35 @@ fn a_hold_its_patron_asked_to_cancel_ends_without_them_in_the_log() {
         )
         .unwrap();
     assert_eq!(left, 1);
+}
+
+/// Moving a hold to another pickup branch is one more line of the hold: it goes with it.
+#[test]
+fn a_hold_its_patron_moved_ends_without_them_in_the_log() {
+    let library = library();
+    submit(
+        &library.store,
+        WriteCommand::CirculationSettings(CirculationSettingsCommand::MigrateKoha {
+            values: vec![(
+                Choice(ChoiceKey::PatronChangesPickup),
+                ChoiceValue::OptionSet(OptionSet::from_text("pending").unwrap()),
+            )],
+        }),
+    );
+    let hold = library.hold(library.ana, "0001", 2);
+    library.circulate(CirculationCommand::ChangeHoldPickup(HoldPickupChange {
+        patron: library.ana,
+        hold,
+        pickup: DESK,
+        at: day(2),
+    }));
+    let lines = ["patrons.add", "circ.place_hold", "circ.change_hold_pickup"];
+    assert_eq!(library.retain(date(2026, 3, 3), None).log_lines, 0);
+    assert_eq!(library.kinds(library.ana), lines);
+    library.cancel(library.ana, hold, 3);
+    assert_eq!(library.retain(date(2026, 3, 4), None).log_lines, 3);
+    assert_eq!(library.kinds(library.ana), lines[..1]);
+    assert_eq!(library.naming(), 0);
 }
 
 #[test]

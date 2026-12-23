@@ -66,6 +66,8 @@ pub(crate) fn anonymize(
     crate::manual_restrictions::scrub_history(connection, patron).map_err(StoreError::from)?;
     // Item 35: their loans and holds in the log, all ended by now.
     crate::patron_loan_log::forget(connection, patron, HistoryPart::All)?;
+    // Before the ended loans lose the patron, which is how their notes are found.
+    crate::loan_notes::forget_patron(connection, patron).map_err(StoreError::from)?;
     // The tables whose treatment the declaration of personal data decides alone (items 22
     // to 27): the history and the ended holds stay without the patron (item 3), a notice
     // keeps what it was about and not where it went (item 4), and the rest goes.

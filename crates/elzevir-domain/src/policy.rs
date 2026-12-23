@@ -27,6 +27,7 @@ use crate::fine::{FineSettings, FinesCalendar};
 use crate::guarantor::SharedFields;
 use crate::high_holds::{HighHoldsControl, HighHoldsSettings, IgnoredStatuses};
 use crate::hold::HoldSettings;
+use crate::hold_pickup::MovableStatuses;
 use crate::notice::NoticeSettings;
 use crate::notice_email::NoticeEmail;
 use crate::patron::{AgeLimit, CardLength, EnrolmentRenewalBase};
@@ -227,6 +228,13 @@ pub struct CirculationRow {
     /// `circulation.enrolment.update_messaging_prefs_on_category_change` (Koha:
     /// `UpdateMessagingPrefsOnCategoryChange`).
     pub update_messaging_prefs_on_category_change: Option<OnCategoryChange>,
+    /// `circulation.desk_blocks.restrict_failed_notices` (Koha:
+    /// `RestrictPatronsWithFailedNotices`).
+    pub restrict_failed_notices: Option<bool>,
+    /// `circulation.holds.patron_changes_pickup` (Koha: `OPACAllowUserToChangeBranch`).
+    pub patron_changes_pickup: Option<MovableStatuses>,
+    /// `circulation.loans.patron_loan_notes` (Koha: `AllowCheckoutNotes`).
+    pub patron_loan_notes: Option<bool>,
     /// `circulation.enrolment.patron_age_restriction` (Koha: `PatronAgeRestriction`).
     pub patron_age_restriction: Option<u32>,
     /// `circulation.enrolment.patron_self_registration_age_restriction` (Koha:
@@ -285,6 +293,9 @@ impl CirculationRow {
         dependent_prefill_fields: None,
         update_expiry_date_on_category_change: None,
         update_messaging_prefs_on_category_change: None,
+        restrict_failed_notices: None,
+        patron_changes_pickup: None,
+        patron_loan_notes: None,
         patron_age_restriction: None,
         patron_self_registration_age_restriction: None,
         show_patron_first_name: None,
@@ -378,6 +389,9 @@ pub struct CirculationPolicy {
     dependent_prefill_fields: Resolved<SharedFields>,
     update_expiry_date_on_category_change: Resolved<OnCategoryChange>,
     update_messaging_prefs_on_category_change: Resolved<OnCategoryChange>,
+    restrict_failed_notices: Resolved<bool>,
+    patron_changes_pickup: Resolved<MovableStatuses>,
+    patron_loan_notes: Resolved<bool>,
     patron_age_restriction: Resolved<u32>,
     patron_self_registration_age_restriction: Resolved<u32>,
     show_patron_first_name: Resolved<bool>,
@@ -616,6 +630,18 @@ const fn koha_ignored_statuses() -> IgnoredStatuses {
     }
 }
 
+/// The value a new Koha installation has for `OPACAllowUserToChangeBranch`, from the
+/// registry.
+const fn koha_movable_statuses() -> MovableStatuses {
+    match ChoiceKey::PatronChangesPickup.info().value {
+        ChoiceType::OptionSet { koha_default, .. } => MovableStatuses::from_names(koha_default),
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::Options { .. }
+        | ChoiceType::WholeNumber { .. } => MovableStatuses::NONE,
+    }
+}
+
 /// The value a new Koha installation has for a money choice of the registry.
 const fn koha_money(choice: ChoiceKey) -> MoneyLimit {
     match choice.info().value {
@@ -778,6 +804,18 @@ impl CirculationPolicy {
             update_messaging_prefs_on_category_change: saved_or_koha(
                 row.saved(row.update_messaging_prefs_on_category_change),
                 koha_on_category_change(ChoiceKey::UpdateMessagingPrefsOnCategoryChange),
+            ),
+            restrict_failed_notices: saved_or_koha(
+                row.saved(row.restrict_failed_notices),
+                koha_boolean(ChoiceKey::RestrictFailedNotices),
+            ),
+            patron_loan_notes: saved_or_koha(
+                row.saved(row.patron_loan_notes),
+                koha_boolean(ChoiceKey::PatronLoanNotes),
+            ),
+            patron_changes_pickup: saved_or_koha(
+                row.saved(row.patron_changes_pickup),
+                koha_movable_statuses(),
             ),
             patron_age_restriction: saved_or_koha(
                 row.saved(row.patron_age_restriction),
@@ -1177,6 +1215,27 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn item_barcode_fallback_search(&self) -> Resolved<bool> {
         self.item_barcode_fallback_search
+    }
+
+    /// Whether a patron whose notice failed for want of a good address may not borrow until
+    /// the staff lift it (Koha: `RestrictPatronsWithFailedNotices`, off).
+    #[must_use]
+    pub const fn restrict_failed_notices(&self) -> Resolved<bool> {
+        self.restrict_failed_notices
+    }
+
+    /// In which states a patron may move their own hold to another pickup branch, on the
+    /// OPAC and through the API (Koha: `OPACAllowUserToChangeBranch`, none).
+    #[must_use]
+    pub const fn patron_changes_pickup(&self) -> Resolved<MovableStatuses> {
+        self.patron_changes_pickup
+    }
+
+    /// Whether patrons write notes about their loans for the staff to read (Koha:
+    /// `AllowCheckoutNotes`, off).
+    #[must_use]
+    pub const fn patron_loan_notes(&self) -> Resolved<bool> {
+        self.patron_loan_notes
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).

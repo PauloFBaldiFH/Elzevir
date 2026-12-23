@@ -1,13 +1,24 @@
--- Undo migration 275 (its column goes with `circulation_settings` below).
--- Undo migration 274 (its choice goes with `circulation_settings` below).
+-- Undo migration 278 (its column goes with `circulation_settings` below).
+-- Undo migration 277 (its choice goes with `circulation_settings` below).
 ALTER TABLE patrons DROP COLUMN second_email;
--- Undo migration 273 (its choice goes with `circulation_settings` below).
+-- Undo migration 276 (its choice goes with `circulation_settings` below).
 DROP TRIGGER patron_names_changed;
 DROP VIEW patron_name_words;
 -- The other triggers name the view, and SQLite reads them when a column goes.
 CREATE VIEW patron_name_words AS SELECT id AS patron_id, surname AS name, '' AS fields FROM patrons;
 ALTER TABLE patrons DROP COLUMN preferred_name;
--- Undo migration 272 (its columns go with `circulation_settings` below).
+-- Undo migration 275 (its columns go with `circulation_settings` below).
+-- Undo migration 274 (what the library expects of a record).
+DROP TABLE IF EXISTS record_defaults;
+DROP TABLE IF EXISTS instances_to_catalog;
+DROP TABLE IF EXISTS quality_misses;
+DROP TABLE IF EXISTS quality_rules;
+DROP TABLE IF EXISTS quality_settings;
+-- Undo migration 273 (questions about patrons; its column goes with `ai_center` below).
+-- Undo migration 272. The kind of a failed notice in `patron_restrictions` rebuilds the table:
+-- run again, it gives the same one. Its columns go with `circulation_settings` below.
+DROP TABLE notice_loan_notes;
+DROP TABLE loan_notes;
 -- Undo migration 271 (its columns go with `circulation_settings` below).
 -- Undo migration 270 (its column goes with `circulation_settings` below).
 -- Undo migration 269 (its columns go with `circulation_settings` below).

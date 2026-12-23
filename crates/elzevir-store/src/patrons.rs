@@ -55,6 +55,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
             crate::guarantors::apply(connection, command)?
         }
         PatronCommand::View(patron)
+        | PatronCommand::Consult(patron)
         | PatronCommand::EndService(patron)
         | PatronCommand::RevealCpf(patron)
         | PatronCommand::Export(patron) => opening(connection, command, *patron)?,

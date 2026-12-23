@@ -22,12 +22,17 @@ pub enum SuspensionEnd {
 
 /// Why a patron is restricted (Koha: `borrower_debarments.type`). A patron has at most one
 /// restriction of each kind.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub enum RestrictionKind {
     /// A late return (`SUSPENSION`).
     Suspension,
     /// An overdue notice whose level restricts (`OVERDUES`).
     Overdues,
+    /// A notice that failed because of the patron's own address
+    /// (`NOTICE_FAILURE_SUSPENSION`).
+    FailedNotice,
 }
 
 impl RestrictionKind {
@@ -37,6 +42,7 @@ impl RestrictionKind {
         match self {
             Self::Suspension => "SUSPENSION",
             Self::Overdues => "OVERDUES",
+            Self::FailedNotice => "NOTICE_FAILURE_SUSPENSION",
         }
     }
 
@@ -46,6 +52,7 @@ impl RestrictionKind {
         match name {
             "SUSPENSION" => Some(Self::Suspension),
             "OVERDUES" => Some(Self::Overdues),
+            "NOTICE_FAILURE_SUSPENSION" => Some(Self::FailedNotice),
             _ => None,
         }
     }

@@ -9,6 +9,8 @@ use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
 use rusqlite::{Connection, params};
 
+use crate::restrictions::restrict_for_failed_notice;
+
 /// Which of a patron's two e-mail addresses the notices go to (patrons.md, item 76), from
 /// the institution row: `elzevir.toml` has no key for it.
 pub(crate) fn notice_email(connection: &Connection) -> rusqlite::Result<NoticeEmail> {
@@ -61,7 +63,8 @@ pub(crate) struct NewNotice<'a> {
 /// Queues `notice` and gives its id.
 ///
 /// Koha: `C4::Letters::EnqueueLetter`, with `_send_message_by_email` and
-/// `_send_message_by_sms` failing a message without an address.
+/// `_send_message_by_sms` failing a message without an address, which may restrict the
+/// patron (docs/specs/circulation/notices.md, item 17a).
 pub(crate) fn insert_notice(
     connection: &Connection,
     notice: &NewNotice<'_>,
@@ -86,5 +89,9 @@ pub(crate) fn insert_notice(
             at.to_string()
         ],
     )?;
-    Ok(connection.last_insert_rowid())
+    let queued = connection.last_insert_rowid();
+    if notice.to.is_none() {
+        restrict_for_failed_notice(connection, notice.patron, &at.to_string())?;
+    }
+    Ok(queued)
 }
