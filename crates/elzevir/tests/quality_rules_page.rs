@@ -15,6 +15,9 @@ use std::time::{Duration, Instant};
 
 use elzevir_app::catalog::{CatalogCommand, NewInstance, NewRecord, RecordItems};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::koha_left_behind::{LeftBehind, LeftLine};
+use elzevir_app::koha_switch_report::SwitchReport;
+use elzevir_app::koha_switch_report::preview::{DumpId, SwitchPreview, SwitchStart};
 use elzevir_app::quality_rules::QualityRulesStore;
 use elzevir_app::staff::{Permission, hash_password};
 use elzevir_domain::statement::Description;
@@ -477,4 +480,93 @@ fn the_catalog_hub_counts_what_waits_for_the_cataloger_and_the_list_lets_a_title
     assert!(has_status(&refused, 403), "{refused}");
     let hub = chief.get("/equipe/modulo/catalogo");
     assert!(!hub.contains("incomplete record"), "{hub}");
+}
+
+/// The report before the switch, from a Koha whose frameworks require `required`.
+fn came_from_koha(data: &Path, required: &[&str]) {
+    let store = open(data);
+    let preview = SwitchPreview {
+        dump: DumpId::from_hex(&"ab".repeat(32)).unwrap(),
+        lists: SwitchReport {
+            preferences: Vec::new(),
+            rules: Vec::new(),
+            start: SwitchStart::default(),
+        },
+        overdue_left: Vec::new(),
+        left_behind: LeftBehind {
+            lines: vec![LeftLine::Framework {
+                code: String::new(),
+                name: String::new(),
+                required: required.iter().map(|field| (*field).to_owned()).collect(),
+            }],
+        },
+    };
+    submit(&store, WriteCommand::KohaSwitchPreviewed(Box::new(preview)));
+    store.shutdown().unwrap();
+}
+
+#[test]
+fn what_koha_required_is_suggested_and_turned_on_only_by_a_save() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    came_from_koha(
+        data.path(),
+        &["245$a", "260$c", "504$a", "650", "952$a", "952$o"],
+    );
+    let (_server, address) = start(data.path());
+    let desk = Desk::new(address);
+
+    let page = desk.get(PAGE);
+    assert!(page.contains("Nothing is expected of a record yet."));
+    let (_, suggested) = page.split_once("id=\"quality-rules-suggested\"").unwrap();
+    let (suggested, form) = suggested.split_once("</section>").unwrap();
+    assert!(suggested.contains("Of the Work: "), "{suggested}");
+    assert!(suggested.contains("Of the Instance: "), "{suggested}");
+    assert!(suggested.contains("Of every item: "), "{suggested}");
+    assert!(suggested.contains("required there: 504$a."), "{suggested}");
+    assert!(suggested.contains("?sugestao=koha\""), "{suggested}");
+    assert!(!form.contains("checked"));
+    assert!(page.contains("data-unsaved=\"false\""));
+
+    // Marked, counted and still not saved.
+    let page = desk.get(&format!("{PAGE}?sugestao=koha"));
+    let suggested = [DATE, "obra:subject", "exemplar:shelfMark"];
+    for value in suggested {
+        assert!(mark(&page, value).contains("checked"), "{value}");
+    }
+    let form = page.split_once("name=\"row_version\"").unwrap().1;
+    let marked: Vec<_> = form.lines().filter(|l| l.contains(" checked>")).collect();
+    assert_eq!(marked.len(), suggested.len(), "{marked:?}");
+    assert!(page.contains("data-unsaved=\"true\""));
+    assert!(page.contains("Preview, not saved"));
+    assert!(!page.contains("?sugestao=koha\""));
+    assert!(
+        desk.get(PAGE)
+            .contains("Nothing is expected of a record yet.")
+    );
+
+    // Once saved, there is nothing left to suggest.
+    let marks = suggested.map(|value| format!("regra={value}")).join("&");
+    let version = page
+        .split_once("name=\"row_version\" value=\"")
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .map(|(version, _)| version.to_owned())
+        .unwrap();
+    let saved = desk.post(&format!("row_version={version}&{marks}&acao=salvar"));
+    assert!(has_status(&saved, 303), "{saved}");
+    let page = desk.get(PAGE);
+    assert!(mark(&page, DATE).contains("checked"));
+    assert!(!page.contains("quality-rules-suggested"));
+}
+
+#[test]
+fn a_library_that_never_came_from_koha_sees_no_suggestion() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let desk = Desk::new(address);
+    let page = desk.get(&format!("{PAGE}?sugestao=koha"));
+    assert!(has_status(&page, 200), "{page}");
+    assert!(!page.contains("quality-rules-suggested"));
+    assert!(page.contains("data-unsaved=\"false\""));
 }
