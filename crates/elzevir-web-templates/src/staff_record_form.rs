@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{DetailCell, DetailValue, I18n, MissingMark};
+use crate::{DetailCell, DetailValue, I18n, MissingMark, StationSources};
 
 /// The form of one Work or one Instance.
 #[derive(Template)]
@@ -238,6 +238,22 @@ pub struct NewRecordForm<'a> {
     /// How the new Work stands to a stored one, in the "+ Work" form
     /// (docs/specs/catalog/record-creation.md, item 24).
     pub relation: Option<RelationChoice>,
+    /// The content types the form may start with, for a new family of a library that
+    /// keeps default values (docs/specs/catalog/record-creation.md, item 41).
+    pub starts: Vec<StartOption>,
+    /// Whether the operator may keep the form's values as defaults (item 38).
+    pub keeps_defaults: bool,
+}
+
+/// A content type a new family may start with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StartOption {
+    /// Its code in the official list.
+    pub content: String,
+    /// Its name.
+    pub label: String,
+    /// Whether the form shown started with it.
+    pub chosen: bool,
 }
 
 impl NewRecordForm<'_> {
@@ -274,8 +290,8 @@ pub struct RelationOption {
 /// The search of authority sources under the "+ Authority" form's row.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AuthorityStation {
-    /// The authority sources' names, in the configured order.
-    pub sources: Vec<String>,
+    /// The authority servers the operator's search asks, and their choice.
+    pub sources: StationSources,
 }
 
 /// What "Approve" puts in the "+ Authority" form's row (fontes-de-autoridade.md, item 19).
@@ -301,8 +317,9 @@ pub struct AuthorityApproval {
 pub struct DraftStation {
     /// The institution has enabled reading title and cataloging pages.
     pub photos: bool,
-    /// The sources' names, in the configured order.
-    pub sources: Vec<String>,
+    /// The servers the operator's search asks, and their choice; `None` when the library
+    /// has none.
+    pub sources: Option<StationSources>,
     /// The ISBN the search starts with.
     pub isbn: String,
     /// Whether the station opens and searches at once (a scanned ISBN, item 6).

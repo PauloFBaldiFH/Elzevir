@@ -6,7 +6,9 @@ use super::{
     Operand, Order, Path, Question, Rank, Ranked, Reach, ReachMany, Read, Related, Rows, Show,
     Shown, Summary, Test,
 };
-use crate::reports::model::{BRANCHES, CodeList, EntityId, Field, FixedList, Kind, Relation};
+use crate::reports::model::{
+    BRANCHES, CodeList, DayPart, EntityId, Field, FixedList, Kind, Relation,
+};
 use crate::reports::search_text;
 
 const MAX_COLUMNS: usize = 64;
@@ -182,6 +184,8 @@ pub struct Asked {
     pub field: &'static Field,
     /// The relation that leads to it, which tells one branch of an Item from the other.
     pub through: Option<&'static Relation>,
+    /// What is compared of a day, when not the day itself.
+    pub part: Option<DayPart>,
     /// What is measured of the field, when lines of a summary are compared by a measure.
     pub measure: Option<Measurement<()>>,
     /// Where the answer is picked from. Absent when it is typed: the field has no list, or
@@ -226,12 +230,13 @@ impl Asked {
         let through = reach.steps.last().copied();
         let entity = reach.leads(entity);
         Self {
-            answer: field.kind.answer(),
+            answer: reach.kind().answer(),
             several,
             field,
             through,
+            part: reach.part,
             measure: None,
-            choice: Choice::of(entity, field.kind),
+            choice: Choice::of(entity, reach.kind()),
         }
     }
 }
@@ -239,20 +244,22 @@ impl Asked {
 impl Measurement<Reach> {
     /// What a question compared with it takes.
     fn asked(&self) -> Asked {
-        let Reach { steps, field, .. } = self.field();
+        let reach = self.field();
+        let answer = reach.kind().answer();
         let (measure, answer) = match self {
             Self::Count(_) => (Measurement::Count(()), Answer::Number),
             Self::Distinct(_) => (Measurement::Distinct(()), Answer::Number),
-            Self::Sum(_) => (Measurement::Sum(()), field.kind.answer()),
-            Self::Average(_) => (Measurement::Average(()), field.kind.answer()),
-            Self::Least(_) => (Measurement::Least(()), field.kind.answer()),
-            Self::Greatest(_) => (Measurement::Greatest(()), field.kind.answer()),
+            Self::Sum(_) => (Measurement::Sum(()), answer),
+            Self::Average(_) => (Measurement::Average(()), answer),
+            Self::Least(_) => (Measurement::Least(()), answer),
+            Self::Greatest(_) => (Measurement::Greatest(()), answer),
         };
         Asked {
             answer,
             several: false,
-            field,
-            through: steps.last().copied(),
+            field: reach.field,
+            through: reach.steps.last().copied(),
+            part: reach.part,
             measure: Some(measure),
             choice: None,
         }
@@ -449,7 +456,7 @@ fn measurement(entity: EntityId, of: Measurement) -> Result<Measurement<Reach>, 
     // An identifier or the number of a coded value has no sum, and no meaning in its size.
     let measured = |path: Path, days: bool| {
         let field = reach(entity, &path)?;
-        match field.field.kind {
+        match field.kind() {
             Kind::Number | Kind::Money => Ok(field),
             Kind::Date | Kind::Moment if days => Ok(field),
             _ => Err(Flaw::NotMeasured(path.0)),
@@ -501,7 +508,7 @@ fn totalled(totals: &[usize], columns: &[Shown<Reach, ReachMany>]) -> Result<(),
     for (at, place) in totals.iter().enumerate() {
         let adds = match place.checked_sub(1).and_then(|at| columns.get(at)) {
             Some(Shown::Field(column)) => {
-                matches!(column.field.field.kind, Kind::Number | Kind::Money)
+                matches!(column.field.kind(), Kind::Number | Kind::Money)
             }
             Some(Shown::List(column)) => matches!(
                 column.read,
@@ -682,7 +689,7 @@ impl Check {
             Read::Measure(measure) => Read::Measure(measurement(of, measure)?),
             Read::Joined(path) => {
                 let field = reach(of, &path)?;
-                if !field.field.kind.joins() {
+                if !field.kind().joins() {
                     return Err(Flaw::NotJoined(path.0));
                 }
                 Read::Joined(field)
@@ -788,14 +795,28 @@ impl Check {
     }
 }
 
+type Found = (Vec<&'static Relation>, &'static Field);
+
+/// A part of a day, which its field leads to as a relation does to a field.
+fn part_of_day(entity: EntityId, path: &str) -> Option<(Found, Option<DayPart>)> {
+    let (day, name) = path.rsplit_once('.')?;
+    let part = DayPart::ALL.into_iter().find(|part| part.name() == name)?;
+    follow(entity, day, |entity, name| entity.entity().field(name))
+        .filter(|(_, field)| field.kind == Kind::Date)
+        .map(|found| (found, Some(part)))
+}
+
 fn reach(entity: EntityId, path: &Path) -> Result<Reach, Flaw> {
     let mut fields = Vec::new();
     for name in path.0.split('|') {
         within(Part::Fields, fields.len() + 1, MAX_FIELDS)?;
         let field = follow(entity, name, |entity, name| entity.entity().field(name))
-            .map(|(steps, field)| Reach {
+            .map(|found| (found, None))
+            .or_else(|| part_of_day(entity, name))
+            .map(|((steps, field), part)| Reach {
                 steps,
                 field,
+                part,
                 fallback: None,
             })
             .ok_or_else(|| Flaw::UnknownField(name.to_owned()))?;
@@ -806,8 +827,10 @@ fn reach(entity: EntityId, path: &Path) -> Result<Reach, Flaw> {
     }
     let alike = |one: &Reach, other: &Reach| {
         // The identifiers of two entities do not name the same thing.
-        one.field.kind == other.field.kind
-            && (one.field.kind != Kind::Identifier || one.leads(entity) == other.leads(entity))
+        one.kind() == other.kind()
+            && (one.kind() != Kind::Identifier || one.leads(entity) == other.leads(entity))
+            // The first day of a month stands for the month, beside months only.
+            && (one.kind() != Kind::Date || one.part == other.part)
     };
     let mut fields = fields.into_iter().rev();
     let last = fields

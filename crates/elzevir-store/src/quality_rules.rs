@@ -6,6 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::desk_record::WaitingDeskRecords;
 use elzevir_app::quality_rules::{
     Incomplete, QualityPreview, QualityRules, QualityRulesCommand, QualityRulesError,
     QualityRulesRefusal, QualityRulesStore, RuleInForce, TitlesToCatalog,
@@ -473,6 +474,10 @@ impl QualityRulesStore for ElzevirStore {
 
     fn titles_to_catalog(&self, page: usize) -> Result<TitlesToCatalog, QualityRulesError> {
         crate::titles_to_catalog::read(self, page)
+    }
+
+    fn desk_records(&self, page: usize) -> Result<WaitingDeskRecords, QualityRulesError> {
+        crate::desk_records::read(self, page)
     }
 
     fn quality_preview(&self, rules: &[QualityRule]) -> Result<QualityPreview, QualityRulesError> {

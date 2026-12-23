@@ -385,6 +385,14 @@ pub enum What {
         /// How many properties are expected from then on.
         properties: usize,
     },
+    /// The default values of a new record were kept or removed (docs/specs/catalog/
+    /// record-creation.md, item 45).
+    RecordDefaults {
+        /// The content type they are of.
+        content: String,
+        /// Whether they were removed.
+        removed: bool,
+    },
     /// A policy choice of the catalog was saved, or emptied back to Koha's default
     /// (policy-choices.md, item 30).
     ChoseForCatalog(crate::catalog_settings::CatalogChoice),
@@ -492,6 +500,14 @@ fn catalog_choice(command: &WriteCommand) -> Option<What> {
         WriteCommand::CatalogSettings(
             crate::catalog_settings::CatalogSettingsCommand::Choose { choice, .. },
         ) => Some(What::ChoseForCatalog(*choice)),
+        WriteCommand::RecordDefaults(command) => {
+            use crate::record_defaults::RecordDefaultsCommand as Defaults;
+            let (Defaults::Save { content, .. } | Defaults::Remove { content, .. }) = command;
+            Some(What::RecordDefaults {
+                content: content.clone(),
+                removed: matches!(command, Defaults::Remove { .. }),
+            })
+        }
         _ => None,
     }
 }

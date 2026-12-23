@@ -62,6 +62,10 @@ pub enum Edit {
     RestoreDeletion(crate::record_bin::RestoreDeletion),
     /// Says a title received is cataloged (docs/specs/catalog/quality-rules.md, item 26).
     FinishCataloging(elzevir_domain::catalog::InstanceId),
+    /// Creates a minimal record at the desk (docs/specs/circulation/desk-record.md, item 2).
+    AddDeskRecord(Box<crate::desk_record::DeskRecord>),
+    /// Reviews a minimal record of the desk (item 15 of the same).
+    ReviewDeskRecord(crate::desk_record::DeskRecordReview),
     /// Deletes for good what a deletion has in the bin (docs/specs/catalog/record-bin.md,
     /// item 42).
     PurgeDeletion(crate::record_bin::PurgeDeletion),
@@ -128,6 +132,8 @@ impl From<Edit> for CatalogCommand {
             Edit::Restore(restore) => Self::Restore(restore),
             Edit::RestoreDeletion(restore) => Self::RestoreDeletion(restore),
             Edit::FinishCataloging(instance) => Self::FinishCataloging(instance),
+            Edit::AddDeskRecord(record) => Self::AddDeskRecord(record),
+            Edit::ReviewDeskRecord(review) => Self::ReviewDeskRecord(review),
             Edit::PurgeDeletion(purge) => Self::PurgeDeletion(purge),
             Edit::UndoSave(undo) => Self::UndoSave(undo),
             Edit::SavedList(change) => Self::ChangeSavedList(change),
