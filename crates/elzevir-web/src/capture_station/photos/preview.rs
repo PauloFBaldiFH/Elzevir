@@ -232,7 +232,7 @@ impl From<Fields> for FieldChoices {
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub(super) enum Request {
-    Choose(Fields),
+    Choose(Box<Fields>),
     Distinct(String),
 }
 
@@ -258,9 +258,14 @@ pub(super) async fn prepare(
         let _permit = permit;
         let sessions = &inner.sessions;
         match request {
-            Request::Choose(fields) => {
-                sessions.choose_fields(&session, &active.csrf, scope, key, fields, matches.as_ref())
-            }
+            Request::Choose(fields) => sessions.choose_fields(
+                &session,
+                &active.csrf,
+                scope,
+                key,
+                *fields,
+                matches.as_ref(),
+            ),
             Request::Distinct(id) => {
                 let decision =
                     super::super::parse_id(&id).map_err(|_| super::CaptureApprovalError::Stale)?;
