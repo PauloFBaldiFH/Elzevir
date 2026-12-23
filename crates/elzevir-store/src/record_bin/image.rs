@@ -9,8 +9,8 @@ use elzevir_app::catalog::{
 use elzevir_app::entity_image::{
     AgentImage, ContributionImage, CoverAsked, CoverImage, CoverLinkImage, ExternalIdentity,
     HubImage, ImportActivity, InstanceImage, IssueRef, ItemImage, LabelPlace, ListPlace,
-    MatchKeyImage, Named, Numbering, OriginalImage, PictureSize, SavedPlace, SourceRowImage,
-    SubjectImage, SuggestionRef, WorkImage,
+    MatchKeyImage, Named, Numbering, OriginalImage, Passing, PictureSize, SavedPlace,
+    SourceRowImage, SubjectImage, SuggestionRef, WorkImage,
 };
 use elzevir_domain::catalog::{
     AgentId, AgentKind, AuthorityLinkKind, BranchId, CollectionId, HubId, IdentifierKind,
@@ -573,6 +573,7 @@ pub(super) fn item(connection: &Connection, id: ItemId) -> Result<ItemImage, Sto
                 call_number: row.get(10)?,
                 copy_number: row.get(11)?,
                 sublocation: named(row, 12, SublocationId)?,
+                passing: None,
                 collection: named(row, 14, CollectionId)?,
                 status: ItemStatus {
                     not_for_loan: row.get(16)?,
@@ -657,6 +658,20 @@ fn item_links(connection: &Connection, image: &mut ItemImage) -> rusqlite::Resul
             "SELECT line_id FROM order_line_items WHERE item_id = ?1",
             params![id],
             |row| row.get(0),
+        )
+        .optional()?;
+    image.passing = connection
+        .query_row_cached(
+            "SELECT p.own_sublocation, s.name FROM items_in_passing p
+             JOIN items i ON i.id = p.item_id AND i.sublocation_id = p.at_sublocation
+             LEFT JOIN sublocations s ON s.id = p.own_sublocation
+             WHERE p.item_id = ?1",
+            params![id],
+            |row| {
+                Ok(Passing {
+                    own: named(row, 0, SublocationId)?,
+                })
+            },
         )
         .optional()?;
     image.label_batches = rows(
