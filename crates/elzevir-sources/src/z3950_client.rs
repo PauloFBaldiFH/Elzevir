@@ -3,6 +3,7 @@
 //! to 24): connect, Init, Search, Present and Close, over a connection the binary opens.
 
 use std::io::{self, Read, Write};
+use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
 use elzevir_app::drafts::{DraftField, ReceivedRecord, SourceOutcome, is_unimarc};
@@ -41,26 +42,42 @@ pub trait Dialer: Send + Sync {
     /// The connection.
     type Stream: Read + Write;
 
-    /// Connects to `host` on `port`. Every read and write of the stream fails once
-    /// `deadline` has passed.
+    /// The addresses of `host`, at least one, each with `port`.
     ///
     /// # Errors
     ///
-    /// When the name does not resolve, the connection is refused or time runs out.
-    fn dial(&self, host: &str, port: u16, deadline: Instant) -> io::Result<Self::Stream>;
+    /// When the name has no address or `deadline` passes.
+    fn resolve(&self, host: &str, port: u16, deadline: Instant) -> io::Result<Vec<SocketAddr>>;
+
+    /// Connects to the first of `addresses` that answers. Every read and write of the
+    /// stream fails once `deadline` has passed.
+    ///
+    /// # Errors
+    ///
+    /// When every connection is refused or time runs out.
+    fn connect(&self, addresses: &[SocketAddr], deadline: Instant) -> io::Result<Self::Stream>;
+
+    /// Connects to `host` on `port`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::resolve`] and [`Self::connect`].
+    fn dial(&self, host: &str, port: u16, deadline: Instant) -> io::Result<Self::Stream> {
+        self.connect(&self.resolve(host, port, deadline)?, deadline)
+    }
 }
 
 /// Why a conversation stopped before its answer.
-enum Stop {
+pub(crate) enum Stop {
     /// The connection failed, closed early or ran out of time.
-    Silent,
+    Silent(io::ErrorKind),
     /// The server answered something this client cannot take.
     Refused(String),
 }
 
 impl From<io::Error> for Stop {
-    fn from(_: io::Error) -> Self {
-        Self::Silent
+    fn from(error: io::Error) -> Self {
+        Self::Silent(error.kind())
     }
 }
 
@@ -85,14 +102,49 @@ pub(crate) fn ask<R>(
         return SourceOutcome::NoResponse;
     };
     let answer = converse(&mut stream, server, fields, page, read);
-    if !matches!(answer, Err(Stop::Silent)) {
-        // The Close expects no answer (item 11); a server already gone changes nothing.
-        stream.write_all(&z3950::close_request()).ok();
+    if !matches!(answer, Err(Stop::Silent(_))) {
+        close(&mut stream);
     }
     match answer {
         Ok(outcome) => outcome,
-        Err(Stop::Silent) => SourceOutcome::NoResponse,
+        Err(Stop::Silent(_)) => SourceOutcome::NoResponse,
         Err(Stop::Refused(message)) => SourceOutcome::Refused(message),
+    }
+}
+
+/// Says goodbye. The Close expects no answer (item 11).
+pub(crate) fn close(stream: &mut impl Write) {
+    // A server already gone changes nothing.
+    stream.write_all(&z3950::close_request()).ok();
+}
+
+/// The greeting that starts the conversation.
+pub(crate) fn init(stream: &mut (impl Read + Write)) -> Result<(), Stop> {
+    stream.write_all(&z3950::init_request(env!("CARGO_PKG_VERSION")))?;
+    match read_pdu(stream)? {
+        Pdu::InitResponse { accepted: true } => Ok(()),
+        Pdu::InitResponse { accepted: false } => Err(Stop::Refused("init refused".to_owned())),
+        other => Err(unexpected(&other)),
+    }
+}
+
+/// The search of the filled `fields`: how many records it found.
+pub(crate) fn search(
+    stream: &mut (impl Read + Write),
+    server: &Z3950Server,
+    fields: &[(DraftField, &str)],
+) -> Result<u64, Stop> {
+    stream.write_all(&z3950::search_request_of(&server.databases, fields))?;
+    match read_pdu(stream)? {
+        Pdu::SearchResponse {
+            diagnostic: Some(diagnostic),
+            ..
+        } => Err(Stop::Refused(diagnostic.message())),
+        Pdu::SearchResponse {
+            succeeded: false, ..
+        } => Err(Stop::Refused("search failed".to_owned())),
+        Pdu::SearchResponse { total, .. } => Ok(total),
+        other => Err(unexpected(&other)),
     }
 }
 
@@ -104,31 +156,13 @@ fn converse<R>(
     page: u32,
     read: &dyn Fn(ReceivedRecord, &str) -> Option<R>,
 ) -> Result<SourceOutcome<R>, Stop> {
-    stream.write_all(&z3950::init_request(env!("CARGO_PKG_VERSION")))?;
-    match read_pdu(stream)? {
-        Pdu::InitResponse { accepted: true } => {}
-        Pdu::InitResponse { accepted: false } => {
-            return Err(Stop::Refused("init refused".to_owned()));
-        }
-        other => return Err(unexpected(&other)),
-    }
-    stream.write_all(&z3950::search_request_of(&server.databases, fields))?;
-    let total = match read_pdu(stream)? {
-        Pdu::SearchResponse {
-            diagnostic: Some(diagnostic),
-            ..
-        } => return Err(Stop::Refused(diagnostic.message())),
-        Pdu::SearchResponse {
-            succeeded: false, ..
-        } => return Err(Stop::Refused("search failed".to_owned())),
-        Pdu::SearchResponse { total, .. } => total,
-        other => return Err(unexpected(&other)),
-    };
+    init(stream)?;
+    let total = search(stream, server, fields)?;
     let mut found = Page::new(page, total);
     // A page past the total asks for nothing more (item 20). A server sends only what fits
     // its message size, so the rest is asked for again (item 18a).
     while found.missing() > 0 {
-        let batch = present(stream, server, &found);
+        let batch = present(stream, server, found.next(), found.missing());
         match batch {
             Ok((records, skipped)) => {
                 if !found.add(records, skipped) {
@@ -143,17 +177,15 @@ fn converse<R>(
     Ok(found.outcome(&origin(server), read))
 }
 
-/// One Present of what `page` lacks: the readable records and how many were not.
-fn present(
+/// One Present of `count` records from position `start`: the readable ones and how many
+/// were not.
+pub(crate) fn present(
     stream: &mut (impl Read + Write),
     server: &Z3950Server,
-    page: &Page,
+    start: u64,
+    count: u32,
 ) -> Result<(Vec<ReceivedRecord>, u32), Stop> {
-    stream.write_all(&z3950::present_request(
-        page.next(),
-        page.missing(),
-        server.syntax,
-    ))?;
+    stream.write_all(&z3950::present_request(start, count, server.syntax))?;
     let records = match read_pdu(stream)? {
         Pdu::PresentResponse {
             records,
@@ -206,12 +238,15 @@ fn read_pdu(stream: &mut impl Read) -> Result<Pdu, Stop> {
             // Never past the end of the message: nothing of a next one is taken.
             Progress::Needs(more) => more.min(READ_CHUNK),
         };
-        let buffer = chunk.get_mut(..wanted).ok_or(Stop::Silent)?;
+        let closed = Stop::Silent(io::ErrorKind::UnexpectedEof);
+        let Some(buffer) = chunk.get_mut(..wanted) else {
+            return Err(closed);
+        };
         let read = stream.read(buffer)?;
-        if read == 0 {
-            return Err(Stop::Silent);
+        match buffer.get(..read) {
+            Some(bytes) if read > 0 => message.extend_from_slice(bytes),
+            _ => return Err(closed),
         }
-        message.extend_from_slice(buffer.get(..read).ok_or(Stop::Silent)?);
     }
 }
 
