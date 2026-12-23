@@ -284,6 +284,10 @@ hub-pending-detail-requests = { $count ->
     [one] 1 request to change details
    *[other] { $count } requests to change details
 }
+hub-pending-enrolments-ending = { $count ->
+    [one] 1 enrolment about to end
+   *[other] { $count } enrolments about to end
+}
 hub-pending-erasure-requests = { $count ->
     [one] 1 request to erase data
    *[other] { $count } requests to erase data
@@ -2030,6 +2034,16 @@ patron-enrolment-title = Enrolment and card
 patron-enrolment-renew = Renew enrolment
 patron-enrolment-ending = The enrolment ends on { $date }.
 enrolment-ending-loans = No loan is due after that day.
+ending-title = Enrolments about to end
+ending-intro = Patrons whose enrolment ends from today until { $date }. Those that already ended are not here.
+ending-intro-branch = Patrons of { $branch } whose enrolment ends from today until { $date }. Those that already ended are not here. To see another branch, change it in the header.
+ending-never = The library chose not to be told of enrolments about to end, so this list is empty. The number of days is in Administration, under Policy choices.
+ending-empty = No enrolment is about to end.
+ending-range = Patrons { $first } to { $last } of { $total }.
+ending-by-day = First to end first
+ending-by-name = By name
+ending-last-day = Ends on
+ending-change-all = Change the end of all of them
 patron-enrolment-renewed = Enrolment renewed until { $date }.
 patron-card-new = New card number
 patron-card-next = Empty: the next number
