@@ -4,6 +4,7 @@
 //! `titles` has the merges of Works and Hubs.
 //! Koha: `Koha::Biblio::merge_with`.
 
+mod kept;
 mod moving;
 mod preview;
 mod titles;
@@ -25,6 +26,7 @@ use elzevir_domain::statement::{EntityKind, EntityRef};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
+pub(crate) use kept::{kept_merge, merges_of};
 pub(crate) use preview::preview;
 pub(crate) use titles::{merge_hubs, merge_works};
 pub(crate) use undo::undo_merge;
@@ -101,6 +103,7 @@ pub(crate) fn merge_instances(tx: &WriteTx<'_>, merge: &InstanceMerge) -> Checke
     };
     keep_manifest(connection, batch, &manifest)?;
     Ok(CatalogOutput::Merged(Merged {
+        entry: tx.audit_seq(),
         batch,
         kept: record(kept),
         absorbed: record(absorbed),
