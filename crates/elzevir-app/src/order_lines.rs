@@ -507,6 +507,9 @@ pub struct PaidLine {
     pub line: StoredLine,
     /// Its basket's name.
     pub basket_name: String,
+    /// The invoice it was received on, with its number; `None` before that, or for a
+    /// line brought from Koha without one (receiving.md, item 21).
+    pub invoice: Option<(crate::invoices::InvoiceId, String)>,
 }
 
 /// What a new line for a subscription starts from (item 25; Koha: `neworderempty.pl` with

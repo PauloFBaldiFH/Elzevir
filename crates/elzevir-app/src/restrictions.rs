@@ -4,7 +4,7 @@
 //! (docs/specs/circulation/suspension.md, items 14 to 21).
 
 use elzevir_domain::patron::PatronId;
-use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
+use elzevir_domain::suspension::{RestrictionKind, RestrictionOrigin, SuspensionEnd};
 use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -252,9 +252,20 @@ pub struct HeldRestriction {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RestrictionCause {
     /// The system, by a rule; a patron has at most one of each kind.
-    Rule(RestrictionKind),
+    Rule(RuleRestriction),
     /// The staff, by their own decision (item 15).
     Staff(StaffRestriction),
+}
+
+/// A restriction a rule made, with what explains it (items 25 to 27).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RuleRestriction {
+    /// What made it.
+    pub kind: RestrictionKind,
+    /// The day it was made.
+    pub since: Date,
+    /// Why, with the values of the time; `None` when it was not recorded.
+    pub origin: Option<RestrictionOrigin>,
 }
 
 /// A restriction the staff placed, as the desk sees it.

@@ -184,6 +184,8 @@ The new block opens in edit mode, with the cursor in the first empty profile fie
 
 After **Done**, `Ctrl+N` opens another new family with the session's fixed values (category, branch, location, item type), so a stack of books can be cataloged without leaving the keyboard.
 
+The library may also keep **default values**, one set for each content type, saved from this same form ("Keep as default values"). They fill a new family, and in continuous cataloging what the previous record leaves empty. Each one is marked "default value" until confirmed or changed, as an inherited value is ([creating from the screen](specs/catalog/record-creation.md), items 37 to 46).
+
 ### 6.3 Copy cataloging (ISBN, Z39.50, SRU)
 
 This is the "draft sources" extension point from doc 04. In v1, external search and AI happen **inside the focused block** as capture stations (§17). The steps below still apply to the first field of the new family.

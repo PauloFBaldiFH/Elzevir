@@ -1,6 +1,6 @@
 # What the library expects of a record (v1)
 
-> Status: v1. Evolution roadmap item W3-15, parts 1 to 3: the rules, their preview, the marks the database keeps, where the staff see them, and what waits for the cataloger. Basis: [complete BIBFRAME](complete-bibframe.md), [editing](editing.md), [bibliographic model](bibliographic-model.md) and [policy choices](../operations/policy-choices.md). Task criterion: **turning a rule on shows how many records miss it before saving; filling the field takes the record off the list with no manual reindexing; no rule hides a field or stops a save.**
+> Status: v1. Evolution roadmap item W3-15: the rules, their preview, the marks the database keeps, where the staff see them, what waits for the cataloger, and what the library's Koha required. Basis: [complete BIBFRAME](complete-bibframe.md), [editing](editing.md), [bibliographic model](bibliographic-model.md) and [policy choices](../operations/policy-choices.md). Task criterion: **turning a rule on shows how many records miss it before saving; filling the field takes the record off the list with no manual reindexing; no rule hides a field or stops a save.**
 
 ## 1. The rules
 
@@ -65,9 +65,15 @@
 28. **Pressing the button twice**, or on a title that left meanwhile, writes nothing and says that the title is no longer on the list.
 29. **What the queue does not gather yet.** Records created at the desk enter with W3-18. The imports to review have their own line in the hub already. Possible duplicates, the proposals of the capture station and the errors the public reports have no line: the first is computed over the whole catalog each time its list opens, the second is handled at the station, and the third does not exist yet.
 
-## 6. What comes in the last part of the item
+## 6. What Koha required
 
-- Default values of a new record, and the fields Koha's framework required, read as **suggested** rules that nobody turns on but the library (part 4).
+30. **Read as a suggestion.** The frameworks of the Koha a library leaves say which MARC fields a record must have. The report before the switch lists them ([what stays in Koha](../migration/koha-left-behind.md)), and the page of the rules reads the latest one: each required MARC21 field becomes the rule that asks for the same, `082$a` the classification, `260$c` the date, `952$o` the call number. **None is turned on.** The library had one set for each framework and has one here, so the suggestion adds them all up.
+31. **On the page**, above the form, "From your Koha" names the properties not in force yet, by entity, and offers to mark them. That opens the page with them marked over the rules in force, and the preview of item 13 already read; nothing is saved until the person saves. The section is gone once every suggested rule is in force, and a library that never came from Koha does not see it.
+32. **What suggests nothing.**
+    - What every record has, whatever the library expects (item 4): the Leader, the control fields, `040`, the title, and an Item's branches and type. That is all the framework of a new Koha requires, so a library that never changed it sees no suggestion.
+    - A field no rule answers for, which the section names so that nobody thinks it was covered: a kind of note (`504$a`), since a rule about notes is met by any note; an indicator or a subfield that is a detail of the value; and a local field.
+    - A Koha in UNIMARC, told by the title it keeps in `200`: the same numbers mean other things there, and `switch-from-koha` reads MARC21.
+33. **Broader than the field, never narrower.** A property gathers what MARC spreads over several fields, so `100$a` suggests a contribution, which an entry in `700` also meets, and `020$a` suggests an identifier, which an ISSN also meets.
 
 ## 7. Out of scope
 
@@ -77,8 +83,8 @@
 
 ## 8. Source in Koha
 
-- `marc_subfield_structure.mandatory` and `marc_tag_structure.mandatory`: a field a framework requires. `cataloguing/addbiblio.pl` marks it in the form, and the check runs in the browser before the form is sent, so that a record that comes by import or through the API is never held to it.
-- `marc_subfield_structure.defaultvalue`: part 4.
+- `marc_subfield_structure.mandatory` and `marc_tag_structure.mandatory`: a field a framework requires. `cataloguing/addbiblio.pl` marks it in the form, and the check runs in the browser before the form is sent, so that a record that comes by import or through the API is never held to it. The suggestion of section 6 reads both.
+- `marc_subfield_structure.defaultvalue`: the default values of a new record are in [creating from the screen](record-creation.md), items 37 to 46.
 - Koha keeps no list of the records that miss a required field, nor of the titles received that wait for cataloging.
 
 ## 9. Parity
