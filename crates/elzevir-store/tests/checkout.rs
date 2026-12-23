@@ -243,6 +243,7 @@ impl Library {
                 confirmed,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 at,
             })),
         ) {

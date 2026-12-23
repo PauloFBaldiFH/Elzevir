@@ -20,7 +20,9 @@ use elzevir_domain::acquisitions::order_price::Taxed;
 use elzevir_domain::acquisitions::rate::TaxRate;
 use elzevir_domain::acquisitions::receipt::ItemStatusChange;
 use elzevir_domain::acquisitions::totals::PriceRounding;
-use elzevir_domain::catalog::{InstanceId, ItemId};
+use elzevir_domain::catalog::{
+    BranchId, CollectionId, InstanceId, ItemId, PolicyId, SublocationId, isbn13,
+};
 use elzevir_domain::suggestion::SuggestionStatus;
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -315,8 +317,8 @@ pub struct AwaitingLine {
     pub instance: Option<InstanceId>,
     /// The record's title.
     pub title: String,
-    /// The record's first ISBN, for the filter.
-    pub isbn: Option<String>,
+    /// The record's ISBNs as they are kept, in the record's order.
+    pub isbns: Vec<String>,
     /// The fund's code.
     pub fund_code: String,
     /// The copies ordered.
@@ -327,6 +329,45 @@ pub struct AwaitingLine {
     pub estimated: Taxed,
     /// Whether its basket is standing (item 15).
     pub standing: bool,
+}
+
+/// Which of `lines` wait for the book in hand (item 24): the lines whose record has the
+/// ISBN read (`isbn`, as 13 digits), whichever of its forms the record keeps, and the
+/// lines of the record that owns the code, `owner`. Several lines may wait for one book.
+#[must_use]
+pub fn lines_for_book(
+    lines: &[AwaitingLine],
+    isbn: Option<&str>,
+    owner: Option<InstanceId>,
+) -> Vec<LineId> {
+    lines
+        .iter()
+        .filter(|line| {
+            (owner.is_some() && line.instance == owner)
+                || isbn.is_some_and(|read| {
+                    line.isbns
+                        .iter()
+                        .any(|kept| isbn13(kept).as_deref() == Some(read))
+                })
+        })
+        .map(|line| line.line)
+        .collect()
+}
+
+/// An Item of the lines an invoice received, with the fields that the next receipt on
+/// that invoice offers for the Items it makes (item 26).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReceivedItem {
+    /// The Item.
+    pub item: ItemId,
+    /// Its home library.
+    pub branch: BranchId,
+    /// Its shelving location.
+    pub location: Option<SublocationId>,
+    /// Its collection.
+    pub collection: Option<CollectionId>,
+    /// Its circulation policy.
+    pub policy: PolicyId,
 }
 
 /// What an invoice holds, as the vendor's list of shipments shows it (item 19).
@@ -432,5 +473,51 @@ mod tests {
         );
         // A line without Items ticks none.
         assert!(ticked_items(&[], &[], 3).unwrap().is_empty());
+    }
+
+    /// A line of record `instance`, with these ISBNs, that waits for copies.
+    fn awaiting(line: i64, instance: i64, isbns: &[&str]) -> AwaitingLine {
+        AwaitingLine {
+            items_made: None,
+            line: LineId(line),
+            row_version: 1,
+            basket: BasketId(1),
+            basket_name: "Cesta".to_owned(),
+            instance: Some(InstanceId(instance)),
+            title: "T".to_owned(),
+            isbns: isbns.iter().map(|isbn| (*isbn).to_owned()).collect(),
+            fund_code: "F".to_owned(),
+            quantity: 1,
+            received: 0,
+            estimated: Taxed {
+                included: amount("1"),
+                excluded: amount("1"),
+            },
+            standing: false,
+        }
+    }
+
+    #[test]
+    fn a_book_finds_the_lines_that_wait_for_it() {
+        let lines = [
+            awaiting(1, 10, &["85-359-0277-5", "978-0-00-000000-2"]),
+            awaiting(2, 11, &["9788535902778"]),
+            awaiting(3, 12, &["8535902770", "not an ISBN"]),
+        ];
+        let found = |isbn, owner: Option<i64>| {
+            lines_for_book(&lines, isbn, owner.map(InstanceId))
+                .iter()
+                .map(|line| line.0)
+                .collect::<Vec<_>>()
+        };
+        // Any ISBN of the record, in ten or thirteen digits.
+        assert_eq!(found(Some("9788535902778"), None), [1, 2]);
+        assert_eq!(found(Some("9780000000002"), None), [1]);
+        // The barcode of an Item names its record, whatever its ISBNs.
+        assert_eq!(found(None, Some(12)), [3]);
+        // The record that owns the ISBN and another that repeats it.
+        assert_eq!(found(Some("9788535902778"), Some(12)), [1, 2, 3]);
+        assert!(found(Some("9780000000019"), Some(99)).is_empty());
+        assert!(found(None, None).is_empty());
     }
 }
