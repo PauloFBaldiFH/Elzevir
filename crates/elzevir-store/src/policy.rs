@@ -25,6 +25,7 @@ use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow,
 use elzevir_domain::policy_consent::PolicyConsent;
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::service_idle::ServiceIdle;
+use elzevir_domain::staff_policy::StaffRow;
 use elzevir_domain::suspension::SuspensionsCalendar;
 use rusqlite::{Connection, OptionalExtension, Row};
 
@@ -122,6 +123,26 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
         )
         .optional()?
         .unwrap_or(OpacRow::EMPTY))
+}
+
+/// The institution row of the `staff` domain, `staff_settings`; empty when a fixture rebuilt
+/// a schema without it.
+pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
+    Ok(connection
+        .query_row(
+            "SELECT protect_system_accounts, record_sign_ins, row_version
+               FROM staff_settings WHERE id = 1",
+            [],
+            |row| {
+                Ok(StaffRow {
+                    protect_system_accounts: flag(row, 0)?,
+                    record_sign_ins: flag(row, 1)?,
+                    row_version: row.get(2)?,
+                })
+            },
+        )
+        .optional()?
+        .unwrap_or(StaffRow::EMPTY))
 }
 
 /// The institution row, `circulation_settings`; empty when a fixture rebuilt a schema
