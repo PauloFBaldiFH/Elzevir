@@ -5,7 +5,7 @@
 
 use elzevir_app::material::{CarrierKind, ContentKind};
 use elzevir_app::reports::definition::{
-    Checked, Column, ListColumn, Measure, Measurement, Reach, ReachMany, Read, Show, Shown,
+    Checked, Column, ListColumn, Measure, Measurement, Reach, ReachMany, Read, Show, Shown, Summary,
 };
 use elzevir_app::reports::file::FileCell;
 use elzevir_app::reports::model::{DayPart, Field, FixedList, Kind, Relation};
@@ -214,8 +214,19 @@ impl View {
     }
 }
 
+/// The name of the field across, and of each of its values.
+fn across(t: &I18n, summary: &Summary<Reach>, heads: &Heads) -> Option<(String, Vec<String>)> {
+    let field = summary.across.as_ref()?;
+    let holds = holds(t, field);
+    let named = |head: &Option<Cell>| match head {
+        Some(cell) => holds.write(t, cell.clone()),
+        None => t.get("studio-run-no-value"),
+    };
+    Some((self::named(t, field), heads.iter().map(named).collect()))
+}
+
 /// Every column of a report, in order, with these values across.
-pub(super) fn headings(t: &I18n, report: &Checked, heads: Heads) -> Vec<Heading> {
+pub(super) fn headings(t: &I18n, report: &Checked, heads: &Heads) -> Vec<Heading> {
     match &report.definition().show {
         Show::Rows(rows) => (rows.columns.iter())
             .map(|column| match column {
@@ -228,15 +239,10 @@ pub(super) fn headings(t: &I18n, report: &Checked, heads: Heads) -> Vec<Heading>
             let mut headings: Vec<_> = (summary.groups.iter().map(|group| field(t, group)))
                 .chain(measures())
                 .collect();
-            let Some(across) = &summary.across else {
+            let Some((_, values)) = across(t, summary, heads) else {
                 return headings;
             };
-            let across = holds(t, across);
-            for head in heads {
-                let value = head.map_or_else(
-                    || t.get("studio-run-no-value"),
-                    |cell| across.write(t, cell),
-                );
+            for value in values {
                 headings.extend(measures().map(|Heading { text, holds }| Heading {
                     // One measure needs no name over each value.
                     text: if summary.measures.len() == 1 {
@@ -269,7 +275,11 @@ pub(super) fn shown(
     answers: Vec<(String, String)>,
     file: Option<CsvOptions>,
 ) -> ReportRunLines {
-    let headings = headings(t, report, page.heads);
+    let across = match &report.definition().show {
+        Show::Summary(summary) => across(t, summary, &page.heads),
+        Show::Rows(_) => None,
+    };
+    let headings = headings(t, report, &page.heads);
     let sortable = sortable(report);
     let pages = page.total.div_ceil(view.size).max(1);
     let count = match page.total {
@@ -292,7 +302,13 @@ pub(super) fn shown(
     }
     let chart = match &report.definition().show {
         Show::Summary(summary) => summary.chart.and_then(|chart| {
-            super::chart::drawn(t, summary, chart, &headings, page.drawn, page.total)
+            let of = super::chart::Drawn {
+                summary,
+                chart,
+                headings: &headings,
+                across,
+            };
+            super::chart::drawn(t, of, page.drawn, page.total)
         }),
         Show::Rows(_) => None,
     };

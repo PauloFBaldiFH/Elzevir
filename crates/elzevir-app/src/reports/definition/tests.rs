@@ -620,6 +620,16 @@ fn a_chart_is_of_a_measure_with_a_size_for_each_group() {
             }
         }
     }
+    let series = |groups: &Value, series: &str| {
+        read(
+            groups.clone(),
+            json!({"draw": "bars", "measure": 1, "series": series}),
+        )
+    };
+    let two = json!([{"field": "lost"}, {"field": "home_branch.name"}]);
+    assert!(series(&two, "group").is_ok());
+    assert_eq!(series(&groups, "group"), Err(Flaw::NoSeries));
+    assert_eq!(series(&two, "across"), Err(Flaw::NoSeries));
     let whole = read(json!([]), json!({"draw": "bars", "measure": 1}));
     assert_eq!(whole, Err(Flaw::NoChart(1)));
 }

@@ -213,8 +213,8 @@ pub use relation_map::{
 };
 pub use report_editor::ReportEditor;
 pub use report_run::{
-    ChartJoint, ChartName, ChartPoint, ChartShape, ChartStrip, ReportAnswer, ReportHeading,
-    ReportQuestion, ReportRun, ReportRunChart, ReportRunLines,
+    ChartJoint, ChartLine, ChartName, ChartPoint, ChartShape, ChartStrip, ReportAnswer,
+    ReportHeading, ReportQuestion, ReportRun, ReportRunChart, ReportRunLines,
 };
 pub use staff_account::{BranchBox, ReachView, StaffAccountPage};
 pub use staff_authority_duplicates::{

@@ -190,6 +190,73 @@ fn a_chart_has_the_names_and_the_values_of_the_table_and_of_the_files() {
 }
 
 #[test]
+fn a_chart_has_a_series_for_each_value_of_a_group_or_of_a_column() {
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    shelve(&db, 9);
+    db.execute_batch(
+        "UPDATE items SET home_branch = (SELECT id FROM branches WHERE name = 'West'),
+            call_number = '030 E1' WHERE barcode IN ('C0001', 'C0002');
+         UPDATE items SET home_branch = (SELECT id FROM branches WHERE name = 'East'),
+            call_number = '869.3 A1' WHERE barcode NOT IN ('C0001', 'C0002');
+         UPDATE items SET call_number = '030 E1' WHERE barcode = 'C0003';",
+    )
+    .unwrap();
+    let (_server, addr) = start(data.path());
+    let sender = sign_in(addr, "sender");
+    let measures =
+        json!([{"of": {"count": "id"}, "title": "Copies"}, {"of": {"count": "id"}, "share": true}]);
+    let report = |fields: &[&str], across: Option<&str>, chart: serde_json::Value| {
+        let groups: Vec<_> = fields.iter().map(|field| json!({"field": field})).collect();
+        let mut summary = json!({"groups": groups, "measures": measures, "chart": chart});
+        if let Some(across) = across {
+            summary["across"] = json!(across);
+        }
+        json!({"version": 2, "entity": "item", "show": {"summary": summary}})
+    };
+    let by_group = &["home_branch.name", "main_class"][..];
+    let bars = json!({"draw": "bars", "measure": 1, "series": "group"});
+    let lines = json!({"draw": "lines", "measure": 1, "series": "group"});
+    let shares = json!({"draw": "shares", "measure": 2, "series": "across"});
+    let reports = [
+        report(by_group, None, bars),
+        report(by_group, None, lines),
+        report(&["home_branch.name"], Some("main_class"), shares),
+    ];
+    let mut figures = Vec::new();
+    for (at, body) in reports.iter().enumerate() {
+        assert_status(&keep(addr, &sender, &format!("Series {at}"), body), 303);
+        let page = run(addr, &sender, &format!("{STUDIO}/{}/rodar", at + 1), "");
+        let (_, figure) = page.split_once("<figure").expect(&page);
+        assert!(
+            figure.contains("with a series for each Main class (Dewey)</strong>"),
+            "{figure}"
+        );
+        figures.push(figure.split_once("</figure>").unwrap().0.to_owned());
+    }
+    let (low, high) = ("000\u{2013}099", "800\u{2013}899");
+    // West has no line for the second class, so it has no bar for it and no point.
+    assert_eq!(between(&figures[0], "<p>"), ["East", "West"]);
+    assert_eq!(
+        between(&figures[0], "<span>"),
+        [low, "1", high, "6", low, "2"]
+    );
+    let points = [low, high, low]
+        .into_iter()
+        .zip(["East", "East", "West"])
+        .zip([1, 6, 2]);
+    let mut points: Vec<_> = points
+        .map(|((class, branch), count)| format!("{branch} \u{b7} {class}: {count}"))
+        .collect();
+    points.sort_by_key(|point| point.contains(high));
+    assert_eq!(between(&figures[1], "<title>"), points);
+    // Side by side it has a column, and nothing in it: a part of zero.
+    assert_eq!(between(&figures[2], "<p>"), ["East", "West"]);
+    let parts = [low, "11.11", high, "66.67", low, "22.22", high, "0.00"];
+    assert_eq!(between(&figures[2], "<span>"), parts);
+}
+
+#[test]
 fn a_chart_of_more_lines_than_it_draws_says_so_on_every_page() {
     let data = sharing_accounts();
     let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();

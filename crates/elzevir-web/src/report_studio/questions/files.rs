@@ -204,7 +204,7 @@ impl Job {
         let mut write = |piece| -> Result<(), Failed> {
             match piece {
                 Piece::Heads(heads) => {
-                    let columns = headings(t, &self.report, heads);
+                    let columns = headings(t, &self.report, &heads);
                     let names: Vec<_> = columns.iter().map(|column| column.text.clone()).collect();
                     if let Some(out) = out.take() {
                         let new = ReportFile::new(out, self.format, &self.title, &names)?;
