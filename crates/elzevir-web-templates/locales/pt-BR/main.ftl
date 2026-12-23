@@ -2157,6 +2157,8 @@ renew-error-exception-not-permitted = Esta conta não tem a permissão Exceçõe
 renew-error-too-soon = Ainda é cedo para renovar este empréstimo.
 renew-error-too-much-owing = O leitor deve mais do que o limite para renovar.
 renew-error-on-hold = Alguém está esperando este exemplar; ele não pode ser renovado.
+renew-error-changed = Este empréstimo mudou depois que foi mostrado, então não foi renovado. Veja de novo os empréstimos do leitor.
+renewal-rehearsal-too-many = Entram mais de 50 empréstimos, e no máximo 50 são preparados de uma vez. Renove na ficha do leitor.
 renew-error-restricted = Leitor com restrição renova no balcão.
 renew-why-too-many = Este empréstimo foi renovado { $count } vezes; a regra permite { $max }.
 renew-why-too-much-owing = O leitor deve { $amount }; o limite para renovar é { $limit }.
@@ -3556,6 +3558,7 @@ trail-return-date-box = com a data da caixa de devolução, { $date }.
 trail-return-date-given = com a data de devolução informada no balcão, { $date }.
 trail-return-date-terminal = com a data de devolução enviada pelo autoatendimento, { $date }.
 trail-circ-renew = Renovado { $barcode }
+trail-circ-rehearse-renewals = Renovação dos empréstimos preparada, ainda sem renovar nada
 trail-circ-pay = Pagamento recebido
 trail-circ-void = Crédito anulado
 trail-circ-manual-charge = Cobrança manual lançada
@@ -8667,6 +8670,89 @@ merge-error-kind = Só autoridades da mesma classe se fundem: pessoa com pessoa,
 merge-error-records = As duas têm registro de autoridade. Revise os dois registros antes de fundir.
 merge-with-it = Fundir com ela…
 
+## Fundir blocos do acervo (docs/specs/catalog/record-merge.md, seção 8)
+merge-record-button = Fundir…
+merge-record-label = Fundir este bloco com outro igual
+merge-record-title-hub = Fundir hub
+merge-record-title-work = Fundir obra
+merge-record-title-instance = Fundir instância
+merge-record-find-hub = Hub que fica: busque por uma das obras dele
+merge-record-find-work = Obra que fica: busque por título, autor, ISBN ou código de barras
+merge-record-find-instance = Instância que fica: busque por título, autor, ISBN ou código de barras
+merge-record-not-found = Nada encontrado. Tente outras palavras do título ou do autor.
+merge-record-itself = Escolha outro bloco: este é o mesmo.
+merge-record-hindered = Estes dois não podem ser fundidos agora
+merge-record-related = Um dos dois faz parte do outro ou aponta para ele. Tire essa ligação antes de fundir.
+merge-record-both-deposited = Os dois têm depósito no repositório digital, e cada registro só pode ter um. Resolva os depósitos antes de fundir.
+merge-record-too-much = Juntos, os dois têm mais informações do que cabe em um registro. Tire o que não serve antes de fundir.
+merge-record-choose = Escolha o que fica
+merge-record-choose-why = Aqui os dois dizem coisas diferentes, e só cabe um valor.
+merge-record-all-kept = Usar tudo do bloco que fica
+merge-record-of-kept = do bloco que fica
+merge-record-of-absorbed = do bloco que sai
+merge-record-main = Entrada principal
+merge-record-no = Não
+merge-record-hub-classes = Classes do Hub
+merge-record-gains = O bloco que fica ganha
+merge-record-gains-nothing = Nada: ele já tem tudo o que o outro diz.
+merge-record-moves = O que muda de lugar
+merge-record-moves-nothing = Nada além da descrição.
+merge-record-holds = { $count ->
+    [one] 1 reserva
+   *[other] { $count } reservas
+}
+merge-record-subscriptions = { $count ->
+    [one] 1 assinatura
+   *[other] { $count } assinaturas
+}
+merge-record-order-lines = { $count ->
+    [one] 1 linha de pedido
+   *[other] { $count } linhas de pedido
+}
+merge-record-suggestions = { $count ->
+    [one] 1 sugestão de compra
+   *[other] { $count } sugestões de compra
+}
+merge-record-lists = { $count ->
+    [one] O lugar em 1 lista
+   *[other] O lugar em { $count } listas
+}
+merge-record-covers = { $count ->
+    [one] 1 capa
+   *[other] { $count } capas
+}
+merge-record-deposits = { $count ->
+    [one] 1 depósito no repositório digital, com os arquivos
+   *[other] { $count } depósitos no repositório digital, com os arquivos
+}
+merge-record-named = { $count ->
+    [one] 1 outra descrição que aponta para o bloco que sai
+   *[other] { $count } outras descrições que apontam para o bloco que sai
+}
+merge-record-queue = A fila de reservas passa a seguir a data de cada reserva: { $places }.
+merge-record-queue-kept = { $place }ª do bloco que fica
+merge-record-queue-absorbed = { $place }ª do bloco que sai
+merge-record-queue-more = { $count ->
+    [one] E mais 1.
+   *[other] E mais { $count }.
+}
+merge-record-hub-left = As duas obras estão em hubs diferentes. Se você escolher o outro, “{ $title }” fica sem obras. O que acontece com ele?
+merge-record-hubs-left = As duas obras estão em hubs diferentes, e o hub que você não escolher fica sem obras. O que acontece com ele?
+merge-record-side-by-side = Ver os dois lado a lado
+merge-record-property = Propriedade
+merge-record-added = entra
+merge-record-undecided = Nada foi fundido: ainda falta escolher o que fica.
+merge-record-emptied = Nada foi fundido: diga o que acontece com o bloco que ficaria vazio.
+merge-record-emptied-kept = Nada foi fundido: o bloco que ficaria vazio não pode ir para a lixeira, porque “{ $title }” aponta para ele.
+merge-record-stale = Alguém mudou um dos dois desde que você abriu esta janela, e nada foi fundido. Confira de novo.
+merge-record-gone = Um dos dois não está mais no acervo, e nada foi fundido.
+merge-record-failed = Não foi possível fundir. Tente de novo.
+merge-record-done = Fundidos
+merge-record-done-into = { $absorbed } agora faz parte de { $kept }.
+merge-record-done-moved = Mudou de lugar: { $what }.
+merge-record-done-emptied = Foi para a lixeira por ficar sem nada: { $block }.
+merge-record-open-kept = Abrir o bloco que ficou
+
 ## Autoridades provavelmente duplicadas (docs/specs/catalog/authority-merge.md, itens 17 e 18)
 tool-authority-duplicates = Autoridades duplicadas
 authority-duplicates-title = Autoridades provavelmente duplicadas
@@ -9113,6 +9199,32 @@ assistant-patron-holds = { $holds ->
 assistant-patron-enrolment = Cadastro válido até { $date }
 assistant-patron-clear = Nada impede um empréstimo, uma renovação ou uma reserva.
 assistant-patron-read-at = Como estava às { $time }
+assistant-proposal = Proposta do assistente
+assistant-proposal-loading = Abrindo a proposta…
+assistant-proposal-gone = Esta proposta não está mais aqui e não pode mais ser confirmada. Peça de novo.
+assistant-proposal-expired = O tempo para confirmar esta proposta passou, e nada foi mudado. Peça de novo para ver como está agora.
+assistant-proposal-discarded = Descartada. Nada foi mudado.
+assistant-proposal-running = Está sendo feita agora. A ficha do leitor mostra o resultado.
+assistant-proposal-done = Confirmada. O que aconteceu:
+assistant-proposal-discard = Descartar
+assistant-proposal-until = Nada foi mudado ainda. Pode ser confirmada até as { $time }.
+assistant-renewal-title = Renovação de empréstimos:
+assistant-renewal-would = { $count ->
+    [one] 1 empréstimo seria renovado.
+   *[other] { $count } empréstimos seriam renovados.
+}
+assistant-renewal-days = Devolução em { $before }, renovado até { $after }.
+assistant-renewal-fine = Multa pelo atraso: { $amount }.
+assistant-renewal-still-overdue = Continua em atraso depois da renovação, que conta da devolução anterior.
+assistant-renewal-not = Não seria renovado: { $loans }. { $why }
+assistant-renewal-none = Nenhum destes empréstimos pode ser renovado agora, então não há o que confirmar.
+assistant-renewal-confirm = { $count ->
+    [one] Renovar 1 empréstimo
+   *[other] Renovar { $count } empréstimos
+}
+assistant-renewal-changed = Os empréstimos mudaram depois de mostrados, então nenhum foi renovado. Peça de novo para ver como estão agora.
+assistant-renewal-busy = O sistema está ocupado, e nenhum empréstimo foi renovado. Peça de novo daqui a pouco.
+assistant-renewal-unsure = A renovação não terminou como esperado, e alguns empréstimos podem ter sido renovados. Confira as datas na ficha do leitor antes de renovar de novo.
 assistant-key-own = Quem responde aqui é a sua própria chave. Só você a usa, e o gasto vai para a sua conta.
 assistant-key-library = Quem responde aqui é a chave da biblioteca. O gasto vai para a conta da biblioteca.
 assistant-key-use-own = Usar uma chave só minha
@@ -9255,9 +9367,9 @@ ai-center-own-count = { $count ->
 ai-center-own-save = Salvar esta escolha
 ai-center-own-saved = Escolha salva. Já está em vigor.
 ai-center-patrons-heading = Perguntas sobre leitores
-ai-center-patrons-what = Quem opera o balcão pode escolher um leitor e perguntar, por exemplo, se há algo em atraso. Vem desligado.
+ai-center-patrons-what = Quem opera o balcão pode escolher um leitor e perguntar, por exemplo, se há algo em atraso. Também pode pedir para preparar a renovação dos empréstimos, e só o botão na tela renova. Vem desligado.
 ai-center-patrons-offer = Aceitar perguntas sobre leitores
-ai-center-patrons-sends = Envia só números e datas: quantos empréstimos, atrasos, reservas e cobranças em aberto, e quantos motivos impedem um empréstimo. Vale para a chave da biblioteca e para as chaves de cada pessoa.
+ai-center-patrons-sends = Envia só números e datas: quantos empréstimos, atrasos, reservas e cobranças em aberto, quantos motivos impedem um empréstimo, e quantos empréstimos uma renovação renovaria. Vale para a chave da biblioteca e para as chaves de cada pessoa.
 ai-center-patrons-never = Nunca envia o nome, os documentos, o contato, os títulos, os valores nem os motivos. Isso o Elzevir mostra na tela, direto deste servidor. Cada pergunta sobre um leitor fica registrada no histórico dele.
 ai-center-patrons-save = Salvar esta escolha
 ai-center-no-functions = A IA da biblioteca está desligada, porque nenhuma função está ligada. As outras escolhas foram mantidas.
@@ -10471,6 +10583,14 @@ claims-column-claimed = Última reclamação
 claims-never = Nunca
 claims-tick-label = Reclamar { $number } de { $title }
 claims-send = Reclamar os fascículos marcados
+claims-see = Ver a mensagem
+claims-see-all = Marcar todos e ver a mensagem
+claims-preview = { $count ->
+    [one] A mensagem de { $count } fascículo
+   *[other] A mensagem de { $count } fascículos
+}
+claims-preview-hint = Nada foi enviado ainda. Este é o e-mail que o fornecedor vai receber, um só para todos estes fascículos.
+claims-send-this = Enviar esta mensagem
 claims-done = { $count ->
     [0] A reclamação de { $count } fascículos foi enviada por e-mail.
     [one] A reclamação de { $count } fascículo foi enviada por e-mail.

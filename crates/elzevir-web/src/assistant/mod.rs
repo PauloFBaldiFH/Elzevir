@@ -28,6 +28,7 @@ use crate::{AppState, own_key, render};
 mod answering;
 mod guide;
 mod patron;
+mod renewal;
 mod station;
 mod talk;
 
@@ -56,6 +57,14 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/ia/assistente/nova", post(start_again))
         .route("/equipe/ia/assistente/leitores", post(patron::search))
         .route("/equipe/ia/assistente/leitor/{n}", get(patron::card))
+        .route(
+            "/equipe/ia/assistente/proposta/{n}",
+            get(renewal::card).post(renewal::confirm),
+        )
+        .route(
+            "/equipe/ia/assistente/proposta/{n}/descartar",
+            post(renewal::discard),
+        )
         .route("/equipe/ia/assistente/parar", post(stop))
         .layer(middleware::map_response(async |mut response: Response| {
             let never = HeaderValue::from_static("no-store");

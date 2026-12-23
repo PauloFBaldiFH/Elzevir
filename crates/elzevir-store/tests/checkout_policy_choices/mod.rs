@@ -27,6 +27,7 @@ mod high_holds;
 mod holds;
 mod overdue_renewals;
 mod renewal_fines;
+mod renewal_rehearsal;
 mod situation;
 mod undo;
 
