@@ -101,7 +101,8 @@ async function walk(browser, base, { PAGE, mark, closed }) {
   await open();
   await marked.focus();
   await page.keyboard.press("Space");
-  await page.locator('button[value="salvar"]').focus();
+  // The page of the OPAC has a second form, for the copies on the way, with a button of its own.
+  await page.locator('form:has(input[name="regra"]) button[value="salvar"]').focus();
   await page.keyboard.press("Enter");
   await page.waitForURL(`${base}${PAGE}?feito=salvo`);
   answer = await focus(page);

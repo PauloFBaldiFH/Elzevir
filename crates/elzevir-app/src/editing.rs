@@ -71,6 +71,8 @@ pub enum Edit {
     PurgeDeletion(crate::record_bin::PurgeDeletion),
     /// Writes back what a save changed (docs/specs/catalog/undo.md, item 7).
     UndoSave(crate::undo::UndoSave),
+    /// Undoes a merge of records.
+    UndoMerge(crate::record_merge::UndoMerge),
     /// Merges an Instance into another (docs/specs/catalog/record-merge.md, item 1).
     MergeInstances(crate::record_merge::InstanceMerge),
     /// Merges a Work into another (docs/specs/catalog/record-merge.md, item 20).
@@ -142,6 +144,7 @@ impl From<Edit> for CatalogCommand {
             Edit::ReviewDeskRecord(review) => Self::ReviewDeskRecord(review),
             Edit::PurgeDeletion(purge) => Self::PurgeDeletion(purge),
             Edit::UndoSave(undo) => Self::UndoSave(undo),
+            Edit::UndoMerge(undo) => Self::UndoMerge(undo),
             Edit::MergeInstances(merge) => Self::MergeInstances(merge),
             Edit::MergeWorks(merge) => Self::MergeWorks(merge),
             Edit::MergeHubs(merge) => Self::MergeHubs(merge),

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 290: what reports ask of the desk and of the OPAC, as rows (docs/specs/operations/reports.md,
+-- What reports ask of the desk and of the OPAC, as rows (docs/specs/operations/reports.md,
 -- "Desk exceptions and OPAC sign-ins in a report").
 --
 -- Each desk exception that was used, beside the audit entry of its operation, which keeps it

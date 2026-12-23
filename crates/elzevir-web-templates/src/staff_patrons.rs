@@ -218,6 +218,9 @@ pub struct StaffPatron<'a> {
     /// The operation the exception form posts: `except` lends, `renew-except` renews and
     /// `undo` undoes a checkout.
     pub exception_op: &'static str,
+    /// The minimal record offered when nothing has the code read
+    /// (docs/specs/circulation/desk-record.md, item 18).
+    pub desk_record: Option<crate::DeskRecordOffer>,
     /// The note already typed in that form, when it comes back for its reason.
     pub exception_note: String,
     /// The on-site box and whether it is ticked; `None` when the library does not lend on
@@ -292,6 +295,14 @@ fn loan_cards(loans: &[LoanLine]) -> Vec<&LoanLine> {
 impl StaffPatron<'_> {
     fn cards(&self) -> Vec<&LoanLine> {
         loan_cards(&self.loans)
+    }
+
+    /// Whether the focus starts in the barcode box: not when another field waits for a
+    /// correction or a reason.
+    fn starts_at_barcode(&self) -> bool {
+        self.exception.is_none()
+            && !self.message_refused()
+            && !self.desk_record.as_ref().is_some_and(|offer| offer.open)
     }
 
     /// Whether a message was refused, so the focus goes to its text and not to the barcode.
@@ -952,6 +963,7 @@ pub struct StaffPatronForm<'a> {
 }
 
 /// The questions a change of category leaves.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CategoryMoveView {
     /// The new category, which the answer names.
     pub category: i64,
@@ -1238,6 +1250,44 @@ pub struct HoldHistoryRow {
     pub ending_key: &'static str,
     /// The cancellation reason, as it was.
     pub reason: Option<String>,
+}
+
+/// The day's loan counts of a patron (docs/specs/circulation/loan-counts.md).
+#[derive(Template)]
+#[template(path = "staff_loan_counts.html")]
+pub struct StaffLoanCounts<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The patron's name.
+    pub name: String,
+    /// The patron's card number.
+    pub cardnumber: String,
+    /// The History section of the patron's record, to go back.
+    pub record: String,
+    /// Whether the patron keeps a reading history, without which the loans already returned
+    /// today are in no count.
+    pub keeps_history: bool,
+    /// The names of the fields that split the counts.
+    pub columns: Vec<String>,
+    /// One line for each combination of them.
+    pub lines: Vec<LoanCountLine>,
+    /// All of them together: before today, lent, returned and on loan now.
+    pub total: [u64; 4],
+}
+
+impl StaffLoanCounts<'_> {
+    /// Whether no loan was counted.
+    fn is_empty(&self) -> bool {
+        self.total.iter().all(|count| *count == 0)
+    }
+}
+
+/// A line of the loan counts, as shown.
+pub struct LoanCountLine {
+    /// What the Items are, one name for each column.
+    pub names: Vec<String>,
+    /// How many loans: before today, lent, returned and on loan now.
+    pub day: [u64; 4],
 }
 
 /// The checkout slip of a patron, to print (docs/specs/circulation/notices.md, items 38 to

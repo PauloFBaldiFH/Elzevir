@@ -55,6 +55,10 @@ impl CatalogReader for Catalog {
         Ok(false)
     }
 
+    fn standing(&self, id: InstanceId) -> Result<InstanceId, CatalogReadError> {
+        Ok(id)
+    }
+
     fn items(&self, instance: InstanceId) -> Result<Vec<ItemView>, CatalogReadError> {
         Ok(self
             .records
@@ -650,6 +654,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             | Edit::ReviewDeskRecord(_)
             | Edit::PurgeDeletion(_)
             | Edit::UndoSave(_)
+            | Edit::UndoMerge(_)
             | Edit::MergeInstances(_)
             | Edit::MergeWorks(_)
             | Edit::MergeHubs(_)
@@ -747,6 +752,7 @@ fn blocks_merged(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Cat
     let ([kept, absorbed], _) = merge_pair(edit).unwrap();
     elzevir_app::catalog::CatalogOutput::Merged(elzevir_app::record_merge::Merged {
         batch: elzevir_domain::catalog::BatchId(1),
+        entry: 77,
         kept,
         absorbed,
         above: None,
@@ -1572,6 +1578,13 @@ impl elzevir_app::history::HistoryReader for History {
     fn save(&self, _: i64) -> Result<Option<elzevir_app::undo::KeptSave>, CatalogReadError> {
         Ok(None)
     }
+
+    fn merges_of(
+        &self,
+        _block: elzevir_domain::statement::EntityRef,
+    ) -> Result<Vec<i64>, CatalogReadError> {
+        Ok(Vec::new())
+    }
 }
 
 /// The staff account `n` last touched Work `n`, and before it Works 35 down to 1; nothing
@@ -1790,6 +1803,24 @@ const fn saved_list_output(
     })
 }
 
+fn unmerged(batch: elzevir_domain::catalog::BatchId) -> elzevir_app::record_merge::Unmerged {
+    use elzevir_domain::statement::{EntityKind, EntityRef};
+    let at = |id| EntityRef {
+        entity: EntityKind::Instance,
+        id,
+    };
+    elzevir_app::record_merge::Unmerged {
+        batch,
+        kept: at(11),
+        absorbed: at(10),
+        above: None,
+        moved: Vec::new(),
+        restored: Vec::new(),
+        named: Vec::new(),
+        unfit: Vec::new(),
+    }
+}
+
 fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::CatalogOutput {
     use elzevir_app::catalog::CatalogOutput;
     use elzevir_app::editing::Edit;
@@ -1859,6 +1890,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
         Edit::PurgeDeletion(_) => CatalogOutput::Purged(elzevir_app::record_bin::Purged::default()),
         Edit::UndoSave(_) => CatalogOutput::Undone(elzevir_app::undo::Undone::default()),
         Edit::MergeInstances(_) | Edit::MergeWorks(_) | Edit::MergeHubs(_) => blocks_merged(edit),
+        Edit::UndoMerge(undo) => CatalogOutput::Unmerged(unmerged(undo.batch)),
         Edit::Registry(_) => CatalogOutput::RegistryChanged(None),
         Edit::Statements(edit) => CatalogOutput::StatementsSet {
             subject: edit.subject,
