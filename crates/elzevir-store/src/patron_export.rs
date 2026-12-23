@@ -124,6 +124,13 @@ const LISTS: &[(&str, &str)] = &[
          FROM patron_messages m LEFT JOIN branches b ON b.id = m.branch_id
          WHERE m.patron_id = ?1 ORDER BY m.id",
     ),
+    // The batches that changed the patron (docs/specs/circulation/patron-batches.md, item 2).
+    (
+        "batches",
+        "SELECT r.batch_id, b.change, b.started_at, r.before, r.after, r.state
+         FROM patron_batch_rows r JOIN operation_batches b ON b.id = r.batch_id
+         WHERE r.patron_id = ?1 ORDER BY r.batch_id",
+    ),
     // What a decision notice says of the reader's purchase suggestion (suggestions.md,
     // item 24).
     (

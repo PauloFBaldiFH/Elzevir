@@ -8,7 +8,7 @@ use axum::Form;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::call_number::{Frequency, Mark, Method, Profile};
+use elzevir_app::call_number::{Frequency, Mark, Method, Profile, Starter};
 use elzevir_app::catalog_settings::{
     CatalogSettings, CatalogSettingsCommand, CatalogSettingsError, CatalogSettingsRefusal,
     CatalogSettingsStore, NextBarcode,
@@ -17,7 +17,7 @@ use elzevir_app::staff::Permission;
 use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::barcode_format::AutomaticRefusal;
 use elzevir_web_templates::ProfileForm;
-use elzevir_web_templates::{BarcodeFormatChoice, I18n, StaffCatalogSettings};
+use elzevir_web_templates::{BarcodeFormatChoice, I18n, StaffCatalogSettings, StarterChoice};
 use serde::Deserialize;
 
 use crate::security::tokens_match;
@@ -220,6 +220,8 @@ fn page(
             &t.get(label_key(file)),
         )
     });
+    let starter = params.start.as_deref().and_then(Starter::from_code);
+    let new = starter.map_or_else(Profile::starting, Starter::profile);
     let status = refused
         .as_ref()
         .map_or(StatusCode::OK, |(status, _)| *status);
@@ -230,13 +232,14 @@ fn page(
         profiles: profiles
             .iter()
             .map(|(name, p)| profile_form(t, name, p))
-            .chain(std::iter::once(profile_form(t, "", &starting_profile())))
+            .chain(std::iter::once(profile_form(t, "", &new)))
             .collect(),
         inspection: tables
             .available()
             .then(|| inspection::inspect(tables, versions, params, profiles, t)),
         table_names: tables.names().into_iter().map(str::to_owned).collect(),
         table_available: tables.available(),
+        starters: starters(t, starter),
         formats,
         row_version: settings.row_version,
         from_file,
@@ -254,6 +257,9 @@ pub(crate) struct PageParams {
     table_page: Option<usize>,
     #[serde(default)]
     feito: Option<String>,
+    /// The kind of library a new profile starts from.
+    #[serde(default, rename = "modelo")]
+    start: Option<String>,
 }
 
 /// `GET /equipe/admin/catalogo`: the form (item 17).
@@ -374,26 +380,30 @@ pub(crate) async fn save(
     }
 }
 
-/// What the form of a new profile starts with (call-number.md, section 8). Manuals file an
-/// organization or event by its name, not by its first word, and a translation by its
-/// original title with the letter of its language (section 25). `Corporate::First` and the
-/// others stay the defaults of the model, because a profile saved without a rule means them.
-fn starting_profile() -> Profile {
-    use elzevir_app::call_number::{
-        BiographyRule, CompiledRule, Corporate, CriticismRule, EventRule, LanguageMark, TitleRule,
-        TranslatorMark,
-    };
-    Profile {
-        corporate: Corporate::Base,
-        title: TitleRule::Preferred,
-        translation: LanguageMark::Point,
-        translator: TranslatorMark::Always,
-        biography: BiographyRule::Subject,
-        criticism: CriticismRule::Author,
-        compiled: CompiledRule::Title,
-        event: EventRule::Year,
-        ..Profile::default()
-    }
+/// The kinds of library a new profile can start from, each with an example of what it
+/// gives (call-number.md, section 37).
+fn starters(t: &I18n, chosen: Option<Starter>) -> Vec<StarterChoice> {
+    Starter::ALL
+        .into_iter()
+        .map(|kind| StarterChoice {
+            code: kind.code(),
+            label: t.get(match kind {
+                Starter::School => "call-starter-school",
+                Starter::Public => "call-starter-public",
+                Starter::Academic => "call-starter-academic",
+                Starter::Special => "call-starter-special",
+                Starter::Congress => "call-starter-congress",
+                Starter::Personal => "call-starter-personal",
+            }),
+            // Every starter gives two examples; a test in the app layer proves it.
+            example: kind
+                .profile()
+                .examples()
+                .map(|[_, second]| second)
+                .unwrap_or_default(),
+            selected: chosen == Some(kind),
+        })
+        .collect()
 }
 
 fn profile_form(t: &I18n, name: &str, p: &Profile) -> ProfileForm {

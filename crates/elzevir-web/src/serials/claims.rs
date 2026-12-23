@@ -11,14 +11,17 @@ use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::serial_claims::{
-    ClaimLine, ClaimRecord, ClaimRecorded, PreparedClaim, Recipient, SerialClaims, prepare_claim,
+    ClaimLine, ClaimMessage, ClaimRecord, ClaimRecorded, PreparedClaim, Recipient, SerialClaims,
+    prepare_claim,
 };
 use elzevir_app::serial_issues::{IssueCommand, IssueId, IssueOutput, IssuesError, SerialIssues};
 use elzevir_app::serials::{Pattern, PatternId, SerialSettings};
 use elzevir_app::staff::Permission;
 use elzevir_app::vendors::{StoredVendor, VendorId, Vendors};
 use elzevir_domain::notice_text::NoticeTextKind;
-use elzevir_web_templates::{ClaimRow, ClaimVendorLink, ClaimVendorShown, I18n, StaffSerialClaims};
+use elzevir_web_templates::{
+    ClaimPreview, ClaimRow, ClaimVendorLink, ClaimVendorShown, I18n, StaffSerialClaims,
+};
 use jiff::civil::Date;
 use serde::Deserialize;
 
@@ -235,6 +238,8 @@ struct Shown {
     ticked: Vec<IssueId>,
     done: Vec<String>,
     refused: Option<String>,
+    /// The e-mail a claim of the ticked issues would send (item 19a).
+    message: Option<ClaimMessage>,
 }
 
 /// The page, as `shown` asks.
@@ -287,6 +292,18 @@ async fn page_of(
             })
             .collect(),
         vendor,
+        preview: shown.message.map(|message| ClaimPreview {
+            title: t.get_numbers(
+                "claims-preview",
+                &[(
+                    "count",
+                    u64::try_from(shown.ticked.len()).unwrap_or(u64::MAX),
+                )],
+            ),
+            subject: message.subject,
+            body: message.body,
+            issues: shown.ticked.iter().map(|id| id.0).collect(),
+        }),
         done: shown.done,
         refused: shown.refused,
     });
@@ -341,6 +358,19 @@ struct Posted {
     csrf: String,
     vendor: Option<VendorId>,
     ticked: Vec<IssueId>,
+    asked: Asked,
+}
+
+/// Which button was pressed.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+enum Asked {
+    /// Send the claim of the ticked issues.
+    #[default]
+    Send,
+    /// Show the message of the ticked issues (item 19a).
+    See,
+    /// Tick every issue of the vendor and show the message (item 19a).
+    SeeAll,
 }
 
 impl Posted {
@@ -350,6 +380,13 @@ impl Posted {
             match name.as_str() {
                 "csrf" => posted.csrf = value,
                 "fornecedor" => posted.vendor = value.trim().parse().ok().map(VendorId),
+                "acao" => {
+                    posted.asked = match value.as_str() {
+                        "ver" => Asked::See,
+                        "ver-todos" => Asked::SeeAll,
+                        _ => Asked::Send,
+                    }
+                }
                 "fasciculo" => posted.ticked.extend(value.trim().parse().ok().map(IssueId)),
                 _ => {}
             }
@@ -366,8 +403,8 @@ enum NotSent {
     Ended(Response),
 }
 
-/// `POST /equipe/periodicos/reclamacoes`: e-mails the claim of the ticked issues, then
-/// records it (items 14, 18 and 20).
+/// `POST /equipe/periodicos/reclamacoes`: shows the message of the ticked issues, or
+/// e-mails their claim and then records it (items 14 and 18 to 20).
 pub(crate) async fn claim(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -384,6 +421,26 @@ pub(crate) async fn claim(
     let Some(vendor) = posted.vendor else {
         return StatusCode::BAD_REQUEST.into_response();
     };
+    if posted.asked != Asked::Send {
+        let all = posted.asked == Asked::SeeAll;
+        let ticked = (!all).then_some(posted.ticked.as_slice());
+        let shown = match written(&state, &ports, vendor, ticked).await {
+            Ok((prepared, message)) => Shown {
+                vendor: Some(vendor),
+                ticked: prepared.lines.iter().map(|line| line.issue.id).collect(),
+                message: Some(message),
+                ..Shown::default()
+            },
+            Err(NotSent::Refused(message)) => Shown {
+                vendor: Some(vendor),
+                ticked: posted.ticked,
+                refused: Some(message),
+                ..Shown::default()
+            },
+            Err(NotSent::Ended(response)) => return response,
+        };
+        return page_of(&state, &session, &ports, shown).await;
+    }
     match send_and_record(&state, &session, &ports, vendor, &posted.ticked).await {
         Ok(recorded) => Redirect::to(&format!(
             "{PATH}?fornecedor={}&reclamados={}&mantidos={}",
@@ -405,24 +462,30 @@ pub(crate) async fn claim(
     }
 }
 
-/// Prepares the claim, sends its e-mail and records it; nothing is recorded unless the
-/// e-mail went (item 14).
-async fn send_and_record(
+/// The claim of the `ticked` issues, or of every claimable one of the vendor, with its
+/// e-mail as it would go; what is shown and what is sent are written here (items 18 to 19a).
+async fn written(
     state: &AppState,
-    session: &ActiveSession,
     ports: &Ports,
     vendor: VendorId,
-    ticked: &[IssueId],
-) -> Result<ClaimRecorded, NotSent> {
+    ticked: Option<&[IssueId]>,
+) -> Result<(PreparedClaim, ClaimMessage), NotSent> {
     let t = &state.inner.i18n;
     let unavailable = || NotSent::Ended(StatusCode::SERVICE_UNAVAILABLE.into_response());
-    let Some(mail) = state.claim_mail.clone() else {
+    if state.claim_mail.is_none() {
         return Err(NotSent::Refused(t.get("claim-error-no-mail")));
-    };
+    }
     let today = today(state);
     let read = vendor_read(ports, vendor, today)
         .await
         .ok_or_else(unavailable)?;
+    let every: Vec<IssueId>;
+    let ticked = if let Some(ticked) = ticked {
+        ticked
+    } else {
+        every = read.lines.iter().map(|line| line.issue.id).collect();
+        &every
+    };
     let prepared = match prepare_claim(read.vendor.as_ref(), &read.lines, ticked, today) {
         Ok(prepared) => prepared,
         Err(IssuesError::Refused(refusal)) => {
@@ -445,11 +508,28 @@ async fn send_and_record(
         .map(|line| mail_line(t, &read, line))
         .collect();
     let message = prepared.message(&text, &lines);
+    Ok((prepared, message))
+}
+
+/// Writes the claim, sends its e-mail and records it; nothing is recorded unless the
+/// e-mail went (item 14).
+async fn send_and_record(
+    state: &AppState,
+    session: &ActiveSession,
+    ports: &Ports,
+    vendor: VendorId,
+    ticked: &[IssueId],
+) -> Result<ClaimRecorded, NotSent> {
+    let t = &state.inner.i18n;
+    let (prepared, message) = written(state, ports, vendor, Some(ticked)).await?;
+    let Some(mail) = state.claim_mail.clone() else {
+        return Err(NotSent::Refused(t.get("claim-error-no-mail")));
+    };
     let sent = tokio::task::spawn_blocking(move || mail.send_claim(&message)).await;
     if !matches!(sent, Ok(Ok(()))) {
         return Err(NotSent::Refused(t.get("claim-error-mail")));
     }
-    record(state, session, ports, &prepared, today).await
+    record(state, session, ports, &prepared, today(state)).await
 }
 
 /// Records the claim whose e-mail went (items 13 and 14).
