@@ -1282,7 +1282,14 @@ const MIGRATIONS: &[&str] = &[
     // 302: the ages of the patron categories (category-ages.md, item 1), columns and index
     // added by `category_ages::add_columns` when missing.
     "SELECT 1;",
-    // 303: the channel each hold was placed through (holds.md, item 7), two columns and an
+    // 303: the choices about the patron's account in the OPAC (policy-choices.md, item 36).
+    include_str!("opac_account_settings.sql"),
+    // 304: the choices about the money of a lost Item and about credits (lost-items.md, items 4
+    // and 16; account.md, item 40), columns added by
+    // `circulation_settings::add_lost_item_columns`,
+    // `circulation_settings::add_auto_credits_column`.
+    "",
+    // 305: the channel each hold was placed through (holds.md, item 7), two columns and an
     // index that `hold_channel::migrate` adds when missing.
     "SELECT 1;",
 ];
@@ -1409,7 +1416,7 @@ const ACCOUNT_MESSAGES_VERSION: i64 = 248;
 /// The migration that adds the name of the form a payment came from (W2-07).
 const PAYMENT_SEND_VERSION: i64 = 249;
 /// The migration that keeps the channel of a hold (RS4-04).
-const HOLD_CHANNEL_VERSION: i64 = 303;
+const HOLD_CHANNEL_VERSION: i64 = 305;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1470,6 +1477,8 @@ const SELF_RENEWAL_VERSION: i64 = 295;
 const RETURN_CLAIMS_VERSION: i64 = 298;
 /// The version that adds the ages of the patron categories.
 const CATEGORY_AGES_VERSION: i64 = 302;
+/// The migration that adds the choices about the money of a lost Item and about credits.
+const MONEY_CHOICES_VERSION: i64 = 304;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1768,6 +1777,10 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         SELF_RENEWAL_VERSION => crate::self_renewal::add_columns(connection)?,
         CATEGORY_AGES_VERSION => crate::category_ages::add_columns(connection)?,
+        MONEY_CHOICES_VERSION => {
+            crate::circulation_settings::add_lost_item_columns(connection)?;
+            crate::circulation_settings::add_auto_credits_column(connection)?;
+        }
         _ => {}
     }
     Ok(())

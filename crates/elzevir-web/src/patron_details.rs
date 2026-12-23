@@ -68,10 +68,16 @@ const fn input_of(field: PatronField) -> (&'static str, &'static str, &'static s
 }
 
 /// The OPAC's requests, when the library lets patrons change their details (item 47).
-fn opac_details(state: &AppState) -> Option<(Arc<dyn DetailRequests>, bool)> {
-    state.accounts.as_ref()?;
-    let approve = state.inner.config.patron_details?;
-    Some((state.details.clone()?, approve))
+/// The OPAC answers 404 when it does not, and 503 when its choice cannot be read.
+async fn opac_details(state: &AppState) -> Result<(Arc<dyn DetailRequests>, bool), StatusCode> {
+    let (Some(_), Some(details)) = (state.accounts.as_ref(), state.details.clone()) else {
+        return Err(StatusCode::NOT_FOUND);
+    };
+    let policy = crate::policy_in_force::read_opac(state).await?;
+    if !policy.patron_details().value {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    Ok((details, policy.approve_details().value))
 }
 
 /// Query string of `/conta/dados` after a form.
@@ -87,8 +93,9 @@ pub(crate) async fn own_details(
     headers: HeaderMap,
     Query(params): Query<DetailsParams>,
 ) -> Response {
-    let Some((details, _)) = opac_details(&state) else {
-        return StatusCode::NOT_FOUND.into_response();
+    let details = match opac_details(&state).await {
+        Ok((details, _)) => details,
+        Err(status) => return status.into_response(),
     };
     let Some(session) = current_patron(&state, &headers) else {
         return Redirect::to("/conta/entrar").into_response();
@@ -191,8 +198,9 @@ pub(crate) async fn ask_details(
     headers: HeaderMap,
     Form(fields): Form<Vec<(String, String)>>,
 ) -> Response {
-    let Some((details, approve)) = opac_details(&state) else {
-        return StatusCode::NOT_FOUND.into_response();
+    let (details, approve) = match opac_details(&state).await {
+        Ok(offered) => offered,
+        Err(status) => return status.into_response(),
     };
     let Some(session) = current_patron(&state, &headers) else {
         return Redirect::to("/conta/entrar").into_response();
