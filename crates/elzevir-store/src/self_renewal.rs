@@ -12,6 +12,7 @@ use elzevir_domain::checkout::LimitedDebt;
 use elzevir_domain::patron::{EnrolmentRenewalBase, PatronCategoryId, PatronId, renewed_expiry};
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::self_renewal::{SelfRenewal, SelfRenewalFacts, check_self_renewal};
+use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
@@ -227,7 +228,7 @@ impl OwnEnrolments for ElzevirStore {
     fn renew_own(
         &self,
         patron: PatronId,
-        today: Date,
+        (at, phone): (&Zoned, bool),
         base: EnrolmentRenewalBase,
     ) -> Result<Result<Date, PatronRefusal>, PatronAccountError> {
         let unavailable = |error: &dyn std::fmt::Display| PatronAccountError(error.to_string());
@@ -236,8 +237,9 @@ impl OwnEnrolments for ElzevirStore {
             .submit(WriteCommand::Patrons(PatronCommand::Enrolment(
                 EnrolmentCommand::RenewOwn {
                     patron,
-                    today,
+                    at: at.clone(),
                     base,
+                    phone,
                 },
             )))
             .map_err(|error| unavailable(&error))?;

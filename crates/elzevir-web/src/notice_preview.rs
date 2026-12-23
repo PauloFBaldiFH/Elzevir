@@ -226,6 +226,7 @@ impl Sample<'_> {
             NoticeAbout::Suggestion(_)
             | NoticeAbout::SerialIssue(_)
             | NoticeAbout::EnrolmentEnding(_)
+            | NoticeAbout::EnrolmentRenewed(_)
             | NoticeAbout::HoldCancelled(_)
             | NoticeAbout::HoldPlaced(_)
             | NoticeAbout::LoanNote(_)
@@ -249,6 +250,9 @@ impl Sample<'_> {
             }
             NoticeTextKind::EnrolmentEnding => {
                 NoticeAbout::EnrolmentEnding(self.now.saturating_add(30.days()).date())
+            }
+            NoticeTextKind::EnrolmentRenewed => {
+                NoticeAbout::EnrolmentRenewed(self.now.saturating_add(365.days()).date())
             }
             NoticeTextKind::Welcome => {
                 NoticeAbout::Welcome(self.t.get("card-sample-1-card-number"))

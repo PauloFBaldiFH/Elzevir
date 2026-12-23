@@ -1,3 +1,5 @@
+-- Undo migration 294 (the message of a renewed enrolment). The rebuilt tables stay: run again,
+-- it gives the same ones.
 -- Undo migration 293 (the change of category by age).
 ALTER TABLE circulation_settings DROP COLUMN category_change_by_age;
 -- Undo migration 292 (the ages of the patron categories).

@@ -1257,6 +1257,8 @@ const MIGRATIONS: &[&str] = &[
     // (category-ages.md, item 16), a column added by
     // `circulation_settings::add_age_move_column` when missing.
     "SELECT 1;",
+    // 294: the message to who renewed their own enrolment (self-renewal.md, item 13).
+    include_str!("enrolment_renewed_notice.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1434,6 +1436,8 @@ const SELF_RENEWAL_VERSION: i64 = 291;
 const CATEGORY_AGES_VERSION: i64 = 292;
 /// The version that adds the choice of changing the category by age.
 const AGE_MOVE_VERSION: i64 = 293;
+/// The version that lets notices tell of an enrolment the patron renewed.
+const RENEWED_NOTICE_VERSION: i64 = 294;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1523,13 +1527,15 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
 }
 
 /// The migrations that rebuild `notices`: for the decisions on purchase suggestions, for
-/// the alerts of new serial issues, and for the end of an enrolment.
-const NOTICE_REBUILDS: [i64; 5] = [
+/// the alerts of new serial issues, for the end of an enrolment and for its renewal by the
+/// patron.
+const NOTICE_REBUILDS: [i64; 6] = [
     132,
     177,
     ENROLMENT_NOTICE_VERSION,
     EVENT_NOTICES_VERSION,
     PATRON_CHOICES_VERSION,
+    RENEWED_NOTICE_VERSION,
 ];
 
 fn migrate_range(

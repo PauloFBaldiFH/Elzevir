@@ -688,6 +688,10 @@ fn about(
             let last_day = kept.expires?.parse().ok()?;
             return Some(NoticeAbout::EnrolmentEnding(last_day));
         }
+        Some(NoticeTextKind::EnrolmentRenewed) => {
+            let last_day = kept.expires?.parse().ok()?;
+            return Some(NoticeAbout::EnrolmentRenewed(last_day));
+        }
         Some(NoticeTextKind::HoldCancelled) => {
             let (title, reason) = kept.cancelled;
             return Some(NoticeAbout::HoldCancelled(CancelledHoldAbout {

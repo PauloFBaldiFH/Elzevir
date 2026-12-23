@@ -3103,6 +3103,7 @@ notices-text-password-change = Warning that the password changed
 notices-text-account-payment = Receipt of a payment
 notices-text-account-writeoff = Receipt of a write-off
 notices-text-membership-expiry = Notice that an enrolment is about to end
+notices-text-membership-renewed = Confirmation to who renewed their own enrolment
 notices-text-checkout = Checkout notice
 notices-text-renewed = Renewal notice
 notices-text-checkin = Return notice
@@ -5415,6 +5416,15 @@ notice-expiry-body =
     Come to the library to renew it and keep borrowing.
 
     { $library }
+notice-enrolment-renewed-subject = Your enrolment at { $library } was renewed
+notice-enrolment-renewed-body =
+    Dear { $name },
+
+    You renewed your enrolment at { $library }. It is now valid until { $date }.
+
+    If you did not ask for this, please contact the library.
+
+    { $library }
 notice-advance-subject = Items due soon at { $library }
 notice-advance-body =
     Dear { $name },
@@ -5495,6 +5505,7 @@ notice-mobile-overdue = { $library }: overdue items: { $items }.
 notice-mobile-hold = { $library }: your hold { $items } is waiting for you until { $date }.
 notice-mobile-hold-reminder = { $library }: your hold { $items } still waits for you, until { $date }.
 notice-mobile-expiry = { $library }: your enrolment ends on { $date }. Renew it to keep borrowing.
+notice-mobile-enrolment-renewed = { $library }: your enrolment was renewed. It is valid until { $date }.
 notice-mobile-advance = { $library }: due soon: { $items }.
 notice-mobile-due = { $library }: due today: { $items }.
 notice-mobile-renewal = { $library }: automatic renewal: { $items }.

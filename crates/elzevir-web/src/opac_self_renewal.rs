@@ -17,7 +17,7 @@ use elzevir_domain::patron::PatronId;
 use elzevir_domain::self_renewal::SelfRenewalBlock;
 use elzevir_web_templates::{I18n, OpacSelfRenewal, OwnRenewalOffer, OwnRenewalStep};
 
-use crate::circulation::money;
+use crate::circulation::{money, now};
 use crate::patron_login::{current_patron, no_store};
 use crate::patrons::{shown, today};
 use crate::security::tokens_match;
@@ -221,8 +221,11 @@ async fn renew(
         Ok(policy) => policy,
         Err(status) => return status.into_response(),
     };
-    let (day, base) = (today(&state), policy.enrolment_renewal_base().value);
-    match tokio::task::spawn_blocking(move || enrolments.renew_own(patron, day, base)).await {
+    let base = policy.enrolment_renewal_base().value;
+    let (at, phone) = (now(&state), state.phone.is_some());
+    let renewed =
+        tokio::task::spawn_blocking(move || enrolments.renew_own(patron, (&at, phone), base));
+    match renewed.await {
         Ok(Ok(Ok(_))) => Redirect::to("/conta?aviso=inscricao").into_response(),
         Ok(Ok(Err(PatronRefusal::UnknownPatron))) => Redirect::to("/conta/entrar").into_response(),
         // It changed since the page was read (item 9).
