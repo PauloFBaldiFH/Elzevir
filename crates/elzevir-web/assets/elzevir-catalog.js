@@ -1572,8 +1572,8 @@ document.addEventListener("click", (event) => {
 });
 
 // The capture station (estacao-de-captura.md, items 1 to 6): it takes the place of the
-// form's blocks while open; every source is asked on its own, and each answer shows as
-// it arrives.
+// form's blocks while open; the servers are asked in one search, and each answer shows
+// as it arrives (copy-cataloging.md, items 13 to 15b).
 function stationOf(form) {
   return form.querySelector(".draft-station");
 }
@@ -1590,6 +1590,7 @@ function toggleStation(form, open) {
   for (const part of form.querySelectorAll(".form-index, .form-part, .form-actions, .draft-tools")) part.hidden = open;
   pileStep(open ? "draft" : "check");
   if (!open) {
+    stopSearch(station);
     form.querySelector(".form-field input, .form-field textarea")?.focus();
     return;
   }
@@ -1625,6 +1626,112 @@ function stationQuery(station, page) {
   return params;
 }
 
+// The search under way of each station.
+const searches = new WeakMap();
+
+// Tells `hear` each event of a server-sent stream, until it ends or `wanted` says no.
+async function eachEvent(response, wanted, hear) {
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let text = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done || !wanted()) return;
+    text += value;
+    const events = text.split("\n\n");
+    text = events.pop();
+    for (const event of events) {
+      const lines = event.split("\n");
+      const part = (name) => lines.find((line) => line.startsWith(`${name}: `))?.slice(name.length + 2);
+      // A line that only says the stream is alive has no event.
+      if (part("event")) hear(part("event"), JSON.parse(part("data")));
+    }
+  }
+}
+
+function stopSearch(station) {
+  searches.get(station)?.abort();
+}
+
+// Asks every server the operator chose, in one search. The page leaves a server that is
+// still to answer saying why it did not: stopped, or the search broke.
+async function askServers(station, params, refine) {
+  stopSearch(station);
+  const search = new AbortController();
+  searches.set(station, search);
+  const list = station.querySelector(".draft-sources");
+  const state = station.querySelector(".draft-search-state");
+  const status = state.querySelector(".draft-status");
+  const stop = state.querySelector('[data-action="draft-stop"]');
+  const slot = (server) => list.querySelector(`:scope > [data-server="${server}"]`);
+  const say = (one, text) => { one.querySelector(".draft-answer").textContent = text; };
+  const waiting = new Set(list.children);
+  station.querySelector(".draft-query-error").hidden = true;
+  station.dataset.asked = params.toString();
+  status.textContent = state.dataset.waiting;
+  stop.hidden = false;
+  for (const one of waiting) say(one, state.dataset.queued);
+  let said = null;
+  try {
+    const endpoint = list.dataset.endpoint ?? "/equipe/acervo/fontes";
+    const response = await fetch(`${endpoint}?${params}`, {
+      credentials: "same-origin",
+      headers: { Accept: "text/event-stream" },
+      signal: search.signal,
+    });
+    if (response.status === 422) {
+      const error = station.querySelector(".draft-query-error");
+      error.textContent = await response.text();
+      error.hidden = false;
+      for (const one of waiting) say(one, "");
+      waiting.clear();
+      said = "";
+    } else if (response.ok) {
+      const wanted = () => {
+        // Closing the form takes its search with it.
+        if (!station.isConnected) search.abort();
+        return !search.signal.aborted;
+      };
+      await eachEvent(response, wanted, (name, { server, body }) => {
+        const one = server === undefined ? null : slot(server);
+        if (name === "servers") {
+          // Server-rendered by Askama, which escapes every value.
+          list.innerHTML = body;
+          waiting.clear();
+          for (const each of list.children) {
+            waiting.add(each);
+            say(each, state.dataset.queued);
+          }
+        } else if (name === "started" && one) {
+          say(one, list.dataset.waiting);
+        } else if (name === "answer" && one) {
+          waiting.delete(one);
+          // Server-rendered by Askama, which escapes every value.
+          one.querySelector(".draft-answer").innerHTML = body;
+          one.dataset.query = params.toString();
+          refine?.(one);
+        } else if (name === "ended") {
+          said = body;
+        }
+      });
+    }
+  } catch {
+    // Said below: stopped, or the search broke.
+  }
+  // Another search took its place.
+  if (searches.get(station) !== search) return;
+  const stopped = search.signal.aborted;
+  for (const one of waiting) say(one, stopped ? state.dataset.stopped : list.dataset.failed);
+  status.textContent = said ?? (stopped ? state.dataset.ended : list.dataset.failed);
+  if (document.activeElement === stop) {
+    // The button goes away; the drafts that came, or the search itself, take its focus.
+    const next = station.querySelector('[data-action$="-approve"]')
+      ?? station.querySelector('.draft-query input, [data-action="authority-search"]');
+    (next ?? station.closest(".form-row")?.querySelector('.cell[data-name="heading"]'))?.focus();
+  }
+  stop.hidden = true;
+}
+
+// Asks one server: the next page of its answer, or one just added to the choice.
 async function askSource(station, slot, params) {
   const answer = slot.querySelector(".draft-answer");
   const list = station.querySelector(".draft-sources");
@@ -1722,10 +1829,7 @@ document.addEventListener("change", (event) => {
 function searchStation(form) {
   const station = stationOf(form);
   if (!station) return;
-  station.querySelector(".draft-query-error").hidden = true;
-  const params = stationQuery(station);
-  station.dataset.asked = params.toString();
-  for (const slot of station.querySelectorAll(".draft-source")) askSource(station, slot, params);
+  askServers(station, stationQuery(station));
 }
 
 function nextPage(form, button) {
@@ -1747,13 +1851,11 @@ function searchAuthorities(form) {
   const station = form.querySelector(".authority-station");
   const row = linkRow(form);
   if (!station || !row) return;
-  station.querySelector(".draft-query-error").hidden = true;
   station.querySelector(".draft-sources").hidden = false;
   const params = new URLSearchParams();
   params.set("name", row.querySelector('[data-name="heading"]').value);
   params.set("class", row.querySelector('[data-name="kind"]').value);
-  station.dataset.asked = params.toString();
-  for (const slot of station.querySelectorAll(".draft-source")) askSource(station, slot, params);
+  askServers(station, params);
 }
 
 // Approving fills the row with the class, the heading and the control number; nothing is
@@ -1775,6 +1877,11 @@ function approveAuthority(form, button) {
     .join(": ");
   note.hidden = false;
   station.querySelector(".draft-sources").hidden = true;
+  // The search has its answer.
+  stopSearch(station);
+  searches.delete(station);
+  station.querySelector(".draft-search-state .draft-status").textContent = "";
+  station.querySelector('[data-action="draft-stop"]').hidden = true;
   heading.focus();
 }
 
@@ -1917,6 +2024,9 @@ document.addEventListener("click", (event) => {
         break;
       case "draft-search":
         searchStation(form);
+        break;
+      case "draft-stop":
+        stopSearch(action.closest(".draft-station, .authority-station, .row-sources"));
         break;
       case "draft-choice-reset":
         changeChoice(action.closest(".draft-station, .authority-station"), {}, "summary");
@@ -2075,9 +2185,7 @@ function openRowSources(row, input) {
   const params = new URLSearchParams();
   params.set("name", input.value.trim());
   params.set("class", kind?.value ?? "");
-  for (const slot of box.querySelectorAll(".draft-source")) {
-    askSource(box, slot, params).then(() => offerable(kind, slot));
-  }
+  askServers(box, params, (slot) => offerable(kind, slot));
 }
 
 // A record of a class the row cannot hold, such as a topic in a contribution, cannot be
@@ -2093,6 +2201,7 @@ function offerable(kind, slot) {
 function closeRowSources(row, refocus) {
   const box = row?.querySelector(":scope > .row-sources");
   if (!box) return false;
+  stopSearch(box);
   box.remove();
   if (refocus) row.querySelector('.cell[data-name="heading"]')?.focus();
   return true;

@@ -2629,6 +2629,119 @@ async fn an_approved_draft_fills_the_new_family_and_is_stored_only_on_create() {
     );
 }
 
+/// The events of a stream that ended: the name, the server and the text of each.
+fn events(stream: &str) -> Vec<(String, Option<i64>, String)> {
+    let event = |lines: &str| {
+        let part = |name: &str| {
+            let mut lines = lines.lines();
+            lines.find_map(|line| line.strip_prefix(name)).unwrap()
+        };
+        let data: serde_json::Value = serde_json::from_str(part("data: ")).unwrap();
+        (
+            part("event: ").to_owned(),
+            data.get("server").and_then(serde_json::Value::as_i64),
+            data.get("body").unwrap().as_str().unwrap().to_owned(),
+        )
+    };
+    let sent = stream.split("\n\n");
+    sent.filter(|lines| lines.contains("event: "))
+        .map(event)
+        .collect()
+}
+
+/// docs/specs/catalog/copy-cataloging.md, item 15.
+#[tokio::test]
+async fn one_search_tells_each_answer_as_it_comes_and_then_ends() {
+    let (app, _) = station_app();
+    let ana = signed_in(&app).await;
+    let bia = signed_in_as(&app, "bia").await;
+    let ask = |session: Option<&str>, query: &str| {
+        get(&format!("/equipe/acervo/fontes?{query}"), session, None)
+    };
+    for (session, query, status) in [
+        (None, "isbn=1", StatusCode::UNAUTHORIZED),
+        (Some(&bia), "isbn=1", StatusCode::FORBIDDEN),
+        (Some(&ana), "title=+", StatusCode::UNPROCESSABLE_ENTITY),
+    ] {
+        let refused = send(&app, ask(session.map(String::as_str), query)).await;
+        assert_eq!(refused.status(), status);
+    }
+    let answer = send(&app, ask(Some(&ana), "isbn=9788535910667")).await;
+    assert_eq!(answer.status(), StatusCode::OK);
+    assert_eq!(answer.headers()[header::CONTENT_TYPE], "text/event-stream");
+    assert_eq!(answer.headers()[header::CACHE_CONTROL], "no-store");
+    let told = events(&body(answer).await);
+    let names: Vec<_> = told
+        .iter()
+        .map(|(name, server, _)| (name.as_str(), *server))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("servers", None),
+            ("started", Some(0)),
+            ("answer", Some(0)),
+            ("started", Some(1)),
+            ("answer", Some(1)),
+            ("ended", None),
+        ]
+    );
+    assert!(told[0].2.contains(r#"data-server="1""#), "{}", told[0].2);
+    assert!(told[2].2.contains(r#"data-action="draft-approve""#));
+    assert!(told[4].2.contains("nothing answers on the server’s port"));
+    assert!(
+        told[5]
+            .2
+            .starts_with("Search finished: 1 of 2 servers answered. Next step:"),
+        "{}",
+        told[5].2
+    );
+    // A library without servers has no search.
+    let plain = self::app();
+    let ana = signed_in(&plain).await;
+    let none = send(&plain, ask(Some(&ana), "isbn=1")).await;
+    assert_eq!(none.status(), StatusCode::NOT_FOUND);
+}
+
+/// Item 15a: the page that goes away stops the search.
+#[tokio::test]
+async fn a_closed_stream_stops_the_search() {
+    use elzevir_app::source_search::{Listener, SearchEvent, Stop};
+
+    /// Asks until the search stops, and says that it did.
+    struct Endless(std::sync::mpsc::Sender<()>);
+    impl DraftSource for Endless {
+        fn sources(&self) -> Vec<AskedServer> {
+            asked(&["Exemplo"])
+        }
+        fn search_one(&self, _: ServerId, _: &DraftQuery, _: u32) -> Option<SourceResult> {
+            None
+        }
+        fn search_each(&self, _: &DraftQuery, _: u32, stop: &Stop, hear: &Listener<'_>) {
+            hear(SearchEvent::Asking(self.sources()));
+            let (closed, wait) = std::sync::mpsc::channel();
+            let open = stop.on_stop(move || closed.send(()).unwrap());
+            wait.recv_timeout(std::time::Duration::from_secs(30))
+                .unwrap();
+            drop(open);
+            self.0.send(()).unwrap();
+        }
+    }
+    let (stopped, wait) = std::sync::mpsc::channel();
+    let editor = Arc::new(common::Editor::default());
+    let app = router(state(editor).with_draft_sources(Arc::new(Endless(stopped))));
+    let ana = signed_in(&app).await;
+    let search = get("/equipe/acervo/fontes?isbn=1", Some(&ana), None);
+    let mut stream = send(&app, search).await.into_body();
+    let first = stream.frame().await.unwrap().unwrap().into_data().unwrap();
+    assert!(first.starts_with(b"event: servers"), "{first:?}");
+    drop(stream);
+    tokio::task::spawn_blocking(move || wait.recv_timeout(std::time::Duration::from_secs(30)))
+        .await
+        .unwrap()
+        .unwrap();
+}
+
 /// One made-up authority source, `Nomes`, that finds one person.
 struct Authorities;
 
