@@ -50,6 +50,7 @@ mod opac_lists;
 mod opac_routing_lists;
 mod opac_serial_alerts;
 mod opac_subscriptions;
+mod patron_batches;
 mod patron_details;
 mod patron_messages;
 mod purchase_suggestions;
@@ -191,6 +192,10 @@ pub use opac_serial_alerts::{
 };
 pub use opac_subscriptions::{
     OpacIssueRow, OpacIssueSummary, OpacIssueYear, OpacSerialIssues, OpacSubscriptionView,
+};
+pub use patron_batches::{
+    PatronBatchForm, PatronBatchLine, PatronBatchPreview, PatronBatchRow, StaffPatronBatch,
+    StaffPatronBatchNew, StaffPatronBatches,
 };
 pub use patron_details::{
     DetailInput, DetailRequestView, ErasureRequestView, OpacDetails, RegistrationView,
@@ -404,16 +409,18 @@ pub use staff_serials::{
     ExpiryWarning, GenerateFields, IssueRow, PartBody, PatternPart, ReceiveBlock,
     ReceiveItemFields, SerialListKeys, SerialRowLine, StaffIssueReceiving, StaffSerialClaims,
     StaffSerialFrequencyForm, StaffSerialPatternForm, StaffSerialRows, StaffSubscription,
-    StaffSubscriptionIssues, StaffSubscriptions, SubscriptionFact, SubscriptionIssue,
-    SubscriptionLink, SubscriptionOrderRow, SubscriptionRow, SuccessorView,
+    StaffSubscriptionIssues, StaffSubscriptions, SubscriptionCost, SubscriptionFact,
+    SubscriptionFigure, SubscriptionIssue, SubscriptionLink, SubscriptionOrderRow,
+    SubscriptionPanel, SubscriptionRow, SubscriptionSituation, SuccessorView,
 };
 pub use staff_shelf_inventory::{
     ShelfAnswer, ShelfLineView, ShelfListLine, ShelfSessionRow, StaffShelfList, StaffShelfSession,
     StaffShelfSessions,
 };
 pub use staff_source_servers::{
-    ServerAction, ServerChoice, ServerConflict, ServerForm, ServerIndex, ServerLink, ServerRow,
-    ServerTab, ServerTestResult, ServerTestStep, SourceServerPage, SourceServersPage,
+    ChosenServer, ServerAction, ServerChoice, ServerConflict, ServerForm, ServerIndex, ServerLink,
+    ServerRow, ServerTab, ServerTestResult, ServerTestStep, SourceChoice, SourceChoiceAnswer,
+    SourceServerPage, SourceServersPage, SourceSlot, StationSources,
 };
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,

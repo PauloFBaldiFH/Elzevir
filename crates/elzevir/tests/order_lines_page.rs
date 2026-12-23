@@ -2004,6 +2004,7 @@ fn subscriptions(data: &Path, instance: InstanceId) -> [i64; 2] {
     )
     .unwrap();
     let keeper = account(&store, "assinaturas", Permission::CreateSubscriptions);
+    account(&store, "periodicos", Permission::ReceiveIssues);
     rusqlite::Connection::open(data.join("elzevir.db"))
         .unwrap()
         .execute_batch(
@@ -2154,10 +2155,14 @@ fn a_line_pays_for_a_subscription() {
     let id: i64 = line.rsplit('/').next().unwrap().parse().unwrap();
     rusqlite::Connection::open(data.path().join("elzevir.db"))
         .unwrap()
-        .execute(
-            "UPDATE order_lines SET received = quantity, status = 'complete' WHERE id = ?1",
-            [id],
-        )
+        .execute_batch(&format!(
+            "UPDATE order_lines SET received = quantity, status = 'complete' WHERE id = {id};
+             INSERT INTO invoices (id, vendor_id, number, number_key)
+                 SELECT 77, b.vendor_id, 'NF 77', 'nf 77' FROM order_lines l
+                     JOIN baskets b ON b.id = l.basket_id WHERE l.id = {id};
+             INSERT INTO order_line_receipts (line_id, received_on, invoice_id)
+                 VALUES ({id}, '2026-11-03', 77);"
+        ))
         .unwrap();
     let next = get(address, &buyer, &format!("{new_line}?assinatura={ours}"));
     assert_status(&next, 200);
@@ -2194,6 +2199,7 @@ fn subscription_page_lists(
         &format!("href=\"{line}\""),
         &format!("href=\"/equipe/aquisicao/cestas/{}\"", basket.0),
         "<td>LIV</td>",
+        "href=\"/equipe/aquisicao/notas-fiscais/77\"",
         "<td>1 / 1</td>",
     ] {
         assert!(page.contains(fact), "{fact}: {page}");
@@ -2203,5 +2209,27 @@ fn subscription_page_lists(
         &keeper,
         &format!("/equipe/periodicos/assinaturas/{theirs}"),
     );
-    assert!(!body(&other).contains("Order lines"), "{other}");
+    assert!(
+        body(&other).contains("No order line pays for this subscription."),
+        "{other}"
+    );
+
+    // Who does not work with baskets sees the cost without the links.
+    let reader = sign_in(address, "periodicos");
+    let shown = get(
+        address,
+        &reader,
+        &format!("/equipe/periodicos/assinaturas/{ours}"),
+    );
+    assert_status(&shown, 200);
+    let page = body(&shown);
+    for fact in [
+        "<td>LIV</td>",
+        "<td>1 / 1</td>",
+        "<td>NF 77</td>",
+        "Cost by year",
+    ] {
+        assert!(page.contains(fact), "{fact}: {page}");
+    }
+    assert!(!page.contains("href=\"/equipe/aquisicao"), "{page}");
 }

@@ -2223,6 +2223,10 @@ patron-error-unknown-message = This patron has no such message.
 patron-error-message-ended = This message already ended; the record shows when, under the earlier messages.
 patron-error-registration-not-waiting = This registration no longer waits: someone has already confirmed it.
 patron-error-erasure-answer = Write why the request is declined, in up to 500 characters.
+patron-error-batch-size = A slice of a batch has from 1 to 500 patrons.
+patron-error-unknown-batch = There is no batch with this number.
+patron-error-batch-ended = This batch has ended and takes no more patrons.
+patron-error-batch-undone = This batch had already been undone. Nothing changed now.
 patron-error-cpf-taken = Another patron already has this ID number.
 patron-error-external-id-taken = Another patron already has this external identifier. Search for it to see whose it is, or correct the number.
 patron-error-unknown-category = That category no longer exists.
@@ -4902,6 +4906,9 @@ trail-patrons-ask-erasure = Erasure of data requested by the patron
 trail-patrons-withdraw-erasure = Request to erase data withdrawn by the patron
 trail-patrons-approve-erasure = Anonymized at the patron's request
 trail-patrons-decline-erasure = Request to erase data declined
+trail-patrons-open-batch = Batch of patrons opened
+trail-patrons-change-batch = Changed in batch { $batch }:
+trail-patrons-undo-batch = Batch { $batch } undone:
 trail-circ-checkout = Lent { $barcode }
 trail-chosen-due = with the due date { $date } asked for at the desk
 trail-desk-exception = through a desk exception: { $reason }.
@@ -5660,6 +5667,7 @@ opac-privacy-kept-notice-payments = Payments named in your receipts by e-mail
 opac-privacy-kept-notice-payment-lines = Charges listed in your receipts by e-mail
 opac-privacy-kept-message-preferences = Your choices of messages
 opac-privacy-kept-messages = Messages to you and about you
+opac-privacy-kept-batches = What the library changed in your record together with those of other patrons
 opac-privacy-kept-telegram-links = Telegram chats linked to you
 opac-privacy-kept-suggestions = Your purchase suggestions
 opac-privacy-kept-lists = Lists you keep or that are shared with you
@@ -5694,6 +5702,7 @@ opac-privacy-suggestions-days = A purchase suggestion that no longer waits for a
 } after its last change.
 opac-privacy-suggestions-kept = Your purchase suggestions stay until the library deletes them.
 opac-privacy-account = Your debts and payments stay as the library's financial record, also after your record is anonymized.
+opac-privacy-notices-copied = The library receives a copy of each notice it sends you by e-mail. That copy stays in the library's mailbox for as long as the library keeps it there, also after your data are erased here.
 opac-privacy-openings-title = Who opened your record
 opac-privacy-openings-intro = How many times library staff opened your record, saw your full ID number or copied your data, per month. Staff names are not shown.
 opac-privacy-openings-none = Library staff have not opened your record.
@@ -6646,6 +6655,82 @@ import-authority-pending = Pending references
 import-authority-unprojected = Fields with unprojected information
 import-patron-plan = Patron mapping (JSON)
 import-patron-review = Review patron registrations
+patron-batches-title = Changes to many patrons
+patron-batches-hint = Each change of many patrons at once has a number. Open one to see who changed, or to undo it as a whole.
+patron-batches-found = { $count ->
+    [0] No change of many patrons yet
+    [one] 1 batch
+   *[other] { $count } batches
+}
+patron-batch-pages = Pages
+patron-batch-number = Batch
+patron-batch-change = Change
+patron-batch-made = Made on
+patron-batch-state = Result
+patron-batch-state-done = { $changed } of { $asked } patrons changed
+patron-batch-state-stopped = Not finished: { $changed } of { $asked } patrons changed
+patron-batch-state-undone = Undone; { $changed } of { $asked } patrons had changed
+patron-batch-change-expires = End of the enrolment: { $day }
+patron-batch-title = Batch { $batch }
+patron-batch-new-title = Change many patrons
+patron-batch-new-hint = Choose the patrons and the change, and see what it would do. Nothing is written before you confirm.
+patron-batch-who = Which patrons
+patron-batch-by-cards = The card numbers below
+patron-batch-cards = Card numbers
+patron-batch-cards-hint = One on each line, typed, pasted or read with the scanner. At most 1,000.
+patron-batch-by-filter = Everyone who matches what is filled below
+patron-batch-any = Any
+patron-batch-from = Enrolment ends from
+patron-batch-to = to
+patron-batch-what = What to change
+patron-batch-expires = New end of the enrolment
+patron-batch-year = 12 months from today is { $day }.
+patron-batch-see = See what will change
+patron-batch-preview = What will change
+patron-batch-changing = { $count ->
+    [0] No patron would change
+    [one] 1 patron changes
+   *[other] { $count } patrons change
+}
+patron-batch-right = { $count ->
+    [one] 1 patron already has this value
+   *[other] { $count } patrons already have this value
+}
+patron-batch-unknown = { $count } card numbers were not found; the first ones are below
+patron-batch-not-found = Card numbers not found:
+patron-batch-shown = The first { $shown } of { $total }:
+patron-batch-do = { $count ->
+    [one] Change 1 patron
+   *[other] Change { $count } patrons
+}
+patron-batch-before = Before
+patron-batch-after = After
+patron-batch-since = (changed since: { $value })
+patron-batch-moved = Nothing was changed. The preview said { $seen } patrons, and now { $now } would change: someone edited a patron meanwhile. See the new preview and confirm again.
+patron-batch-stopped = The change stopped before its end. What was done is in the list of batches, where it can be undone.
+patron-batch-done = Done.
+patron-batch-undone-now = The batch was undone.
+patron-batch-undone = Undone on { $about }
+patron-batch-changed-since = { $count ->
+    [one] 1 patron changed since; undoing leaves them as they are
+   *[other] { $count } patrons changed since; undoing leaves them as they are
+}
+patron-batch-undo = Undo this batch…
+patron-batch-undo-hint = { $count ->
+    [one] 1 patron gets back the value they had before the batch.
+   *[other] { $count } patrons get back the value they had before the batch.
+}
+patron-batch-undo-do = { $count ->
+    [one] Undo for 1 patron
+   *[other] Undo for { $count } patrons
+}
+patron-batch-nobody = No patron of this batch is left to show: it changed nobody, or their records were anonymized or deleted.
+patron-batch-error-empty = No patron was chosen. Type the card numbers, or fill at least one field of the filter.
+patron-batch-error-list = { $count } card numbers were typed, and a list takes at most { $limit }. Split the list, or use the filter.
+patron-batch-error-many = The filter finds { $count } patrons, and a batch takes at most { $limit }. Fill another field of the filter.
+patron-batch-error-date = A date could not be read. Choose it again.
+patron-batch-error-no-date = The new end of the enrolment is missing. Choose the date.
+patron-batch-error-form = The category or the branch could not be read. Choose it again.
 tool-patron-sheet = Import patrons from a Koha spreadsheet
 patron-sheet-title = Import patrons from a Koha spreadsheet
 patron-sheet-intro = A CSV whose first line names Koha's patron columns (cardnumber, surname, firstname, branchcode, categorycode, patron_attributes, guarantor_id…). Preview first: nothing is written until you send the file again with Import.
@@ -7094,6 +7179,13 @@ studio-measure-least = { $field }: least
 studio-field-or = { $first }, or { $second }
 studio-measure-share = { $measure } (%)
 studio-run-totals = Total of the report
+studio-part-year = { $field }: year
+studio-part-month = { $field }: month
+studio-part-week = { $field }: week from
+studio-part-month-of-year = { $field }: month of the year
+studio-part-day-of-month = { $field }: day of the month
+studio-part-weekday = { $field }: day of the week
+studio-month = { $month } { $year }
 studio-measure-greatest = { $field }: greatest
 studio-block-rows = List each { $entity }
 studio-block-summary = Summarize by group each { $entity }
@@ -8811,7 +8903,7 @@ authority-sources-close = Close the authority sources
 
 # The servers records are copied from (docs/specs/catalog/copy-cataloging.md, items 6b to 6h)
 sources-title = Servers of other catalogs
-sources-hint = A search for a new record asks these catalogs of other libraries, in this order. A change holds for the whole team from the next search on.
+sources-hint = A search for a new record asks these catalogs of other libraries, in this order. A change holds for the whole team from the next search on. Each person may choose others in the search itself.
 sources-add = New server
 sources-new = New server of another catalog
 sources-one = Server { $name }
@@ -8957,6 +9049,11 @@ sources-test-unreadable = A record came, and it is not one Elzevir can use. Next
 sources-not-saved = Not saved: { $why }
 sources-not-tested = Not tested: { $why }
 sources-error-word = the word to look for has more than { $limit } characters. Write one word.
+sources-choice = Servers asked: { $asked } of { $total }
+sources-choice-hint = Choose which servers your searches ask. The choice is yours alone, and stays for the next searches.
+sources-choice-reset = Go back to the choice of the library
+sources-choice-none = No server is asked. Next step: tick at least one above.
+sources-choice-failed = The choice was not kept, because the system did not answer. Next step: tick it again.
 trail-source-server-about = Server { $name }
 trail-source-server-gone = Server number { $number }, deleted
 trail-source-server-back = Back to the server
@@ -9905,6 +10002,35 @@ subscription-preview-skip-issue = { $number } does not come out
 subscription-preview-incomplete = The issues show here once the prediction is filled in.
 subscription-page-back = All subscriptions
 subscription-continued = This title continues as
+subscription-situation-title = Situation
+subscription-situation-clear = Up to date: nothing to claim, and it does not end soon.
+subscription-situation-closed = Closed: no issue is expected or claimed until it is reopened.
+subscription-situation-to-claim = { $count ->
+    [one] { $count } issue to claim
+   *[other] { $count } issues to claim
+}
+subscription-situation-vendor = From { $name }.
+subscription-situation-no-vendor = No vendor: its late issues cannot be claimed.
+subscription-situation-choose-vendor = Choose a vendor
+subscription-situation-absent = { $count ->
+    [one] { $count } issue did not come.
+   *[other] { $count } issues did not come.
+}
+subscription-situation-days-left = { $count ->
+    [0] It ends today.
+    [one] { $count } day left.
+   *[other] { $count } days left.
+}
+subscription-situation-days-past = { $count ->
+    [one] { $count } day ago.
+   *[other] { $count } days ago.
+}
+subscription-situation-nothing-expected = No issue is expected, so none will be marked late.
+subscription-claim = Claim issues
+subscription-sections = Sections of this subscription
+subscription-panel-came = Issues that came
+subscription-panel-latest = the latest of { $date }
+subscription-panel-absent = Issues that did not come
 subscription-page-expected = Next expected issue
 subscription-page-none-expected = No issue is expected.
 subscription-page-delivery = Where issues go
@@ -9979,6 +10105,12 @@ subscription-history-lists-hint = Separate the issues with “; ”.
 subscription-history-save = Save history
 subscription-page-preview = Issue preview
 subscription-page-preview-intro = From the expected issue on, as the subscription predicts them.
+subscription-cost = Cost
+subscription-cost-none = No order line pays for this subscription.
+subscription-cost-unread = The cost could not be read now. Open the page again in a moment.
+subscription-cost-years = Cost by year
+subscription-cost-years-how = With tax, by the day each line was created, without cancelled lines.
+subscription-orders-invoice = Invoice
 subscription-orders-title = Order lines
 subscription-orders-line = Line
 subscription-orders-basket = Basket

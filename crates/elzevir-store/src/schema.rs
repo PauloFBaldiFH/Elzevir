@@ -1238,11 +1238,13 @@ const MIGRATIONS: &[&str] = &[
     // a report", item 7).
     "CREATE INDEX IF NOT EXISTS loans_by_issue_day ON loans (substr(issued_at, 1, 10));
      CREATE INDEX IF NOT EXISTS returned_loans_by_issue_day ON returned_loans (substr(issued_at, 1, 10));",
-    // 288: the loan, enrolment and hold choices that `elzevir.toml` could already set
+    // 288: what each batch changed in the patrons (patron-batches.md).
+    include_str!("patron_batches.sql"),
+    // 289: the loan, enrolment and hold choices that `elzevir.toml` could already set
     // (policy-choices.md, items 29 and 31), columns added by
     // `circulation_settings::add_loan_columns`, `circulation_settings::add_hold_columns`.
     "",
-    // 289: the rows of the block matrix (desk-exceptions.md, items 21 to 31), columns added by
+    // 290: the rows of the block matrix (desk-exceptions.md, items 21 to 31), columns added by
     // `circulation_settings::add_checkout_block_columns`,
     // `circulation_settings::add_checkin_block_columns`,
     // `circulation_settings::add_patron_block_columns`,
@@ -1416,9 +1418,9 @@ const REQUIRE_PAYMENT_METHOD_VERSION: i64 = 285;
 /// The migration that adds why a rule restricted a patron (W2-32).
 const RESTRICTION_ORIGIN_VERSION: i64 = 286;
 /// The migration that adds the loan, enrolment and hold choices that `elzevir.toml` could already set.
-const LIBRARY_CHOICES_VERSION: i64 = 288;
+const LIBRARY_CHOICES_VERSION: i64 = 289;
 /// The migration that adds the rows of the block matrix.
-const BLOCK_ROWS_VERSION: i64 = 289;
+const BLOCK_ROWS_VERSION: i64 = 290;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
