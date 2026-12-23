@@ -248,7 +248,7 @@ async function besideTheStored(page, base) {
   assert.equal(await focused(), "draft-comparison", "the comparison takes the focus");
   const row = (label) => shown.locator("tbody tr").filter({ has: page.locator("th", { hasText: label }) });
   assert.match(await row("Subjects").textContent(), /Pontes[\s\S]*can be added[\s\S]*Only in the record found/);
-  assert.match(await row("Contributors").textContent(), /Equal/);
+  assert.match(await row("Contributions").textContent(), /Equal/);
   await page.keyboard.press("Tab");
   assert.equal(await page.evaluate(() => document.activeElement.value), "subjects");
   await page.keyboard.press("Space");
