@@ -447,6 +447,27 @@ fn a_deleted_instance_is_absent_until_it_is_restored() {
     assert_eq!(total(&search(&app, &named, &[])), found + 1);
 }
 
+/// Of two records merged, only the one that stayed is sent, also for what the other was
+/// found by (record-merge.md, item 43).
+#[test]
+fn of_two_records_merged_only_the_one_that_stayed_is_sent() {
+    let catalog = Catalog::new();
+    let (app, _) = catalog.app();
+    let absorbed = catalog.first("anuario estatistico");
+    let kept = catalog.first("9788560342013");
+    let of_the_absorbed = || search(&app, "dc.barcode=1511", &[]);
+    let before = numbers(&of_the_absorbed());
+    let batch = bin::merge(&catalog.store, absorbed, kept);
+    catalog.reindex();
+    let after = of_the_absorbed();
+    assert_eq!(total(&after), 1);
+    assert_ne!(numbers(&after), before);
+
+    bin::unmerge(&catalog.store, batch);
+    catalog.reindex();
+    assert_eq!(numbers(&of_the_absorbed()), before);
+}
+
 #[test]
 fn bad_requests_get_their_diagnostics() {
     let catalog = Catalog::new();

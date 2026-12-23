@@ -9,16 +9,17 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use elzevir_app::assistant::proposal::{Standing, VALID_FOR};
-use elzevir_app::assistant::{EditShown, RenewalShown, ToolsFailure};
+use elzevir_app::assistant::{DepositShown, EditShown, NameShown, RenewalShown, ToolsFailure};
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::{
-    AssistantEdit, AssistantEditCard, AssistantRenewal, AssistantRenewalCard, I18n, Notice,
+    AssistantDeposit, AssistantDepositCard, AssistantEdit, AssistantEditCard, AssistantName,
+    AssistantNameCard, AssistantRenewal, AssistantRenewalCard, I18n, Notice,
 };
 use jiff::{Timestamp, Zoned};
 
 use super::answering::{Asker, still_may};
 use super::talk::Talk;
-use super::{edit, gone, open, patron, renewal};
+use super::{deposit, edit, gone, name, open, patron, renewal};
 use crate::circulation::refused;
 use crate::{AppState, render};
 
@@ -29,6 +30,10 @@ pub(super) enum Content {
     Renewal(Box<RenewalShown>),
     /// Edits a record.
     Edit(Box<EditShown>),
+    /// Corrects the name of an authority.
+    Name(Box<NameShown>),
+    /// Starts or publishes the deposit of a record.
+    Deposit(Box<DepositShown>),
 }
 
 impl Content {
@@ -36,7 +41,7 @@ impl Content {
     pub(super) const fn permission(&self) -> Permission {
         match self {
             Self::Renewal(_) => Permission::OperateDesk,
-            Self::Edit(_) => Permission::Cataloguing,
+            Self::Edit(_) | Self::Name(_) | Self::Deposit(_) => Permission::Cataloguing,
         }
     }
 }
@@ -48,6 +53,10 @@ pub(super) enum Card {
     Renewal(AssistantRenewalCard),
     /// Of an edit.
     Edit(AssistantEditCard),
+    /// Of the correction of a name.
+    Name(AssistantNameCard),
+    /// Of a deposit.
+    Deposit(AssistantDepositCard),
 }
 
 /// What came of it.
@@ -159,6 +168,8 @@ async fn carry_out(
     let outcome = match content {
         Content::Renewal(shown) => renewal::carry_out(&state, &asker, *shown).await,
         Content::Edit(shown) => edit::carry_out(&state, &asker, *shown).await,
+        Content::Name(shown) => name::carry_out(&state, &asker, *shown).await,
+        Content::Deposit(shown) => deposit::carry_out(&state, &asker, *shown).await,
     };
     talk.finish(number, outcome);
 }
@@ -211,6 +222,21 @@ fn page(state: &AppState, talk: &Talk, number: u64) -> Response {
             card: &card,
             outcome: &outcome.notices,
             undo: outcome.undo.as_deref(),
+        }),
+        Card::Name(card) => render(&AssistantName {
+            t,
+            number,
+            standing: standing_name(standing, "assistant-edit-running").map(|key| t.get(key)),
+            card: &card,
+            outcome: &outcome.notices,
+            undo: outcome.undo.as_deref(),
+        }),
+        Card::Deposit(card) => render(&AssistantDeposit {
+            t,
+            number,
+            standing: standing_name(standing, "assistant-deposit-running").map(|key| t.get(key)),
+            card: &card,
+            outcome: &outcome.notices,
         }),
     }
 }

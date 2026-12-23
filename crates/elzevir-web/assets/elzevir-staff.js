@@ -1596,7 +1596,7 @@ document.addEventListener("click", async (event) => {
 });
 document.addEventListener("input", (event) => {
   const form = event.target.closest?.(".call-profile");
-  if (form) form.querySelector("output").textContent = "";
+  if (form && !event.target.closest(".call-trial")) form.querySelector("output").textContent = "";
 });
 
 // The parts of a call number layout as rows (docs/specs/catalog/call-number.md, section 36).
@@ -1719,6 +1719,65 @@ document.addEventListener("input", (event) => {
     else button.focus();
   });
 
+  document.addEventListener("elzevir:navigate", open);
+  open();
+})();
+
+// The number a profile would give a book of the library, while the profile is edited
+// (call-number.md, section 38). The last book read stays, so a change shows its new number.
+(() => {
+  async function tryBook(box) {
+    const form = box.closest("form");
+    const output = box.querySelector("output");
+    const body = new URLSearchParams(new FormData(form));
+    body.set("action", "trial");
+    body.set("trial", box.dataset.book);
+    // Only the answer to the last question is shown.
+    const asked = (box.asked = (box.asked ?? 0) + 1);
+    let text = box.dataset.error;
+    try {
+      const response = await fetch(form.getAttribute("action"), { method: "POST", body });
+      if (!response.redirected) text = (await response.text()) || text;
+    } catch {
+      // The message of a failed request is already in `text`.
+    }
+    if (asked === box.asked) output.textContent = text;
+  }
+
+  function scan(box) {
+    const field = box.querySelector("input");
+    box.dataset.book = field.value;
+    field.value = "";
+    field.focus();
+    clearTimeout(box.again);
+    tryBook(box);
+  }
+
+  /** The profile changed, so the number of the same book is read again. */
+  function again(form) {
+    const box = form?.querySelector(".call-trial");
+    if (!box?.dataset.book) return;
+    clearTimeout(box.again);
+    box.again = setTimeout(() => tryBook(box), 400);
+  }
+
+  document.addEventListener("keydown", (event) => {
+    const box = event.target.closest?.(".call-trial");
+    // A reader ends each barcode with Enter, which would save the profile.
+    if (!box || event.key !== "Enter" || event.target.tagName !== "INPUT") return;
+    event.preventDefault();
+    scan(box);
+  });
+  document.addEventListener("click", (event) => {
+    const box = event.target.closest?.(".call-trial button")?.closest(".call-trial");
+    if (box) scan(box);
+    else if (event.target.closest?.("[data-move]")) again(event.target.closest(".call-profile"));
+  });
+  document.addEventListener("input", (event) => {
+    if (!event.target.closest?.(".call-trial")) again(event.target.closest?.(".call-profile"));
+  });
+
+  const open = () => document.querySelectorAll(".call-trial").forEach((box) => { box.hidden = false; });
   document.addEventListener("elzevir:navigate", open);
   open();
 })();
@@ -1998,9 +2057,10 @@ document.addEventListener("submit", async (event) => {
     return field.selectedIndex !== Math.max(0, [...field.options].findIndex(option => option.defaultSelected));
   };
   const changed = form => form.dataset.unsaved === "true" || [...form.elements].some(touched);
-  for (const form of forms) {
-    form.addEventListener("submit", () => { sent = form; });
-  }
+  // On the window, after the page itself had its chance to keep the form from being sent.
+  window.addEventListener("submit", event => {
+    if (!event.defaultPrevented && forms.includes(event.target)) sent = event.target;
+  });
   window.addEventListener("beforeunload", event => {
     const leaving = sent;
     sent = null;

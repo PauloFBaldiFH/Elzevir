@@ -16,8 +16,8 @@ use elzevir_app::instance_move;
 use elzevir_app::item_move;
 use elzevir_app::listing::FamilyHead;
 use elzevir_app::record_merge::{
-    Decision, Hindrance, HubMerge, InstanceMerge, MergePreview, MergeRefusal, Merged, Read, Side,
-    WorkConflict, WorkMerge,
+    Decision, Hindrance, HubMerge, InstanceMerge, MergePreview, MergeRefusal, Merged, Moves, Read,
+    Side, WorkConflict, WorkMerge,
 };
 use elzevir_app::staff::Permission;
 use elzevir_app::undo::InstancePart;
@@ -86,7 +86,7 @@ const fn block(entity: EntityKind, id: i64) -> EntityRef {
 }
 
 /// Where `absorbed` is merged from.
-fn endpoint(absorbed: EntityRef) -> String {
+pub(crate) fn endpoint(absorbed: EntityRef) -> String {
     let kind = match absorbed.entity {
         EntityKind::Hub => "matriz",
         EntityKind::Work => "obra",
@@ -96,7 +96,7 @@ fn endpoint(absorbed: EntityRef) -> String {
 }
 
 /// What names `block` in the field, as the canvas writes it.
-fn named(block: EntityRef) -> String {
+pub(crate) fn named(block: EntityRef) -> String {
     format!("bf:{}/{}", block.entity.bibframe().class_name(), block.id)
 }
 
@@ -262,7 +262,10 @@ async fn merge_pair(
     .await;
     let t = &state.inner.i18n;
     match outcome {
-        Ok((Ok(CatalogOutput::Merged(merged)), page)) => render(&done(t, &merged, page)),
+        Ok((Ok(CatalogOutput::Merged(merged)), page)) => {
+            let answer = render(&done(t, &merged, page));
+            crate::undoing::offering(answer, Some(merged.entry))
+        }
         Ok((Err(EditFailed::Refused(refusal)), _)) => {
             let status = match refusal {
                 CatalogRefusal::Stale { .. } => StatusCode::CONFLICT,
@@ -296,7 +299,7 @@ fn authorize(state: &AppState, headers: &HeaderMap) -> Result<ActiveSession, Sta
 }
 
 /// Why nothing was merged.
-fn refusal_text(t: &I18n, refusal: &CatalogRefusal) -> String {
+pub(crate) fn refusal_text(t: &I18n, refusal: &CatalogRefusal) -> String {
     let CatalogRefusal::Merge(refusal) = refusal else {
         return t.get(match refusal {
             CatalogRefusal::Stale { .. } => "merge-record-stale",
@@ -309,6 +312,10 @@ fn refusal_text(t: &I18n, refusal: &CatalogRefusal) -> String {
         | MergeRefusal::UndecidedWork(_)
         | MergeRefusal::UndecidedHub => t.get("merge-record-undecided"),
         MergeRefusal::TooMuch => t.get("merge-record-too-much"),
+        MergeRefusal::TooManyApart { limit } => t.get_numbers(
+            "record-duplicates-too-many",
+            &[("limit", u64::try_from(*limit).unwrap_or(u64::MAX))],
+        ),
         MergeRefusal::Related => t.get("merge-record-related"),
         MergeRefusal::BothDeposited => t.get("merge-record-both-deposited"),
         MergeRefusal::Emptied(_) => t.get("merge-record-emptied"),
@@ -525,7 +532,7 @@ fn view<'a>(
         .iter()
         .map(|(part, side)| (part.clone(), *side == Side::Absorbed))
         .collect();
-    dialog.moves = moves(t, &preview);
+    dialog.moves = moves(t, &preview.moves);
     dialog.queue = queue(t, &preview.queue);
     dialog.hindrances = preview
         .hindrances
@@ -547,8 +554,7 @@ fn view<'a>(
 }
 
 /// What moves, one line for each kind that has some.
-fn moves(t: &I18n, preview: &MergePreview) -> Vec<String> {
-    let moves = &preview.moves;
+pub(crate) fn moves(t: &I18n, moves: &Moves) -> Vec<String> {
     let mut lines = counts(t, |kind| match kind {
         EntityKind::Hub => 0,
         EntityKind::Work => moves.works,

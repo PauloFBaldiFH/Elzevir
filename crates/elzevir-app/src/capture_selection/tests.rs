@@ -6,6 +6,7 @@ fn choices() -> FieldChoices {
         title: Choice::Edition,
         contributions: Choice::Omit,
         isbns: Choice::Photograph,
+        ..FieldChoices::default()
     }
 }
 
@@ -117,13 +118,17 @@ fn missing_sources_invalid_isbns_and_omitted_required_title_are_rejected() {
 }
 
 fn review(photo: Option<&str>, edition: Option<&str>) -> CaptureReview {
-    use crate::capture_lookup::{CaptureLookup, IsbnEvidence, SourceCandidate};
-    use crate::drafts::{SourceOutcome, SourceResult};
     let fields = |title: Option<&str>| CaptureFields {
         work_title: title.map(String::from),
         isbns: vec!["0-306-40615-2".into()],
         ..Default::default()
     };
+    reviewed(fields(photo), fields(edition))
+}
+
+fn reviewed(photo: CaptureFields, edition: CaptureFields) -> CaptureReview {
+    use crate::capture_lookup::{CaptureLookup, IsbnEvidence, SourceCandidate};
+    use crate::drafts::{SourceOutcome, SourceResult};
     CaptureLookup {
         isbn: "9780306406157".into(),
         local: crate::capture_lookup::LocalCandidates::default(),
@@ -137,13 +142,13 @@ fn review(photo: Option<&str>, edition: Option<&str>) -> CaptureReview {
                 drafts: vec![SourceCandidate {
                     origin: "sru:North".into(),
                     summary: crate::drafts::DraftSummary::default(),
-                    description: Some(fields(edition)),
+                    description: Some(edition),
                     evidence: IsbnEvidence::Exact,
                 }],
             },
         }],
     }
-    .review_source(fields(photo), 0, 0)
+    .review_source(photo, 0, 0)
     .unwrap()
 }
 
@@ -251,5 +256,126 @@ fn unreadable_incomplete_or_unrelated_matches_cannot_prepare_a_revision() {
             review.match_selection(choices(), None, &lookup),
             Err(PrepareError::Matches)
         ));
+    }
+}
+
+fn stating(texts: &[(StatedText, &str)], languages: &[&str]) -> CaptureFields {
+    CaptureFields {
+        work_title: Some("Tides".into()),
+        isbns: vec!["0-306-40615-2".into()],
+        stated: texts
+            .iter()
+            .map(|(text, value)| (*text, (*value).to_owned()))
+            .collect(),
+        languages: languages.iter().map(|&code| code.to_owned()).collect(),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn what_each_side_states_is_compared_and_only_the_chosen_values_are_kept() {
+    use crate::capture_review::FieldStatus;
+
+    let review = reviewed(
+        stating(
+            &[
+                (StatedText::Edition, " 3ª edição "),
+                (StatedText::Publisher, "Buriti"),
+                (StatedText::Series, " "),
+                (StatedText::Extent, "256 p."),
+            ],
+            &["por"],
+        ),
+        stating(
+            &[
+                (StatedText::Edition, "3ª edição"),
+                (StatedText::Publisher, "Editora Buriti"),
+                (StatedText::Date, "2008"),
+            ],
+            &["por", "spa"],
+        ),
+    );
+    let statuses: Vec<_> = StatedText::ALL.map(|text| review.stated[&text]).into();
+    assert_eq!(
+        statuses,
+        [
+            FieldStatus::Agrees,
+            FieldStatus::Missing,
+            FieldStatus::NeedsReview,
+            FieldStatus::EditionOnly,
+            FieldStatus::PhotographOnly,
+            FieldStatus::Missing,
+        ]
+    );
+    assert_eq!(review.languages, FieldStatus::NeedsReview);
+
+    let chosen = FieldChoices {
+        stated: [
+            (StatedText::Edition, Choice::Photograph),
+            (StatedText::Place, Choice::Replace(" Olinda ".into())),
+            (StatedText::Publisher, Choice::Edition),
+            (StatedText::Extent, Choice::Omit),
+        ]
+        .into(),
+        languages: Choice::Edition,
+        ..choices()
+    };
+    let preview = review.select_fields(None, chosen).unwrap();
+    let instance = &preview.record.instance;
+    assert_eq!(instance.edition.as_deref(), Some("3ª edição"));
+    assert_eq!(instance.place.as_deref(), Some("Olinda"));
+    assert_eq!(instance.publisher.as_deref(), Some("Editora Buriti"));
+    assert_eq!((&instance.date, &instance.extent), (&None, &None));
+    assert_eq!(preview.record.languages, ["por", "spa"]);
+    let edition = || Origin::Edition(&review.origin);
+    assert_eq!(
+        preview.stated,
+        [
+            (StatedText::Edition, Origin::Photograph),
+            (StatedText::Place, Origin::Operator),
+            (StatedText::Publisher, edition()),
+        ]
+        .into()
+    );
+    assert_eq!(preview.languages, Some(edition()));
+}
+
+#[test]
+fn a_stated_text_with_no_evidence_or_no_value_is_refused() {
+    let review = reviewed(
+        stating(&[], &[]),
+        stating(&[(StatedText::Series, " ")], &[]),
+    );
+    let suggestion = stating(&[(StatedText::Date, "2008")], &["por"]);
+    let refused = |choices: FieldChoices| {
+        let selected = review.select_fields(Some(&suggestion), choices);
+        assert!(selected.is_err());
+    };
+    for choice in [
+        Choice::Photograph,
+        Choice::Edition,
+        // Suggestions are only for the title and the contributors.
+        Choice::Suggestion,
+        Choice::Replace("  ".into()),
+    ] {
+        refused(FieldChoices {
+            stated: [(StatedText::Date, choice)].into(),
+            ..choices()
+        });
+    }
+    refused(FieldChoices {
+        stated: [(StatedText::Series, Choice::Edition)].into(),
+        ..choices()
+    });
+    for choice in [
+        Choice::Photograph,
+        Choice::Suggestion,
+        Choice::Replace(vec![]),
+        Choice::Replace(vec!["pt-BR".into()]),
+    ] {
+        refused(FieldChoices {
+            languages: choice,
+            ..choices()
+        });
     }
 }
