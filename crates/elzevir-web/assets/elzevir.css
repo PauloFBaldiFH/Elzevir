@@ -1779,6 +1779,8 @@ a.card-works { text-decoration: none; }
 .call-trial-field { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .call-trial-field label { flex: 1 1 14rem; }
 .call-trial output { display: block; margin-top: 8px; }
+.call-trial-label { margin: 12px 0 0; }
+.call-trial-label svg { display: block; margin-top: 6px; width: min(100%, 18rem); height: auto; background: #fff; box-shadow: 0 0 0 1px var(--elzevir-color-border-strong); border-radius: 4px; }
 .call-builder { min-width: 0; margin: 0; padding: 8px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; }
 .call-builder ol { list-style: none; margin: 0; padding: 0; }
 .call-builder li { display: grid; grid-template-columns: minmax(11rem, 1.4fr) 1fr 1fr auto; gap: 8px; align-items: end; padding: 6px 0; border-top: 1px solid var(--elzevir-color-border); }
@@ -2955,6 +2957,11 @@ p.md-notice-label { display: flex; align-items: center; gap: 8px; margin: 0 0 4p
 
 /* News on the boards and pages under them (docs/specs/interface/news-and-pages.md, items 11 to 15). */
 .note-title { margin: 0 0 6px; font-size: 1.02rem; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+.postit-arrivals h3 { margin-top: 0; }
+.arrival-list { margin: 0; padding-left: 18px; }
+.arrival-list a { color: inherit; }
+.arrival-more { margin: 8px 0 0; }
+.postit-arrivals .note-mini { cursor: pointer; }
 .postit-news .note-text { white-space: normal; }
 .postit-news .postit-meta { align-items: center; }
 /* Home page blocks (appearance.md, items 10 and 11): plain text in its place, no card. */
@@ -3145,6 +3152,13 @@ main:has(.content-reading) { max-width: 46rem; }
 .cover-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .cover-actions form { margin: 0; }
 .cover-upload { display: flex; flex-direction: column; gap: 0.5rem; max-width: 32rem; margin-top: var(--elzevir-space); }
+/* Subjects from a photograph (ai-proposals.md): one group for each word of the model. */
+.photo-subjects { overflow-wrap: anywhere; }
+.photo-subjects fieldset { min-width: 0; margin: 0 0 0.75rem; padding: 0.5rem 0.75rem; border: 1px solid var(--elzevir-color-border); border-radius: 8px; }
+.photo-subjects legend { font-weight: 600; }
+.photo-subjects fieldset > p { margin: 0.25rem 0; }
+.photo-subjects fieldset > label { display: flex; gap: 0.5rem; align-items: baseline; padding: 0.25rem 0; }
+.photo-subjects input[type="file"] { max-width: 100%; }
 .cover-first { display: flex; gap: 0.5rem; align-items: center; }
 /* "Look for covers" (covers.md, item 33): candidates side by side, each with its keep button. */
 .cover-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 1rem; list-style: none; padding: 0; }

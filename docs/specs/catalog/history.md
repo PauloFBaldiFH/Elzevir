@@ -13,6 +13,7 @@
    - imported record or description replaced by import: Instance;
    - edit to Work: Work. Edit to Instance: Instance;
    - item grid saved or item added: Instance (the item appears in Instance history);
+   - a slice of a batch of records ([record batches](record-batches.md)): each Work or Instance it changed, with the number of the batch;
    - statements for an entity: that entity.
 3. Migration 37 creates the time column and table and derives touched entities from existing edits to Works, Instances, and items. Their times were not stored and appear as "before history." Imports and creations from before the migration do not appear in history.
 

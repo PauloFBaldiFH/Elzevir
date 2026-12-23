@@ -88,7 +88,10 @@ pub(crate) fn undo_receipt(tx: &WriteTx<'_>, undo: &ReceiptUndo) -> Checked<Invo
         }
     }
     match shape {
-        UndoShape::Itself => reopen(connection, undo.line)?,
+        UndoShape::Itself => {
+            reopen(connection, undo.line)?;
+            crate::order_arrivals::untell(connection, undo.line).map_err(storage)?;
+        }
         UndoShape::IntoParent { grows } => {
             if grows {
                 grow(connection, awaiting, line.quantity, undo)?;

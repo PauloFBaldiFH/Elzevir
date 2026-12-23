@@ -492,23 +492,32 @@ fn the_call_number_splits_by_the_method_chosen() {
     let (_server, address) = start(data.path());
     let labels = sign_in(address, "labels");
     let token = csrf(&request(address, "GET", NEW, &labels, ""));
-    let fields = with(
-        koha_new("Lombada LC"),
-        &[("element-6-split", "1"), ("element-6-split_method", "lc")],
-    );
-    let added = send(address, &labels, &token, NEW, &fields);
-    assert_status(&added, 303);
-    let shown = request(address, "GET", &location(&added), &labels, "");
-    // Item 75: Library of Congress where chosen, Dewey offered first elsewhere.
-    assert_eq!(
-        selected(&shown, "element-6-split_method"),
-        "Library of Congress (also NLM)"
-    );
-    assert_eq!(selected(&shown, "element-5-split_method"), "Dewey");
-    assert!(
-        shown.contains("name=\"element-6-split\" value=\"1\" checked"),
-        "{shown}"
-    );
+    // Items 75 and 80: the method where chosen, Dewey offered first elsewhere.
+    for (code, label) in [
+        ("lc", "Library of Congress (also NLM)"),
+        (
+            "dewey-together",
+            "Dewey, with “v. 3” and “2. ed.” on one line",
+        ),
+        (
+            "lc-together",
+            "Library of Congress, with “v. 3” and “2. ed.” on one line",
+        ),
+    ] {
+        let fields = with(
+            koha_new(code),
+            &[("element-6-split", "1"), ("element-6-split_method", code)],
+        );
+        let added = send(address, &labels, &token, NEW, &fields);
+        assert_status(&added, 303);
+        let shown = request(address, "GET", &location(&added), &labels, "");
+        assert_eq!(selected(&shown, "element-6-split_method"), label);
+        assert_eq!(selected(&shown, "element-5-split_method"), "Dewey");
+        assert!(
+            shown.contains("name=\"element-6-split\" value=\"1\" checked"),
+            "{shown}"
+        );
+    }
 }
 
 #[test]

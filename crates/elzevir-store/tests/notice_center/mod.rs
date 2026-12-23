@@ -64,6 +64,7 @@ impl Library {
                 patron,
                 row_version: found.row_version,
                 category_notices: false,
+                checked_on: None,
                 fields,
             }))),
         )

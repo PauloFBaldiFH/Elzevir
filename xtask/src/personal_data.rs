@@ -30,7 +30,7 @@ const TREATMENTS: [(&str, &str); 6] = [
 
 /// What stops the deletion of a record, by its declaration name (item 41). The movement of
 /// the audit log is the store's own and has no table here.
-const MOVEMENTS: [(&str, &str); 10] = [
+const MOVEMENTS: [(&str, &str); 11] = [
     ("loans", "Loans"),
     ("holds", "Holds"),
     ("account", "Account"),
@@ -41,6 +41,7 @@ const MOVEMENTS: [(&str, &str); 10] = [
     ("cards", "Cards"),
     ("lists", "Lists"),
     ("guarantor", "Guarantor"),
+    ("donor", "Donor"),
 ];
 
 /// One validated table.

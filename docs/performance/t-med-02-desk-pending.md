@@ -63,6 +63,22 @@ The desk's list of overdue loans ([specification](../specs/circulation/overdue-l
 
 All are inside the budget. The order by title sorts every overdue loan of the branch before it takes a page, so it grows with them.
 
+## The list of holds to pull, in pages
+
+The runs above drew an empty list. The test now places the holds on the day it runs, inside the days the page opens with, so every title is on the list. On 2026-12-23, on `main` at `a8919de` and with the change below, both on the same machine minutes apart (a cloud container that was two to three times slower that day than on 2026-12-20, so these rows compare with each other and not with the tables above):
+
+| Holds to pull | 500 titles | 5,000 titles |
+|---|---|---|
+| Before: every title drawn | 48.9 / 83.5 | 632.6 / **788.4** |
+| After: 50 titles a page | 3.1 / 3.7 | 32.7 / **40.6** |
+
+Two things cost the time, and both are gone from the first page:
+
+- **Drawing.** The page read and drew one row per title. It now orders every title and reads only the rows of its page ([specification](../specs/circulation/holds-to-pull.md), items 8a and 8b). The total covers the whole list.
+- **A search inside a search.** To find the first hold of each Item, the rule looked through the queue again for each one. It now reads the queue once into a map.
+
+The whole list, which a person asks for by name to print it, still draws every title and was not timed apart.
+
 ## What this decides for `W1-5b`
 
 | Pending count | Decision |
@@ -70,7 +86,7 @@ All are inside the budget. The order by title sorts every overdue loan of the br
 | Holds waiting for pickup | Direct count. |
 | Notices to print | Direct count. |
 | Overdue loans | Direct count, since migration 217 (22 ms for the whole home at 100,000 open loans). Before it, the count needed a prepared reading. |
-| Holds to pull | Direct count, since migration 217: counting it is computing the list, which now takes 7 ms at 5,000 holds in the queue (2 s before). That was measured with nothing to pull, so `W1-5b` confirms it with this test and pullable holds seeded when it adds the count. |
+| Holds to pull | Direct count, since migration 217: counting it is computing the list, which took 7 ms at 5,000 holds in the queue with nothing to pull (2 s before); with 5,000 titles to pull, the whole first page takes 41 ms. |
 | Transfers to receive | Direct count, to be confirmed by this same test once transfers are seeded. |
 
 The counts of the other hubs (change requests, import batches in review, authority work lists, late issues, suggestions, late orders) do not grow with the open loans and were not measured here. Each is measured by `W1-5b` when it adds the count, with this test extended.

@@ -31,6 +31,7 @@ mod authority_merge;
 mod authority_own_identifiers;
 mod authority_search_terms;
 mod authority_unlink;
+mod authority_unmerge;
 mod authority_unrecorded;
 mod authority_unused;
 mod authority_works;
@@ -72,6 +73,7 @@ mod capture_confirmation;
 mod capture_lookup;
 mod capture_usage;
 mod catalog;
+mod category_ages;
 mod circulation_rules;
 mod codes;
 mod config;
@@ -87,6 +89,7 @@ mod desk_day;
 mod desk_notices;
 mod desk_records;
 mod digest;
+mod donors;
 mod due_notices;
 mod due_preview;
 mod editing;
@@ -103,6 +106,7 @@ mod koha_serials;
 mod koha_serials_verify;
 mod koha_subscriptions;
 mod koha_suggestions;
+mod order_arrivals;
 mod order_cancellations;
 mod order_duplicates;
 mod order_line_funds;
@@ -198,6 +202,7 @@ mod loan_notes;
 mod loans;
 mod local_subjects;
 mod long_overdue;
+mod lost_credits;
 mod lost_found;
 mod manual_restrictions;
 mod matching;
@@ -233,6 +238,7 @@ mod print_settings;
 mod purchase_suggestions;
 mod quality_rules;
 mod self_registration;
+mod self_renewal;
 mod serial_issues;
 mod serial_item_making;
 mod serial_settings;
@@ -240,6 +246,7 @@ mod shelf_inventory;
 mod source_servers;
 mod suggestion_costs;
 mod suggestion_decisions;
+mod suggestion_holds;
 mod suggestion_index;
 mod suggestion_record;
 mod suggestion_worklist;
@@ -261,8 +268,10 @@ mod policy_answers;
 mod preview;
 mod readers;
 mod receipts;
+mod record_batches;
 mod record_bin;
 mod record_defaults;
+mod record_duplicates;
 mod record_lists;
 mod record_merge;
 mod record_use;
@@ -272,6 +281,7 @@ mod renewals;
 mod reports;
 pub mod repository;
 mod restrictions;
+mod return_claims;
 mod returns;
 mod routing_holds;
 mod routing_list_privacy;
@@ -338,8 +348,13 @@ pub struct Store<H: CommandHandler> {
     /// The groups of likely duplicates, computed once for each change outside the
     /// circulation desk.
     duplicate_groups: versioned::Versioned<Vec<elzevir_app::authority_duplicates::DuplicateGroup>>,
+    /// The groups of Instances that are possibly one, computed once for each change outside
+    /// the circulation desk.
+    duplicate_records: versioned::Versioned<Vec<elzevir_app::record_duplicates::RecordGroup>>,
     /// The file's circulation values, which every read of the policy resolves with.
     circulation: elzevir_domain::policy::CirculationFile,
+    /// The file's values about the patron's account in the OPAC.
+    opac: elzevir_domain::opac_policy::OpacFile,
 }
 
 impl<H: CommandHandler> Store<H> {
@@ -354,7 +369,9 @@ impl<H: CommandHandler> Store<H> {
             code_lists: _,
             shared_identifiers: _,
             duplicate_groups: _,
+            duplicate_records: _,
             circulation: _,
+            opac: _,
         } = self;
         drop(readers);
         writer.shutdown()
@@ -376,7 +393,9 @@ impl<H: CommandHandler> Store<H> {
             code_lists: versioned::Versioned::default(),
             shared_identifiers: versioned::Versioned::default(),
             duplicate_groups: versioned::Versioned::default(),
+            duplicate_records: versioned::Versioned::default(),
             circulation: config.circulation,
+            opac: config.opac,
         })
     }
 

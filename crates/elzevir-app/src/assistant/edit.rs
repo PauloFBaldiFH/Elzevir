@@ -266,6 +266,15 @@ impl EditShown {
         }
     }
 
+    /// How many subjects it adds.
+    #[must_use]
+    pub fn added(&self) -> usize {
+        match &self.edited {
+            Edited::Fields(_) => 0,
+            Edited::Subjects { added, .. } => added.len(),
+        }
+    }
+
     /// Whether the two change the same thing of the same record, so that the last one
     /// stands for both.
     #[must_use]
@@ -399,6 +408,86 @@ impl Current {
             edited,
         }
     }
+}
+
+/// The subjects of the Work of a record, for the screen that adds more.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WorkSubjects {
+    /// Title of the edition.
+    pub title: String,
+    /// How many editions of the Work the library has.
+    pub editions: usize,
+    /// The subjects now, in their order.
+    pub subjects: Vec<NewSubject>,
+}
+
+/// The subjects of the Work of `instance`, or `None` without the record.
+///
+/// # Errors
+/// When the catalog cannot be read.
+pub fn work_subjects(
+    catalog: &dyn CatalogReader,
+    listing: &dyn CatalogListing,
+    records: &dyn RecordSource,
+    instance: InstanceId,
+) -> Result<Option<WorkSubjects>, CatalogReadError> {
+    let now = current(catalog, listing, records, instance)?;
+    Ok(now.map(|now| WorkSubjects {
+        title: now.record.instance.title,
+        editions: now.editions,
+        subjects: now.record.subjects,
+    }))
+}
+
+/// What adding subjects to a record comes to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MoreSubjects {
+    /// The record is no longer in the catalog.
+    NoRecord,
+    /// One of the subjects is no longer in the library.
+    NoSubject,
+    /// The Work already has them all.
+    Nothing,
+    /// The edit that adds the ones it lacks.
+    Edit(Box<EditShown>),
+}
+
+/// The edit that adds `chosen`, subjects of the library, to the Work of `instance`.
+///
+/// # Errors
+/// When the catalog cannot be read.
+pub fn more_subjects(
+    catalog: &dyn CatalogReader,
+    listing: &dyn CatalogListing,
+    side: EditSide<'_>,
+    instance: InstanceId,
+    chosen: &[SubjectId],
+) -> Result<MoreSubjects, CatalogReadError> {
+    let Some(now) = current(catalog, listing, side.records, instance)? else {
+        return Ok(MoreSubjects::NoRecord);
+    };
+    let mut added: Vec<SubjectView> = Vec::new();
+    for &id in chosen {
+        if added.iter().any(|one| one.id == id) {
+            continue;
+        }
+        let Some(subject) = side.authorities.subject(id)? else {
+            return Ok(MoreSubjects::NoSubject);
+        };
+        let has = now.record.subjects.iter().any(|one| {
+            (one.kind, &one.heading, &one.thesaurus)
+                == (subject.kind, &subject.heading, &subject.thesaurus)
+        });
+        if !has {
+            added.push(subject);
+        }
+    }
+    if added.is_empty() {
+        return Ok(MoreSubjects::Nothing);
+    }
+    let existing = now.record.subjects.clone();
+    let shown = now.shown(Edited::Subjects { added, existing });
+    Ok(MoreSubjects::Edit(Box::new(shown)))
 }
 
 /// The form's own validation of an edit.
@@ -588,26 +677,21 @@ pub(super) fn subjects(
             chosen.push(id);
         }
     }
-    let now = read(tools, references, reference)?;
-    let mut added = Vec::new();
-    for id in chosen {
-        let gone = || Refused::because("one of these subjects is no longer in the library");
-        let subject = tools.editing.authorities.subject(id).map_err(unavailable)?;
-        let subject = subject.ok_or_else(gone)?;
-        let has = now.record.subjects.iter().any(|one| {
-            (one.kind, &one.heading, &one.thesaurus)
-                == (subject.kind, &subject.heading, &subject.thesaurus)
-        });
-        if !has {
-            added.push(subject);
-        }
-    }
-    if added.is_empty() {
-        return Err(Refused::because("the work already has these subjects").into());
-    }
-    let existing = now.record.subjects.clone();
-    Ok(prepared(
-        now.shown(Edited::Subjects { added, existing }),
-        reference,
-    ))
+    let instance = references
+        .record(reference)
+        .ok_or_else(|| Refused::because("no record of this conversation has this reference"))?;
+    let more = more_subjects(
+        tools.catalog,
+        tools.listing,
+        tools.editing,
+        instance,
+        &chosen,
+    );
+    let why = match more.map_err(unavailable)? {
+        MoreSubjects::Edit(shown) => return Ok(prepared(*shown, reference)),
+        MoreSubjects::NoRecord => "this record is no longer in the catalog",
+        MoreSubjects::NoSubject => "one of these subjects is no longer in the library",
+        MoreSubjects::Nothing => "the work already has these subjects",
+    };
+    Err(Refused::because(why).into())
 }

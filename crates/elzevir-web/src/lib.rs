@@ -66,6 +66,7 @@ mod card_summary;
 mod carousel_settings;
 mod catalog;
 mod catalog_settings;
+mod category_ages;
 mod category_move;
 mod charge_reduction;
 mod checkin_line;
@@ -189,6 +190,7 @@ mod opac_password_change;
 mod opac_privacy;
 mod opac_reading_history;
 mod opac_rules;
+mod opac_self_renewal;
 mod opac_suggestions;
 mod order_cancel_reasons;
 mod order_file_page;
@@ -251,6 +253,7 @@ mod quality_rules;
 mod quick_labels;
 mod record_comparing;
 mod record_defaults;
+mod record_duplicates;
 mod record_fields;
 mod record_form;
 mod record_merging;
@@ -271,6 +274,7 @@ mod saved_searches;
 mod screens;
 mod security;
 mod see_references;
+mod self_renewal;
 mod serials;
 mod service;
 mod session;
@@ -408,13 +412,6 @@ pub struct WebConfig {
     /// (docs/specs/acquisitions/orders.md, item 15; Koha: `MarcFieldsToOrder`,
     /// `MarcItemFieldsToOrder`).
     pub marc_order: elzevir_app::order_file::MarcOrderMapping,
-    /// Whether patrons ask to change their details on the OPAC, and whether those apply
-    /// without the staff (docs/specs/opac/patron-account.md, items 47 and 50; Koha:
-    /// `OPACPatronDetails`, `AutoApprovePatronProfileSettings`); `None` when off.
-    pub patron_details: Option<bool>,
-    /// Whether signed-in patrons change their own password (docs/specs/opac/
-    /// patron-account.md, item 59; Koha: `OpacPasswordChange`, on by default).
-    pub password_change: bool,
     /// The OPAC's public address invitation links point to, when patrons share their lists
     /// by link (docs/specs/opac/lists.md, item 21; Koha: `OpacAllowSharingPrivateLists`);
     /// `None` when off.
@@ -463,8 +460,6 @@ impl Default for WebConfig {
             receipt_item_statuses:
                 elzevir_domain::acquisitions::receipt::ReceiptItemStatuses::default(),
             marc_order: elzevir_app::order_file::MarcOrderMapping::default(),
-            patron_details: None,
-            password_change: true,
             list_sharing: None,
             cataloguer: None,
             numbers: elzevir_domain::mobile_number::NumberDefaults::default(),
@@ -573,6 +568,9 @@ pub struct AppState {
     server_tester: Option<Arc<dyn elzevir_app::server_test::ServerTester>>,
     quality_rules: Option<Arc<dyn elzevir_app::quality_rules::QualityRulesStore>>,
     record_defaults: Option<Arc<dyn elzevir_app::record_defaults::RecordDefaultsStore>>,
+    /// The records that are possibly one (docs/specs/catalog/record-merge.md, section 11);
+    /// `None` when not connected.
+    record_duplicates: Option<Arc<dyn elzevir_app::record_duplicates::DuplicateRecordReader>>,
     /// The circulation choices (docs/specs/operations/policy-choices.md, items 17 to 21).
     circulation_settings:
         Option<Arc<dyn elzevir_app::circulation_settings::CirculationSettingsStore>>,
@@ -602,6 +600,7 @@ pub struct AppState {
     loan_notes: Option<Arc<dyn elzevir_app::loan_notes::LoanNotes>>,
     /// The patrons' answers to the privacy policy (privacy-policy-consent.md).
     policy_answers: Option<Arc<dyn elzevir_app::policy_answers::PolicyAnswers>>,
+    own_enrolments: Option<Arc<dyn elzevir_app::self_renewal::OwnEnrolments>>,
     erasures: Option<Arc<dyn elzevir_app::patron_erasure::ErasureRequests>>,
     patron_batches: Option<Arc<dyn elzevir_app::patron_batches::PatronBatches>>,
     own_passwords: Option<Arc<dyn elzevir_app::own_password::OwnPasswords>>,
@@ -787,6 +786,7 @@ impl AppState {
             server_tester: None,
             quality_rules: None,
             record_defaults: None,
+            record_duplicates: None,
             circulation_settings: None,
             serials: None,
             subscriptions: None,
@@ -806,6 +806,7 @@ impl AppState {
             erasures: None,
             loan_notes: None,
             policy_answers: None,
+            own_enrolments: None,
             patron_batches: None,
             own_passwords: None,
             account_messages: None,
@@ -1291,6 +1292,17 @@ impl AppState {
         self
     }
 
+    /// Connects the list of possible duplicates (docs/specs/catalog/record-merge.md, section
+    /// 11). Without it nobody is offered the page.
+    #[must_use]
+    pub fn with_record_duplicates(
+        mut self,
+        duplicates: Arc<dyn elzevir_app::record_duplicates::DuplicateRecordReader>,
+    ) -> Self {
+        self.record_duplicates = Some(duplicates);
+        self
+    }
+
     /// Connects the catalog settings (docs/specs/catalog/automatic-barcodes.md, items 16
     /// to 18). Without them `elzevir.toml` gives the barcode format and the settings page
     /// answers 404.
@@ -1514,6 +1526,17 @@ impl AppState {
         self
     }
 
+    /// Connects the renewal of the enrolment by the patron
+    /// (docs/specs/circulation/self-renewal.md). Without it the account offers none.
+    #[must_use]
+    pub fn with_own_enrolments(
+        mut self,
+        enrolments: Arc<dyn elzevir_app::self_renewal::OwnEnrolments>,
+    ) -> Self {
+        self.own_enrolments = Some(enrolments);
+        self
+    }
+
     /// Connects the notes patrons write about their loans
     /// (docs/specs/circulation/loan-notes.md). Without them the account offers none and the
     /// staff list answers 404.
@@ -1688,6 +1711,7 @@ impl AppState {
 /// The patron pages kept outside `patron_routes`, which is at its length limit.
 fn account_pages() -> Router<AppState> {
     opac_password_change::routes()
+        .merge(opac_self_renewal::routes())
         .merge(opac_privacy::routes())
         .merge(policy_consent::routes())
         .route(
@@ -1934,6 +1958,8 @@ fn patron_routes() -> Router<AppState> {
             get(patron_details::own_details).post(patron_details::ask_details),
         )
         .merge(patron_details::staff_routes())
+        .merge(self_renewal::routes())
+        .merge(category_ages::routes())
         .route(
             "/conta/entrar",
             get(patron_login::login_form).post(patron_login::log_in_patron),
@@ -1983,6 +2009,7 @@ fn board_routes() -> Router<AppState> {
     Router::new()
         .route("/equipe/mural", post(board::add_note))
         .route("/equipe/mural/nova", get(board::new_note))
+        .route("/equipe/mural/chegadas", post(board::arrivals_seen))
         .route(
             "/equipe/mural/{id}",
             get(board::edit_note).post(board::update_note),
@@ -2545,6 +2572,7 @@ fn block_routes() -> Router<AppState> {
     Router::new()
         .merge(block_deletion::routes())
         .merge(record_merging::routes())
+        .merge(record_duplicates::routes())
         .merge(bin_pages::routes())
         .merge(titles_to_catalog::routes())
         .merge(desk_records::routes())

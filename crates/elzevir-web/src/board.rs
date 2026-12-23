@@ -9,11 +9,14 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::board::{
-    Audience, BoardCommand, BoardError, BoardNote, BoardNoteId, BoardRefusal, MAX_NOTES,
-    NoteContent, NoteKind, NoteText, NoteTextError, NoticeBoard, OPAC_NOTES,
+    ARRIVALS_SHOWN, Audience, BoardCommand, BoardError, BoardNote, BoardNoteId, BoardRefusal,
+    MAX_NOTES, NoteContent, NoteKind, NoteText, NoteTextError, NoticeBoard, OPAC_NOTES,
 };
+use elzevir_app::order_lines::LineId;
 use elzevir_app::staff::Permission;
-use elzevir_web_templates::{BoardCard, KindChoice, StaffBoardNote, note_color};
+use elzevir_web_templates::{
+    ArrivalRow, ArrivalsCard, BoardCard, KindChoice, StaffBoardNote, note_color,
+};
 use serde::Deserialize;
 
 use crate::security::tokens_match;
@@ -104,6 +107,85 @@ pub(crate) async fn opac_cards(state: &AppState, before: usize) -> Vec<BoardCard
         None,
         before,
     )
+}
+
+/// What arrived of what the operator ordered and they have not said they saw (spec, item
+/// 10); a failure shows none, since the home works without it.
+pub(crate) async fn arrivals_card(
+    state: &AppState,
+    session: &ActiveSession,
+) -> Option<ArrivalsCard> {
+    let board = state.board.clone()?;
+    let staff = session.identity.id;
+    let read = tokio::task::spawn_blocking(move || board.arrivals(staff, ARRIVALS_SHOWN)).await;
+    let Ok(Ok(arrivals)) = read else {
+        return None;
+    };
+    if arrivals.newest.is_empty() {
+        return None;
+    }
+    let t = &state.inner.i18n;
+    let opens = crate::order_line_pages::keeps_order_lines(state, session);
+    let more = arrivals.total.saturating_sub(arrivals.newest.len());
+    Some(ArrivalsCard {
+        lines: arrivals
+            .newest
+            .iter()
+            .map(|arrival| arrival.line.0.to_string())
+            .collect::<Vec<_>>()
+            .join(","),
+        more: (more > 0).then(|| t.get_numbers("board-arrivals-more", &[("count", more as u64)])),
+        rows: arrivals
+            .newest
+            .into_iter()
+            .map(|arrival| ArrivalRow {
+                url: opens.then(|| crate::order_line_pages::line_page_of(arrival.line)),
+                title: arrival.title,
+                told: t.get_count_and_texts(
+                    "board-arrival",
+                    ("count", u64::from(arrival.copies)),
+                    &[("day", &arrival.on.strftime("%d/%m/%Y").to_string())],
+                ),
+            })
+            .collect(),
+    })
+}
+
+/// The fields of the button that says the arrivals were seen.
+#[derive(Deserialize)]
+pub(crate) struct SeenFields {
+    csrf: String,
+    /// The lines the home showed, with commas between.
+    linhas: String,
+}
+
+/// `POST /equipe/mural/chegadas`: takes from the operator's own home the arrivals it
+/// showed (spec, item 10). One that arrived meanwhile stays.
+pub(crate) async fn arrivals_seen(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(fields): Form<SeenFields>,
+) -> Response {
+    let (session, board) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    if !tokens_match(&session.csrf, &fields.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let lines: Result<Vec<LineId>, _> = fields
+        .linhas
+        .split(',')
+        .take(ARRIVALS_SHOWN)
+        .map(|line| line.parse().map(LineId))
+        .collect();
+    let Ok(lines) = lines else {
+        return (StatusCode::BAD_REQUEST, "unknown line").into_response();
+    };
+    match apply(&board, &session, BoardCommand::ArrivalsSeen(lines)).await {
+        Ok(()) => Redirect::to("/equipe").into_response(),
+        Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
 }
 
 /// The fields the note form posts.
