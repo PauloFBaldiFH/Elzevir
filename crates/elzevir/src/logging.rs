@@ -392,6 +392,10 @@ fn hold_reminders(instance: &str, done: Option<(u64, u64)>) {
     }
 }
 
+fn retention_failed(instance: &str) {
+    tracing::warn!(target: TARGET, institution = "local", instance, event = "patrons.retention_failed", "retention run failed; retried next hour");
+}
+
 pub(crate) fn emit(instance: &str, event: Event) {
     match event {
         Event::ServerStarted | Event::ServerStopped | Event::ServerFailed => {
@@ -455,9 +459,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
             instance,
             [history, log_lines, anonymized, kept, suggestions],
         ),
-        Event::RetentionFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "patrons.retention_failed", "retention run failed; retried next hour");
-        }
+        Event::RetentionFailed => retention_failed(instance),
         Event::LateIssues(late) => late_issues(instance, late),
         Event::ImagesForgotten { removed } => images_forgotten(instance, Some(removed)),
         Event::ImagesForgetFailed => images_forgotten(instance, None),
