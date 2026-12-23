@@ -4,12 +4,13 @@
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, RuleKind};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::loans::{
-    CheckedOut, CheckoutRefusal, CheckoutRequest, LoanId, RecentLoan, checked_barcode,
+    CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanId, RecentLoan,
+    checked_barcode,
 };
 use elzevir_app::staff::Permission;
 use elzevir_app::undo_checkout::BeforeCheckout;
 use elzevir_domain::calendar::Calendar;
-use elzevir_domain::catalog::{BranchId, ItemId, PolicyId};
+use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkout::{
     Alert, CheckoutCheck, CheckoutFacts, Confirm, CurrentLoan, HeldFor, ItemFacts, LimitQuery,
     LoanHolder, check_checkout, loan_rule, too_many,
@@ -22,6 +23,7 @@ use elzevir_domain::hold::{HoldItem, HoldMatch};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::repeated_reading::repeats;
+use elzevir_domain::suspension::SuspensionEnd;
 use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -261,16 +263,42 @@ fn record_loan(
     )?;
     if before.lost != 0 {
         // Koha: `AddIssue` sets `itemlost` to 0, and `Koha::Item::store` runs the finding.
-        let place = crate::lost_found::FoundAt {
-            desk: Some(request.desk),
-            checkin: false,
-        };
+        let place = crate::lost_found::FoundAt::desk(request.desk);
         let rules = read_rules(connection)?;
         let found =
             crate::lost_found::found(connection, &rules, item, place, (&request.at, policy))?;
         before.settled = crate::undo_checkout::settled(&found);
     }
     Ok((loan, before))
+}
+
+/// Returns an Item on loan to another patron before it is lent, and says who had it. An
+/// Item the patron already has is not lent again: the desk renews it.
+///
+/// Koha: `C4::Circulation::AddIssue`, which calls `AddReturn` at the desk's branch.
+fn return_first(
+    connection: &Connection,
+    request: &CheckoutRequest,
+    holder: Option<LoanHolder>,
+    policy: &CirculationPolicy,
+) -> Result<Option<PatronId>, CommandFailed<WriteRefusal>> {
+    match holder {
+        None => return Ok(None),
+        Some(LoanHolder::ThisPatron) => return Err(refused(CheckoutRefusal::OnLoan)),
+        Some(LoanHolder::AnotherPatron) => {}
+    }
+    let checkin = CheckinRequest {
+        barcode: request.barcode.clone(),
+        desk: request.desk,
+        at: request.at.clone(),
+        returned: None,
+        at_desk: false,
+    };
+    let settings = policy.checkin().at_checkout();
+    match crate::returns::checkin_with(connection, &checkin, (policy, settings))? {
+        WriteOutput::Circulation(CirculationOutput::CheckedIn(back)) => Ok(back.patron),
+        _ => Err(refused(CheckoutRefusal::OnLoan)),
+    }
 }
 
 /// Refuses a confirmed checkout that the block matrix sends to a desk exception, unless it
@@ -455,6 +483,19 @@ fn known_branch(
     }
 }
 
+/// What the patron owes, the suspension that holds and how many loans are overdue, when the
+/// checkout is asked for.
+fn standing(
+    connection: &Connection,
+    request: &CheckoutRequest,
+) -> rusqlite::Result<(Money, Option<SuspensionEnd>, usize)> {
+    Ok((
+        owed(connection, request.patron)?,
+        restricted(connection, request.patron, request.at.date())?,
+        crate::situation::overdue_loans(connection, request.patron, &request.at)?,
+    ))
+}
+
 /// Applies `circ.checkout` inside the writer's transaction.
 ///
 /// The rules that apply are those of the Item's holding branch before the loan, the
@@ -478,8 +519,7 @@ pub(crate) fn checkout(
     item.facts.on_loan = holder(connection, item.id, request.patron).map_err(storage)?;
     let rules = read_rules(connection).map_err(storage)?;
     let loans = current_loans(connection, request.patron).map_err(storage)?;
-    let owed = owed(connection, request.patron).map_err(storage)?;
-    let suspended = restricted(connection, request.patron, request.at.date()).map_err(storage)?;
+    let (owed, suspended, overdue) = standing(connection, request).map_err(storage)?;
     let (hold_item, answered) = item_hold(connection, &rules, &item).map_err(storage)?;
     let query = LimitQuery {
         branch: item.holding_branch,
@@ -492,6 +532,7 @@ pub(crate) fn checkout(
     let mut check = check_checkout(
         &CheckoutFacts {
             suspended,
+            overdue,
             expired_on: (expires < request.at.date()).then_some(expires),
             owed,
             family: family_debt(connection, request.patron).map_err(storage)?,
@@ -532,9 +573,7 @@ pub(crate) fn checkout(
     }
     ask_past_due(&mut check, chosen.as_ref(), &request.at);
     let mut check = confirmed(connection, (request, actor), check)?;
-    if item.facts.on_loan.is_some() {
-        return Err(refused(CheckoutRefusal::OnLoan));
-    }
+    let returned_from = return_first(connection, request, item.facts.on_loan, policy)?;
     let due = if request.on_site {
         on_site_due(&request.at)
     } else {
@@ -566,6 +605,7 @@ pub(crate) fn checkout(
             due,
             alerts: check.alerts,
             before,
+            returned_from,
         },
     )))
 }

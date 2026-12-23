@@ -11,21 +11,28 @@ use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::patrons::refused;
-use crate::{CommandFailed, StoreError};
+use crate::{CommandFailed, StoreError, WriteTx};
 
 type Failed = CommandFailed<WriteRefusal>;
 
 /// Runs the command inside the writer's transaction.
-pub(crate) fn apply(
-    connection: &Connection,
-    command: &EnrolmentCommand,
-) -> Result<PatronOutput, Failed> {
+pub(crate) fn apply(tx: &WriteTx<'_>, command: &EnrolmentCommand) -> Result<PatronOutput, Failed> {
+    let connection = tx.connection();
     let output = match command {
         EnrolmentCommand::Renew {
             patron,
             today,
             base,
         } => renew(connection, *patron, *today, *base)?,
+        EnrolmentCommand::RenewOwn {
+            patron,
+            today,
+            base,
+        } => {
+            let policy = tx.circulation_policy()?;
+            crate::self_renewal::check(connection, *patron, (*today, *base, &policy))?;
+            renew(connection, *patron, *today, *base)?
+        }
         EnrolmentCommand::ReplaceCard {
             patron,
             cardnumber,

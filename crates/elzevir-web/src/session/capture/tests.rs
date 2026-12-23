@@ -42,6 +42,7 @@ fn build(ticket: ApprovalTicket) -> Result<Confirmation, PrepareError> {
             title: Choice::Edition,
             contributions: Choice::Omit,
             isbns: Choice::Photograph,
+            ..FieldChoices::default()
         },
         None,
         MatchSnapshot {

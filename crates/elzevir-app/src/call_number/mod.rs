@@ -26,15 +26,17 @@ mod profile;
 mod reason;
 mod scope;
 mod shelf;
+mod starters;
 mod tables;
 mod translation;
 mod volume;
-pub use profile::{Frequency, Issue, Mark, Method, Prepared, Profile, TableDigits};
+pub use profile::{Frequency, Issue, LeftOut, Mark, Method, Prepared, Profile, TableDigits};
 pub use reason::{Article, EntryIssue, EntrySource, Form, Reasons, TitleUsed};
 pub use scope::{Scope, automatic_profile};
 pub use shelf::{
     Neighbors, ShelfArea, ShelfItem, ShelfKind, ShelfMatch, ShelfPlace, ShelfProbe, ShelfQuery,
 };
+pub use starters::Starter;
 pub use tables::{Managed, Origin, Tables, Unverified};
 pub use translation::{
     LanguageChoice, LanguageMark, LanguageUsed, TranslationIssue, TranslatorMark, TranslatorUsed,
@@ -150,6 +152,58 @@ mod tests {
             identifiers: Vec::new(),
             authority: None,
         }
+    }
+
+    #[test]
+    fn a_part_that_does_not_show_says_whether_the_data_or_a_rule_left_it_out() {
+        use LeftOut::{NoData, Rule};
+        let every = "{class};{notation};{edition}. ed.;{year};v. {volume};ex. {copy}";
+        let mut profile = Profile {
+            method: Method::None,
+            layout: every.into(),
+            ..Profile::default()
+        };
+        let left = |profile: &Profile, edition, item: &ItemParts<'_>| {
+            let base = profile.adjusted(&record(vec![], edition), None, "", &Adjustment::default());
+            let base = base.unwrap();
+            base.left_out(item)
+                .into_iter()
+                .map(|(part, why)| (part.to_owned(), why))
+                .collect::<Vec<_>>()
+        };
+        let named = |list: &[(&str, LeftOut)]| -> Vec<(String, LeftOut)> {
+            list.iter().map(|(p, w)| ((*p).to_owned(), *w)).collect()
+        };
+        let first = ItemParts {
+            copy: "1",
+            ..ItemParts::default()
+        };
+        assert_eq!(
+            left(&profile, Some("1. ed."), &first),
+            named(&[
+                ("notation", Rule),
+                ("edition", Rule),
+                ("year", NoData),
+                ("volume", NoData),
+                ("copy", Rule),
+            ])
+        );
+        let whole = ItemParts {
+            copy: "2",
+            volume: "3",
+            ..ItemParts::default()
+        };
+        // An edition without a number is data the record does not have.
+        assert_eq!(
+            left(&profile, Some("Edição revista"), &whole),
+            named(&[("notation", Rule), ("edition", NoData), ("year", NoData)])
+        );
+        profile.edition = Frequency::Never;
+        profile.layout = "{class};{edition}. ed.;ex. {copy}".into();
+        assert_eq!(
+            left(&profile, Some("2. ed."), &ItemParts::default()),
+            named(&[("edition", Rule), ("copy", NoData)])
+        );
     }
 
     #[test]

@@ -5,11 +5,14 @@ use std::ops::ControlFlow;
 use std::time::{Duration, Instant};
 
 use elzevir_app::reports::compiler::{
-    Access, Bound, FUNCTIONS, Filled, Query, RESOURCE, Statement, YEAR, compile, names,
+    Access, Bound, FUNCTIONS, Filled, MAIN_CLASS, Query, RESOURCE, Statement, YEAR, compile,
+    compile_across, names,
 };
 use elzevir_app::reports::model::CodeList;
 use elzevir_app::reports::projections::STUDIO;
-use elzevir_app::reports::run::{Asked, MAX_PAGE, Narrow, ReportPage, RunError, Totals};
+use elzevir_app::reports::run::{
+    Asked, Heads, MAX_PAGE, Narrow, Piece, ReportPage, RunError, Totals, Visited,
+};
 use elzevir_app::reports::search_text;
 use elzevir_app::reports::studio::Cell;
 use elzevir_app::staff::{Permission, StaffId};
@@ -44,7 +47,7 @@ pub(super) fn page_with(
         STUDIO,
         asked.filled,
         limit,
-        |tx, query, branches| {
+        |tx, query, heads, branches| {
             let lines = query.lines(asked.skip, asked.most.min(MAX_PAGE));
             let mut page = Vec::new();
             read(tx, &lines, |line| {
@@ -54,10 +57,12 @@ pub(super) fn page_with(
             between();
             let (total, totals) = totals(tx, query)?;
             Ok(ReportPage {
+                heads,
                 lines: page,
                 total,
                 totals,
                 branches: query.of_branches().then_some(branches),
+                personal: query.personal().to_vec(),
             })
         },
     )
@@ -76,28 +81,42 @@ fn totals(db: &Connection, query: &Query) -> rusqlite::Result<(u64, Option<Total
     })
 }
 
-/// Gives every line to `visit` until it breaks, and returns the totals when it does not.
+/// Gives every line to `visit` until it breaks, and returns the totals when it does not, with
+/// the personal fields read.
 pub(super) fn visit(
     db: &mut Connection,
     operator: StaffId,
     filled: Filled<'_>,
     limit: Duration,
-    visit: &mut dyn FnMut(Vec<Option<Cell>>) -> ControlFlow<()>,
-) -> Result<Option<Totals>, RunError> {
+    visit: &mut dyn FnMut(Piece) -> ControlFlow<()>,
+) -> Result<Visited, RunError> {
     let needed = [STUDIO, &[Permission::ReportExport]].concat();
-    reading(db, operator, &needed, filled, limit, |tx, query, _| {
-        let mut whole = true;
-        read(tx, &query.lines(0, u64::MAX), |line| {
-            let next = visit(line);
-            whole = next.is_continue();
-            next
-        })?;
-        if whole && query.totals() {
-            Ok(totals(tx, query)?.1)
-        } else {
-            Ok(None)
-        }
-    })
+    reading(
+        db,
+        operator,
+        &needed,
+        filled,
+        limit,
+        |tx, query, heads, _| {
+            let mut whole = visit(Piece::Heads(heads)).is_continue();
+            if whole {
+                read(tx, &query.lines(0, u64::MAX), |line| {
+                    let next = visit(Piece::Line(line));
+                    whole = next.is_continue();
+                    next
+                })?;
+            }
+            let totals = if whole && query.totals() {
+                totals(tx, query)?.1
+            } else {
+                None
+            };
+            Ok(Visited {
+                totals,
+                personal: query.personal().to_vec(),
+            })
+        },
+    )
 }
 
 /// Gives this connection the rules a compiled report applies to a text.
@@ -126,13 +145,15 @@ pub(super) fn lend(db: &Connection) -> rusqlite::Result<()> {
             },
         )?;
     }
-    let (name, rule) = YEAR;
-    db.create_scalar_function(name, 1, pure, move |given| {
-        Ok(match given.get_raw(0) {
-            ValueRef::Text(text) => rule(&String::from_utf8_lossy(text)),
-            _ => None,
-        })
-    })
+    for (name, rule) in [YEAR, MAIN_CLASS] {
+        db.create_scalar_function(name, 1, pure, move |given| {
+            Ok(match given.get_raw(0) {
+                ValueRef::Text(text) => rule(&String::from_utf8_lossy(text)),
+                _ => None,
+            })
+        })?;
+    }
+    Ok(())
 }
 
 /// Reads a report as this account may, all of it at one instant, until the deadline.
@@ -142,7 +163,7 @@ fn reading<T>(
     needed: &[Permission],
     filled: Filled<'_>,
     limit: Duration,
-    read: impl FnOnce(&Connection, &Query, Vec<String>) -> rusqlite::Result<T>,
+    read: impl FnOnce(&Connection, &Query, Heads, Vec<String>) -> rusqlite::Result<T>,
 ) -> Result<T, RunError> {
     let failed = |error: rusqlite::Error| {
         if error.sqlite_error_code() == Some(ErrorCode::OperationInterrupted) {
@@ -182,8 +203,39 @@ fn reading<T>(
         branches: &branches,
         permissions: &permissions,
     };
-    let query = compile(filled, access)?;
-    read(&tx, &query, names).map_err(failed)
+    let mut query = compile(filled, access)?;
+    let mut shown = Heads::new();
+    if let Some(across) = query.across() {
+        let (values, cells): (Vec<_>, Heads) = heads(&tx, &across.heads)
+            .map_err(failed)?
+            .into_iter()
+            .unzip();
+        if values.len() > across.most {
+            return Err(RunError::TooWide { most: across.most });
+        }
+        query = compile_across(filled, access, &values)?;
+        shown = cells;
+    }
+    read(&tx, &query, shown, names).map_err(failed)
+}
+
+/// Each value of the field across, as it is stored and as it is shown.
+pub(super) fn heads(
+    db: &Connection,
+    statement: &Statement,
+) -> rusqlite::Result<Vec<(Option<Bound>, Option<Cell>)>> {
+    db.prepare(&statement.sql)?
+        .query_map(params_from_iter(bound(statement)), |row| {
+            let value = match row.get(0)? {
+                Value::Null => None,
+                Value::Integer(number) => Some(Bound::Integer(number)),
+                Value::Text(text) => Some(Bound::Text(text)),
+                // No field of the report model holds one.
+                Value::Real(_) | Value::Blob(_) => return Err(rusqlite::Error::InvalidQuery),
+            };
+            Ok((value, cell(row.get(1)?)?))
+        })?
+        .collect()
 }
 
 /// A list of the library in the order a person looks for a name in it.

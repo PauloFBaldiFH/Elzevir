@@ -21,6 +21,16 @@ pub enum EnrolmentCommand {
         /// Where the new period starts.
         base: EnrolmentRenewalBase,
     },
+    /// The patron renews their own enrolment, while the rule of their category lets them
+    /// (docs/specs/circulation/self-renewal.md, item 8).
+    RenewOwn {
+        /// The patron.
+        patron: PatronId,
+        /// Today, in the library's time zone.
+        today: Date,
+        /// Where the new period starts.
+        base: EnrolmentRenewalBase,
+    },
     /// Gives the patron a new card number (item 29).
     ReplaceCard {
         /// The patron.
@@ -60,6 +70,7 @@ impl EnrolmentCommand {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Renew { .. } => "patrons.renew_enrolment",
+            Self::RenewOwn { .. } => "patrons.renew_own_enrolment",
             Self::ReplaceCard { .. } => "patrons.replace_card",
             Self::Merge { .. } => "patrons.merge",
             Self::AcceptRegistration { .. } => "patrons.accept_registration",
