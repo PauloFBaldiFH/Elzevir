@@ -359,6 +359,7 @@ fn part_label(part: Part) -> &'static str {
             ServerPart::Format => "sources-format",
             ServerPart::Charset => "sources-charset",
             ServerPart::Indexes => "sources-indexes",
+            ServerPart::Attributes => "sources-attributes",
             ServerPart::TimeLimit => "sources-timeout-short",
             ServerPart::Country => "sources-country",
         },

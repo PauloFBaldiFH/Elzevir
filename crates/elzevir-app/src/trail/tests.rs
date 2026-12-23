@@ -326,11 +326,27 @@ fn server(name: &str) -> crate::source_servers::ServerEntry {
             databases: vec!["livros".to_owned()],
             syntax: s::RecordSyntax::Usmarc,
             charset: s::RecordCharset::Auto,
+            query: s::QuerySettings::default(),
         }),
         timeout_seconds: 10,
         country: None,
         state: s::ServerState::InUse,
     }
+}
+
+/// The History of the versions before the attributes existed is still read.
+#[test]
+fn a_server_written_before_the_attributes_has_none() {
+    use crate::source_servers::ServerCommand;
+    let added = WriteCommand::SourceServers(ServerCommand::Add(Box::new(server("Exemplo"))));
+    let now = serde_json::to_string(&added).unwrap();
+    let query = r#","query":{"every":[],"fields":{}}"#;
+    assert!(now.contains(query), "{now}");
+    let before = now.replace(query, "");
+    assert_eq!(
+        serde_json::from_str::<WriteCommand>(&before).unwrap(),
+        added
+    );
 }
 
 #[test]
@@ -355,6 +371,22 @@ fn a_change_of_a_server_says_what_it_was_and_became() {
         }])
     );
     assert_eq!(describe(&entry(3, &edited), None), What::ChangedWhole);
+    let mut asked = server("Exemplo");
+    if let crate::source_servers::ServerAccess::Z3950(access) = &mut asked.access {
+        access.query = crate::source_servers::QuerySettings::read("4=1", []).unwrap();
+    }
+    let asked = command(ServerCommand::Edit {
+        id: ServerId(7),
+        row_version: 3,
+        entry: Box::new(asked),
+    });
+    assert_eq!(
+        describe(&entry(4, &asked), Some(&entry(1, &added))),
+        What::Changed(vec![PartChange {
+            part: Part::Server(ServerPart::Attributes),
+            values: None,
+        }])
+    );
     let hidden = command(ServerCommand::SetState {
         id: ServerId(7),
         row_version: 1,

@@ -27,6 +27,7 @@ use elzevir_app::drafts::{DraftQuery, DraftSource, SourceOutcome, TypedQuery};
 use elzevir_app::opac_rules::{ItemRule, OpacRulesCommand};
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::search::{IndexOptions, SearchIndex, SearchQuery, SearchScope, index_pending};
+use elzevir_app::source_servers::QuerySettings;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_search::TantivyIndex;
 use elzevir_sources::ber::{self, context, context_integer, context_of, sequence};
@@ -268,6 +269,7 @@ fn elzevirs_own_client_finds_the_records() {
             databases: vec![database.to_owned()],
             syntax: RecordSyntax::Usmarc,
             charset: RecordCharset::Auto,
+            query: QuerySettings::default(),
             timeout: Duration::from_secs(10),
         })
     };
