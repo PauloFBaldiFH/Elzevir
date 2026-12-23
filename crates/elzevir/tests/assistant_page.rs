@@ -8,6 +8,7 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+mod assistant_edits;
 mod assistant_site;
 mod fictional_catalog;
 mod simulated_provider;
@@ -93,16 +94,24 @@ fn holds(html: &str, parts: &[&str]) {
     }
 }
 
-/// Compares with the page kept beside the tests, which `e2e/assistant-panel.mjs` also
+/// Compares with the pages kept beside the tests, which `e2e/assistant-panel.mjs` also
 /// shows in a browser. `UPDATE_ASSISTANT_SNAPSHOT=1` writes it again.
 fn drawn(page: &str) {
+    kept(
+        "assistant-answer-en.html",
+        page,
+        include_str!("snapshots/assistant-answer-en.html"),
+    );
+}
+
+fn kept(name: &str, page: &str, snapshot: &str) {
     let lines: Vec<&str> = page.trim().lines().map(str::trim_end).collect();
     let page = lines.join("\n") + "\n";
     if std::env::var_os("UPDATE_ASSISTANT_SNAPSHOT").is_some() {
         let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots");
-        std::fs::write(folder.join("assistant-answer-en.html"), page).unwrap();
+        std::fs::write(folder.join(name), page).unwrap();
     } else {
-        assert_eq!(page, include_str!("snapshots/assistant-answer-en.html"));
+        assert_eq!(page, snapshot);
     }
 }
 
