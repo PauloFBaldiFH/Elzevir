@@ -1654,6 +1654,13 @@ items-found-total = { $count ->
 }
 items-found-none = No item fits this search. Take a filter away or change the words.
 items-found-shelf-limit = The order of the shelf works for up to { $limit } items, so these came by barcode. Choose a branch, a place or a class to have it.
+items-found-replacement-price = Replacement price
+items-found-actions = What to do with the items picked
+items-found-picked = {"{"}count{"}"} picked
+items-found-picked-full = A batch takes up to 1,000 items; take some away to pick others.
+items-found-pick = Pick { $item }
+items-found-pick-page = Pick the items of this page
+items-found-whole = The whole list:
 items-keys-hint = Arrows move, Enter edits and goes down, F2 edits, Ctrl+D copies the cell above, Esc cancels. A scanned barcode on the last row adds a row. Ctrl+V pastes a block of cells copied from a spreadsheet.
 items-error-price = Write the price as 12,50 or 12.50.
 items-error-branch = No branch has this id.

@@ -174,6 +174,9 @@ jobs:
       - name: Check that a shelf is read with the barcode reader alone and loses nothing without the network in Chromium and Firefox
         working-directory: e2e
         run: npm run shelf-inventory -- ../target/debug/elzevir chromium firefox
+      - name: The Items of a search as a list
+        working-directory: e2e
+        run: npm run items-as-a-list -- ../target/debug/elzevir chromium firefox
       - name: Check that a call number preview applies only while its table and profile are current in Chromium and Firefox
         working-directory: e2e
         run: npm run call-number-apply -- ../target/debug/elzevir chromium firefox
