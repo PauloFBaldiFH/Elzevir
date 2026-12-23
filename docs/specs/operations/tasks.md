@@ -54,7 +54,7 @@ Elzevir shows both kinds in one place. Nothing comes in the switch: Koha's jobs 
 
 ## 3. Parity
 
-Not a parity area: each task keeps the rule of its own specification, and its parity is proven there. Evidence for this item: `crates/elzevir-store/tests/task_runs.rs` (begin and finish, once a day, failure and retry, interruption, the claim of the day without a line, deletion after 90 days, two runs of the same task) and `crates/elzevir/src/task_runs.rs` (a task that is already done today does not run its work).
+Not a parity area: each task keeps the rule of its own specification, and its parity is proven there. Evidence for this item: `crates/elzevir-store/tests/task_runs.rs` (begin and finish, once a day, failure and retry, interruption, the claim of the day without a line, deletion after 90 days, two runs of the same task), `crates/elzevir/src/task_runs.rs` (a task that is already done today does not run its work), and `crates/elzevir/tests/notice_center.rs` (a started server records each task, closes the run a stopped server left, and a restart repeats none of the day).
 
 ## 4. Edge cases
 
