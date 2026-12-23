@@ -1381,9 +1381,11 @@ shelf-count = Matching Instances
 alternatives-heading = Another book has this number. Choose another one, or keep it:
 alternatives-none = Another book has this number, and Elzevir found no other one to suggest. Check the edition, year and volume, or keep the number and edit it in the grid.
 alternatives-author = This author already has another number on this shelf. Choose it, or keep the generated one:
+alternatives-order = The generated number would leave this author out of alphabetical order among the books of this class. Choose the one that fits, or keep the generated one:
 alternative-keep = Keep the shared number
 alternative-keep-generated = Keep the generated number
 alternative-established = The number this author already has on the shelf
+alternative-ordered = Between the authors that come before and after this one
 alternative-whole-number = The whole number of the author table, which this profile shortens
 alternative-extra-digit = One more digit in the author number
 alternative-translator = The translator's initial after the language
@@ -1396,6 +1398,7 @@ neighbors-first = Nothing before: it would be the first one
 neighbors-last = Nothing after: it would be the last one
 neighbors-unknown = Elzevir cannot tell the place of this number: it does not follow the classification, or the classification has no known shelf order. Check the shelf.
 neighbors-failed = The shelf could not be read. Check it before saving.
+neighbors-unclear = The authors of this class nearest to this one are not in alphabetical order on the shelf, so Elzevir suggests no other number. Check the shelf and type the number that fits.
 neighbors-unread = { $count ->
     [one] 1 saved Item is not in this comparison, because its call number does not follow this classification.
    *[other] { $count } saved Items are not in this comparison, because their call numbers do not follow this classification.

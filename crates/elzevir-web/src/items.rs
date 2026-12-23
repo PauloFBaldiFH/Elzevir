@@ -8,7 +8,7 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::call_number::{Request, ShelfArea, ShelfProbe, Tables, suggest};
+use elzevir_app::call_number::{LcOrder, Request, ShelfArea, ShelfProbe, Tables, suggest};
 use elzevir_app::catalog::{CodeLists, HubLink, Named, Place};
 use elzevir_app::editing::Edit;
 use elzevir_app::export::stored_record;
@@ -679,6 +679,7 @@ impl Preview {
                     scheme: profile.shelf_scheme(record),
                     area: area.clone(),
                     item: row.item.map(ItemId),
+                    class: base.lc_class().map(str::to_owned),
                 });
             }
             let check = probe.map(|probe| {
@@ -702,7 +703,6 @@ impl Preview {
         if let (Some(shelf), [source], [value], [row]) =
             (single, &mut *sources, &*values, &*self.rows)
         {
-            source["place"] = json!(shelf.place(value));
             let request = Request {
                 record,
                 tables,
@@ -715,7 +715,14 @@ impl Preview {
                 row: row.parts(),
             };
             let hits = matches.iter().flatten().flatten();
-            source["alternatives"] = json!(shelf.alternatives(&request, hits));
+            let order = shelf.order(&request);
+            let place = shelf.place(value);
+            source["place"] = json!(if order == LcOrder::Unclear {
+                place.unclear(t)
+            } else {
+                place
+            });
+            source["alternatives"] = json!(shelf.alternatives(&request, hits, order));
         }
         // Apply checks this against the state of the same profiles and sections.
         let names: std::collections::BTreeSet<&str> =
