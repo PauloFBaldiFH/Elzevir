@@ -9,6 +9,7 @@
 // Usage: node catalog-undo.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -136,10 +137,15 @@ async function check(name, browser, base, dir) {
   await says("Saved.");
   assert.equal(heading(), "Andrada, Lucia", `${name}: renamed`);
   const typed = await type("Caderno do mar", ".card-instance", "title", "Caderno do mar aberto");
+  const version = () => typed.evaluate((element) => element.closest(".record-form").dataset.version);
+  const before = await version();
   await notice.getByRole("button", { name: "Undo" }).click();
-  await says("The authority has its earlier heading");
+  await says("The authority is as it was before that change");
   assert.equal(heading(), author, `${name}: the heading went back`);
   assert.equal(await family("Caderno do rio").locator(".card-auth .field-value").first().textContent(), author, `${name}: shown in the block`);
+  // The notice speaks first; the block being edited is read again after it, and only then takes
+  // the version its save needs.
+  await until(page, async () => (await version()) !== before, `${name}: the version of the block being edited`);
   // What was typed is still there, and is saved as if nothing had happened.
   assert.equal(await typed.inputValue(), "Caderno do mar aberto", `${name}: what was typed is kept`);
   await typed.press("Control+Enter");
@@ -152,8 +158,12 @@ async function check(name, browser, base, dir) {
   await page.waitForTimeout(300);
   assert.ok(titles().includes("Caderno do mar aberto"), `${name}: Ctrl+Z in a field undoes no save`);
   await list();
+  // The notice of the save before this one came back with the page and says "Saved." too, so
+  // the new one is told by its address: Ctrl+Z before the answer would undo the older save.
+  const earlier = await notice.getAttribute("data-address");
   const input = await type("Caderno do mar", ".card-instance", "title", "Caderno do lago");
   await input.press("Control+Enter");
+  await until(page, async () => ![null, "", earlier].includes(await notice.getAttribute("data-address")), `${name}: the notice of the new save`);
   await says("Saved.");
   for (const [title, answer] of [["Caderno do mar aberto", "Undone. 1 block"], ["Caderno do lago", "Undone. 1 block"]]) {
     // The Instance changes its title; the family keeps the Work's.
@@ -245,7 +255,10 @@ for (const name of browsers) {
     console.log(`${name}: a change is undone from the notice, by keyboard and from the History, and nothing typed is lost`);
   } finally {
     await browser.close();
+    // The server writes its index as it stops; the folder goes after it exits.
+    const exited = server.exitCode === null && server.signalCode === null ? once(server, "exit") : null;
     server.kill();
+    await exited;
     rmSync(dir, { recursive: true, force: true });
   }
 }
