@@ -180,10 +180,6 @@ fn four_reasons(data: &Path) -> i64 {
             until: None,
             note: None,
             exception: None,
-            from: None,
-            until: None,
-            note: None,
-            exception: None,
         }),
     );
     library.shutdown().unwrap();
