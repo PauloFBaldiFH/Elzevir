@@ -47,7 +47,7 @@ keys-block-focus = Focus the block
 keys-block-go = Go to the family's Authorities, Hub, Work, Instance or Items
 keys-block-cords = See the relationships of the block, and go to the block at the other end
 keys-block-edit = Edit the block; on an Item, open the item grid on its row
-keys-block-move = Merge an authority, or move an Instance or an Item: choose where with the arrows, then Enter
+keys-block-move = Merge an authority, a Hub, a Work or an Instance, or move an Instance or an Item: choose where with the arrows, then Enter
 keys-block-new = New family
 keys-block-save = Save the block, or the grid's batch
 keys-grid-copy = In the item grid, copy the cell above
@@ -65,8 +65,11 @@ keys-record-due = Choose the due date of the next checkout
 keys-record-pay = Go to the payment in the Account section
 keys-record-slip = Open the checkout slip
 keys-choose-merge = Merge: choose the authority to keep with the arrows, then Enter. Esc cancels.
+keys-choose-merge-record = Merge: choose the block that stays with the arrows, then Enter. Esc cancels.
 keys-choose-move = Move: choose where with the arrows, then Enter. Esc cancels.
 keys-choose-none = No block on this screen can receive it. Open the family it goes to, then press M again.
+keys-drop-merge = Drop to merge the two. The next step compares them.
+keys-drop-move = Drop to move it here. The next step asks to confirm.
 bar-field = in { $field }
 bar-new = New
 bar-new-record = New record
@@ -280,6 +283,10 @@ hub-pending-self-registrations = { $count ->
 hub-pending-detail-requests = { $count ->
     [one] 1 request to change details
    *[other] { $count } requests to change details
+}
+hub-pending-enrolments-ending = { $count ->
+    [one] 1 enrolment about to end
+   *[other] { $count } enrolments about to end
 }
 hub-pending-erasure-requests = { $count ->
     [one] 1 request to erase data
@@ -1517,6 +1524,26 @@ call-all = Always
 call-later = From the second
 call-never = Never
 call-separator = Separator between parts
+call-trial = Try with a book of the library
+call-trial-hint = Scan the barcode of a book to see the number this profile would give it. Nothing is saved, and the book keeps its number.
+call-trial-barcode = Barcode of a book
+call-trial-see = See its number
+call-trial-empty = Scan or type the barcode of a book.
+call-trial-unknown = No book has the barcode “{ $barcode }”. Check it and try again.
+call-trial-number = With this profile: { $number }
+call-trial-today = On the book today: { $number }
+call-trial-none = The book has no call number today.
+call-trial-classes = The record has more than one classification number ({ $numbers }). This example uses { $used }. When you generate the number of a book, Elzevir asks which one to use.
+call-trial-no-data = Not shown, because the record or the book does not have it: { $parts }.
+call-trial-rule = Left out by the rules of this profile: { $parts }.
+call-starters = Start from a ready profile
+call-starters-hint = Choose the one closest to your library. It fills the fields below, and nothing is saved until you save. The number beside each one is a fictional example.
+call-starter-school = School or small library, with the first three letters of the author
+call-starter-public = Public library, with an author table
+call-starter-academic = University library, with an author table and the year
+call-starter-special = Specialized library, with the UDC, an author table and the year
+call-starter-congress = Library of Congress Classification, with its own Cutter
+call-starter-personal = Personal collection, with the first three letters of the author
 call-builder = Parts of the call number
 call-builder-hint = Mark the parts to use and put them in shelf order. The text before and after a part shows only when the part has a value, such as “v. ” before the volume.
 call-builder-unread = The layout written below could not be read as parts. Correct it there, or mark the parts again here.
@@ -1643,6 +1670,13 @@ items-found-total = { $count ->
 }
 items-found-none = No item fits this search. Take a filter away or change the words.
 items-found-shelf-limit = The order of the shelf works for up to { $limit } items, so these came by barcode. Choose a branch, a place or a class to have it.
+items-found-replacement-price = Replacement price
+items-found-actions = What to do with the items picked
+items-found-picked = {"{"}count{"}"} picked
+items-found-picked-full = A batch takes up to 1,000 items; take some away to pick others.
+items-found-pick = Pick { $item }
+items-found-pick-page = Pick the items of this page
+items-found-whole = The whole list:
 items-keys-hint = Arrows move, Enter edits and goes down, F2 edits, Ctrl+D copies the cell above, Esc cancels. A scanned barcode on the last row adds a row. Ctrl+V pastes a block of cells copied from a spreadsheet.
 items-error-price = Write the price as 12,50 or 12.50.
 items-error-branch = No branch has this id.
@@ -2012,6 +2046,16 @@ patron-enrolment-title = Enrolment and card
 patron-enrolment-renew = Renew enrolment
 patron-enrolment-ending = The enrolment ends on { $date }.
 enrolment-ending-loans = No loan is due after that day.
+ending-title = Enrolments about to end
+ending-intro = Patrons whose enrolment ends from today until { $date }. Those that already ended are not here.
+ending-intro-branch = Patrons of { $branch } whose enrolment ends from today until { $date }. Those that already ended are not here. To see another branch, change it in the header.
+ending-never = The library chose not to be told of enrolments about to end, so this list is empty. The number of days is in Administration, under Policy choices.
+ending-empty = No enrolment is about to end.
+ending-range = Patrons { $first } to { $last } of { $total }.
+ending-by-day = First to end first
+ending-by-name = By name
+ending-last-day = Ends on
+ending-change-all = Change the end of all of them
 patron-enrolment-renewed = Enrolment renewed until { $date }.
 patron-card-new = New card number
 patron-card-next = Empty: the next number
@@ -2668,6 +2712,31 @@ rules-error-unknown-policy = That circulation policy no longer exists.
 choice-group-loans-and-due-dates = Loans and due dates
 choice-return-before-expiry = Should a due date stop at the end of the patron's enrolment?
 choice-return-before-expiry-search = due date, enrolment, expiry, end of enrolment, membership, ReturnBeforeExpiry
+choice-loan-count-fields = By what should the loan counts of a patron's day be split? None: only the totals.
+choice-loan-count-fields-search = counts, statistics, loans today, patron record, location, circulation policy, collection, StatisticsFields
+choice-loan-count-fields-location = Location
+choice-loan-count-fields-itype = Circulation policy
+choice-loan-count-fields-ccode = Collection
+choice-loan-count-fields-homebranch = Home branch
+choice-loan-count-fields-holdingbranch = Current branch
+choice-renewal-base = From when does a renewal count its new period?
+choice-renewal-base-search = renewal, renew, period, due date, from today, ManualRenewalPeriodBase
+choice-renewal-base-date_due = From the due date the loan has
+choice-renewal-base-now = From the moment of the renewal
+choice-automatic-renewal-base = From when does an automatic renewal count its new period?
+choice-automatic-renewal-base-search = automatic renewal, renew, period, due date, AutomaticRenewalPeriodBase
+choice-automatic-renewal-base-date_due = From the due date the loan has
+choice-automatic-renewal-base-now = From the moment of the renewal
+choice-automatic-renewal-notices = Does the patron get a notice with the result of the automatic renewals?
+choice-automatic-renewal-notices-search = automatic renewal, notice, message, result, AutoRenewalNotices
+choice-automatic-renewal-notices-preferences = Yes, as each patron chose
+choice-automatic-renewal-notices-never = No, nobody gets it
+choice-patrons-control-automatic-renewal = May patrons turn the automatic renewal of their own loans on and off in the catalog's account page?
+choice-patrons-control-automatic-renewal-search = automatic renewal, patron account, opt out, AllowPatronToControlAutorenewal
+choice-on-site-checkouts = Does the desk lend items to be used inside the library, due the same day?
+choice-on-site-checkouts-search = on-site, reading room, local use, inside the library, OnSiteCheckouts
+choice-record-local-use = When an item that is not on loan is returned, is it counted as used inside the library?
+choice-record-local-use-search = local use, in-house use, return, statistics, RecordLocalUseOnReturn
 choice-group-debt-and-fines = Debt and fines
 choice-checkout-debt-limit = Above what debt can a patron not borrow?
 choice-checkout-debt-limit-search = debt, checkout, borrow, limit, ceiling, owes, charges, desk, self-check, noissuescharge
@@ -2771,6 +2840,13 @@ choice-password-change-email = Is a patron told by e-mail that the password of t
 choice-password-change-email-search = password, change, account, security, e-mail, message, NotifyPasswordChange
 choice-payment-receipt-email = Does a payment or a write-off send its receipt by e-mail?
 choice-payment-receipt-email-search = payment, write-off, receipt, fees, fines, e-mail, message, AutomaticEmailReceipts
+choice-group-holds = Holds
+choice-patrons-suspend-holds = May patrons suspend and resume their own holds in the catalog's account page?
+choice-patrons-suspend-holds-search = hold, suspend, resume, pause, patron account, SuspendHoldsOpac
+choice-expire-waiting-holds = Is a hold cancelled when its last day to pick up has passed?
+choice-expire-waiting-holds-search = hold, waiting, pickup, expired, cancel, last day, ExpireReservesMaxPickUpDelay
+choice-total-holds-limit = How many holds may a patron have at one time? Zero is no limit.
+choice-total-holds-limit-search = hold, limit, maximum, total, how many, maxreserves
 choice-group-enrolment = Enrolment
 choice-membership-expiry-days-notice = How many days before an enrolment ends does its notice go to the patron? Zero sends no notice.
 choice-membership-expiry-days-notice-search = enrolment, membership, expiry, end, notice, days, renew, MembershipExpiryDaysNotice
@@ -2881,6 +2957,11 @@ choice-preview-next-services = With { $value }: applies from the next record ope
 choice-group-desk-search = Search at the desk
 choice-item-barcode-fallback-search = When no item has the code typed to lend, look for it in the catalog and offer the items found?
 choice-item-barcode-fallback-search-search = barcode, scan, search, catalog, title, words, keyword, desk, lend, itemBarcodeFallbackSearch
+choice-enrolment-renewal-base = From when does a renewed enrolment count its new period?
+choice-enrolment-renewal-base-search = enrolment, membership, renew, period, expiry, BorrowerRenewalPeriodBase
+choice-enrolment-renewal-base-now = From the day of the renewal
+choice-enrolment-renewal-base-dateexpiry = From the end of the current enrolment
+choice-enrolment-renewal-base-combination = From whichever is later
 choice-no-limit = No limit
 choice-limit-of = Limit of
 choice-number = Number
@@ -2947,6 +3028,11 @@ choices-reset = Use the default
 choices-undo = Undo
 choices-saved = Choice saved. It decides from the next operation on.
 choices-reset-done = Choice back to the default: elzevir.toml or Koha's default decides again.
+choice-file-hidden = The server's file (elzevir.toml, { $key }) says "{ $value }", which is not in use: the choice saved here comes first.
+choices-take-file = Bring from the server's file
+choices-take-file-hint = Saves here what elzevir.toml says for this group, so that the file is no longer needed for it: { $choices }
+choices-file-taken = The values of the server's file were saved here.
+choices-error-nothing-in-file = The server's file has nothing left to bring for this group.
 choices-error-stale = Someone saved the choices after you opened this page. The page now shows what is saved; choose again if needed.
 choices-error-value = That value does not fit the choice "{ $choice }". Choose yes or no and save again.
 choices-error-amount = "{ $choice }": type an amount of zero or more, with at most two decimals, such as 5.00. A limit of 0.00 stops at any debt; for none, choose "No limit".
@@ -4809,6 +4895,17 @@ hold-history-ending = Outcome
 hold-history-reason = Reason
 hold-history-filled = Filled
 hold-history-cancelled = Cancelled
+loan-counts-title = Loans today, in numbers
+loan-counts-link-hint = How many Items the patron had, took, brought back and has now.
+loan-counts-hint = What the patron had before today, took today, brought back today and has now. Every loan counts, even when the same Item goes out twice.
+loan-counts-no-history = This patron keeps no reading history, so what they already returned today is in none of the counts. The number on loan now is right.
+loan-counts-none = This patron has no loan now, and none returned today is kept with them.
+loan-counts-before = On loan before today
+loan-counts-lent = Lent today
+loan-counts-returned = Returned today
+loan-counts-now = On loan now
+loan-counts-total = Total
+loan-counts-no-name = None
 trail-patron-title = History
 trail-patron-hint = Everything recorded about this patron, newest first. Opening this page is recorded as an opening of the record.
 trail-summary = { $total ->
@@ -5040,6 +5137,7 @@ trail-reports-run-patrons = Opened { $report } with patron data: { $fields }
 trail-reports-run-patrons-file = Downloaded { $report } with patron data: { $fields }
 trail-reports-run-own = report { $number }
 trail-reports-run-received = a report shared by a colleague
+trail-reports-run-unsaved = a report not saved yet
 trail-reports-save = Report saved
 trail-reports-give = Given to the institution as "{ $name }"
 trail-reports-shelve = Put in another group
@@ -5097,6 +5195,7 @@ trail-patrons-create-category = Category added: { $name }
 trail-patrons-update-category = Category saved: { $name }
 trail-patrons-delete-category = Category deleted
 trail-patrons-set-category-guarantee = Guarantor rules changed
+trail-patrons-set-category-expiry-notice = Whether everyone is told that the enrolment is about to end changed
 trail-circ-set-due-notices = Due date notices changed
 trail-catalog-settings-profile = Call number profile changed
 trail-catalog-settings-save = Catalog settings saved
@@ -5106,6 +5205,7 @@ trail-author-table-rollback = Author table section rolled back to an earlier ver
 trail-circulation-settings-save = Choice saved: { $choices }
 trail-circulation-settings-reset = Choice back to the default: { $choices }
 trail-circulation-settings-migrate-koha = Choices brought from Koha: { $choices }
+trail-circulation-settings-take-file = Choices brought from the server's file: { $choices }
 trail-circulation-settings-add-exception-reason = Desk exception reason added: { $name }
 trail-circulation-settings-rename-exception-reason = Desk exception reason renamed: { $name }
 trail-circulation-settings-retire-exception-reason = Desk exception reason retired: { $name }
@@ -6649,6 +6749,13 @@ patron-batch-state-done = { $changed } of { $asked } patrons changed
 patron-batch-state-stopped = Not finished: { $changed } of { $asked } patrons changed
 patron-batch-state-undone = Undone; { $changed } of { $asked } patrons had changed
 patron-batch-change-expires = End of the enrolment: { $day }
+patron-batch-change-category = Category: { $category }
+patron-batch-change-with-expires = , with the enrolment until { $day }
+patron-batch-change-with-notices = , with the notices of the category
+patron-batch-change-branch = Home branch: { $branch }
+patron-batch-change-field = { $field }: { $value }
+patron-batch-value-category = { $category }, enrolled until { $day }
+patron-batch-gone = number { $number } (deleted)
 patron-batch-title = Batch { $batch }
 patron-batch-new-title = Change many patrons
 patron-batch-new-hint = Choose the patrons and the change, and see what it would do. Nothing is written before you confirm.
@@ -6663,6 +6770,15 @@ patron-batch-to = to
 patron-batch-what = What to change
 patron-batch-expires = New end of the enrolment
 patron-batch-year = 12 months from today is { $day }.
+patron-batch-what-hint = A batch changes one thing. Mark it and fill in the box beside it; the other boxes do not count.
+patron-batch-choose = Choose
+patron-batch-new-category = New category
+patron-batch-new-branch = New branch
+patron-batch-new-value = New value of { $field }
+patron-batch-clear = Leave it empty
+patron-batch-field-only = Only for the category { $category }.
+patron-batch-move-hint = Nothing was changed yet. Choose what every patron of the batch takes from the new category, and see what will change.
+patron-batch-move-notices = Use the notices of the category in place of each patron's own
 patron-batch-see = See what will change
 patron-batch-preview = What will change
 patron-batch-changing = { $count ->
@@ -6674,6 +6790,18 @@ patron-batch-right = { $count ->
     [one] 1 patron already has this value
    *[other] { $count } patrons already have this value
 }
+patron-batch-left-category = { $count ->
+    [one] 1 patron is left as they are: the field { $field } is not for their category
+   *[other] { $count } patrons are left as they are: the field { $field } is not for their category
+}
+patron-batch-left-waiting = { $count ->
+    [one] 1 registration waiting for acceptance is left as it is; accept it in the list of registrations
+   *[other] { $count } registrations waiting for acceptance are left as they are; accept them in the list of registrations
+}
+patron-batch-left-guarantor = { $count ->
+    [one] 1 patron is left as they are: they have a guarantor, and the new category is not for who has one; change them on their record
+   *[other] { $count } patrons are left as they are: they have a guarantor, and the new category is not for who has one; change them on their records
+}
 patron-batch-unknown = { $count } card numbers were not found; the first ones are below
 patron-batch-not-found = Card numbers not found:
 patron-batch-shown = The first { $shown } of { $total }:
@@ -6683,15 +6811,15 @@ patron-batch-do = { $count ->
 }
 patron-batch-before = Before
 patron-batch-after = After
-patron-batch-since = (changed since: { $value })
+patron-batch-since = (now: { $value })
 patron-batch-moved = Nothing was changed. The preview said { $seen } patrons, and now { $now } would change: someone edited a patron meanwhile. See the new preview and confirm again.
 patron-batch-stopped = The change stopped before its end. What was done is in the list of batches, where it can be undone.
 patron-batch-done = Done.
 patron-batch-undone-now = The batch was undone.
 patron-batch-undone = Undone on { $about }
 patron-batch-changed-since = { $count ->
-    [one] 1 patron changed since; undoing leaves them as they are
-   *[other] { $count } patrons changed since; undoing leaves them as they are
+    [one] 1 patron stays as they are when the batch is undone: they changed since, or the value before no longer exists or fits
+   *[other] { $count } patrons stay as they are when the batch is undone: they changed since, or the value before no longer exists or fits
 }
 patron-batch-undo = Undo this batch…
 patron-batch-undo-hint = { $count ->
@@ -6708,7 +6836,10 @@ patron-batch-error-list = { $count } card numbers were typed, and a list takes a
 patron-batch-error-many = The filter finds { $count } patrons, and a batch takes at most { $limit }. Fill another field of the filter.
 patron-batch-error-date = A date could not be read. Choose it again.
 patron-batch-error-no-date = The new end of the enrolment is missing. Choose the date.
-patron-batch-error-form = The category or the branch could not be read. Choose it again.
+patron-batch-error-no-category = The new category is missing. Choose it, or mark another change.
+patron-batch-error-no-branch = The new branch is missing. Choose it, or mark another change.
+patron-batch-error-no-value = Give { $field } a value, or mark “Leave it empty” when it may be empty; one of the two, not both.
+patron-batch-error-form = What was chosen in a list could not be read. Choose it again.
 tool-patron-sheet = Import patrons from a Koha spreadsheet
 patron-sheet-title = Import patrons from a Koha spreadsheet
 patron-sheet-intro = A CSV whose first line names Koha's patron columns (cardnumber, surname, firstname, branchcode, categorycode, patron_attributes, guarantor_id…). Preview first: nothing is written until you send the file again with Import.
@@ -7383,13 +7514,23 @@ studio-editor-edit = Change the blocks
 studio-editor-start = Open the first group of blocks and take the one that lists or the one that sums up. The others fit inside it.
 studio-editor-noscript = Building a report with blocks needs JavaScript, which is off in this browser. A saved report runs without it.
 studio-editor-failed = The blocks could not be opened. Load the page again. The saved report has not changed.
-studio-editor-gaps = Not saved: a block has an empty place, or is outside the report. The first one is selected.
+studio-editor-gaps = Not ready: the blocks marked below are not finished. Choose one to go to it.
 studio-editor-saved = Saved as revision { $revision }.
+studio-editor-sound = Every place is filled now.
+studio-editor-undo = Undo
+studio-editor-redo = Redo
+studio-editor-newer-open = See revision { $revision } in another tab
+studio-editor-newer-over = Save mine over it
+studio-try-title = Result of the blocks
+studio-try-none = Run the report to see its first lines here. It does not have to be saved.
+studio-try-answer = This report asks something. Answer and run it.
+studio-try-refused = The server did not accept this report, so it did not run. Look for a block that says something another one does not allow.
+studio-try-failed = The report did not run. Check the connection and that you are still signed in, and try again. Your blocks have not changed.
 studio-editor-source = These are the blocks of revision { $revision }. Saving makes them the latest one.
 studio-editor-refused-name = Not saved: the report needs a name of up to { $limit } characters.
 studio-editor-refused-long = Not saved: the report is too long. Written out it takes { $size } characters, and the limit is { $limit }. Take out columns, conditions, or values.
 studio-editor-refused-invalid = Not saved: the server did not accept this report. Look for a block that says something another one does not allow.
-studio-editor-refused-newer = Not saved: revision { $revision } was saved after you opened this report. Your blocks are still here. Open the report again in another tab to see what changed.
+studio-editor-refused-newer = Not saved: revision { $revision } was saved after you opened this report. Your blocks are still here. See what changed, and save yours over it if they are the right ones.
 studio-editor-refused-same-name = Not saved: you already have a report with this name. Choose another name.
 studio-editor-refused-revisions = Not saved: this report has reached the limit of revisions. Build it as a new report.
 studio-editor-refused-reports = Not saved: you have { $limit } reports, which is the limit for each person.
@@ -7403,6 +7544,23 @@ studio-block-where = only where
 studio-block-groups = one line for each
 studio-block-measures = measuring
 studio-block-limit = first lines only: { $limit }
+studio-block-gap-in = { $gap } In “{ $block }”.
+studio-block-gap-report = The report has no block yet. Start with the one that lists or the one that sums up.
+studio-block-gap-second = There is one report already. Take this block out, or the other one.
+studio-block-gap-loose = This block is outside the report. Fit it in its place, or delete it.
+studio-block-gap-entity = Choose what the report is about.
+studio-block-gap-column = Add at least one column under “showing”.
+studio-block-gap-measure = Add at least one measure under “measuring”.
+studio-block-gap-field = Choose a field.
+studio-block-gap-shown = Choose one of the groups or measures of this summary to sort by.
+studio-block-gap-instead = Choose another field to read when the first one has no value.
+studio-block-gap-list = Choose what the report looks for.
+studio-block-gap-test = Choose what the field is compared by.
+studio-block-gap-value = Give the value to compare with.
+studio-block-gap-question = Choose the question whose answer is used here.
+studio-block-gap-unused = No condition uses the answer to this question. Use it, or delete the question.
+studio-block-gap-condition = Put a condition in here.
+studio-block-gap-limit = Write how many lines, from 1 to 4,294,967,295.
 studio-block-column = { $field } headed { $title }
 studio-block-sort = { $field } { $direction }
 studio-block-ascending = in ascending order
@@ -8633,6 +8791,28 @@ undo-left-policy = { $block } stays as it is: its earlier circulation policy, �
 undo-left-record = { $block } stays as it is: its earlier record, “{ $name }”, is not in the catalog.
 undo-left-heading-agent = Another agent is called “{ $heading }” now. If they are the same, merge the two.
 undo-left-heading-subject = Another subject is called “{ $heading }” now. If they are the same, merge the two.
+undo-merge-hint = The merge goes back whole or not at all. What happened to the Items since, such as a loan, stays. The History shows both.
+undo-merge-back = { $absorbed } comes back to the catalog, apart from { $kept }
+undo-merge-done = Merge undone. { $block } is back.
+undo-merge-with = Back with it: { $what }.
+undo-merge-restored = { $block } left the bin.
+undo-merge-refused = The merge was not undone. Settle what is below and try again.
+undo-merge-changed = { $block } changed after the merge in: { $parts }. Undo that change first, from the History.
+undo-merge-hub-edited = The title or the description of { $block } changed after the merge. Undo that change first, from the History.
+undo-merge-hub-changed = { $block } is in another Hub now. Take it back to the Hub the merge left it in.
+undo-merge-kept-gone = { $block } is not in the catalog. If it was deleted, restore it from the bin first.
+undo-merge-kept-absorbed = { $block } was merged into another since. Undo that other merge first.
+undo-merge-elsewhere = { $block } is in another record now. Move it back first.
+undo-merge-in-bin = { $block } is in the bin. Restore it first.
+undo-merge-named = { $block } points to the block that stayed and changed since. Undo that change first, from the History.
+undo-merge-subscription = Subscription { $id } is with another record now.
+undo-merge-order-line = Order line { $id } is with another record now.
+undo-merge-suggestion = Purchase suggestion { $id } is with another record now.
+undo-merge-deposit = The deposit in the digital repository is with another record now.
+undo-merge-hold = Hold { $id } waits for pickup, or is in transit, with an Item of the other record. Wait for the pickup or cancel the hold.
+undo-merge-part-notes = notes
+undo-merge-part-relations = relations to other Works
+undo-merge-part-description = classes and other properties
 keys-block-undo = Undo what was just saved
 
 ## The bin (docs/specs/catalog/record-bin.md, section 6)
@@ -9296,6 +9476,10 @@ sources-version = SRU version
 sources-schema = Record schema
 sources-indexes = Search indexes
 sources-indexes-hint = How this server names each field of a search, such as “bath.isbn”. A field left blank is searched in the index of any field.
+sources-attributes = Search attributes
+sources-attributes-hint = Only for a server whose library asks for it. They are pairs of numbers of the Bib-1 list, separated by spaces, such as “1=4 5=100”. A field left blank uses the pairs shown in it.
+sources-attributes-every = In every search
+sources-attributes-every-hint = The pairs of “In every search” join those of each field. When both have a pair with the same first number, the one of the field counts.
 sources-index-any = Any field
 sources-index-isbn = ISBN
 sources-index-issn = ISSN
@@ -9316,6 +9500,8 @@ sources-error-timeout = the time limit “{ $value }” is not a whole number fr
 sources-error-country = “{ $value }” is not a country of two letters. Write the two letters, such as BR, or leave it blank.
 sources-error-url = “{ $value }” is not an SRU address. It starts with http:// or https:// and goes without the part after the question mark.
 sources-error-schema = the record schema needs 1 to { $limit } characters. Write the one the server offers, such as marcxml.
+sources-error-attributes = “{ $value }” is not a list of attributes. Write up to { $limit } pairs of numbers separated by spaces, such as “1=4 5=100”, or leave it blank for the usual ones.
+sources-error-attributes-use = the attributes of a field need a pair that starts with 1, which says where to search, such as “1=4” for title. Add it, or leave the field blank for the usual ones.
 sources-error-index = this search index does not fit the server or is longer than { $limit } characters. Check it with the library that runs the server.
 sources-error-host = “{ $value }” is not the address of a Z39.50 server. Write only the name, such as z3950.example.org; the port has its own field.
 sources-error-port = the port “{ $value }” is not a number from 1 to 65535. Most Z39.50 servers use 210.
@@ -9362,12 +9548,65 @@ sources-choice-hint = Choose which servers your searches ask. The choice is your
 sources-choice-reset = Go back to the choice of the library
 sources-choice-none = No server is asked. Next step: tick at least one above.
 sources-choice-failed = The choice was not kept, because the system did not answer. Next step: tick it again.
+sources-import = Import a list
+sources-export-json = Export the list (JSON)
+sources-export-csv = Export for a spreadsheet (CSV)
+sources-import-title = Import a list of servers
+sources-import-file = The file
+sources-import-other = Read another file
+sources-import-hint = Use the list exported from another Elzevir, a spreadsheet saved as CSV, a JSON or YAML file, or the “z3950servers” table of Koha in SQL. The file is read and shown first, and nothing enters until you confirm. A password in the file is not kept.
+sources-import-choose-file = File with the list
+sources-import-read = Read the file
+sources-import-summary = { $total ->
+        [one] 1 server in the file
+       *[other] { $total } servers in the file
+    }: { $new } new, { $listed } left out as repeated and { $problems } with a problem. Nothing has entered yet.
+sources-import-unread = The file has fields Elzevir does not use, and their content was not read: { $fields }.
+sources-import-new = New servers
+sources-import-new-hint = The ones ticked enter as listed: they are kept, and the search does not ask them until someone on the staff says so.
+sources-import-enters = Enters
+sources-import-choose = Import “{ $name }”
+sources-import-renamed = In the file its name is “{ $name }”. The list already has a server with that name.
+sources-import-confirm = Import the ones ticked
+sources-import-none-chosen = Nothing entered, because no new server is ticked. Next step: tick at least one.
+sources-import-done = { $count ->
+        [0] No server entered, because the list already had them all.
+        [one] 1 server entered, and the search does not ask it yet. Next step: test the server and press “Ask” if you want to use it.
+       *[other] { $count } servers entered, and the search does not ask them yet. Next step: test the ones you care about and press “Ask” on each.
+    }
+sources-import-problems = Servers with a problem
+sources-import-here = Repeated servers
+sources-import-number = No. in the file
+sources-import-why = Why it does not enter
+sources-import-listed = Already on the list, with the name “{ $name }”.
+sources-import-repeated = The same as no. { $number } of this file.
+sources-import-no-kind = The protocol is missing. Write z3950 or sru in the “kind” field.
+sources-import-choice = The “{ $field }” field says “{ $value }”. Write one of these: { $takes }.
+sources-import-other-protocol = A { $protocol } server has no “{ $field }” field. Delete its value or correct the protocol.
+sources-import-too-big = Nothing was read: the file has more than { $limit } MiB. Next step: split the list into smaller files.
+sources-import-too-many = Nothing was read: the file has more than { $limit } servers. Next step: split the list into smaller files.
+sources-import-not-text = Nothing was read: the file is not UTF-8 text. Next step: in a spreadsheet, save it as “CSV UTF-8”.
+sources-import-broken = Nothing was read: line { $line } of the file is incomplete or breaks the format. Next step: correct the line, or export the list again.
+sources-import-no-servers = Nothing was read: the file has no list of servers. Next step: export a list and use that file as a model. In CSV, the first line has the names of the columns.
+sources-koha-password = In Koha it had a login or a password, which were not kept. Without them the server may refuse the search.
+sources-koha-transformation = In Koha its records went through a transformation (XSLT), which does not come.
+sources-koha-attributes = In Koha its searches had attributes that Elzevir does not read. Test it with a title you know.
+sources-koha-libraries = In Koha only some libraries used it. Here it is for all of them.
+sources-koha-options = In Koha it had an SRU option Elzevir does not have.
+sources-koha-fields = In Koha it had a search index Elzevir does not use.
+sources-koha-charset = The character set of Koha does not come. Elzevir reads what the record says.
+sources-koha-time-limit = Its time limit was above the longest one and was reduced.
+sources-koha-name = Its name was missing or too long. Check how it is now.
+sources-koha-no-address = The address is empty or is not that of a server. Correct the address in the file.
+sources-koha-no-database = The database has a name the search does not take. Correct the name in the file.
+sources-koha-no-format = Elzevir does not read the record format it asks for. It reads MARC 21, and UNIMARC in bibliographic records only.
 trail-source-server-about = Server { $name }
 trail-source-server-gone = Server number { $number }, deleted
 trail-source-server-back = Back to the server
 trail-sources-add-server = Server added
 trail-sources-enter-servers-of-file = Server read from the elzevir.toml file
 trail-sources-migrate-koha-servers = Server brought from Koha
+trail-sources-import-servers = Server imported from a file
 trail-sources-edit-server = Server changed:
 trail-sources-edit-server-whole = Server changed (no earlier entry in the History to compare with)
 trail-sources-set-server-state-in-use = Put in use
@@ -9404,6 +9643,7 @@ assistant-patron-gone = This card is no longer here. Ask again.
 assistant-lost-patrons = The patrons could not be read. Try again in a moment.
 assistant-patrons-off = The library does not accept questions about patrons to the assistant. Whoever looks after the AI Center can change that.
 assistant-failed-patrons = The assistant answers about patrons only to people whose account may operate the circulation desk. Whoever manages the staff profiles can give this permission.
+assistant-failed-cataloguing = The assistant prepares changes to records only for people whose account may catalog. Whoever manages the staff profiles can give this permission.
 assistant-patron-loans = { $loans ->
     [0] No loans
     [one] 1 loan
@@ -9449,13 +9689,77 @@ assistant-renewal-confirm = { $count ->
 assistant-renewal-changed = The loans changed after they were shown, so none was renewed. Ask again to have them as they are now.
 assistant-renewal-busy = The system is busy, and no loan was renewed. Ask again in a moment.
 assistant-renewal-unsure = The renewal did not end as expected, and some loans may have been renewed. Look at the due dates on the patron's record before renewing again.
+assistant-edit-title = Change of a record:
+assistant-edit-title-subjects = More subjects for a record:
+assistant-edit-before = Now: { $value }
+assistant-edit-after = After: { $value }
+assistant-edit-empty = (empty)
+assistant-edit-existing = Subjects it has now, which stay: { $subjects }
+assistant-edit-no-subjects = It has no subject now.
+assistant-edit-editions = { $count ->
+    [one] This is part of the work, and the library has 1 edition of it.
+   *[other] This is part of the work, so its { $count } editions will show the change.
+}
+assistant-edit-confirm = { $count ->
+    [one] Change 1 field
+   *[other] Change { $count } fields
+}
+assistant-edit-confirm-subjects = { $count ->
+    [one] Add 1 subject
+   *[other] Add { $count } subjects
+}
+assistant-edit-running = Being done now. The record in the catalog shows the result.
+assistant-edit-saved = The record was changed.
+assistant-edit-undo = Undo this change…
+assistant-edit-changed = The record or the subject changed after this was shown, so nothing was changed. Ask again to have it as it is now.
+assistant-edit-refused = The catalog did not accept this change, and nothing was changed. Open the record and change it in its form, which shows what each field needs.
+assistant-edit-busy = The system is busy, and nothing was changed. Ask again in a moment.
+assistant-edit-unsure = The change did not end as expected. Open the record to see whether it was changed before trying again.
+assistant-name-title = Correction of a name:
+assistant-name-reach = { $works ->
+    [0] No work has this name now, so no record changes.
+    [one] Changes 1 work and { $instances ->
+        [one] 1 record
+       *[other] { $instances } records
+    }.
+   *[other] Changes { $works } works and { $instances ->
+        [one] 1 record
+       *[other] { $instances } records
+    }.
+}
+assistant-name-old-form = The old form stays as a variant, so whoever searches for it still finds the records.
+assistant-name-one-work = If the name is wrong in one work only, do not confirm: open the name in the catalog and use "Correct in one Work only…".
+assistant-name-confirm = { $works ->
+    [0] Correct the name
+    [one] Correct in 1 work
+   *[other] Correct in { $works } works
+}
+assistant-name-saved = The name was corrected.
+assistant-name-changed = The name, or how many works have it, changed after it was shown, so nothing was changed. Ask again to see how it is now.
+assistant-name-refused = The catalog did not accept this correction, and nothing was changed. Open the name in the catalog and correct it there.
+assistant-name-unsure = The correction did not end as expected. Open the name in the catalog to see whether it changed before you try again.
+assistant-deposit-title-start = Start a digital deposit:
+assistant-deposit-title-publish = Publish digital files:
+assistant-deposit-start = It starts as a draft that only the staff see. Then you send the files on the screen of the deposit.
+assistant-deposit-publish = Anybody will be able to find it in the public catalog. The address stays for good: if the deposit is withdrawn later, a notice takes its place.
+assistant-deposit-again = This deposit was public before and was withdrawn.
+assistant-deposit-file-public = Anybody will be able to open it.
+assistant-deposit-file-staff = Only the staff can open it.
+assistant-deposit-file-empty = Has no content yet, so it does not show.
+assistant-deposit-confirm-start = Start the deposit
+assistant-deposit-confirm-publish = Publish the deposit
+assistant-deposit-running = It is being done now. The screen of the deposit shows the result.
+assistant-deposit-started = The deposit was started as a draft. Open it to send the files.
+assistant-deposit-published = The deposit is public. To take it back, open it and withdraw it.
+assistant-deposit-changed = The deposit or the record changed after it was shown, so nothing was done. Ask again to see how it is now.
+assistant-deposit-unsure = This did not end as expected. Open the deposit to see how it is before you try again.
 assistant-key-own = Your own key answers here. Only you use it, and the use goes to your account.
 assistant-key-library = The library's key answers here. The use goes to the library's account.
 assistant-key-use-own = Use a key of my own
 assistant-no-key = No access key answers you yet. The library has none for the assistant, and accepts that each person uses a key of their own.
 assistant-no-key-register = Register my key
 assistant-destination-changed = Whose key answers, or the provider, changed while this panel was open. Your question was not sent. See above the button who answers now and send it again.
-assistant-start = Ask in your own words. The assistant searches the library's catalog and the help of Elzevir, and shows the records and screens it found. It does not change anything.
+assistant-start = Ask in your own words. The assistant searches the library's catalog and the help of Elzevir, and shows the records and screens it found. It does not change anything by itself: what it prepares is done only when you confirm it with the button.
 assistant-example-available = Which novels can be lent now?
 assistant-example-subject = What do we have about gardening in Spanish?
 assistant-example-clue = A patron wants a book about a whale and a captain. Do we have it?
@@ -9633,7 +9937,7 @@ ai-center-key-removed = The library's key was deleted and its AI is off.
 ai-use-conversation = Conversation
 ai-use-photos = Reading photographs
 ai-use-suggestions = Cataloging suggestions
-ai-sends-conversation = Sends what the staff member asks, the catalog records found for it, and how many tasks wait at the desk when they ask about that. The conversation is not saved.
+ai-sends-conversation = Sends what the staff member asks, the catalog records, names and subjects found for it, how many digital files a record has and how many tasks wait at the desk when they ask about that. When asked, it prepares the change of a field, more subjects for a record, the correction of a name or the publication of digital files, which only the button of someone who may catalog makes. The conversation is not saved.
 ai-sends-photos = Sends the page images that the cataloger chooses.
 ai-sends-suggestions = Sends the ISBN and the names of the missing fields, when the cataloger asks while reviewing a photograph.
 ai-proof-no-model = Without a model, this use stays off.
@@ -9670,7 +9974,7 @@ ai-refused-no-model = { $function }: choose a model in step 2.
 ai-refused-not-proven = { $function }: the model { $model } has not passed the test. Test it in step 2 or choose another.
 ai-refused-need-photos = Cataloging suggestions are asked for while reviewing a photograph. Turn on reading photographs too.
 ai-first-heading = Before you start
-ai-first-what = AI answers staff questions about the catalog, reads photographs of a book and suggests how to fill in its record. It does not change anything: whoever catalogs checks everything before saving.
+ai-first-what = AI answers staff questions about the catalog, reads photographs of a book and suggests how to fill in its record. It does not change anything by itself: a person checks and confirms everything.
 ai-first-sends = To do that, the questions, the records found, the pages photographed, the ISBN and the names of the missing fields go to a company outside the library, over the internet.
 ai-first-never = No patron data goes with them. Questions about patrons are a separate choice, which comes turned off. The access key stays on this server.
 ai-first-cost = The company charges for the use, in the account that you open there. Here you can set a daily limit of requests.
@@ -9862,6 +10166,22 @@ opac-rules-error-too-many = Nothing was saved: { $given } rules are marked and t
 opac-rules-error-unregistered = Nothing was saved: a branch, shelving location, collection or circulation policy you marked was deleted meanwhile. It is no longer in the list; save again.
 opac-rules-error-category = Nothing was saved: a patron category you marked was deleted meanwhile. It is no longer in the list; save again.
 opac-rules-error-no-status = Nothing was saved: number 0 of “{ $status }” means an item with nothing wrong. Mark another number.
+opac-on-order-title = Items on the way
+choice-opac-on-order = Say in the OPAC how many items of a title were ordered and did not come yet?
+choice-opac-on-order-search = opac, on order, ordered, on the way, purchase, acquisition, coming, OPACAcquisitionDetails
+opac-on-order-no = No: the public sees a title only by the items the library has
+opac-on-order-yes = Yes: “On the way”, with how many, in the search and on the record. Never the vendor or the price
+opac-on-order-titles = { $count ->
+    [0] No title of the OPAC has items on the way now.
+    [one] 1 title of the OPAC has items on the way now.
+   *[other] { $count } titles of the OPAC have items on the way now.
+}
+opac-on-order-saved = Saved. It is already in force.
+opac-on-order-error-stale = Nothing was saved: someone changed the catalog settings meanwhile. The choice below is the one in force now; choose again and save.
+opac-on-the-way = { $count ->
+    [one] On the way: 1 item ordered
+   *[other] On the way: { $count } items ordered
+}
 
 ## What waits for the cataloger (docs/specs/catalog/quality-rules.md, section 5).
 to-catalog-title = Titles received to catalog
@@ -9898,7 +10218,13 @@ desk-record-found-alike = The collection already has the barcode { $barcode }, o
 desk-record-found-same-isbn = “{ $title }” already has this ISBN. This may be one more copy of it, which whoever catalogs adds to that record.
 desk-record-taken = Nothing was created: the barcode { $barcode } is already on “{ $title }”.
 desk-record-created = Created: “{ $title }”, barcode { $barcode }. It can be lent now.
+desk-record-created-patron = “{ $title }” has a minimal record now, with the barcode { $barcode }. The public does not see it, and it waits for the cataloger.
 desk-record-list = See the ones that wait for review
+desk-record-offer = The book is the library's and nobody has cataloged it?
+desk-record-offer-hint = Write a minimal record and lend it now. It is born hidden from the public and waits for the cataloger.
+desk-record-offer-ask = If the book is the library's and nobody has cataloged it, someone with the permission “Create a minimal record at the desk” registers it, and then it can be lent.
+desk-record-create-lend = Create and lend
+desk-record-create-anyway-lend = Create anyway and lend
 desk-record-error-barcode-empty = Read or type the barcode of the label.
 desk-record-error-barcode = A barcode has at most 64 characters and no space in the middle.
 desk-record-error-policy = Choose the circulation policy.
@@ -12587,6 +12913,10 @@ capture-gaps-failed = Suggestions are unavailable. You can continue manually.
 capture-choose = Choose a value
 capture-replace = Enter a replacement
 capture-omit = Omit this list
+capture-leave-out = Leave out
+capture-take-agreeing = Use what does not differ
+capture-remaining = Choose the value of each property still open.
+capture-all-chosen = Every property has a choice. Check them and prepare the preview.
 capture-prepare = Prepare preview
 capture-fields-invalid = Check the title, contributor names and ISBNs. Each list needs a value or an explicit omission.
 capture-prepare-failed = Could not retrieve the preview. Reopen the photo station before trying again.
