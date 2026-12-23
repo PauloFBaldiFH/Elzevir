@@ -220,7 +220,7 @@
 
 - Koha checks the age limit on every save of the staff form, against today, so a patron who grew past it cannot be edited any more; here only a registration and a changed date of birth are checked (item 66). For a new patron the two give the same answer.
 - Koha fills an empty `preferred_name` with the first name when it saves, so a first name corrected later leaves the old one on every screen; here there is none until someone writes it (item 68).
-- Koha 26.05.06 sends `firstname` in the name of a SIP2 answer (`C4::SIP::ILS::Patron`, field `AE`) even for who has a preferred name, and so does the Elzevir, since the protocol is an area of parity. A self-service screen then shows the first name. Sending the preferred name there is an improvement to propose as a deviation.
+- Koha 26.05.06 sends `firstname` in the name of a SIP2 answer (`C4::SIP::ILS::Patron`, field `AE`) even for who has a preferred name, and so does the Elzevir, since the protocol is an area of parity. A self-service screen then shows the first name. Sending the preferred name there was put to Paulo, who chose to stay as Koha is (2026-12-23).
 - Koha asks which address with three preferences, one of them read only when another has a certain value; here one choice lists the five answers (item 76).
 - Koha asks in a dialog when the category is chosen, and a page without scripts never asks. Here the question comes on saving, from the server, so it cannot be skipped by closing a dialog.
 - Koha has category type (adult, child, professional, organization, statistical), minimum and maximum age, enrollment fee, and dozens of options per category. These come when a task requires them (debt limit in 3.4, notices in 3.9).
