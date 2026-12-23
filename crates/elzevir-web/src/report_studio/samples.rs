@@ -173,12 +173,14 @@ fn held(definition: &Value) -> bool {
         only(one, names)
     };
     if let Some(rows) = definition["show"].get("rows") {
-        return only(rows, &["columns", "order"]) && each(&rows["columns"], &column);
+        return only(rows, &["columns", "order", "totals"]) && each(&rows["columns"], &column);
     }
     let summary = &definition["show"]["summary"];
-    only(summary, &["groups", "measures", "order", "keep"])
+    only(summary, &["groups", "measures", "order", "keep", "totals"])
         && each(&summary["groups"], &column)
-        && each(&summary["measures"], &|one| only(one, &["of", "title"]))
+        && each(&summary["measures"], &|one| {
+            only(one, &["of", "title", "share"])
+        })
 }
 
 /// Reports drawn with choices that are the same each time, without those the editor refuses.
