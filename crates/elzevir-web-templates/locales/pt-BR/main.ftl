@@ -6548,9 +6548,11 @@ shelf-count = Instâncias encontradas
 alternatives-heading = Outro livro já tem este número. Escolha outro ou mantenha este:
 alternatives-none = Outro livro já tem este número, e o Elzevir não achou outro para sugerir. Confira a edição, o ano e o volume, ou mantenha o número e edite na planilha.
 alternatives-author = Este autor já tem outro número nesta estante. Escolha esse número ou mantenha o gerado:
+alternatives-order = O número gerado deixaria este autor fora da ordem alfabética entre os livros desta classe. Escolha o que cabe ou mantenha o gerado:
 alternative-keep = Manter o número repetido
 alternative-keep-generated = Manter o número gerado
 alternative-established = O número que este autor já tem na estante
+alternative-ordered = Entre os autores que vêm antes e depois deste
 alternative-whole-number = O número inteiro da tabela de autor, que este perfil abrevia
 alternative-extra-digit = Mais um dígito no número do autor
 alternative-translator = A inicial do tradutor depois do idioma
@@ -6563,6 +6565,7 @@ neighbors-first = Nada antes: seria o primeiro
 neighbors-last = Nada depois: seria o último
 neighbors-unknown = O Elzevir não sabe dizer o lugar deste número: ele não segue a classificação, ou a classificação não tem uma ordem de estante conhecida. Confira na estante.
 neighbors-failed = Não foi possível ler a estante. Confira antes de salvar.
+neighbors-unclear = Os autores desta classe mais próximos deste não estão em ordem alfabética na estante, e por isso o Elzevir não sugere outro número. Confira a estante e digite o número que cabe.
 neighbors-unread = { $count ->
     [one] 1 exemplar salvo ficou fora desta comparação, porque o número de chamada dele não segue esta classificação.
    *[other] { $count } exemplares salvos ficaram fora desta comparação, porque o número de chamada deles não segue esta classificação.
