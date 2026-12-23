@@ -102,7 +102,6 @@ fn named<T>(
 
 /// The institution row, `circulation_settings`; empty when a fixture rebuilt a schema
 /// without it.
-#[expect(clippy::too_many_lines, reason = "one line for each column")]
 pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<CirculationRow> {
     Ok(connection
         .query_row(
@@ -123,8 +122,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     email_overdues_no_email, item_barcode_fallback_search, restrict_failed_notices,
                     patron_changes_pickup, patron_loan_notes, patron_age_restriction,
                     patron_self_registration_age_restriction, show_patron_first_name, notice_email,
-                    policy_consent, unsubscribe_reflection_days, require_payment_method,
-                    renewal_base, automatic_renewal_base, automatic_renewal_notices,
+                    policy_consent, unsubscribe_reflection_days, change_staff_password,
+                    patron_folded_fields, require_payment_method, renewal_base,
+                    automatic_renewal_base, automatic_renewal_notices,
                     patrons_control_automatic_renewal, on_site_checkouts, record_local_use,
                     enrolment_renewal_base, patrons_suspend_holds, expire_waiting_holds,
                     total_holds_limit
@@ -187,19 +187,21 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     notice_email: named(row, 46, NoticeEmail::from_name)?,
                     policy_consent: named(row, 47, PolicyConsent::from_name)?,
                     unsubscribe_reflection_days: whole(row, 48)?,
-                    require_payment_method: row.get(49)?,
-                    renewal_base: named(row, 50, RenewalBase::from_koha)?,
-                    automatic_renewal_base: named(row, 51, RenewalBase::from_koha)?,
+                    change_staff_password: row.get(49)?,
+                    patron_folded_fields: form_fields(row, 50)?,
+                    require_payment_method: row.get(51)?,
+                    renewal_base: named(row, 52, RenewalBase::from_koha)?,
+                    automatic_renewal_base: named(row, 53, RenewalBase::from_koha)?,
                     automatic_renewal_notices: row
-                        .get::<_, Option<String>>(52)?
+                        .get::<_, Option<String>>(54)?
                         .map(|saved| saved == "preferences"),
-                    patrons_control_automatic_renewal: flag(row, 53)?,
-                    on_site_checkouts: flag(row, 54)?,
-                    record_local_use: flag(row, 55)?,
-                    enrolment_renewal_base: named(row, 56, EnrolmentRenewalBase::from_koha)?,
-                    patrons_suspend_holds: flag(row, 57)?,
-                    expire_waiting_holds: flag(row, 58)?,
-                    total_holds_limit: whole(row, 59)?,
+                    patrons_control_automatic_renewal: flag(row, 55)?,
+                    on_site_checkouts: flag(row, 56)?,
+                    record_local_use: flag(row, 57)?,
+                    enrolment_renewal_base: named(row, 58, EnrolmentRenewalBase::from_koha)?,
+                    patrons_suspend_holds: flag(row, 59)?,
+                    expire_waiting_holds: flag(row, 60)?,
+                    total_holds_limit: whole(row, 61)?,
                 })
             },
         )

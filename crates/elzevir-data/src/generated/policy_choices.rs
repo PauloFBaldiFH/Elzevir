@@ -555,6 +555,28 @@ const CARDNUMBER_SHORTEST: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac],
 };
 
+/// `circulation.enrolment.change_staff_password`.
+const CHANGE_STAFF_PASSWORD: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.change_staff_password",
+    domain: ChoiceDomain::Circulation,
+    column: "change_staff_password",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ForcePasswordResetWhenSetByStaff"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-change-staff-password",
+    search_words: "choice-change-staff-password-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
 /// `circulation.enrolment.dependent_prefill_fields`.
 const DEPENDENT_PREFILL_FIELDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.enrolment.dependent_prefill_fields",
@@ -692,6 +714,40 @@ const PATRON_AGE_RESTRICTION: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `circulation.enrolment.patron_folded_fields`.
+const PATRON_FOLDED_FIELDS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.patron_folded_fields",
+    domain: ChoiceDomain::Circulation,
+    column: "patron_folded_fields",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "first_name",
+            "preferred_name",
+            "cpf",
+            "external_id",
+            "date_of_birth",
+            "email",
+            "second_email",
+            "phone",
+            "address",
+            "staff_note",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CollapseFieldsPatronAddForm", "PatronQuickAddFields"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-patron-folded-fields",
+    search_words: "choice-patron-folded-fields-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
 };
 
 /// `circulation.enrolment.patron_hidden_fields`.
@@ -1450,6 +1506,8 @@ pub enum ChoiceKey {
     CardnumberLongest,
     /// `circulation.enrolment.cardnumber_shortest`.
     CardnumberShortest,
+    /// `circulation.enrolment.change_staff_password`.
+    ChangeStaffPassword,
     /// `circulation.enrolment.dependent_prefill_fields`.
     DependentPrefillFields,
     /// `circulation.enrolment.enrolment_renewal_base`.
@@ -1462,6 +1520,8 @@ pub enum ChoiceKey {
     NotifyBorrowerDeparture,
     /// `circulation.enrolment.patron_age_restriction`.
     PatronAgeRestriction,
+    /// `circulation.enrolment.patron_folded_fields`.
+    PatronFoldedFields,
     /// `circulation.enrolment.patron_hidden_fields`.
     PatronHiddenFields,
     /// `circulation.enrolment.patron_required_fields`.
@@ -1528,7 +1588,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 59] = [
+    pub const ALL: [Self; 61] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -1551,12 +1611,14 @@ impl ChoiceKey {
         Self::ReturnBeforeExpiry,
         Self::CardnumberLongest,
         Self::CardnumberShortest,
+        Self::ChangeStaffPassword,
         Self::DependentPrefillFields,
         Self::EnrolmentRenewalBase,
         Self::MembershipExpiryDaysNotice,
         Self::NoticeEmail,
         Self::NotifyBorrowerDeparture,
         Self::PatronAgeRestriction,
+        Self::PatronFoldedFields,
         Self::PatronHiddenFields,
         Self::PatronRequiredFields,
         Self::PatronSelfRegistrationAgeRestriction,
@@ -1616,12 +1678,14 @@ impl ChoiceKey {
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
             Self::CardnumberLongest => &CARDNUMBER_LONGEST,
             Self::CardnumberShortest => &CARDNUMBER_SHORTEST,
+            Self::ChangeStaffPassword => &CHANGE_STAFF_PASSWORD,
             Self::DependentPrefillFields => &DEPENDENT_PREFILL_FIELDS,
             Self::EnrolmentRenewalBase => &ENROLMENT_RENEWAL_BASE,
             Self::MembershipExpiryDaysNotice => &MEMBERSHIP_EXPIRY_DAYS_NOTICE,
             Self::NoticeEmail => &NOTICE_EMAIL,
             Self::NotifyBorrowerDeparture => &NOTIFY_BORROWER_DEPARTURE,
             Self::PatronAgeRestriction => &PATRON_AGE_RESTRICTION,
+            Self::PatronFoldedFields => &PATRON_FOLDED_FIELDS,
             Self::PatronHiddenFields => &PATRON_HIDDEN_FIELDS,
             Self::PatronRequiredFields => &PATRON_REQUIRED_FIELDS,
             Self::PatronSelfRegistrationAgeRestriction => &PATRON_SELF_REGISTRATION_AGE_RESTRICTION,
@@ -1692,6 +1756,7 @@ impl ChoiceKey {
             "circulation.due_date.return_before_expiry" => Some(Self::ReturnBeforeExpiry),
             "circulation.enrolment.cardnumber_longest" => Some(Self::CardnumberLongest),
             "circulation.enrolment.cardnumber_shortest" => Some(Self::CardnumberShortest),
+            "circulation.enrolment.change_staff_password" => Some(Self::ChangeStaffPassword),
             "circulation.enrolment.dependent_prefill_fields" => Some(Self::DependentPrefillFields),
             "circulation.enrolment.enrolment_renewal_base" => Some(Self::EnrolmentRenewalBase),
             "circulation.enrolment.membership_expiry_days_notice" => {
@@ -1702,6 +1767,7 @@ impl ChoiceKey {
                 Some(Self::NotifyBorrowerDeparture)
             }
             "circulation.enrolment.patron_age_restriction" => Some(Self::PatronAgeRestriction),
+            "circulation.enrolment.patron_folded_fields" => Some(Self::PatronFoldedFields),
             "circulation.enrolment.patron_hidden_fields" => Some(Self::PatronHiddenFields),
             "circulation.enrolment.patron_required_fields" => Some(Self::PatronRequiredFields),
             "circulation.enrolment.patron_self_registration_age_restriction" => {

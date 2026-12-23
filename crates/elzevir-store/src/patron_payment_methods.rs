@@ -21,7 +21,7 @@ fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
     StoreError::from(error).into()
 }
 
-/// Migration 282: the name of the method a payment was received in. Running it again
+/// Migration 284: the name of the method a payment was received in. Running it again
 /// changes nothing.
 pub(crate) fn add_column(connection: &Connection) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(

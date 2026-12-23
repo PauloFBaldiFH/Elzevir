@@ -7,8 +7,9 @@ use super::*;
 use serde_json::{Value, json};
 
 /// Title, class, book number and author of each imported record.
-const BOOKS: [(&str, &str, &str, &str); 5] = [
+const BOOKS: [(&str, &str, &str, &str); 6] = [
     ("Compiladores", "QA76.73", ".X99", "Cobblestone, Ana"),
+    ("Linguagens", "QA76.73", ".C66 1998", "Cobblestone, Ana"),
     ("Receitas", "TX749.5.B43", "", "Clark, Rui"),
     ("100 receitas", "TX749", "", ""),
     ("Inteiro", "QA76.73.J38 C66", "", "Campbell, Eva"),
@@ -79,8 +80,9 @@ fn a_library_without_an_author_table_gets_the_cutter_of_the_library_of_congress(
         request(address, "POST", &path, &headers, &body.to_string())
     };
     for (title, number, why) in [
-        // The book number imported apart from the class is not used, nor lost.
-        ("Compiladores", "QA76.73 .C63 2020", "a starting point"),
+        // The imported book number, unless it starts with another letter.
+        ("Linguagens", "QA76.73 .C66 2020", "came with the record"),
+        ("Compiladores", "QA76.73 .C63 2020", "so it was not used"),
         (
             "Receitas",
             "TX749.5.B43 C58 2020",
@@ -95,6 +97,14 @@ fn a_library_without_an_author_table_gets_the_cutter_of_the_library_of_congress(
         assert_eq!(answer["values"], json!([number]), "{answer}");
         let said = answer.pointer("/sources/0/why").unwrap().to_string();
         assert!(said.contains(why), "{said}");
+        let offered = answer.pointer("/sources/0/alternatives").unwrap();
+        if title == "Compiladores" {
+            assert_eq!(offered["options"][0]["number"], "QA76.73 .X99 2020");
+            let heading = offered["heading"].as_str().unwrap();
+            assert!(heading.contains("another book number"), "{heading}");
+        } else {
+            assert_eq!(*offered, Value::Null, "{answer}");
+        }
     }
     let whole = preview("Inteiro");
     assert!(whole.contains("already has two Cutters"), "{whole}");
