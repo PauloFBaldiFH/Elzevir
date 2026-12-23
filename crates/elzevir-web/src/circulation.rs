@@ -804,8 +804,10 @@ pub(crate) async fn answer(
 
 /// What the record shows beside the operations: the library's choices, the branches the desk
 /// may stand at, the messages of the patron, the loans as lines, what the patron says they
-/// already returned, and what was sent to them or waits to be.
+/// already returned, what was sent to them or waits to be, and the name of the account form
+/// (account.md, item 37).
 struct Beside {
+    send: String,
     policy: CirculationPolicy,
     desks: Vec<DeskOption>,
     messages: Option<MessagesPanel>,
@@ -841,7 +843,10 @@ async fn beside(
     let messages = crate::patron_messages::panel(state, patron, messages).await?;
     let (serial_alerts, routing_lists) = crate::serials::patron_rows(state, session, id).await;
     let (loans, claims) = crate::return_claims::on_record(state, id, loans).await;
+    let send = crate::security::random_token()
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE.into_response())?;
     Ok(Beside {
+        send,
         policy,
         desks,
         messages,
@@ -881,14 +886,10 @@ pub(crate) async fn page(
     };
     // The record is open: this patron is the service in progress (interface §24.4, item 5).
     crate::service::begin(state, session, headers, id).await;
-    let t = &state.inner.i18n;
     let lines = loan_lines(t, &current, &moment, (outcome.lent.as_deref(), &held));
     let beside = match beside(state, session, (at, &patron), lines, outcome.messages).await {
         Ok(beside) => beside,
         Err(response) => return response,
-    };
-    let Ok(send) = crate::security::random_token() else {
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let may_hold = session.identity.can(Permission::Holds);
     let (zoom, sections, section) = sections(headers, outcome.section, |section| match section {
@@ -930,7 +931,7 @@ pub(crate) async fn page(
         codes: crate::code_list::shown(outcome.codes, &current),
         notices: outcome.notices,
         receipt: outcome.receipt,
-        send,
+        send: beside.send,
         confirm: outcome.confirm,
         keep_offer: outcome.keep_offer,
         exception: outcome.exception,
