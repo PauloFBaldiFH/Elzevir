@@ -20,6 +20,9 @@ pub use staff_repository::{
     DepositCardFile, DepositCardVersion, DepositCardView, DeskFileFormat, DeskVersionRow,
     StaffDeposit, StaffDepositCard, StaffDepositFile,
 };
+pub use staff_return_claims::{
+    ClaimActions, ClaimTyped, ClaimableRow, ReturnClaimRow, StaffReturnClaims,
+};
 mod ai_settings;
 mod assistant;
 pub use assistant::{
@@ -132,6 +135,7 @@ mod staff_record_fields;
 mod staff_record_form;
 mod staff_registries;
 mod staff_reports;
+mod staff_return_claims;
 mod staff_routing_list;
 mod staff_serials;
 mod staff_shelf_inventory;
@@ -360,9 +364,9 @@ pub use staff_patrons::{
     CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption, DuplicateRow,
     DuplicatesView, EnrolmentEnding, EntryTyped, ExtraInput, FieldRule, FirstCategoryView,
     GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow, ListedCode, LoanLine,
-    Notice, PasswordSection, PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader,
-    PatronLine, ReductionTyped, RestrictionLift, RestrictionRow, RestrictionTyped, SheetChoices,
-    SheetLineView, SheetResult, SituationAction, SituationRow, SlipLine, SlipSection,
+    Notice, PasswordSection, PatronClaims, PatronFieldForm, PatronFormRules, PatronFormValues,
+    PatronHeader, PatronLine, ReductionTyped, RestrictionLift, RestrictionRow, RestrictionTyped,
+    SheetChoices, SheetLineView, SheetResult, SituationAction, SituationRow, SlipLine, SlipSection,
     StaffChargeReduction, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffManualEntry,
     StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors,
     StaffPatronRestrictions, StaffPatronSheet, StaffPatrons, StaffRenewal, StaffRestrictionTypes,

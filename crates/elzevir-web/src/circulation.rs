@@ -762,6 +762,42 @@ pub(crate) async fn answer(
     page(state, session, headers, ports, id, outcome).await
 }
 
+/// What the record shows beside the operations: the loans as lines, what the patron says they
+/// already returned, and what was sent to them or waits to be.
+struct Beside {
+    loans: Vec<elzevir_web_templates::LoanLine>,
+    claims: elzevir_web_templates::PatronClaims,
+    sent_notices: Vec<elzevir_web_templates::NoticeRow>,
+    serial_alerts: Vec<elzevir_web_templates::PatronAlertRow>,
+    routing_lists: Vec<elzevir_web_templates::PatronRoutingRow>,
+}
+
+impl Beside {
+    /// Whether the section of the notices has something to show.
+    fn told(&self) -> bool {
+        !(self.sent_notices.is_empty()
+            && self.serial_alerts.is_empty()
+            && self.routing_lists.is_empty())
+    }
+}
+
+async fn beside(
+    state: &AppState,
+    session: &ActiveSession,
+    id: PatronId,
+    loans: Vec<elzevir_web_templates::LoanLine>,
+) -> Beside {
+    let (serial_alerts, routing_lists) = crate::serials::patron_rows(state, session, id).await;
+    let (loans, claims) = crate::return_claims::on_record(state, id, loans).await;
+    Beside {
+        loans,
+        claims,
+        sent_notices: crate::notice_center::patron_rows(state, id).await,
+        serial_alerts,
+        routing_lists,
+    }
+}
+
 pub(crate) async fn page(
     state: &AppState,
     session: &ActiveSession,
@@ -795,20 +831,20 @@ pub(crate) async fn page(
         Ok(messages) => messages,
         Err(response) => return response,
     };
-    let (serial_alerts, routing_lists) = crate::serials::patron_rows(state, session, id).await;
+    let t = &state.inner.i18n;
+    let lines = loan_lines(t, &current, &moment, (outcome.lent.as_deref(), &held));
+    let beside = beside(state, session, id, lines).await;
     let Ok(send) = crate::security::random_token() else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    let sent_notices = crate::notice_center::patron_rows(state, id).await;
-    let unsent = sent_notices.is_empty() && serial_alerts.is_empty() && routing_lists.is_empty();
     let may_hold = session.identity.can(Permission::Holds);
     let (zoom, sections, section) = sections(headers, outcome.section, |section| match section {
         PatronSection::Loans => !current.is_empty(),
         PatronSection::Holds => may_hold || !holds.is_empty(),
-        PatronSection::Notices => !unsent,
+        PatronSection::Notices => beside.told(),
         PatronSection::Account | PatronSection::History | PatronSection::Registration => true,
     });
-    let (t, config) = (&state.inner.i18n, &state.inner.config);
+    let config = &state.inner.config;
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
     let status = status_of(&outcome.notices);
     let [due_preview, due_awaiting] = due_told(t, dues);
@@ -832,7 +868,8 @@ pub(crate) async fn page(
         section,
         keeps_history: patron.fields.reading_history == ReadingHistory::Kept,
         owed: (owed.0 > 0).then(|| t.get_with("patron-owes", "amount", &money(t, owed))),
-        loans: loan_lines(t, &current, &moment, (outcome.lent.as_deref(), &held)),
+        loans: beside.loans,
+        claims: beside.claims,
         desks,
         due_preview,
         due_awaiting,
@@ -860,13 +897,13 @@ pub(crate) async fn page(
         holds: crate::patron_holds::hold_rows(t, &holds),
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold,
-        sent_notices,
+        sent_notices: beside.sent_notices,
         may_pay: session.identity.can(Permission::ReceivePayments),
         may_write_off: session.identity.can(Permission::WriteOff),
         may_merge: session.identity.can(Permission::MergePatrons),
         may_restrict: session.identity.can(Permission::ManageRestrictions),
-        serial_alerts,
-        routing_lists,
+        serial_alerts: beside.serial_alerts,
+        routing_lists: beside.routing_lists,
     });
     answered(response, status, reveal_cpf)
 }
