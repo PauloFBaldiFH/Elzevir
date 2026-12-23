@@ -11,6 +11,7 @@ use super::*;
 /// patron. Returns both patrons.
 fn choosing(data: &Path) -> [i64; 2] {
     let first = library(data);
+    several_loans(data, first);
     let store = ElzevirStore::open(
         &data.join("elzevir.db"),
         &StoreConfig::default(),
@@ -99,7 +100,18 @@ fn the_date_is_chosen_only_with_the_permission_and_the_server_checks_it() {
 #[test]
 fn the_date_serves_a_whole_list_of_codes() {
     let data = tempfile::tempdir().unwrap();
-    let [patron, _] = choosing(data.path());
+    let [patron, next] = choosing(data.path());
+    // The second Item waits for the other patron, so its loan asks to be confirmed.
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, placed_on,
+                                created_at, priority, found)
+             SELECT ?1, instance_id, id, holding_branch, '2026-11-01',
+                    '2026-11-01T10:00:00Z', 0, 'W' FROM items WHERE barcode = '0002'",
+            [next],
+        )
+        .unwrap();
     let (server, address) = start(data.path());
     let soon = jiff::Zoned::now()
         .checked_add(3.days())
