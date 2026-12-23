@@ -305,9 +305,11 @@ impl Stopped {
 impl From<&KeepError> for Stopped {
     fn from(error: &KeepError) -> Self {
         match error {
-            KeepError::Lines | KeepError::Bytes | KeepError::Patrons => Self::Large,
             KeepError::Run(RunError::TooSlow { .. }) => Self::Slow,
-            KeepError::Run(RunError::TooWide { .. }) => Self::Large,
+            KeepError::Lines
+            | KeepError::Bytes
+            | KeepError::Patrons
+            | KeepError::Run(RunError::TooWide { .. }) => Self::Large,
             KeepError::Run(RunError::Unavailable(_)) => Self::Failed,
             KeepError::Run(RunError::NotAllowed) => Self::Account,
             KeepError::Run(RunError::Refused(

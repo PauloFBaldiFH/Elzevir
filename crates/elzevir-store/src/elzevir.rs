@@ -8,6 +8,7 @@ use elzevir_app::staff::{Permission, StaffAccount, StaffDirectory, StaffDirector
 use rusqlite::{ErrorCode, OptionalExtension, params};
 
 use crate::purchase_suggestions;
+use crate::reports::library as reports;
 use crate::{CommandFailed, CommandHandler, Store, StoreError, WriteTx};
 
 /// Applies [`WriteCommand`]s with SQL. Holds no state: the database is the state.
@@ -160,31 +161,23 @@ fn dispatch(
             owner,
             report_id,
             change,
-        } => crate::reports::library::apply_change(tx, *owner, *report_id, change),
+        } => reports::apply_change(tx, *owner, *report_id, change),
         WriteCommand::ChangeReportGroup { by, group, change } => {
-            crate::reports::library::institution::change_group(tx, *by, *group, change)
+            reports::institution::change_group(tx, *by, *group, change)
         }
-        WriteCommand::RecordReportRun(operator, run) => {
-            crate::reports::library::record_run(tx, *operator, run)
-        }
-        WriteCommand::KeepReportResult(operator, keep) => {
-            crate::reports::library::kept::keep(tx, *operator, keep)
-        }
+        WriteCommand::RecordReportRun(operator, run) => reports::record_run(tx, *operator, run),
+        WriteCommand::KeepReportResult(operator, keep) => reports::kept::keep(tx, *operator, keep),
         WriteCommand::DeleteReportResult {
             by,
             report_id,
             result,
-        } => crate::reports::library::kept::delete(tx, *by, *report_id, *result),
-        WriteCommand::ChangeReportAddress(by, change) => {
-            crate::reports::library::address::change(tx, *by, change)
-        }
+        } => reports::kept::delete(tx, *by, *report_id, *result),
+        WriteCommand::ChangeReportAddress(by, change) => reports::address::change(tx, *by, change),
         WriteCommand::ChangeReportSchedule(by, changed) => {
-            crate::reports::library::schedules::change(tx, *by, changed)
+            reports::schedules::change(tx, *by, changed)
         }
-        WriteCommand::NoteReportSchedule(note) => {
-            crate::reports::library::schedules::note(tx, note)
-        }
-        WriteCommand::SaveReport(owner, draft) => crate::reports::library::save(tx, *owner, draft),
+        WriteCommand::NoteReportSchedule(note) => reports::schedules::note(tx, note),
+        WriteCommand::SaveReport(owner, draft) => reports::save(tx, *owner, draft),
         WriteCommand::ImportMovements(cmd) => crate::movement_import::apply(tx, cmd),
         WriteCommand::ImportRecipe(page) => crate::recipe_catalog::write(tx, page),
         WriteCommand::ImportRecipePatrons(page) => crate::recipe_patrons::write(tx, page),
@@ -195,9 +188,7 @@ fn dispatch(
         WriteCommand::ImportAuthorities(cmd) => crate::authority_import::apply(tx, cmd),
         WriteCommand::MigrateKohaAuthorities(batch) => crate::koha_authorities::apply(tx, batch),
         WriteCommand::MigrateKohaList(list) => crate::koha_lists::apply(tx, list),
-        WriteCommand::BringReportGroups(shelves) => {
-            crate::reports::library::institution::bring_groups(tx, shelves)
-        }
+        WriteCommand::BringReportGroups(shelves) => reports::institution::bring_groups(tx, shelves),
         WriteCommand::MigrateKohaLabelBatches(cmd) => crate::koha_label_batches::apply(tx, cmd),
         WriteCommand::MigrateKohaCardBatches(cmd) => crate::koha_card_batches::apply(tx, cmd),
         // The audit row the writer has just written is the whole effect (koha-cutover.md,

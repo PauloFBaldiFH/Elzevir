@@ -351,13 +351,12 @@ impl Page {
             list: &list,
             run: &Saved::Own(self.report).address(),
             // The form of one is alone on its page.
-            rows: match changed {
-                Some(_) => Vec::new(),
-                None => {
-                    let rows = self.schedules.iter();
-                    rows.map(|schedule| self.row(state, &now, schedule))
-                        .collect()
-                }
+            rows: if changed.is_some() {
+                Vec::new()
+            } else {
+                let rows = self.schedules.iter();
+                rows.map(|schedule| self.row(state, &now, schedule))
+                    .collect()
             },
             limits: t.get_numbers(
                 "report-schedule-about",
