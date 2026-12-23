@@ -274,3 +274,147 @@ fn the_reports_of_the_institution_need_the_studio_and_the_token_of_the_session()
         assert_status(&request(addr, "GET", &path, "", ""), 303);
     }
 }
+
+/// Leaves an account with the permission to run in place of the Studio.
+fn only_runs(db: &rusqlite::Connection, login: &str, also: &[&str]) {
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission LIKE 'report%'
+         AND staff_id = (SELECT id FROM staff_accounts WHERE login = ?1)",
+        [login],
+    )
+    .unwrap();
+    for permission in ["run_reports"].iter().chain(also) {
+        db.execute(
+            "INSERT INTO staff_permissions (staff_id, permission)
+             SELECT id, ?2 FROM staff_accounts WHERE login = ?1",
+            [login, permission],
+        )
+        .unwrap();
+    }
+}
+
+#[test]
+fn an_account_that_only_runs_reports_runs_those_of_the_institution_and_writes_none() {
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    stacks(&db);
+    only_runs(&db, "other", &["report_export"]);
+    only_runs(&db, "recipient", &[]);
+    let (_server, addr) = start(data.path());
+    let sender = Who::new(addr, "sender");
+    sender.import("Mine");
+    sender.import("Shelf count");
+    assert_status(
+        &sender.give(2, "Shelf+count", "grupo=Stacks&subgrupo="),
+        303,
+    );
+    // One in SQL, as an account with that permission would give.
+    db.execute_batch(
+        "INSERT INTO report_definitions (id, owner, revision, name) VALUES (9, NULL, 1, 'By query');
+         INSERT INTO report_revisions (report_id, revision, mode, body)
+         VALUES (9, 1, 'sql', 'SELECT item_id FROM inventory_v1');",
+    )
+    .unwrap();
+    let send = |who: &Who, path: &str, fields: &str| {
+        let token = csrf(&who.get(LIST)).to_owned();
+        let headers = format!(
+            "{}Content-Type: application/x-www-form-urlencoded\r\n",
+            who.cookie
+        );
+        let body = format!("csrf={token}&{fields}");
+        request(addr, "POST", path, &headers, &body)
+    };
+
+    let runner = Who::new(addr, "other");
+    assert!(
+        runner
+            .get("/equipe/relatorios")
+            .contains(&format!(r#"href="{LIST}""#))
+    );
+    let list = runner.get(LIST);
+    assert_status(&list, 200);
+    assert!(
+        list.contains("Shelf count") && !list.contains("By query"),
+        "{list}"
+    );
+    assert!(!list.contains(&format!(r#"href="{STUDIO}""#)), "{list}");
+    assert!(!list.contains(&format!(r#"href="{LIST}/2""#)), "{list}");
+
+    let path = format!("{STUDIO}/2/rodar");
+    let answers = "q.codes=C0001&q.branch=71&q.since=2026-02-01&q.price=0";
+    let ran = run(addr, &runner.cookie, &path, answers);
+    assert_status(&ran, 200);
+    assert!(ran.contains("C0001") && ran.contains("format"), "{ran}");
+    assert!(!ran.contains("/historico"), "{ran}");
+    let file = run(
+        addr,
+        &runner.cookie,
+        &path,
+        &format!("{answers}&format=csv"),
+    );
+    assert_status(&file, 200);
+    let marked = send(&runner, LIST, "report_id=2&favorite=true");
+    assert_status(&marked, 303);
+
+    // Without the permission to export, the page and no file.
+    let reader = Who::new(addr, "recipient");
+    assert_status(&run(addr, &reader.cookie, &path, answers), 200);
+    let file = run(
+        addr,
+        &reader.cookie,
+        &path,
+        &format!("{answers}&format=csv"),
+    );
+    assert!(!file.starts_with("HTTP/1.1 200"), "{file}");
+
+    // Another person's, one that only the editor opens, and every page that writes.
+    for (path, status) in [
+        (format!("{STUDIO}/1/rodar"), 404),
+        (format!("{STUDIO}/9/rodar"), 404),
+        (STUDIO.to_owned(), 403),
+        (format!("{STUDIO}?id=2"), 403),
+        (format!("{STUDIO}/2/historico"), 403),
+        (format!("{STUDIO}/2/alteracoes"), 403),
+        (format!("{STUDIO}/modelos"), 403),
+        (format!("{LIST}/2"), 403),
+        (format!("{LIST}/grupos"), 403),
+    ] {
+        assert_status(&runner.get(&path), status);
+    }
+    let headers = format!("{}Accept: text/html\r\n", runner.cookie);
+    let refusal = request(addr, "GET", STUDIO, &headers, "");
+    assert!(refusal.contains("Report studio"), "{refusal}");
+    for fields in [
+        "acao=apagar&revision=1&name=Shelf+count",
+        "acao=guardar&grupo=X",
+    ] {
+        assert_status(&send(&runner, &format!("{LIST}/2"), fields), 403);
+    }
+    assert_status(&send(&runner, LIST, "report_id=1&favorite=true"), 404);
+}
+
+#[test]
+fn a_report_with_patrons_asks_whoever_runs_it_for_the_permission() {
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    only_runs(&db, "other", &[]);
+    only_runs(&db, "recipient", &["see_patrons"]);
+    let (_server, addr) = start(data.path());
+    let sender = Who::new(addr, "sender");
+    let names = serde_json::json!({
+        "version": 2, "entity": "patron",
+        "show": {"rows": {"columns": [{"field": "name"}]}}
+    });
+    assert_status(&import(addr, &sender.cookie, "Names", &names), 303);
+    assert_status(&sender.give(1, "Names", "grupo=&subgrupo="), 303);
+    let path = format!("{STUDIO}/1/rodar");
+    let noted = || -> i64 {
+        let sql = "SELECT count(*) FROM audit_log WHERE kind = 'reports.run'";
+        db.query_row(sql, [], |row| row.get(0)).unwrap()
+    };
+    let refused = run(addr, &sign_in(addr, "other"), &path, "");
+    assert!(!refused.starts_with("HTTP/1.1 200"), "{refused}");
+    assert_eq!(noted(), 0);
+    assert_status(&run(addr, &sign_in(addr, "recipient"), &path, ""), 200);
+    assert_eq!(noted(), 1);
+}

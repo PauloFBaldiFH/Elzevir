@@ -18,6 +18,8 @@ pub struct ReportRun<'a> {
     pub name: &'a str,
     /// Where the form goes: the address of the page itself.
     pub action: &'a str,
+    /// Whether the account writes reports, and does not only run them.
+    pub writes: bool,
     /// The report's own history, for its owner.
     pub history: Option<i64>,
     /// What is asked, in order.

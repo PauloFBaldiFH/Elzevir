@@ -20,8 +20,9 @@ use elzevir_app::staff::{Permission, StaffId};
 use elzevir_web_templates::{I18n, ReportAnswer, ReportQuestion, ReportRun};
 
 use super::lines::View;
-use super::{access, lines};
+use super::{lines, run_access};
 use crate::budgets::decimal_mark;
+use crate::refusal::lacks;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
@@ -29,7 +30,8 @@ use crate::{AppState, render};
 /// Room for a list at its limit of values, as a form writes them.
 pub(super) const MAX_FORM: usize = 512 * 1024;
 
-/// Which report of the library: one of the operator's own, or a revision shared with them.
+/// Which report of the library: one of the operator's own or of the institution, or a revision
+/// shared with them.
 #[derive(Clone, Copy)]
 pub(super) enum Saved {
     Own(i64),
@@ -46,10 +48,22 @@ impl Saved {
         }
     }
 
-    fn load(self, reader: &dyn ReportReader, by: StaffId) -> Result<Option<Draft>, ReportError> {
+    /// The report as `by` may run it. Without the Studio (`writes`), only one of the
+    /// institution.
+    fn load(
+        self,
+        reader: &dyn ReportReader,
+        by: StaffId,
+        writes: bool,
+    ) -> Result<Option<Draft>, ReportError> {
         match self {
             // The engine reads blocks only.
-            Self::Own(id) => reader.draft(by, id, false),
+            Self::Own(id) if writes => reader.draft(by, id, false),
+            Self::Own(id) => Ok(reader
+                .history(by, id, None, false)?
+                .filter(|history| history.of_institution)
+                .map(|history| history.selected)),
+            Self::Received(..) if !writes => Ok(None),
             Self::Received(id, revision) => reader.received_draft(by, id, revision),
         }
     }
@@ -108,6 +122,8 @@ struct Opened {
     running: Running,
     saved: Saved,
     revision: i64,
+    /// Whether the account writes reports, and does not only run them.
+    writes: bool,
     /// For each question, the values to pick from, when it has a list.
     offered: Vec<Option<Vec<(i64, String)>>>,
 }
@@ -128,7 +144,8 @@ async fn open(
     saved: Saved,
 ) -> Result<Opened, Box<Response>> {
     let refuse = |status: StatusCode| Box::new(status.into_response());
-    let (session, account) = access(state, headers).await?;
+    let (session, account) = run_access(state, headers).await?;
+    let writes = account.permissions.contains(&Permission::ReportStudio);
     let reader = (state.reports.clone()).ok_or_else(|| refuse(StatusCode::NOT_FOUND))?;
     let from = Arc::clone(&reader);
     let operator = account.id;
@@ -139,7 +156,7 @@ async fn open(
     let named = move |asked: &Asked| asked.field.exposure.open_to(&permissions);
     let listed = named.clone();
     let loaded = tokio::task::spawn_blocking(move || {
-        let Some(draft) = saved.load(from.as_ref(), operator)? else {
+        let Some(draft) = saved.load(from.as_ref(), operator, writes)? else {
             return Ok(None);
         };
         let Ok(report) = definition::open_in(&draft.body, &|named| {
@@ -166,6 +183,7 @@ async fn open(
         // It adds up loans, patrons, or funds, and still runs in the editor.
         let editor = format!("/equipe/relatorios/estudio?id={}", draft.id);
         return Err(match saved {
+            Saved::Own(_) if !writes => Box::new(lacks(&[Permission::ReportStudio])),
             Saved::Own(_) => Box::new(Redirect::to(&editor).into_response()),
             Saved::Received(..) => refuse(StatusCode::NOT_FOUND),
         });
@@ -192,6 +210,7 @@ async fn open(
         },
         saved,
         revision: draft.revision,
+        writes,
         offered,
     })
 }
@@ -385,9 +404,10 @@ impl Opened {
             csrf: &self.session.csrf,
             name: &self.running.name,
             action: &self.saved.address(),
+            writes: self.writes,
             history: match self.saved {
-                Saved::Own(id) => Some(id),
-                Saved::Received(..) => None,
+                Saved::Own(id) if self.writes => Some(id),
+                _ => None,
             },
             questions,
             refusal,

@@ -9,8 +9,8 @@ use elzevir_app::reports::compiler::{
     Access, Bound, FUNCTIONS, Filled, MAIN_CLASS, Query, RESOURCE, Statement, YEAR, compile,
     compile_across, names,
 };
+use elzevir_app::reports::institution::may_run;
 use elzevir_app::reports::model::{CodeList, EntityId};
-use elzevir_app::reports::projections::STUDIO;
 use elzevir_app::reports::run::{
     Asked, Heads, MAX_PAGE, Narrow, Piece, ReportPage, RunError, Totals, Visited,
 };
@@ -47,7 +47,7 @@ pub(super) fn page_with(
     reading(
         db,
         operator,
-        STUDIO,
+        false,
         asked.filled,
         limit,
         |tx, query, heads, branches| {
@@ -93,35 +93,27 @@ pub(super) fn visit(
     limit: Duration,
     visit: &mut dyn FnMut(Piece) -> ControlFlow<()>,
 ) -> Result<Visited, RunError> {
-    let needed = [STUDIO, &[Permission::ReportExport]].concat();
-    reading(
-        db,
-        operator,
-        &needed,
-        filled,
-        limit,
-        |tx, query, heads, _| {
-            let personal = query.personal().to_vec();
-            let mut whole = visit(Piece::Heads(heads)).is_continue();
-            if !whole {
-                return Ok(Visited {
-                    totals: None,
-                    personal,
-                });
-            }
-            read(tx, &query.lines(0, u64::MAX), |line| {
-                let next = visit(Piece::Line(line));
-                whole = next.is_continue();
-                next
-            })?;
-            let totals = if whole && query.totals() {
-                totals(tx, query)?.1
-            } else {
-                None
-            };
-            Ok(Visited { totals, personal })
-        },
-    )
+    reading(db, operator, true, filled, limit, |tx, query, heads, _| {
+        let personal = query.personal().to_vec();
+        let mut whole = visit(Piece::Heads(heads)).is_continue();
+        if !whole {
+            return Ok(Visited {
+                totals: None,
+                personal,
+            });
+        }
+        read(tx, &query.lines(0, u64::MAX), |line| {
+            let next = visit(Piece::Line(line));
+            whole = next.is_continue();
+            next
+        })?;
+        let totals = if whole && query.totals() {
+            totals(tx, query)?.1
+        } else {
+            None
+        };
+        Ok(Visited { totals, personal })
+    })
 }
 
 /// Gives this connection the rules a compiled report applies to a text.
@@ -161,11 +153,12 @@ pub(super) fn lend(db: &Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
-/// Reads a report as this account may, all of it at one instant, until the deadline.
+/// Reads a report as this account may, all of it at one instant, until the deadline. With
+/// `export` it leaves as a file.
 fn reading<T>(
     db: &mut Connection,
     operator: StaffId,
-    needed: &[Permission],
+    export: bool,
     filled: Filled<'_>,
     limit: Duration,
     read: impl FnOnce(&Connection, &Query, Heads, Vec<String>) -> rusqlite::Result<T>,
@@ -197,7 +190,10 @@ fn reading<T>(
     let Standing::Active(permissions) = standing else {
         return Err(RunError::NotAllowed);
     };
-    if !needed.iter().all(|needed| permissions.contains(needed)) {
+    let may = permissions.contains(&Permission::StaffInterface)
+        && may_run(&permissions)
+        && (!export || permissions.contains(&Permission::ReportExport));
+    if !may {
         return Err(RunError::NotAllowed);
     }
     let (branches, names): (Vec<BranchId>, _) = super::circulation::branches(&tx, operator)

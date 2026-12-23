@@ -935,6 +935,20 @@ In Koha every saved report belongs to everyone who opens reports. Until here eve
 
 Running, editing, the revisions, and the copies are the pages of the Studio, the same for both kinds of report.
 
+## Running apart from creating
+
+> Status: `RS6-02`. Basis: Koha's `reports.execute_reports` and `reports.create_reports` (`reports/guided_reports.pl`, `installer/data/mysql/mandatory/userpermissions.sql`). No migration.
+
+In Koha a member of the staff may run the saved reports without being able to write one. In the Studio both came with the same permission, so whoever needed one list also got the editor.
+
+1. **The permission.** "Run the institution's reports" (`run_reports`) opens the list of the reports of the institution, their questions, and their results. It opens no editor, no revision, no copy, and no personal report. The Studio runs reports as well, so an account with the Studio needs nothing more, and no account or profile loses anything.
+2. **What is listed.** The reports that run without the editor. One written in SQL, and one of version 1 that only the editor opens, are left out of the list of an account that only runs, and answer with the refusal page at their address.
+3. **What each account sees.** The run asks the account for the same as before: the branches granted to it, and the permission of each entity and field. A report with patrons asks for the permission to see patrons of whoever runs it, whoever wrote it, and the History notes who read which fields.
+4. **Files** still ask for the permission to export (`report_export`), now with running or with the Studio.
+5. **Favorites** are of each account, with the Studio or without.
+6. **At the address of the editor**, and at every other address of the Studio, an account that only runs gets the refusal page, which names the permission it lacks.
+7. **From Koha.** An account with `execute_reports` gets this permission and the one to export. Until here it got only the second, which opened nothing by itself.
+
 ## Reporting Studio • first analytical surface
 
 The fields and sources below are those of format version 1 and of the SQL

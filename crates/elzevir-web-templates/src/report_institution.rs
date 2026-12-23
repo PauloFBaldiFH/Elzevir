@@ -16,6 +16,8 @@ pub struct ReportsOfAll<'a> {
     pub csrf: &'a str,
     /// Whether the institution has a report this account may open.
     pub any: bool,
+    /// Whether the account writes reports, and does not only run them.
+    pub writes: bool,
     /// The reports on this page.
     pub rows: Vec<InstitutionReportRow>,
     /// How many there are, and which page this is.

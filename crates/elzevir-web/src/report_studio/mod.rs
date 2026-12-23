@@ -30,6 +30,7 @@ use elzevir_app::reports::catalog::{
     FieldComparison, FundOrders, HeadingLookup, InventorySource, MAX_OPERANDS, MAX_PROJECTION,
     Membership, MembershipOperand,
 };
+use elzevir_app::reports::institution::may_run;
 use elzevir_app::reports::studio::{
     Definition, Draft, Library, LibraryChange, PreviewError, valid_category,
 };
@@ -52,6 +53,11 @@ use crate::{AppState, render};
 /// account is read again on the page.
 pub(crate) fn uses_studio(state: &AppState, session: &ActiveSession) -> bool {
     state.reports.is_some() && session.identity.can(Permission::ReportStudio)
+}
+
+/// Whether the operator may run the reports of the institution, as `run_access` checks it.
+pub(crate) fn runs_reports(state: &AppState, session: &ActiveSession) -> bool {
+    state.reports.is_some() && may_run(&session.identity.permissions)
 }
 
 /// Whether the operator may describe a circulation report, as the guided page checks it.
@@ -165,6 +171,18 @@ async fn access(
 ) -> Result<(ActiveSession, StaffAccount), Box<Response>> {
     let (session, account) = super::reports::staff_access(state, headers).await?;
     if !account.permissions.contains(&Permission::ReportStudio) {
+        return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
+    }
+    Ok((session, account))
+}
+
+/// The same for a page that an account that only runs reports opens as well.
+async fn run_access(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<(ActiveSession, StaffAccount), Box<Response>> {
+    let (session, account) = super::reports::staff_access(state, headers).await?;
+    if !may_run(&account.permissions) {
         return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
     }
     Ok((session, account))

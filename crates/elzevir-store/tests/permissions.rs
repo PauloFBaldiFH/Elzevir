@@ -381,6 +381,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         // (staff-profiles.md, item 43b).
         Permission::SeePatrons
         | Permission::ReportSql
+        | Permission::RunReports
         | Permission::ReportExport
         | Permission::CheckExpiry
         | Permission::DeskException

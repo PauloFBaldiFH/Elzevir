@@ -11,6 +11,8 @@ use crate::{I18n, ReportRunLines};
 pub struct StaffReports<'a> {
     /// Show the inventory authoring entry point.
     pub studio: bool,
+    /// Whether the account runs the reports of the institution.
+    pub runs: bool,
     /// Show the branch-scoped circulation report link.
     pub circulation: bool,
     /// Show the report of the payments received.

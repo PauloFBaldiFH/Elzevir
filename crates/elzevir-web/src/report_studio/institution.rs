@@ -23,7 +23,7 @@ use elzevir_web_templates::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::{access, questions};
+use super::{access, questions, run_access};
 use crate::circulation::refused;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -60,7 +60,14 @@ struct Opened {
 
 impl Opened {
     async fn new(state: &AppState, headers: &HeaderMap) -> Result<Self, Response> {
-        let (session, account) = access(state, headers).await.map_err(|refused| *refused)?;
+        let who = access(state, headers).await;
+        Self::with(state, who.map_err(|refused| *refused)?)
+    }
+
+    fn with(
+        state: &AppState,
+        (session, account): (ActiveSession, StaffAccount),
+    ) -> Result<Self, Response> {
         let reader =
             (state.reports.clone()).ok_or_else(|| StatusCode::NOT_FOUND.into_response())?;
         Ok(Self {
@@ -70,17 +77,32 @@ impl Opened {
         })
     }
 
+    /// The same, for the list, which an account that only runs reports opens as well.
+    async fn to_run(state: &AppState, headers: &HeaderMap) -> Result<Self, Response> {
+        let who = run_access(state, headers).await;
+        Self::with(state, who.map_err(|refused| *refused)?)
+    }
+
     /// The same, for a form that carries the token of the session.
     async fn to_change(
         state: &AppState,
         headers: &HeaderMap,
         csrf: &str,
     ) -> Result<Self, Response> {
-        let opened = Self::new(state, headers).await?;
-        if !tokens_match(&opened.session.csrf, csrf) {
-            return Err(StatusCode::FORBIDDEN.into_response());
+        Self::new(state, headers).await?.sent_by(csrf)
+    }
+
+    fn sent_by(self, csrf: &str) -> Result<Self, Response> {
+        if tokens_match(&self.session.csrf, csrf) {
+            Ok(self)
+        } else {
+            Err(StatusCode::FORBIDDEN.into_response())
         }
-        Ok(opened)
+    }
+
+    /// Whether the account writes reports, and does not only run them.
+    fn writes(&self) -> bool {
+        (self.account.permissions).contains(&Permission::ReportStudio)
     }
 
     fn sql(&self) -> bool {
@@ -248,7 +270,7 @@ async fn list(
     headers: HeaderMap,
     Query(asked): Query<Asked>,
 ) -> Response {
-    let opened = match Opened::new(&state, &headers).await {
+    let opened = match Opened::to_run(&state, &headers).await {
         Ok(opened) => opened,
         Err(response) => return response,
     };
@@ -272,6 +294,10 @@ async fn list(
         return Redirect::to(LIST).into_response();
     }
     let words = search_text(&asked.q);
+    if !opened.writes() {
+        // The others open in the Studio.
+        reports.retain(|report| !report.saved.7);
+    }
     let any = !reports.is_empty();
     reports.retain(|report| {
         (words.is_empty() || search_text(&report.saved.1).contains(&words))
@@ -300,6 +326,7 @@ async fn list(
         t,
         csrf: &opened.session.csrf,
         any,
+        writes: opened.writes(),
         rows,
         count: t.get_numbers(
             "report-all-count",
@@ -358,7 +385,8 @@ async fn favorite(
     headers: HeaderMap,
     Form(form): Form<Mark>,
 ) -> Response {
-    let opened = match Opened::to_change(&state, &headers, &form.csrf).await {
+    let opened = Opened::to_run(&state, &headers).await;
+    let opened = match opened.and_then(|opened| opened.sent_by(&form.csrf)) {
         Ok(opened) => opened,
         Err(response) => return response,
     };
