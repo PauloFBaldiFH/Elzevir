@@ -2936,6 +2936,7 @@ mod edition;
 mod item_batches;
 #[path = "staff_catalog/kept.rs"]
 mod kept;
+mod lines;
 #[path = "staff_catalog/looking_for_covers.rs"]
 mod looking_for_covers;
 #[path = "staff_catalog/moving.rs"]

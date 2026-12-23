@@ -56,6 +56,7 @@ async function walk(browser, base, password, silent, quick) {
 
   const station = page.locator(".draft-station");
   const answer = (name) => station.locator(".draft-source", { hasText: name }).locator(".draft-answer");
+  const lines = station.locator(".draft-lines");
   const status = () => station.locator(".draft-search-state [role=status]").textContent();
   const stop = station.locator('[data-action="draft-stop"]');
   const shows = (locator, text) => locator.filter({ hasText: text }).waitFor();
@@ -65,7 +66,7 @@ async function walk(browser, base, password, silent, quick) {
     await page.keyboard.press("Enter");
     const [socket] = await connected;
     socket.resume();
-    await shows(answer("Quick"), "O rio das águas claras");
+    await shows(lines, "O rio das águas claras");
     await shows(answer("Silent"), "Searching…");
     assert.equal(await status(), "Searching the servers…");
     assert.ok(await stop.isVisible());
@@ -89,7 +90,7 @@ async function walk(browser, base, password, silent, quick) {
   await page.keyboard.press("Enter");
   await second.closed;
   await shows(answer("Silent"), "Not answered: the search was stopped.");
-  assert.equal(await answer("Quick").getByText("O rio das águas claras").count(), 1);
+  assert.equal(await lines.getByText("O rio das águas claras").count(), 1);
   assert.equal(await status(), "Search stopped. The answers that came stay below.");
   assert.ok(await stop.isHidden());
   const focused = () => page.evaluate(() => document.activeElement.dataset.action);
@@ -100,7 +101,7 @@ async function walk(browser, base, password, silent, quick) {
   assert.equal(await focused(), "draft-again");
   await page.keyboard.press("Enter");
   await answer("Quick").getByText("Kept answer").waitFor({ state: "detached" });
-  await shows(answer("Quick"), "O rio das águas claras");
+  await shows(lines, "O rio das águas claras");
   await page.waitForFunction(() => document.activeElement.dataset.action === "draft-approve");
   assert.equal(quick.asked, 2);
 
@@ -123,7 +124,7 @@ async function walk(browser, base, password, silent, quick) {
   }
   await page.keyboard.press("Enter");
   await shows(answer("Silent"), "Not asked:");
-  await shows(answer("Quick"), "O rio das águas claras");
+  await shows(lines, "O rio das águas claras");
   await stop.waitFor({ state: "hidden" });
   await tryNow(page, base, silent);
   await page.close();
