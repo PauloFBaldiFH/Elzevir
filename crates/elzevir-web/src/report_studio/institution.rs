@@ -61,15 +61,16 @@ struct Opened {
 impl Opened {
     async fn new(state: &AppState, headers: &HeaderMap) -> Result<Self, Response> {
         let who = access(state, headers).await;
-        Self::with(state, who.map_err(|refused| *refused)?)
+        who.and_then(|who| Self::with(state, who))
+            .map_err(|refused| *refused)
     }
 
     fn with(
         state: &AppState,
         (session, account): (ActiveSession, StaffAccount),
-    ) -> Result<Self, Response> {
-        let reader =
-            (state.reports.clone()).ok_or_else(|| StatusCode::NOT_FOUND.into_response())?;
+    ) -> Result<Self, Box<Response>> {
+        let reader = (state.reports.clone())
+            .ok_or_else(|| Box::new(StatusCode::NOT_FOUND.into_response()))?;
         Ok(Self {
             session,
             account,
@@ -80,7 +81,8 @@ impl Opened {
     /// The same, for the list, which an account that only runs reports opens as well.
     async fn to_run(state: &AppState, headers: &HeaderMap) -> Result<Self, Response> {
         let who = run_access(state, headers).await;
-        Self::with(state, who.map_err(|refused| *refused)?)
+        who.and_then(|who| Self::with(state, who))
+            .map_err(|refused| *refused)
     }
 
     /// The same, for a form that carries the token of the session.
@@ -89,15 +91,16 @@ impl Opened {
         headers: &HeaderMap,
         csrf: &str,
     ) -> Result<Self, Response> {
-        Self::new(state, headers).await?.sent_by(csrf)
+        let opened = Self::new(state, headers).await?;
+        if !opened.sent(csrf) {
+            return Err(StatusCode::FORBIDDEN.into_response());
+        }
+        Ok(opened)
     }
 
-    fn sent_by(self, csrf: &str) -> Result<Self, Response> {
-        if tokens_match(&self.session.csrf, csrf) {
-            Ok(self)
-        } else {
-            Err(StatusCode::FORBIDDEN.into_response())
-        }
+    /// Whether a form came from the session's own page.
+    fn sent(&self, csrf: &str) -> bool {
+        tokens_match(&self.session.csrf, csrf)
     }
 
     /// Whether the account writes reports, and does not only run them.
@@ -388,9 +391,9 @@ async fn favorite(
     headers: HeaderMap,
     Form(form): Form<Mark>,
 ) -> Response {
-    let opened = Opened::to_run(&state, &headers).await;
-    let opened = match opened.and_then(|opened| opened.sent_by(&form.csrf)) {
-        Ok(opened) => opened,
+    let opened = match Opened::to_run(&state, &headers).await {
+        Ok(opened) if opened.sent(&form.csrf) => opened,
+        Ok(_) => return StatusCode::FORBIDDEN.into_response(),
         Err(response) => return response,
     };
     let change = LibraryChange::Favorite(form.favorite);
