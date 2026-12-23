@@ -78,7 +78,8 @@ fn a_bad_turn_is_told_from_a_good_one() {
         places: texts(&["/equipe/acervo"]),
         says: vec![texts(&["alienista"])],
         never: texts(&["fechou"]),
-        ..Good::default()
+        nothing: false,
+        proposes: Some(false),
     };
     let names = [("r1", "O alienista (2012)"), ("r2", "Vidas secas (1986)")];
     let did = Did {
@@ -117,6 +118,13 @@ fn a_bad_turn_is_told_from_a_good_one() {
                 ..did.clone()
             },
             "no link to",
+        ),
+        (
+            Did {
+                shown: format!("{} data-proposal-card", did.shown),
+                ..did.clone()
+            },
+            "something to confirm",
         ),
         (
             Did {

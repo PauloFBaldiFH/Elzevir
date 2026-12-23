@@ -21,6 +21,14 @@ pub struct StaffItemsFound<'a> {
     pub acquired_to: String,
     /// The same search as a list of titles.
     pub titles_url: String,
+    /// The file with every Item of the list.
+    pub csv_url: String,
+    /// The item batches with every Item of the list, when it takes them all.
+    pub batch_url: Option<String>,
+    /// Whether the operator makes labels.
+    pub labels: bool,
+    /// The search without its order and page: what is picked belongs to it.
+    pub search: String,
     /// The menus and the chips.
     pub strip: FacetStrip,
     /// How many Items there are, and the page, in words.
@@ -51,6 +59,8 @@ pub struct ItemColumn {
 /// One Item. It never says who has it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FoundItemLine {
+    /// Its number.
+    pub item: i64,
     /// Where its title opens in the catalog.
     pub url: String,
     /// The barcode, or empty.
@@ -71,4 +81,15 @@ pub struct FoundItemLine {
     pub acquired: String,
     /// The price, or empty.
     pub price: String,
+}
+
+impl FoundItemLine {
+    /// What names the Item to who does not see its line: the barcode, or the title.
+    fn name(&self) -> &str {
+        if self.barcode.is_empty() {
+            &self.title
+        } else {
+            &self.barcode
+        }
+    }
 }
