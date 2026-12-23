@@ -13,7 +13,7 @@ use elzevir_app::catalog::{CatalogReader, CatalogRefusal};
 use elzevir_app::editing::{Edit, EditFailed};
 use elzevir_app::quality_rules::{TITLES_PER_PAGE, TitleToCatalog, TitlesToCatalog};
 use elzevir_app::staff::Permission;
-use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::catalog::{InstanceId, WorkId};
 use elzevir_web_templates::{I18n, TitleToCatalogView, TitlesToCatalogPage};
 use serde::Deserialize;
 
@@ -92,21 +92,28 @@ async fn read(state: &AppState, page: usize) -> Option<(TitlesToCatalog, Vec<Opt
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let read = tokio::task::spawn_blocking(move || {
         let found = rules.titles_to_catalog(page).ok()?;
-        let links = found.titles.iter().map(|title| href(&*catalog, title));
+        let links = found
+            .titles
+            .iter()
+            .map(|title| record_href(&*catalog, title.work, title.instance));
         let links = links.collect();
         Some((found, links))
     });
     read.await.ok()?
 }
 
-/// The listing page that opens the family of `title`, with the focus on its Instance. A
-/// family that cannot be read leaves the title without a link.
-fn href(catalog: &dyn CatalogReader, title: &TitleToCatalog) -> Option<String> {
-    let work = catalog.move_work(title.work).ok()??;
+/// The listing page that opens the family of `work`, with the focus on `instance`. A family
+/// that cannot be read leaves the title without a link.
+pub(crate) fn record_href(
+    catalog: &dyn CatalogReader,
+    work: WorkId,
+    instance: InstanceId,
+) -> Option<String> {
+    let work = catalog.move_work(work).ok()??;
     Some(format!(
         "{}/instancia-{}",
         destination_page(&work),
-        title.instance.0
+        instance.0
     ))
 }
 

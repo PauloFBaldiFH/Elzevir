@@ -82,6 +82,16 @@ impl Person {
         }
     }
 
+    /// Ticks or unticks a box of the choice, or takes every mark away.
+    fn choose(&self, body: &str) -> String {
+        let headers = format!(
+            "{}Content-Type: application/json\r\nx-elzevir-csrf: {}\r\n",
+            self.session, self.csrf
+        );
+        let path = "/equipe/acervo/servidores-da-busca";
+        request(self.address, "POST", path, &headers, body)
+    }
+
     fn add(&self, name: &str, more: &str) -> String {
         self.post(&format!("{LIST}/novo"), &fields(name, more))
     }
@@ -418,4 +428,74 @@ fn a_test_that_cannot_start_says_what_to_correct() {
     let cata = Person::of(address, "cata");
     let page = cata.add("Vizinha", "testar=digitado");
     assert!(page.starts_with("HTTP/1.0 403"), "{page}");
+}
+
+/// The servers a search asks, by the names of their answers' places.
+fn asked(page: &str) -> Vec<&str> {
+    page.split("draft-source-name\">")
+        .skip(1)
+        .map(|slot| slot.split('<').next().unwrap())
+        .collect()
+}
+
+#[test]
+fn each_operator_chooses_which_servers_the_search_asks() {
+    const STATION: &str = "/equipe/acervo/nova";
+    let data = tempfile::tempdir().unwrap();
+    let (_server, address) = library(data.path());
+    let ana = Person::of(address, "ana");
+    let cata = Person::of(address, "cata");
+    assert!(!cata.get(STATION).contains("draft-station"));
+
+    ana.add("Alfa", "em_uso=1");
+    ana.add("Beta", "");
+    ana.add("Gama", "em_uso=1");
+    ana.add("Nomes", "em_uso=1&tipo=authority");
+    let page = cata.get(STATION);
+    assert_eq!(asked(&page), ["Alfa", "Gama"], "{page}");
+    assert!(page.contains("Servers asked: 2 of 3"), "{page}");
+    assert!(!page.contains("draft-choice-reset"));
+
+    // Each box is kept at once, for this operator alone.
+    let kept = cata.choose(r#"{"records":"bibliographic","server":2,"asked":true}"#);
+    assert_eq!(asked(&kept), ["Alfa", "Beta", "Gama"], "{kept}");
+    cata.choose(r#"{"records":"bibliographic","server":1,"asked":false}"#);
+    let page = cata.get(STATION);
+    assert_eq!(asked(&page), ["Beta", "Gama"]);
+    assert!(page.contains("draft-choice-reset"), "{page}");
+    let list = ana.get(LIST);
+    assert!(list.contains("aria-label=\"Stop asking: Alfa\""), "{list}");
+    assert!(list.contains("aria-label=\"Ask: Beta\""), "{list}");
+
+    // The search asks what was chosen: the third place is empty.
+    let ask = |place| cata.get(&format!("/equipe/acervo/fontes/{place}?title=rio"));
+    assert!(ask(2).starts_with("HTTP/1.0 404"));
+
+    // Hidden by the library: gone from the choice, whatever the mark says.
+    ana.post(
+        &format!("{LIST}/2/situacao"),
+        "situacao=hidden&row_version=1",
+    );
+    let page = cata.get(STATION);
+    assert_eq!(asked(&page), ["Gama"]);
+    assert!(page.contains("Servers asked: 1 of 2"), "{page}");
+
+    // With no box ticked the page says so, and one step brings the library's list back.
+    let none = cata.choose(r#"{"records":"bibliographic","server":3,"asked":false}"#);
+    assert!(asked(&none).is_empty());
+    assert!(none.contains("No server is asked."), "{none}");
+    let back = cata.choose(r#"{"records":"bibliographic"}"#);
+    assert_eq!(asked(&back), ["Alfa", "Gama"]);
+    assert!(!back.contains("draft-choice-reset"));
+
+    // A server deleted meanwhile, somebody who does not catalogue, and a wrong kind.
+    let gone = cata.choose(r#"{"records":"bibliographic","server":99,"asked":true}"#);
+    assert!(gone.contains("this server is no longer"), "{gone}");
+    let ana_chooses = ana.choose(r#"{"records":"bibliographic","server":1,"asked":false}"#);
+    assert!(ana_chooses.starts_with("HTTP/1.0 403"), "{ana_chooses}");
+    let wrong = cata.choose(r#"{"records":"books","server":1,"asked":false}"#);
+    assert!(wrong.starts_with("HTTP/1.0 422"), "{wrong}");
+    // A choice is a preference of a person, not a change of the server.
+    let history = ana.get(&format!("{LIST}/1/historico"));
+    assert_eq!(history.matches("class=\"history-when\"").count(), 1);
 }

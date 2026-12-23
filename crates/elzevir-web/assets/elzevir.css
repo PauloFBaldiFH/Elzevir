@@ -355,6 +355,11 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 .shelf-list li { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
 .shelf-end { margin-top: 18px; }
 .shelf-links { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; }
+.items-found-form { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: end; margin: 12px 0; }
+.items-found-status { font-weight: 600; }
+.items-found-lines .amount { text-align: right; font-variant-numeric: tabular-nums; }
+.items-found-lines th a { color: inherit; }
+.items-found-apart { font-weight: 600; }
 .inventory-marks { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0; }
 .strip-action button, a.strip-action { padding: 2px 8px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; background: var(--elzevir-color-soft); color: inherit; font-size: 12px; }
 .strip-count { margin: 6px 0 0; color: var(--elzevir-color-muted); }
@@ -1633,6 +1638,12 @@ a.card-works { text-decoration: none; }
 .draft-query label { display: flex; flex-direction: column; gap: 2px; font-size: 0.8rem; color: var(--text-muted); }
 .draft-query input { font: inherit; min-width: 0; width: 12rem; max-width: 100%; padding: 5px 8px; border: 1px solid var(--card-border); border-radius: 6px; background: var(--card-bg); color: var(--text-main); }
 .draft-query-error { color: var(--elzevir-color-error); margin: 8px 0 0; }
+.draft-choice { margin: 10px 0 0; font-size: 0.88rem; }
+.draft-choice summary { cursor: pointer; width: fit-content; }
+.draft-choice-servers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 6px 14px; margin: 8px 0; max-height: 14rem; overflow-y: auto; padding: 3px; }
+.draft-choice-servers label { overflow-wrap: anywhere; }
+.draft-choice button { font: inherit; border: 1px solid var(--card-border); border-radius: 8px; padding: 5px 12px; background: transparent; color: var(--text-main); cursor: pointer; }
+.draft-choice-left-out, .draft-choice-said { color: var(--elzevir-color-error); }
 .draft-sources { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
 .draft-source { border: 1px dashed var(--card-border); border-radius: 10px; padding: 10px 12px; }
 .draft-source-name { margin: 0 0 6px; font-size: 0.9rem; }

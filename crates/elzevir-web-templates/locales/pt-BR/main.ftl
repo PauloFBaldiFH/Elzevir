@@ -246,6 +246,10 @@ hub-pending-titles-to-catalog = { $count ->
         [one] 1 título recebido a catalogar
        *[other] { $count } títulos recebidos a catalogar
     }
+hub-pending-desk-records = { $count ->
+        [one] 1 registro mínimo a revisar
+       *[other] { $count } registros mínimos a revisar
+    }
 hub-pending-past-bin = { $count ->
     [one] Lixeira: 1 linha passou do prazo
    *[other] Lixeira: { $count } linhas passaram do prazo
@@ -4279,6 +4283,7 @@ opac-privacy-suggestions-days = Uma sugestão de compra que não aguarda mais de
 } depois da última mudança.
 opac-privacy-suggestions-kept = As suas sugestões de compra ficam até a biblioteca apagá-las.
 opac-privacy-account = Os seus débitos e pagamentos ficam como registro financeiro da biblioteca, também depois que o cadastro é anonimizado.
+opac-privacy-notices-copied = A biblioteca recebe uma cópia de cada aviso que manda para você por e-mail. Essa cópia fica na caixa de e-mail da biblioteca enquanto ela a guardar lá, também depois que os seus dados são apagados aqui.
 opac-privacy-openings-title = Quem abriu o seu cadastro
 opac-privacy-openings-intro = Quantas vezes por mês a equipe da biblioteca abriu o seu cadastro, viu o seu CPF completo ou copiou os seus dados. Os nomes da equipe não aparecem.
 opac-privacy-openings-none = A equipe da biblioteca não abriu o seu cadastro.
@@ -5828,6 +5833,13 @@ studio-measure-least = { $field }: menor
 studio-field-or = { $first } ou { $second }
 studio-measure-share = { $measure } (%)
 studio-run-totals = Total do relatório
+studio-part-year = { $field }: ano
+studio-part-month = { $field }: mês
+studio-part-week = { $field }: semana de
+studio-part-month-of-year = { $field }: mês do ano
+studio-part-day-of-month = { $field }: dia do mês
+studio-part-weekday = { $field }: dia da semana
+studio-month = { $month } de { $year }
 studio-measure-greatest = { $field }: maior
 studio-block-rows = Listar cada { $entity }
 studio-block-summary = Resumir por grupo cada { $entity }
@@ -7064,6 +7076,9 @@ history-merge-undone = Desfez uma fusão de registros
 history-items-purged = Exemplares apagados para sempre da lixeira: { $items }
 history-item-moved = Exemplar movido para outro registro
 history-cataloging-finished = Catalogação dada como pronta
+history-created-at-desk = Criado no balcão, como registro mínimo
+history-desk-record-shown = Registro mínimo revisado: mostrado ao público
+history-desk-record-kept = Registro mínimo revisado: mantido oculto
 history-other = Outra alteração
 edit-done-hint = Ctrl+Enter
 edit-saved = Salvo
@@ -7392,6 +7407,25 @@ items-column-collection = Coleção
 items-column-policy = Política de circulação
 items-column-copy = Exemplar
 items-column-price = Preço
+
+## Os exemplares de uma busca em lista (docs/specs/catalog/items-as-a-list.md)
+items-found = Exemplares em lista
+items-found-hint = Uma linha para cada exemplar, com as mesmas palavras e filtros do acervo. Os números dos menus contam títulos.
+items-found-as-items = Ver como exemplares
+items-found-as-titles = Ver como títulos
+items-found-words = Palavras
+items-found-acquired-from = Adquirido de
+items-found-acquired-to = até
+items-found-show = Mostrar
+items-found-title = Título
+items-found-place = Unidade e lugar
+items-found-acquired = Adquirido em
+items-found-total = { $count ->
+    [one] { $count } exemplar
+   *[other] { $count } exemplares
+}
+items-found-none = Nenhum exemplar atende a esta busca. Tire um filtro ou mude as palavras.
+items-found-shelf-limit = A ordem da estante vale para até { $limit } exemplares, por isso estes vieram pelo código de barras. Escolha uma unidade, uma localização ou uma classe para usá-la.
 items-keys-hint = As setas movem o foco, Enter edita e desce, F2 edita, Ctrl+D copia a célula acima e Esc cancela. Ler um código de barras na última linha adiciona uma linha. Ctrl+V cola um bloco de células copiado de uma planilha.
 items-error-price = Digite o preço como 12,50 ou 12.50.
 items-error-branch = Nenhuma unidade tem esse ID.
@@ -7918,6 +7952,7 @@ staff-permission-catalog_policy = Política do catálogo: códigos de barras aut
 staff-permission-catalog_servers = Servidores de catálogos: a lista de catálogos de outras bibliotecas de onde se copiam registros
 staff-permission-opac_appearance = Portal e aparência: a cara do portal, notas públicas e a estação de captura
 staff-permission-cataloguing = Catalogação
+staff-permission-fast_cataloging = Registros mínimos no balcão
 staff-permission-public_lists = Listas da biblioteca no OPAC
 staff-permission-operate_desk = Operar o balcão: emprestar, receber de volta e renovar
 staff-permission-manage_restrictions = Gerir restrições: restringir um leitor e retirar uma restrição
@@ -7982,6 +8017,7 @@ staff-permission-about-catalog_policy = Abre Configurações do catálogo. Os c�
 staff-permission-about-catalog_servers = Inclui, altera e retira os catálogos consultados ao procurar um registro novo. A mudança vale na hora para toda a equipe.
 staff-permission-about-opac_appearance = Abre Aparência e IA para catalogação, e escreve recados públicos. Quem visita o portal vê a mudança na hora.
 staff-permission-about-cataloguing = Criar, editar e importar registros, exemplares e autoridades; inventário; unidades e políticas; lotes de etiquetas. Apagar exemplares é uma permissão à parte.
+staff-permission-about-fast_cataloging = No balcão, cria um registro mínimo para um livro da biblioteca que ninguém catalogou, para que possa ser emprestado. O registro fica oculto do público até quem cataloga revisar. Quem tem Catalogação não precisa dela.
 staff-permission-about-public_lists = Abre Listas da biblioteca: criar, preencher, publicar e apagar. O portal mostra as publicadas a todos.
 staff-permission-about-operate_desk = Abre Devolução, Renovação, Avisos impressos e o cadastro do leitor no balcão, onde pode mostrar o CPF completo. Cada abertura de cadastro fica registrada. Reservas e pagamentos são permissões à parte.
 staff-permission-about-manage_restrictions = No cadastro do leitor, restringe com um motivo e retira uma restrição ou suspensão antes do fim. Anda junto com o balcão.
@@ -8841,7 +8877,7 @@ authority-sources-close = Fechar as fontes de autoridade
 
 # Os servidores de onde se copiam registros (docs/specs/catalog/copy-cataloging.md, itens 6b a 6h)
 sources-title = Servidores de outros catálogos
-sources-hint = A busca de um registro novo consulta estes catálogos de outras bibliotecas, nesta ordem. Uma mudança vale para a equipe toda a partir da próxima busca.
+sources-hint = A busca de um registro novo consulta estes catálogos de outras bibliotecas, nesta ordem. Uma mudança vale para a equipe toda a partir da próxima busca. Cada pessoa pode escolher outros na própria busca.
 sources-add = Novo servidor
 sources-new = Novo servidor de outro catálogo
 sources-one = Servidor { $name }
@@ -8987,6 +9023,11 @@ sources-test-unreadable = Um registro veio, e não é um que o Elzevir consiga u
 sources-not-saved = Não foi salvo: { $why }
 sources-not-tested = Não foi testado: { $why }
 sources-error-word = a palavra procurada passa de { $limit } caracteres. Escreva uma palavra só.
+sources-choice = Servidores consultados: { $asked } de { $total }
+sources-choice-hint = Escolha quais servidores as suas buscas consultam. A escolha é só sua e vale para as próximas buscas.
+sources-choice-reset = Voltar à escolha da biblioteca
+sources-choice-none = Nenhum servidor é consultado. Próximo passo: marque pelo menos um acima.
+sources-choice-failed = A escolha não foi guardada, porque o sistema não respondeu. Próximo passo: marque de novo.
 trail-source-server-about = Servidor { $name }
 trail-source-server-gone = Servidor número { $number }, apagado
 trail-source-server-back = Voltar ao servidor
@@ -9479,6 +9520,45 @@ to-catalog-done = Saiu da lista: { $title }.
 to-catalog-done-untitled = O título saiu da lista.
 to-catalog-gone = Nada mudou: este título já não estava na lista. Alguém o concluiu, o registro ficou completo ou o recebimento foi desfeito.
 to-catalog-pages = Páginas dos títulos recebidos
+desk-record-heading = Registro mínimo no balcão
+desk-record-intro = Para um livro da biblioteca que ninguém catalogou. O registro nasce oculto do público e espera o catalogador, e o livro já pode ser emprestado.
+desk-record-barcode = Código de barras
+desk-record-title = Título
+desk-record-author = Autor (opcional)
+desk-record-isbn = ISBN (opcional)
+desk-record-policy = Política de circulação
+desk-record-branch = O exemplar é criado em { $branch }, a unidade em que você está trabalhando.
+desk-record-create = Criar o registro
+desk-record-create-anyway = Criar mesmo assim
+desk-record-no-branch = Um exemplar precisa de uma unidade, e não há nenhuma em que você possa trabalhar. Quem cataloga cria unidades em Cadastros; quem cuida das contas da equipe diz onde cada conta trabalha.
+desk-record-findings = Confira antes de criar
+desk-record-open = Abrir o registro
+desk-record-found-isbn-barcode = O código { $code } é o ISBN impresso no livro, igual em todos os exemplares da edição. Leia a etiqueta da biblioteca, se houver.
+desk-record-found-alike = O acervo já tem o código de barras { $barcode }, em “{ $title }”. Pode ser este mesmo livro, com a etiqueta gasta.
+desk-record-found-same-isbn = “{ $title }” já tem este ISBN. Este pode ser mais um exemplar dele, que quem cataloga acrescenta àquele registro.
+desk-record-taken = Nada foi criado: o código de barras { $barcode } já está em “{ $title }”.
+desk-record-created = Criado: “{ $title }”, código de barras { $barcode }. Já pode ser emprestado.
+desk-record-list = Ver os que esperam revisão
+desk-record-error-barcode-empty = Leia ou digite o código de barras da etiqueta.
+desk-record-error-barcode = Um código de barras tem no máximo 64 caracteres e nenhum espaço no meio.
+desk-record-error-policy = Escolha a política de circulação.
+desk-records-title = Registros mínimos a revisar
+desk-records-intro = O balcão criou estes registros para emprestar um livro que não estava catalogado. O público não os vê. Complete cada um no acervo e depois diga aqui se o público pode ver.
+desk-records-total = { $count ->
+        [one] 1 registro espera revisão
+       *[other] { $count } registros esperam revisão
+    }
+desk-records-since = Criado em
+desk-records-by = Criado por
+desk-records-review = Revisar
+desk-records-show = Revisado: mostrar no OPAC
+desk-records-show-of = Revisado, mostrar no OPAC: { $title }
+desk-records-keep = Revisado: manter oculto
+desk-records-keep-of = Revisado, manter oculto: { $title }
+desk-records-done = Saiu da lista: { $title }.
+desk-records-done-untitled = O registro saiu da lista.
+desk-records-gone = Nada mudou: este registro já não estava na lista. Alguém o revisou, ou ele foi para a lixeira.
+desk-records-pages = Páginas dos registros mínimos
 
 ## Valores padrão do registro novo (docs/specs/catalog/record-creation.md, itens 37 a 46).
 defaults-title = Valores padrão do registro novo
