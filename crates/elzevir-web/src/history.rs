@@ -109,13 +109,20 @@ async fn history(state: &AppState, headers: &HeaderMap, entity: EntityKind, id: 
     }
     let port = Arc::clone(&state.inner.staff_ports.history);
     let subject = EntityRef { entity, id };
+    let merges = session.identity.can(Permission::MergeRecords);
     let read = tokio::task::spawn_blocking(move || {
         let logged = port.history(subject, HISTORY_LIMIT)?;
-        let last = crate::undoing::last_of(port.as_ref(), Saved::Block(subject));
-        Ok::<_, CatalogReadError>((logged, last))
+        let mut undone = Vec::from_iter(crate::undoing::last_of(
+            port.as_ref(),
+            Saved::Block(subject),
+        ));
+        if merges {
+            undone.extend(port.merges_of(subject)?);
+        }
+        Ok::<_, CatalogReadError>((logged, undone))
     })
     .await;
-    let Ok(Ok((logged, last))) = read else {
+    let Ok(Ok((logged, undone))) = read else {
         return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
     };
     let t = &state.inner.i18n;
@@ -127,7 +134,9 @@ async fn history(state: &AppState, headers: &HeaderMap, entity: EntityKind, id: 
     let lines = logged
         .into_iter()
         .map(|logged| {
-            let undo = (Some(logged.seq) == last).then(|| crate::undoing::address(logged.seq));
+            let undo = undone
+                .contains(&logged.seq)
+                .then(|| crate::undoing::address(logged.seq));
             line(t, &sections, entry(logged), undo)
         })
         .collect();
