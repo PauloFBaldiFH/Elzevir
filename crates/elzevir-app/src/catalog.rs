@@ -128,6 +128,10 @@ pub enum CatalogCommand {
     /// Merges two Instances of the same resource (docs/specs/catalog/record-merge.md, item
     /// 1).
     MergeInstances(crate::record_merge::InstanceMerge),
+    /// One Work goes into another (docs/specs/catalog/record-merge.md, section 7).
+    MergeWorks(crate::record_merge::WorkMerge),
+    /// One Hub goes into another (docs/specs/catalog/record-merge.md, item 23).
+    MergeHubs(crate::record_merge::HubMerge),
     /// Undoes a merge, whole (docs/specs/catalog/record-merge.md, item 15).
     UndoMerge(crate::record_merge::UndoMerge),
     /// Creates, fills, empties or deletes a saved list of families

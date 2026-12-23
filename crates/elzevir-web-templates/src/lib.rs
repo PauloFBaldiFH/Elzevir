@@ -137,6 +137,7 @@ mod staff_reports;
 mod staff_routing_list;
 mod staff_serials;
 mod staff_shelf_inventory;
+mod staff_source_servers;
 mod staff_subscription_form;
 mod staff_subscription_history;
 mod staff_subscription_renew;
@@ -362,11 +363,12 @@ pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, CategoryMoveView, ChosenDueField,
     CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption, DuplicateRow,
-    DuplicatesView, EnrolmentEnding, ExtraInput, FieldRule, FirstCategoryView, GuarantorRow,
-    HoldHistoryRow, HoldRow, HoldSuspensionAction, ListedCode, LoanLine, Notice, PasswordSection,
-    PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader, PatronLine, RestrictionLift,
-    RestrictionRow, RestrictionTyped, SheetChoices, SheetLineView, SheetResult, SituationAction,
-    SituationRow, SlipLine, SlipSection, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory,
+    DuplicatesView, EnrolmentEnding, EntryTyped, ExtraInput, FieldRule, FirstCategoryView,
+    GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow, ListedCode, LoanLine,
+    Notice, PasswordSection, PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader,
+    PatronLine, ReductionTyped, RestrictionLift, RestrictionRow, RestrictionTyped, SheetChoices,
+    SheetLineView, SheetResult, SituationAction, SituationRow, SlipLine, SlipSection,
+    StaffChargeReduction, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffManualEntry,
     StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors,
     StaffPatronRestrictions, StaffPatronSheet, StaffPatrons, StaffRenewal, StaffRestrictionTypes,
     StatusChip,
@@ -411,6 +413,10 @@ pub use staff_serials::{
 };
 pub use staff_shelf_inventory::{
     ShelfAnswer, ShelfLineView, ShelfSessionRow, StaffShelfSession, StaffShelfSessions,
+};
+pub use staff_source_servers::{
+    ServerAction, ServerChoice, ServerConflict, ServerForm, ServerIndex, ServerLink, ServerRow,
+    ServerTab, SourceServerPage, SourceServersPage,
 };
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,

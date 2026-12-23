@@ -8,7 +8,7 @@ use crate::reports::studio::LibraryChange;
 use crate::restrictions::StaffRestrictionCommand;
 use std::collections::BTreeSet;
 
-use elzevir_domain::account::PaymentKind;
+use elzevir_domain::account::{PaymentKind, Reduction};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
 use serde::{Deserialize, Serialize};
@@ -803,6 +803,8 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::PurgeDeletion(_) => "catalog.purge_deletion",
         CatalogCommand::UndoSave(_) => "catalog.undo_save",
         CatalogCommand::MergeInstances(_) => "catalog.merge_instances",
+        CatalogCommand::MergeWorks(_) => "catalog.merge_works",
+        CatalogCommand::MergeHubs(_) => "catalog.merge_hubs",
         CatalogCommand::UndoMerge(_) => "catalog.undo_merge",
         CatalogCommand::ChangeSavedList(_) => "catalog.change_saved_list",
         CatalogCommand::ChangeSavedSearch(_) => "catalog.change_saved_search",
@@ -1518,8 +1520,17 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
             ..
         })
         | CirculationCommand::VoidCredit(_) => Permission::WriteOff,
+        // Koha: `updatecharges.manual_invoice` and `manual_credit`.
+        CirculationCommand::PostManual(_) => Permission::ManualCharges,
+        // Koha: `updatecharges.discount`, and `refund` with its payout.
+        CirculationCommand::ReduceCharge(request) => match request.reduction {
+            Reduction::Discount => Permission::Discount,
+            Reduction::Refund(_) => Permission::Refund,
+        },
         // Koha: `updatecharges.remaining_permissions`.
-        CirculationCommand::Pay(_) => Permission::ReceivePayments,
+        CirculationCommand::Pay(_) | CirculationCommand::UseCredits(_) => {
+            Permission::ReceivePayments
+        }
         // Koha: `parameters.manage_circ_rules`.
         CirculationCommand::SetRules(change) => change
             .needs()
@@ -1599,9 +1610,10 @@ const fn catalog_permission(command: &CatalogCommand) -> Permission {
         // Koha: `editcatalogue.fast_cataloging` (desk-record.md, item 11).
         CatalogCommand::AddDeskRecord(_) => Permission::FastCataloging,
         // Koha: `editcatalogue.edit_catalogue` (record-merge.md, item 18).
-        CatalogCommand::MergeInstances(_) | CatalogCommand::UndoMerge(_) => {
-            Permission::MergeRecords
-        }
+        CatalogCommand::MergeInstances(_)
+        | CatalogCommand::MergeWorks(_)
+        | CatalogCommand::MergeHubs(_)
+        | CatalogCommand::UndoMerge(_) => Permission::MergeRecords,
         _ => Permission::Cataloguing,
     }
 }

@@ -25,6 +25,7 @@
     "catalog-undo": "node catalog-undo.mjs",
     "item-grid-batch": "node item-grid-batch.mjs",
     "pile-cataloging": "node pile-cataloging.mjs",
+    "source-servers": "node source-servers.mjs",
     "shelf-inventory": "node shelf-inventory.mjs",
     "call-number-apply": "node call-number-apply.mjs",
     "call-number-publish": "node call-number-publish.mjs",
