@@ -65,8 +65,8 @@ A selected profile disables automatic inheritance of entire call numbers.
 No preview writes data. Only explicit application may replace the selected
 value. Saving uses the existing atomic Item command, search and export paths.
 No change to the classification, historical Items, or Koha mapping.
-This slice does not allocate shelf positions, read PDF tables, implement LC
-shelflisting, or renumber existing collections.
+This slice does not allocate shelf positions, read PDF tables, or renumber existing
+collections. The Cutters of the Library of Congress are in section 33.
 
 ### Setting up a library
 
@@ -74,8 +74,8 @@ Under Catalog settings, open Call number profiles. Give each profile a distinct
 name (up to 64 characters, 32 profiles per institution). The scheme is `primary`,
 `ddc`, `udc`, `lcc`, or a local source code as recorded on the Work. Classification
 selection never assigns a subject or derives a missing class. Using `lcc` selects
-that classification only, without generating an LC Cutter or appending an imported
-item portion. Check the result before accepting it.
+that classification only: the Cutter depends on the notation chosen (section 33), and an
+imported item portion is not appended. Check the result before accepting it.
 
 The two table modes select a section of the file in section 1. For a table-free installation
 use the first three letters or no notation. A title entry omits its work mark.
@@ -88,6 +88,7 @@ the first word. Check language and heading order in the catalog before generatin
 | `{class};{notation};{edition}. ed.;v. {volume};ex. {copy}` | A classification and book number with optional edition, volume and copy |
 | `REF {class};{notation};{year}` | A reference collection with publication year |
 | `F {notation};{copy}` | Fiction arranged by entry |
+| `{class};{notation};{year}` | A Library of Congress call number, with its own Cutter and no title mark (section 33) |
 | `R {inventory}` | Local accession sequence, including leading zeroes |
 
 Each token can occur once. Use a space, a slash with spaces or another separator
@@ -966,3 +967,45 @@ year of publication of the record is the year the serial began, so it does not s
 Parity: `livre`. Evidence (N2): the date and the designation in `call_number::volume`
 (`elzevir-app`); an Item with a date, without one and with a typed volume on the running
 server in `crates/elzevir/tests/catalog_settings_page/volumes.rs`.
+
+## 33. The Cutter of the Library of Congress (CN-07 part 1)
+
+A library that uses the Library of Congress classification forms the book number by the
+table of the *Classification and Shelflisting Manual*, sheet
+[G 63](https://www.loc.gov/aba/publications/FreeCSM/G063.pdf) (July 2013), not by
+Cutter-Sanborn or PHA. The table has a few lines and is a work of the United States
+government, so it comes with Elzevir and needs no file of the library.
+
+1. **A notation of its own in the profile**, "Library of Congress Cutter". It uses the entry
+   the other rules of the profile choose. No saved profile changes. It serves any
+   classification, but only `lcc` takes the point of item 4.
+2. **The figures.** The second letter gives the first figure and the next letter the second
+   one: `Campbell`, `C36`. `Sch` and `Qu` count as one. Two figures at most, as in the
+   examples of the manual. Words run on, accents and signs do not count, and `Mc` stays as
+   written: `O'Brien` is `O27`. No Cutter ends in 0 or 1.
+3. **What the table does not settle, the preview says.**
+   - A letter the table leaves out, as the `l` of `Clark`, goes near the end of the span of
+     the letter before it: `C58`. The figure 8 is our choice. The manual gives `C58` and
+     `C48` for `Clark` and `Chertok`, and `S29` where this rule gives `S28`.
+   - A text that starts with a numeral takes `A15`, the middle of the span `A12` to `A19`.
+   - A text in another alphabet is refused, with the reason (section 8).
+4. **The point.** Only the first Cutter has one: `QA76.73 .C66`. A class that ends in a
+   Cutter keeps it as part of the class, and the book number follows without a point:
+   `TX749.5.B43 C66`.
+5. **What was recorded is respected.** A classification with two Cutters is a whole call
+   number: nothing is generated after it, and the message says what to do. A book number
+   imported apart from the class (`050 $b`) stays in the record and is not used yet.
+6. **Every Cutter is a starting point.** The Library of Congress adjusts it to the books
+   already on the shelf. The preview says so and shows the books on each side (section 22).
+   When another author has the same Cutter, the ways out of sections 23 and 24 add one
+   figure or keep the author's own. Elzevir does not compare the alphabetical order of the
+   authors on each side yet: a person does.
+
+Out of this part: that comparison, the imported book number, the translation numbers of
+G 150, and the schedules that have a table of their own, whose Cutters are typed by hand.
+
+Parity: `livre`. Evidence (N2): the examples of the manual and the order of the letters in
+`lc_cutter` (`elzevir-domain`); the point, a whole call number, the first word and the ways
+out in `call_number::lc` (`elzevir-app`); both languages in `elzevir-web`; imported records
+without an author table on the running server in
+`crates/elzevir/tests/catalog_settings_page/lc.rs`.
