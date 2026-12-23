@@ -72,13 +72,16 @@ pub(crate) struct RenderedRecord {
     public: bool,
 }
 
+/// An Instance's id and the language its record was rendered in.
+type RecordKey = (i64, Language);
+
 /// Rendered records, by Instance and language, with the record version they were rendered
 /// for. A body is valid until the version changes, so a hit costs one small query instead
 /// of reading and rendering the record again. The language is part of the key, so nobody
 /// gets the body rendered for a reader of another one (language.md, item 7).
 #[derive(Default)]
 pub(crate) struct RecordCache {
-    bodies: Mutex<HashMap<(i64, Language), (i64, Arc<RenderedRecord>)>>,
+    bodies: Mutex<HashMap<RecordKey, (i64, Arc<RenderedRecord>)>>,
 }
 
 impl RecordCache {
