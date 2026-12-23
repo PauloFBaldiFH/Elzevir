@@ -1315,6 +1315,15 @@ impl elzevir_app::items::ItemGridSource for ItemGrid {
         Ok(Vec::new())
     }
 
+    fn class_entries(
+        &self,
+        _: InstanceId,
+        _: &elzevir_app::call_number::ShelfProbe,
+        _: &str,
+    ) -> Result<Vec<elzevir_app::call_number::ClassEntry>, CatalogReadError> {
+        Ok(Vec::new())
+    }
+
     fn hub_title(
         &self,
         _: elzevir_domain::catalog::HubId,

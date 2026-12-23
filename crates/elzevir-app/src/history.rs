@@ -98,6 +98,10 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         CatalogOutput::Purged(purged) => with_records(&purged.blocks, &purged.records),
         // Every block that went back, and the records of the Items (undo.md, item 23).
         CatalogOutput::Undone(undone) => with_records(&undone.blocks, &undone.records),
+        // Both records, the Work the absorbed one was of, and each entity that names the
+        // other of the two now (record-merge.md, item 19).
+        CatalogOutput::Merged(merged) => merged.entities(),
+        CatalogOutput::Unmerged(unmerged) => unmerged.entities(),
         // Everything that went, and the block above that stayed (record-bin.md, item 31).
         CatalogOutput::BlockDeleted(deleted) => deleted
             .entities()
@@ -284,6 +288,16 @@ pub enum Change {
     ItemsPurged(Vec<String>),
     /// The change another entry of the log made was undone (undo.md, item 23).
     Undone,
+    /// It merged one record into another, the entity being one of them or one that named the
+    /// absorbed one (docs/specs/catalog/record-merge.md, item 19).
+    Merged {
+        /// The record that went.
+        absorbed: EntityRef,
+        /// The record that stayed.
+        kept: EntityRef,
+    },
+    /// It undid a merge (docs/specs/catalog/record-merge.md, item 19).
+    MergeUndone,
     /// It moved an Item from one Instance to another (docs/specs/catalog/moving.md).
     ItemMoved,
     /// It moved an Instance from one Work to another (docs/specs/catalog/moving.md, §4).
@@ -396,6 +410,11 @@ fn change_of(command: &WriteCommand) -> Change {
         CatalogCommand::RestoreDeletion(_) => Change::DeletionRestored,
         CatalogCommand::PurgeDeletion(_) => Change::ItemsPurged(Vec::new()),
         CatalogCommand::UndoSave(_) => Change::Undone,
+        CatalogCommand::MergeInstances(merge) => Change::Merged {
+            absorbed: merge.absorbed.entity(),
+            kept: merge.kept.entity(),
+        },
+        CatalogCommand::UndoMerge(_) => Change::MergeUndone,
         CatalogCommand::MoveItem(_) => Change::ItemMoved,
         CatalogCommand::MoveInstance(_) => Change::InstanceMoved,
         _ => Change::Other,
