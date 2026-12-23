@@ -15,16 +15,16 @@
   <input type="hidden" name="versao_linha" value="{{ line_version }}">
   <input type="hidden" name="versao_nota" value="{{ invoice_version }}">
   <div class="currency-fields">
-    <label class="currency-field"><span>{{ t.get("receipt-copies") }}</span><input type="number" name="exemplares" value="{{ copies }}" min="1" max="{{ most }}" required{% if refused("copies") %} aria-invalid="true"{% endif %}></label>
-    <label class="currency-field"><span>{{ t.get("receipt-day") }}</span><input type="date" name="dia" value="{{ received_on }}" required{% if refused("day") %} aria-invalid="true"{% endif %}></label>
-    <label class="currency-field"><span>{{ t.get("order-line-fund") }}</span><select name="fundo"{% if refused("fund") %} aria-invalid="true"{% endif %}>{% for group in funds %}<optgroup label="{{ group.budget }}">{% for choice in group.choices %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
-    <label class="currency-field"><span>{{ t.get("receipt-price") }}</span><input type="text" name="preco" value="{{ price }}" inputmode="decimal" autocomplete="off" required{% if refused("price") %} aria-invalid="true"{% endif %}></label>
-    {% if currencies.len() > 1 %}<label class="currency-field"><span>{{ t.get("receipt-currency") }}</span><select name="moeda"{% if refused("currency") %} aria-invalid="true"{% endif %}>{% for choice in currencies %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>{% endif %}
-    <label class="currency-field"><span>{{ t.get("receipt-tax-rate") }}</span><input type="text" name="imposto" value="{{ tax_rate }}" inputmode="decimal" autocomplete="off"{% if refused("tax_rate") %} aria-invalid="true"{% endif %}></label>
-    <label class="currency-field"><span>{{ t.get("receipt-replacement") }}</span><input type="text" name="reposicao" value="{{ replacement }}" inputmode="decimal" autocomplete="off"{% if refused("replacement") %} aria-invalid="true"{% endif %}></label>
-    <label class="currency-field vendor-name-field"><span>{{ t.get("receipt-note") }}</span><textarea name="nota" maxlength="2000"{% if refused("note") %} aria-invalid="true"{% endif %}>{{ note }}</textarea></label>
+    <label class="currency-field"><span>{{ t.get("receipt-copies") }}</span><input type="number" name="exemplares" value="{{ copies }}" min="1" max="{{ most }}" required{% if refused_field.is_empty() || refused("copies") %} autofocus{% endif %}{% if refused("copies") %} aria-invalid="true"{% endif %}></label>
+    <label class="currency-field"><span>{{ t.get("receipt-day") }}</span><input type="date" name="dia" value="{{ received_on }}" required{% if refused("day") %} aria-invalid="true" autofocus{% endif %}></label>
+    <label class="currency-field"><span>{{ t.get("order-line-fund") }}</span><select name="fundo"{% if refused("fund") %} aria-invalid="true" autofocus{% endif %}>{% for group in funds %}<optgroup label="{{ group.budget }}">{% for choice in group.choices %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+    <label class="currency-field"><span>{{ t.get("receipt-price") }}</span><input type="text" name="preco" value="{{ price }}" inputmode="decimal" autocomplete="off" required{% if refused("price") %} aria-invalid="true" autofocus{% endif %}></label>
+    {% if currencies.len() > 1 %}<label class="currency-field"><span>{{ t.get("receipt-currency") }}</span><select name="moeda"{% if refused("currency") %} aria-invalid="true" autofocus{% endif %}>{% for choice in currencies %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>{% endif %}
+    <label class="currency-field"><span>{{ t.get("receipt-tax-rate") }}</span><input type="text" name="imposto" value="{{ tax_rate }}" inputmode="decimal" autocomplete="off"{% if refused("tax_rate") %} aria-invalid="true" autofocus{% endif %}></label>
+    <label class="currency-field"><span>{{ t.get("receipt-replacement") }}</span><input type="text" name="reposicao" value="{{ replacement }}" inputmode="decimal" autocomplete="off"{% if refused("replacement") %} aria-invalid="true" autofocus{% endif %}></label>
+    <label class="currency-field vendor-name-field"><span>{{ t.get("receipt-note") }}</span><textarea name="nota" maxlength="2000"{% if refused("note") %} aria-invalid="true" autofocus{% endif %}>{{ note }}</textarea></label>
   </div>
-  {% if !items.is_empty() %}<fieldset class="vendor-methods"{% if refused("items") %} aria-invalid="true"{% endif %}>
+  {% if !items.is_empty() %}<fieldset class="vendor-methods"{% if refused("items") %} aria-invalid="true" tabindex="-1" autofocus{% endif %}>
     <legend>{{ t.get("receipt-items") }}</legend>
     <p class="form-hint">{{ t.get("receipt-items-hint") }}</p>
     <div class="vendor-contact-flags">{% for item in items %}<label class="currency-check"><input type="checkbox" name="item" value="{{ item.value }}"{% if item.selected %} checked{% endif %}><span>{{ item.label }}</span></label>{% endfor %}</div>
@@ -35,7 +35,7 @@
     <p class="form-hint">{% if suggestion.available %}{{ t.get("receipt-suggestion-available") }}{% else %}{{ t.get("receipt-suggestion-hint") }}{% endif %}</p>
     <div class="currency-fields">
       <label class="currency-field"><span>{{ t.get("receipt-suggestion-reason") }}</span><select name="motivo"><option value="">{{ t.get("worklist-reason-keep") }}</option>{% for reason in suggestion.reasons %}<option value="{{ reason.value }}"{% if reason.selected %} selected{% endif %}>{{ reason.label }}</option>{% endfor %}<option value="outro"{% if suggestion.other %} selected{% endif %}>{{ t.get("worklist-reason-other") }}</option></select></label>
-      <label class="currency-field"><span>{{ t.get("worklist-reason-typed") }}</span><input type="text" name="outro_motivo" maxlength="100" value="{{ suggestion.typed }}"{% if refused("suggestion_reason") %} aria-invalid="true"{% endif %}></label>
+      <label class="currency-field"><span>{{ t.get("worklist-reason-typed") }}</span><input type="text" name="outro_motivo" maxlength="100" value="{{ suggestion.typed }}"{% if refused("suggestion_reason") %} aria-invalid="true" autofocus{% endif %}></label>
     </div>
   </fieldset>{% endif %}
   {% if let Some(items) = made %}<fieldset class="receive-items order-line-items">
@@ -43,19 +43,19 @@
     <p class="muted receive-hint">{{ t.get("receipt-made-hint") }}</p>
     <div class="receive-fields">
       <label>{{ t.get("receive-items-branch") }}
-        <select name="item_branch"{% if refused("item_branch") %} aria-invalid="true"{% endif %}><option value="">{{ t.get("receive-items-choose") }}</option>{% for branch in items.branches %}<option value="{{ branch.value }}"{% if branch.selected %} selected{% endif %}>{{ branch.label }}</option>{% endfor %}</select></label>
+        <select name="item_branch"{% if refused("item_branch") %} aria-invalid="true" autofocus{% endif %}><option value="">{{ t.get("receive-items-choose") }}</option>{% for branch in items.branches %}<option value="{{ branch.value }}"{% if branch.selected %} selected{% endif %}>{{ branch.label }}</option>{% endfor %}</select></label>
       <label>{{ t.get("subscription-page-sublocation") }}
         <select name="item_location"><option value="">{{ t.get("subscription-page-none") }}</option>{% for group in items.locations %}<optgroup label="{{ group.label }}">{% for place in group.choices %}<option value="{{ place.value }}"{% if place.selected %} selected{% endif %}>{{ place.label }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
       <label>{{ t.get("subscription-page-collection") }}
         <select name="item_collection"><option value="">{{ t.get("subscription-page-none") }}</option>{% for group in items.collections %}<optgroup label="{{ group.label }}">{% for place in group.choices %}<option value="{{ place.value }}"{% if place.selected %} selected{% endif %}>{{ place.label }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
       <label>{{ t.get("receive-items-policy") }}
-        <select name="item_policy"{% if refused("item_policy") %} aria-invalid="true"{% endif %}><option value="">{{ t.get("receive-items-choose") }}</option>{% for policy in items.policies %}<option value="{{ policy.value }}"{% if policy.selected %} selected{% endif %}>{{ policy.label }}</option>{% endfor %}</select></label>
+        <select name="item_policy"{% if refused("item_policy") %} aria-invalid="true" autofocus{% endif %}><option value="">{{ t.get("receive-items-choose") }}</option>{% for policy in items.policies %}<option value="{{ policy.value }}"{% if policy.selected %} selected{% endif %}>{{ policy.label }}</option>{% endfor %}</select></label>
       <label>{{ t.get("receive-items-call-number") }}
         <input name="item_call_number" type="text" maxlength="250" value="{{ items.call_number }}"></label>
       <label>{{ t.get("receive-items-copy-number") }}
         <input name="item_copy_number" type="text" maxlength="250" value="{{ items.copy_number }}"></label>
       <label class="receive-barcode">{{ t.get("receive-items-barcode") }}
-        <input name="item_barcode" type="text" maxlength="250" value="{{ items.barcode }}" aria-describedby="receipt-barcode-hint"{% if refused("item_barcode") %} aria-invalid="true"{% endif %}>
+        <input name="item_barcode" type="text" maxlength="250" value="{{ items.barcode }}" aria-describedby="receipt-barcode-hint"{% if refused("item_barcode") %} aria-invalid="true" autofocus{% endif %}>
         <span class="receive-field-hint" id="receipt-barcode-hint">{{ items.barcode_hint }}</span></label>
     </div>
   </fieldset>{% endif %}
