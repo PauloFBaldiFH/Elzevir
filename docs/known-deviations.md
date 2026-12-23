@@ -347,7 +347,7 @@ date: 2026-12-21
 
 With `PlaceHoldsOnOrdersFromSuggestions`, Koha calls `AddReserve` when a suggestion is ordered: it checks no rule, so a restricted patron gets a hold too, and it never tries again. In Elzevir the same choice places the hold only when the rules of every other hold allow it, on ordering or, when there was no Item to hold yet, on the receipt (card `W3-24` of the evolution roadmap; [purchase suggestions](specs/acquisitions/suggestions.md), item 24a). The library sees fewer holds that nobody could fill, and a reader without the hold still hears that the title arrived.
 
-## DEV-0023: The `T-prefix` filter leaves alone what is not a number
+## DEV-0025: The `T-prefix` filter leaves alone what is not a number
 
 ```deviation
 id: DEV-0023
@@ -360,7 +360,7 @@ date: 2026-12-22
 
 With `itemBarcodeInputFilter` set to `T-prefix`, Koha turns any text that is not a number into one: `B-77` becomes `T0000000`, and `2600 23 15` becomes `T0002600`, which can be the barcode of another Item. In the cataloguing form the same function runs on saving, so an Item typed as `B-77` is saved as `T0000000`. Elzevir leaves such text as it was typed, so the desk answers "unknown barcode" and the form keeps what the person wrote. The other 151 readings of the recording are the same as Koha's ([checkout](specs/circulation/checkout.md), item 12a).
 
-## DEV-0024: An item type's price of zero is no price
+## DEV-0026: An item type's price of zero is no price
 
 ```deviation
 id: DEV-0024
@@ -373,10 +373,10 @@ date: 2026-12-22
 
 This is about a fine whose rule stops at the replacement price, with `useDefaultReplacementCost` on. When the item type's price is zero and the Item has none, Koha stops the fine at zero, so nothing is ever owed for that Item. When the Item's price is zero and the item type has none, Koha does the opposite and does not stop the fine at all, though it does with the preference off. In Elzevir a policy either has a price above zero or has none, and without one the Item's own price decides: no price does not stop the fine, and zero stops it at zero. What a loss charges is the same as Koha's in all 36 recorded cases ([lost items](specs/circulation/lost-items.md), item 4a).
 
-## DEV-0025: A default time of zero does not end the hold on the day it is placed
+## DEV-0027: A default time of zero does not end the hold on the day it is placed
 
 ```deviation
-id: DEV-0025
+id: DEV-0027
 area: circulacao
 koha: Koha::Hold::_set_default_expirationdate
 scenarios: crates/elzevir-domain/tests/data/koha-hold-end-oracle.tsv
@@ -386,10 +386,10 @@ date: 2026-12-22
 
 Koha installs `DefaultHoldExpirationdatePeriod` as 0, so a library that only turns `DefaultHoldExpirationdate` on has every new hold cancelled the day after it was placed, unless a day was asked for. An empty period means no end date there. In Elzevir zero is no end date too, and the library writes a time to give one. The other 145 recorded cases are the same as Koha's ([holds](specs/circulation/holds.md), item 9a).
 
-## DEV-0026: An Item set aside before its hold's first day is not lent to someone else
+## DEV-0028: An Item set aside before its hold's first day is not lent to someone else
 
 ```deviation
-id: DEV-0026
+id: DEV-0028
 area: circulacao
 koha: C4::Reserves::_Findgroupreserve
 scenarios: crates/elzevir-domain/tests/data/koha-future-holds-oracle.tsv
