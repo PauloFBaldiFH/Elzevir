@@ -856,10 +856,6 @@ async fn around(
     Ok(((desks, messages, policy), send))
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one line for each field of the record"
-)]
 /// The box that marks a loan to renew itself, for a patron who has automatic renewal on or
 /// off (docs/specs/circulation/automatic-renewal.md, item 1).
 fn automatic_box(policy: &CirculationPolicy, patron_on: bool, ticked: bool) -> AutomaticRenewalBox {
@@ -872,6 +868,10 @@ fn automatic_box(policy: &CirculationPolicy, patron_on: bool, ticked: bool) -> A
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one line for each field of the record"
+)]
 pub(crate) async fn page(
     state: &AppState,
     session: &ActiveSession,
