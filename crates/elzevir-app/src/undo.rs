@@ -60,6 +60,9 @@ pub struct KeptSave {
     /// What it changed and is still as it left it, with the name each has now: a title, an
     /// Item's barcode or number, a heading. Empty when nothing can go back.
     pub kept: Vec<(Saved, String)>,
+    /// The merge of records it is, when that merge stands and can be undone
+    /// (docs/specs/catalog/record-merge.md, section 9).
+    pub merge: Option<crate::record_merge::KeptMerge>,
 }
 
 /// What undoing a save did.

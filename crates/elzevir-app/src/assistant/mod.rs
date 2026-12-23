@@ -13,10 +13,12 @@ use elzevir_domain::patron::PatronId;
 use serde_json::{Map, Value};
 
 use crate::ai_control::{AiCause, AiFailure, Waiting};
+use crate::authority_unlink::LinkedAuthority;
 use crate::capture_usage::ReportedUsage;
 use crate::staff::Permission;
 
 pub mod audit;
+mod edit;
 pub mod guide;
 pub mod host;
 mod item;
@@ -25,11 +27,13 @@ pub mod proposal;
 mod record;
 mod renewal;
 mod search;
+mod subjects;
 pub mod tools;
 
 #[cfg(test)]
 mod tests;
 
+pub use edit::{EditField, EditShown, EditSide, Edited, FieldChange};
 pub use item::ItemSide;
 pub use patron::{Numbers, PatronShown, PatronSide};
 pub use record::{Holding, RecordShown};
@@ -151,12 +155,13 @@ pub trait ModelDialogue: Send {
 }
 
 /// What a conversation has named, as the model knows it: the records `r1`, `r2`, and the
-/// places `s1`, `s2`, and the patrons `p1`, `p2`.
+/// places `s1`, `s2`, the patrons `p1`, `p2`, and the authorities `a1`, `a2`.
 #[derive(Clone, Debug, Default)]
 pub struct References {
     records: Vec<InstanceId>,
     places: Vec<Place>,
     patrons: Vec<PatronId>,
+    authorities: Vec<LinkedAuthority>,
 }
 
 /// The reference of `one` in `known`, where it goes if it is new.
@@ -211,6 +216,17 @@ impl References {
     pub fn patron(&self, reference: &str) -> Option<PatronId> {
         named(&self.patrons, 'p', reference).copied()
     }
+
+    /// The reference of an authority, new or not.
+    pub fn of_authority(&mut self, authority: LinkedAuthority) -> String {
+        reference(&mut self.authorities, 'a', authority)
+    }
+
+    /// The authority of a reference this conversation gave.
+    #[must_use]
+    pub fn authority(&self, reference: &str) -> Option<LinkedAuthority> {
+        named(&self.authorities, 'a', reference).copied()
+    }
 }
 
 /// What a tool leaves for the screen. The model never receives it, and the screen never
@@ -225,6 +241,8 @@ pub enum Shown {
     Patron(Box<PatronShown>),
     /// The renewal of a patron's loans, for the person to confirm.
     Renewal(Box<RenewalShown>),
+    /// An edit of a record, for the person to confirm.
+    Edit(Box<EditShown>),
 }
 
 /// A tool that ran, or that was refused.
@@ -434,7 +452,7 @@ pub fn cited(text: &str, references: &References) -> Cited {
         let Some((mark, after)) = from.get(1..).and_then(|inside| inside.split_once(']')) else {
             let unfinished = from
                 .bytes()
-                .all(|byte| b"[rsp, ".contains(&byte) || byte.is_ascii_digit());
+                .all(|byte| b"[rspa, ".contains(&byte) || byte.is_ascii_digit());
             rest = if unfinished { "" } else { from };
             break;
         };
@@ -507,7 +525,8 @@ pub fn about(question: &str, open: OnScreen<'_>) -> String {
 }
 
 fn is_mark(text: &str) -> bool {
-    text.strip_prefix(['r', 's', 'p']).is_some_and(|digits| {
-        (1..=6).contains(&digits.len()) && digits.bytes().all(|byte| byte.is_ascii_digit())
-    })
+    text.strip_prefix(['r', 's', 'p', 'a'])
+        .is_some_and(|digits| {
+            (1..=6).contains(&digits.len()) && digits.bytes().all(|byte| byte.is_ascii_digit())
+        })
 }
