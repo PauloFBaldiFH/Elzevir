@@ -172,6 +172,7 @@ fn image(id: ItemId, row: &Row<'_>) -> rusqlite::Result<ItemImage> {
         call_number: row.get(9)?,
         copy_number: row.get(10)?,
         sublocation: named(row, 11, elzevir_domain::catalog::SublocationId)?,
+        passing: None,
         collection: named(row, 13, elzevir_domain::catalog::CollectionId)?,
         status: ItemStatus {
             not_for_loan: row.get(15)?,
