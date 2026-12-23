@@ -9,6 +9,7 @@ use crate::budgets::{BudgetCommand, BudgetOutput};
 use crate::catalog::CatalogOutput;
 use crate::commands::WriteOutput;
 use crate::covers::CoverCommand;
+use crate::donors::DonorCommand;
 use crate::invoice_adjustments::AdjustmentChange;
 use crate::invoices::{InvoiceCommand, InvoiceOutput};
 use crate::late_orders::LateOrderCommand;
@@ -136,6 +137,14 @@ pub(super) fn source_server(command: &ServerCommand, output: &WriteOutput) -> To
     }
 }
 
+/// A donor; the number of a new one comes with the answer.
+pub(super) fn donor(command: &DonorCommand, output: &WriteOutput) -> Touched {
+    command
+        .donor()
+        .or_else(|| as_variant!(output, WriteOutput::Donors).map(|done| done.donor()))
+        .map_or(Touched::Nothing(Untouched::Run), |id| one(E::Donor, id.0))
+}
+
 /// A basket.
 pub(super) fn basket(command: &BasketCommand, output: &WriteOutput) -> Touched {
     match command {
@@ -180,15 +189,19 @@ pub(super) fn group(command: &GroupCommand) -> Touched {
     }
 }
 
-/// An order line.
+/// An order line. The hold placed for the reader who suggested the purchase is named by the
+/// hold alone: the link to the reader is the hold's, and ends with it.
 pub(super) fn line(command: &LineCommand, output: &WriteOutput) -> Touched {
-    let saved = as_variant!(output, WriteOutput::OrderLines).and_then(|done| {
-        if let LineOutput::Saved { id, .. } = done {
-            Some(id.0)
-        } else {
-            None
-        }
-    });
+    let (saved, holds) = as_variant!(output, WriteOutput::OrderLines)
+        .and_then(|done| {
+            if let LineOutput::Saved { id, holds, .. } = done {
+                Some((id.0, holds.as_slice()))
+            } else {
+                None
+            }
+        })
+        .unzip();
+    let holds = holds.unwrap_or_default();
     match command {
         LineCommand::Add {
             basket, instance, ..
@@ -196,10 +209,12 @@ pub(super) fn line(command: &LineCommand, output: &WriteOutput) -> Touched {
             .id(E::Basket, basket.0)
             .id(E::Instance, instance.0)
             .maybe(E::OrderLine, saved)
+            .ids(E::Hold, holds.iter().map(|hold| hold.0))
             .or(Untouched::Run),
         LineCommand::AddWithRecord { basket, .. } => Touches::default()
             .id(E::Basket, basket.0)
             .maybe(E::OrderLine, saved)
+            .ids(E::Hold, holds.iter().map(|hold| hold.0))
             .or(Untouched::Run),
         LineCommand::Edit { id, .. } | LineCommand::Remove { id, .. } => one(E::OrderLine, id.0),
         LineCommand::Cancel(cancel) => one(E::OrderLine, cancel.id.0),
@@ -249,12 +264,18 @@ pub(super) fn invoice(command: &InvoiceCommand, output: &WriteOutput) -> Touched
             AdjustmentChange::Edit { .. } | AdjustmentChange::Delete { .. },
         )
         | InvoiceCommand::AdjustmentReason(_) => Touched::Nothing(Untouched::NoHistory),
-        InvoiceCommand::Receive(receipt) => Touches::default()
-            .id(E::OrderLine, receipt.line.0)
-            .id(E::Invoice, receipt.invoice.0)
-            .id(E::Fund, receipt.fund.0)
-            .ids(E::Item, receipt.items.iter().map(|item| item.0))
-            .or(Untouched::Run),
+        InvoiceCommand::Receive(receipt) => {
+            let holds = as_variant!(output, WriteOutput::Invoices)
+                .and_then(|done| as_variant!(done, InvoiceOutput::Received))
+                .map_or(&[][..], |done| done.holds.as_slice());
+            Touches::default()
+                .id(E::OrderLine, receipt.line.0)
+                .id(E::Invoice, receipt.invoice.0)
+                .id(E::Fund, receipt.fund.0)
+                .ids(E::Item, receipt.items.iter().map(|item| item.0))
+                .ids(E::Hold, holds.iter().map(|hold| hold.0))
+                .or(Untouched::Run)
+        }
         InvoiceCommand::UndoReceipt(undo) => one(E::OrderLine, undo.line.0),
         InvoiceCommand::MigrateKoha(_)
         | InvoiceCommand::MigrateKohaReasons(_)
@@ -373,7 +394,8 @@ pub(super) fn category(change: &CategoryChange, output: &PatronOutput) -> Touche
         CategoryChange::Update { category, .. }
         | CategoryChange::Delete(category)
         | CategoryChange::SetGuarantee { category, .. }
-        | CategoryChange::SetExpiryNotice { category, .. } => one(E::PatronCategory, category.0),
+        | CategoryChange::SetExpiryNotice { category, .. }
+        | CategoryChange::SetSelfRenewal { category, .. } => one(E::PatronCategory, category.0),
     }
 }
 
@@ -399,6 +421,7 @@ pub(super) fn recovery(command: &RecoveryCommand, output: &PatronOutput) -> Touc
 pub(super) fn enrolment(command: &EnrolmentCommand, output: &PatronOutput) -> Touched {
     match command {
         EnrolmentCommand::Renew { patron, .. }
+        | EnrolmentCommand::RenewOwn { patron, .. }
         | EnrolmentCommand::ReplaceCard { patron, .. }
         | EnrolmentCommand::AcceptRegistration { patron, .. } => one(E::Patron, patron.0),
         EnrolmentCommand::Merge { keeper, .. } => {

@@ -114,6 +114,9 @@ pub(crate) fn apply(
             )
             .map_err(StoreError::from)?;
     }
+    if let Some(cutoff) = retention.donor_days.and_then(|days| before(today, days)) {
+        applied.donors = crate::donors::retain(connection, &cutoff).map_err(StoreError::from)?;
+    }
     if retention.registration_requests
         && let Ok(start) = today.to_zoned(jiff::tz::TimeZone::UTC)
     {

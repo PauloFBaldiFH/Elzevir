@@ -91,6 +91,8 @@ pub enum AuditEntity {
     Settings,
     /// A server records are copied from.
     SourceServer,
+    /// A donor of the library (docs/specs/acquisitions/gifts.md, item 14).
+    Donor,
 }
 
 /// The id of the one [`AuditEntity::CirculationRules`] entity.
@@ -112,7 +114,7 @@ pub const RECORD_DEFAULTS: i64 = 7;
 
 impl AuditEntity {
     /// Every kind, in number order.
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 25] = [
         Self::Hub,
         Self::Work,
         Self::Instance,
@@ -137,6 +139,7 @@ impl AuditEntity {
         Self::CirculationRules,
         Self::Settings,
         Self::SourceServer,
+        Self::Donor,
     ];
 
     /// The number `audit_entities.entity_kind` stores. Hub to Item keep the numbers of
@@ -168,6 +171,7 @@ impl AuditEntity {
             Self::CirculationRules => 22,
             Self::Settings => 23,
             Self::SourceServer => 24,
+            Self::Donor => 25,
         }
     }
 
@@ -413,6 +417,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::RoutingLists(command) => one(E::Subscription, command.subscription.0),
         WriteCommand::Vendors(command) => families::vendor(command, output),
         WriteCommand::SourceServers(command) => families::source_server(command, output),
+        WriteCommand::Donors(command) => families::donor(command, output),
         WriteCommand::Baskets(command) => families::basket(command, output),
         WriteCommand::BasketGroups(command) => families::group(command),
         WriteCommand::OrderLines(command) => families::line(command, output),
@@ -460,6 +465,23 @@ fn saved_items(output: &CatalogOutput) -> Vec<i64> {
     }
 }
 
+/// The Items that a merge, or its undoing, took to another record.
+fn items_moved(output: &CatalogOutput) -> Vec<i64> {
+    as_variant!(output, CatalogOutput::Merged)
+        .map(|merged| &merged.moved)
+        .or_else(|| as_variant!(output, CatalogOutput::Unmerged).map(|unmerged| &unmerged.moved))
+        .map(|moved| items(moved))
+        .unwrap_or_default()
+}
+
+/// An authority that has its earlier heading again (undo.md, item 22).
+fn renamed_back(records: Touches, output: &CatalogOutput) -> Touches {
+    match as_variant!(output, CatalogOutput::Undone).and_then(|undone| undone.authority) {
+        Some(authority) => records.authority(&authority),
+        None => records,
+    }
+}
+
 fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
     use AuditEntity as E;
     let records = Touches::default().catalog(crate::history::touched(command, output));
@@ -497,6 +519,7 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::EditStatements(_)
         | CatalogCommand::MergeWorks(_)
         | CatalogCommand::MergeHubs(_)
+        | CatalogCommand::Batch(_)
         | CatalogCommand::HubToSeries(_) => records,
         // Each saved row is in its Item's History too (history.md, section 6).
         CatalogCommand::SaveItems(_) => records.ids(E::Item, saved_items(output)),
@@ -512,26 +535,14 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::MoveItem(moved) => records.id(E::Item, moved.item.0),
         CatalogCommand::UpdateAgent(update) => records.id(E::Agent, update.agent.0),
         CatalogCommand::UpdateSubject(update) => records.id(E::Subject, update.subject.0),
-        // An authority that has its earlier heading again (undo.md, item 22).
-        CatalogCommand::UndoSave(_) => {
-            match as_variant!(output, CatalogOutput::Undone).and_then(|undone| undone.authority) {
-                Some(authority) => records.authority(&authority),
-                None => records,
-            }
-        }
+        CatalogCommand::UndoSave(_) => renamed_back(records, output),
         // Each Item that changed record is in its own History too (record-merge.md, item 19).
-        CatalogCommand::MergeInstances(_) => records.ids(
-            E::Item,
-            as_variant!(output, CatalogOutput::Merged)
-                .map(|merged| items(&merged.moved))
-                .unwrap_or_default(),
-        ),
-        CatalogCommand::UndoMerge(_) => records.ids(
-            E::Item,
-            as_variant!(output, CatalogOutput::Unmerged)
-                .map(|unmerged| items(&unmerged.moved))
-                .unwrap_or_default(),
-        ),
+        CatalogCommand::MergeInstances(_) | CatalogCommand::UndoMerge(_) => {
+            records.ids(E::Item, items_moved(output))
+        }
+        CatalogCommand::TellApart(told) => {
+            records.ids(E::Instance, told.named().into_iter().map(|id| id.0))
+        }
         CatalogCommand::LinkAuthority(link) => records.id(E::Work, link.work.0),
         CatalogCommand::UnlinkAuthority(unlink) => records.authority(&unlink.authority),
         CatalogCommand::NameInWork(change) => records
@@ -540,6 +551,7 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::MergeAuthorities(merge) => records
             .authority(&merge.pair.from())
             .authority(&merge.pair.into()),
+        CatalogCommand::UndoAuthorityMerge(undo) => apart(records, &undo.removed, output),
         CatalogCommand::MarkDistinct(marked) => marked
             .others
             .iter()
@@ -564,6 +576,16 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::ChangeRegistry(change) => return families::registry(change, output),
     };
     touches.or(Untouched::Run)
+}
+
+/// The two authorities of a merge that was undone: the one that came back may have another
+/// number now (authority-merge.md, item 57).
+fn apart(records: Touches, removed: &LinkedAuthority, output: &CatalogOutput) -> Touches {
+    let records = records.authority(removed);
+    match as_variant!(output, CatalogOutput::AuthoritiesApart) {
+        Some(apart) => records.authority(&apart.back).authority(&apart.kept),
+        None => records,
+    }
 }
 
 /// The Items a list of them deleted or changed; a refused or unchanged one was not. The
@@ -836,6 +858,13 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::ReduceCharge(request) => accounts::reduced(request, output),
         CirculationCommand::UseCredits(request) => accounts::credits_used(request, output),
         CirculationCommand::SetItemStatus(change) => one(E::Item, change.item.0),
+        CirculationCommand::ReturnClaim(command) => {
+            let (patron, item) = command.about();
+            Touches::default()
+                .id(E::Patron, patron.0)
+                .id(E::Item, item.0)
+                .or(Untouched::Run)
+        }
         CirculationCommand::Transfer(request) => Touches::default()
             .barcode(&request.barcode)
             .or(Untouched::Run),

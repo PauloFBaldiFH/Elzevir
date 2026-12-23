@@ -201,6 +201,9 @@ fn save_category(
     if category.expiry_notice {
         crate::expiry_notices::set_category(connection, PatronCategoryId(id), true)?;
     }
+    if let Some(rule) = &category.self_renewal {
+        crate::self_renewal::set_category(connection, PatronCategoryId(id), rule)?;
+    }
     Ok(())
 }
 

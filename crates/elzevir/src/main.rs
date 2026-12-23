@@ -941,6 +941,7 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_opac_rules(Arc::clone(store) as _)
         .with_quality_rules(Arc::clone(store) as _)
         .with_record_defaults(Arc::clone(store) as _)
+        .with_record_duplicates(Arc::clone(store) as _)
         .with_circulation_settings(Arc::clone(store) as _)
 }
 
@@ -972,6 +973,7 @@ fn with_patron_account(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_erasure_requests(Arc::clone(store) as _)
         .with_loan_notes(Arc::clone(store) as _)
         .with_policy_answers(Arc::clone(store) as _)
+        .with_own_enrolments(Arc::clone(store) as _)
         .with_patron_batches(Arc::clone(store) as _)
         .with_own_passwords(Arc::clone(store) as _)
         .with_account_messages(Arc::clone(store) as _)
@@ -1363,7 +1365,7 @@ fn serve_controlled(
             Arc::clone(&probe),
         )?;
         let file = loaded.draft_sources.clone();
-        let sources = source_directory::Directory::open(Arc::clone(&store) as _, file)?;
+        let sources = source_directory::Directory::open(Arc::clone(&store) as _, data_dir, file)?;
         let sources = Arc::new(sources);
         let background = Background::from(&loaded);
         let catalog = public_catalog(&store, settings);

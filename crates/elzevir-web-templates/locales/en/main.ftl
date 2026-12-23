@@ -260,6 +260,10 @@ hub-pending-desk-records = { $count ->
         [one] 1 minimal record to review
        *[other] { $count } minimal records to review
     }
+hub-pending-duplicate-records = { $count ->
+    [one] 1 group of records that may be one
+   *[other] { $count } groups of records that may be one
+}
 hub-pending-past-bin = { $count ->
     [one] Bin: 1 deletion past its period
    *[other] Bin: { $count } deletions past their period
@@ -1280,6 +1284,9 @@ history-deletion-restored = Everything deleted together restored from the bin
 history-undone = Undid a change
 history-merged = Merged: { $absorbed } into { $kept }
 history-merge-undone = Undid a merge of records
+history-in-batch = Changed in batch { $batch }
+history-told-apart = Marked as not the same record
+history-listed-again = Listed again as a possible duplicate
 history-items-purged = Items deleted for good from the bin: { $items }
 history-item-moved = Item moved to another record
 history-cataloging-finished = Cataloging said to be done
@@ -2348,6 +2355,7 @@ patron-movement-messages = messages on the record
 patron-movement-requests = requests by the patron: a purchase suggestion, a change of details, erasing their data or a new-issue alert
 patron-movement-cards = a replaced card or a card in a print batch
 patron-movement-lists = lists: on the OPAC or for routing serial issues
+patron-movement-donor = the record of the patron as a donor of the library
 patron-movement-guarantor = other patrons who have this one as guarantor
 patron-movement-desk = desk operations in the audit log
 patron-new = New patron
@@ -2835,6 +2843,8 @@ choice-preview-holds-that-may-move = { $holds ->
 }
 choice-hold-reminder-days = How many days before the last day for pickup does a patron get a reminder of a hold still waiting? Zero sends no reminder.
 choice-hold-reminder-days-search = hold, holds, reminder, pickup, waiting, last day, notice, days, HOLD_REMINDER
+choice-hold-for-suggester = Does the patron who suggested a purchase get a hold on the title when it is ordered, or when it arrives if there was no item to hold yet?
+choice-hold-for-suggester-search = hold, holds, purchase suggestion, suggested, order, acquisition, automatic, PlaceHoldsOnOrdersFromSuggestions
 choice-group-event-notices = Notices of renewals and new holds
 choice-renewal-notice = Does a renewal send a notice to a patron who asked for the checkout message?
 choice-renewal-notice-search = renewal, renew, loan, checkout, notice, message, e-mail, RenewalSendNotice
@@ -2851,6 +2861,14 @@ choice-print-notices-max-lines = How many items does a printed overdue notice li
 choice-print-notices-max-lines-search = printed notice, overdue, paper, form, lines, items, limit, PrintNoticesMaxLines
 choice-email-overdues-no-email = Is the library told by e-mail of the day's overdue notices that wait on paper because the patron has no e-mail address?
 choice-email-overdues-no-email-search = overdue, notice, paper, print, no e-mail, staff, library, report, EmailOverduesNoEmail, AddressForFailedOverdueNotices
+choice-group-return-claims = Returns the patron claims
+choice-claim-returned-charge-fee = When a patron says a book on loan was already returned, is the loss of the book charged at once?
+choice-claim-returned-charge-fee-search = claim, returned, already returned, lost, charge, fee, replacement, ClaimReturnedChargeFee
+choice-claim-returned-charge-fee-ask = The desk decides each time
+choice-claim-returned-charge-fee-charge = Always
+choice-claim-returned-charge-fee-no_charge = Never while the book is looked for
+choice-claim-returned-lost-value = Which lost status number does an item get when a patron says it was already returned? Zero uses number 1.
+choice-claim-returned-lost-value-search = claim, returned, already returned, lost, status, number, ClaimReturnedLostValue
 choice-preview-prints-shortened = { $waiting ->
     [0] No overdue notice waits to be printed now.
    *[other] Of { $waiting } overdue notices waiting to be printed now, { $shortened } would list part of their items.
@@ -4998,6 +5016,7 @@ trail-patrons-start-password-recovery = Password recovery started
 trail-patrons-recover-password = Password chosen through recovery
 trail-patrons-withdraw-password-recovery = Password recovery withdrawn
 trail-patrons-renew-enrolment = Enrolment renewed
+trail-patrons-renew-own-enrolment = Enrolment renewed by the patron
 trail-patrons-replace-card = Card replaced
 trail-patrons-merge = Merged with another record
 trail-patrons-ask-details = Change of details requested
@@ -5078,6 +5097,9 @@ trail-catalog-purge-deletion = Deleted for good from the bin
 trail-catalog-undo-save = Undid a change
 trail-catalog-merge-instances = Merged with another record
 trail-catalog-undo-merge = Undid a merge of records
+trail-catalog-open-batch = Opened a batch of records
+trail-catalog-change-batch = Changed in a batch
+trail-catalog-tell-records-apart = Marked as not the same record, or listed again
 trail-acquisitions-receive-order-line = Received from an order
 trail-hold-about = Hold number { $number } of { $patron }
 trail-line-about = Account line number { $number } of { $patron }
@@ -5103,6 +5125,7 @@ trail-catalog-back = Back to the catalog
 trail-catalog-unlink-authority = Unlinked from records
 trail-catalog-name-in-work = Name corrected in one Work only
 trail-catalog-merge-authorities = Merged with another authority
+trail-catalog-undo-authority-merge = Undid a merge of authorities
 trail-catalog-mark-distinct-authorities = Marked as not a duplicate
 trail-catalog-delete-authorities = Deleted
 trail-catalog-link-to-authority-records = Linked to authority records
@@ -5114,6 +5137,10 @@ trail-part-vendor-active = Active
 trail-part-vendor-notes = Notes for staff
 trail-part-vendor-contacts = Contacts
 trail-part-vendor-purchasing = Address, ordering and invoicing details
+trail-gifts-add-donor = Donor registered
+trail-gifts-edit-donor = Donor changed
+trail-gifts-erase-donor = Data of the donor erased
+trail-gifts-delete-donor = Donor deleted
 trail-acquisitions-add-vendor = Vendor added
 trail-acquisitions-edit-vendor = Vendor changed:
 trail-acquisitions-edit-vendor-whole = Vendor changed (no earlier record in the History to compare with)
@@ -5232,6 +5259,7 @@ trail-patrons-update-category = Category saved: { $name }
 trail-patrons-delete-category = Category deleted
 trail-patrons-set-category-guarantee = Guarantor rules changed
 trail-patrons-set-category-expiry-notice = Whether everyone is told that the enrolment is about to end changed
+trail-patrons-set-category-self-renewal = Renewal by the patron changed
 trail-circ-set-due-notices = Due date notices changed
 trail-catalog-settings-profile = Call number profile changed
 trail-catalog-settings-save = Catalog settings saved
@@ -5584,11 +5612,13 @@ notice-suggestion-rejected-body =
 
     Reason: { $reason }
 notice-suggestion-ordered-subject = Your purchase suggestion was ordered
-notice-suggestion-ordered-body = The library ordered it. You will hear from us again when it is ready for loan.
+notice-suggestion-ordered-body = The library ordered it. You will hear from us again when it is ready for loan. { $hold }
 notice-suggestion-available-subject = Your purchase suggestion is available
-notice-suggestion-available-body = It is now part of the collection and ready for loan.
+notice-suggestion-available-body = It is now part of the collection and ready for loan. { $hold }
 notice-suggestion-no-author = not given
 notice-suggestion-no-reason = not given
+notice-suggestion-hold-offered = To keep it for you, place a hold in your account, under Purchase suggestions.
+notice-suggestion-hold-placed = You already have a hold on it, and we will tell you when it is waiting for you.
 notice-claim-subject = Claim of serial issues not received
 notice-claim-body =
     To { $vendor },
@@ -5623,8 +5653,8 @@ notice-order-claim-line-isbn = { $title } (ISBN { $isbn }): basket { $basket }, 
 notice-order-claim-price = { $price } { $currency }
 notice-mobile-suggestion-accepted = { $library }: your suggestion { $title } was accepted.
 notice-mobile-suggestion-rejected = { $library }: your suggestion { $title } was declined. Reason: { $reason }
-notice-mobile-suggestion-ordered = { $library }: your suggestion { $title } was ordered.
-notice-mobile-suggestion-available = { $library }: your suggestion { $title } is available for loan.
+notice-mobile-suggestion-ordered = { $library }: your suggestion { $title } was ordered. { $hold }
+notice-mobile-suggestion-available = { $library }: your suggestion { $title } is available for loan. { $hold }
 notice-mobile-serial-alert = { $library }: new issue of { $title }: { $issue }, at { $branch }.
 notice-serial-alert-subject = New issue available: { $title }
 notice-serial-alert-body =
@@ -5684,6 +5714,16 @@ board-cancel = Cancel
 board-remove = Delete note
 board-edit = Edit
 board-opac-badge = OPAC
+board-arrivals = Your order arrived
+board-arrival = { $count ->
+    [one] 1 copy, { $day }
+   *[other] { $count } copies, { $day }
+}
+board-arrivals-more = { $count ->
+    [one] And 1 more.
+   *[other] And { $count } more.
+}
+board-arrivals-seen = Seen
 board-error-empty = The note cannot be empty.
 board-error-long = The note is longer than 1,400 characters.
 board-error-full = The board already keeps 50 notes. Delete an old one first.
@@ -5771,6 +5811,7 @@ opac-privacy-kept-holds = Holds now open
 opac-privacy-kept-ended-holds = Ended holds linked to you
 opac-privacy-kept-account-lines = Debts and payments
 opac-privacy-kept-account-offsets = Payments applied to debts
+opac-privacy-kept-return-claims = Books you said you had already returned
 opac-privacy-kept-restrictions = Suspensions and blocks
 opac-privacy-kept-notices = Notices sent to you
 opac-privacy-kept-notice-items = Items named in your notices
@@ -5793,6 +5834,7 @@ opac-privacy-kept-guarantors = Your guarantors
 opac-privacy-kept-guarantees = Patrons you are the guarantor of
 opac-privacy-kept-detail-request = Your request to change your details, waiting
 opac-privacy-kept-erasure-request = Your request to erase your data
+opac-privacy-kept-donor = Your record as a donor of the library
 opac-privacy-kept-password-recovery = A link to choose a password, waiting
 opac-privacy-kept-origins = Systems your record came from
 opac-privacy-kept-record-access = Times library staff opened your record
@@ -5913,6 +5955,23 @@ opac-account-category = Category
 opac-account-expires = Enrolment valid until
 opac-enrolment-ending = Your enrolment ends on { $date }. Please talk to the library to renew it.
 opac-enrolment-ended = Your enrolment ended on { $date }. Please talk to the library to renew it.
+opac-enrolment-ending-renewable = Your enrolment ends on { $date }. You can renew it here.
+opac-enrolment-ended-renewable = Your enrolment ended on { $date }. You can still renew it here.
+opac-self-renewal-title = Renew my enrolment
+opac-self-renewal-dates = Your enrolment is valid until { $now }. Once renewed, it will be valid until { $renewed }.
+opac-self-renewal-check = Check what the library knows about you
+opac-self-renewal-change = Something changed: ask to correct it
+opac-self-renewal-missing = not given
+opac-self-renewal-unanswered = Answer every question with yes or no.
+opac-self-renewal-do = Renew
+opac-self-renewal-done = Your enrolment was renewed until { $date }.
+opac-self-renewal-answered-no = This renewal has to be made at the library. Please bring a document.
+opac-self-renewal-not-offered = Your enrolment is renewed at the library. Please talk to the staff.
+opac-self-renewal-restricted = You cannot renew your enrolment here while your account has a restriction. Please talk to the library.
+opac-self-renewal-early = Your enrolment can be renewed here from { $date } on.
+opac-self-renewal-late = Your enrolment could be renewed here until { $date }. Please talk to the library to renew it.
+opac-self-renewal-debt = You cannot renew your enrolment here: { $owed } is owed, and the limit is { $limit }. Please talk to the library.
+opac-self-renewal-no-later-day = Renewing now would not give your enrolment more time. Please talk to the library.
 opac-hold-place = Place a hold
 opac-save-record = Save record
 opac-hold-hint = The first copy to come free is set aside for you at the library you choose; we let you know when it is waiting.
@@ -5997,6 +6056,10 @@ hub-pending-loan-notes = { $count ->
 checkin-patron-note = Patron’s note of { $date }: { $note }
 trail-circ-write-loan-note = Note about the loan written by the patron
 trail-circ-remove-loan-note = Note about the loan removed by the patron
+trail-circ-claim-returned = The patron said the item was already returned
+trail-circ-settle-return-claim-lost = Return the patron claimed: the item was given up as lost
+trail-circ-settle-return-claim-withdrawn = Return the patron claimed: recorded by mistake and withdrawn
+trail-circ-settle-return-claim-brought = Return the patron claimed: the patron brought the item
 trail-circ-mark-loan-notes = { $state ->
     [on] Patron’s note about the loan marked as seen
    *[off] Patron’s note about the loan marked as not seen
@@ -6409,6 +6472,12 @@ item-status-saved = Saved.
 item-status-charged = The patron was charged { $amount }.
 item-status-loan-ended = The loan ended.
 item-status-transfer-cancelled = Its transfer was cancelled.
+return-claim-error-loan = This patron no longer has this loan. Open the record again to see it as it is now.
+return-claim-error-claimed = This loan already has a claim that the item was returned.
+return-claim-error-note = A note has at most 1,000 characters.
+return-claim-error-unknown = This patron has no such claim.
+return-claim-error-open = This claim is still open: the item was not found yet.
+return-claim-error-settled = This claim was already settled meanwhile. Open the record again to see how.
 item-status-error-unknown = No such item.
 item-status-error-stale = Someone changed this status meanwhile; check it and try again.
 item-status-error-number = Choose a status from the list.
@@ -8234,6 +8303,7 @@ staff-permission-invoices = Invoices: create, change and close them
 staff-permission-reopen_invoices = Reopen closed invoices
 staff-permission-merge_invoices = Merge invoices
 staff-permission-delete_invoices = Delete invoices
+staff-permission-gifts = Donors, gifts and exchanges
 staff-permission-receive = Late orders, claims and receiving
 staff-permission-delete_baskets = Delete baskets they manage, cancelling their lines
 staff-permission-basket_groups = Basket groups: group closed baskets, print, reopen and delete the groups
@@ -8299,6 +8369,7 @@ staff-permission-about-invoices = Opens Invoices: creates, changes and closes th
 staff-permission-about-reopen_invoices = On an invoice's page, opens a closed invoice again. Goes together with invoices. Risk: it changes accounts already closed.
 staff-permission-about-merge_invoices = Opens Merge invoices and joins invoices of the same vendor into one. Risk: it cannot be undone.
 staff-permission-about-delete_invoices = On an invoice's page, deletes it. Risk: the invoice cannot be recovered.
+staff-permission-about-gifts = Opens Donors, registers and corrects who gives material to the library, and erases their data. Risk: erased data does not come back.
 staff-permission-about-receive = Opens Late orders, claims them from the vendor, and receives what arrived.
 staff-permission-about-delete_baskets = On the page of a basket this person manages, deletes it and cancels its lines. Goes together with baskets. Risk: it cannot be undone.
 staff-permission-about-basket_groups = On a vendor's basket groups, joins closed baskets into one order to send. Goes together with baskets.
@@ -8395,6 +8466,26 @@ guarantee-may-guarantee = May be guarantors
 guarantee-limit-guarantees = Guarantees' debt limit
 guarantee-limit-family = Family debt limit
 patron-category-expiry-notice = Always tell these patrons that their enrolment is about to end
+self-renewal-title = Renewal by the patron
+self-renewal-intro = Patrons of this category may renew their own enrolment from their account, without coming to the desk. A restriction stops it, and so does a debt that stops a checkout.
+self-renewal-offered = Patrons of this category may renew their own enrolment
+self-renewal-before = From how many days before the last day
+self-renewal-before-hint = { $count ->
+    [0] Empty: only on the last day, because the library does not warn before it.
+    [one] Empty: from 1 day before, when the library starts to warn.
+   *[other] Empty: from { $count } days before, when the library starts to warn.
+}
+self-renewal-after = Until how many days after the last day
+self-renewal-after-hint = Empty: until the last day, and not after the enrolment ends.
+self-renewal-debt-below = Even over the debt limit, while owing less than
+self-renewal-debt-hint = Empty: the debt limits of a checkout count.
+self-renewal-questions = Questions the patron answers first
+self-renewal-questions-hint = One to a line, at most 10, to be answered with yes or no: "Do you still live at the same address?" Who answers no to any of them does not renew.
+self-renewal-refusal = What to say to who answers no
+self-renewal-refusal-hint = Empty: "This renewal has to be made at the library. Please bring a document."
+self-renewal-error-days = The days go from 0 to 32,767, in whole numbers.
+self-renewal-error-debt = Type the debt as an amount, such as 12.50.
+self-renewal-error-text = There are at most 10 questions, and each text has at most 500 characters.
 guarantor-view-title = What the guarantors see
 guarantor-view-staff-hint = The guarantors who are patrons see these on their own OPAC account.
 guarantor-view-checkouts = Current loans
@@ -8980,6 +9071,44 @@ merge-record-done-emptied = Went to the bin, left with nothing in it: { $block }
 merge-record-open-kept = Open the block that stayed
 
 ## Likely duplicate authorities (docs/specs/catalog/authority-merge.md, items 17 and 18)
+record-duplicates-title = Possible duplicates
+record-duplicates-hint = Records with the same ISBN or ISSN. Merge the ones that are the same, or mark the ones that are not: the volumes of a set, for example, may all carry the ISBN of the set.
+record-duplicates-apart-hint = Records with the same number that somebody marked as not the same. “List again” takes that back.
+record-duplicates-view-groups = To review
+record-duplicates-view-apart = Marked as not the same
+record-duplicates-none = No two records share an ISBN or an ISSN.
+record-duplicates-apart-none = Nothing was marked as not the same.
+record-duplicates-total = { $count ->
+    [one] { $count } group
+   *[other] { $count } groups
+}
+record-duplicates-pairs = { $count ->
+    [one] { $count } pair
+   *[other] { $count } pairs
+}
+record-duplicates-same-isbn = Same ISBN { $value }
+record-duplicates-same-issn = Same ISSN { $value }
+record-duplicates-items = { $count ->
+    [0] no Items
+    [one] 1 Item
+   *[other] { $count } Items
+}
+record-duplicates-more = { $count ->
+    [one] And 1 more record with the same number.
+   *[other] And { $count } more records with the same number.
+}
+record-duplicates-wrong-number = So many records with one number usually means that the number is wrong. Correct it in the records instead of merging them.
+record-duplicates-merge = Merge…
+record-duplicates-merge-label = Merge “{ $title }” into the first record of the group
+record-duplicates-first = Most Items
+record-duplicates-apart = Not the same
+record-duplicates-apart-label = Keep this record apart from the others of the group
+record-duplicates-join = List again
+record-duplicates-told-apart = Marked. It is in “Marked as not the same”, where it can be taken back.
+record-duplicates-listed-again = Taken back. The two are possible duplicates again.
+record-duplicates-gone = Nothing was marked: { $record } is no longer in the catalog. The list below is up to date.
+record-duplicates-too-many = Nothing was marked: at most { $limit } records at a time.
+record-duplicates-pages = Pages of possible duplicates
 tool-authority-duplicates = Duplicate authorities
 authority-duplicates-title = Likely duplicate authorities
 authority-duplicates-hint = Authorities of one class whose headings match once case, accents and final punctuation are ignored, or that carry the same identifier. Merge them into the most used one, or mark the ones that are not the same.
@@ -9224,6 +9353,7 @@ sources-records-bibliographic = Bibliographic records
 sources-records-authority = Authority records
 sources-place = Order
 sources-left-out = not asked, past the limit
+sources-needs-password = needs its password
 sources-name = Name
 sources-state = Status
 sources-state-any = In use and listed
@@ -9302,6 +9432,16 @@ sources-attributes = Search attributes
 sources-attributes-hint = Only for a server whose library asks for it. They are pairs of numbers of the Bib-1 list, separated by spaces, such as “1=4 5=100”. A field left blank uses the pairs shown in it.
 sources-attributes-every = In every search
 sources-attributes-every-hint = The pairs of “In every search” join those of each field. When both have a pair with the same first number, the one of the field counts.
+sources-access = Login and password
+sources-access-hint = Only for a server that asks for them. The library that runs the server gives them.
+sources-group = Group
+sources-login = Login
+sources-password = Password
+sources-password-hint = The password stays in a file of this computer that only Elzevir reads, out of the database, of the backups and of the exported list. Z39.50, and an address that starts with http://, send it without encryption, so do not use here a password that opens anything else.
+sources-password-kept = The password is kept. Leave its field blank to keep it, or type another one to replace it.
+sources-password-needed = This server needs its password, and no search asks it until you type it here.
+sources-password-again = The password you typed is never shown again. Type it once more before saving.
+sources-no-password = This server takes no password. Erase the one of this list
 sources-index-any = Any field
 sources-index-isbn = ISBN
 sources-index-issn = ISSN
@@ -9321,6 +9461,7 @@ sources-error-taken = the list already has a { $protocol } server named “{ $na
 sources-error-timeout = the time limit “{ $value }” is not a whole number from 1 to { $limit }. Write the seconds the server has to answer.
 sources-error-country = “{ $value }” is not a country of two letters. Write the two letters, such as BR, or leave it blank.
 sources-error-url = “{ $value }” is not an SRU address. It starts with http:// or https:// and goes without the part after the question mark.
+sources-error-url-login = the address has a login or a password before the “@”. Take them out of the address and write them in the fields of the login and the password.
 sources-error-schema = the record schema needs 1 to { $limit } characters. Write the one the server offers, such as marcxml.
 sources-error-attributes = “{ $value }” is not a list of attributes. Write up to { $limit } pairs of numbers separated by spaces, such as “1=4 5=100”, or leave it blank for the usual ones.
 sources-error-attributes-use = the attributes of a field need a pair that starts with 1, which says where to search, such as “1=4” for title. Add it, or leave the field blank for the usual ones.
@@ -9331,6 +9472,10 @@ sources-error-databases = each database needs a name of 1 to { $limit } characte
 sources-error-authority-syntax = Elzevir reads authority records in MARC 21 only. Choose MARC 21 as the format.
 sources-error-charset = the { $charset } character set does not go with { $format }. Choose “As the record says” or UTF-8.
 sources-error-choice = one of the choices is not among those offered. Choose again.
+sources-error-group = the group has more than { $limit } characters, or one that is not text. Copy it from what the library that runs the server sent.
+sources-error-login = the login has more than { $limit } characters, or one the server cannot take; in SRU it has no colon. Copy it from what the library that runs the server sent.
+sources-error-password = the password has more than { $limit } characters, or one that is not text. Copy it from what the library that runs the server sent.
+sources-error-password-address = the address changed, and the password kept goes only to the address it was typed for. Type the password of the new address, or say that it takes none.
 sources-test = Test this server
 sources-test-do = Test
 sources-test-do-named = Test: { $name }
@@ -9410,7 +9555,7 @@ sources-import-too-many = Nothing was read: the file has more than { $limit } se
 sources-import-not-text = Nothing was read: the file is not UTF-8 text. Next step: in a spreadsheet, save it as “CSV UTF-8”.
 sources-import-broken = Nothing was read: line { $line } of the file is incomplete or breaks the format. Next step: correct the line, or export the list again.
 sources-import-no-servers = Nothing was read: the file has no list of servers. Next step: export a list and use that file as a model. In CSV, the first line has the names of the columns.
-sources-koha-password = In Koha it had a login or a password, which were not kept. Without them the server may refuse the search.
+sources-import-password = It needs a password, which no file brings. No search asks it until you type the password on its page.
 sources-koha-transformation = In Koha its records went through a transformation (XSLT), which does not come.
 sources-koha-attributes = In Koha its searches had attributes that Elzevir does not read. Test it with a title you know.
 sources-koha-libraries = In Koha only some libraries used it. Here it is for all of them.
@@ -9760,7 +9905,7 @@ ai-use-conversation = Conversation
 ai-use-photos = Reading photographs
 ai-use-suggestions = Cataloging suggestions
 ai-sends-conversation = Sends what the staff member asks, the catalog records, names and subjects found for it, how many digital files a record has and how many tasks wait at the desk when they ask about that. When asked, it prepares the change of a field, more subjects for a record, the correction of a name or the publication of digital files, which only the button of someone who may catalog makes. The conversation is not saved.
-ai-sends-photos = Sends the page images that the cataloger chooses.
+ai-sends-photos = Sends the images of the book that the cataloger chooses, of its pages or covers.
 ai-sends-suggestions = Sends the ISBN and the names of the missing fields, when the cataloger asks while reviewing a photograph.
 ai-proof-no-model = Without a model, this use stays off.
 ai-proof-tool-untested = Needs a model that can ask Elzevir for data. This one was not tested yet.
@@ -11282,6 +11427,8 @@ opac-suggestion-reason = Library's reason: { $reason }
 opac-suggestion-delete = Delete
 opac-suggestion-sent = Your suggestion was sent.
 opac-suggestion-deleted = Your suggestion was deleted.
+opac-suggestion-hold = Place a hold, to pick up at { $branch }
+opac-suggestion-waiting = You have a hold on it
 staff-suggestion-title = Suggest a purchase
 staff-suggestion-hint = For a patron, type their card number; leave it empty for a suggestion of the library itself. The patron's limits do not apply here.
 staff-suggestion-card = Patron's card number
@@ -12756,6 +12903,41 @@ capture-omitted = Omitted
 capture-stale = This review has expired or changed. Open a fresh preview.
 capture-retry = This revision has been submitted. Retrying retrieves its outcome without creating another record.
 capture-repeat = Retry confirmation
+photo-subjects-menu = Subjects from a photograph
+photo-subjects-title = Subjects from a photograph
+photo-subjects-now = Subjects it has now: { $subjects }
+photo-subjects-read = Read the table of contents or the back cover
+photo-subjects-notice = Sending shares the images with the library’s AI provider, and nothing else of the record. Keep personal information out of the frame. The answer can take up to a minute.
+photo-subjects-send = Send and suggest subjects
+photo-subjects-found = Subjects the library already has
+photo-subjects-found-about = The model suggested the words, and Elzevir looked for them in the library’s subjects. Mark the ones that fit this book.
+photo-subjects-term = Suggested by the model: { $heading }
+photo-subjects-already = this work already has it
+photo-subjects-works = { $count ->
+    [one] { $count } work
+   *[other] { $count } works
+}
+photo-subjects-editions = { $count ->
+    [one] { $count } edition of this work shows them.
+   *[other] The { $count } editions of this work will show them.
+}
+photo-subjects-add = Add the marked subjects
+photo-subjects-unknown = Words the library has no subject for
+photo-subjects-unknown-about = These are only words to check. Nothing here creates a subject: search for another form, or create it in the form of the record.
+photo-subjects-search = Search the authorities
+photo-subjects-added = { $count ->
+    [one] { $count } subject was added.
+   *[other] { $count } subjects were added.
+}
+photo-subjects-none = The model found no subject in these photographs. Try the table of contents or the back cover, with the text legible.
+photo-subjects-choose = No subject was marked, so nothing was added. Send the photographs again and mark at least one.
+photo-subjects-present = The work already has these subjects, so nothing was added.
+photo-subjects-gone = One of the subjects is no longer in the library, so nothing was added. Send the photographs again.
+photo-subjects-changed = The record changed at the same moment, so nothing was added. Send the photographs again.
+photo-subjects-invalid = Choose from 1 to 3 legible JPEG photographs, up to 2 MiB each and 4 MiB in all. Nothing was sent to the provider.
+photo-subjects-denied = Your account no longer has the cataloging permission. Nothing was sent to the provider.
+photo-subjects-failed = No suggestion came back. You can try again, or choose the subjects in the form of the record.
+photo-subjects-unsure = It did not end as expected. See the subjects below before trying again.
 
 inspect-title = Inspect author tables
 inspect-help = Counts show the entries generation uses now: the selected saved version where one exists, otherwise the startup file. Search by filing text to see the original number without profile adjustments or a title mark.

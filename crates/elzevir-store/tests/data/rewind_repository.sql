@@ -1,5 +1,32 @@
--- Undo migration 293 (the history of the server's tasks).
+-- Undo migration 302 (the history of the server's tasks).
 DROP TABLE task_runs;
+-- Undo migration 301 (the donors and the permission `gifts`).
+DROP TABLE donors;
+DELETE FROM staff_permissions WHERE permission = 'gifts';
+DELETE FROM staff_profile_permissions WHERE permission = 'gifts';
+-- Undo migration 300 (what undoes a merge of authorities).
+DROP TABLE authority_merge_works;
+DROP TABLE authority_merge_undo;
+-- Undo migration 299 (the login of the servers records are copied from).
+DROP TABLE source_server_logins;
+-- Undo migration 298 (the claims; its choices go with `circulation_settings` below).
+DROP TABLE return_claims;
+-- Undo migration 297 (the batches of records).
+DROP TABLE record_batch_rows;
+DROP TABLE record_batches;
+-- Undo migration 296 (records told apart).
+DROP TABLE records_apart;
+-- Undo migration 295 (the renewal by the patron).
+ALTER TABLE patron_categories DROP COLUMN self_renewal;
+ALTER TABLE patron_categories DROP COLUMN self_renewal_before;
+ALTER TABLE patron_categories DROP COLUMN self_renewal_after;
+ALTER TABLE patron_categories DROP COLUMN self_renewal_debt;
+ALTER TABLE patron_categories DROP COLUMN self_renewal_questions;
+ALTER TABLE patron_categories DROP COLUMN self_renewal_refusal;
+-- Undo migration 294 (what arrived of what a staff member ordered).
+DROP TABLE order_arrivals;
+-- Undo migration 293 (its columns go with `circulation_settings` and `notice_suggestions`
+-- below).
 -- Undo migration 292 (the rows of the block matrix).
 ALTER TABLE circulation_settings DROP COLUMN auto_return_checked_out;
 ALTER TABLE circulation_settings DROP COLUMN restriction_blocks_renewing;

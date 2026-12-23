@@ -108,6 +108,37 @@ pub struct SuggestionAbout {
     pub author: Option<String>,
     /// The staff's reason, when they gave one.
     pub reason: Option<String>,
+    /// What it says about the reader's hold on the title, when there is something to say.
+    pub hold: Option<SuggestionHold>,
+}
+
+/// What the notice of a suggestion ordered or available says about the reader's hold
+/// (docs/specs/acquisitions/suggestions.md, item 24a).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SuggestionHold {
+    /// The reader has none and may place one in the portal.
+    Offered,
+    /// The reader waits for the title already.
+    Placed,
+}
+
+impl SuggestionHold {
+    /// The stored name.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Offered => "offered",
+            Self::Placed => "placed",
+        }
+    }
+
+    /// The value named `name`.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        [Self::Offered, Self::Placed]
+            .into_iter()
+            .find(|hold| hold.as_str() == name)
+    }
 }
 
 /// The serial issue an alert is about, as it was when queued

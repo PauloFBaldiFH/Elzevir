@@ -80,6 +80,10 @@ const FATES: &[(&str, Merging)] = &[
         Keeps("the date it left the catalog, for the harvesters"),
     ),
     (
+        "records_apart",
+        Keeps("read through the merge, so it holds for the kept one while the merge stands"),
+    ),
+    (
         "availability_changes",
         Keeps("records waiting for the index, emptied by it"),
     ),

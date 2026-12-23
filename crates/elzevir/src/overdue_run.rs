@@ -107,6 +107,7 @@ async fn retain(
                     anonymized: count(applied.anonymized + applied.waiting),
                     kept: count(applied.kept),
                     suggestions: count(applied.suggestions),
+                    donors: count(applied.donors),
                 },
             );
         }
@@ -114,7 +115,8 @@ async fn retain(
             + applied.log_lines
             + applied.anonymized
             + applied.waiting
-            + applied.suggestions;
+            + applied.suggestions
+            + applied.donors;
         TaskEnd::done(count(handled)).leaving(count(applied.kept))
     } else {
         logging::emit(instance, Event::RetentionFailed);
