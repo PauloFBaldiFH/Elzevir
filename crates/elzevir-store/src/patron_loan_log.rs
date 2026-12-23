@@ -110,8 +110,12 @@ fn take_off(
     for (patron, seq) in &found {
         connection
             .prepare_cached(
+                // A checkout also ends the loan of whoever had the Item (desk-exceptions.md,
+                // item 31): forgetting that one leaves the borrower's name where it is.
                 "UPDATE audit_log SET command = json_replace(command,
-                     '$.Circulation.Checkout.patron', NULL, '$.Circulation.Renew.by_patron', NULL,
+                     '$.Circulation.Checkout.patron',
+                         nullif(json_extract(command, '$.Circulation.Checkout.patron'), ?2),
+                     '$.Circulation.Renew.by_patron', NULL,
                      '$.Circulation.UndoCheckout.patron', NULL,
                      '$.Circulation.PlaceHold.patron', NULL, '$.Circulation.CancelHold.patron', NULL,
                      '$.Circulation.SuspendHold.patron', NULL,
@@ -119,7 +123,7 @@ fn take_off(
                      '$.Circulation.ChangeHoldPickup.patron', NULL)
                  WHERE seq = ?1",
             )?
-            .execute([seq])?;
+            .execute([seq, patron])?;
         connection
             .prepare_cached(
                 "DELETE FROM audit_entities

@@ -99,10 +99,9 @@ pub(crate) fn take_back(connection: &Connection, loan: i64) -> rusqlite::Result<
     Ok(())
 }
 
-/// The migration of the table, after it is there: the exceptions from before, which the audit log has whole.
-/// A renewal that does not say its desk was made where the row of the renewal says, and a
-/// checkout undone afterwards has no row. Running it
-/// again changes nothing.
+/// The migration of the table, after it is there: the exceptions from before, which the audit log
+/// has whole. A renewal that does not say its desk was made where the row of the renewal says,
+/// and a checkout undone afterwards has no row. Running it again changes nothing.
 pub(crate) fn migrate(connection: &Connection) -> rusqlite::Result<()> {
     connection.execute(
         "WITH used (seq, kind, item, at, desk, reason, actor) AS (

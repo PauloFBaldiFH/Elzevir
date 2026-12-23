@@ -66,6 +66,20 @@ pub struct CheckinSettings {
     pub automatic_return: bool,
 }
 
+impl CheckinSettings {
+    /// The same settings for the return that a checkout to another patron makes: the Item
+    /// stays at the desk, so nothing sends it away, and the loan that follows finds it, so
+    /// a lost status does not hold its return.
+    #[must_use]
+    pub const fn at_checkout(self) -> Self {
+        Self {
+            block_lost: false,
+            automatic_return: false,
+            ..self
+        }
+    }
+}
+
 /// The Koha defaults, for unit tests; operations take theirs from
 /// [`crate::policy::CirculationPolicy`].
 #[cfg(test)]
