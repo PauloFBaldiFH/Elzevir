@@ -3,6 +3,7 @@
 //! (docs/specs/operations/reports.md, "Report questions").
 
 mod blocks;
+mod editor;
 mod files;
 mod loans;
 mod patrons;
@@ -216,9 +217,11 @@ fn a_report_of_version_2_is_kept_shared_and_opened_where_it_runs() {
 
     let get = |who: &str, path: &str| request(addr, "GET", &format!("{STUDIO}{path}"), who, "");
     let runs_at = format!("location: {STUDIO}/1/rodar");
-    for editor in ["?id=1", "?id=1&copy_revision=1", "/1/historico?edit=true"] {
+    for editor in ["?id=1", "?id=1&copy_revision=1"] {
         assert!(get(&sender, editor).contains(&runs_at), "{editor}");
     }
+    let blocks = format!("location: {STUDIO}/1/montar?revision=1");
+    assert!(get(&sender, "/1/historico?edit=true").contains(&blocks));
     let library = get(&sender, "");
     assert!(library.contains("/1/rodar\">Run report</a>") && !library.contains("copy_revision"));
     let history = get(&sender, "/1/historico");
