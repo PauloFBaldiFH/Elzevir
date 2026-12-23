@@ -289,15 +289,6 @@ impl Definition {
     }
 }
 
-/// Exclusive key of the last visited source row.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PageCursor {
-    /// Entity ID, or the Work ID for an ordered relationship.
-    pub id: i64,
-    /// Relationship position for sources keyed within a Work.
-    pub position: Option<i64>,
-}
-
 /// Result of a bounded live preview. A missing cell denotes SQL NULL.
 #[derive(Debug)]
 pub struct Preview {
