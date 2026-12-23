@@ -28,7 +28,7 @@ pub(crate) struct PostedException {
 impl PostedException {
     /// The exception of the first two fields. A reason that does not read as `{id}|{name}`
     /// is one the register does not offer, so the server refuses it (item 12).
-    fn exception(&self) -> DeskException {
+    pub(crate) fn exception(&self) -> DeskException {
         let reason = match self.reason.split_once('|') {
             Some((id, name)) => Some(GivenReason {
                 id: ExceptionReasonId(id.trim().parse().unwrap_or(0)),
@@ -54,6 +54,18 @@ impl PostedException {
         session: &ActiveSession,
         reasons: Vec<(i64, String)>,
     ) -> elzevir_web_templates::ExceptionFields {
+        elzevir_web_templates::ExceptionFields {
+            authorizer: (!opens(session)).then(|| self.login.trim().to_owned()),
+            ..self.why(reasons)
+        }
+    }
+
+    /// The fields of the reason and the note alone, for what asks why and needs nobody to
+    /// authorize it.
+    pub(crate) fn why(
+        &self,
+        reasons: Vec<(i64, String)>,
+    ) -> elzevir_web_templates::ExceptionFields {
         let reason = self.reason.split_once('|');
         elzevir_web_templates::ExceptionFields {
             chosen: reason
@@ -61,7 +73,7 @@ impl PostedException {
                 .unwrap_or(0),
             reasons,
             note: self.note.clone(),
-            authorizer: (!opens(session)).then(|| self.login.trim().to_owned()),
+            authorizer: None,
         }
     }
 }

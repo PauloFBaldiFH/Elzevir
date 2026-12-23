@@ -5,6 +5,8 @@
 //! its own. Both read the institution row in the operation's own transaction, so a choice
 //! saved on screen applies to the next operation, with no cache to empty.
 
+use std::borrow::Cow;
+
 use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_domain::barcode_filter::BarcodeFilter;
@@ -25,6 +27,7 @@ use elzevir_domain::hold_fee::TitleHoldFee;
 use elzevir_domain::hold_pickup::MovableStatuses;
 use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::notice_email::NoticeEmail;
+use elzevir_domain::opac_policy::OpacRow;
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron::{AgeLimit, CardLength};
 use elzevir_domain::patron_form::{FormFields, PatronForm};
@@ -32,6 +35,7 @@ use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow,
 use elzevir_domain::policy_consent::PolicyConsent;
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::service_idle::ServiceIdle;
+use elzevir_domain::staff_policy::StaffRow;
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::withdrawal::WithdrawalBlocks;
 use rusqlite::{Connection, OptionalExtension, Row};
@@ -111,8 +115,53 @@ fn named<T>(
         .and_then(from_koha))
 }
 
+/// The institution row of the `opac` domain, `opac_account_settings`; empty when a fixture rebuilt
+/// a schema without it.
+pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
+    Ok(connection
+        .query_row(
+            "SELECT patron_details, approve_details, password_change, row_version
+               FROM opac_account_settings WHERE id = 1",
+            [],
+            |row| {
+                Ok(OpacRow {
+                    patron_details: flag(row, 0)?,
+                    approve_details: flag(row, 1)?,
+                    password_change: flag(row, 2)?,
+                    row_version: row.get(3)?,
+                })
+            },
+        )
+        .optional()?
+        .unwrap_or(OpacRow::EMPTY))
+}
+
+/// The institution row of the `staff` domain, `staff_settings`; empty when a fixture rebuilt
+/// a schema without it.
+pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
+    Ok(connection
+        .query_row(
+            "SELECT protect_system_accounts, record_sign_ins, row_version,
+                    wrong_passwords_before_wait, session_minutes
+               FROM staff_settings WHERE id = 1",
+            [],
+            |row| {
+                Ok(StaffRow {
+                    protect_system_accounts: flag(row, 0)?,
+                    record_sign_ins: flag(row, 1)?,
+                    row_version: row.get(2)?,
+                    wrong_passwords_before_wait: row.get(3)?,
+                    session_minutes: row.get(4)?,
+                })
+            },
+        )
+        .optional()?
+        .unwrap_or(StaffRow::EMPTY))
+}
+
 /// The institution row, `circulation_settings`; empty when a fixture rebuilt a schema
 /// without it.
+#[expect(clippy::too_many_lines, reason = "one line for each column")]
 pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<CirculationRow> {
     Ok(connection
         .query_row(
@@ -291,6 +340,22 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
         )
         .optional()?
         .unwrap_or(CirculationRow::EMPTY))
+}
+
+/// The barcode of the Item that `scanned` asks for, read the way the library chose
+/// (docs/specs/circulation/checkout.md, item 12a). Every look for an Item by a scanned or
+/// typed barcode passes here, so the desk, the OPAC, the API and SIP2 find the same Item.
+pub(crate) fn scanned_barcode<'a>(
+    connection: &Connection,
+    scanned: &'a str,
+) -> rusqlite::Result<Cow<'a, str>> {
+    let filter = connection
+        .prepare_cached("SELECT barcode_filter FROM circulation_settings WHERE id = 1")?
+        .query_row([], |row| named(row, 0, BarcodeFilter::from_koha))
+        .optional()?
+        .flatten()
+        .unwrap_or_default();
+    Ok(filter.read(scanned))
 }
 
 /// What a money choice's column holds for the library's "No limit"; any other value is
