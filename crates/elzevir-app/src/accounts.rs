@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Paying and writing off what a patron owes (docs/specs/circulation/account.md).
 
-use elzevir_domain::account::{CreditType, DebitType, PaymentKind, PaymentRefusal};
+use elzevir_domain::account::{
+    CreditType, DebitType, ManualKind, PaymentKind, PaymentRefusal, Reduction,
+};
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::Source;
 use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -69,17 +72,21 @@ pub struct PaymentRequest {
     pub desk: BranchId,
     /// When, in the library's time zone.
     pub at: Zoned,
+    /// The method the payment was received in, when the staff say (item 51); only a payment
+    /// has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<crate::patron_payment_methods::PaymentMethodId>,
     /// The form this request came from; none when it came from no form, as in the replay
     /// of a day of Koha.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub send: Option<SendId>,
 }
 
-/// A credit already recorded from the same form (account.md, item 37).
+/// A line already recorded from the same form (account.md, item 37).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AlreadyRecorded {
-    /// The credit.
-    pub credit: AccountLineId,
+    /// The line it made.
+    pub line: AccountLineId,
     /// How much.
     pub amount: Money,
     /// When, as an RFC 9557 timestamp of the library's time zone.
@@ -106,6 +113,20 @@ pub enum PayRefusal {
     /// A debit named is not the patron's, owes nothing, or the list is too long.
     #[error("no such debit to pay")]
     UnknownLine,
+    /// The method is not in the register: another account removed it meanwhile.
+    #[error("no such payment method")]
+    UnknownMethod,
+    /// The library requires the method of a payment, from where that was decided (item 54).
+    #[error("the payment does not state its method")]
+    MethodRequired {
+        /// Where the choice comes from.
+        origin: Source,
+        /// The register has no method to state.
+        none_to_state: bool,
+    },
+    /// A write-off, a replacement or a compensation receives no money, so it has no method.
+    #[error("only a payment has a payment method")]
+    NothingReceived,
     /// The amount does not fit what is owed.
     #[error(transparent)]
     Amount(#[from] PaymentRefusal),
@@ -121,6 +142,16 @@ impl PayRefusal {
         match self {
             Self::UnknownPatron => "checkout-error-unknown-patron",
             Self::UnknownLine => "account-error-unknown-line",
+            Self::UnknownMethod => "account-error-unknown-method",
+            Self::MethodRequired {
+                none_to_state: false,
+                ..
+            } => "account-error-method-required",
+            Self::MethodRequired {
+                none_to_state: true,
+                ..
+            } => "account-error-method-required-none",
+            Self::NothingReceived => "account-error-nothing-received",
             Self::Amount(PaymentRefusal::NotPositive) => "account-error-not-positive",
             Self::Amount(PaymentRefusal::OverDue { .. }) => "account-error-over-due",
             Self::AlreadyRecorded(_) => "account-error-form-used",
@@ -190,6 +221,268 @@ impl VoidRefusal {
     }
 }
 
+/// Most characters of the reason of a manual entry (account.md, item 38).
+pub const MAX_ENTRY_REASON_CHARS: usize = 500;
+
+/// A charge or a credit put on an account by hand (account.md, items 38 to 42).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ManualEntry {
+    /// Whose account.
+    pub patron: PatronId,
+    /// A charge or a credit.
+    pub kind: ManualKind,
+    /// How much, above zero.
+    pub amount: Money,
+    /// Why; the staff and the patron read it (item 39).
+    pub reason: String,
+    /// The Item it is about, when there is one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub barcode: Option<String>,
+    /// The branch of the desk.
+    pub desk: BranchId,
+    /// When, in the library's time zone.
+    pub at: Zoned,
+    /// The form this entry came from.
+    pub send: SendId,
+}
+
+impl ManualEntry {
+    /// The entry as stored: the texts trimmed, an empty barcode as none.
+    ///
+    /// # Errors
+    ///
+    /// A [`ManualEntryRefusal`] for the amount or the reason.
+    pub fn checked(&self) -> Result<Self, ManualEntryRefusal> {
+        if self.amount.0 <= 0 {
+            return Err(ManualEntryRefusal::NotPositive);
+        }
+        let barcode = self.barcode.as_deref().map(str::trim);
+        Ok(Self {
+            reason: checked_reason(&self.reason)?,
+            barcode: barcode.filter(|text| !text.is_empty()).map(str::to_owned),
+            ..self.clone()
+        })
+    }
+}
+
+/// The reason as stored, trimmed.
+fn checked_reason(reason: &str) -> Result<String, BadReason> {
+    let reason = reason.trim();
+    if reason.is_empty() {
+        Err(BadReason::Missing)
+    } else if reason.chars().count() > MAX_ENTRY_REASON_CHARS {
+        Err(BadReason::TooLong)
+    } else {
+        Ok(reason.to_owned())
+    }
+}
+
+/// Why a reason is not taken (account.md, item 42).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum BadReason {
+    /// It is missing.
+    #[error("the entry needs a reason")]
+    Missing,
+    /// It is longer than [`MAX_ENTRY_REASON_CHARS`].
+    #[error("the reason is too long")]
+    TooLong,
+}
+
+impl BadReason {
+    /// Fluent key of the message.
+    #[must_use]
+    pub const fn message_key(self) -> &'static str {
+        match self {
+            Self::Missing => "account-manual-error-reason",
+            Self::TooLong => "account-manual-error-reason-long",
+        }
+    }
+}
+
+/// A manual entry that was posted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ManualPosted {
+    /// The line it made.
+    pub line: AccountLineId,
+    /// What the patron owes now.
+    pub owed: Money,
+}
+
+/// Why a manual entry was not posted (item 42).
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ManualEntryRefusal {
+    /// No patron has this id.
+    #[error("no such patron")]
+    UnknownPatron,
+    /// Nothing, or less than nothing.
+    #[error("the amount must be more than zero")]
+    NotPositive,
+    /// The reason is missing or too long.
+    #[error(transparent)]
+    Reason(#[from] BadReason),
+    /// No Item has the barcode.
+    #[error("no such item")]
+    UnknownItem,
+    /// The form was sent before and its line is on the account.
+    #[error("this form was already recorded")]
+    AlreadyRecorded(Box<AlreadyRecorded>),
+}
+
+impl ManualEntryRefusal {
+    /// Fluent key of the message.
+    #[must_use]
+    pub const fn message_key(&self) -> &'static str {
+        match self {
+            Self::UnknownPatron => "checkout-error-unknown-patron",
+            Self::NotPositive => "account-error-not-positive",
+            Self::Reason(reason) => reason.message_key(),
+            Self::UnknownItem => "account-manual-error-item",
+            Self::AlreadyRecorded(_) => "account-error-form-used",
+        }
+    }
+}
+
+/// A discount on a charge, or a refund of what was paid of it (account.md, items 45 to 49).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReduceCharge {
+    /// Whose account.
+    pub patron: PatronId,
+    /// The charge.
+    pub line: AccountLineId,
+    /// A discount or a refund.
+    pub reduction: Reduction,
+    /// How much, above zero.
+    pub amount: Money,
+    /// Why; the staff and the patron read it (item 39).
+    pub reason: String,
+    /// The branch of the desk.
+    pub desk: BranchId,
+    /// When, in the library's time zone.
+    pub at: Zoned,
+    /// The form this came from.
+    pub send: SendId,
+}
+
+impl ReduceCharge {
+    /// The request as stored: the reason trimmed.
+    ///
+    /// # Errors
+    ///
+    /// A [`ReduceRefusal`] for the amount or the reason.
+    pub fn checked(&self) -> Result<Self, ReduceRefusal> {
+        if self.amount.0 <= 0 {
+            return Err(ReduceRefusal::NotPositive);
+        }
+        Ok(Self {
+            reason: checked_reason(&self.reason)?,
+            ..self.clone()
+        })
+    }
+}
+
+/// A discount or a refund that was posted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Reduced {
+    /// The credit it made.
+    pub credit: AccountLineId,
+    /// The `PAYOUT` debit, when the money was handed to the patron.
+    pub payout: Option<AccountLineId>,
+    /// What the patron owes now.
+    pub owed: Money,
+}
+
+/// Why a charge was neither discounted nor refunded.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ReduceRefusal {
+    /// No patron has this id.
+    #[error("no such patron")]
+    UnknownPatron,
+    /// The line is not a charge of the patron, or is a payout or a void (item 48).
+    #[error("no such charge")]
+    UnknownCharge,
+    /// Nothing, or less than nothing.
+    #[error("the amount must be more than zero")]
+    NotPositive,
+    /// The reason is missing or too long.
+    #[error(transparent)]
+    Reason(#[from] BadReason),
+    /// A discount of more than the charge owes.
+    #[error("the charge owes only {most:?}")]
+    MoreThanOwed {
+        /// The most it may be.
+        most: Money,
+    },
+    /// A refund of more than what may be given back.
+    #[error("only {most:?} may be given back")]
+    MoreThanGiven {
+        /// The most it may be.
+        most: Money,
+    },
+    /// The form was sent before and its credit is on the account.
+    #[error("this form was already recorded")]
+    AlreadyRecorded(Box<AlreadyRecorded>),
+}
+
+impl ReduceRefusal {
+    /// Fluent key of the message.
+    #[must_use]
+    pub const fn message_key(&self) -> &'static str {
+        match self {
+            Self::UnknownPatron => "checkout-error-unknown-patron",
+            Self::UnknownCharge => "account-reduce-error-charge",
+            Self::NotPositive => "account-error-not-positive",
+            Self::Reason(reason) => reason.message_key(),
+            Self::MoreThanOwed { .. } => "account-reduce-error-owed",
+            Self::MoreThanGiven { .. } => "account-reduce-error-given",
+            Self::AlreadyRecorded(_) => "account-error-form-used",
+        }
+    }
+}
+
+/// Pays the debts of an account with the credits waiting on it (account.md, item 40).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UseCredits {
+    /// Whose account.
+    pub patron: PatronId,
+    /// The branch of the desk.
+    pub desk: BranchId,
+    /// When, in the library's time zone.
+    pub at: Zoned,
+}
+
+/// Credits that paid debts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CreditsUsed {
+    /// How much of the debt they paid.
+    pub used: Money,
+    /// The credits that paid something and the debts they paid.
+    pub lines: Vec<AccountLineId>,
+    /// What the patron owes now.
+    pub owed: Money,
+}
+
+/// Why no credit was used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum UseCreditsRefusal {
+    /// No patron has this id.
+    #[error("no such patron")]
+    UnknownPatron,
+    /// No credit has anything left, or nothing is owed.
+    #[error("no credit left, or no debt to pay with it")]
+    NothingToUse,
+}
+
+impl UseCreditsRefusal {
+    /// Fluent key of the message.
+    #[must_use]
+    pub const fn message_key(self) -> &'static str {
+        match self {
+            Self::UnknownPatron => "checkout-error-unknown-patron",
+            Self::NothingToUse => "account-error-no-credit",
+        }
+    }
+}
+
 /// What a line of the account is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum LineKind {
@@ -232,6 +525,13 @@ pub struct AccountLine {
     pub outstanding: Money,
     /// The Item's barcode, when the line is about an Item.
     pub barcode: Option<String>,
+    /// Why the staff posted a manual charge or credit, a discount or a refund (item 39);
+    /// none on any other line.
+    pub reason: Option<String>,
+    /// The method a payment was received in, when it was said (item 51).
+    pub method: Option<String>,
+    /// How much of a charge may be given back (item 47); zero on any other line.
+    pub refundable: Money,
     /// Whether the line has the status `VOID`: a credit voided (item 32).
     pub void: bool,
 }

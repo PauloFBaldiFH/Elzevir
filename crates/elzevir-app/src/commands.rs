@@ -8,7 +8,7 @@ use crate::reports::studio::LibraryChange;
 use crate::restrictions::StaffRestrictionCommand;
 use std::collections::BTreeSet;
 
-use elzevir_domain::account::PaymentKind;
+use elzevir_domain::account::{PaymentKind, Reduction};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
 use serde::{Deserialize, Serialize};
@@ -30,6 +30,7 @@ use crate::patron_messages::MessageCommand;
 use crate::patrons::{CategoryChange, PatronCommand, PatronOutput, PatronRefusal};
 use crate::purchase_suggestions::{SuggestionCommand, SuggestionOutput, SuggestionRefusal};
 use crate::quality_rules::{QualityRulesCommand, QualityRulesRefusal};
+use crate::record_defaults::{RecordDefaultsCommand, RecordDefaultsRefusal};
 use crate::serial_issues::{IssueCommand, IssueOutput, IssueRefusal};
 use crate::serials::{SerialCommand, SerialOutput, SerialRefusal};
 use crate::source_servers::ServerCommand;
@@ -157,6 +158,9 @@ pub enum WriteCommand {
     /// Changes what the library expects of a record, or reads the catalog for it
     /// (docs/specs/catalog/quality-rules.md, items 8 and 11).
     QualityRules(QualityRulesCommand),
+    /// Changes the values a new record starts with (docs/specs/catalog/record-creation.md,
+    /// items 38 to 45).
+    RecordDefaults(RecordDefaultsCommand),
     /// Internal version selection. Serialize only metadata and fingerprints for audit.
     #[serde(skip_deserializing)]
     AuthorTable(Box<crate::call_number::versions::Command>),
@@ -471,6 +475,8 @@ pub enum WriteOutput {
     OpacRules,
     /// The rules of what a record must have were saved or read the catalog.
     QualityRules,
+    /// The default values of a content type were kept or removed.
+    RecordDefaults,
     /// New section revision, including rollbacks.
     AuthorTable(i64),
     /// A circulation choices command succeeded.
@@ -617,6 +623,9 @@ pub enum WriteRefusal {
     /// A change to what the library expects of a record was refused.
     #[error(transparent)]
     QualityRules(#[from] QualityRulesRefusal),
+    /// A change to the default values of a new record was refused.
+    #[error(transparent)]
+    RecordDefaults(#[from] RecordDefaultsRefusal),
     /// A section change failed validation or lost a race.
     #[error(transparent)]
     AuthorTable(#[from] crate::call_number::versions::Refusal),
@@ -788,9 +797,12 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::DeleteBlock(_) => "catalog.delete_block",
         CatalogCommand::Restore(_) => "catalog.restore",
         CatalogCommand::RestoreDeletion(_) => "catalog.restore_deletion",
+        CatalogCommand::FinishCataloging(_) => "catalog.finish_cataloging",
         CatalogCommand::PurgeDeletion(_) => "catalog.purge_deletion",
         CatalogCommand::UndoSave(_) => "catalog.undo_save",
         CatalogCommand::MergeInstances(_) => "catalog.merge_instances",
+        CatalogCommand::MergeWorks(_) => "catalog.merge_works",
+        CatalogCommand::MergeHubs(_) => "catalog.merge_hubs",
         CatalogCommand::UndoMerge(_) => "catalog.undo_merge",
         CatalogCommand::ChangeSavedList(_) => "catalog.change_saved_list",
         CatalogCommand::ChangeSavedSearch(_) => "catalog.change_saved_search",
@@ -1073,6 +1085,7 @@ impl WriteCommand {
             Self::CatalogSettings(command) => command.kind(),
             Self::OpacRules(command) => command.kind(),
             Self::QualityRules(command) => command.kind(),
+            Self::RecordDefaults(command) => command.kind(),
             Self::AuthorTable(command) => command.kind(),
             Self::CirculationSettings(command) => command.kind(),
             Self::Cover(command) => command.kind(),
@@ -1187,7 +1200,8 @@ impl WriteCommand {
             Self::AuthorTable(_)
             | Self::CatalogSettings(_)
             | Self::OpacRules(_)
-            | Self::QualityRules(_) => Permission::CatalogPolicy,
+            | Self::QualityRules(_)
+            | Self::RecordDefaults(_) => Permission::CatalogPolicy,
             // Koha: `manage_sysprefs` for how the portal looks.
             Self::Board(_) | Self::Appearance(_) => Permission::OpacAppearance,
             Self::CirculationSettings(command) => command.permission(),
@@ -1498,8 +1512,17 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
             ..
         })
         | CirculationCommand::VoidCredit(_) => Permission::WriteOff,
+        // Koha: `updatecharges.manual_invoice` and `manual_credit`.
+        CirculationCommand::PostManual(_) => Permission::ManualCharges,
+        // Koha: `updatecharges.discount`, and `refund` with its payout.
+        CirculationCommand::ReduceCharge(request) => match request.reduction {
+            Reduction::Discount => Permission::Discount,
+            Reduction::Refund(_) => Permission::Refund,
+        },
         // Koha: `updatecharges.remaining_permissions`.
-        CirculationCommand::Pay(_) => Permission::ReceivePayments,
+        CirculationCommand::Pay(_) | CirculationCommand::UseCredits(_) => {
+            Permission::ReceivePayments
+        }
         // Koha: `parameters.manage_circ_rules`.
         CirculationCommand::SetRules(change) => change
             .needs()
@@ -1515,6 +1538,8 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::MarkLongOverdue { .. }
         | CirculationCommand::ExpireHolds { .. }
         | CirculationCommand::AutoRenew { .. } => Permission::CirculationPolicy,
+        // Koha: `parameters.manage_auth_values`, where `PAYMENT_TYPE` is.
+        CirculationCommand::ChangePaymentMethod(_) => Permission::MoneyPolicy,
         // Koha: `tools.edit_notices` and `edit_notice_status_triggers`.
         CirculationCommand::SetOverdueNoticeRule(_)
         | CirculationCommand::SetNoticeText { .. }
@@ -1577,9 +1602,10 @@ const fn catalog_permission(command: &CatalogCommand) -> Permission {
         CatalogCommand::RestoreDeletion(restore) => restore.permission(),
         CatalogCommand::PurgeDeletion(_) => Permission::PurgeBin,
         // Koha: `editcatalogue.edit_catalogue` (record-merge.md, item 18).
-        CatalogCommand::MergeInstances(_) | CatalogCommand::UndoMerge(_) => {
-            Permission::MergeRecords
-        }
+        CatalogCommand::MergeInstances(_)
+        | CatalogCommand::MergeWorks(_)
+        | CatalogCommand::MergeHubs(_)
+        | CatalogCommand::UndoMerge(_) => Permission::MergeRecords,
         _ => Permission::Cataloguing,
     }
 }

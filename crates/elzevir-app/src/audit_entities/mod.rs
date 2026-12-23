@@ -8,6 +8,19 @@
 //! catch-all arm from hiding one.
 #![deny(clippy::wildcard_enum_match_arm)]
 
+/// The payload of `$value` when it is the one-field variant `$variant`. A command's output
+/// is matched this way, not with a wildcard arm: the output is not what declares.
+macro_rules! as_variant {
+    ($value:expr, $variant:path) => {
+        if let $variant(inner) = $value {
+            Some(inner)
+        } else {
+            None
+        }
+    };
+}
+
+mod accounts;
 mod families;
 
 use elzevir_domain::guarantor::Guarantor;
@@ -21,6 +34,7 @@ use crate::commands::{StaffCommand, WriteCommand, WriteOutput};
 use crate::holds::HoldId;
 use crate::patrons::{PatronCommand, PatronOutput};
 use crate::quality_rules::QualityRulesCommand;
+use crate::record_merge::items;
 use crate::restrictions::StaffRestrictionCommand;
 use crate::shelf_inventory::ShelfInventoryOutput;
 
@@ -93,6 +107,8 @@ pub const AI_CENTER: i64 = 4;
 pub const OPAC_SETTINGS: i64 = 5;
 /// The id of the quality settings row as an [`AuditEntity::Settings`] entity.
 pub const QUALITY_SETTINGS: i64 = 6;
+/// The id of the default values of a new record as an [`AuditEntity::Settings`] entity.
+pub const RECORD_DEFAULTS: i64 = 7;
 
 impl AuditEntity {
     /// Every kind, in number order.
@@ -293,19 +309,6 @@ impl Touches {
     }
 }
 
-/// The payload of `$value` when it is the one-field variant `$variant`. A command's output
-/// is matched this way, not with a wildcard arm: the output is not what declares.
-macro_rules! as_variant {
-    ($value:expr, $variant:path) => {
-        if let $variant(inner) = $value {
-            Some(inner)
-        } else {
-            None
-        }
-    };
-}
-use as_variant;
-
 fn guarantor_patron(guarantor: &Guarantor) -> Option<i64> {
     if let Guarantor::Patron { patron, .. } = guarantor {
         Some(patron.0)
@@ -401,6 +404,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::AuthorTable(_) | WriteCommand::CatalogSettings(_) => one(E::Settings, CATALOG_SETTINGS),
         WriteCommand::OpacRules(_) => one(E::Settings, OPAC_SETTINGS),
         WriteCommand::QualityRules(_) => one(E::Settings, QUALITY_SETTINGS),
+        WriteCommand::RecordDefaults(_) => one(E::Settings, RECORD_DEFAULTS),
         WriteCommand::CirculationSettings(_) => one(E::Settings, CIRCULATION_SETTINGS),
         WriteCommand::Cover(command) => families::cover(command),
         WriteCommand::Subscriptions(command) => families::subscription(command, output),
@@ -480,12 +484,15 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::DeleteBlock(_)
         | CatalogCommand::Restore(_)
         | CatalogCommand::RestoreDeletion(_)
+        | CatalogCommand::FinishCataloging(_)
         | CatalogCommand::PurgeDeletion(_)
         | CatalogCommand::ConfirmIdentifier(_)
         | CatalogCommand::ConfirmIdentifiers(_)
         | CatalogCommand::MoveInstance(_)
         | CatalogCommand::SetStatements(_)
         | CatalogCommand::EditStatements(_)
+        | CatalogCommand::MergeWorks(_)
+        | CatalogCommand::MergeHubs(_)
         | CatalogCommand::HubToSeries(_) => records,
         // Each saved row is in its Item's History too (history.md, section 6).
         CatalogCommand::SaveItems(_) => records.ids(E::Item, saved_items(output)),
@@ -512,13 +519,13 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::MergeInstances(_) => records.ids(
             E::Item,
             as_variant!(output, CatalogOutput::Merged)
-                .map(|merged| merged.items.iter().map(|item| item.0).collect::<Vec<_>>())
+                .map(|merged| items(&merged.moved))
                 .unwrap_or_default(),
         ),
         CatalogCommand::UndoMerge(_) => records.ids(
             E::Item,
             as_variant!(output, CatalogOutput::Unmerged)
-                .map(|unmerged| unmerged.items.iter().map(|item| item.0).collect::<Vec<_>>())
+                .map(|unmerged| items(&unmerged.moved))
                 .unwrap_or_default(),
         ),
         CatalogCommand::LinkAuthority(link) => records.id(E::Work, link.work.0),
@@ -805,22 +812,11 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
                 .maybe(E::Patron, patron)
                 .or(Untouched::Run)
         }
-        CirculationCommand::Pay(payment) => {
-            let credit = as_variant!(output, CirculationOutput::Paid).map(|paid| paid.credit.0);
-            Touches::default()
-                .id(E::Patron, payment.patron.0)
-                .ids(E::AccountLine, payment.lines.iter().map(|line| line.0))
-                .maybe(E::AccountLine, credit)
-                .or(Untouched::Run)
-        }
-        CirculationCommand::VoidCredit(void) => {
-            let line = as_variant!(output, CirculationOutput::Voided).map(|voided| voided.void.0);
-            Touches::default()
-                .id(E::Patron, void.patron.0)
-                .id(E::AccountLine, void.line.0)
-                .maybe(E::AccountLine, line)
-                .or(Untouched::Run)
-        }
+        CirculationCommand::Pay(payment) => accounts::paid(payment, output),
+        CirculationCommand::VoidCredit(void) => accounts::voided(void, output),
+        CirculationCommand::PostManual(entry) => accounts::posted(entry, output),
+        CirculationCommand::ReduceCharge(request) => accounts::reduced(request, output),
+        CirculationCommand::UseCredits(request) => accounts::credits_used(request, output),
         CirculationCommand::SetItemStatus(change) => one(E::Item, change.item.0),
         CirculationCommand::Transfer(request) => Touches::default()
             .barcode(&request.barcode)
@@ -879,6 +875,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         | CirculationCommand::QueueAccountMessage { .. }
         | CirculationCommand::AutoRenew { .. } => Touched::Nothing(Untouched::Run),
         CirculationCommand::ChangeStatusName(_)
+        | CirculationCommand::ChangePaymentMethod(_)
         | CirculationCommand::ChangeCancellationReason(_)
         | CirculationCommand::SetNoticeText { .. }
         | CirculationCommand::MigrateKohaNoticeTexts(_)

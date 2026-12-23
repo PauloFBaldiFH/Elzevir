@@ -5,8 +5,9 @@
 
 use std::collections::BTreeMap;
 
-use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::catalog::{InstanceId, WorkId};
 use elzevir_domain::quality::QualityRule;
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::staff::StaffId;
@@ -51,6 +52,50 @@ pub struct Incomplete {
     pub instances: Vec<InstanceId>,
     /// Whether the rules asked about read every record.
     pub measured: bool,
+}
+
+/// The effect of an order that brought the first copy the library has of a record (item 27).
+pub const FIRST_COPY_RECEIVED: &str = "acquisitions.first_copy_received";
+
+/// The effect of undoing the only receipt of a record (item 27).
+pub const FIRST_COPY_RETURNED: &str = "acquisitions.first_copy_returned";
+
+/// What [`FIRST_COPY_RECEIVED`] and [`FIRST_COPY_RETURNED`] carry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FirstCopy {
+    /// The record.
+    pub instance: InstanceId,
+    /// The day it was received; none when the receipt was undone.
+    pub received_on: Option<Date>,
+}
+
+/// Titles on one page of the list of titles received (item 25).
+pub const TITLES_PER_PAGE: usize = 50;
+
+/// A title received that waits for cataloging (item 25).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TitleToCatalog {
+    /// The record.
+    pub instance: InstanceId,
+    /// Its Work, whose family the catalog opens.
+    pub work: WorkId,
+    /// The Instance's title.
+    pub title: String,
+    /// The day the first copy was received.
+    pub received_on: Date,
+    /// What it misses of what the library expects, in a stable order.
+    pub missing: Vec<QualityRule>,
+}
+
+/// One page of the titles received that wait for cataloging.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct TitlesToCatalog {
+    /// The page's titles, the one that waits longest first.
+    pub titles: Vec<TitleToCatalog>,
+    /// The titles of every page.
+    pub total: u64,
+    /// The page shown, from 1: the last one when the page asked for is past the end.
+    pub page: usize,
 }
 
 /// A change to the rules or to their marks.
@@ -134,6 +179,14 @@ pub trait QualityRulesStore: Send + Sync {
         &self,
         instances: &[InstanceId],
     ) -> Result<BTreeMap<InstanceId, Vec<QualityRule>>, QualityRulesError>;
+
+    /// The page `page`, from 1, of the titles received that wait for cataloging (items 24
+    /// to 26).
+    ///
+    /// # Errors
+    ///
+    /// [`QualityRulesError::Unavailable`] when storage fails.
+    fn titles_to_catalog(&self, page: usize) -> Result<TitlesToCatalog, QualityRulesError>;
 
     /// What `rules` would find now, read as saving them reads, without saving them.
     ///

@@ -1,0 +1,253 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Discounts on a charge, and refunds of what was paid of it
+//! (docs/specs/circulation/account.md, items 45 to 49).
+
+use elzevir_app::accounts::{
+    AccountLine, AccountLineId, LineKind, ReduceCharge, ReduceRefusal, Reduced,
+};
+use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
+use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_domain::account::{CreditType, DebitType, Reducible, Reduction, RefundTo};
+use elzevir_domain::catalog::Money;
+use elzevir_domain::patron::PatronId;
+use rusqlite::{Connection, OptionalExtension, params};
+
+use crate::accounts::{owed, recorded, settle};
+use crate::catalog::exists;
+use crate::{CommandFailed, StoreError};
+
+/// The charge `line` of `patron`, with what was given, refunded and discounted of it; `None`
+/// when it is not a charge that takes a reduction (item 48).
+fn reducible(
+    connection: &Connection,
+    patron: PatronId,
+    line: AccountLineId,
+) -> rusqlite::Result<Option<Reducible>> {
+    let charge: Option<(Option<String>, Money, Money, Option<i64>)> = connection
+        .prepare_cached(
+            "SELECT debit_type, amount, outstanding, loan_id FROM account_lines
+             WHERE id = ?1 AND patron_id = ?2",
+        )?
+        .query_row(params![line.0, patron.0], |row| {
+            Ok((
+                row.get(0)?,
+                Money(row.get(1)?),
+                Money(row.get(2)?),
+                row.get(3)?,
+            ))
+        })
+        .optional()?;
+    let Some((Some(kind), amount, outstanding, loan)) = charge else {
+        return Ok(None);
+    };
+    let kind = match DebitType::from_code(&kind) {
+        None | Some(DebitType::Payout | DebitType::Void) => return Ok(None),
+        Some(kind) => kind,
+    };
+    let mut charge = Reducible {
+        amount,
+        outstanding,
+        given: Money(0),
+        refunded: found_again(connection, patron, kind, loan)?,
+        discounted: Money(0),
+    };
+    // Each credit once, with what it paid of the charge; a void one paid nothing.
+    let mut statement = connection.prepare_cached(
+        "SELECT c.credit_type, -c.amount, -sum(o.amount) FROM account_offsets o
+         JOIN account_lines c ON c.id = o.credit_id
+         WHERE o.debit_id = ?1 AND o.kind = 'APPLY' AND coalesce(c.status, '') <> 'VOID'
+         GROUP BY c.id",
+    )?;
+    let mut rows = statement.query([line.0])?;
+    while let Some(row) = rows.next()? {
+        let (whole, applied): (i64, i64) = (row.get(1)?, row.get(2)?);
+        match CreditType::from_code(&row.get::<_, String>(0)?) {
+            Some(CreditType::Refund) => charge.refunded.0 += whole,
+            Some(CreditType::Discount) => charge.discounted.0 += whole,
+            Some(kind) if kind.lets_go() => {}
+            _ => charge.given.0 += applied,
+        }
+    }
+    Ok(Some(charge))
+}
+
+/// What finding the lost Item again gave back of a charge for losing it. That credit names
+/// the loan, and is tied to the charge only when the charge still owed
+/// (docs/specs/circulation/lost-items.md, item 15).
+fn found_again(
+    connection: &Connection,
+    patron: PatronId,
+    kind: DebitType,
+    loan: Option<i64>,
+) -> rusqlite::Result<Money> {
+    let refund = match kind {
+        DebitType::Lost => CreditType::LostFound,
+        DebitType::Processing => CreditType::ProcessingFound,
+        _ => return Ok(Money(0)),
+    };
+    connection
+        .prepare_cached(
+            "SELECT coalesce(-sum(amount), 0) FROM account_lines
+             WHERE patron_id = ?1 AND credit_type = ?2 AND loan_id = ?3
+               AND coalesce(status, '') <> 'VOID'",
+        )?
+        .query_row(params![patron.0, refund.code(), loan], |row| {
+            row.get(0).map(Money)
+        })
+}
+
+/// Writes in each charge of the account how much of it may be given back (item 47).
+pub(crate) fn mark_refundable(
+    connection: &Connection,
+    patron: PatronId,
+    lines: &mut [AccountLine],
+) -> rusqlite::Result<()> {
+    for line in lines {
+        // Nothing was given for a charge that still owes its whole amount.
+        if matches!(line.kind, LineKind::Debit(_)) && line.outstanding < line.amount {
+            line.refundable = reducible(connection, patron, line.id)?.map_or(Money(0), |charge| {
+                charge.most(Reduction::Refund(RefundTo::Credit))
+            });
+        }
+    }
+    Ok(())
+}
+
+/// The charge `request` reduces, or why it may not (items 42, 47 and 48).
+fn checked(
+    connection: &Connection,
+    request: &ReduceCharge,
+) -> Result<Reducible, CommandFailed<WriteRefusal>> {
+    let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
+    if !exists(
+        connection,
+        "SELECT 1 FROM patrons WHERE id = ?1",
+        request.patron.0,
+    )? {
+        return Err(refused(ReduceRefusal::UnknownPatron));
+    }
+    let kind = request.reduction.credit().code();
+    if let Some(recorded) = recorded(
+        connection,
+        &request.send,
+        (request.patron, kind, request.amount),
+    )
+    .map_err(storage)?
+    {
+        return Err(refused(ReduceRefusal::AlreadyRecorded(Box::new(recorded))));
+    }
+    let charge = reducible(connection, request.patron, request.line)
+        .map_err(storage)?
+        .ok_or_else(|| refused(ReduceRefusal::UnknownCharge))?;
+    let most = charge.most(request.reduction);
+    if request.amount > most {
+        return Err(refused(match request.reduction {
+            Reduction::Discount => ReduceRefusal::MoreThanOwed { most },
+            Reduction::Refund(_) => ReduceRefusal::MoreThanGiven { most },
+        }));
+    }
+    Ok(charge)
+}
+
+fn refused(refusal: ReduceRefusal) -> CommandFailed<WriteRefusal> {
+    CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Reduce(
+        refusal,
+    )))
+}
+
+/// Applies `circ.discount` and `circ.refund`: a credit for the amount, tied to the charge,
+/// and the payout it pays when the money is handed to the patron.
+///
+/// Koha: `Koha::Account::Line::reduce`, `Koha::Account::Line::payout`.
+pub(crate) fn reduce(
+    connection: &Connection,
+    request: &ReduceCharge,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    let request = request.checked().map_err(refused)?;
+    let charge = checked(connection, &request)?;
+    post(connection, &request, charge)
+        .map(|reduced| WriteOutput::Circulation(CirculationOutput::Reduced(reduced)))
+        .map_err(|error| CommandFailed::from(StoreError::from(error)))
+}
+
+/// Writes the lines and movements of a reduction that may be made.
+fn post(
+    connection: &Connection,
+    request: &ReduceCharge,
+    charge: Reducible,
+) -> rusqlite::Result<Reduced> {
+    let (at, amount) = (request.at.to_string(), request.amount);
+    connection.execute(
+        "INSERT INTO account_lines (patron_id, credit_type, amount, outstanding, item_id,
+                                    branch_id, note, created_at, updated_at, send_id)
+         SELECT patron_id, ?2, ?3, ?3, item_id, ?4, ?5, ?6, ?6, ?7
+         FROM account_lines WHERE id = ?1",
+        params![
+            request.line.0,
+            request.reduction.credit().code(),
+            -amount.0,
+            request.desk.0,
+            request.reason,
+            at,
+            request.send.as_str()
+        ],
+    )?;
+    let credit = connection.last_insert_rowid();
+    let offset = |credit: Option<i64>, debit: Option<i64>, kind: &str, amount: i64| {
+        connection.execute(
+            "INSERT INTO account_offsets (credit_id, debit_id, kind, amount, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![credit, debit, kind, amount, at],
+        )
+    };
+    offset(Some(credit), None, "CREATE", -amount.0)?;
+    let handed = request.reduction == Reduction::Refund(RefundTo::Patron);
+    if !handed && charge.outstanding >= amount {
+        settle(
+            connection,
+            credit,
+            amount,
+            &[(request.line.0, charge.outstanding)],
+            &at,
+        )?;
+        spent(connection, credit)?;
+    } else {
+        // A movement of zero ties the credit to the charge it is about, as Koha's does.
+        offset(Some(credit), Some(request.line.0), "APPLY", 0)?;
+    }
+    let mut payout = None;
+    if handed {
+        connection.execute(
+            "INSERT INTO account_lines (patron_id, debit_type, amount, outstanding, item_id,
+                                        branch_id, note, created_at, updated_at)
+             SELECT patron_id, ?2, ?3, ?3, item_id, ?4, ?5, ?6, ?6
+             FROM account_lines WHERE id = ?1",
+            params![
+                request.line.0,
+                DebitType::Payout.code(),
+                amount.0,
+                request.desk.0,
+                request.reason,
+                at
+            ],
+        )?;
+        let line = connection.last_insert_rowid();
+        offset(None, Some(line), "CREATE", amount.0)?;
+        settle(connection, credit, amount, &[(line, amount)], &at)?;
+        spent(connection, credit)?;
+        payout = Some(AccountLineId(line));
+    }
+    Ok(Reduced {
+        credit: AccountLineId(credit),
+        payout,
+        owed: owed(connection, request.patron)?,
+    })
+}
+
+/// The credit has nothing left.
+fn spent(connection: &Connection, credit: i64) -> rusqlite::Result<usize> {
+    connection.execute(
+        "UPDATE account_lines SET outstanding = 0 WHERE id = ?1",
+        [credit],
+    )
+}
