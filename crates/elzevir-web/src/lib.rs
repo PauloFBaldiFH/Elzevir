@@ -98,6 +98,7 @@ mod desk_records;
 mod desk_registration;
 mod desk_search;
 mod detail_lines;
+mod draft_comparing;
 mod draft_station;
 mod due_notices;
 mod duplicates;
@@ -2586,6 +2587,7 @@ fn block_routes() -> Router<AppState> {
         .merge(desk_records::routes())
         .merge(record_defaults::routes())
         .merge(undoing::routes())
+        .merge(draft_comparing::routes())
         .merge(family_deletion::routes())
         .route(
             "/equipe/acervo/instancia/{id}/campos",

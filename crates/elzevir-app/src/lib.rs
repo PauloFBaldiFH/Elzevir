@@ -74,6 +74,7 @@ pub mod desk_exceptions;
 pub mod desk_record;
 pub mod desk_search;
 pub mod discovery;
+pub mod draft_comparison;
 pub mod draft_lines;
 pub mod drafts;
 pub mod duplicates;

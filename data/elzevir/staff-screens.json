@@ -303,6 +303,7 @@
     { "route": "/equipe/acervo/instancia/{id}/bibframe", "serves": "/equipe/acervo" },
     { "route": "/equipe/acervo/instancia/{id}/campos", "serves": "/equipe/acervo" },
     { "route": "/equipe/acervo/instancia/{id}/citacao", "serves": "/equipe/acervo" },
+    { "route": "/equipe/acervo/instancia/{id}/comparar", "serves": "/equipe/acervo" },
     { "route": "/equipe/acervo/instancia/{id}/exclusao", "serves": "/equipe/acervo" },
     { "route": "/equipe/acervo/instancia/{id}/fundir", "serves": "/equipe/acervo" },
     { "route": "/equipe/acervo/instancia/{id}/exemplares", "serves": "/equipe/acervo" },

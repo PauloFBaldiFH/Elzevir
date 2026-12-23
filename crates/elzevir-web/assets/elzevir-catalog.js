@@ -1452,6 +1452,95 @@ function bringByNumber(event) {
   return true;
 }
 
+// The stored record beside the one found, under its line (copy-cataloging.md, items 25 to
+// 25b). The button opens and closes it.
+async function compareDraft(button) {
+  const open = button.closest("li").querySelector(".draft-comparison");
+  if (open) return leaveComparison(open);
+  const { comparison, draft } = button.dataset;
+  const address = `${comparison}${comparison.includes("?") ? "&" : "?"}rascunho=${encodeURIComponent(draft)}`;
+  const shown = await readComparison(address);
+  button.closest("li").append(shown);
+  if (shown.dataset.endpoint) button.setAttribute("aria-expanded", "true");
+  shown.dataset.address = address;
+  shown.focus();
+}
+
+// The comparison at `address`, or the words of why there is none.
+async function readComparison(address) {
+  const box = document.createElement("template");
+  const response = await fetch(address, { credentials: "same-origin", headers: { Accept: "text/html" } }).catch(() => null);
+  if (response?.ok) {
+    // Server-rendered by Askama, which escapes every value.
+    box.innerHTML = await response.text();
+    return box.content.querySelector(".draft-comparison");
+  }
+  const said = document.createElement("p");
+  said.className = "draft-comparison";
+  said.tabIndex = -1;
+  said.textContent = response ? await response.text() : document.querySelector(".draft-sources").dataset.failed;
+  return said;
+}
+
+// Closes the comparison. Marks not added yet are said first; the next time closes it.
+function leaveComparison(shown) {
+  const marked = shown.querySelector('[name="part"]:checked');
+  if (marked && shown.dataset.warned === undefined) {
+    shown.dataset.warned = "";
+    shown.querySelector(".draft-comparison-said").textContent = shown.dataset.unsaved;
+    return;
+  }
+  const button = shown.closest("li").querySelector('[data-action="draft-compare"]');
+  shown.remove();
+  button.setAttribute("aria-expanded", "false");
+  button.focus();
+}
+
+// Adds the marked parts to their block, and shows the two records again.
+async function completeBlock(button) {
+  const shown = button.closest(".draft-comparison");
+  const block = button.closest(".draft-comparison-block");
+  const said = shown.querySelector(".draft-comparison-said");
+  const parts = [...block.querySelectorAll('[name="part"]:checked')].map((box) => box.value);
+  if (parts.length === 0) {
+    said.textContent = shown.dataset.none;
+    block.querySelector('[name="part"]').focus();
+    return;
+  }
+  button.disabled = true;
+  const response = await fetch(shown.dataset.endpoint, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", "X-Elzevir-Csrf": document.querySelector(".catalog")?.dataset.csrf ?? "" },
+    body: JSON.stringify({ draft: shown.dataset.draft, block: block.dataset.block, version: Number(block.dataset.version), parts }),
+  }).catch(() => null);
+  button.disabled = false;
+  if (response?.status === 422) {
+    const answer = await response.json().catch(() => null);
+    said.textContent = answer?.errors?.map((error) => error.message).join(" ") ?? shown.dataset.failed;
+    return button.focus();
+  }
+  if (!response?.ok && response?.status !== 409) {
+    said.textContent = shown.dataset.failed;
+    return button.focus();
+  }
+  if (response.ok) offerUndo(response);
+  const again = await readComparison(shown.dataset.address);
+  again.dataset.address = shown.dataset.address;
+  shown.replaceWith(again);
+  again.focus();
+  const line = again.querySelector(".draft-comparison-said");
+  if (line) line.textContent = response.ok ? shown.dataset.done : shown.dataset.stale;
+  // The marks of the other block are not lost with the new table.
+  for (const other of shown.querySelectorAll(".draft-comparison-block")) {
+    if (response.ok && other === block) continue;
+    for (const box of other.querySelectorAll('[name="part"]:checked')) {
+      const same = [...again.querySelectorAll(`[data-block="${other.dataset.block}"] [name="part"]`)].find((one) => one.value === box.value);
+      if (same && response.ok) same.checked = true;
+    }
+  }
+}
+
 // "+ Authority" links an authority to the Work in focus, or to the family's first Work
 // (autoridades.md); the form names that Work.
 function linkAuthority(button) {
@@ -2162,6 +2251,15 @@ document.addEventListener("click", (event) => {
       case "draft-expression":
         bringDraft(action);
         break;
+      case "draft-compare":
+        compareDraft(action);
+        break;
+      case "draft-mark-all":
+        for (const box of action.closest(".draft-comparison-block").querySelectorAll('[name="part"]')) box.checked = true;
+        break;
+      case "draft-complete":
+        completeBlock(action);
+        break;
       case "draft-approve":
         if (action.dataset.draft) approveDraft(action.dataset.draft);
         break;
@@ -2206,6 +2304,15 @@ document.addEventListener("keydown", (event) => {
       event.preventDefault();
       closePhotos(form);
     }
+    return;
+  }
+  const beside = event.target.closest(".draft-comparison");
+  if (beside) {
+    // Inside the comparison the keys are its own, and Esc goes back to its button.
+    if (event.key === "Escape") {
+      event.preventDefault();
+      leaveComparison(beside);
+    } else if (event.key === "Enter" && event.target.name === "part") event.preventDefault();
     return;
   }
   if (stationOpen(form) && (event.key === "Escape" || event.key === "Enter")) {

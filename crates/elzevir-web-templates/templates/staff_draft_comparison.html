@@ -1,0 +1,28 @@
+{% macro said(value) %}{{ value.text }}{% if let Some(qualifier) = value.qualifier %} <span class="muted">{{ qualifier }}</span>{% endif %}{% endmacro %}
+<div class="draft-comparison" role="group" aria-label="{{ t.get("draft-beside") }}" tabindex="-1" data-endpoint="{{ endpoint }}" data-draft="{{ draft }}" data-failed="{{ t.get("draft-complete-failed") }}" data-stale="{{ t.get("draft-complete-stale") }}" data-done="{{ t.get("draft-complete-done") }}" data-none="{{ t.get("draft-complete-none") }}" data-unsaved="{{ t.get("draft-complete-unsaved") }}">
+  <p class="draft-comparison-said" role="status"></p>
+  {% for block in blocks %}
+  <div class="draft-comparison-block" data-block="{{ block.name }}" data-version="{{ block.version }}">
+    <table>
+      <caption>{% if block.name == "work" %}{{ t.get("draft-beside-work") }}{% else %}{{ t.get("draft-beside-instance") }}{% endif %}</caption>
+      <thead><tr><th scope="col">{{ t.get("merge-record-property") }}</th><th scope="col">{{ t.get("draft-beside-stored") }}</th><th scope="col">{{ t.get("draft-beside-found") }}</th><th scope="col">{{ t.get("draft-beside-standing") }}</th></tr></thead>
+      <tbody>
+        {% for row in block.rows %}
+        <tr{% if row.gains() %} class="merge-differs"{% endif %}>
+          <th scope="row">{% if row.gains() %}<label><input type="checkbox" name="part" value="{{ row.name }}"> {{ row.label }}</label>{% else %}{{ row.label }}{% endif %}</th>
+          <td>{% for value in row.here %}<p>{% call said(value) %}{% endcall %}</p>{% endfor %}</td>
+          <td>{% for other in row.there %}<p>{% call said(other.value) %}{% endcall %}{% if other.added %} <span class="merge-side">{{ t.get("draft-beside-adds") }}</span>{% endif %}</p>{% endfor %}</td>
+          <td>{{ t.get(row.standing_key) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if block.gains() %}
+    <p class="draft-comparison-actions">
+      <button type="button" data-action="draft-mark-all">{{ t.get("draft-mark-all") }}</button>
+      <button type="button" data-action="draft-complete">{% if block.name == "work" %}{{ t.get("draft-complete-work") }}{% else %}{{ t.get("draft-complete-instance") }}{% endif %}</button>
+    </p>
+    {% else %}<p class="muted">{{ t.get("draft-beside-nothing") }}</p>{% endif %}
+  </div>
+  {% endfor %}
+</div>
