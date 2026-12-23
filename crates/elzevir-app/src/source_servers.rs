@@ -24,6 +24,9 @@ pub const DEFAULT_TIMEOUT_SECONDS: u8 = 10;
 /// The port of a Z39.50 server that names none.
 pub const DEFAULT_Z3950_PORT: u16 = 210;
 
+/// Most servers one search asks, the first in the order of the list (item 6).
+pub const MAX_ASKED: usize = 20;
+
 /// A server of the list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct ServerId(pub i64);

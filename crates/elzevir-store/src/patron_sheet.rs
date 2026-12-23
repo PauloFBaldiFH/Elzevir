@@ -382,6 +382,8 @@ fn add(
         cardnumber: String::new(),
         surname: String::new(),
         first_name: None,
+        preferred_name: None,
+        second_email: None,
         external_id: None,
         cpf: None,
         date_of_birth: None,
@@ -492,6 +494,7 @@ fn set_password(connection: &Connection, id: i64, line: &SheetLine) -> Result<()
             "UPDATE patrons SET password_hash = ?2 WHERE id = ?1",
             params![id, hash],
         )?;
+        crate::staff_set_passwords::mark(connection, PatronId(id), true)?;
     }
     Ok(())
 }

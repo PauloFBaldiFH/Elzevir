@@ -32,7 +32,8 @@ A library switching from Koha to Elzevir first imports its collection (MARC or S
    | Family name | `surname`, falling back to `firstname` if empty, in which case the given name is left empty |
    | Given name | `firstname` |
    | Date of birth | `dateofbirth` |
-   | Email | `email`, falling back to `emailpro` |
+   | Email | `email` |
+   | Second email | `emailpro` ([patrons](../circulation/patrons.md), item 75) |
    | Phone | `phone`, falling back to `mobile`, then `phonepro` |
    | Mobile number for messages | `smsalertnumber`, completed with the library's country and area code; one that makes no number is left out and counted ([message preferences](../circulation/message-preferences.md), item 14) |
    | Address | `streettype` and `address`, `streetnumber`, `address2`, `city`, `state`, `zipcode`, `country`, with nonempty parts separated by commas |
@@ -47,6 +48,7 @@ A library switching from Koha to Elzevir first imports its collection (MARC or S
 11. A patron is **excluded** if they have no card number, no name, a card number longer than 32 characters, a branch or category absent from the dump, or a card number already held by a different Elzevir patron. The report gives the `borrowernumber` and the reason.
 12. Koha has no column for the Brazilian CPF, so it does not carry over.
 12a. **OPAC password** (part b). The Koha bcrypt hash (`borrowers.password` starting with `$2`) is brought over as is because the plaintext password is unavailable. An empty password or `!` (locked account) creates a patron with no password. Older hash formats (MD5 from Koha before 3.12) are excluded and counted in the report. Rerunning brings the password over for patrons migrated without one and leaves existing passwords alone. On the first login with that password, the OPAC replaces the hash with Argon2id ([patron account](../opac/patron-account.md), item 4a).
+12b. **A password the staff set** ([patron account](../opac/patron-account.md), item 84). With `ForcePasswordResetWhenSetByStaff`, Koha keeps this fact only as a password that expired the day it was made. A `password_expiration_date` up to the day of the switch therefore brings the mark, except in a category where passwords expire by themselves (`password_expiry_days`), where the day says nothing about who set it. Patrons without a password have no mark.
 13. The `borrowernumber` of each migrated patron goes into `koha_keys` for checkout migration (5.2). Rerunning skips and counts already migrated patrons, so an interrupted migration can be rerun.
 
 ### Restrictions
@@ -62,6 +64,7 @@ A library switching from Koha to Elzevir first imports its collection (MARC or S
 17. The command writes the report to standard output in English and **without personal data**. It counts branches and categories created or updated, patrons migrated, already migrated, or rejected (with `borrowernumber` and reason), restrictions, types of restriction added and comments cut, passwords migrated or excluded, and fields cleared by field. For every `borrowers` column that Elzevir does not store (alternate address, contacts, `sex`, `opacnote`, `sort1`, `sort2`, `userid`, and others), it counts how many patrons had a value.
 17a. The patrons' and categories' preferences for the notices before and on the due date come by e-mail, and the report counts the patrons and categories with them, the rows by SMS or phone only, and the rows Koha never sends ([due notices](../circulation/due-notices.md), item 16).
 17b. The messages of `messages` come with their patrons, and the report counts those that came and those left out ([patron messages](../circulation/patron-messages.md), item 8).
+17c. The answer of each patron to the library's privacy policy comes from `patron_consent`, with its day, and the report counts those that came ([privacy policy](../opac/privacy-policy-consent.md), item 13).
 18. Koha patrons with staff permissions (`flags`) are imported as patrons. Those who can log in to Koha's staff interface also get a staff account that follows a profile ([staff-profiles.md](../operations/staff-profiles.md), items 16 to 20). The report counts how many had staff permissions.
 
 ## 2. Edge cases

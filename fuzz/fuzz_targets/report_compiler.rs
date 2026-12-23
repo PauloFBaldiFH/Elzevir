@@ -38,7 +38,7 @@ fn compiled(text: &str, other: bool) -> Option<Query> {
             vec![given(asked.answer, other); count]
         })
         .collect();
-    let permissions = BTreeSet::from([Permission::Cataloguing]);
+    let permissions = BTreeSet::from([Permission::Cataloguing, Permission::OperateDesk]);
     let access = Access {
         branches: &[],
         permissions: &permissions,

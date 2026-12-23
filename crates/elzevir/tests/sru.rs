@@ -13,6 +13,7 @@ mod bin;
 mod common;
 
 use std::collections::HashMap;
+use std::net::SocketAddr;
 use std::num::NonZeroUsize;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -531,7 +532,11 @@ struct NoDialer;
 impl Dialer for NoDialer {
     type Stream = std::io::Cursor<Vec<u8>>;
 
-    fn dial(&self, _: &str, _: u16, _: Instant) -> std::io::Result<Self::Stream> {
+    fn resolve(&self, _: &str, port: u16, _: Instant) -> std::io::Result<Vec<SocketAddr>> {
+        Ok(vec![SocketAddr::from(([192, 0, 2, 1], port))])
+    }
+
+    fn connect(&self, _: &[SocketAddr], _: Instant) -> std::io::Result<Self::Stream> {
         Err(std::io::ErrorKind::ConnectionRefused.into())
     }
 }

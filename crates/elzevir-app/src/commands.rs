@@ -8,7 +8,7 @@ use crate::reports::studio::LibraryChange;
 use crate::restrictions::StaffRestrictionCommand;
 use std::collections::BTreeSet;
 
-use elzevir_domain::account::PaymentKind;
+use elzevir_domain::account::{PaymentKind, Reduction};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
 use serde::{Deserialize, Serialize};
@@ -29,6 +29,7 @@ use crate::opac_rules::{OpacRulesCommand, OpacRulesRefusal};
 use crate::patron_messages::MessageCommand;
 use crate::patrons::{CategoryChange, PatronCommand, PatronOutput, PatronRefusal};
 use crate::purchase_suggestions::{SuggestionCommand, SuggestionOutput, SuggestionRefusal};
+use crate::quality_rules::{QualityRulesCommand, QualityRulesRefusal};
 use crate::serial_issues::{IssueCommand, IssueOutput, IssueRefusal};
 use crate::serials::{SerialCommand, SerialOutput, SerialRefusal};
 use crate::source_servers::ServerCommand;
@@ -153,6 +154,9 @@ pub enum WriteCommand {
     /// Changes the rules that hide copies from the public
     /// (docs/specs/catalog/opac-visibility.md, item 16).
     OpacRules(OpacRulesCommand),
+    /// Changes what the library expects of a record, or reads the catalog for it
+    /// (docs/specs/catalog/quality-rules.md, items 8 and 11).
+    QualityRules(QualityRulesCommand),
     /// Internal version selection. Serialize only metadata and fingerprints for audit.
     #[serde(skip_deserializing)]
     AuthorTable(Box<crate::call_number::versions::Command>),
@@ -205,6 +209,8 @@ pub enum WriteCommand {
     /// Creates, changes or deletes a label batch (docs/specs/catalog/labels.md, items 54 to
     /// 57).
     LabelBatches(crate::label_batches::LabelBatchCommand),
+    /// A command of a live inventory (docs/specs/catalog/inventory.md, section 6).
+    ShelfInventory(crate::shelf_inventory::ShelfInventoryCommand),
     /// Creates, changes or deletes a card batch (docs/specs/circulation/patron-cards.md,
     /// items 32 to 36).
     CardBatches(crate::card_batches::CardBatchCommand),
@@ -330,6 +336,11 @@ enum AuditPayload<'a> {
     },
     Erasure {
         patron: PatronId,
+    },
+    /// Whose answer to the privacy policy, and which (privacy-policy-consent.md, item 11).
+    PolicyAnswer {
+        patron: PatronId,
+        accepted: bool,
     },
     /// Whose note and of which Item, never its text (loan-notes.md, item 12).
     LoanNote {
@@ -458,6 +469,8 @@ pub enum WriteOutput {
     CatalogSettings,
     /// The rules that hide copies from the public were saved.
     OpacRules,
+    /// The rules of what a record must have were saved or read the catalog.
+    QualityRules,
     /// New section revision, including rollbacks.
     AuthorTable(i64),
     /// A circulation choices command succeeded.
@@ -492,6 +505,8 @@ pub enum WriteOutput {
     PrintSettings(crate::print_settings::PrintSettingsOutput),
     /// A label batch command succeeded.
     LabelBatches(crate::label_batches::LabelBatchOutput),
+    /// The answer of a live inventory.
+    ShelfInventory(crate::shelf_inventory::ShelfInventoryOutput),
     /// A card batch command succeeded.
     CardBatches(crate::card_batches::CardBatchOutput),
     /// A budget or fund command succeeded.
@@ -599,6 +614,9 @@ pub enum WriteRefusal {
     /// A change to the rules that hide copies was refused.
     #[error(transparent)]
     OpacRules(#[from] OpacRulesRefusal),
+    /// A change to what the library expects of a record was refused.
+    #[error(transparent)]
+    QualityRules(#[from] QualityRulesRefusal),
     /// A section change failed validation or lost a race.
     #[error(transparent)]
     AuthorTable(#[from] crate::call_number::versions::Refusal),
@@ -650,6 +668,9 @@ pub enum WriteRefusal {
     /// A label batch command was refused.
     #[error(transparent)]
     LabelBatches(#[from] crate::label_batches::LabelBatchRefusal),
+    /// A command of a live inventory was refused.
+    #[error(transparent)]
+    ShelfInventory(#[from] crate::shelf_inventory::ShelfInventoryRefusal),
     /// A card batch command was refused.
     #[error(transparent)]
     CardBatches(#[from] crate::card_batches::CardBatchRefusal),
@@ -734,6 +755,8 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::Enrolment(command) => command.kind(),
         PatronCommand::Details(command) => command.kind(),
         PatronCommand::Erasure(command) => command.kind(),
+        PatronCommand::AnswerPolicy(_) => "patrons.answer_policy",
+        PatronCommand::CloseAccount(_) => "patrons.close_account",
         PatronCommand::Message(command) => command.kind(),
     }
 }
@@ -765,9 +788,12 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::DeleteBlock(_) => "catalog.delete_block",
         CatalogCommand::Restore(_) => "catalog.restore",
         CatalogCommand::RestoreDeletion(_) => "catalog.restore_deletion",
+        CatalogCommand::FinishCataloging(_) => "catalog.finish_cataloging",
         CatalogCommand::PurgeDeletion(_) => "catalog.purge_deletion",
         CatalogCommand::UndoSave(_) => "catalog.undo_save",
         CatalogCommand::MergeInstances(_) => "catalog.merge_instances",
+        CatalogCommand::MergeWorks(_) => "catalog.merge_works",
+        CatalogCommand::MergeHubs(_) => "catalog.merge_hubs",
         CatalogCommand::UndoMerge(_) => "catalog.undo_merge",
         CatalogCommand::ChangeSavedList(_) => "catalog.change_saved_list",
         CatalogCommand::ChangeSavedSearch(_) => "catalog.change_saved_search",
@@ -1049,6 +1075,7 @@ impl WriteCommand {
             Self::Appearance(command) => command.kind(),
             Self::CatalogSettings(command) => command.kind(),
             Self::OpacRules(command) => command.kind(),
+            Self::QualityRules(command) => command.kind(),
             Self::AuthorTable(command) => command.kind(),
             Self::CirculationSettings(command) => command.kind(),
             Self::Cover(command) => command.kind(),
@@ -1066,6 +1093,7 @@ impl WriteCommand {
             Self::RoutingLists(command) => command.kind(),
             Self::PrintSettings(command) => command.kind(),
             Self::LabelBatches(command) => command.kind(),
+            Self::ShelfInventory(command) => command.kind(),
             Self::CardBatches(command) => command.kind(),
             Self::Budgets(command) => command.kind(),
             Self::Subscriptions(command) => command.kind(),
@@ -1159,9 +1187,10 @@ impl WriteCommand {
             Self::Staff(_) => Permission::StaffAccounts,
             // Koha: `manage_sysprefs` and `manage_classifications` for the settings of
             // cataloguing work (staff-profiles.md, item 43d).
-            Self::AuthorTable(_) | Self::CatalogSettings(_) | Self::OpacRules(_) => {
-                Permission::CatalogPolicy
-            }
+            Self::AuthorTable(_)
+            | Self::CatalogSettings(_)
+            | Self::OpacRules(_)
+            | Self::QualityRules(_) => Permission::CatalogPolicy,
             // Koha: `manage_sysprefs` for how the portal looks.
             Self::Board(_) | Self::Appearance(_) => Permission::OpacAppearance,
             Self::CirculationSettings(command) => command.permission(),
@@ -1186,6 +1215,7 @@ impl WriteCommand {
             // need today (labels.md, item 58).
             Self::SourceServers(_)
             | Self::LabelBatches(_)
+            | Self::ShelfInventory(_)
             | Self::MigrateKohaLabelBatches(_)
             | Self::Cover(_)
             | Self::CaptureUsage(_, _)
@@ -1391,6 +1421,10 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
         PatronCommand::Erasure(command) => AuditPayload::Erasure {
             patron: command.patron(),
         },
+        PatronCommand::AnswerPolicy(answer) => AuditPayload::PolicyAnswer {
+            patron: answer.patron,
+            accepted: answer.accepted,
+        },
         // Without names: an outside guarantor is personal data (guarantors.md, item 8).
         PatronCommand::SetGuarantors { patron, guarantors } => AuditPayload::Guarantors {
             guarantee: *patron,
@@ -1429,6 +1463,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         // Koha: `circulate_remaining_permissions` for the desk, which here also marks
         // printed notices and sends notices again (staff-profiles.md, item 41).
         CirculationCommand::Checkout(_)
+        | CirculationCommand::UndoCheckout(_)
         | CirculationCommand::Checkin(_)
         | CirculationCommand::Renew(_)
         | CirculationCommand::RehearseRenewals(_)
@@ -1467,8 +1502,17 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
             ..
         })
         | CirculationCommand::VoidCredit(_) => Permission::WriteOff,
+        // Koha: `updatecharges.manual_invoice` and `manual_credit`.
+        CirculationCommand::PostManual(_) => Permission::ManualCharges,
+        // Koha: `updatecharges.discount`, and `refund` with its payout.
+        CirculationCommand::ReduceCharge(request) => match request.reduction {
+            Reduction::Discount => Permission::Discount,
+            Reduction::Refund(_) => Permission::Refund,
+        },
         // Koha: `updatecharges.remaining_permissions`.
-        CirculationCommand::Pay(_) => Permission::ReceivePayments,
+        CirculationCommand::Pay(_) | CirculationCommand::UseCredits(_) => {
+            Permission::ReceivePayments
+        }
         // Koha: `parameters.manage_circ_rules`.
         CirculationCommand::SetRules(change) => change
             .needs()
@@ -1546,9 +1590,10 @@ const fn catalog_permission(command: &CatalogCommand) -> Permission {
         CatalogCommand::RestoreDeletion(restore) => restore.permission(),
         CatalogCommand::PurgeDeletion(_) => Permission::PurgeBin,
         // Koha: `editcatalogue.edit_catalogue` (record-merge.md, item 18).
-        CatalogCommand::MergeInstances(_) | CatalogCommand::UndoMerge(_) => {
-            Permission::MergeRecords
-        }
+        CatalogCommand::MergeInstances(_)
+        | CatalogCommand::MergeWorks(_)
+        | CatalogCommand::MergeHubs(_)
+        | CatalogCommand::UndoMerge(_) => Permission::MergeRecords,
         _ => Permission::Cataloguing,
     }
 }

@@ -311,6 +311,7 @@ impl SearchParams {
             years: refined.years,
             sort: refined.sort,
             acquired: None,
+            within: None,
         }
     }
 
@@ -327,6 +328,7 @@ impl SearchParams {
             years: self.years,
             sort: self.sort,
             acquired: None,
+            incomplete: None,
         }
     }
 }
@@ -531,6 +533,7 @@ fn refinement(
             years: None,
             sort: params.sort,
             acquired: None,
+            incomplete: None,
         }
         .url()
     });
