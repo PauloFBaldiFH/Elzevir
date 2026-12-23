@@ -219,14 +219,14 @@ mod tests {
 
         /// Closed days only take away.
         #[test]
-        fn closed_days_never_add(days in 0_i64..400) {
+        fn closed_days_never_add(count in 0_i64..400) {
             let from: Zoned = "2026-12-07T10:00:00-03:00[America/Sao_Paulo]".parse().unwrap();
-            let to = from.checked_add(jiff::Span::new().days(days)).unwrap();
+            let to = from.checked_add(jiff::Span::new().days(count)).unwrap();
             let calendar = Calendar::always_open().closed_every(jiff::civil::Weekday::Sunday);
             let all = RentalPeriod { from: &from, to: &to, open_days: None };
             let open = RentalPeriod { open_days: Some(&calendar), ..all };
-            prop_assert!(super::days(open) <= super::days(all));
-            prop_assert!(super::hours(open) <= super::hours(all));
+            prop_assert!(days(open) <= days(all));
+            prop_assert!(hours(open) <= hours(all));
         }
     }
 }

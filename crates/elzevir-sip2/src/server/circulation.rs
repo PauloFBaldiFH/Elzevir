@@ -600,7 +600,7 @@ pub(crate) fn renew(
         barcode: loan.barcode.clone(),
         override_limit: false,
         exception: None,
-        desk: None,
+        desk: Some(session.terminal.unit),
         at: now.clone(),
         by_patron: None,
     });

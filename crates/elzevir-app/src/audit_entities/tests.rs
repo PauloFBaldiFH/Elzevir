@@ -76,6 +76,7 @@ fn a_checkout_is_in_the_patron_and_the_item_history() {
             alerts: Vec::new(),
             returned_from,
             hold_fee: None,
+            rental: elzevir_domain::rental_fee::RentalFees::default(),
         }));
         touched(&command, &output)
     };
