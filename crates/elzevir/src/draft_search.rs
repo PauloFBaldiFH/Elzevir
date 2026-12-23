@@ -14,7 +14,7 @@ use clap::Args;
 use elzevir_app::authority_sources::{AuthorityDraft, AuthorityQuery, AuthoritySource};
 use elzevir_app::drafts::{DraftQuery, DraftSource, SourceOutcome, SourceResult, TypedQuery};
 use elzevir_app::server_test::{ServerTest, ServerTester};
-use elzevir_app::source_servers::{ServerEntry, ServerRecords, ServerState};
+use elzevir_app::source_servers::{ServerEntry, ServerPassword, ServerRecords, ServerState};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::SubjectKind;
 use elzevir_sources::{
@@ -61,13 +61,18 @@ fn listed(data_dir: &Path, records: ServerRecords) -> Result<Vec<DraftServer>, S
     let list = elzevir_store::source_servers_at(&data_dir.join("elzevir.db"))
         .map_err(|e| e.to_string())?;
     let servers = if let Some(servers) = list {
-        source_directory::asked(&servers, &BTreeMap::new(), records)
+        let servers = source_directory::settled(data_dir, servers);
+        source_directory::asked(data_dir, &servers, &BTreeMap::new(), records)
     } else {
         config::load(data_dir)?
             .draft_sources
             .iter()
-            .filter(|entry| entry.records == records && entry.state == ServerState::InUse)
-            .map(DraftServer::from)
+            .filter(|entry| {
+                entry.records == records
+                    && entry.state == ServerState::InUse
+                    && entry.can_be_asked()
+            })
+            .map(|entry| DraftServer::new(entry, None))
             .collect()
     };
     if servers.is_empty() {
@@ -232,10 +237,17 @@ impl HttpTransport {
 }
 
 impl Transport for HttpTransport {
-    fn get(&self, url: &str, timeout: Duration) -> Result<HttpAnswer, TransportError> {
-        let mut response = self
-            .agent
-            .get(url)
+    fn get(
+        &self,
+        url: &str,
+        authorization: Option<&str>,
+        timeout: Duration,
+    ) -> Result<HttpAnswer, TransportError> {
+        let mut request = self.agent.get(url);
+        if let Some(authorization) = authorization {
+            request = request.header("Authorization", authorization);
+        }
+        let mut response = request
             .config()
             .timeout_global(Some(timeout))
             .build()
@@ -287,20 +299,31 @@ pub(crate) struct TcpDialer;
 /// The test of one server from the screen (docs/specs/catalog/copy-cataloging.md, item 5).
 struct Tester {
     transport: HttpTransport,
+    /// The data folder, where the passwords are.
+    folder: PathBuf,
 }
 
 impl Tester {
     /// The tester, or why TLS cannot be set up.
-    pub(crate) fn new() -> Result<Self, String> {
+    pub(crate) fn new(folder: &Path) -> Result<Self, String> {
         Ok(Self {
             transport: HttpTransport::new()?,
+            folder: folder.to_owned(),
         })
     }
 }
 
 impl ServerTester for Tester {
-    fn test(&self, server: &ServerEntry, word: &str) -> ServerTest {
-        test_server(&self.transport, &TcpDialer, server, word)
+    fn test(
+        &self,
+        server: &ServerEntry,
+        word: &str,
+        password: Option<&ServerPassword>,
+    ) -> ServerTest {
+        let password = password
+            .cloned()
+            .or_else(|| source_directory::password(&self.folder, server));
+        test_server(&self.transport, &TcpDialer, server, word, password)
     }
 }
 
@@ -410,7 +433,7 @@ pub(crate) fn connect(
         .with_draft_sources_of(move |staff| sources.of(staff, ServerRecords::Bibliographic))
         .with_authority_sources_of(move |staff| of_authorities.of(staff, ServerRecords::Authority))
         .with_source_servers(Arc::clone(list) as _)
-        .with_server_tester(Arc::new(Tester::new()?)))
+        .with_server_tester(Arc::new(Tester::new(list.folder())?)))
 }
 
 impl OperatorSources {
