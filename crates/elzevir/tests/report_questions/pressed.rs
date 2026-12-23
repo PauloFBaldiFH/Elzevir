@@ -68,38 +68,44 @@ fn pressed(page: &str, button: &str) -> String {
     body.split_off(1)
 }
 
-fn codes(page: &str) -> Vec<&str> {
-    let cells = page.split("<tr><td>").skip(1);
-    cells.map(|cell| cell.split_once('<').unwrap().0).collect()
+/// The first cell of the first line.
+fn top(page: &str) -> &str {
+    let line = page.split_once("<tr><td>").unwrap().1;
+    line.split_once('<').unwrap().0
 }
 
 /// Presses a heading twice, then goes on, and reads the first line each time.
-fn sorts_and_goes_on(first: &str, heading: &str, lines: [&str; 4], send: impl Fn(&str) -> String) {
+fn sorts_and_goes_on(
+    first: &str,
+    heading: &str,
+    [least, most, later, other]: [&str; 4],
+    send: impl Fn(&str) -> String,
+) {
     let press = |page: &str, button: &str| {
         let page = send(&pressed(page, button));
         assert_status(&page, 200);
         page
     };
-    assert_eq!(codes(first)[0], lines[0]);
+    assert_eq!(top(first), least);
     let up = press(first, heading);
     assert!(up.contains(r#"aria-sort="ascending""#), "{up}");
-    assert_eq!(codes(&up)[0], lines[0]);
+    assert_eq!(top(&up), least);
     let down = press(&up, heading);
     assert!(down.contains(r#"aria-sort="descending""#));
-    assert_eq!(codes(&down)[0], lines[1]);
+    assert_eq!(top(&down), most);
     // The order stays on the next page, back on the first, and in the file.
     let next = press(&down, "Next page");
     assert!(next.contains("Page 2 of") && next.contains(r#"aria-sort="descending""#));
-    assert_eq!(codes(&next)[0], lines[2]);
-    assert_eq!(codes(&press(&next, "Previous page"))[0], lines[1]);
-    assert_eq!(codes(&press(&next, "Show"))[0], lines[1]);
+    assert_eq!(top(&next), later);
+    assert_eq!(top(&press(&next, "Previous page")), most);
+    assert_eq!(top(&press(&next, "Show")), most);
     let file = press(&next, "CSV");
     let file = file.split_once("\r\n\r\n").unwrap().1;
-    assert!(file.lines().nth(1).unwrap().starts_with(lines[1]), "{file}");
+    assert!(file.lines().nth(1).unwrap().starts_with(most), "{file}");
     // Another heading takes the place of the order there was.
-    let other = press(&down, lines[3]);
-    assert_eq!(other.matches("aria-sort").count(), 1);
-    assert_eq!(codes(&other)[0], lines[0]);
+    let turned = press(&down, other);
+    assert_eq!(turned.matches("aria-sort").count(), 1);
+    assert_eq!(top(&turned), least);
 }
 
 #[test]
