@@ -139,9 +139,8 @@
       "nota": "The desk of any branch ends a message, which stays in the record: ending erases nothing, so Koha's reason for the limit does not apply. See docs/specs/circulation/patron-messages.md."
     },
     "AllowCheckoutNotes": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "A patron cannot write a note about a loan, such as a torn page. It comes with the complete account in the OPAC."
+      "destino": "escolha",
+      "nota": "`circulation.loans.patron_loan_notes` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/circulation/loan-notes.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AllowFineOverride": {
       "destino": "escolha",
@@ -2265,9 +2264,8 @@
       "nota": "1 becomes true when OPACBaseURL is an address, which becomes address; without one the switch reports it. See docs/specs/opac/lists.md, items 21 and 37."
     },
     "OPACAllowUserToChangeBranch": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "A patron chooses the pickup branch when placing the hold and cannot change it later. The change comes with the complete account in the OPAC."
+      "destino": "escolha",
+      "nota": "`circulation.holds.patron_changes_pickup` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/opac/patron-account.md, item 25b), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "OPACAllowUserToChooseBranch": {
       "destino": "planejada",
@@ -3293,9 +3291,8 @@
       "nota": "A suspended patron still renews at the desk, as in Koha by default (suspension.md, section 5). It becomes a choice of the group \"Patron blocks\"."
     },
     "RestrictPatronsWithFailedNotices": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "A failed notice stays in the queue as failed (notices.md, item 21). The notice center shows it to staff, and what to do with the patron is chosen there."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.restrict_failed_notices` of data/elzevir/policy-choices.json, in the group \"Desk blocks and exceptions\" (docs/specs/circulation/notices.md, items 17a to 17e), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "RetainCatalogSearchTerms": {
       "destino": "interface",

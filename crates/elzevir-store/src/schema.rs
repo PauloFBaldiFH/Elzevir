@@ -1183,6 +1183,14 @@ const MIGRATIONS: &[&str] = &[
     // 271: what a change of category gives the patron (patrons.md, item 58), two columns
     // added by `circulation_settings::add_category_move_columns` when missing.
     "SELECT 1;",
+    // 272: the restriction of a patron whose notice failed (notices.md, items 17a to 17e) and
+    // the notes patrons write about their loans (loan-notes.md), with the columns
+    // `circulation_settings::add_patron_choice_columns` adds when missing: theirs, and in which
+    // states a patron moves their hold to another pickup branch (patron-account.md, item 25b).
+    concat!(
+        include_str!("failed_notice_restrictions.sql"),
+        include_str!("loan_notes.sql")
+    ),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1326,6 +1334,9 @@ const DEPARTURE_VERSION: i64 = 269;
 const DEPENDENT_VERSION: i64 = 270;
 /// Migration that adds the choices of a change of category.
 const CATEGORY_MOVE_VERSION: i64 = 271;
+/// The migration of the failed notices that restrict, of the patron's change of pickup branch
+/// and of the notes about loans (W2-25 and W2-26).
+const PATRON_CHOICES_VERSION: i64 = 272;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1416,7 +1427,13 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
 
 /// The migrations that rebuild `notices`: for the decisions on purchase suggestions, for
 /// the alerts of new serial issues, and for the end of an enrolment.
-const NOTICE_REBUILDS: [i64; 4] = [132, 177, ENROLMENT_NOTICE_VERSION, EVENT_NOTICES_VERSION];
+const NOTICE_REBUILDS: [i64; 5] = [
+    132,
+    177,
+    ENROLMENT_NOTICE_VERSION,
+    EVENT_NOTICES_VERSION,
+    PATRON_CHOICES_VERSION,
+];
 
 fn migrate_range(
     connection: &mut Connection,
@@ -1574,6 +1591,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         DEPENDENT_VERSION => crate::circulation_settings::add_dependent_column(connection)?,
         CATEGORY_MOVE_VERSION => {
             crate::circulation_settings::add_category_move_columns(connection)?;
+        }
+        PATRON_CHOICES_VERSION => {
+            crate::circulation_settings::add_patron_choice_columns(connection)?;
         }
         _ => {}
     }

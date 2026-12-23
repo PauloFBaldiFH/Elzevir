@@ -2272,6 +2272,7 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 .opac-loans li.overdue { border-left-color: var(--elzevir-color-error); }
 .opac-loans .loan-title { font-weight: 650; }
 .opac-loans .loan-meta { color: var(--elzevir-color-muted); font-size: 13.5px; }
+.loan-note-text { white-space: pre-line; overflow-wrap: anywhere; }
 .opac-loans li.overdue strong { color: var(--elzevir-color-error); }
 .opac-loans li { grid-template-columns: minmax(0, 1fr) auto; }
 .opac-loans li > span { grid-column: 1; }
