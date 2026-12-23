@@ -856,14 +856,7 @@ pub fn plan_with(
     history::read(&tables.rows, zone, &mut plan);
     ended_holds::read(&tables.rows, zone, &mut plan);
     local_uses::read(&tables.rows, zone, &mut plan);
-    rules::read(&tables.rows, &mut plan);
-    overdue_rules::read(&tables.rows, &mut plan);
-    transfer_limits::read(&tables.rows, &mut plan);
-    loss_charges::read(&tables.rows, &mut plan);
-    rental_fees::read(&tables.rows, &mut plan);
-    desk_statuses::read(&tables.rows, &mut plan);
-    shelf_rules::read(&tables.rows, &mut plan);
-    no_renewal::read(&tables.rows, &mut plan);
+    circulation_rules(&tables.rows, &mut plan);
     staff::read(&tables.rows, &mut plan);
     contents::read(&tables.rows, &mut plan);
     covers::read(&tables.rows, &mut plan);
@@ -901,6 +894,18 @@ pub fn plan_with(
     long_overdue::read(&tables.rows, &mut plan);
     shelf_pickup::read(&tables.rows, &mut plan);
     Ok(plan)
+}
+
+/// The rules of circulation, and what stands beside them.
+fn circulation_rules(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+    rules::read(rows, plan);
+    overdue_rules::read(rows, plan);
+    transfer_limits::read(rows, plan);
+    loss_charges::read(rows, plan);
+    rental_fees::read(rows, plan);
+    desk_statuses::read(rows, plan);
+    shelf_rules::read(rows, plan);
+    no_renewal::read(rows, plan);
 }
 
 /// The cell `column` as trimmed text; `None` when NULL, empty or not UTF-8.
