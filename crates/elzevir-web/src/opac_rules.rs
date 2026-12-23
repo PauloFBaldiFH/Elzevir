@@ -13,10 +13,14 @@ use elzevir_app::catalog::CodeLists;
 use elzevir_app::item_status::{StatusKind, StatusName};
 use elzevir_app::opac_rules::{
     HiddenCount, ItemRule, OpacRules, OpacRulesCommand, OpacRulesError, OpacRulesRefusal,
-    OpacRulesStore, RuleStatus,
+    OpacRulesStore, OpacSight, RuleStatus,
 };
+use elzevir_app::patrons::PatronCategory;
 use elzevir_app::staff::Permission;
-use elzevir_web_templates::{I18n, OpacRuleGroup, OpacRuleOption, OpacRulesPage};
+use elzevir_domain::patron::{PatronCategoryId, PatronId};
+use elzevir_web_templates::{
+    I18n, OpacExemptCategory, OpacRuleGroup, OpacRuleOption, OpacRulesPage,
+};
 use serde::Deserialize;
 
 use crate::security::tokens_match;
@@ -30,6 +34,21 @@ pub(crate) const PAGE: &str = "/equipe/admin/visibilidade";
 /// Whether the operator changes the rules.
 pub(crate) fn offered(state: &AppState, session: &ActiveSession) -> bool {
     state.opac_rules.is_some() && session.identity.can(Permission::CatalogPolicy)
+}
+
+/// How `patron` sees the OPAC (item 26): as anyone, unless the library lets their category
+/// see what the rules hide. A category that cannot be read is taken as anyone's. It reads
+/// the database, so it is called where blocking is allowed.
+pub(crate) fn sight_of(state: &AppState, patron: Option<PatronId>) -> OpacSight {
+    let (Some(store), Some(patron)) = (&state.opac_rules, patron) else {
+        return OpacSight::Public;
+    };
+    store.sight_of(patron).unwrap_or_default()
+}
+
+/// The patron signed in to the OPAC, for [`sight_of`].
+pub(crate) fn signed_in(state: &AppState, headers: &HeaderMap) -> Option<PatronId> {
+    crate::patron_login::current_patron(state, headers).map(|session| session.identity.id)
 }
 
 /// The signed-in operator and the rules, or the answer that ends the request.
@@ -97,12 +116,15 @@ struct Read {
     copies: BTreeMap<ItemRule, u64>,
     codes: CodeLists,
     names: Vec<StatusName>,
+    /// The patron categories, which may see what the rules hide.
+    categories: Vec<PatronCategory>,
 }
 
 async fn read(state: &AppState, store: &Arc<dyn OpacRulesStore>) -> Result<Read, Box<Response>> {
     let store = Arc::clone(store);
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let statuses = state.item_statuses.clone();
+    let patrons = state.patrons.clone();
     let read = move || -> Result<Read, OpacRulesError> {
         let unavailable =
             |error: &dyn std::fmt::Display| OpacRulesError::Unavailable(error.to_string());
@@ -113,6 +135,11 @@ async fn read(state: &AppState, store: &Arc<dyn OpacRulesStore>) -> Result<Read,
             codes: catalog.codes().map_err(|error| unavailable(&error))?,
             names: statuses
                 .map(|statuses| statuses.status_names())
+                .transpose()
+                .map_err(|error| unavailable(&error))?
+                .unwrap_or_default(),
+            categories: patrons
+                .map(|patrons| patrons.categories())
                 .transpose()
                 .map_err(|error| unavailable(&error))?
                 .unwrap_or_default(),
@@ -275,21 +302,37 @@ fn count_text(t: &I18n, key: &str, count: HiddenCount) -> String {
 }
 
 /// A save, as a line of the History (item 21).
-pub(crate) fn said(t: &I18n, rules: usize, hides_emptied_records: bool) -> String {
+pub(crate) fn said(
+    t: &I18n,
+    rules: usize,
+    hides_emptied_records: bool,
+    exempt_categories: usize,
+) -> String {
     let emptied = if hides_emptied_records {
         "trail-opac-rules-emptied-leave"
     } else {
         "trail-opac-rules-emptied-stay"
     };
-    let rules = u64::try_from(rules).unwrap_or(u64::MAX);
-    let saved = t.get_numbers("trail-opac-rules-save", &[("count", rules)]);
-    format!("{saved} {}", t.get(emptied))
+    let line = |key: &str, count: usize| {
+        t.get_numbers(key, &[("count", u64::try_from(count).unwrap_or(u64::MAX))])
+    };
+    let mut said = format!(
+        "{} {}",
+        line("trail-opac-rules-save", rules),
+        t.get(emptied)
+    );
+    if exempt_categories > 0 {
+        said.push(' ');
+        said.push_str(&line("trail-opac-rules-exempt", exempt_categories));
+    }
+    said
 }
 
 /// What the form holds, marked and not saved yet.
 struct Marked {
     rules: BTreeSet<ItemRule>,
     hides_emptied: bool,
+    exempt: BTreeSet<PatronCategoryId>,
 }
 
 impl Marked {
@@ -319,9 +362,11 @@ fn page(
 ) -> Response {
     let t = &state.inner.i18n;
     let saved: BTreeSet<ItemRule> = read.rules.rules.iter().copied().collect();
+    let saved_exempt: BTreeSet<_> = read.rules.exempt_categories.iter().copied().collect();
     let marked = marked.unwrap_or_else(|| Marked {
         rules: saved.clone(),
         hides_emptied: read.rules.hides_emptied_records(),
+        exempt: saved_exempt.clone(),
     });
     let source = if read.rules.hide_emptied_records.is_some() {
         "opac-rules-emptied-library"
@@ -349,9 +394,19 @@ fn page(
         groups: groups.all(),
         hides_emptied: marked.hides_emptied,
         source: t.get(source),
+        exempt: read
+            .categories
+            .iter()
+            .map(|category| OpacExemptCategory {
+                id: category.id.0,
+                name: category.name.clone(),
+                checked: marked.exempt.contains(&category.id),
+            })
+            .collect(),
         preview: said.preview,
         unsaved: marked.rules != saved
-            || marked.hides_emptied != read.rules.hides_emptied_records(),
+            || marked.hides_emptied != read.rules.hides_emptied_records()
+            || marked.exempt != saved_exempt,
         notice: said.notice,
         refused: said.refused.map(|(_, message)| message),
     });
@@ -402,6 +457,7 @@ fn fields_of(posted: Vec<(String, String)>) -> Option<Fields> {
         marked: Marked {
             rules: BTreeSet::new(),
             hides_emptied: true,
+            exempt: BTreeSet::new(),
         },
         saves: false,
     };
@@ -411,6 +467,10 @@ fn fields_of(posted: Vec<(String, String)>) -> Option<Fields> {
             ("row_version", _) => fields.row_version = value.parse().ok()?,
             ("regra", _) => {
                 fields.marked.rules.insert(rule_of(&value)?);
+            }
+            ("categoria", _) => {
+                let id = value.parse().ok()?;
+                fields.marked.exempt.insert(PatronCategoryId(id));
             }
             ("vazio", "sai") => fields.marked.hides_emptied = true,
             ("vazio", "fica") => fields.marked.hides_emptied = false,
@@ -460,6 +520,7 @@ pub(crate) async fn change(
     let command = OpacRulesCommand::Save {
         rules,
         hide_emptied_records,
+        exempt_categories: fields.marked.exempt.iter().copied().collect(),
         row_version: fields.row_version,
     };
     let actor = session.identity.id;
@@ -486,6 +547,7 @@ fn refused_text(t: &I18n, refusal: OpacRulesRefusal) -> String {
             &[("given", count(given)), ("limit", count(limit))],
         ),
         OpacRulesRefusal::Unregistered(_) => t.get("opac-rules-error-unregistered"),
+        OpacRulesRefusal::UnknownCategory(_) => t.get("opac-rules-error-category"),
         OpacRulesRefusal::NoStatus(status) => t.get_with(
             "opac-rules-error-no-status",
             "status",
