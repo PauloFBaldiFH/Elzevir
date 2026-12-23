@@ -13,7 +13,7 @@ use elzevir_data::RuleKind;
 use super::*;
 use crate::calendar::DatedEntry;
 use crate::circulation_rules::{CirculationRule, RuleScopeKey};
-use crate::suspension::{LateReturn, suspension_until};
+use crate::suspension::{LateReturn, late_suspension};
 
 /// The recording.
 const ORACLE: &str = include_str!("../tests/data/koha-suspensions-closed-days-oracle.tsv");
@@ -90,7 +90,7 @@ fn the_closed_days_choices_end_suspensions_as_koha_ends_them() {
         };
         let settings = CirculationPolicy::resolve(&CirculationFile::default(), &row).suspension();
         let (due, returned) = (at(due, 23, 59), at(returned, 12, 0));
-        let ends = suspension_until(
+        let made = late_suspension(
             &LateReturn {
                 rules: &rules,
                 at: RuleScopeKey::default(),
@@ -101,7 +101,7 @@ fn the_closed_days_choices_end_suspensions_as_koha_ends_them() {
             },
             &settings,
         );
-        let ends = ends.map_or_else(|| "-".to_owned(), |day| day.to_string());
+        let ends = made.map_or_else(|| "-".to_owned(), |made| made.until.to_string());
         assert_eq!(ends, until, "{fields:?}");
     }
 }

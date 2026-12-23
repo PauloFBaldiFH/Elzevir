@@ -556,7 +556,8 @@ pub struct RestrictionRow {
     pub lift: RestrictionLift,
     /// Until when it holds.
     pub text: String,
-    /// The type, the reason, who placed it and when, of one the staff placed.
+    /// The type, the reason, who placed it and when, of one the staff placed; since when,
+    /// why and by which rule, of one a rule made.
     pub detail: Option<String>,
 }
 
