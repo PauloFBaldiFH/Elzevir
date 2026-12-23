@@ -3,7 +3,7 @@
 //! read from the `audit_log`: each command names the entities it touched, and its JSON
 //! says which parts it changed.
 
-use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::catalog::{BatchId, InstanceId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use serde_json::Value as Json;
 
@@ -105,6 +105,7 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         // other of the two now (record-merge.md, item 19).
         CatalogOutput::Merged(merged) => merged.entities(),
         CatalogOutput::Unmerged(unmerged) => unmerged.entities(),
+        CatalogOutput::Batch(slice) => slice.changed.clone(),
         // Everything that went, and the block above that stayed (record-bin.md, item 31).
         CatalogOutput::BlockDeleted(deleted) => deleted
             .entities()
@@ -309,6 +310,9 @@ pub enum Change {
     },
     /// It undid a merge (docs/specs/catalog/record-merge.md, item 19).
     MergeUndone,
+    /// It changed one property of it, in this batch of many records
+    /// (docs/specs/catalog/record-batches.md, item 23).
+    InBatch(BatchId),
     /// It said that records with a number in common are not one
     /// (docs/specs/catalog/record-merge.md, item 46).
     ToldApart,
@@ -450,6 +454,7 @@ fn change_of(command: &WriteCommand) -> Change {
             kept: merge.kept.entity(),
         },
         CatalogCommand::UndoMerge(_) => Change::MergeUndone,
+        CatalogCommand::Batch(command) => command.batch().map_or(Change::Other, Change::InBatch),
         CatalogCommand::TellApart(told) => match told {
             TellApart::From { .. } => Change::ToldApart,
             TellApart::Join(_) => Change::ListedAgain,
