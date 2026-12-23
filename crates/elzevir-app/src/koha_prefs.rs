@@ -251,6 +251,9 @@ pub struct PrefsReport {
     pub auto_barcode: Option<elzevir_domain::barcode::AutoBarcode>,
     /// Koha's `NewItemsDefaultLocation`, a `LOC` code, when it is set (items.md, item 47).
     pub new_item_place: Option<String>,
+    /// Koha's `OPACAcquisitionDetails` as the catalog's choice, when the dump has it
+    /// (docs/specs/acquisitions/orders.md, item 24a).
+    pub opac_on_order: Option<bool>,
     /// The style, script and icon preferences set in Koha, which are not carried over
     /// (appearance.md, item 9).
     pub appearance_review: Vec<&'static str>,
@@ -1006,6 +1009,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         library_name: crate::appearance::LibraryName::from_koha(values.get("LibraryName")),
         auto_barcode: koha_auto_barcode(values.get("autoBarcode").trim()),
         new_item_place: new_item_place(&values),
+        opac_on_order: opac_on_order(&values),
         appearance_review: appearance_review(&values),
         read: preferences.len(),
         oai_to_review,
@@ -1067,6 +1071,21 @@ fn hiding(values: &Values) -> crate::koha_opac_rules::KohaHiding {
             .then(|| is_on(values.get(hides_record))),
         values.get("OpacHiddenItemsExceptions"),
     )
+}
+
+/// Whether Koha's OPAC said how many copies were on order, when the dump says it.
+fn opac_on_order(values: &Values) -> Option<bool> {
+    let name = "OPACAcquisitionDetails";
+    values.has(name).then(|| koha_yes(values.get(name)))
+}
+
+/// The key of the catalog's choice whose Koha preference is `name`, if any.
+fn catalog_choice_of(name: &str) -> Option<&'static str> {
+    elzevir_data::policy_choice::CatalogChoiceKey::ALL
+        .into_iter()
+        .map(elzevir_data::policy_choice::CatalogChoiceKey::info)
+        .find(|info| info.koha_origin.contains(&name))
+        .map(|info| info.key)
 }
 
 /// The registry's choice whose Koha preference is `name`, if any.
@@ -1409,6 +1428,17 @@ fn legacy(values: &Values, report: &mut PrefsReport) -> String {
                 report.lines.push(PreferenceLine {
                     name: name.to_owned(),
                     fate: PreferenceFate::Choice(choice.key().to_owned()),
+                });
+            } else {
+                report.at_default += 1;
+            }
+            continue;
+        }
+        if let Some(key) = catalog_choice_of(name) {
+            if syspref.is_none_or(|syspref| syspref.default != value) {
+                report.lines.push(PreferenceLine {
+                    name: name.to_owned(),
+                    fate: PreferenceFate::Choice(key.to_owned()),
                 });
             } else {
                 report.at_default += 1;

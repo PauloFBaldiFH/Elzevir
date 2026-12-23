@@ -1,12 +1,12 @@
--- Undo migration 293 (the choices about the money of a lost Item and about credits).
+-- Undo migration 294 (the choices about the money of a lost Item and about credits).
 ALTER TABLE circulation_settings DROP COLUMN auto_use_credits;
 ALTER TABLE circulation_settings DROP COLUMN paid_lost_refund_days;
 ALTER TABLE circulation_settings DROP COLUMN lost_refund_days;
 ALTER TABLE circulation_settings DROP COLUMN forgive_lost_item_fine;
 ALTER TABLE circulation_settings DROP COLUMN charge_lost_items;
--- Undo migration 292 (the choices about the patron's account in the OPAC).
+-- Undo migration 293 (the choices about the patron's account in the OPAC).
 DROP TABLE opac_account_settings;
--- Undo migration 291 (the rows of the block matrix).
+-- Undo migration 292 (the rows of the block matrix).
 ALTER TABLE circulation_settings DROP COLUMN auto_return_checked_out;
 ALTER TABLE circulation_settings DROP COLUMN restriction_blocks_renewing;
 ALTER TABLE circulation_settings DROP COLUMN overdues_block_checkout;
@@ -15,6 +15,7 @@ ALTER TABLE circulation_settings DROP COLUMN block_withdrawn_returns;
 ALTER TABLE circulation_settings DROP COLUMN lost_item_checkout;
 ALTER TABLE circulation_settings DROP COLUMN allow_not_for_loan_override;
 ALTER TABLE circulation_settings DROP COLUMN allow_too_many_override;
+-- Undo migration 291 (its column goes with `catalog_settings` below).
 -- Undo migration 290 (the loan, enrolment and hold choices that elzevir.toml could already set).
 ALTER TABLE circulation_settings DROP COLUMN total_holds_limit;
 ALTER TABLE circulation_settings DROP COLUMN expire_waiting_holds;

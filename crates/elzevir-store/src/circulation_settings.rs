@@ -595,7 +595,7 @@ pub(crate) fn add_hold_columns(connection: &Connection) -> rusqlite::Result<()> 
     add_missing(connection, &HOLD_COLUMNS)
 }
 
-/// The checkout rows of the block matrix (migration 291; policy-choices.md, item 32): two
+/// The checkout rows of the block matrix (migration 292; policy-choices.md, item 32): two
 /// yes-or-no columns and Koha's name of what a lost Item does, each empty at first.
 const CHECKOUT_BLOCK_COLUMNS: [(&str, &str); 3] = [
     (
@@ -615,12 +615,12 @@ const CHECKOUT_BLOCK_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// Migration 291: adds each checkout column of the block matrix.
+/// Migration 292: adds each checkout column of the block matrix.
 pub(crate) fn add_checkout_block_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &CHECKOUT_BLOCK_COLUMNS)
 }
 
-/// The check-in rows of the block matrix (migration 291; policy-choices.md, item 33), each
+/// The check-in rows of the block matrix (migration 292; policy-choices.md, item 33), each
 /// column empty at first.
 const CHECKIN_BLOCK_COLUMNS: [(&str, &str); 2] = [
     (
@@ -635,12 +635,12 @@ const CHECKIN_BLOCK_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 291: adds each check-in column of the block matrix.
+/// Migration 292: adds each check-in column of the block matrix.
 pub(crate) fn add_checkin_block_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &CHECKIN_BLOCK_COLUMNS)
 }
 
-/// The patron rows of the block matrix (migration 291; policy-choices.md, item 34), each
+/// The patron rows of the block matrix (migration 292; policy-choices.md, item 34), each
 /// column empty at first.
 const PATRON_BLOCK_COLUMNS: [(&str, &str); 2] = [
     (
@@ -655,7 +655,7 @@ const PATRON_BLOCK_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// The row of an Item on loan to another patron (migration 291; policy-choices.md, item 35),
+/// The row of an Item on loan to another patron (migration 292; policy-choices.md, item 35),
 /// empty at first.
 const AUTO_RETURN_COLUMN: [(&str, &str); 1] = [(
     "auto_return_checked_out",
@@ -663,7 +663,7 @@ const AUTO_RETURN_COLUMN: [(&str, &str); 1] = [(
          CHECK (auto_return_checked_out IN (0, 1))",
 )];
 
-/// The choices about the money of a lost Item (migration 293; policy-choices.md, item 37),
+/// The choices about the money of a lost Item (migration 294; policy-choices.md, item 37),
 /// each empty at first.
 const LOST_ITEM_COLUMNS: [(&str, &str); 4] = [
     (
@@ -688,12 +688,12 @@ const LOST_ITEM_COLUMNS: [(&str, &str); 4] = [
     ),
 ];
 
-/// Migration 293: adds the columns of the choices about the money of a lost Item.
+/// Migration 294: adds the columns of the choices about the money of a lost Item.
 pub(crate) fn add_lost_item_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &LOST_ITEM_COLUMNS)
 }
 
-/// Whether credits pay by themselves (migration 293; policy-choices.md, item 38), empty at
+/// Whether credits pay by themselves (migration 294; policy-choices.md, item 38), empty at
 /// first.
 const AUTO_CREDITS_COLUMN: [(&str, &str); 1] = [(
     "auto_use_credits",
@@ -701,17 +701,17 @@ const AUTO_CREDITS_COLUMN: [(&str, &str); 1] = [(
          CHECK (auto_use_credits IN (0, 1))",
 )];
 
-/// Migration 293: adds the column of the credits that pay by themselves.
+/// Migration 294: adds the column of the credits that pay by themselves.
 pub(crate) fn add_auto_credits_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &AUTO_CREDITS_COLUMN)
 }
 
-/// Migration 291: adds the column of the Items on loan to another patron.
+/// Migration 292: adds the column of the Items on loan to another patron.
 pub(crate) fn add_auto_return_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &AUTO_RETURN_COLUMN)
 }
 
-/// Migration 291: adds each patron column of the block matrix.
+/// Migration 292: adds each patron column of the block matrix.
 pub(crate) fn add_patron_block_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PATRON_BLOCK_COLUMNS)
 }

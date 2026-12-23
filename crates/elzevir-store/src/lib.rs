@@ -207,6 +207,7 @@ mod notice_center;
 mod notice_destinations;
 mod notices;
 mod oai;
+mod on_the_way;
 mod opac_rules;
 mod overdue_fines;
 mod overdue_reports;
