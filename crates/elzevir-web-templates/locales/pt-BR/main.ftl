@@ -7605,6 +7605,24 @@ call-all = Sempre
 call-later = A partir do segundo número
 call-never = Nunca
 call-separator = Separador entre partes
+call-builder = Partes do número de chamada
+call-builder-hint = Marque as partes que quer usar e ponha-as na ordem da estante. O texto antes e depois de uma parte só aparece quando a parte tem valor, como “v. ” antes do volume.
+call-builder-unread = A composição escrita abaixo não pôde ser lida em partes. Corrija-a ali ou marque as partes de novo aqui.
+call-builder-text = Este texto não pode ter chaves nem ponto e vírgula.
+call-part-class = Classificação
+call-part-notation = Notação de autor
+call-part-edition = Edição
+call-part-year = Ano de publicação
+call-part-volume = Volume
+call-part-chronology = Data do fascículo
+call-part-copy = Número do exemplar
+call-part-inventory = Tombo
+call-part-before = Texto antes
+call-part-after = Texto depois
+call-part-before-row = Texto antes: { $part }
+call-part-after-row = Texto depois: { $part }
+call-part-up = Mover para cima: { $part }
+call-part-down = Mover para baixo: { $part }
 call-layout = Composição na ordem da estante
 call-layout-hint = Separe as partes com ponto e vírgula. Use um campo por parte. Se faltar o valor, o texto ao redor também será omitido. Os campos abaixo representam classificação, notação, edição, ano, volume, data do fascículo, exemplar e tombo.
 call-remove = Apagar perfil
@@ -9443,6 +9461,7 @@ assistant-patron-gone = Esta ficha não está mais aqui. Pergunte de novo.
 assistant-lost-patrons = Não foi possível ler os leitores. Tente de novo daqui a pouco.
 assistant-patrons-off = A biblioteca não aceita perguntas sobre leitores no assistente. Quem cuida da Central de IA pode mudar isso.
 assistant-failed-patrons = O assistente só responde sobre leitores a quem pode operar o balcão de circulação. Quem cuida dos perfis da equipe pode dar essa permissão.
+assistant-failed-cataloguing = O assistente só prepara mudanças em registros para quem pode catalogar. Quem cuida dos perfis da equipe pode dar essa permissão.
 assistant-patron-loans = { $loans ->
     [0] Nenhum empréstimo
     [one] 1 empréstimo
@@ -9489,13 +9508,39 @@ assistant-renewal-confirm = { $count ->
 assistant-renewal-changed = Os empréstimos mudaram depois de mostrados, então nenhum foi renovado. Peça de novo para ver como estão agora.
 assistant-renewal-busy = O sistema está ocupado, e nenhum empréstimo foi renovado. Peça de novo daqui a pouco.
 assistant-renewal-unsure = A renovação não terminou como esperado, e alguns empréstimos podem ter sido renovados. Confira as datas na ficha do leitor antes de renovar de novo.
+assistant-edit-title = Mudança em um registro:
+assistant-edit-title-subjects = Mais assuntos para um registro:
+assistant-edit-before = Agora: { $value }
+assistant-edit-after = Depois: { $value }
+assistant-edit-empty = (vazio)
+assistant-edit-existing = Assuntos que tem agora, e que ficam: { $subjects }
+assistant-edit-no-subjects = Não tem nenhum assunto agora.
+assistant-edit-editions = { $count ->
+    [one] Isto é da obra, e a biblioteca tem 1 edição dela.
+   *[other] Isto é da obra, então as { $count } edições dela vão mostrar a mudança.
+}
+assistant-edit-confirm = { $count ->
+    [one] Mudar 1 campo
+   *[other] Mudar { $count } campos
+}
+assistant-edit-confirm-subjects = { $count ->
+    [one] Acrescentar 1 assunto
+   *[other] Acrescentar { $count } assuntos
+}
+assistant-edit-running = Está sendo feita agora. O registro no acervo mostra o resultado.
+assistant-edit-saved = O registro foi mudado.
+assistant-edit-undo = Desfazer esta mudança…
+assistant-edit-changed = O registro ou o assunto mudou depois de mostrado, então nada foi mudado. Peça de novo para ver como está agora.
+assistant-edit-refused = O acervo não aceitou esta mudança, e nada foi mudado. Abra o registro e mude pelo formulário, que mostra o que cada campo precisa.
+assistant-edit-busy = O sistema está ocupado, e nada foi mudado. Peça de novo daqui a pouco.
+assistant-edit-unsure = A mudança não terminou como esperado. Abra o registro para ver se ele mudou antes de tentar de novo.
 assistant-key-own = Quem responde aqui é a sua própria chave. Só você a usa, e o gasto vai para a sua conta.
 assistant-key-library = Quem responde aqui é a chave da biblioteca. O gasto vai para a conta da biblioteca.
 assistant-key-use-own = Usar uma chave só minha
 assistant-no-key = Nenhuma chave de acesso responde a você ainda. A biblioteca não tem uma para o assistente e aceita que cada pessoa use a própria chave.
 assistant-no-key-register = Cadastrar minha chave
 assistant-destination-changed = A chave ou o provedor que responde mudou enquanto este painel estava aberto. A sua pergunta não foi enviada. Veja acima do botão quem responde agora e envie de novo.
-assistant-start = Pergunte com as suas palavras. O assistente pesquisa no acervo da biblioteca e na ajuda do Elzevir, e mostra os registros e as telas que achou. Ele não altera nada.
+assistant-start = Pergunte com as suas palavras. O assistente pesquisa no acervo da biblioteca e na ajuda do Elzevir, e mostra os registros e as telas que achou. Ele não altera nada sozinho: o que ele preparar só é feito quando você confirma no botão.
 assistant-example-available = Quais romances podem ser emprestados agora?
 assistant-example-subject = O que temos sobre jardinagem em espanhol?
 assistant-example-clue = Um leitor quer um livro sobre uma baleia e um capitão. Temos?
@@ -9673,7 +9718,7 @@ ai-center-key-removed = A chave da biblioteca foi apagada, e a IA dela está des
 ai-use-conversation = Conversa
 ai-use-photos = Leitura de fotografias
 ai-use-suggestions = Sugestões de catalogação
-ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas do acervo encontradas para a pergunta e, quando ela pergunta isso, quantas tarefas esperam no balcão. A conversa não fica guardada.
+ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas e os assuntos do acervo encontrados para a pergunta e, quando ela pergunta isso, quantas tarefas esperam no balcão. A pedido, prepara a mudança de um campo ou mais assuntos para uma ficha, que só o botão de quem pode catalogar faz. A conversa não fica guardada.
 ai-sends-photos = Envia as imagens das páginas que o catalogador escolher.
 ai-sends-suggestions = Envia o ISBN e os nomes dos campos que faltam, quando o catalogador pede durante a revisão de uma fotografia.
 ai-proof-no-model = Sem modelo, este uso fica desligado.
@@ -9710,7 +9755,7 @@ ai-refused-no-model = { $function }: escolha um modelo no passo 2.
 ai-refused-not-proven = { $function }: o modelo { $model } não passou no teste. Teste-o no passo 2 ou escolha outro.
 ai-refused-need-photos = As sugestões de catalogação são pedidas durante a revisão de uma fotografia. Ligue também a leitura de fotografias.
 ai-first-heading = Antes de começar
-ai-first-what = A IA responde a perguntas da equipe sobre o acervo, lê fotografias de um livro e sugere como preencher a ficha. Ela não altera nada: quem cataloga confere tudo antes de salvar.
+ai-first-what = A IA responde a perguntas da equipe sobre o acervo, lê fotografias de um livro e sugere como preencher a ficha. Ela não altera nada sozinha: uma pessoa confere e confirma tudo.
 ai-first-sends = Para isso, as perguntas, as fichas encontradas, as páginas fotografadas, o ISBN e os nomes dos campos que faltam vão para uma empresa fora da biblioteca, pela internet.
 ai-first-never = Nenhum dado de leitor vai junto. Perguntas sobre leitores são uma escolha à parte, que vem desligada. A chave de acesso fica neste servidor.
 ai-first-cost = A empresa cobra pelo uso, na conta que você abre com ela. Aqui você pode definir um limite de pedidos por dia.
