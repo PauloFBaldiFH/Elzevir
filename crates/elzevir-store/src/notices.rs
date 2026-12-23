@@ -290,8 +290,10 @@ struct LoanOut {
 }
 
 fn loans_out(connection: &Connection) -> rusqlite::Result<Vec<LoanOut>> {
+    let choice = crate::notice_destinations::notice_email(connection)?;
     let mut statement = connection.prepare(
-        "SELECT l.patron_id, l.branch_id, p.category_id, p.email, l.item_id, l.due
+        "SELECT l.patron_id, l.branch_id, p.category_id, p.email, l.item_id, l.due,
+                p.second_email
          FROM loans l JOIN items i ON i.id = l.item_id JOIN patrons p ON p.id = l.patron_id
          WHERE i.lost = 0
          ORDER BY l.patron_id, l.branch_id, l.id",
@@ -302,11 +304,12 @@ fn loans_out(connection: &Connection) -> rusqlite::Result<Vec<LoanOut>> {
             let due = due.parse().map_err(|error: jiff::Error| {
                 rusqlite::Error::FromSqlConversionFailure(5, Type::Text, error.into())
             })?;
+            let (first, second): (Option<String>, Option<String>) = (row.get(3)?, row.get(6)?);
             Ok(LoanOut {
                 patron: row.get(0)?,
                 branch: row.get(1)?,
                 category: row.get(2)?,
-                email: row.get(3)?,
+                email: choice.pick(first.as_deref(), second.as_deref()),
                 item: row.get(4)?,
                 due,
             })
@@ -397,10 +400,7 @@ pub(crate) fn queue_overdue_notices(
         let Some((category, email)) = patrons.get(patron) else {
             continue;
         };
-        let email = email
-            .as_deref()
-            .map(str::trim)
-            .filter(|email| !email.is_empty());
+        let email = email.as_deref();
         let Some(wanted) = levels_for(&rules, *branch, *category)
             .and_then(|levels| levels.iter().find(|found| found.level == *level))
         else {
@@ -519,12 +519,12 @@ fn pending(
 ) -> rusqlite::Result<Vec<PendingNotice>> {
     // Only the constant goes into the text; every value is bound.
     let mut statement = connection.prepare_cached(&format!(
-        "SELECT n.id, n.to_address, p.first_name, p.surname, b.name, b.email, n.level,
+        "SELECT n.id, n.to_address, coalesce(p.preferred_name, p.first_name), p.surname, b.name, b.email, n.level,
                 n.hold_until, p.address, coalesce(t.subject, ''), coalesce(t.body, s.body),
                 n.kind, t.kind IS NOT NULL OR s.kind IS NOT NULL, l.chat_id, g.title, g.author,
                 g.reason, a.title, a.issue, a.published, a.branch, n.expires,
                 c.title, c.reason, p.cardnumber, q.title, q.pickup, o.title, o.barcode, o.note,
-                p.email
+                coalesce(nullif(trim(p.email), ''), p.second_email)
          FROM notices n
          JOIN patrons p ON p.id = n.patron_id
          JOIN branches b ON b.id = n.branch_id
