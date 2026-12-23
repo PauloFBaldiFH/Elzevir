@@ -288,6 +288,7 @@ mod title_order;
 mod titles_to_catalog;
 mod trail;
 mod transfers;
+mod undo_checkout;
 mod vendor_contracts;
 mod vendor_index;
 mod vendors;
