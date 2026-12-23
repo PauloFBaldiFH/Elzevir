@@ -96,6 +96,7 @@ fn lend_as(
         keep_loan_period: false,
         chosen_due: None,
         at: format!("{LENT_AT}[America/Sao_Paulo]").parse().unwrap(),
+        automatic_renewal: false,
     }));
     let done = match actor {
         Some(actor) => library.store.submit_as(actor, command),
