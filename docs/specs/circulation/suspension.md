@@ -6,7 +6,7 @@
 
 1. An overdue [check-in](check-in.md), item 3, can suspend the patron. Circulation rules come from the desk branch (the item is already there when Koha calculates), the patron category, and the item policy. The calendar is that of the same branch.
 2. With no `finedays`, or with `finedays` set to 0, there is no suspension.
-3. Overdue days are counted as for [fines](fines.md). With `finesCalendar` = `noFinesWhenClosed` (the default), closed days do not count, and neither do the days after the patron claimed that they had already returned the Item ([return claims](return-claims.md), item 18; DEV-0023). There is no suspension unless overdue days exceed the grace period (`firstremind`).
+3. Overdue days are counted as for [fines](fines.md). With `finesCalendar` = `noFinesWhenClosed` (the default), closed days do not count, and neither do the days after the patron claimed that they had already returned the Item ([return claims](return-claims.md), item 18; DEV-0025). There is no suspension unless overdue days exceed the grace period (`firstremind`).
 4. Suspension is `(overdue days − firstremind) × finedays`: the grace days are not counted (Koha takes the grace away from its duration of days late in place while testing it, and its own test expects `(5 - 1) * 2`; before evolution roadmap item `W1-8d` Elzevir counted them). With `suspension_chargeperiod` above 1, divide by that value and round down. If `maxsuspensiondays` is filled in, the suspension cannot exceed it.
 5. It starts on the check-in date. With `CumulativeRestrictionPeriods` enabled (off by default) and an ongoing suspension, it starts at the end of that suspension.
 6. With `SuspensionsCalendar` = `noSuspensionsWhenClosed` (the default), count only open days, as in due date calculation with `useDaysMode` = `Calendar`. With `ignoreCalendar`, count all days.
@@ -74,7 +74,7 @@ Items 25 to 30 are Elzevir's own: Koha keeps no origin of a suspension beyond it
 ## 5. Outside this part
 
 - Hourly loans do not yet cause suspension. Koha mixes hours and days in that calculation (`DateTime::Duration` with `finedays × 24`), and the oracle has yet to verify this.
-- `RestrictionBlockRenewing` (off by default): suspension does not prevent renewal.
+- Whether a suspension prevents a renewal is a choice of the library, off by default ([desk exceptions](desk-exceptions.md), item 29).
 - `AutoRemoveOverduesRestrictions` (default `no`) comes later, and so do Koha's limits by type (`lift_after_payment`, `fee_limit`).
 
 ## 6. Deviations

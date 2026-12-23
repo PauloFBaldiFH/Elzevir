@@ -5,6 +5,7 @@
 // `Enter` that opened the dialog never merges; swapping keeps the two and turns the direction;
 // something changed since merges nothing and keeps the answers given. The notice offers to
 // undo the merge, and `M` or a drop opens the same comparison with the other block chosen.
+// The list of possible duplicates (section 11) opens it too, and keeps what was told apart.
 //
 // Usage: node catalog-merge.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -47,6 +48,7 @@ function library() {
   const record = (id, title, publisher, note) =>
     marcRecord([
       ["001", id],
+      ["020", "  \x1fa978-85-7326-000-7"],
       ["100", "1 \x1faAndrade, Lucia Ferraz\x1feauthor"],
       ["245", `10\x1fa${title}`],
       ["260", `  \x1fb${publisher}`],
@@ -242,6 +244,36 @@ async function check(name, browser, base, dir) {
   await Promise.all([page.waitForEvent("load"), page.keyboard.press("Control+z")]);
   await said.filter({ hasText: "Merge undone." }).waitFor();
   assert.deepEqual(instances(), apart, `${name}: Ctrl+Z undoes the merge`);
+
+  // The same two in the list of possible duplicates: merged from there and undone, told
+  // apart and listed again, by the keyboard.
+  await page.goto(`${base}/equipe/acervo/duplicados`);
+  const merging = page.locator('[data-action="merge-record"]');
+  assert.equal(await merging.count(), 1, `${name}: only the second offers to merge into the first`);
+  await merging.focus();
+  await page.keyboard.press("Enter");
+  await seen("Choose what stays", "the comparison, with the first one chosen");
+  await dialog.locator(".merge-all-kept").click();
+  await dialog.locator('[name=emptied][value="Work"]').check();
+  await confirm.click();
+  await dialog.getByRole("heading", { name: "Merged", exact: true }).waitFor({ timeout: 15000 });
+  await Promise.all([page.waitForEvent("load"), page.keyboard.press("Enter")]);
+  await page.getByText("No two records share an ISBN or an ISSN.").waitFor();
+  await said.filter({ hasText: "Saved." }).waitFor();
+  await Promise.all([page.waitForEvent("load"), page.keyboard.press("Control+z")]);
+  await said.filter({ hasText: "Merge undone." }).waitFor();
+  assert.deepEqual(instances(), apart, `${name}: undone from the list`);
+  await page.getByRole("button", { name: "Not the same" }).first().focus();
+  await page.keyboard.press("Enter");
+  await page.getByText("Marked. It is in").waitFor();
+  assert.equal(await merging.count(), 0, `${name}: told apart, the two leave the list`);
+  await page.getByRole("link", { name: "Marked as not the same" }).click();
+  const again = page.getByRole("button", { name: "List again" });
+  assert.ok(await again.evaluate((button) => button === document.activeElement), `${name}: the first pair has the focus`);
+  await page.keyboard.press("Enter");
+  await page.getByText("Taken back.").waitFor();
+  await page.getByRole("link", { name: "To review" }).click();
+  await merging.waitFor();
   db.close();
   await context.close();
 }

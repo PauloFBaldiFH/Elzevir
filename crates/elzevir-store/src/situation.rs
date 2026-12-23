@@ -19,16 +19,21 @@ use crate::loans::{current_loans, find_patron};
 use crate::renewals::{balance, zoned};
 use crate::restrictions::restricted;
 
-/// Whether a loan of the patron was due before `now`, as the renewal compares it.
-fn any_overdue(connection: &Connection, patron: PatronId, now: &Zoned) -> rusqlite::Result<bool> {
+/// How many loans of the patron were due before `now`, as the renewal compares them.
+///
+/// Koha: `Koha::Patron::has_overdues`.
+pub(crate) fn overdue_loans(
+    connection: &Connection,
+    patron: PatronId,
+    now: &Zoned,
+) -> rusqlite::Result<usize> {
     let mut statement = connection.prepare_cached("SELECT due FROM loans WHERE patron_id = ?1")?;
     let dues = statement.query_map([patron.0], |row| zoned(&row.get::<_, String>(0)?, 0))?;
+    let mut overdue = 0;
     for due in dues {
-        if &due? < now {
-            return Ok(true);
-        }
+        overdue += usize::from(&due? < now);
     }
-    Ok(false)
+    Ok(overdue)
 }
 
 /// The situation of `patron` at the desk's `branch` at `now`, by `policy`; `None` for an
@@ -66,7 +71,7 @@ pub(crate) fn read(
         owed: owed(connection, patron)?,
         family: family_debt(connection, patron)?,
         limit: patron_limit(&rules, &query, &loans),
-        any_overdue: any_overdue(connection, patron, now)?,
+        overdue: overdue_loans(connection, patron, now)?,
         balance: balance(connection, patron)?,
         hold,
         holds: current_holds(connection, patron)?.len(),

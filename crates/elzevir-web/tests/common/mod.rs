@@ -55,6 +55,10 @@ impl CatalogReader for Catalog {
         Ok(false)
     }
 
+    fn standing(&self, id: InstanceId) -> Result<InstanceId, CatalogReadError> {
+        Ok(id)
+    }
+
     fn items(&self, instance: InstanceId) -> Result<Vec<ItemView>, CatalogReadError> {
         Ok(self
             .records
@@ -651,6 +655,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             | Edit::PurgeDeletion(_)
             | Edit::UndoSave(_)
             | Edit::UndoMerge(_)
+            | Edit::TellApart(_)
             | Edit::MergeInstances(_)
             | Edit::MergeWorks(_)
             | Edit::MergeHubs(_)
@@ -1823,10 +1828,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
     match edit {
         Edit::SavedList(change) => saved_list_output(change),
         Edit::SavedSearch(change) => saved_search_output(change),
-        Edit::Work(update) => CatalogOutput::WorkUpdated {
-            work: update.work,
-            row_version: 2,
-        },
+        Edit::Work(update) => work_updated(update.work),
         Edit::ConfirmIdentifier(change) => updated_instance(change.instance),
         Edit::ConfirmIdentifiers(changes) => {
             CatalogOutput::IdentifiersConfirmed(changes.iter().map(|c| c.instance).collect())
@@ -1868,6 +1870,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
         Edit::NameInWork(change) => work_updated(change.work.work),
         Edit::Merge(merge) => merged(merge),
         Edit::Distinct(_) => CatalogOutput::MarkedDistinct,
+        Edit::TellApart(_) => CatalogOutput::ToldApart,
         Edit::DeleteUnused(deletion) => deleted_output(deletion),
         Edit::LinkToRecords(linking) => linked_output(linking),
         Edit::BatchItems(change) => CatalogOutput::ItemsChanged {

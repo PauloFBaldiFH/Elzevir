@@ -437,12 +437,19 @@
     Its second is `catalog.bin.bin_auto_purge`: whether what is past that
     period is deleted for good by itself, once a day, off by default
     (the same specification, items 55 and 56).
+    Its third is `catalog.portal.opac_on_order` (item `W3-22`): whether the
+    OPAC says how many copies of a title are on the way
+    ([orders](../acquisitions/orders.md), item 24a), from Koha's
+    `OPACAcquisitionDetails`, off by default. The switch saves the value
+    Koha had.
 29. **Its command and its screen.** `catalog_settings.choose` saves one
     choice, or empties it, over the version of the row the person read, and
     refuses a stale one like item 13. The screen is
     `/equipe/admin/lixeira`, apart from the circulation choices, with the
     same parts: the value in force with its source, the preview, the last
-    change with its undo.
+    change with its undo. The copies on the way have a form of their own on
+    `/equipe/admin/visibilidade`, where the library says what the public
+    sees; in place of a preview it says how many titles it is about now.
 30. **Its History** is the catalog settings' (entity `Settings`, id 1), with
     the lines of item 21.
 
@@ -580,6 +587,42 @@
     with `maxreserves` empty, `0`, `1`, `2` and `50` for a fictional patron
     with 0 to 3 holds; the domain test replays each line through
     `CirculationPolicy::resolve` with the value the switch saves.
+32. **The checkout rows of the group "Desk blocks"** (evolution roadmap item
+    `W2-28`, third group). Migration 292 adds three columns, empty at first:
+    `circulation.desk_blocks.allow_too_many_override` (Koha:
+    `AllowTooManyOverride`, yes),
+    `circulation.desk_blocks.allow_not_for_loan_override` (Koha:
+    `AllowNotForLoanOverride`, no) and
+    `circulation.desk_blocks.lost_item_checkout` (Koha: `IssueLostItem`,
+    `confirm`, `alert` or `nothing`; `alert`). They have no key in the file,
+    a change needs its reason, and the switch from Koha saves them. Their
+    effect and their proof against the oracle are in
+    [desk exceptions](../circulation/desk-exceptions.md), items 21 to 24.
+33. **The check-in rows of the group "Desk blocks"** (evolution roadmap item
+    `W2-28`, fourth group). Migration 292 adds two columns, empty at first:
+    `circulation.desk_blocks.block_withdrawn_returns` (Koha:
+    `BlockReturnOfWithdrawnItems`, yes) and
+    `circulation.desk_blocks.block_lost_returns` (Koha:
+    `BlockReturnOfLostItems`, no). They have no key in the file, a change
+    needs its reason, and the switch from Koha saves them. Their effect at
+    the desk and over SIP2 and their proof are in
+    [desk exceptions](../circulation/desk-exceptions.md), items 25 to 27.
+34. **The patron rows of the group "Desk blocks"** (evolution roadmap item
+    `W2-28`, fifth group). Migration 292 adds two columns, empty at first:
+    `circulation.desk_blocks.overdues_block_checkout` (Koha:
+    `OverduesBlockCirc`, `noblock`, `confirmation` or `block`; `noblock`) and
+    `circulation.desk_blocks.restriction_blocks_renewing` (Koha:
+    `RestrictionBlockRenewing`, no). They have no key in the file, a change
+    needs its reason, and the switch from Koha saves them. Their effect and
+    their proof are in
+    [desk exceptions](../circulation/desk-exceptions.md), items 28 to 30.
+35. **The row of an Item on loan to another patron** (evolution roadmap item
+    `W2-28`, sixth group). Migration 292 adds one column, empty at first:
+    `circulation.desk_blocks.auto_return_checked_out` (Koha:
+    `AutoReturnCheckedOutItems`, no). It has no key in the file, a change
+    needs its reason, and the switch from Koha saves it. Its effect and its
+    proof are in [desk exceptions](../circulation/desk-exceptions.md), items
+    31 and 32.
 
 ## 2. Koha origins
 

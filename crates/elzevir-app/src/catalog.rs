@@ -134,6 +134,9 @@ pub enum CatalogCommand {
     MergeHubs(crate::record_merge::HubMerge),
     /// Undoes a merge, whole (docs/specs/catalog/record-merge.md, item 15).
     UndoMerge(crate::record_merge::UndoMerge),
+    /// Says that Instances with a number in common are not one, or takes that back
+    /// (docs/specs/catalog/record-merge.md, items 46 and 47).
+    TellApart(crate::record_duplicates::TellApart),
     /// Creates, fills, empties or deletes a saved list of families
     /// (docs/specs/catalog/batch.md, part c).
     ChangeSavedList(crate::worklist::SavedListChange),
@@ -1205,6 +1208,8 @@ pub enum CatalogOutput {
     },
     /// Authorities were marked as not the same; nothing else changed.
     MarkedDistinct,
+    /// The records were told apart, or the pair may be one again.
+    ToldApart,
     /// Unused authorities were deleted; no Work changed.
     AuthoritiesDeleted {
         /// How many.
@@ -1889,6 +1894,15 @@ pub trait CatalogReader: Send + Sync {
     ///
     /// When storage fails.
     fn withdrawn(&self, id: InstanceId) -> Result<bool, CatalogReadError>;
+
+    /// The Instance that stands for the number `id`: the one it was merged into, through as
+    /// many merges as there were, or itself (docs/specs/catalog/record-merge.md, item 39).
+    /// It may be gone from the catalog, or never have been there.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn standing(&self, id: InstanceId) -> Result<InstanceId, CatalogReadError>;
 
     /// The Items of an Instance, in creation order.
     ///

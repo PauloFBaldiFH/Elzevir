@@ -632,6 +632,20 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         ChoiceKey::RenewalDebtLimit => money(policy.renewal_debt_limit()),
         ChoiceKey::HoldDebtLimit => money(policy.hold_debt_limit()),
         ChoiceKey::OverdueFineCap => money(policy.overdue_fine_cap()),
+        ChoiceKey::AllowTooManyOverride => boolean(policy.allow_too_many_override()),
+        ChoiceKey::AllowNotForLoanOverride => boolean(policy.allow_not_for_loan_override()),
+        ChoiceKey::LostItemCheckout => {
+            let resolved = policy.lost_item_checkout();
+            named(resolved.value.koha_name(), resolved.source)
+        }
+        ChoiceKey::OverduesBlockCheckout => {
+            let resolved = policy.overdues_block_checkout();
+            named(resolved.value.koha_name(), resolved.source)
+        }
+        ChoiceKey::AutoReturnCheckedOut => boolean(policy.auto_return_checked_out()),
+        ChoiceKey::RestrictionBlocksRenewing => boolean(policy.restriction_blocks_renewing()),
+        ChoiceKey::BlockWithdrawnReturns => boolean(policy.block_withdrawn_returns()),
+        ChoiceKey::BlockLostReturns => boolean(policy.block_lost_returns()),
         ChoiceKey::OverduesBlockRenewing => named_by(
             policy.overdues_block_renewing(),
             OverduesBlockRenewing::koha_name,
@@ -654,6 +668,7 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         ChoiceKey::ItemBarcodeFallbackSearch => boolean(policy.item_barcode_fallback_search()),
         ChoiceKey::MembershipExpiryDaysNotice => whole(policy.membership_expiry_days_notice()),
         ChoiceKey::HoldReminderDays => whole(policy.hold_reminder_days()),
+        ChoiceKey::HoldForSuggester => boolean(policy.hold_for_suggester()),
         ChoiceKey::WelcomeEmail => boolean(policy.welcome_email()),
         ChoiceKey::PasswordChangeEmail => boolean(policy.password_change_email()),
         ChoiceKey::PaymentReceiptEmail => boolean(policy.payment_receipt_email()),
