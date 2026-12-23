@@ -18,6 +18,7 @@ use sha2::{Digest, Sha256};
 
 use crate::content_images::{ImageType, MAX_IMAGE_BYTES};
 use crate::cover_sketch::CoverSketch;
+use crate::opac_rules::Hiding;
 use crate::staff::StaffId;
 
 /// Most covers of one Instance (spec, item 1).
@@ -648,8 +649,8 @@ pub trait CoverLibrary: Send + Sync {
     /// [`CoverError::Unavailable`] when storage fails.
     fn tally(&self) -> Result<CoverTally, CoverError>;
 
-    /// One size of a cover, with its Instance's hidden-from-OPAC flag, to serve (spec,
-    /// item 8).
+    /// One size of a cover, with what keeps its Instance out of the public catalogue, to
+    /// serve (spec, item 8).
     ///
     /// # Errors
     /// [`CoverError::Unavailable`] when storage fails.
@@ -657,7 +658,7 @@ pub trait CoverLibrary: Send + Sync {
         &self,
         cover: CoverId,
         size: CoverSize,
-    ) -> Result<Option<(CoverFile, bool)>, CoverError>;
+    ) -> Result<Option<(CoverFile, Option<Hiding>)>, CoverError>;
 
     /// Applies `command` as `actor`, waiting for the writer.
     ///

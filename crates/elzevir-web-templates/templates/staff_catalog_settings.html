@@ -142,7 +142,7 @@
 <label>{{ t.get("call-separator") }}<input name="separator" maxlength="8" value="{{ profile.separator }}"></label>
 <label class="call-wide">{{ t.get("call-layout") }}<input name="layout" required maxlength="256" spellcheck="false" value="{{ profile.layout }}"></label>
 <p class="form-hint call-wide">{{ t.get("call-layout-hint") }}
-<code>&#123;class&#125; &#123;notation&#125; &#123;edition&#125; &#123;year&#125; &#123;volume&#125; &#123;copy&#125; &#123;inventory&#125;</code></p>
+<code>&#123;class&#125; &#123;notation&#125; &#123;edition&#125; &#123;year&#125; &#123;volume&#125; &#123;chronology&#125; &#123;copy&#125; &#123;inventory&#125;</code></p>
 <div class="form-actions call-wide">
 <button type="button" class="call-example" data-error="{{ t.get("edit-failed") }}">{{ t.get("call-example") }}</button>
 <button type="submit" name="action" value="{% if profile.name.is_empty() %}create{% else %}save{% endif %}">{{ t.get("catalog-settings-save") }}</button>

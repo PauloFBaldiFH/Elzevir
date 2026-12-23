@@ -324,9 +324,21 @@ struct PreviewRow {
     /// Whether that volume is the one saved with the Item.
     #[serde(skip)]
     recorded: bool,
+    /// The chronology saved with the Item, set with the volume.
+    #[serde(skip)]
+    chronology: String,
 }
 
 impl PreviewRow {
+    fn parts(&self) -> elzevir_app::call_number::ItemParts<'_> {
+        elzevir_app::call_number::ItemParts {
+            copy: &self.copy,
+            inventory: &self.inventory,
+            volume: &self.volume,
+            chronology: &self.chronology,
+        }
+    }
+
     /// What the person reads about where the parts of this row's number come from.
     fn why(
         &self,
@@ -340,6 +352,9 @@ impl PreviewRow {
                 said.push(t.get("call-why-volume-left-out"));
             }
             _ => {}
+        }
+        if base.shows_chronology() && !self.chronology.is_empty() {
+            said.push(t.get("call-why-chronology"));
         }
         (!said.is_empty()).then(|| said.join(" "))
     }
@@ -569,22 +584,26 @@ impl Preview {
     /// else the one its Item has (call-number.md, section 31).
     fn number_volumes(
         &mut self,
-        saved: &std::collections::HashMap<ItemId, String>,
+        saved: &std::collections::HashMap<ItemId, elzevir_app::call_number::SavedVolume>,
     ) -> Result<(), elzevir_app::call_number::Issue> {
         let typed = self.volume.trim();
+        for row in &mut self.rows {
+            let Some(saved) = row.item.and_then(|item| saved.get(&ItemId(item))) else {
+                continue;
+            };
+            saved.chronology.clone_into(&mut row.chronology);
+            if typed.is_empty() {
+                saved.volume.clone_into(&mut row.volume);
+                row.recorded = !row.volume.is_empty();
+            }
+        }
         if self.volume_each {
             let volumes = elzevir_app::call_number::count_volumes(typed, self.rows.len())
                 .ok_or(elzevir_app::call_number::Issue::Volume)?;
             for (row, volume) in self.rows.iter_mut().zip(volumes) {
                 row.volume = volume;
             }
-        } else if typed.is_empty() {
-            for row in &mut self.rows {
-                let volume = row.item.and_then(|item| saved.get(&ItemId(item)));
-                row.recorded = volume.is_some();
-                row.volume = volume.cloned().unwrap_or_default();
-            }
-        } else {
+        } else if !typed.is_empty() {
             for row in &mut self.rows {
                 typed.clone_into(&mut row.volume);
             }
@@ -635,7 +654,7 @@ impl Preview {
                     }
                 }
             };
-            let value = base.compose(&row.copy, &row.inventory, &row.volume)?;
+            let value = base.compose_item(&row.parts())?;
             let probe = row.shelf_probe(profile.shelf, &value);
             // Rows of a batch would be read against a shelf that lacks the others.
             if let ([_], Ok(area)) = (&*self.rows, &probe) {
@@ -680,7 +699,7 @@ impl Preview {
                     &self.choice
                 },
                 adjustment: &self.adjustment,
-                row: [&row.copy, &row.inventory, &row.volume],
+                row: row.parts(),
             };
             let hits = matches.iter().flatten().flatten();
             source["alternatives"] = json!(shelf.alternatives(&request, hits));
