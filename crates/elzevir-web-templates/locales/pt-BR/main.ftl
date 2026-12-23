@@ -3207,6 +3207,7 @@ suspension-late = Um exemplar com prazo em { $due } voltou em { $returned }, com
     [one] 1 dia de atraso.
    *[other] { $late } dias de atraso.
 }
+suspension-claimed = O leitor avisou em { $date } que já tinha devolvido, e os dias depois disso não contam.
 suspension-grace = { $grace ->
     [one] 1 dia de carência não conta.
    *[other] { $grace } dias de carência não contam.
@@ -4766,6 +4767,7 @@ opac-suspension-late = Você devolveu em { $returned } um exemplar com prazo em 
     [one] 1 dia de atraso.
    *[other] { $late } dias de atraso.
 }
+opac-suspension-claimed = Você avisou em { $date } que já tinha devolvido, e os dias depois disso não contam.
 opac-suspension-days = { $period ->
     [one] Cada dia de atraso suspende
    *[other] Cada { $period } dias de atraso suspendem

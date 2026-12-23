@@ -4626,6 +4626,7 @@ suspension-late = An item due on { $due } came back on { $returned }, { $late ->
     [one] 1 day late.
    *[other] { $late } days late.
 }
+suspension-claimed = The patron claimed on { $date } that they had returned it, and the days after that do not count.
 suspension-grace = { $grace ->
     [one] 1 day of grace does not count.
    *[other] { $grace } days of grace do not count.
@@ -6184,6 +6185,7 @@ opac-suspension-late = You returned on { $returned } an item due on { $due }, { 
     [one] 1 day late.
    *[other] { $late } days late.
 }
+opac-suspension-claimed = You told us on { $date } that you had returned it, and the days after that do not count.
 opac-suspension-days = { $period ->
     [one] Each day late suspends
    *[other] Every { $period } days late suspend
