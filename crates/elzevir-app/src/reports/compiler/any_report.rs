@@ -144,7 +144,14 @@ impl Draw<'_> {
                 order.insert(0, json!({"by": by, "descending": self.below(2) == 1}));
             }
         }
-        json!({"rows": {"columns": columns, "order": order}})
+        let last = &columns[columns.len() - 1];
+        let adds = last["read"]["measure"]["count"].is_string()
+            || last["read"]["measure"]["sum"].is_string();
+        let totals: Vec<_> = (adds && self.below(2) == 1)
+            .then_some(columns.len())
+            .into_iter()
+            .collect();
+        json!({"rows": {"columns": columns, "order": order, "totals": totals}})
     }
 
     fn summary(&mut self, entity: EntityId) -> Value {
@@ -152,7 +159,10 @@ impl Draw<'_> {
         let mut measures = Vec::<Value>::new();
         for _ in 0..=self.below(4) {
             let (path, field, _) = self.field(entity);
-            let measure = json!({"of": self.measure(&path, field), "title": self.heading()});
+            let of = self.measure(&path, field);
+            let adds = of["count"].is_string() || of["sum"].is_string();
+            let share = adds && self.below(3) == 1;
+            let measure = json!({"of": of, "share": share, "title": self.heading()});
             if !measures.contains(&measure) {
                 measures.push(measure);
             }
@@ -161,11 +171,45 @@ impl Draw<'_> {
         for (kind, by) in (measures.iter().map(|measure| ("measure", &measure["of"])))
             .chain(groups.iter().map(|group| ("group", &group["field"])))
         {
-            if order.len() < 8 && self.below(3) == 1 {
-                order.push(json!({"by": {kind: by}, "descending": self.below(2) == 1}));
+            // A measure and its percentage are one level.
+            let level = json!({kind: by});
+            let again = order.iter().any(|one: &Value| one["by"] == level);
+            if order.len() < 8 && !again && self.below(3) == 1 {
+                order.push(json!({"by": level, "descending": self.below(2) == 1}));
             }
         }
-        json!({"summary": {"groups": groups, "measures": measures, "order": order}})
+        let mut summary = json!({"groups": groups, "measures": measures, "order": order});
+        summary["totals"] = json!(self.below(2) == 1);
+        if self.below(3) == 1 {
+            summary["keep"] = self.keep(entity, 1);
+        }
+        json!({ "summary": summary })
+    }
+
+    /// Which lines of a summary stay.
+    fn keep(&mut self, entity: EntityId, depth: usize) -> Value {
+        if depth < 3 {
+            match self.below(4) {
+                kind @ (0 | 1) => {
+                    let parts: Vec<_> = (0..=self.below(2))
+                        .map(|_| self.keep(entity, depth + 1))
+                        .collect();
+                    return json!({(if kind == 0 { "all" } else { "any" }): parts});
+                }
+                2 => return json!({"not": self.keep(entity, depth + 1)}),
+                _ => {}
+            }
+        }
+        let (path, field, _) = self.field(entity);
+        let measure = self.measure(&path, field);
+        let counts = measure.get("count").or(measure.get("distinct")).is_some();
+        let answer = if counts {
+            Answer::Number
+        } else {
+            field.kind.answer()
+        };
+        let is = self.test(answer, !counts, false);
+        json!({"where": {"field": measure, "is": is}})
     }
 
     fn measure(&mut self, path: &str, field: &Field) -> Value {
@@ -173,7 +217,7 @@ impl Draw<'_> {
             Kind::Number | Kind::Money => {
                 &["count", "distinct", "sum", "average", "least", "greatest"]
             }
-            Kind::Date => &["count", "distinct", "least", "greatest"],
+            Kind::Date | Kind::Moment => &["count", "distinct", "least", "greatest"],
             _ => &["count", "distinct"],
         };
         json!({self.one_of(of): path})
@@ -227,11 +271,11 @@ impl Draw<'_> {
             }
         }
         let (path, field, optional) = self.field(entity);
-        json!({"where": {"field": path, "is": self.test(field, optional)}})
+        let is = self.test(field.kind.answer(), optional, field.kind == Kind::YesNo);
+        json!({"where": {"field": path, "is": is}})
     }
 
-    fn test(&mut self, field: &Field, optional: bool) -> Value {
-        let answer = field.kind.answer();
+    fn test(&mut self, answer: Answer, optional: bool, yes_no: bool) -> Value {
         let mut tests = vec![
             "equal",
             "not_equal",
@@ -248,7 +292,7 @@ impl Draw<'_> {
         if optional {
             tests.extend(["missing", "present"]);
         }
-        if field.kind == Kind::YesNo {
+        if yes_no {
             tests.extend(["yes", "no"]);
         }
         let test = self.one_of(&tests);

@@ -941,6 +941,7 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_catalog_settings(Arc::clone(store) as _)
         .with_opac_rules(Arc::clone(store) as _)
         .with_quality_rules(Arc::clone(store) as _)
+        .with_record_defaults(Arc::clone(store) as _)
         .with_circulation_settings(Arc::clone(store) as _)
 }
 
@@ -1087,11 +1088,14 @@ fn web_app(
         state.with_phone(Arc::new(notice_phone::Phone(phone)))
     };
     let state = extras.turn_on(state, store)?;
+    let servers = Arc::clone(sources);
     let sources =
         |records| draft_search::LoggedSources::new(Arc::clone(sources), records, instance);
     let state = state
         .with_draft_sources(Arc::new(sources(ServerRecords::Bibliographic)?))
-        .with_authority_sources(Arc::new(sources(ServerRecords::Authority)?));
+        .with_authority_sources(Arc::new(sources(ServerRecords::Authority)?))
+        .with_source_servers(servers)
+        .with_server_tester(Arc::new(draft_search::Tester::new()?));
     let state = match oai {
         Some(repository) => state.with_oai(repository),
         None => state,

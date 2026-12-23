@@ -105,6 +105,9 @@ pub struct Rows<F = Path, M = Path> {
     /// What rows are sorted by. Rows that tie, or all of them, follow the entity's key.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub order: Vec<Order<F>>,
+    /// The places, from 1, of the columns whose values are added up under the last line.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub totals: Vec<usize>,
 }
 
 /// One column of the rows.
@@ -159,7 +162,20 @@ pub struct Summary<F = Path> {
     /// What lines are sorted by. Lines that tie, or all of them, follow the groups.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub order: Vec<Rank<F>>,
+    /// Which lines stay, by what they measure, shown or not. Absent for all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keep: Option<Keep<F>>,
+    /// Whether a last line has what the measures come to over the lines shown.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub totals: bool,
 }
+
+/// A filter of the lines of a summary: its tests are of measurements.
+pub type Keep<F = Path> = Filter<Measurement<F>, NoList>;
+
+/// The link to many rows of a line of a summary, which has none.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum NoList {}
 
 /// One level of sorting of a summary.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -188,13 +204,16 @@ pub enum Ranked<F = Path> {
 pub struct Measure<F = Path> {
     /// What it measures.
     pub of: Measurement<F>,
+    /// Shown as a percentage of what it is over every row the report counts.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub share: bool,
     /// Its heading, in the author's words. Absent for the name of the measurement.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
 }
 
 /// A measurement over the rows of a line that have a value in one field.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Measurement<F = Path> {
     /// How many rows have a value.

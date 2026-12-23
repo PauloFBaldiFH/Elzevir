@@ -500,6 +500,13 @@
     the catalog at the checkout. Migration 262 adds the column. It has no
     impact preview, because it changes no loan and no record.
 
+28. **`require_payment_method`** (evolution roadmap item `W2-13`;
+    [the patron's account](../circulation/account.md), item 54), in the group
+    "Debt and fines", comes from `RequirePaymentType`: yes or no, no by
+    default. Saving it asks for a reason, as every choice about money does.
+    It has no impact preview: it changes no loan, hold or debt, only
+    what the desk must say from then on.
+
 ## 2. Koha origins
 
 Koha keeps its preferences as rows of one key and value table,

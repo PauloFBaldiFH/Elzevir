@@ -14,8 +14,10 @@ use crate::patrons::{PatronCommand, PatronFields, ReadingHistory};
 use crate::restrictions::StaffRestrictionCommand;
 
 mod records;
+mod servers;
 
 pub use records::{AGENT_HEADING_KINDS, SUBJECT_HEADING_KINDS, VENDOR_RECORD_KINDS, VendorPart};
+pub use servers::{SERVER_RECORD_KINDS, ServerPart, server_changes, server_parts};
 
 /// Lines a page of a trail shows.
 pub const TRAIL_PAGE_SIZE: usize = 50;
@@ -165,6 +167,7 @@ pub fn record_kinds(entity: AuditEntity) -> &'static [&'static str] {
     match entity {
         AuditEntity::Patron => &PATRON_RECORD_KINDS,
         AuditEntity::Vendor => &VENDOR_RECORD_KINDS,
+        AuditEntity::SourceServer => &SERVER_RECORD_KINDS,
         AuditEntity::Agent => &AGENT_HEADING_KINDS,
         AuditEntity::Subject => &SUBJECT_HEADING_KINDS,
         _ => &[],
@@ -233,6 +236,8 @@ pub enum Part {
     Patron(PatronPart),
     /// A part of a vendor's record.
     Vendor(VendorPart),
+    /// A part of what the library wrote about a server of other catalogs.
+    Server(ServerPart),
 }
 
 /// What a part was and became; `values` is `None` where the trail does not show them.
@@ -390,6 +395,14 @@ pub enum What {
         /// How many properties are expected from then on.
         properties: usize,
     },
+    /// The default values of a new record were kept or removed (docs/specs/catalog/
+    /// record-creation.md, item 45).
+    RecordDefaults {
+        /// The content type they are of.
+        content: String,
+        /// Whether they were removed.
+        removed: bool,
+    },
     /// A policy choice of the catalog was saved, or emptied back to Koha's default
     /// (policy-choices.md, item 30).
     ChoseForCatalog(crate::catalog_settings::CatalogChoice),
@@ -454,6 +467,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         WriteCommand::Vendors(crate::vendors::VendorCommand::Edit { vendor, .. }) => {
             records::vendor(vendor, earlier.map(|earlier| earlier.command.as_str()))
         }
+        WriteCommand::SourceServers(command) => servers::line(entry, command, earlier),
         WriteCommand::Catalog(crate::catalog::CatalogCommand::UpdateAgent(update)) => {
             records::heading(&update.changes, earlier.map(|e| e.command.as_str()))
                 .unwrap_or_else(|| done(None))
@@ -504,6 +518,14 @@ fn catalog_choice(command: &WriteCommand) -> Option<What> {
         WriteCommand::CatalogSettings(
             crate::catalog_settings::CatalogSettingsCommand::Choose { choice, .. },
         ) => Some(What::ChoseForCatalog(*choice)),
+        WriteCommand::RecordDefaults(command) => {
+            use crate::record_defaults::RecordDefaultsCommand as Defaults;
+            let (Defaults::Save { content, .. } | Defaults::Remove { content, .. }) = command;
+            Some(What::RecordDefaults {
+                content: content.clone(),
+                removed: matches!(command, Defaults::Remove { .. }),
+            })
+        }
         _ => None,
     }
 }
@@ -883,6 +905,7 @@ pub fn changes(before: &PatronFields, after: &PatronFields) -> Vec<PartChange> {
     parts.sort_by_key(|change| match change.part {
         Part::Patron(part) => part as u8,
         Part::Vendor(part) => part as u8,
+        Part::Server(part) => part as u8,
     });
     parts
 }
