@@ -336,6 +336,7 @@ impl Caller {
     async fn note(&self, operation: Operation, patron_fields: Vec<String>) -> Result<(), Refused> {
         let run = Run {
             sql: false,
+            unsaved: false,
             operation,
             download: None,
             saved: Some(RunRevision {
