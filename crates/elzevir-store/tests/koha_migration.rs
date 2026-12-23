@@ -137,6 +137,7 @@ fn restrictions_come_with_their_types(store: &ElzevirStore) {
             "MANUAL|2099-06-30|2024-05-01T12:00|Discharge|-|-|-|-",
             "MANUAL|2099-06-30|2024-05-02T12:00|Dano ao acervo|Livro devolvido molhado\
              |Livro devolvido molhado|-|-",
+            "NOTICE_FAILURE_SUSPENSION|-|2024-05-01T05:00|-|-|-|-|\"koha\"",
             "OVERDUES|-|2024-04-01T05:00|-|-|-|-|\"koha\"",
             "SUSPENSION|2099-01-01|2024-03-01T07:00|-|-|-|-|\"koha\"",
         ]
