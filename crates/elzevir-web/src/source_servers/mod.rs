@@ -14,8 +14,8 @@ use axum::{Form, Router};
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::server_test::ServerTester;
 use elzevir_app::source_servers::{
-    ServerCommand, ServerEntry, ServerError, ServerId, ServerOutput, ServerRefusal, ServerState,
-    SourceServer, SourceServers, Step,
+    ServerCommand, ServerEntry, ServerError, ServerId, ServerOutput, ServerPassword, ServerRefusal,
+    ServerState, SourceServer, SourceServers, Step,
 };
 use elzevir_app::staff::Permission;
 use elzevir_app::trail::server_changes;
@@ -106,9 +106,23 @@ async fn change(
     session: &ActiveSession,
     command: ServerCommand,
 ) -> Result<Result<ServerOutput, ServerRefusal>, Box<Response>> {
+    change_with(port, session, command, None).await
+}
+
+/// As [`change`], keeping the password just typed for the server the command writes.
+async fn change_with(
+    port: &Port,
+    session: &ActiveSession,
+    command: ServerCommand,
+    password: Option<ServerPassword>,
+) -> Result<Result<ServerOutput, ServerRefusal>, Box<Response>> {
     let port = Arc::clone(port);
     let staff = session.identity.id;
-    match tokio::task::spawn_blocking(move || port.change_server(Some(staff), command)).await {
+    let changed = tokio::task::spawn_blocking(move || match password {
+        Some(password) => port.save_server(Some(staff), command, &password),
+        None => port.change_server(Some(staff), command),
+    });
+    match changed.await {
         Ok(Ok(output)) => Ok(Ok(output)),
         Ok(Err(ServerError::Refused(refusal))) => Ok(Err(refusal)),
         Ok(Err(ServerError::Denied)) => Err(Box::new(crate::refusal::lacks(&[
@@ -297,7 +311,7 @@ async fn save(
         };
         page(state, session, stored, typed, said)
     };
-    let entry = match typed.entry(typed.state(stored)) {
+    let entry = match typed.entry(stored) {
         Ok(entry) => entry,
         Err(problem) => {
             let text = typed.refuse(t, &problem);
@@ -312,7 +326,7 @@ async fn save(
             entry: Box::new(entry.clone()),
         },
     };
-    match change(port, session, command).await {
+    match change_with(port, session, command, typed.password()).await {
         Ok(Ok(output)) => {
             let done = if stored.is_some() {
                 "salvo"

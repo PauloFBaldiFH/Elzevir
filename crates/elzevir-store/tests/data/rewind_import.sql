@@ -1,7 +1,9 @@
--- Undo migration 299 (the channel of a hold).
+-- Undo migration 300 (the channel of a hold).
 DROP INDEX IF EXISTS ended_holds_by_instance;
 ALTER TABLE ended_holds DROP COLUMN channel;
 ALTER TABLE holds DROP COLUMN channel;
+-- Undo migration 299 (the login of the servers records are copied from).
+DROP TABLE source_server_logins;
 -- Undo migration 298 (the claims; its choices go with `circulation_settings` below).
 DROP TABLE return_claims;
 -- Undo migration 297 (the batches of records).
