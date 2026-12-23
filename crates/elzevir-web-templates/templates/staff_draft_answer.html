@@ -23,12 +23,12 @@
 {% if *skipped > 0 %}<p class="draft-status">{{ t.get("draft-unreadable") }} {{ skipped }}</p>{% endif %}
 {% if *missing > 0 %}<p class="draft-status">{{ t.get("draft-missing") }} {{ missing }}</p>{% endif %}
 {% if let Some(loosened) = loosened %}<p class="draft-status">{{ loosened }}</p>{% endif %}
-{% if let Some(kept) = kept %}<p class="draft-status draft-kept">{{ kept, loosened }} <button type="button" data-action="draft-again">{{ t.get("draft-again") }}</button></p>{% endif %}
+{% if let Some(kept) = kept %}<p class="draft-status draft-kept">{{ kept }} <button type="button" data-action="draft-again">{{ t.get("draft-again") }}</button></p>{% endif %}
 {% if let Some(page) = next_page %}<button type="button" data-action="draft-more" data-page="{{ page }}">{{ t.get("draft-next") }}</button>{% endif %}
 {% when DraftOutcome::Nothing with { kept, loosened } %}
 <p class="draft-status">{{ t.get("draft-nothing") }}</p>
 {% if let Some(loosened) = loosened %}<p class="draft-status">{{ loosened }}</p>{% endif %}
-{% if let Some(kept) = kept %}<p class="draft-status draft-kept">{{ kept, loosened }} <button type="button" data-action="draft-again">{{ t.get("draft-again") }}</button></p>{% endif %}
+{% if let Some(kept) = kept %}<p class="draft-status draft-kept">{{ kept }} <button type="button" data-action="draft-again">{{ t.get("draft-again") }}</button></p>{% endif %}
 {% when DraftOutcome::NoResponse with (why) %}
 <p class="draft-status draft-silent">{{ why }}</p>
 {% when DraftOutcome::Refused with (message) %}
