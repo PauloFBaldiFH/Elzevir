@@ -546,12 +546,13 @@ fn flaws(entity: &Entity) -> Vec<String> {
     };
     let personal_of = |column: &'static str| match entity.stored {
         Stored::Table(table) => personal_column(table, column),
-        // What a column is in an arm can name columns of other tables too.
-        Stored::Arms(arms) => arms.iter().filter_map(|arm| arm.column(column)).any(|is| {
-            let mut words = is.split(|c: char| !c.is_ascii_alphanumeric() && c != '_');
-            words.any(|word| {
-                let mut personal = PERSONAL_TABLES.iter().flat_map(|table| table.personal);
-                personal.any(|column| *column == word)
+        // What a column is in an arm can read other tables, which it names.
+        Stored::Arms(arms) => arms.iter().any(|arm| {
+            let is = arm.column(column).unwrap_or_default();
+            let words = || is.split(|c: char| !c.is_ascii_alphanumeric() && c != '_');
+            words().any(|word| {
+                let mut read = words().chain([arm.table]);
+                read.any(|table| personal_column(table, word))
             })
         }),
     };

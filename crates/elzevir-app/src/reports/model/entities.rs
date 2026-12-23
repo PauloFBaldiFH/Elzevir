@@ -1390,7 +1390,15 @@ pub(super) static SUBSCRIPTION: Entity = Entity {
             Kind::Text,
         )
         .optional(),
-        Field::new("issue_count", "studio-field-issue-count", Kind::Number).rows(&["issues"]),
+        // An issue is of the branch of its subscription, so whoever reads the one counts the other.
+        Field {
+            source: Source::Rows(Rows {
+                through: &["issues"],
+                only: None,
+                whole: true,
+            }),
+            ..Field::new("issue_count", "studio-field-issue-count", Kind::Number)
+        },
     ],
     relations: &[
         Relation {
