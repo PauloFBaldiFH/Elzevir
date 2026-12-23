@@ -174,7 +174,7 @@ mod tests {
 
     /// Which hold an Item answers, days before one of them starts, as Koha's
     /// `CheckReserves`. An Item already set aside is its patron's whatever the day
-    /// (`DEV-0022`), where Koha passes over that hold until its day comes.
+    /// (`DEV-0026`), where Koha passes over that hold until its day comes.
     #[test]
     fn an_item_answers_the_holds_koha_answers() {
         let (mut same, mut set_aside_early) = (0, 0);
