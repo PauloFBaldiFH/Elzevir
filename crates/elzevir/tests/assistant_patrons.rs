@@ -138,6 +138,7 @@ fn enrol(site: &assistant_site::Site<Simulated>) -> PatronId {
         by_patron: false,
         from: None,
         until: None,
+        note: None,
     });
     sent(site, WriteCommand::Circulation(hold));
     db.execute(
