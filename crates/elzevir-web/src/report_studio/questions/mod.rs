@@ -363,6 +363,7 @@ impl Opened {
                 }),
                 Saved::Received(..) | Saved::Unsaved => None,
             },
+            unsaved: matches!(self.saved, Saved::Unsaved),
             patron_fields: personal.iter().map(|&name| name.to_owned()).collect(),
         };
         let recorded: Result<Result<(), PreviewError>, _> =

@@ -5111,6 +5111,7 @@ trail-reports-run-patrons = Opened { $report } with patron data: { $fields }
 trail-reports-run-patrons-file = Downloaded { $report } with patron data: { $fields }
 trail-reports-run-own = report { $number }
 trail-reports-run-received = a report shared by a colleague
+trail-reports-run-unsaved = a report not saved yet
 trail-reports-save = Report saved
 trail-catalog-create-branch = Branch added: { $name }
 trail-catalog-create-policy = Circulation policy added: { $name }

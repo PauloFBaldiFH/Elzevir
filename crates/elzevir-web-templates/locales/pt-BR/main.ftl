@@ -3709,6 +3709,7 @@ trail-reports-run-patrons = Abriu { $report } com dados de leitores: { $fields }
 trail-reports-run-patrons-file = Baixou { $report } com dados de leitores: { $fields }
 trail-reports-run-own = o relatório { $number }
 trail-reports-run-received = um relatório compartilhado por um colega
+trail-reports-run-unsaved = um relatório ainda não salvo
 trail-reports-save = Relatório salvo
 trail-catalog-create-branch = Unidade cadastrada: { $name }
 trail-catalog-create-policy = Política de circulação cadastrada: { $name }
