@@ -1096,8 +1096,6 @@ code. Under Catalog settings, each profile now also shows its layout as a list o
    before the person saves the profile, and the server checks the layout as before.
 6. Without JavaScript, only the written layout shows, as before.
 
-Out of this part: an example with a record of the library.
-
 Parity: `livre`. Evidence (N2): opening without a change, moving by keyboard, the usual place,
 a refused text and a layout written by hand, in Chromium and Firefox, in
 `e2e/call-number-apply.mjs`.
@@ -1129,3 +1127,33 @@ Parity: `livre`. Evidence (N2): each kind and its two examples in `call_number::
 (`elzevir-app`); the chosen kind, another name and nothing saved on the running server in
 `crates/elzevir/tests/catalog_settings_page/starters.rs`; the parts of a ready profile in
 Chromium and Firefox in `e2e/call-number-apply.mjs`.
+
+## 38. Trying a profile with a book of the library (CN-14 part 3)
+
+The two examples of section 4 are fictional. Each profile form now also takes the barcode of
+a book of the library and shows the number the profile in the form would give it.
+
+1. The answer has the title, the proposed number, the number on the book today, and why the
+   entry was chosen, with the same text as the grid's preview. It uses the author table
+   installed, the volume, the date of the issue, the copy and the inventory number of that Item.
+2. **A part of the layout that does not show is explained.** Either the record or the book does
+   not have it, such as a year nobody recorded, or a rule of the profile leaves it out, such as
+   the first edition.
+3. A record with several classification numbers uses the first, and the answer says so. The
+   grid still asks (section 4).
+4. A refusal is the same as in the grid: no number of the chosen classification, no author
+   table, no safe entry. An unknown barcode is quoted.
+5. **Nothing is saved:** not the profile, not the Item, not the barcode typed. The form asks for
+   the permission of the catalog settings, as the rest of it.
+6. The field works with a barcode reader. The Enter it sends never saves the profile, the field
+   is empty and ready after each book, and the last book stays: a change of the profile
+   shows its new number.
+7. Without JavaScript the field does not show, as with the fictional examples.
+
+It does not compare the number with the shelf: that depends on where a new book will go, and
+the grid does it before the number is applied.
+
+Parity: `livre`. Evidence (N2): why a part does not show in `call_number` (`elzevir-app`); the
+answers, the refusals, the permission and nothing written on the running server in
+`crates/elzevir/tests/catalog_settings_page/trial.rs`; a reader's Enter, the field and a change
+of the profile in Chromium and Firefox in `e2e/call-number-apply.mjs`.

@@ -64,5 +64,8 @@ $schema->storage->txn_rollback;
 # Undoing the transaction leaves the next ids where the fictional rows took them; 1 puts
 # each back after the highest one.
 $dbh->do("ALTER TABLE $_ AUTO_INCREMENT = 1")
-    for qw(borrowers biblio biblioitems biblio_metadata reserves action_logs);
+    for qw(borrowers biblio biblioitems biblio_metadata action_logs);
+# Koha archives reserves under the same ids, so the next one goes past the archived ones too.
+$dbh->do( "ALTER TABLE reserves AUTO_INCREMENT = "
+        . $dbh->selectrow_array("SELECT 1 + COALESCE(MAX(reserve_id), 0) FROM old_reserves") );
 die $failure if $failure;
