@@ -9,10 +9,9 @@ use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::circulation_settings::{
-    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsError,
-    choice_permission, in_file,
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsError, Policies,
+    PolicyRows, choice_permission, in_file,
 };
-use elzevir_domain::policy::{CirculationPolicy, CirculationRow};
 use elzevir_web_templates::{FileValues, I18n};
 use serde::Deserialize;
 
@@ -24,14 +23,14 @@ use crate::session::ActiveSession;
 /// The choices of `group` that the file sets, the library has not saved and the account may
 /// change, with the file's values.
 fn to_bring(
-    file: &CirculationPolicy,
-    row: &CirculationRow,
+    file: &Policies,
+    rows: &PolicyRows,
     session: &ActiveSession,
     group: &str,
 ) -> Vec<(ChoiceKey, ChoiceValue)> {
     ChoiceKey::ALL
         .into_iter()
-        .filter(|choice| choice.info().group == group && !saved(row, *choice))
+        .filter(|choice| choice.info().group == group && !saved(rows, *choice))
         .filter(|choice| session.identity.can(choice_permission(*choice)))
         .filter_map(|choice| in_file(file, choice).map(|(value, _)| (choice, value)))
         .collect()
@@ -40,20 +39,20 @@ fn to_bring(
 /// What the group's button brings, as the page shows it, when there is something to bring.
 pub(super) fn offered(
     t: &I18n,
-    (file, row): (&CirculationPolicy, &CirculationRow),
+    (file, rows): (&Policies, &PolicyRows),
     session: &ActiveSession,
     group: &'static str,
 ) -> Option<FileValues> {
-    let values = to_bring(file, row, session, group);
-    if values.is_empty() {
-        return None;
-    }
+    let values = to_bring(file, rows, session, group);
+    // Every choice of a group is kept in one row, so its version answers for them all.
+    let row_version = rows.version(values.first()?.0);
     let values: Vec<_> = values
         .into_iter()
         .map(|(choice, value)| (choice, Some(value)))
         .collect();
     Some(FileValues {
         group,
+        row_version,
         hint: t.get_with("choices-take-file-hint", "choices", &said_all(t, &values)),
     })
 }
@@ -61,7 +60,7 @@ pub(super) fn offered(
 /// The file's value for `choice` when the library's saved one differs and so hides it.
 pub(super) fn hidden(
     t: &I18n,
-    file: &CirculationPolicy,
+    file: &Policies,
     choice: ChoiceKey,
     (in_use, saved): (ChoiceValue, bool),
 ) -> Option<String> {
@@ -100,7 +99,7 @@ pub(crate) async fn bring(
         Ok(shown) => shown,
         Err(response) => return *response,
     };
-    let values: Vec<_> = to_bring(&shown.file, &shown.row, &session, &fields.group)
+    let values: Vec<_> = to_bring(&shown.file, &shown.rows, &session, &fields.group)
         .into_iter()
         .map(|(choice, value)| (Choice(choice), value))
         .collect();
