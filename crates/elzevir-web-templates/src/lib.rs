@@ -13,8 +13,8 @@ mod staff_repository;
 pub use staff_invoices::{
     AdjustmentView, AdjustmentsView, AwaitingRow, FundReceivedRow, InvoiceButton, InvoiceDuplicate,
     InvoiceFilterView, InvoiceForm, InvoiceLineRow, InvoiceLinesView, InvoiceRow, MergeRow,
-    ReceiptSuggestion, ReceivedLineRow, StaffAdjustmentReasons, StaffInvoice, StaffInvoiceMerge,
-    StaffInvoices, StaffReceipt, StaffReceiving, StaffShipments,
+    ReadingAnswer, ReadingLink, ReceiptSuggestion, ReceivedLineRow, StaffAdjustmentReasons,
+    StaffInvoice, StaffInvoiceMerge, StaffInvoices, StaffReceipt, StaffReceiving, StaffShipments,
 };
 pub use staff_repository::{
     DepositCardFile, DepositCardVersion, DepositCardView, DeskFileFormat, DeskVersionRow,
@@ -23,8 +23,9 @@ pub use staff_repository::{
 mod ai_settings;
 mod assistant;
 pub use assistant::{
-    AssistantHolding, AssistantLive, AssistantLog, AssistantNoKey, AssistantPanel, AssistantPiece,
-    AssistantPlace, AssistantRead, AssistantRecord, AssistantSearch, AssistantTurn,
+    AssistantHolding, AssistantLive, AssistantLog, AssistantNoKey, AssistantPanel,
+    AssistantPatronCard, AssistantPatronList, AssistantPatronRow, AssistantPiece, AssistantPlace,
+    AssistantRead, AssistantRecord, AssistantSearch, AssistantTurn,
 };
 mod appearance;
 mod board;
@@ -144,7 +145,7 @@ pub use advanced_panel::{
     AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow, PanelSaving,
 };
 pub use ai_settings::{
-    AiModelTest, AiOwnKeys, AiPresetShown, AiStepShown, AiTestShown, AiUsageLine, AiUseShown,
+    AiAccepted, AiModelTest, AiPresetShown, AiStepShown, AiTestShown, AiUsageLine, AiUseShown,
     CaptureOption, CaptureTotals, StaffAiCenter, StaffAiUsage, StaffCaptureSettings, StaffOwnKey,
 };
 pub use appearance::{CarouselGroup, StaffAppearance};
@@ -339,10 +340,10 @@ pub use staff_order_file::{
     OrderFileBatch, OrderFileChosen, OrderFileMade, OrderFileRecord, StaffOrderFile,
 };
 pub use staff_order_lines::{
-    BasketSumsRow, BasketTotalsView, OrderLineCancelling, OrderLineChoice, OrderLineDuplicate,
-    OrderLineForm, OrderLineItems, OrderLineMove, OrderLineRemoval, OrderLineRow,
-    OrderLineSubscriptionChoice, StaffOrderLine, StaffOrderLinePick, StaffOrderLineTransfer,
-    TransferBasket, TransferVendor,
+    BasketSumsRow, BasketTotalsView, OrderLineCancelling, OrderLineChoice, OrderLineDraft,
+    OrderLineDuplicate, OrderLineForm, OrderLineItems, OrderLineMove, OrderLineRemoval,
+    OrderLineRow, OrderLineSource, OrderLineSubscriptionChoice, StaffOrderLine, StaffOrderLinePick,
+    StaffOrderLineTransfer, TransferBasket, TransferVendor,
 };
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
@@ -379,7 +380,7 @@ pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
     CsvOptions, DailyReturns, FundParameters, GuidedReport, OpenLoans, ReportChart, ReportHistory,
     ReportStudio, ReportTable, ReportTemplates, SourceCounts, StaffReports, StudioCirculation,
-    StudioCodeList, StudioFundOrders, StudioResult, StudioRun, StudioSaved, StudioScope,
+    StudioCodeList, StudioFundOrders, StudioResult, StudioRun, StudioSaved,
 };
 pub use staff_routing_list::{RoutingRow, SlipIssue, StaffRoutingList, StaffRoutingSlip};
 pub use staff_serial_alerts::{AlertPatronRow, PatronAlertRow, SubscriptionAlerts};

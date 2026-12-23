@@ -129,10 +129,10 @@ mod import_sheets;
 mod importing;
 mod instance_move;
 mod inventory;
-mod inventory_snapshot;
 mod invoice_adjustments;
 mod invoice_lines;
 mod invoice_merge;
+mod invoice_reading;
 mod invoice_receiving;
 mod invoices;
 mod item_batch_change;
@@ -189,6 +189,7 @@ mod order_line_items;
 mod order_line_pages;
 mod order_line_record;
 mod order_line_search;
+mod order_line_source;
 mod order_line_subscription;
 mod order_line_transfer;
 mod order_receipt_form;
@@ -2435,6 +2436,14 @@ fn static_routes() -> Router<AppState> {
         .route(
             "/static/elzevir-report-blocks.js",
             get(assets::report_blocks_script),
+        )
+        .route(
+            "/static/elzevir-report-editor.js",
+            get(assets::report_editor_script),
+        )
+        .route(
+            "/static/elzevir-report-editor.css",
+            get(assets::report_editor_style),
         )
         .route("/static/blockly/{file}", get(assets::blockly))
         .route("/static/elzevir-import.js", get(assets::import_script))

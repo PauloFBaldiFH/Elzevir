@@ -1,0 +1,3 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+-- 273: whether the assistant may answer about patrons (docs/specs/interface/assistant.md,
+-- item 2.12). `ai_center::add_choice` adds the column of `ai_center` when missing.

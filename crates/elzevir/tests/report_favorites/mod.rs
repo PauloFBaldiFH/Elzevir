@@ -361,7 +361,7 @@ fn studio_runs_are_private_and_only_verified_revisions_are_attributed() {
         ),
         200,
     );
-    for action in ["count", "browse", "full_csv"] {
+    for action in ["count", "html", "csv"] {
         assert_status(&post(&format!("format={action}")), 200);
     }
     let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
