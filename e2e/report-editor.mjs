@@ -126,19 +126,27 @@ async function thereAndBack(page, name) {
   for (const [at, sample] of samples.entries()) {
     assert.deepEqual(read[at], { definition: sample.definition, gaps: [] }, `${name}: ${sample.name}`);
   }
-  // Unsaid by the test above: a number the browser would round is refused, and the report
+  // Unsaid by the test above: what the blocks do not hold is refused, not lost, and the report
   // that was there stays.
-  const refused = await page.evaluate(() => {
-    const is = { equal: { number: 2 ** 53 } };
-    const kept = window.editor.read();
-    try {
-      window.editor.show({ version: 2, entity: "item", show: { rows: { columns: [{ field: "id" }] } }, filter: { where: { field: "id", is } } });
-      return null;
-    } catch {
-      return JSON.stringify(window.editor.read()) === JSON.stringify(kept);
-    }
-  });
-  assert.equal(refused, true, `${name}: a number over 2^53`);
+  const rows = { columns: [{ field: "id" }] };
+  const summary = { groups: [{ field: "policy" }], measures: [{ of: { count: "id" } }] };
+  const refused = {
+    "a number over 2^53": { show: { rows }, filter: { where: { field: "id", is: { equal: { number: 2 ** 53 } } } } },
+    "the order of a summary": { show: { summary: { ...summary, order: [{ by: { measure: summary.measures[0].of } }] } } },
+    "a column over a list": { show: { rows: { columns: [{ list: { of: "instance.identifiers" }, read: { joined: "value" } }] } } },
+  };
+  for (const [what, part] of Object.entries(refused)) {
+    const stays = await page.evaluate((definition) => {
+      const kept = JSON.stringify(window.editor.read());
+      try {
+        window.editor.show(definition);
+        return false;
+      } catch {
+        return JSON.stringify(window.editor.read()) === kept;
+      }
+    }, { version: 2, entity: "item", ...part });
+    assert.equal(stays, true, `${name}: ${what}`);
+  }
 }
 
 /** Presses the keys one at a time, each after the editor has drawn and noted the last one. */

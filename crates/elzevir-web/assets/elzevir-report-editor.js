@@ -872,6 +872,14 @@
     return { type, ...block, fields: { ...fields, ...block.fields, TITLE: title } };
   };
 
+  /** `part` of a definition, which holds nothing but `names`: a part with no block would be lost
+   * the next time the report is saved. */
+  function holding(part, ...names) {
+    const other = Object.keys(part).find((name) => !names.includes(name));
+    if (other) throw new Error(`no block for ${other}`);
+    return part;
+  }
+
   function exact(number) {
     if (!Number.isSafeInteger(number)) throw new RangeError("a number too large for a browser");
     return number;
@@ -933,21 +941,25 @@
     }
   }
 
-  function reportState({ entity, questions: asked = [], show, filter, limit }) {
+  function reportState(definition) {
+    const { entity, questions: asked = [], show, filter, limit } = holding(definition, "version", "entity", "questions", "show", "filter", "limit");
     const fields = { ENTITY: entity, LIMIT: limit === undefined ? "" : String(limit) };
     const shared = {
       QUESTIONS: chain(asked.map(({ name, title = "" }) => ({ type: "question", extraState: { name }, fields: { TITLE: title } }))),
       WHERE: stackState(filter, entity),
     };
-    const columns = (all = []) => chain(all.map(({ field, title }) => headed("column", field, title)));
+    const columns = (all = []) => chain(all.map((one) => headed("column", holding(one, "field", "title").field, one.title)));
     if (show.rows) {
+      holding(show.rows, "columns", "order");
       const order = (show.rows.order ?? []).map(({ by, descending }) => {
+        if (typeof by !== "string") throw new Error("no block for the order by a column");
         const block = namedField(by);
         return { type: "order", ...block, fields: { ...block.fields, DIRECTION: descending ? "descending" : "ascending" } };
       });
       return { type: "rows", fields, inputs: inputs({ ...shared, COLUMNS: columns(show.rows.columns), ORDER: chain(order) }) };
     }
-    const measures = show.summary.measures.map(({ of, title }) => {
+    const measures = holding(show.summary, "groups", "measures").measures.map((one) => {
+      const { of, title } = holding(one, "of", "title");
       const [[measure, path]] = Object.entries(of);
       return headed("measure", path, title, { MEASURE: measure });
     });

@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 
 use super::biography::Life;
 use super::{
-    Adjustment, EntrySource, EventUsed, Issue, ItemParts, Mark, NewRecord, Prepared, Profile,
-    ShelfKind, ShelfMatch, Tables,
+    Adjustment, EntrySource, EventUsed, Issue, ItemParts, LcOrder, Mark, NewRecord, Prepared,
+    Profile, ShelfKind, ShelfMatch, Tables,
 };
 
 /// The digits that may extend an author number, in the order they are tried. 0 and 1 are
@@ -21,6 +21,8 @@ const DIGITS: [char; 8] = ['5', '3', '7', '2', '4', '6', '8', '9'];
 pub enum Way {
     /// The author number this author already has on the shelf.
     Established,
+    /// A Library of Congress Cutter between the authors before and after this one.
+    Ordered,
     /// The whole number of the table, which the profile abbreviates.
     WholeNumber,
     /// One more digit in the author number.
@@ -222,9 +224,29 @@ impl Profile {
     }
 }
 
+/// The ways of [`Profile::alternatives`] with the Cutter that keeps the alphabetical order
+/// first. It takes the place of one more digit, which says nothing about the order, and
+/// gives way to a number the author already has.
+#[must_use]
+pub fn in_order(
+    mut found: Vec<Alternative>,
+    order: LcOrder,
+    closest: Option<ShelfKind>,
+) -> Vec<Alternative> {
+    let same_author = matches!(closest, Some(ShelfKind::Instance | ShelfKind::Agent))
+        || found.iter().any(|other| other.way == Way::Established);
+    if let LcOrder::Fitted(fitted) = order
+        && !same_author
+    {
+        found.retain(|other| other.way != Way::ExtraDigit);
+        found.insert(0, fitted);
+    }
+    found
+}
+
 impl Prepared<'_> {
     /// The same parts with another author number.
-    fn numbered(mut self, number: &str) -> Self {
+    pub(super) fn numbered(mut self, number: &str) -> Self {
         self.notation = self.notation.replacen(&self.shown, number, 1);
         number.clone_into(&mut self.shown);
         self
