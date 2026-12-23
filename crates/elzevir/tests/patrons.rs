@@ -40,6 +40,7 @@ mod cords;
 mod entity_history;
 mod entries;
 mod hold_cancellation_requests;
+mod hold_pickup_change;
 mod item_history;
 mod opac_item_holds;
 mod operate_by_code;

@@ -23,8 +23,9 @@ pub use staff_repository::{
 mod ai_settings;
 mod assistant;
 pub use assistant::{
-    AssistantHolding, AssistantLive, AssistantLog, AssistantNoKey, AssistantPanel, AssistantPiece,
-    AssistantPlace, AssistantRead, AssistantRecord, AssistantSearch, AssistantTurn,
+    AssistantHolding, AssistantLive, AssistantLog, AssistantNoKey, AssistantPanel,
+    AssistantPatronCard, AssistantPatronList, AssistantPatronRow, AssistantPiece, AssistantPlace,
+    AssistantRead, AssistantRecord, AssistantSearch, AssistantTurn,
 };
 mod appearance;
 mod board;
@@ -41,6 +42,7 @@ pub use drawn_cover::drawn_cover;
 pub use sketched_cover::sketched_cover;
 mod due_notices;
 mod home_carousel;
+mod loan_notes;
 mod markdown;
 mod opac_account;
 pub use home_carousel::{CarouselCover, HomeCarouselView};
@@ -124,6 +126,7 @@ mod staff_patrons;
 mod staff_print_images;
 mod staff_print_settings;
 mod staff_profiles;
+mod staff_quality_rules;
 mod staff_record_fields;
 mod staff_record_form;
 mod staff_registries;
@@ -144,7 +147,7 @@ pub use advanced_panel::{
     AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow, PanelSaving,
 };
 pub use ai_settings::{
-    AiModelTest, AiOwnKeys, AiPresetShown, AiStepShown, AiTestShown, AiUsageLine, AiUseShown,
+    AiAccepted, AiModelTest, AiPresetShown, AiStepShown, AiTestShown, AiUsageLine, AiUseShown,
     CaptureOption, CaptureTotals, StaffAiCenter, StaffAiUsage, StaffCaptureSettings, StaffOwnKey,
 };
 pub use appearance::{CarouselGroup, StaffAppearance};
@@ -164,12 +167,14 @@ pub use contents::{
     VersionLine,
 };
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
+pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
 pub use markdown::{markdown_excerpt, markdown_html};
 pub use opac_account::{
     HoldGivingUp, HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm,
-    OpacHoldRow, OpacLoan, OpacLogin, OpacNotice, OpacPasswordAsk, OpacPasswordChange,
-    OpacPasswordNew, OpacPrivacy, OpacRegistration, OpacRelative, OwnPasswordStep, PatronPanel,
-    PickupChoice, PrivacyErasure, PrivacyMonth, RegistrationStep, RegistrationValues,
+    OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNote, OpacNotice, OpacPasswordAsk,
+    OpacPasswordChange, OpacPasswordNew, OpacPrivacy, OpacRegistration, OpacRelative,
+    OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure, PrivacyMonth, RegistrationStep,
+    RegistrationValues,
 };
 pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
@@ -364,6 +369,7 @@ pub use staff_print_settings::{
 pub use staff_profiles::{
     MemberView, PermissionBox, ProfileView, StaffProfilesPage, UndecidedView,
 };
+pub use staff_quality_rules::{QualityEntity, QualityGroup, QualityOption, QualityRulesPage};
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
 pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,

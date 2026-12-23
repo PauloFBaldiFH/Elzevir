@@ -3,7 +3,8 @@
 // section 3). The server draws the conversation; this script opens the panel, sends the
 // question and shows what comes back. Of what is on the screen it reads only which record
 // is open and its title, or which screen of the registry this is. Only the record's number,
-// or the screen's route without what is open in it, goes with the question.
+// or the screen's route without what is open in it, goes with the question. Of a patron,
+// chosen here or whose record is open, only the number goes, and only to this server.
 (() => {
   "use strict";
   const ADDRESS = "/equipe/ia/assistente";
@@ -14,6 +15,10 @@
   let waiting = null;
   // The record or the screen that the person took off the question, until another one opens.
   let left = null;
+  // The patron chosen by the search of the panel, on this page only.
+  let picked = null;
+  // The patron of the open record that the person took off the question.
+  let leftPatron = "";
   // A question that lost its field when no key answered any more.
   let unsent = "";
 
@@ -65,10 +70,24 @@
     line.textContent = text;
     line.hidden = !text;
   };
+  // The conversation has only the place of each patron's card (section 5.6, item 7).
+  const cards = () => {
+    for (const place of panel()?.querySelectorAll("[data-patron-card]") ?? []) {
+      const { patronCard } = place.dataset;
+      place.removeAttribute("data-patron-card");
+      request(`${ADDRESS}/leitor/${patronCard}`).then(reply => {
+        if (reply.ok) place.innerHTML = reply.text;
+        else place.querySelector("p").textContent = reply.text;
+      }).catch(() => {
+        place.querySelector("p").textContent = panel()?.querySelector(".assistant-form")?.dataset.lost ?? "";
+      });
+    }
+  };
   const draw = html => {
     const log = panel()?.querySelector(".assistant-log");
     if (!log) return;
     log.innerHTML = html;
+    cards();
     const last = log.querySelector(".assistant-turn:last-child");
     // The start of the last question, so a long answer is read from its beginning.
     if (last) log.scrollTop = last.offsetTop - log.offsetTop;
@@ -90,7 +109,23 @@
     const { screen, screenName } = button()?.dataset ?? {};
     return screen ? { field: "tela", value: screen, title: screenName } : null;
   };
+  const openPatron = () => {
+    const record = document.querySelector("main article.patron-record[data-patron]");
+    const name = record?.querySelector("#patron-name")?.textContent.trim();
+    if (!name || record.dataset.patron === leftPatron) return null;
+    return { id: record.dataset.patron, name };
+  };
+  const patronTag = () => {
+    const line = panel()?.querySelector(".assistant-chosen");
+    if (!line) return;
+    const patron = picked ?? openPatron();
+    line.hidden = !patron;
+    line.dataset.value = patron?.id ?? "";
+    line.querySelector("span").textContent = line.dataset.label;
+    line.querySelector("bdi").textContent = patron?.name ?? "";
+  };
   const tag = () => {
+    patronTag();
     const line = panel()?.querySelector(".assistant-open");
     if (!line) return;
     const open = openRecord() ?? openScreen();
@@ -154,7 +189,7 @@
       } catch {
         failed += 1;
         if (failed === 3) {
-          refuse(panel()?.querySelector("form").dataset.lost ?? "");
+          refuse(panel()?.querySelector(".assistant-form").dataset.lost ?? "");
           break;
         }
       }
@@ -177,6 +212,8 @@
     const body = new URLSearchParams({ pergunta: question, destino: form.elements.destino.value });
     const { field: kind, value } = panel().querySelector(".assistant-open").dataset;
     if (kind) body.set(kind, value);
+    const patron = panel().querySelector(".assistant-chosen")?.dataset.value;
+    if (patron) body.set("leitor", patron);
     try {
       const reply = await request(ADDRESS, { method: "POST", body });
       if (reply.status === 202) {
@@ -207,12 +244,13 @@
   const stop = async () => {
     input().focus();
     const reply = await request(ADDRESS + "/parar", { method: "POST" }).catch(() => null);
-    if (!reply?.ok) refuse(reply?.text || panel().querySelector("form").dataset.lost);
+    if (!reply?.ok) refuse(reply?.text || panel().querySelector(".assistant-form").dataset.lost);
   };
 
   const fill = html => {
     panel().innerHTML = html;
     tag();
+    cards();
     const log = panel().querySelector(".assistant-log");
     if (log) log.scrollTop = log.scrollHeight;
   };
@@ -222,13 +260,48 @@
     refuse("");
     const reply = await request(ADDRESS + "/nova", { method: "POST" }).catch(() => null);
     if (!reply?.ok) {
-      refuse(reply?.text || panel().querySelector("form").dataset.lost);
+      refuse(reply?.text || panel().querySelector(".assistant-form").dataset.lost);
       return;
     }
     const draft = input().value;
     fill(reply.text);
     if (input()) input().value = draft;
     enter();
+  };
+
+  // The search of patrons, which the server answers without the model.
+  const picker = () => panel()?.querySelector("#assistant-patrons");
+  const showPicker = on => {
+    const form = picker();
+    if (!form) return;
+    form.hidden = !on;
+    panel().querySelector('[data-assistant="patrons"]').setAttribute("aria-expanded", String(on));
+    form.reset();
+    form.querySelector(".assistant-found").textContent = "";
+    if (on) form.elements.busca.focus();
+  };
+  const pick = button => {
+    picked = { id: button.dataset.patron, name: button.querySelector("bdi").textContent.trim() };
+    showPicker(false);
+    tag();
+    input().focus();
+  };
+  const findPatron = async () => {
+    const form = picker();
+    const found = form.querySelector(".assistant-found");
+    const text = form.elements.busca.value;
+    const body = new URLSearchParams({ busca: text });
+    const reply = await request(`${ADDRESS}/leitores`, { method: "POST", body }).catch(() => null);
+    // Another text was typed, or read, while this one was being looked for.
+    if (form !== picker() || form.hidden || form.elements.busca.value !== text) return;
+    if (!reply?.ok) {
+      found.textContent = reply?.text || panel().querySelector(".assistant-form").dataset.lost;
+      return;
+    }
+    found.innerHTML = reply.text;
+    const only = found.querySelector("[data-only] button");
+    if (only) pick(only);
+    else form.elements.busca.select();
   };
 
   const expanded = on => button()?.setAttribute("aria-expanded", String(on));
@@ -305,6 +378,14 @@
       tag();
       input().focus();
     }
+    if (action === "patrons") showPicker(picker().hidden);
+    if (action === "pick") pick(event.target.closest("[data-patron]"));
+    if (action === "leave-patron") {
+      if (picked) picked = null;
+      leftPatron = document.querySelector("main article.patron-record[data-patron]")?.dataset.patron ?? "";
+      tag();
+      input().focus();
+    }
     const example = event.target.closest("[data-example]");
     if (example) {
       input().value = example.textContent;
@@ -313,6 +394,11 @@
     }
   });
   document.addEventListener("submit", event => {
+    if (event.target.matches?.("#assistant-patrons")) {
+      event.preventDefault();
+      findPatron();
+      return;
+    }
     if (!event.target.matches?.(".assistant-form")) return;
     event.preventDefault();
     ask();
@@ -325,7 +411,11 @@
     if (event.key === "Escape" && !event.isComposing) {
       event.preventDefault();
       event.stopPropagation();
-      close();
+      // First what is open inside the panel, then the panel.
+      if (picker() && !picker().hidden && picker().contains(event.target)) {
+        showPicker(false);
+        panel().querySelector('[data-assistant="patrons"]').focus();
+      } else close();
     } else if (event.key === "Enter" && event.target === input() && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
       input().form.requestSubmit();
@@ -378,7 +468,12 @@
     if (kept) open(true, kept.draft);
     else if (!panel()) remember();
   };
-  document.addEventListener("elzevir:navigate", restore);
+  document.addEventListener("elzevir:navigate", () => {
+    // Whoever was chosen was for the page that is gone.
+    picked = null;
+    leftPatron = "";
+    restore();
+  });
   document.addEventListener("htmx:afterSettle", event => {
     if (event.target.id === "staff-bar") restore();
   });
