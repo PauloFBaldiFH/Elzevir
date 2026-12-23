@@ -27,7 +27,7 @@ const samples = JSON.parse(readFileSync(new URL("report-definitions.json", impor
 const dir = mkdtempSync(join(tmpdir(), "elzevir-report-editor-"));
 writeFileSync(join(dir, "elzevir.lock"), "");
 // The staff note of an Item is a field for catalogers only.
-execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin", "--cataloguing", "--report-studio"], {
+execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin", "--cataloguing", "--circulation", "--report-studio"], {
   env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password },
 });
 const db = new DatabaseSync(join(dir, "elzevir.db"));
@@ -223,6 +223,22 @@ async function thereAndBack(page, name) {
     },
     name,
   );
+  // A report with what this account cannot see opens too, and says what is missing.
+  const closed = [
+    { entity: "secret", show: { rows: { columns: [{ field: "id" }] } } },
+    { entity: "item", show: { rows: { columns: [{ field: "id" }] } }, filter: { where: { field: "secret", is: { less: { day: "2026-01-02" } } } } },
+    { entity: "item", show: { rows: { columns: [{ field: "id" }] } }, filter: { some: { of: "secrets", where: { where: { field: "id", is: { equal: { number: 7 } } } } } } },
+  ];
+  const missing = await page.evaluate(async (all) => {
+    const found = [];
+    for (const definition of all) {
+      window.editor.show({ version: 2, ...definition });
+      await new Promise((next) => setTimeout(next, 50));
+      found.push(window.editor.read().gaps.map(({ what }) => what));
+    }
+    return found;
+  }, closed);
+  assert.deepEqual(missing, [["entity", "field"], ["field"], ["list", "field"]], name);
   // Unsaid by the test above: what the blocks do not hold is refused, not lost, and the report
   // that was there stays.
   const rows = { columns: [{ field: "id" }] };

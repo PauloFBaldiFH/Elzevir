@@ -111,15 +111,21 @@
   const board = (block) => block.workspace.targetWorkspace ?? block.workspace;
   const reports = (workspace) => workspace.getTopBlocks(true).filter(({ type }) => ROOTS.includes(type));
 
+  /** The entity of a report, unless this account cannot read it. */
+  const subject = (report) => {
+    const entity = report?.getFieldValue("ENTITY");
+    return entity && Object.hasOwn(model.entities, entity) ? entity : null;
+  };
+
   /** What the place this block is in belongs to. A block on its own is read as if it were
    * in the report. */
   function entityOf(block) {
-    if (ROOTS.includes(block.type)) return block.getFieldValue("ENTITY");
+    if (ROOTS.includes(block.type)) return subject(block);
     for (let at = block.getSurroundParent(); at; at = at.getSurroundParent()) {
-      if (ROOTS.includes(at.type)) return at.getFieldValue("ENTITY");
+      if (ROOTS.includes(at.type)) return subject(at);
       if (["some", "listed"].includes(at.type)) return listOf(at)?.target ?? null;
     }
-    return reports(board(block))[0]?.getFieldValue("ENTITY") || null;
+    return subject(reports(board(block))[0]);
   }
 
   /** The list this block names. */
@@ -1037,10 +1043,11 @@
     return number;
   }
 
-  /** A value in the place of a test of `field`: in the box of its type, or as a block over it. */
+  /** A value in the place of a test of `field`: in the box of its type, or as a block over it.
+   * With a field this account cannot see, the value itself says its type. */
   function valueState(operand, field) {
     const [[kind, value]] = Object.entries(operand);
-    const type = literal(field);
+    const type = field ? literal(field) : (GIVES[kind] ?? "text");
     if (kind === "question") return { shadow: { type }, block: { type: "answer", fields: { QUESTION: value } } };
     if (Object.hasOwn(RELATIVE, kind)) {
       const fields = { COUNT: String(Math.abs(exact(value))), SIDE: value > 0 ? "later" : "earlier" };
@@ -1062,8 +1069,7 @@
       return block;
     }
     const read = reach(entity, path);
-    if (!read) throw new Error(`no field at ${path}`);
-    const field = measure ? measured(measure, read) : read;
+    const field = measure && read ? measured(measure, read) : read;
     if (test === "one_of") {
       const entries = value.map((operand) => ({ type: "entry", inputs: { VALUE: valueState(operand, field) } }));
       block.inputs = inputs({ VALUES: chain(entries) });
@@ -1082,9 +1088,7 @@
 
   /** A list, and which of its rows count. */
   function listState({ of, where }, entity) {
-    const list = listAt(entity, of);
-    if (!list) throw new Error(`no list at ${of}`);
-    return { fields: { MANY: of }, inputs: inputs({ WHERE: stackState(where, list.target) }) };
+    return { fields: { MANY: of }, inputs: inputs({ WHERE: stackState(where, entity && listAt(entity, of)?.target) }) };
   }
 
   function partState(filter, entity) {
@@ -1197,7 +1201,7 @@
     }
 
     list(block) {
-      const of = block.getFieldValue("MANY") || this.gap(block, "list");
+      const of = listOf(block) ? block.getFieldValue("MANY") : this.gap(block, "list");
       const where = this.stack(block);
       return where ? { of, where } : { of };
     }
@@ -1299,7 +1303,7 @@
     }
 
     report(block) {
-      const report = { version: 2, entity: block.getFieldValue("ENTITY") || this.gap(block, "entity") };
+      const report = { version: 2, entity: subject(block) ?? this.gap(block, "entity") };
       const asked = this.all(block, "QUESTIONS", this.question);
       if (asked.length > 0) report.questions = asked;
       if (block.type === "rows") {

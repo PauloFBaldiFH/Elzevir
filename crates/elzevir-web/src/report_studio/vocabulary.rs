@@ -162,8 +162,11 @@ fn write(
     permissions: &BTreeSet<Permission>,
 ) -> Result<Value, ReportError> {
     let mut offered = Vec::new();
-    let order = EntityId::ALL.map(|id| id.entity().name);
-    let entities: Map<_, _> = (EntityId::ALL.into_iter())
+    let open: Vec<_> = (EntityId::ALL.into_iter())
+        .filter(|id| opens(*id, permissions))
+        .collect();
+    let order: Vec<_> = open.iter().map(|id| id.entity().name).collect();
+    let entities: Map<_, _> = (open.into_iter())
         .map(|id| {
             let entity = entity(t, id, permissions, &mut offered);
             (id.entity().name.to_owned(), entity)
@@ -222,6 +225,12 @@ fn numbered(t: &I18n, key: &str, places: &[&str]) -> String {
     t.get_texts(key, &places)
 }
 
+/// Whether the account can read rows of this entity. One that is closed to it is not offered,
+/// nor what leads there.
+fn opens(id: EntityId, permissions: &BTreeSet<Permission>) -> bool {
+    (id.entity().needs).is_none_or(|needed| permissions.contains(&needed))
+}
+
 /// `offered` gathers the lists the fields pick their values from.
 fn entity(
     t: &I18n,
@@ -254,6 +263,7 @@ fn entity(
         })
         .collect();
     let relations: Vec<_> = (entity.relations.iter())
+        .filter(|relation| opens(relation.target, permissions))
         .map(|relation| {
             json!({
                 "name": relation.name,
@@ -264,6 +274,7 @@ fn entity(
         })
         .collect();
     let many: Vec<_> = (entity.many.iter())
+        .filter(|many| opens(many.target, permissions))
         .map(|many| json!({"name": many.name, "label": t.get(many.label), "target": many.target}))
         .collect();
     json!({
