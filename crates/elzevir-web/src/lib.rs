@@ -185,6 +185,7 @@ mod opac_ended_holds;
 mod opac_hold_pickup;
 mod opac_holds;
 mod opac_hosts;
+mod opac_language;
 mod opac_lists;
 mod opac_loan_note;
 mod opac_on_order;
@@ -477,6 +478,8 @@ impl Default for WebConfig {
 #[derive(Clone)]
 pub struct AppState {
     inner: Arc<Inner>,
+    /// The languages of the interface and the ones the OPAC offers.
+    languages: opac_language::Languages,
     capture_settings: Option<Arc<ai_settings::Admin>>,
     /// The daily limits of AI.
     ai_limits: Option<Arc<dyn elzevir_app::ai_center::AiCenterStore>>,
@@ -623,7 +626,23 @@ pub struct AppState {
     reports: Option<Arc<dyn elzevir_app::reports::ReportReader>>,
 }
 
+/// What a request reads in the language of whoever asks, and what it shares with every
+/// other (docs/specs/opac/language.md, item 8).
 struct Inner {
+    i18n: I18n,
+    shared: Arc<Shared>,
+}
+
+impl std::ops::Deref for Inner {
+    type Target = Shared;
+
+    fn deref(&self) -> &Shared {
+        &self.shared
+    }
+}
+
+/// The part every request shares, whatever its language.
+struct Shared {
     staff: Arc<dyn StaffDirectory>,
     memory: Arc<dyn MemoryProbe>,
     opac: OpacPorts,
@@ -639,7 +658,6 @@ struct Inner {
     attempts: patron_login::Attempts,
     /// Refused staff sign-ins and their waits (staff-profiles.md, items 21 to 26).
     staff_sign_ins: staff_sign_in::SignInGuard,
-    i18n: I18n,
     /// The home carousel's titles, kept until the index commits
     /// (docs/specs/opac/cover-carousel.md, item 4).
     carousel: elzevir_app::carousel::Carousel,
@@ -658,14 +676,13 @@ fn search_slots(cores: usize) -> usize {
     cores.saturating_add(cores.div_ceil(2))
 }
 
-impl Inner {
+impl Shared {
     /// The part every request shares, with empty sessions and caches.
     fn new(
         staff: Arc<dyn StaffDirectory>,
         memory: Arc<dyn MemoryProbe>,
         opac: OpacPorts,
         staff_ports: StaffPorts,
-        i18n: I18n,
         config: WebConfig,
     ) -> Self {
         Self {
@@ -683,7 +700,6 @@ impl Inner {
             ))),
             attempts: patron_login::Attempts::default(),
             staff_sign_ins: staff_sign_in::SignInGuard::default(),
-            i18n,
             carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
             config,
         }
@@ -825,7 +841,11 @@ impl AppState {
             printer: None,
             label_printer: None,
             reports: None,
-            inner: Arc::new(Inner::new(staff, memory, opac, staff_ports, i18n, config)),
+            languages: opac_language::Languages::of(i18n.clone()),
+            inner: Arc::new(Inner {
+                i18n,
+                shared: Arc::new(Shared::new(staff, memory, opac, staff_ports, config)),
+            }),
         }
     }
 
@@ -992,7 +1012,7 @@ impl AppState {
         mut self,
         contents: Arc<dyn elzevir_app::contents::ContentLibrary>,
     ) -> Self {
-        contents_shown::load_site_blocks(&self.inner.i18n, &*contents, patrons::today(&self));
+        contents_shown::load_site_blocks(&self, &*contents, patrons::today(&self));
         self.contents = Some(contents);
         self
     }
@@ -1740,8 +1760,14 @@ fn account_pages() -> Router<AppState> {
         )
 }
 
-/// All routes, with security headers on every response.
+/// All routes, with security headers on every response, each answered in the language of
+/// whoever asks (docs/specs/opac/language.md).
 pub fn router(state: AppState) -> Router {
+    opac_language::answered(state, routes)
+}
+
+/// All routes, answered in the language of `state`.
+fn routes(state: AppState) -> Router {
     let routes = Router::new()
         .route("/", get(opac::home))
         .route("/search", get(opac::search))
