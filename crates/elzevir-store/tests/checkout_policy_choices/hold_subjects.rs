@@ -2,7 +2,7 @@
 //! What a library leaves out of holds (evolution roadmap item W2-28;
 //! docs/specs/circulation/holds.md, item 6a): damaged Items, and titles the patron has.
 
-use elzevir_app::holds_to_pull::PullFilter;
+use elzevir_app::holds_to_pull::{PullFilter, PullOrder, PullPart};
 
 use super::*;
 
@@ -49,8 +49,13 @@ fn a_damaged_item_takes_and_fills_no_hold_when_the_library_chose_so() {
     let to_pull = || {
         library
             .store
-            .holds_to_pull(PullFilter::opening(date(2026, 11, 20), date(2026, 11, 20)))
+            .holds_to_pull(
+                PullFilter::opening(date(2026, 11, 20), date(2026, 11, 20)),
+                PullOrder::default(),
+                PullPart::Whole,
+            )
             .unwrap()
+            .rows
             .iter()
             .flat_map(|row| &row.items)
             .filter(|item| item.barcode == "0004")

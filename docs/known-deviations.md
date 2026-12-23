@@ -347,6 +347,19 @@ date: 2026-12-21
 
 With `PlaceHoldsOnOrdersFromSuggestions`, Koha calls `AddReserve` when a suggestion is ordered: it checks no rule, so a restricted patron gets a hold too, and it never tries again. In Elzevir the same choice places the hold only when the rules of every other hold allow it, on ordering or, when there was no Item to hold yet, on the receipt (card `W3-24` of the evolution roadmap; [purchase suggestions](specs/acquisitions/suggestions.md), item 24a). The library sees fewer holds that nobody could fill, and a reader without the hold still hears that the title arrived.
 
+## DEV-0025: A claim that the Item was already returned stops the suspension too
+
+```deviation
+id: DEV-0025
+area: circulacao
+koha: Koha::Checkout::claim_returned, C4::Circulation::_debar_user_on_return
+scenarios: crates/elzevir-store/tests/return_claims.rs
+decided_by: Paulo
+date: 2026-12-23
+```
+
+In Koha, a patron's claim that they already returned an Item stops the fine but not the suspension: a loan due 8 days ago, claimed at 5 and found at 8, is fined for 5 days and suspends the patron for 8, as seen on the oracle (`tools/koha-parity/return_claims.pl`). The days between are the ones the book spent lost inside the library. Elzevir counts the days late up to the claim for both. The suspension still starts on the day of the check-in, and every other step of the recording is the same as Koha's ([return claims](specs/circulation/return-claims.md), item 18).
+
 ## DEV-0025: The `T-prefix` filter leaves alone what is not a number
 
 ```deviation
