@@ -1533,6 +1533,29 @@ const HOLD_REMINDER_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::PeriodicRun],
 };
 
+/// `circulation.holds.default_pickup`.
+const DEFAULT_PICKUP: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.default_pickup",
+    domain: ChoiceDomain::Circulation,
+    column: "default_pickup",
+    value: ChoiceType::Options {
+        values: &["loggedinlibrary", "homebranch", "holdingbranch"],
+        koha_default: "loggedinlibrary",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["DefaultHoldPickupLocation"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-default-pickup",
+    search_words: "choice-default-pickup-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.holds.expire_waiting_holds`.
 const EXPIRE_WAITING_HOLDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.expire_waiting_holds",
@@ -2391,6 +2414,8 @@ pub enum ChoiceKey {
     HoldPlacedPatronEmail,
     /// `circulation.hold_notices.hold_reminder_days`.
     HoldReminderDays,
+    /// `circulation.holds.default_pickup`.
+    DefaultPickup,
     /// `circulation.holds.expire_waiting_holds`.
     ExpireWaitingHolds,
     /// `circulation.holds.fill_holds_at_checkin`.
@@ -2461,7 +2486,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 97] = [
+    pub const ALL: [Self; 98] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -2526,6 +2551,7 @@ impl ChoiceKey {
         Self::HoldPlacedLibraryEmail,
         Self::HoldPlacedPatronEmail,
         Self::HoldReminderDays,
+        Self::DefaultPickup,
         Self::ExpireWaitingHolds,
         Self::FillHoldsAtCheckin,
         Self::HoldForSuggester,
@@ -2631,6 +2657,7 @@ impl ChoiceKey {
             Self::HoldPlacedLibraryEmail => &HOLD_PLACED_LIBRARY_EMAIL,
             Self::HoldPlacedPatronEmail => &HOLD_PLACED_PATRON_EMAIL,
             Self::HoldReminderDays => &HOLD_REMINDER_DAYS,
+            Self::DefaultPickup => &DEFAULT_PICKUP,
             Self::ExpireWaitingHolds => &EXPIRE_WAITING_HOLDS,
             Self::FillHoldsAtCheckin => &FILL_HOLDS_AT_CHECKIN,
             Self::HoldForSuggester => &HOLD_FOR_SUGGESTER,

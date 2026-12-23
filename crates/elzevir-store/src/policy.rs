@@ -16,6 +16,7 @@ use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::SharedFields;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
+use elzevir_domain::hold::HoldPickup;
 use elzevir_domain::hold_pickup::MovableStatuses;
 use elzevir_domain::loan_counts::LoanCountFields;
 use elzevir_domain::notice::OverdueRestrictionEnd;
@@ -31,7 +32,6 @@ use elzevir_domain::return_claim::ClaimCharge;
 use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::withdrawal::WithdrawalBlocks;
-use elzevir_domain::hold::HoldPickup;
 use rusqlite::{Connection, OptionalExtension, Row};
 
 use crate::ElzevirStore;
@@ -192,7 +192,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     decrease_loan_high_holds_control: named(row, 16, HighHoldsControl::from_koha)?,
                     decrease_loan_high_holds_value: whole(row, 17)?,
                     decrease_loan_high_holds_duration: whole(row, 18)?,
-                    decrease_loan_high_holds_ignore_statuses: text(row, 19)?.as_deref().map(IgnoredStatuses::from_koha),
+                    decrease_loan_high_holds_ignore_statuses: text(row, 19)?
+                        .as_deref()
+                        .map(IgnoredStatuses::from_koha),
                     membership_expiry_days_notice: whole(row, 20)?,
                     hold_reminder_days: whole(row, 21)?,
                     welcome_email: row.get(22)?,
@@ -203,7 +205,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     notify_borrower_departure: whole(row, 27)?,
                     cardnumber_shortest: whole(row, 28)?,
                     cardnumber_longest: whole(row, 29)?,
-                    dependent_prefill_fields: text(row, 30)?.as_deref().map(SharedFields::from_names),
+                    dependent_prefill_fields: text(row, 30)?
+                        .as_deref()
+                        .map(SharedFields::from_names),
                     update_expiry_date_on_category_change: on_change(row, 31)?,
                     update_messaging_prefs_on_category_change: on_change(row, 32)?,
                     service_idle: named(row, 33, ServiceIdle::from_name)?,
@@ -214,7 +218,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     email_overdues_no_email: row.get(38)?,
                     item_barcode_fallback_search: row.get(39)?,
                     restrict_failed_notices: row.get(40)?,
-                    patron_changes_pickup: text(row, 41)?.as_deref().map(MovableStatuses::from_koha),
+                    patron_changes_pickup: text(row, 41)?
+                        .as_deref()
+                        .map(MovableStatuses::from_koha),
                     patron_loan_notes: row.get(42)?,
                     patron_age_restriction: whole(row, 43)?,
                     patron_self_registration_age_restriction: whole(row, 44)?,
@@ -228,7 +234,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     loan_count_fields: text(row, 52)?.as_deref().map(LoanCountFields::from_text),
                     renewal_base: named(row, 53, RenewalBase::from_koha)?,
                     automatic_renewal_base: named(row, 54, RenewalBase::from_koha)?,
-                    automatic_renewal_notices: row.get::<_, Option<String>>(55)?.map(|saved| saved == "preferences"),
+                    automatic_renewal_notices: row
+                        .get::<_, Option<String>>(55)?
+                        .map(|saved| saved == "preferences"),
                     patrons_control_automatic_renewal: flag(row, 56)?,
                     on_site_checkouts: flag(row, 57)?,
                     record_local_use: flag(row, 58)?,
@@ -261,7 +269,10 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     overdue_restriction_end: named(row, 85, OverdueRestrictionEnd::from_koha)?,
                     debt_blocks_automatic_renewal: flag(row, 86)?,
                     renew_when_copies_fill_holds: flag(row, 87)?,
-                    block_withdrawing_when: row.get::<_, Option<String>>(88)?.as_deref().map(WithdrawalBlocks::from_koha),
+                    block_withdrawing_when: row
+                        .get::<_, Option<String>>(88)?
+                        .as_deref()
+                        .map(WithdrawalBlocks::from_koha),
                     allow_held_item_checkout: flag(row, 89)?,
                     barcode_filter: named(row, 90, BarcodeFilter::from_koha)?,
                     default_pickup: named(row, 91, HoldPickup::from_koha)?,
