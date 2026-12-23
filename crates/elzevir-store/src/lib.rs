@@ -204,6 +204,7 @@ mod loan_renewals;
 mod loans;
 mod local_subjects;
 mod long_overdue;
+mod lost_credits;
 mod lost_found;
 mod manual_restrictions;
 mod matching;
@@ -354,6 +355,8 @@ pub struct Store<H: CommandHandler> {
     duplicate_records: versioned::Versioned<Vec<elzevir_app::record_duplicates::RecordGroup>>,
     /// The file's circulation values, which every read of the policy resolves with.
     circulation: elzevir_domain::policy::CirculationFile,
+    /// The file's values about the patron's account in the OPAC.
+    opac: elzevir_domain::opac_policy::OpacFile,
 }
 
 impl<H: CommandHandler> Store<H> {
@@ -370,6 +373,7 @@ impl<H: CommandHandler> Store<H> {
             duplicate_groups: _,
             duplicate_records: _,
             circulation: _,
+            opac: _,
         } = self;
         drop(readers);
         writer.shutdown()
@@ -393,6 +397,7 @@ impl<H: CommandHandler> Store<H> {
             duplicate_groups: versioned::Versioned::default(),
             duplicate_records: versioned::Versioned::default(),
             circulation: config.circulation,
+            opac: config.opac,
         })
     }
 
