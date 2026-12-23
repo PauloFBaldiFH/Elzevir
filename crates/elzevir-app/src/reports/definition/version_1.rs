@@ -4,7 +4,7 @@
 
 use super::{
     Checked, Column, Condition, Definition, Filter, MAX_TEXT, Measure, Measurement, Operand, Path,
-    Question, ReadError, Related, Rows, Show, Summary, Test, Version2,
+    Question, ReadError, Related, Rows, Show, Shown, Summary, Test, Version2,
 };
 use crate::reports::catalog::{
     Aggregation, ColumnAggregate, Field, InventorySource, Membership, MembershipOperand,
@@ -84,7 +84,9 @@ pub fn convert(old: &studio::Definition) -> Result<Definition, Unconverted> {
     };
     let show = match &old.count {
         None => Show::Rows(Rows {
-            columns: old.columns.iter().map(column).collect::<Result<_, _>>()?,
+            columns: (old.columns.iter())
+                .map(|field| column(field).map(Shown::Field))
+                .collect::<Result<_, _>>()?,
             order: Vec::new(),
         }),
         Some(aggregation) => Show::Summary(Summary {
@@ -435,6 +437,9 @@ mod tests {
             };
             assert_eq!(rows.columns.len(), source.fields().len());
             for (column, &field) in rows.columns.iter().zip(source.fields()) {
+                let Shown::Field(column) = column else {
+                    panic!("a list");
+                };
                 assert_eq!(
                     column.field.optional(),
                     source.nullable(field),

@@ -9,7 +9,7 @@ use jiff::ToSpan;
 use jiff::civil::Date;
 
 use super::field::FieldSql;
-use super::joins::{Builder, From};
+use super::joins::{Builder, From, Reached};
 use super::text::place;
 use super::{Bound, Given};
 use crate::reports::definition::{Condition, Filter, Operand, Reach, ReachMany, Related, Test};
@@ -25,22 +25,32 @@ impl Builder<'_> {
                 let field = self.field(from, field);
                 self.test(&field, is)
             }
-            Filter::Some(Related { of, filter }) => {
-                let row = self.follow(from, &of.steps);
-                let mut list = self.from(of.many.target);
-                let belongs = format!("{}.{} = {}", list.alias(), of.many.column, row.key());
-                let filter = filter.as_ref().map(|filter| self.filter(&mut list, filter));
-                let conditions: Vec<_> = std::iter::once(belongs)
-                    .chain(list.within())
-                    .chain(filter)
-                    .collect();
+            Filter::Some(list) => {
+                let row = self.follow(from, &list.of.steps);
+                let mut rows = self.from(list.of.many.target);
                 format!(
-                    "(EXISTS (SELECT 1 FROM {} WHERE {}))",
-                    list.sql(),
-                    conditions.join(" AND ")
+                    "(EXISTS (SELECT 1 {}))",
+                    self.belonging(&mut rows, list, &row)
                 )
             }
         }
+    }
+
+    /// The rows of a list that belong to this row and pass its filter. It comes last, once
+    /// what is read of them has joined what it needs.
+    pub(super) fn belonging(
+        &mut self,
+        rows: &mut From,
+        Related { of, filter }: &Related<Reach, ReachMany>,
+        row: &Reached,
+    ) -> String {
+        let belongs = format!("{}.{} = {}", rows.alias(), of.many.column, row.key());
+        let filter = filter.as_ref().map(|filter| self.filter(rows, filter));
+        let conditions: Vec<_> = std::iter::once(belongs)
+            .chain(rows.within())
+            .chain(filter)
+            .collect();
+        format!("FROM {} WHERE {}", rows.sql(), conditions.join(" AND "))
     }
 
     fn group(&mut self, from: &mut From, parts: &[Filter<Reach, ReachMany>], with: &str) -> String {
