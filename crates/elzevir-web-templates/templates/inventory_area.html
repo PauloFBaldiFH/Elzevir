@@ -21,4 +21,19 @@
     <label>{{ t.get("inventory-not-seen-since") }} <input type="date" name="not_seen_since" value="{{ form.not_seen_since }}"></label>
     <label><input type="checkbox" name="skip_on_loan" value="1"{% if form.skip_on_loan %} checked{% endif %}> {{ t.get("inventory-skip-on-loan") }}</label>
     <label><input type="checkbox" name="skip_waiting_holds" value="1"{% if form.skip_waiting_holds %} checked{% endif %}> {{ t.get("inventory-skip-waiting") }}</label>
+    <details{% if form.has_marks() %} open{% endif %}><summary>{{ t.get("inventory-only-with") }}</summary>
+      <p class="form-hint">{{ t.get("inventory-only-with-hint") }}</p>
+      {% if !form.policies.is_empty() %}<fieldset class="inventory-marks"><legend>{{ t.get("item-batches-field-policy") }}</legend>
+        {% for mark in form.policies %}<label><input type="checkbox" name="{{ mark.value }}" value="1"{% if mark.selected %} checked{% endif %}> {{ mark.name }}</label>{% endfor %}
+      </fieldset>{% endif %}
+      {% for (name, marks) in form.statuses %}<fieldset class="inventory-marks"><legend>{{ name }}</legend>
+        {% for mark in marks %}<label><input type="checkbox" name="{{ mark.value }}" value="1"{% if mark.selected %} checked{% endif %}> {{ mark.name }}</label>{% endfor %}
+      </fieldset>{% endfor %}
+    </details>
+  </fieldset>
+  <fieldset>
+    <legend>{{ t.get("shelf-order") }}</legend>
+    <label>{{ t.get("shelf-order-by") }}
+      <select name="ordem">{% for choice in form.schemes %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.name }}</option>{% endfor %}</select></label>
+    <p class="form-hint">{{ t.get("shelf-order-hint") }}</p>
   </fieldset>
