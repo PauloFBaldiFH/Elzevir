@@ -77,7 +77,7 @@ pub(crate) async fn list(State(state): State<AppState>, headers: HeaderMap) -> R
             None => t.get("outside-ages-intro"),
         },
         rows: categories
-            .into_iter()
+            .iter()
             .map(|category| row(t, filter.branch, category, changes))
             .collect(),
     })
@@ -86,7 +86,7 @@ pub(crate) async fn list(State(state): State<AppState>, headers: HeaderMap) -> R
 fn row(
     t: &I18n,
     branch: Option<BranchId>,
-    category: CategoryOutside,
+    category: &CategoryOutside,
     changes: bool,
 ) -> OutsideAgesRow {
     let side = |count: u64, side: AgeSide| {
