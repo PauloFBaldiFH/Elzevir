@@ -91,7 +91,7 @@ fn a_subscription_is_of_its_branch() {
         };
         assert_eq!(
             (entity, permission),
-            (&label[..], Permission::ReceiveIssues)
+            (label.as_str(), Permission::ReceiveIssues)
         );
     }
 }
