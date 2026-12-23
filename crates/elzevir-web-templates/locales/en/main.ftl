@@ -1606,6 +1606,25 @@ items-column-collection = Collection
 items-column-policy = Circulation policy
 items-column-copy = Copy
 items-column-price = Price
+
+## The Items of a search as a list (docs/specs/catalog/items-as-a-list.md)
+items-found = Items as a list
+items-found-hint = One line for each item, with the same words and filters as the catalog. The numbers in the menus count titles.
+items-found-as-items = See as items
+items-found-as-titles = See as titles
+items-found-words = Words
+items-found-acquired-from = Acquired from
+items-found-acquired-to = to
+items-found-show = Show
+items-found-title = Title
+items-found-place = Branch and place
+items-found-acquired = Acquired on
+items-found-total = { $count ->
+    [one] { $count } item
+   *[other] { $count } items
+}
+items-found-none = No item fits this search. Take a filter away or change the words.
+items-found-shelf-limit = The order of the shelf works for up to { $limit } items, so these came by barcode. Choose a branch, a place or a class to have it.
 items-keys-hint = Arrows move, Enter edits and goes down, F2 edits, Ctrl+D copies the cell above, Esc cancels. A scanned barcode on the last row adds a row. Ctrl+V pastes a block of cells copied from a spreadsheet.
 items-error-price = Write the price as 12,50 or 12.50.
 items-error-branch = No branch has this id.
@@ -2632,6 +2651,13 @@ rules-error-unknown-policy = That circulation policy no longer exists.
 choice-group-loans-and-due-dates = Loans and due dates
 choice-return-before-expiry = Should a due date stop at the end of the patron's enrolment?
 choice-return-before-expiry-search = due date, enrolment, expiry, end of enrolment, membership, ReturnBeforeExpiry
+choice-loan-count-fields = By what should the loan counts of a patron's day be split? None: only the totals.
+choice-loan-count-fields-search = counts, statistics, loans today, patron record, location, circulation policy, collection, StatisticsFields
+choice-loan-count-fields-location = Location
+choice-loan-count-fields-itype = Circulation policy
+choice-loan-count-fields-ccode = Collection
+choice-loan-count-fields-homebranch = Home branch
+choice-loan-count-fields-holdingbranch = Current branch
 choice-renewal-base = From when does a renewal count its new period?
 choice-renewal-base-search = renewal, renew, period, due date, from today, ManualRenewalPeriodBase
 choice-renewal-base-date_due = From the due date the loan has
@@ -4806,6 +4832,17 @@ hold-history-ending = Outcome
 hold-history-reason = Reason
 hold-history-filled = Filled
 hold-history-cancelled = Cancelled
+loan-counts-title = Loans today, in numbers
+loan-counts-link-hint = How many Items the patron had, took, brought back and has now.
+loan-counts-hint = What the patron had before today, took today, brought back today and has now. Every loan counts, even when the same Item goes out twice.
+loan-counts-no-history = This patron keeps no reading history, so what they already returned today is in none of the counts. The number on loan now is right.
+loan-counts-none = This patron has no loan now, and none returned today is kept with them.
+loan-counts-before = On loan before today
+loan-counts-lent = Lent today
+loan-counts-returned = Returned today
+loan-counts-now = On loan now
+loan-counts-total = Total
+loan-counts-no-name = None
 trail-patron-title = History
 trail-patron-hint = Everything recorded about this patron, newest first. Opening this page is recorded as an opening of the record.
 trail-summary = { $total ->

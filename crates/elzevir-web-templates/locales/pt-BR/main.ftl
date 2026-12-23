@@ -1277,6 +1277,13 @@ rules-error-unknown-policy = Essa política de circulação não existe mais.
 choice-group-loans-and-due-dates = Empréstimo e prazo
 choice-return-before-expiry = O vencimento deve parar no fim da validade da inscrição do leitor?
 choice-return-before-expiry-search = vencimento, prazo, validade, inscrição, fim da inscrição, matrícula, ReturnBeforeExpiry
+choice-loan-count-fields = Por que campos devem ser divididas as contagens de empréstimos do dia do leitor? Nenhum: só os totais.
+choice-loan-count-fields-search = contagens, estatísticas, empréstimos de hoje, ficha do leitor, localização, política de circulação, coleção, StatisticsFields
+choice-loan-count-fields-location = Localização
+choice-loan-count-fields-itype = Política de circulação
+choice-loan-count-fields-ccode = Coleção
+choice-loan-count-fields-homebranch = Unidade de origem
+choice-loan-count-fields-holdingbranch = Unidade atual
 choice-renewal-base = A partir de quando a renovação conta o novo prazo?
 choice-renewal-base-search = renovação, renovar, prazo, vencimento, a partir de hoje, ManualRenewalPeriodBase
 choice-renewal-base-date_due = Do vencimento que o empréstimo já tem
@@ -3456,6 +3463,17 @@ hold-history-ending = Resultado
 hold-history-reason = Motivo
 hold-history-filled = Retirada
 hold-history-cancelled = Cancelada
+loan-counts-title = Empréstimos de hoje, em números
+loan-counts-link-hint = Quantos exemplares o leitor tinha, levou, trouxe de volta e tem agora.
+loan-counts-hint = O que o leitor tinha antes de hoje, levou hoje, devolveu hoje e tem agora. Cada empréstimo conta, mesmo quando o mesmo exemplar sai duas vezes.
+loan-counts-no-history = Este leitor não mantém o histórico de leitura, por isso o que já devolveu hoje não entra em nenhuma contagem. O número de emprestados agora está certo.
+loan-counts-none = Este leitor não tem empréstimo agora, e nenhum devolvido hoje está guardado com o nome dele.
+loan-counts-before = Emprestados antes de hoje
+loan-counts-lent = Emprestados hoje
+loan-counts-returned = Devolvidos hoje
+loan-counts-now = Emprestados agora
+loan-counts-total = Total
+loan-counts-no-name = Sem valor
 trail-patron-title = Histórico
 trail-patron-hint = Tudo o que foi registrado sobre este leitor, do mais recente ao mais antigo. Abrir esta página fica registrado como abertura do cadastro.
 trail-summary = { $total ->
@@ -7413,6 +7431,25 @@ items-column-collection = Coleção
 items-column-policy = Política de circulação
 items-column-copy = Exemplar
 items-column-price = Preço
+
+## Os exemplares de uma busca em lista (docs/specs/catalog/items-as-a-list.md)
+items-found = Exemplares em lista
+items-found-hint = Uma linha para cada exemplar, com as mesmas palavras e filtros do acervo. Os números dos menus contam títulos.
+items-found-as-items = Ver como exemplares
+items-found-as-titles = Ver como títulos
+items-found-words = Palavras
+items-found-acquired-from = Adquirido de
+items-found-acquired-to = até
+items-found-show = Mostrar
+items-found-title = Título
+items-found-place = Unidade e lugar
+items-found-acquired = Adquirido em
+items-found-total = { $count ->
+    [one] { $count } exemplar
+   *[other] { $count } exemplares
+}
+items-found-none = Nenhum exemplar atende a esta busca. Tire um filtro ou mude as palavras.
+items-found-shelf-limit = A ordem da estante vale para até { $limit } exemplares, por isso estes vieram pelo código de barras. Escolha uma unidade, uma localização ou uma classe para usá-la.
 items-keys-hint = As setas movem o foco, Enter edita e desce, F2 edita, Ctrl+D copia a célula acima e Esc cancela. Ler um código de barras na última linha adiciona uma linha. Ctrl+V cola um bloco de células copiado de uma planilha.
 items-error-price = Digite o preço como 12,50 ou 12.50.
 items-error-branch = Nenhuma unidade tem esse ID.

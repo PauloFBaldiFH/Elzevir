@@ -112,6 +112,7 @@ mod staff_item_batches;
 mod staff_item_grid;
 mod staff_item_move;
 mod staff_item_status;
+mod staff_items_found;
 mod staff_label_batches;
 mod staff_label_designs;
 mod staff_label_print;
@@ -329,6 +330,7 @@ pub use staff_item_status::{
     ItemStatusView, StaffHoldReasons, StaffItemStatus, StaffStatusNames, StatusForm,
     StatusKindNames,
 };
+pub use staff_items_found::{FoundItemLine, ItemColumn, StaffItemsFound};
 pub use staff_koha_switch::{
     StaffKohaPreview, StaffKohaPreviewGroup, StaffKohaSwitch, SwitchGap, SwitchGroup,
     SwitchListLink, SwitchRow,
@@ -369,14 +371,14 @@ pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, CategoryMoveView, ChosenDueField,
     CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption, DuplicateRow,
     DuplicatesView, EnrolmentEnding, EntryTyped, ExtraInput, FieldRule, FirstCategoryView,
-    GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow, ListedCode, LoanLine,
-    Notice, PasswordSection, PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader,
-    PatronLine, ReductionTyped, RestrictionLift, RestrictionRow, RestrictionTyped, SheetChoices,
-    SheetLineView, SheetResult, SituationAction, SituationRow, SlipLine, SlipSection,
-    StaffChargeReduction, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffManualEntry,
-    StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors,
-    StaffPatronPaymentMethods, StaffPatronRestrictions, StaffPatronSheet, StaffPatrons,
-    StaffRenewal, StaffRestrictionTypes, StatusChip,
+    GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow, ListedCode,
+    LoanCountLine, LoanLine, Notice, PasswordSection, PatronFieldForm, PatronFormRules,
+    PatronFormValues, PatronHeader, PatronLine, ReductionTyped, RestrictionLift, RestrictionRow,
+    RestrictionTyped, SheetChoices, SheetLineView, SheetResult, SituationAction, SituationRow,
+    SlipLine, SlipSection, StaffChargeReduction, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory,
+    StaffLoanCounts, StaffManualEntry, StaffPatron, StaffPatronCategories, StaffPatronFields,
+    StaffPatronForm, StaffPatronGuarantors, StaffPatronPaymentMethods, StaffPatronRestrictions,
+    StaffPatronSheet, StaffPatrons, StaffRenewal, StaffRestrictionTypes, StatusChip,
 };
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
 pub use staff_print_settings::{
@@ -1559,6 +1561,8 @@ mod tests {
             include_str!("../templates/staff_shelf_sessions.html"),
             include_str!("../templates/staff_shelf_session.html"),
             include_str!("../templates/staff_shelf_list.html"),
+            include_str!("../templates/staff_items_found.html"),
+            include_str!("../templates/facet_menus.html"),
             include_str!("../templates/shelf_line.html"),
             include_str!("../templates/staff_item_batches.html"),
             include_str!("../templates/staff_reports.html"),

@@ -14,6 +14,7 @@ use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::SharedFields;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
 use elzevir_domain::hold_pickup::MovableStatuses;
+use elzevir_domain::loan_counts::LoanCountFields;
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron::{AgeLimit, CardLength};
@@ -102,7 +103,6 @@ fn named<T>(
 
 /// The institution row, `circulation_settings`; empty when a fixture rebuilt a schema
 /// without it.
-#[expect(clippy::too_many_lines, reason = "one line for each column")]
 pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<CirculationRow> {
     Ok(connection
         .query_row(
@@ -124,7 +124,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     patron_changes_pickup, patron_loan_notes, patron_age_restriction,
                     patron_self_registration_age_restriction, show_patron_first_name, notice_email,
                     policy_consent, unsubscribe_reflection_days, change_staff_password,
-                    patron_folded_fields, require_payment_method, renewal_base,
+                    patron_folded_fields, require_payment_method, loan_count_fields, renewal_base,
                     automatic_renewal_base, automatic_renewal_notices,
                     patrons_control_automatic_renewal, on_site_checkouts, record_local_use,
                     enrolment_renewal_base, patrons_suspend_holds, expire_waiting_holds,
@@ -191,18 +191,19 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     change_staff_password: row.get(49)?,
                     patron_folded_fields: form_fields(row, 50)?,
                     require_payment_method: row.get(51)?,
-                    renewal_base: named(row, 52, RenewalBase::from_koha)?,
-                    automatic_renewal_base: named(row, 53, RenewalBase::from_koha)?,
+                    loan_count_fields: text(row, 52)?.as_deref().map(LoanCountFields::from_text),
+                    renewal_base: named(row, 53, RenewalBase::from_koha)?,
+                    automatic_renewal_base: named(row, 54, RenewalBase::from_koha)?,
                     automatic_renewal_notices: row
-                        .get::<_, Option<String>>(54)?
+                        .get::<_, Option<String>>(55)?
                         .map(|saved| saved == "preferences"),
-                    patrons_control_automatic_renewal: flag(row, 55)?,
-                    on_site_checkouts: flag(row, 56)?,
-                    record_local_use: flag(row, 57)?,
-                    enrolment_renewal_base: named(row, 58, EnrolmentRenewalBase::from_koha)?,
-                    patrons_suspend_holds: flag(row, 59)?,
-                    expire_waiting_holds: flag(row, 60)?,
-                    total_holds_limit: whole(row, 61)?,
+                    patrons_control_automatic_renewal: flag(row, 56)?,
+                    on_site_checkouts: flag(row, 57)?,
+                    record_local_use: flag(row, 58)?,
+                    enrolment_renewal_base: named(row, 59, EnrolmentRenewalBase::from_koha)?,
+                    patrons_suspend_holds: flag(row, 60)?,
+                    expire_waiting_holds: flag(row, 61)?,
+                    total_holds_limit: whole(row, 62)?,
                 })
             },
         )

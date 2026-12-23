@@ -371,6 +371,13 @@
     leaves the notes already written to the staff. Its migration adds its
     column.
 
+26b. **A second choice in the group "Loans and due dates"** (item `W2-26`):
+    `circulation.loans.loan_count_fields` (Koha: `StatisticsFields`), the
+    fields that split the loan counts of the patron record
+    ([loan counts](../circulation/loan-counts.md), items 5 and 6). Koha joins
+    the names by bars, and an empty preference is its default. It has no
+    impact preview: it changes how a page counts.
+
 27. **The group "Enrolment"** (evolution roadmap item `W2-24`, PR 1;
     [the notice that an enrolment is about to end](../circulation/expiry-notices.md),
     items 1 and 8). Its choice, `membership_expiry_days_notice`, comes from
@@ -539,7 +546,7 @@
     (`ReasonRequired`), since the file gives none. A group with nothing to
     bring answers 422 and says so.
 31. **The group "Holds"** (evolution roadmap item `W2-28`, second group).
-    Migration 289 adds three columns, empty at first:
+    Migration 290 adds three columns, empty at first:
     - `circulation.holds.patrons_suspend_holds` (Koha: `SuspendHoldsOpac`,
       yes): whether patrons suspend and resume their own holds in the OPAC
       and the API ([patron account](../opac/patron-account.md), item 25a).

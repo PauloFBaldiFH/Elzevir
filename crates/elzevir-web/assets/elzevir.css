@@ -355,6 +355,11 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 .shelf-list li { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
 .shelf-end { margin-top: 18px; }
 .shelf-links { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; }
+.items-found-form { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: end; margin: 12px 0; }
+.items-found-status { font-weight: 600; }
+.items-found-lines .amount { text-align: right; font-variant-numeric: tabular-nums; }
+.items-found-lines th a { color: inherit; }
+.items-found-apart { font-weight: 600; }
 .inventory-marks { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0; }
 .strip-action button, a.strip-action { padding: 2px 8px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; background: var(--elzevir-color-soft); color: inherit; font-size: 12px; }
 .strip-count { margin: 6px 0 0; color: var(--elzevir-color-muted); }
