@@ -68,9 +68,7 @@ fn shown(
     let place = |id| asked.iter().position(|server| server.id == id);
     let offered: Vec<&SourceServer> = servers
         .iter()
-        .filter(|server| {
-            server.entry.records == records && server.entry.state != ServerState::Hidden
-        })
+        .filter(|server| server.entry.records == records && server.entry.can_be_asked())
         .collect();
     let count = |count: usize| u64::try_from(count).unwrap_or(u64::MAX);
     let choice = SourceChoice {
