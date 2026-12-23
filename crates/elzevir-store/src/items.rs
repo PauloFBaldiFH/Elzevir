@@ -25,7 +25,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::automatic_barcodes::AutomaticRun;
 use crate::catalog::{Places, insert_item, lookup, record_changed, refused, status_at};
 use crate::editing::{check_version, version};
-use crate::registries::barcode_prefix;
+use crate::registries::{barcode_prefix, with_first_place};
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
 
 type Saved = Result<CatalogOutput, CommandFailed<WriteRefusal>>;
@@ -360,7 +360,7 @@ pub(crate) fn add_grid_item(
     instance: InstanceId,
     fields: &ItemFields,
 ) -> Result<ItemId, CommandFailed<WriteRefusal>> {
-    let places = places(fields);
+    let places = with_first_place(connection, places(fields))?;
     let item = ItemData {
         issue_statement: None,
         enumeration: None,
@@ -540,6 +540,7 @@ pub(crate) fn code_lists(c: &Connection) -> Result<CodeLists, rusqlite::Error> {
         branches,
         contacts: crate::registries::contacts(c)?,
         barcode_prefixes: crate::registries::barcode_prefixes(c)?,
+        new_item_places: crate::registries::new_item_places(c)?,
         policies,
         locations: places_of(
             c,

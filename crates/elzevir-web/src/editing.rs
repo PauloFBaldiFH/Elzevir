@@ -698,8 +698,19 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
             reach_changed(state, read, current)
         }
         Ok(Err(EditFailed::Refused(CatalogRefusal::SearchTermIsAName { term, name }))) => {
-            search_term_taken(state, &term, &name)
+            field_message(
+                state,
+                "search-terms",
+                "edit-error-search-term-name",
+                &[("term", &term), ("name", &name)],
+            )
         }
+        Ok(Err(EditFailed::Refused(CatalogRefusal::NotAnIdentifier(value)))) => field_message(
+            state,
+            "identifiers",
+            "edit-error-identifier",
+            &[("value", &value)],
+        ),
         Ok(Err(EditFailed::Refused(refusal))) => match field_refusal(&refusal) {
             Some((field, message_key)) => invalid(state, &[FieldError { field, message_key }]),
             None => (StatusCode::UNPROCESSABLE_ENTITY, refusal.to_string()).into_response(),
@@ -769,18 +780,19 @@ fn reach_changed(state: &AppState, read: usize, current: usize) -> Response {
     (StatusCode::UNPROCESSABLE_ENTITY, Json(invalid)).into_response()
 }
 
-/// A search-only term refused because the search already finds the authority by it
-/// (docs/specs/catalog/authorities.md, item 59): the message names both.
-fn search_term_taken(state: &AppState, term: &str, name: &str) -> Response {
-    let key = "edit-error-search-term-name";
+/// A refusal beside a field of an authority's block whose message names what was typed
+/// (docs/specs/catalog/authorities.md, items 59 and 67).
+fn field_message(
+    state: &AppState,
+    field: &'static str,
+    key: &'static str,
+    texts: &[(&str, &str)],
+) -> Response {
     let invalid = Invalid {
         errors: vec![FieldMessage {
-            field: "search-terms",
+            field,
             key,
-            message: state
-                .inner
-                .i18n
-                .get_texts(key, &[("term", term), ("name", name)]),
+            message: state.inner.i18n.get_texts(key, texts),
             row: None,
         }],
         merge: None,
