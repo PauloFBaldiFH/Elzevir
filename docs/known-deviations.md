@@ -242,10 +242,10 @@ date: 2026-12-22
 
 With `SpecifyDueDate` on, any Koha desk account may type any due date, and a date years after the loan period is accepted without a question. Elzevir takes the same date as Koha in every recorded case (`crates/elzevir-store/tests/data/koha-chosen-due-dates-oracle.tsv`), a day before the checkout included, which both ask to confirm, but after the loan period it asks for a desk exception with its reason. Choosing a date is also a permission of its own ([checkout](specs/circulation/checkout.md), items 33 to 37).
 
-## DEV-0017: A discount on a fine still growing does not start a second fine
+## DEV-0021: A discount on a fine still growing does not start a second fine
 
 ```deviation
-id: DEV-0017
+id: DEV-0021
 area: multas
 koha: Koha::Account::Line::reduce, C4::Overdues::UpdateFine
 scenarios: crates/elzevir-store/tests/checkout_reductions/mod.rs
@@ -255,10 +255,10 @@ date: 2026-12-21
 
 Koha writes `DISCOUNTED` or `REFUNDED` over the state of the charge. `UpdateFine` looks for the growing fine of a loan by its state `UNRETURNED`, so after a discount it finds none and charges the whole fine again in a new line, as seen on the oracle (`tools/koha-parity/manual_account.pl`: a fine of 2.00, a discount of 1.00 and one more day leave 4.00 owed for a fine of 3.00). Elzevir keeps the state of the charge. The fine goes on growing from its own amount and the discount stays ([account](specs/circulation/account.md), item 49). For a charge that no longer grows, the amounts are the same as Koha's.
 
-## DEV-0018: A refund gives back only what somebody gave, and works on a charge partly paid
+## DEV-0022: A refund gives back only what somebody gave, and works on a charge partly paid
 
 ```deviation
-id: DEV-0018
+id: DEV-0022
 area: multas
 koha: Koha::Account::Line::reduce, Koha::Account::Line::payout, members/boraccount.pl
 scenarios: crates/elzevir-store/tests/checkout_reductions/mod.rs
@@ -268,10 +268,10 @@ date: 2026-12-21
 
 Koha offers a refund on every charge that owes less than its amount, whatever lowered it, so a charge that was only written off can be paid out in cash to a patron who gave nothing. Elzevir counts what was given for the charge and leaves out write-offs, forgiven amounts, discounts and cancellations. And when a charge partly paid is refunded in cash, Koha puts the refund on what the charge still owes and then stops with an error, because the refund has nothing left to pay out; Elzevir records the refund and the payout, and the charge keeps what it owes. Both were seen on the oracle (`tools/koha-parity/manual_account.pl`). Every other step of the recording leaves the same lines and the same balance as Koha ([account](specs/circulation/account.md), items 46 and 47, edge cases 17 and 18).
 
-## DEV-0019: The `T-prefix` filter leaves alone what is not a number
+## DEV-0023: The `T-prefix` filter leaves alone what is not a number
 
 ```deviation
-id: DEV-0019
+id: DEV-0023
 area: circulacao
 koha: C4::Circulation::barcodedecode
 scenarios: crates/elzevir-domain/tests/data/koha-barcode-filter-oracle.tsv
@@ -281,10 +281,10 @@ date: 2026-12-22
 
 With `itemBarcodeInputFilter` set to `T-prefix`, Koha turns any text that is not a number into one: `B-77` becomes `T0000000`, and `2600 23 15` becomes `T0002600`, which can be the barcode of another Item. In the cataloguing form the same function runs on saving, so an Item typed as `B-77` is saved as `T0000000`. Elzevir leaves such text as it was typed, so the desk answers "unknown barcode" and the form keeps what the person wrote. The other 151 readings of the recording are the same as Koha's ([checkout](specs/circulation/checkout.md), item 12a).
 
-## DEV-0020: An item type's price of zero is no price
+## DEV-0024: An item type's price of zero is no price
 
 ```deviation
-id: DEV-0020
+id: DEV-0024
 area: circulacao
 koha: C4::Overdues::CalcFine
 scenarios: crates/elzevir-store/tests/data/koha-default-replacement-cost-oracle.tsv
@@ -294,10 +294,10 @@ date: 2026-12-22
 
 This is about a fine whose rule stops at the replacement price, with `useDefaultReplacementCost` on. When the item type's price is zero and the Item has none, Koha stops the fine at zero, so nothing is ever owed for that Item. When the Item's price is zero and the item type has none, Koha does the opposite and does not stop the fine at all, though it does with the preference off. In Elzevir a policy either has a price above zero or has none, and without one the Item's own price decides: no price does not stop the fine, and zero stops it at zero. What a loss charges is the same as Koha's in all 36 recorded cases ([lost items](specs/circulation/lost-items.md), item 4a).
 
-## DEV-0021: A default time of zero does not end the hold on the day it is placed
+## DEV-0025: A default time of zero does not end the hold on the day it is placed
 
 ```deviation
-id: DEV-0021
+id: DEV-0025
 area: circulacao
 koha: Koha::Hold::_set_default_expirationdate
 scenarios: crates/elzevir-domain/tests/data/koha-hold-end-oracle.tsv
@@ -307,10 +307,10 @@ date: 2026-12-22
 
 Koha installs `DefaultHoldExpirationdatePeriod` as 0, so a library that only turns `DefaultHoldExpirationdate` on has every new hold cancelled the day after it was placed, unless a day was asked for. An empty period means no end date there. In Elzevir zero is no end date too, and the library writes a time to give one. The other 145 recorded cases are the same as Koha's ([holds](specs/circulation/holds.md), item 9a).
 
-## DEV-0022: An Item set aside before its hold's first day is not lent to someone else
+## DEV-0026: An Item set aside before its hold's first day is not lent to someone else
 
 ```deviation
-id: DEV-0022
+id: DEV-0026
 area: circulacao
 koha: C4::Reserves::_Findgroupreserve
 scenarios: crates/elzevir-domain/tests/data/koha-future-holds-oracle.tsv
@@ -320,10 +320,10 @@ date: 2026-12-22
 
 With `ConfirmFutureHolds`, Koha sets an Item aside at check-in some days before the first day of a hold. `CheckReserves` at the checkout looks no day ahead, so until that day it does not see the hold though the Item waits on the shelf for its patron, and lends it to anyone with no warning. In Elzevir an Item set aside is its patron's at every desk, whatever the day. This is 14 of the 138 recorded cases; the other 124 are the same as Koha's ([holds](specs/circulation/holds.md), item 3b).
 
-## DEV-0023: The server refuses the pickup branch that the hold form closes
+## DEV-0027: The server refuses the pickup branch that the hold form closes
 
 ```deviation
-id: DEV-0023
+id: DEV-0027
 area: reservas
 koha: opac-reserve.pl
 scenarios: crates/elzevir-domain/tests/data/koha-shelf-pickup-oracle.tsv
@@ -333,10 +333,10 @@ date: 2026-12-22
 
 With `OPACHoldsIfAvailableAtPickup` off, Koha's OPAC hold form does not let the patron choose a branch that has the title on the shelf. When the form is sent, `opac-reserve.pl` means to check it again, but it adds a set of Items where it meant to add their number, so the check never refuses and a request made by hand is accepted. Elzevir refuses it on the server, in the OPAC and in the API. The branches closed are the same as in Koha's form in all 40 recorded cases ([holds](specs/circulation/holds.md), item 4.10).
 
-## DEV-0024: A lent Item leaves every location it only passes through
+## DEV-0028: A lent Item leaves every location it only passes through
 
 ```deviation
-id: DEV-0024
+id: DEV-0028
 area: circulacao
 koha: C4::Circulation::AddIssue
 scenarios: crates/elzevir-domain/tests/data/koha-shelf-rule-oracle.tsv
@@ -346,10 +346,10 @@ date: 2026-12-22
 
 Koha has two locations an Item only passes through, `CART` (the shelving cart) and `PROC` (processing). A loan takes the Item out of the cart, back to its own location, but leaves it in `PROC` until a rule moves it, though the Item is with the patron. In Elzevir the library says which locations are of passage, and a loan takes the Item out of any of them. This is 8 of the 156 recorded cases; the other 148 are the same as Koha's ([Item status](specs/circulation/lost-items.md), item 2b).
 
-## DEV-0025: A hold filled at a terminal stays in the queue until the staff read the Item in
+## DEV-0029: A hold filled at a terminal stays in the queue until the staff read the Item in
 
 ```deviation
-id: DEV-0025
+id: DEV-0029
 area: sip2
 koha: C4::Reserves::ModReserveAffect
 scenarios: crates/elzevir/tests/data/koha-terminal-hold-oracle.tsv
@@ -359,10 +359,10 @@ date: 2026-12-22
 
 With `HoldsNeedProcessingSIP`, Koha ties the hold to the Item returned at the terminal and calls it "in processing" until the staff confirm it. Elzevir leaves the hold in its place in the queue: it is in the list of holds to pull, the Item is lent to nobody else without a warning, and the staff's check-in offers the hold and tells the patron, as in Koha. Two things differ meanwhile: the hold does not say that a copy was found, and the terminal's item information gives the status of an available Item with one hold (`03`) where Koha gives `08`, on the hold shelf. If the Item answers another hold when the staff read it in, that one is offered ([holds](specs/circulation/holds.md), item 14b).
 
-## DEV-0026: The Item of an expired hold is passed on only when the next patron can have it
+## DEV-0030: The Item of an expired hold is passed on only when the next patron can have it
 
 ```deviation
-id: DEV-0026
+id: DEV-0030
 area: reservas
 koha: Koha::Hold::cancel, C4::Reserves::CancelExpiredReserves
 scenarios: crates/elzevir-store/tests/data/koha-expired-hold-next-oracle.tsv
