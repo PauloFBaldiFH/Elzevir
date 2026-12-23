@@ -1678,21 +1678,21 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "email|emailpro|B_email",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "EmailFieldPrimary",
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "EmailFieldSelection",
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "EmailNoticeCSS",
@@ -4065,7 +4065,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "PatronAnonymizeDelay",
@@ -4135,7 +4135,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "PatronSelfRegistrationAlert",
@@ -5045,7 +5045,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "ShowPatronImageInWebBasedSelfCheck",

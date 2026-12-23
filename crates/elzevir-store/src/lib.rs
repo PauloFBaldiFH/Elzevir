@@ -228,6 +228,7 @@ mod self_registration;
 mod serial_issues;
 mod serial_item_making;
 mod serial_settings;
+mod shelf_inventory;
 mod source_servers;
 mod suggestion_costs;
 mod suggestion_decisions;

@@ -7,7 +7,7 @@
   <p class="eyebrow">{{ t.get("opac-account") }}</p>
   <h2 id="registration-title">{{ t.get("opac-registration-title") }}</h2>
   {% match step %}
-  {% when RegistrationStep::Form with { csrf, values, rules, branches, policy, error } %}
+  {% when RegistrationStep::Form with { csrf, values, rules, age_limit, branches, policy, error } %}
   <p class="muted">{{ t.get("opac-registration-hint") }}</p>
   {% if let Some(key) = error %}<p class="login-error" role="alert">{{ t.get(key) }}</p>{% endif %}
   <form class="patron-login-form" method="post" action="/conta/cadastro">
@@ -16,8 +16,12 @@
       <input type="text" name="surname" value="{{ values.surname }}" required maxlength="256" autocomplete="family-name"></label>
     {% if rules.first_name.shown() %}<label>{{ t.get("patron-first-name") }}
       <input type="text" name="first_name" value="{{ values.first_name }}" maxlength="256" autocomplete="given-name"{% if rules.first_name.required() %} required{% endif %}></label>{% endif %}
+    {% if rules.preferred_name.shown() %}<label>{{ t.get("patron-preferred-name") }}
+      <input type="text" name="preferred_name" value="{{ values.preferred_name }}" maxlength="256" autocomplete="nickname" aria-describedby="preferred-name-hint"></label>
+    <small id="preferred-name-hint">{{ t.get("patron-preferred-name-hint") }}</small>{% endif %}
     {% if rules.date_of_birth.shown() %}<label>{{ t.get("patron-date-of-birth") }}
-      <input type="date" name="date_of_birth" value="{{ values.date_of_birth }}" autocomplete="bday"{% if rules.date_of_birth.required() %} required{% endif %}></label>{% endif %}
+      <input type="date" name="date_of_birth" value="{{ values.date_of_birth }}" autocomplete="bday"{% if rules.date_of_birth.required() %} required{% endif %}{% if age_limit.is_some() %} aria-describedby="age-limit"{% endif %}></label>{% if let Some(text) = age_limit %}
+    <small id="age-limit">{{ text }}</small>{% endif %}{% endif %}
     {% if rules.email.shown() %}<label>{{ t.get("patron-email") }}
       <input type="email" name="email" value="{{ values.email }}" maxlength="254" autocomplete="email"{% if rules.email.required() %} required{% endif %}></label>{% endif %}
     {% if rules.phone.shown() %}<label>{{ t.get("patron-phone") }}

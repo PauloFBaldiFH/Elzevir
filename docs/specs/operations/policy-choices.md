@@ -402,6 +402,17 @@
     category takes from the new one ([patrons](../circulation/patrons.md),
     items 58 to 62). They have no preview:
     a change writes on no patron.
+    `patron_age_restriction` and `patron_self_registration_age_restriction`
+    are the greatest age at which someone is registered, at the desk and on
+    the portal ([patrons](../circulation/patrons.md), items 63 to 67). They have no preview: no patron on file changes.
+    `show_patron_first_name` says whether a patron search also shows the first
+    name of who uses a preferred name ([patrons](../circulation/patrons.md),
+    item 71). It has no preview: it changes
+    what a list says, not a record.
+    `notice_email` says which of a patron's two addresses the notices go to,
+    from Koha's three preferences on the same question
+    ([patrons](../circulation/patrons.md), items 75 to 81). It has no preview: it changes the next notices, not a
+    record.
     PR 4 adds [the library's patron form](../circulation/patron-form.md): two
     sets of patron fields, `patron_required_fields` and
     `patron_hidden_fields`, from `BorrowerMandatoryField` and

@@ -78,6 +78,7 @@ async fn form_page(
     let step = RegistrationStep::Form {
         policy,
         rules: crate::patron_form_rules::registration(form, registration.verify.is_some()),
+        age_limit: crate::patron_form_rules::age_limit(state, true).await,
         csrf: csrf.clone().unwrap_or_default(),
         values: Box::new(values),
         branches: registration
@@ -118,6 +119,8 @@ pub(crate) struct RegistrationFields {
     #[serde(default)]
     first_name: String,
     #[serde(default)]
+    preferred_name: String,
+    #[serde(default)]
     date_of_birth: String,
     #[serde(default)]
     email: String,
@@ -143,6 +146,7 @@ impl RegistrationFields {
         RegistrationValues {
             surname: self.surname.clone(),
             first_name: self.first_name.clone(),
+            preferred_name: self.preferred_name.clone(),
             date_of_birth: self.date_of_birth.clone(),
             email: self.email.clone(),
             phone: self.phone.clone(),
@@ -191,6 +195,7 @@ fn typed(
     let registration = SelfRegistration {
         surname: fields.surname.trim().to_owned(),
         first_name,
+        preferred_name: optional(&fields.preferred_name),
         date_of_birth,
         email: optional(&fields.email),
         phone: optional(&fields.phone),

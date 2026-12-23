@@ -22,6 +22,7 @@ use crate::holds::HoldId;
 use crate::patrons::{PatronCommand, PatronOutput};
 use crate::quality_rules::QualityRulesCommand;
 use crate::restrictions::StaffRestrictionCommand;
+use crate::shelf_inventory::ShelfInventoryOutput;
 
 /// A kind of entity whose history the audit log is read for. The number is what
 /// `audit_entities.entity_kind` stores, and never changes once released.
@@ -385,6 +386,14 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         | WriteCommand::CardBatches(_)
         // Reading the catalog for a rule is nobody's decision.
         | WriteCommand::QualityRules(QualityRulesCommand::Measure) => Touched::Nothing(Untouched::NoHistory),
+        // The book read is in its Item's History; opening and ending a session touch none.
+        WriteCommand::ShelfInventory(_) => match as_variant!(output, WriteOutput::ShelfInventory) {
+            Some(ShelfInventoryOutput::Read(reading, _)) => reading
+                .found
+                .as_ref()
+                .map_or(Touched::Nothing(Untouched::Run), |found| one(E::Item, found.item.0)),
+            _ => Touched::Nothing(Untouched::NoHistory),
+        },
         WriteCommand::PatronLists(_) => Touched::Nothing(Untouched::PatronPrivate),
         WriteCommand::Appearance(_) => one(E::Settings, APPEARANCE),
         WriteCommand::AuthorTable(_) | WriteCommand::CatalogSettings(_) => one(E::Settings, CATALOG_SETTINGS),

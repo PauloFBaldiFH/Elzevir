@@ -72,7 +72,7 @@ pub(crate) async fn page(
     let question = ChoiceKey::LoanCountFields.info().question;
     render(&StaffLoanCounts {
         t,
-        name: full_name(&patron.fields.surname, patron.fields.first_name.as_deref()),
+        name: full_name(&patron.fields.surname, patron.fields.called()),
         cardnumber: patron.fields.cardnumber.clone(),
         record: format!("/equipe/leitores/{}?secao=historico", id.0),
         keeps_history: patron.fields.reading_history == ReadingHistory::Kept,

@@ -334,3 +334,69 @@ fn the_external_identifier_comes_from_the_file_and_matches() {
         assert_eq!(kept(card).0, text(number));
     }
 }
+
+/// docs/specs/circulation/patrons.md, item 75: `emailpro` is the second address, and does not
+/// stand in for the first.
+#[test]
+fn the_second_address_comes_from_the_file() {
+    let (dir, store) = migrated();
+    let sheet = "cardnumber,surname,email,emailpro,branchcode,categorycode\n\
+                 N1,Souza,a@home.example,a@work.example,CTR,ADU\n\
+                 N2,Prado,,b@work.example,CTR,ADU\n\
+                 N3,Matos,c@home.example,work,CTR,ADU\n";
+    let report = import(&store, sheet, options(), true);
+    let refused = report
+        .lines
+        .iter()
+        .filter(|(_, line)| *line != LineOutcome::Imported)
+        .count();
+    assert_eq!(refused, 1, "the second address of the third is no address");
+    let kept: Vec<(Option<String>, Option<String>)> =
+        Connection::open(dir.path().join("elzevir.db"))
+            .unwrap()
+            .prepare(
+                "SELECT email, second_email FROM patrons WHERE cardnumber LIKE 'N_'
+                 ORDER BY cardnumber",
+            )
+            .unwrap()
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+    let text = |text: &str| Some(text.to_owned());
+    assert_eq!(
+        kept,
+        [
+            (text("a@home.example"), text("a@work.example")),
+            (None, text("b@work.example")),
+        ]
+    );
+}
+
+/// docs/specs/circulation/patrons.md, item 73: Koha's column, blank for none.
+#[test]
+fn the_preferred_name_comes_from_the_file() {
+    let (dir, store) = migrated();
+    let sheet = "cardnumber,surname,firstname,preferred_name,branchcode,categorycode\n\
+                 N1,Souza,José,Bia,CTR,ADU\n\
+                 N2,Prado,Ana,Ana,CTR,ADU\n\
+                 N3,Matos,Rui,,CTR,ADU\n";
+    let report = import(&store, sheet, options(), true);
+    assert!(
+        report
+            .lines
+            .iter()
+            .all(|(_, line)| *line == LineOutcome::Imported)
+    );
+    let names: Vec<Option<String>> = Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .prepare(
+            "SELECT preferred_name FROM patrons WHERE cardnumber LIKE 'N_' ORDER BY cardnumber",
+        )
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(names, [Some("Bia".to_owned()), None, None]);
+}

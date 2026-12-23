@@ -190,6 +190,8 @@ pub enum PatronPart {
     Surname,
     /// The first name.
     FirstName,
+    /// The name the person uses in place of the first name.
+    PreferredName,
     /// The ID number, never shown in a trail, as the record masks it.
     IdNumber,
     /// The number another institution gave the person.
@@ -198,6 +200,8 @@ pub enum PatronPart {
     DateOfBirth,
     /// The e-mail.
     Email,
+    /// The second e-mail.
+    SecondEmail,
     /// The phone.
     Phone,
     /// The mobile number.
@@ -454,34 +458,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         WriteCommand::Catalog(crate::catalog::CatalogCommand::ChangeRegistry(change)) => {
             records::registry(&entry.kind, change)
         }
-        WriteCommand::Staff(crate::commands::StaffCommand::Profile(
-            crate::staff_profiles::ProfileCommand::SetActive { active, .. },
-        )) => What::Turned {
-            kind: entry.kind.clone(),
-            on: *active,
-        },
-        WriteCommand::Staff(crate::commands::StaffCommand::Profile(
-            crate::staff_profiles::ProfileCommand::SetReach { reach, .. },
-        )) => What::Reach {
-            branches: match reach {
-                crate::staff_profiles::Reach::Everywhere => None,
-                crate::staff_profiles::Reach::Only(branches) => {
-                    Some(branches.iter().map(|branch| branch.0).collect())
-                }
-            },
-        },
-        WriteCommand::Staff(crate::commands::StaffCommand::SetReportBranch {
-            login,
-            branch,
-            grant,
-        }) => What::Reports {
-            login: login.clone(),
-            branch: *branch,
-            grant: *grant,
-        },
-        WriteCommand::Staff(crate::commands::StaffCommand::ActiveBranch(change)) => {
-            What::ActiveBranch { branch: change.to }
-        }
+        WriteCommand::Staff(staff) => staff_line(&entry.kind, staff).unwrap_or_else(|| done(None)),
         WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
         command => catalog_choice(command).unwrap_or_else(|| done(None)),
     }
@@ -527,6 +504,41 @@ fn updated(update: &crate::patrons::PatronUpdate, earlier: Option<&TrailEntry>) 
         });
     }
     What::Changed(parts)
+}
+
+/// The line of a change of a staff account or profile that says more than its kind; `None`
+/// for the others.
+fn staff_line(kind: &str, staff: &crate::commands::StaffCommand) -> Option<What> {
+    use crate::commands::StaffCommand;
+    Some(match staff {
+        StaffCommand::Profile(crate::staff_profiles::ProfileCommand::SetActive {
+            active, ..
+        }) => What::Turned {
+            kind: kind.to_owned(),
+            on: *active,
+        },
+        StaffCommand::Profile(crate::staff_profiles::ProfileCommand::SetReach {
+            reach, ..
+        }) => What::Reach {
+            branches: match reach {
+                crate::staff_profiles::Reach::Everywhere => None,
+                crate::staff_profiles::Reach::Only(branches) => {
+                    Some(branches.iter().map(|branch| branch.0).collect())
+                }
+            },
+        },
+        StaffCommand::SetReportBranch {
+            login,
+            branch,
+            grant,
+        } => What::Reports {
+            login: login.clone(),
+            branch: *branch,
+            grant: *grant,
+        },
+        StaffCommand::ActiveBranch(change) => What::ActiveBranch { branch: change.to },
+        _ => return None,
+    })
 }
 
 /// The line of a change of the AI Center, which names the provider, the models or the
@@ -784,6 +796,11 @@ pub fn changes(before: &PatronFields, after: &PatronFields) -> Vec<PartChange> {
         before.first_name.shown(),
         after.first_name.shown(),
     );
+    shown(
+        P::PreferredName,
+        before.preferred_name.shown(),
+        after.preferred_name.shown(),
+    );
     let id_number = (P::IdNumber, json(&before.cpf) != json(&after.cpf));
     shown(
         P::ExternalId,
@@ -796,6 +813,11 @@ pub fn changes(before: &PatronFields, after: &PatronFields) -> Vec<PartChange> {
         after.date_of_birth.shown(),
     );
     shown(P::Email, before.email.shown(), after.email.shown());
+    shown(
+        P::SecondEmail,
+        before.second_email.shown(),
+        after.second_email.shown(),
+    );
     shown(P::Phone, before.phone.shown(), after.phone.shown());
     shown(
         P::MobileNumber,
