@@ -229,7 +229,7 @@ mod tests {
         assert_eq!(TitleHoldFee::from_koha("average"), None);
     }
 
-    /// `t/db_dependent/Koha/Hold.t`, "calculate_hold_fee() tests".
+    /// `t/db_dependent/Koha/Hold.t`, `calculate_hold_fee() tests`.
     #[test]
     fn the_title_takes_one_of_the_fees_of_its_items() {
         let fees = |cents: &[i64]| cents.iter().copied().map(Money).collect::<Vec<_>>();
