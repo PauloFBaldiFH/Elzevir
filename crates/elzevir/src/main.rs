@@ -1196,6 +1196,8 @@ struct Background {
     /// Whether the late run's new expected issue takes the late one's note
     /// (docs/specs/serials/receiving.md, item 20).
     carry_notes: bool,
+    /// How long an open import is kept.
+    imports: import_config::ImportRetention,
 }
 
 impl From<&config::Loaded> for Background {
@@ -1221,6 +1223,7 @@ impl From<&config::Loaded> for Background {
             }),
             covers: loaded.covers.clone(),
             carry_notes: loaded.carry_notes,
+            imports: loaded.import_retention,
         }
     }
 }
@@ -1231,7 +1234,7 @@ impl Background {
         self,
         runtime: &tokio::runtime::Runtime,
         store: &Arc<ElzevirStore>,
-        language: &str,
+        (settings, state): (&server_config::Settings, AppState),
         (instance, control): (&str, &shutdown::Control),
     ) -> Result<Vec<tokio::task::JoinHandle<()>>, String> {
         let mut retention = self.retention;
@@ -1245,7 +1248,7 @@ impl Background {
                 days: *days,
             });
         }
-        let t = Arc::new(language_bundle(language)?);
+        let t = Arc::new(language_bundle(&settings.lang)?);
         let mut runs = vec![runtime.spawn(overdue_run::run(
             Arc::clone(store),
             (self.time_zone.clone(), !self.phone.is_empty()),
@@ -1258,6 +1261,17 @@ impl Background {
             Arc::clone(store),
             self.time_zone.clone(),
             (elzevir_web::late_numbering(&t), self.carry_notes),
+            instance.to_owned(),
+            control.receiver(),
+        )));
+        runs.push(runtime.spawn(report_schedule_run::run(
+            state,
+            instance.to_owned(),
+            control.receiver(),
+        )));
+        runs.push(runtime.spawn(import_expiry_run::run(
+            settings.data_dir.clone(),
+            (self.imports, self.time_zone.clone()),
             instance.to_owned(),
             control.receiver(),
         )));
@@ -1393,18 +1407,8 @@ fn serve_controlled(
             ),
         )?;
         let runtime = server_runtime(settings.blocking_threads)?;
-        let mut runs = background.spawn(&runtime, &store, &settings.lang, (&instance, control))?;
-        runs.push(runtime.spawn(report_schedule_run::run(
-            app.state.clone(),
-            instance.clone(),
-            control.receiver(),
-        )));
-        runs.push(runtime.spawn(import_expiry_run::run(
-            data_dir.clone(),
-            (loaded.import_retention, loaded.time_zone.clone()),
-            instance.clone(),
-            control.receiver(),
-        )));
+        let state = (settings, app.state.clone());
+        let runs = background.spawn(&runtime, &store, state, (&instance, control))?;
         let result = runtime.block_on(run_http(
             settings,
             control,
