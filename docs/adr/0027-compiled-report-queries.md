@@ -222,8 +222,9 @@ R1 depends on R0. R2 and R3 depend on R1 and can run side by side. The
 first slice of R4 is card `W2-19`, which is therefore built on the new
 engine; it depends on R1 only, and the rest of R4 on R2. R5 and R6 depend
 on R4; R6 also on `W4-06`. R7 depends on R4 and on `W3-01`. The cards of
-R1 to R4 are in [doc 03](../architecture/03-reconstruction-strategy.md),
-"Report Studio: phases R1 to R4".
+R1 to R4 and of R5 to R8 are in
+[doc 03](../architecture/03-reconstruction-strategy.md), in the two
+"Report Studio" sections.
 
 ## Decisions on the open questions
 
@@ -249,8 +250,15 @@ The study put four more questions to Paulo. He answered them on
    or template is added on the sampled engine. Who carries out each phase
    is arranged as the phases open.
 
-One smaller question is still open, in the corpus: whether OPAC sign-ins
-become a report source (entry C-15). It is asked when phase R4 is planned.
+One smaller question was left open, in the corpus: whether OPAC sign-ins
+become a report source (entry C-15). Paulo answered it on 2026-12-23, with
+the cards of phases R5 to R8: as a count only, never as a list of who
+signed in. The same approval set three more rules for personal data in
+those phases (a kept result, a result that leaves the system, and SQL
+mode), written in [doc 03](../architecture/03-reconstruction-strategy.md),
+"Report Studio: phases R5 to R8". The third changes what ADR 0009 copies
+to the isolated database, and gets its own ADR before the card that
+builds it.
 
 ## Reversal
 

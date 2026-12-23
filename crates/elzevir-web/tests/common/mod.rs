@@ -30,6 +30,14 @@ pub(crate) struct Catalog {
     pub(crate) reads: AtomicUsize,
     /// What [`CatalogReader::deletion_preview`] answers, by its block.
     pub(crate) deletions: Mutex<Vec<elzevir_app::block_deletion::DeletionPreview>>,
+    /// What [`CatalogReader::merge_preview`] answers, by the two blocks: the one that stays
+    /// first.
+    pub(crate) merges: Mutex<
+        Vec<(
+            [elzevir_domain::statement::EntityRef; 2],
+            elzevir_app::record_merge::MergePreview,
+        )>,
+    >,
 }
 
 impl CatalogReader for Catalog {
@@ -235,6 +243,20 @@ impl CatalogReader for Catalog {
             .iter()
             .find(|preview| preview.block == block)
             .cloned())
+    }
+
+    fn merge_preview(
+        &self,
+        kept: elzevir_domain::statement::EntityRef,
+        absorbed: elzevir_domain::statement::EntityRef,
+    ) -> Result<Option<elzevir_app::record_merge::MergePreview>, CatalogReadError> {
+        Ok(self
+            .merges
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|(pair, _)| *pair == [kept, absorbed])
+            .map(|(_, preview)| preview.clone()))
     }
 
     fn codes(&self) -> Result<CodeLists, CatalogReadError> {
