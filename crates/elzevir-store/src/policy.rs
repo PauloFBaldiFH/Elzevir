@@ -23,6 +23,7 @@ use elzevir_domain::hold::HoldPickup;
 use elzevir_domain::hold_days::RequiredHoldDays;
 use elzevir_domain::hold_end::HoldEndUnit;
 use elzevir_domain::hold_pickup::MovableStatuses;
+use elzevir_domain::item_fields::ItemFields;
 use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::opac_policy::OpacRow;
@@ -140,7 +141,7 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
     Ok(connection
         .query_row(
             "SELECT protect_system_accounts, record_sign_ins, row_version,
-                    wrong_passwords_before_wait, session_minutes
+                    wrong_passwords_before_wait, session_minutes, limited_item_fields
                FROM staff_settings WHERE id = 1",
             [],
             |row| {
@@ -150,6 +151,9 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     row_version: row.get(2)?,
                     wrong_passwords_before_wait: row.get(3)?,
                     session_minutes: row.get(4)?,
+                    limited_item_fields: row
+                        .get::<_, Option<String>>(5)?
+                        .map(|names| ItemFields::from_names(&names)),
                 })
             },
         )
