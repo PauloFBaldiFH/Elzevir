@@ -449,8 +449,10 @@
         const words = folded(input.value).split(/\s+/).filter(Boolean);
         const last = (text) => text.split(folded(between)).at(-1);
         shown = all.filter(({ text }) => words.every((typed) => text.includes(typed)));
-        // What a field is called says more than the way to it.
-        const rank = ({ text }) => (words.length > 0 && last(text).startsWith(words[0]) ? 0 : 1);
+        // What a field is called says more than the way to it, and all that was typed more than
+        // its first word.
+        const starts = [folded(input.value).trim(), words[0]];
+        const rank = ({ text }) => (words.length > 0 ? starts.filter((typed) => !last(text).startsWith(typed)).length : 0);
         shown = shown.map((option) => [rank(option), option]).sort(([a], [b]) => a - b).map(([, option]) => option);
         list.replaceChildren(...shown.map(({ element }) => element));
         count.textContent = word("found").replace("%1", shown.length);

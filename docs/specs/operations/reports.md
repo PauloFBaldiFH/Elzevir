@@ -1487,6 +1487,15 @@ A search with no matches produces only a header in those formats.
    - **Blocks to SQL.** A query in SQL reads one source of integers at a time, from the first 1,000 rows. A report of blocks reads fields of several entities, as text, dates, and names, from the whole collection, and no source holds that. The other way stays: SQL that has blocks opens as blocks.
 6. **Proof.** An integration test opens in blocks every template of the catalog, a saved report of version 1 of each source, its earlier revision, its copy, and its file, and runs each saved one with the form of the page alone. Another refuses a report of the catalog sent to the old form. The browser test opens one of them, saves it, and runs it, and answers its question with scripts off.
 
+### Building with keys alone
+
+> `RS3-06`. A person has not built a report in a validation session yet: this awaits N4.
+
+1. **No step needs a pointer.** From the page of the Studio, keys alone name a report, put its blocks, choose what they say, run it, answer its questions, and save it.
+2. **Where the keys are.** Tab enters and leaves the board. In it, arrows go from a block to its fields and places, T opens the groups of blocks, and Enter takes a block and puts it where the keyboard was. A block taken from a group lands in the place that was chosen, not beside the report.
+3. **What is typed whole comes first.** In a choice with a box to type in, an offer that begins with all that was typed comes before one that only has its words: "has a value" before "has no value".
+4. **Proof.** A browser test, in Chromium and Firefox, presses keys and does nothing else. It builds, runs, and saves three reports of the [acceptance corpus](report-acceptance-corpus.md): the Items in a range of call numbers (C-21), the 50 publishers with the most titles (C-24), and the overdue loans, longest overdue first (C-05). It compares the lines with those of a small library and the saved definition with the one expected. The patron and the days overdue of C-05 come with `RS4-02` and `RS4-03`.
+
 ### Texts of the library
 
 > `RS3-03`. The texts of the blocks are in "Blocks of a report", item 2.
