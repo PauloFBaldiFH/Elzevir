@@ -24,10 +24,12 @@ pub use staff_repository::{
 mod ai_settings;
 mod assistant;
 pub use assistant::{
-    AssistantHolding, AssistantLive, AssistantLog, AssistantNoKey, AssistantPanel,
+    AssistantDeposit, AssistantDepositCard, AssistantDepositFile, AssistantDepositStep,
+    AssistantEdit, AssistantEditCard, AssistantEditRow, AssistantEdits, AssistantHolding,
+    AssistantLive, AssistantLog, AssistantName, AssistantNameCard, AssistantNoKey, AssistantPanel,
     AssistantPatronCard, AssistantPatronList, AssistantPatronRow, AssistantPiece, AssistantPlace,
     AssistantRead, AssistantRecord, AssistantRenewal, AssistantRenewalCard, AssistantRenewalRow,
-    AssistantSearch, AssistantTurn,
+    AssistantSearch, AssistantSubject, AssistantTurn,
 };
 mod appearance;
 mod board;
@@ -163,7 +165,8 @@ pub use ai_settings::{
 pub use appearance::{CarouselGroup, StaffAppearance};
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use catalog_settings::{
-    BarcodeFormatChoice, ProfileForm, StaffCatalogSettings, TableInspection, VersionRow,
+    BarcodeFormatChoice, ProfileForm, StaffCatalogSettings, StarterChoice, TableInspection,
+    VersionRow,
 };
 pub use circulation_choices::{
     ChoiceGroupShown, ChoiceShown, FileValues, MatrixRowShown, StaffBlockMatrix,
@@ -199,8 +202,8 @@ pub use opac_subscriptions::{
     OpacIssueRow, OpacIssueSummary, OpacIssueYear, OpacSerialIssues, OpacSubscriptionView,
 };
 pub use patron_batches::{
-    PatronBatchForm, PatronBatchLine, PatronBatchPreview, PatronBatchRow, StaffPatronBatch,
-    StaffPatronBatchNew, StaffPatronBatches,
+    PatronBatchField, PatronBatchForm, PatronBatchLine, PatronBatchPreview, PatronBatchRow,
+    StaffPatronBatch, StaffPatronBatchNew, StaffPatronBatches,
 };
 pub use patron_details::{
     DetailInput, DetailRequestView, ErasureRequestView, OpacDetails, RegistrationView,

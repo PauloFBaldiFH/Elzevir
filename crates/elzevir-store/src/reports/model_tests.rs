@@ -101,9 +101,10 @@ fn the_model_names_the_schema_as_it_is() {
         }
         for field in entity.fields {
             let name = format!("{}.{}", entity.name, field.name);
-            if let Source::Year(source) = field.source {
+            if let Source::Year(source) | Source::MainClass(source) = field.source {
                 assert_eq!(at(source).stored, "TEXT", "{name}");
-                assert!(field.optional, "{name}: not every date has a year");
+                // Not every date has a year, nor every call number a class.
+                assert!(field.optional, "{name}");
                 continue;
             }
             // `flaws` checks what these follow; nothing says the record has one.
