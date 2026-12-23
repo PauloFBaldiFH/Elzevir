@@ -24,6 +24,7 @@ use elzevir_domain::hold_pickup::MovableStatuses;
 use elzevir_domain::loan_counts::LoanCountFields;
 use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::notice_email::NoticeEmail;
+use elzevir_domain::opac_policy::OpacRow;
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron::{AgeLimit, CardLength};
 use elzevir_domain::patron_form::{FormFields, PatronForm};
@@ -108,6 +109,27 @@ fn named<T>(
         .get::<_, Option<String>>(index)?
         .as_deref()
         .and_then(from_koha))
+}
+
+/// The institution row of the `opac` domain, `opac_account_settings`; empty when a fixture rebuilt
+/// a schema without it.
+pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
+    Ok(connection
+        .query_row(
+            "SELECT patron_details, approve_details, password_change, row_version
+               FROM opac_account_settings WHERE id = 1",
+            [],
+            |row| {
+                Ok(OpacRow {
+                    patron_details: flag(row, 0)?,
+                    approve_details: flag(row, 1)?,
+                    password_change: flag(row, 2)?,
+                    row_version: row.get(3)?,
+                })
+            },
+        )
+        .optional()?
+        .unwrap_or(OpacRow::EMPTY))
 }
 
 /// The institution row, `circulation_settings`; empty when a fixture rebuilt a schema

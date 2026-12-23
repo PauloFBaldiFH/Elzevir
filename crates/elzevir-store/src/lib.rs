@@ -267,6 +267,7 @@ mod policy_answers;
 mod preview;
 mod readers;
 mod receipts;
+mod record_batches;
 mod record_bin;
 mod record_defaults;
 mod record_duplicates;

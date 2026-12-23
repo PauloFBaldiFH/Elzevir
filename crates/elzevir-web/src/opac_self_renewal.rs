@@ -95,13 +95,18 @@ fn page(state: &AppState, csrf: &str, step: OwnRenewalStep, status: StatusCode) 
 }
 
 /// The step of `own`: the form, or what stops it.
-fn step(state: &AppState, own: OwnRenewal, unanswered: bool) -> OwnRenewalStep {
+async fn step(state: &AppState, own: OwnRenewal, unanswered: bool) -> OwnRenewalStep {
     let t = &state.inner.i18n;
     if let Some(block) = own.block {
         return OwnRenewalStep::Stopped(reason(t, block));
     }
     let renewed = own.renewed.unwrap_or(own.expires);
     let missing = || t.get("opac-self-renewal-missing");
+    // The way to the details stays out when the choice cannot be read.
+    let may_change = state.details.is_some()
+        && crate::policy_in_force::read_opac(state)
+            .await
+            .is_ok_and(|policy| policy.patron_details().value);
     OwnRenewalStep::Form {
         dates: t.get_texts(
             "opac-self-renewal-dates",
@@ -118,8 +123,7 @@ fn step(state: &AppState, own: OwnRenewal, unanswered: bool) -> OwnRenewalStep {
         .into_iter()
         .map(|(key, value)| (t.get(key), value.unwrap_or_else(missing)))
         .collect(),
-        change: (state.details.is_some() && state.inner.config.patron_details.is_some())
-            .then_some("/conta/dados"),
+        change: may_change.then_some("/conta/dados"),
         questions: own.rule.questions,
         unanswered,
     }
@@ -137,7 +141,7 @@ async fn form(State(state): State<AppState>, headers: HeaderMap) -> Response {
         Ok(own) => page(
             &state,
             &session.csrf,
-            step(&state, own, false),
+            step(&state, own, false).await,
             StatusCode::OK,
         ),
         Err(response) => no_store(response),
@@ -200,8 +204,8 @@ async fn renew(
     };
     let t = &state.inner.i18n;
     match all_yes(&fields, own.rule.questions.len()) {
-        _ if own.block.is_some() => return again(step(&state, own, false)),
-        None => return again(step(&state, own, true)),
+        _ if own.block.is_some() => return again(step(&state, own, false).await),
+        None => return again(step(&state, own, true).await),
         Some(false) => {
             let text = if own.rule.refusal.is_empty() {
                 t.get("opac-self-renewal-answered-no")
