@@ -46,6 +46,8 @@ pub enum EntityId {
     Branch,
     /// One Item lent once, whether it came back or not.
     Loan,
+    /// One checkout, return, renewal, or in-house use of an Item.
+    Movement,
     /// A person registered at the library, anonymized or not.
     Patron,
     /// What one additional field the library defined says of one patron.
@@ -80,7 +82,7 @@ pub enum EntityId {
 
 impl EntityId {
     /// Every entity, in the order they are offered.
-    pub const ALL: [Self; 28] = [
+    pub const ALL: [Self; 29] = [
         Self::Item,
         Self::Instance,
         Self::Work,
@@ -94,6 +96,7 @@ impl EntityId {
         Self::Identifier,
         Self::Branch,
         Self::Loan,
+        Self::Movement,
         Self::Patron,
         Self::PatronFieldValue,
         Self::Hold,
@@ -128,6 +131,7 @@ impl EntityId {
             Self::Identifier => &entities::IDENTIFIER,
             Self::Branch => &entities::BRANCH,
             Self::Loan => &entities::LOAN,
+            Self::Movement => &entities::MOVEMENT,
             Self::Patron => &entities::PATRON,
             Self::PatronFieldValue => &entities::PATRON_FIELD_VALUE,
             Self::Hold => &entities::HOLD,
@@ -310,6 +314,10 @@ pub enum FixedList {
     ContentKind,
     /// `crate::material::CarrierKind`.
     CarrierKind,
+    /// `crate::loans::MovementKind`.
+    MovementKind,
+    /// `crate::loans::RenewalChannel`.
+    RenewalChannel,
     /// `crate::holds::HoldStanding`.
     HoldStanding,
     /// `crate::holds::HoldChannel`.

@@ -284,6 +284,79 @@ pub struct RenewRequest {
     pub by_patron: Option<PatronId>,
 }
 
+/// Who renewed a loan (docs/specs/circulation/renewal.md, item 6c).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RenewalChannel {
+    /// The staff, at a desk.
+    Staff,
+    /// The patron, on the OPAC or through the API.
+    Patron,
+    /// The patron, at a self-check machine.
+    SelfCheck,
+    /// The automatic run.
+    Automatic,
+    /// It came from another system, which does not say.
+    Imported,
+}
+
+impl RenewalChannel {
+    /// Every channel.
+    pub const ALL: &[Self] = &[
+        Self::Staff,
+        Self::Patron,
+        Self::SelfCheck,
+        Self::Automatic,
+        Self::Imported,
+    ];
+
+    /// The number stored with the renewal.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::Staff => 1,
+            Self::Patron => 2,
+            Self::SelfCheck => 3,
+            Self::Automatic => 4,
+            Self::Imported => 5,
+        }
+    }
+}
+
+/// What happened to an Item at a desk, as a report counts it
+/// (docs/specs/operations/reports.md, "Circulation movements in a report").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MovementKind {
+    /// It was lent.
+    Checkout,
+    /// It came back.
+    Return,
+    /// Its loan was renewed.
+    Renewal,
+    /// It was used without leaving the library.
+    InHouseUse,
+}
+
+impl MovementKind {
+    /// Every kind.
+    pub const ALL: &[Self] = &[
+        Self::Checkout,
+        Self::Return,
+        Self::Renewal,
+        Self::InHouseUse,
+    ];
+
+    /// The number that stands for it.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::Checkout => 1,
+            Self::Return => 2,
+            Self::Renewal => 3,
+            Self::InHouseUse => 4,
+        }
+    }
+}
+
 /// A renewal that happened.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Renewed {

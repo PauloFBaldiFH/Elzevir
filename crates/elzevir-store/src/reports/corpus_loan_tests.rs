@@ -77,7 +77,10 @@ fn library() -> (tempfile::TempDir, rusqlite::Connection) {
             (3, 2, 1, 1, '2026-03-02T12:00:00-04:00', '2026-03-16T23:59:00-04:00', 0,
              '2026-03-03T08:00:00-04:00', 1, 1, 13),
             (4, 90, NULL, 1, '2025-01-09T10:00:00-05:00', '2025-01-23T23:59:00-05:00', 0,
-             '2025-01-10T10:00:00-05:00', 1, 1, 14);",
+             '2025-01-10T10:00:00-05:00', 1, 1, 14);
+         INSERT INTO loan_renewals (loan_id, item_id, branch_id, renewed_at, channel) VALUES
+            (21, 2, 1, '2026-03-06T09:00:00-04:00', 1), (12, 3, 1, '2026-03-10T03:00:00-04:00', 4),
+            (23, 4, 2, '2026-03-13T12:00:00-04:00', 1), (14, 90, 1, '2025-01-09T11:00:00-05:00', NULL);",
     )
     .unwrap();
     for (instance, class) in [(200, "Text"), (201, "Audio")] {
@@ -200,6 +203,19 @@ fn c_09_lists_the_returned_loans_the_latest_return_first() {
 }
 
 #[test]
+fn c_10_lists_the_latest_renewals() {
+    // One of an open loan, one of a loan that ended, and one of a loan that lost its patron.
+    assert_eq!(
+        sheet(&corpus_loans::c_10(), &[]),
+        [
+            "2026-03-10T03:00:00 | Cantos | B1 | P3 | Invented, Rui",
+            "2026-03-06T09:00:00 | Rios | A2 | P2 | Imaginary, Eva",
+            "2025-01-09T11:00:00 | - | - | - | -",
+        ]
+    );
+}
+
+#[test]
 fn c_11_lists_open_and_returned_loans_together() {
     assert_eq!(
         sheet(&corpus_loans::c_11(), &[]),
@@ -269,6 +285,7 @@ fn every() -> Vec<(Value, Vec<Given>, bool)> {
         (corpus_loans::c_04(), Vec::new(), true),
         (corpus_loans::c_08(), Vec::new(), false),
         (corpus_loans::c_09(), Vec::new(), true),
+        (corpus_loans::c_10(), Vec::new(), true),
         (corpus_loans::c_11(), Vec::new(), true),
         (corpus_loans::c_12(), Vec::new(), true),
         (corpus_loans::c_19(), days.to_vec(), false),
@@ -331,8 +348,10 @@ fn each_report_reads_the_loans_first_and_finds_the_rest_by_an_index() {
         // Only the rows the report is of are read from end to end: whatever they lead to is
         // found. The branches and the texts of one patron are read from the list they are in.
         let of_the_report = |step: &String| {
-            let read = ["loans", "returned_loans", "t1", "json_each", "(subquery-3)"];
-            step.split(' ').any(|word| read.contains(&word))
+            let loans = ["loans", "returned_loans", "loan_renewals", "local_uses"];
+            let others = ["t1", "json_each", "(subquery-3)"];
+            step.split(' ')
+                .any(|word| loans.contains(&word) || others.contains(&word))
         };
         let whole: Vec<_> = (steps.iter())
             .filter(|step| step.starts_with("SCAN") && !of_the_report(step))

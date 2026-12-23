@@ -59,7 +59,7 @@
    - C-24 counts Instances, because the publisher belongs to the publication.
    - The catalog counts match Koha's on the oracle copy, and the names that group differently are all accounted for ([evidence](../../evidence/reports-studio/rs2-06-koha-counts.md)).
 
-12. **Accepted in R4**: C-05 (`RS4-03`), C-06 (`RS4-04`), C-22 (`RS4-05`), and, with `RS4-06`, C-03, C-04, C-08, C-09, C-11, C-12, C-19, C-20, and C-25 to C-28, each as a definition run whole by the tests `corpus_loan_tests`, over fictional patrons. The tests also show that those with a patron are refused without the permission, that the others give the same to whoever works at the desk, and that each finds by an index whatever its loans lead to. How they differ from the saved ones:
+12. **Accepted in R4**: C-05 (`RS4-03`), C-06 (`RS4-04`), C-22 (`RS4-05`), and, with `RS4-06`, C-03, C-04, C-08, C-09, C-10, C-11, C-12, C-19, C-20, and C-25 to C-28, each as a definition run whole by the tests `corpus_loan_tests`, over fictional patrons. The tests also show that those with a patron are refused without the permission, that the others give the same to whoever works at the desk, and that each finds by an index whatever its loans lead to. How they differ from the saved ones:
    - Each reads the loans of the account's [report branches](reports.md#report-branches), and the saved ones read those of every branch. An account with every branch granted gets the same.
    - A returned loan has a patron only when that patron keeps a reading history ([patrons in a report](reports.md#patrons-in-a-report), item 4). C-09 and C-11 list it without one, and C-12 ranks only the patrons it knows.
    - C-03 shows the additional field chosen from the library's own list, and every value when the field repeats.
@@ -67,7 +67,7 @@
    - C-08, C-20, and C-26 count by Work, as the entry asks, so two publications of one Work are one line.
    - C-28 asks which material when it runs. The material is the content of the Instance, from the official list, and not a type of Item the library made up.
    - C-01 and C-07 say whether the Item is on loan. C-17 says it too, with how many times the Item was lent, which counts every branch, and how many times those loans were renewed, which adds up the loans the account reads.
-   - C-10 waits for the renewals as rows, in the next pull request of `RS4-06`.
+   - C-10 has the renewals Elzevir recorded from this version on, and of the earlier ones those that the audit log or the loan still tells ([renewal](../circulation/renewal.md), item 6c).
 
 ## 3. What Koha's reporting module offers
 

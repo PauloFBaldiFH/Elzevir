@@ -265,18 +265,27 @@ proptest! {
                     prop_assert!(sql.contains(&within), "{table} {alias}: {sql}");
                 }
             }
-            for loans in sql.split("FROM returned_loans").skip(1) {
-                // Counted under an alias of its own, it says how often an Item was lent.
-                if loans.starts_with(" t") {
-                    continue;
-                }
-                let (_, after) = loans.split_once(") t").unwrap();
-                let alias: String = after.chars().take_while(char::is_ascii_digit).collect();
-                for (before, column) in [("(", "branch_id"), (" OR ", "return_branch_id")] {
-                    let within = format!(
-                        "{before}t{alias}.{column} IN (SELECT value FROM json_each("
-                    );
-                    prop_assert!(sql.contains(&within), "{within}: {sql}");
+            // The last table of the loans and of the movements, before the alias they have.
+            let loans = ("FROM returned_loans", &["branch_id", "return_branch_id"][..]);
+            let movements = ("FROM local_uses", &["branch_id"][..]);
+            for (last, columns) in [loans, movements] {
+                for rows in sql.split(last).skip(1) {
+                    // Counted under an alias of its own, it says how often an Item was lent,
+                    // or whose loan a renewal is of.
+                    if rows.starts_with(" t") || rows.starts_with(" r ") {
+                        continue;
+                    }
+                    let (table, after) = rows.split_once(") t").unwrap_or((rows, ""));
+                    if after.is_empty() || table.contains(" UNION ALL ") {
+                        continue;
+                    }
+                    let alias: String = after.chars().take_while(char::is_ascii_digit).collect();
+                    for column in columns {
+                        let within = format!(
+                            "t{alias}.{column} IN (SELECT value FROM json_each("
+                        );
+                        prop_assert!(sql.contains(&within), "{within}: {sql}");
+                    }
                 }
             }
             if SCOPED.contains(&report.definition().entity) {

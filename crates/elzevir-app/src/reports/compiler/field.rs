@@ -512,6 +512,8 @@ fn terms(list: FixedList) -> Option<String> {
         | FixedList::WorkRelationKind
         | FixedList::ContentKind
         | FixedList::CarrierKind
+        | FixedList::MovementKind
+        | FixedList::RenewalChannel
         | FixedList::HoldStanding
         | FixedList::HoldChannel
         | FixedList::AccountLineKind

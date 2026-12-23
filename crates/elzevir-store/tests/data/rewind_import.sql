@@ -1,3 +1,5 @@
+-- Undo migration 282 (each renewal of a loan).
+DROP TABLE loan_renewals;
 -- Undo migration 281 (the channel of a hold).
 DROP INDEX IF EXISTS ended_holds_by_instance;
 ALTER TABLE ended_holds DROP COLUMN channel;

@@ -66,7 +66,15 @@ fn desk() -> Desk {
              '2024-03-01T14:20:00-05:00[America/New_York]', 2, 1, 1, 13, NULL),
             (3, 99, NULL, 3, '2024-01-05T10:00:00-05:00[America/New_York]',
              '2024-01-19T23:59:00-05:00[America/New_York]', 0,
-             '2024-01-06T10:00:00-05:00[America/New_York]', 2, 0, NULL, NULL, NULL);",
+             '2024-01-06T10:00:00-05:00[America/New_York]', 2, 0, NULL, NULL, NULL);
+         INSERT INTO loan_renewals (id, loan_id, item_id, branch_id, renewed_at, channel) VALUES
+            (1, 20, 1, 1, '2024-03-11T08:00:00-04:00[America/New_York]', 4),
+            (2, 20, 1, 2, '2024-03-12T08:00:00-04:00[America/New_York]', 1),
+            (3, 13, 2, 1, '2024-02-10T14:00:00-05:00[America/New_York]', NULL),
+            (4, 21, 3, 3, '2024-03-10T12:00:00-04:00[America/New_York]', 2);
+         INSERT INTO local_uses (item_id, branch_id, used_at) VALUES
+            (4, 2, '2024-03-10T23:30:00-04:00[America/New_York]'),
+            (4, 3, '2024-03-10T09:00:00-04:00[America/New_York]');",
     )
     .unwrap();
     Desk { dir, db }
@@ -374,4 +382,98 @@ fn each_table_of_loans_is_read_once_and_from_its_index() {
     assert_eq!(reads(&rows("item", &["id"], some)), of_item);
     let joined = lent(&json!({"joined": "branch.name"}));
     assert_eq!(reads(&joined), [of_item, of_item].concat());
+}
+
+fn movements(filter: Value) -> Value {
+    let columns = [
+        "happened_at",
+        "kind",
+        "branch.name",
+        "item.barcode",
+        "category",
+        "on_site",
+        "renewed_by",
+    ];
+    let mut body = rows("movement", &columns, filter);
+    body["show"]["rows"]["order"] = json!([{"by": "happened_at"}]);
+    body
+}
+
+#[test]
+fn a_loan_is_a_movement_when_it_is_made_renewed_and_returned() {
+    let desk = desk();
+    assert_eq!(
+        desk.lines(BOTH, &movements(Value::Null)),
+        [
+            // Lent by the branch nobody is granted, and received here.
+            "2024-01-06T10:00:00 2 West - - 0 -",
+            "2024-02-01T14:00:00 1 East A2 Adult 0 -",
+            "2024-02-10T14:00:00 3 East A2 Adult - -",
+            "2024-03-01T14:20:00 2 West A2 Adult 0 -",
+            "2024-03-09T23:30:00 1 East A1 Adult 0 -",
+            "2024-03-10T08:15:00 2 East A1 Adult 0 -",
+            "2024-03-10T09:05:07 1 East A1 Child 0 -",
+            "2024-03-10T23:30:00 4 West A4 - - -",
+            "2024-03-11T08:00:00 3 East A1 Child - 4",
+            "2024-03-12T08:00:00 3 West A1 Child - 1",
+        ]
+    );
+    // The other branch sees what happened there, whoever lent the Item.
+    assert_eq!(desk.lines(WEST, &movements(Value::Null)).len(), 4);
+    let refused = desk.page(CATALOGER, &movements(Value::Null));
+    assert!(matches!(
+        refused,
+        Err(RunError::Refused(CompileError::Closed {
+            permission: Permission::OperateDesk,
+            ..
+        }))
+    ));
+}
+
+#[test]
+fn the_movements_of_a_period_are_the_circulation_totals() {
+    let desk = desk();
+    let mut totals = desk.db.prepare(super::CIRCULATION).unwrap();
+    let period = ("2024-03-01", "2024-03-10", None::<i64>, BOTH);
+    let of_kind = |kind: usize, count: i64| (count > 0).then(|| (kind, count));
+    let mut expected = Vec::new();
+    let mut lines = totals.query(period).unwrap();
+    while let Some(line) = lines.next().unwrap() {
+        let branch: String = line.get(1).unwrap();
+        for (kind, column) in [(1, 3), (2, 4), (4, 5)] {
+            let counted = of_kind(kind, line.get(column).unwrap());
+            expected.extend(counted.map(|(kind, count)| format!("{branch} {kind} {count}")));
+        }
+    }
+    let body = json!({
+        "version": 2, "entity": "movement",
+        "show": {"summary": {
+            "groups": [{"field": "branch.name"}, {"field": "kind"}],
+            "measures": [{"of": {"count": "kind"}}]
+        }},
+        "filter": {"all": [
+            is("happened_on", json!({"at_least": {"day": "2024-03-01"}})),
+            is("happened_on", json!({"at_most": {"day": "2024-03-10"}}))
+        ]}
+    });
+    assert_eq!(expected, ["East 1 2", "East 2 1", "West 2 1", "West 4 1"]);
+    assert_eq!(desk.lines(BOTH, &body), expected);
+}
+
+#[test]
+fn the_movements_of_a_period_are_found_by_its_days() {
+    let desk = desk();
+    let since = is("happened_on", json!({"at_least": {"day": "2024-03-01"}}));
+    let steps = plan(&desk, &movements(since));
+    let through = |index: &str| steps.iter().any(|step| step.contains(index));
+    for index in [
+        "loans_by_issue_day",
+        "returned_loans_by_issue_day",
+        "returned_loans_by_local_day",
+        "loan_renewals_by_day",
+        "local_uses_by_local_day",
+    ] {
+        assert!(through(index), "{index}\n{steps:#?}");
+    }
+    assert!(!through("AUTOMATIC"), "{steps:#?}");
 }

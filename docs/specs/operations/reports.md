@@ -452,6 +452,7 @@ The report model is one declaration, in `elzevir_app::reports::model`, of what a
    | Identifier | position, type, BIBFRAME class, value, qualifier, first on the record |
    | Branch | identifier, name, address, phone, e-mail, web page |
    | Loan | see "Loans in a report" |
+   | Circulation movement | see "Circulation movements in a report" |
    | Patron, additional field of a patron | see "Patrons in a report" |
    | Hold | see "Holds in a report" |
    | Account line | see "Accounts in a report" |
@@ -688,6 +689,27 @@ Blocks over the catalog run on the whole collection, from the editor as from the
 6. **Overdue.** A loan due today is not overdue, as in the list of [open loans](#individual-open-loans). The days count closed days too, and do not say what is owed: the rules of the fine have their own days and grace. The time a loan is due, and a change of the clock, change nothing. To collect, a report brings in the same line the patron with every way to reach them, the title, the barcode, the shelf, and the days, the longest first (entry C-05 of the [corpus](report-acceptance-corpus.md), which a test runs). The replacement price is a field of the Item.
 7. **The count agrees.** Tests compare the loans of a period with the two tables counted by hand, before and after a return.
 8. **Cost.** Each table is read once, and a test of the loans of an Item uses the index each table has by Item, without going through the whole history. A report of what is overdue does not read the returned loans. Each table also has an index by the day of issue, so a report of a period reads the loans of that period and no others. A test reads the plan of each.
+
+## Circulation movements in a report
+
+> Status: `RS4-06`. Basis: [renewal](../circulation/renewal.md), item 6c; [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 2.
+
+1. **One row for each thing the desk did**: a checkout, a return, a renewal, or an in-house use. A loan that came back is two movements, one on the day it was lent and one on the day it returned, each at the branch where it happened. So one report can put checkouts and returns side by side by day, hour, or branch, which the loans alone cannot, since a loan has one row.
+2. **Fields.**
+
+   | Field | What it holds |
+   |---|---|
+   | Movement | checkout, return, renewal, or in-house use |
+   | Happened on | the day, and apart the day with its time |
+   | Hour it happened | a number from 0 to 23 |
+   | Patron category | of a checkout, a return, and a renewal, the category of the loan ("Loans in a report", item 2); an in-house use has none |
+   | For use on site | of a checkout and a return |
+   | Renewed by | of a renewal: the staff, the patron on the OPAC or by the API, the patron at a self-check machine, the automatic run, or another system it was brought from; empty when nothing recorded it |
+
+   It leads to its Item, to its patron, and to the branch where it happened.
+3. **Who reads them.** Whoever operates the desk, and only the movements at the account's [report branches](#report-branches). The patron is read with the movement, as the patron of a loan, and asks for the same permission.
+4. **The count agrees.** A test compares each kind with its tables counted by hand, and the checkouts, returns, and in-house uses with the [circulation totals](#circulation).
+5. **Cost.** Each table is found by the day of what happened, so a period reads the movements of that period.
 
 ## Patrons in a report
 

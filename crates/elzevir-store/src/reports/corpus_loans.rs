@@ -2,6 +2,7 @@
 //! The saved reports of the acceptance corpus about loans and patrons, written as an author
 //! would write them (docs/specs/operations/report-acceptance-corpus.md).
 
+use elzevir_app::loans::MovementKind;
 use serde_json::{Value, json};
 
 const TITLE: &str = "item.instance.title";
@@ -108,6 +109,28 @@ pub(super) fn c_09() -> Value {
         "patron.name",
     ];
     loans(&shown, "returned_at", &is("open", "no"))
+}
+
+/// The 200 latest renewals.
+pub(super) fn c_10() -> Value {
+    let shown = [
+        "happened_at",
+        TITLE,
+        "item.barcode",
+        "patron.card_number",
+        "patron.name",
+    ];
+    let mut body = loans(
+        &shown,
+        "happened_at",
+        &is(
+            "kind",
+            json!({"equal": {"number": MovementKind::Renewal.code()}}),
+        ),
+    );
+    body["entity"] = "movement".into();
+    body["limit"] = 200.into();
+    body
 }
 
 /// Every loan, whether it came back or not.

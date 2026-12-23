@@ -24,6 +24,11 @@ const RETAIL: &str = "the list price before the discount, in the currency of the
 /// Columns no report field offers, each with why.
 const LEFT_OUT: &[(&str, &str, &str)] = &[
     ("items", "row_version", "edit control"),
+    (
+        "local_uses",
+        "id",
+        "the number of its row, which nothing else shows",
+    ),
     ("instances", "row_version", "edit control"),
     ("works", "row_version", "edit control"),
     ("works", "sort_key", "computed from the title for sorting"),
@@ -471,14 +476,14 @@ fn columns_of(db: &Connection, entity: &Entity) -> BTreeMap<String, Column> {
                 // An expression that says its type says it at the end.
                 stored: written_type(is).to_owned(),
                 required: key
-                    || ["0", "1"].contains(is)
+                    || is.parse::<u8>().is_ok()
                     || [" ELSE ", "SELECT count("]
                         .iter()
                         .any(|always| is.contains(always))
                     || is.ends_with(", 0) AS INTEGER)"),
                 key,
             });
-            let number = if ["0", "1"].contains(is) {
+            let number = if is.parse::<u8>().is_ok() {
                 "INTEGER"
             } else {
                 ""
@@ -498,8 +503,9 @@ fn columns_of(db: &Connection, entity: &Entity) -> BTreeMap<String, Column> {
 }
 
 /// Relations from a number a row keeps after what it names was deleted.
-const KEPT_NUMBERS: [(&str, &str); 6] = [
+const KEPT_NUMBERS: [(&str, &str); 7] = [
     ("loan", "item"),
+    ("movement", "item"),
     ("hold", "instance"),
     ("hold", "item"),
     ("account_line", "item"),
@@ -508,7 +514,14 @@ const KEPT_NUMBERS: [(&str, &str); 6] = [
 ];
 
 /// Links that are in another table, with its column.
-const OF_ANOTHER: [(&str, &str, &str); 3] = [
+const OF_ANOTHER: [(&str, &str, &str); 4] = [
+    (
+        "coalesce((SELECT l.patron_id FROM loans l WHERE l.id = loan_renewals.loan_id), \
+         (SELECT r.patron_id FROM returned_loans r WHERE r.item_id = loan_renewals.item_id \
+         AND coalesce(r.loan_id, -r.id) = loan_renewals.loan_id))",
+        "returned_loans",
+        "patron_id",
+    ),
     (
         "(SELECT v.vendor_id FROM subscription_vendors v \
          WHERE v.subscription_id = subscriptions.id)",
@@ -572,8 +585,8 @@ fn refers(db: &Connection, table: &str, column: &str, target: &Entity) -> bool {
 fn a_column_a_report_cannot_read_has_a_reason() {
     let dir = tempfile::tempdir().unwrap();
     let db = crate::schema::open_writer(&dir.path().join("model.db")).unwrap();
-    let mut unexplained = Vec::new();
-    let mut explained = 0;
+    // A table can have the rows of two entities, and a column is offered when either has it.
+    let mut offers = BTreeMap::new();
     for id in EntityId::ALL {
         let entity = id.entity();
         let offered = |column: &str| {
@@ -601,14 +614,19 @@ fn a_column_a_report_cannot_read_has_a_reason() {
                         arm.iter().any(|(name, is)| words(is) && offered(name))
                     },
                 );
-                let left_out = LEFT_OUT
-                    .iter()
-                    .any(|(table, name, _)| *table == stored && *name == column);
-                explained += usize::from(left_out && !offered);
-                if offered == left_out {
-                    unexplained.push(format!("{stored}.{column}"));
-                }
+                *offers.entry((stored, column)).or_insert(false) |= offered;
             }
+        }
+    }
+    let mut unexplained = Vec::new();
+    let mut explained = 0;
+    for ((stored, column), offered) in offers {
+        let left_out = LEFT_OUT
+            .iter()
+            .any(|(table, name, _)| *table == stored && *name == column);
+        explained += usize::from(left_out && !offered);
+        if offered == left_out {
+            unexplained.push(format!("{stored}.{column}"));
         }
     }
     assert_eq!(

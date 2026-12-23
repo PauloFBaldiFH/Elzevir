@@ -5,6 +5,7 @@
 
 use elzevir_app::accounts::LineKind;
 use elzevir_app::holds::{HoldChannel, HoldStanding};
+use elzevir_app::loans::{MovementKind, RenewalChannel};
 use elzevir_app::material::{CarrierKind, ContentKind};
 use elzevir_app::notice_center::NoticeState;
 use elzevir_app::reports::definition::{
@@ -68,6 +69,17 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
         }),
         FixedList::CarrierKind => all(CarrierKind::all(), CarrierKind::code, |kind| {
             t.get(carrier_badge(kind).label_key)
+        }),
+        FixedList::MovementKind => all(MovementKind::ALL, MovementKind::code, |kind| {
+            t.get(match kind {
+                MovementKind::Checkout => "studio-movement-checkout",
+                MovementKind::Return => "studio-movement-return",
+                MovementKind::Renewal => "studio-movement-renewal",
+                MovementKind::InHouseUse => "studio-movement-in-house",
+            })
+        }),
+        FixedList::RenewalChannel => all(RenewalChannel::ALL, RenewalChannel::code, |channel| {
+            t.get(renewed_by_key(channel))
         }),
         FixedList::HoldStanding => all(HoldStanding::ALL, HoldStanding::code, |standing| {
             t.get(standing_key(standing))
@@ -142,6 +154,16 @@ const fn channel_key(channel: HoldChannel) -> &'static str {
         HoldChannel::Patron => "studio-hold-by-patron",
         HoldChannel::RoutingList => "studio-hold-by-routing-list",
         HoldChannel::Imported => "studio-hold-imported",
+    }
+}
+
+const fn renewed_by_key(channel: RenewalChannel) -> &'static str {
+    match channel {
+        RenewalChannel::Staff => "studio-renewed-by-staff",
+        RenewalChannel::Patron => "studio-renewed-by-patron",
+        RenewalChannel::SelfCheck => "studio-renewed-by-self-check",
+        RenewalChannel::Automatic => "studio-renewed-by-automatic",
+        RenewalChannel::Imported => "studio-renewed-imported",
     }
 }
 

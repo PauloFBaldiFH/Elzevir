@@ -1261,7 +1261,7 @@ Groups: **R1** the core, **R2** grouping and measures, **R3** the block editor, 
 | `RS4-08` | Issues expected, arrived, and late per subscription equal those of the Serials screens. |
 | `RS4-09` | Transfers in transit by branch and notices sent by channel equal their source tables. |
 
-**The seven rules and Koha migration.** Reports read what the other domains write, so these cards add no table of their own and migrate nothing from Koha; the library's saved Koha reports are handled by the switch list of `W4-03`. Rule 5 (proof against the oracle) applies to `RS2-06` only, as reconciliation. The schema changes are two: the index by day of issue of `RS4-01`, and the channel a hold was placed through of `RS4-04`, which no table kept and its card asks for. A hold from before that column, or whose placement is not in the log, has no channel, and a report shows it as such.
+**The seven rules and Koha migration.** Reports read what the other domains write, so these cards add one table only, the renewals one by one of `RS4-06`, and migrate nothing from Koha; the library's saved Koha reports are handled by the switch list of `W4-03`. Rule 5 (proof against the oracle) applies to `RS2-06` only, as reconciliation. The schema changes are three: the index by day of issue of `RS4-01`; the channel a hold was placed through of `RS4-04`; and the renewals of `RS4-06`. No table kept the last two, and their cards ask for them. A hold from before that column, or whose placement is not in the log, has no channel, and a report shows it as such.
 
 | # | Pull requests | Lane | Reversal |
 |---|---|---|---|
