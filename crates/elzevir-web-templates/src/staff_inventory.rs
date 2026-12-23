@@ -20,6 +20,8 @@ pub struct StaffInventory<'a> {
     pub refused: Option<&'static str>,
     /// The report of the reading just made.
     pub report: Option<InventoryView>,
+    /// Whether the live inventory at the shelf is offered (section 6).
+    pub live: bool,
 }
 
 /// One option of a list of the form.
