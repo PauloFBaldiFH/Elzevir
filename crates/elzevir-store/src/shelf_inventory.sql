@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 272: the inventory sessions at the shelf and what was read in each
+-- 275: the inventory sessions at the shelf and what was read in each
 -- (docs/specs/catalog/inventory.md, section 6). `plan` is what the session counts, as its
 -- command says it. No account or place is referenced: they may go, the session stays.
 CREATE TABLE IF NOT EXISTS inventory_sessions (

@@ -169,7 +169,7 @@ fn filters(source: InventorySource) -> Vec<Option<Predicate>> {
 
 #[test]
 fn every_version_1_report_gives_the_same_rows_on_the_new_engine() {
-    let (_dir, mut db) = catalog();
+    let (_dir, db) = catalog();
     let mut compared = 0;
     for source in InventorySource::ALL {
         for filter in filters(source) {
@@ -184,12 +184,12 @@ fn every_version_1_report_gives_the_same_rows_on_the_new_engine() {
             let report = definition::open(&body).unwrap();
             let asks = report.questions().count();
             for value in [0, 1, 5, 7, 903] {
-                let mut before = Vec::new();
-                studio::visit_snapshot(&mut db, &old, value, &mut |page, _| {
-                    before.extend_from_slice(&page.rows);
-                    Ok(())
-                })
-                .unwrap();
+                let sql = old.sql().unwrap();
+                let plan = studio::query_plan(&sql).unwrap();
+                let sample = plan.sample(&db, value).unwrap();
+                let before = studio::run_sample(sample, &sql, value, &plan).unwrap();
+                assert!(!before.partial_source && !before.partial_result);
+                let before = before.rows;
                 let answers = vec![vec![Given::Number(value)]; asks];
                 let after = run(&db, &compile(&report, &answers).unwrap());
                 assert_eq!(after.len(), before.len(), "{value} {body}");

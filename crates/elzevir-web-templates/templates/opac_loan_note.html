@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-loan-note-title") }}{% endblock %}
+{% block content %}
+<div class="opac-narrow">
+<section class="panel" aria-labelledby="note-title">
+  <p class="eyebrow">{{ t.get("opac-loan-note-title") }}</p>
+  <h1 id="note-title" class="hold-record-title">{{ title }}</h1>
+  <p class="muted"><code>{{ barcode }}</code></p>
+  {% if let Some(error) = error %}<p class="login-error" id="note-error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ action }}" class="patron-login-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="note">{{ t.get("opac-loan-note-label") }}</label>
+    <textarea id="note" name="nota" rows="5" autofocus aria-describedby="note-hint{% if error.is_some() %} note-error{% endif %}">{{ note }}</textarea>
+    <p class="form-hint" id="note-hint">{{ hint }}</p>
+    <button type="submit">{{ t.get("opac-loan-note-save") }}</button>
+  </form>
+  <p><a href="/conta#loans-title">{{ t.get("opac-hold-pickup-back") }}</a></p>
+</section>
+</div>
+{% endblock %}
