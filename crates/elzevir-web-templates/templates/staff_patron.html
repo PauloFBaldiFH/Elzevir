@@ -421,6 +421,7 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% for desk in desks %}{% if desk.selected %}<input type="hidden" name="desk" value="{{ desk.id }}">{% endif %}{% endfor %}
   {% if on_site == Some(true) %}<input type="hidden" name="on_site" value="1">{% endif %}
+  {% if let AutomaticRenewalBox::Offered(true) = automatic_renewal %}<input type="hidden" name="automatic_renewal" value="1">{% endif %}
   <input type="hidden" name="codes" value="{{ codes.text }}">
   {% if let Some(chosen) = chosen_due %}<input type="hidden" name="due" value="{{ chosen.day }}">
   {% if chosen.keep %}<input type="hidden" name="keep_due" value="1">{% endif %}{% endif %}
