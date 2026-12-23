@@ -524,6 +524,7 @@ impl Transport for Routed {
         Ok(HttpAnswer {
             status: status.as_u16(),
             body: body.into_bytes(),
+            retry_after: None,
         })
     }
 }

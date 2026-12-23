@@ -204,6 +204,7 @@ pub mod serial_items;
 pub mod serials;
 pub mod server_test;
 pub mod shelf_inventory;
+pub mod source_health;
 pub mod source_search;
 pub mod source_servers;
 pub mod spelling;

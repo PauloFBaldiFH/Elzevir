@@ -124,15 +124,20 @@ pub(super) fn source_server(command: &ServerCommand, output: &WriteOutput) -> To
             ) => Touches::default()
                 .ids(E::SourceServer, ids.iter().map(|id| id.0))
                 .or(Untouched::Run),
-            Some(ServerOutput::Moved | ServerOutput::Removed | ServerOutput::Marked) | None => {
-                Touched::Nothing(Untouched::Run)
-            }
+            Some(
+                ServerOutput::Moved
+                | ServerOutput::Removed
+                | ServerOutput::Marked
+                | ServerOutput::Heard,
+            )
+            | None => Touched::Nothing(Untouched::Run),
         },
         ServerCommand::Edit { id, .. }
         | ServerCommand::SetState { id, .. }
         | ServerCommand::Move { id, .. }
         | ServerCommand::Remove { id, .. } => one(E::SourceServer, id.0),
         ServerCommand::Mark { .. } => Touched::Nothing(Untouched::NoHistory),
+        ServerCommand::Heard(_) => Touched::Nothing(Untouched::Run),
     }
 }
 

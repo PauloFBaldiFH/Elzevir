@@ -1249,6 +1249,8 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 291: the login of the servers records are copied from (copy-cataloging.md, item 10).
     include_str!("source_server_logins.sql"),
+    // 292: how those servers have been answering (copy-cataloging.md, items 17 to 21).
+    include_str!("source_server_health.sql"),
 ];
 
 /// The migration that creates `match_keys`.

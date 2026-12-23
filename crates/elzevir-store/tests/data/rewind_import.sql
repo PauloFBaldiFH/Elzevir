@@ -1,3 +1,6 @@
+-- Undo migration 292 (how the servers records are copied from have been answering).
+DROP TABLE source_server_days;
+DROP TABLE source_server_health;
 -- Undo migration 291 (the login of the servers records are copied from).
 DROP TABLE source_server_logins;
 -- Undo migration 290 (the loan, enrolment and hold choices that elzevir.toml could already set).

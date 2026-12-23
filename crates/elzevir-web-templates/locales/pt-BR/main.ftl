@@ -4760,6 +4760,11 @@ draft-search-ended = Busca encerrada: { $answered } de { $asked } { $asked ->
     [one] servidor respondeu
    *[other] servidores responderam
 }.
+draft-search-left = { $servers ->
+    [one] 1 servidor ficou de fora: a linha dele diz por quê.
+   *[other] { $servers } servidores ficaram de fora: cada linha diz por quê.
+}
+draft-search-network = O motivo pode ser a rede da biblioteca, porque a maioria dos servidores nem foi alcançada. Próximo passo: confira a conexão com a internet e busque de novo.
 draft-search-silent = Próximo passo: use as respostas que chegaram ou busque de novo mais tarde. Se um servidor continuar sem resposta, avise quem cuida da lista de servidores.
 draft-failed = A busca não chegou ao servidor.
 draft-found = { $total ->
@@ -4774,6 +4779,14 @@ draft-broken = Sem resposta: o servidor fechou a conexão.
 draft-slow-name = Sem resposta: o nome do servidor não foi encontrado em { $limit } s.
 draft-slow-connection = Sem resposta: a conexão não abriu em { $limit } s.
 draft-slow-answer = Sem resposta: a resposta não chegou em { $limit } s.
+draft-paused-failures = Não consultado: ficou várias vezes sem responder.
+draft-paused-blocked = Não consultado: o servidor bloqueia este programa.
+draft-paused-less = Não consultado: o servidor pediu menos consultas.
+draft-again-minutes = Uma busca volta a consultá-lo em { $minutes } min.
+draft-again-hours = Uma busca volta a consultá-lo em { $hours } h.
+draft-wrong-address = Não consultado: nenhum computador da rede tem o nome do servidor. Quem cuida da lista de servidores precisa corrigir o endereço.
+draft-wrong-port = Não consultado: nada responde na porta do servidor. Quem cuida da lista de servidores precisa corrigi-la.
+draft-wrong-certificate = Não consultado: o certificado do servidor não é válido. Quem cuida da lista de servidores precisa conferir o endereço.
 draft-refused = Recusa:
 draft-unreadable = Registros ilegíveis:
 draft-missing = Registros que o servidor não enviou:
