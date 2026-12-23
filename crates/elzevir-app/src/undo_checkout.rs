@@ -69,6 +69,9 @@ pub struct FilledHold {
     /// The last day the patron wants it, as stored.
     #[serde(default)]
     pub wanted_until: Option<String>,
+    /// The note on it.
+    #[serde(default)]
+    pub note: Option<String>,
 }
 
 /// A request to undo a checkout, from the desk only (item 38).
