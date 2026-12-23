@@ -20,6 +20,7 @@ use jiff::tz::TimeZone;
 
 const DUMP: &[u8] = include_bytes!("data/koha-patrons.sql");
 const ENDED_HOLDS: &[u8] = include_bytes!("data/koha-ended-holds.sql");
+const PAYMENT_TYPES: &[u8] = include_bytes!("data/koha-payment-types.sql");
 
 fn read(dump: &[u8]) -> KohaPlan {
     plan(
@@ -437,7 +438,7 @@ fn circulation_goes_in_batches_of_its_own() {
 
 #[test]
 fn accounts_come_whole_by_patron() {
-    let plan = read(DUMP);
+    let plan = read(&[DUMP, PAYMENT_TYPES].concat());
     let owners: Vec<(u64, usize, usize)> = plan
         .accounts
         .iter()
@@ -466,6 +467,10 @@ fn accounts_come_whole_by_patron() {
         (payment.amount, payment.outstanding),
         (Money(-100), Money(0))
     );
+    // The method comes by its name, and the register with every one the library had.
+    assert_eq!(payment.method.as_deref(), Some("Pix"));
+    assert_eq!(fine.method, None);
+    assert_eq!(plan.payment_methods, ["Pix", "Dinheiro"]);
     let apply = &plan.accounts[0].offsets[2];
     assert_eq!(
         (apply.credit, apply.debit, apply.kind.as_str(), apply.amount),

@@ -31,7 +31,7 @@
 | C-12 | 12 | The 10 patrons with the most closed loans | Grouping by patron; ordering by the count; top N | yes | R4 |
 | C-13 | 13 | Items with no barcode, by call number | "Is empty" on a text field (missing and empty text are the same answer); ordering by call number | no | R1 |
 | C-14 | 14 | Items not seen since a date, or never seen | A date parameter (the saved report has the date written in it and is edited by hand); "before or missing" | no | R1 |
-| C-15 | 15 | OPAC sign-ins of the last 30 days, with patron | Sign-in events as a source; a relative period | yes | open, see item 7 |
+| C-15 | 15 | OPAC sign-ins of the last 30 days, with patron | Sign-in events as a source; a relative period | yes | R5, as a count (item 7) |
 | C-16 | 16 | Authors with their number of titles, in author order | Grouping by a text field of a to-many relation (the Work's contributions); a count of distinct Works | no | R2 |
 | C-17 | 17 | Every Item in full: about forty columns of the Item, the Instance, and the Work, with prices, counters, notes, and status flags | Money, counters (total loans and renewals of the Item), internal notes behind their permission, many columns without a silent cut | no | R1, the counters in R4 |
 | C-18 | 18 | Records with no MARC control field 001 | Not applicable: Elzevir keeps no MARC record in the core. The switch list (R7) says so | no | not built |
@@ -46,9 +46,9 @@
 | C-27 | 31 | Checkouts made today, with patron | As C-25, on the issue date | yes | R4 |
 | C-28 | 32 | Checkouts made today of one material type, with patron | As C-27, with a filter on a coded value chosen from the library's own list | yes | R4 |
 
-7. **C-15 is open.** Elzevir records patron sign-ins for security, not as statistics. Whether they become a report source is a product and privacy choice for Paulo, asked when phase R4 is planned; until then the entry is not assigned.
-8. Thirteen entries are personal (C-03, C-04, C-05, C-06, C-09, C-10, C-11, C-12, C-15, C-22, C-25, C-27, C-28). They are assigned to R4: Paulo approved reports with patron fields on 2026-12-21, behind the permission, the granted branch, and History ([ADR 0027](../../adr/0027-compiled-report-queries.md), "Decisions on the open questions").
-9. By phase: R1 delivers C-01, C-02, C-07, C-13, C-14, C-17, C-21, and C-23; R2 delivers C-16 and C-24; R4 delivers the sixteen entries with loans, holds, account lines, or patrons. C-18 is never built, and C-15 waits for item 7. That is 26 of 28 at the end of R4.
+7. **C-15 is delivered as a count.** Elzevir records patron sign-ins for security, not as statistics. Paulo decided on 2026-12-23 that reports get them as a count only (sign-ins per day, per branch, per patron category), never as a list of who signed in: the record was collected for another purpose, and the count answers whether the OPAC is being used. It is card `RS5-04` of [doc 03](../../architecture/03-reconstruction-strategy.md), "Report Studio: phases R5 to R8", and the switch list says so for the Koha report that listed names.
+8. Thirteen entries are personal as Koha ran them (C-03, C-04, C-05, C-06, C-09, C-10, C-11, C-12, C-15, C-22, C-25, C-27, C-28). C-15 is delivered without its patron (item 7); the other twelve are assigned to R4: Paulo approved reports with patron fields on 2026-12-21, behind the permission, the granted branch, and History ([ADR 0027](../../adr/0027-compiled-report-queries.md), "Decisions on the open questions").
+9. By phase: R1 delivers C-01, C-02, C-07, C-13, C-14, C-17, C-21, and C-23; R2 delivers C-16 and C-24; R4 delivers the sixteen entries with loans, holds, account lines, or patrons. C-18 is never built, and C-15 comes in R5 without its patron (item 7). That is 26 of 28 at the end of R4.
 10. **Accepted in R1** (`RS1-08`): the eight entries of phase R1, as definitions run whole by the tests `corpus_tests`. What each leaves for later:
    - C-01 and C-17 have no loan columns until loans are rows of the report model (`RS4-01`, `RS4-06`). The same goes for the loan status of C-07.
    - The day and hour of the last change (C-07) is not a field: an Item does not keep one. What changed, when, and by whom is in its History.

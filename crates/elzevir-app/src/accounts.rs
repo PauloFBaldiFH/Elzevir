@@ -6,6 +6,7 @@ use elzevir_domain::account::{
 };
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::Source;
 use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -71,6 +72,10 @@ pub struct PaymentRequest {
     pub desk: BranchId,
     /// When, in the library's time zone.
     pub at: Zoned,
+    /// The method the payment was received in, when the staff say (item 51); only a payment
+    /// has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<crate::patron_payment_methods::PaymentMethodId>,
     /// The form this request came from; none when it came from no form, as in the replay
     /// of a day of Koha.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -108,6 +113,20 @@ pub enum PayRefusal {
     /// A debit named is not the patron's, owes nothing, or the list is too long.
     #[error("no such debit to pay")]
     UnknownLine,
+    /// The method is not in the register: another account removed it meanwhile.
+    #[error("no such payment method")]
+    UnknownMethod,
+    /// The library requires the method of a payment, from where that was decided (item 54).
+    #[error("the payment does not state its method")]
+    MethodRequired {
+        /// Where the choice comes from.
+        origin: Source,
+        /// The register has no method to state.
+        none_to_state: bool,
+    },
+    /// A write-off, a replacement or a compensation receives no money, so it has no method.
+    #[error("only a payment has a payment method")]
+    NothingReceived,
     /// The amount does not fit what is owed.
     #[error(transparent)]
     Amount(#[from] PaymentRefusal),
@@ -123,6 +142,16 @@ impl PayRefusal {
         match self {
             Self::UnknownPatron => "checkout-error-unknown-patron",
             Self::UnknownLine => "account-error-unknown-line",
+            Self::UnknownMethod => "account-error-unknown-method",
+            Self::MethodRequired {
+                none_to_state: false,
+                ..
+            } => "account-error-method-required",
+            Self::MethodRequired {
+                none_to_state: true,
+                ..
+            } => "account-error-method-required-none",
+            Self::NothingReceived => "account-error-nothing-received",
             Self::Amount(PaymentRefusal::NotPositive) => "account-error-not-positive",
             Self::Amount(PaymentRefusal::OverDue { .. }) => "account-error-over-due",
             Self::AlreadyRecorded(_) => "account-error-form-used",
@@ -481,6 +510,8 @@ pub struct AccountLine {
     /// Why the staff posted a manual charge or credit, a discount or a refund (item 39);
     /// none on any other line.
     pub reason: Option<String>,
+    /// The method a payment was received in, when it was said (item 51).
+    pub method: Option<String>,
     /// How much of a charge may be given back (item 47); zero on any other line.
     pub refundable: Money,
     /// Whether the line has the status `VOID`: a credit voided (item 32).
