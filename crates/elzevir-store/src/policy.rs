@@ -17,6 +17,7 @@ use elzevir_domain::guarantor::SharedFields;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
 use elzevir_domain::hold_pickup::MovableStatuses;
 use elzevir_domain::notice_email::NoticeEmail;
+use elzevir_domain::opac_policy::OpacRow;
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron::{AgeLimit, CardLength};
 use elzevir_domain::patron_form::{FormFields, PatronForm};
@@ -102,8 +103,30 @@ fn named<T>(
         .and_then(from_koha))
 }
 
+/// The institution row of the `opac` domain, `opac_account_settings`; empty when a fixture rebuilt
+/// a schema without it.
+pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
+    Ok(connection
+        .query_row(
+            "SELECT patron_details, approve_details, password_change, row_version
+               FROM opac_account_settings WHERE id = 1",
+            [],
+            |row| {
+                Ok(OpacRow {
+                    patron_details: flag(row, 0)?,
+                    approve_details: flag(row, 1)?,
+                    password_change: flag(row, 2)?,
+                    row_version: row.get(3)?,
+                })
+            },
+        )
+        .optional()?
+        .unwrap_or(OpacRow::EMPTY))
+}
+
 /// The institution row, `circulation_settings`; empty when a fixture rebuilt a schema
 /// without it.
+#[expect(clippy::too_many_lines, reason = "one line for each column")]
 pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<CirculationRow> {
     Ok(connection
         .query_row(

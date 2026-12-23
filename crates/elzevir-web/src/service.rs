@@ -307,10 +307,6 @@ mod tests {
             self.resolved(&PolicyRows::EMPTY)
         }
 
-        fn file_policy(&self) -> CirculationPolicy {
-            CirculationPolicy::koha_defaults()
-        }
-
         fn impact(
             &self,
             _: ChoiceKey,
