@@ -1,3 +1,9 @@
+-- Undo migration 312 (who gets the results of a schedule).
+DROP TABLE report_deliveries;
+DROP TABLE report_sent_empty;
+DROP TABLE report_recipients;
+DROP TABLE report_account_mail;
+DROP TABLE report_destinations;
 -- Undo migration 311 (the reports on a schedule).
 DROP TABLE report_scheduled_results;
 DROP TABLE report_schedules;

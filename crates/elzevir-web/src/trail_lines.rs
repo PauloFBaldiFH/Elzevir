@@ -251,6 +251,11 @@ impl<'a> Words<'a> {
                 fields,
                 how,
             } => (read_patrons(t, report, &fields, how), Vec::new()),
+            What::Delivered {
+                to,
+                outcome,
+                fields,
+            } => (delivered(t, &to, outcome, &fields), Vec::new()),
             What::Authority(edited) => (authority_edited(t, &edited), Vec::new()),
         }
     }
@@ -351,8 +356,24 @@ impl<'a> Words<'a> {
     }
 }
 
-/// Personal data of patrons read in a report, by the labels of the fields.
-fn read_patrons(t: &I18n, report: OpenedReport, fields: &[String], how: ReadHow) -> String {
+/// The result of a report that was sent to somebody, or was not.
+fn delivered(t: &I18n, to: &str, outcome: Outcome, fields: &[String]) -> String {
+    let how = report_studio::outcome(t, outcome);
+    let texts = [
+        ("to", to),
+        ("how", &*how),
+        ("fields", &patron_labels(t, fields)),
+    ];
+    let key = if fields.is_empty() {
+        "trail-reports-delivered"
+    } else {
+        "trail-reports-delivered-patrons"
+    };
+    t.get_texts(key, &texts)
+}
+
+/// Personal fields of patrons by their labels.
+fn patron_labels(t: &I18n, fields: &[String]) -> String {
     let patron = elzevir_app::reports::model::EntityId::Patron.entity();
     let fields: Vec<_> = (fields.iter())
         .map(|name| match patron.field(name) {
@@ -361,6 +382,11 @@ fn read_patrons(t: &I18n, report: OpenedReport, fields: &[String], how: ReadHow)
             None => name.clone(),
         })
         .collect();
+    fields.join(", ")
+}
+
+/// Personal data of patrons read in a report, by the labels of the fields.
+fn read_patrons(t: &I18n, report: OpenedReport, fields: &[String], how: ReadHow) -> String {
     let report = match report {
         OpenedReport::Own(number) => {
             t.get_with("trail-reports-run-own", "number", &number.to_string())
@@ -374,7 +400,7 @@ fn read_patrons(t: &I18n, report: OpenedReport, fields: &[String], how: ReadHow)
             ReadHow::Downloaded => "trail-reports-run-patrons-file",
             ReadHow::Kept => "trail-reports-keep-patrons",
         },
-        &[("report", &report), ("fields", &fields.join(", "))],
+        &[("report", &report), ("fields", &patron_labels(t, fields))],
     )
 }
 

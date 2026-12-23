@@ -177,6 +177,13 @@ fn dispatch(
             reports::schedules::change(tx, *by, changed)
         }
         WriteCommand::NoteReportSchedule(note) => reports::schedules::note(tx, note),
+        WriteCommand::NoteReportDelivery(note) => reports::deliveries::note(tx, note),
+        WriteCommand::ChangeReportDestination(by, change) => {
+            reports::deliveries::change(tx, *by, change)
+        }
+        WriteCommand::SetReportAddress(by, address) => {
+            reports::deliveries::set_address(tx, *by, address.as_deref())
+        }
         WriteCommand::SaveReport(owner, draft) => reports::save(tx, *owner, draft),
         WriteCommand::ImportMovements(cmd) => crate::movement_import::apply(tx, cmd),
         WriteCommand::ImportRecipe(page) => crate::recipe_catalog::write(tx, page),

@@ -277,6 +277,25 @@ const REPORT: Kept = Kept {
     back: "trail-report-back",
 };
 
+/// An address outside the accounts that gets results of reports
+/// (docs/specs/operations/reports.md, "Delivery of a report", item 11).
+const REPORT_DESTINATION: Kept = Kept {
+    entity: AuditEntity::ReportDestination,
+    access: crate::report_studio::delivery::keeps_destinations,
+    scope: "",
+    page: |_| crate::report_studio::delivery::DESTINATIONS.to_owned(),
+    address: |id| {
+        format!(
+            "{}/{id}/historico",
+            crate::report_studio::delivery::DESTINATIONS
+        )
+    },
+    about: "trail-report-destination-about",
+    gone: "trail-report-destination-gone",
+    list: crate::report_studio::delivery::DESTINATIONS,
+    back: "trail-report-destination-back",
+};
+
 /// The default values of a new record, one entity.
 const RECORD_DEFAULTS: Kept = Kept {
     entity: AuditEntity::Settings,
@@ -388,6 +407,7 @@ const RECENT: &[(&str, &Kept, Option<i64>)] = &[
     ("administration", &BRANCH, None),
     ("administration", &POLICY, None),
     ("administration", &SOURCE_SERVER, None),
+    ("reports", &REPORT_DESTINATION, None),
     (
         "administration",
         &RULES,
@@ -544,6 +564,11 @@ page!(
     /// `GET /equipe/admin/servidores/{id}/historico`: a server's History.
     source_server,
     SOURCE_SERVER
+);
+page!(
+    /// `GET /equipe/relatorios/destinos/{id}/historico`: a destination's History.
+    report_destination,
+    REPORT_DESTINATION
 );
 page!(
     /// `GET /equipe/periodicos/assinaturas/{id}/alteracoes`: a subscription's History. Its

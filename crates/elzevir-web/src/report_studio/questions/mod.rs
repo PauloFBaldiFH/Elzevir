@@ -3,6 +3,7 @@
 //! (docs/specs/operations/reports.md, "Report questions" and "Report run").
 
 pub(crate) mod address;
+pub(super) mod deliver;
 pub(super) mod files;
 pub(super) mod kept;
 pub(crate) mod scheduled;

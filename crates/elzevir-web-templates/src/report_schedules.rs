@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{I18n, Notice, ReportAnswer, ReportQuestion};
+use crate::{I18n, Notice, ReportAnswer, ReportQuestion, ScheduleSends};
 
 /// The schedules of a report, with the form of a new one, or one of them to change.
 #[derive(Template)]
@@ -44,6 +44,8 @@ pub struct ScheduleRow {
     pub login: String,
     /// Its last run: when, how it ended, and the page of its result.
     pub last: Option<(String, String, Option<String>)>,
+    /// To whom its last result went, and what became of it.
+    pub deliveries: Vec<String>,
     /// When it runs next.
     pub next: Option<String>,
     /// Whether it does not run for now.
@@ -70,6 +72,8 @@ pub struct ScheduleForm {
     pub at: String,
     /// What the report asks.
     pub questions: Vec<ReportQuestion>,
+    /// Who gets the result.
+    pub sends: ScheduleSends,
     /// Whether what the fields hold was typed and refused.
     pub unsaved: bool,
 }

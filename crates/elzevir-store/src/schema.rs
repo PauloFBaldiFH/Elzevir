@@ -1308,6 +1308,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("report_addresses.sql"),
     // 311: the reports on a schedule and their results (reports.md, "Reports on a schedule").
     include_str!("report_schedules.sql"),
+    // 312: who gets the results of a schedule (reports.md, "Delivery of a report").
+    include_str!("report_deliveries.sql"),
 ];
 
 /// The migration that creates `match_keys`.

@@ -29,10 +29,14 @@ pub struct ScheduledRound {
     pub kept: u64,
     /// Those that gave none, each with its reason on its page.
     pub stopped: u64,
+    /// The results that reached somebody.
+    pub delivered: u64,
+    /// Those that somebody may not have, or that did not go, each with its reason.
+    pub refused: u64,
 }
 
 /// Runs the reports whose day and time came, one after the other, while people leave room for
-/// them. What finds no room waits for the next round.
+/// them, and delivers their results. What finds no room waits for the next round.
 ///
 /// # Errors
 /// When the schedules could not be read, or the end of a run could not be written.
@@ -68,10 +72,11 @@ pub async fn run_scheduled_reports(state: &AppState) -> Result<ScheduledRound, R
             None => {}
         }
     }
+    super::deliver::deliver(state, &reader, &mut round).await?;
     Ok(round)
 }
 
-async fn away<T: Send + 'static>(
+pub(super) async fn away<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, ReportError> + Send + 'static,
 ) -> Result<T, ReportError> {
     (tokio::task::spawn_blocking(work).await)

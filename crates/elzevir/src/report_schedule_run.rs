@@ -35,8 +35,14 @@ pub(crate) async fn run(
         wait = EVERY;
         match run_scheduled_reports(&state).await {
             Ok(round) if round == ScheduledRound::default() => {}
-            Ok(ScheduledRound { kept, stopped }) => {
-                logging::emit(&instance, Event::ReportsScheduled(Some([kept, stopped])));
+            Ok(ScheduledRound {
+                kept,
+                stopped,
+                delivered,
+                refused,
+            }) => {
+                let counts = [kept, stopped, delivered, refused];
+                logging::emit(&instance, Event::ReportsScheduled(Some(counts)));
             }
             Err(_) => logging::emit(&instance, Event::ReportsScheduled(None)),
         }

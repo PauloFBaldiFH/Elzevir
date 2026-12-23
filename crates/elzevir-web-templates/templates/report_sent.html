@@ -1,0 +1,25 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("report-sent-title") }}{% endblock %}
+{% block content %}
+<div class="report-studio">
+<nav><a href="/equipe/relatorios/instituicao">{{ t.get("report-all-title") }}</a></nav>
+<h1>{{ t.get("report-sent-title") }}</h1>
+<p>{{ t.get("report-sent-about") }}</p>
+{% if let Some(notice) = notice %}<p id="report-sent-notice" class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if rows.is_empty() %}<p>{{ t.get("report-sent-none") }}</p>{% else %}
+<div class="studio-table"><table class="report-lines">
+<thead><tr><th scope="col">{{ t.get("report-sent-report") }}</th><th scope="col">{{ t.get("report-sent-ran-at") }}</th><th scope="col">{{ t.get("report-sent-lines") }}</th><th scope="col">{{ t.get("report-sent-until") }}</th><th scope="col">{{ t.get("report-sent-from") }}</th></tr></thead>
+<tbody>{% for row in rows %}<tr>
+<th scope="row"><a href="{{ row.address }}">{{ row.title }}<span class="visually-hidden"> · {{ row.ran_at }}</span></a></th>
+<td>{{ row.ran_at }}</td><td>{{ row.lines }}</td><td>{{ row.until }}</td><td>{{ row.from }}</td>
+</tr>{% endfor %}</tbody></table></div>{% endif %}
+<form class="currency-form" method="post" action="/equipe/relatorios/entregas" data-unsaved="{{ unsaved }}" aria-labelledby="report-mail-title">
+<h2 id="report-mail-title">{{ t.get("report-sent-mail") }}</h2>
+<p class="form-hint">{% if mails %}{{ t.get("report-sent-mail-hint") }}{% else %}{{ t.get("report-sent-no-mail") }}{% endif %}</p>
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="currency-fields"><label>{{ t.get("report-destination-email") }}
+<input type="email" name="email" maxlength="254" value="{{ email }}" autocomplete="email"{% if unsaved %} aria-invalid="true" aria-describedby="report-sent-notice" autofocus{% endif %}></label></div>
+<div class="currency-buttons"><button type="submit">{{ t.get("registries-save") }}</button></div>
+</form>
+</div>
+{% endblock %}

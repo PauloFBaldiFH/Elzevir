@@ -95,6 +95,8 @@ pub enum AuditEntity {
     Donor,
     /// A saved report, of a person or of the institution.
     Report,
+    /// An address outside the accounts that gets results of reports.
+    ReportDestination,
 }
 
 /// The id of the one [`AuditEntity::CirculationRules`] entity.
@@ -116,7 +118,7 @@ pub const RECORD_DEFAULTS: i64 = 7;
 
 impl AuditEntity {
     /// Every kind, in number order.
-    pub const ALL: [Self; 26] = [
+    pub const ALL: [Self; 27] = [
         Self::Hub,
         Self::Work,
         Self::Instance,
@@ -143,6 +145,7 @@ impl AuditEntity {
         Self::SourceServer,
         Self::Donor,
         Self::Report,
+        Self::ReportDestination,
     ];
 
     /// The number `audit_entities.entity_kind` stores. Hub to Item keep the numbers of
@@ -176,6 +179,7 @@ impl AuditEntity {
             Self::SourceServer => 24,
             Self::Donor => 25,
             Self::Report => 26,
+            Self::ReportDestination => 27,
         }
     }
 
@@ -356,6 +360,23 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         | WriteCommand::RestoreLeftoversRemoved(_)
         // The result it keeps, or why there is none, shows on the page of the report.
         | WriteCommand::NoteReportSchedule(_) => Touched::Nothing(Untouched::Internal),
+        WriteCommand::NoteReportDelivery(note) => match note.outcome {
+            // A message about to leave; what became of it is another line.
+            crate::reports::delivery::Outcome::Waiting => Touched::Nothing(Untouched::Internal),
+            _ => one(E::Report, note.report_id),
+        },
+        WriteCommand::ChangeReportDestination(staff, change) => {
+            use crate::reports::delivery::DestinationChange as C;
+            let touched = Touches::default().id(E::StaffAccount, staff.0);
+            match change {
+                C::Make(_) => touched.maybe(
+                    E::ReportDestination,
+                    as_variant!(output, WriteOutput::ReportDestinationMade).copied(),
+                ),
+                C::Set(id, _) | C::Delete(id, _) => touched.id(E::ReportDestination, id.0),
+            }
+            .or(Untouched::Bulk)
+        }
         WriteCommand::ConfirmCapture(_) => {
             let Some(family) = as_variant!(output, WriteOutput::Capture) else {
                 return Touched::Nothing(Untouched::Bulk);
@@ -365,7 +386,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
                 .id(E::Instance, family.instance.0)
                 .or(Untouched::Bulk)
         }
-        WriteCommand::RecordReportRun(staff, _) | WriteCommand::ChangeReportGroup { by: staff, .. } => one(E::StaffAccount, staff.0),
+        WriteCommand::RecordReportRun(staff, _) | WriteCommand::SetReportAddress(staff, _) | WriteCommand::ChangeReportGroup { by: staff, .. } => one(E::StaffAccount, staff.0),
         WriteCommand::KeepReportResult(staff, keep) => of_report(*staff, keep.report_id),
         WriteCommand::ChangeReportAddress(staff, change) => {
             use crate::reports::address::AddressChange as C;

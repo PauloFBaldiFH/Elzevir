@@ -7,6 +7,7 @@
 mod advanced_panel;
 mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
+mod report_delivery;
 mod report_editor;
 mod report_institution;
 mod report_kept;
@@ -232,6 +233,9 @@ pub use purchase_suggestions::{
 };
 pub use relation_map::{
     Carries, RelationBlock, RelationColumn, RelationGroup, RelationLine, RelationMap, Tie,
+};
+pub use report_delivery::{
+    DestinationForm, DestinationRow, ReportDestinations, ReportsSent, ScheduleSends, SentRow,
 };
 pub use report_editor::ReportEditor;
 pub use report_institution::{
