@@ -29,7 +29,7 @@ use crate::circulation_rules::read_rules;
 use crate::long_overdue::{charged_for_loss, post_charges, processing_fee};
 use crate::lost_credits::{forgive_growing_fine, take_back_forgiven};
 use crate::lost_found::{FoundAt, give_back, lost_on, undo_charges};
-use crate::returns::close_loan;
+use crate::returns::{LoanEnd, close_loan};
 use crate::writer::WriteTx;
 use crate::{CommandFailed, ElzevirStore, StoreError};
 
@@ -446,8 +446,9 @@ pub(crate) fn item_found(
     connection: &Connection,
     item: i64,
     place: FoundAt,
-    at: &str,
+    (now, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<Option<ReturnClaimId>> {
+    let at = now.to_string();
     let Some(claim) = open_claim(connection, item)? else {
         connection.execute(
             "UPDATE return_claims SET found_at = ?2
@@ -458,10 +459,16 @@ pub(crate) fn item_found(
         )?;
         return Ok(None);
     };
-    close(connection, claim.id, ClaimOutcome::FoundHere, at)?;
+    close(connection, claim.id, ClaimOutcome::FoundHere, &at)?;
     if let Some(holding) = still_out(connection, claim.loan)? {
-        close_overdue(connection, claim.patron, item, OverdueStatus::Returned, at)?;
-        close_loan(connection, claim.loan, at, place.desk.unwrap_or(holding))?;
+        close_overdue(connection, claim.patron, item, OverdueStatus::Returned, &at)?;
+        let end = LoanEnd {
+            returned: now,
+            now,
+            branch: place.desk.unwrap_or(holding),
+            policy,
+        };
+        close_loan(connection, claim.loan, &end)?;
     }
     Ok(Some(claim.id))
 }
@@ -482,7 +489,11 @@ pub(crate) fn item_given_up(
 /// Only a claim, or Koha before the switch, leaves such a loan open.
 ///
 /// Koha: `Koha::Account::Line::apply`, with `onpayment` in `MarkLostItemsAsReturned`.
-pub(crate) fn loss_settled(connection: &Connection, debit: i64, at: &str) -> rusqlite::Result<()> {
+pub(crate) fn loss_settled(
+    connection: &Connection,
+    debit: i64,
+    (now, policy): (&Zoned, &CirculationPolicy),
+) -> rusqlite::Result<()> {
     let loan: Option<i64> = connection
         .query_row(
             "SELECT l.id FROM account_lines a
@@ -495,7 +506,13 @@ pub(crate) fn loss_settled(connection: &Connection, debit: i64, at: &str) -> rus
     if let Some(loan) = loan
         && let Some(holding) = still_out(connection, loan)?
     {
-        close_loan(connection, loan, at, holding)?;
+        let end = LoanEnd {
+            returned: now,
+            now,
+            branch: holding,
+            policy,
+        };
+        close_loan(connection, loan, &end)?;
     }
     Ok(())
 }

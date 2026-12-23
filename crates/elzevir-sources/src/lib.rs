@@ -6,6 +6,7 @@
 
 pub mod ber;
 mod cql;
+mod credentials;
 mod response;
 mod server_test;
 pub mod z3950;
@@ -22,10 +23,11 @@ use elzevir_app::drafts::{
 };
 
 use elzevir_app::source_servers::{
-    DEFAULT_TIMEOUT_SECONDS, MAX_TIMEOUT_SECONDS, ServerAccess, ServerEntry,
+    DEFAULT_TIMEOUT_SECONDS, MAX_TIMEOUT_SECONDS, ServerAccess, ServerEntry, ServerPassword,
 };
 
 pub use cql::cql;
+pub use credentials::Credentials;
 pub use elzevir_app::source_servers::{RecordCharset, RecordSyntax, SruVersion};
 pub use response::{MAX_RESPONSE_BYTES, ParsedResponse, parse};
 pub use server_test::test_server;
@@ -51,6 +53,8 @@ pub struct SruServer {
     pub timeout: Duration,
     /// The server's CQL index of each query field (Koha `sru_fields`).
     pub fields: HashMap<DraftField, String>,
+    /// Who it is told is asking.
+    pub credentials: Credentials,
 }
 
 /// One draft server of the institution, SRU or Z39.50, in the order of its list.
@@ -62,8 +66,11 @@ pub enum DraftServer {
     Z3950(Z3950Server),
 }
 
-impl From<&ServerEntry> for DraftServer {
-    fn from(entry: &ServerEntry) -> Self {
+impl DraftServer {
+    /// The server of `entry`, asked with `password` when one is kept for it.
+    #[must_use]
+    pub fn new(entry: &ServerEntry, password: Option<ServerPassword>) -> Self {
+        let credentials = Credentials::new(&entry.login, password);
         let name = entry.name.clone();
         let timeout = Duration::from_secs(entry.timeout_seconds.into());
         match entry.access.clone() {
@@ -74,6 +81,7 @@ impl From<&ServerEntry> for DraftServer {
                 record_schema: sru.record_schema,
                 timeout,
                 fields: sru.fields.into_iter().collect(),
+                credentials,
             }),
             ServerAccess::Z3950(z3950) => Self::Z3950(Z3950Server {
                 name,
@@ -83,13 +91,12 @@ impl From<&ServerEntry> for DraftServer {
                 syntax: z3950.syntax,
                 charset: z3950.charset,
                 query: z3950.query,
+                credentials,
                 timeout,
             }),
         }
     }
-}
 
-impl DraftServer {
     /// The server's name.
     #[must_use]
     pub fn name(&self) -> &str {
@@ -134,12 +141,18 @@ pub enum TransportError {
 
 /// A plain HTTP GET with a time limit and a body limit.
 pub trait Transport: Send + Sync {
-    /// Fetches `url`.
+    /// Fetches `url`, with `authorization` in the header of that name. Another host the
+    /// answer may lead to never gets it.
     ///
     /// # Errors
     ///
     /// When nothing usable came back in time.
-    fn get(&self, url: &str, timeout: Duration) -> Result<HttpAnswer, TransportError>;
+    fn get(
+        &self,
+        url: &str,
+        authorization: Option<&str>,
+        timeout: Duration,
+    ) -> Result<HttpAnswer, TransportError>;
 
     /// Whether it connects to the servers themselves. Through a proxy, the proxy finds and
     /// reaches them, and this computer may not be able to.
@@ -149,8 +162,13 @@ pub trait Transport: Send + Sync {
 }
 
 impl<T: Transport> Transport for &T {
-    fn get(&self, url: &str, timeout: Duration) -> Result<HttpAnswer, TransportError> {
-        (**self).get(url, timeout)
+    fn get(
+        &self,
+        url: &str,
+        authorization: Option<&str>,
+        timeout: Duration,
+    ) -> Result<HttpAnswer, TransportError> {
+        (**self).get(url, authorization, timeout)
     }
 
     fn direct(&self) -> bool {
@@ -297,7 +315,7 @@ fn ask_sru<R>(
 ) -> SourceOutcome<R> {
     let started = Instant::now();
     let first = sru_url_of(server, fields, first_of(page), DRAFTS_PER_PAGE);
-    let (total, records, skipped) = match retrieve(transport, &first, server.timeout) {
+    let (total, records, skipped) = match retrieve(transport, server, &first, server.timeout) {
         Ok(answer) => answer,
         Err(Unanswered::Silent(_)) => return SourceOutcome::NoResponse,
         Err(Unanswered::Refused(message)) => return SourceOutcome::Refused(message),
@@ -311,7 +329,7 @@ fn ask_sru<R>(
         }
         let url = sru_url_of(server, fields, found.next(), found.missing());
         // What already came is worth more than a failure after it.
-        more = retrieve(transport, &url, left)
+        more = retrieve(transport, server, &url, left)
             .is_ok_and(|(_, records, skipped)| found.add(records, skipped));
     }
     found.outcome(&format!("sru:{}", server.name), read)
@@ -328,18 +346,28 @@ pub(crate) enum Unanswered {
 /// One searchRetrieve: the total, the readable records and how many were not.
 fn retrieve(
     transport: &impl Transport,
+    server: &SruServer,
     url: &str,
     timeout: Duration,
 ) -> Result<(u64, Vec<ReceivedRecord>, u32), Unanswered> {
-    let answer = transport.get(url, timeout).map_err(|error| match error {
-        TransportError::TooLarge => Unanswered::Refused(error.to_string()),
-        silent => Unanswered::Silent(silent),
-    })?;
+    let authorization = server.credentials.authorization();
+    let answer = transport
+        .get(
+            url,
+            authorization.as_ref().map(|text| text.as_str()),
+            timeout,
+        )
+        .map_err(|error| match error {
+            TransportError::TooLarge => Unanswered::Refused(error.to_string()),
+            silent => Unanswered::Silent(silent),
+        })?;
     if !(200..300).contains(&answer.status) {
         return Err(Unanswered::Refused(format!("HTTP {}", answer.status)));
     }
     match parse(&answer.body) {
-        Ok(ParsedResponse::Diagnostic(message)) => Err(Unanswered::Refused(message)),
+        Ok(ParsedResponse::Diagnostic(message)) => {
+            Err(Unanswered::Refused(server.credentials.hidden_in(message)))
+        }
         Ok(ParsedResponse::Records {
             total,
             records,
