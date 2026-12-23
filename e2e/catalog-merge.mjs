@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Merging two Instances from the canvas (docs/specs/catalog/record-merge.md, section 8;
-// evolution roadmap item W3-04): "Merge…" finds the other block by its barcode, shows the two
+// Merging two Instances from the canvas and undoing it (docs/specs/catalog/record-merge.md,
+// sections 8 and 9; evolution roadmap item W3-04): "Merge…" finds the other block by its barcode, shows the two
 // side by side, and merges only after every choice is made; the focus starts on Cancel, so the
 // `Enter` that opened the dialog never merges; swapping keeps the two and turns the direction;
-// something changed since merges nothing and keeps the answers given.
+// something changed since merges nothing and keeps the answers given. The notice offers to
+// undo the merge, and `M` or a drop opens the same comparison with the other block chosen.
 //
 // Usage: node catalog-merge.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -151,8 +152,96 @@ async function check(name, browser, base, dir) {
   await Promise.all([page.waitForEvent("load"), page.keyboard.press("Enter")]);
   const left = db.prepare("SELECT title, publisher, (SELECT count(*) FROM items WHERE instance_id = instances.id) AS items, (SELECT count(*) FROM works) AS works FROM instances").all();
   assert.deepEqual(left.map((found) => ({ ...found })), [{ title: "Caderno do rio", publisher: "Azul", items: 2, works: 1 }], `${name}: one record with the two Items`);
-  await page.goto(`${base}/equipe/acervo?q=caderno`);
-  assert.equal(await page.locator("li.family").count(), 1, `${name}: one family in the listing`);
+  // The search follows a change a moment later.
+  const listed = async (families) => {
+    const until = Date.now() + 15000;
+    do await page.goto(`${base}/equipe/acervo?q=caderno`);
+    while ((await page.locator("li.family").count()) !== families && Date.now() < until);
+    assert.equal(await page.locator("li.family").count(), families, `${name}: families in the listing`);
+  };
+  await listed(1);
+
+  // The History of the one that stayed leads to the page that undoes it; "Undo" has the focus,
+  // and the two are back as they were, each with its Item and its Work.
+  const instances = () =>
+    db.prepare("SELECT title, publisher, (SELECT count(*) FROM items WHERE instance_id = instances.id) AS items FROM instances ORDER BY title").all().map((found) => ({ ...found }));
+  const apart = [
+    { title: "Caderno do rio", publisher: "Editora Azul", items: 1 },
+    { title: "Caderno do rio (repetido)", publisher: "Azul", items: 1 },
+  ];
+  const id = db.prepare("SELECT id FROM instances").get().id;
+  await page.goto(`${base}/equipe/acervo/instancia/${id}/historico`);
+  await page.locator('a[href^="/equipe/acervo/desfazer/"]').first().click();
+  await page.getByText("comes back to the catalog").waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Undo", `${name}: the focus is on Undo`);
+  await page.keyboard.press("Enter");
+  await page.getByText("Merge undone.").first().waitFor();
+  assert.deepEqual(instances(), apart, `${name}: the two are apart again`);
+
+  // In the full view the two families are on screen. M goes through the other Instances, then
+  // the other Works, and says each time what the choice does; Esc leaves with nothing done.
+  await listed(2);
+  await page.keyboard.press("Alt+z");
+  const card = (title, level) => page.locator("li.family", { has: page.locator(".row-title", { hasText: title }) }).locator(`.card-${level}`).first();
+  const [first, repeated] = [/^\s*Caderno do rio\s*$/, "(repetido)"];
+  await card(repeated, "instance").waitFor();
+  await card(first, "instance").waitFor();
+  const status = page.locator("#catalog-keys-status");
+  const pointed = (block) => block.evaluate((element) => element === document.activeElement);
+  await card(repeated, "instance").focus();
+  await page.keyboard.press("m");
+  assert.match(await status.textContent(), /^Merge:/, `${name}: M on an Instance merges first`);
+  assert.ok(await pointed(card(first, "instance")), `${name}: into the other Instance`);
+  await page.keyboard.press("ArrowDown");
+  assert.match(await status.textContent(), /^Move:/, `${name}: then it moves`);
+  assert.ok(await pointed(card(first, "work")), `${name}: under the other Work`);
+  await page.keyboard.press("Escape");
+  assert.ok(await status.isHidden(), `${name}: Esc ends the choice`);
+  assert.ok(await pointed(card(repeated, "instance")), `${name}: with the focus back`);
+  await page.keyboard.press("m");
+  await page.keyboard.press("Enter");
+  await seen("Choose what stays", "Enter opens the comparison with the other one chosen");
+  assert.equal(await focused(), "cancel", `${name}: the focus is on Cancel again`);
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+
+  // A Work dropped on the other one opens the same comparison, and a line says so on the way.
+  // A taller window holds both, clear of the search bar that stays at the top: a page that
+  // scrolls under the pointer starts no drag.
+  await page.setViewportSize({ width: 1440, height: 1700 });
+  await card(first, "work").evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
+  await card(repeated, "work").locator(".entity-pill").hover();
+  const from = await card(repeated, "work").locator(".entity-pill").boundingBox();
+  const to = await card(first, "work").boundingBox();
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2 + 12, from.y + from.height / 2, { steps: 4 });
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+  // Entering a block and moving over it are two events, one for each move.
+  await page.mouse.move(to.x + to.width / 2 + 3, to.y + to.height / 2 + 1, { steps: 3 });
+  await status.filter({ hasText: "Drop to merge" }).waitFor({ timeout: 15000 }).catch(() => assert.fail(`${name}: the line of the drop`));
+  await page.mouse.up();
+  await seen("Choose what stays", "the drop opens the comparison");
+  assert.ok(await status.isHidden(), `${name}: the line goes with the drop`);
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  assert.deepEqual(instances(), apart, `${name}: nothing was written on the way`);
+
+  // Merged by the keyboard alone, and undone from the notice with Ctrl+Z.
+  await card(repeated, "instance").focus();
+  await page.keyboard.press("m");
+  await page.keyboard.press("Enter");
+  await seen("Choose what stays", "the comparison");
+  await dialog.locator(".merge-all-kept").click();
+  await dialog.locator('[name=emptied][value="Work"]').check();
+  await confirm.click();
+  await dialog.getByRole("heading", { name: "Merged", exact: true }).waitFor({ timeout: 15000 });
+  await Promise.all([page.waitForEvent("load"), page.keyboard.press("Enter")]);
+  assert.equal(instances().length, 1, `${name}: merged again`);
+  const said = page.locator(".undo-notice .undo-said");
+  await said.filter({ hasText: "Saved." }).waitFor();
+  await Promise.all([page.waitForEvent("load"), page.keyboard.press("Control+z")]);
+  await said.filter({ hasText: "Merge undone." }).waitFor();
+  assert.deepEqual(instances(), apart, `${name}: Ctrl+Z undoes the merge`);
   db.close();
   await context.close();
 }
@@ -163,7 +252,7 @@ for (const name of browsers) {
   const browser = await playwright[name].launch();
   try {
     await check(name, browser, base, dir);
-    console.log(`${name}: two Instances are compared and merged, never by accident`);
+    console.log(`${name}: two Instances are compared, merged, never by accident, and undone`);
   } finally {
     await browser.close();
     const exited = server.exitCode === null && server.signalCode === null ? once(server, "exit") : null;
