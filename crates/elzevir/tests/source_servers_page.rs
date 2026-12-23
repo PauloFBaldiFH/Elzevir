@@ -111,11 +111,9 @@ impl Person {
     /// Confirms the preview of `page` with the servers in `chosen`.
     fn confirm(&self, page: &str, chosen: &[usize]) -> String {
         let list = between(page, "name=\"lista\" value=\"", '"');
-        let mut body = format!("lista={}", encoded(&unescaped(list)));
-        for place in chosen {
-            body.push_str(&format!("&servidor={place}"));
-        }
-        self.post(&format!("{LIST}/importar/confirmar"), &body)
+        let mut body = vec![format!("lista={}", encoded(&unescaped(list)))];
+        body.extend(chosen.iter().map(|place| format!("servidor={place}")));
+        self.post(&format!("{LIST}/importar/confirmar"), &body.join("&"))
     }
 
     fn add(&self, name: &str, more: &str) -> String {
@@ -140,7 +138,8 @@ fn unescaped(attribute: &str) -> String {
 
 /// `text` as a form writes it.
 fn encoded(text: &str) -> String {
-    text.bytes().map(|byte| format!("%{byte:02X}")).collect()
+    let bytes: Vec<String> = text.bytes().map(|byte| format!("%{byte:02X}")).collect();
+    bytes.concat()
 }
 
 /// A Z39.50 server as the form sends it, with `more` for the fields that differ.
@@ -644,7 +643,7 @@ fn the_preview_explains_each_server_that_does_not_enter() {
         "(2,'k.example.org','b',NULL,'Text','SUTRS','zed','biblio');\n",
     ));
     assert!(
-        koha.contains("In Koha it had a user or a password"),
+        koha.contains("In Koha it had a login or a password"),
         "{koha}"
     );
     assert!(

@@ -863,15 +863,26 @@ mod tests {
         assert!(matches!(refused(sql), ListUnreadable::Broken(_)));
     }
 
+    /// A few lines whose aliases would unfold into billions of names.
+    #[test]
+    fn a_yaml_that_unfolds_without_end_is_refused() {
+        let mut text = "- &a0 [x, x, x, x, x, x, x, x, x, x]\n".to_owned();
+        for level in 1..12 {
+            let before = vec![format!("*a{}", level - 1); 10].join(", ");
+            text = format!("{text}- &a{level} [{before}]\n");
+        }
+        let refused = read_list(text.as_bytes()).unwrap_err();
+        assert!(matches!(refused, ListUnreadable::Broken(_)), "{refused:?}");
+    }
+
     #[test]
     fn a_line_is_new_listed_repeated_or_a_problem() {
         let mut renamed = z3950("Another name");
         renamed.timeout_seconds = 60;
         let mut other = z3950("Example");
-        let ServerAccess::Z3950(access) = &mut other.access else {
-            unreachable!();
-        };
-        access.port = 211;
+        if let ServerAccess::Z3950(access) = &mut other.access {
+            access.port = 211;
+        }
         let mut again = other.clone();
         again.name = "Again".to_owned();
         let kept = [renamed, other.clone(), again];

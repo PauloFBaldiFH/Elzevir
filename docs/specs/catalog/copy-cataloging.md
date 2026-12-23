@@ -37,7 +37,7 @@ A cataloger with a book the library lacks finds it in another catalog, compares 
 6g. When somebody changed the server meanwhile, nothing is saved. The page says who saved, when, and what differs, field by field, between what is kept and what was typed. Saving again keeps what was typed; a link takes the version kept. Joining the two is left out: the difference is on the page and each field can be retyped.
 6h. Removing asks for a confirmation, which says that hiding keeps the server's settings and that records already brought keep their origin.
 
-Tests: `crates/elzevir/tests/source_servers_page.rs` (the screen through the running server), `crates/elzevir-sources/tests/server_test.rs` (each step of the test and each way it fails, against recorded answers), `crates/elzevir-app/src/source_servers.rs` (rules of each field), `crates/elzevir-store/tests/source_servers.rs` (commands, refusals, permissions, History, the single entry of the file, the migration), `crates/elzevir/src/source_directory.rs` (a search asks the list as it is now, with the marks of who searches) and `crates/elzevir/tests/draft_search.rs` (the command line asks the list).
+Tests: `crates/elzevir/tests/source_servers_page.rs` (the screen through the running server), `crates/elzevir-sources/tests/server_test.rs` (each step of the test and each way it fails, against recorded answers), `crates/elzevir-app/src/source_servers/mod.rs` (rules of each field), `crates/elzevir-store/tests/source_servers.rs` (commands, refusals, permissions, History, the single entry of the file, the migration), `crates/elzevir/src/source_directory.rs` (a search asks the list as it is now, with the marks of who searches) and `crates/elzevir/tests/draft_search.rs` (the command line asks the list).
 
 ## 2. Import, export, and Koha (`CC2-03`)
 
@@ -61,7 +61,7 @@ Tests: `crates/elzevir/tests/source_servers_page.rs` (the screen through the run
 
 Origin in Koha: `admin/z3950servers.pl`, `cataloguing/z3950_search.pl` and `cataloguing/z3950_auth_search.pl` (which servers are offered, their order and their marks), `C4::Breeding::_create_connection` and `_translate_query` (how each one is asked), and the ZOOM library for the port, the database and the options left empty.
 
-Tests: `crates/elzevir-app/src/koha_migration/source_servers.rs` (each column), `crates/elzevir-store/tests/source_servers.rs` (names, the same server, the second run), and `crates/elzevir-sources/tests/koha_source_servers_oracle.rs`, which compares the switch with what Koha 26.05 answered about the same fictional servers: which ones each search page offers, in which order, which are marked, and the address and the query sent to each SRU server (`tools/koha-parity/record_servers_switch.pl`).
+Tests: `crates/elzevir-app/src/koha_migration/source_servers.rs` (each column), `crates/elzevir-store/tests/source_servers.rs` (names, the same server, the second run), and `crates/elzevir-sources/tests/koha_source_servers_oracle.rs`, which compares the switch with what Koha 26.05 answered about the same fictional servers: which ones each search page offers, in which order, which are marked, and the address and the query sent to each SRU server (`tools/koha-parity/record_servers_switch.pl`). For the file: `crates/elzevir-app/src/source_servers/list_file.rs` (each format, the round trip, each problem and each limit), `crates/elzevir/tests/source_servers_page.rs` (from one running library to another, and the preview) and `e2e/source-servers.mjs` (by keyboard).
 
 ## 3. Passwords and settings per server (`CC2-04`)
 
