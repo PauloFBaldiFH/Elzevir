@@ -27,7 +27,10 @@ use crate::staff::Permission;
 pub use described::{RESOURCE, WordRule};
 pub use field::names;
 use joins::Builder;
-pub use text::{FUNCTIONS, Rule, YEAR};
+pub use text::{FUNCTIONS, MAIN_CLASS, NumberRule, Rule, YEAR};
+
+/// Columns the values of one field can make at most, all measures together.
+pub const MAX_ACROSS: usize = 100;
 
 /// The account that runs a report, as the report model sees it.
 #[derive(Debug, Clone, Copy)]
@@ -58,9 +61,27 @@ pub struct Query {
     totals: bool,
     limit: Option<u32>,
     of_branches: bool,
+    across: Option<Across>,
+}
+
+/// The values a report has a column for, to be read before its lines are.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Across {
+    /// Each value and what is shown of it, in the order of the columns, and one more than
+    /// `most` when there are more.
+    pub heads: Statement,
+    /// How many there can be.
+    pub most: usize,
 }
 
 impl Query {
+    /// What to read, and give to [`compile_across`], when the values of a field are columns.
+    /// Without it, the lines have only the measures of the whole line.
+    #[must_use]
+    pub const fn across(&self) -> Option<&Across> {
+        self.across.as_ref()
+    }
+
     /// Up to `most` lines after the first `skip`, in the order of the report.
     #[must_use]
     pub fn lines(&self, skip: u64, most: u64) -> Statement {
@@ -186,7 +207,20 @@ pub enum CompileError {
 /// # Errors
 /// Returns why this account cannot read the report with these answers.
 pub fn compile(filled: Filled<'_>, access: Access<'_>) -> Result<Query, CompileError> {
-    compile_under(filled, access, DECLARED)
+    compile_under(filled, access, DECLARED, &[])
+}
+
+/// The query of a report with a column for each of these values, which [`Query::across`] reads.
+/// They come after the groups and the measures of the whole line, each with every measure.
+///
+/// # Errors
+/// As [`compile`].
+pub fn compile_across(
+    filled: Filled<'_>,
+    access: Access<'_>,
+    heads: &[Option<Bound>],
+) -> Result<Query, CompileError> {
+    compile_under(filled, access, DECLARED, heads)
 }
 
 /// Where the compiler learns what an account may read. Always the model, except in the tests
@@ -206,6 +240,7 @@ fn compile_under(
     filled: Filled<'_>,
     access: Access<'_>,
     rules: Rules,
+    heads: &[Option<Bound>],
 ) -> Result<Query, CompileError> {
     fit(filled.report, filled.answers)?;
     let definition = filled.report.definition();
@@ -216,17 +251,18 @@ fn compile_under(
         // Without groups, its one line is the total.
         Show::Summary(summary) => summary.totals && !summary.groups.is_empty(),
     };
-    let (lines, of_branches) = builder().lines(definition)?;
+    let (lines, of_branches) = builder().lines(definition, heads)?;
     Ok(Query {
         lines,
         of_branches,
         total: if totals {
-            builder().totals(definition, limit)?
+            builder().totals(definition, limit, heads)?
         } else {
             builder().total(definition, limit)?
         },
         totals,
         limit,
+        across: builder().across(definition)?,
     })
 }
 
