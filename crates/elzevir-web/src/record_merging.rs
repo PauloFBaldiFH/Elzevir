@@ -86,7 +86,7 @@ const fn block(entity: EntityKind, id: i64) -> EntityRef {
 }
 
 /// Where `absorbed` is merged from.
-fn endpoint(absorbed: EntityRef) -> String {
+pub(crate) fn endpoint(absorbed: EntityRef) -> String {
     let kind = match absorbed.entity {
         EntityKind::Hub => "matriz",
         EntityKind::Work => "obra",
@@ -96,7 +96,7 @@ fn endpoint(absorbed: EntityRef) -> String {
 }
 
 /// What names `block` in the field, as the canvas writes it.
-fn named(block: EntityRef) -> String {
+pub(crate) fn named(block: EntityRef) -> String {
     format!("bf:{}/{}", block.entity.bibframe().class_name(), block.id)
 }
 
@@ -299,7 +299,7 @@ fn authorize(state: &AppState, headers: &HeaderMap) -> Result<ActiveSession, Sta
 }
 
 /// Why nothing was merged.
-fn refusal_text(t: &I18n, refusal: &CatalogRefusal) -> String {
+pub(crate) fn refusal_text(t: &I18n, refusal: &CatalogRefusal) -> String {
     let CatalogRefusal::Merge(refusal) = refusal else {
         return t.get(match refusal {
             CatalogRefusal::Stale { .. } => "merge-record-stale",
@@ -312,6 +312,10 @@ fn refusal_text(t: &I18n, refusal: &CatalogRefusal) -> String {
         | MergeRefusal::UndecidedWork(_)
         | MergeRefusal::UndecidedHub => t.get("merge-record-undecided"),
         MergeRefusal::TooMuch => t.get("merge-record-too-much"),
+        MergeRefusal::TooManyApart { limit } => t.get_numbers(
+            "record-duplicates-too-many",
+            &[("limit", u64::try_from(*limit).unwrap_or(u64::MAX))],
+        ),
         MergeRefusal::Related => t.get("merge-record-related"),
         MergeRefusal::BothDeposited => t.get("merge-record-both-deposited"),
         MergeRefusal::Emptied(_) => t.get("merge-record-emptied"),
