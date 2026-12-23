@@ -7,6 +7,7 @@
 mod advanced_panel;
 mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
+mod report_editor;
 mod report_run;
 mod staff_invoices;
 mod staff_repository;
@@ -169,8 +170,8 @@ pub use catalog_settings::{
     BarcodeFormatChoice, ProfileForm, StaffCatalogSettings, TableInspection, VersionRow,
 };
 pub use circulation_choices::{
-    ChoiceGroupShown, ChoiceShown, MatrixRowShown, StaffBlockMatrix, StaffCirculationChoices,
-    StaffExceptionReasons,
+    ChoiceGroupShown, ChoiceShown, FileValues, MatrixRowShown, StaffBlockMatrix,
+    StaffCirculationChoices, StaffExceptionReasons,
 };
 pub use contents::{
     BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, ContentPreview, ContentPreviewFrame,
@@ -222,6 +223,7 @@ pub use purchase_suggestions::{
 pub use relation_map::{
     Carries, RelationBlock, RelationColumn, RelationGroup, RelationLine, RelationMap, Tie,
 };
+pub use report_editor::ReportEditor;
 pub use report_run::{ReportAnswer, ReportHeading, ReportQuestion, ReportRun, ReportRunLines};
 pub use staff_account::{BranchBox, ReachView, StaffAccountPage};
 pub use staff_authority_duplicates::{
@@ -377,14 +379,14 @@ pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, CategoryMoveView, ChosenDueField,
     CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption, DuplicateRow,
     DuplicatesView, EnrolmentEnding, EntryTyped, ExtraInput, FieldRule, FirstCategoryView,
-    GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow, ListedCode, LoanLine,
-    Notice, PasswordSection, PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader,
-    PatronLine, ReductionTyped, RestrictionLift, RestrictionRow, RestrictionTyped, SheetChoices,
-    SheetLineView, SheetResult, SituationAction, SituationRow, SlipLine, SlipSection,
-    StaffChargeReduction, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffManualEntry,
-    StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors,
-    StaffPatronPaymentMethods, StaffPatronRestrictions, StaffPatronSheet, StaffPatrons,
-    StaffRenewal, StaffRestrictionTypes, StatusChip,
+    GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow, ListedCode,
+    LoanCountLine, LoanLine, Notice, PasswordSection, PatronFieldForm, PatronFormRules,
+    PatronFormValues, PatronHeader, PatronLine, ReductionTyped, RestrictionLift, RestrictionRow,
+    RestrictionTyped, SheetChoices, SheetLineView, SheetResult, SituationAction, SituationRow,
+    SlipLine, SlipSection, StaffChargeReduction, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory,
+    StaffLoanCounts, StaffManualEntry, StaffPatron, StaffPatronCategories, StaffPatronFields,
+    StaffPatronForm, StaffPatronGuarantors, StaffPatronPaymentMethods, StaffPatronRestrictions,
+    StaffPatronSheet, StaffPatrons, StaffRenewal, StaffRestrictionTypes, StatusChip,
 };
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
 pub use staff_print_settings::{
