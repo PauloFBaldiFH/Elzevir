@@ -2656,6 +2656,8 @@ fn a_lost_item_found_at_the_checkin_gives_back_what_was_owed_and_paid_but_not_wr
             processing_refunded: Some(Money(300)),
             restored: false,
             charged: None,
+            no_refund: None,
+            credits_used: None,
         }
     );
     assert_eq!(
@@ -2744,6 +2746,8 @@ fn the_lostreturn_rule_chooses_what_finding_the_item_gives_back() {
             processing_refunded: Some(Money(300)),
             restored: true,
             charged: None,
+            no_refund: None,
+            credits_used: None,
         }
     );
     assert_eq!(
@@ -2780,6 +2784,8 @@ fn the_charge_rule_charges_the_fine_of_the_last_loan_up_to_the_checkin() {
             processing_refunded: Some(Money(300)),
             restored: false,
             charged: Some(Money(500)),
+            no_refund: None,
+            credits_used: None,
         }
     );
     assert_eq!(
