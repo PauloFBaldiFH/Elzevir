@@ -759,6 +759,14 @@ pub(super) static LOAN: Entity = Entity {
         Field::new("issued_hour", "studio-field-issued-hour", Kind::Number).clock("issued_at"),
         Field::new("due_on", "studio-field-due-on", Kind::Date).clock("due"),
         Field::new("due_at", "studio-field-due-at", Kind::Moment).clock("due"),
+        Field {
+            source: Source::Overdue,
+            ..Field::new("overdue", "studio-field-overdue", Kind::YesNo)
+        },
+        Field {
+            source: Source::Overdue,
+            ..Field::new("days_overdue", "studio-field-days-overdue", Kind::Number)
+        },
         Field::new("returned_on", "studio-field-returned-on", Kind::Date)
             .clock("returned_at")
             .optional(),

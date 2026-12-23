@@ -1275,29 +1275,36 @@ const MIGRATIONS: &[&str] = &[
     include_str!("return_claims.sql"),
     // 299: the login of the servers records are copied from (copy-cataloging.md, item 10).
     include_str!("source_server_logins.sql"),
-    // 300: the choices about the patron's account in the OPAC (policy-choices.md, item 36).
+    // 300: what undoes a merge of authorities (authority-merge.md, item 56).
+    include_str!("authority_merge_undo.sql"),
+    // 301: the donors (gifts.md, items 1 to 14).
+    include_str!("donors.sql"),
+    // 302: the ages of the patron categories (category-ages.md, item 1), columns and index
+    // added by `category_ages::add_columns` when missing.
+    "SELECT 1;",
+    // 303: the choices about the patron's account in the OPAC (policy-choices.md, item 36).
     include_str!("opac_account_settings.sql"),
-    // 301: the choices about the money of a lost Item and about credits (lost-items.md, items 4
+    // 304: the choices about the money of a lost Item and about credits (lost-items.md, items 4
     // and 16; account.md, item 40), columns added by
     // `circulation_settings::add_lost_item_columns`,
     // `circulation_settings::add_auto_credits_column`.
     "",
-    // 302: the second copy of a title, holds filled at check-in and what may be held
+    // 305: the second copy of a title, holds filled at check-in and what may be held
     // (desk-exceptions.md, item 33; holds.md, items 6a and 14a), columns added by
     // `circulation_settings::add_several_copies_column`,
     // `circulation_settings::add_fill_holds_column`,
     // `circulation_settings::add_hold_subject_columns`.
     "",
-    // 303: the choices about staff accounts (policy-choices.md, item 42).
+    // 306: the choices about staff accounts (policy-choices.md, item 42).
     include_str!("staff_settings.sql"),
-    // 304: the choices about closed days, overdue restrictions, renewals and withdrawing
+    // 307: the choices about closed days, overdue restrictions, renewals and withdrawing
     // (policy-choices.md, items 43 to 46), columns added by
     // `circulation_settings::add_hold_closed_days_columns`,
     // `circulation_settings::add_overdue_ends_columns`,
     // `circulation_settings::add_renew_with_copies_columns`,
     // `circulation_settings::add_block_withdrawing_columns`.
     "",
-    // 305: the choices about held Items, sign-ins, long overdues and scanned barcodes
+    // 308: the choices about held Items, sign-ins, long overdues and scanned barcodes
     // (policy-choices.md, items 47 to 49; account.md, item 25a), columns added by
     // `circulation_settings::add_held_items_columns`,
     // `circulation_settings::add_sign_in_columns`,
@@ -1485,14 +1492,16 @@ const SUGGESTER_HOLD_VERSION: i64 = 293;
 const SELF_RENEWAL_VERSION: i64 = 295;
 /// The migration of the claims of returned Items and of their choices (W3-19).
 const RETURN_CLAIMS_VERSION: i64 = 298;
+/// The version that adds the ages of the patron categories.
+const CATEGORY_AGES_VERSION: i64 = 302;
 /// The migration that adds the choices about the money of a lost Item and about credits.
-const MONEY_CHOICES_VERSION: i64 = 301;
+const MONEY_CHOICES_VERSION: i64 = 304;
 /// The migration that adds the second copy of a title, holds filled at check-in and what may be held.
-const HOLD_SUBJECTS_VERSION: i64 = 302;
+const HOLD_SUBJECTS_VERSION: i64 = 305;
 /// The migration that adds the choices about closed days, overdue restrictions, renewals and withdrawing.
-const LOAN_ENDS_VERSION: i64 = 304;
+const LOAN_ENDS_VERSION: i64 = 307;
 /// The migration that adds the choices about held Items, sign-ins, long overdues and scanned barcodes.
-const DESK_CHOICES_VERSION: i64 = 305;
+const DESK_CHOICES_VERSION: i64 = 308;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1789,6 +1798,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::suggestion_decisions::add_hold_column(connection)?;
         }
         SELF_RENEWAL_VERSION => crate::self_renewal::add_columns(connection)?,
+        CATEGORY_AGES_VERSION => crate::category_ages::add_columns(connection)?,
         MONEY_CHOICES_VERSION => {
             crate::circulation_settings::add_lost_item_columns(connection)?;
             crate::circulation_settings::add_auto_credits_column(connection)?;

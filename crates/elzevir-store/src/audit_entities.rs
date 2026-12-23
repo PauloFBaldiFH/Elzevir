@@ -266,6 +266,11 @@ const PAST: &[(&str, E, Found)] = &[
         Id("$.Patrons.ChangeCategory.SetSelfRenewal.category"),
     ),
     (
+        "patrons.set_category_ages",
+        E::PatronCategory,
+        Id("$.Patrons.ChangeCategory.SetAges.category"),
+    ),
+    (
         "patrons.set_category_long_overdue",
         E::PatronCategory,
         Id("$.Patrons.ChangeCategory.SetLongOverdue.category"),
