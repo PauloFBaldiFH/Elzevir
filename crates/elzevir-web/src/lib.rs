@@ -278,6 +278,7 @@ mod suggesting;
 mod suggestion_cost;
 mod suggestion_page;
 mod suggestion_worklist;
+mod suspension_reason;
 mod system_map;
 mod titles_to_catalog;
 mod trail_lines;

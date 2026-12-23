@@ -8,7 +8,10 @@ use std::net::SocketAddr;
 use elzevir_app::commands::{StaffCommand, WriteCommand};
 use elzevir_app::staff::{Permission, hash_password};
 
-use super::{assert_status, csrf, library, request, sign_in, start};
+use super::{
+    CirculationCommand, RuleChange, RuleScopeKey, assert_status, csrf, late_return, library,
+    patron_sign_in, request, sign_in, start, start_with_password, stock,
+};
 use crate::store_access::{open, submit};
 
 const FORM: &str = "Content-Type: application/x-www-form-urlencoded\r\n";
@@ -255,4 +258,64 @@ fn the_desk_alone_reads_why_and_neither_restricts_nor_lifts() {
         &format!("csrf={token}&reason=Nada"),
     );
     assert_status(&unknown, 404);
+}
+
+#[test]
+fn a_late_return_explains_its_suspension_at_the_desk_and_to_the_patron() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    stock(data.path());
+    let store = open(data.path());
+    submit(
+        &store,
+        WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
+            scope: RuleScopeKey::default(),
+            values: vec![("finedays".to_owned(), Some("300".to_owned()))],
+        })),
+    );
+    submit(
+        &store,
+        WriteCommand::Staff(StaffCommand::Create {
+            login: "bal".to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: [Permission::StaffInterface, Permission::OperateDesk].into(),
+        }),
+    );
+    store.shutdown().unwrap();
+    // Due on 9 November and back on the 19th: ten days late, 300 days each.
+    late_return(data.path(), ana);
+    let (_server, address) = start_with_password(data.path(), ana);
+    let calculation = ": 10 days late, 300 days of suspension for each.";
+    let returned = "Since 2026-11-19. An item due on 2026-11-09 came back on 2026-11-19, \
+                    10 days late.";
+    let rule = "The circulation rule “Suspension in days”, 300, set for any · any · any, \
+                decided it.";
+
+    // Who may not lift it reads why too, in the Situation.
+    let record = format!("/equipe/leitores/{ana}");
+    for who in ["cir", "bal"] {
+        let page = get(address, &record, &sign_in(address, who));
+        assert_status(&page, 200);
+        assert!(page.contains(returned) && page.contains(rule), "{page}");
+    }
+    let page = get(
+        address,
+        &format!("{record}/restricoes"),
+        &sign_in(address, "cir"),
+    );
+    for part in [calculation, returned, rule] {
+        assert!(page.contains(part), "{part}: {page}");
+    }
+
+    let own = get(address, "/conta", &patron_sign_in(address));
+    assert!(
+        own.contains("Your borrowing is suspended until ")
+            && own.contains(
+                "Since 2026-11-19. You returned on 2026-11-19 an item due on 2026-11-09, 10 \
+                 days late. Each day late suspends for 300 days."
+            ),
+        "{own}"
+    );
+    // The patron reads no name of a rule, and no title of what came back late.
+    assert!(!own.contains("Suspension in days"), "{own}");
 }
