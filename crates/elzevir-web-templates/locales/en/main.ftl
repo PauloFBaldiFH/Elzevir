@@ -253,6 +253,10 @@ hub-pending-titles-to-catalog = { $count ->
         [one] 1 title received to catalog
        *[other] { $count } titles received to catalog
     }
+hub-pending-desk-records = { $count ->
+        [one] 1 minimal record to review
+       *[other] { $count } minimal records to review
+    }
 hub-pending-past-bin = { $count ->
     [one] Bin: 1 deletion past its period
    *[other] Bin: { $count } deletions past their period
@@ -1272,6 +1276,9 @@ history-merge-undone = Undid a merge of records
 history-items-purged = Items deleted for good from the bin: { $items }
 history-item-moved = Item moved to another record
 history-cataloging-finished = Cataloging said to be done
+history-created-at-desk = Created at the desk, as a minimal record
+history-desk-record-shown = Minimal record reviewed: shown to the public
+history-desk-record-kept = Minimal record reviewed: kept hidden
 history-other = Other change
 edit-done-hint = Ctrl+Enter
 edit-saved = Saved
@@ -2262,6 +2269,11 @@ patron-new = New patron
 patron-edit = Edit patron
 patron-surname = Surname
 patron-first-name = First name
+patron-more-fields = More fields
+patron-more-fields-filled = { $count ->
+    [one] 1 field filled in
+   *[other] { $count } fields filled in
+ }
 patron-preferred-name = Preferred name
 patron-preferred-name-hint = The name the person uses, such as a chosen name, when it is not the first name. The library calls the person by it everywhere.
 patron-registered-name = first name: { $name }
@@ -2628,6 +2640,8 @@ choice-overdue-fine-cap-search = fine, overdue, cap, ceiling, maximum, most, Max
 choice-group-desk-blocks = Desk blocks and exceptions
 choice-allow-fine-override = Above the checkout debt limit, may someone with the desk exception permission lend anyway, giving a reason?
 choice-allow-fine-override-search = debt, limit, exception, override, block, desk, confirm, matrix, AllowFineOverride
+choice-require-payment-method = Must the desk state the method when it receives a payment? With "Yes" and no method in the register, no payment is received.
+choice-require-payment-method-search = payment, method, type, cash, card, Pix, receive, require, RequirePaymentType
 choice-all-fines-need-override = Below the checkout debt limit, must the desk confirm before lending to a patron who owes anything? With "No", the desk is only warned.
 choice-all-fines-need-override-search = debt, confirm, warn, owes, desk, block, matrix, AllFinesNeedOverride
 choice-overdues-block-renewing = When a patron has overdue loans, which renewals are refused? An account with the Desk exceptions permission can still renew, giving a reason.
@@ -2737,6 +2751,12 @@ choice-patron-required-fields-second_email = Second e-mail
 choice-patron-required-fields-phone = Phone
 choice-patron-required-fields-address = Address
 choice-patron-required-fields-staff_note = Staff note
+choice-change-staff-password = When the staff set a patron's password, does the patron have to choose another one the first time they sign in?
+choice-change-staff-password-search = password, first sign-in, change, reset, force, staff, OPAC, patron, ForcePasswordResetWhenSetByStaff
+choice-preview-staff-passwords = { $patrons ->
+    [one] One patron uses a password the staff set, and would be asked for another the next time they use the account.
+   *[other] { $patrons } patrons use a password the staff set, and would be asked for another the next time they use the account.
+}
 choice-patron-hidden-fields = Which fields does the library leave out of the patron form? What is already on file stays, and a field left out is never required.
 choice-patron-hidden-fields-search = patron form, registration, fields, hidden, leave out, unwanted, BorrowerUnwantedField
 choice-patron-hidden-fields-first_name = First name
@@ -2749,6 +2769,18 @@ choice-patron-hidden-fields-second_email = Second e-mail
 choice-patron-hidden-fields-phone = Phone
 choice-patron-hidden-fields-address = Address
 choice-patron-hidden-fields-staff_note = Staff note
+choice-patron-folded-fields = Which fields does the desk form keep folded under "More fields"? A required field is never folded.
+choice-patron-folded-fields-search = patron form, registration, fields, fold, collapse, short, quick add, CollapseFieldsPatronAddForm, PatronQuickAddFields
+choice-patron-folded-fields-first_name = First name
+choice-patron-folded-fields-preferred_name = Preferred name
+choice-patron-folded-fields-cpf = ID number
+choice-patron-folded-fields-external_id = External identifier
+choice-patron-folded-fields-date_of_birth = Date of birth
+choice-patron-folded-fields-email = E-mail
+choice-patron-folded-fields-second_email = Second e-mail
+choice-patron-folded-fields-phone = Phone
+choice-patron-folded-fields-address = Address
+choice-patron-folded-fields-staff_note = Staff note
 choice-dependent-prefill-fields = When a dependent is registered, which fields come filled in from the guarantor's record? The staff may change them before saving.
 choice-dependent-prefill-fields-search = dependent, guarantor, guarantee, family, child, minor, fill in, copy, PrefillGuaranteeField
 choice-dependent-prefill-fields-surname = Surname
@@ -4363,6 +4395,38 @@ situation-hold-limit = The patron has as many holds as allowed: { $limit }.
 situation-source-hold-settings = Source: the library's hold settings ({ $setting }).
 situation-next-cancel-hold = Next: cancel a hold, or wait until one is filled.
 patron-suspended = Suspended until { $date }.
+patron-suspended-late = Suspended until { $date }: { $late ->
+    [one] 1 day late
+   *[other] { $late } days late
+}, { $days ->
+    [one] 1 day of suspension
+   *[other] { $days } days of suspension
+} for { $period ->
+    [one] each
+   *[other] every { $period }
+}.
+suspension-since = Since { $date }.
+suspension-origin-unknown = Its origin was not recorded.
+suspension-origin-koha = It came from Koha, which does not say which rule made it.
+suspension-origin-failed = The library chose to restrict a patron whose address is missing or wrong.
+suspension-origin-sheet = It came from a patron spreadsheet.
+suspension-late = An item due on { $due } came back on { $returned }, { $late ->
+    [one] 1 day late.
+   *[other] { $late } days late.
+}
+suspension-grace = { $grace ->
+    [one] 1 day of grace does not count.
+   *[other] { $grace } days of grace do not count.
+}
+suspension-rule = The circulation rule “{ $rule }”, { $value }, set for { $branch } · { $category } · { $policy }, decided it.
+suspension-rule-gone = (no longer registered)
+suspension-limited = The longest suspension, { $max ->
+    [one] 1 day
+   *[other] { $max } days
+}, limited it.
+suspension-added = It was counted from { $date }, the end of the suspension before it.
+suspension-open-days = The days the library is closed do not count.
+suspension-notice = Overdue notice { $level } restricted the patron, by the overdue rule set for { $branch } · { $category }.
 patron-suspended-lifted = Suspended until the staff lift it.
 patron-restricted-overdues = Restricted for overdue items until the staff lift it.
 patron-restricted-failed-notice = Restricted because a notice did not reach the patron, until the staff lift it. Next: correct the e-mail address or the mobile number on the record, then lift it.
@@ -4376,6 +4440,21 @@ restriction-error-reason = Write the reason: a restriction is placed or lifted w
 restriction-error-long = The text is too long: write at most 500 characters.
 restriction-error-ended = That day has already come, so the restriction would stop nothing. Choose a later day, or leave it empty until the staff lift it.
 restriction-error-gone = That restriction is no longer there; reload the page.
+patron-methods-title = Payment methods from patrons
+patron-methods-hint = What the desk chooses from when it receives a payment, such as cash, card or Pix. A method renamed or removed leaves the payments already received with the name they had. The methods vendors are paid by are a separate list, in Acquisitions.
+patron-methods-empty = There are no methods yet. Payments are received without stating one.
+patron-methods-total = { $count ->
+    [one] { $count } method
+   *[other] { $count } methods
+}
+patron-methods-name = Method
+patron-methods-new = New method
+patron-methods-add = Add
+patron-methods-remove = Remove
+patron-methods-saved = Payment methods saved.
+patron-method-error-name = A payment method needs a name of 1 to 100 characters.
+patron-method-error-taken = Another payment method has this name.
+patron-method-error-unknown = That payment method no longer exists; reload the page.
 restriction-type-error-unknown = That restriction type no longer exists; reload the page.
 restriction-type-error-name = A restriction type needs a name of 1 to 100 characters.
 restriction-type-error-taken = Another restriction type has this name.
@@ -4550,6 +4629,12 @@ account-compensation = Settled by compensation
 account-refund = Refund
 account-replacement = Settled by replacement
 account-amount-to-pay = Amount
+account-method = Payment method
+account-method-none = Not stated
+account-error-unknown-method = That payment method is no longer in the register, and nothing was recorded. Choose another one.
+account-error-method-required = Nothing was recorded: state the method this payment is received in. The library requires it. { $source }
+account-error-method-required-none = Nothing was recorded: the library requires the method of a payment, and the register of payment methods is empty. { $source } Whoever may change money and patron blocks adds a method in Administration, Payment methods from patrons.
+account-error-nothing-received = Only a payment has a payment method, and nothing was recorded. Clear the method and try again.
 account-pay = Pay
 account-write-off = Write off
 account-replace = Settle by replacement
@@ -4620,6 +4705,7 @@ receipt-title = { $what } receipt
 receipt-received = Received with thanks from { $name }
 receipt-for = { $what } for { $name }
 receipt-number = Receipt no.
+receipt-method = Payment method: { $method }
 receipt-cardnumber = Card number:
 receipt-paid = Charges paid
 receipt-available = Left to use
@@ -5452,6 +5538,8 @@ opac-password-done = Your password changed. You can sign in with it now.
 opac-password-change = Change password
 opac-password-current = Current password
 opac-password-wrong-current = The current password is not right.
+opac-password-staff-set = The library set this password for you. Choose one that only you know to go on to your account.
+opac-password-unchanged = The new password is the one you already have. Choose another one.
 opac-password-changed = Your password changed. Other places where you were signed in were signed out.
 opac-policy = Privacy policy
 opac-policy-read = Read the library's privacy policy (opens in another tab)
@@ -5534,6 +5622,7 @@ opac-privacy-suggestions-days = A purchase suggestion that no longer waits for a
 } after its last change.
 opac-privacy-suggestions-kept = Your purchase suggestions stay until the library deletes them.
 opac-privacy-account = Your debts and payments stay as the library's financial record, also after your record is anonymized.
+opac-privacy-notices-copied = The library receives a copy of each notice it sends you by e-mail. That copy stays in the library's mailbox for as long as the library keeps it there, also after your data are erased here.
 opac-privacy-openings-title = Who opened your record
 opac-privacy-openings-intro = How many times library staff opened your record, saw your full ID number or copied your data, per month. Staff names are not shown.
 opac-privacy-openings-none = Library staff have not opened your record.
@@ -5805,6 +5894,19 @@ opac-owes = You owe { $amount }.
 opac-suspended = Your borrowing is suspended until { $date }.
 opac-suspended-lifted = Your borrowing is suspended; please talk to the library.
 opac-restricted-overdues = Your borrowing is blocked because of overdue items; please return them and talk to the library.
+opac-suspension-ask = Ask the library for the reason.
+opac-suspension-late = You returned on { $returned } an item due on { $due }, { $late ->
+    [one] 1 day late.
+   *[other] { $late } days late.
+}
+opac-suspension-days = { $period ->
+    [one] Each day late suspends
+   *[other] Every { $period } days late suspend
+} for { $days ->
+    [one] 1 day.
+   *[other] { $days } days.
+}
+opac-suspension-notice = Overdue notice { $level } was sent to you.
 opac-restricted-failed-notice = Your borrowing is blocked because a message from the library did not reach you; check your e-mail address and mobile number and talk to the library.
 opac-messages-title = { $count ->
     [one] A message from the library
@@ -5822,6 +5924,7 @@ patron-password-none = This patron has no password and cannot sign in to the OPA
 patron-password-set = This patron can sign in to the OPAC with the card number and a password.
 patron-password-new = New password
 patron-password-hint = At least 8 characters, and not the card number or the ID number. Tell the patron in person; it is never shown again.
+patron-password-first = The first time they sign in, the patron has to choose another one.
 patron-password-save = Set password
 patron-password-remove = Remove OPAC access
 patron-password-saved = The OPAC password was saved.
@@ -6007,6 +6110,31 @@ shelf-offline = There is no connection. Go on reading: they are sent by themselv
 shelf-sign-in = Your sign-in ended. Load this page again and sign in: they are sent then.
 shelf-ended-waiting = The session ended before they arrived. They stay on this device.
 shelf-unsaved = This browser does not keep data, so do not close this page before they are sent.
+shelf-missing = Missing
+shelf-missing-hint = Books this session expects on its shelves and nobody read in it, in shelf order.
+shelf-missing-total = { $count ->
+    [0] Nothing is missing.
+    [one] One book missing
+   *[other] { $count } books missing
+}
+shelf-attention = Needs attention
+shelf-attention-hint = Readings of this session with something to solve, in the order they were read. A line stays after its case is solved.
+shelf-attention-total = { $count ->
+    [0] No reading needs attention.
+    [one] One reading
+   *[other] { $count } readings
+}
+shelf-page = page { $page } of { $pages }
+shelf-csv = Download all as CSV
+shelf-check-in = Return it at the desk
+shelf-is-on-loan = on loan
+shelf-last-seen = Last seen
+shelf-when-read = Read
+shelf-read-at = { $when }, { $who }
+shelf-read-at-unknown = { $when }
+shelf-sound = Sound when a book needs attention
+inventory-only-with = Only some policies or situations
+inventory-only-with-hint = Without a mark, every book is expected. With marks, a book has to have one of the marks of each group.
 shelf-end = End the session
 shelf-end-hint = No more books can be read in it. What was marked as seen stays marked.
 shelf-end-confirm = End it now
@@ -6023,6 +6151,16 @@ reports-collection = Collection by class and content
 reports-collection-hint = Items not withdrawn, by Dewey main class of the call number and by kind of content.
 reports-patrons = Active patrons
 reports-patrons-hint = Patrons by home branch and category, and those who borrowed on the day given or after it.
+reports-payments = Payments received by method
+reports-payments-hint = Payments received from patrons between two days, both included, by branch and payment method, and the refunds handed to them. A voided payment is not counted.
+reports-payments-refused = Only an account that receives payments reads this report. Whoever manages staff accounts gives that permission.
+reports-method = Method
+reports-method-none = Not stated
+reports-refunds = Refunds handed to the patron
+reports-entries = Entries
+reports-received = Received
+reports-handed-back = Handed back
+reports-no-branch = No branch
 reports-from = From
 reports-to = To
 reports-since = Borrowed since
@@ -7747,6 +7885,7 @@ staff-permission-catalog_policy = Catalog policy: automatic barcodes, call numbe
 staff-permission-catalog_servers = Catalog servers: the list of catalogs of other libraries that records are copied from
 staff-permission-opac_appearance = Portal and appearance: how the portal looks, public notes and the capture station
 staff-permission-cataloguing = Cataloging
+staff-permission-fast_cataloging = Minimal records at the desk
 staff-permission-public_lists = Library lists in the OPAC
 staff-permission-operate_desk = Operate the desk: lend, take back and renew
 staff-permission-manage_restrictions = Manage restrictions: restrict a patron and lift a restriction
@@ -7811,6 +7950,7 @@ staff-permission-about-catalog_policy = Opens Catalog settings. The barcodes and
 staff-permission-about-catalog_servers = Adds, changes and removes the catalogs that a search for a new record asks. The change holds for the whole team at once.
 staff-permission-about-opac_appearance = Opens Appearance and AI for cataloging, and writes public notes. Whoever visits the portal sees the change at once.
 staff-permission-about-cataloguing = Add, edit and import records, Items and authorities; the inventory; branches and policies; label batches. Deleting Items is a permission of its own.
+staff-permission-about-fast_cataloging = On the desk, creates a minimal record for a book of the library that nobody cataloged, so that it can be lent. The record stays hidden from the public until whoever catalogs reviews it. Whoever has Cataloging does not need it.
 staff-permission-about-public_lists = Opens Library lists: create, fill, publish and delete them. The portal shows the published ones to everyone.
 staff-permission-about-operate_desk = Opens Return, Renewal, Printed notices and the patron's record at the desk, where it can show the full ID number. Each opening of a record is logged. Holds and payments are permissions of their own.
 staff-permission-about-manage_restrictions = On the patron's record, restricts a patron with a reason, and lifts a restriction or a suspension before its end. Goes together with the desk.
@@ -8670,7 +8810,7 @@ authority-sources-close = Close the authority sources
 
 # The servers records are copied from (docs/specs/catalog/copy-cataloging.md, items 6b to 6h)
 sources-title = Servers of other catalogs
-sources-hint = A search for a new record asks these catalogs of other libraries, in this order. A change holds for the whole team from the next search on.
+sources-hint = A search for a new record asks these catalogs of other libraries, in this order. A change holds for the whole team from the next search on. Each person may choose others in the search itself.
 sources-add = New server
 sources-new = New server of another catalog
 sources-one = Server { $name }
@@ -8769,19 +8909,58 @@ sources-index-subject = Subject
 sources-remove = Delete this server
 sources-remove-warning = Its address and settings stop existing. Records already copied from it keep their origin. To stop using it and keep the settings, hide it in the list instead.
 sources-remove-confirm = Delete the server
-sources-error-name = Not saved: the name needs 1 to { $limit } characters. Write the name of the library or of the catalog.
-sources-error-taken = Not saved: the list already has a { $protocol } server named “{ $name }”, and the name tells the origin of a record. Choose another name, such as the name of the library with the city.
-sources-error-timeout = Not saved: the time limit “{ $value }” is not a whole number from 1 to { $limit }. Write the seconds the server has to answer.
-sources-error-country = Not saved: “{ $value }” is not a country of two letters. Write the two letters, such as BR, or leave it blank.
-sources-error-url = Not saved: “{ $value }” is not an SRU address. It starts with http:// or https:// and goes without the part after the question mark.
-sources-error-schema = Not saved: the record schema needs 1 to { $limit } characters. Write the one the server offers, such as marcxml.
-sources-error-index = Not saved: this search index does not fit the server or is longer than { $limit } characters. Check it with the library that runs the server.
-sources-error-host = Not saved: “{ $value }” is not the address of a Z39.50 server. Write only the name, such as z3950.example.org; the port has its own field.
-sources-error-port = Not saved: the port “{ $value }” is not a number from 1 to 65535. Most Z39.50 servers use 210.
-sources-error-databases = Not saved: each database needs a name of 1 to { $limit } characters. The library that runs the server says which one it is.
-sources-error-authority-syntax = Not saved: Elzevir reads authority records in MARC 21 only. Choose MARC 21 as the format.
-sources-error-charset = Not saved: the { $charset } character set does not go with { $format }. Choose “As the record says” or UTF-8.
-sources-error-choice = Not saved: one of the choices is not among those offered. Choose again and save.
+sources-error-name = the name needs 1 to { $limit } characters. Write the name of the library or of the catalog.
+sources-error-taken = the list already has a { $protocol } server named “{ $name }”, and the name tells the origin of a record. Choose another name, such as the name of the library with the city.
+sources-error-timeout = the time limit “{ $value }” is not a whole number from 1 to { $limit }. Write the seconds the server has to answer.
+sources-error-country = “{ $value }” is not a country of two letters. Write the two letters, such as BR, or leave it blank.
+sources-error-url = “{ $value }” is not an SRU address. It starts with http:// or https:// and goes without the part after the question mark.
+sources-error-schema = the record schema needs 1 to { $limit } characters. Write the one the server offers, such as marcxml.
+sources-error-index = this search index does not fit the server or is longer than { $limit } characters. Check it with the library that runs the server.
+sources-error-host = “{ $value }” is not the address of a Z39.50 server. Write only the name, such as z3950.example.org; the port has its own field.
+sources-error-port = the port “{ $value }” is not a number from 1 to 65535. Most Z39.50 servers use 210.
+sources-error-databases = each database needs a name of 1 to { $limit } characters. The library that runs the server says which one it is.
+sources-error-authority-syntax = Elzevir reads authority records in MARC 21 only. Choose MARC 21 as the format.
+sources-error-charset = the { $charset } character set does not go with { $format }. Choose “As the record says” or UTF-8.
+sources-error-choice = one of the choices is not among those offered. Choose again.
+sources-test = Test this server
+sources-test-do = Test
+sources-test-do-named = Test: { $name }
+sources-test-word = Word to look for
+sources-test-hint = The test makes one search and reads one record, with the fields as they are on this page, and saves nothing. With the word left blank it looks for “{ sources-test-word-title }” in titles, or for “{ sources-test-word-person }” in names of persons.
+sources-test-word-title = life
+sources-test-word-person = Smith
+sources-test-read = It works. The search for “{ $word }” found { $count } { $count ->
+    [one] record
+   *[other] records
+}, and the first one was read: “{ $record }”.
+sources-test-nothing = The server answered, and the search for “{ $word }” found nothing, so no record was read. Next step: test with a word its catalog surely has.
+sources-test-failed = The test stopped at “{ $step }”.
+sources-test-stopped = stopped here
+sources-test-unsaved = The test used what is typed below, which is not saved yet.
+sources-test-millis = { $count } ms
+sources-test-step-name = Find the address
+sources-test-step-connection = Connect
+sources-test-step-security = Check the certificate
+sources-test-step-greeting = Start the conversation
+sources-test-step-search = Search
+sources-test-step-record = Read a record
+sources-test-no-address = No computer on the network answers to the name “{ $address }”. Next step: check the address with what the other library publishes.
+sources-test-timed-out = The server did not answer within its time limit of { $limit } s. Next step: try again later, or give it a longer time limit.
+sources-test-timed-out-connection = The server did not answer within its time limit of { $limit } s. Next step: check the address and the port. If they are right, ask whoever looks after the network of your library whether it blocks this port.
+sources-test-not-listening = The computer at “{ $address }” exists, and nothing answers on this port. Next step: check the port with what the other library publishes.
+sources-test-broken = The server closed the connection without answering. Next step: check that the protocol and the port are the ones the other library publishes, and try again later.
+sources-test-insecure = The certificate of “{ $address }” is not valid, so the connection was not used. Next step: tell the library that runs the server.
+sources-test-refused = The server refused, and said: “{ $said }”. Next step: check the databases, the format and the search indexes with the library that runs it.
+sources-test-not-sent = The search found records, and the server sent none. Next step: choose another format, or another record schema.
+sources-test-unreadable = A record came, and it is not one Elzevir can use. Next step: check whether the server answers with bibliographic or authority records, then its format and its character set.
+sources-not-saved = Not saved: { $why }
+sources-not-tested = Not tested: { $why }
+sources-error-word = the word to look for has more than { $limit } characters. Write one word.
+sources-choice = Servers asked: { $asked } of { $total }
+sources-choice-hint = Choose which servers your searches ask. The choice is yours alone, and stays for the next searches.
+sources-choice-reset = Go back to the choice of the library
+sources-choice-none = No server is asked. Next step: tick at least one above.
+sources-choice-failed = The choice was not kept, because the system did not answer. Next step: tick it again.
 trail-source-server-about = Server { $name }
 trail-source-server-gone = Server number { $number }, deleted
 trail-source-server-back = Back to the server
@@ -9026,7 +9205,7 @@ ai-center-key-removed = The library's key was deleted and its AI is off.
 ai-use-conversation = Conversation
 ai-use-photos = Reading photographs
 ai-use-suggestions = Cataloging suggestions
-ai-sends-conversation = Sends what the staff member asks and the catalog records found for it. The conversation is not saved.
+ai-sends-conversation = Sends what the staff member asks, the catalog records found for it, and how many tasks wait at the desk when they ask about that. The conversation is not saved.
 ai-sends-photos = Sends the page images that the cataloger chooses.
 ai-sends-suggestions = Sends the ISBN and the names of the missing fields, when the cataloger asks while reviewing a photograph.
 ai-proof-no-model = Without a model, this use stays off.
@@ -9273,6 +9452,65 @@ to-catalog-done = Off the list: { $title }.
 to-catalog-done-untitled = The title is off the list.
 to-catalog-gone = Nothing changed: this title was no longer on the list. Someone finished it, its record became complete, or its receipt was undone.
 to-catalog-pages = Pages of the titles received
+desk-record-heading = Minimal record at the desk
+desk-record-intro = For a book of the library that nobody has cataloged. The record is born hidden from the public and waits for the cataloger, and the book can be lent at once.
+desk-record-barcode = Barcode
+desk-record-title = Title
+desk-record-author = Author (optional)
+desk-record-isbn = ISBN (optional)
+desk-record-policy = Circulation policy
+desk-record-branch = The Item is created at { $branch }, the branch where you are working.
+desk-record-create = Create the record
+desk-record-create-anyway = Create anyway
+desk-record-no-branch = An Item needs a branch, and there is none where you may work. Whoever catalogs creates branches in Registers; whoever manages the staff accounts says where each account works.
+desk-record-findings = Check before creating
+desk-record-open = Open the record
+desk-record-found-isbn-barcode = The code { $code } is the ISBN printed on the book, the same on every copy of the edition. Read the library's label instead, if there is one.
+desk-record-found-alike = The collection already has the barcode { $barcode }, on “{ $title }”. It may be this same book, with a worn label.
+desk-record-found-same-isbn = “{ $title }” already has this ISBN. This may be one more copy of it, which whoever catalogs adds to that record.
+desk-record-taken = Nothing was created: the barcode { $barcode } is already on “{ $title }”.
+desk-record-created = Created: “{ $title }”, barcode { $barcode }. It can be lent now.
+desk-record-list = See the ones that wait for review
+desk-record-error-barcode-empty = Read or type the barcode of the label.
+desk-record-error-barcode = A barcode has at most 64 characters and no space in the middle.
+desk-record-error-policy = Choose the circulation policy.
+desk-records-title = Minimal records to review
+desk-records-intro = The desk created these records to lend a book that was not cataloged. The public does not see them. Complete each one in the catalog, and then say here whether the public may see it.
+desk-records-total = { $count ->
+        [one] 1 record waits for review
+       *[other] { $count } records wait for review
+    }
+desk-records-since = Created on
+desk-records-by = Created by
+desk-records-review = Review
+desk-records-show = Reviewed: show in the OPAC
+desk-records-show-of = Reviewed, show in the OPAC: { $title }
+desk-records-keep = Reviewed: keep hidden
+desk-records-keep-of = Reviewed, keep hidden: { $title }
+desk-records-done = Off the list: { $title }.
+desk-records-done-untitled = The record is off the list.
+desk-records-gone = Nothing changed: this record was no longer on the list. Someone reviewed it, or it went to the bin.
+desk-records-pages = Pages of the minimal records
+
+## Default values of a new record (docs/specs/catalog/record-creation.md, items 37 to 46).
+defaults-title = Default values of a new record
+defaults-intro = What a new record starts with, one set for each content type. Each value comes marked in the form until who catalogs confirms or changes it. Stored records never change.
+defaults-open-catalog = To add or change a set, open a new record in the catalog, fill in what repeats and choose “Keep as default values”.
+defaults-none = No default values yet: a new record starts as a printed book.
+defaults-remove = Remove
+defaults-remove-of = Remove the default values of { $content }
+defaults-removed = Default values removed: { $content }.
+defaults-stale = Nothing was removed: someone changed these values meanwhile. The page shows them as they are now.
+defaults-yes = yes
+defaults-start = Start with
+defaults-keep = Keep as default values
+defaults-replace = Replace the default values
+defaults-kept = Kept as the default values of { $content }. Titles, identifiers and links to other records were left out. This record was not created yet.
+defaults-replace-ask = { $content } already has default values. Nothing was kept yet: press again to replace them.
+defaults-error-content = Choose one content type: the default values are kept for it.
+trail-defaults-kept = kept the default values of { $content }
+trail-defaults-removed = removed the default values of { $content }
+edit-default = default value
 
 ## What the library expects of a record (docs/specs/catalog/quality-rules.md).
 quality-rules-title = What the library expects of a record
@@ -9710,6 +9948,35 @@ subscription-preview-skip-issue = { $number } does not come out
 subscription-preview-incomplete = The issues show here once the prediction is filled in.
 subscription-page-back = All subscriptions
 subscription-continued = This title continues as
+subscription-situation-title = Situation
+subscription-situation-clear = Up to date: nothing to claim, and it does not end soon.
+subscription-situation-closed = Closed: no issue is expected or claimed until it is reopened.
+subscription-situation-to-claim = { $count ->
+    [one] { $count } issue to claim
+   *[other] { $count } issues to claim
+}
+subscription-situation-vendor = From { $name }.
+subscription-situation-no-vendor = No vendor: its late issues cannot be claimed.
+subscription-situation-choose-vendor = Choose a vendor
+subscription-situation-absent = { $count ->
+    [one] { $count } issue did not come.
+   *[other] { $count } issues did not come.
+}
+subscription-situation-days-left = { $count ->
+    [0] It ends today.
+    [one] { $count } day left.
+   *[other] { $count } days left.
+}
+subscription-situation-days-past = { $count ->
+    [one] { $count } day ago.
+   *[other] { $count } days ago.
+}
+subscription-situation-nothing-expected = No issue is expected, so none will be marked late.
+subscription-claim = Claim issues
+subscription-sections = Sections of this subscription
+subscription-panel-came = Issues that came
+subscription-panel-latest = the latest of { $date }
+subscription-panel-absent = Issues that did not come
 subscription-page-expected = Next expected issue
 subscription-page-none-expected = No issue is expected.
 subscription-page-delivery = Where issues go
@@ -9784,6 +10051,12 @@ subscription-history-lists-hint = Separate the issues with “; ”.
 subscription-history-save = Save history
 subscription-page-preview = Issue preview
 subscription-page-preview-intro = From the expected issue on, as the subscription predicts them.
+subscription-cost = Cost
+subscription-cost-none = No order line pays for this subscription.
+subscription-cost-unread = The cost could not be read now. Open the page again in a moment.
+subscription-cost-years = Cost by year
+subscription-cost-years-how = With tax, by the day each line was created, without cancelled lines.
+subscription-orders-invoice = Invoice
 subscription-orders-title = Order lines
 subscription-orders-line = Line
 subscription-orders-basket = Basket

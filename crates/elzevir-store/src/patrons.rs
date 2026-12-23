@@ -66,7 +66,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::SetPassword {
             patron,
             password_hash,
-        } => set_password(connection, *patron, password_hash.as_deref())?,
+        } => set_password(connection, *patron, password_hash.as_deref(), tx.actor())?,
         PatronCommand::ChangeOwnPassword {
             patron,
             password_hash,
@@ -256,10 +256,14 @@ fn set_reading_history(
     Ok(PatronOutput::ReadingHistorySet(patron))
 }
 
+/// The staff setting the password or taking it away. Without a staff member it is the same
+/// password in the current format, after a sign-in with Koha's hash (patron-account.md, item
+/// 4a), and who set it does not change.
 fn set_password(
     connection: &Connection,
     patron: PatronId,
     password_hash: Option<&str>,
+    actor: Option<i64>,
 ) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
     let changed = connection
         .execute(
@@ -269,6 +273,10 @@ fn set_password(
         .map_err(StoreError::from)?;
     if changed == 0 {
         return Err(refused(PatronRefusal::UnknownPatron));
+    }
+    if actor.is_some() {
+        crate::staff_set_passwords::mark(connection, patron, password_hash.is_some())
+            .map_err(StoreError::from)?;
     }
     Ok(PatronOutput::PasswordSet(patron))
 }
@@ -284,7 +292,7 @@ fn change_own_password(
 ) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
     let changed = connection
         .execute(
-            "UPDATE patrons SET password_hash = ?1
+            "UPDATE patrons SET password_hash = ?1, password_set_by_staff = 0
              WHERE id = ?2 AND password_hash = ?3 AND anonymized_at IS NULL",
             params![password_hash, patron.0, replaces],
         )

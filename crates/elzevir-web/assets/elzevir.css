@@ -354,6 +354,8 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 .shelf-list { display: grid; gap: 6px; padding: 0; list-style: none; }
 .shelf-list li { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
 .shelf-end { margin-top: 18px; }
+.shelf-links { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; }
+.inventory-marks { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0; }
 .strip-action button, a.strip-action { padding: 2px 8px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; background: var(--elzevir-color-soft); color: inherit; font-size: 12px; }
 .strip-count { margin: 6px 0 0; color: var(--elzevir-color-muted); }
 .cover-line { border-left-color: var(--elzevir-color-signal-available); }
@@ -1619,11 +1621,24 @@ a.card-works { text-decoration: none; }
 .relation-hint { font-size: .9em; color: var(--elzevir-color-muted); }
 /* Capture station (docs/specs/catalog/capture-station.md). */
 .draft-tools { margin: 0 0 10px; }
+.start-with { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
+.start-with button { font: inherit; border: 1px solid var(--card-border); border-radius: 8px; padding: 5px 12px; background: transparent; color: var(--text-main); cursor: pointer; }
+.start-with button[aria-pressed="true"] { font-weight: 700; border-color: currentColor; }
+.defaults-answer { margin: 10px 0 0; }
+.record-defaults-values > div { display: grid; grid-template-columns: minmax(8rem, 14rem) 1fr; gap: 12px; padding: 4px 0; }
+.record-defaults-values dt { font-weight: 700; }
+.record-defaults-values dd { margin: 0; overflow-wrap: anywhere; }
 .draft-tools button, .draft-query button, .draft-source button { font: inherit; border: 1px solid var(--card-border); border-radius: 8px; padding: 5px 12px; background: transparent; color: var(--text-main); cursor: pointer; }
 .draft-query { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
 .draft-query label { display: flex; flex-direction: column; gap: 2px; font-size: 0.8rem; color: var(--text-muted); }
 .draft-query input { font: inherit; min-width: 0; width: 12rem; max-width: 100%; padding: 5px 8px; border: 1px solid var(--card-border); border-radius: 6px; background: var(--card-bg); color: var(--text-main); }
 .draft-query-error { color: var(--elzevir-color-error); margin: 8px 0 0; }
+.draft-choice { margin: 10px 0 0; font-size: 0.88rem; }
+.draft-choice summary { cursor: pointer; width: fit-content; }
+.draft-choice-servers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 6px 14px; margin: 8px 0; max-height: 14rem; overflow-y: auto; padding: 3px; }
+.draft-choice-servers label { overflow-wrap: anywhere; }
+.draft-choice button { font: inherit; border: 1px solid var(--card-border); border-radius: 8px; padding: 5px 12px; background: transparent; color: var(--text-main); cursor: pointer; }
+.draft-choice-left-out, .draft-choice-said { color: var(--elzevir-color-error); }
 .draft-sources { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
 .draft-source { border: 1px dashed var(--card-border); border-radius: 10px; padding: 10px 12px; }
 .draft-source-name { margin: 0 0 6px; font-size: 0.9rem; }
@@ -1767,6 +1782,7 @@ main:has(.notice-center) { max-width: 72rem; }
 .registry-branch > .code-rows input[type=text] { font-weight: 600; }
 .registry-contact { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 8px; margin: 8px 0; }
 .registry-contact label { display: grid; gap: 2px; font-size: 0.85rem; }
+.registry-contact > .patron-more { grid-column: 1 / -1; }
 .registry-contact input { font: inherit; padding: 4px 8px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; min-width: 0; }
 .registry-contact button { justify-self: start; align-self: end; font: inherit; color: inherit; padding: 4px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; background: transparent; cursor: pointer; }
 .registry-prefix-hint { grid-column: 1 / -1; margin: 0; }
@@ -3566,6 +3582,7 @@ main:has(.print-sheet-layout) { max-width: 84rem; }
 .server-form:has([name="protocolo"][value="sru"]:checked) .of-z3950,
 .server-form:has([name="tipo"][value="bibliographic"]:checked) .for-authority,
 .server-form:has([name="tipo"][value="authority"]:checked) .for-bibliographic { display: none; }
+.server-tested ol { margin: 8px 0; padding-left: 1.4em; font-variant-numeric: tabular-nums; }
 .servers-conflict table { margin: 8px 0; border-collapse: collapse; }
 .servers-conflict th, .servers-conflict td { padding: 4px 12px 4px 0; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 .vendor-contracts .vendors-head h2 { margin: 0; }
@@ -3750,10 +3767,22 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 @media (max-width: 60rem) {
   .family-grid.relation-map { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; }
 }
-.subscription-expected { margin: 18px 0; padding: 14px 18px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); }
-.subscription-page .subscription-expected h2 { margin: 0 0 4px; font-size: 0.85rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--elzevir-color-muted); }
-.subscription-expected p { margin: 0; }
-.subscription-expected-number { font-size: 1.5rem; font-weight: 700; }
+/* The subscription's panel: its situation, its actions and the links to its sections. */
+.subscription-situation { margin: 14px 0 0; }
+.subscription-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); gap: 10px; margin: 12px 0 0; }
+.subscription-figures > div { padding: 10px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); }
+.subscription-figures dt { font-size: 0.85rem; color: var(--elzevir-color-muted); }
+.subscription-figures dd { display: grid; margin: 2px 0 0; }
+.subscription-figure { font-size: 1.15rem; font-weight: 700; overflow-wrap: anywhere; }
+.subscription-panel-actions { margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--elzevir-color-border); }
+.subscription-sections { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--elzevir-color-border); }
+.subscription-orders-table { width: 100%; border-collapse: collapse; }
+.subscription-orders-table th, .subscription-orders-table td { padding: 6px 10px; text-align: left; white-space: nowrap; }
+.subscription-orders-table .currency-rate { text-align: right; font-variant-numeric: tabular-nums; }
+/* A jump to a section stops below the fixed header, which has three rows on a phone. */
+.subscription-page section[id] { scroll-margin-top: 10rem; }
+@media (max-width: 40rem) { .subscription-page section[id] { scroll-margin-top: 13rem; } }
+.subscription-page .subscription-orders h3 { margin: 14px 0 0; font-size: 1rem; }
 /* Long labels (the circulation policies) wrap at under half the width, so values keep room on a phone. */
 .subscription-facts { grid-template-columns: fit-content(45%) minmax(0, 1fr); }
 .subscription-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: 8px 32px; }

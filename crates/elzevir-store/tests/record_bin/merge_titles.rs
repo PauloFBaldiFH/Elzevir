@@ -59,7 +59,7 @@ impl Library {
         }
     }
 
-    fn merging_hubs(&self, kept: i64, absorbed: i64) -> HubMerge {
+    pub(crate) fn merging_hubs(&self, kept: i64, absorbed: i64) -> HubMerge {
         HubMerge {
             kept: self.read_hub(kept),
             absorbed: self.read_hub(absorbed),
@@ -88,7 +88,7 @@ impl Library {
 
 /// The library with the two Works free of each other, and a third one, whose number is
 /// returned, that names the full Work by a relation and by a statement.
-fn library() -> (Library, i64) {
+pub(crate) fn library() -> (Library, i64) {
     let library = Library::new();
     let full = library.full;
     let work = at(EntityKind::Work, full.work);
@@ -216,7 +216,7 @@ fn a_work_goes_into_another_and_comes_back_row_by_row() {
 }
 
 /// Puts the neighbour's Work in a Hub of its own, "Outro conjunto", number 71.
-fn another_hub(library: &Library) {
+pub(crate) fn another_hub(library: &Library) {
     library.write(
         "INSERT INTO hubs (id, title, sort_key, title_key)
              VALUES (71, 'Outro conjunto', 'outro conjunto', 'outro conjunto');
