@@ -18,7 +18,7 @@ use super::undo_pages::offered;
 use crate::{assert_status, library, open, request, sign_in, start, stock, submit};
 
 /// Another record of the same book, with this Item.
-fn repeated(data: &Path, barcode: &str) -> InstanceId {
+pub(super) fn repeated(data: &Path, barcode: &str) -> InstanceId {
     let store = open(data);
     let WriteOutput::Catalog(CatalogOutput::Record { instance, .. }) = submit(
         &store,
