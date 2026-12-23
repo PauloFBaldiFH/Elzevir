@@ -715,12 +715,13 @@ confirm. The privacy class is patron.
    same function as the renewal itself. Its audit entry is the record of
    the consultation.
 4. To the model: how many loans entered, how many would be renewed, the
-   first and the last new due day, how many would not, how many would
-   have a fine, and that nothing was changed and only the person's button
-   confirms. Never a title, an amount or a reason.
+   first and the last new due day, how many would still be overdue (a
+   renewal that counts from the old due date may end before today), how
+   many would not be renewed, how many would have a fine, and that nothing
+   was renewed so far. Never a title, an amount or a reason.
 5. To the screen, the card of the proposal: who the patron is, each loan
-   with its due date before and after, the fine it would have, and the
-   loans that would not be renewed, with the fact, the source and the
+   with its due date before and after, the fine it would have, whether it
+   would still be overdue, and the loans that would not be renewed, with the fact, the source and the
    next step.
 6. When no loan would be renewed there is no proposal to confirm. The
    card shows the reasons alone.

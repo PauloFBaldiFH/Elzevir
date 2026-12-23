@@ -3348,7 +3348,7 @@ renew-error-too-soon = It is too soon to renew this loan.
 renew-error-too-much-owing = The patron owes more than the limit for renewing.
 renew-error-on-hold = Someone is waiting for this item; it cannot be renewed.
 renew-error-changed = This loan changed since it was shown, so it was not renewed. Look at the patron’s loans again.
-renewal-rehearsal-too-many = { $loans } loans, and at most 50 are prepared at once. Renew them on the patron’s record.
+renewal-rehearsal-too-many = More than 50 loans enter, and at most 50 are prepared at once. Renew them on the patron’s record.
 renew-error-restricted = A restricted patron renews at the desk.
 renew-why-too-many = This loan was renewed { $count } times; the rule allows { $max }.
 renew-why-too-much-owing = The patron owes { $amount }; the limit for renewing is { $limit }.
@@ -8168,6 +8168,32 @@ assistant-patron-holds = { $holds ->
 assistant-patron-enrolment = Enrolment valid until { $date }
 assistant-patron-clear = Nothing stops a checkout, a renewal or a hold.
 assistant-patron-read-at = As it was at { $time }
+assistant-proposal = Proposal of the assistant
+assistant-proposal-loading = Opening the proposal…
+assistant-proposal-gone = This proposal is no longer here, and it can no longer be confirmed. Ask again.
+assistant-proposal-expired = The time to confirm this proposal passed, and nothing was changed. Ask again to have it as it is now.
+assistant-proposal-discarded = Discarded. Nothing was changed.
+assistant-proposal-running = Being done now. The patron's record shows the result.
+assistant-proposal-done = Confirmed. What happened:
+assistant-proposal-discard = Discard
+assistant-proposal-until = Nothing was changed yet. It may be confirmed until { $time }.
+assistant-renewal-title = Renewal of loans:
+assistant-renewal-would = { $count ->
+    [one] 1 loan would be renewed.
+   *[other] { $count } loans would be renewed.
+}
+assistant-renewal-days = Due { $before }, renewed until { $after }.
+assistant-renewal-fine = Fine for the delay: { $amount }.
+assistant-renewal-still-overdue = Still overdue after the renewal, which counts from the old due date.
+assistant-renewal-not = Would not be renewed: { $loans }. { $why }
+assistant-renewal-none = None of these loans can be renewed now, so there is nothing to confirm.
+assistant-renewal-confirm = { $count ->
+    [one] Renew 1 loan
+   *[other] Renew { $count } loans
+}
+assistant-renewal-changed = The loans changed after they were shown, so none was renewed. Ask again to have them as they are now.
+assistant-renewal-busy = The system is busy, and no loan was renewed. Ask again in a moment.
+assistant-renewal-unsure = The renewal did not end as expected, and some loans may have been renewed. Look at the due dates on the patron's record before renewing again.
 assistant-key-own = Your own key answers here. Only you use it, and the use goes to your account.
 assistant-key-library = The library's key answers here. The use goes to the library's account.
 assistant-key-use-own = Use a key of my own
