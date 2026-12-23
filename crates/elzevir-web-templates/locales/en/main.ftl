@@ -2482,7 +2482,7 @@ koha-left-group-additional-fields-do = Neither the fields nor their values are b
 koha-left-group-attachments = Files kept inside the Koha database
 koha-left-group-attachments-do = None is brought: save the ones the library needs.
 koha-left-group-cataloguing = Cataloging frameworks and rules over MARC fields
-koha-left-group-cataloguing-do = Nothing to do: Elzevir has one form with every field.
+koha-left-group-cataloguing-do = Nothing to do: Elzevir has one form with every field. What the frameworks required is offered as a suggestion under Administration, in “What the library expects of a record”.
 koha-left-group-plugins = Plugins
 koha-left-group-plugins-do = Koha plugins do not run in Elzevir: look for the same function before the switch.
 koha-left-group-other-tables = Tables Koha 26.05 does not create
@@ -6307,6 +6307,31 @@ shelf-offline = There is no connection. Go on reading: they are sent by themselv
 shelf-sign-in = Your sign-in ended. Load this page again and sign in: they are sent then.
 shelf-ended-waiting = The session ended before they arrived. They stay on this device.
 shelf-unsaved = This browser does not keep data, so do not close this page before they are sent.
+shelf-missing = Missing
+shelf-missing-hint = Books this session expects on its shelves and nobody read in it, in shelf order.
+shelf-missing-total = { $count ->
+    [0] Nothing is missing.
+    [one] One book missing
+   *[other] { $count } books missing
+}
+shelf-attention = Needs attention
+shelf-attention-hint = Readings of this session with something to solve, in the order they were read. A line stays after its case is solved.
+shelf-attention-total = { $count ->
+    [0] No reading needs attention.
+    [one] One reading
+   *[other] { $count } readings
+}
+shelf-page = page { $page } of { $pages }
+shelf-csv = Download all as CSV
+shelf-check-in = Return it at the desk
+shelf-is-on-loan = on loan
+shelf-last-seen = Last seen
+shelf-when-read = Read
+shelf-read-at = { $when }, { $who }
+shelf-read-at-unknown = { $when }
+shelf-sound = Sound when a book needs attention
+inventory-only-with = Only some policies or situations
+inventory-only-with-hint = Without a mark, every book is expected. With marks, a book has to have one of the marks of each group.
 shelf-end = End the session
 shelf-end-hint = No more books can be read in it. What was marked as seen stays marked.
 shelf-end-confirm = End it now
@@ -7108,6 +7133,28 @@ studio-field-role-term = Role as written
 studio-field-language-code = Language code
 studio-field-bibframe-property = BIBFRAME property
 studio-field-bibframe-class = BIBFRAME class
+studio-entity-loan = Loan
+studio-many-loans = Loans
+studio-field-on-loan = On loan
+studio-field-loan-count = Times lent
+studio-field-loan-id = Loan number
+studio-field-loan-open = Still on loan
+studio-field-issued-on = Checked out on
+studio-field-issued-at = Checked out on, with the time
+studio-field-issued-hour = Hour of the checkout
+studio-field-due-on = Due on
+studio-field-due-at = Due on, with the time
+studio-field-returned-on = Returned on
+studio-field-returned-at = Returned on, with the time
+studio-field-returned-hour = Hour of the return
+studio-field-renewals = Renewals
+studio-field-renewed-on = Last renewed on
+studio-field-renewed-at = Last renewed on, with the time
+studio-field-auto-renew = Renewed automatically
+studio-field-on-site = For use on site
+studio-field-loan-category = Patron category
+studio-relation-loan-branch = Checkout branch
+studio-relation-return-branch = Return branch
 studio-export = Download preview
 studio-rerun = Each download runs the current draft again. It includes up to 100 result rows from the current sample.
 studio-sampled = Source rows in sample
@@ -7179,6 +7226,9 @@ studio-run-busy = Two reports are already running. Wait for one of them to end a
 studio-run-too-long = The answers are too long to be sent at once. Shorten the pasted list, or run the report for one part of it at a time.
 studio-run-not-allowed = Your account may no longer open the Report Studio, so the report did not run. Ask whoever keeps the staff accounts.
 studio-run-forbidden = This report reads the field { $field }, which needs the permission “{ $permission }”. Ask whoever keeps the staff accounts for it, or remove the field from the report.
+studio-run-closed = This report reads “{ $entity }”, which needs the permission “{ $permission }”. Ask whoever keeps the staff accounts for it.
+studio-run-branches = Loans counted here are those lent or returned at: { $branches }. These are your report branches; whoever manages staff accounts grants them.
+studio-run-no-branches = This account has no report branches, so no loan is counted here. Whoever manages staff accounts grants them on the account's page, under Staff profiles.
 studio-run-changed = This report changed after the page opened. Open it again to see what it asks now.
 studio-run-slow = The report was stopped because it took more than { $seconds } seconds. Ask for fewer rows, such as a shorter period or one branch.
 studio-run-slow-no-filter = The report was stopped because it took more than { $seconds } seconds. It has no filter, so it reads every row there is. Add a filter to it.
@@ -9019,19 +9069,53 @@ sources-index-subject = Subject
 sources-remove = Delete this server
 sources-remove-warning = Its address and settings stop existing. Records already copied from it keep their origin. To stop using it and keep the settings, hide it in the list instead.
 sources-remove-confirm = Delete the server
-sources-error-name = Not saved: the name needs 1 to { $limit } characters. Write the name of the library or of the catalog.
-sources-error-taken = Not saved: the list already has a { $protocol } server named “{ $name }”, and the name tells the origin of a record. Choose another name, such as the name of the library with the city.
-sources-error-timeout = Not saved: the time limit “{ $value }” is not a whole number from 1 to { $limit }. Write the seconds the server has to answer.
-sources-error-country = Not saved: “{ $value }” is not a country of two letters. Write the two letters, such as BR, or leave it blank.
-sources-error-url = Not saved: “{ $value }” is not an SRU address. It starts with http:// or https:// and goes without the part after the question mark.
-sources-error-schema = Not saved: the record schema needs 1 to { $limit } characters. Write the one the server offers, such as marcxml.
-sources-error-index = Not saved: this search index does not fit the server or is longer than { $limit } characters. Check it with the library that runs the server.
-sources-error-host = Not saved: “{ $value }” is not the address of a Z39.50 server. Write only the name, such as z3950.example.org; the port has its own field.
-sources-error-port = Not saved: the port “{ $value }” is not a number from 1 to 65535. Most Z39.50 servers use 210.
-sources-error-databases = Not saved: each database needs a name of 1 to { $limit } characters. The library that runs the server says which one it is.
-sources-error-authority-syntax = Not saved: Elzevir reads authority records in MARC 21 only. Choose MARC 21 as the format.
-sources-error-charset = Not saved: the { $charset } character set does not go with { $format }. Choose “As the record says” or UTF-8.
-sources-error-choice = Not saved: one of the choices is not among those offered. Choose again and save.
+sources-error-name = the name needs 1 to { $limit } characters. Write the name of the library or of the catalog.
+sources-error-taken = the list already has a { $protocol } server named “{ $name }”, and the name tells the origin of a record. Choose another name, such as the name of the library with the city.
+sources-error-timeout = the time limit “{ $value }” is not a whole number from 1 to { $limit }. Write the seconds the server has to answer.
+sources-error-country = “{ $value }” is not a country of two letters. Write the two letters, such as BR, or leave it blank.
+sources-error-url = “{ $value }” is not an SRU address. It starts with http:// or https:// and goes without the part after the question mark.
+sources-error-schema = the record schema needs 1 to { $limit } characters. Write the one the server offers, such as marcxml.
+sources-error-index = this search index does not fit the server or is longer than { $limit } characters. Check it with the library that runs the server.
+sources-error-host = “{ $value }” is not the address of a Z39.50 server. Write only the name, such as z3950.example.org; the port has its own field.
+sources-error-port = the port “{ $value }” is not a number from 1 to 65535. Most Z39.50 servers use 210.
+sources-error-databases = each database needs a name of 1 to { $limit } characters. The library that runs the server says which one it is.
+sources-error-authority-syntax = Elzevir reads authority records in MARC 21 only. Choose MARC 21 as the format.
+sources-error-charset = the { $charset } character set does not go with { $format }. Choose “As the record says” or UTF-8.
+sources-error-choice = one of the choices is not among those offered. Choose again.
+sources-test = Test this server
+sources-test-do = Test
+sources-test-do-named = Test: { $name }
+sources-test-word = Word to look for
+sources-test-hint = The test makes one search and reads one record, with the fields as they are on this page, and saves nothing. With the word left blank it looks for “{ sources-test-word-title }” in titles, or for “{ sources-test-word-person }” in names of persons.
+sources-test-word-title = life
+sources-test-word-person = Smith
+sources-test-read = It works. The search for “{ $word }” found { $count } { $count ->
+    [one] record
+   *[other] records
+}, and the first one was read: “{ $record }”.
+sources-test-nothing = The server answered, and the search for “{ $word }” found nothing, so no record was read. Next step: test with a word its catalog surely has.
+sources-test-failed = The test stopped at “{ $step }”.
+sources-test-stopped = stopped here
+sources-test-unsaved = The test used what is typed below, which is not saved yet.
+sources-test-millis = { $count } ms
+sources-test-step-name = Find the address
+sources-test-step-connection = Connect
+sources-test-step-security = Check the certificate
+sources-test-step-greeting = Start the conversation
+sources-test-step-search = Search
+sources-test-step-record = Read a record
+sources-test-no-address = No computer on the network answers to the name “{ $address }”. Next step: check the address with what the other library publishes.
+sources-test-timed-out = The server did not answer within its time limit of { $limit } s. Next step: try again later, or give it a longer time limit.
+sources-test-timed-out-connection = The server did not answer within its time limit of { $limit } s. Next step: check the address and the port. If they are right, ask whoever looks after the network of your library whether it blocks this port.
+sources-test-not-listening = The computer at “{ $address }” exists, and nothing answers on this port. Next step: check the port with what the other library publishes.
+sources-test-broken = The server closed the connection without answering. Next step: check that the protocol and the port are the ones the other library publishes, and try again later.
+sources-test-insecure = The certificate of “{ $address }” is not valid, so the connection was not used. Next step: tell the library that runs the server.
+sources-test-refused = The server refused, and said: “{ $said }”. Next step: check the databases, the format and the search indexes with the library that runs it.
+sources-test-not-sent = The search found records, and the server sent none. Next step: choose another format, or another record schema.
+sources-test-unreadable = A record came, and it is not one Elzevir can use. Next step: check whether the server answers with bibliographic or authority records, then its format and its character set.
+sources-not-saved = Not saved: { $why }
+sources-not-tested = Not tested: { $why }
+sources-error-word = the word to look for has more than { $limit } characters. Write one word.
 trail-source-server-about = Server { $name }
 trail-source-server-gone = Server number { $number }, deleted
 trail-source-server-back = Back to the server
@@ -9276,7 +9360,7 @@ ai-center-key-removed = The library's key was deleted and its AI is off.
 ai-use-conversation = Conversation
 ai-use-photos = Reading photographs
 ai-use-suggestions = Cataloging suggestions
-ai-sends-conversation = Sends what the staff member asks and the catalog records found for it. The conversation is not saved.
+ai-sends-conversation = Sends what the staff member asks, the catalog records found for it, and how many tasks wait at the desk when they ask about that. The conversation is not saved.
 ai-sends-photos = Sends the page images that the cataloger chooses.
 ai-sends-suggestions = Sends the ISBN and the names of the missing fields, when the cataloger asks while reviewing a photograph.
 ai-proof-no-model = Without a model, this use stays off.
@@ -9552,6 +9636,11 @@ quality-rules-missing = { $count ->
        *[other] { $count } records lack it
     }
 quality-rules-saved = Rules saved. They are in force now.
+quality-suggested-title = From your Koha
+quality-suggested-koha = The cataloging frameworks of your Koha required these properties, and nothing asks for them here yet. None counts until you save it.
+quality-suggested-group = { $entity }: { $names }
+quality-suggested-mark = Mark them below and see the preview
+quality-suggested-without = No rule here asks for the same as these fields, also required there: { $fields }.
 quality-rules-error-stale = Nothing was saved: someone changed these rules meanwhile. What you marked is still here; the counts above are of the rules saved now. Save again to replace them.
 quality-mark = { $count ->
         [one] { $count } missing
@@ -11428,6 +11517,35 @@ order-line-remove = Remove this line
 order-line-saved = The line was saved.
 order-line-read-only = Only staff who manage the basket change its lines, and only while the basket is open.
 order-line-status = Status
+order-line-relations = What this order is related to
+relation-column-origin = Where it comes from
+relation-column-result = What came of it
+relation-kind-suggestion = Suggestion
+relation-line-number = Line { $number }
+relation-line-copies = { $received } of { $quantity } received
+relation-order-of = order of
+relation-ordered-as = ordered in
+relation-in-basket = in the basket
+relation-has-line = has the line
+relation-paid-by = paid by
+relation-pays-for = pays for
+relation-part-of = part of
+relation-received-in-part = received in part
+relation-received-on = received on
+relation-received = brought
+relation-buys = buys
+relation-bought-by = bought by
+relation-from-line = made from
+relation-broken-cancelled = cancelled
+relation-part-copies = { $count ->
+    [one] { $count } copy
+   *[other] { $count } copies
+}
+relation-part-invoice = on invoice { $number }
+relation-more-parts = { $count ->
+    [one] { $count } other part received
+   *[other] { $count } other parts received
+}
 order-line-status-new = new
 order-line-status-ordered = ordered
 order-line-status-partial = partly received
