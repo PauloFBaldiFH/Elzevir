@@ -199,6 +199,7 @@ fn the_index_follows_every_change_of_a_name() {
     submit(
         &library.store,
         PatronCommand::Update(Box::new(PatronUpdate {
+            category_notices: false,
             patron: joao,
             row_version: stored.row_version,
             fields,

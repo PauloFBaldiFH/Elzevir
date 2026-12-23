@@ -260,6 +260,9 @@ pub struct OpacAccount<'a> {
     /// The additional fields shown on the OPAC: name and value
     /// (docs/specs/circulation/patron-attributes.md, item 13).
     pub extra: Vec<(String, String)>,
+    /// The warning that the enrolment ended or is about to end
+    /// (docs/specs/circulation/expiry-notices.md, item 13).
+    pub enrolment: Option<String>,
     /// The library's messages to the patron that they have not read, the latest first
     /// (docs/specs/circulation/patron-messages.md, item 4).
     pub messages: Vec<crate::OpacMessageRow>,
@@ -325,6 +328,18 @@ pub struct OpacLoan {
     pub renewable: bool,
     /// The automatic renewal, as shown, while it is on.
     pub auto_renewal: Option<String>,
+    /// The patron's note, while the library takes notes about this loan
+    /// (docs/specs/circulation/loan-notes.md, item 2).
+    pub note: Option<OpacNote>,
+}
+
+/// The note of a loan on the patron's account page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpacNote {
+    /// Where it is written.
+    pub url: String,
+    /// What the patron wrote, when they did.
+    pub text: Option<String>,
 }
 
 /// What a guarantee lets their guarantors see.
@@ -373,6 +388,8 @@ pub struct OpacHoldRow {
     pub giving_up: HoldGivingUp,
     /// What the patron may do with its suspension; nothing when the library turned it off.
     pub suspension: HoldSuspensionAction,
+    /// Whether they may move it to another pickup branch.
+    pub pickup_may_change: bool,
 }
 
 /// What a patron may do on their account to give a hold up.
@@ -406,6 +423,26 @@ pub struct HoldItemChoice {
     pub id: i64,
     /// How the patron tells it apart: policy, branch, call number, barcode, due date.
     pub label: String,
+}
+
+/// `GET /conta/reservas/{hold}/retirada`: moving a hold to another pickup branch.
+#[derive(Template)]
+#[template(path = "opac_hold_pickup.html")]
+pub struct OpacHoldPickup<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the patron's session.
+    pub csrf: &'a str,
+    /// Where the form posts.
+    pub action: String,
+    /// The Instance's title.
+    pub title: String,
+    /// The name of the branch it is picked up at now.
+    pub now: String,
+    /// The branches that serve; empty when no other one does.
+    pub pickups: Vec<PickupChoice>,
+    /// Why the change was refused, as shown.
+    pub error: Option<String>,
 }
 
 /// `GET /conta/reservar/{id}`: placing a hold on a record.

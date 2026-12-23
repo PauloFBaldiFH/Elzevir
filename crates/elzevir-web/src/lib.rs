@@ -66,6 +66,7 @@ mod card_summary;
 mod carousel_settings;
 mod catalog;
 mod catalog_settings;
+mod category_move;
 mod checkin_line;
 mod checkout_slip;
 mod chosen_due;
@@ -89,6 +90,7 @@ mod creating;
 mod credit_receipt;
 mod currencies;
 mod delivery;
+mod dependents;
 mod described;
 mod desk_registration;
 mod desk_search;
@@ -97,6 +99,7 @@ mod draft_station;
 mod due_notices;
 mod duplicates;
 mod editing;
+mod enrolment_ending;
 mod entity_trail;
 mod exception_reasons;
 mod facets;
@@ -156,6 +159,7 @@ mod late_orders;
 mod library_list_adding;
 mod library_lists;
 mod link_lines;
+mod loan_notes;
 mod loan_refusals;
 mod move_search;
 mod new_record;
@@ -167,9 +171,11 @@ mod oai;
 mod opac;
 mod opac_account;
 mod opac_ended_holds;
+mod opac_hold_pickup;
 mod opac_holds;
 mod opac_hosts;
 mod opac_lists;
+mod opac_loan_note;
 mod opac_password_change;
 mod opac_privacy;
 mod opac_reading_history;
@@ -212,6 +218,7 @@ mod patron_password;
 mod patron_privacy;
 mod patron_recovery;
 mod patron_registration;
+mod patron_restrictions;
 mod patron_sheet;
 mod patron_situation;
 mod patron_trail;
@@ -571,6 +578,7 @@ pub struct AppState {
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
     details: Option<Arc<dyn elzevir_app::patron_details::DetailRequests>>,
     messages: Option<Arc<dyn elzevir_app::patron_messages::PatronMessages>>,
+    loan_notes: Option<Arc<dyn elzevir_app::loan_notes::LoanNotes>>,
     erasures: Option<Arc<dyn elzevir_app::patron_erasure::ErasureRequests>>,
     own_passwords: Option<Arc<dyn elzevir_app::own_password::OwnPasswords>>,
     account_messages: Option<Arc<dyn elzevir_app::account_messages::AccountMessages>>,
@@ -766,6 +774,7 @@ impl AppState {
             details: None,
             messages: None,
             erasures: None,
+            loan_notes: None,
             own_passwords: None,
             account_messages: None,
             drafts: None,
@@ -1396,6 +1405,15 @@ impl AppState {
         self
     }
 
+    /// Connects the notes patrons write about their loans
+    /// (docs/specs/circulation/loan-notes.md). Without them the account offers none and the
+    /// staff list answers 404.
+    #[must_use]
+    pub fn with_loan_notes(mut self, notes: Arc<dyn elzevir_app::loan_notes::LoanNotes>) -> Self {
+        self.loan_notes = Some(notes);
+        self
+    }
+
     /// Connects the patrons' requests to erase their data
     /// (docs/specs/opac/patron-account.md, items 79 to 83). Without them the Privacy page
     /// does not offer it and the staff list has none.
@@ -1728,6 +1746,9 @@ fn patron_routes() -> Router<AppState> {
         .route("/conta", get(opac_account::account))
         .route("/conta/renovar", post(opac_account::renew))
         .merge(opac_holds::routes())
+        .merge(opac_hold_pickup::routes())
+        .merge(opac_loan_note::routes())
+        .merge(loan_notes::routes())
         .route("/conta/historico", opac_reading_history::routes())
         .route("/conta/avisos", post(due_notices::set_own_due_notices))
         .route("/conta/renovacao", post(due_notices::set_own_auto_renew))
@@ -2415,6 +2436,14 @@ fn static_routes() -> Router<AppState> {
         .route(
             "/static/elzevir-report-blocks.js",
             get(assets::report_blocks_script),
+        )
+        .route(
+            "/static/elzevir-report-editor.js",
+            get(assets::report_editor_script),
+        )
+        .route(
+            "/static/elzevir-report-editor.css",
+            get(assets::report_editor_style),
         )
         .route("/static/blockly/{file}", get(assets::blockly))
         .route("/static/elzevir-import.js", get(assets::import_script))

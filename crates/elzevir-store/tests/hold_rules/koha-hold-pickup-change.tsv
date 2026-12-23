@@ -1,0 +1,41 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/hold_pickup_change.pl
+# status	preference	state	may move
+status	-	pending	0
+status	-	suspended	0
+status	-	intransit	0
+status	-	waiting	0
+status	pending	pending	1
+status	pending	suspended	0
+status	pending	intransit	0
+status	pending	waiting	0
+status	suspended	pending	0
+status	suspended	suspended	1
+status	suspended	intransit	0
+status	suspended	waiting	0
+status	intransit	pending	0
+status	intransit	suspended	0
+status	intransit	intransit	1
+status	intransit	waiting	0
+status	pending,intransit,suspended	pending	1
+status	pending,intransit,suspended	suspended	1
+status	pending,intransit,suspended	intransit	1
+status	pending,intransit,suspended	waiting	0
+# serves	case	hold on	branches accepted
+serves	no rule	record	A,B,C
+serves	no rule	item	A,B,C
+serves	fulfillment homebranch	record	A,B
+serves	fulfillment homebranch	item	A
+serves	fulfillment holdingbranch	record	A,B
+serves	fulfillment holdingbranch	item	A
+serves	allowed from_home_library	record	A,B,C
+serves	allowed from_home_library	item	A,B,C
+serves	allowed not_allowed	record	A,B,C
+serves	allowed not_allowed	item	A,B,C
+serves	limit A to C	record	A,B,C
+serves	limit A to C	item	A,B
+serves	limits A to C, B to C	record	A,B
+serves	limits A to C, B to C	item	A,B
+# kept	state	pickup	priority	found	suspended	transfer goes to	item answers
+kept	pending	C	1	-	0	-	Reserved
+kept	suspended	C	1	-	1	-	-
+kept	intransit	C	0	T	0	B	Transferred

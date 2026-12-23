@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-hold-pickup-change") }}{% endblock %}
+{% block content %}
+<div class="opac-narrow">
+<section class="panel" aria-labelledby="pickup-title">
+  <p class="eyebrow">{{ t.get("opac-hold-pickup-change") }}</p>
+  <h1 id="pickup-title" class="hold-record-title">{{ title }}</h1>
+  {% if let Some(error) = error %}<p class="login-error" role="alert">{{ error }}</p>{% endif %}
+  <p>{{ t.get_with("opac-hold-pickup-now", "branch", now) }}</p>
+  {% if pickups.is_empty() %}<p class="muted">{{ t.get("opac-hold-pickup-none") }}</p>{% else %}
+  <form method="post" action="{{ action }}" class="patron-login-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="pickup">{{ t.get("holds-pickup-label") }}</label>
+    <select id="pickup" name="pickup">
+    {% for pickup in pickups %}<option value="{{ pickup.id }}"{% if pickup.selected %} selected{% endif %}>{{ pickup.name }}</option>{% endfor %}
+    </select>
+    <button type="submit">{{ t.get("opac-hold-pickup-save") }}</button>
+  </form>
+  {% endif %}
+  <p><a href="/conta#holds-title">{{ t.get("opac-hold-pickup-back") }}</a></p>
+</section>
+</div>
+{% endblock %}

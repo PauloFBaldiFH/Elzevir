@@ -10,9 +10,12 @@ mod lines;
 mod model_tests;
 mod questions;
 mod runs;
+#[cfg(test)]
+mod samples;
 mod sharing;
 mod templates;
 mod transfer;
+mod vocabulary;
 
 use std::sync::Arc;
 
@@ -1075,7 +1078,7 @@ async fn heading_choices(
         }
         _ => return StatusCode::BAD_REQUEST.into_response(),
     };
-    choices(state, headers, Some(&input.csrf), move |reader| {
+    choices(state, headers, Some(&input.csrf), move |reader, _| {
         let page = reader.heading_choices(class, lookup)?;
         let key = match class {
             AuthorityClass::Agent => "agents",
@@ -1090,7 +1093,9 @@ async fn choices(
     state: AppState,
     headers: HeaderMap,
     csrf: Option<&str>,
-    load: impl FnOnce(&dyn ReportReader) -> Result<serde_json::Value, ReportError> + Send + 'static,
+    load: impl FnOnce(&dyn ReportReader, &StaffAccount) -> Result<serde_json::Value, ReportError>
+    + Send
+    + 'static,
 ) -> Response {
     let (session, account) = match access(&state, &headers).await {
         Ok(pair) => pair,
@@ -1105,16 +1110,17 @@ async fn choices(
     let Ok(slot) = Arc::clone(&state.inner.report_slots).try_acquire_owned() else {
         return StatusCode::TOO_MANY_REQUESTS.into_response();
     };
+    let operator = account.id;
     let Ok(Ok(data)) = tokio::task::spawn_blocking(move || {
         let _slot = slot;
-        load(reader.as_ref())
+        load(reader.as_ref(), &account)
     })
     .await
     else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     match access(&state, &headers).await {
-        Ok((_, current)) if current.id == account.id => {
+        Ok((_, current)) if current.id == operator => {
             ([(header::CACHE_CONTROL, "no-store")], axum::Json(data)).into_response()
         }
         _ => StatusCode::FORBIDDEN.into_response(),
@@ -1173,7 +1179,7 @@ pub(crate) fn routes() -> axum::Router<AppState> {
     use axum::routing::get;
     let terms = |vocabulary: Vocabulary, key: &'static str| {
         get(move |State(state), headers| {
-            choices(state, headers, None, move |reader| {
+            choices(state, headers, None, move |reader, _| {
                 let terms = reader.term_choices(vocabulary)?;
                 Ok(serde_json::json!({(key): terms, "limit": MAX_OPERANDS}))
             })
@@ -1234,6 +1240,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route(
             "/equipe/relatorios/estudio/agentes",
             headings(AuthorityClass::Agent),
+        )
+        .route(
+            "/equipe/relatorios/estudio/blocos",
+            get(vocabulary::vocabulary),
         )
         .route("/equipe/relatorios/estudio/modelo", get(templates::open))
         .route("/equipe/relatorios/estudio/{id}/historico", get(history))

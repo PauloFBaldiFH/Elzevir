@@ -136,6 +136,8 @@ pub struct AiSettings {
     pub limits: AiLimits,
     /// Whether people may use keys of their own (item 2.11).
     pub own_keys: bool,
+    /// Whether the assistant may answer about patrons (item 2.12).
+    pub patrons: bool,
 }
 
 /// One change made by an administrator, logged as it is.
@@ -181,6 +183,8 @@ pub enum AiChange {
     TurnOff,
     /// Lets people use keys of their own, or stops all of them.
     OwnKeys(bool),
+    /// Accepts questions about patrons, or stops them.
+    Patrons(bool),
     /// A key was saved in the server's file, for the address of the connection.
     KeySaved {
         /// Whether another key was there.
@@ -203,6 +207,7 @@ impl AiChange {
             Self::TurnOn => "ai.turn_on",
             Self::TurnOff => "ai.turn_off",
             Self::OwnKeys(_) => "ai.own_keys",
+            Self::Patrons(_) => "ai.patrons",
             Self::KeySaved { .. } => "ai.key_saved",
             Self::KeyRemoved => "ai.key_removed",
         }
@@ -379,6 +384,7 @@ impl AiSettings {
             // Only the key of the library is gone.
             AiChange::KeyRemoved => next.enabled = false,
             AiChange::OwnKeys(on) => next.own_keys = *on,
+            AiChange::Patrons(on) => next.patrons = *on,
             AiChange::KeySaved { .. } => next.connected()?,
         }
         // Suggestions live inside a photographic reading, so they go off with it.
@@ -399,6 +405,8 @@ impl AiSettings {
         });
         if !same {
             self.dialect = AiDialect::default();
+            // The library accepted to send numbers about patrons to another company.
+            self.patrons = false;
             for one in [
                 &mut self.conversation,
                 &mut self.photos,

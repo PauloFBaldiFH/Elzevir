@@ -195,6 +195,25 @@ pub enum Choice {
     YesNo,
 }
 
+impl Choice {
+    /// What a value of a field is picked from: a field of this type, of this entity.
+    #[must_use]
+    pub fn of(entity: EntityId, kind: Kind) -> Option<Self> {
+        match kind {
+            Kind::Coded(list) => Some(Self::Named(list)),
+            Kind::Fixed(list) => Some(Self::Fixed(list)),
+            Kind::YesNo => Some(Self::YesNo),
+            Kind::Identifier if entity == EntityId::Branch => Some(Self::Named(BRANCHES)),
+            Kind::Identifier
+            | Kind::Number
+            | Kind::Text
+            | Kind::CallNumber
+            | Kind::Date
+            | Kind::Money => None,
+        }
+    }
+}
+
 impl Asked {
     fn of(entity: EntityId, reach: &Reach, several: bool) -> Self {
         let field = reach.field;
@@ -205,18 +224,7 @@ impl Asked {
             several,
             field,
             through,
-            choice: match field.kind {
-                Kind::Coded(list) => Some(Choice::Named(list)),
-                Kind::Fixed(list) => Some(Choice::Fixed(list)),
-                Kind::YesNo => Some(Choice::YesNo),
-                Kind::Identifier if entity == EntityId::Branch => Some(Choice::Named(BRANCHES)),
-                Kind::Identifier
-                | Kind::Number
-                | Kind::Text
-                | Kind::CallNumber
-                | Kind::Date
-                | Kind::Money => None,
-            },
+            choice: Choice::of(entity, field.kind),
         }
     }
 }
