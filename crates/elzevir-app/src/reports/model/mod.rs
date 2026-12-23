@@ -494,7 +494,6 @@ pub struct Many {
 /// What is wrong with a declaration, for the tests that hold the model together.
 #[cfg(test)]
 fn flaws(entity: &Entity) -> Vec<String> {
-    use super::projections::permission_sees_patrons;
     use elzevir_data::personal_data::PERSONAL_TABLES;
 
     let personal_column = |table: &str, column: &str| {
@@ -504,12 +503,13 @@ fn flaws(entity: &Entity) -> Vec<String> {
     };
     let personal_of = |column: &'static str| match entity.stored {
         Stored::Table(table) => personal_column(table, column),
-        // What a column is in an arm can name columns of other tables too.
-        Stored::Arms(arms) => arms.iter().filter_map(|arm| arm.column(column)).any(|is| {
-            let mut words = is.split(|c: char| !c.is_ascii_alphanumeric() && c != '_');
-            words.any(|word| {
-                let mut personal = PERSONAL_TABLES.iter().flat_map(|table| table.personal);
-                personal.any(|column| *column == word)
+        // What a column is in an arm can read other tables, which it names.
+        Stored::Arms(arms) => arms.iter().any(|arm| {
+            let is = arm.column(column).unwrap_or_default();
+            let words = || is.split(|c: char| !c.is_ascii_alphanumeric() && c != '_');
+            words().any(|word| {
+                let mut read = words().chain([arm.table]);
+                read.any(|table| personal_column(table, word))
             })
         }),
     };
@@ -577,21 +577,7 @@ fn flaws(entity: &Entity) -> Vec<String> {
                 false
             }
         };
-        match field.exposure {
-            Exposure::Personal(_) if !personal => {
-                flaws.push(format!("{} is not a declared personal column", field.name));
-            }
-            Exposure::Personal(grant) if !permission_sees_patrons(grant) => {
-                flaws.push(format!(
-                    "{} needs a permission that sees patrons",
-                    field.name
-                ));
-            }
-            Exposure::Open | Exposure::Restricted(_) if personal => {
-                flaws.push(format!("{} shows personal data unmarked", field.name));
-            }
-            _ => {}
-        }
+        flaws.extend(exposure_flaw(field, personal));
         if let Kind::Coded(list) = field.kind
             && personal_column(list.table, list.label)
         {
@@ -599,6 +585,22 @@ fn flaws(entity: &Entity) -> Vec<String> {
         }
     }
     flaws
+}
+
+/// What is wrong with who may see a field, which holds personal data or not.
+#[cfg(test)]
+fn exposure_flaw(field: &Field, personal: bool) -> Option<String> {
+    use super::projections::permission_sees_patrons;
+
+    let wrong = match field.exposure {
+        Exposure::Personal(_) if !personal => "is not a declared personal column",
+        Exposure::Personal(grant) if !permission_sees_patrons(grant) => {
+            "needs a permission that sees patrons"
+        }
+        Exposure::Open | Exposure::Restricted(_) if personal => "shows personal data unmarked",
+        _ => return None,
+    };
+    Some(format!("{} {wrong}", field.name))
 }
 
 /// What is wrong with the names of a declaration, and with how its rows are kept.

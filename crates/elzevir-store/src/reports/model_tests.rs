@@ -122,77 +122,7 @@ fn the_model_names_the_schema_as_it_is() {
         if let Some(erased) = entity.erased {
             assert!(!at(erased).required, "{}", entity.name);
         }
-        for field in entity.fields {
-            let name = format!("{}.{}", entity.name, field.name);
-            if let Source::Year(source) = field.source {
-                assert_eq!(at(source).stored, "TEXT", "{name}");
-                assert!(field.optional, "{name}: not every date has a year");
-                continue;
-            }
-            // `flaws` checks what these follow; nothing says the record has one.
-            if matches!(
-                field.source,
-                Source::Entry(_) | Source::Content | Source::Carrier | Source::Note(_)
-            ) {
-                assert!(field.optional, "{name}");
-                continue;
-            }
-            if let Source::Clock(source) = field.source {
-                assert_eq!(at(source).stored, "TEXT", "{name}");
-                assert_eq!(field.optional, !at(source).required, "{name}");
-                continue;
-            }
-            if let Source::Set(source) = field.source {
-                assert!(!at(source).required && !field.optional, "{name}");
-                continue;
-            }
-            if let Source::Name(surname, preferred, first) = field.source {
-                assert_eq!(
-                    [at(surname), at(preferred), at(first)].map(|column| &column.stored[..]),
-                    ["TEXT"; 3]
-                );
-                assert!(field.optional, "{name}");
-                continue;
-            }
-            let Source::Column(source) = field.source else {
-                // Computed, so it always has a value; `flaws` checks what it follows.
-                assert!(!field.optional, "{name}");
-                continue;
-            };
-            let column = at(source);
-            let kept_as = match field.kind {
-                Kind::Text | Kind::CallNumber | Kind::Date | Kind::Moment => "TEXT",
-                Kind::Identifier
-                | Kind::Number
-                | Kind::Money
-                | Kind::YesNo
-                | Kind::Coded(_)
-                | Kind::Fixed(_) => "INTEGER",
-            };
-            assert_eq!(column.stored, kept_as, "{name}");
-            let identifies = key == [source];
-            assert_eq!(field.kind == Kind::Identifier, identifies, "{name}");
-            let can_be_missing = match field.kind {
-                Kind::Coded(list) => {
-                    let names = columns(&db, list.table);
-                    assert!(names.contains_key(list.key), "{name}: {list:?}");
-                    assert!(names.contains_key(list.label), "{name}: {list:?}");
-                    if let Some((column, _)) = list.only {
-                        assert!(names.contains_key(column), "{name}: {list:?}");
-                    }
-                    list.zero_is_missing || list.like.is_some()
-                }
-                Kind::Fixed(FixedList::IdentifierClass | FixedList::WorkRelationProperty) => true,
-                _ => false,
-            };
-            // Personal data goes with the anonymization, whatever the column asks for.
-            let can_be_lost = matches!(field.exposure, Exposure::Personal(_));
-            assert_eq!(
-                field.optional,
-                !column.required || can_be_missing || can_be_lost,
-                "{name}"
-            );
-        }
+        fields_are_kept_as_said(&db, entity, &stored);
         for relation in entity.relations {
             let name = format!("{}.{}", entity.name, relation.name);
             let target = relation.target.entity();
@@ -225,6 +155,87 @@ fn the_model_names_the_schema_as_it_is() {
             });
             assert!(references(&db, list, many.column, entity) || kept, "{name}");
         }
+    }
+}
+
+/// Each field is kept as the model says, and has a value when the model says so.
+fn fields_are_kept_as_said(db: &Connection, entity: &Entity, stored: &BTreeMap<String, Column>) {
+    let at = |column: &str| {
+        stored
+            .get(column)
+            .unwrap_or_else(|| panic!("{} has no column {column}", entity.name))
+    };
+    let key = key(stored);
+    for field in entity.fields {
+        let name = format!("{}.{}", entity.name, field.name);
+        if let Source::Year(source) = field.source {
+            assert_eq!(at(source).stored, "TEXT", "{name}");
+            assert!(field.optional, "{name}: not every date has a year");
+            continue;
+        }
+        // `flaws` checks what these follow; nothing says the record has one.
+        if matches!(
+            field.source,
+            Source::Entry(_) | Source::Content | Source::Carrier | Source::Note(_)
+        ) {
+            assert!(field.optional, "{name}");
+            continue;
+        }
+        if let Source::Clock(source) = field.source {
+            assert_eq!(at(source).stored, "TEXT", "{name}");
+            assert_eq!(field.optional, !at(source).required, "{name}");
+            continue;
+        }
+        if let Source::Set(source) = field.source {
+            assert!(!at(source).required && !field.optional, "{name}");
+            continue;
+        }
+        if let Source::Name(surname, preferred, first) = field.source {
+            assert_eq!(
+                [at(surname), at(preferred), at(first)].map(|column| column.stored.as_str()),
+                ["TEXT"; 3]
+            );
+            assert!(field.optional, "{name}");
+            continue;
+        }
+        let Source::Column(source) = field.source else {
+            // Computed, so it always has a value; `flaws` checks what it follows.
+            assert!(!field.optional, "{name}");
+            continue;
+        };
+        let column = at(source);
+        let kept_as = match field.kind {
+            Kind::Text | Kind::CallNumber | Kind::Date | Kind::Moment => "TEXT",
+            Kind::Identifier
+            | Kind::Number
+            | Kind::Money
+            | Kind::YesNo
+            | Kind::Coded(_)
+            | Kind::Fixed(_) => "INTEGER",
+        };
+        assert_eq!(column.stored, kept_as, "{name}");
+        let identifies = key == [source];
+        assert_eq!(field.kind == Kind::Identifier, identifies, "{name}");
+        let can_be_missing = match field.kind {
+            Kind::Coded(list) => {
+                let names = columns(db, list.table);
+                assert!(names.contains_key(list.key), "{name}: {list:?}");
+                assert!(names.contains_key(list.label), "{name}: {list:?}");
+                if let Some((column, _)) = list.only {
+                    assert!(names.contains_key(column), "{name}: {list:?}");
+                }
+                list.zero_is_missing || list.like.is_some()
+            }
+            Kind::Fixed(FixedList::IdentifierClass | FixedList::WorkRelationProperty) => true,
+            _ => false,
+        };
+        // Personal data goes with the anonymization, whatever the column asks for.
+        let can_be_lost = matches!(field.exposure, Exposure::Personal(_));
+        assert_eq!(
+            field.optional,
+            !column.required || can_be_missing || can_be_lost,
+            "{name}"
+        );
     }
 }
 
