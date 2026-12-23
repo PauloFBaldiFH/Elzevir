@@ -558,6 +558,10 @@ impl TantivyIndex {
                 Box::new(RangeQuery::new(end(days.from), end(days.to))),
             ));
         }
+        // What the database says is kept, the staff's alone too (quality-rules.md, item 22).
+        if let Some(kept) = asked.within.filter(|_| scope == SearchScope::Staff) {
+            clauses.push((Occur::Must, Box::new(self.instances_query(kept))));
+        }
         Box::new(BooleanQuery::new(clauses))
     }
 
@@ -844,7 +848,9 @@ impl SearchIndex for TantivyIndex {
         let seen = self.seen(scope)?;
         // Counts kept by generation hold only while the index alone decides what the
         // public sees; while the database hides more, they are counted afresh.
-        let cacheable = seen.index_decides();
+        // Nor are counts within a set the database keeps, which changes without a commit
+        // of the index.
+        let cacheable = seen.index_decides() && asked.within.is_none();
         let searcher = self.reader.searcher();
         let generation = searcher.generation().generation_id();
         // The repository's facets are counted only in a repository search (stage 5, item 6).
@@ -1118,6 +1124,7 @@ mod tests {
             years: None,
             sort: None,
             acquired: None,
+            within: None,
         };
         let mut found: Vec<i64> = index
             .search(&asked, SearchScope::Staff, 0, 10)
@@ -1928,6 +1935,7 @@ mod tests {
             years: None,
             sort: None,
             acquired: None,
+            within: None,
         };
         let counts = index.facets(&all, SearchScope::Staff).unwrap();
         assert_eq!(
@@ -1985,6 +1993,7 @@ mod tests {
             years: None,
             sort: None,
             acquired: None,
+            within: None,
         };
         let counts = index.facets(&all, SearchScope::Staff).unwrap();
         assert_eq!(
@@ -2050,6 +2059,7 @@ mod tests {
             years: None,
             sort: None,
             acquired: None,
+            within: None,
         };
         let counts = index.facets(&all, SearchScope::Staff).unwrap();
         assert_eq!(
@@ -2117,6 +2127,7 @@ mod tests {
             years: None,
             sort: None,
             acquired: None,
+            within: None,
         };
         let counts = index.facets(&all, SearchScope::Staff).unwrap();
         assert_eq!(
@@ -2366,6 +2377,7 @@ mod tests {
                 years: None,
                 sort,
                 acquired: None,
+                within: None,
             };
             index
                 .search(&asked, SearchScope::Staff, 0, 10)
@@ -2394,6 +2406,7 @@ mod tests {
             years: None,
             sort: Some(Sort::Date),
             acquired: None,
+            within: None,
         };
         let page: Vec<i64> = index
             .search(&asked, SearchScope::Staff, 2, 10)
@@ -2403,6 +2416,55 @@ mod tests {
             .map(|hit| hit.instance.0)
             .collect();
         assert_eq!(page, [4, 3]);
+    }
+
+    #[test]
+    fn a_set_the_database_names_narrows_the_staff_search_and_its_counts() {
+        let index = indexed(vec![
+            document(1, 10, None, &["por"], &["1"]),
+            document(2, 20, None, &["por"], &["1"]),
+            document(3, 30, None, &["eng"], &["1"]),
+        ]);
+        let kept = [InstanceId(1), InstanceId(3), InstanceId(9)];
+        let asked = SearchQuery {
+            within: Some(&kept),
+            ..SearchQuery::words("")
+        };
+        let found = |asked: &SearchQuery<'_>, scope| {
+            let results = index.search(asked, scope, 0, 10).unwrap();
+            let mut found: Vec<_> = results.hits.iter().map(|hit| hit.instance.0).collect();
+            found.sort_unstable();
+            found
+        };
+        assert!(!asked.is_plain());
+        assert_eq!(found(&asked, SearchScope::Staff), [1, 3]);
+        // The public search does not know the set (quality-rules.md, item 22).
+        assert_eq!(found(&asked, SearchScope::Public), [1, 2, 3]);
+        let portuguese = [Filter {
+            facet: Facet::Language,
+            value: "por".to_owned(),
+        }];
+        let narrowed = SearchQuery {
+            filters: &portuguese,
+            ..asked
+        };
+        assert_eq!(found(&narrowed, SearchScope::Staff), [1]);
+        let counts = index.facets(&asked, SearchScope::Staff).unwrap();
+        assert_eq!(counts.families, 2);
+        // Another set, with no commit between: counted again, not remembered.
+        let fewer = SearchQuery {
+            within: Some(&kept[1..]),
+            ..asked
+        };
+        assert_eq!(
+            index.facets(&fewer, SearchScope::Staff).unwrap().families,
+            1
+        );
+        let none = SearchQuery {
+            within: Some(&[]),
+            ..asked
+        };
+        assert!(found(&none, SearchScope::Staff).is_empty());
     }
 
     #[test]
@@ -2459,6 +2521,7 @@ mod tests {
             years: None,
             sort: None,
             acquired: None,
+            within: None,
         };
         let found = index.search(&asked, SearchScope::Staff, 0, 10).unwrap();
         let ids: Vec<i64> = found.hits.iter().map(|hit| hit.instance.0).collect();
@@ -2483,6 +2546,7 @@ mod tests {
             years: None,
             sort: None,
             acquired: None,
+            within: None,
         };
         let found = index.search(&asked, SearchScope::Staff, 0, 10).unwrap();
         let mut ids: Vec<i64> = found.hits.iter().map(|h| h.instance.0).collect();
@@ -2497,6 +2561,7 @@ mod tests {
             years: None,
             sort: None,
             acquired: None,
+            within: None,
         };
         assert_eq!(
             index
@@ -2520,6 +2585,7 @@ mod tests {
             years: None,
             sort: None,
             acquired: None,
+            within: None,
         };
         assert_eq!(
             index
@@ -2570,6 +2636,7 @@ mod tests {
             years: None,
             sort: None,
             acquired: None,
+            within: None,
         };
         // The year menu counts without its own filter: the top twenty, and the chosen one.
         let counts = index.facets(&asked, SearchScope::Staff).unwrap();
@@ -2659,6 +2726,7 @@ mod tests {
                 years,
                 sort: None,
                 acquired: None,
+                within: None,
             };
             let mut ids: Vec<i64> = index
                 .search(&asked, SearchScope::Staff, 0, 10)
@@ -2683,6 +2751,7 @@ mod tests {
             years: range,
             sort: None,
             acquired: None,
+            within: None,
         };
         let counts = index.facets(&asked, SearchScope::Staff).unwrap();
         assert_eq!(counts.families, 2);
@@ -2719,6 +2788,7 @@ mod tests {
             years: None,
             sort: None,
             acquired: None,
+            within: None,
         };
         let counts = index.facets(&asked, SearchScope::Staff).unwrap();
         assert_eq!(counts.families, 2);

@@ -60,6 +60,14 @@ const FATES: &[(&str, Merging)] = &[
         "cover_searches",
         Bin("the search of a cover for a record that is gone"),
     ),
+    (
+        "quality_misses",
+        Bin("what the kept one misses is read again, with what it received"),
+    ),
+    (
+        "instances_to_catalog",
+        Bin("the cataloger's list: whoever merged has just handled the record"),
+    ),
     ("ended_holds", Keeps(HISTORY)),
     ("capture_confirmations", Keeps(HISTORY)),
     (
@@ -168,7 +176,7 @@ fn surrounded() -> Library {
 }
 
 /// The rows of every table that names either record.
-fn both(library: &mut Library) -> [BTreeMap<&'static str, Rows>; 3] {
+pub(crate) fn both(library: &mut Library) -> [BTreeMap<&'static str, Rows>; 3] {
     let full = library.full;
     let own = snapshot(library);
     library.full = Full {
@@ -189,6 +197,8 @@ fn both(library: &mut Library) -> [BTreeMap<&'static str, Rows>; 3] {
         "suggestions",
         "repo_deposits",
         "record_list_entries",
+        "saved_list_families",
+        "work_relations",
         "control_numbers",
         "instance_hosts",
         "instance_parts",

@@ -45,14 +45,14 @@ fn a_payment_form_sent_twice_makes_one_credit() {
 
     let again = already(pay_from(&library, payment, 50, &[], Some(&first)));
     assert_eq!(
-        (again.credit, again.amount, again.same),
+        (again.line, again.amount, again.same),
         (paid.credit, Money(50), true)
     );
     // The same form with another amount or another action is not the same request, and is
     // not recorded either.
     for (kind, amount) in [(payment, 60), (PaymentKind::Writeoff, 50)] {
         let other = already(pay_from(&library, kind, amount, &[], Some(&first)));
-        assert_eq!((other.credit, other.same), (paid.credit, false));
+        assert_eq!((other.line, other.same), (paid.credit, false));
     }
     assert_eq!(credits(&library), 1);
 

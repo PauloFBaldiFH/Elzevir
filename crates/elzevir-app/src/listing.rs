@@ -1380,6 +1380,7 @@ mod tests {
                 years: None,
                 sort: None,
                 acquired: None,
+                within: None,
             },
             0,
         )
@@ -1417,6 +1418,7 @@ mod tests {
                     years: None,
                     sort: None,
                     acquired: None,
+                    within: None,
                 },
                 0
             )
@@ -1435,6 +1437,7 @@ mod tests {
                 years: None,
                 sort: None,
                 acquired: None,
+                within: None,
             },
             0,
         )
@@ -1457,6 +1460,7 @@ mod tests {
                 years: None,
                 sort: None,
                 acquired: None,
+                within: None,
             },
             0,
         )
@@ -1473,6 +1477,7 @@ mod tests {
                 years: None,
                 sort: None,
                 acquired: None,
+                within: None,
             },
             30,
         )

@@ -525,6 +525,7 @@ fn searched(search: &SearchShown, t: &I18n, codes: &CodeLists) -> AssistantSearc
         filters: &search.filters,
         years: search.years,
         acquired: None,
+        incomplete: None,
         sort: search.sort,
     };
     let mut understood = Vec::new();

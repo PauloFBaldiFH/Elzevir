@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use super::*;
 use crate::reports;
 use crate::reports::definition::open;
-use crate::reports::model::EntityId;
+use crate::reports::model::{EntityId, Stored};
 
 #[path = "any_report.rs"]
 mod any_report;
@@ -15,9 +15,9 @@ const NOBODY: Access<'static> = Access {
     permissions: &BTreeSet::new(),
 };
 
-/// An account that may see every field of the catalog.
-fn cataloger() -> BTreeSet<Permission> {
-    BTreeSet::from([Permission::Cataloguing])
+/// An account that may see every field, and the loans.
+fn everything() -> BTreeSet<Permission> {
+    BTreeSet::from([Permission::Cataloguing, Permission::OperateDesk])
 }
 
 /// These answers on a Sunday in March.
@@ -142,7 +142,7 @@ fn a_field_with_a_permission_is_refused_without_it_even_in_a_filter() {
     assert!(compile_under(filled(&report, &[]), desk, rules).is_ok());
 }
 
-/// Entities read here as if each row belonged to a branch, as a loan will.
+/// Entities read here as if each row belonged to a branch, as a loan does.
 const SCOPED: [EntityId; 6] = [
     EntityId::Item,
     EntityId::Instance,
@@ -154,7 +154,7 @@ const SCOPED: [EntityId; 6] = [
 
 fn scoped(entity: &'static Entity) -> Scope {
     if SCOPED.iter().any(|id| id.entity() == entity) {
-        Scope::GrantedBranch("of_branch")
+        Scope::GrantedBranch(&["of_branch"])
     } else {
         entity.scope
     }
@@ -164,7 +164,7 @@ fn scoped(entity: &'static Entity) -> Scope {
 fn a_row_out_of_reach_leaves_the_row_that_points_to_it() {
     let rules = Rules {
         scope: |entity| match entity.name {
-            "instance" => Scope::GrantedBranch("of_branch"),
+            "instance" => Scope::GrantedBranch(&["of_branch"]),
             _ => entity.scope,
         },
         ..DECLARED
@@ -210,7 +210,7 @@ proptest! {
             let drawn = any_report::draw(&choices, other);
             let report = open(&drawn.body.to_string())
                 .unwrap_or_else(|error| panic!("{error}: {}", drawn.body));
-            let access = Access { permissions: &cataloger(), ..NOBODY };
+            let access = Access { permissions: &everything(), ..NOBODY };
             compile(filled(&report, &drawn.answers), access).unwrap()
         });
         for (one, other) in [
@@ -234,14 +234,28 @@ proptest! {
         let drawn = any_report::draw(&choices, false);
         let report = open(&drawn.body.to_string()).unwrap();
         let rules = Rules { scope: scoped, ..DECLARED };
-        let access = Access { permissions: &cataloger(), ..NOBODY };
+        let access = Access { permissions: &everything(), ..NOBODY };
         let query = compile_under(filled(&report, &drawn.answers), access, rules).unwrap();
         for Statement { sql, values } in [&query.lines, &query.total] {
             let granted = "of_branch IN (SELECT value FROM json_each(";
             for (table, alias) in tables(sql) {
-                if SCOPED.iter().any(|id| id.entity().table == table) {
+                if SCOPED.iter().any(|id| matches!(id.entity().stored, Stored::Table(of) if of == table)) {
                     let within = format!("{alias}.{granted}");
                     prop_assert!(sql.contains(&within), "{table} {alias}: {sql}");
+                }
+            }
+            for loans in sql.split("FROM returned_loans").skip(1) {
+                // Counted under an alias of its own, it says how often an Item was lent.
+                if loans.starts_with(" t") {
+                    continue;
+                }
+                let (_, after) = loans.split_once(") t").unwrap();
+                let alias: String = after.chars().take_while(char::is_ascii_digit).collect();
+                for (before, column) in [("(", "branch_id"), (" OR ", "return_branch_id")] {
+                    let within = format!(
+                        "{before}t{alias}.{column} IN (SELECT value FROM json_each("
+                    );
+                    prop_assert!(sql.contains(&within), "{within}: {sql}");
                 }
             }
             if SCOPED.contains(&report.definition().entity) {
@@ -287,4 +301,87 @@ fn an_answer_must_fit_its_question() {
         compile_for_nobody(&report, &[code(), code()]),
         wrong("days")
     );
+}
+
+#[test]
+fn a_loan_is_read_from_both_tables_and_only_at_the_desk() {
+    let body = json!({
+        "version": 2, "entity": "loan",
+        "show": {"rows": {"columns": [{"field": "item.barcode"}, {"field": "branch.name"}],
+                          "order": [{"by": "issued_at", "descending": true}]}},
+        "filter": {"where": {"field": "issued_on", "is": {"at_least": {"month": 0}}}}
+    });
+    let report = open(&body.to_string()).unwrap();
+    let access = Access {
+        branches: &[BranchId(4)],
+        permissions: &everything(),
+    };
+    let query = compile(filled(&report, &[]), access).unwrap();
+    let sql = &query.lines.sql;
+    let (columns, rest) = sql
+        .split_once("\nFROM (SELECT id AS id, 1 AS open, ")
+        .unwrap();
+    assert_eq!(
+        columns,
+        "SELECT CASE WHEN t2.barcode <> '' THEN t2.barcode END, \
+         CASE WHEN t3.name <> '' THEN t3.name END"
+    );
+    assert!(
+        rest.contains(" FROM loans UNION ALL SELECT coalesce(loan_id, -id) AS id, 0 AS open, ")
+    );
+    let (_, rest) = rest.split_once(" FROM returned_loans").unwrap();
+    assert_eq!(
+        rest,
+        ") t1\n\
+         LEFT JOIN items t2 ON t2.id = t1.item_id\n\
+         CROSS JOIN branches t3 ON t3.id = t1.branch_id\n\
+         WHERE (t1.branch_id IN (SELECT value FROM json_each(?1)) \
+         OR t1.return_branch_id IN (SELECT value FROM json_each(?1))) \
+         AND (substr(t1.issued_at, 1, 10) >= ?2)\n\
+         ORDER BY substr(t1.issued_at, 1, 19) DESC, t1.id"
+    );
+    assert!(query.of_branches());
+    assert_eq!(
+        compile_for_nobody(&report, &[]),
+        Err(CompileError::Closed {
+            entity: "studio-entity-loan",
+            permission: Permission::OperateDesk
+        })
+    );
+}
+
+#[test]
+fn an_item_says_whether_it_is_on_loan_to_whoever_sees_it() {
+    let body = json!({
+        "version": 2, "entity": "item",
+        "show": {"rows": {"columns": [{"field": "on_loan"}, {"field": "loan_count"}]}}
+    });
+    let counts = query(&body, &[]);
+    assert_eq!(
+        counts.lines.sql,
+        "SELECT ((EXISTS (SELECT 1 FROM loans t2 WHERE t2.item_id = t1.id))), \
+         ((SELECT count(*) FROM loans t3 WHERE t3.item_id = t1.id) \
+         + (SELECT count(*) FROM returned_loans t4 WHERE t4.item_id = t1.id))\n\
+         FROM items t1\n\
+         ORDER BY t1.id"
+    );
+    assert!(!counts.of_branches());
+    // The loans themselves are not for whoever only sees the catalog, in a filter neither.
+    let lent = json!({
+        "version": 2, "entity": "item", "show": {"rows": {"columns": [{"field": "id"}]}},
+        "filter": {"not": {"some": {"of": "loans", "where":
+            {"where": {"field": "issued_on", "is": {"at_least": {"day": "2026-01-01"}}}}}}}
+    });
+    let lent = open(&lent.to_string()).unwrap();
+    assert!(matches!(
+        compile_for_nobody(&lent, &[]),
+        Err(CompileError::Closed { .. })
+    ));
+    let access = Access {
+        permissions: &everything(),
+        ..NOBODY
+    };
+    let lent = compile(filled(&lent, &[]), access).unwrap().lines.sql;
+    // Each table finds the loans of the Item in its own index.
+    assert_eq!(lent.matches(" WHERE item_id = t1.id").count(), 2);
 }

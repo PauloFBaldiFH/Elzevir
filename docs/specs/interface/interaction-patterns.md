@@ -142,6 +142,7 @@ One key, one meaning, in the whole system.
 | `Ctrl+D` | Copy the cell above | In every grid |
 | `Alt+↑` / `Alt+↓` | Reorder the row | In a long form, outside a row, the previous or next group; `Alt+PgUp` and `Alt+PgDn` do it from anywhere |
 | `N` | New, in a list | Outside text fields |
+| `C` | The relationships of the block in focus, as a list | On the catalog canvas and on every [relation map](relation-map.md), outside text fields |
 | `?` | Shortcuts of this screen | Outside text fields; generated from the screen registry |
 | `Alt+Z` | Compact and full | On every screen that has both modes |
 
