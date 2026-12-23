@@ -144,6 +144,22 @@ pub struct OpacSuggestionForm<'a> {
     pub duplicate: Option<SuggestionDuplicate>,
 }
 
+/// What the reader's list offers about the hold of a title that arrived (item 6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SuggestionHoldRow {
+    /// Nothing.
+    None,
+    /// The reader already waits for it.
+    Waiting,
+    /// A button that places the hold.
+    Offered {
+        /// The branch where the reader picks it up: their own.
+        pickup: i64,
+        /// Its name.
+        branch: String,
+    },
+}
+
 /// A suggestion on the reader's list (item 6).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OwnSuggestionRow {
@@ -163,6 +179,10 @@ pub struct OwnSuggestionRow {
     pub reason: Option<String>,
     /// Whether the reader may delete it: still pending.
     pub deletable: bool,
+    /// The record of a title that arrived, when the OPAC shows it.
+    pub record: Option<i64>,
+    /// What the list offers about its hold.
+    pub hold: SuggestionHoldRow,
 }
 
 /// `GET /conta/sugestoes`: the reader's own suggestions (items 6 and 11).

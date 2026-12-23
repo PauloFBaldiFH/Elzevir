@@ -452,6 +452,7 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::ItemBarcodeFallbackSearch => row.item_barcode_fallback_search.is_some(),
         ChoiceKey::MembershipExpiryDaysNotice => row.membership_expiry_days_notice.is_some(),
         ChoiceKey::HoldReminderDays => row.hold_reminder_days.is_some(),
+        ChoiceKey::HoldForSuggester => row.hold_for_suggester.is_some(),
         ChoiceKey::WelcomeEmail => row.welcome_email.is_some(),
         ChoiceKey::PasswordChangeEmail => row.password_change_email.is_some(),
         ChoiceKey::PaymentReceiptEmail => row.payment_receipt_email.is_some(),
