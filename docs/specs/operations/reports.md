@@ -1621,7 +1621,7 @@ A search with no matches produces only a header in those formats.
 5. **Without scripts.** The page says that the editor needs them. Running a saved report does not.
 6. **A page of its own.** The links of the staff pages change only the middle of the page. This one is always loaded whole, coming and leaving, because it holds the editor.
 7. **Focus.** A new report starts at its name, a saved one at its first block, and a refusal at its reason.
-8. **Out of scope.** Reports of loans, patrons, and funds, which are not in the report model yet ("One editor for the reports of the catalog", item 4).
+8. **Out of scope.** The three reports that stay in the form ("One editor for the reports of the catalog", item 4).
 9. **Proof.** An integration test opens, saves, and is refused for each reason. The browser test builds a report on the page, saves it, runs it, and opens it again.
 
 ### Mistakes, result, and unsaved work
@@ -1643,7 +1643,7 @@ A search with no matches produces only a header in those formats.
 1. **Every saved report opens in blocks.** A definition of version 1 over the catalog is converted when it is opened ("Report definition", items 10 to 13), and its one number becomes a question. Saving writes the next revision in version 2. The earlier revisions stay as they were written, and each of them opens in blocks too.
 2. **The title of a report runs it.** From the list, the title opens the page that asks its questions and runs it, whatever its version, with no script needed. **Change the blocks** opens the editor.
 3. **What starts a report.** An empty board, a template, a copy of a revision of one's own, a definition file, and a query in SQL turned into blocks all open the same page, unsaved. A template of a branch comes with that branch in its condition. A copy asks for a name of its own.
-4. **What stays in the form.** Circulation by branch, patrons by branch, and balances by fund: the rows they add up are not in the report model yet. Each leaves the form with its own card (`RS4-06`, `RS4-07`). A saved report of one of them opens in the form, as before. A query in SQL has its own box, for the accounts with that permission.
+4. **What stays in the form.** Circulation by branch, patrons by branch, and balances by fund: the report model does not have every row they add up yet. Loans, patrons, and holds are there, and a new report of them is built in blocks. Each of the three leaves the form with its own card (`RS4-06`, `RS4-07`). A saved report of one of them opens in the form, as before. A query in SQL has its own box, for the accounts with that permission.
 5. **What was in the form only.**
    - **Count all matching.** Every run already says how many lines the whole report has. The division by withdrawal is a summary with one line for each value of that field, which can then be saved, sorted, and downloaded, and covers any field, not one for each source. Its bar chart comes back with the charts of phase R5.
    - **Blocks to SQL.** A query in SQL reads one source of integers at a time, from the first 1,000 rows. A report of blocks reads fields of several entities, as text, dates, and names, from the whole collection, and no source holds that. The other way stays: SQL that has blocks opens as blocks.
