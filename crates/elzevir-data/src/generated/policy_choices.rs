@@ -2614,6 +2614,7 @@ impl ChoiceKey {
 
     /// What the registry declares about this choice.
     #[must_use]
+    #[expect(clippy::too_many_lines, reason = "one match arm per choice")]
     pub const fn info(self) -> &'static ChoiceInfo {
         match self {
             Self::PasswordChangeEmail => &PASSWORD_CHANGE_EMAIL,

@@ -644,8 +644,14 @@ fn enumeration(
     out.push_str(
         "];\n\n\
          /// What the registry declares about this choice.\n\
-         #[must_use]\n\
-         pub const fn info(self) -> &'static ChoiceInfo {\n\
+         #[must_use]\n",
+    );
+    // Clippy's limit is 100 lines, and the match has two besides its arms.
+    if choices.len() > 98 {
+        out.push_str("#[expect(clippy::too_many_lines, reason = \"one match arm per choice\")]\n");
+    }
+    out.push_str(
+        "pub const fn info(self) -> &'static ChoiceInfo {\n\
          match self {\n",
     );
     for choice in choices {
