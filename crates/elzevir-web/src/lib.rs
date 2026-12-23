@@ -93,6 +93,7 @@ mod currencies;
 mod delivery;
 mod dependents;
 mod described;
+mod desk_records;
 mod desk_registration;
 mod desk_search;
 mod detail_lines;
@@ -616,7 +617,7 @@ pub struct AppState {
     own_passwords: Option<Arc<dyn elzevir_app::own_password::OwnPasswords>>,
     account_messages: Option<Arc<dyn elzevir_app::account_messages::AccountMessages>>,
     drafts: Option<Arc<draft_station::Drafts>>,
-    authority_sources: Option<Arc<dyn elzevir_app::authority_sources::AuthoritySource>>,
+    authority_sources: Option<authority_station::AuthoritySourcesOf>,
     /// The list the top bar's Authorities scope opens (authorities.md, item 33).
     authority_lookup: Option<Arc<dyn elzevir_app::authority_search::AuthorityLookup>>,
     /// The authority file as a download (authority-export.md, item 25).
@@ -1572,8 +1573,21 @@ impl AppState {
     /// Connects the institution's draft sources (docs/specs/catalog/capture-station.md).
     /// Without them the new family's form has no capture station and its routes answer 404.
     #[must_use]
-    pub fn with_draft_sources(mut self, source: Arc<dyn elzevir_app::drafts::DraftSource>) -> Self {
-        self.drafts = Some(Arc::new(draft_station::Drafts::new(source)));
+    pub fn with_draft_sources(self, source: Arc<dyn elzevir_app::drafts::DraftSource>) -> Self {
+        self.with_draft_sources_of(move |_| Arc::clone(&source))
+    }
+
+    /// As [`Self::with_draft_sources`], with the sources each operator chose
+    /// (docs/specs/catalog/copy-cataloging.md, item 4a).
+    #[must_use]
+    pub fn with_draft_sources_of(
+        mut self,
+        sources: impl Fn(elzevir_app::staff::StaffId) -> Arc<dyn elzevir_app::drafts::DraftSource>
+        + Send
+        + Sync
+        + 'static,
+    ) -> Self {
+        self.drafts = Some(Arc::new(draft_station::Drafts::new(Arc::new(sources))));
         self
     }
 
@@ -1605,10 +1619,24 @@ impl AppState {
     /// "+ Authority" form has no search and its route answers 404.
     #[must_use]
     pub fn with_authority_sources(
-        mut self,
+        self,
         source: Arc<dyn elzevir_app::authority_sources::AuthoritySource>,
     ) -> Self {
-        self.authority_sources = Some(source);
+        self.with_authority_sources_of(move |_| Arc::clone(&source))
+    }
+
+    /// As [`Self::with_authority_sources`], with the sources each operator chose.
+    #[must_use]
+    pub fn with_authority_sources_of(
+        mut self,
+        sources: impl Fn(
+            elzevir_app::staff::StaffId,
+        ) -> Arc<dyn elzevir_app::authority_sources::AuthoritySource>
+        + Send
+        + Sync
+        + 'static,
+    ) -> Self {
+        self.authority_sources = Some(Arc::new(sources));
         self
     }
 
@@ -2507,6 +2535,7 @@ fn block_routes() -> Router<AppState> {
         .merge(block_deletion::routes())
         .merge(bin_pages::routes())
         .merge(titles_to_catalog::routes())
+        .merge(desk_records::routes())
         .merge(record_defaults::routes())
         .merge(undoing::routes())
         .merge(family_deletion::routes())
