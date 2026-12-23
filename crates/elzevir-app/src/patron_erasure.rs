@@ -133,6 +133,11 @@ pub struct OwnErasure {
     pub state: Option<ErasureState>,
     /// What stands in the way now.
     pub obstacles: ErasureObstacles,
+    /// How many days the patron has to withdraw it before the account is closed; zero for no
+    /// end (docs/specs/opac/privacy-policy-consent.md, item 14).
+    pub reflection_days: u32,
+    /// Whether the account was closed for this request.
+    pub closed: bool,
 }
 
 /// A request that waits, for the staff list.

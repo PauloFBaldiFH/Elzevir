@@ -278,6 +278,15 @@ fn the_preview_counts_who_asked_for_notices_without_an_address() {
     library.patron("2", None, CHECKOUTS);
     library.patron("3", None, BOTH);
     library.patron("4", None, DueNotices::default());
+    // The second address serves where the library's choice takes it (patrons.md, item 76).
+    let second = library.patron("5", None, CHECKOUTS);
+    library
+        .sql()
+        .execute(
+            "UPDATE patrons SET second_email = 'quinta@example.org' WHERE id = ?1",
+            [second.0],
+        )
+        .unwrap();
     let preview = |on| {
         library
             .store
@@ -293,4 +302,12 @@ fn the_preview_counts_who_asked_for_notices_without_an_address() {
         Some(Impact::PatronsWithoutAddress { patrons: 2 })
     );
     assert_eq!(preview(false), None);
+    library
+        .sql()
+        .execute("UPDATE circulation_settings SET notice_email = 'first'", [])
+        .unwrap();
+    assert_eq!(
+        preview(true),
+        Some(Impact::PatronsWithoutAddress { patrons: 3 })
+    );
 }
