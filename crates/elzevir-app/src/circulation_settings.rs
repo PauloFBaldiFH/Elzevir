@@ -6,6 +6,7 @@
 /// The registry's key of a choice, for the stores that write a column per choice.
 pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{ChoiceDomain, ChoicePermission, ChoiceType, Sensitivity};
+use elzevir_domain::category_move::OnCategoryChange;
 use elzevir_domain::guarantor::SharedField;
 use elzevir_domain::high_holds::IgnoredStatus;
 use elzevir_domain::hold_pickup::MovableStatus;
@@ -13,6 +14,7 @@ use elzevir_domain::loan_counts::LoanCountField;
 use elzevir_domain::patron_form::{FormField, FormFields};
 pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, Resolved, Source};
+use elzevir_domain::policy_consent::PolicyConsent;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::staff::Permission;
@@ -648,28 +650,24 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         ChoiceKey::HoldPlacedLibraryEmail => boolean(policy.hold_placed_library_email()),
         ChoiceKey::PrintNoticesMaxLines => whole(policy.print_notices_max_lines()),
         ChoiceKey::EmailOverduesNoEmail => boolean(policy.email_overdues_no_email()),
-        ChoiceKey::UpdateExpiryDateOnCategoryChange => {
-            let resolved = policy.update_expiry_date_on_category_change();
-            named(resolved.value.koha_name(), resolved.source)
-        }
-        ChoiceKey::UpdateMessagingPrefsOnCategoryChange => {
-            let resolved = policy.update_messaging_prefs_on_category_change();
-            named(resolved.value.koha_name(), resolved.source)
-        }
+        ChoiceKey::UpdateExpiryDateOnCategoryChange => named_by(
+            policy.update_expiry_date_on_category_change(),
+            OnCategoryChange::koha_name,
+        ),
+        ChoiceKey::UpdateMessagingPrefsOnCategoryChange => named_by(
+            policy.update_messaging_prefs_on_category_change(),
+            OnCategoryChange::koha_name,
+        ),
         ChoiceKey::DependentPrefillFields => {
             let resolved = policy.dependent_prefill_fields();
-            let set = OptionSet::of(resolved.value.iter().map(SharedField::name));
-            Resolved {
-                value: ChoiceValue::OptionSet(set.unwrap_or(OptionSet::EMPTY)),
-                source: resolved.source,
-            }
+            set_of(
+                resolved.value.iter().map(SharedField::name),
+                resolved.source,
+            )
         }
         ChoiceKey::RestrictFailedNotices => boolean(policy.restrict_failed_notices()),
         ChoiceKey::PatronLoanNotes => boolean(policy.patron_loan_notes()),
-        ChoiceKey::PolicyConsent => {
-            let resolved = policy.policy_consent();
-            named(resolved.value.name(), resolved.source)
-        }
+        ChoiceKey::PolicyConsent => named_by(policy.policy_consent(), PolicyConsent::name),
         ChoiceKey::UnsubscribeReflectionDays => whole(policy.unsubscribe_reflection_days()),
         ChoiceKey::ChangeStaffPassword => boolean(policy.change_staff_password()),
         ChoiceKey::LoanCountFields => {
@@ -726,6 +724,11 @@ const fn named(name: &'static str, source: Source) -> Resolved<ChoiceValue> {
         value: ChoiceValue::Option(OptionName(name)),
         source,
     }
+}
+
+/// A value of a list choice, by the name `name` gives it, with its source.
+fn named_by<T>(resolved: Resolved<T>, name: fn(T) -> &'static str) -> Resolved<ChoiceValue> {
+    named(name(resolved.value), resolved.source)
 }
 
 const fn boolean(resolved: Resolved<bool>) -> Resolved<ChoiceValue> {
