@@ -468,7 +468,7 @@ pub(crate) fn apply_instance_change(
 
 /// The ISBN and ISSN match keys follow the identifiers; the Koha `biblionumber` key comes
 /// from the source record, which an edit keeps, so it stays.
-fn refresh_identifier_keys(
+pub(crate) fn refresh_identifier_keys(
     connection: &Connection,
     instance: InstanceId,
     identifiers: &[elzevir_app::catalog::NewIdentifier],

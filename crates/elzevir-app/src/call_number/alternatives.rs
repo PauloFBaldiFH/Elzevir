@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 
 use super::biography::Life;
 use super::{
-    Adjustment, EntrySource, Issue, Mark, NewRecord, Prepared, Profile, ShelfKind, ShelfMatch,
-    Tables,
+    Adjustment, EntrySource, EventUsed, Issue, ItemParts, Mark, NewRecord, Prepared, Profile,
+    ShelfKind, ShelfMatch, Tables,
 };
 
 /// The digits that may extend an author number, in the order they are tried. 0 and 1 are
@@ -59,14 +59,13 @@ pub struct Request<'a> {
     pub choice: &'a str,
     /// The choices made for this preview only.
     pub adjustment: &'a Adjustment,
-    /// Copy, inventory number and volume of the row.
-    pub row: [&'a str; 3],
+    /// The parts of the row.
+    pub row: ItemParts<'a>,
 }
 
 impl Request<'_> {
     fn compose(&self, base: &Prepared<'_>) -> Result<String, Issue> {
-        let [copy, inventory, volume] = self.row;
-        base.compose(copy, inventory, volume)
+        base.compose_item(&self.row)
     }
 }
 
@@ -94,6 +93,7 @@ impl Profile {
         };
         let base = prepare(request.adjustment)?;
         let shared = request.compose(&base)?;
+        let event = base.reasons.as_ref().and_then(|why| why.event.clone());
         let life = self.life(request.record, request.adjustment);
         let of_a_person = matches!(life, Life::Of(..) | Life::Critic(..));
         let longer = if life.marked().is_some() {
@@ -132,7 +132,7 @@ impl Profile {
             if known.show_year() {
                 add(Way::Established, Some(true), &known);
             }
-            for base in self.longer_marks(request) {
+            for base in self.longer_marks(request, event.as_ref()) {
                 add(Way::Established, Some(false), &base.numbered(number));
             }
         }
@@ -148,7 +148,7 @@ impl Profile {
                 for base in self.translators(request) {
                     add(Way::Translator, None, &base);
                 }
-                for base in self.longer_marks(request) {
+                for base in self.longer_marks(request, event.as_ref()) {
                     add(longer, None, &base);
                 }
             }
@@ -156,7 +156,7 @@ impl Profile {
                 // Most often another book about the same person, whose books one more
                 // digit would part.
                 if of_a_person {
-                    for base in self.longer_marks(request) {
+                    for base in self.longer_marks(request, event.as_ref()) {
                         add(longer, None, &base);
                     }
                 }
@@ -173,7 +173,7 @@ impl Profile {
                         show(Way::ExtraDigit, &format!("{}{digit}", base.printed))?;
                     }
                 }
-                for base in self.longer_marks(request) {
+                for base in self.longer_marks(request, event.as_ref()) {
                     add(longer, None, &base);
                 }
             }
@@ -198,13 +198,9 @@ impl Profile {
     }
 
     /// The same call number with more letters of the title, one more at a time.
-    fn longer_marks(&self, request: &Request<'_>) -> Vec<Prepared<'_>> {
+    fn longer_marks(&self, request: &Request<'_>, event: Option<&EventUsed>) -> Vec<Prepared<'_>> {
         let life = self.life(request.record, request.adjustment);
-        let usual = if life.unmarked() {
-            Mark::None
-        } else {
-            self.mark
-        };
+        let usual = self.usual_mark(&life, event);
         let longer: &[Mark] = match request.adjustment.mark.unwrap_or(usual) {
             Mark::None => &[Mark::One, Mark::Two, Mark::Three],
             Mark::One => &[Mark::Two, Mark::Three],
@@ -329,7 +325,11 @@ mod tests {
             tables: &Tables::file(Some(Arc::new(table))),
             choice: "",
             adjustment,
-            row: ["2", "", "3"],
+            row: ItemParts {
+                copy: "2",
+                volume: "3",
+                ..ItemParts::default()
+            },
         };
         let found = profile.alternatives(&request, closest, &author).unwrap();
         found
@@ -431,7 +431,7 @@ mod tests {
                 tables: &Tables::file(Some(Arc::new(table))),
                 choice: "",
                 adjustment,
-                row: ["", "", ""],
+                row: ItemParts::default(),
             };
             let found = profile.alternatives(&request, Some(closest), &[]).unwrap();
             let shown = |other: Alternative| format!("{:?} {}", other.way, other.number);
@@ -492,7 +492,7 @@ mod tests {
                 tables: &Tables::file(Some(Arc::new(table))),
                 choice: "",
                 adjustment: &Adjustment::default(),
-                row: ["", "", ""],
+                row: ItemParts::default(),
             };
             let profile = Profile {
                 biography: BiographyRule::Subject,
@@ -548,7 +548,7 @@ mod tests {
             tables: &Tables::file(Some(Arc::new(table))),
             choice: "",
             adjustment: &Adjustment::default(),
-            row: ["", "", ""],
+            row: ItemParts::default(),
         };
         let profile = Profile {
             compiled: CompiledRule::Title,
@@ -558,6 +558,38 @@ mod tests {
         assert_eq!(found.len(), DIGITS.len());
         assert!(found.iter().all(|other| other.way == Way::ExtraDigit));
         assert_eq!(found[0].number, "869.3 D5985");
+    }
+
+    #[test]
+    fn two_works_of_one_event_take_a_letter_of_the_title_before_the_year() {
+        use super::super::{Corporate, EventRule};
+        let event = agent(AgentKind::Meeting, "Congresso (25. : 2013 : Recife)", true);
+        let (table, _) = AuthorTable::parse("Congresso 749\n").unwrap();
+        let mut book = record(vec![event], None);
+        book.instance.title = "Programa".into();
+        let request = Request {
+            record: &book,
+            tables: &Tables::file(Some(Arc::new(table))),
+            choice: "",
+            adjustment: &Adjustment::default(),
+            row: ItemParts::default(),
+        };
+        let profile = Profile {
+            corporate: Corporate::Full,
+            event: EventRule::Year,
+            ..profile()
+        };
+        let found = profile.alternatives(&request, Some(Agent), &[]).unwrap();
+        let numbers: Vec<&str> = found.iter().map(|other| other.number.as_str()).collect();
+        let expected = [
+            "869.3 C749p 2013",
+            "869.3 C749pr 2013",
+            "869.3 C749pro 2013",
+        ];
+        assert_eq!(numbers, expected);
+        // Another edition of the same papers has the year of the event already.
+        let same = profile.alternatives(&request, Some(Instance), &[]).unwrap();
+        assert_eq!(same, []);
     }
 
     #[test]

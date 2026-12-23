@@ -13,6 +13,7 @@ use elzevir_web_templates::{CodeList, DeskRecordForm, DeskRecordOffer};
 use serde::Deserialize;
 
 use crate::AppState;
+use crate::chosen_due::ChosenDue;
 use crate::circulation::{self, CirculationForm, Outcome};
 use crate::desk_records::{Said, Stopped, Typed, created, creates, filled, register};
 use crate::security::tokens_match;
@@ -36,6 +37,9 @@ pub(crate) struct Lending {
     on_site: Option<String>,
     /// The list of codes in its field, which every operation keeps.
     codes: String,
+    /// The date the loan is until, when another was chosen (checkout.md, item 33).
+    due: String,
+    keep_due: Option<String>,
 }
 
 /// What the record of the patron offers for `code`, which nothing in the collection has:
@@ -94,6 +98,9 @@ pub(crate) async fn register_and_lend(
     {
         return refusal;
     }
+    let Some(chosen) = ChosenDue::posted(&form.due, form.keep_due.is_some()) else {
+        return (StatusCode::BAD_REQUEST, "invalid due date").into_response();
+    };
     let on_site = circulation::lends_on_site(&state) && form.on_site.is_some();
     let typed = Typed {
         csrf: form.csrf,
@@ -109,7 +116,13 @@ pub(crate) async fn register_and_lend(
         Ok(instance) => {
             let said = created(&state, instance, "desk-record-created-patron").await;
             let said = said.map(circulation::ok);
-            let loan = CirculationForm::lending(typed.codigo, desk, on_site, form.codes);
+            let loan = CirculationForm::lending(
+                typed.codigo,
+                desk,
+                on_site,
+                form.codes,
+                (form.due, form.keep_due),
+            );
             circulation::operate(&state, &headers, opened, (patron, None), &loan, said).await
         }
         Err(Stopped::Said(said)) => {
@@ -121,6 +134,7 @@ pub(crate) async fn register_and_lend(
                 on_site,
                 codes: CodeList::kept(form.codes),
                 desk_record: Some(offer),
+                chosen_due: Some(chosen),
                 ..Outcome::default()
             };
             let (session, patrons, loans) = opened;

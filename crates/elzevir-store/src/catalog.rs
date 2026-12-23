@@ -108,6 +108,8 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::ReviewDeskRecord(review) => crate::desk_records::review(tx, *review)?,
         CatalogCommand::PurgeDeletion(purge) => crate::record_bin::purge_deletion(tx, *purge)?,
         CatalogCommand::UndoSave(undo) => crate::record_bin::undo_save(tx, *undo)?,
+        CatalogCommand::MergeInstances(merge) => crate::record_merge::merge_instances(tx, merge)?,
+        CatalogCommand::UndoMerge(undo) => crate::record_merge::undo_merge(tx, *undo)?,
         CatalogCommand::ChangeSavedList(change) => {
             crate::saved_lists::change_saved_list(tx, change)?
         }

@@ -83,11 +83,15 @@ struct PageQuery {
 
 impl Typed {
     /// The form for a code that was read: a valid ISBN is no label of the library, so it
-    /// goes to its own field (item 12).
+    /// goes to its own field (item 12). Words, which the barcode box may take too, are no
+    /// label either: they are what the person knows of the title (item 19).
     pub(crate) fn read(code: &str) -> Self {
         let mut typed = Self::default();
         match scanned_isbn(code) {
             Some(isbn) => typed.isbn = isbn,
+            None if code.split_whitespace().nth(1).is_some() => {
+                code.trim().clone_into(&mut typed.titulo);
+            }
             None => code.clone_into(&mut typed.codigo),
         }
         typed

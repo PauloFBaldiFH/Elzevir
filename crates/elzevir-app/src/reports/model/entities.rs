@@ -2,13 +2,14 @@
 //! The entities of the catalog and the branches, one line per field
 //! (docs/specs/operations/reports.md, "Report model").
 
-use elzevir_domain::catalog::Vocabulary;
+use elzevir_domain::catalog::{IdentifierKind, Vocabulary};
 
 use super::super::projections::Owner;
 use super::{
-    CodeList, Entity, EntityId, Field, FirstOf, FixedList, Kind, Link, Many, Pick, Relation, Rows,
-    Scope, Source,
+    CodeList, Entity, EntityId, EntryOf, Exposure, Field, FirstOf, FixedList, Kind, Link, Many,
+    NoteOf, Pick, Relation, Rows, Scope, Source,
 };
+use crate::staff::Permission;
 
 const POLICIES: Kind = named_rows("circulation_policies");
 const LOCATIONS: Kind = named_rows("sublocations");
@@ -77,6 +78,16 @@ const fn withdrawn_count(through: &'static [&'static str]) -> Field {
         }),
         ..Field::new("withdrawn_count", "studio-withdrawn-count", Kind::Number)
     }
+}
+
+/// The identifier of one kind that is shown beside a title: the first on the record.
+const fn identifier(name: &'static str, label: &'static str, kind: IdentifierKind) -> Field {
+    Field::new(name, label, Kind::Text).from(Source::Entry(EntryOf {
+        list: "identifiers",
+        kind: "kind",
+        is: kind.code(),
+        value: "value",
+    }))
 }
 
 const POSITION: Field = Field::new("position", "contents-field-position", Kind::Number);
@@ -163,6 +174,14 @@ pub(super) static ITEM: Entity = Entity {
         .column("not_for_loan")
         .optional(),
         Field::new("restricted", "item-batches-field-restricted", Kind::YesNo),
+        Field::new("public_note", "item-batches-field-public_note", Kind::Text)
+            .from(Source::Note(NoteOf::Public)),
+        // Staff read it in the form of the Item, which only catalogers open.
+        Field {
+            exposure: Exposure::Restricted(Permission::Cataloguing),
+            ..Field::new("staff_note", "item-batches-field-staff_note", Kind::Text)
+        }
+        .from(Source::Note(NoteOf::Staff)),
     ],
     relations: &[
         Relation {
@@ -218,6 +237,20 @@ pub(super) static INSTANCE: Entity = Entity {
         .optional(),
         Field::new("extent", "staff-fields-extent", Kind::Text).optional(),
         Field::new("series", "staff-fields-series", Kind::Text).optional(),
+        identifier("isbn", "staff-identifier-isbn", IdentifierKind::Isbn),
+        identifier("issn", "staff-identifier-issn", IdentifierKind::Issn),
+        Field::new(
+            "content",
+            "staff-fields-material",
+            Kind::Fixed(FixedList::ContentKind),
+        )
+        .from(Source::Content),
+        Field::new(
+            "carrier",
+            "staff-fields-carrier",
+            Kind::Fixed(FixedList::CarrierKind),
+        )
+        .from(Source::Carrier),
         Field::new("opac_hidden", "staff-fields-opac-hidden", Kind::YesNo),
         item_count(&["items"]),
         withdrawn_count(&["items"]),

@@ -9,12 +9,13 @@ use elzevir_app::ai_control::{AiCause, Waiting};
 use elzevir_app::assistant::guide::Place;
 use elzevir_app::assistant::tools::{Tool, Toolbox};
 use elzevir_app::assistant::{
-    Call, NoAnswer, OnScreen, Progress, Ran, RecordLine, RecordShown, References, RunTools,
-    SearchShown, Shown, TURNS_SENT, ToolsFailure, Turn, about, answer, cited,
+    Call, NoAnswer, OnScreen, PatronSide, Progress, Ran, RecordLine, RecordShown, References,
+    RunTools, SearchShown, Shown, TURNS_SENT, ToolsFailure, Turn, about, answer, cited,
 };
 use elzevir_app::catalog::CodeLists;
 use elzevir_app::staff::{Permission, StaffIdentity};
 use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
     AssistantHolding, AssistantPlace, AssistantRead, AssistantRecord, AssistantSearch,
     AssistantTurn, I18n,
@@ -22,8 +23,10 @@ use elzevir_web_templates::{
 use tokio::task::spawn_blocking;
 
 use super::guide::Guide;
+use super::patron;
 use super::talk::{Begun, Talk, paragraphs};
 use crate::catalog::count_key;
+use crate::circulation::{desk_at, now};
 use crate::patrons::shown as shown_day;
 use crate::session::ActiveSession;
 use crate::{AppState, facets};
@@ -37,6 +40,8 @@ const HOLDINGS: usize = 6;
 #[derive(Clone)]
 pub(super) struct Asker {
     pub(super) session: String,
+    /// The branch chosen in the session.
+    pub(super) branch: Option<i64>,
     pub(super) identity: StaffIdentity,
 }
 
@@ -44,6 +49,7 @@ pub(super) struct Asker {
 pub(super) struct Question {
     pub(super) text: String,
     pub(super) open: Option<Open>,
+    pub(super) patron: Option<PatronId>,
     pub(super) authorization: i64,
 }
 
@@ -65,6 +71,21 @@ impl Open {
     }
 }
 
+impl Asker {
+    /// The session as the checks of a permission and the texts read it.
+    fn session_of(&self, identity: StaffIdentity) -> ActiveSession {
+        ActiveSession {
+            identity,
+            // No access test reads this.
+            csrf: String::new(),
+            branch: self.branch,
+            // The patron being served is never known here (assistant.md, section 6).
+            serving: None,
+            kept_due: None,
+        }
+    }
+}
+
 fn lock(references: &Mutex<References>) -> MutexGuard<'_, References> {
     // A reference is given whole, or not at all.
     references.lock().unwrap_or_else(PoisonError::into_inner)
@@ -74,6 +95,8 @@ struct Tools {
     state: AppState,
     asker: Asker,
     references: Arc<Mutex<References>>,
+    /// Whether the library accepts questions about patrons.
+    patrons: bool,
 }
 
 impl RunTools for Tools {
@@ -84,16 +107,28 @@ impl RunTools for Tools {
             let state = self.state.clone();
             let asker = self.asker.clone();
             let references = Arc::clone(&self.references);
+            let desk = if self.patrons {
+                let session = asker.session_of(asker.identity.clone());
+                desk_at(&state, &session, None).await
+            } else {
+                None
+            };
+            let patrons = self.patrons;
             spawn_blocking(move || {
                 let _slot = slot;
                 let identity = allowed(&state, &asker, &calls)?;
-                let session = ActiveSession {
-                    identity,
-                    // No access test reads these.
-                    csrf: String::new(),
-                    branch: None,
-                    // The patron being served is never known here (assistant.md, section 6).
-                    serving: None,
+                let actor = identity.id;
+                let session = asker.session_of(identity);
+                let now = now(&state);
+                let side = match (state.patrons.as_deref(), state.loans.as_deref()) {
+                    (Some(desk_of_patrons), Some(loans)) if patrons => Some(PatronSide {
+                        patrons: desk_of_patrons,
+                        loans,
+                        actor,
+                        branch: desk,
+                        now: &now,
+                    }),
+                    _ => None,
                 };
                 let mut references = lock(&references);
                 Toolbox {
@@ -104,6 +139,7 @@ impl RunTools for Tools {
                         state: &state,
                         session: &session,
                     },
+                    patrons: side,
                 }
                 .run(&mut references, calls)
             })
@@ -116,28 +152,32 @@ impl RunTools for Tools {
 /// Who asks, as the session has them now, when it is still open and the stored account
 /// still may run these tools.
 fn allowed(state: &AppState, asker: &Asker, calls: &[Call]) -> Result<StaffIdentity, ToolsFailure> {
-    let needed: Vec<Permission> = Tool::ALL
+    let needed = Tool::ALL
         .into_iter()
         .filter(|tool| calls.iter().any(|call| call.name == tool.name()))
-        .map(Tool::permission)
-        .chain([Permission::Assistant])
-        .collect();
+        .map(Tool::permission);
+    // The use of the assistant first: without it, no other permission matters.
+    let needed: Vec<Permission> = [Permission::Assistant].into_iter().chain(needed).collect();
+    let lacking = |has: &dyn Fn(Permission) -> bool| {
+        let first = needed.iter().copied().find(|one| !has(*one));
+        first.map_or(Ok(()), |one| Err(ToolsFailure::NotPermitted(one)))
+    };
+    let out = ToolsFailure::NotPermitted(Permission::Assistant);
     let identity = state.inner.sessions.peek(&asker.session);
     let identity = identity
         .filter(|identity| identity.id == asker.identity.id)
-        .filter(|identity| needed.iter().all(|one| identity.can(*one)))
-        .ok_or(ToolsFailure::NotPermitted)?;
+        .ok_or(out)?;
+    lacking(&|one| identity.can(one))?;
     let account = state
         .inner
         .staff
         .by_login(&identity.login)
         .map_err(|_| ToolsFailure::Unavailable)?;
-    let still = account.is_some_and(|account| {
-        account.active
-            && account.id == identity.id
-            && needed.iter().all(|one| account.permissions.contains(one))
-    });
-    still.then_some(identity).ok_or(ToolsFailure::NotPermitted)
+    let account = account
+        .filter(|account| account.active && account.id == identity.id)
+        .ok_or(out)?;
+    lacking(&|one| account.permissions.contains(&one))?;
+    Ok(identity)
 }
 
 /// Puts something in the place of the question if the turn breaks.
@@ -171,6 +211,7 @@ pub(super) async fn run(
         number,
         question: question.text.clone(),
         about: question.open.as_ref().map(Open::name),
+        patron: question.patron.is_some(),
         ..AssistantTurn::default()
     };
     let mut broken = Broken {
@@ -184,6 +225,7 @@ pub(super) async fn run(
         state: state.clone(),
         asker: asker.clone(),
         references: Arc::clone(&model.references),
+        patrons: talk.host().patrons(),
     };
     let text = match &question.open {
         Some(Open::Record(record, _)) => {
@@ -192,6 +234,13 @@ pub(super) async fn run(
         }
         Some(Open::Screen(name)) => about(&question.text, OnScreen::Screen(name)),
         None => question.text,
+    };
+    let text = match question.patron {
+        Some(patron) => {
+            let reference = lock(&model.references).of_patron(patron);
+            about(&text, OnScreen::Patron(&reference))
+        }
+        None => text,
     };
     let mut turn = Turn::default();
     let hear = |progress: Progress<'_>| talk.hear(progress);
@@ -208,6 +257,17 @@ pub(super) async fn run(
         turn.stop();
     }
     model.dialogue.close_turn(TURNS_SENT);
+    let session = asker.session_of(asker.identity.clone());
+    let mut cards = Vec::new();
+    for one in patron::read(&turn.shown) {
+        if let Some(card) = patron::draw(&state, &session, one).await {
+            cards.push(talk.keep_card(card));
+        }
+    }
+    let blank = AssistantTurn {
+        patrons: cards,
+        ..blank
+    };
     let references = lock(&model.references).clone();
     let shared = Arc::clone(&talk);
     let drawn = spawn_blocking(move || {
@@ -249,6 +309,7 @@ fn draw(
             lines.push(record.line.clone());
             lines
         }
+        Shown::Patron(_) => Vec::new(),
     });
     let mut records = talk.remember(lines, &cited.records);
     // An answer about the system is not about what a search found on the way.
@@ -259,7 +320,7 @@ fn draw(
     let codes = state.inner.opac.catalog.codes().ok();
     let searches = turn.shown.iter().filter_map(|shown| match shown {
         Shown::Search(search) => Some(searched(search, t, codes.as_ref()?)),
-        Shown::Record(_) => None,
+        Shown::Record(_) | Shown::Patron(_) => None,
     });
     AssistantTurn {
         paragraphs: paragraphs(&cited.text),
@@ -288,6 +349,7 @@ fn found(shown: &Shown) -> Option<Vec<RecordLine>> {
     match shown {
         Shown::Search(search) => (!search.records.is_empty()).then(|| search.records.clone()),
         Shown::Record(record) => Some(vec![record.line.clone()]),
+        Shown::Patron(_) => None,
     }
 }
 
@@ -296,8 +358,11 @@ const fn problem(why: &NoAnswer, own_key: bool) -> Option<&'static str> {
     Some(match why {
         NoAnswer::Stopped => return None,
         NoAnswer::Ceiling => "assistant-failed-ceiling",
-        NoAnswer::Tools(ToolsFailure::NotPermitted) => "assistant-failed-permission",
-        NoAnswer::Tools(ToolsFailure::Unavailable) => "assistant-failed-catalog",
+        NoAnswer::Tools(ToolsFailure::NotPermitted(Permission::OperateDesk)) => {
+            "assistant-failed-patrons"
+        }
+        NoAnswer::Tools(ToolsFailure::NotPermitted(_)) => "assistant-failed-permission",
+        NoAnswer::Tools(ToolsFailure::Unavailable) => "assistant-failed-reading",
         NoAnswer::Model(failure) => match failure.cause {
             AiCause::Network => "assistant-failed-network",
             AiCause::Limit if own_key => "assistant-failed-credit-own",

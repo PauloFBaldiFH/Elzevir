@@ -16,6 +16,7 @@ use elzevir_app::assistant::host::{AssistantHost, Destination, TurnRefusal};
 use elzevir_app::capture_usage::LimitOf;
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{AssistantLog, AssistantNoKey, AssistantPanel, AssistantPiece, I18n};
 
 use crate::editing::CSRF_HEADER;
@@ -26,6 +27,7 @@ use crate::{AppState, own_key, render};
 
 mod answering;
 mod guide;
+mod patron;
 mod station;
 mod talk;
 
@@ -52,6 +54,8 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .route("/equipe/ia/assistente/resposta", get(answered))
         .route("/equipe/ia/assistente/nova", post(start_again))
+        .route("/equipe/ia/assistente/leitores", post(patron::search))
+        .route("/equipe/ia/assistente/leitor/{n}", get(patron::card))
         .route("/equipe/ia/assistente/parar", post(stop))
         .layer(middleware::map_response(async |mut response: Response| {
             let never = HeaderValue::from_static("no-store");
@@ -119,6 +123,7 @@ fn open(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> 
     Ok(Opened {
         asker: Asker {
             session: id,
+            branch: session.branch,
             identity: session.identity,
         },
         host,
@@ -161,6 +166,7 @@ fn shown(state: &AppState, opened: &Opened) -> Result<Box<Response>, Box<Respons
         model: &destination.model,
         own_key: destination.own_key,
         own_offered: state.assistant.offers_own_keys(),
+        patrons: patron::accepted(state, opened),
         destination: shown_as(&destination),
         log: log(t, talk.as_deref(), ended),
     })))
@@ -197,6 +203,8 @@ struct Asked {
     registro: Option<i64>,
     /// Otherwise the screen, by its route in the registry.
     tela: Option<String>,
+    /// The patron the person chose, or the one whose record is open.
+    leitor: Option<i64>,
 }
 
 /// `POST /equipe/ia/assistente`: takes a question. The answer comes from [`answered`].
@@ -234,6 +242,9 @@ async fn start(
         let key = "assistant-destination-changed";
         return Err(gone(state, StatusCode::PRECONDITION_FAILED, key).into());
     }
+    if asked.leitor.is_some() {
+        patron::check(state, &opened)?;
+    }
     let (held, ended) = opened.talk(state)?;
     let talk = held.unwrap_or_else(|| Arc::new(Talk::new(Arc::clone(&opened.host))));
     // Apart from this request: whoever leaves the page still finds the answer, and a
@@ -243,8 +254,11 @@ async fn start(
         opened.asker,
         Arc::clone(&talk),
         question.to_owned(),
-        asked.registro.map(InstanceId),
-        asked.tela.clone(),
+        (
+            asked.registro.map(InstanceId),
+            asked.tela.clone(),
+            asked.leitor.map(PatronId),
+        ),
     ));
     match begun.await {
         Ok(Ok(())) => {}
@@ -264,15 +278,14 @@ async fn begin(
     asker: Asker,
     talk: Arc<Talk>,
     text: String,
-    record: Option<InstanceId>,
-    screen: Option<String>,
+    (record, screen, patron): (Option<InstanceId>, Option<String>, Option<PatronId>),
 ) -> Result<(), NotStarted> {
     let open = match (record, screen) {
         (Some(id), _) => still_there(&state, id).await,
         (None, Some(route)) => guide::named(&state, &route).map(Open::Screen),
         (None, None) => None,
     };
-    let begun = talk.begin(&text, open.as_ref().map(Open::name))?;
+    let begun = talk.begin(&text, open.as_ref().map(Open::name), patron.is_some())?;
     let host = Arc::clone(talk.host());
     let actor = asker.identity.id;
     // Committed before anything leaves this server.
@@ -294,6 +307,7 @@ async fn begin(
     let question = Question {
         text,
         open,
+        patron,
         authorization,
     };
     tokio::spawn(answering::run(state, asker, talk, begun, question));

@@ -15,6 +15,9 @@ use std::path::Path;
 
 use elzevir_app::catalog::{CatalogCommand, CatalogReader};
 use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand,
+};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::patrons::{
@@ -24,6 +27,7 @@ use elzevir_app::staff::{Permission, hash_password};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::patron::Enrolment;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use jiff::ToSpan;
 use jiff::civil::date;
 use running_server::{request, sign_in, start};
 
@@ -45,6 +49,14 @@ fn library(data: &Path) -> i64 {
             vec![Permission::OperateDesk, Permission::FastCataloging],
         ),
         ("caixa", vec![Permission::OperateDesk]),
+        (
+            "prazo",
+            vec![
+                Permission::OperateDesk,
+                Permission::FastCataloging,
+                Permission::ChooseDueDate,
+            ],
+        ),
     ] {
         submit(WriteCommand::Staff(StaffCommand::Create {
             login: login.to_owned(),
@@ -246,4 +258,80 @@ fn whoever_may_not_create_reads_whom_to_ask() {
     assert!(has_status(&desk.post("registro-minimo", body), 403));
     // A patron's own card is no book.
     assert!(!desk.read("W0001").contains("someone with the permission"));
+}
+
+/// Makes the library look in the catalog for a text no Item has (desk-search.md, item 1).
+fn search_the_catalog(data: &Path) {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let command = WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
+        choice: Choice(ChoiceKey::ItemBarcodeFallbackSearch),
+        value: ChoiceValue::Boolean(true),
+        row_version: 1,
+        reason: None,
+    });
+    store.submit(command).unwrap().wait().unwrap();
+    store.shutdown().unwrap();
+}
+
+#[test]
+fn what_the_catalog_has_comes_before_the_minimal_record() {
+    let data = tempfile::tempdir().unwrap();
+    let patron = library(data.path());
+    search_the_catalog(data.path());
+    let (_server, address) = start(data.path());
+    let desk = Desk::new(address, "balcao", patron);
+
+    let words = desk.read("Mareluz+do+norte");
+    let found = words.find("desk-found-title").unwrap();
+    let offered = words.find("desk-record-offer").unwrap();
+    assert!(found < offered, "{words}");
+    // Words are no label: they start the title.
+    assert!(field(&words, "titulo").contains("value=\"Mareluz do norte\""));
+    assert!(field(&words, "codigo").contains("value=\"\""));
+    let code = desk.read("0042");
+    assert!(field(&code, "codigo").contains("value=\"0042\""));
+}
+
+#[test]
+fn the_loan_of_a_new_record_follows_the_date_chosen() {
+    let data = tempfile::tempdir().unwrap();
+    let patron = library(data.path());
+    let (_server, address) = start(data.path());
+    let desk = Desk::new(address, "prazo", patron);
+    let day = jiff::Zoned::now()
+        .checked_add(3.days())
+        .unwrap()
+        .date()
+        .to_string();
+
+    // The form carries the date of the reading that found nothing.
+    let refused = desk.post("circulacao", &format!("op=lend&barcode=0042&due={day}"));
+    let (_, form) = refused
+        .split_once("<form id=\"patron-desk-record-form\"")
+        .unwrap();
+    let form = form.split_once("</form>").unwrap().0;
+    assert!(
+        form.contains(&format!("name=\"due\" value=\"{day}\"")),
+        "{form}"
+    );
+
+    let fields = "codigo=0042&politica=1";
+    let garbled = desk.post(
+        "registro-minimo",
+        &format!("{fields}&titulo=Mareluz&due=tomorrow"),
+    );
+    assert!(has_status(&garbled, 400), "{garbled}");
+    // A correction keeps it, and the loan is until it.
+    let wrong = desk.post("registro-minimo", &format!("{fields}&titulo=&due={day}"));
+    assert!(wrong.contains(&format!("name=\"due\" value=\"{day}\"")));
+    let lent = desk.post(
+        "registro-minimo",
+        &format!("{fields}&titulo=Mareluz&due={day}"),
+    );
+    assert!(lent.contains(&format!("Lent until {day}")), "{lent}");
 }

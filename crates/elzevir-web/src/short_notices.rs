@@ -55,12 +55,15 @@ pub fn short_notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone)
 #[must_use]
 pub(crate) fn built_in_short_text(t: &I18n, kind: NoticeTextKind) -> String {
     let key = match kind {
-        // Claims and orders go to a vendor's e-mail only, and a cancelled hold and the
-        // messages about the account to the patron's, so they have no short text.
+        // Claims and orders go to a vendor's e-mail only, and so do a cancelled hold, a hold
+        // placed and the messages about the account, so they have no short text.
         NoticeTextKind::Claim
         | NoticeTextKind::Order
         | NoticeTextKind::OrderClaim
         | NoticeTextKind::HoldCancelled
+        | NoticeTextKind::HoldPlaced
+        | NoticeTextKind::HoldPlacedToLibrary
+        | NoticeTextKind::LoanNote
         | NoticeTextKind::Welcome
         | NoticeTextKind::PasswordChange
         | NoticeTextKind::Payment
@@ -76,6 +79,7 @@ pub(crate) fn built_in_short_text(t: &I18n, kind: NoticeTextKind) -> String {
         NoticeTextKind::AutoRenewal => "notice-mobile-renewal",
         NoticeTextKind::Checkout => "notice-mobile-checkout",
         NoticeTextKind::Checkin => "notice-mobile-checkin",
+        NoticeTextKind::Renewed => "notice-mobile-renewed",
         NoticeTextKind::SerialAlert => {
             return t.get_texts(
                 "notice-mobile-serial-alert",
@@ -137,6 +141,7 @@ mod tests {
             reply_to: None,
             about,
             items,
+            left_out: 0,
             chat: None,
             text: None,
         }

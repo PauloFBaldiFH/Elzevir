@@ -390,7 +390,12 @@ impl<'c> Batch<'c> {
              WHERE node_id = ?1 ORDER BY position",
             params![row.id],
         )?;
+        let withdrawn = self.links_of(
+            "SELECT kind, value FROM authority_withdrawn_identifiers WHERE node_id = ?1",
+            params![row.id],
+        )?;
         Ok(StoredAuthority {
+            withdrawn,
             position: AuthorityPosition::Record(row.id),
             entity: row.entity(),
             source_key: Some(row.key.clone()),
@@ -771,7 +776,8 @@ impl<'c> Batch<'c> {
         Ok(())
     }
 
-    /// The identifiers the Works that name the authority give its heading, each once, up to
+    /// The identifiers of an authority without a record: those the Works that name it give
+    /// its heading and those the library gave it, each once, up to
     /// [`MAX_IDENTIFIERS`] as in its block.
     fn identifiers(
         &self,
@@ -787,6 +793,8 @@ impl<'c> Batch<'c> {
              SELECT i.kind, i.value FROM work_subjects w
              JOIN subject_identifiers i ON i.work_id = w.work_id AND i.subject = w.position
              WHERE w.subject_id = ?2
+             UNION SELECT kind, value FROM agent_own_identifiers WHERE agent_id = ?1
+             UNION SELECT kind, value FROM subject_own_identifiers WHERE subject_id = ?2
              ORDER BY 1, 2 LIMIT ?3",
             params![
                 agent,
@@ -849,6 +857,7 @@ fn made_here(
         key,
         entity,
         source_key: None,
+        withdrawn: Vec::new(),
         variants: distinct(&form, variants),
         form,
         links: Vec::new(),

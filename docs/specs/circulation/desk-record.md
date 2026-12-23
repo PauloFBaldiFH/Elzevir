@@ -27,7 +27,7 @@ A patron is at the desk with a book of the library that nobody has cataloged. Th
 
 ## 3. Who may
 
-11. **The permission** is `fast_cataloging`, "Create a minimal record at the desk" ([staff profiles](../operations/staff-profiles.md), item 43h). Whoever may catalog may do it too, as in Koha, whose pages ask for `fast_cataloging` or `edit_catalogue`.
+11. **The permission** is `fast_cataloging`, "Create a minimal record at the desk" ([staff profiles](../operations/staff-profiles.md), item 43j). Whoever may catalog may do it too, as in Koha, whose pages ask for `fast_cataloging` or `edit_catalogue`.
 12. The page is `/equipe/circulacao/registro-minimo`, in the Circulation hub, as Koha's "Fast cataloging" link is on its circulation page. It opens with `?codigo=` for a code that was read: a valid ISBN fills the ISBN field, and any other code the barcode.
 13. **After creating**, the page says the title and the barcode, and is ready for the next book.
 
@@ -45,9 +45,9 @@ A patron is at the desk with a book of the library that nobody has cataloged. Th
 
 ## 5. In the patron's record
 
-18. **Where it is offered.** A code read in the barcode box of the patron's record that is neither a barcode of the collection nor a patron's card is refused as before, and under the refusal the page offers the minimal record: closed, under the line "The book is the library's and nobody has cataloged it?". Whoever may not create one reads there whom to ask. A refusal of any other kind offers nothing.
-19. **The next reading is not lost.** While the offer is closed the focus stays in the barcode box: usually the code was misread, and reading it again lends the book. The code goes into the form already, a valid ISBN in the ISBN field and any other in the barcode's (item 12). With the ISBN of the back cover the barcode is still to be read, from the label the desk sticks on the book.
-20. **"Create and lend" is two commands**, one after the other: the record, at the branch of the desk, and then the loan, by the same path and with the same checks as a code read in the box. The on-site box and the list of codes stay as they were. The answer says until when the book is lent and that it has a minimal record now.
+18. **Where it is offered.** A code read in the barcode box of the patron's record that is neither a barcode of the collection nor a patron's card is refused as before, and under the refusal the page offers the minimal record: closed, under the line "The book is the library's and nobody has cataloged it?". Whoever may not create one reads there whom to ask. A refusal of any other kind offers nothing. Where the library looks for the text in the catalog ([desk search](desk-search.md)), what was found comes first and the minimal record after it: the book is usually one of those, and it may still be one that nobody cataloged.
+19. **The next reading is not lost.** While the offer is closed the focus stays in the barcode box: usually the code was misread, and reading it again lends the book. The code goes into the form already, a valid ISBN in the ISBN field, words in the title and anything else in the barcode's (item 12). With the ISBN of the back cover the barcode is still to be read, from the label the desk sticks on the book.
+20. **"Create and lend" is two commands**, one after the other: the record, at the branch of the desk, and then the loan, by the same path and with the same checks as a code read in the box. The on-site box, the list of codes and another date chosen for the loan ([checkout](checkout.md), item 33) stay as they were, and the loan follows them. The answer says until when the book is lent and that it has a minimal record now.
 21. **When the desk is stopped** (items 5 to 7), nothing is created or lent. The form comes back open, with everything typed, the reasons, and the focus in the field to correct; "Create anyway and lend" confirms the findings, as in item 7.
 22. **When the loan is refused**, the record stays: the book is the library's whatever happens to this loan. The page gives the refusal with its reasons and what can still open it, as for any code, and says that the record was created. Confirming the loan does not create it again.
 23. **Sent twice**, the form answers with the first record (item 8), and the loan with "already lent to this patron" ([codes](../catalog/barcode-scan.md), item 21).

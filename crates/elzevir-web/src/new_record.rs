@@ -108,13 +108,13 @@ pub(crate) async fn new_family(
 /// The new family can offer source search, photo intake or both.
 fn station(state: &AppState, isbn: Option<String>) -> Option<DraftStation> {
     let photos = state.photos.is_open();
-    if !photos && state.drafts.is_none() {
-        return None;
-    }
     let sources = state
         .drafts
         .as_ref()
         .map_or_else(Vec::new, |drafts| drafts.sources());
+    if !photos && sources.is_empty() {
+        return None;
+    }
     Some(DraftStation {
         photos,
         auto: !sources.is_empty() && isbn.is_some(),

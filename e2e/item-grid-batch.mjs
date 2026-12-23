@@ -6,6 +6,7 @@
 // cells" (findings C5 and C6). Inverted: the same six scans save with Ctrl+Enter alone;
 // where the library has a choice, the refusal names each cell and its reason, and fixing
 // a refused cell in the middle of the batch saves every row, none lost.
+// Its Items, given no location, start at the one the branch chose (items 44 and 45).
 // Then a block copied from a spreadsheet fills the grid (items 36 to 43, item W3-10).
 //
 // Usage: node item-grid-batch.mjs <elzevir binary> [browser ...]
@@ -107,8 +108,7 @@ function items(dir, title) {
   return rows.map((row) => ({ ...row }));
 }
 
-/** Signs in and opens the grid of the record titled `title`, as the Pass 3 script did. */
-async function openGrid(browser, base, title) {
+async function signIn(browser, base) {
   const context = await browser.newContext({ locale: "en-US", viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
   await page.goto(`${base}/equipe/login`);
@@ -116,6 +116,12 @@ async function openGrid(browser, base, title) {
   await page.fill("#password", password);
   await page.click("form.login button[type=submit]");
   await page.waitForURL(`${base}/equipe`);
+  return { context, page };
+}
+
+/** Signs in and opens the grid of the record titled `title`, as the Pass 3 script did. */
+async function openGrid(browser, base, title) {
+  const { context, page } = await signIn(browser, base);
   await page.goto(`${base}/equipe/acervo?q=${encodeURIComponent(`"${title}"`)}`);
   // The search opens a single family; another click would close it.
   await page.evaluate(() => {
@@ -127,10 +133,26 @@ async function openGrid(browser, base, title) {
   return { context, page };
 }
 
+/** The only branch starts its new Items at its only shelving place (items 44 and 45). */
+async function startAtTheShelf(browser, base) {
+  const { context, page } = await signIn(browser, base);
+  await page.goto(`${base}/equipe/admin/cadastros`);
+  const place = page.locator("select[name=new_item_place]");
+  await place.selectOption({ label: "Tall shelf" });
+  await page.locator('button[value="new-item-place"]').click();
+  await page.waitForURL(/saved=1/);
+  assert.equal(await place.evaluate((select) => select.selectedOptions[0].textContent), "Tall shelf", "the choice is kept");
+  await context.close();
+}
+
 /** C5 inverted: one branch and one policy, six scans and Ctrl+Enter. */
 async function oneOfEach(name, browser, base, dir) {
   const title = `Synthetic grid ${name}`;
+  await startAtTheShelf(browser, base);
   const { context, page } = await openGrid(browser, base, title);
+  const column = await page.locator("elz-item-grid thead th").evaluateAll((all) => all.findIndex((th) => th.dataset.col === "location"));
+  const start = page.locator("elz-item-grid tbody tr").first().locator("td").nth(column);
+  assert.deepEqual([await start.textContent(), await start.getAttribute("data-placeholder")], ["", "Tall shelf"], `${name}: the new row says where it starts`);
   const codes = name === "chromium" ? ["000301", "000302", "000303", "000304", "000305", "000306"] : ["000401", "000402", "000403", "000404", "000405", "000406"];
   for (const code of codes) await scan(page, code);
   // The keys besides the scans, counted as Pass 3 counted them.
@@ -139,9 +161,9 @@ async function oneOfEach(name, browser, base, dir) {
   await until(page, async () => items(dir, title).length === 6, `${name}: six Items saved`);
   assert.ok(keys < 35, `${name}: ${keys} keys besides the scans, against 35 in Pass 3`);
   assert.deepEqual(
-    items(dir, title).map((row) => [row.barcode, row.home_branch, row.policy]),
-    codes.map((code) => [code, 1, 1]),
-    `${name}: each Item has the only branch and the only policy`,
+    items(dir, title).map((row) => [row.barcode, row.home_branch, row.policy, row.place]),
+    codes.map((code) => [code, 1, 1, 1]),
+    `${name}: each Item has the only branch, the only policy and the place where new Items start`,
   );
   await context.close();
   return keys;

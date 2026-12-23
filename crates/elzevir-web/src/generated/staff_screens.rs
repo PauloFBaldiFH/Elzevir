@@ -98,6 +98,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::staff_bar::circulates,
     },
     Screen {
+        route: "/equipe/circulacao/notas",
+        name_key: "tool-loan-notes",
+        hub: "circulation",
+        kind: "worklist",
+        from: None,
+        words: &["note", "torn", "damage", "nota", "rasgada", "dano"],
+        allowed: crate::staff_bar::backs_circulation,
+    },
+    Screen {
         route: "/equipe/circulacao/avisos",
         name_key: "tool-printed-notices",
         hub: "circulation",
@@ -757,6 +766,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::titles_to_catalog::catalogs_titles,
     },
     Screen {
+        route: "/equipe/acervo/desfazer/{save}",
+        name_key: "undo-title",
+        hub: "catalog",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::catalogues,
+    },
+    Screen {
         route: "/equipe/acervo/lixeira",
         name_key: "bin-title",
         hub: "catalog",
@@ -1026,6 +1044,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::staff_bar::manages_patrons,
     },
     Screen {
+        route: "/equipe/leitores/{id}/restricoes",
+        name_key: "restrictions-title",
+        hub: "patrons",
+        kind: "operation",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::restricts,
+    },
+    Screen {
         route: "/equipe/leitores/{id}/historico",
         name_key: "trail-patron-title",
         hub: "patrons",
@@ -1114,6 +1141,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         from: None,
         words: &[],
         allowed: crate::transfer_limits::sets_limits,
+    },
+    Screen {
+        route: "/equipe/circulacao/restricoes",
+        name_key: "restriction-types-title",
+        hub: "administration",
+        kind: "register",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::backs_circulation,
     },
     Screen {
         route: "/equipe/circulacao/motivos",
@@ -2592,6 +2628,12 @@ pub(crate) const HUBS: &[HubEntry] = &[
 /// The keys of single screens, for the keyboard help of each (§13, §22 item 6).
 pub(crate) const SCREEN_KEYS: &[ScreenKeyEntry] = &[
     ScreenKeyEntry {
+        screen: "/equipe/periodicos/receber",
+        keys: "F7",
+        label_key: "cover-supplement-key",
+        allowed: crate::serials::receive::receives_issues,
+    },
+    ScreenKeyEntry {
         screen: "/equipe/acervo",
         keys: "↑ ↓",
         label_key: "keys-block-rows",
@@ -2655,6 +2697,12 @@ pub(crate) const SCREEN_KEYS: &[ScreenKeyEntry] = &[
         screen: "/equipe/acervo",
         keys: "Ctrl+Enter",
         label_key: "keys-block-save",
+        allowed: crate::staff_bar::catalogues,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/acervo",
+        keys: "Ctrl+Z",
+        label_key: "keys-block-undo",
         allowed: crate::staff_bar::catalogues,
     },
     ScreenKeyEntry {
@@ -2731,6 +2779,12 @@ pub(crate) const SCREEN_KEYS: &[ScreenKeyEntry] = &[
     },
     ScreenKeyEntry {
         screen: "/equipe/leitores/{id}",
+        keys: "F7",
+        label_key: "keys-record-due",
+        allowed: crate::staff_bar::chooses_due_date,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/leitores/{id}",
         keys: "F8",
         label_key: "keys-record-slip",
         allowed: crate::staff_bar::circulates,
@@ -2777,6 +2831,13 @@ pub(crate) const PENDING: &[PendingEntry] = &[
         hub: "circulation",
         count: Count::WaitingHolds,
         allowed: crate::staff_bar::waits_holds,
+    },
+    PendingEntry {
+        route: "/equipe/circulacao/notas",
+        text_key: "hub-pending-loan-notes",
+        hub: "circulation",
+        count: Count::LoanNotes,
+        allowed: crate::staff_bar::backs_circulation,
     },
     PendingEntry {
         route: "/equipe/circulacao/avisos",
@@ -2906,6 +2967,7 @@ pub(crate) const PATRON_DATA_ROUTES: &[&str] = &[
     "/equipe/circulacao/separar",
     "/equipe/circulacao/aguardando",
     "/equipe/circulacao/filas/{instance}",
+    "/equipe/circulacao/notas",
     "/equipe/circulacao/avisos",
     "/equipe/circulacao/central-de-avisos",
     "/equipe/leitores",
@@ -2915,6 +2977,7 @@ pub(crate) const PATRON_DATA_ROUTES: &[&str] = &[
     "/equipe/leitores/{id}",
     "/equipe/leitores/{id}/editar",
     "/equipe/leitores/{id}/fiadores",
+    "/equipe/leitores/{id}/restricoes",
     "/equipe/leitores/{id}/historico",
     "/equipe/leitores/{id}/reservas/historico",
     "/equipe/leitores/alteracoes",

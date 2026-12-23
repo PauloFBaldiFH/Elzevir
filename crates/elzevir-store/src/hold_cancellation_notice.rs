@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The e-mail that tells a patron the library cancelled their hold, with the reason
-//! (docs/specs/circulation/holds.md, item 24).
+//! (docs/specs/circulation/holds.md, item 24), and what the messages about holds forget
+//! once they have gone.
 
 use elzevir_app::notices::NoticeId;
 use elzevir_domain::due_notice::Transports;
@@ -69,30 +70,50 @@ fn queue(connection: &Connection, hold: i64, reason: &str, at: &Zoned) -> rusqli
 /// Whether what the notice says was forgotten, so that it cannot go again.
 pub(crate) fn forgotten(connection: &Connection, notice: NoticeId) -> rusqlite::Result<bool> {
     connection.query_row(
-        "SELECT EXISTS (SELECT 1 FROM notices n WHERE n.id = ?1 AND n.kind = ?2
-                AND NOT EXISTS (SELECT 1 FROM notice_cancelled_holds c WHERE c.notice_id = n.id))",
-        params![notice.0, NoticeTextKind::HoldCancelled.as_str()],
+        "SELECT EXISTS (SELECT 1 FROM notices n WHERE n.id = ?1 AND (
+                (n.kind = ?2 AND NOT EXISTS (
+                    SELECT 1 FROM notice_cancelled_holds c WHERE c.notice_id = n.id))
+                OR (n.kind IN (?3, ?4) AND NOT EXISTS (
+                    SELECT 1 FROM notice_placed_holds c WHERE c.notice_id = n.id))
+                OR (n.kind = ?5 AND NOT EXISTS (
+                    SELECT 1 FROM notice_loan_notes c WHERE c.notice_id = n.id))))",
+        params![
+            notice.0,
+            NoticeTextKind::HoldCancelled.as_str(),
+            NoticeTextKind::HoldPlaced.as_str(),
+            NoticeTextKind::HoldPlacedToLibrary.as_str(),
+            NoticeTextKind::LoanNote.as_str()
+        ],
         |row| row.get(0),
     )
 }
 
 /// Forgets what a notice said once it has gone. One that failed keeps it, to go again after
-/// the patron's address is corrected (item 24d; notices.md, item 45).
+/// the patron's address is corrected (item 24d; notices.md, item 45;
+/// renewal-and-hold-placed-notices.md, item 6).
 pub(crate) fn forget_sent(connection: &Connection, notice: NoticeId) -> rusqlite::Result<()> {
-    connection
-        .prepare_cached("DELETE FROM notice_cancelled_holds WHERE notice_id = ?1")?
-        .execute([notice.0])
-        .map(drop)
+    for sql in [
+        "DELETE FROM notice_cancelled_holds WHERE notice_id = ?1",
+        "DELETE FROM notice_placed_holds WHERE notice_id = ?1",
+        "DELETE FROM notice_loan_notes WHERE notice_id = ?1",
+    ] {
+        connection.prepare_cached(sql)?.execute([notice.0])?;
+    }
+    Ok(())
 }
 
 /// Forgets what the patron's pending and failed notices say, when the patron is anonymized: without
 /// their address they never go (docs/specs/circulation/lgpd.md, item 4).
 pub(crate) fn forget_patron(connection: &Connection, patron: PatronId) -> rusqlite::Result<()> {
-    connection
-        .execute(
-            "DELETE FROM notice_cancelled_holds
-             WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)",
-            [patron.0],
-        )
-        .map(drop)
+    for sql in [
+        "DELETE FROM notice_cancelled_holds
+         WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)",
+        "DELETE FROM notice_placed_holds
+         WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)",
+        "DELETE FROM notice_loan_notes
+         WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)",
+    ] {
+        connection.execute(sql, [patron.0])?;
+    }
+    Ok(())
 }
