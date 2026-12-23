@@ -58,6 +58,8 @@ pub struct ServerRow {
     pub left_out: bool,
     /// Its state, by its stored name, and in words.
     pub state: (&'static str, String),
+    /// Whether no search asks it until somebody types its password.
+    pub needs_password: bool,
     /// Its address, with the databases.
     pub address: String,
     /// The protocol and the record format asked for.
@@ -122,14 +124,16 @@ pub struct SourceServersPage<'a> {
     pub page: Option<String>,
 }
 
-/// The search index of one field of an SRU server.
+/// What a server uses for one search field: its index in SRU, its attributes in Z39.50.
 pub struct ServerIndex {
     /// The name of the field sent.
     pub name: String,
     /// The search field, in words.
     pub label: String,
-    /// The server's index.
+    /// The server's index or attributes.
     pub value: String,
+    /// What holds when it is left blank; empty when the page says it in words.
+    pub usual: String,
     /// The kind of records it belongs to: `bibliographic`, `authority` or `both`.
     pub records: &'static str,
 }
@@ -165,6 +169,20 @@ pub struct ServerForm {
     pub schema: String,
     /// The SRU indexes.
     pub indexes: Vec<ServerIndex>,
+    /// The Bib-1 attributes of every term of a Z39.50 search.
+    pub attributes: String,
+    /// The Bib-1 attributes of each search field.
+    pub field_attributes: Vec<ServerIndex>,
+    /// The Z39.50 group.
+    pub group: String,
+    /// The login.
+    pub login: String,
+    /// Where its password stands; `None` for a server without one. No page has the password.
+    pub password: Option<String>,
+    /// Whether a password was typed and has to be typed again.
+    pub password_again: bool,
+    /// Whether the password kept is to be erased.
+    pub no_password: bool,
     /// The time limit.
     pub timeout: String,
     /// The country.
@@ -182,6 +200,20 @@ impl ServerForm {
     #[must_use]
     pub fn wrong(&self, field: &str) -> bool {
         self.refused.as_deref() == Some(field)
+    }
+
+    /// Whether the Z39.50 attributes start in view: some are set, or one is refused.
+    #[must_use]
+    pub fn shows_attributes(&self) -> bool {
+        !self.attributes.is_empty()
+            || self
+                .field_attributes
+                .iter()
+                .any(|own| !own.value.is_empty())
+            || self
+                .refused
+                .as_deref()
+                .is_some_and(|field| field.starts_with("atributos"))
     }
 }
 

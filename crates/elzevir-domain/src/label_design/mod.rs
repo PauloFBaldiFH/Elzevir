@@ -237,7 +237,8 @@ pub struct Element {
     /// Whether a cut last line ends with "…".
     pub ellipsis: bool,
     /// How the call number, its only part, is split for the spine, when it is (items 4,
-    /// 75 and 76). Kept as `false`, `true` (Dewey, as before part f) or `"lc"`.
+    /// 75, 76 and 80). Kept as `false`, `true` (Dewey, as before part f) or a code such as
+    /// `"lc"`.
     #[serde(with = "split_kept")]
     pub split: Option<CallNumberSplit>,
 }
@@ -249,11 +250,20 @@ pub enum CallNumberSplit {
     Dewey,
     /// Library of Congress, which Koha also uses for NLM call numbers (item 76).
     LibraryOfCongress,
+    /// Dewey, with an abbreviation and its number on one line (item 80).
+    DeweyTogether,
+    /// Library of Congress, with an abbreviation and its number on one line (item 80).
+    LibraryOfCongressTogether,
 }
 
 impl CallNumberSplit {
     /// Every method, in the order forms offer them.
-    pub const ALL: [Self; 2] = [Self::Dewey, Self::LibraryOfCongress];
+    pub const ALL: [Self; 4] = [
+        Self::Dewey,
+        Self::DeweyTogether,
+        Self::LibraryOfCongress,
+        Self::LibraryOfCongressTogether,
+    ];
 
     /// The code forms post.
     #[must_use]
@@ -261,6 +271,8 @@ impl CallNumberSplit {
         match self {
             Self::Dewey => "dewey",
             Self::LibraryOfCongress => "lc",
+            Self::DeweyTogether => "dewey-together",
+            Self::LibraryOfCongressTogether => "lc-together",
         }
     }
 
@@ -273,9 +285,12 @@ impl CallNumberSplit {
     /// The lines `call_number` takes on a spine label.
     #[must_use]
     pub fn lines(self, call_number: &str) -> Vec<String> {
+        use crate::labels::{keep_together, split_dewey_call_number, split_lc_call_number};
         match self {
-            Self::Dewey => crate::labels::split_dewey_call_number(call_number),
-            Self::LibraryOfCongress => crate::labels::split_lc_call_number(call_number),
+            Self::Dewey => split_dewey_call_number(call_number),
+            Self::LibraryOfCongress => split_lc_call_number(call_number),
+            Self::DeweyTogether => keep_together(split_dewey_call_number(call_number)),
+            Self::LibraryOfCongressTogether => keep_together(split_lc_call_number(call_number)),
         }
     }
 }

@@ -1266,14 +1266,27 @@ const MIGRATIONS: &[&str] = &[
     // 295: how the patrons of a category renew their own enrolment (self-renewal.md, item
     // 1), columns added by `self_renewal::add_columns` when missing.
     "SELECT 1;",
-    // 296: the ages of the patron categories (category-ages.md, item 1), columns and index
+    // 296: records with a number in common that are not one (record-merge.md, item 46).
+    include_str!("records_apart.sql"),
+    // 297: the batches that change one property in many records (record-batches.md).
+    include_str!("record_batches.sql"),
+    // 298: what patrons say they already returned (return-claims.md), and its two choices,
+    // columns added by `circulation_settings::add_return_claim_columns` when missing.
+    include_str!("return_claims.sql"),
+    // 299: the login of the servers records are copied from (copy-cataloging.md, item 10).
+    include_str!("source_server_logins.sql"),
+    // 300: what undoes a merge of authorities (authority-merge.md, item 56).
+    include_str!("authority_merge_undo.sql"),
+    // 301: the donors (gifts.md, items 1 to 14).
+    include_str!("donors.sql"),
+    // 302: the ages of the patron categories (category-ages.md, item 1), columns and index
     // added by `category_ages::add_columns` when missing.
     "SELECT 1;",
-    // 297: whether who grew past the ages of their category goes to the next one by itself
+    // 303: whether who grew past the ages of their category goes to the next one by itself
     // (category-ages.md, item 16), a column added by
     // `circulation_settings::add_age_move_column` when missing.
     "SELECT 1;",
-    // 298: the message to who renewed their own enrolment (self-renewal.md, item 13).
+    // 304: the message to who renewed their own enrolment (self-renewal.md, item 13).
     include_str!("enrolment_renewed_notice.sql"),
 ];
 
@@ -1454,12 +1467,14 @@ const BLOCK_ROWS_VERSION: i64 = 292;
 const SUGGESTER_HOLD_VERSION: i64 = 293;
 /// The version that adds how a category's patrons renew their own enrolment.
 const SELF_RENEWAL_VERSION: i64 = 295;
+/// The migration of the claims of returned Items and of their choices (W3-19).
+const RETURN_CLAIMS_VERSION: i64 = 298;
 /// The version that adds the ages of the patron categories.
-const CATEGORY_AGES_VERSION: i64 = 296;
+const CATEGORY_AGES_VERSION: i64 = 302;
 /// The version that adds the choice of changing the category by age.
-const AGE_MOVE_VERSION: i64 = 297;
+const AGE_MOVE_VERSION: i64 = 303;
 /// The version that lets notices tell of an enrolment the patron renewed.
-const RENEWED_NOTICE_VERSION: i64 = 298;
+const RENEWED_NOTICE_VERSION: i64 = 304;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1710,6 +1725,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         EXTERNAL_ID_VERSION => crate::patrons::add_external_id(connection)?,
         EVENT_NOTICES_VERSION => {
             crate::circulation_settings::add_event_notice_columns(connection)?;
+        }
+        RETURN_CLAIMS_VERSION => {
+            crate::circulation_settings::add_return_claim_columns(connection)?;
         }
         DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,

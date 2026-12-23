@@ -1,7 +1,54 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Native fields shared by bibliographic capture and catalog review.
 
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
 use crate::catalog::AgentKind;
+
+/// A property of the Instance that the publication states as one text.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StatedText {
+    /// Edition statement.
+    Edition,
+    /// Place of publication.
+    Place,
+    /// Publisher.
+    Publisher,
+    /// Date of publication.
+    Date,
+    /// Extent.
+    Extent,
+    /// Series statement.
+    Series,
+}
+
+impl StatedText {
+    /// All of them, in the order of the record form.
+    pub const ALL: [Self; 6] = [
+        Self::Edition,
+        Self::Place,
+        Self::Publisher,
+        Self::Date,
+        Self::Extent,
+        Self::Series,
+    ];
+
+    /// Its stable name, the one it serializes to.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Edition => "edition",
+            Self::Place => "place",
+            Self::Publisher => "publisher",
+            Self::Date => "date",
+            Self::Extent => "extent",
+            Self::Series => "series",
+        }
+    }
+}
 
 /// Descriptive evidence about one Work and Instance, without local identifiers or commands.
 #[derive(Default, Debug, Clone, PartialEq, Eq)]
@@ -12,6 +59,10 @@ pub struct CaptureFields {
     pub contributions: Vec<(AgentKind, String)>,
     /// Instance ISBNs as supplied by this stage.
     pub isbns: Vec<String>,
+    /// What the publication states about the Instance, each as one text.
+    pub stated: BTreeMap<StatedText, String>,
+    /// Codes of the Work's languages, in order.
+    pub languages: Vec<String>,
 }
 
 /// Canonical ISBN of bibliographic capture evidence. Check the bounded input
@@ -36,6 +87,12 @@ impl CaptureFields {
             .as_deref()
             .map(str::trim)
             .filter(|s| !s.is_empty())
+    }
+
+    /// What was observed of a stated text, when it is not blank.
+    #[must_use]
+    pub fn observed(&self, text: StatedText) -> Option<&String> {
+        self.stated.get(&text).filter(|s| !s.trim().is_empty())
     }
 
     /// Whether an observed ISBN is equivalent to the canonical selected key.

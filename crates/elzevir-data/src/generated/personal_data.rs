@@ -221,6 +221,31 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
         statement: None,
     },
     PersonalTable {
+        table: "return_claims",
+        links: &["patron_id"],
+        through: None,
+        personal: &["note"],
+        other: &[
+            "id",
+            "loan_id",
+            "item_id",
+            "made_at",
+            "made_by",
+            "status_given",
+            "charged",
+            "outcome",
+            "settled_at",
+            "found_at",
+        ],
+        export: &["return_claims"],
+        anonymized: Anonymized::Cleared,
+        movement: &[("patron_id", Movement::Loans)],
+        why: Some(
+            "The claim stays on the anonymized record, which names no one; what the staff wrote goes, here and in the audit log (return-claims.md, item 1).",
+        ),
+        statement: Some("UPDATE return_claims SET note = NULL WHERE patron_id = ?1"),
+    },
+    PersonalTable {
         table: "patron_restrictions",
         links: &["patron_id"],
         through: None,
@@ -573,6 +598,20 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
         why: None,
         statement: Some(
             "UPDATE suggestions SET patron_id = NULL, note = NULL WHERE patron_id = ?1",
+        ),
+    },
+    PersonalTable {
+        table: "donors",
+        links: &["patron_id"],
+        through: None,
+        personal: &["name", "address", "email", "phone", "notes"],
+        other: &["id", "row_version", "kind", "created_on"],
+        export: &["donor"],
+        anonymized: Anonymized::Unlinked,
+        movement: &[("patron_id", Movement::Donor)],
+        why: None,
+        statement: Some(
+            "UPDATE donors SET patron_id = NULL, name = NULL, address = NULL, email = NULL, phone = NULL, notes = NULL WHERE patron_id = ?1",
         ),
     },
     PersonalTable {
