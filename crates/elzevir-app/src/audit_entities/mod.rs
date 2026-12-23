@@ -20,6 +20,7 @@ use crate::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange
 use crate::commands::{StaffCommand, WriteCommand, WriteOutput};
 use crate::holds::HoldId;
 use crate::patrons::{PatronCommand, PatronOutput};
+use crate::record_merge::items;
 use crate::restrictions::StaffRestrictionCommand;
 
 /// A kind of entity whose history the audit log is read for. The number is what
@@ -469,6 +470,8 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::MoveInstance(_)
         | CatalogCommand::SetStatements(_)
         | CatalogCommand::EditStatements(_)
+        | CatalogCommand::MergeWorks(_)
+        | CatalogCommand::MergeHubs(_)
         | CatalogCommand::HubToSeries(_) => records,
         // Each saved row is in its Item's History too (history.md, section 6).
         CatalogCommand::SaveItems(_) => records.ids(E::Item, saved_items(output)),
@@ -495,13 +498,13 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::MergeInstances(_) => records.ids(
             E::Item,
             as_variant!(output, CatalogOutput::Merged)
-                .map(|merged| merged.items.iter().map(|item| item.0).collect::<Vec<_>>())
+                .map(|merged| items(&merged.moved))
                 .unwrap_or_default(),
         ),
         CatalogCommand::UndoMerge(_) => records.ids(
             E::Item,
             as_variant!(output, CatalogOutput::Unmerged)
-                .map(|unmerged| unmerged.items.iter().map(|item| item.0).collect::<Vec<_>>())
+                .map(|unmerged| items(&unmerged.moved))
                 .unwrap_or_default(),
         ),
         CatalogCommand::LinkAuthority(link) => records.id(E::Work, link.work.0),
