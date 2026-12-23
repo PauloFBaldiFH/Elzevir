@@ -8,6 +8,19 @@
 //! catch-all arm from hiding one.
 #![deny(clippy::wildcard_enum_match_arm)]
 
+/// The payload of `$value` when it is the one-field variant `$variant`. A command's output
+/// is matched this way, not with a wildcard arm: the output is not what declares.
+macro_rules! as_variant {
+    ($value:expr, $variant:path) => {
+        if let $variant(inner) = $value {
+            Some(inner)
+        } else {
+            None
+        }
+    };
+}
+
+mod accounts;
 mod families;
 
 use elzevir_domain::guarantor::Guarantor;
@@ -20,7 +33,9 @@ use crate::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange
 use crate::commands::{StaffCommand, WriteCommand, WriteOutput};
 use crate::holds::HoldId;
 use crate::patrons::{PatronCommand, PatronOutput};
+use crate::quality_rules::QualityRulesCommand;
 use crate::restrictions::StaffRestrictionCommand;
+use crate::shelf_inventory::ShelfInventoryOutput;
 
 /// A kind of entity whose history the audit log is read for. The number is what
 /// `audit_entities.entity_kind` stores, and never changes once released.
@@ -89,6 +104,8 @@ pub const CIRCULATION_SETTINGS: i64 = 3;
 pub const AI_CENTER: i64 = 4;
 /// The id of the OPAC settings row as an [`AuditEntity::Settings`] entity.
 pub const OPAC_SETTINGS: i64 = 5;
+/// The id of the quality settings row as an [`AuditEntity::Settings`] entity.
+pub const QUALITY_SETTINGS: i64 = 6;
 
 impl AuditEntity {
     /// Every kind, in number order.
@@ -289,19 +306,6 @@ impl Touches {
     }
 }
 
-/// The payload of `$value` when it is the one-field variant `$variant`. A command's output
-/// is matched this way, not with a wildcard arm: the output is not what declares.
-macro_rules! as_variant {
-    ($value:expr, $variant:path) => {
-        if let $variant(inner) = $value {
-            Some(inner)
-        } else {
-            None
-        }
-    };
-}
-use as_variant;
-
 fn guarantor_patron(guarantor: &Guarantor) -> Option<i64> {
     if let Guarantor::Patron { patron, .. } = guarantor {
         Some(patron.0)
@@ -379,11 +383,24 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         | WriteCommand::LibraryLists(_)
         | WriteCommand::PrintSettings(_)
         | WriteCommand::LabelBatches(_)
-        | WriteCommand::CardBatches(_) => Touched::Nothing(Untouched::NoHistory),
+        | WriteCommand::CardBatches(_)
+        // Reading the catalog for a rule is nobody's decision.
+        | WriteCommand::QualityRules(QualityRulesCommand::Measure) => Touched::Nothing(Untouched::NoHistory),
+        // The book read is in its Item's History; opening and ending a session touch none.
+        WriteCommand::ShelfInventory(_) => match as_variant!(output, WriteOutput::ShelfInventory) {
+            Some(ShelfInventoryOutput::Read(reading, _)) => reading
+                .found
+                .as_ref()
+                .map_or(Touched::Nothing(Untouched::Run), |found| one(E::Item, found.item.0)),
+            Some(ShelfInventoryOutput::Opened(_) | ShelfInventoryOutput::Closed(_)) | None => {
+                Touched::Nothing(Untouched::NoHistory)
+            }
+        },
         WriteCommand::PatronLists(_) => Touched::Nothing(Untouched::PatronPrivate),
         WriteCommand::Appearance(_) => one(E::Settings, APPEARANCE),
         WriteCommand::AuthorTable(_) | WriteCommand::CatalogSettings(_) => one(E::Settings, CATALOG_SETTINGS),
         WriteCommand::OpacRules(_) => one(E::Settings, OPAC_SETTINGS),
+        WriteCommand::QualityRules(_) => one(E::Settings, QUALITY_SETTINGS),
         WriteCommand::CirculationSettings(_) => one(E::Settings, CIRCULATION_SETTINGS),
         WriteCommand::Cover(command) => families::cover(command),
         WriteCommand::Subscriptions(command) => families::subscription(command, output),
@@ -624,6 +641,16 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         PatronCommand::Details(command) => families::details(command),
         PatronCommand::Message(command) => one(E::Patron, command.patron().0),
         PatronCommand::Erasure(command) => one(E::Patron, command.patron().0),
+        PatronCommand::AnswerPolicy(answer) => one(E::Patron, answer.patron.0),
+        PatronCommand::CloseAccount(close) => Touches::default()
+            .id(E::Patron, close.patron.0)
+            .ids(
+                E::Hold,
+                as_variant!(output, PatronOutput::AccountClosed)
+                    .into_iter()
+                    .flat_map(|closed| closed.holds.iter().map(|hold| hold.0)),
+            )
+            .or(Untouched::Run),
     }
 }
 
@@ -778,22 +805,11 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
                 .maybe(E::Patron, patron)
                 .or(Untouched::Run)
         }
-        CirculationCommand::Pay(payment) => {
-            let credit = as_variant!(output, CirculationOutput::Paid).map(|paid| paid.credit.0);
-            Touches::default()
-                .id(E::Patron, payment.patron.0)
-                .ids(E::AccountLine, payment.lines.iter().map(|line| line.0))
-                .maybe(E::AccountLine, credit)
-                .or(Untouched::Run)
-        }
-        CirculationCommand::VoidCredit(void) => {
-            let line = as_variant!(output, CirculationOutput::Voided).map(|voided| voided.void.0);
-            Touches::default()
-                .id(E::Patron, void.patron.0)
-                .id(E::AccountLine, void.line.0)
-                .maybe(E::AccountLine, line)
-                .or(Untouched::Run)
-        }
+        CirculationCommand::Pay(payment) => accounts::paid(payment, output),
+        CirculationCommand::VoidCredit(void) => accounts::voided(void, output),
+        CirculationCommand::PostManual(entry) => accounts::posted(entry, output),
+        CirculationCommand::ReduceCharge(request) => accounts::reduced(request, output),
+        CirculationCommand::UseCredits(request) => accounts::credits_used(request, output),
         CirculationCommand::SetItemStatus(change) => one(E::Item, change.item.0),
         CirculationCommand::Transfer(request) => Touches::default()
             .barcode(&request.barcode)

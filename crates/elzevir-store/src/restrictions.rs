@@ -259,17 +259,26 @@ pub(crate) fn restrict_for_failed_notice(
 /// The patrons whom the choice would restrict at their next notice: they asked for one by
 /// e-mail or on the phone, and their record has no address for it.
 pub(crate) fn impact(connection: &Connection) -> rusqlite::Result<Impact> {
-    let patrons: i64 = connection.query_row(
-        "SELECT count(DISTINCT p.id)
+    // The address is the one the library's choice picks among the two (patrons.md, item 76).
+    let choice = crate::notice_destinations::notice_email(connection)?;
+    let mut statement = connection.prepare_cached(
+        "SELECT max(w.email), max(w.sms), p.email, p.second_email,
+                trim(coalesce(p.mobile_number, '')) = ''
            FROM due_notice_preferences w JOIN patrons p ON p.id = w.patron_id
-          WHERE (w.email = 1 AND trim(coalesce(p.email, '')) = '')
-             OR (w.sms = 1 AND trim(coalesce(p.mobile_number, '')) = '')",
-        [],
-        |row| row.get(0),
+          GROUP BY p.id",
     )?;
-    Ok(Impact::PatronsWithoutAddress {
-        patrons: u64::try_from(patrons).unwrap_or(0),
-    })
+    let mut rows = statement.query([])?;
+    let mut patrons = 0;
+    while let Some(row) = rows.next()? {
+        let (by_email, by_phone): (bool, bool) = (row.get(0)?, row.get(1)?);
+        let (first, second): (Option<String>, Option<String>) = (row.get(2)?, row.get(3)?);
+        let no_phone: bool = row.get(4)?;
+        let no_email = choice.pick(first.as_deref(), second.as_deref()).is_none();
+        if (by_email && no_email) || (by_phone && no_phone) {
+            patrons += 1;
+        }
+    }
+    Ok(Impact::PatronsWithoutAddress { patrons })
 }
 
 /// Lifts the patron's restriction of this kind; whether there was one.

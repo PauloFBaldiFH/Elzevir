@@ -383,6 +383,8 @@ fn add(
         cardnumber: String::new(),
         surname: String::new(),
         first_name: None,
+        preferred_name: None,
+        second_email: None,
         external_id: None,
         cpf: None,
         date_of_birth: None,

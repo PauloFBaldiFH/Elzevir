@@ -25,7 +25,7 @@ use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::checkout::{Alert, Confirm};
 use elzevir_domain::high_holds::HighHolds;
 use elzevir_domain::hold::HoldMatch;
-use elzevir_domain::patron::{PatronId, is_expired};
+use elzevir_domain::patron::PatronId;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_web_templates::{
@@ -194,7 +194,8 @@ pub(crate) fn money(t: &I18n, Money(cents): Money) -> String {
 /// The notices of a refused command. A refused checkout or renewal is explained by
 /// [`crate::loan_refusals::loan_refusal_notices`], which names the rule that decided.
 pub(crate) fn refusal_notices(t: &I18n, refusal: &CirculationRefusal) -> Vec<Notice> {
-    vec![refused(t.get(refusal.message_key()))]
+    let most = crate::charge_reduction::most_notice(t, refusal);
+    vec![most.unwrap_or_else(|| refused(t.get(refusal.message_key())))]
 }
 
 /// What finding a lost Item did to its charges
@@ -295,7 +296,37 @@ fn history_routes() -> axum::Router<AppState> {
         .merge(crate::entity_trail::routes())
 }
 
-/// The actions on a patron's enrolment and card.
+/// What is done with the patron's account.
+fn account_routes() -> axum::Router<AppState> {
+    use axum::routing::{get, post};
+    axum::Router::new()
+        .route(
+            "/equipe/leitores/{id}/conta",
+            post(crate::patron_account::pay),
+        )
+        .route(
+            "/equipe/leitores/{id}/conta/{line}/recibo",
+            get(crate::credit_receipt::print),
+        )
+        .route(
+            "/equipe/leitores/{id}/conta/debito",
+            get(crate::manual_entry::charge_form).post(crate::manual_entry::charge),
+        )
+        .route(
+            "/equipe/leitores/{id}/conta/credito",
+            get(crate::manual_entry::credit_form).post(crate::manual_entry::credit),
+        )
+        .route(
+            "/equipe/leitores/{id}/conta/{line}/desconto",
+            get(crate::charge_reduction::discount_form).post(crate::charge_reduction::discount),
+        )
+        .route(
+            "/equipe/leitores/{id}/conta/{line}/reembolso",
+            get(crate::charge_reduction::refund_form).post(crate::charge_reduction::refund),
+        )
+}
+
+/// The enrolment of a patron, from their record.
 fn enrolment_routes() -> axum::Router<AppState> {
     use axum::routing::post;
     axum::Router::new()
@@ -353,16 +384,9 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .merge(loan_routes())
         .merge(hold_routes())
         .merge(restriction_routes())
+        .merge(account_routes())
         .route("/equipe/leitores/{id}", get(record))
         .route("/equipe/leitores/{id}/cpf", post(reveal_cpf))
-        .route(
-            "/equipe/leitores/{id}/conta",
-            post(crate::patron_account::pay),
-        )
-        .route(
-            "/equipe/leitores/{id}/conta/{line}/recibo",
-            get(crate::credit_receipt::print),
-        )
         .route(
             "/equipe/circulacao/motivos",
             get(crate::hold_reasons::reasons).post(crate::hold_reasons::change),
@@ -649,6 +673,19 @@ fn sections(
     (zoom, present, open.unwrap_or(PatronSection::Registration))
 }
 
+/// Runs `read` off the async threads.
+async fn blocking<T: Send + 'static>(
+    read: impl FnOnce() -> Result<T, elzevir_app::patrons::PatronDeskError> + Send + 'static,
+) -> Result<T, elzevir_app::patrons::PatronDeskError> {
+    tokio::task::spawn_blocking(read)
+        .await
+        .unwrap_or_else(|error| {
+            Err(elzevir_app::patrons::PatronDeskError::Unavailable(
+                error.to_string(),
+            ))
+        })
+}
+
 /// The status the record answers with, from what is said above it. Only a refusal comes
 /// first; an action that went through may still ask for attention.
 fn status_of(notices: &[Notice]) -> StatusCode {
@@ -657,12 +694,6 @@ fn status_of(notices: &[Notice]) -> StatusCode {
     } else {
         StatusCode::OK
     }
-}
-
-/// Whether the patron's card is past its last day.
-fn card_expired(patron: &elzevir_app::patrons::Patron, day: jiff::civil::Date) -> bool {
-    let last = patron.fields.expires;
-    last.is_some_and(|last| is_expired(last, day))
 }
 
 /// The due date before any reading, and the one of the Item that waits for confirmation
@@ -682,16 +713,12 @@ fn due_told(t: &I18n, [usual, awaited]: [Option<DuePreview>; 2]) -> [Option<Stri
 
 /// The record read off the async workers, or the answer without it.
 fn opened(
-    read: Result<
-        Result<Option<RecordRead>, elzevir_app::patrons::PatronDeskError>,
-        tokio::task::JoinError,
-    >,
+    read: Result<Option<RecordRead>, elzevir_app::patrons::PatronDeskError>,
 ) -> Result<RecordRead, Box<Response>> {
     match read {
-        Ok(Ok(Some(read))) => Ok(read),
-        Ok(Ok(None)) => Err(Box::new(StatusCode::NOT_FOUND.into_response())),
-        Ok(Err(error)) => Err(Box::new(failed(&error))),
-        Err(_) => Err(Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response())),
+        Ok(Some(read)) => Ok(read),
+        Ok(None) => Err(Box::new(StatusCode::NOT_FOUND.into_response())),
+        Err(error) => Err(Box::new(failed(&error))),
     }
 }
 
@@ -747,17 +774,13 @@ pub(crate) async fn page(
     let (day, moment) = (today(state), now(state));
     let at = desk_at(state, session, outcome.desk).await;
     let (instant, awaiting) = (moment.clone(), outcome.awaiting);
-    let read = tokio::task::spawn_blocking(move || {
-        read_record(
-            (&*patrons, &*loans),
-            (actor, id, reveal_cpf),
-            (day, at, &instant),
-            awaiting.as_deref(),
-        )
-    })
-    .await;
+    let who = (actor, id, reveal_cpf);
+    let read = blocking(move || {
+        let when = (day, at, &instant);
+        read_record((&*patrons, &*loans), who, when, awaiting.as_deref())
+    });
     let (patron, (current, held), (suspended, situation, dues), (owed, account, holds, reasons)) =
-        match opened(read) {
+        match opened(read.await) {
             Ok(read) => read,
             Err(response) => return *response,
         };
@@ -782,19 +805,18 @@ pub(crate) async fn page(
     let (zoom, sections, section) = sections(headers, outcome.section, |section| match section {
         PatronSection::Loans => !current.is_empty(),
         PatronSection::Holds => may_hold || !holds.is_empty(),
-        PatronSection::Account => !account.is_empty(),
         PatronSection::Notices => !unsent,
-        PatronSection::History | PatronSection::Registration => true,
+        PatronSection::Account | PatronSection::History | PatronSection::Registration => true,
     });
     let (t, config) = (&state.inner.i18n, &state.inner.config);
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
-    let (status, expired) = (status_of(&outcome.notices), card_expired(&patron, day));
+    let status = status_of(&outcome.notices);
     let [due_preview, due_awaiting] = due_told(t, dues);
     let [edit_url, suggest_url, card_batch_url, card_print_url] = record_links(state, session, id);
     let response = render(&StaffPatron {
         t,
-        name: full_name(&patron.fields.surname, patron.fields.first_name.as_deref()),
-        header: header(t, &patron, &current, &moment, (owed, expired, reveal_cpf)),
+        name: full_name(&patron.fields.surname, patron.fields.called()),
+        header: header(t, &patron, &current, &moment, (owed, day, reveal_cpf)),
         zoom,
         edit_url,
         suggest_url,
@@ -829,6 +851,10 @@ pub(crate) async fn page(
         takes_words: crate::desk_search::chosen(state).await,
         found: outcome.found,
         on_site: config.on_site_checkouts.then_some(outcome.on_site),
+        credits_wait: crate::patron_account::credits_wait(&account),
+        may_discount: session.identity.can(Permission::Discount),
+        may_refund: session.identity.can(Permission::Refund),
+        may_charge: session.identity.can(Permission::ManualCharges),
         account: account_rows(t, &account),
         ready: crate::patron_holds::ready_lines(t, &holds, day),
         holds: crate::patron_holds::hold_rows(t, &holds),

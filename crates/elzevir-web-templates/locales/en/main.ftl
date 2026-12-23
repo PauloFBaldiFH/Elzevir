@@ -1388,10 +1388,12 @@ alternatives-heading = Another book has this number. Choose another one, or keep
 alternatives-none = Another book has this number, and Elzevir found no other one to suggest. Check the edition, year and volume, or keep the number and edit it in the grid.
 alternatives-author = This author already has another number on this shelf. Choose it, or keep the generated one:
 alternatives-order = The generated number would leave this author out of alphabetical order among the books of this class. Choose the one that fits, or keep the generated one:
+alternatives-recorded = The record came with another book number, which does not start with the letter of this entry. Choose it, or keep the generated one:
 alternative-keep = Keep the shared number
 alternative-keep-generated = Keep the generated number
 alternative-established = The number this author already has on the shelf
 alternative-ordered = Between the authors that come before and after this one
+alternative-recorded = The book number that came with the record
 alternative-whole-number = The whole number of the author table, which this profile shortens
 alternative-extra-digit = One more digit in the author number
 alternative-translator = The translator's initial after the language
@@ -1557,6 +1559,9 @@ call-why-event-no-year = It is an event, but its name in the record does not hav
 call-why-lc = The Cutter comes from the Library of Congress table. It is a starting point: compare it with the books on each side.
 call-why-lc-between = The Library of Congress table leaves out one of the first letters, so the Cutter was placed between the nearest ones. Check the books on each side before using it.
 call-why-lc-numeral = It starts with a numeral, which goes before the letter A. The Cutter is the middle of the span .A12 to .A19. Check the other numerals of this class before using it.
+call-why-lc-book = The Cutter is the one that came with the record, “{ $book }”. A date in it is left out, because the layout decides the date. Compare it with the books on each side.
+call-why-lc-book-other = The record came with the book number “{ $book }”, which does not start with the letter of this entry, so it was not used.
+call-why-lc-book-unread = The record also has “{ $book }” after the class. It is not a single Cutter, so it was not used. Check the record.
 call-why-volume = The volume is the one saved with the item. Under “Volume” you can type another for this preview.
 call-why-volume-left-out = The typed volume was left out, because the layout of this profile has no place for it.
 call-why-chronology = The date of the issue is the one saved with the item.
@@ -2038,6 +2043,7 @@ patron-external-id = External identifier
 patron-external-id-hint = A number another institution gave this person, such as a school enrolment or a staff number. The patron search finds it; it does not replace the card.
 patron-date-of-birth = Date of birth
 patron-email = E-mail
+patron-second-email = Second e-mail
 patron-phone = Phone
 patron-mobile-number = Mobile number
 patron-mobile-number-hint = For messages to the phone. Typed without the area code, it gets the library's.
@@ -2163,8 +2169,10 @@ patron-extra-error-taken = Another patron already has this value in a field (mar
 patron-error-cardnumber = Give a card number of at most 32 characters.
 patron-error-surname = Give a surname of at most 256 characters.
 patron-error-first-name = The first name takes at most 256 characters.
+patron-error-preferred-name = The preferred name takes at most 256 characters.
 patron-error-date-of-birth = The date of birth cannot come after the enrolment.
 patron-error-email = Give an e-mail address like name@example.org, of at most 254 characters.
+patron-error-second-email = Give a second e-mail address like name@example.org, of at most 254 characters, or leave it blank.
 patron-error-phone = The phone takes at most 50 characters.
 patron-error-mobile-number = The mobile number is not one: type it with the area code, such as (44) 99876-5432.
 patron-error-address = The address takes at most 512 characters.
@@ -2175,6 +2183,7 @@ patron-required-cpf = The library's patron form requires the ID number. Fill it 
 patron-required-external-id = The library's patron form requires the external identifier. Fill it in and send again.
 patron-required-date-of-birth = The library's patron form requires the date of birth. Fill it in and send the form again.
 patron-required-email = The library's patron form requires an e-mail address. Fill it in and send the form again.
+patron-required-second-email = The library's patron form requires a second e-mail address. Fill it in and send the form again.
 patron-required-phone = The library's patron form requires a phone number. Fill it in and send the form again.
 patron-required-address = The library's patron form requires an address. Fill it in and send the form again.
 patron-required-staff-note = The library's patron form requires the staff note. Fill it in and send the form again.
@@ -2183,6 +2192,11 @@ patron-error-category = Give the category a name of at most 256 characters and e
 patron-error-category-taken = Another category already has this name.
 patron-error-category-in-use = Patrons, rules or fields use this category, so it stays. Move them first.
 patron-error-cardnumber-length = This card number has not the length of the library's card numbers, written beside the field. Check that the scan is whole. The length is chosen under Administration > Policy choices.
+patron-error-age-limit = This person is older than the library registers; the greatest age is written beside the date of birth. Check the date. The age is chosen under Administration > Policy choices.
+patron-age-limit = { $years ->
+    [one] The library registers people up to 1 year old.
+   *[other] The library registers people up to { $years } years old.
+}
 patron-card-length-exact = { $shortest ->
     [one] The library's card numbers have 1 character.
    *[other] The library's card numbers have { $shortest } characters.
@@ -2239,6 +2253,9 @@ patron-new = New patron
 patron-edit = Edit patron
 patron-surname = Surname
 patron-first-name = First name
+patron-preferred-name = Preferred name
+patron-preferred-name-hint = The name the person uses, such as a chosen name, when it is not the first name. The library calls the person by it everywhere.
+patron-registered-name = first name: { $name }
 patron-expires-hint = Leave the expiry empty on a new patron to take it from the category.
 patron-history-consent = The patron agreed to keep the reading history
 patron-error-cpf = This is not a valid ID number: 11 digits whose last two check the others.
@@ -2579,7 +2596,7 @@ koha-left-topic-report-results = stored results of reports
 koha-left-topic-search-history = searches made
 koha-left-topic-last-borrowers = last borrowers of items
 koha-left-topic-pseudonymized-circulation = pseudonymized circulation events
-koha-left-topic-patron-consents = patron consents
+koha-left-topic-patron-consents = patron consents of a kind a plugin added
 koha-left-topic-discharges = patron discharges
 koha-left-topic-vendor-messages = EDIFACT messages
 koha-left-topic-link-clicks = clicks on OPAC links
@@ -2707,16 +2724,19 @@ choice-patron-required-fields-cpf = ID number
 choice-patron-required-fields-external_id = External identifier
 choice-patron-required-fields-date_of_birth = Date of birth
 choice-patron-required-fields-email = E-mail
+choice-patron-required-fields-second_email = Second e-mail
 choice-patron-required-fields-phone = Phone
 choice-patron-required-fields-address = Address
 choice-patron-required-fields-staff_note = Staff note
 choice-patron-hidden-fields = Which fields does the library leave out of the patron form? What is already on file stays, and a field left out is never required.
 choice-patron-hidden-fields-search = patron form, registration, fields, hidden, leave out, unwanted, BorrowerUnwantedField
 choice-patron-hidden-fields-first_name = First name
+choice-patron-hidden-fields-preferred_name = Preferred name
 choice-patron-hidden-fields-cpf = ID number
 choice-patron-hidden-fields-external_id = External identifier
 choice-patron-hidden-fields-date_of_birth = Date of birth
 choice-patron-hidden-fields-email = E-mail
+choice-patron-hidden-fields-second_email = Second e-mail
 choice-patron-hidden-fields-phone = Phone
 choice-patron-hidden-fields-address = Address
 choice-patron-hidden-fields-staff_note = Staff note
@@ -2726,6 +2746,19 @@ choice-dependent-prefill-fields-surname = Surname
 choice-dependent-prefill-fields-email = E-mail
 choice-dependent-prefill-fields-phone = Phone
 choice-dependent-prefill-fields-address = Address
+choice-patron-age-restriction = What is the greatest age at which the library registers someone? Zero sets no limit.
+choice-patron-age-restriction-search = age, years, children, minors, birth, registration, limit, PatronAgeRestriction
+choice-patron-self-registration-age-restriction = What is the greatest age at which someone registers on the portal? Zero follows the limit of the desk.
+choice-patron-self-registration-age-restriction-search = age, years, children, minors, birth, portal, self-registration, limit, PatronSelfRegistrationAgeRestriction
+choice-show-patron-first-name = Does a patron search also show the first name of who uses a preferred name?
+choice-show-patron-first-name-search = name, first name, preferred name, chosen name, search, ShowPatronFirstnameIfDifferentThanPreferredname
+choice-notice-email = Which of a patron's two e-mail addresses do the notices go to?
+choice-notice-email-search = e-mail, address, second, work, notices, messages, EmailFieldPrimary, EmailFieldPrecedence, EmailFieldSelection
+choice-notice-email-first_then_second = The first, or the second when there is no first
+choice-notice-email-second_then_first = The second, or the first when there is no second
+choice-notice-email-first = Only the first
+choice-notice-email-second = Only the second
+choice-notice-email-both = Both, in one message
 choice-update-expiry-date-on-category-change = When a patron changes category, does the enrolment end when the new category says, counted from the day of the change?
 choice-update-expiry-date-on-category-change-search = category, change, move, expiry, end of enrolment, UpdateExpiryDateOnCategoryChange
 choice-update-expiry-date-on-category-change-yes = Yes, without asking
@@ -2739,6 +2772,22 @@ choice-update-messaging-prefs-on-category-change-softyes = Ask, with yes propose
 choice-update-messaging-prefs-on-category-change-softno = Ask, with no proposed
 choice-update-messaging-prefs-on-category-change-no = No: the patron's notices stay
 choice-group-privacy = Privacy
+choice-policy-consent = Does the library ask patrons to accept its privacy policy? The address of the policy is policy_url, under [privacy] in elzevir.toml. Without it nobody is asked.
+choice-policy-consent-search = privacy, policy, consent, accept, terms, data protection, LGPD, GDPR, account, OPAC
+choice-policy-consent-not_asked = No
+choice-policy-consent-Permissive = Ask, and let them go on without accepting
+choice-policy-consent-Enforced = Ask, and close the account until they accept
+choice-preview-patrons-to-accept = { $patrons ->
+    [one] One patron with a password has not accepted the policy yet.
+   *[other] { $patrons } patrons with a password have not accepted the policy yet.
+}
+choice-unsubscribe-reflection-days = How many days does a patron have to change their mind after not accepting the privacy policy, or after asking to have their data erased? Then their account is closed: the enrolment ends and the holds are cancelled. Zero never closes one.
+choice-unsubscribe-reflection-days-search = privacy, policy, refuse, not accept, erase, days, reflection, close, account, enrolment, LGPD, GDPR, UnsubscribeReflectionDelay
+choice-preview-accounts-to-close = { $accounts ->
+    [0] No account would be closed on the next run.
+    [one] One account would be closed on the next run, within the hour.
+   *[other] { $accounts } accounts would be closed on the next run, within the hour.
+}
 choice-service-idle = How long does a service in progress at the desk last without activity? After that, the way back to the patron is gone and the card is read again.
 choice-service-idle-search = privacy, service, desk, time, idle, inactivity, minutes, patron, screen, session
 choice-service-idle-no-origin = Koha has no preference for this: it keeps no service in progress.
@@ -4502,7 +4551,7 @@ account-writeoff = Write-off
 account-account = Account fee
 account-account-renew = Account renewal fee
 account-article-request = Article request fee
-account-manual = Manual fee
+account-manual = Manual charge
 account-new-card = New card fee
 account-payout = Payout to the patron
 account-rent = Rental fee
@@ -4546,6 +4595,45 @@ account-error-note-too-long = The note may have up to 1,000 characters.
 account-error-not-voidable = Only a credit of this patron can be voided; reload the record.
 account-receipt-action = Receipt
 account-receipt-open = Open the receipt
+account-none = No entry yet.
+account-manual-charge-title = New manual charge
+account-manual-credit-title = New manual credit
+account-manual-charge-hint = Puts a debt on the account, as for a damaged cover or a lost key. To receive it, use the Account section afterwards.
+account-manual-credit-hint = Puts an amount in the patron's favour. It pays nothing by itself: use the credits in the Account section.
+account-manual-desk = Posted at
+account-manual-reason = Reason
+account-manual-reason-hint = The patron reads it in their own account.
+account-manual-barcode = Barcode of the item, if it is about one
+account-manual-charge-post = Post the charge
+account-manual-credit-post = Post the credit
+account-manual-charged = Charged { $amount }. The patron owes { $owed }.
+account-manual-credited = Credited { $amount }. The patron owes { $owed }; the credit waits until it is used.
+account-manual-error-reason = Type the reason; the patron reads it beside the entry.
+account-manual-error-reason-long = The reason may have up to 500 characters.
+account-manual-error-item = No item has this barcode. Check it, or leave the field empty.
+account-use-credits = Use credits
+account-use-credits-hint = The credits left pay the debts, oldest first.
+account-credits-used = Credits paid { $amount }. The patron owes { $owed }.
+account-error-no-credit = There is no credit left, or nothing is owed; reload the record.
+account-discount-title = Discount on a charge
+account-discount-action = Discount
+account-discount-most = This charge owes { $most }; the discount may be up to that.
+account-discount-none = This line owes nothing, so there is nothing to discount.
+account-discount-post = Take the discount off
+account-discounted = Discounted { $amount }. The patron owes { $owed }.
+account-refund-title = Refund of a charge
+account-refund-action = Refund
+account-refund-most = Up to { $most } may be given back: what was paid of this charge, less what was refunded already.
+account-refund-none = Nothing paid of this line is left to give back.
+account-refund-to = Where the amount goes
+account-refund-to-patron = Handed to the patron
+account-refund-to-credit = Left as credit on the account
+account-refund-post = Refund
+account-refund-handed = Refunded { $amount }, handed to the patron. The patron owes { $owed }.
+account-refund-credited = Refunded { $amount }, left on the account. The patron owes { $owed }.
+account-reduce-error-charge = That line is not a charge of this patron that takes a discount or a refund; reload the record.
+account-reduce-error-owed = The discount is more than the charge owes: { $most }.
+account-reduce-error-given = The refund is more than may be given back: { $most }.
 # The same payment form sent twice (reloading the page, two clicks): nothing is recorded again.
 account-already-recorded = Already recorded: { $amount }, on { $day } at { $time }. Nothing was recorded again.
 # A payment form that was already used, sent with another amount or another action.
@@ -4674,6 +4762,11 @@ trail-patrons-deny-details = Change of details denied
 trail-patrons-write-message = Message written
 trail-patrons-close-message = Message ended
 trail-patrons-read-message = Message read by the patron
+trail-patrons-answer-policy = Privacy policy { $state ->
+    [on] accepted by the patron
+   *[off] not accepted by the patron
+}
+trail-patrons-close-account = Account closed, since the days to change their mind were over: the enrolment ended and the holds were cancelled
 trail-patrons-ask-erasure = Erasure of data requested by the patron
 trail-patrons-withdraw-erasure = Request to erase data withdrawn by the patron
 trail-patrons-approve-erasure = Anonymized at the patron's request
@@ -4692,6 +4785,11 @@ trail-return-date-terminal = with the return date the self-check terminal sent, 
 trail-circ-renew = Renewed { $barcode }
 trail-circ-pay = Payment taken
 trail-circ-void = Credit voided
+trail-circ-manual-charge = Manual charge posted
+trail-circ-manual-credit = Manual credit posted
+trail-circ-use-credits = Credits used to pay debts
+trail-circ-discount = Discount on a charge
+trail-circ-refund = Refund of a charge
 trail-circ-place-hold = Hold placed on { $barcode }
 trail-circ-cancel-hold = Hold cancelled
 trail-circ-suspend-hold = Hold suspended or resumed
@@ -4716,6 +4814,7 @@ trail-item-circ-undo-checkout = Checkout to { $patron } undone
 trail-item-circ-checkin = Returned
 trail-item-circ-renew = Renewed
 trail-item-circ-place-hold = Hold placed by { $patron }
+trail-item-inventory-read = Read at the shelf, in an inventory session
 trail-circ-set-hold-aside = Set aside for a hold
 trail-circ-transfer = Sent to another branch
 trail-catalog-add-item = Item added
@@ -4863,6 +4962,12 @@ trail-opac-rules-emptied-stay = A record left without items stays in the OPAC.
 trail-opac-rules-exempt = { $count ->
         [one] Patrons of one category see what they hide.
        *[other] Patrons of { $count } categories see what they hide.
+    }
+trail-quality-rules-about = What the library expects of a record
+trail-quality-rules-save = { $count ->
+        [0] Rules saved: nothing is expected of a record.
+        [one] Rules saved: every record is expected to have { $count } property.
+       *[other] Rules saved: every record is expected to have { $count } properties.
     }
 trail-choices-about = Policy choices
 trail-choices-back = Back to the policy choices
@@ -5301,7 +5406,8 @@ auto-renew-hint = Loans the library's rules allow are renewed once a day, when t
 loans-auto-renew = Automatic renewal
 loans-auto-renew-refused = Automatic renewal: not renewed, { $reason }
 due-notices-no-email = This patron has no e-mail address, so these notices do not go out.
-due-notices-no-email-own = You have no e-mail address with the library, so these notices do not go out. Ask at the desk to add one.
+due-notices-other-email = These notices do not go out: the library sends them to the other e-mail address, which this patron does not have. Add it to the record, or change which address gets the notices in Policy choices.
+due-notices-no-email-own = The library has no e-mail address of yours for these notices, so they do not go out. Ask at the desk to add one.
 due-notices-saved = Notices saved.
 due-notices-error-days = The notice before the due date goes out 1 to 30 days before.
 due-notices-error-digest = The checkout and return messages have no digest.
@@ -5370,6 +5476,28 @@ opac-password-change = Change password
 opac-password-current = Current password
 opac-password-wrong-current = The current password is not right.
 opac-password-changed = Your password changed. Other places where you were signed in were signed out.
+opac-policy = Privacy policy
+opac-policy-read = Read the library's privacy policy (opens in another tab)
+opac-policy-closed = The library needs you to accept its privacy policy before you use your account.
+opac-policy-question = Do you accept the library's privacy policy?
+opac-policy-accept = I accept the library's privacy policy
+opac-policy-refuse = I do not accept it
+opac-policy-refuse-hint = If you do not accept, you are signed out and the account stays closed until you accept. You can come back to this page and change your answer.
+opac-policy-closing-before = If you do not accept and do not change your answer within { $days ->
+    [one] one day
+   *[other] { $days } days
+}, the library closes your account: your enrolment ends and your holds are cancelled.
+opac-policy-closing-until = You can change your answer until { $date }. After that the library closes your account: your enrolment ends and your holds are cancelled.
+opac-policy-closing-done = The library closed your account because you did not accept the policy: your enrolment ended and your holds were cancelled. To use the library again, accept the policy and ask the library staff to renew your enrolment.
+opac-policy-save = Save my answer
+opac-policy-saved = Your answer about the privacy policy was saved.
+opac-policy-choose = Choose one of the two answers.
+opac-policy-required = To create an account here you need to accept the library's privacy policy.
+opac-policy-accepted-on = You accepted on { $date }.
+opac-policy-refused-on = You said on { $date } that you do not accept.
+opac-policy-reminder = You have not accepted the library's privacy policy yet.
+opac-policy-answer = Read and answer
+opac-policy-rights = Whatever you answer, you can see what the library keeps about you, download it and ask to have it erased on the page
 opac-privacy = Privacy
 opac-privacy-intro = What the library keeps about you, for how long, and how often library staff opened your record. You can also download a copy of all of it.
 opac-privacy-kept-title = What we keep
@@ -5408,6 +5536,7 @@ opac-privacy-kept-erasure-request = Your request to erase your data
 opac-privacy-kept-password-recovery = A link to choose a password, waiting
 opac-privacy-kept-origins = Systems your record came from
 opac-privacy-kept-record-access = Times library staff opened your record
+opac-privacy-kept-policy-consent = Your answer to the library's privacy policy
 opac-privacy-kept-other = Other records ({ $key })
 opac-privacy-periods-title = For how long
 opac-privacy-history-kept-days = You keep a reading history: the items you return and your ended holds stay linked to you for { $days ->
@@ -5463,6 +5592,12 @@ opac-privacy-erase-obstacles = The library can only do it once nothing is open. 
     }
 }.
 opac-privacy-erase-owed = You owe { $amount }. It does not prevent the request, and the debt stays in the library's financial record.
+opac-privacy-erase-closing-before = If you ask and do not withdraw the request within { $days ->
+    [one] one day
+   *[other] { $days } days
+}, the library closes your account: your enrolment ends and your holds are cancelled.
+opac-privacy-erase-closing-until = You can withdraw the request until { $date } and keep your account. After that the library closes it: your enrolment ends and your holds are cancelled.
+opac-privacy-erase-closing-done = The library closed your account because of this request: your enrolment ended and your holds were cancelled.
 opac-privacy-erase = Ask to erase my data
 opac-privacy-erase-asked = Your request was sent to the library.
 opac-privacy-erase-waiting = You asked on { $date }. The request waits for the library's answer.
@@ -5493,6 +5628,7 @@ opac-registration-hint = Fill in your details and choose a password. The library
 opac-registration-submit = Create account
 opac-registration-done = Your account is ready. Your card number is { $card }: sign in with it and your password.
 opac-registration-duplicate = An account with these details may already exist; ask at the library.
+opac-registration-age-limit = This date of birth is past the greatest age for registering here. Check the date, or ask at the library.
 opac-registration-no-cardnumber = The library cannot give out a card number now; ask at the library.
 opac-registration-sent = A link to create your account went to { $email }. Open it within 2 days; it works once.
 opac-registration-confirm-hint = Your e-mail address is confirmed. Create the account to get your card number.
@@ -5857,6 +5993,7 @@ inventory-problem-unknown-barcode = no Item has this barcode
 inventory-problem-withdrawn = withdrawn
 inventory-problem-checked-out = on loan
 inventory-problem-wrong-place = wrong place
+inventory-problem-set-aside = set aside for a hold, so it belongs on the hold shelf
 inventory-problem-was-lost = was lost, found
 inventory-problem-out-of-order = out of order
 inventory-problem-not-scanned = not read
@@ -5864,6 +6001,55 @@ inventory-problem-no-barcode = no barcode
 inventory-error-no-barcodes = Read at least one barcode, or ask for the list of the expected Items.
 inventory-error-too-many = A reading has at most 20,000 barcodes.
 inventory-error-date = The day of the reading is not a date.
+shelf-title = Inventory at the shelf
+shelf-open-link = Read at the shelf, with an answer for each book
+shelf-by-list = Read a list instead
+shelf-intro = Read the barcodes book by book. Each reading answers at once: in place, out of order, from another shelf, on loan, lost or unknown.
+shelf-new = New session
+shelf-open-sessions = Open sessions
+shelf-ended-sessions = Sessions that ended
+shelf-order = Shelf order
+shelf-order-by = The books stand by
+shelf-order-hint = The order says which books are out of place among their neighbors, and what a range of call numbers takes in.
+shelf-order-ddc = Dewey (CDD)
+shelf-order-udc = UDC (CDU)
+shelf-order-lcc = Library of Congress
+shelf-order-other = Another order, not checked
+shelf-start = Start the session
+shelf-session = Inventory session { $number }
+shelf-opened = opened on { $when } by { $who }
+shelf-opened-unknown = opened on { $when }
+shelf-ended = ended on { $when }
+shelf-whole = Whole collection
+shelf-range = call numbers from { $from } to { $to }
+shelf-range-from = call numbers that start with { $from }
+shelf-range-to = call numbers up to { $to }
+shelf-counts = Books read: { $read } · Need attention: { $attention }
+shelf-counts-live = Books read: {"{read}"} · Need attention: {"{attention}"}
+shelf-other-sessions = Other sessions
+shelf-read = Read
+shelf-lines = Readings, the latest first
+shelf-in-place = In place
+shelf-read-before = Already read on { $when } by { $who }
+shelf-read-before-unknown = Already read on { $when }
+shelf-belongs = By its record it belongs to { $place }
+shelf-read-after = It was read after { $last }
+shelf-between = It goes between { $before } and { $after }
+shelf-after = It goes after { $before }, at the end
+shelf-before = It goes before { $after }, at the start
+shelf-line-waiting = Waiting to be sent
+shelf-waiting = Readings waiting on this device: {"{count}"}.
+shelf-offline = There is no connection. Go on reading: they are sent by themselves when it is back.
+shelf-sign-in = Your sign-in ended. Load this page again and sign in: they are sent then.
+shelf-ended-waiting = The session ended before they arrived. They stay on this device.
+shelf-unsaved = This browser does not keep data, so do not close this page before they are sent.
+shelf-end = End the session
+shelf-end-hint = No more books can be read in it. What was marked as seen stays marked.
+shelf-end-confirm = End it now
+shelf-error-unknown = There is no such inventory session.
+shelf-error-ended = This session ended on { $when }. Open another one to go on reading.
+shelf-error-backwards = The range of call numbers ends before it starts. Check the two ends and the shelf order.
+shelf-error-not-a-barcode = This reading is not a barcode. Read the book again.
 
 reports-title = Reports
 reports-intro = Counts read from the catalog and the circulation, each also as a CSV file.
@@ -7363,6 +7549,9 @@ staff-permission-holds = Holds for patrons
 staff-permission-reorder_holds = Reorder a hold queue
 staff-permission-receive_payments = Receive payments and settle debts
 staff-permission-write_off = Write off debts and void credits
+staff-permission-manual_charges = Manual charges and credits: post one on a patron's account, with a reason
+staff-permission-discount = Discount: take part or all of a charge off it, with a reason
+staff-permission-refund = Refund: give back what was paid of a charge, with a reason
 staff-permission-staff_accounts = Staff profiles and accounts
 staff-permission-news_and_pages = News and pages
 staff-permission-serial_settings = Serial frequencies and patterns
@@ -7424,6 +7613,9 @@ staff-permission-about-holds = Opens Holds waiting for pickup and Hold queues by
 staff-permission-about-reorder_holds = On the hold queue of a title, moves a hold to another position, with a reason that stays in the History. Goes together with Holds for patrons, which opens the queue.
 staff-permission-about-receive_payments = On the patron's account, records a payment, or settles a debt by replacement or compensation. It does not forgive debts.
 staff-permission-about-write_off = On the patron's account, forgives a debt or voids a credit. Risk: the library gives up money it was owed.
+staff-permission-about-manual_charges = On the patron's record, puts a debt or an amount in the patron's favour on the account. Goes together with the desk.
+staff-permission-about-discount = On the patron's record, lowers a charge that still owes. Goes together with the desk.
+staff-permission-about-refund = On the patron's record, gives back what was paid, in the patron's hand or as credit. Goes together with the desk.
 staff-permission-about-staff_accounts = Opens Staff profiles: accounts, passwords and what each person may do. Risk: whoever has it can give any other permission.
 staff-permission-about-news_and_pages = Opens News and pages: writes, publishes and deletes what the portal and the staff interface show.
 staff-permission-about-serial_settings = Opens Serial frequencies and Serial numbering patterns, which every subscription uses.
@@ -8718,6 +8910,44 @@ opac-rules-error-too-many = Nothing was saved: { $given } rules are marked and t
 opac-rules-error-unregistered = Nothing was saved: a branch, shelving location, collection or circulation policy you marked was deleted meanwhile. It is no longer in the list; save again.
 opac-rules-error-category = Nothing was saved: a patron category you marked was deleted meanwhile. It is no longer in the list; save again.
 opac-rules-error-no-status = Nothing was saved: number 0 of “{ $status }” means an item with nothing wrong. Mark another number.
+
+## What the library expects of a record (docs/specs/catalog/quality-rules.md).
+quality-rules-title = What the library expects of a record
+quality-rules-intro = Mark what every record should have. A record without one of the marked properties counts as incomplete. This hides no field, stops nobody from saving a record and changes nothing for the public.
+quality-rules-now-none = Nothing is expected of a record yet.
+quality-rules-now = { $count ->
+        [0] No record is incomplete now.
+        [one] { $count } record is incomplete now.
+       *[other] { $count } records are incomplete now.
+    }
+quality-rules-measuring = The catalog is still being read for a rule saved a moment ago, so the counts may still grow.
+quality-rules-preview = Preview, not saved: with the marks below, { $count ->
+        [0] no record of { $total } is incomplete.
+        [one] { $count } record of { $total } is incomplete.
+       *[other] { $count } records of { $total } are incomplete.
+    }
+quality-rules-of-work = Of the Work
+quality-rules-of-instance = Of the Instance
+quality-rules-of-item = Of every item
+quality-rules-marked = { $count ->
+        [one] ({ $count } marked)
+       *[other] ({ $count } marked)
+    }
+quality-rules-missing = { $count ->
+        [0] no record lacks it
+        [one] { $count } record lacks it
+       *[other] { $count } records lack it
+    }
+quality-rules-saved = Rules saved. They are in force now.
+quality-rules-error-stale = Nothing was saved: someone changed these rules meanwhile. What you marked is still here; the counts above are of the rules saved now. Save again to replace them.
+quality-mark = { $count ->
+        [one] { $count } missing
+       *[other] { $count } missing
+    }
+quality-field = The library expects a value here
+quality-filter = To fill in
+quality-filter-any = Any expected property
+quality-filter-measuring = The catalog is still being read for a new rule: this list may still grow.
 
 ## The library's appearance (docs/specs/interface/appearance.md).
 tool-appearance = Appearance

@@ -11,7 +11,10 @@ use elzevir_app::inventory::{
 };
 use elzevir_domain::catalog::{InstanceId, ItemId};
 use elzevir_domain::inventory::{ReadItem, in_call_number_range, read_problems, shelf_key, unread};
-use rusqlite::params;
+use elzevir_domain::policy::CirculationPolicy;
+use jiff::Zoned;
+use jiff::civil::Date;
+use rusqlite::{Connection, params};
 
 use crate::catalog::{record_changed, refused};
 use crate::{CommandFailed, StoreError, WriteTx};
@@ -114,6 +117,42 @@ fn shelved(tx: &WriteTx<'_>) -> Result<Vec<Shelved>, StoreError> {
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
+/// Item 5: the Item is seen on `day` and, if it was lost, found at `found_at`.
+fn mark(
+    connection: &Connection,
+    item: ItemId,
+    lost: bool,
+    day: Date,
+    found_at: (&Zoned, &CirculationPolicy),
+) -> rusqlite::Result<()> {
+    connection.execute(
+        "UPDATE items SET last_seen = ?2, lost = 0, lost_on = NULL,
+                row_version = row_version + CASE WHEN lost <> 0 THEN 1 ELSE 0 END
+         WHERE id = ?1",
+        params![item.0, day.to_string()],
+    )?;
+    if lost {
+        let place = crate::lost_found::FoundAt::ELSEWHERE;
+        crate::lost_found::found_by_rules(connection, item.0, place, found_at)?;
+    }
+    Ok(())
+}
+
+/// One book read at the shelf, marked as the reading of a list marks it (item 18).
+pub(crate) fn seen(
+    tx: &WriteTx<'_>,
+    (item, instance, lost): (ItemId, InstanceId, bool),
+    day: Date,
+    at: &Zoned,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let policy = tx.circulation_policy()?;
+    mark(tx.connection(), item, lost, day, (at, &policy)).map_err(StoreError::from)?;
+    if lost {
+        record_changed(tx, instance)?;
+    }
+    Ok(())
+}
+
 /// Items 5 to 8.
 pub(crate) fn scan(
     tx: &WriteTx<'_>,
@@ -170,25 +209,22 @@ pub(crate) fn scan(
             })),
         }
     }
-    let (seen_on, policy) = (scan.seen_on.to_string(), tx.circulation_policy()?);
+    let policy = tx.circulation_policy()?;
     let found_at = (&scan.at, &policy);
     let mut changed = BTreeSet::new();
     for item in found.iter().filter(|item| !item.withdrawn) {
         // Item 5: seen that day, and found if it was lost.
-        tx.connection()
-            .execute(
-                "UPDATE items SET last_seen = ?2, lost = 0, lost_on = NULL,
-                        row_version = row_version + CASE WHEN lost <> 0 THEN 1 ELSE 0 END
-                 WHERE id = ?1",
-                params![item.item.0, seen_on],
-            )
-            .map_err(StoreError::from)?;
+        mark(
+            tx.connection(),
+            item.item,
+            item.lost,
+            scan.seen_on,
+            found_at,
+        )
+        .map_err(StoreError::from)?;
         report.marked += 1;
         if item.lost {
             changed.insert(item.instance);
-            let place = crate::lost_found::FoundAt::ELSEWHERE;
-            crate::lost_found::found_by_rules(tx.connection(), item.item.0, place, found_at)
-                .map_err(StoreError::from)?;
         }
     }
     for instance in changed {

@@ -180,6 +180,8 @@ impl Library {
                 cardnumber: cardnumber.to_owned(),
                 surname: "Silva".to_owned(),
                 first_name: None,
+                preferred_name: None,
+                second_email: None,
                 external_id: None,
                 cpf: None,
                 date_of_birth: None,
@@ -382,6 +384,27 @@ fn the_rules_of_the_loan_branch_win_and_any_branch_only_when_it_has_none() {
             (bia.0, 1, "print".to_owned(), None, "0003".to_owned()),
         ]
     );
+}
+
+/// docs/specs/circulation/patrons.md, item 77.
+#[test]
+fn an_overdue_notice_goes_to_the_address_of_the_choice() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let ana = library.patron("1", library.adults, Some("ana@home.example"));
+    library.lend("0001", ana, library.central, "2026-11-02");
+    let rule = vec![level(NoticeLevel::First, 3, EMAIL)];
+    library.rule(None, library.adults, rule).unwrap();
+    rusqlite::Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "UPDATE patrons SET second_email = 'ana@work.example';
+             UPDATE circulation_settings SET notice_email = 'second_then_first';",
+        )
+        .unwrap();
+    assert_eq!(library.run("2026-11-19"), 1);
+    let sent = library.notices().remove(0);
+    assert_eq!(sent.3.as_deref(), Some("ana@work.example"));
 }
 
 #[test]
@@ -857,6 +880,42 @@ fn the_library_is_told_once_a_day_of_the_notices_that_wait_on_paper() {
         .unwrap();
     }
     assert_eq!(reports(today), []);
+}
+
+/// An overdue notice waits on paper for want of the address the library sends notices to: a
+/// patron with only the first address counts when the library sends only to the second, and
+/// not when it sends to either (patrons.md, item 76).
+#[test]
+fn the_report_follows_the_address_the_library_sends_to() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let ana = library.patron("1", library.adults, Some("ana@example.org"));
+    let bia = library.patron("2", library.adults, Some("bia@example.org"));
+    let sql = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    sql.execute(
+        "UPDATE patrons SET second_email = 'bia@example.net' WHERE id = ?1",
+        [bia.0],
+    )
+    .unwrap();
+    sql.execute(
+        "UPDATE circulation_settings SET notice_email = 'second'",
+        [],
+    )
+    .unwrap();
+    library.lend("0001", ana, library.central, "2026-11-02");
+    library.lend("0002", bia, library.central, "2026-11-02");
+    library
+        .rule(
+            None,
+            library.adults,
+            vec![level(NoticeLevel::First, 3, EMAIL)],
+        )
+        .unwrap();
+    library.run("2026-11-19");
+    let today = date(2026, 11, 19);
+    let reports = library.store.overdue_reports(today).unwrap();
+    assert_eq!(reports.len(), 1);
+    assert_eq!(reports[0].notices, 1, "only the patron without the second");
 }
 
 /// With the choice off nobody is told, and turning it on says how many branches have no

@@ -215,10 +215,13 @@ pub(crate) async fn account(
         Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
     let routing_lists = crate::serials::routing_patron::account_link(&state, patron).await;
+    let policy = crate::policy_consent::on_account(&state, patron).await;
     let t = &state.inner.i18n;
     let enrolment = enrolment(&state, account.expires, today).await;
     no_store(render(&OpacAccount {
         t,
+        policy: policy.link,
+        policy_reminder: policy.link.filter(|_| policy.reminds),
         csrf: &session.csrf,
         name: account.name,
         cardnumber: account.cardnumber,
@@ -451,6 +454,7 @@ fn done_key(code: &str) -> Option<(bool, &'static str)> {
         "retirada_separada" => (true, "opac-hold-pickup-waiting"),
         "retirada_fixa" => (true, "opac-hold-pickup-off"),
         "nota" => (false, "opac-loan-note-saved"),
+        "politica" => (false, "opac-policy-saved"),
         "nota_tirada" => (false, "opac-loan-note-removed"),
         "nota_desligada" => (true, "loan-note-error-off"),
         "suspensao_separada" => (true, "opac-hold-suspend-set-aside"),

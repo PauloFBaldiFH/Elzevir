@@ -45,6 +45,14 @@ const ENDED_HOLDS: &[u8] = include_bytes!("../../elzevir-app/tests/data/koha-end
 const LOCAL_USES: &[u8] = include_bytes!("../../elzevir-app/tests/data/koha-local-uses.sql");
 /// The open transfers, read after [`DUMP`].
 const TRANSFERS: &[u8] = include_bytes!("../../elzevir-app/tests/data/koha-transfers.sql");
+/// What patrons answered to the privacy policy, read after [`DUMP`]; the third row is of a
+/// plugin, and the fourth of a patron who does not come (privacy-policy-consent.md, item 13).
+const POLICY_ANSWERS: &[u8] = b"CREATE TABLE `patron_consent` (`id` int, `borrowernumber` int, \
+`type` tinytext, `given_on` datetime, `refused_on` datetime);
+INSERT INTO `patron_consent` VALUES (1,1,'GDPR_PROCESSING','2026-05-04 14:00:00',NULL),\
+(2,2,'GDPR_PROCESSING',NULL,'2026-05-05 09:00:00'),(3,2,'NEWSLETTER','2026-05-05 09:00:00',NULL),\
+(4,999,'GDPR_PROCESSING','2026-05-04 14:00:00',NULL);
+";
 
 fn open(dir: &tempfile::TempDir) -> ElzevirStore {
     open_with(dir, CirculationFile::default())
@@ -90,7 +98,7 @@ fn run(store: &ElzevirStore, command: PatronCommand) -> PatronOutput {
 
 fn the_plan() -> KohaPlan {
     plan(
-        &[DUMP, ENDED_HOLDS, LOCAL_USES, TRANSFERS].concat()[..],
+        &[DUMP, ENDED_HOLDS, LOCAL_USES, TRANSFERS, POLICY_ANSWERS].concat()[..],
         date(2026, 11, 26),
         &TimeZone::get("America/Sao_Paulo").unwrap(),
     )
@@ -119,6 +127,32 @@ fn rows(store: &ElzevirStore, sql: &str) -> Vec<String> {
             rows.collect::<rusqlite::Result<Vec<_>>>()
         })
         .unwrap()
+}
+
+/// The answers to the privacy policy come with their days and without an address, and once
+/// (privacy-policy-consent.md, item 13).
+#[test]
+fn what_patrons_answered_to_the_privacy_policy_comes_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let plan = the_plan();
+    assert_eq!(migrate(&store, &plan).policy_answers, 2);
+    assert_eq!(migrate(&store, &plan).policy_answers, 0);
+    // The library's time is three hours behind.
+    assert_eq!(
+        rows(
+            &store,
+            "SELECT p.cardnumber || '|' || a.accepted || '|' ||
+                    strftime('%Y-%m-%dT%H:%M', a.answered_at, 'unixepoch') || '|' ||
+                    coalesce(a.policy_url, 'no address')
+             FROM patron_policy_answers a JOIN patrons p ON p.id = a.patron_id
+             ORDER BY p.cardnumber"
+        ),
+        [
+            "A0001|1|2026-05-04T17:00|no address",
+            "A0002|0|2026-05-05T12:00|no address"
+        ]
+    );
 }
 
 /// Every restriction with its type, reason and origin, and the types the library made.
@@ -166,6 +200,7 @@ fn migrates_and_runs_again_without_doubling() {
         done,
         KohaMigrated {
             messages: 0,
+            policy_answers: 2,
             branches_created: 2,
             branches_updated: 0,
             categories_created: 2,

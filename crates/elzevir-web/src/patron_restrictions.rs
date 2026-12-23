@@ -122,7 +122,7 @@ async fn page(
         t: &state.inner.i18n,
         csrf: &session.csrf,
         id: patron.0,
-        name: full_name(&stored.fields.surname, stored.fields.first_name.as_deref()),
+        name: full_name(&stored.fields.surname, stored.fields.called()),
         notices: said.notices,
         restrictions: restriction_rows(&state.inner.i18n, &held, &names),
         lifting: said.lifting,

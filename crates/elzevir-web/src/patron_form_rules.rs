@@ -91,14 +91,52 @@ pub(crate) async fn card_length(state: &AppState) -> Option<String> {
     }
 }
 
+/// What the forms say beside the date of birth: the greatest age the library registers at
+/// the desk, or on the `portal`; nothing without a limit
+/// (docs/specs/circulation/patrons.md, item 64).
+pub(crate) async fn age_limit(state: &AppState, portal: bool) -> Option<String> {
+    let settings = state.circulation_settings.clone()?;
+    let policy = tokio::task::spawn_blocking(move || settings.policy_in_force())
+        .await
+        .ok()?
+        .ok()?;
+    let limit = if portal {
+        policy.portal_age_limit()
+    } else {
+        policy.age_limit()
+    };
+    let years = limit.years()?;
+    Some(
+        state
+            .inner
+            .i18n
+            .get_numbers("patron-age-limit", &[("years", years.into())]),
+    )
+}
+
+/// Whether a patron search also shows the first name of who goes by another
+/// (docs/specs/circulation/patrons.md, item 71); not when the policy cannot be read.
+pub(crate) async fn shows_first_name(state: &AppState) -> bool {
+    let Some(settings) = state.circulation_settings.clone() else {
+        return false;
+    };
+    tokio::task::spawn_blocking(move || settings.policy_in_force())
+        .await
+        .ok()
+        .and_then(Result::ok)
+        .is_some_and(|policy| policy.show_patron_first_name().value)
+}
+
 /// The form as the templates draw it.
 pub(crate) const fn drawn(form: PatronForm) -> PatronFormRules {
     PatronFormRules {
         first_name: rule(form, FormField::FirstName),
+        preferred_name: rule(form, FormField::PreferredName),
         cpf: rule(form, FormField::Cpf),
         external_id: rule(form, FormField::ExternalId),
         date_of_birth: rule(form, FormField::DateOfBirth),
         email: rule(form, FormField::Email),
+        second_email: rule(form, FormField::SecondEmail),
         phone: rule(form, FormField::Phone),
         address: rule(form, FormField::Address),
         staff_note: rule(form, FormField::StaffNote),
