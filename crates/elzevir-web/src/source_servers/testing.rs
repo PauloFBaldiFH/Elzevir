@@ -50,7 +50,7 @@ pub(super) async fn run(
         };
         page(state, session, stored, typed, said)
     };
-    let entry = match typed.entry(typed.state(stored)) {
+    let entry = match typed.entry(stored) {
         Ok(entry) => entry,
         Err(problem) => return refused(&mut typed, &problem),
     };
@@ -61,12 +61,14 @@ pub(super) async fn run(
         }
         word => word.to_owned(),
     };
-    let (server, looked_for) = (entry.clone(), word.clone());
-    let found = tokio::task::spawn_blocking(move || tester.test(&server, &looked_for)).await;
+    let (server, looked_for, password) = (entry.clone(), word.clone(), typed.password());
+    let found =
+        tokio::task::spawn_blocking(move || tester.test(&server, &looked_for, password.as_ref()))
+            .await;
     let Ok(found) = found else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    let unsaved = stored.is_none_or(|server| server.entry != entry);
+    let unsaved = typed.password().is_some() || stored.is_none_or(|server| server.entry != entry);
     let said = Said {
         tested: Some(result(t, &entry, &word, &found, unsaved)),
         ..Said::default()

@@ -637,6 +637,17 @@ The whole report as a file, from its result page, for an account that may export
 5. **Memory.** Lines are written to a temporary file as they are read, and the file is sent from there, so the memory used does not grow with the report. A sort of many lines goes to a temporary file of the database for the same reason. The file is deleted when it was sent or given up.
 6. **Limits.** 60 seconds to read and write it; 512 MB for CSV, TSV, and JSON, and 3 GB before compression for the others. A spreadsheet has 1,048,576 rows, headings included, and 32,767 characters in an XLSX or ODS cell. Over a limit there is no file, never part of one, and the page says which limit and what to choose instead.
 
+## Ready reports
+
+> Status: `RS2-06`.
+
+Reports of the catalog the product brings written, on the page of templates (`/equipe/relatorios/estudio/modelos`). They are definitions of version 2, like one an operator writes.
+
+1. **Collection by class and content.** The fixed report of items 5 to 7, rebuilt: the Items not withdrawn, main classes down the side and kinds of content along the top, with totals. It has the same counts. What differs is the shape: a cell with no Item is 0, where the fixed report has no line, and what has no class or no content comes first, as in every report of the Studio. The fixed report stays on its page, because an account without the Studio opens it there.
+2. **Titles by author.** Each heading of an Agent with how many Works name it in any role, in the order of the headings. A Work that names it twice counts once (corpus `C-16`).
+3. **Publishers with the most titles.** The 50 publishers with the most Instances, the largest count first. An Instance with no publisher does not count (corpus `C-24`).
+4. **Opening one** saves a copy under its title in the operator's library and opens it where it runs. The copy is the operator's: it can be shared and downloaded, and a later version of the product does not change it. When the library already has a report with that title, or is full, nothing is saved and the page says so.
+
 ## Report in the editor
 
 > Status: `RS1-08`. The editor of today writes version 1 until the block editor replaces it (`RS3-02`).
