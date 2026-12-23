@@ -43,6 +43,22 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
     ),
     ("branches", "row_version", "edit control"),
     (
+        "notices",
+        "to_address",
+        "where one message went; the patron leads to the address and number of today",
+    ),
+    ("notices", "created_at", "the day it was written says it"),
+    (
+        "notices",
+        "hold_until",
+        "part of the text of a hold notice; the hold has the day",
+    ),
+    (
+        "notices",
+        "expires",
+        "part of the text of an enrolment notice; the patron has the day",
+    ),
+    (
         "account_lines",
         "loan_id",
         "the Item says what was lent, and a line can outlive its loan",
@@ -152,109 +168,128 @@ fn the_model_names_the_schema_as_it_is() {
         if let Some(erased) = entity.erased {
             assert!(!at(erased).required, "{}", entity.name);
         }
-        for field in entity.fields {
-            let name = format!("{}.{}", entity.name, field.name);
-            if let Source::Year(source) = field.source {
-                assert_eq!(at(source).stored, "TEXT", "{name}");
-                assert!(field.optional, "{name}: not every date has a year");
-                continue;
-            }
-            // `flaws` checks what these follow; nothing says the record has one.
-            if matches!(
-                field.source,
-                Source::Entry(_) | Source::Content | Source::Carrier | Source::Note(_)
-            ) {
-                assert!(field.optional, "{name}");
-                continue;
-            }
-            if let Source::Clock(source) = field.source {
-                assert_eq!(at(source).stored, "TEXT", "{name}");
-                assert_eq!(field.optional, !at(source).required, "{name}");
-                continue;
-            }
-            if let Source::Set(source) = field.source {
-                assert!(!at(source).required && !field.optional, "{name}");
-                continue;
-            }
-            if let Source::Name(surname, first) = field.source {
-                assert_eq!(
-                    [at(surname), at(first)].map(|column| &column.stored[..]),
-                    ["TEXT"; 2]
-                );
-                assert!(field.optional, "{name}");
-                continue;
-            }
-            let Source::Column(source) = field.source else {
-                // Computed, so it always has a value; `flaws` checks what it follows.
-                assert!(!field.optional, "{name}");
-                continue;
-            };
-            let column = at(source);
-            let kept_as = match field.kind {
-                Kind::Text | Kind::CallNumber | Kind::Date | Kind::Moment => "TEXT",
-                Kind::Identifier
-                | Kind::Number
-                | Kind::Money
-                | Kind::YesNo
-                | Kind::Coded(_)
-                | Kind::Fixed(_) => "INTEGER",
-            };
-            assert_eq!(column.stored, kept_as, "{name}");
-            let identifies = key == [source];
-            assert_eq!(field.kind == Kind::Identifier, identifies, "{name}");
-            let can_be_missing = match field.kind {
-                Kind::Coded(list) => {
-                    let names = columns(&db, list.table);
-                    assert!(names.contains_key(list.key), "{name}: {list:?}");
-                    assert!(names.contains_key(list.label), "{name}: {list:?}");
-                    if let Some((column, _)) = list.only {
-                        assert!(names.contains_key(column), "{name}: {list:?}");
-                    }
-                    list.zero_is_missing || list.like.is_some()
-                }
-                Kind::Fixed(FixedList::IdentifierClass | FixedList::WorkRelationProperty) => true,
-                _ => false,
-            };
-            // Personal data goes with the anonymization, whatever the column asks for.
-            let can_be_lost = matches!(field.exposure, Exposure::Personal(_));
+        fields_are_kept_as_said(&db, entity, &stored);
+        relations_lead_as_said(&db, entity, &stored);
+    }
+}
+
+fn fields_are_kept_as_said(db: &Connection, entity: &Entity, stored: &BTreeMap<String, Column>) {
+    let at = |column: &str| {
+        stored
+            .get(column)
+            .unwrap_or_else(|| panic!("{} has no column {column}", entity.name))
+    };
+    let key = key(stored);
+    for field in entity.fields {
+        let name = format!("{}.{}", entity.name, field.name);
+        if let Source::Year(source) = field.source {
+            assert_eq!(at(source).stored, "TEXT", "{name}");
+            assert!(field.optional, "{name}: not every date has a year");
+            continue;
+        }
+        // `flaws` checks what these follow; nothing says the record has one.
+        if matches!(
+            field.source,
+            Source::Entry(_) | Source::Content | Source::Carrier | Source::Note(_)
+        ) {
+            assert!(field.optional, "{name}");
+            continue;
+        }
+        if let Source::Clock(source) = field.source {
+            assert_eq!(at(source).stored, "TEXT", "{name}");
+            assert_eq!(field.optional, !at(source).required, "{name}");
+            continue;
+        }
+        if let Source::Set(source) = field.source {
+            assert!(!at(source).required && !field.optional, "{name}");
+            continue;
+        }
+        if let Source::Name(surname, first) = field.source {
             assert_eq!(
-                field.optional,
-                !column.required || can_be_missing || can_be_lost,
-                "{name}"
+                [at(surname), at(first)].map(|column| column.stored.as_str()),
+                ["TEXT"; 2]
             );
+            assert!(field.optional, "{name}");
+            continue;
         }
-        for relation in entity.relations {
-            let name = format!("{}.{}", entity.name, relation.name);
-            let target = relation.target.entity();
-            match relation.link {
-                Link::Column(column) => {
-                    // A row that keeps the number of what is gone refers to nothing.
-                    let leads = references(&db, entity, column, target);
-                    assert_eq!(relation.optional, !at(column).required || !leads, "{name}");
-                    let kept = KEPT_NUMBERS.contains(&(entity.name, relation.name));
-                    assert_ne!(leads, kept, "{name}");
+        let Source::Column(source) = field.source else {
+            // Computed, so it always has a value; `flaws` checks what it follows.
+            assert!(!field.optional, "{name}");
+            continue;
+        };
+        let column = at(source);
+        let kept_as = match field.kind {
+            Kind::Text | Kind::CallNumber | Kind::Date | Kind::Moment => "TEXT",
+            Kind::Identifier
+            | Kind::Number
+            | Kind::Money
+            | Kind::YesNo
+            | Kind::Coded(_)
+            | Kind::Fixed(_) => "INTEGER",
+        };
+        assert_eq!(column.stored, kept_as, "{name}");
+        let identifies = key == [source];
+        assert_eq!(field.kind == Kind::Identifier, identifies, "{name}");
+        let can_be_missing = match field.kind {
+            Kind::Coded(list) => {
+                let names = columns(db, list.table);
+                assert!(names.contains_key(list.key), "{name}: {list:?}");
+                assert!(names.contains_key(list.label), "{name}: {list:?}");
+                if let Some((column, _)) = list.only {
+                    assert!(names.contains_key(column), "{name}: {list:?}");
                 }
-                Link::First(first) => {
-                    // The two columns are the primary key, so one row comes first.
-                    let joining = columns(&db, first.table);
-                    let from = sorted(&[first.from, first.order]);
-                    assert_eq!(self::key(&joining), from, "{name}");
-                    assert!(joining.contains_key(first.flag), "{name}");
-                    assert!(refers(&db, first.table, first.from, entity), "{name}");
-                    assert!(refers(&db, first.table, first.to, target), "{name}");
-                    assert!(relation.optional, "{name}: nothing says a row exists");
-                }
+                list.zero_is_missing || list.like.is_some()
+            }
+            Kind::Fixed(FixedList::IdentifierClass | FixedList::WorkRelationProperty) => true,
+            _ => false,
+        };
+        // Personal data goes with the anonymization, whatever the column asks for.
+        let can_be_lost = matches!(field.exposure, Exposure::Personal(_));
+        assert_eq!(
+            field.optional,
+            !column.required || can_be_missing || can_be_lost,
+            "{name}"
+        );
+    }
+}
+
+fn relations_lead_as_said(db: &Connection, entity: &Entity, stored: &BTreeMap<String, Column>) {
+    let at = |column: &str| {
+        stored
+            .get(column)
+            .unwrap_or_else(|| panic!("{} has no column {column}", entity.name))
+    };
+    for relation in entity.relations {
+        let name = format!("{}.{}", entity.name, relation.name);
+        let target = relation.target.entity();
+        match relation.link {
+            Link::Column(column) => {
+                // A row that keeps the number of what is gone refers to nothing.
+                let leads = references(db, entity, column, target);
+                assert_eq!(relation.optional, !at(column).required || !leads, "{name}");
+                let kept = KEPT_NUMBERS.contains(&(entity.name, relation.name));
+                assert_ne!(leads, kept, "{name}");
+            }
+            Link::First(first) => {
+                // The two columns are the primary key, so one row comes first.
+                let joining = columns(db, first.table);
+                let from = sorted(&[first.from, first.order]);
+                assert_eq!(key(&joining), from, "{name}");
+                assert!(joining.contains_key(first.flag), "{name}");
+                assert!(refers(db, first.table, first.from, entity), "{name}");
+                assert!(refers(db, first.table, first.to, target), "{name}");
+                assert!(relation.optional, "{name}: nothing says a row exists");
             }
         }
-        for many in entity.many {
-            let list = many.target.entity();
-            let name = format!("{}.{}", entity.name, many.name);
-            let kept = list.relations.iter().any(|relation| {
-                relation.link == Link::Column(many.column)
-                    && KEPT_NUMBERS.contains(&(list.name, relation.name))
-            });
-            assert!(references(&db, list, many.column, entity) || kept, "{name}");
-        }
+    }
+    for many in entity.many {
+        let list = many.target.entity();
+        let name = format!("{}.{}", entity.name, many.name);
+        let kept = list.relations.iter().any(|relation| {
+            relation.link == Link::Column(many.column)
+                && KEPT_NUMBERS.contains(&(list.name, relation.name))
+        });
+        assert!(references(db, list, many.column, entity) || kept, "{name}");
     }
 }
 
@@ -285,6 +320,13 @@ fn tables(entity: &Entity) -> Vec<(&'static str, Option<ArmColumns>)> {
     }
 }
 
+/// The type an expression says at its end, empty when it says none.
+fn written_type(is: &str) -> &str {
+    let types = ["INTEGER", "TEXT"].into_iter();
+    let mut said = types.filter(|kept_as| is.ends_with(&format!(" AS {kept_as})")));
+    said.next().unwrap_or_default()
+}
+
 /// The columns of an entity. In several tables, a value is there when each of them has it,
 /// and is of the type of the first that keeps it as it is.
 fn columns_of(db: &Connection, entity: &Entity) -> BTreeMap<String, Column> {
@@ -300,7 +342,7 @@ fn columns_of(db: &Connection, entity: &Entity) -> BTreeMap<String, Column> {
             let key = entity.key.contains(name);
             let column = stored.get(*is).cloned().unwrap_or_else(|| Column {
                 // An expression that says its type says it at the end.
-                stored: (is.strip_suffix(" AS INTEGER)").map_or("", |_| "INTEGER")).to_owned(),
+                stored: written_type(is).to_owned(),
                 required: key || ["0", "1"].contains(is) || is.contains(" ELSE "),
                 key,
             });
@@ -324,12 +366,13 @@ fn columns_of(db: &Connection, entity: &Entity) -> BTreeMap<String, Column> {
 }
 
 /// Relations from a number a row keeps after what it names was deleted.
-const KEPT_NUMBERS: [(&str, &str); 5] = [
+const KEPT_NUMBERS: [(&str, &str); 6] = [
     ("loan", "item"),
     ("hold", "instance"),
     ("hold", "item"),
     ("account_line", "item"),
     ("account_line", "branch"),
+    ("transfer", "item"),
 ];
 
 /// Whether a foreign key leads from this column to the entity, wherever the column is stored.

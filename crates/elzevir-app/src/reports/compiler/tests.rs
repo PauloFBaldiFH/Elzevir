@@ -22,6 +22,7 @@ fn everything() -> BTreeSet<Permission> {
         Permission::OperateDesk,
         Permission::SeePatrons,
         Permission::Holds,
+        Permission::CirculationBackOffice,
     ])
 }
 

@@ -49,11 +49,15 @@ pub enum EntityId {
     Hold,
     /// One debit or credit of a patron's account.
     AccountLine,
+    /// One travel of an Item from a branch to another.
+    Transfer,
+    /// One notice to a patron, whatever became of it.
+    Notice,
 }
 
 impl EntityId {
     /// Every entity, in the order they are offered.
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 18] = [
         Self::Item,
         Self::Instance,
         Self::Work,
@@ -70,6 +74,8 @@ impl EntityId {
         Self::Patron,
         Self::Hold,
         Self::AccountLine,
+        Self::Transfer,
+        Self::Notice,
     ];
 
     /// The declaration of this entity.
@@ -92,6 +98,8 @@ impl EntityId {
             Self::Patron => &entities::PATRON,
             Self::Hold => &entities::HOLD,
             Self::AccountLine => &entities::ACCOUNT_LINE,
+            Self::Transfer => &entities::TRANSFER,
+            Self::Notice => &entities::NOTICE,
         }
     }
 }
@@ -242,6 +250,14 @@ pub enum FixedList {
     HoldChannel,
     /// `crate::accounts::LineKind`.
     AccountLineKind,
+    /// `crate::transfers::TransferWhy`.
+    TransferWhy,
+    /// `elzevir_domain::notice_text::NoticeTextKind`, those that go to a patron.
+    NoticeKind,
+    /// `elzevir_domain::notice::Transport`.
+    NoticeChannel,
+    /// `crate::notice_center::NoticeState`.
+    NoticeState,
 }
 
 /// The list that names the values of a coded field.
@@ -510,7 +526,6 @@ pub struct Many {
 /// What is wrong with a declaration, for the tests that hold the model together.
 #[cfg(test)]
 fn flaws(entity: &Entity) -> Vec<String> {
-    use super::projections::permission_sees_patrons;
     use elzevir_data::personal_data::PERSONAL_TABLES;
 
     let personal_column = |table: &str, column: &str| {
@@ -587,9 +602,7 @@ fn flaws(entity: &Entity) -> Vec<String> {
                 false
             }
             Source::Overdue => {
-                let loan = (["open", "due", "returned_at"].iter())
-                    .all(|column| matches!(entity.stored, Stored::Arms(arms) if arms.iter().all(|arm| arm.column(column).is_some())));
-                if !loan || !matches!(field.kind, Kind::Number | Kind::YesNo) {
+                if !of_a_loan(entity) || !matches!(field.kind, Kind::Number | Kind::YesNo) {
                     flaws.push(format!("{} is not of a loan", field.name));
                 }
                 false
@@ -601,21 +614,7 @@ fn flaws(entity: &Entity) -> Vec<String> {
                 false
             }
         };
-        match field.exposure {
-            Exposure::Personal(_) if !personal => {
-                flaws.push(format!("{} is not a declared personal column", field.name));
-            }
-            Exposure::Personal(grant) if !permission_sees_patrons(grant) => {
-                flaws.push(format!(
-                    "{} needs a permission that sees patrons",
-                    field.name
-                ));
-            }
-            Exposure::Open | Exposure::Restricted(_) if personal => {
-                flaws.push(format!("{} shows personal data unmarked", field.name));
-            }
-            _ => {}
-        }
+        flaws.extend(exposure_flaw(field, personal));
         if let Kind::Coded(list) = field.kind
             && personal_column(list.table, list.label)
         {
@@ -623,6 +622,32 @@ fn flaws(entity: &Entity) -> Vec<String> {
         }
     }
     flaws
+}
+
+/// What is wrong with who may see a field, which holds personal data or not.
+#[cfg(test)]
+fn exposure_flaw(field: &Field, personal: bool) -> Option<String> {
+    use super::projections::permission_sees_patrons;
+
+    let wrong = match field.exposure {
+        Exposure::Personal(_) if !personal => "is not a declared personal column",
+        Exposure::Personal(grant) if !permission_sees_patrons(grant) => {
+            "needs a permission that sees patrons"
+        }
+        Exposure::Open | Exposure::Restricted(_) if personal => "shows personal data unmarked",
+        _ => return None,
+    };
+    Some(format!("{} {wrong}", field.name))
+}
+
+/// Whether the rows have what says that a loan is late.
+#[cfg(test)]
+fn of_a_loan(entity: &Entity) -> bool {
+    let Stored::Arms(arms) = entity.stored else {
+        return false;
+    };
+    let mut needed = ["open", "due", "returned_at"].iter();
+    needed.all(|column| arms.iter().all(|arm| arm.column(column).is_some()))
 }
 
 /// What is wrong with the names of a declaration, and with how its rows are kept.

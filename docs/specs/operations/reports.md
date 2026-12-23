@@ -414,7 +414,7 @@ sources, inventory operations, handwritten SQL and SQL conversion.
 
 The report model is one declaration, in `elzevir_app::reports::model`, of what a report can read. The compiler of block reports (`RS1-03`) takes every identifier of a query from it, so no text written by an operator can become part of a statement.
 
-1. **Entity.** What one row of a report is. Each has a stable name, a label in both languages, the domain that owns it, the scope of its rows, and its fields and relations. The catalog entities are named after their BIBFRAME class, or, for a subject, after the property that leads to it: `item`, `instance`, `work`, `hub`, `agent`, `subject`. `branch` is a registry of the library. `loan` is of circulation ("Loans in a report"), and so are `hold` ("Holds in a report") and `account_line` ("Accounts in a report"); `patron` is of the patrons ("Patrons in a report").
+1. **Entity.** What one row of a report is. Each has a stable name, a label in both languages, the domain that owns it, the scope of its rows, and its fields and relations. The catalog entities are named after their BIBFRAME class, or, for a subject, after the property that leads to it: `item`, `instance`, `work`, `hub`, `agent`, `subject`. `branch` is a registry of the library. `loan` is of circulation ("Loans in a report"), and so are `hold` ("Holds in a report"), `account_line` ("Accounts in a report"), and `transfer` and `notice` ("Transfers and notices in a report"); `patron` is of the patrons ("Patrons in a report").
    - A row can also be one entry of a list: `contribution`, `identifier`, and, for a Work, `work_subject`, `work_language`, and `work_relation`. It is identified by the record it belongs to and its position there, and rows follow in that order.
 2. **Scope.** The rows an operator may read: every row of the institution, or only those of the branches granted to the operator for reports. The catalog is open to the institution, as its projections already declare ([LGPD](../circulation/lgpd.md), item 31): an Item has a home branch, but a catalog report is not narrowed by it unless the author asks. A loan belongs to branches. An entity can also ask for a permission of its own, without which none of its rows is read, by any way: a loan asks for the one that operates the desk, and a patron for the one that sees patrons.
 3. **Field.** A name, a label, a type, whether a row can have no value, and who may see it. The types are identifier, whole number, text, call number, day, money (cents), day with its time, yes or no, coded value, and a value of a fixed list.
@@ -455,6 +455,7 @@ The report model is one declaration, in `elzevir_app::reports::model`, of what a
    | Patron | see "Patrons in a report" |
    | Hold | see "Holds in a report" |
    | Account line | see "Accounts in a report" |
+   | Transfer, notice | see "Transfers and notices in a report" |
 
 8. **What holds the model together.** Tests compare it with the migrated schema: every table, column, and link exists with the declared type, and a value is optional exactly when the column can be empty. A column of these tables that no field or relation offers must have its reason written in the test, so a column added to the catalog is not forgotten by reports in silence. Another test compares the fields with the declaration of personal data (`data/elzevir/personal-data.json`): a personal column that is not marked as personal fails, and so does a mark on a column that is not personal. A third finds every label in both languages, and no two alike in one entity.
 9. **What it can already answer.** The eight reports of the [acceptance corpus](report-acceptance-corpus.md) that phase R1 delivers, and those of loans and patrons as they come, are written as definitions in a test, which runs each over a small fictional library and compares every line.
@@ -719,6 +720,36 @@ Blocks over the catalog run on the whole collection, from the editor as from the
 4. **What a patron owes** is the sum of "Owed", the rule of the desk: credit not yet used does not make a debt smaller ([account](../circulation/account.md), item 8). A test compares it with the lines counted by hand, and runs entry C-22 of the [corpus](report-acceptance-corpus.md), the 50 patrons who owe the most.
 5. **Who reads them.** Whoever operates the desk, as on the patron record, and only the lines that one of the account's [report branches](#report-branches) made, or of a patron registered at one of them. So the home branch of a patron has the whole account, with the lines that name no branch, and another branch has only what it made. The name of the patron asks for the permission that sees patrons; a total does not.
 6. **Not here.** The note of a line is free words of the staff, and who posted it is told by the History. The movements between a payment and the debits it paid are not rows of a report yet.
+
+## Transfers and notices in a report
+
+> Status: `RS4-09`. Basis: [transfers](../circulation/transfers.md); [notices](../circulation/notices.md); [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 2.
+
+1. **Transfer: one row for each travel of an Item**, from the day it was sent. One the staff cancelled, or replaced with another, is not kept, so it is in no report ([transfers](../circulation/transfers.md), items 5 and 8).
+
+   | Field | What it holds |
+   |---|---|
+   | Transfer number | the number of the row |
+   | In transit | yes until it arrives |
+   | Why | the reasons of the transfers page; one brought from another system that this version does not name has none |
+   | Sent on, arrived on | the days; each also with its time |
+
+   It leads to the Item, which can have left the catalog since, to the branch it left, and to the branch it goes to. What is late is a test on the day it was sent: before three days ago is what the transfers page marks.
+2. **Notice: one row for each notice written to a patron**, whatever became of it, as in the [notice center](../circulation/notices.md), item 42. A claim or an order to a vendor is not a notice of a patron and is not here.
+
+   | Field | What it holds |
+   |---|---|
+   | Notice number | the number of the notice |
+   | Type of notice | the names of the notices page, each level of the overdue notice apart; one this version has no name for has none |
+   | Channel | e-mail, phone, or paper |
+   | State of the notice | to send, to print, sent, or failed |
+   | Written on | the day it was queued |
+   | Sent on | the day it went out, also with its time; none for one that failed |
+
+   It leads to the patron and to the branch that wrote it. An anonymized patron's notices count, and show no patron.
+3. **The totals are those of the tables.** A test compares the transfers in transit by branch and the notices sent by channel with the tables, counted by hand.
+4. **Who reads them.** Transfers ask for the back office of circulation, as their page does, and belong to both branches. Notices ask for the circulation desk, as the notice center does, and belong to the branch that wrote them. Whom a notice was written to asks for the permission that sees patrons as well.
+5. **Not here.** The address or number one notice went to, which is personal and can be old: the patron leads to those of today. What a notice was about is not a list of a report yet.
 
 ## Reporting Studio • first analytical surface
 

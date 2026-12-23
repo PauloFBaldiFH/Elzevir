@@ -156,6 +156,47 @@ impl NoticeTextKind {
         }
     }
 
+    /// The number a report has for it, which a new kind never takes from another.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::Checkout => 1,
+            Self::Renewed => 2,
+            Self::LoanNote => 3,
+            Self::Checkin => 4,
+            Self::Advance => 5,
+            Self::Due => 6,
+            Self::AutoRenewal => 7,
+            Self::Overdue(NoticeLevel::First) => 8,
+            Self::Overdue(NoticeLevel::Second) => 9,
+            Self::Overdue(NoticeLevel::Third) => 10,
+            Self::Hold => 11,
+            Self::HoldPlaced => 12,
+            Self::HoldPlacedToLibrary => 13,
+            Self::HoldCancelled => 14,
+            Self::HoldReminder => 15,
+            Self::EnrolmentEnding => 16,
+            Self::Welcome => 17,
+            Self::PasswordChange => 18,
+            Self::Payment => 19,
+            Self::Writeoff => 20,
+            Self::Suggestion(SuggestionDecision::Accepted) => 21,
+            Self::Suggestion(SuggestionDecision::Rejected) => 22,
+            Self::Suggestion(SuggestionDecision::Ordered) => 23,
+            Self::Suggestion(SuggestionDecision::Available) => 24,
+            Self::Claim => 25,
+            Self::SerialAlert => 26,
+            Self::Order => 27,
+            Self::OrderClaim => 28,
+        }
+    }
+
+    /// Whether the message goes to a vendor, and so is no notice of a patron.
+    #[must_use]
+    pub const fn to_vendor(self) -> bool {
+        matches!(self, Self::Claim | Self::Order | Self::OrderClaim)
+    }
+
     /// The kind with this name, if any.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
