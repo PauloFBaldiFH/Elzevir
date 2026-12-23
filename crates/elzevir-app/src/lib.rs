@@ -186,6 +186,7 @@ mod received_record;
 pub mod record_batches;
 pub mod record_bin;
 pub mod record_defaults;
+pub mod record_duplicates;
 pub mod record_lists;
 pub mod record_merge;
 pub mod record_use;

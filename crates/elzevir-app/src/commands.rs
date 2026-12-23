@@ -809,6 +809,7 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::MergeHubs(_) => "catalog.merge_hubs",
         CatalogCommand::UndoMerge(_) => "catalog.undo_merge",
         CatalogCommand::Batch(command) => command.kind(),
+        CatalogCommand::TellApart(_) => "catalog.tell_records_apart",
         CatalogCommand::ChangeSavedList(_) => "catalog.change_saved_list",
         CatalogCommand::ChangeSavedSearch(_) => "catalog.change_saved_search",
         CatalogCommand::NameCodes(_) => "catalog.name_codes",
@@ -1620,7 +1621,8 @@ const fn catalog_permission(command: &CatalogCommand) -> Permission {
         CatalogCommand::MergeInstances(_)
         | CatalogCommand::MergeWorks(_)
         | CatalogCommand::MergeHubs(_)
-        | CatalogCommand::UndoMerge(_) => Permission::MergeRecords,
+        | CatalogCommand::UndoMerge(_)
+        | CatalogCommand::TellApart(_) => Permission::MergeRecords,
         _ => Permission::Cataloguing,
     }
 }

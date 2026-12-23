@@ -1266,7 +1266,9 @@ const MIGRATIONS: &[&str] = &[
     // 295: how the patrons of a category renew their own enrolment (self-renewal.md, item
     // 1), columns added by `self_renewal::add_columns` when missing.
     "SELECT 1;",
-    // 296: the batches that change one property in many records (record-batches.md).
+    // 296: records with a number in common that are not one (record-merge.md, item 46).
+    include_str!("records_apart.sql"),
+    // 297: the batches that change one property in many records (record-batches.md).
     include_str!("record_batches.sql"),
 ];
 

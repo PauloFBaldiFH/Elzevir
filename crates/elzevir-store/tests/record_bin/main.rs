@@ -12,6 +12,7 @@ mod batches;
 mod block;
 mod deletion;
 mod described;
+mod duplicates;
 mod fits;
 mod library;
 mod linking;

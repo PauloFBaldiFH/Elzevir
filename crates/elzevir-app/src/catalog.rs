@@ -137,6 +137,9 @@ pub enum CatalogCommand {
     /// Opens a batch that changes one property in many records, or runs a slice of it
     /// (docs/specs/catalog/record-batches.md, item 3).
     Batch(Box<crate::record_batches::RecordBatchCommand>),
+    /// Says that Instances with a number in common are not one, or takes that back
+    /// (docs/specs/catalog/record-merge.md, items 46 and 47).
+    TellApart(crate::record_duplicates::TellApart),
     /// Creates, fills, empties or deletes a saved list of families
     /// (docs/specs/catalog/batch.md, part c).
     ChangeSavedList(crate::worklist::SavedListChange),
@@ -1208,6 +1211,8 @@ pub enum CatalogOutput {
     },
     /// Authorities were marked as not the same; nothing else changed.
     MarkedDistinct,
+    /// The records were told apart, or the pair may be one again.
+    ToldApart,
     /// Unused authorities were deleted; no Work changed.
     AuthoritiesDeleted {
         /// How many.

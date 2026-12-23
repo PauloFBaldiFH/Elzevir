@@ -12,6 +12,7 @@ use crate::catalog::{
     AuthorityRole, CatalogCommand, CatalogOutput, CatalogReadError, ImportOutcome,
 };
 use crate::commands::WriteCommand;
+use crate::record_duplicates::TellApart;
 
 /// Most entries a history shows; older ones are left out.
 pub const HISTORY_LIMIT: usize = 100;
@@ -312,6 +313,11 @@ pub enum Change {
     /// It changed one property of it, in this batch of many records
     /// (docs/specs/catalog/record-batches.md, item 23).
     InBatch(BatchId),
+    /// It said that records with a number in common are not one
+    /// (docs/specs/catalog/record-merge.md, item 46).
+    ToldApart,
+    /// It took that back (docs/specs/catalog/record-merge.md, item 47).
+    ListedAgain,
     /// It moved an Item from one Instance to another (docs/specs/catalog/moving.md).
     ItemMoved,
     /// It moved an Instance from one Work to another (docs/specs/catalog/moving.md, §4).
@@ -449,6 +455,10 @@ fn change_of(command: &WriteCommand) -> Change {
         },
         CatalogCommand::UndoMerge(_) => Change::MergeUndone,
         CatalogCommand::Batch(command) => command.batch().map_or(Change::Other, Change::InBatch),
+        CatalogCommand::TellApart(told) => match told {
+            TellApart::From { .. } => Change::ToldApart,
+            TellApart::Join(_) => Change::ListedAgain,
+        },
         CatalogCommand::MoveItem(_) => Change::ItemMoved,
         CatalogCommand::FinishCataloging(_) => Change::CatalogingFinished,
         CatalogCommand::AddDeskRecord(_) => Change::CreatedAtDesk,

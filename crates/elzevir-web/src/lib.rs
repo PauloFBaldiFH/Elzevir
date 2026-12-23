@@ -252,6 +252,7 @@ mod quality_rules;
 mod quick_labels;
 mod record_comparing;
 mod record_defaults;
+mod record_duplicates;
 mod record_fields;
 mod record_form;
 mod record_merging;
@@ -575,6 +576,9 @@ pub struct AppState {
     server_tester: Option<Arc<dyn elzevir_app::server_test::ServerTester>>,
     quality_rules: Option<Arc<dyn elzevir_app::quality_rules::QualityRulesStore>>,
     record_defaults: Option<Arc<dyn elzevir_app::record_defaults::RecordDefaultsStore>>,
+    /// The records that are possibly one (docs/specs/catalog/record-merge.md, section 11);
+    /// `None` when not connected.
+    record_duplicates: Option<Arc<dyn elzevir_app::record_duplicates::DuplicateRecordReader>>,
     /// The circulation choices (docs/specs/operations/policy-choices.md, items 17 to 21).
     circulation_settings:
         Option<Arc<dyn elzevir_app::circulation_settings::CirculationSettingsStore>>,
@@ -790,6 +794,7 @@ impl AppState {
             server_tester: None,
             quality_rules: None,
             record_defaults: None,
+            record_duplicates: None,
             circulation_settings: None,
             serials: None,
             subscriptions: None,
@@ -1292,6 +1297,17 @@ impl AppState {
     ) -> Self {
         appearance::refresh(&self, &*appearance);
         self.appearance = Some(appearance);
+        self
+    }
+
+    /// Connects the list of possible duplicates (docs/specs/catalog/record-merge.md, section
+    /// 11). Without it nobody is offered the page.
+    #[must_use]
+    pub fn with_record_duplicates(
+        mut self,
+        duplicates: Arc<dyn elzevir_app::record_duplicates::DuplicateRecordReader>,
+    ) -> Self {
+        self.record_duplicates = Some(duplicates);
         self
     }
 
@@ -2563,6 +2579,7 @@ fn block_routes() -> Router<AppState> {
     Router::new()
         .merge(block_deletion::routes())
         .merge(record_merging::routes())
+        .merge(record_duplicates::routes())
         .merge(bin_pages::routes())
         .merge(titles_to_catalog::routes())
         .merge(desk_records::routes())
