@@ -36,7 +36,8 @@ const ENDED_LOAN: &str = "a.kind IN ('circ.checkout', 'circ.renew', 'circ.checki
 /// ended one whose patron had asked to cancel it.
 const ENDED_HOLD: &str = "(a.kind IN ('circ.place_hold', 'circ.cancel_hold', 'circ.suspend_hold',
                                       'circ.act_on_waiting_holds', 'circ.collect_waiting_hold',
-                                      'circ.request_hold_cancellation', 'circ.move_hold')
+                                      'circ.request_hold_cancellation', 'circ.move_hold',
+                                      'circ.change_hold_pickup')
      OR (a.kind = 'circ.checkin' AND EXISTS (
          SELECT 1 FROM audit_entities i WHERE i.audit_seq = a.seq AND i.entity_kind = ?3)))
     AND NOT EXISTS (
@@ -112,7 +113,8 @@ fn take_off(
                      '$.Circulation.Checkout.patron', NULL, '$.Circulation.Renew.by_patron', NULL,
                      '$.Circulation.PlaceHold.patron', NULL, '$.Circulation.CancelHold.patron', NULL,
                      '$.Circulation.SuspendHold.patron', NULL,
-                     '$.Circulation.RequestHoldCancellation.patron', NULL)
+                     '$.Circulation.RequestHoldCancellation.patron', NULL,
+                     '$.Circulation.ChangeHoldPickup.patron', NULL)
                  WHERE seq = ?1",
             )?
             .execute([seq])?;

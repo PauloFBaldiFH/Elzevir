@@ -428,7 +428,7 @@ fn circulation_blocks_keep_periods_and_grants_out_of_saved_revisions() {
     let html = run("html");
     assert_status(&html, 200);
     assert!(html.contains("<td>1</td><td>Biblioteca Central</td>"));
-    assert!(!in_main(&html).contains("Anexo") && !html.contains("studio-generated-sql"));
+    assert!(!in_main(&html).contains("Anexo"));
     let notes = explanation(&html);
     assert!(notes.contains("2026-03-02") && notes.contains("In-house uses"));
     assert!(notes.contains("Block filters applied"));

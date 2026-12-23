@@ -4,10 +4,18 @@
 mod circulation;
 #[cfg(test)]
 mod compiler_tests;
+#[cfg(test)]
+mod corpus;
+#[cfg(test)]
+mod corpus_tests;
+#[cfg(test)]
+mod described_tests;
 mod fund_orders;
 pub(crate) mod library;
 #[cfg(test)]
 mod model_tests;
+#[cfg(test)]
+mod population_compiled_tests;
 #[cfg(test)]
 mod population_tests;
 #[cfg(test)]

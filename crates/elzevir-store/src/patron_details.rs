@@ -94,6 +94,7 @@ fn apply_changes(
     let update = PatronUpdate {
         patron,
         row_version,
+        category_notices: false,
         fields: applied(fields, changes).map_err(refused)?,
     };
     crate::patrons::update_patron(connection, &update)?;

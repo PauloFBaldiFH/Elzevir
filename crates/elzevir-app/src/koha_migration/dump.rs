@@ -273,6 +273,8 @@ pub(super) enum Table {
     Borrowers,
     Debarments,
     Messages,
+    /// `restriction_types`, for the names of the restrictions (koha-patrons.md, item 14a).
+    RestrictionTypes,
     Items,
     Issues,
     Reserves,
@@ -747,7 +749,8 @@ const TRANSFERS: &[&str] = &[
 ];
 
 /// The preferences the switch reads from `systempreferences`; the others are
-/// `import-koha-prefs`' (transfers.md, item 14; guarantors.md, item 15).
+/// `import-koha-prefs`' (transfers.md, item 14; guarantors.md, item 15;
+/// staff-profiles.md, item 41).
 pub(super) const READ_PREFERENCES: &[&str] = &[
     "UseBranchTransferLimits",
     "BranchTransferLimitsType",
@@ -758,6 +761,7 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "LocalCoverImages",
     "OPACLocalCoverImages",
     "DefaultClassificationSource",
+    "SpecifyDueDate",
     "finesMode",
     "useDaysMode",
     "ReservesMaxPickUpDelay",
@@ -782,7 +786,8 @@ impl Table {
                 "enforce_expiry_notice",
             ],
             Self::Borrowers => BORROWER_COLUMNS,
-            Self::Debarments => &["borrowernumber", "type", "expiration", "created"],
+            Self::Debarments => &["borrowernumber", "type", "expiration", "created", "comment"],
+            Self::RestrictionTypes => &["code", "display_text", "is_system"],
             Self::Messages => &[
                 "borrowernumber",
                 "branchcode",
@@ -1029,7 +1034,7 @@ impl Table {
             Self::Preferences => "variable",
             Self::Transfers => "branchtransfer_id",
             Self::AccountLines => "accountlines_id",
-            Self::AttributeTypes => "code",
+            Self::AttributeTypes | Self::RestrictionTypes => "code",
             Self::AttributeTypeBranches => "bat_code",
             Self::Currencies => "currency",
             Self::MessageAttributes => "message_attribute_id",
@@ -1189,6 +1194,7 @@ impl Target for KohaTables {
             "borrowers" => Some(Table::Borrowers),
             "borrower_debarments" => Some(Table::Debarments),
             "messages" => Some(Table::Messages),
+            "restriction_types" => Some(Table::RestrictionTypes),
             "items" => Some(Table::Items),
             "issues" => Some(Table::Issues),
             "reserves" => Some(Table::Reserves),

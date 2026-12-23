@@ -18,14 +18,18 @@ use jiff::civil::Date;
 use crate::account::DebtSettings;
 use crate::calendar::Calendar;
 use crate::catalog::Money;
+use crate::category_move::{CategoryMove, OnCategoryChange};
 use crate::checkin::CheckinSettings;
 use crate::checkout::{CheckoutSettings, LostItemCheckout};
 use crate::circulation::RenewalBase;
 use crate::due_date::{ConsiderLibraryHours, DueDateContext, LibraryHours, LoanRule};
 use crate::fine::{FineSettings, FinesCalendar};
+use crate::guarantor::SharedFields;
 use crate::high_holds::{HighHoldsControl, HighHoldsSettings, IgnoredStatuses};
 use crate::hold::HoldSettings;
+use crate::hold_pickup::MovableStatuses;
 use crate::notice::NoticeSettings;
+use crate::patron::CardLength;
 use crate::patron::EnrolmentRenewalBase;
 use crate::patron_form::{FormFields, PatronForm};
 use crate::renewal::{NoRenewalBeforePrecision, OverduesBlockRenewing, RenewalSettings};
@@ -183,12 +187,51 @@ pub struct CirculationRow {
     /// `circulation.account_messages.payment_receipt_email` (Koha:
     /// `AutomaticEmailReceipts`).
     pub payment_receipt_email: Option<bool>,
+    /// `circulation.enrolment.notify_borrower_departure` (Koha:
+    /// `NotifyBorrowerDeparture`).
+    pub notify_borrower_departure: Option<u32>,
+    /// `circulation.enrolment.cardnumber_shortest` (Koha: `CardnumberLength`).
+    pub cardnumber_shortest: Option<u32>,
+    /// `circulation.enrolment.cardnumber_longest` (Koha: `CardnumberLength`).
+    pub cardnumber_longest: Option<u32>,
     /// `circulation.enrolment.patron_required_fields` (Koha: `BorrowerMandatoryField`).
     pub patron_required_fields: Option<FormFields>,
     /// `circulation.enrolment.patron_hidden_fields` (Koha: `BorrowerUnwantedField`).
     pub patron_hidden_fields: Option<FormFields>,
     /// `circulation.service.service_idle`.
     pub service_idle: Option<ServiceIdle>,
+    /// `circulation.renewal_notices.renewal_notice` (Koha: `RenewalSendNotice`).
+    pub renewal_notice: Option<bool>,
+    /// `circulation.hold_notices.hold_placed_patron_email` (Koha:
+    /// `EmailPatronWhenHoldIsPlaced`).
+    pub hold_placed_patron_email: Option<bool>,
+    /// `circulation.hold_notices.hold_placed_library_email` (Koha:
+    /// `emailLibrarianWhenHoldIsPlaced`).
+    pub hold_placed_library_email: Option<bool>,
+    /// `circulation.printed_notices.print_notices_max_lines` (Koha:
+    /// `PrintNoticesMaxLines`).
+    pub print_notices_max_lines: Option<u32>,
+    /// `circulation.printed_notices.email_overdues_no_email` (Koha:
+    /// `EmailOverduesNoEmail`).
+    pub email_overdues_no_email: Option<bool>,
+    /// `circulation.desk_search.item_barcode_fallback_search` (Koha:
+    /// `itemBarcodeFallbackSearch`).
+    pub item_barcode_fallback_search: Option<bool>,
+    /// `circulation.enrolment.dependent_prefill_fields` (Koha: `PrefillGuaranteeField`).
+    pub dependent_prefill_fields: Option<SharedFields>,
+    /// `circulation.enrolment.update_expiry_date_on_category_change` (Koha:
+    /// `UpdateExpiryDateOnCategoryChange`).
+    pub update_expiry_date_on_category_change: Option<OnCategoryChange>,
+    /// `circulation.enrolment.update_messaging_prefs_on_category_change` (Koha:
+    /// `UpdateMessagingPrefsOnCategoryChange`).
+    pub update_messaging_prefs_on_category_change: Option<OnCategoryChange>,
+    /// `circulation.desk_blocks.restrict_failed_notices` (Koha:
+    /// `RestrictPatronsWithFailedNotices`).
+    pub restrict_failed_notices: Option<bool>,
+    /// `circulation.holds.patron_changes_pickup` (Koha: `OPACAllowUserToChangeBranch`).
+    pub patron_changes_pickup: Option<MovableStatuses>,
+    /// `circulation.loans.patron_loan_notes` (Koha: `AllowCheckoutNotes`).
+    pub patron_loan_notes: Option<bool>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -220,9 +263,24 @@ impl CirculationRow {
         welcome_email: None,
         password_change_email: None,
         payment_receipt_email: None,
+        notify_borrower_departure: None,
+        cardnumber_shortest: None,
+        cardnumber_longest: None,
         patron_required_fields: None,
         patron_hidden_fields: None,
         service_idle: None,
+        renewal_notice: None,
+        hold_placed_patron_email: None,
+        hold_placed_library_email: None,
+        print_notices_max_lines: None,
+        email_overdues_no_email: None,
+        item_barcode_fallback_search: None,
+        dependent_prefill_fields: None,
+        update_expiry_date_on_category_change: None,
+        update_messaging_prefs_on_category_change: None,
+        restrict_failed_notices: None,
+        patron_changes_pickup: None,
+        patron_loan_notes: None,
         row_version: 0,
     };
 
@@ -298,9 +356,22 @@ pub struct CirculationPolicy {
     membership_expiry_days_notice: Resolved<u32>,
     hold_reminder_days: Resolved<u32>,
     account_messages: AccountMessageChoices,
+    notify_borrower_departure: Resolved<u32>,
+    cardnumber_shortest: Resolved<u32>,
+    cardnumber_longest: Resolved<u32>,
     patron_required_fields: Resolved<FormFields>,
     patron_hidden_fields: Resolved<FormFields>,
     service_idle: Resolved<ServiceIdle>,
+    event_notices: EventNoticeChoices,
+    print_notices_max_lines: Resolved<u32>,
+    email_overdues_no_email: Resolved<bool>,
+    item_barcode_fallback_search: Resolved<bool>,
+    dependent_prefill_fields: Resolved<SharedFields>,
+    update_expiry_date_on_category_change: Resolved<OnCategoryChange>,
+    update_messaging_prefs_on_category_change: Resolved<OnCategoryChange>,
+    restrict_failed_notices: Resolved<bool>,
+    patron_changes_pickup: Resolved<MovableStatuses>,
+    patron_loan_notes: Resolved<bool>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -351,6 +422,23 @@ const fn default_service_idle() -> ServiceIdle {
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => ServiceIdle::Minutes15,
+    }
+}
+
+/// The value a new Koha installation has for one of the two choices of a change of
+/// category, from the registry.
+const fn koha_on_category_change(choice: ChoiceKey) -> OnCategoryChange {
+    match choice.info().value {
+        ChoiceType::Options { koha_default, .. } => {
+            match OnCategoryChange::from_koha(koha_default) {
+                Some(value) => value,
+                None => OnCategoryChange::AskYes,
+            }
+        }
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => OnCategoryChange::AskYes,
     }
 }
 
@@ -407,6 +495,34 @@ impl AccountMessageChoices {
             payment_receipt: saved_or_koha(
                 row.saved(row.payment_receipt_email),
                 koha_boolean(ChoiceKey::PaymentReceiptEmail),
+            ),
+        }
+    }
+}
+
+/// The notices of a renewal and of a hold placed, resolved: the institution row's values,
+/// else Koha's (docs/specs/circulation/renewal-and-hold-placed-notices.md, item 1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct EventNoticeChoices {
+    renewal: Resolved<bool>,
+    hold_placed_patron: Resolved<bool>,
+    hold_placed_library: Resolved<bool>,
+}
+
+impl EventNoticeChoices {
+    const fn resolve(row: &CirculationRow) -> Self {
+        Self {
+            renewal: saved_or_koha(
+                row.saved(row.renewal_notice),
+                koha_boolean(ChoiceKey::RenewalNotice),
+            ),
+            hold_placed_patron: saved_or_koha(
+                row.saved(row.hold_placed_patron_email),
+                koha_boolean(ChoiceKey::HoldPlacedPatronEmail),
+            ),
+            hold_placed_library: saved_or_koha(
+                row.saved(row.hold_placed_library_email),
+                koha_boolean(ChoiceKey::HoldPlacedLibraryEmail),
             ),
         }
     }
@@ -487,6 +603,18 @@ const fn koha_ignored_statuses() -> IgnoredStatuses {
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::Options { .. }
         | ChoiceType::WholeNumber { .. } => IgnoredStatuses::NONE,
+    }
+}
+
+/// The value a new Koha installation has for `OPACAllowUserToChangeBranch`, from the
+/// registry.
+const fn koha_movable_statuses() -> MovableStatuses {
+    match ChoiceKey::PatronChangesPickup.info().value {
+        ChoiceType::OptionSet { koha_default, .. } => MovableStatuses::from_names(koha_default),
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::Options { .. }
+        | ChoiceType::WholeNumber { .. } => MovableStatuses::NONE,
     }
 }
 
@@ -602,6 +730,18 @@ impl CirculationPolicy {
                 koha_whole_number(ChoiceKey::HoldReminderDays),
             ),
             account_messages: AccountMessageChoices::resolve(row),
+            notify_borrower_departure: saved_or_koha(
+                row.saved(row.notify_borrower_departure),
+                koha_whole_number(ChoiceKey::NotifyBorrowerDeparture),
+            ),
+            cardnumber_shortest: saved_or_koha(
+                row.saved(row.cardnumber_shortest),
+                koha_whole_number(ChoiceKey::CardnumberShortest),
+            ),
+            cardnumber_longest: saved_or_koha(
+                row.saved(row.cardnumber_longest),
+                koha_whole_number(ChoiceKey::CardnumberLongest),
+            ),
             // Koha requires the card number and the surname, which every patron has.
             patron_required_fields: saved_or_koha(
                 row.saved(row.patron_required_fields),
@@ -612,6 +752,43 @@ impl CirculationPolicy {
                 FormFields::NONE,
             ),
             service_idle: saved_or_koha(row.saved(row.service_idle), default_service_idle()),
+            event_notices: EventNoticeChoices::resolve(row),
+            print_notices_max_lines: saved_or_koha(
+                row.saved(row.print_notices_max_lines),
+                koha_whole_number(ChoiceKey::PrintNoticesMaxLines),
+            ),
+            email_overdues_no_email: saved_or_koha(
+                row.saved(row.email_overdues_no_email),
+                koha_boolean(ChoiceKey::EmailOverduesNoEmail),
+            ),
+            item_barcode_fallback_search: saved_or_koha(
+                row.saved(row.item_barcode_fallback_search),
+                koha_boolean(ChoiceKey::ItemBarcodeFallbackSearch),
+            ),
+            dependent_prefill_fields: saved_or_koha(
+                row.saved(row.dependent_prefill_fields),
+                SharedFields::KOHA_DEFAULT,
+            ),
+            update_expiry_date_on_category_change: saved_or_koha(
+                row.saved(row.update_expiry_date_on_category_change),
+                koha_on_category_change(ChoiceKey::UpdateExpiryDateOnCategoryChange),
+            ),
+            update_messaging_prefs_on_category_change: saved_or_koha(
+                row.saved(row.update_messaging_prefs_on_category_change),
+                koha_on_category_change(ChoiceKey::UpdateMessagingPrefsOnCategoryChange),
+            ),
+            restrict_failed_notices: saved_or_koha(
+                row.saved(row.restrict_failed_notices),
+                koha_boolean(ChoiceKey::RestrictFailedNotices),
+            ),
+            patron_loan_notes: saved_or_koha(
+                row.saved(row.patron_loan_notes),
+                koha_boolean(ChoiceKey::PatronLoanNotes),
+            ),
+            patron_changes_pickup: saved_or_koha(
+                row.saved(row.patron_changes_pickup),
+                koha_movable_statuses(),
+            ),
             renewal_base: resolve(
                 file.renewal_base,
                 "[circulation] renewal_base",
@@ -817,6 +994,36 @@ impl CirculationPolicy {
         self.account_messages.payment_receipt
     }
 
+    /// How many days before an enrolment ends the desk, the portal and the terminal say
+    /// so; zero never (Koha: `NotifyBorrowerDeparture`).
+    #[must_use]
+    pub const fn notify_borrower_departure(&self) -> Resolved<u32> {
+        self.notify_borrower_departure
+    }
+
+    /// The fewest characters of a card number; zero for no limit (Koha:
+    /// `CardnumberLength`).
+    #[must_use]
+    pub const fn cardnumber_shortest(&self) -> Resolved<u32> {
+        self.cardnumber_shortest
+    }
+
+    /// The most characters of a card number; zero for no limit (Koha:
+    /// `CardnumberLength`).
+    #[must_use]
+    pub const fn cardnumber_longest(&self) -> Resolved<u32> {
+        self.cardnumber_longest
+    }
+
+    /// The length of the library's card numbers, from the two choices.
+    #[must_use]
+    pub const fn card_length(&self) -> CardLength {
+        CardLength::new(
+            self.cardnumber_shortest.value,
+            self.cardnumber_longest.value,
+        )
+    }
+
     /// The patron fields the library requires (Koha: `BorrowerMandatoryField`).
     #[must_use]
     pub const fn patron_required_fields(&self) -> Resolved<FormFields> {
@@ -828,6 +1035,36 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn patron_hidden_fields(&self) -> Resolved<FormFields> {
         self.patron_hidden_fields
+    }
+
+    /// The guarantor's fields copied into a dependent's form (Koha:
+    /// `PrefillGuaranteeField`).
+    #[must_use]
+    pub const fn dependent_prefill_fields(&self) -> Resolved<SharedFields> {
+        self.dependent_prefill_fields
+    }
+
+    /// Whether a patron who changes category takes the end of enrolment it gives (Koha:
+    /// `UpdateExpiryDateOnCategoryChange`).
+    #[must_use]
+    pub const fn update_expiry_date_on_category_change(&self) -> Resolved<OnCategoryChange> {
+        self.update_expiry_date_on_category_change
+    }
+
+    /// Whether a patron who changes category takes its notices (Koha:
+    /// `UpdateMessagingPrefsOnCategoryChange`).
+    #[must_use]
+    pub const fn update_messaging_prefs_on_category_change(&self) -> Resolved<OnCategoryChange> {
+        self.update_messaging_prefs_on_category_change
+    }
+
+    /// What a change of category does, from the two choices.
+    #[must_use]
+    pub const fn category_move(&self) -> CategoryMove {
+        CategoryMove {
+            expiry: self.update_expiry_date_on_category_change.value,
+            notices: self.update_messaging_prefs_on_category_change.value,
+        }
     }
 
     /// The patron form both choices make.
@@ -844,6 +1081,69 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn service_idle(&self) -> Resolved<ServiceIdle> {
         self.service_idle
+    }
+
+    /// Whether a renewal tells a patron who wants the checkout message (Koha:
+    /// `RenewalSendNotice`, off).
+    #[must_use]
+    pub const fn renewal_notice(&self) -> Resolved<bool> {
+        self.event_notices.renewal
+    }
+
+    /// Whether a hold placed is confirmed to its patron by e-mail (Koha:
+    /// `EmailPatronWhenHoldIsPlaced`, off).
+    #[must_use]
+    pub const fn hold_placed_patron_email(&self) -> Resolved<bool> {
+        self.event_notices.hold_placed_patron
+    }
+
+    /// Whether a hold placed is told by e-mail to its patron's branch (Koha:
+    /// `emailLibrarianWhenHoldIsPlaced`, off).
+    #[must_use]
+    pub const fn hold_placed_library_email(&self) -> Resolved<bool> {
+        self.event_notices.hold_placed_library
+    }
+
+    /// The most Items a printed overdue notice lists; zero lists them all (Koha:
+    /// `PrintNoticesMaxLines`, 0).
+    #[must_use]
+    pub const fn print_notices_max_lines(&self) -> Resolved<u32> {
+        self.print_notices_max_lines
+    }
+
+    /// Whether the library gets an e-mail about the overdue notices of the day that wait on
+    /// paper for want of an e-mail address (Koha: `EmailOverduesNoEmail`, on).
+    #[must_use]
+    pub const fn email_overdues_no_email(&self) -> Resolved<bool> {
+        self.email_overdues_no_email
+    }
+
+    /// Whether a code no Item has is looked for in the catalog at the checkout (Koha:
+    /// `itemBarcodeFallbackSearch`, no).
+    #[must_use]
+    pub const fn item_barcode_fallback_search(&self) -> Resolved<bool> {
+        self.item_barcode_fallback_search
+    }
+
+    /// Whether a patron whose notice failed for want of a good address may not borrow until
+    /// the staff lift it (Koha: `RestrictPatronsWithFailedNotices`, off).
+    #[must_use]
+    pub const fn restrict_failed_notices(&self) -> Resolved<bool> {
+        self.restrict_failed_notices
+    }
+
+    /// In which states a patron may move their own hold to another pickup branch, on the
+    /// OPAC and through the API (Koha: `OPACAllowUserToChangeBranch`, none).
+    #[must_use]
+    pub const fn patron_changes_pickup(&self) -> Resolved<MovableStatuses> {
+        self.patron_changes_pickup
+    }
+
+    /// Whether patrons write notes about their loans for the staff to read (Koha:
+    /// `AllowCheckoutNotes`, off).
+    #[must_use]
+    pub const fn patron_loan_notes(&self) -> Resolved<bool> {
+        self.patron_loan_notes
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).
