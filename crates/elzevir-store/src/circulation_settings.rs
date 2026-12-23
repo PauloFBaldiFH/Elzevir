@@ -495,6 +495,19 @@ pub(crate) fn add_staff_password_column(connection: &Connection) -> rusqlite::Re
     )
 }
 
+/// Whether a payment states its method (migration 285; account.md, item 54); empty means
+/// Koha's default, no.
+const PAYMENT_METHOD_COLUMN: [(&str, &str); 1] = [(
+    "require_payment_method",
+    "ALTER TABLE circulation_settings ADD COLUMN require_payment_method INTEGER
+         CHECK (require_payment_method IN (0, 1))",
+)];
+
+/// Migration 285: adds the column of the choice to require a payment method.
+pub(crate) fn add_payment_method_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PAYMENT_METHOD_COLUMN)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -548,6 +561,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::RenewalDebtLimit => "renewal_debt_limit",
         ChoiceKey::HoldDebtLimit => "hold_debt_limit",
         ChoiceKey::OverdueFineCap => "overdue_fine_cap",
+        ChoiceKey::RequirePaymentMethod => "require_payment_method",
         ChoiceKey::AllowFineOverride => "allow_fine_override",
         ChoiceKey::AllFinesNeedOverride => "all_fines_need_override",
         ChoiceKey::OverduesBlockRenewing => "overdues_block_renewing",

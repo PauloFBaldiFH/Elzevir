@@ -1225,7 +1225,13 @@ const MIGRATIONS: &[&str] = &[
     // 283: the fields the desk form folds (patron-form.md, item 11), a column added by
     // `circulation_settings::add_folded_column` when missing.
     "SELECT 1;",
-    // 284: what each batch changed in the patrons (patron-batches.md).
+    // 284: the methods payments are received in (account.md, items 50 to 53); the column of
+    // the account lines is added by `patron_payment_methods::add_column`.
+    include_str!("patron_payment_methods.sql"),
+    // 285: the choice to require a payment method (account.md, item 54), a column added by
+    // `circulation_settings::add_payment_method_column`.
+    "",
+    // 288: what each batch changed in the patrons (patron-batches.md).
     include_str!("patron_batches.sql"),
 ];
 
@@ -1388,6 +1394,10 @@ const POLICY_ANSWERS_VERSION: i64 = 279;
 const STAFF_PASSWORDS_VERSION: i64 = 282;
 /// The migration that adds the fields the desk form folds.
 const FOLDED_VERSION: i64 = 283;
+/// The migration that adds the method a payment was received in (W2-13).
+const PAYMENT_METHOD_VERSION: i64 = 284;
+/// The migration that adds the choice to require it (W2-13).
+const REQUIRE_PAYMENT_METHOD_VERSION: i64 = 285;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1659,6 +1669,10 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         POLICY_ANSWERS_VERSION => crate::account_closing::add_columns(connection)?,
         STAFF_PASSWORDS_VERSION => crate::staff_set_passwords::add_columns(connection)?,
+        PAYMENT_METHOD_VERSION => crate::patron_payment_methods::add_column(connection)?,
+        REQUIRE_PAYMENT_METHOD_VERSION => {
+            crate::circulation_settings::add_payment_method_column(connection)?;
+        }
         _ => {}
     }
     Ok(())

@@ -324,7 +324,7 @@
     },
     "ApplyFrameworkDefaults": {
       "destino": "plataforma",
-      "nota": "It is about default values of MARC frameworks. The form takes the values of the previous record, marked as inherited (record-creation.md, item 17)."
+      "nota": "It says when the default values of a MARC framework apply. The library keeps its own default values, one set for each content type, and they fill new records only, marked until confirmed (record-creation.md, items 37 to 46)."
     },
     "ArticleRequests": {
       "destino": "fora-v1",
@@ -3212,9 +3212,8 @@
       "nota": "Any cataloger may create an authority today. Limiting it to authorities that exist, for libraries with a closed vocabulary, becomes one of the quality rules the library defines."
     },
     "RequirePaymentType": {
-      "destino": "planejada",
-      "item": "W2-13",
-      "nota": "The card creates the types of payment (cash, card, Pix and others) and the choice to require one."
+      "destino": "escolha",
+      "nota": "`circulation.debt.require_payment_method` of data/elzevir/policy-choices.json, in the group \"Debt and fines\" (docs/specs/circulation/account.md, item 54), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "RequireStrongPassword": {
       "destino": "fixo",

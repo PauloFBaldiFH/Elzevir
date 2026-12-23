@@ -108,7 +108,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     restrict_failed_notices, patron_changes_pickup, patron_loan_notes,
                     patron_age_restriction, patron_self_registration_age_restriction,
                     show_patron_first_name, notice_email, policy_consent,
-                    unsubscribe_reflection_days, change_staff_password, patron_folded_fields
+                    unsubscribe_reflection_days, change_staff_password, patron_folded_fields,
+                    require_payment_method
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -178,6 +179,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     unsubscribe_reflection_days: whole(row, 48)?,
                     change_staff_password: row.get(49)?,
                     patron_folded_fields: form_fields(row, 50)?,
+                    require_payment_method: row.get(51)?,
                 })
             },
         )

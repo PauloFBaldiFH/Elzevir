@@ -40,6 +40,23 @@ The baseline is higher than Pass 3's (p95 3.2 ms). Here each desk also takes the
 - **The import is far outside the budget, and it is not a long transaction.** The import already writes one record per command, in transactions of up to 256. The wait comes from the queue. The import fills all 1,024 places and keeps them full, so a desk command that gets in waits behind up to 1,024 records. The writer took about 1,330 records per second in this run (40,000 in 30 s), and 1,024 records at that rate is about 0.77 s, which matches the measured median and 95th percentile. When the queue is full, the desk is refused with "busy": 32 and 43 times in 232 checkouts.
 - **Splitting batches would not fix the import.** The roadmap card planned that, if the wait went over the budget, every new batch would be split into smaller transactions with a common identifier. The import is already split. What it lacks is a limit on how far ahead of the desk it may queue, or priority for the desk.
 
+## A merge of 200 Items (`W3-04`)
+
+ADR 0026, decision 11, asks for the merge of two records with 200 Items on this bench, because a merge is one transaction. The load `merge of 200 Items` merges a record with 200 Items into another, with its Work and Hub going to the bin, and undoes the merge, again and again, beside the same eight desks:
+
+```sh
+cargo bench -p elzevir --bench writer_queue -- "nothing|merge"
+```
+
+Two runs on 2026-12-22, in a cloud container with four cores, in milliseconds, first run then the second:
+
+| Load | Checkouts | p50 | p95 | p99 | Maximum | Busy | Load done in the first run |
+|---|---|---|---|---|---|---|---|
+| Nothing else | 36,152 / 33,128 | 2.0 / 2.3 | **7.9 / 8.7** | 9.4 / 10.7 | 47.1 / 26.0 | 0 / 0 | — |
+| Merge of 200 Items | 13,264 / 12,424 | 6.0 / 6.9 | **17.1 / 18.5** | 19.9 / 21.5 | 50.9 / 47.1 | 0 / 0 | 1,685 merges and undoings |
+
+A merge took 6.5 and 7.4 ms at the median, from the request to the answer, and its undoing 5.8 and 6.8 ms. The desk stays inside the budget of 50 ms with merges that never stop, which no library does. A merge stays one transaction.
+
 ## The decision this asks for
 
 This pull request changes no behavior, as the card requires. The measurement asks for a decision before `W2-23` and before any long-running import runs beside the desk in production.
@@ -69,6 +86,6 @@ Three samples of 20 to 30 s on 2026-12-22, release (bench) profile, in a cloud c
 ## What this does not cover
 
 - The import measured here maps on every core while the desks run. A machine with fewer cores, or a slower disk, writes fewer records per second, and the wait behind 1,024 records grows in proportion. Windows and a spinning disk are part of `T-MED-05`.
-- The other batches that Pass 3 named (merging records with many Items, confirming a reviewed import page) were not measured. Each is measured with this bench when it is built or changed.
+- The other batch that Pass 3 named (confirming a reviewed import page) was not measured. It is measured with this bench when it is built or changed.
 - The desks were measured at the store. HTTP, the page, and the network add their own time on top.
 - The busy answers were retried after 10 ms. A person reading the message and trying again takes longer, so the operator's wait in that case is longer than shown.

@@ -11,6 +11,8 @@
 //!   `elzevir import` writes it: one command per record, queued as fast as the writer takes
 //!   them);
 //! - both;
+//! - a merge of two records, one of them with 200 Items, and its undoing, again and again
+//!   (`CatalogCommand::MergeInstances`, docs/specs/catalog/record-merge.md, item 1);
 //! - a change of the end of the enrolment of 20,000 patrons, in slices of 500, again and
 //!   again (docs/specs/circulation/patron-batches.md, item 3).
 //!
@@ -35,6 +37,7 @@ use std::time::{Duration, Instant};
 
 use criterion::{Criterion, criterion_group};
 use elzevir_app::batch::{ItemSet, ItemsChange};
+use elzevir_app::block_deletion::EmptiedAbove;
 use elzevir_app::catalog::{
     CatalogCommand, CatalogOutput, CatalogReader, ItemData, NewInstance, NewItem, NewRecord,
     RecordItems,
@@ -50,6 +53,7 @@ use elzevir_app::patron_batches::{MAX_PATRONS, PatronChange, change_all};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
+use elzevir_app::record_merge::{InstanceMerge, ReadInstance, UndoMerge};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
@@ -70,6 +74,8 @@ const DESK_ITEMS: usize = 200;
 const BATCH_ITEMS: usize = 1_000;
 /// Instances holding them.
 const BATCH_INSTANCES: usize = 10;
+/// Items of the record a merge absorbs.
+const MERGE_ITEMS: usize = 200;
 /// Copies of the 200-record export in one import: 10,000 records.
 const IMPORT_COPIES: usize = 50;
 /// How long the desk waits before asking again after "busy".
@@ -82,6 +88,7 @@ enum Load {
     Batch,
     Import,
     Both,
+    Merge,
     Patrons,
 }
 
@@ -92,6 +99,7 @@ impl Load {
             Self::Batch => "batch of 1,000 Items",
             Self::Import => "import of 10,000 records",
             Self::Both => "batch and import",
+            Self::Merge => "merge of 200 Items",
             Self::Patrons => "change of 20,000 patrons",
         }
     }
@@ -104,10 +112,12 @@ struct Library {
     other: BranchId,
     patrons: Vec<PatronId>,
     batch: Vec<InstanceId>,
+    /// The record that stays and the one with 200 Items that goes.
+    merge: (InstanceId, InstanceId),
     readers: Vec<PatronId>,
     clerk: StaffId,
     import: Vec<u8>,
-    _directory: TempDir,
+    directory: TempDir,
 }
 
 /// Every checkout timed in one scenario, and how often the queue was full.
@@ -128,12 +138,14 @@ fn writer_queue(criterion: &mut Criterion) {
         Load::Batch,
         Load::Import,
         Load::Both,
+        Load::Merge,
         Load::Patrons,
     ] {
         let timings = Timings::default();
         let stop = AtomicBool::new(false);
         let changes = AtomicU64::new(0);
         let imported = AtomicU64::new(0);
+        let merges = Mutex::new(Vec::new());
         let started = Instant::now();
         std::thread::scope(|scope| {
             if matches!(load, Load::Batch | Load::Both) {
@@ -141,6 +153,9 @@ fn writer_queue(criterion: &mut Criterion) {
             }
             if matches!(load, Load::Import | Load::Both) {
                 scope.spawn(|| imports(&library, &stop, &imported));
+            }
+            if load == Load::Merge {
+                scope.spawn(|| merge_and_undo(&library, &stop, &merges));
             }
             if load == Load::Patrons {
                 scope.spawn(|| patron_changes(&library, &stop, &changes));
@@ -151,6 +166,7 @@ fn writer_queue(criterion: &mut Criterion) {
             stop.store(true, Ordering::Relaxed);
         });
         report(load, &timings, started.elapsed(), &changes, &imported);
+        report_merges(&mut merges.into_inner().unwrap());
     }
     group.finish();
 }
@@ -301,6 +317,71 @@ fn imports(library: &Library, stop: &AtomicBool, imported: &AtomicU64) {
     }
 }
 
+/// The merge of the record with 200 Items into the other and its undoing, until told to
+/// stop. Keeps how long each merge and each undoing took, from its request to its answer.
+fn merge_and_undo(
+    library: &Library,
+    stop: &AtomicBool,
+    timings: &Mutex<Vec<(Duration, Duration)>>,
+) {
+    let versions = rusqlite::Connection::open(library.directory.path().join("elzevir.db")).unwrap();
+    let read = |instance: InstanceId| ReadInstance {
+        id: instance,
+        version: versions
+            .query_row(
+                "SELECT row_version FROM instances WHERE id = ?1",
+                [instance.0],
+                |row| row.get(0),
+            )
+            .unwrap(),
+    };
+    let (kept, absorbed) = library.merge;
+    while !stop.load(Ordering::Relaxed) {
+        let merge = CatalogCommand::MergeInstances(InstanceMerge {
+            kept: read(kept),
+            absorbed: read(absorbed),
+            decisions: Vec::new(),
+            emptied: Some(EmptiedAbove::Hub),
+        });
+        let started = Instant::now();
+        let WriteOutput::Catalog(CatalogOutput::Merged(merged)) =
+            submit(&library.store, WriteCommand::Catalog(merge))
+        else {
+            panic!("no merge");
+        };
+        let merging = started.elapsed();
+        assert_eq!(merged.moved.len(), MERGE_ITEMS);
+        let undo = CatalogCommand::UndoMerge(UndoMerge {
+            batch: merged.batch,
+        });
+        let started = Instant::now();
+        submit(&library.store, WriteCommand::Catalog(undo));
+        timings.lock().unwrap().push((merging, started.elapsed()));
+    }
+}
+
+/// How many merges ran, and the median and the longest of the merges and of the undoings.
+fn report_merges(timings: &mut Vec<(Duration, Duration)>) {
+    if timings.is_empty() {
+        return;
+    }
+    let (mut merging, mut undoing): (Vec<_>, Vec<_>) = timings.drain(..).unzip();
+    let middle_and_last = |waits: &mut Vec<Duration>| {
+        waits.sort_unstable();
+        (
+            waits.get(waits.len() / 2).unwrap().as_micros(),
+            waits.last().unwrap().as_micros(),
+        )
+    };
+    let count = merging.len();
+    let (merge_p50, merge_max) = middle_and_last(&mut merging);
+    let (undo_p50, undo_max) = middle_and_last(&mut undoing);
+    println!(
+        "W3-04\tmerges={count}\tmerge_p50_us={merge_p50}\tmerge_max_us={merge_max}\
+         \tundo_p50_us={undo_p50}\tundo_max_us={undo_max}",
+    );
+}
+
 fn report(
     load: Load,
     timings: &Timings,
@@ -309,7 +390,7 @@ fn report(
     imported: &AtomicU64,
 ) {
     let mut waits = std::mem::take(&mut *timings.checkouts.lock().unwrap());
-    // A load left out by the name given on the command line.
+    // A filter on the command line left this load out.
     if waits.is_empty() {
         return;
     }
@@ -362,16 +443,25 @@ fn library() -> Library {
             item(&store, instance, format!("L{place}-{number:03}"));
         }
     }
+    // Two records that say the same, so that nothing in the merge asks for a choice.
+    let merge = (
+        record(&store, "Merged title".to_owned()),
+        record(&store, "Merged title".to_owned()),
+    );
+    for number in 0..MERGE_ITEMS {
+        item(&store, merge.1, format!("M-{number:03}"));
+    }
     Library {
         store,
         desk,
         other,
         patrons,
         batch,
+        merge,
         readers,
         clerk,
         import,
-        _directory: directory,
+        directory,
     }
 }
 

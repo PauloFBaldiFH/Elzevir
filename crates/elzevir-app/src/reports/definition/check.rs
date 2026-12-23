@@ -2,9 +2,9 @@
 //! What makes a written definition a report that can be compiled.
 
 use super::{
-    By, Column, Condition, Definition, Filter, ListColumn, MAX_TEXT, Measure, Measurement, Operand,
-    Order, Path, Question, Rank, Ranked, Reach, ReachMany, Read, Related, Rows, Show, Shown,
-    Summary, Test,
+    By, Column, Condition, Definition, Filter, Keep, ListColumn, MAX_TEXT, Measure, Measurement,
+    Operand, Order, Path, Question, Rank, Ranked, Reach, ReachMany, Read, Related, Rows, Show,
+    Shown, Summary, Test,
 };
 use crate::reports::model::{BRANCHES, CodeList, EntityId, Field, FixedList, Kind, Relation};
 use crate::reports::search_text;
@@ -118,6 +118,9 @@ pub enum Flaw {
     /// Sorting by the place of a column that is not over a list.
     #[error("no column over a list at {0}")]
     NoListAt(usize),
+    /// A total of a column that is not there, is not an amount or a number, or has one.
+    #[error("no total for the column {0}")]
+    NoTotal(usize),
     /// "Yes" or "no" on a field that is neither.
     #[error("{0} is not a yes or no")]
     NotYesNo(String),
@@ -159,7 +162,7 @@ impl Kind {
     pub const fn answer(self) -> Answer {
         match self {
             Self::Text | Self::CallNumber => Answer::Text,
-            Self::Date => Answer::Day,
+            Self::Date | Self::Moment => Answer::Day,
             Self::Money => Answer::Amount,
             Self::Identifier | Self::Number | Self::YesNo | Self::Coded(_) | Self::Fixed(_) => {
                 Answer::Number
@@ -179,6 +182,8 @@ pub struct Asked {
     pub field: &'static Field,
     /// The relation that leads to it, which tells one branch of an Item from the other.
     pub through: Option<&'static Relation>,
+    /// What is measured of the field, when lines of a summary are compared by a measure.
+    pub measure: Option<Measurement<()>>,
     /// Where the answer is picked from. Absent when it is typed: the field has no list, or
     /// the question is compared with fields of different lists.
     pub choice: Option<Choice>,
@@ -209,6 +214,7 @@ impl Choice {
             | Kind::Text
             | Kind::CallNumber
             | Kind::Date
+            | Kind::Moment
             | Kind::Money => None,
         }
     }
@@ -224,7 +230,31 @@ impl Asked {
             several,
             field,
             through,
+            measure: None,
             choice: Choice::of(entity, field.kind),
+        }
+    }
+}
+
+impl Measurement<Reach> {
+    /// What a question compared with it takes.
+    fn asked(&self) -> Asked {
+        let Reach { steps, field, .. } = self.field();
+        let (measure, answer) = match self {
+            Self::Count(_) => (Measurement::Count(()), Answer::Number),
+            Self::Distinct(_) => (Measurement::Distinct(()), Answer::Number),
+            Self::Sum(_) => (Measurement::Sum(()), field.kind.answer()),
+            Self::Average(_) => (Measurement::Average(()), field.kind.answer()),
+            Self::Least(_) => (Measurement::Least(()), field.kind.answer()),
+            Self::Greatest(_) => (Measurement::Greatest(()), field.kind.answer()),
+        };
+        Asked {
+            answer,
+            several: false,
+            field,
+            through: steps.last().copied(),
+            measure: Some(measure),
+            choice: None,
         }
     }
 }
@@ -332,7 +362,7 @@ impl Definition {
         };
         let show = match show {
             Show::Rows(rows) => Show::Rows(check.rows(entity, rows)?),
-            Show::Summary(summary) => Show::Summary(summary_of(entity, summary)?),
+            Show::Summary(summary) => Show::Summary(check.summary(entity, summary)?),
         };
         let filter = filter
             .map(|filter| check.filter(entity, filter, 1))
@@ -354,39 +384,6 @@ impl Definition {
             asked,
         })
     }
-}
-
-fn summary_of(entity: EntityId, summary: Summary) -> Result<Summary<Reach>, Flaw> {
-    let Summary {
-        groups,
-        measures,
-        order,
-    } = summary;
-    within(Part::Columns, groups.len() + measures.len(), MAX_COLUMNS)?;
-    within(Part::Order, order.len(), MAX_ORDER)?;
-    if measures.is_empty() {
-        return Err(Flaw::NothingShown);
-    }
-    let order = order_of(entity, order, &groups, &measures)?;
-    let groups = columns_of(entity, groups)?;
-    for (at, measure) in measures.iter().enumerate() {
-        if (measures.iter().take(at)).any(|earlier| earlier.of == measure.of) {
-            return Err(Flaw::Repeated(measure.of.field().0.clone()));
-        }
-    }
-    let measures = measures
-        .into_iter()
-        .map(|Measure { of, title }| {
-            titled(title.as_deref())?;
-            let of = measurement(entity, of)?;
-            Ok(Measure { of, title })
-        })
-        .collect::<Result<_, Flaw>>()?;
-    Ok(Summary {
-        groups,
-        measures,
-        order,
-    })
 }
 
 /// The levels of a summary, each of which must be one of its groups or measures.
@@ -454,7 +451,7 @@ fn measurement(entity: EntityId, of: Measurement) -> Result<Measurement<Reach>, 
         let field = reach(entity, &path)?;
         match field.field.kind {
             Kind::Number | Kind::Money => Ok(field),
-            Kind::Date if days => Ok(field),
+            Kind::Date | Kind::Moment if days => Ok(field),
             _ => Err(Flaw::NotMeasured(path.0)),
         }
     };
@@ -499,6 +496,26 @@ fn levels_of(
         .collect()
 }
 
+/// Each total is of a column of numbers or amounts, or of how many a list has or their sum.
+fn totalled(totals: &[usize], columns: &[Shown<Reach, ReachMany>]) -> Result<(), Flaw> {
+    for (at, place) in totals.iter().enumerate() {
+        let adds = match place.checked_sub(1).and_then(|at| columns.get(at)) {
+            Some(Shown::Field(column)) => {
+                matches!(column.field.field.kind, Kind::Number | Kind::Money)
+            }
+            Some(Shown::List(column)) => matches!(
+                column.read,
+                Read::Measure(Measurement::Count(_) | Measurement::Sum(_))
+            ),
+            None => false,
+        };
+        if !adds || totals.iter().take(at).any(|earlier| earlier == place) {
+            return Err(Flaw::NoTotal(*place));
+        }
+    }
+    Ok(())
+}
+
 struct Check {
     /// Each question, with what the fields seen so far ask of it.
     questions: Vec<(String, Option<Asked>)>,
@@ -513,16 +530,15 @@ impl Check {
         filter: Filter,
         depth: usize,
     ) -> Result<Filter<Reach, ReachMany>, Flaw> {
-        within(Part::Depth, depth, MAX_FILTER_DEPTH)?;
-        self.parts += 1;
-        within(Part::Conditions, self.parts, MAX_FILTER_PARTS)?;
+        self.part(depth)?;
         Ok(match filter {
             Filter::All(parts) => Filter::All(self.group(entity, parts, depth)?),
             Filter::Any(parts) => Filter::Any(self.group(entity, parts, depth)?),
             Filter::Not(part) => Filter::Not(Box::new(self.filter(entity, *part, depth + 1)?)),
             Filter::Where(Condition { field: path, is }) => {
                 let field = reach(entity, &path)?;
-                self.test(entity, path, &field, &is)?;
+                let asked = Asked::of(entity, &field, false);
+                self.test(path, asked, field.optional(), &is)?;
                 Filter::Where(Condition { field, is })
             }
             Filter::Some(list) => Filter::Some(self.related(entity, list, depth)?),
@@ -546,7 +562,11 @@ impl Check {
     }
 
     fn rows(&mut self, entity: EntityId, rows: Rows) -> Result<Rows<Reach, ReachMany>, Flaw> {
-        let Rows { columns, order } = rows;
+        let Rows {
+            columns,
+            order,
+            totals,
+        } = rows;
         within(Part::Columns, columns.len(), MAX_COLUMNS)?;
         if columns.is_empty() {
             return Err(Flaw::NothingShown);
@@ -564,8 +584,90 @@ impl Check {
                     Shown::List(column) => Shown::List(self.list_column(entity, column)?),
                 })
             })
+            .collect::<Result<Vec<_>, Flaw>>()?;
+        totalled(&totals, &columns)?;
+        Ok(Rows {
+            columns,
+            order,
+            totals,
+        })
+    }
+
+    fn summary(&mut self, entity: EntityId, summary: Summary) -> Result<Summary<Reach>, Flaw> {
+        let Summary {
+            groups,
+            measures,
+            order,
+            keep,
+            totals,
+        } = summary;
+        within(Part::Columns, groups.len() + measures.len(), MAX_COLUMNS)?;
+        within(Part::Order, order.len(), MAX_ORDER)?;
+        if measures.is_empty() {
+            return Err(Flaw::NothingShown);
+        }
+        let order = order_of(entity, order, &groups, &measures)?;
+        let groups = columns_of(entity, groups)?;
+        for (at, measure) in measures.iter().enumerate() {
+            if (measures.iter().take(at))
+                .any(|earlier| (&earlier.of, earlier.share) == (&measure.of, measure.share))
+            {
+                return Err(Flaw::Repeated(measure.of.field().0.clone()));
+            }
+        }
+        let measures = measures
+            .into_iter()
+            .map(|Measure { of, share, title }| {
+                titled(title.as_deref())?;
+                // The parts of the others do not come to their whole.
+                if share && !matches!(of, Measurement::Count(_) | Measurement::Sum(_)) {
+                    return Err(Flaw::NotMeasured(of.field().0.clone()));
+                }
+                let of = measurement(entity, of)?;
+                Ok(Measure { of, share, title })
+            })
             .collect::<Result<_, Flaw>>()?;
-        Ok(Rows { columns, order })
+        let keep = keep.map(|keep| self.keep(entity, keep, 1)).transpose()?;
+        Ok(Summary {
+            groups,
+            measures,
+            order,
+            keep,
+            totals,
+        })
+    }
+
+    /// The filter of the lines of a summary. Its parts count with those of the other one.
+    fn keep(&mut self, entity: EntityId, keep: Keep, depth: usize) -> Result<Keep<Reach>, Flaw> {
+        self.part(depth)?;
+        let group = |check: &mut Self, parts: Vec<Keep>| {
+            if parts.is_empty() {
+                return Err(Flaw::EmptyGroup);
+            }
+            (parts.into_iter())
+                .map(|part| check.keep(entity, part, depth + 1))
+                .collect()
+        };
+        Ok(match keep {
+            Filter::All(parts) => Filter::All(group(self, parts)?),
+            Filter::Any(parts) => Filter::Any(group(self, parts)?),
+            Filter::Not(part) => Filter::Not(Box::new(self.keep(entity, *part, depth + 1)?)),
+            Filter::Where(Condition { field: of, is }) => {
+                let path = of.field().clone();
+                let field = measurement(entity, of)?;
+                // How many there are is always a number; the others can have nothing to measure.
+                let counts = matches!(field, Measurement::Count(_) | Measurement::Distinct(_));
+                self.test(path, field.asked(), !counts, &is)?;
+                Filter::Where(Condition { field, is })
+            }
+            Filter::Some(list) => match list.of {},
+        })
+    }
+
+    fn part(&mut self, depth: usize) -> Result<(), Flaw> {
+        within(Part::Depth, depth, MAX_FILTER_DEPTH)?;
+        self.parts += 1;
+        within(Part::Conditions, self.parts, MAX_FILTER_PARTS)
     }
 
     fn list_column(
@@ -587,7 +689,7 @@ impl Check {
                     | Kind::Coded(_)
                     | Kind::Number
                     | Kind::Identifier => Read::Joined(field),
-                    Kind::Date | Kind::Money | Kind::YesNo | Kind::Fixed(_) => {
+                    Kind::Date | Kind::Moment | Kind::Money | Kind::YesNo | Kind::Fixed(_) => {
                         return Err(Flaw::NotJoined(path.0));
                     }
                 }
@@ -611,14 +713,9 @@ impl Check {
             .collect()
     }
 
-    fn test(
-        &mut self,
-        entity: EntityId,
-        path: Path,
-        reach: &Reach,
-        test: &Test,
-    ) -> Result<(), Flaw> {
-        let one = Asked::of(entity, reach, false);
+    /// `one` is what a question of one answer would take here, and `optional` whether there
+    /// can be no value to test.
+    fn test(&mut self, path: Path, one: Asked, optional: bool, test: &Test) -> Result<(), Flaw> {
         match test {
             Test::Equal(operand)
             | Test::NotEqual(operand)
@@ -641,10 +738,13 @@ impl Check {
                     .iter()
                     .try_for_each(|operand| self.operand(path.clone(), one, operand))
             }
-            Test::OneOfAnswers(name) => self.ask(name, Asked::of(entity, reach, true)),
-            Test::Missing | Test::Present if reach.optional() => Ok(()),
+            Test::OneOfAnswers(name) => {
+                let several = true;
+                self.ask(name, Asked { several, ..one })
+            }
+            Test::Missing | Test::Present if optional => Ok(()),
             Test::Missing | Test::Present => Err(Flaw::NeverMissing(path.0)),
-            Test::Yes | Test::No if reach.field.kind == Kind::YesNo => Ok(()),
+            Test::Yes | Test::No if one.choice == Some(Choice::YesNo) => Ok(()),
             Test::Yes | Test::No => Err(Flaw::NotYesNo(path.0)),
         }
     }

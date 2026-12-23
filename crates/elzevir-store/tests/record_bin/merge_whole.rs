@@ -145,7 +145,7 @@ fn every_table_that_refers_to_an_instance_says_what_a_merge_does() {
 
 /// Everything else that may name the absorbed record: a loan, holds, a subscription of its
 /// own, a deposit, a part that names it, and a list with both.
-fn surrounded() -> Library {
+pub(crate) fn surrounded() -> Library {
     let library = Library::new();
     library.write(
         "INSERT INTO patron_categories (id, name, enrolment_months) VALUES (50, 'Leitor fictício', 12);
@@ -176,7 +176,7 @@ fn surrounded() -> Library {
 }
 
 /// The rows of every table that names either record.
-fn both(library: &mut Library) -> [BTreeMap<&'static str, Rows>; 3] {
+pub(crate) fn both(library: &mut Library) -> [BTreeMap<&'static str, Rows>; 3] {
     let full = library.full;
     let own = snapshot(library);
     library.full = Full {
@@ -197,6 +197,8 @@ fn both(library: &mut Library) -> [BTreeMap<&'static str, Rows>; 3] {
         "suggestions",
         "repo_deposits",
         "record_list_entries",
+        "saved_list_families",
+        "work_relations",
         "control_numbers",
         "instance_hosts",
         "instance_parts",

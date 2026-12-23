@@ -13,6 +13,7 @@ use elzevir_app::reports::run::ReportPage;
 use elzevir_app::reports::studio::Cell;
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, Money, SubjectKind, WorkRelationKind};
 use elzevir_web_templates::{CsvOptions, I18n, ReportHeading, ReportRunLines};
+use jiff::civil::DateTime;
 
 use crate::circulation::money;
 use crate::icons::{carrier_badge, content_badge};
@@ -90,8 +91,10 @@ fn named(t: &I18n, field: &Reach) -> String {
 enum Holds {
     AsIs,
     Money,
+    /// A number with two decimals: a mean or a percentage.
     Mean,
     Day,
+    Moment,
     YesNo,
     Named(Vec<(i64, String)>),
 }
@@ -211,17 +214,24 @@ pub(super) fn shown(
             &[("total", total), ("page", view.page), ("pages", pages)],
         ),
     };
-    let lines = page.lines.into_iter().map(|line| {
+    let written = |line: Vec<Option<Cell>>| -> Vec<String> {
         line.into_iter()
             .zip(&headings)
             .map(|(cell, heading)| {
                 cell.map_or_else(String::new, |cell| heading.holds.write(t, cell))
             })
             .collect()
-    });
+    };
+    let lines = page.lines.into_iter().map(written).collect();
+    let mut totals = page.totals.map_or_else(Vec::new, written);
+    if let Some(empty) = totals.iter_mut().find(|cell| cell.is_empty()) {
+        *empty = t.get("studio-run-totals");
+    }
     ReportRunLines {
         count,
-        lines: lines.collect(),
+        branches: page.branches.map(|names| branches(t, &names)),
+        lines,
+        totals,
         headings: headings
             .into_iter()
             .enumerate()
@@ -235,6 +245,15 @@ pub(super) fn shown(
         pages,
         sizes: SIZES.map(|size| (size, size == view.size)).to_vec(),
         file,
+    }
+}
+
+/// Which branches the lines are of, and why: other branches have loans that are not here.
+fn branches(t: &I18n, names: &[String]) -> String {
+    if names.is_empty() {
+        t.get("studio-run-no-branches")
+    } else {
+        t.get_with("studio-run-branches", "branches", &names.join(", "))
     }
 }
 
@@ -254,6 +273,7 @@ fn holds(t: &I18n, kind: Kind) -> Holds {
         }
         Kind::Money => Holds::Money,
         Kind::Date => Holds::Day,
+        Kind::Moment => Holds::Moment,
         Kind::YesNo => Holds::YesNo,
         Kind::Fixed(list) => Holds::Named(fixed(t, list)),
     }
@@ -283,8 +303,14 @@ fn list(t: &I18n, column: &ListColumn<Reach, ReachMany>) -> Heading {
 }
 
 fn measure(t: &I18n, measure: &Measure<Reach>) -> Heading {
-    let Measure { of, title } = measure;
+    let Measure { of, share, title } = measure;
     let Heading { text, holds } = measured(t, of, &named(t, of.field()));
+    let (text, holds) = if *share {
+        let text = t.get_with("studio-measure-share", "measure", &text);
+        (text, Holds::Mean)
+    } else {
+        (text, holds)
+    };
     Heading {
         text: title.clone().unwrap_or(text),
         holds,
@@ -294,19 +320,31 @@ fn measure(t: &I18n, measure: &Measure<Reach>) -> Heading {
 /// A measurement of what `name` says.
 fn measured(t: &I18n, of: &Measurement<Reach>, name: &str) -> Heading {
     let kind = of.field().field.kind;
-    let (key, holds) = match of {
-        Measurement::Count(_) => ("studio-measure-count", Holds::AsIs),
-        Measurement::Distinct(_) => ("studio-measure-distinct", Holds::AsIs),
-        Measurement::Sum(_) => ("studio-measure-sum", holds(t, kind)),
-        Measurement::Average(_) if kind == Kind::Money => ("studio-measure-mean", Holds::Money),
-        Measurement::Average(_) => ("studio-measure-mean", Holds::Mean),
-        Measurement::Least(_) => ("studio-measure-least", holds(t, kind)),
-        Measurement::Greatest(_) => ("studio-measure-greatest", holds(t, kind)),
+    let holds = match of {
+        Measurement::Count(_) | Measurement::Distinct(_) => Holds::AsIs,
+        Measurement::Average(_) if kind != Kind::Money => Holds::Mean,
+        Measurement::Sum(_)
+        | Measurement::Average(_)
+        | Measurement::Least(_)
+        | Measurement::Greatest(_) => holds(t, kind),
     };
     Heading {
-        text: t.get_with(key, "field", name),
+        text: measuring(t, of, name),
         holds,
     }
+}
+
+/// The words of a measurement of what `name` says.
+pub(super) fn measuring<F>(t: &I18n, of: &Measurement<F>, name: &str) -> String {
+    let key = match of {
+        Measurement::Count(_) => "studio-measure-count",
+        Measurement::Distinct(_) => "studio-measure-distinct",
+        Measurement::Sum(_) => "studio-measure-sum",
+        Measurement::Average(_) => "studio-measure-mean",
+        Measurement::Least(_) => "studio-measure-least",
+        Measurement::Greatest(_) => "studio-measure-greatest",
+    };
+    t.get_with(key, "field", name)
 }
 
 fn decimal(t: &I18n, number: f64) -> String {
@@ -332,6 +370,7 @@ impl Heading {
             }
             // The database keeps a day as `YYYY-MM-DD`.
             (Holds::Day, Cell::Text(day)) => FileCell::Text(day),
+            (Holds::Moment, Cell::Text(moment)) => FileCell::Text(moment.replacen('T', " ", 1)),
             (_, cell) => FileCell::Text(self.holds.write(t, cell)),
         }
     }
@@ -357,6 +396,14 @@ impl Holds {
             (Self::Day, Cell::Text(day)) => match day.parse() {
                 Ok(date) => crate::patrons::shown(t, date),
                 Err(_) => day,
+            },
+            (Self::Moment, Cell::Text(moment)) => match moment.parse::<DateTime>() {
+                Ok(at) => format!(
+                    "{} {}",
+                    crate::patrons::shown(t, at.date()),
+                    at.strftime("%H:%M")
+                ),
+                Err(_) => moment,
             },
             (_, cell) => cell.to_string(),
         }

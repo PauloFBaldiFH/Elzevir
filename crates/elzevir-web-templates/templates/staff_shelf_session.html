@@ -14,6 +14,7 @@
   <button type="submit">{{ t.get("shelf-read") }}</button>
 </form>{% endif %}
 <p class="shelf-counts">{{ session.counts }}</p>
+<p class="shelf-links"><a href="{{ session.url }}/faltantes">{{ t.get("shelf-missing") }}</a> <a href="{{ session.url }}/atencao">{{ t.get("shelf-attention") }}</a>{% if key.is_some() %} <label class="shelf-sound" hidden><input type="checkbox"> {{ t.get("shelf-sound") }}</label>{% endif %}</p>
 <p class="codes-alert codes-refused shelf-waiting" role="status" hidden></p>
 <ol class="strip-lines shelf-lines" aria-live="polite" aria-label="{{ t.get("shelf-lines") }}">
 {% for line in lines %}{% include "shelf_line.html" %}

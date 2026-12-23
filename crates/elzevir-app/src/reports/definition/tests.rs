@@ -441,6 +441,182 @@ fn a_summary_is_sorted_by_what_it_shows() {
     assert_eq!(flaw(&body), limit);
 }
 
+/// Branches with at least so many Items, as asked, that also pass this.
+fn keeping(keep: &Value) -> Value {
+    json!({
+            "version": 2, "entity": "item",
+            "questions": [{"name": "least"}],
+            "show": {"summary": {
+                "groups": [{"field": "home_branch.name"}],
+                "measures": [{"of": {"count": "id"}}],
+                "keep": {"all": [
+                    {"where": {"field": {"count": "id"}, "is": {"at_least": {"question": "least"}}}},
+                    keep
+                ]}
+            }}
+    })
+}
+
+#[test]
+fn a_summary_keeps_the_lines_whose_measures_pass() {
+    let read = |keep: Value| Definition::read(&keeping(&keep).to_string());
+    let test = |measure: &str, field: &str, is: Value| {
+        read(json!({"where": {"field": {measure: field}, "is": is}}))
+    };
+    // A measure the summary does not show can decide, and is compared as what it measures.
+    let report = test("sum", "price", json!({"more": {"amount": 1000}})).unwrap();
+    let asked: Vec<_> = report.questions().map(|(_, asked)| asked).collect();
+    assert_eq!(asked[0].answer, Answer::Number);
+    assert_eq!(asked[0].measure, Some(Measurement::Count(())));
+    assert_eq!(asked[0].choice, None);
+    for (measure, field, is) in [
+        (
+            "count",
+            "home_branch.id",
+            json!({"one_of": [{"number": 1}]}),
+        ),
+        ("distinct", "barcode", json!({"less": {"number": 3}})),
+        ("average", "price", json!({"at_most": {"amount": 1000}})),
+        ("greatest", "acquired_on", json!({"less": {"year": -1}})),
+        ("least", "price", json!("missing")),
+    ] {
+        assert!(test(measure, field, is).is_ok(), "{measure} {field}");
+    }
+    assert!(
+        read(json!({"not": {"any": [
+            {"where": {"field": {"count": "price"}, "is": {"equal": {"number": 0}}}}
+        ]}}))
+        .is_ok()
+    );
+}
+
+#[test]
+fn a_line_is_kept_by_a_test_its_measure_can_take() {
+    let read = |keep: Value| Definition::read(&keeping(&keep).to_string());
+    let test = |measure: &str, field: &str, is: Value| {
+        read(json!({"where": {"field": {measure: field}, "is": is}}))
+    };
+    let flaw = |read: Result<Checked, ReadError>| match read {
+        Err(ReadError::Flawed(flaw)) => flaw,
+        other => panic!("{other:?}"),
+    };
+    for (measure, field, is, refused) in [
+        // How many barcodes is a number, whatever a barcode is.
+        (
+            "count",
+            "barcode",
+            json!({"equal": {"text": "A1"}}),
+            Flaw::WrongValue {
+                field: "barcode".into(),
+                expected: Answer::Number,
+            },
+        ),
+        (
+            "count",
+            "barcode",
+            json!({"contains": {"text": "A1"}}),
+            Flaw::NotText("barcode".into()),
+        ),
+        (
+            "count",
+            "price",
+            json!("missing"),
+            Flaw::NeverMissing("price".into()),
+        ),
+        (
+            "distinct",
+            "restricted",
+            json!("yes"),
+            Flaw::NotYesNo("restricted".into()),
+        ),
+        (
+            "sum",
+            "barcode",
+            json!("present"),
+            Flaw::NotMeasured("barcode".into()),
+        ),
+        (
+            "count",
+            "nothing",
+            json!("present"),
+            Flaw::UnknownField("nothing".into()),
+        ),
+    ] {
+        assert_eq!(flaw(test(measure, field, is)), refused);
+    }
+    assert_eq!(flaw(read(json!({"any": []}))), Flaw::EmptyGroup);
+    // A line of a summary has no list of its own.
+    assert!(matches!(
+        read(json!({"some": {"of": "holds"}})),
+        Err(ReadError::Unreadable(_))
+    ));
+    // Its parts count with those of the filter.
+    let one = json!({"where": {"field": {"count": "id"}, "is": {"more": {"number": 0}}}});
+    let mut many = keeping(&json!({"all": vec![one; 60]}));
+    many["filter"] =
+        json!({"all": vec![json!({"where": {"field": "id", "is": {"more": {"number": 0}}}}); 60]});
+    assert_eq!(
+        flaw(Definition::read(&many.to_string())),
+        Flaw::TooMany {
+            part: Part::Conditions,
+            limit: 96
+        }
+    );
+}
+
+#[test]
+fn only_what_adds_up_has_a_percentage_or_a_total() {
+    let summary = |measures: Value| {
+        let body = json!({
+            "version": 2, "entity": "item",
+            "show": {"summary": {
+                "groups": [{"field": "lost"}], "measures": measures, "totals": true
+            }}
+        });
+        Definition::read(&body.to_string())
+    };
+    // A count and its percentage are two measures.
+    let both = json!([{"of": {"count": "id"}}, {"of": {"count": "id"}, "share": true}]);
+    assert!(summary(both).is_ok());
+    let flaw = |read: Result<Checked, ReadError>| match read {
+        Err(ReadError::Flawed(flaw)) => flaw,
+        other => panic!("{other:?}"),
+    };
+    let share = |of: Value| json!({"of": of, "share": true});
+    let twice = json!([
+        share(json!({"sum": "price"})),
+        share(json!({"sum": "price"}))
+    ]);
+    assert_eq!(flaw(summary(twice)), Flaw::Repeated("price".into()));
+    for measure in ["distinct", "average", "least", "greatest"] {
+        let refused = summary(json!([share(json!({measure: "price"}))]));
+        assert_eq!(flaw(refused), Flaw::NotMeasured("price".into()));
+    }
+
+    let rows = |totals: Value| {
+        let holds = |measure: Value| json!({"list": {"of": "items"}, "read": measure});
+        let body = json!({
+            "version": 2, "entity": "instance",
+            "show": {"rows": {
+                "columns": [
+                    {"field": "id"}, {"field": "title"},
+                    holds(json!({"measure": {"count": "id"}})),
+                    holds(json!({"measure": {"sum": "price"}})),
+                    holds(json!({"measure": {"distinct": "home_branch.id"}})),
+                    holds(json!({"joined": "barcode"}))
+                ],
+                "totals": totals
+            }}
+        });
+        Definition::read(&body.to_string())
+    };
+    assert!(rows(json!([4, 3])).is_ok());
+    for place in [0, 1, 2, 5, 6, 7] {
+        assert_eq!(flaw(rows(json!([place]))), Flaw::NoTotal(place));
+    }
+    assert_eq!(flaw(rows(json!([3, 3]))), Flaw::NoTotal(3));
+}
+
 #[test]
 fn a_column_over_a_list_reads_what_can_be_joined_or_measured() {
     let mut body = json!({

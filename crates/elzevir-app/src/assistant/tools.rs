@@ -5,7 +5,9 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use super::guide::SystemGuide;
-use super::{Call, Output, Ran, References, Shown, ToolsFailure, guide, patron, record, search};
+use super::{
+    Call, Output, Ran, References, Shown, ToolsFailure, guide, item, patron, record, search,
+};
 use crate::catalog::CatalogReader;
 use crate::listing::CatalogListing;
 use crate::search::SearchIndex;
@@ -25,6 +27,10 @@ pub enum Tool {
     Explain,
     /// Says how a patron chosen by the person stands, in numbers and dates.
     PatronSituation,
+    /// Reads one Item by its barcode.
+    ItemSituation,
+    /// Counts what waits for the desk.
+    DeskCounts,
 }
 
 /// What of a tool's outcome may return to the model (section 6 of the specification).
@@ -50,12 +56,14 @@ pub struct ToolOffer {
 
 impl Tool {
     /// Every tool.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 7] = [
         Self::SearchCatalog,
         Self::ReadRecord,
         Self::FindScreen,
         Self::Explain,
         Self::PatronSituation,
+        Self::ItemSituation,
+        Self::DeskCounts,
     ];
 
     /// The tools of a conversation, with the ones about patrons only when the library
@@ -75,6 +83,8 @@ impl Tool {
             Self::FindScreen => "find_screen",
             Self::Explain => "explain",
             Self::PatronSituation => "patron_situation",
+            Self::ItemSituation => "item_situation",
+            Self::DeskCounts => "desk_counts",
         }
     }
 
@@ -83,10 +93,13 @@ impl Tool {
     pub const fn permission(self) -> Permission {
         match self {
             // The staff catalog opens to every account of the staff interface, and the
-            // guide has only what the account may see.
-            Self::SearchCatalog | Self::ReadRecord | Self::FindScreen | Self::Explain => {
-                Permission::StaffInterface
-            }
+            // guide and the counters have only what the account may see.
+            Self::SearchCatalog
+            | Self::ReadRecord
+            | Self::FindScreen
+            | Self::Explain
+            | Self::ItemSituation
+            | Self::DeskCounts => Permission::StaffInterface,
             // As the patron's record.
             Self::PatronSituation => Permission::OperateDesk,
         }
@@ -96,8 +109,8 @@ impl Tool {
     #[must_use]
     pub const fn privacy(self) -> Privacy {
         match self {
-            Self::SearchCatalog | Self::ReadRecord => Privacy::Bibliographic,
-            Self::FindScreen | Self::Explain => Privacy::System,
+            Self::SearchCatalog | Self::ReadRecord | Self::ItemSituation => Privacy::Bibliographic,
+            Self::FindScreen | Self::Explain | Self::DeskCounts => Privacy::System,
             Self::PatronSituation => Privacy::Patron,
         }
     }
@@ -111,6 +124,8 @@ impl Tool {
             Self::FindScreen => (guide::FIND_SCREEN, guide::find_schema()),
             Self::Explain => (guide::EXPLAIN, guide::explain_schema()),
             Self::PatronSituation => (patron::DESCRIPTION, patron::schema()),
+            Self::ItemSituation => (item::DESCRIPTION, item::schema()),
+            Self::DeskCounts => (guide::DESK_COUNTS, guide::desk_schema()),
         };
         ToolOffer {
             name: self.name(),
@@ -155,6 +170,8 @@ pub struct Toolbox<'a> {
     pub guide: &'a dyn SystemGuide,
     /// The patrons, while the library accepts questions about them.
     pub patrons: Option<patron::PatronSide<'a>>,
+    /// Where the Items are and their holds, when circulation is in use.
+    pub items: Option<item::ItemSide<'a>>,
 }
 
 impl Toolbox<'_> {
@@ -197,6 +214,11 @@ impl Toolbox<'_> {
             Tool::PatronSituation => {
                 decoded(arguments).and_then(|asked| patron::run(self, references, &asked))
             }
+            Tool::ItemSituation => {
+                decoded(arguments).and_then(|asked| item::run(self, references, &asked))
+            }
+            Tool::DeskCounts => decoded(arguments)
+                .map(|guide::Nothing {}| guide::desk(self.guide.desk(), references)),
         };
         let (content, refused, shown) = match outcome {
             Ok((content, shown)) => (content, false, shown),
