@@ -514,6 +514,15 @@
     `itemBarcodeFallbackSearch`: whether a code no Item has is looked for in
     the catalog at the checkout. Migration 262 adds the column. It has no
     impact preview, because it changes no loan and no record.
+36. **The group "Returns the patron claims"** (evolution roadmap item
+    `W3-19`, part 2; [return claims](../circulation/return-claims.md), items
+    3, 5 and 19). `claim_returned_charge_fee`, from
+    `ClaimReturnedChargeFee`, is one of `ask` (the default), `charge` and
+    `no_charge`: whether the patron is charged for the loss when the claim
+    is made. `claim_returned_lost_value`, from `ClaimReturnedLostValue`, is
+    the lost status a claimed Item gets; zero, the default, uses
+    number 1, Lost. Neither has a preview: what patrons will claim is not known,
+    and no open claim changes. Its migration adds the two columns.
 
 28. **`require_payment_method`** (evolution roadmap item `W2-13`;
     [the patron's account](../circulation/account.md), item 54), in the group
@@ -617,7 +626,7 @@
     31 and 32.
 36. **The patron's account in the OPAC, a second row** (evolution roadmap
     item `W2-28`, seventh group). The domain `opac` has its own row,
-    `opac_account_settings` (migration 298), with one column per choice, empty at
+    `opac_account_settings` (migration 299), with one column per choice, empty at
     first:
     - `opac.account.patron_details` (Koha: `OPACPatronDetails`, yes):
       whether patrons ask to change their details;
@@ -643,7 +652,7 @@
       list sharing) stay in the file: each needs an address, a mail server or
       names of registries that the server checks when it starts.
 37. **The money of a lost Item, in the group "Debt and fines"** (evolution
-    roadmap item `W2-28`, eighth group). Migration 299 adds four columns,
+    roadmap item `W2-28`, eighth group). Migration 300 adds four columns,
     empty at first: `circulation.debt.charge_lost_items` (Koha:
     `WhenLostChargeReplacementFee`, yes),
     `circulation.debt.forgive_lost_item_fine` (Koha: `WhenLostForgiveFine`,
@@ -655,7 +664,7 @@
     effect and their proof are in
     [lost Items](../circulation/lost-items.md), items 4, 12, 16 and 20.
 38. **Credits that pay by themselves** (evolution roadmap item `W2-28`,
-    ninth group). Migration 299 adds one column, empty at first:
+    ninth group). Migration 300 adds one column, empty at first:
     `circulation.debt.auto_use_credits` (Koha: `AccountAutoReconcile`, no),
     in the group "Debt and fines". It has no key in the file, a change needs
     its reason, and the switch from Koha saves it. Its effect is in

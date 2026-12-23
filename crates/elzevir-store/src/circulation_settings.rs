@@ -172,6 +172,27 @@ const DESK_SEARCH_COLUMNS: [(&str, &str); 1] = [(
          CHECK (item_barcode_fallback_search IN (0, 1))",
 )];
 
+/// The group "Returns the patron claims" (migration 298; return-claims.md): whether a claim
+/// charges the patron, and the lost status of the Item; empty means Koha's value.
+const RETURN_CLAIM_COLUMNS: [(&str, &str); 2] = [
+    (
+        "claim_returned_charge_fee",
+        "ALTER TABLE circulation_settings ADD COLUMN claim_returned_charge_fee TEXT
+             CHECK (claim_returned_charge_fee IN ('ask', 'charge', 'no_charge'))",
+    ),
+    (
+        "claim_returned_lost_value",
+        "ALTER TABLE circulation_settings ADD COLUMN claim_returned_lost_value INTEGER
+             CHECK (claim_returned_lost_value BETWEEN 0 AND 4294967295)",
+    ),
+];
+
+/// Migration 298: adds the columns of the group "Returns the patron claims" that the row
+/// lacks.
+pub(crate) fn add_return_claim_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &RETURN_CLAIM_COLUMNS)
+}
+
 /// Migration 262: adds the column of the group "Search at the desk" when the row lacks it.
 pub(crate) fn add_desk_search_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &DESK_SEARCH_COLUMNS)
@@ -663,7 +684,7 @@ const AUTO_RETURN_COLUMN: [(&str, &str); 1] = [(
          CHECK (auto_return_checked_out IN (0, 1))",
 )];
 
-/// The choices about the money of a lost Item (migration 299; policy-choices.md, item 37),
+/// The choices about the money of a lost Item (migration 300; policy-choices.md, item 37),
 /// each empty at first.
 const LOST_ITEM_COLUMNS: [(&str, &str); 4] = [
     (
@@ -688,12 +709,12 @@ const LOST_ITEM_COLUMNS: [(&str, &str); 4] = [
     ),
 ];
 
-/// Migration 299: adds the columns of the choices about the money of a lost Item.
+/// Migration 300: adds the columns of the choices about the money of a lost Item.
 pub(crate) fn add_lost_item_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &LOST_ITEM_COLUMNS)
 }
 
-/// Whether credits pay by themselves (migration 299; policy-choices.md, item 38), empty at
+/// Whether credits pay by themselves (migration 300; policy-choices.md, item 38), empty at
 /// first.
 const AUTO_CREDITS_COLUMN: [(&str, &str); 1] = [(
     "auto_use_credits",
@@ -701,7 +722,7 @@ const AUTO_CREDITS_COLUMN: [(&str, &str); 1] = [(
          CHECK (auto_use_credits IN (0, 1))",
 )];
 
-/// Migration 299: adds the column of the credits that pay by themselves.
+/// Migration 300: adds the column of the credits that pay by themselves.
 pub(crate) fn add_auto_credits_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &AUTO_CREDITS_COLUMN)
 }
@@ -854,6 +875,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::RestrictFailedNotices => "restrict_failed_notices",
         ChoiceKey::PatronChangesPickup => "patron_changes_pickup",
         ChoiceKey::PatronLoanNotes => "patron_loan_notes",
+        ChoiceKey::ClaimReturnedChargeFee => "claim_returned_charge_fee",
+        ChoiceKey::ClaimReturnedLostValue => "claim_returned_lost_value",
         ChoiceKey::PolicyConsent => "policy_consent",
         ChoiceKey::UnsubscribeReflectionDays => "unsubscribe_reflection_days",
         ChoiceKey::ChangeStaffPassword => "change_staff_password",
