@@ -163,6 +163,7 @@ mod late_orders;
 mod library_list_adding;
 mod library_lists;
 mod link_lines;
+mod loan_counts;
 mod loan_notes;
 mod loan_refusals;
 mod manual_entry;
@@ -206,6 +207,7 @@ mod own_list_invitation;
 mod own_lists;
 mod page_contact;
 mod patron_account;
+mod patron_batch_change;
 mod patron_batches;
 mod patron_card;
 mod patron_cards;
@@ -235,6 +237,7 @@ mod payment_methods;
 mod personal_nav;
 mod pill_loans;
 mod policy_consent;
+mod policy_in_force;
 mod print_adjustments;
 mod print_images;
 mod print_notices;
@@ -249,6 +252,7 @@ mod record_fields;
 mod record_form;
 mod record_merging;
 mod record_order_lines;
+mod record_unmerging;
 mod record_use;
 mod refusal;
 mod registries;
@@ -347,9 +351,6 @@ pub struct WebConfig {
     /// The library's time zone, where "today" of a work list begins
     /// (docs/specs/catalog/facets.md, item 16).
     pub time_zone: jiff::tz::TimeZone,
-    /// Whether patrons suspend and resume their own holds on the OPAC and the API
-    /// (docs/specs/opac/patron-account.md, item 25a; Koha: `SuspendHoldsOpac`).
-    pub patrons_suspend_holds: bool,
     /// For how many days a returned loan keeps its patron, when the library set a period;
     /// the reading history page shows nothing older
     /// (docs/specs/circulation/lgpd.md, items 12 and 21).
@@ -369,16 +370,6 @@ pub struct WebConfig {
     /// The server sends the e-mail notices: `[notices.email]` is set
     /// (docs/specs/circulation/notices.md, item 47).
     pub notices_by_email: bool,
-    /// The hourly run cancels the holds past their last pickup day, `expire_waiting` in
-    /// `[circulation.holds]` (docs/specs/circulation/holds.md, item 18).
-    pub expires_waiting_holds: bool,
-    /// Whether patrons turn the automatic renewal of their loans on and off on the OPAC
-    /// (docs/specs/circulation/automatic-renewal.md, item 16; Koha:
-    /// `AllowPatronToControlAutorenewal`).
-    pub patrons_control_auto_renewal: bool,
-    /// Whether the desk lends Items to be used inside the library, due the same day
-    /// (docs/specs/circulation/checkout.md, item 19; Koha: `OnSiteCheckouts`).
-    pub on_site_checkouts: bool,
     /// Whether a new expected issue takes the note of the issue received before it
     /// (docs/specs/serials/receiving.md, item 20; Koha: `PreserveSerialNotes`).
     pub carry_notes: bool,
@@ -414,9 +405,6 @@ pub struct WebConfig {
     /// (docs/specs/acquisitions/orders.md, item 15; Koha: `MarcFieldsToOrder`,
     /// `MarcItemFieldsToOrder`).
     pub marc_order: elzevir_app::order_file::MarcOrderMapping,
-    /// Where a renewed enrolment's new period starts (docs/specs/circulation/patrons.md,
-    /// item 27; Koha: `BorrowerRenewalPeriodBase`).
-    pub enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase,
     /// Whether patrons ask to change their details on the OPAC, and whether those apply
     /// without the staff (docs/specs/opac/patron-account.md, items 47 and 50; Koha:
     /// `OPACPatronDetails`, `AutoApprovePatronProfileSettings`); `None` when off.
@@ -454,16 +442,12 @@ impl Default for WebConfig {
             public_address: None,
             author_table: None,
             time_zone: jiff::tz::TimeZone::UTC,
-            patrons_suspend_holds: true,
             reading_history_days: None,
             anonymize_expired_days: None,
             suggestions_days: None,
             policy_url: None,
             notices_copied: false,
             notices_by_email: false,
-            expires_waiting_holds: false,
-            patrons_control_auto_renewal: false,
-            on_site_checkouts: false,
             carry_notes: true,
             previous_issue_loanable: false,
             renewal_adds_suggestion: false,
@@ -476,7 +460,6 @@ impl Default for WebConfig {
             receipt_item_statuses:
                 elzevir_domain::acquisitions::receipt::ReceiptItemStatuses::default(),
             marc_order: elzevir_app::order_file::MarcOrderMapping::default(),
-            enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase::Now,
             patron_details: None,
             password_change: true,
             list_sharing: None,
@@ -2020,6 +2003,10 @@ fn appearance_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/escolhas",
             get(circulation_choices::form).post(circulation_choices::save),
+        )
+        .route(
+            "/equipe/admin/escolhas/do-arquivo",
+            post(circulation_choices::bring),
         )
         .route("/equipe/admin/escolhas/matriz", get(block_matrix::matrix))
         .route(
