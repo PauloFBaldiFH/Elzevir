@@ -35,6 +35,7 @@ mod high_holds;
 mod hold_closed_days;
 mod hold_days;
 mod hold_end;
+mod hold_fees;
 mod hold_notes;
 mod hold_override;
 mod hold_subjects;

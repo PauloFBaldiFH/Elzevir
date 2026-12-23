@@ -624,21 +624,35 @@ pub(crate) fn checkout(
     )
     .map_err(storage)?;
     let until = policy.holds_counted_until(request.at.date());
-    fill_at_checkout(
+    let at = request.at.to_string();
+    let filled = fill_at_checkout(
         connection,
         &rules,
         (&hold_item, item.instance),
         request.patron,
         answered,
-        (&request.at.to_string(), until),
+        (&at, until),
     )
     .map_err(storage)?;
+    let hold_fee = if filled {
+        crate::hold_fees::at_checkout(
+            connection,
+            &rules,
+            (request.patron, &hold_item),
+            policy,
+            (request.desk, request.at.date(), &at),
+        )
+        .map_err(storage)?
+    } else {
+        None
+    };
     Ok(WriteOutput::Circulation(CirculationOutput::CheckedOut(
         CheckedOut {
             loan,
             due,
             alerts: check.alerts,
             returned_from,
+            hold_fee,
         },
     )))
 }

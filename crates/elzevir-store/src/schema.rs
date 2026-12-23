@@ -1263,6 +1263,9 @@ const MIGRATIONS: &[&str] = &[
     // 291: the fields of an Item a limited account changes (policy-choices.md, item 64), a
     // column added by `circulation_settings::add_limited_item_fields_column`.
     "",
+    // 292: the choices about the fees of holds (policy-choices.md, item 65), columns added by
+    // `circulation_settings::add_hold_fee_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1432,6 +1435,9 @@ const HOLD_DESK_CHOICES_VERSION: i64 = 289;
 const SEVERAL_HOLDS_VERSION: i64 = 290;
 /// The migration that adds the fields of an Item a limited account changes.
 const LIMITED_ITEM_FIELDS_VERSION: i64 = 291;
+
+/// The migration that adds the choices about the fees of holds.
+const HOLD_FEES_VERSION: i64 = 292;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1740,6 +1746,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         LIMITED_ITEM_FIELDS_VERSION => {
             crate::circulation_settings::add_limited_item_fields_column(connection)?;
         }
+        HOLD_FEES_VERSION => crate::circulation_settings::add_hold_fee_columns(connection)?,
         _ => {}
     }
     Ok(())

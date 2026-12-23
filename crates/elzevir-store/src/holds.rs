@@ -237,8 +237,26 @@ pub(crate) fn hold_choices(
     connection: &Connection,
     patron: PatronId,
     instance: InstanceId,
-    (today, policy): (Date, &CirculationPolicy),
+    when: (Date, &CirculationPolicy),
 ) -> rusqlite::Result<Option<HoldChoices>> {
+    with_facts(
+        connection,
+        (patron, HoldPlacer::Patron),
+        instance,
+        when,
+        |facts| elzevir_domain::hold::hold_choices(facts),
+    )
+}
+
+/// Reads what the rules of holds ask about `instance` and the patron, and gives it to
+/// `answer`; `None` when the patron or the record is unknown.
+pub(crate) fn with_facts<T>(
+    connection: &Connection,
+    (patron, placer): (PatronId, HoldPlacer),
+    instance: InstanceId,
+    (today, policy): (Date, &CirculationPolicy),
+    answer: impl FnOnce(&HoldRequestFacts<'_>) -> T,
+) -> rusqlite::Result<Option<T>> {
     let Some(holder) = hold_patron(connection, patron, today)? else {
         return Ok(None);
     };
@@ -250,13 +268,8 @@ pub(crate) fn hold_choices(
     let holds = current_holds(connection, patron)?;
     let branches = branches(connection)?;
     let limits = limits_of(connection, items.iter().map(|shelved| &shelved.item))?;
-    let closed = shelf_pickup::closed(
-        connection,
-        (HoldPlacer::Patron, holder.category),
-        instance.0,
-        policy,
-    )?;
-    let facts = HoldRequestFacts {
+    let closed = shelf_pickup::closed(connection, (placer, holder.category), instance.0, policy)?;
+    Ok(Some(answer(&HoldRequestFacts {
         rules: &rules,
         patron: &holder,
         holds: &holds,
@@ -265,11 +278,10 @@ pub(crate) fn hold_choices(
         branches: &branches,
         limits: &limits,
         today,
-        placer: HoldPlacer::Patron,
+        placer,
         already_lent: already_lent(connection, patron, instance.0, policy)?,
         closed: &closed,
-    };
-    Ok(Some(elzevir_domain::hold::hold_choices(&facts)))
+    })))
 }
 
 /// Numbers the Instance's queue 1, 2, 3... in its current order, closing any gap; holds set
@@ -431,6 +443,14 @@ pub(crate) fn place_hold(
     let hold = connection.last_insert_rowid();
     fix_priority(connection, instance).map_err(storage)?;
     crate::hold_placed_notices::queue(connection, hold, &request.at, policy).map_err(storage)?;
+    let fee = crate::hold_fees::at_placement(
+        connection,
+        &facts,
+        (request.patron, target),
+        policy,
+        &request.at.to_string(),
+    )
+    .map_err(storage)?;
     let priority: u32 = connection
         .query_row("SELECT priority FROM holds WHERE id = ?1", [hold], |row| {
             row.get(0)
@@ -440,6 +460,7 @@ pub(crate) fn place_hold(
         HoldPlaced {
             hold: HoldId(hold),
             priority,
+            fee,
         },
     )))
 }
@@ -1018,7 +1039,7 @@ pub(crate) fn high_holds_record(
 /// After a checkout, fills the patron's own hold the Item answers, or else the patron's
 /// first hold on the Instance (of the record, or of this Item) when the rule
 /// `fill_other_biblio_holds_policy` (default on) lets it. The hold ends as `FILLED`. One that
-/// starts after `until` stays, as the patron asked for that day.
+/// starts after `until` stays, as the patron asked for that day. Whether a hold was filled.
 ///
 /// Koha: `C4::Reserves::MoveReserve` (without `cancelreserve`) and `Koha::Hold::fill`.
 pub(crate) fn fill_at_checkout(
@@ -1028,7 +1049,7 @@ pub(crate) fn fill_at_checkout(
     patron: PatronId,
     answered: Option<ItemHold>,
     (at, until): (&str, Date),
-) -> rusqlite::Result<()> {
+) -> rusqlite::Result<bool> {
     let own = match answered {
         Some(found) if found.patron == patron => Some(found.found.hold()),
         _ => connection
@@ -1043,7 +1064,7 @@ pub(crate) fn fill_at_checkout(
             .optional()?,
     };
     let Some(hold) = own else {
-        return Ok(());
+        return Ok(false);
     };
     let asked: Option<i64> =
         connection.query_row("SELECT item_id FROM holds WHERE id = ?1", [hold.0], |row| {
@@ -1067,7 +1088,7 @@ pub(crate) fn fill_at_checkout(
         )
         .is_none_or(|rule| rule.value != "0" && !rule.value.is_empty());
         if !fill {
-            return Ok(());
+            return Ok(false);
         }
     }
     connection.execute(
@@ -1080,7 +1101,8 @@ pub(crate) fn fill_at_checkout(
         params![hold.0, item.id.0, at],
     )?;
     connection.execute("DELETE FROM holds WHERE id = ?1", [hold.0])?;
-    fix_priority(connection, instance)
+    fix_priority(connection, instance)?;
+    Ok(true)
 }
 
 /// The holds past their end, in the queue or set aside: the hold, its Instance, its pickup
@@ -1116,8 +1138,10 @@ fn past_last_day(
 /// queue closes up. The Item stays where it is, for the checkin to find the next hold, unless
 /// the library chose to pass it on at once ([`pass_on`]).
 ///
-/// Koha: `C4::Reserves::CancelExpiredReserves` with no charge
-/// (`ExpireReservesMaxPickUpDelayCharge` 0);
+/// The patron of a hold that waited pays the fee of the rule `expire_reserves_charge`, when
+/// there is one.
+///
+/// Koha: `C4::Reserves::CancelExpiredReserves`;
 /// `misc/cronjobs/holds/cancel_expired_holds.pl`.
 pub(crate) fn expire_holds(
     connection: &Connection,
@@ -1143,8 +1167,11 @@ pub(crate) fn expire_holds(
         });
     }
     let ended_at = at.to_string();
+    let rules = read_rules(connection).map_err(storage)?;
     let mut freed = Vec::new();
     for (hold, instance, pickup, _) in &expired {
+        crate::hold_fees::of_expired(connection, &rules, *hold, (at.date(), &ended_at))
+            .map_err(storage)?;
         if policy.pass_expired_hold_on().value
             && let Some(item) = waiting_item(connection, *hold).map_err(storage)?
         {

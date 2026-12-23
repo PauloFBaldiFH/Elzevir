@@ -30,6 +30,7 @@ pub mod high_holds;
 pub mod hold;
 pub mod hold_days;
 pub mod hold_end;
+pub mod hold_fee;
 pub mod hold_note;
 pub mod hold_queue;
 pub mod hold_reminder;

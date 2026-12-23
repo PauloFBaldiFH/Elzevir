@@ -448,6 +448,10 @@ pub(crate) async fn change(
             outcome.notices.push(ok(
                 t.get_numbers("hold-placed", &[("position", u64::from(placed.priority))])
             ));
+            let fee = placed
+                .fee
+                .map(|fee| ok(crate::hold_fee_texts::placed(t, fee)));
+            outcome.notices.extend(fee);
         }
         Ok(Ok(CirculationOutput::HoldCancelled)) => {
             outcome.notices.push(ok(t.get("hold-cancelled")));

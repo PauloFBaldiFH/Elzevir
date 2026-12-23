@@ -17,6 +17,7 @@ use elzevir_domain::high_holds::IgnoredStatus;
 use elzevir_domain::hold::HoldPickup;
 use elzevir_domain::hold_days::RequiredHoldDays;
 use elzevir_domain::hold_end::HoldEndUnit;
+use elzevir_domain::hold_fee::{HoldFeeMoment, TitleHoldFee};
 use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::opac_policy::{OpacPolicy, OpacRow};
 use elzevir_domain::patron::EnrolmentRenewalBase;
@@ -707,6 +708,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::PassExpiredHoldOn => boolean(policy.pass_expired_hold_on()),
         ChoiceKey::PrintSlipWhenSetAside => boolean(policy.print_slip_when_set_aside()),
         ChoiceKey::SeveralTitles => boolean(policy.several_titles()),
+        ChoiceKey::HoldFeeMode => by_name(policy.hold_fee_mode(), HoldFeeMoment::koha_name),
+        ChoiceKey::TitleHoldFee => by_name(policy.title_hold_fee(), TitleHoldFee::koha_name),
         ChoiceKey::SeveralItems => boolean(policy.several_items()),
         ChoiceKey::PatronNotes => boolean(policy.patron_hold_notes()),
         ChoiceKey::PatronsChooseLaterDay => boolean(policy.patrons_choose_later_day()),

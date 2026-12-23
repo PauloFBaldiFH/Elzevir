@@ -257,8 +257,10 @@ pub const fn rule_effect(kind: RuleKind) -> RuleEffect {
         | K::Daysmode
         | K::Decreaseloanholds
         | K::FillOtherBiblioHoldsPolicy
+        | K::ExpireReservesCharge
         | K::Fine
         | K::Finedays
+        | K::HoldFee
         | K::Firstremind
         | K::Hardduedate
         | K::Hardduedatecompare
@@ -292,9 +294,7 @@ pub const fn rule_effect(kind: RuleKind) -> RuleEffect {
         | K::SuspensionChargeperiod
         | K::WaitingHoldCancellation => RuleEffect::Decides,
         K::Note => RuleEffect::Note,
-        K::HoldFee | K::ExpireReservesCharge | K::Rentaldiscount => {
-            RuleEffect::StoredWithoutEffect(PendingRule::Fees)
-        }
+        K::Rentaldiscount => RuleEffect::StoredWithoutEffect(PendingRule::Fees),
         // `recall_overdue_fine` has a reader in the fine calculation, but no recall ever
         // happens, so it changes nothing (Pass 3, document 10, section 3).
         K::RecallsAllowed

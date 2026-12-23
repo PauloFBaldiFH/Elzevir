@@ -19,6 +19,7 @@ use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
 use elzevir_domain::hold::HoldPickup;
 use elzevir_domain::hold_days::RequiredHoldDays;
 use elzevir_domain::hold_end::HoldEndUnit;
+use elzevir_domain::hold_fee::{HoldFeeMoment, TitleHoldFee};
 use elzevir_domain::item_fields::ItemFields;
 use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::opac_policy::OpacRow;
@@ -173,7 +174,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     expired_patron_may_not, credits_lower_renewal_debt,
                     staff_set_automatic_renewal, renew_when_fine_is_paid, pickup_where_on_shelf,
                     patron_notes, terminal_holds_wait,
-                    allow_hold_policy_override, pass_expired_hold_on, print_slip_when_set_aside, several_titles, several_items
+                    allow_hold_policy_override, pass_expired_hold_on, print_slip_when_set_aside, several_titles, several_items,
+                    hold_fee_mode, title_hold_fee
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -286,6 +288,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     print_slip_when_set_aside: flag(row, 88)?,
                     several_titles: flag(row, 89)?,
                     several_items: flag(row, 90)?,
+                    hold_fee_mode: named(row, 91, HoldFeeMoment::from_koha)?,
+                    title_hold_fee: named(row, 92, TitleHoldFee::from_koha)?,
                 })
             },
         )

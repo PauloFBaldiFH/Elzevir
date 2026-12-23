@@ -74,6 +74,7 @@ fn a_checkout_is_in_the_patron_and_the_item_history() {
             due: now(),
             alerts: Vec::new(),
             returned_from,
+            hold_fee: None,
         }));
         touched(&command, &output)
     };

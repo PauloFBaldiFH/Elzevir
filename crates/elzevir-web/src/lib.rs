@@ -110,6 +110,7 @@ mod fund_uses;
 mod funds;
 mod generated;
 mod history;
+mod hold_fee_texts;
 mod hold_history;
 mod hold_queue;
 mod hold_reasons;

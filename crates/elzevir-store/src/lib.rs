@@ -121,6 +121,7 @@ mod expression;
 mod history;
 mod hold_cancellation_notice;
 mod hold_cancellation_requests;
+mod hold_fees;
 mod hold_history;
 mod hold_placed_notices;
 mod hold_queue;

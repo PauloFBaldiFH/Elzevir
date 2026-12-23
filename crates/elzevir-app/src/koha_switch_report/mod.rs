@@ -58,7 +58,7 @@ pub enum SwitchStep {
 }
 
 /// The preferences a step of the switch reads, and the step.
-const READ_BY_THE_SWITCH: [(&str, SwitchStep); 17] = [
+const READ_BY_THE_SWITCH: [(&str, SwitchStep); 18] = [
     ("UseBranchTransferLimits", SwitchStep::TransferLimits),
     ("BranchTransferLimitsType", SwitchStep::TransferLimits),
     ("ChildNeedsGuarantor", SwitchStep::Guarantors),
@@ -77,6 +77,10 @@ const READ_BY_THE_SWITCH: [(&str, SwitchStep); 17] = [
     ("finesMode", SwitchStep::FineValues),
     ("useDaysMode", SwitchStep::GeneralRule),
     ("ReservesMaxPickUpDelay", SwitchStep::GeneralRule),
+    (
+        "ExpireReservesMaxPickUpDelayCharge",
+        SwitchStep::GeneralRule,
+    ),
     ("hidelostitems", SwitchStep::PublicVisibility),
     ("OpacHiddenItemsHidesRecord", SwitchStep::PublicVisibility),
 ];

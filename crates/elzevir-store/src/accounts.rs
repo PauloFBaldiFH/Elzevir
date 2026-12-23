@@ -119,6 +119,44 @@ pub(crate) fn add_debit(
     )
 }
 
+/// A fee about no loan.
+pub(crate) struct Fee {
+    /// Who pays.
+    pub(crate) patron: PatronId,
+    /// Its type.
+    pub(crate) kind: DebitType,
+    /// How much.
+    pub(crate) amount: Money,
+    /// The Item, when it is about one.
+    pub(crate) item: Option<i64>,
+    /// The branch it belongs to.
+    pub(crate) branch: Option<BranchId>,
+    /// What it is for, when it is about no Item.
+    pub(crate) note: Option<String>,
+}
+
+/// Adds the fee, with its `CREATE` movement.
+///
+/// Koha: `Koha::Account::add_debit`.
+pub(crate) fn add_fee(connection: &Connection, fee: &Fee, at: &str) -> rusqlite::Result<()> {
+    connection.execute(
+        "INSERT INTO account_lines (patron_id, debit_type, amount, outstanding, item_id,
+                                    branch_id, note, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, ?7, ?7)",
+        params![
+            fee.patron.0,
+            fee.kind.code(),
+            fee.amount.0,
+            fee.item,
+            fee.branch.map(|branch| branch.0),
+            fee.note,
+            at
+        ],
+    )?;
+    let line = connection.last_insert_rowid();
+    offset(connection, line, "CREATE", fee.amount.0, at)
+}
+
 /// The loan a debit is about.
 pub(crate) struct OverdueLoan {
     /// `loans.id`.

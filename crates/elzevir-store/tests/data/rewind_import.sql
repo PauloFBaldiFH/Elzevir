@@ -1,3 +1,6 @@
+-- Undo migration 292 (the choices about the fees of holds).
+ALTER TABLE circulation_settings DROP COLUMN title_hold_fee;
+ALTER TABLE circulation_settings DROP COLUMN hold_fee_mode;
 -- Undo migration 291 (the fields of an Item a limited account changes).
 ALTER TABLE staff_settings DROP COLUMN limited_item_fields;
 -- Undo migration 290 (holds on several titles or Items in one step).
