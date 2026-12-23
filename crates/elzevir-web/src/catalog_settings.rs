@@ -380,7 +380,8 @@ pub(crate) async fn save(
 /// others stay the defaults of the model, because a profile saved without a rule means them.
 fn starting_profile() -> Profile {
     use elzevir_app::call_number::{
-        BiographyRule, Corporate, CriticismRule, LanguageMark, TitleRule, TranslatorMark,
+        BiographyRule, CompiledRule, Corporate, CriticismRule, EventRule, LanguageMark, TitleRule,
+        TranslatorMark,
     };
     Profile {
         corporate: Corporate::Base,
@@ -389,14 +390,16 @@ fn starting_profile() -> Profile {
         translator: TranslatorMark::Always,
         biography: BiographyRule::Subject,
         criticism: CriticismRule::Author,
+        compiled: CompiledRule::Title,
+        event: EventRule::Year,
         ..Profile::default()
     }
 }
 
 fn profile_form(t: &I18n, name: &str, p: &Profile) -> ProfileForm {
     use elzevir_app::call_number::{
-        BiographyRule, Corporate, CriticismRule, LanguageMark, Personal, ShelfArea, TableDigits,
-        TitleRule, TranslatorMark,
+        BiographyRule, CompiledRule, Corporate, CriticismRule, EventRule, LanguageMark, Personal,
+        ShelfArea, TableDigits, TitleRule, TranslatorMark,
     };
     let frequency = |f| match f {
         Frequency::All => "all",
@@ -438,6 +441,14 @@ fn profile_form(t: &I18n, name: &str, p: &Profile) -> ProfileForm {
         criticism: match p.criticism {
             CriticismRule::Critic => "critic",
             CriticismRule::Author => "author",
+        },
+        compiled: match p.compiled {
+            CompiledRule::Organizer => "organizer",
+            CompiledRule::Title => "title",
+        },
+        event: match p.event {
+            EventRule::Usual => "usual",
+            EventRule::Year => "year",
         },
         translator: match p.translator {
             TranslatorMark::Never => "never",

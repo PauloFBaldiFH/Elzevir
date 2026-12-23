@@ -130,6 +130,7 @@ mod tests {
             renewed: renewed.map(at),
             renewals: u32::from(renewed.is_some()),
             renewals_left: 0,
+            renewable_from: None,
             on_site: false,
             auto_renewal: None,
         }

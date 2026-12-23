@@ -20,6 +20,7 @@ use crate::patrons::{CategoryChange, PatronOutput};
 use crate::registries::{RegistryChange, RegistryEntry};
 use crate::serial_alerts::{SerialAlertChange, SerialAlertCommand};
 use crate::serial_issues::IssueCommand;
+use crate::source_servers::{ServerCommand, ServerOutput};
 use crate::staff_profiles::ProfileCommand;
 use crate::subscriptions::{SubscriptionCommand, SubscriptionOutput};
 use crate::vendors::{VendorCommand, VendorOutput};
@@ -106,6 +107,29 @@ pub(super) fn vendor(command: &VendorCommand, output: &WriteOutput) -> Touched {
         | VendorCommand::DeleteContract(_)
         | VendorCommand::ChangePaymentMethod(_) => Touched::Nothing(Untouched::NoHistory),
         VendorCommand::MigrateKoha(_) => Touched::Nothing(Untouched::Bulk),
+    }
+}
+
+/// A server records are copied from. The servers of the file each start their History with
+/// the entry; a mark is the operator's own and shows in none.
+pub(super) fn source_server(command: &ServerCommand, output: &WriteOutput) -> Touched {
+    match command {
+        ServerCommand::Add(_) | ServerCommand::EnterFromFile(_) => {
+            match as_variant!(output, WriteOutput::SourceServers) {
+                Some(ServerOutput::Saved { id, .. }) => one(E::SourceServer, id.0),
+                Some(ServerOutput::Entered(ids)) => Touches::default()
+                    .ids(E::SourceServer, ids.iter().map(|id| id.0))
+                    .or(Untouched::Run),
+                Some(ServerOutput::Moved | ServerOutput::Removed | ServerOutput::Marked) | None => {
+                    Touched::Nothing(Untouched::Run)
+                }
+            }
+        }
+        ServerCommand::Edit { id, .. }
+        | ServerCommand::SetState { id, .. }
+        | ServerCommand::Move { id, .. }
+        | ServerCommand::Remove { id, .. } => one(E::SourceServer, id.0),
+        ServerCommand::Mark { .. } => Touched::Nothing(Untouched::NoHistory),
     }
 }
 
@@ -407,9 +431,10 @@ pub(super) fn registry(change: &RegistryChange, output: &CatalogOutput) -> Touch
             .copied()
             .flatten(),
         RegistryChange::Rename { entry, .. } | RegistryChange::Delete(entry) => Some(*entry),
-        RegistryChange::Contact { branch, .. } | RegistryChange::BarcodePrefix { branch, .. } => {
-            Some(RegistryEntry::Branch(*branch))
-        }
+        RegistryChange::Contact { branch, .. }
+        | RegistryChange::BarcodePrefix { branch, .. }
+        | RegistryChange::NewItemPlace { branch, .. } => Some(RegistryEntry::Branch(*branch)),
+        RegistryChange::KohaNewItemPlace { .. } => return Touched::Nothing(Untouched::Bulk),
     };
     match entry {
         Some(RegistryEntry::Branch(branch)) => one(E::Branch, branch.0),

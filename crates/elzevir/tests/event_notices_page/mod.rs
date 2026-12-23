@@ -121,6 +121,7 @@ fn renewal_and_hold(data: &Path, patron: PatronId) {
             confirmed: false,
             exception: None,
             keep_loan_period: false,
+            chosen_due: None,
             at: at.clone(),
         }),
         CirculationCommand::Renew(RenewRequest {
