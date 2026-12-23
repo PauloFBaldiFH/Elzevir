@@ -3,7 +3,8 @@
 //! Studio runs them, against the table that holds them.
 
 use elzevir_app::accounts::LineKind;
-use elzevir_app::reports::run::{Cell, RunError};
+use elzevir_app::reports::run::RunError;
+use elzevir_app::reports::studio::Cell;
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
@@ -58,7 +59,7 @@ fn a_line_is_of_its_branch_and_of_the_one_of_the_patron() {
         [
             "1 | 1 | 7 | 0 | 1001 | 501 | 501 | 2024-03-01 | A1 | East",
             // Made at the other branch, for a patron of this one. Its Item is gone.
-            "2 | 1 | 4 | 0 | 2999 | 2999 | 2999 | 2024-03-02 | - | -",
+            "2 | 1 | 4 | 0 | 2999 | 2999 | 2999 | 2024-03-02 | - | West",
             "3 | 0 | 108 | 0 | -500 | 0 | 0 | 2024-03-02 | - | East",
             "4 | 1 | 5 | 0 | 10 | 10 | 10 | 2024-03-03 | - | East",
             "6 | 0 | 103 | 1 | -30 | 0 | 0 | 2024-03-04 | - | East",
