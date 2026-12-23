@@ -77,6 +77,12 @@ impl HistoryReader for ElzevirStore {
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
+    fn merges_of(&self, block: EntityRef) -> Result<Vec<i64>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::record_merge::merges_of(c, block))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
     /// Reads `import_source_rows` and their activity, never the batch, so the panel
     /// outlives the staged files (import-recipe.md, Keeping preserved cells, point 7).
     fn import_origin(
