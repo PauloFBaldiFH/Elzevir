@@ -1,0 +1,25 @@
+{# A manual charge or a manual credit (docs/specs/circulation/account.md, items 38 to 42). #}
+{% extends "staff_base.html" %}
+{% block scope %}leitores{% endblock %}
+{% block title %}{% if credit %}{{ t.get("account-manual-credit-title") }}{% else %}{{ t.get("account-manual-charge-title") }}{% endif %}{% endblock %}
+{% block content %}
+<div class="patron-form manual-entry">
+<p class="back-link"><a href="/equipe/leitores/{{ id }}?secao=conta">{{ name }}</a></p>
+<h1>{% if credit %}{{ t.get("account-manual-credit-title") }}{% else %}{{ t.get("account-manual-charge-title") }}{% endif %}</h1>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<p class="form-hint">{% if credit %}{{ t.get("account-manual-credit-hint") }}{% else %}{{ t.get("account-manual-charge-hint") }}{% endif %}</p>
+<form method="post" action="/equipe/leitores/{{ id }}/conta/{% if credit %}credito{% else %}debito{% endif %}" class="registry-contact" data-warn-unsaved{% if !typed.is_empty() %}="typed"{% endif %}>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="send" value="{{ send }}">
+  {% for desk in desks %}{% if desk.selected %}<input type="hidden" name="desk" value="{{ desk.id }}"><p class="desk-branch">{{ t.get("account-manual-desk") }} <strong>{{ desk.name }}</strong></p>{% endif %}{% endfor %}
+  <p><label for="entry-amount">{{ t.get("account-amount-to-pay") }}</label>
+  <input type="text" id="entry-amount" name="amount" inputmode="decimal" maxlength="12" required autofocus autocomplete="off" value="{{ typed.amount }}"></p>
+  <p><label for="entry-reason">{{ t.get("account-manual-reason") }}</label>
+  <textarea id="entry-reason" name="reason" rows="2" maxlength="500" required aria-describedby="entry-reason-hint">{{ typed.reason }}</textarea></p>
+  <p class="form-hint" id="entry-reason-hint">{{ t.get("account-manual-reason-hint") }}</p>
+  <p><label for="entry-barcode">{{ t.get("account-manual-barcode") }}</label>
+  <input type="text" id="entry-barcode" name="barcode" maxlength="64" autocomplete="off" value="{{ typed.barcode }}"></p>
+  <button type="submit">{% if credit %}{{ t.get("account-manual-credit-post") }}{% else %}{{ t.get("account-manual-charge-post") }}{% endif %}</button>
+</form>
+</div>
+{% endblock %}

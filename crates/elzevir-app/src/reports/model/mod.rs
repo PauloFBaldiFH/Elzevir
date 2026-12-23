@@ -8,6 +8,8 @@
 
 mod entities;
 
+use jiff::ToSpan;
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use super::projections::Owner;
@@ -258,6 +260,78 @@ pub enum FixedList {
     NoticeChannel,
     /// `crate::notice_center::NoticeState`.
     NoticeState,
+    /// The days of the week, from 0 for Sunday, as the calendar of the library numbers them.
+    Weekday,
+    /// The months of a year, from 1.
+    MonthOfYear,
+}
+
+/// What a calendar day is part of, or is within it. A field of days has them all, each named
+/// after a dot (`acquired_on.month`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DayPart {
+    /// The year, a number.
+    Year,
+    /// The month of its year, held as its first day.
+    Month,
+    /// The week, held as its first day, a Sunday.
+    Week,
+    /// The month whatever the year.
+    MonthOfYear,
+    /// The day of the month, a number.
+    DayOfMonth,
+    /// The day of the week.
+    Weekday,
+}
+
+impl DayPart {
+    /// Every part, the longest first.
+    pub const ALL: [Self; 6] = [
+        Self::Year,
+        Self::Month,
+        Self::Week,
+        Self::MonthOfYear,
+        Self::DayOfMonth,
+        Self::Weekday,
+    ];
+
+    /// How a definition names it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Year => "year",
+            Self::Month => "month",
+            Self::Week => "week",
+            Self::MonthOfYear => "month_of_year",
+            Self::DayOfMonth => "day_of_month",
+            Self::Weekday => "weekday",
+        }
+    }
+
+    /// The type of its values.
+    #[must_use]
+    pub const fn kind(self) -> Kind {
+        match self {
+            Self::Year | Self::DayOfMonth => Kind::Number,
+            Self::Month | Self::Week => Kind::Date,
+            Self::MonthOfYear => Kind::Fixed(FixedList::MonthOfYear),
+            Self::Weekday => Kind::Fixed(FixedList::Weekday),
+        }
+    }
+
+    /// The day that stands for the month or the week of this one, which is itself in the
+    /// other parts.
+    #[must_use]
+    pub fn start(self, day: Date) -> Date {
+        match self {
+            Self::Month => day.first_of_month(),
+            Self::Week => {
+                let since = i64::from(day.weekday().to_sunday_zero_offset());
+                day.saturating_sub(since.days())
+            }
+            Self::Year | Self::MonthOfYear | Self::DayOfMonth | Self::Weekday => day,
+        }
+    }
 }
 
 /// The list that names the values of a coded field.

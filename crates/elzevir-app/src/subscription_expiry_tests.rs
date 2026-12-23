@@ -14,7 +14,7 @@ use crate::serial_issues::IssueId;
 use crate::serials::{FrequencyId, PatternId};
 use crate::subscriptions::{HistorySettings, SubscriptionDraft, SubscriptionId};
 
-fn subscription(end: Option<Date>, length: Option<Length>) -> Subscription {
+pub(crate) fn subscription(end: Option<Date>, length: Option<Length>) -> Subscription {
     Subscription {
         id: SubscriptionId(1),
         draft: SubscriptionDraft {
@@ -54,7 +54,7 @@ fn subscription(end: Option<Date>, length: Option<Length>) -> Subscription {
     }
 }
 
-fn issue(id: i64, planned: Option<Date>, published: Option<Date>) -> Issue {
+pub(crate) fn issue(id: i64, planned: Option<Date>, published: Option<Date>) -> Issue {
     Issue {
         id: IssueId(id),
         state: IssueState::Arrived,

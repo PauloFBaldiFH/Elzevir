@@ -39,6 +39,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
             "auto_renew",
             "guarantor_sees_checkouts",
             "guarantor_sees_fines",
+            "password_set_by_staff",
         ],
         export: &["patron"],
         anonymized: Anonymized::Custom,
@@ -177,7 +178,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
         table: "account_lines",
         links: &["patron_id"],
         through: None,
-        personal: &[],
+        personal: &["note"],
         other: &[
             "id",
             "debit_type",
@@ -191,14 +192,16 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
             "staff_id",
             "created_at",
             "updated_at",
-            "note",
             "send_id",
+            "payment_method",
         ],
         export: &["account_lines"],
-        anonymized: Anonymized::Kept,
+        anonymized: Anonymized::Cleared,
         movement: &[("patron_id", Movement::Account)],
-        why: Some("A debt stays on the anonymized record's account (edge case 3)."),
-        statement: None,
+        why: Some(
+            "A debt stays on the anonymized record's account (edge case 3); what the staff wrote about the person goes, here and in the audit log (item 5).",
+        ),
+        statement: Some("UPDATE account_lines SET note = NULL WHERE patron_id = ?1"),
     },
     PersonalTable {
         table: "account_offsets",
@@ -223,7 +226,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
         table: "patron_restrictions",
         links: &["patron_id"],
         through: None,
-        personal: &["reason", "patron_text"],
+        personal: &["reason", "patron_text", "origin"],
         other: &[
             "id",
             "kind",
@@ -236,10 +239,10 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
         anonymized: Anonymized::Cleared,
         movement: &[("patron_id", Movement::Restrictions)],
         why: Some(
-            "The restriction stays on the anonymized record, which names no one; what the staff wrote about the person goes, here and in the audit log (item 5).",
+            "The restriction stays on the anonymized record, which names no one; what the staff wrote about the person goes, here and in the audit log (item 5), and so does the late return a suspension came from.",
         ),
         statement: Some(
-            "UPDATE patron_restrictions SET reason = NULL, patron_text = NULL WHERE patron_id = ?1",
+            "UPDATE patron_restrictions SET reason = NULL, patron_text = NULL, origin = NULL WHERE patron_id = ?1",
         ),
     },
     PersonalTable {

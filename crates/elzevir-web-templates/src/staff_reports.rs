@@ -13,9 +13,12 @@ pub struct StaffReports<'a> {
     pub studio: bool,
     /// Show the branch-scoped circulation report link.
     pub circulation: bool,
+    /// Show the report of the payments received.
+    pub payments: bool,
     /// Interface texts.
     pub t: &'a I18n,
-    /// The report asked for: `circulacao`, `acervo` or `leitores`; empty for none.
+    /// The report asked for: `circulacao`, `acervo`, `leitores` or
+    /// `recebido`; empty for none.
     pub report: &'a str,
     /// The first day of the period, as typed.
     pub from: &'a str,
