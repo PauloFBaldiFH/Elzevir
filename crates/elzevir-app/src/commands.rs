@@ -8,7 +8,7 @@ use crate::reports::studio::LibraryChange;
 use crate::restrictions::StaffRestrictionCommand;
 use std::collections::BTreeSet;
 
-use elzevir_domain::account::PaymentKind;
+use elzevir_domain::account::{PaymentKind, Reduction};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
 use serde::{Deserialize, Serialize};
@@ -336,6 +336,11 @@ enum AuditPayload<'a> {
     },
     Erasure {
         patron: PatronId,
+    },
+    /// Whose answer to the privacy policy, and which (privacy-policy-consent.md, item 11).
+    PolicyAnswer {
+        patron: PatronId,
+        accepted: bool,
     },
     /// Whose note and of which Item, never its text (loan-notes.md, item 12).
     LoanNote {
@@ -750,6 +755,8 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::Enrolment(command) => command.kind(),
         PatronCommand::Details(command) => command.kind(),
         PatronCommand::Erasure(command) => command.kind(),
+        PatronCommand::AnswerPolicy(_) => "patrons.answer_policy",
+        PatronCommand::CloseAccount(_) => "patrons.close_account",
         PatronCommand::Message(command) => command.kind(),
         PatronCommand::Batch(command) => command.kind(),
     }
@@ -1412,6 +1419,10 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
         PatronCommand::Erasure(command) => AuditPayload::Erasure {
             patron: command.patron(),
         },
+        PatronCommand::AnswerPolicy(answer) => AuditPayload::PolicyAnswer {
+            patron: answer.patron,
+            accepted: answer.accepted,
+        },
         // Without names: an outside guarantor is personal data (guarantors.md, item 8).
         PatronCommand::SetGuarantors { patron, guarantors } => AuditPayload::Guarantors {
             guarantee: *patron,
@@ -1450,6 +1461,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         // Koha: `circulate_remaining_permissions` for the desk, which here also marks
         // printed notices and sends notices again (staff-profiles.md, item 41).
         CirculationCommand::Checkout(_)
+        | CirculationCommand::UndoCheckout(_)
         | CirculationCommand::Checkin(_)
         | CirculationCommand::Renew(_)
         | CirculationCommand::MarkNotice { .. }
@@ -1487,8 +1499,17 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
             ..
         })
         | CirculationCommand::VoidCredit(_) => Permission::WriteOff,
+        // Koha: `updatecharges.manual_invoice` and `manual_credit`.
+        CirculationCommand::PostManual(_) => Permission::ManualCharges,
+        // Koha: `updatecharges.discount`, and `refund` with its payout.
+        CirculationCommand::ReduceCharge(request) => match request.reduction {
+            Reduction::Discount => Permission::Discount,
+            Reduction::Refund(_) => Permission::Refund,
+        },
         // Koha: `updatecharges.remaining_permissions`.
-        CirculationCommand::Pay(_) => Permission::ReceivePayments,
+        CirculationCommand::Pay(_) | CirculationCommand::UseCredits(_) => {
+            Permission::ReceivePayments
+        }
         // Koha: `parameters.manage_circ_rules`.
         CirculationCommand::SetRules(change) => change
             .needs()

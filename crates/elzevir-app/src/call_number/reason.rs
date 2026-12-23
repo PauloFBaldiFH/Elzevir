@@ -85,6 +85,8 @@ pub struct Reasons {
     pub event: Option<super::EventUsed>,
     /// How sure the table of the Library of Congress is, when it gave the Cutter.
     pub cutter: Option<LcSource>,
+    /// The book number that came with the classification, when there is one.
+    pub recorded: Option<super::Recorded>,
 }
 
 /// Why a heading or title gives no safe entry. Each one needs a person's decision, so a
