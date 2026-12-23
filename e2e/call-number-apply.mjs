@@ -219,13 +219,20 @@ async function buildLayout(context, base, name) {
   assert.match(page.url(), /modelo=school/, `${name}: a reader's Enter does not save`);
   assert.equal(await barcode.inputValue(), "", `${name}: the field is ready for the next book`);
   assert.ok(await barcode.evaluate((field) => field === document.activeElement), `${name}: and keeps the focus`);
+  // The library's label is drawn with that number, and its lines are said (section 39).
+  const label = trial.getByRole("img", { name: `Lines of the label: ${letters.replaceAll(" ", " | ")}` });
+  await label.waitFor();
+  const drawn = await label.locator("svg").boundingBox();
+  assert.ok(drawn.width > 100 && drawn.height > 40, `${name}: the label is drawn`);
   // A change of the profile shows the new number of the same book.
   await fresh.getByRole("checkbox", { name: "Author notation" }).uncheck();
   await page.waitForFunction((old) => !document.querySelector("#call-new .call-trial output").textContent.includes(old), `${letters}\n`);
   assert.equal(await proposed(), letters.replace(/ [A-Z]{3}$/, ""), `${name}: the number without the notation`);
+  assert.equal(await trial.locator(".call-trial-label [role=img]").getAttribute("aria-label"), `Lines of the label: ${(await proposed()).replaceAll(" ", " | ")}`);
   await barcode.fill("T9");
   await barcode.press("Enter");
   await told.filter({ hasText: "No book has the barcode “T9”" }).waitFor();
+  assert.ok(await trial.locator(".call-trial-label").isHidden(), `${name}: no label without a book`);
   await page.close();
 }
 

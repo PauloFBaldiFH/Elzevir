@@ -1,3 +1,10 @@
+-- Undo migration 301 (the donors and the permission `gifts`).
+DROP TABLE donors;
+DELETE FROM staff_permissions WHERE permission = 'gifts';
+DELETE FROM staff_profile_permissions WHERE permission = 'gifts';
+-- Undo migration 300 (what undoes a merge of authorities).
+DROP TABLE authority_merge_works;
+DROP TABLE authority_merge_undo;
 -- Undo migration 299 (the login of the servers records are copied from).
 DROP TABLE source_server_logins;
 -- Undo migration 298 (the claims; its choices go with `circulation_settings` below).

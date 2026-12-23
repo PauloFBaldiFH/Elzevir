@@ -34,6 +34,9 @@ pub struct StaffCatalog<'a> {
     /// Whether the person keeps the library's lists, and so may add to them from an
     /// Instance's card or the selection (docs/specs/opac/lists.md, item 10).
     pub list_adding: ListAdding,
+    /// Whether an Instance's card leads to the subjects read from a photograph
+    /// (docs/specs/catalog/ai-proposals.md).
+    pub photo_subjects: PhotoSubjects,
     /// The query, empty when browsing.
     pub query: &'a str,
     /// Records found, for a search.
@@ -101,6 +104,25 @@ pub enum ListAdding {
 
 impl ListAdding {
     /// Whether the controls show.
+    #[must_use]
+    pub const fn offered(self) -> bool {
+        matches!(self, Self::Offered)
+    }
+}
+
+/// Whether the cards offer subjects read from a photograph
+/// (docs/specs/catalog/ai-proposals.md, "Subjects from a photograph").
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum PhotoSubjects {
+    /// The photograph function is on, for staff who catalog.
+    Offered,
+    /// Nothing about it shows.
+    #[default]
+    Hidden,
+}
+
+impl PhotoSubjects {
+    /// Whether the link shows.
     #[must_use]
     pub const fn offered(self) -> bool {
         matches!(self, Self::Offered)

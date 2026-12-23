@@ -269,7 +269,7 @@ fn within(text: &str, most: usize, field: ContactField) -> Result<String, Contac
 }
 
 /// Text before and after one `@`, with no space, as a patron's address is checked.
-fn is_email(text: &str) -> bool {
+pub(super) fn is_email(text: &str) -> bool {
     text.split_once('@')
         .is_some_and(|(user, host)| !user.is_empty() && !host.is_empty() && !host.contains('@'))
         && !text.chars().any(char::is_whitespace)
