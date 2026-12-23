@@ -9353,6 +9353,44 @@ assistant-edit-changed = O registro ou o assunto mudou depois de mostrado, entã
 assistant-edit-refused = O acervo não aceitou esta mudança, e nada foi mudado. Abra o registro e mude pelo formulário, que mostra o que cada campo precisa.
 assistant-edit-busy = O sistema está ocupado, e nada foi mudado. Peça de novo daqui a pouco.
 assistant-edit-unsure = A mudança não terminou como esperado. Abra o registro para ver se ele mudou antes de tentar de novo.
+assistant-name-title = Correção de um nome:
+assistant-name-reach = { $works ->
+    [0] Nenhuma obra tem este nome agora, então nenhum registro muda.
+    [one] Muda 1 obra e { $instances ->
+        [one] 1 registro
+       *[other] { $instances } registros
+    }.
+   *[other] Muda { $works } obras e { $instances ->
+        [one] 1 registro
+       *[other] { $instances } registros
+    }.
+}
+assistant-name-old-form = A forma antiga fica como variante, e quem buscar por ela continua achando os registros.
+assistant-name-one-work = Se o nome está errado em uma obra só, não confirme: abra o nome no acervo e use “Corrigir só em uma obra…”.
+assistant-name-confirm = { $works ->
+    [0] Corrigir o nome
+    [one] Corrigir em 1 obra
+   *[other] Corrigir em { $works } obras
+}
+assistant-name-saved = O nome foi corrigido.
+assistant-name-changed = O nome, ou o número de obras que o têm, mudou depois de mostrado, então nada foi mudado. Peça de novo para ver como está agora.
+assistant-name-refused = O acervo não aceitou esta correção, e nada foi mudado. Abra o nome no acervo e corrija por lá.
+assistant-name-unsure = A correção não terminou como esperado. Abra o nome no acervo para ver se ele mudou antes de tentar de novo.
+assistant-deposit-title-start = Começar um depósito digital:
+assistant-deposit-title-publish = Publicar arquivos digitais:
+assistant-deposit-start = Ele começa como rascunho, que só a equipe vê. Depois você envia os arquivos na tela do depósito.
+assistant-deposit-publish = Qualquer pessoa vai poder achar no catálogo público. O endereço fica para sempre: se o depósito for retirado depois, um aviso fica no lugar dele.
+assistant-deposit-again = Este depósito já foi público e foi retirado.
+assistant-deposit-file-public = Qualquer pessoa vai poder abrir.
+assistant-deposit-file-staff = Só a equipe pode abrir.
+assistant-deposit-file-empty = Ainda não tem conteúdo, então não aparece.
+assistant-deposit-confirm-start = Começar o depósito
+assistant-deposit-confirm-publish = Publicar o depósito
+assistant-deposit-running = Está sendo feito agora. A tela do depósito mostra o resultado.
+assistant-deposit-started = O depósito foi começado como rascunho. Abra para enviar os arquivos.
+assistant-deposit-published = O depósito está público. Para voltar atrás, abra e retire o depósito.
+assistant-deposit-changed = O depósito ou o registro mudou depois de mostrado, então nada foi feito. Peça de novo para ver como está agora.
+assistant-deposit-unsure = Isto não terminou como esperado. Abra o depósito para ver como está antes de tentar de novo.
 assistant-key-own = Quem responde aqui é a sua própria chave. Só você a usa, e o gasto vai para a sua conta.
 assistant-key-library = Quem responde aqui é a chave da biblioteca. O gasto vai para a conta da biblioteca.
 assistant-key-use-own = Usar uma chave só minha
@@ -9537,7 +9575,7 @@ ai-center-key-removed = A chave da biblioteca foi apagada, e a IA dela está des
 ai-use-conversation = Conversa
 ai-use-photos = Leitura de fotografias
 ai-use-suggestions = Sugestões de catalogação
-ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas e os assuntos do acervo encontrados para a pergunta e, quando ela pergunta isso, quantas tarefas esperam no balcão. A pedido, prepara a mudança de um campo ou mais assuntos para uma ficha, que só o botão de quem pode catalogar faz. A conversa não fica guardada.
+ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas, os nomes e os assuntos do acervo encontrados para a pergunta e, quando ela pergunta isso, quantos arquivos digitais uma ficha tem e quantas tarefas esperam no balcão. A pedido, prepara a mudança de um campo, mais assuntos para uma ficha, a correção de um nome ou a publicação de arquivos digitais, que só o botão de quem pode catalogar faz. A conversa não fica guardada.
 ai-sends-photos = Envia as imagens das páginas que o catalogador escolher.
 ai-sends-suggestions = Envia o ISBN e os nomes dos campos que faltam, quando o catalogador pede durante a revisão de uma fotografia.
 ai-proof-no-model = Sem modelo, este uso fica desligado.
