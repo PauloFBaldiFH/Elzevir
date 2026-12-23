@@ -1,0 +1,16 @@
+<p><strong>{% if let AssistantEdits::Fields(_) = card.edits %}{{ t.get("assistant-edit-title") }}{% else %}{{ t.get("assistant-edit-title-subjects") }}{% endif %}</strong> <a href="{{ card.href }}"><bdi>{{ card.title }}</bdi></a></p>
+{% if standing.is_some() %}<div class="assistant-outcome" tabindex="-1">{% if let Some(standing) = standing %}<p class="assistant-note">{{ standing }}</p>{% endif %}{% for notice in outcome %}
+  <p{% if notice.refused %} class="assistant-problem"{% endif %}>{{ notice.text }}</p>{% endfor %}{% if let Some(undo) = undo %}
+  <p><a href="{{ undo }}">{{ t.get("assistant-edit-undo") }}</a></p>{% endif %}</div>{% endif %}
+{% match card.edits %}{% when AssistantEdits::Fields with (rows) %}<ul class="assistant-reasons">{% for row in rows %}
+  <li><strong>{{ row.label }}</strong><br>{{ self.value("assistant-edit-before", row.before.as_deref()) }}<br>{{ self.value("assistant-edit-after", row.after.as_deref()) }}</li>{% endfor %}
+</ul>{% when AssistantEdits::Subjects with { added, existing } %}<ul class="assistant-reasons">{% for one in added %}
+  <li><strong><bdi>{{ one.heading }}</bdi></strong> <small>{{ one.detail }}</small></li>{% endfor %}
+</ul>
+<p>{% if existing.is_empty() %}{{ t.get("assistant-edit-no-subjects") }}{% else %}{{ t.get_with("assistant-edit-existing", "subjects", existing.join("; ").as_str()) }}{% endif %}</p>{% endmatch %}
+{% if let Some(editions) = self.editions() %}<p>{{ editions }}</p>{% endif %}
+{% if standing.is_none() %}<div class="assistant-actions">
+  <button type="button" class="tool-btn assistant-confirm" data-assistant="confirm" data-proposal="{{ number }}">{% match card.edits %}{% when AssistantEdits::Fields with (rows) %}{{ self.count("assistant-edit-confirm", rows.len()) }}{% when AssistantEdits::Subjects with { added, .. } %}{{ self.count("assistant-edit-confirm-subjects", added.len()) }}{% endmatch %}</button>
+  <button type="button" class="tool-btn" data-assistant="discard" data-proposal="{{ number }}">{{ t.get("assistant-proposal-discard") }}</button>
+</div>
+<small>{{ t.get_with("assistant-proposal-until", "time", card.until.as_str()) }}</small>{% endif %}
