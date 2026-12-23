@@ -95,6 +95,51 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
         "a rule of the category, not of what is reported",
     ),
     (
+        "patron_categories",
+        "age_from",
+        "a rule of the category, not of what is reported",
+    ),
+    (
+        "patron_categories",
+        "age_to",
+        "a rule of the category, not of what is reported",
+    ),
+    (
+        "patron_categories",
+        "next_category_id",
+        "a rule of the category, not of what is reported",
+    ),
+    (
+        "patron_categories",
+        "self_renewal",
+        "a rule of the category, not of what is reported",
+    ),
+    (
+        "patron_categories",
+        "self_renewal_before",
+        "a rule of the category, not of what is reported",
+    ),
+    (
+        "patron_categories",
+        "self_renewal_after",
+        "a rule of the category, not of what is reported",
+    ),
+    (
+        "patron_categories",
+        "self_renewal_debt",
+        "a rule of the category, not of what is reported",
+    ),
+    (
+        "patron_categories",
+        "self_renewal_questions",
+        "a rule of the category, not of what is reported",
+    ),
+    (
+        "patron_categories",
+        "self_renewal_refusal",
+        "a rule of the category, not of what is reported",
+    ),
+    (
         "notices",
         "to_address",
         "where one message went; the patron leads to the address and number of today",
