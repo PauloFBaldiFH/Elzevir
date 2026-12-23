@@ -225,6 +225,7 @@ fn renew(library: &Library, barcode: &str, at: &str) -> Result<(Zoned, u32), Ren
             desk: None,
             at: zoned(at),
             by_patron: None,
+            as_shown: None,
         }),
     ) {
         Ok(WriteOutput::Circulation(CirculationOutput::Renewed(done))) => {
@@ -255,6 +256,8 @@ fn renewal_error(refusal: &RenewRefusal) -> &'static str {
         RenewRefusal::NoDueDate => "no_due_date",
         RenewRefusal::Expired { .. } => "card_expired",
         RenewRefusal::ExceptionNotPermitted | RenewRefusal::ExceptionReason(_) => "exception",
+        // Koha has no renewal bound to what was shown, and no recorded case sends one.
+        RenewRefusal::Changed => "changed",
     }
 }
 

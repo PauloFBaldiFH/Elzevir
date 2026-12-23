@@ -217,3 +217,39 @@ fn a_suggestion_without_a_record_takes_a_source_s_description() {
     );
     assert_eq!(ordered, 1);
 }
+
+/// docs/specs/catalog/copy-cataloging.md, item 4f.
+#[test]
+fn the_search_of_a_line_asks_the_servers_this_operator_chose() {
+    let data = tempfile::tempdir().unwrap();
+    let basket = with_sources(data.path());
+    let search = format!(
+        "/equipe/aquisicao/cestas/{}/linhas/nova?busca=atlas",
+        basket.0
+    );
+    // The first start brings the servers of the file into the library's list, all asked.
+    let (server, address) = start(data.path());
+    let whole = get(address, &sign_in(address, "compras"), &search);
+    assert!(whole.contains("Search Local"), "{whole}");
+    drop(server);
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "INSERT INTO source_server_marks (staff_id, server_id, asked)
+             SELECT staff_accounts.id, source_servers.id, 0 FROM staff_accounts, source_servers
+             WHERE login = 'compras' AND source_servers.name = 'Local'",
+            [],
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let chose = get(address, &sign_in(address, "compras"), &search);
+    assert!(!chose.contains("Search Local"), "{chose}");
+    assert!(chose.contains("Search Fechada"), "{chose}");
+    // Asked by its place in this operator's own list, not in the library's.
+    let first = get(
+        address,
+        &sign_in(address, "compras"),
+        &format!("{search}&fonte=0"),
+    );
+    assert!(first.contains("No response."), "{first}");
+}

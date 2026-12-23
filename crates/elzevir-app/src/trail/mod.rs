@@ -350,6 +350,16 @@ pub enum What {
         /// The branch's number.
         branch: i64,
     },
+    /// A batch changed the patron, or its undoing gave a value back (patron-batches.md,
+    /// item 15).
+    Batch {
+        /// The command kind.
+        kind: String,
+        /// The number of the batch.
+        number: i64,
+        /// Whether it is the undoing.
+        undone: bool,
+    },
     /// The branches where an account's permissions hold were set (staff-profiles.md,
     /// item 42a).
     Reach {
@@ -446,6 +456,14 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             on: *on,
         },
         WriteCommand::Patrons(PatronCommand::Update(update)) => updated(update, earlier),
+        WriteCommand::Patrons(PatronCommand::Batch(batch)) => match batch.batch() {
+            Some((number, undone)) => What::Batch {
+                kind: entry.kind.clone(),
+                number: number.0,
+                undone,
+            },
+            None => done(None),
+        },
         WriteCommand::Vendors(crate::vendors::VendorCommand::Edit { vendor, .. }) => {
             records::vendor(vendor, earlier.map(|earlier| earlier.command.as_str()))
         }

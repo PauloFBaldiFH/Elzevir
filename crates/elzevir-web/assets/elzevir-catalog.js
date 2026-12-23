@@ -1657,11 +1657,78 @@ async function askSource(station, slot, params) {
   slot.dataset.query = params.toString();
 }
 
+// Which servers this operator's search asks (copy-cataloging.md, items 4c to 4f). Each box
+// is kept at once; the servers still asked keep their answers, and one just ticked answers
+// the search already made.
+async function keepChoice(station, change, focused) {
+  const box = station.querySelector(".draft-choice-box");
+  const choice = box.querySelector(".draft-choice");
+  const body = JSON.stringify({ records: choice.dataset.records, ...change });
+  const token = document.querySelector(".catalog")?.dataset.csrf ?? "";
+  let html = null;
+  try {
+    const response = await fetch("/equipe/acervo/servidores-da-busca", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json", "x-elzevir-csrf": token },
+      body,
+    });
+    if (response.ok) html = await response.text();
+  } catch {
+    // Said below, as any other failure.
+  }
+  if (html === null) {
+    const ticked = change.server && choice.querySelector(`[data-server="${change.server}"]`);
+    if (ticked) ticked.checked = !change.asked;
+    const said = choice.querySelector(".draft-choice-said");
+    said.textContent = choice.dataset.failed;
+    said.hidden = false;
+    return;
+  }
+  const answer = document.createElement("template");
+  // Server-rendered by Askama, which escapes every value.
+  answer.innerHTML = html;
+  const held = box.contains(document.activeElement);
+  box.replaceChildren(...answer.content.querySelector(".draft-choice-box").childNodes);
+  box.querySelector(".draft-choice").open = true;
+  if (held) (box.querySelector(focused) ?? box.querySelector("summary")).focus();
+  const list = station.querySelector(".draft-sources");
+  const before = new Map([...list.children].map((slot) => [slot.dataset.server, slot]));
+  const added = [];
+  list.replaceChildren(...[...answer.content.querySelectorAll(".draft-source")].map((slot) => {
+    const kept = before.get(slot.dataset.server);
+    if (!kept) {
+      added.push(slot);
+      return slot;
+    }
+    kept.dataset.source = slot.dataset.source;
+    return kept;
+  }));
+  if (station.dataset.asked === undefined) return;
+  for (const slot of added) askSource(station, slot, new URLSearchParams(station.dataset.asked));
+}
+
+// One change after the other, so that the last answer shows them all.
+const choicesWaiting = new WeakMap();
+function changeChoice(station, change, focused) {
+  if (!station) return;
+  const next = (choicesWaiting.get(station) ?? Promise.resolve()).then(() => keepChoice(station, change, focused));
+  choicesWaiting.set(station, next);
+}
+
+document.addEventListener("change", (event) => {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement) || !input.matches(".draft-choice [data-server]")) return;
+  const server = Number(input.dataset.server);
+  changeChoice(input.closest(".draft-station, .authority-station"), { server, asked: input.checked }, `[data-server="${server}"]`);
+});
+
 function searchStation(form) {
   const station = stationOf(form);
   if (!station) return;
   station.querySelector(".draft-query-error").hidden = true;
   const params = stationQuery(station);
+  station.dataset.asked = params.toString();
   for (const slot of station.querySelectorAll(".draft-source")) askSource(station, slot, params);
 }
 
@@ -1689,6 +1756,7 @@ function searchAuthorities(form) {
   const params = new URLSearchParams();
   params.set("name", row.querySelector('[data-name="heading"]').value);
   params.set("class", row.querySelector('[data-name="kind"]').value);
+  station.dataset.asked = params.toString();
   for (const slot of station.querySelectorAll(".draft-source")) askSource(station, slot, params);
 }
 
@@ -1853,6 +1921,9 @@ document.addEventListener("click", (event) => {
         break;
       case "draft-search":
         searchStation(form);
+        break;
+      case "draft-choice-reset":
+        changeChoice(action.closest(".draft-station, .authority-station"), {}, "summary");
         break;
       case "draft-more":
         nextPage(form, action);
@@ -4157,6 +4228,10 @@ async function confirmMove(form) {
     deleteBlock(form);
     return;
   }
+  if (form.classList.contains("record-merge-form")) {
+    mergeRecords(form);
+    return;
+  }
   const confirm = form.querySelector(".move-confirm");
   const problem = form.querySelector(".move-problem");
   // The lists of likely duplicates and of headings without a record open the merge dialog
@@ -4341,6 +4416,9 @@ async function showDeletion(request, failed) {
   showSelection();
   if (!dialog.open) dialog.showModal();
   dialog.querySelector("[autofocus]")?.focus();
+  // The answers given before a refusal are still there.
+  const merging = dialog.querySelector("form.record-merge-form");
+  if (merging) mergeReady(merging);
 }
 
 const catalogToken = () => document.querySelector(".catalog")?.dataset.csrf ?? "";
@@ -4383,7 +4461,59 @@ document.addEventListener("click", (event) => {
   showDeletion(fetch(open.dataset.delete, { credentials: "same-origin" }), () => {});
 });
 
-// Once something was deleted, closing the dialog reads the listing again.
+// Merging two blocks (record-merge.md, items 27 to 32): the server draws the two side by
+// side, and the answer to the merge, which is the dialog again when nothing was merged.
+const owedChoices = (form) => {
+  const names = new Set([...form.querySelectorAll("input[type=radio]")].map((input) => input.name));
+  return [...names].filter((name) => !form.querySelector(`input[name="${CSS.escape(name)}"]:checked`));
+};
+
+function mergeReady(form) {
+  const confirm = form.querySelector(".move-confirm");
+  if (confirm) confirm.disabled = owedChoices(form).length > 0;
+}
+
+function mergeRecords(form) {
+  const confirm = form.querySelector(".move-confirm");
+  if (!confirm || confirm.disabled || owedChoices(form).length > 0) return;
+  confirm.disabled = true;
+  const decisions = [...form.querySelectorAll('input[name^="decide-"]:checked')].map((input) => ({ part: input.name.slice("decide-".length), side: input.value }));
+  const request = postDeletion(form.dataset.endpoint, {
+    into: Number(form.dataset.to),
+    from_version: Number(form.dataset.version),
+    into_version: Number(form.dataset.toVersion),
+    decisions,
+    emptied: form.querySelector("[name=emptied]:checked")?.value ?? null,
+  });
+  showDeletion(request, () => {
+    form.querySelector(".move-problem").textContent = form.dataset.failed;
+    confirm.disabled = false;
+  });
+}
+
+document.addEventListener("change", (event) => {
+  const form = event.target instanceof HTMLInputElement ? event.target.closest("form.record-merge-form") : null;
+  if (form && event.target.type === "radio") mergeReady(form);
+});
+
+document.addEventListener("click", (event) => {
+  const target = event.target instanceof Element ? event.target : null;
+  const open = target?.closest('[data-action="merge-record"]');
+  if (open) {
+    event.preventDefault();
+    event.stopPropagation();
+    openMove(open.dataset.merge);
+    return;
+  }
+  const all = target?.closest(".merge-all-kept");
+  if (!all) return;
+  const form = all.closest("form");
+  for (const input of form.querySelectorAll('input[name^="decide-"][value="kept"]')) input.checked = true;
+  mergeReady(form);
+  (form.querySelector(".move-confirm:not(:disabled)") ?? form.querySelector("[name=emptied]:not(:disabled)"))?.focus();
+});
+
+// Once something was deleted or merged, closing the dialog reads the listing again.
 document.addEventListener("close", (event) => {
   if (event.target instanceof Element && event.target.querySelector(".delete-done")) location.reload();
 }, true);
