@@ -7,8 +7,8 @@
 
 use elzevir_app::account_messages::{PaymentAbout, PaymentLine};
 use elzevir_app::notices::{
-    CancelledHoldAbout, NoticeAbout, NoticeId, NoticeItem, PendingNotice, PhoneChannel, PhoneReach,
-    PlacedHoldAbout, SerialIssueAbout, SuggestionAbout,
+    CancelledHoldAbout, LoanNoteAbout, NoticeAbout, NoticeId, NoticeItem, PendingNotice,
+    PhoneChannel, PhoneReach, PlacedHoldAbout, SerialIssueAbout, SuggestionAbout,
 };
 use elzevir_domain::account::{DebitType, PaymentKind};
 use elzevir_domain::acquisitions::amount::Amount;
@@ -228,6 +228,7 @@ impl Sample<'_> {
             | NoticeAbout::EnrolmentEnding(_)
             | NoticeAbout::HoldCancelled(_)
             | NoticeAbout::HoldPlaced(_)
+            | NoticeAbout::LoanNote(_)
             | NoticeAbout::Welcome(_)
             | NoticeAbout::PasswordChange
             | NoticeAbout::Payment(_) => Vec::new(),
@@ -269,6 +270,11 @@ impl Sample<'_> {
                     card: self.t.get("card-sample-1-card-number"),
                 })
             }
+            NoticeTextKind::LoanNote => NoticeAbout::LoanNote(LoanNoteAbout {
+                title: self.t.get("notices-sample-title-1"),
+                barcode: "0001".to_owned(),
+                note: self.t.get("notices-sample-note"),
+            }),
             NoticeTextKind::Suggestion(decision) => NoticeAbout::Suggestion(SuggestionAbout {
                 decision,
                 title: self.t.get("notices-sample-title-1"),

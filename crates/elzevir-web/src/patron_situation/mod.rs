@@ -31,7 +31,7 @@ pub(crate) struct Allowed {
 }
 
 /// The patron's restrictions as shown: a suspension with its end, the restriction of the
-/// overdue notices, or one the staff placed, with its type, reason, author and day.
+/// overdue notices or of a notice that failed, or one the staff placed, with its type, reason, author and day.
 pub(crate) fn restriction_rows(t: &I18n, restrictions: &[HeldRestriction]) -> Vec<RestrictionRow> {
     restrictions
         .iter()
@@ -43,6 +43,7 @@ pub(crate) fn restriction_rows(t: &I18n, restrictions: &[HeldRestriction]) -> Ve
                         suspension_text(t, held.end, "patron-suspended", "patron-suspended-lifted")
                     }
                     RestrictionKind::Overdues => t.get("patron-restricted-overdues"),
+                    RestrictionKind::FailedNotice => t.get("patron-restricted-failed-notice"),
                 },
                 detail: None,
             },

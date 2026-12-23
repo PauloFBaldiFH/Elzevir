@@ -1183,14 +1183,27 @@ const MIGRATIONS: &[&str] = &[
     // 271: what a change of category gives the patron (patrons.md, item 58), two columns
     // added by `circulation_settings::add_category_move_columns` when missing.
     "SELECT 1;",
-    // 272: the age limits of a registration (patrons.md, item 63), two columns added by
+    // 272: the restriction of a patron whose notice failed (notices.md, items 17a to 17e) and
+    // the notes patrons write about their loans (loan-notes.md), with the columns
+    // `circulation_settings::add_patron_choice_columns` adds when missing: theirs, and in which
+    // states a patron moves their hold to another pickup branch (patron-account.md, item 25b).
+    concat!(
+        include_str!("failed_notice_restrictions.sql"),
+        include_str!("loan_notes.sql")
+    ),
+    // 273: questions about patrons to the assistant (assistant.md, item 2.12).
+    include_str!("ai_patrons.sql"),
+    // 274: what the library expects of a record, and the records that miss it
+    // (docs/specs/catalog/quality-rules.md).
+    include_str!("quality_rules.sql"),
+    // 275: the age limits of a registration (patrons.md, item 63), two columns added by
     // `circulation_settings::add_age_columns` when missing.
     "SELECT 1;",
-    // 273: the name a patron uses in place of the first name (patrons.md, item 68), a column
+    // 276: the name a patron uses in place of the first name (patrons.md, item 68), a column
     // added by `patrons::add_preferred_name`, and whether a search shows both, one added by
     // `circulation_settings::add_first_name_column`, each when missing.
     "SELECT 1;",
-    // 274: a patron's second e-mail address (patrons.md, item 75), a column added by
+    // 277: a patron's second e-mail address (patrons.md, item 75), a column added by
     // `patrons::add_second_email`, and which of the two the notices go to, one added by
     // `circulation_settings::add_notice_email_column`, each when missing.
     "SELECT 1;",
@@ -1337,12 +1350,17 @@ const DEPARTURE_VERSION: i64 = 269;
 const DEPENDENT_VERSION: i64 = 270;
 /// Migration that adds the choices of a change of category.
 const CATEGORY_MOVE_VERSION: i64 = 271;
+/// The migration of the failed notices that restrict, of the patron's change of pickup branch
+/// and of the notes about loans (W2-25 and W2-26).
+const PATRON_CHOICES_VERSION: i64 = 272;
+/// Migration that adds the choice of accepting questions about patrons.
+const AI_PATRONS_VERSION: i64 = 273;
 /// Migration that adds the age limits of a registration.
-const AGE_LIMIT_VERSION: i64 = 272;
+const AGE_LIMIT_VERSION: i64 = 275;
 /// The migration that adds the preferred name of a patron.
-const PREFERRED_NAME_VERSION: i64 = 273;
+const PREFERRED_NAME_VERSION: i64 = 276;
 /// The migration that adds the second e-mail address of a patron.
-const SECOND_EMAIL_VERSION: i64 = 274;
+const SECOND_EMAIL_VERSION: i64 = 277;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1433,7 +1451,13 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
 
 /// The migrations that rebuild `notices`: for the decisions on purchase suggestions, for
 /// the alerts of new serial issues, and for the end of an enrolment.
-const NOTICE_REBUILDS: [i64; 4] = [132, 177, ENROLMENT_NOTICE_VERSION, EVENT_NOTICES_VERSION];
+const NOTICE_REBUILDS: [i64; 5] = [
+    132,
+    177,
+    ENROLMENT_NOTICE_VERSION,
+    EVENT_NOTICES_VERSION,
+    PATRON_CHOICES_VERSION,
+];
 
 fn migrate_range(
     connection: &mut Connection,
@@ -1581,7 +1605,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
         PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
-        OWN_KEYS_VERSION => crate::own_ai_key::add_choice_column(connection)?,
+        OWN_KEYS_VERSION => crate::ai_center::add_choice(connection, "own_keys")?,
         EXTERNAL_ID_VERSION => crate::patrons::add_external_id(connection)?,
         EVENT_NOTICES_VERSION => {
             crate::circulation_settings::add_event_notice_columns(connection)?;
@@ -1592,6 +1616,10 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         CATEGORY_MOVE_VERSION => {
             crate::circulation_settings::add_category_move_columns(connection)?;
         }
+        PATRON_CHOICES_VERSION => {
+            crate::circulation_settings::add_patron_choice_columns(connection)?;
+        }
+        AI_PATRONS_VERSION => crate::ai_center::add_choice(connection, "patrons")?,
         AGE_LIMIT_VERSION => crate::circulation_settings::add_age_columns(connection)?,
         PREFERRED_NAME_VERSION => {
             crate::patrons::add_preferred_name(connection)?;

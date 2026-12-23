@@ -133,7 +133,7 @@
   const form = document.getElementById("report-editor");
   if (!form) return;
   const warning = document.getElementById("studio-outdated");
-  const continuation = document.getElementById("studio-continuation");
+  const continuation = document.getElementById("report-lines-form");
   const controls = form.elements;
   // Only execution inputs affect the result. Keep the inactive draft independent.
   const parameters = ["value", "from", "to", "budget", "prefix", "amount"]
@@ -183,10 +183,12 @@
     const message = changed ? warning.dataset.warning : "";
     if (warning.textContent !== message) warning.textContent = message;
     if (continuation) {
-      const next = continuation.querySelector("button");
-      next.disabled = changed;
-      if (changed) next.setAttribute("aria-describedby", "studio-restart");
-      else next.removeAttribute("aria-describedby");
+      // They would run the report as it was and lose what was changed since.
+      for (const control of continuation.querySelectorAll("button, select")) {
+        control.disabled = changed;
+        if (changed) control.setAttribute("aria-describedby", "studio-restart");
+        else control.removeAttribute("aria-describedby");
+      }
       document.getElementById("studio-restart").hidden = !changed;
     }
     return changed;
@@ -201,12 +203,10 @@
       event.preventDefault();
       return;
     }
-    // Preserve edits without replacing the original cursor or revision.
-    for (const key of ["name", "sql", "csv_semicolon", "csv_bom"]) {
+    // The name and the draft in SQL can change without changing what ran.
+    for (const key of ["name", "sql"]) {
       const input = controls.namedItem(key);
-      if (!input) continue;
-      const value = input.type === "checkbox" ? String(input.checked) : input.value;
-      continuation.elements.namedItem(key).value = value;
+      if (input) continuation.elements.namedItem(key).value = input.value;
     }
   });
   const locationLink = document.querySelector("[data-sql-offset]");
@@ -221,22 +221,6 @@
       editor.focus();
       const offset = Number(locationLink.dataset.sqlOffset);
       editor.setSelectionRange(offset, offset);
-    });
-  }
-  const copySql = document.getElementById("studio-copy-sql");
-  if (copySql) {
-    const query = document.getElementById("studio-generated-sql");
-    const status = document.getElementById("studio-copy-status");
-    copySql.hidden = false;
-    copySql.addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText(query.value);
-        status.textContent = status.dataset.copied;
-      } catch {
-        query.focus();
-        query.select();
-        status.textContent = status.dataset.selected;
-      }
     });
   }
   const dictionary = Array.from(form.querySelectorAll("[data-field]"));
@@ -444,7 +428,6 @@
       output.value = Array.isArray(model.count) ? "by_column" : model.count ?? "";
       if (model.count) paintSelectors(document.getElementById("studio-group-keys"), true);
       document.getElementById("studio-group-controls").hidden = !model.count;
-      document.getElementById("studio-summary").hidden = !model.count;
       document.getElementById("studio-detail-actions").hidden = Boolean(model.count);
     }
     syncDefinition();
