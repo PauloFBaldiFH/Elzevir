@@ -33,6 +33,10 @@ use crate::{AppState, render};
 pub(crate) fn staff_routes() -> Router<AppState> {
     Router::new()
         .route("/equipe/leitores/alteracoes", get(requests))
+        .route(
+            crate::enrolments_ending::PATH,
+            get(crate::enrolments_ending::list),
+        )
         .route("/equipe/leitores/{id}/alteracoes", post(answer))
         .route(
             "/equipe/leitores/{id}/apagamento",

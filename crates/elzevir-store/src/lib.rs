@@ -93,6 +93,7 @@ mod editing;
 mod editor;
 mod effects;
 mod elzevir;
+mod enrolments_ending;
 mod expiry_notices;
 mod funds;
 mod guarantors;
