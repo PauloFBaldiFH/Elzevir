@@ -213,9 +213,14 @@ struct Restriction {
 /// A restriction as the patron's application reads it.
 fn restriction(held: HeldRestriction) -> Restriction {
     let (kind, message) = match held.cause {
-        RestrictionCause::Rule(RestrictionKind::Suspension) => ("suspension", None),
-        RestrictionCause::Rule(RestrictionKind::Overdues) => ("overdues", None),
-        RestrictionCause::Rule(RestrictionKind::FailedNotice) => ("failed_notice", None),
+        RestrictionCause::Rule(made) => (
+            match made.kind {
+                RestrictionKind::Suspension => "suspension",
+                RestrictionKind::Overdues => "overdues",
+                RestrictionKind::FailedNotice => "failed_notice",
+            },
+            None,
+        ),
         RestrictionCause::Staff(placed) => ("staff", placed.patron_text),
     };
     Restriction {
