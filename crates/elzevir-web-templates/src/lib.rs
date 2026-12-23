@@ -128,6 +128,7 @@ mod staff_print_images;
 mod staff_print_settings;
 mod staff_profiles;
 mod staff_quality_rules;
+mod staff_record_defaults;
 mod staff_record_fields;
 mod staff_record_form;
 mod staff_registries;
@@ -380,13 +381,14 @@ pub use staff_quality_rules::{
     IncompleteMenu, IncompleteOption, MissingMark, QualityEntity, QualityGroup, QualityOption,
     QualityRulesPage, QualitySuggestion,
 };
+pub use staff_record_defaults::{DefaultsLine, DefaultsPart, DefaultsSet, RecordDefaultsPage};
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
 pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,
     DraftNote, DraftOutcome, DraftStation, FormCell, FormColumn, FormField, FormInput, FormOption,
     FormPart, FormSection, History, HistoryLine, IdentifierChip, ImpactLine, ImpactNote,
     ImportOriginPanel, NewRecordForm, OriginLine, RecordForm, RelationChoice, RelationOption,
-    RelatorList,
+    RelatorList, StartOption,
 };
 pub use staff_refusal::{StaffBranchRefused, StaffNotFound, StaffRefusal};
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
@@ -406,11 +408,12 @@ pub use staff_serials::{
     SubscriptionLink, SubscriptionOrderRow, SubscriptionRow, SuccessorView,
 };
 pub use staff_shelf_inventory::{
-    ShelfAnswer, ShelfLineView, ShelfSessionRow, StaffShelfSession, StaffShelfSessions,
+    ShelfAnswer, ShelfLineView, ShelfListLine, ShelfSessionRow, StaffShelfList, StaffShelfSession,
+    StaffShelfSessions,
 };
 pub use staff_source_servers::{
     ServerAction, ServerChoice, ServerConflict, ServerForm, ServerIndex, ServerLink, ServerRow,
-    ServerTab, SourceServerPage, SourceServersPage,
+    ServerTab, ServerTestResult, ServerTestStep, SourceServerPage, SourceServersPage,
 };
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
@@ -1544,6 +1547,7 @@ mod tests {
             include_str!("../templates/inventory_area.html"),
             include_str!("../templates/staff_shelf_sessions.html"),
             include_str!("../templates/staff_shelf_session.html"),
+            include_str!("../templates/staff_shelf_list.html"),
             include_str!("../templates/shelf_line.html"),
             include_str!("../templates/staff_item_batches.html"),
             include_str!("../templates/staff_reports.html"),

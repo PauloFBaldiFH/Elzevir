@@ -86,7 +86,8 @@ pub(crate) fn anonymize(
                     cpf = NULL, external_id = NULL, date_of_birth = NULL, email = NULL,
                     second_email = NULL, phone = NULL,
                     mobile_number = NULL, address = NULL, staff_note = NULL,
-                    password_hash = NULL, reading_history = 0,
+                    password_hash = NULL, password_set_by_staff = 0,
+                    reading_history = 0,
                     anonymized_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
                     row_version = row_version + 1
              WHERE id = ?1",

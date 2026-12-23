@@ -5,27 +5,29 @@
 use std::sync::Arc;
 
 use askama::Template;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use axum::{Form, Router};
+use elzevir_app::item_status::StatusName;
 use elzevir_app::shelf_inventory::{
-    ShelfCounts, ShelfInventories, ShelfInventoryCommand, ShelfInventoryError,
-    ShelfInventoryOutput, ShelfInventoryRefusal, ShelfNeighbor, ShelfNeighbors, ShelfPlan,
-    ShelfReading, ShelfScan, ShelfSession, ShelfSessionId,
+    ShelfAttention, ShelfCounts, ShelfInventories, ShelfInventoryCommand, ShelfInventoryError,
+    ShelfInventoryOutput, ShelfInventoryRefusal, ShelfMissing, ShelfNeighbor, ShelfNeighbors,
+    ShelfPlan, ShelfReading, ShelfScan, ShelfSession, ShelfSessionId,
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::inventory::InventoryProblem;
-use elzevir_domain::shelf_order::ShelfScheme;
 use elzevir_web_templates::{
-    I18n, InventoryChoice, ShelfAnswer, ShelfLineView, ShelfSessionRow, StaffShelfSession,
-    StaffShelfSessions,
+    I18n, ShelfAnswer, ShelfLineView, ShelfListLine, ShelfSessionRow, StaffShelfList,
+    StaffShelfSession, StaffShelfSessions, url_encode,
 };
 use serde::Deserialize;
 
 use crate::circulation::now;
-use crate::inventory::{InventoryFields, counted, form_of, problems, session_of};
+use crate::inventory::{
+    InventoryFields, LIST_COLUMNS, counted, csv_file, form_of, problems, scheme_key, session_of,
+};
 use crate::label_batches::{moment, stamp};
 use crate::security::{random_token, tokens_match};
 use crate::session::ActiveSession;
@@ -35,19 +37,22 @@ use crate::{AppState, render};
 /// The list of sessions (item 14).
 const LIST: &str = "/equipe/acervo/inventario/estante";
 
-/// The orders a shelf may have, the ones of the shelf order contract (item 15).
-const SCHEMES: [ShelfScheme; 4] = [
-    ShelfScheme::Dewey,
-    ShelfScheme::Udc,
-    ShelfScheme::LibraryOfCongress,
-    ShelfScheme::Other,
-];
+/// How many lines a page of a list has (item 29).
+const PAGE: usize = 100;
 
 /// The pages and commands of the sessions.
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route(LIST, get(list).post(start))
         .route("/equipe/acervo/inventario/estante/{id}", get(show))
+        .route(
+            "/equipe/acervo/inventario/estante/{id}/faltantes",
+            get(missing),
+        )
+        .route(
+            "/equipe/acervo/inventario/estante/{id}/atencao",
+            get(attention),
+        )
         .route("/equipe/acervo/inventario/estante/{id}/leitura", post(read))
         .route("/equipe/acervo/inventario/estante/{id}/encerrar", post(end))
 }
@@ -69,15 +74,6 @@ fn open(state: &AppState, headers: &HeaderMap) -> Result<(ActiveSession, Session
 
 fn unavailable() -> Response {
     StatusCode::SERVICE_UNAVAILABLE.into_response()
-}
-
-const fn scheme_key(scheme: ShelfScheme) -> &'static str {
-    match scheme {
-        ShelfScheme::Dewey => "shelf-order-ddc",
-        ShelfScheme::Udc => "shelf-order-udc",
-        ShelfScheme::LibraryOfCongress => "shelf-order-lcc",
-        ShelfScheme::Other => "shelf-order-other",
-    }
 }
 
 /// What a session counts, in words: its places, the range and the order.
@@ -210,11 +206,17 @@ async fn list_page(
     refused: Option<&'static str>,
 ) -> Response {
     let catalog = Arc::clone(&state.inner.opac.catalog);
+    let statuses = state.item_statuses.clone();
     let read = tokio::task::spawn_blocking(move || {
         let codes = catalog.codes().ok()?;
-        Some((codes, sessions.shelf_sessions().ok()?))
+        let names = statuses.and_then(|desk| desk.status_names().ok());
+        Some((
+            codes,
+            names.unwrap_or_default(),
+            sessions.shelf_sessions().ok()?,
+        ))
     });
-    let Ok(Some((codes, stored))) = read.await else {
+    let Ok(Some((codes, names, stored))) = read.await else {
         return unavailable();
     };
     let t = &state.inner.i18n;
@@ -225,15 +227,7 @@ async fn list_page(
     let mut response = render(&StaffShelfSessions {
         t,
         csrf: &session.csrf,
-        form: form_of(fields, &codes),
-        schemes: SCHEMES
-            .into_iter()
-            .map(|scheme| InventoryChoice {
-                value: scheme.code().to_owned(),
-                name: t.get(scheme_key(scheme)),
-                selected: scheme.code() == fields.ordem,
-            })
-            .collect(),
+        form: form_of(t, fields, &codes, &names),
         refused,
         open: rows(open),
         ended: rows(ended),
@@ -251,8 +245,7 @@ async fn list(State(state): State<AppState>, headers: HeaderMap) -> Response {
         Err(response) => return *response,
     };
     let here = crate::active_branch::active(&state, &session).await;
-    let mut fields = InventoryFields::default();
-    fields.branch = here.map(|branch| branch.0.to_string()).unwrap_or_default();
+    let fields = InventoryFields::at_the_shelf(here);
     list_page(&state, &session, sessions, &fields, None).await
 }
 
@@ -286,7 +279,7 @@ async fn start(
     };
     let plan = ShelfPlan {
         area,
-        scheme: ShelfScheme::from_code(&fields.ordem),
+        scheme: fields.scheme(),
         filters,
     };
     let command = ShelfInventoryCommand::Open(Box::new(plan));
@@ -355,6 +348,223 @@ async fn show(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<
         }
         Err(response) => *response,
     }
+}
+
+/// Which part of a list is asked for.
+#[derive(Deserialize)]
+struct Asked {
+    pagina: Option<usize>,
+    /// `csv` for the file with every line.
+    formato: Option<String>,
+}
+
+impl Asked {
+    fn is_file(&self) -> bool {
+        self.formato.as_deref() == Some("csv")
+    }
+
+    /// The page, from 1, and the lines before it and in it.
+    fn part(&self) -> (usize, usize, usize) {
+        let page = self.pagina.unwrap_or(1).max(1);
+        if self.is_file() {
+            (1, 0, usize::MAX)
+        } else {
+            (page, (page - 1).saturating_mul(PAGE), PAGE)
+        }
+    }
+}
+
+/// The words of one of the two lists.
+struct ListWords {
+    title: &'static str,
+    hint: &'static str,
+    total: &'static str,
+    when: &'static str,
+    /// The last part of its address, and the name of its file.
+    path: &'static str,
+}
+
+/// A list of a session, as a page or as a file (item 29).
+fn list_answer(
+    state: &AppState,
+    words: &ListWords,
+    asked: &Asked,
+    (session, total): (&ShelfSession, usize),
+    lines: Vec<ShelfListLine>,
+) -> Response {
+    let t = &state.inner.i18n;
+    if asked.is_file() {
+        let columns: Vec<String> = LIST_COLUMNS
+            .iter()
+            .chain([&words.when])
+            .map(|key| t.get(key))
+            .collect();
+        let rows: Vec<Vec<String>> = lines
+            .into_iter()
+            .map(|line| {
+                vec![
+                    line.barcode,
+                    line.title,
+                    line.call_number,
+                    line.text,
+                    line.when,
+                ]
+            })
+            .collect();
+        let name = format!("inventario-{}-{}.csv", session.id.0, words.path);
+        return csv_file(&name, &columns, &rows);
+    }
+    let (page, ..) = asked.part();
+    let pages = total.div_ceil(PAGE).max(1);
+    let number = |value: usize| u64::try_from(value).unwrap_or(u64::MAX);
+    let mut status = t.get_numbers(words.total, &[("count", number(total))]);
+    if pages > 1 {
+        let of = [("page", number(page)), ("pages", number(pages))];
+        status = format!("{status} · {}", t.get_numbers("shelf-page", &of));
+    }
+    let session = row(state, session);
+    let address = format!("{}/{}", session.url, words.path);
+    let link = |page: usize| format!("{address}?pagina={page}");
+    render(&StaffShelfList {
+        t,
+        title: t.get(words.title),
+        hint: t.get(words.hint),
+        status,
+        when: t.get(words.when),
+        lines,
+        csv: format!("{address}?formato=csv"),
+        previous: (page > 1).then(|| link(page - 1)),
+        next: (page < pages).then(|| link(page + 1)),
+        session,
+    })
+}
+
+/// The address of an Item, by its barcode.
+fn item_url(barcode: &str) -> String {
+    let barcode = url_encode(barcode);
+    format!("/equipe/circulacao/exemplar?codigo={barcode}")
+}
+
+/// The checkin of a book on loan, for who may operate it.
+fn checkin(session: &ActiveSession, barcode: &str, on_loan: bool) -> Option<String> {
+    let barcode = url_encode(barcode);
+    (on_loan && session.identity.can(Permission::OperateDesk))
+        .then(|| format!("/equipe/circulacao/devolucao?codigo={barcode}"))
+}
+
+/// Item 27: what is known about a book nobody read.
+fn missing_line(
+    t: &I18n,
+    session: &ActiveSession,
+    names: &[StatusName],
+    book: ShelfMissing,
+) -> ShelfListLine {
+    let barcode = book.barcode.unwrap_or_default();
+    let mut text = vec![t.get(if barcode.is_empty() {
+        "inventory-problem-no-barcode"
+    } else {
+        "inventory-problem-not-scanned"
+    })];
+    text.extend(book.on_loan.then(|| t.get("shelf-is-on-loan")));
+    text.extend(book.waiting.then(|| t.get("inventory-problem-set-aside")));
+    text.extend(
+        book.statuses
+            .into_iter()
+            .map(|(kind, number)| crate::item_status::label(t, names, kind, number)),
+    );
+    ShelfListLine {
+        url: (!barcode.is_empty()).then(|| item_url(&barcode)),
+        checkin: checkin(session, &barcode, book.on_loan && !barcode.is_empty()),
+        barcode,
+        title: book.title,
+        call_number: book.call_number.unwrap_or_default(),
+        text: text.join(", "),
+        when: book.last_seen.unwrap_or_default(),
+    }
+}
+
+/// `GET /equipe/acervo/inventario/estante/{id}/faltantes` (item 27).
+async fn missing(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Query(asked): Query<Asked>,
+) -> Response {
+    let (session, sessions) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let (_, offset, limit) = asked.part();
+    let statuses = state.item_statuses.clone();
+    let read = tokio::task::spawn_blocking(move || {
+        let names = statuses.and_then(|desk| desk.status_names().ok());
+        let list = sessions.shelf_missing(ShelfSessionId(id), offset, limit);
+        list.map(|list| (list, names.unwrap_or_default()))
+    });
+    let (list, names) = match read.await {
+        Ok(Ok((Some(list), names))) => (list, names),
+        Ok(Ok((None, _))) => return crate::opac::not_found(&state),
+        _ => return unavailable(),
+    };
+    let t = &state.inner.i18n;
+    let lines = list
+        .lines
+        .into_iter()
+        .map(|book| missing_line(t, &session, &names, book))
+        .collect();
+    let words = ListWords {
+        title: "shelf-missing",
+        hint: "shelf-missing-hint",
+        total: "shelf-missing-total",
+        when: "shelf-last-seen",
+        path: "faltantes",
+    };
+    list_answer(&state, &words, &asked, (&list.session, list.total), lines)
+}
+
+/// `GET /equipe/acervo/inventario/estante/{id}/atencao` (item 28).
+async fn attention(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Query(asked): Query<Asked>,
+) -> Response {
+    let (session, sessions) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let (_, offset, limit) = asked.part();
+    let list = move || sessions.shelf_attention(ShelfSessionId(id), offset, limit);
+    let list = match tokio::task::spawn_blocking(list).await {
+        Ok(Ok(Some(list))) => list,
+        Ok(Ok(None)) => return crate::opac::not_found(&state),
+        _ => return unavailable(),
+    };
+    let lines = list
+        .lines
+        .into_iter()
+        .map(|ShelfAttention { reading, by }| {
+            let shown = line(&state, &reading);
+            let on_loan = reading.problems.contains(&InventoryProblem::CheckedOut);
+            ShelfListLine {
+                url: reading.found.is_some().then(|| item_url(&shown.barcode)),
+                checkin: checkin(&session, &shown.barcode, on_loan),
+                barcode: shown.barcode,
+                title: shown.title,
+                call_number: shown.call_number,
+                text: shown.text,
+                when: stamp(&state, "shelf-read-at", &reading.at, by.as_deref()),
+            }
+        })
+        .collect();
+    let words = ListWords {
+        title: "shelf-attention",
+        hint: "shelf-attention-hint",
+        total: "shelf-attention-total",
+        when: "shelf-when-read",
+        path: "atencao",
+    };
+    list_answer(&state, &words, &asked, (&list.session, list.total), lines)
 }
 
 /// One reading, as posted.
