@@ -359,6 +359,9 @@
   ],
   "screen_keys": [
     { "screen": "/equipe/periodicos/receber", "keys": "F7", "label": "cover-supplement-key", "access": "serials::receive::receives_issues" },
+    { "screen": "/equipe/periodicos/assinaturas/{id}", "keys": "↑ ↓ ← →", "label": "keys-relation-move", "access": "serials::subscriptions::sees_subscriptions" },
+    { "screen": "/equipe/periodicos/assinaturas/{id}", "keys": "C", "label": "keys-relation-list", "access": "serials::subscriptions::sees_subscriptions" },
+    { "screen": "/equipe/periodicos/assinaturas/{id}", "keys": "Esc", "label": "keys-relation-back", "access": "serials::subscriptions::sees_subscriptions" },
     { "screen": "/equipe/acervo", "keys": "↑ ↓", "label": "keys-block-rows", "access": "staff_bar::any_staff" },
     { "screen": "/equipe/acervo", "keys": "→", "label": "keys-block-enter", "access": "staff_bar::any_staff" },
     { "screen": "/equipe/acervo", "keys": "← →", "label": "keys-block-columns", "access": "staff_bar::any_staff" },
