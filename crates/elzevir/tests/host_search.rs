@@ -114,6 +114,7 @@ fn search(index: &TantivyIndex, rows: &Rows, scope: SearchScope) -> BTreeSet<i64
         years: None,
         sort: None,
         acquired: None,
+        within: None,
     };
     index
         .search(&query, scope, 0, 50)

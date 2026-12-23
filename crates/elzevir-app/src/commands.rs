@@ -209,6 +209,8 @@ pub enum WriteCommand {
     /// Creates, changes or deletes a label batch (docs/specs/catalog/labels.md, items 54 to
     /// 57).
     LabelBatches(crate::label_batches::LabelBatchCommand),
+    /// A command of a live inventory (docs/specs/catalog/inventory.md, section 6).
+    ShelfInventory(crate::shelf_inventory::ShelfInventoryCommand),
     /// Creates, changes or deletes a card batch (docs/specs/circulation/patron-cards.md,
     /// items 32 to 36).
     CardBatches(crate::card_batches::CardBatchCommand),
@@ -334,6 +336,11 @@ enum AuditPayload<'a> {
     },
     Erasure {
         patron: PatronId,
+    },
+    /// Whose answer to the privacy policy, and which (privacy-policy-consent.md, item 11).
+    PolicyAnswer {
+        patron: PatronId,
+        accepted: bool,
     },
     /// Whose note and of which Item, never its text (loan-notes.md, item 12).
     LoanNote {
@@ -498,6 +505,8 @@ pub enum WriteOutput {
     PrintSettings(crate::print_settings::PrintSettingsOutput),
     /// A label batch command succeeded.
     LabelBatches(crate::label_batches::LabelBatchOutput),
+    /// The answer of a live inventory.
+    ShelfInventory(crate::shelf_inventory::ShelfInventoryOutput),
     /// A card batch command succeeded.
     CardBatches(crate::card_batches::CardBatchOutput),
     /// A budget or fund command succeeded.
@@ -659,6 +668,9 @@ pub enum WriteRefusal {
     /// A label batch command was refused.
     #[error(transparent)]
     LabelBatches(#[from] crate::label_batches::LabelBatchRefusal),
+    /// A command of a live inventory was refused.
+    #[error(transparent)]
+    ShelfInventory(#[from] crate::shelf_inventory::ShelfInventoryRefusal),
     /// A card batch command was refused.
     #[error(transparent)]
     CardBatches(#[from] crate::card_batches::CardBatchRefusal),
@@ -743,6 +755,8 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::Enrolment(command) => command.kind(),
         PatronCommand::Details(command) => command.kind(),
         PatronCommand::Erasure(command) => command.kind(),
+        PatronCommand::AnswerPolicy(_) => "patrons.answer_policy",
+        PatronCommand::CloseAccount(_) => "patrons.close_account",
         PatronCommand::Message(command) => command.kind(),
     }
 }
@@ -774,6 +788,7 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::DeleteBlock(_) => "catalog.delete_block",
         CatalogCommand::Restore(_) => "catalog.restore",
         CatalogCommand::RestoreDeletion(_) => "catalog.restore_deletion",
+        CatalogCommand::FinishCataloging(_) => "catalog.finish_cataloging",
         CatalogCommand::PurgeDeletion(_) => "catalog.purge_deletion",
         CatalogCommand::UndoSave(_) => "catalog.undo_save",
         CatalogCommand::MergeInstances(_) => "catalog.merge_instances",
@@ -1076,6 +1091,7 @@ impl WriteCommand {
             Self::RoutingLists(command) => command.kind(),
             Self::PrintSettings(command) => command.kind(),
             Self::LabelBatches(command) => command.kind(),
+            Self::ShelfInventory(command) => command.kind(),
             Self::CardBatches(command) => command.kind(),
             Self::Budgets(command) => command.kind(),
             Self::Subscriptions(command) => command.kind(),
@@ -1197,6 +1213,7 @@ impl WriteCommand {
             // need today (labels.md, item 58).
             Self::SourceServers(_)
             | Self::LabelBatches(_)
+            | Self::ShelfInventory(_)
             | Self::MigrateKohaLabelBatches(_)
             | Self::Cover(_)
             | Self::CaptureUsage(_, _)
@@ -1402,6 +1419,10 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
         PatronCommand::Erasure(command) => AuditPayload::Erasure {
             patron: command.patron(),
         },
+        PatronCommand::AnswerPolicy(answer) => AuditPayload::PolicyAnswer {
+            patron: answer.patron,
+            accepted: answer.accepted,
+        },
         // Without names: an outside guarantor is personal data (guarantors.md, item 8).
         PatronCommand::SetGuarantors { patron, guarantors } => AuditPayload::Guarantors {
             guarantee: *patron,
@@ -1440,6 +1461,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         // Koha: `circulate_remaining_permissions` for the desk, which here also marks
         // printed notices and sends notices again (staff-profiles.md, item 41).
         CirculationCommand::Checkout(_)
+        | CirculationCommand::UndoCheckout(_)
         | CirculationCommand::Checkin(_)
         | CirculationCommand::Renew(_)
         | CirculationCommand::RehearseRenewals(_)
