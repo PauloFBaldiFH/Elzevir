@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The ages of a patron category through the running server: their page, the patron's form
-//! and the record (docs/specs/circulation/category-ages.md, items 1 to 9).
+//! and the record (docs/specs/circulation/category-ages.md, items 1 to 14).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -248,4 +248,73 @@ fn the_form_and_the_record_say_the_ages() {
         &format!("{typed}&category=2"),
     );
     assert_eq!(status(&done), 303, "{done}");
+}
+
+/// Items 10 to 13: the counts open the page, the page the change of all of them with the
+/// next category filled in, and the change leaves nobody to count.
+#[test]
+fn who_grew_is_counted_and_changed_at_once() {
+    const PAGE: &str = "/equipe/leitores/idades";
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let (ana, _) = sign_in(address, "ana", PASSWORD);
+    let (caio, _) = sign_in(address, "caio", PASSWORD);
+    let get = |path: &str| request(address, "GET", path, &ana, "");
+    assert_eq!(status(&request(address, "GET", PAGE, &caio, "")), 403);
+    let empty = get(PAGE);
+    assert_eq!(status(&empty), 200, "{empty}");
+    assert!(empty.contains("No category says its ages yet."), "{empty}");
+    let token = csrf(&get(AGES)).to_owned();
+
+    // Without a next category the page tells, and the hub has no work to tell of.
+    let saved = post(address, (AGES, &ana), &token, "&ate=12");
+    assert_eq!(status(&saved), 303, "{saved}");
+    let page = get(PAGE);
+    assert!(page.contains("Patrons of Biblioteca Central "), "{page}");
+    assert!(page.contains("ages=over\">Change them"), "{page}");
+    assert!(!get("/equipe").contains("over the ages of their category"));
+
+    let saved = post(address, (AGES, &ana), &token, "&ate=12&depois=2");
+    assert_eq!(status(&saved), 303, "{saved}");
+    let line = format!("href=\"{PAGE}\">1 patron over the ages of their category</a>");
+    for home in ["/equipe", "/equipe/modulo/leitores"] {
+        let home = get(home);
+        assert!(home.contains(&line), "{home}");
+    }
+    assert!(!request(address, "GET", "/equipe", &caio, "").contains(PAGE));
+    let page = get(PAGE);
+    assert!(page.contains("Change to Juvenil"), "{page}");
+    let link = between(&page, "<a href=\"/equipe/leitores/lotes/novo?", '"').replace("&#38;", "&");
+    assert_eq!(
+        link,
+        "way=filter&branch=1&category=1&ages=over&what=category&new_category=2"
+    );
+    let form = get(&format!("/equipe/leitores/lotes/novo?{link}"));
+    for filled in [
+        "value=\"over\" selected",
+        "name=\"what\" value=\"category\" checked",
+        "<option value=\"2\" selected>Juvenil",
+    ] {
+        assert!(form.contains(filled), "{filled}: {form}");
+    }
+    assert!(!form.contains("name=\"seen\""), "no preview yet: {form}");
+
+    let new = "/equipe/leitores/lotes/novo";
+    let wrong = link.replace("ages=over", "ages=beside");
+    let refused = post(address, (new, &ana), &token, &format!("&{wrong}&moved_to=2"));
+    assert_eq!(status(&refused), 422, "{refused}");
+    // The category next is for older people than Bia: the preview says so.
+    let next = "/equipe/leitores/categorias/2/idades";
+    let saved = post(address, (next, &ana), &token, "&de=15");
+    assert_eq!(status(&saved), 303, "{saved}");
+    let link = format!("&{link}&moved_to=2");
+    let preview = post(address, (new, &ana), &token, &link);
+    assert!(
+        preview.contains("1 of them would be outside the ages of Juvenil"),
+        "{preview}"
+    );
+    let done = post(address, (new, &ana), &token, &format!("{link}&seen=1"));
+    assert_eq!(status(&done), 303, "{done}");
+    assert!(!get("/equipe").contains("over the ages of their category"));
 }

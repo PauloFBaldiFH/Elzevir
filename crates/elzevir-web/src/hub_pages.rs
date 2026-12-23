@@ -221,7 +221,7 @@ impl Counts {
 /// to who answers any of its three kinds, and shows each its own.
 fn answers(count: Count, state: &AppState, session: &ActiveSession) -> bool {
     match count {
-        Count::DetailRequests | Count::EnrolmentsEnding => {
+        Count::DetailRequests | Count::EnrolmentsEnding | Count::GrownPatrons => {
             crate::staff_bar::manages_patrons(state, session)
         }
         // A library that takes no registration has no such list.
@@ -270,6 +270,7 @@ async fn count(
         Count::EnrolmentsEnding => {
             own(crate::enrolments_ending::opening_count(state, session).await)
         }
+        Count::GrownPatrons => own(crate::outside_ages::opening_count(state, session).await),
         Count::PendingSuggestions => own(crate::suggestion_worklist::opening_count(state).await),
         Count::LateOrderLines => own(crate::late_orders::opening_count(state).await),
         Count::ExpiringSubscriptions => crate::serials::expiry::expiring(state)
@@ -407,6 +408,7 @@ mod tests {
             Count::DetailRequests,
             Count::ErasureRequests,
             Count::EnrolmentsEnding,
+            Count::GrownPatrons,
             Count::PendingSuggestions,
             Count::LateOrderLines,
             Count::ExpiringSubscriptions,

@@ -131,7 +131,7 @@ pub(crate) fn set_range(
 pub(crate) fn range_of(
     connection: &Connection,
     category: PatronCategoryId,
-) -> Result<AgeRange, StoreError> {
+) -> rusqlite::Result<AgeRange> {
     let range = connection
         .prepare_cached("SELECT age_from, age_to FROM patron_categories WHERE id = ?1")?
         .query_row([category.0], |row| {
@@ -152,7 +152,7 @@ pub(crate) fn check(
     fields: &PatronFields,
     day: Date,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
-    let range = range_of(connection, fields.category)?;
+    let range = range_of(connection, fields.category).map_err(StoreError::from)?;
     match range.outside(fields.date_of_birth, day) {
         Some(outside) => Err(refused(PatronRefusal::OutsideCategoryAges(outside))),
         None => Ok(()),

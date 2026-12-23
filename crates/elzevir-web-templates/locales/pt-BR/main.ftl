@@ -281,6 +281,10 @@ hub-pending-enrolments-ending = { $count ->
     [one] 1 inscrição perto do fim
    *[other] { $count } inscrições perto do fim
 }
+hub-pending-grown-patrons = { $count ->
+    [one] 1 leitor passou da idade da categoria
+   *[other] { $count } leitores passaram da idade da categoria
+}
 hub-pending-erasure-requests = { $count ->
     [one] 1 pedido para apagar dados
    *[other] { $count } pedidos para apagar dados
@@ -5406,6 +5410,9 @@ patron-batch-by-filter = Todos os que atendem ao que estiver preenchido abaixo
 patron-batch-any = Qualquer
 patron-batch-from = Inscrição termina de
 patron-batch-to = até
+patron-batch-ages = Idade
+patron-batch-ages-over = Acima da maior idade da categoria
+patron-batch-ages-under = Abaixo da menor idade da categoria
 patron-batch-what = O que alterar
 patron-batch-expires = Novo fim da inscrição
 patron-batch-year = Daqui a 12 meses é { $day }.
@@ -5440,6 +5447,10 @@ patron-batch-left-waiting = { $count ->
 patron-batch-left-guarantor = { $count ->
     [one] 1 leitor fica como está: ele tem responsável, e a nova categoria não é para quem tem; altere pelo cadastro dele
    *[other] { $count } leitores ficam como estão: eles têm responsável, e a nova categoria não é para quem tem; altere pelo cadastro de cada um
+}
+patron-batch-outside-ages = { $count ->
+    [one] 1 deles ficaria fora das idades de { $category }
+   *[other] { $count } deles ficariam fora das idades de { $category }
 }
 patron-batch-unknown = { $count } números de carteirinha não foram encontrados; os primeiros estão abaixo
 patron-batch-not-found = Números de carteirinha não encontrados:
@@ -8292,6 +8303,16 @@ guarantee-may-guarantee = Podem ser fiadores
 guarantee-limit-guarantees = Limite de dívida dos dependentes
 guarantee-limit-family = Limite de dívida da família
 patron-category-expiry-notice = Sempre avisar estes leitores de que a inscrição está perto do fim
+outside-ages-title = Fora da idade da categoria
+outside-ages-intro = Leitores cuja idade hoje não é a da categoria. Ninguém perde um empréstimo por isso: mude a categoria quando for a hora.
+outside-ages-intro-branch = Leitores de { $branch } cuja idade hoje não é a da categoria. Ninguém perde um empréstimo por isso: mude a categoria quando for a hora. Para ver outra unidade, troque-a no cabeçalho.
+outside-ages-none = Nenhuma categoria diz as suas idades ainda.
+outside-ages-categories = Escolha nas categorias de leitores
+outside-ages-over = Acima da maior idade
+outside-ages-under = Abaixo da menor idade
+outside-ages-unknown = Sem data de nascimento
+outside-ages-change = Mudar todos
+outside-ages-change-to = Mudar para { $category }
 category-ages-title = Idades
 category-ages-intro = De que idade a que idade vai esta categoria. O cadastro de alguém de outra idade nela é recusado, e a ficha de quem passou da idade avisa. Ficar mais velho nunca impede um empréstimo nem uma edição.
 category-ages-field-from = A partir desta idade

@@ -288,6 +288,10 @@ hub-pending-enrolments-ending = { $count ->
     [one] 1 enrolment about to end
    *[other] { $count } enrolments about to end
 }
+hub-pending-grown-patrons = { $count ->
+    [one] 1 patron over the ages of their category
+   *[other] { $count } patrons over the ages of their category
+}
 hub-pending-erasure-requests = { $count ->
     [one] 1 request to erase data
    *[other] { $count } requests to erase data
@@ -6748,6 +6752,9 @@ patron-batch-by-filter = Everyone who matches what is filled below
 patron-batch-any = Any
 patron-batch-from = Enrolment ends from
 patron-batch-to = to
+patron-batch-ages = Age
+patron-batch-ages-over = Over the greatest age of their category
+patron-batch-ages-under = Under the least age of their category
 patron-batch-what = What to change
 patron-batch-expires = New end of the enrolment
 patron-batch-year = 12 months from today is { $day }.
@@ -6782,6 +6789,10 @@ patron-batch-left-waiting = { $count ->
 patron-batch-left-guarantor = { $count ->
     [one] 1 patron is left as they are: they have a guarantor, and the new category is not for who has one; change them on their record
    *[other] { $count } patrons are left as they are: they have a guarantor, and the new category is not for who has one; change them on their records
+}
+patron-batch-outside-ages = { $count ->
+    [one] 1 of them would be outside the ages of { $category }
+   *[other] { $count } of them would be outside the ages of { $category }
 }
 patron-batch-unknown = { $count } card numbers were not found; the first ones are below
 patron-batch-not-found = Card numbers not found:
@@ -8298,6 +8309,16 @@ guarantee-may-guarantee = May be guarantors
 guarantee-limit-guarantees = Guarantees' debt limit
 guarantee-limit-family = Family debt limit
 patron-category-expiry-notice = Always tell these patrons that their enrolment is about to end
+outside-ages-title = Outside the ages of the category
+outside-ages-intro = Patrons whose age today is not one of their category's. Nobody loses a loan because of it: change their category when it is time.
+outside-ages-intro-branch = Patrons of { $branch } whose age today is not one of their category's. Nobody loses a loan because of it: change their category when it is time. To see another branch, change it in the header.
+outside-ages-none = No category says its ages yet.
+outside-ages-categories = Choose them in the patron categories
+outside-ages-over = Over the greatest age
+outside-ages-under = Under the least age
+outside-ages-unknown = No date of birth
+outside-ages-change = Change them
+outside-ages-change-to = Change to { $category }
 category-ages-title = Ages
 category-ages-intro = From which age to which this category goes. Registering someone of another age in it is refused, and the record of who grew past it says so. Growing older never stops a loan or an edit.
 category-ages-field-from = From this age

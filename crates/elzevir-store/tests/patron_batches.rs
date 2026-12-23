@@ -110,7 +110,8 @@ impl Library {
     }
 
     fn preview(&self, choice: &Choice, change: &PatronChange) -> Preview {
-        self.store.preview(choice, change).unwrap().unwrap()
+        let day = date(2026, 6, 15);
+        self.store.preview(choice, change, day).unwrap().unwrap()
     }
 
     fn open(&self, asked: u32, change: &PatronChange) -> BatchId {
@@ -372,7 +373,10 @@ fn what_is_out_of_measure_is_refused() {
     let library = Library::with(MAX_PATRONS + 1);
     let change = PatronChange::Expires(NEXT_YEAR);
     assert_eq!(
-        library.store.preview(&pupils(), &change).unwrap(),
+        library
+            .store
+            .preview(&pupils(), &change, NEXT_YEAR)
+            .unwrap(),
         Err(ChoiceRefusal::TooMany(MAX_PATRONS + 1))
     );
     let batch = library.open(1, &change);
