@@ -458,6 +458,35 @@ fn keeping(keep: &Value) -> Value {
 }
 
 #[test]
+fn a_summary_has_a_column_for_each_value_of_a_field_it_does_not_group_by() {
+    let summary = |across: &str| {
+        json!({
+            "version": 2, "entity": "item",
+            "show": {"summary": {
+                "groups": [{"field": "main_class"}], "across": across,
+                "measures": [{"of": {"count": "id"}}]
+            }}
+        })
+    };
+    let report = open(&summary("instance.content").to_string()).unwrap();
+    let Show::Summary(shown) = &report.definition().show else {
+        panic!("rows");
+    };
+    assert_eq!(shown.across.as_ref().unwrap().field.name, "content");
+    // Sorting is by what is over the whole line.
+    assert!(report.sorted(1, true).is_some());
+    assert!(report.sorted(2, true).is_none());
+    assert_eq!(
+        flaw(|body| *body = summary("main_class")),
+        Flaw::Repeated("main_class".into())
+    );
+    assert_eq!(
+        flaw(|body| *body = summary("content")),
+        Flaw::UnknownField("content".into())
+    );
+}
+
+#[test]
 fn a_summary_keeps_the_lines_whose_measures_pass() {
     let read = |keep: Value| Definition::read(&keeping(&keep).to_string());
     let test = |measure: &str, field: &str, is: Value| {
