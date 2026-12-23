@@ -5,6 +5,8 @@
 //! its own. Both read the institution row in the operation's own transaction, so a choice
 //! saved on screen applies to the next operation, with no cache to empty.
 
+use std::borrow::Cow;
+
 use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_domain::barcode_filter::BarcodeFilter;
@@ -278,6 +280,22 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
         )
         .optional()?
         .unwrap_or(CirculationRow::EMPTY))
+}
+
+/// The barcode of the Item that `scanned` asks for, read the way the library chose
+/// (docs/specs/circulation/checkout.md, item 12a). Every look for an Item by a scanned or
+/// typed barcode passes here, so the desk, the OPAC, the API and SIP2 find the same Item.
+pub(crate) fn scanned_barcode<'a>(
+    connection: &Connection,
+    scanned: &'a str,
+) -> rusqlite::Result<Cow<'a, str>> {
+    let filter = connection
+        .prepare_cached("SELECT barcode_filter FROM circulation_settings WHERE id = 1")?
+        .query_row([], |row| named(row, 0, BarcodeFilter::from_koha))
+        .optional()?
+        .flatten()
+        .unwrap_or_default();
+    Ok(filter.read(scanned))
 }
 
 /// What a money choice's column holds for the library's "No limit"; any other value is
