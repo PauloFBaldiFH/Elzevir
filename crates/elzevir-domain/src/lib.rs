@@ -46,6 +46,7 @@ pub mod notice_text;
 pub mod patron;
 pub mod patron_form;
 pub mod policy;
+pub mod policy_consent;
 pub mod print_sheet;
 pub mod quality;
 pub mod record_list;

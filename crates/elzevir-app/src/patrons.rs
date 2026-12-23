@@ -215,6 +215,12 @@ pub enum PatronCommand {
     /// A patron's request to erase their data, or the staff's answer to it
     /// (docs/specs/opac/patron-account.md, items 79 to 83).
     Erasure(crate::patron_erasure::ErasureCommand),
+    /// The patron answers the library's privacy policy
+    /// (docs/specs/opac/privacy-policy-consent.md, item 4).
+    AnswerPolicy(crate::policy_answers::PolicyAnswer),
+    /// The daily run closes the account of a patron who did not change their mind
+    /// (docs/specs/opac/privacy-policy-consent.md, item 15).
+    CloseAccount(crate::account_closing::CloseAccount),
 }
 
 /// One change to the patron categories.
@@ -526,6 +532,10 @@ pub enum PatronOutput {
     /// What a request to erase data did, or declining it; carrying one out answers as
     /// [`Self::Anonymized`].
     Erasure(crate::patron_erasure::ErasureOutput),
+    /// The answer to the privacy policy is kept; `false` when it was the same as before.
+    PolicyAnswered(bool),
+    /// The account was closed.
+    AccountClosed(crate::account_closing::AccountClosed),
 }
 
 /// A field of the patron form, to name the one refused.
