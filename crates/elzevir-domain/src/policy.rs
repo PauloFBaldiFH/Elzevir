@@ -252,6 +252,9 @@ pub struct CirculationRow {
     /// `circulation.privacy.unsubscribe_reflection_days` (Koha:
     /// `UnsubscribeReflectionDelay`).
     pub unsubscribe_reflection_days: Option<u32>,
+    /// `circulation.enrolment.change_staff_password` (Koha:
+    /// `ForcePasswordResetWhenSetByStaff`).
+    pub change_staff_password: Option<bool>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -308,6 +311,7 @@ impl CirculationRow {
         notice_email: None,
         policy_consent: None,
         unsubscribe_reflection_days: None,
+        change_staff_password: None,
         row_version: 0,
     };
 
@@ -406,6 +410,7 @@ pub struct CirculationPolicy {
     notice_email: Resolved<NoticeEmail>,
     policy_consent: Resolved<PolicyConsent>,
     unsubscribe_reflection_days: Resolved<u32>,
+    change_staff_password: Resolved<bool>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -828,6 +833,10 @@ impl CirculationPolicy {
             unsubscribe_reflection_days: saved_or_koha(
                 row.saved(row.unsubscribe_reflection_days),
                 koha_whole_number(ChoiceKey::UnsubscribeReflectionDays),
+            ),
+            change_staff_password: saved_or_koha(
+                row.saved(row.change_staff_password),
+                koha_boolean(ChoiceKey::ChangeStaffPassword),
             ),
             patron_changes_pickup: saved_or_koha(
                 row.saved(row.patron_changes_pickup),
@@ -1267,6 +1276,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn unsubscribe_reflection_days(&self) -> Resolved<u32> {
         self.unsubscribe_reflection_days
+    }
+
+    /// Whether a patron whose password the staff set has to choose another one before using
+    /// their account (Koha: `ForcePasswordResetWhenSetByStaff`, off).
+    #[must_use]
+    pub const fn change_staff_password(&self) -> Resolved<bool> {
+        self.change_staff_password
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).
