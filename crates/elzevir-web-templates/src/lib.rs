@@ -127,6 +127,7 @@ mod staff_patrons;
 mod staff_print_images;
 mod staff_print_settings;
 mod staff_profiles;
+mod staff_quality_rules;
 mod staff_record_fields;
 mod staff_record_form;
 mod staff_registries;
@@ -371,6 +372,7 @@ pub use staff_print_settings::{
 pub use staff_profiles::{
     MemberView, PermissionBox, ProfileView, StaffProfilesPage, UndecidedView,
 };
+pub use staff_quality_rules::{QualityEntity, QualityGroup, QualityOption, QualityRulesPage};
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
 pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,
