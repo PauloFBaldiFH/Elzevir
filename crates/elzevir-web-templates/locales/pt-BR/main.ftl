@@ -3469,6 +3469,12 @@ trail-opac-rules-exempt = { $count ->
         [one] Os leitores de uma categoria veem o que elas ocultam.
        *[other] Os leitores de { $count } categorias veem o que elas ocultam.
     }
+trail-quality-rules-about = O que a biblioteca espera de um registro
+trail-quality-rules-save = { $count ->
+        [0] Regras salvas: nada é esperado de um registro.
+        [one] Regras salvas: espera-se { $count } propriedade em cada registro.
+       *[other] Regras salvas: esperam-se { $count } propriedades em cada registro.
+    }
 trail-choices-about = Escolhas de política
 trail-choices-back = Voltar às escolhas de política
 trail-appearance-about = Aparência do portal
@@ -8652,6 +8658,36 @@ opac-rules-error-unregistered = Nada foi salvo: uma unidade, localização, cole
 opac-rules-error-category = Nada foi salvo: uma categoria de leitores que você marcou foi apagada enquanto isso. Ela já não está na lista; salve de novo.
 opac-rules-error-no-status = Nada foi salvo: o número 0 de “{ $status }” é o exemplar sem problema. Marque outro número.
 
+## O que a biblioteca espera de um registro (docs/specs/catalog/quality-rules.md).
+quality-rules-title = O que a biblioteca espera de um registro
+quality-rules-intro = Marque o que todo registro deveria ter. O registro sem uma das propriedades marcadas conta como incompleto. Isso não esconde nenhum campo, não impede ninguém de salvar e não muda nada para o público.
+quality-rules-now-none = Ainda não se espera nada de um registro.
+quality-rules-now = { $count ->
+        [0] Nenhum registro está incompleto agora.
+        [one] { $count } registro está incompleto agora.
+       *[other] { $count } registros estão incompletos agora.
+    }
+quality-rules-measuring = O catálogo ainda está sendo lido para uma regra salva há pouco, então os números ainda podem subir.
+quality-rules-preview = Prévia, ainda sem salvar: com o que está marcado abaixo, { $count ->
+        [0] nenhum registro de { $total } fica incompleto.
+        [one] { $count } registro de { $total } fica incompleto.
+       *[other] { $count } registros de { $total } ficam incompletos.
+    }
+quality-rules-of-work = Da obra
+quality-rules-of-instance = Da instância
+quality-rules-of-item = De cada exemplar
+quality-rules-marked = { $count ->
+        [one] ({ $count } marcada)
+       *[other] ({ $count } marcadas)
+    }
+quality-rules-missing = { $count ->
+        [0] não falta em nenhum registro
+        [one] falta em { $count } registro
+       *[other] falta em { $count } registros
+    }
+quality-rules-saved = Regras salvas. Já estão valendo.
+quality-rules-error-stale = Nada foi salvo: alguém mudou estas regras enquanto isso. O que você marcou continua aqui; os números acima são das regras salvas agora. Salve de novo para substituí-las.
+
 ## A aparência da biblioteca (docs/specs/interface/appearance.md).
 tool-appearance = Aparência
 appearance-title = Aparência
@@ -9152,6 +9188,37 @@ subscription-page-all-issues = { $count ->
     [one] Ver { $count } fascículo
    *[other] Ver todos os { $count } fascículos
 }
+subscription-page-relations = A que esta assinatura está ligada
+relation-map-list = Lista de relações
+relation-map-total = { $count ->
+    [one] { $count } relação
+   *[other] { $count } relações
+}
+relation-kind-subscription = Assinatura
+relation-kind-issue = Fascículo
+relation-column-issues = Fascículos
+relation-column-items = Exemplares
+relation-subscribes = assina
+relation-subscribed-by = assinada por
+relation-issue-of = fascículo de
+relation-issue = fascículo
+relation-became-item = virou exemplar
+relation-from-issue = veio do fascículo
+relation-broken-late = atrasado
+relation-broken-claimed = reclamado
+relation-broken-missing = não veio
+relation-broken-overdue = passou da data
+relation-more-issues = { $count ->
+    [one] { $count } outro fascículo
+   *[other] { $count } outros fascículos
+}
+relation-more-items = { $count ->
+    [one] e mais { $count } exemplar
+   *[other] e mais { $count } exemplares
+}
+keys-relation-move = Ir ao bloco ao lado, acima ou abaixo, no desenho das relações
+keys-relation-list = Ver as relações do bloco em lista e ir ao bloco da outra ponta
+keys-relation-back = Fechar a lista de relações e voltar ao bloco
 subscription-issues-title = Fascículos de { $title }
 subscription-issues-name = Fascículos da assinatura
 subscription-issues-back = Voltar à assinatura

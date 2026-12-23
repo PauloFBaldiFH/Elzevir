@@ -4815,6 +4815,12 @@ trail-opac-rules-exempt = { $count ->
         [one] Patrons of one category see what they hide.
        *[other] Patrons of { $count } categories see what they hide.
     }
+trail-quality-rules-about = What the library expects of a record
+trail-quality-rules-save = { $count ->
+        [0] Rules saved: nothing is expected of a record.
+        [one] Rules saved: every record is expected to have { $count } property.
+       *[other] Rules saved: every record is expected to have { $count } properties.
+    }
 trail-choices-about = Policy choices
 trail-choices-back = Back to the policy choices
 trail-appearance-about = Appearance of the portal
@@ -8657,6 +8663,36 @@ opac-rules-error-unregistered = Nothing was saved: a branch, shelving location, 
 opac-rules-error-category = Nothing was saved: a patron category you marked was deleted meanwhile. It is no longer in the list; save again.
 opac-rules-error-no-status = Nothing was saved: number 0 of “{ $status }” means an item with nothing wrong. Mark another number.
 
+## What the library expects of a record (docs/specs/catalog/quality-rules.md).
+quality-rules-title = What the library expects of a record
+quality-rules-intro = Mark what every record should have. A record without one of the marked properties counts as incomplete. This hides no field, stops nobody from saving a record and changes nothing for the public.
+quality-rules-now-none = Nothing is expected of a record yet.
+quality-rules-now = { $count ->
+        [0] No record is incomplete now.
+        [one] { $count } record is incomplete now.
+       *[other] { $count } records are incomplete now.
+    }
+quality-rules-measuring = The catalog is still being read for a rule saved a moment ago, so the counts may still grow.
+quality-rules-preview = Preview, not saved: with the marks below, { $count ->
+        [0] no record of { $total } is incomplete.
+        [one] { $count } record of { $total } is incomplete.
+       *[other] { $count } records of { $total } are incomplete.
+    }
+quality-rules-of-work = Of the Work
+quality-rules-of-instance = Of the Instance
+quality-rules-of-item = Of every item
+quality-rules-marked = { $count ->
+        [one] ({ $count } marked)
+       *[other] ({ $count } marked)
+    }
+quality-rules-missing = { $count ->
+        [0] no record lacks it
+        [one] { $count } record lacks it
+       *[other] { $count } records lack it
+    }
+quality-rules-saved = Rules saved. They are in force now.
+quality-rules-error-stale = Nothing was saved: someone changed these rules meanwhile. What you marked is still here; the counts above are of the rules saved now. Save again to replace them.
+
 ## The library's appearance (docs/specs/interface/appearance.md).
 tool-appearance = Appearance
 appearance-title = Appearance
@@ -9157,6 +9193,37 @@ subscription-page-all-issues = { $count ->
     [one] See the { $count } issue
    *[other] See all { $count } issues
 }
+subscription-page-relations = What this subscription is related to
+relation-map-list = List of relationships
+relation-map-total = { $count ->
+    [one] { $count } relationship
+   *[other] { $count } relationships
+}
+relation-kind-subscription = Subscription
+relation-kind-issue = Issue
+relation-column-issues = Issues
+relation-column-items = Items
+relation-subscribes = subscribes to
+relation-subscribed-by = subscribed to by
+relation-issue-of = issue of
+relation-issue = issue
+relation-became-item = became the item
+relation-from-issue = made from the issue
+relation-broken-late = late
+relation-broken-claimed = claimed
+relation-broken-missing = did not come
+relation-broken-overdue = past its date
+relation-more-issues = { $count ->
+    [one] { $count } other issue
+   *[other] { $count } other issues
+}
+relation-more-items = { $count ->
+    [one] and { $count } more item
+   *[other] and { $count } more items
+}
+keys-relation-move = Go to the block beside, above or below, in the drawing of relationships
+keys-relation-list = See the relationships of the block as a list, and go to the block at the other end
+keys-relation-back = Close the list of relationships and go back to the block
 subscription-issues-title = Issues of { $title }
 subscription-issues-name = Issues of a subscription
 subscription-issues-back = Back to the subscription

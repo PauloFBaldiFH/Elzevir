@@ -92,6 +92,7 @@ mod staff_refusal;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
 mod patron_sections;
+mod relation_map;
 mod staff_account;
 mod staff_card_batches;
 mod staff_card_designs;
@@ -126,6 +127,7 @@ mod staff_patrons;
 mod staff_print_images;
 mod staff_print_settings;
 mod staff_profiles;
+mod staff_quality_rules;
 mod staff_record_fields;
 mod staff_record_form;
 mod staff_registries;
@@ -199,6 +201,9 @@ pub use purchase_suggestions::{
     StaffSuggestionEdit, StaffSuggestionForm, StaffSuggestionReasons, StaffSuggestions,
     SuggestedBy, SuggestionChoice, SuggestionCostFields, SuggestionDuplicate, SuggestionHolder,
     SuggestionInput, SuggestionInputKind, WorklistLine, WorklistReader, WorklistTab,
+};
+pub use relation_map::{
+    Carries, RelationBlock, RelationColumn, RelationGroup, RelationLine, RelationMap, Tie,
 };
 pub use report_run::{ReportAnswer, ReportHeading, ReportQuestion, ReportRun, ReportRunLines};
 pub use staff_account::{BranchBox, ReachView, StaffAccountPage};
@@ -367,6 +372,7 @@ pub use staff_print_settings::{
 pub use staff_profiles::{
     MemberView, PermissionBox, ProfileView, StaffProfilesPage, UndecidedView,
 };
+pub use staff_quality_rules::{QualityEntity, QualityGroup, QualityOption, QualityRulesPage};
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
 pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,
