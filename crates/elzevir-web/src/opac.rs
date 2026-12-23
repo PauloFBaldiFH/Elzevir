@@ -346,7 +346,6 @@ pub(crate) async fn search(
         .repository
         .as_ref()
         .map(|access| Arc::clone(&access.port));
-    let covers = state.covers.clone();
     let patron = crate::opac_rules::signed_in(&state, &headers);
     let worker_state = state.clone();
     let authorities = state.authority_lookup.clone();
@@ -412,9 +411,7 @@ pub(crate) async fn search(
         };
         // Covers that cannot be read leave the placeholders (covers.md, item 9).
         let instances: Vec<InstanceId> = results.rows.iter().map(|row| row.hit.instance).collect();
-        let covers = covers
-            .and_then(|covers| covers.main_covers(&instances).ok())
-            .unwrap_or_default();
+        let beside = BesideRows::of(&worker_state, &instances);
         let library_pages = library_pages
             .map(LibraryPagesLookup::find)
             .unwrap_or_default();
@@ -424,17 +421,17 @@ pub(crate) async fn search(
             .map(|lookup| crate::see_references::seen(&*lookup, &*ports.index, &params.rows))
             .unwrap_or_default();
         let shown = (headings, suggestion, library_pages, seen);
-        Ok::<_, opac::OpacError>((results, covers, panel, params, (shown, sight)))
+        Ok::<_, opac::OpacError>((results, beside, panel, params, (shown, sight)))
     })
     .await;
-    let Ok(Ok((results, covers, panel, params, (shown, sight)))) = found else {
+    let Ok(Ok((results, beside, panel, params, (shown, sight)))) = found else {
         return unavailable();
     };
     let (headings, suggestion, library_pages, seen) = shown;
     let (counts, codes) = &panel;
     let refined = Some(refinement(&state, &params, counts.as_ref(), codes));
     let holding = crate::opac_several_holds::offered(&state).await;
-    let mut page = results_page(&state, &results, &covers, refined, (headings, holding));
+    let mut page = results_page(&state, &results, &beside, refined, (headings, holding));
     page.suggestion = suggestion;
     page.library_pages = library_pages;
     page.see = crate::see_references::lines(&state.inner.i18n, &params.rows.first.text, &seen);
@@ -555,12 +552,31 @@ fn refinement(
     }
 }
 
+/// What the OPAC shows of the Instances of a page beside what the index and the Items say.
+/// What cannot be read is left out, as the rows stay readable (covers.md, item 9).
+#[derive(Default)]
+pub(crate) struct BesideRows {
+    covers: BTreeMap<InstanceId, ShownCover>,
+    /// What it says of the copies on the way.
+    on_the_way: BTreeMap<i64, String>,
+}
+
+impl BesideRows {
+    /// Of `instances`; it reads the database, so it is called where blocking is allowed.
+    pub(crate) fn of(state: &AppState, instances: &[InstanceId]) -> Self {
+        Self {
+            covers: (state.covers.as_ref())
+                .and_then(|covers| covers.main_covers(instances).ok())
+                .unwrap_or_default(),
+            on_the_way: crate::opac_on_order::texts(state, instances),
+        }
+    }
+}
+
 /// One result as the OPAC shows it, with its cover when it has one; also a list's entry
 /// (docs/specs/opac/lists.md, item 6).
-pub(crate) fn result_line(
-    row: &ResultRow,
-    covers: &BTreeMap<InstanceId, ShownCover>,
-) -> ResultLine {
+pub(crate) fn result_line(row: &ResultRow, beside: &BesideRows) -> ResultLine {
+    let covers = &beside.covers;
     ResultLine {
         instance: row.hit.instance.0,
         title: row.hit.title.clone(),
@@ -577,6 +593,7 @@ pub(crate) fn result_line(
             .get(&row.hit.instance)
             .and_then(ShownCover::sketch)
             .map(|sketch| sketch.as_str().to_owned()),
+        on_the_way: beside.on_the_way.get(&row.hit.instance.0).cloned(),
         saving: false,
         picking: false,
     }
@@ -585,7 +602,7 @@ pub(crate) fn result_line(
 fn results_page<'a>(
     state: &'a AppState,
     results: &'a ResultsPage,
-    covers: &BTreeMap<InstanceId, ShownCover>,
+    beside: &BesideRows,
     refinement: Option<Refinement>,
     (headings, holding): (Option<HeadingsView>, bool),
 ) -> OpacResults<'a> {
@@ -602,7 +619,7 @@ fn results_page<'a>(
         .map(|row| ResultLine {
             saving: picked.saving,
             picking: picked.any(),
-            ..result_line(row, covers)
+            ..result_line(row, beside)
         })
         .collect();
     let t = &state.inner.i18n;
@@ -704,19 +721,26 @@ pub(crate) async fn record_page(
             crate::serials::opac_subscriptions::record_subscriptions(&worker_state, id, reader);
         let family = family
             .map(|(line, more)| (crate::catalog::with_main_covers(&worker_state, line), more));
+        let shown: Vec<InstanceId> = (family.iter())
+            .flat_map(|(line, _)| &line.works)
+            .flat_map(|work| &work.instances)
+            .map(|instance| InstanceId(instance.id))
+            .chain([id])
+            .collect();
+        let on_the_way = crate::opac_on_order::texts(&worker_state, &shown);
         Ok::<_, ()>(Some((
             record,
             items,
             family,
             deposit,
-            (covers, hosts, links, subscriptions),
+            (covers, hosts, links, subscriptions, on_the_way),
             sight,
         )))
     })
     .await;
     match rendered {
         Ok(Ok(Some((record, items, family, deposit, blocks, sight)))) => {
-            let (covers, hosts, links, subscriptions) = blocks;
+            let (covers, hosts, links, subscriptions, on_the_way) = blocks;
             let t = &state.inner.i18n;
             let page = render(&OpacRecord {
                 t,
@@ -750,6 +774,7 @@ pub(crate) async fn record_page(
                 work_links: links.work,
                 edition_links: links.instance,
                 subscriptions,
+                on_the_way,
             });
             // A patron's own alert buttons are never kept by a cache.
             if signed_in {

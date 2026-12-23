@@ -331,6 +331,13 @@ fn migrate_files(
         .map_err(|e| format!("search filters: {e}"))?;
     report.push(crate::koha_search_filters_cli::report(&searches));
 
+    let servers = crate::koha_source_servers_cli::migrate(store, plan)
+        .map_err(|e| format!("servers to copy records from: {e}"))?;
+    report.push(crate::koha_source_servers_cli::report(
+        &plan.source_servers,
+        &servers,
+    ));
+
     let started = Instant::now();
     let uploads = crate::koha_uploads_cli::migrate(
         &crate::koha_uploads_cli::Uploads {
