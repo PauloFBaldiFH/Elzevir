@@ -80,6 +80,8 @@ pub struct ReportRunLines {
     pub headings: Vec<ReportHeading>,
     /// The cells of each line.
     pub lines: Vec<Vec<String>>,
+    /// What each column comes to over the whole report. Empty when it has no totals.
+    pub totals: Vec<String>,
     /// The fields of the answers it ran with, to ask for another page of the same.
     pub answers: Vec<(String, String)>,
     /// How it is sorted, as the form sends it when no heading is pressed. Empty for the

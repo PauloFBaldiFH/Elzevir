@@ -209,15 +209,36 @@
     return new Map(columns.filter(({ type }) => type === "listed").map((block) => [LISTED + block.id, label(block)]));
   }
 
+  /** A measure shown as a percentage is another choice: "count share". */
+  const SHARE = " share";
+  const measureOf = (block) => block.getFieldValue("MEASURE").replace(SHARE, "");
+
   /** What a level of sorting calls a column of a summary: "group publisher" or "count id". */
-  const columnName = (block) => `${block.type === "measure" ? block.getFieldValue("MEASURE") : "group"} ${pathOf(block)}`;
+  const columnName = (block) => `${block.type === "measure" ? measureOf(block) : "group"} ${pathOf(block)}`;
+
+  /** A column of rows that can be added up: of numbers or amounts, or of how many a list has or
+   * the sum of it. */
+  function adds(block) {
+    if (block.type === "listed") return ["count", "sum"].includes(block.getFieldValue("READ"));
+    const field = reachOf(block);
+    return Boolean(field) && model.kinds[field.kind].measures.includes("sum");
+  }
+
+  /** The columns of the rows of a report, by the name a total has for each. */
+  const COLUMN = "column ";
+  function addedOf(report) {
+    const label = (block) => block.getFieldValue("TITLE").trim() || reachOf(block)?.label;
+    const listed = listedOf(report);
+    const columns = report?.type === "rows" ? [...stacked(report, "COLUMNS")].filter(adds) : [];
+    return new Map(columns.map((block) => [COLUMN + block.id, listed.get(LISTED + block.id) ?? label(block)]));
+  }
 
   /** The columns of a summary, by name, each with the text it is known by. */
   function columnsOf(summary) {
     const label = (block) => {
       const title = block.getFieldValue("TITLE").trim();
       const field = reachOf(block)?.label ?? pathOf(block);
-      return title || (block.type === "measure" ? `${word(`measure-${block.getFieldValue("MEASURE")}`)}: ${field}` : field);
+      return title || (block.type === "measure" ? `${CHOICES.measures.label(block, block.getFieldValue("MEASURE"))}: ${field}` : field);
     };
     const groups = [...stacked(summary, "GROUPS")].filter(({ type }) => type === "column");
     const blocks = [...groups, ...stacked(summary, "MEASURES")].filter(pathOf);
@@ -296,9 +317,17 @@
       offers(block) {
         const field = reachOf(block);
         const measures = field ? model.kinds[field.kind].measures : ["count", "distinct"];
-        return measures.map((measure) => [word(`measure-${measure}`), measure]);
+        // The parts of the others do not come to their whole.
+        const shares = (measure) => block.type === "measure" && ["count", "sum"].includes(measure);
+        const all = measures.flatMap((measure) => (shares(measure) ? [measure, measure + SHARE] : [measure]));
+        return all.map((measure) => [CHOICES.measures.label(block, measure), measure]);
       },
-      label: (_, value) => word(`measure-${value}`),
+      label: (_, value) => word(`measure-${value.replace(" ", "-")}`),
+    },
+    /** What the last line of a list of rows adds up. */
+    added: {
+      offers: (block) => Array.from(addedOf(reportOf(block)), ([name, label]) => [label, name]),
+      label: (block, value) => addedOf(reportOf(block)).get(value),
     },
     /** What a column says of its list. */
     reads: {
@@ -653,6 +682,7 @@
         under("columns", "COLUMNS", "column"),
         under("where", "WHERE", "condition"),
         under("order", "ORDER", "order"),
+        under("totals", "TOTALS", "total"),
         [word("limit"), { type: "report_count", name: "LIMIT" }],
       ],
     },
@@ -666,6 +696,7 @@
         under("where", "WHERE", "condition"),
         under("keep", "KEEP", "condition"),
         under("order", "ORDER", "order"),
+        [word("last-line"), { type: "field_checkbox", name: "TOTALS", checked: false }],
         [word("limit"), { type: "report_count", name: "LIMIT" }],
       ],
     },
@@ -688,6 +719,7 @@
       stacks: "order",
       lines: [[word("sort"), choice("FIELD0", "sorts"), choice("DIRECTION", "directions", "ascending")]],
     },
+    total: { colour: COLOURS.shown, stacks: "total", lines: [[word("total"), choice("COLUMN", "added")]] },
     measure: {
       colour: COLOURS.shown,
       stacks: "measure",
@@ -858,7 +890,7 @@
       kind: "categoryToolbox",
       contents: [
         part("part-report", COLOURS.report, ROOTS),
-        part("part-shown", COLOURS.shown, ["column", "listed", "order", "measure"]),
+        part("part-shown", COLOURS.shown, ["column", "listed", "order", "total", "measure"]),
         part("part-conditions", COLOURS.condition, ["test", "some", "kept", "all", "any", "not", "entry"]),
         part("part-values", COLOURS.value, ["question", "answer", ...Object.keys(RELATIVE), "text", "number", "day", "amount"]),
       ],
@@ -1114,18 +1146,20 @@
       QUESTIONS: chain(asked.map(({ name, title = "" }) => ({ type: "question", extraState: { name }, fields: { TITLE: title } }))),
       WHERE: stackState(filter, entity),
     };
-    const listed = ({ list, read, title }, at) => {
+    const listed = ({ list, read, title }) => {
       const [[kind, path]] = Object.entries(read.measure ?? read);
       const { fields: of, inputs: where } = listState(list, entity);
-      return { ...headed("listed", path, title, { ...of, READ: kind }), id: `column-${at + 1}`, inputs: where };
+      return { ...headed("listed", path, title, { ...of, READ: kind }), inputs: where };
     };
     const columns = (all = []) =>
       chain(
-        all.map((one, at) =>
-          one.list
-            ? listed(holding(one, "list", "read", "title"), at)
-            : headed("column", holding(one, "field", "title").field, one.title),
-        ),
+        all.map((one, at) => ({
+          ...(one.list
+            ? listed(holding(one, "list", "read", "title"))
+            : headed("column", holding(one, "field", "title").field, one.title)),
+          // What sorts by a column or adds it up names its block.
+          id: `column-${at + 1}`,
+        })),
       );
     const levels = (all = [], block) =>
       chain(
@@ -1135,20 +1169,22 @@
         }),
       );
     if (show.rows) {
-      const { columns: shown, order } = holding(show.rows, "columns", "order");
+      const { columns: shown, order, totals = [] } = holding(show.rows, "columns", "order", "totals");
+      const added = chain(totals.map((place) => ({ type: "total", fields: { COLUMN: `${COLUMN}column-${place}` } })));
       const field = (by) => (typeof by === "string" ? namedField(by) : { fields: { FIELD0: `${LISTED}column-${by.column}` } });
-      return { type: "rows", fields, inputs: inputs({ ...shared, COLUMNS: columns(shown), ORDER: levels(order, field) }) };
+      return { type: "rows", fields, inputs: inputs({ ...shared, COLUMNS: columns(shown), ORDER: levels(order, field), TOTALS: added }) };
     }
     const column = ({ group, measure }) => {
       const [[kind, path]] = Object.entries(measure ?? { group });
       return { fields: { FIELD0: `${kind} ${path}` } };
     };
-    const measures = holding(show.summary, "groups", "measures", "order", "keep").measures.map((one) => {
-      const { of, title } = holding(one, "of", "title");
+    const measures = holding(show.summary, "groups", "measures", "order", "keep", "totals").measures.map((one) => {
+      const { of, title, share } = holding(one, "of", "title", "share");
       const [[measure, path]] = Object.entries(of);
-      return headed("measure", path, title, { MEASURE: measure });
+      return headed("measure", path, title, { MEASURE: share ? measure + SHARE : measure });
     });
     const stacks = { GROUPS: columns(show.summary.groups), MEASURES: chain(measures), ORDER: levels(show.summary.order, column), KEEP: stackState(show.summary.keep, entity) };
+    fields.TOTALS = show.summary.totals ? "TRUE" : "FALSE";
     return { type: "summary", fields, inputs: inputs({ ...shared, ...stacks }) };
   }
 
@@ -1209,7 +1245,8 @@
     }
 
     measure(block) {
-      return this.titled(block, { of: { [block.getFieldValue("MEASURE")]: this.path(block) } });
+      const measure = { of: { [measureOf(block)]: this.path(block) } };
+      return this.titled(block, block.getFieldValue("MEASURE").endsWith(SHARE) ? { ...measure, share: true } : measure);
     }
 
     /** The group or the measure a summary is sorted by. */
@@ -1232,6 +1269,24 @@
     order(block) {
       const by = this.level(block);
       return block.getFieldValue("DIRECTION") === "descending" ? { by, descending: true } : { by };
+    }
+
+    /** The place of a column that is added up. */
+    total(block) {
+      const report = reportOf(block);
+      const name = block.getFieldValue("COLUMN");
+      if (!addedOf(report).has(name)) return this.gap(block, "total");
+      return [...stacked(report, "COLUMNS")].findIndex(({ id }) => COLUMN + id === name) + 1;
+    }
+
+    /** Says which blocks of a stack are the same as one before. */
+    once(block, name, same) {
+      const seen = new Set();
+      for (const one of stacked(block, name)) {
+        const is = same(one);
+        if (is && seen.has(is)) this.gap(one, "again");
+        seen.add(is);
+      }
     }
 
     question(block) {
@@ -1311,17 +1366,25 @@
       if (block.type === "rows") {
         const columns = this.all(block, "COLUMNS", this.column);
         if (columns.length === 0) this.gap(block, "column");
+        this.once(block, "COLUMNS", (one) => one.type === "column" && pathOf(one));
         report.show = { rows: { columns } };
       } else {
         const measures = this.all(block, "MEASURES", this.measure);
         if (measures.length === 0) this.gap(block, "measure");
         const groups = this.all(block, "GROUPS", this.column);
         report.show = { summary: groups.length > 0 ? { groups, measures } : { measures } };
+        this.once(block, "GROUPS", pathOf);
+        this.once(block, "MEASURES", (one) => pathOf(one) && `${one.getFieldValue("MEASURE")} ${pathOf(one)}`);
+        if (block.getFieldValue("TOTALS") === "TRUE") report.show.summary.totals = true;
         const keep = this.stack(block, "KEEP");
         if (keep) report.show.summary.keep = keep;
       }
       const order = this.all(block, "ORDER", this.order);
       if (order.length > 0) Object.values(report.show)[0].order = order;
+      this.once(block, "ORDER", pathOf);
+      const totals = block.type === "rows" ? this.all(block, "TOTALS", this.total) : [];
+      if (totals.length > 0) report.show.rows.totals = totals;
+      this.once(block, "TOTALS", (one) => one.getFieldValue("COLUMN"));
       const filter = this.stack(block);
       if (filter) report.filter = filter;
       for (const question of this.questions.values()) if (question) this.gap(question, "unused");
