@@ -1762,6 +1762,17 @@ a.card-works { text-decoration: none; }
 .call-profile label { display: grid; gap: 4px; align-content: end; }
 .call-profile :is(input, select) { width: 100%; min-width: 0; box-sizing: border-box; }
 .call-profile .call-wide { grid-column: 1 / -1; }
+/* These fields have no type, so the rule of the form's text fields misses them. */
+.call-profile input:not([type=checkbox]) { padding: 8px 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: var(--elzevir-color-surface); }
+.call-builder { min-width: 0; margin: 0; padding: 8px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; }
+.call-builder ol { list-style: none; margin: 0; padding: 0; }
+.call-builder li { display: grid; grid-template-columns: minmax(11rem, 1.4fr) 1fr 1fr auto; gap: 8px; align-items: end; padding: 6px 0; border-top: 1px solid var(--elzevir-color-border); }
+.call-profile .call-part-use { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.call-profile .call-part-use input { width: auto; }
+.call-part-moves { display: flex; gap: 4px; }
+.call-part-moves button { min-width: 32px; min-height: 32px; }
+.call-builder li:not(:has(:checked)) > :not(.call-part-use) { display: none; }
+@media (max-width: 40rem) { .call-builder li { grid-template-columns: 1fr 1fr; } .call-part-use { grid-column: 1 / -1; } }
 .grid-suggestion { margin: 0 0 8px; }
 .item-grid .grid-signal { min-width: 0; width: 1.2rem; }
 .item-grid .grid-signal .signal-icon { margin-right: 0; }
