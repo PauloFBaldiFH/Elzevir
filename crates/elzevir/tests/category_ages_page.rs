@@ -277,10 +277,10 @@ fn who_grew_is_counted_and_changed_at_once() {
 
     let saved = post(address, (AGES, &ana), &token, "&ate=12&depois=2");
     assert_eq!(status(&saved), 303, "{saved}");
-    let line = format!("href=\"{PAGE}\">1 patron over the ages of their category</a>");
+    let count = format!("href=\"{PAGE}\">1 patron over the ages of their category</a>");
     for home in ["/equipe", "/equipe/modulo/leitores"] {
         let home = get(home);
-        assert!(home.contains(&line), "{home}");
+        assert!(home.contains(&count), "{home}");
     }
     assert!(!request(address, "GET", "/equipe", &caio, "").contains(PAGE));
     let page = get(PAGE);
