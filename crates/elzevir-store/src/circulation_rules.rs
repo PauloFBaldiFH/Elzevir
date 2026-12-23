@@ -23,8 +23,8 @@ use crate::undo_checkout::undo;
 use crate::{
     CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, account_messages,
     account_reductions, accounts, due_notices, hold_pickup, hold_reasons, holds, item_status,
-    loan_notes, loans, notice_center, notices, renewals, returns, starting_rules, transfers,
-    waiting_holds,
+    loan_notes, loans, notice_center, notices, renewals, return_claims, returns, starting_rules,
+    transfers, waiting_holds,
 };
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -81,6 +81,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::UseCredits(request) => accounts::use_credits(connection, request),
         CirculationCommand::ChangePaymentMethod(change) => change_method(connection, change),
         CirculationCommand::SetItemStatus(change) => set_status(connection, change, &policy),
+        CirculationCommand::ReturnClaim(command) => return_claims::apply(tx, command),
         CirculationCommand::ChangeStatusName(name) => item_status::change_name(connection, name),
         CirculationCommand::Transfer(request) => transfers::transfer(connection, request, &policy),
         CirculationCommand::CancelTransfer(transfer) => transfers::cancel(connection, *transfer),

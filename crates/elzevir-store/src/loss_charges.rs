@@ -26,6 +26,19 @@ pub(crate) fn read(connection: &Connection, policy: PolicyId) -> rusqlite::Resul
         .unwrap_or_default())
 }
 
+/// What replacing the Item costs: its `own` price, or the one its policy gives when it has none
+/// (docs/specs/circulation/lost-items.md, item 4a).
+pub(crate) fn price(
+    connection: &Connection,
+    policy: PolicyId,
+    own: Option<Money>,
+) -> rusqlite::Result<Option<Money>> {
+    match own.filter(|price| price.0 != 0) {
+        Some(price) => Ok(Some(price)),
+        None => Ok(read(connection, policy)?.default_price),
+    }
+}
+
 /// Writes what `policy` says, or takes its row out when it says nothing.
 pub(crate) fn write(
     connection: &Connection,

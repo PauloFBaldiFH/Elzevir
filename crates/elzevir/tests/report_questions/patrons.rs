@@ -2,11 +2,37 @@
 //! The patrons in a report (docs/specs/operations/reports.md, "Patrons in a report"): who may
 //! see them, and what the History keeps of who did.
 
-use serde_json::json;
+use std::net::SocketAddr;
+
+use serde_json::{Value, json};
 
 use super::super::report_favorites::sharing_accounts;
 use super::super::{assert_status, csrf, request, sign_in, start};
+use super::editor::form;
 use super::{STUDIO, import, run, shelve};
+
+/// The runs in the audit, in their order.
+fn logged(db: &rusqlite::Connection) -> Vec<String> {
+    let sql = "SELECT command FROM audit_log WHERE kind = 'reports.run' ORDER BY seq";
+    let mut statement = db.prepare(sql).unwrap();
+    let lines = statement.query_map([], |row| row.get(0)).unwrap();
+    lines.map(Result::unwrap).collect()
+}
+
+/// The blocks of the editor, run before they are saved.
+fn unsaved(addr: SocketAddr, who: &str, definition: &Value) -> String {
+    let token = csrf(&request(addr, "GET", STUDIO, who, "")).to_owned();
+    let blocks = form(0, "", &definition.to_string());
+    let path = format!("{STUDIO}/montar/rodar");
+    let headers = format!("{who}Content-Type: application/x-www-form-urlencoded\r\n");
+    request(
+        addr,
+        "POST",
+        &path,
+        &headers,
+        &format!("{blocks}&csrf={token}"),
+    )
+}
 
 #[test]
 fn a_report_with_patrons_needs_the_permission_and_is_kept_in_the_history() {
@@ -48,12 +74,8 @@ fn a_report_with_patrons_needs_the_permission_and_is_kept_in_the_history() {
     let received = format!("{STUDIO}/recebido/1/1");
 
     // The page, the file, and the address of a shared report, all for who works at the desk.
-    let logged = || -> Vec<String> {
-        let sql = "SELECT command FROM audit_log WHERE kind = 'reports.run' ORDER BY seq";
-        let mut statement = db.prepare(sql).unwrap();
-        let lines = statement.query_map([], |row| row.get(0)).unwrap();
-        lines.map(Result::unwrap).collect()
-    };
+    let logged = || logged(&db);
+    let unsaved = |who: &String| unsaved(addr, who, &with);
     for (who, path, form) in [
         (&sender, &own, ""),
         (&sender, &own, "format=csv"),
@@ -66,6 +88,8 @@ fn a_report_with_patrons_needs_the_permission_and_is_kept_in_the_history() {
         assert!(refused.contains(why), "{refused}");
         assert!(!refused.contains("Fictional") && !refused.contains("P71"));
     }
+    let refused = unsaved(&sender);
+    assert!(refused.contains("This report reads the field Name") && !refused.contains("P71"));
     assert!(logged().is_empty());
 
     db.execute(
@@ -82,9 +106,13 @@ fn a_report_with_patrons_needs_the_permission_and_is_kept_in_the_history() {
     assert!(run(addr, &sender, &own, "format=csv").contains("C0001,\"Fictional, Ada\",P71"));
     assert!(run(addr, &recipient, &received, "").contains(line));
 
+    let shown = unsaved(&sender);
+    assert_status(&shown, 200);
+    assert!(shown.contains(line) && shown.contains("cache-control: no-store"));
+
     // One line for each opening, with what was read of the patrons and nothing of whom.
     let kept = logged();
-    assert_eq!(kept.len(), 3);
+    assert_eq!(kept.len(), 4);
     for line in &kept {
         assert!(
             line.contains(r#""patron_fields":["name","card_number"]"#),
@@ -104,7 +132,11 @@ fn a_report_with_patrons_needs_the_permission_and_is_kept_in_the_history() {
     };
     let of_sender = trail("sender");
     let read = "with patron data: Name (surname, preferred or first name), Card number";
-    for line in ["Opened report 1", "Downloaded report 1"] {
+    for line in [
+        "Opened report 1",
+        "Downloaded report 1",
+        "Opened a report not saved yet",
+    ] {
         let line = format!("{line} {read}");
         assert_eq!(of_sender.matches(&line).count(), 1, "{line}: {of_sender}");
     }

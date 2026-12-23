@@ -1533,29 +1533,6 @@ const HOLD_REMINDER_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::PeriodicRun],
 };
 
-/// `circulation.holds.default_pickup`.
-const DEFAULT_PICKUP: ChoiceInfo = ChoiceInfo {
-    key: "circulation.holds.default_pickup",
-    domain: ChoiceDomain::Circulation,
-    column: "default_pickup",
-    value: ChoiceType::Options {
-        values: &["loggedinlibrary", "homebranch", "holdingbranch"],
-        koha_default: "loggedinlibrary",
-    },
-    exceptions: NO_EXCEPTION,
-    koha_origin: &["DefaultHoldPickupLocation"],
-    koha_job: None,
-    no_koha_origin: None,
-    effect: ChoiceEffect::Decides,
-    moment: Moment::NextOperations,
-    group: "choice-group-holds",
-    question: "choice-default-pickup",
-    search_words: "choice-default-pickup-search",
-    permission: ChoicePermission::CirculationPolicy,
-    sensitivity: Sensitivity::Ordinary,
-    consumers: &[Channel::Desk],
-};
-
 /// `circulation.holds.expire_waiting_holds`.
 const EXPIRE_WAITING_HOLDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.expire_waiting_holds",
@@ -2067,6 +2044,49 @@ const RENEWAL_NOTICE: ChoiceInfo = ChoiceInfo {
     ],
 };
 
+/// `circulation.return_claims.claim_returned_charge_fee`.
+const CLAIM_RETURNED_CHARGE_FEE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.return_claims.claim_returned_charge_fee",
+    domain: ChoiceDomain::Circulation,
+    column: "claim_returned_charge_fee",
+    value: ChoiceType::Options {
+        values: &["ask", "charge", "no_charge"],
+        koha_default: "ask",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ClaimReturnedChargeFee"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-return-claims",
+    question: "choice-claim-returned-charge-fee",
+    search_words: "choice-claim-returned-charge-fee-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.return_claims.claim_returned_lost_value`.
+const CLAIM_RETURNED_LOST_VALUE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.return_claims.claim_returned_lost_value",
+    domain: ChoiceDomain::Circulation,
+    column: "claim_returned_lost_value",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ClaimReturnedLostValue"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-return-claims",
+    question: "choice-claim-returned-lost-value",
+    search_words: "choice-claim-returned-lost-value-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.service.service_idle`.
 const SERVICE_IDLE: ChoiceInfo = ChoiceInfo {
     key: "circulation.service.service_idle",
@@ -2371,8 +2391,6 @@ pub enum ChoiceKey {
     HoldPlacedPatronEmail,
     /// `circulation.hold_notices.hold_reminder_days`.
     HoldReminderDays,
-    /// `circulation.holds.default_pickup`.
-    DefaultPickup,
     /// `circulation.holds.expire_waiting_holds`.
     ExpireWaitingHolds,
     /// `circulation.holds.fill_holds_at_checkin`.
@@ -2419,6 +2437,10 @@ pub enum ChoiceKey {
     UnsubscribeReflectionDays,
     /// `circulation.renewal_notices.renewal_notice`.
     RenewalNotice,
+    /// `circulation.return_claims.claim_returned_charge_fee`.
+    ClaimReturnedChargeFee,
+    /// `circulation.return_claims.claim_returned_lost_value`.
+    ClaimReturnedLostValue,
     /// `circulation.service.service_idle`.
     ServiceIdle,
     /// `opac.account.approve_details`.
@@ -2439,7 +2461,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 96] = [
+    pub const ALL: [Self; 97] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -2504,7 +2526,6 @@ impl ChoiceKey {
         Self::HoldPlacedLibraryEmail,
         Self::HoldPlacedPatronEmail,
         Self::HoldReminderDays,
-        Self::DefaultPickup,
         Self::ExpireWaitingHolds,
         Self::FillHoldsAtCheckin,
         Self::HoldForSuggester,
@@ -2528,6 +2549,8 @@ impl ChoiceKey {
         Self::PolicyConsent,
         Self::UnsubscribeReflectionDays,
         Self::RenewalNotice,
+        Self::ClaimReturnedChargeFee,
+        Self::ClaimReturnedLostValue,
         Self::ServiceIdle,
         Self::ApproveDetails,
         Self::PasswordChange,
@@ -2608,7 +2631,6 @@ impl ChoiceKey {
             Self::HoldPlacedLibraryEmail => &HOLD_PLACED_LIBRARY_EMAIL,
             Self::HoldPlacedPatronEmail => &HOLD_PLACED_PATRON_EMAIL,
             Self::HoldReminderDays => &HOLD_REMINDER_DAYS,
-            Self::DefaultPickup => &DEFAULT_PICKUP,
             Self::ExpireWaitingHolds => &EXPIRE_WAITING_HOLDS,
             Self::FillHoldsAtCheckin => &FILL_HOLDS_AT_CHECKIN,
             Self::HoldForSuggester => &HOLD_FOR_SUGGESTER,
@@ -2632,6 +2654,8 @@ impl ChoiceKey {
             Self::PolicyConsent => &POLICY_CONSENT,
             Self::UnsubscribeReflectionDays => &UNSUBSCRIBE_REFLECTION_DAYS,
             Self::RenewalNotice => &RENEWAL_NOTICE,
+            Self::ClaimReturnedChargeFee => &CLAIM_RETURNED_CHARGE_FEE,
+            Self::ClaimReturnedLostValue => &CLAIM_RETURNED_LOST_VALUE,
             Self::ServiceIdle => &SERVICE_IDLE,
             Self::ApproveDetails => &APPROVE_DETAILS,
             Self::PasswordChange => &PASSWORD_CHANGE,
