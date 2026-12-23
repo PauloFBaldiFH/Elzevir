@@ -89,6 +89,7 @@ impl Restorer {
             created: manifest.created_at,
             scope: manifest.scope,
             library: extracted.library(),
+            cloud: extracted.cloud(),
             managed: false,
             file: input
                 .file_name()
