@@ -927,6 +927,7 @@ patron-movement-messages = mensagens no cadastro
 patron-movement-requests = pedidos do leitor: sugestão de compra, alteração de dados, apagar os dados ou alerta de fascículo novo
 patron-movement-cards = carteirinha substituída ou em lote de impressão
 patron-movement-lists = listas: do catálogo público ou de circulação de fascículos
+patron-movement-donor = o cadastro do leitor como doador da biblioteca
 patron-movement-guarantor = outros leitores que têm este como responsável
 patron-movement-desk = operações do balcão no registro de auditoria
 registries-saved = Alteração salva.
@@ -3761,6 +3762,7 @@ trail-catalog-back = Voltar ao acervo
 trail-catalog-unlink-authority = Desvinculada de registros
 trail-catalog-name-in-work = Nome corrigido só em uma obra
 trail-catalog-merge-authorities = Fundida com outra autoridade
+trail-catalog-undo-authority-merge = Desfez uma fusão de autoridades
 trail-catalog-mark-distinct-authorities = Marcada como não duplicada
 trail-catalog-delete-authorities = Apagada
 trail-catalog-link-to-authority-records = Ligada a registros de autoridade
@@ -3772,6 +3774,10 @@ trail-part-vendor-active = Ativo
 trail-part-vendor-notes = Notas para a equipe
 trail-part-vendor-contacts = Contatos
 trail-part-vendor-purchasing = Endereço e dados de pedido e faturamento
+trail-gifts-add-donor = Doador cadastrado
+trail-gifts-edit-donor = Doador alterado
+trail-gifts-erase-donor = Dados do doador apagados
+trail-gifts-delete-donor = Doador apagado
 trail-acquisitions-add-vendor = Fornecedor cadastrado
 trail-acquisitions-edit-vendor = Fornecedor alterado:
 trail-acquisitions-edit-vendor-whole = Fornecedor alterado (sem registro anterior no Histórico para comparar)
@@ -3891,6 +3897,7 @@ trail-patrons-update-category = Categoria salva: { $name }
 trail-patrons-delete-category = Categoria apagada
 trail-patrons-set-category-guarantee = Regras de fiadores alteradas
 trail-patrons-set-category-expiry-notice = Mudou se todos são avisados de que a inscrição está perto do fim
+trail-patrons-set-category-ages = Idades da categoria alteradas
 trail-patrons-set-category-self-renewal = Renovação pelo leitor alterada
 trail-circ-set-due-notices = Avisos de vencimento alterados
 trail-catalog-settings-profile = Perfil de número de chamada alterado
@@ -4471,6 +4478,7 @@ opac-privacy-kept-guarantors = Seus fiadores
 opac-privacy-kept-guarantees = Leitores de quem você é fiador
 opac-privacy-kept-detail-request = Seu pedido de mudança de dados, aguardando
 opac-privacy-kept-erasure-request = Seu pedido de apagar os seus dados
+opac-privacy-kept-donor = Seu cadastro como doador da biblioteca
 opac-privacy-kept-password-recovery = Um link para escolher a senha, aguardando
 opac-privacy-kept-origins = Sistemas de onde veio o seu cadastro
 opac-privacy-kept-record-access = Vezes em que a equipe da biblioteca abriu o seu cadastro
@@ -5972,6 +5980,8 @@ studio-field-issued-at = Emprestado em, com a hora
 studio-field-issued-hour = Hora do empréstimo
 studio-field-due-on = Devolver até
 studio-field-due-at = Devolver até, com a hora
+studio-field-overdue = Em atraso
+studio-field-days-overdue = Dias de atraso
 studio-field-returned-on = Devolvido em
 studio-field-returned-at = Devolvido em, com a hora
 studio-field-returned-hour = Hora da devolução
@@ -8354,6 +8364,7 @@ staff-permission-invoices = Notas fiscais: criar, alterar e fechar
 staff-permission-reopen_invoices = Reabrir notas fiscais fechadas
 staff-permission-merge_invoices = Juntar notas fiscais
 staff-permission-delete_invoices = Apagar notas fiscais
+staff-permission-gifts = Doadores, doações e permutas
 staff-permission-receive = Pedidos atrasados, reclamações e recebimento
 staff-permission-delete_baskets = Apagar as cestas que gerencia, cancelando suas linhas
 staff-permission-basket_groups = Grupos de cestas: agrupar cestas fechadas, imprimir, reabrir e apagar os grupos
@@ -8419,6 +8430,7 @@ staff-permission-about-invoices = Abre Notas fiscais: cria, altera e fecha notas
 staff-permission-about-reopen_invoices = Na página da nota fiscal, reabre uma nota fechada. Anda junto com notas fiscais. Risco: muda contas já fechadas.
 staff-permission-about-merge_invoices = Abre Juntar notas fiscais e reúne notas do mesmo fornecedor em uma só. Risco: não pode ser desfeito.
 staff-permission-about-delete_invoices = Na página da nota fiscal, apaga a nota. Risco: ela não pode ser recuperada.
+staff-permission-about-gifts = Abre Doadores, cadastra e corrige quem dá material à biblioteca e apaga os dados deles. Risco: dados apagados não voltam.
 staff-permission-about-receive = Abre Pedidos atrasados, reclama ao fornecedor e recebe o que chegou.
 staff-permission-about-delete_baskets = Na página de uma cesta que esta pessoa gerencia, apaga a cesta e cancela suas linhas. Anda junto com cestas. Risco: não pode ser desfeito.
 staff-permission-about-basket_groups = Nos grupos de cestas do fornecedor, reúne cestas fechadas em um só envio. Anda junto com cestas.
@@ -8516,6 +8528,40 @@ guarantee-may-guarantee = Podem ser fiadores
 guarantee-limit-guarantees = Limite de dívida dos dependentes
 guarantee-limit-family = Limite de dívida da família
 patron-category-expiry-notice = Sempre avisar estes leitores de que a inscrição está perto do fim
+category-ages-title = Idades
+category-ages-intro = De que idade a que idade vai esta categoria. O cadastro de alguém de outra idade nela é recusado, e a ficha de quem passou da idade avisa. Ficar mais velho nunca impede um empréstimo nem uma edição.
+category-ages-field-from = A partir desta idade
+category-ages-field-to = Até esta idade
+category-ages-hint = Em anos completos, as duas incluídas. Vazio: sem limite desse lado. Quem não tem data de nascimento no cadastro não é conferido.
+category-ages-field-next = Quem passa da idade vai para
+category-ages-next-none = Nenhuma categoria é proposta
+category-ages-next-hint = A categoria que o leitor deve ter depois da maior idade.
+category-ages-from-only = { $from ->
+    [one] a partir de 1 ano
+   *[other] a partir de { $from } anos
+}
+category-ages-to-only = { $to ->
+    [0] menos de 1 ano
+    [one] até 1 ano
+   *[other] até { $to } anos
+}
+category-ages-both = { $to ->
+    [one] 1 ano
+   *[other] de { $from } a { $to } anos
+}
+category-ages-age = { $years ->
+    [0] Menos de 1 ano
+    [one] 1 ano
+   *[other] { $years } anos
+}
+category-ages-warning = { $age }: a categoria { $category } é para pessoas com esta idade: { $ages }.
+category-ages-warning-edit = Mudar a categoria
+category-ages-error-outside = A idade desta pessoa não é a da categoria; as idades estão ao lado do nome. Escolha outra categoria ou corrija a data de nascimento.
+opac-category-ages-error-outside = A idade que esta data de nascimento dá não é aceita aqui. Fale com a biblioteca.
+category-ages-error-age = As idades vão de 0 a 150, em anos completos.
+category-ages-error-order = A primeira idade é maior que a segunda. Corrija uma delas.
+category-ages-error-no-limit = Para dizer aonde os leitores vão depois, preencha a maior idade desta categoria.
+category-ages-error-next = Esta categoria não pode vir depois. Escolha outra.
 self-renewal-title = Renovação pelo leitor
 self-renewal-intro = Os leitores desta categoria podem renovar a própria inscrição pela conta deles, sem ir ao balcão. Uma restrição impede, e também uma dívida que impediria um empréstimo.
 self-renewal-offered = Os leitores desta categoria podem renovar a própria inscrição
@@ -9962,7 +10008,7 @@ ai-use-conversation = Conversa
 ai-use-photos = Leitura de fotografias
 ai-use-suggestions = Sugestões de catalogação
 ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas, os nomes e os assuntos do acervo encontrados para a pergunta e, quando ela pergunta isso, quantos arquivos digitais uma ficha tem e quantas tarefas esperam no balcão. A pedido, prepara a mudança de um campo, mais assuntos para uma ficha, a correção de um nome ou a publicação de arquivos digitais, que só o botão de quem pode catalogar faz. A conversa não fica guardada.
-ai-sends-photos = Envia as imagens das páginas que o catalogador escolher.
+ai-sends-photos = Envia as imagens do livro que o catalogador escolher, de páginas ou capas.
 ai-sends-suggestions = Envia o ISBN e os nomes dos campos que faltam, quando o catalogador pede durante a revisão de uma fotografia.
 ai-proof-no-model = Sem modelo, este uso fica desligado.
 ai-proof-tool-untested = Precisa de um modelo que saiba pedir dados ao Elzevir. Este ainda não foi testado.
@@ -13016,6 +13062,41 @@ capture-omitted = Omitido
 capture-stale = Esta revisão expirou ou mudou. Abra uma nova prévia.
 capture-retry = Esta revisão já foi enviada. Uma nova tentativa recupera o resultado sem criar outro registro.
 capture-repeat = Tentar a confirmação novamente
+photo-subjects-menu = Assuntos por fotografia
+photo-subjects-title = Assuntos por fotografia
+photo-subjects-now = Assuntos que ela tem agora: { $subjects }
+photo-subjects-read = Ler o sumário ou a quarta capa
+photo-subjects-notice = O envio compartilha as imagens com o provedor de IA da biblioteca, e nada mais da ficha. Deixe informações pessoais fora do enquadramento. A resposta pode levar até um minuto.
+photo-subjects-send = Enviar e sugerir assuntos
+photo-subjects-found = Assuntos que a biblioteca já tem
+photo-subjects-found-about = O modelo sugeriu as palavras, e o Elzevir as procurou nos assuntos da biblioteca. Marque os que servem para este livro.
+photo-subjects-term = Sugerido pelo modelo: { $heading }
+photo-subjects-already = esta obra já tem
+photo-subjects-works = { $count ->
+    [one] { $count } obra
+   *[other] { $count } obras
+}
+photo-subjects-editions = { $count ->
+    [one] { $count } edição desta obra vai mostrá-los.
+   *[other] As { $count } edições desta obra vão mostrá-los.
+}
+photo-subjects-add = Acrescentar os assuntos marcados
+photo-subjects-unknown = Palavras sem assunto na biblioteca
+photo-subjects-unknown-about = São só palavras a conferir. Nada aqui cria um assunto: procure outra forma, ou crie o assunto no formulário da ficha.
+photo-subjects-search = Procurar nas autoridades
+photo-subjects-added = { $count ->
+    [one] { $count } assunto foi acrescentado.
+   *[other] { $count } assuntos foram acrescentados.
+}
+photo-subjects-none = O modelo não encontrou assunto nestas fotografias. Tente o sumário ou a quarta capa, com o texto legível.
+photo-subjects-choose = Nenhum assunto foi marcado, então nada foi acrescentado. Envie as fotografias de novo e marque pelo menos um.
+photo-subjects-present = A obra já tem estes assuntos, então nada foi acrescentado.
+photo-subjects-gone = Um dos assuntos não está mais na biblioteca, então nada foi acrescentado. Envie as fotografias de novo.
+photo-subjects-changed = A ficha mudou no mesmo momento, então nada foi acrescentado. Envie as fotografias de novo.
+photo-subjects-invalid = Escolha de 1 a 3 fotografias JPEG legíveis, de até 2 MiB cada e 4 MiB no total. Nada foi enviado ao provedor.
+photo-subjects-denied = A sua conta não tem mais a permissão de catalogar. Nada foi enviado ao provedor.
+photo-subjects-failed = Nenhuma sugestão voltou. Você pode tentar de novo, ou escolher os assuntos no formulário da ficha.
+photo-subjects-unsure = Não terminou como esperado. Confira os assuntos abaixo antes de tentar de novo.
 
 inspect-title = Consultar tabelas de autor
 inspect-help = As contagens mostram as entradas que a geração usa agora: a versão salva selecionada, quando existe, ou o arquivo de inicialização. Pesquise pela entrada de ordenação para ver o número original sem ajustes do perfil ou marca da obra.

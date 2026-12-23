@@ -179,6 +179,8 @@ pub(crate) fn link_to_records(
 ) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
     let connection = tx.connection();
     let pairs = check(connection, linking)?;
+    let change = serde_json::json!({ "link_to_authority_records": pairs.len() });
+    let batch = crate::authority_unmerge::open_batch(tx, &change, pairs.len())?;
     let mut works: Vec<WorkId> = Vec::new();
     for pair in pairs {
         let current = |authority| -> Result<i64, CommandFailed<WriteRefusal>> {
@@ -192,7 +194,7 @@ pub(crate) fn link_to_records(
             into_version: current(pair.into())?,
         };
         if let CatalogOutput::AuthoritiesMerged { works: moved, .. } =
-            crate::authority_merge::merge_authorities(tx, &merge)?
+            crate::authority_merge::merge_in_batch(tx, &merge, batch)?
         {
             for work in moved {
                 if !works.contains(&work) {
