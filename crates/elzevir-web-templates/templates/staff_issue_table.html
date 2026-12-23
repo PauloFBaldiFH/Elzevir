@@ -8,7 +8,7 @@
     <th scope="col">{{ t.get("subscription-issues-published") }}</th>
     <th scope="col">{{ t.get("subscription-issues-note") }}</th>
   </tr></thead>
-  <tbody>{% for issue in rows %}<tr class="{{ issue.state_class }}">{% if ticks %}
+  <tbody>{% for issue in rows %}<tr class="{{ issue.state_class }}" id="linha-{{ issue.id }}">{% if ticks %}
     <td class="issue-tick">{% if let Some(value) = issue.tick %}<input type="checkbox" name="fasciculo" value="{{ value }}" id="tick-{{ issue.id }}"{% if issue.ticked %} checked{% endif %} aria-label="{{ t.get_with("issues-tick-label", "number", issue.number) }}">{% endif %}</td>{% endif %}
     <th scope="row">{{ issue.number }}{% if !issue.published_on.is_empty() %}<span class="issue-printed">{{ issue.published_on }}</span>{% endif %}</th>
     <td data-label="{{ t.get("subscription-issues-state") }}"><span class="contents-status issue-state {{ issue.state_class }}">{{ issue.state }}</span></td>
