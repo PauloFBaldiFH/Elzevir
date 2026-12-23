@@ -159,6 +159,7 @@ pub mod page_showcase;
 pub mod parallelism;
 pub mod password_recovery;
 pub mod patron_account;
+pub mod patron_batches;
 pub mod patron_details;
 pub mod patron_enrolment;
 pub mod patron_erasure;

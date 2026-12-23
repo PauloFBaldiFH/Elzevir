@@ -865,6 +865,10 @@ patron-error-unknown-message = Este leitor não tem essa mensagem.
 patron-error-message-ended = Esta mensagem já foi encerrada; o cadastro mostra quando, nas mensagens anteriores.
 patron-error-registration-not-waiting = Este cadastro não aguarda mais: alguém já o confirmou.
 patron-error-erasure-answer = Escreva o motivo da recusa, em até 500 caracteres.
+patron-error-batch-size = Uma parte de um lote tem de 1 a 500 leitores.
+patron-error-unknown-batch = Não há lote com este número.
+patron-error-batch-ended = Este lote já terminou e não recebe mais leitores.
+patron-error-batch-undone = Este lote já tinha sido desfeito. Nada mudou agora.
 patron-error-cpf-taken = Outro leitor já tem esse CPF.
 patron-error-external-id-taken = Outro leitor já tem este identificador externo. Busque por ele para ver de quem é, ou corrija o número.
 patron-error-unknown-category = Essa categoria não existe mais.
@@ -3498,6 +3502,9 @@ trail-patrons-ask-erasure = Apagamento dos dados pedido pelo leitor
 trail-patrons-withdraw-erasure = Pedido de apagamento retirado pelo leitor
 trail-patrons-approve-erasure = Anonimizado a pedido do leitor
 trail-patrons-decline-erasure = Pedido de apagamento dos dados recusado
+trail-patrons-open-batch = Lote de leitores aberto
+trail-patrons-change-batch = Alterado no lote { $batch }:
+trail-patrons-undo-batch = Lote { $batch } desfeito:
 trail-circ-checkout = Emprestado { $barcode }
 trail-chosen-due = com a data de devolução { $date } pedida no balcão
 trail-desk-exception = por exceção no balcão: { $reason }.
@@ -4255,6 +4262,7 @@ opac-privacy-kept-notice-payments = Pagamentos citados nos seus recibos por e-ma
 opac-privacy-kept-notice-payment-lines = Valores listados nos seus recibos por e-mail
 opac-privacy-kept-message-preferences = Suas escolhas de mensagens
 opac-privacy-kept-messages = Mensagens para você e sobre você
+opac-privacy-kept-batches = O que a biblioteca mudou no seu cadastro junto com o de outros leitores
 opac-privacy-kept-telegram-links = Conversas do Telegram ligadas a você
 opac-privacy-kept-suggestions = Suas sugestões de compra
 opac-privacy-kept-lists = Listas que você mantém ou que foram compartilhadas com você
@@ -5284,6 +5292,82 @@ import-authority-pending = Relações pendentes
 import-authority-unprojected = Campos com informação sem projeção
 import-patron-plan = Mapeamento de leitores (JSON)
 import-patron-review = Revisar cadastros de leitores
+patron-batches-title = Alterações de vários leitores
+patron-batches-hint = Cada alteração de vários leitores de uma vez tem um número. Abra uma para ver quem mudou ou para desfazê-la por inteiro.
+patron-batches-found = { $count ->
+    [0] Nenhuma alteração de vários leitores ainda
+    [one] 1 lote
+   *[other] { $count } lotes
+}
+patron-batch-pages = Páginas
+patron-batch-number = Lote
+patron-batch-change = Alteração
+patron-batch-made = Feita em
+patron-batch-state = Resultado
+patron-batch-state-done = { $changed } de { $asked } leitores alterados
+patron-batch-state-stopped = Não terminou: { $changed } de { $asked } leitores alterados
+patron-batch-state-undone = Desfeito; { $changed } de { $asked } leitores tinham sido alterados
+patron-batch-change-expires = Fim da inscrição: { $day }
+patron-batch-title = Lote { $batch }
+patron-batch-new-title = Alterar vários leitores
+patron-batch-new-hint = Escolha os leitores e a alteração e veja o que ela faria. Nada é gravado antes de você confirmar.
+patron-batch-who = Quais leitores
+patron-batch-by-cards = Os números de carteirinha abaixo
+patron-batch-cards = Números de carteirinha
+patron-batch-cards-hint = Um por linha, digitados, colados ou lidos com o leitor de código de barras. No máximo 1.000.
+patron-batch-by-filter = Todos os que atendem ao que estiver preenchido abaixo
+patron-batch-any = Qualquer
+patron-batch-from = Inscrição termina de
+patron-batch-to = até
+patron-batch-what = O que alterar
+patron-batch-expires = Novo fim da inscrição
+patron-batch-year = Daqui a 12 meses é { $day }.
+patron-batch-see = Ver o que vai mudar
+patron-batch-preview = O que vai mudar
+patron-batch-changing = { $count ->
+    [0] Nenhum leitor mudaria
+    [one] 1 leitor muda
+   *[other] { $count } leitores mudam
+}
+patron-batch-right = { $count ->
+    [one] 1 leitor já está com este valor
+   *[other] { $count } leitores já estão com este valor
+}
+patron-batch-unknown = { $count } números de carteirinha não foram encontrados; os primeiros estão abaixo
+patron-batch-not-found = Números de carteirinha não encontrados:
+patron-batch-shown = Os primeiros { $shown } de { $total }:
+patron-batch-do = { $count ->
+    [one] Alterar 1 leitor
+   *[other] Alterar { $count } leitores
+}
+patron-batch-before = Antes
+patron-batch-after = Depois
+patron-batch-since = (mudou depois: { $value })
+patron-batch-moved = Nada foi alterado. A prévia dizia { $seen } leitores, e agora { $now } mudariam: alguém editou um leitor nesse meio-tempo. Veja a nova prévia e confirme de novo.
+patron-batch-stopped = A alteração parou antes do fim. O que foi feito está na lista de lotes, onde pode ser desfeito.
+patron-batch-done = Feito.
+patron-batch-undone-now = O lote foi desfeito.
+patron-batch-undone = Desfeito em { $about }
+patron-batch-changed-since = { $count ->
+    [one] 1 leitor mudou depois; desfazer o deixa como está
+   *[other] { $count } leitores mudaram depois; desfazer os deixa como estão
+}
+patron-batch-undo = Desfazer este lote…
+patron-batch-undo-hint = { $count ->
+    [one] 1 leitor volta ao valor que tinha antes do lote.
+   *[other] { $count } leitores voltam ao valor que tinham antes do lote.
+}
+patron-batch-undo-do = { $count ->
+    [one] Desfazer para 1 leitor
+   *[other] Desfazer para { $count } leitores
+}
+patron-batch-nobody = Não há leitor deste lote para mostrar: ele não alterou ninguém, ou os cadastros foram anonimizados ou apagados.
+patron-batch-error-empty = Nenhum leitor foi escolhido. Digite os números de carteirinha ou preencha pelo menos um campo do filtro.
+patron-batch-error-list = Foram digitados { $count } números de carteirinha, e uma lista aceita no máximo { $limit }. Divida a lista ou use o filtro.
+patron-batch-error-many = O filtro encontra { $count } leitores, e um lote aceita no máximo { $limit }. Preencha outro campo do filtro.
+patron-batch-error-date = Não foi possível ler uma data. Escolha-a de novo.
+patron-batch-error-no-date = Falta o novo fim da inscrição. Escolha a data.
+patron-batch-error-form = Não foi possível ler a categoria ou a unidade. Escolha de novo.
 tool-patron-sheet = Importar leitores de planilha do Koha
 patron-sheet-title = Importar leitores de planilha do Koha
 patron-sheet-intro = Um CSV cuja primeira linha traz os nomes das colunas de leitores do Koha (cardnumber, surname, firstname, branchcode, categorycode, patron_attributes, guarantor_id…). Faça primeiro a prévia: nada é gravado até você enviar o arquivo de novo com Importar.

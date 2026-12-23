@@ -1238,7 +1238,9 @@ const MIGRATIONS: &[&str] = &[
     // a report", item 7).
     "CREATE INDEX IF NOT EXISTS loans_by_issue_day ON loans (substr(issued_at, 1, 10));
      CREATE INDEX IF NOT EXISTS returned_loans_by_issue_day ON returned_loans (substr(issued_at, 1, 10));",
-    // 288: the fields that split the loan counts of the patron record (loan-counts.md, item
+    // 288: what each batch changed in the patrons (patron-batches.md).
+    include_str!("patron_batches.sql"),
+    // 289: the fields that split the loan counts of the patron record (loan-counts.md, item
     // 5), the column `circulation_settings::add_loan_counts_column` adds when missing.
     "",
 ];
@@ -1409,7 +1411,7 @@ const REQUIRE_PAYMENT_METHOD_VERSION: i64 = 285;
 /// The migration that adds why a rule restricted a patron (W2-32).
 const RESTRICTION_ORIGIN_VERSION: i64 = 286;
 /// The migration of the loan counts of the patron record (W2-26).
-const LOAN_COUNTS_VERSION: i64 = 288;
+const LOAN_COUNTS_VERSION: i64 = 289;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
