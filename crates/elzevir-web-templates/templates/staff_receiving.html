@@ -9,6 +9,22 @@
 {% if closed %}
 <p class="codes-alert" role="status">{{ t.get("receiving-closed") }} <a class="currency-link" href="{{ invoice_href }}">{{ t.get("receiving-closed-link") }}</a></p>
 {% else %}
+<form method="get" action="" class="receiving-read">
+  <div class="checkout-box">
+    <label for="receiving-code">{{ t.get("receiving-read") }}</label>
+    <input type="text" id="receiving-code" name="leitura" maxlength="64" autocomplete="off" autofocus aria-describedby="receiving-read-hint">
+    <button type="submit">{{ t.get("receiving-read-find") }}</button>
+  </div>
+  <p class="form-hint" id="receiving-read-hint">{{ t.get("receiving-read-hint") }}</p>
+</form>
+{% if let Some(answer) = reading %}
+<section class="receiving-answer" aria-label="{{ t.get("receiving-read-answer") }}">
+  <p class="codes-alert{% if answer.refused %} codes-refused{% endif %}" role="{% if answer.refused %}alert{% else %}status{% endif %}">{{ answer.text }}</p>
+  {% if !answer.facts.is_empty() %}<dl class="basket-facts">{% for fact in answer.facts %}<div><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>{% endfor %}</dl>{% endif %}
+  {% if !answer.links.is_empty() %}<ul class="receiving-ways">{% for link in answer.links %}<li><a class="currency-link" href="{{ link.href }}">{{ t.get_with(link.key, "name", link.name) }}</a></li>{% endfor %}</ul>
+  <p class="form-hint">{{ t.get("receiving-read-ways-hint") }}</p>{% endif %}
+</section>
+{% endif %}
 <section aria-labelledby="receiving-awaiting-title">
   <h2 id="receiving-awaiting-title">{{ t.get("receiving-awaiting") }}</h2>
   <form class="currency-form invoice-filters" method="get" action="">
@@ -38,6 +54,10 @@
     {% for row in received %}{% let line = row.line %}<tr><th scope="row"><a href="{{ line.href }}">{{ line.title }}</a></th><td data-label="{{ t.get("invoice-line-basket") }}"><a class="currency-link" href="{{ line.basket_href }}">{{ line.basket }}</a></td><td data-label="{{ t.get("order-line-fund") }}">{{ line.fund }}</td><td data-label="{{ t.get("invoice-line-received-on") }}">{{ line.received_on }}</td><td class="currency-rate" data-label="{{ t.get("order-line-quantity") }}">{{ line.quantity }}</td><td class="currency-rate" data-label="{{ t.get("invoice-line-actual") }}">{{ line.actual }}</td><td class="currency-rate" data-label="{{ t.get("basket-line-total") }}">{{ line.total }}</td>{% if !closed %}<td><form method="post" action="{{ row.undo_href }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="versao" value="{{ row.version }}"><button type="submit" class="secondary">{{ t.get("receiving-undo") }}</button></form></td>{% endif %}</tr>{% endfor %}
     </tbody>
   </table>
+  {% if !label_items.is_empty() %}<form method="get" action="/equipe/etiquetas/lotes/adicionar" class="item-batch-labels">
+    {% for item in label_items %}<input type="hidden" name="item" value="{{ item }}">{% endfor %}
+    <button type="submit" class="quiet">{{ t.get("receiving-labels") }}</button>
+  </form>{% endif %}
   <table class="currency-table basket-totals">
     <caption>{{ t.get("receiving-by-fund") }}</caption>
     <thead><tr><th scope="col">{{ t.get("order-line-fund") }}</th><th scope="col" class="currency-rate">{{ t.get("order-line-quantity") }}</th><th scope="col" class="currency-rate">{{ t.get("basket-line-total") }}</th></tr></thead>

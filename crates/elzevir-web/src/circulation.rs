@@ -796,21 +796,6 @@ pub(crate) async fn answer(
     page(state, session, headers, ports, id, outcome).await
 }
 
-/// The desks of the forms, the patron's messages and the library's choices, or the answer
-/// that ends the request.
-async fn around(
-    state: &AppState,
-    desk: Option<BranchId>,
-    patron: &Patron,
-    messages: crate::patron_messages::Shown,
-) -> Result<(Vec<DeskOption>, Option<MessagesPanel>, CirculationPolicy), Response> {
-    let policy = crate::policy_in_force::read(state)
-        .await
-        .map_err(IntoResponse::into_response)?;
-    let messages = crate::patron_messages::panel(state, patron, messages).await?;
-    Ok((desks(state, desk).await?, messages, policy))
-}
-
 /// What the library told or sends the patron: the alerts of serials, the routing lists they
 /// are on and the notices.
 async fn told(
@@ -818,11 +803,32 @@ async fn told(
     session: &ActiveSession,
     id: PatronId,
 ) -> (Vec<PatronAlertRow>, Vec<PatronRoutingRow>, Vec<NoticeRow>) {
-    (
-        crate::serials::staff_alerts::patron_rows(state, session, id).await,
-        crate::serials::routing_patron::patron_rows(state, session, id).await,
-        crate::notice_center::patron_rows(state, id).await,
-    )
+    let (alerts, lists) = crate::serials::patron_rows(state, session, id).await;
+    let notices = crate::notice_center::patron_rows(state, id).await;
+    (alerts, lists, notices)
+}
+
+/// What the record needs besides the patron: the desks of the forms, the messages and the
+/// library's choices.
+type Around = (Vec<DeskOption>, Option<MessagesPanel>, CirculationPolicy);
+
+/// Reads it, with the name of the account form (account.md, item 37), or gives the answer
+/// that ends the request.
+async fn around(
+    state: &AppState,
+    at: Option<BranchId>,
+    patron: &Patron,
+    messages: crate::patron_messages::Shown,
+) -> Result<(Around, String), Response> {
+    let policy = crate::policy_in_force::read(state)
+        .await
+        .map_err(IntoResponse::into_response)?;
+    let messages = crate::patron_messages::panel(state, patron, messages).await?;
+    // The patron's own branch stands in only without branches to read.
+    let desks = desks(state, at.or(Some(patron.fields.branch))).await?;
+    let send = crate::security::random_token()
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE.into_response())?;
+    Ok(((desks, messages, policy), send))
 }
 
 pub(crate) async fn page(
@@ -854,14 +860,10 @@ pub(crate) async fn page(
     // The record is open: this patron is the service in progress (interface §24.4, item 5).
     crate::service::begin(state, session, headers, id).await;
     let chosen_due = crate::chosen_due::field(state, session, headers, (id, outcome.chosen_due));
-    // The patron's own branch stands in only without branches to read.
-    let desk = at.or(Some(patron.fields.branch));
-    let (desks, messages, policy) = match around(state, desk, &patron, outcome.messages).await {
+    let around = around(state, at, &patron, outcome.messages).await;
+    let ((desks, messages, policy), send) = match around {
         Ok(read) => read,
         Err(response) => return response,
-    };
-    let Ok(send) = crate::security::random_token() else {
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let (serial_alerts, routing_lists, sent_notices) = told(state, session, id).await;
     let may_hold = session.identity.can(Permission::Holds);
@@ -880,7 +882,7 @@ pub(crate) async fn page(
     let [edit_url, suggest_url, card_batch_url, card_print_url] = record_links(state, session, id);
     let response = render(&StaffPatron {
         t,
-        name: full_name(&patron.fields.surname, patron.fields.first_name.as_deref()),
+        name: full_name(&patron.fields.surname, patron.fields.called()),
         header: header(t, &patron, &current, &moment, (owed, day, reveal_cpf)),
         zoom,
         edit_url,
@@ -890,6 +892,8 @@ pub(crate) async fn page(
         id: id.0,
         csrf: &session.csrf,
         situation,
+        ending: crate::patron_situation::enrolment_ending(state, session, &patron, day).await,
+        card_length: crate::patron_form_rules::card_length(state).await,
         messages,
         sections,
         section,
@@ -1230,7 +1234,7 @@ pub(crate) async fn circulate(
                 Ok(names) => names,
                 Err(response) => return response,
             };
-            outcome.notices = crate::checkin_line::card_notices(t, barcode, &back, &names);
+            outcome.notices = crate::checkin_line::card_notices(&state, barcode, &back, &names);
             let moved = crate::desk_statuses::moved_notice(&state, back.status).await;
             outcome.notices.extend(moved);
         }
@@ -1720,7 +1724,7 @@ pub(crate) async fn checked_in(
                 .hold
                 .filter(|_| sets_aside && back.set_aside.is_some())
                 .map(|hold| crate::hold_slip::url(hold.found.hold().0));
-            line.notices = facts(t, code, &back, &names);
+            line.notices = facts(t, code, &back, &names, &state.inner.config.time_zone);
             let dated = returned_line(t, code, &back, returned.as_ref(), &at);
             if let (Some(first), Some(dated)) = (line.notices.first_mut(), dated) {
                 *first = dated;

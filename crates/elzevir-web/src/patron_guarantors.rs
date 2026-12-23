@@ -119,7 +119,7 @@ async fn page(
     };
     let mut rows = shown.rows;
     rows.resize(MAX_GUARANTORS, (String::new(), String::new()));
-    let name = match &stored.fields.first_name {
+    let name = match stored.fields.called() {
         Some(first) => format!("{first} {}", stored.fields.surname),
         None => stored.fields.surname.clone(),
     };

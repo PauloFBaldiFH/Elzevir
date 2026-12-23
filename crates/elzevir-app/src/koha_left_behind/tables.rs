@@ -249,7 +249,7 @@ topics! {
         LastBorrowers,
         /// Circulation without the patron's identity.
         PseudonymizedCirculation,
-        /// Consents patrons gave or refused.
+        /// Consents of the kinds a plugin added.
         PatronConsents,
         /// Discharges issued.
         Discharges,
@@ -294,6 +294,7 @@ pub(super) enum Table {
     RecordSources,
     MessageQueue,
     ReturnClaims,
+    Consents,
     Statistics,
     Transfers,
 }
@@ -603,7 +604,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "search_history" => counted(Topic::SearchHistory),
         "items_last_borrower" => counted(Topic::LastBorrowers),
         "pseudonymized_transactions" => counted(Topic::PseudonymizedCirculation),
-        "patron_consent" => counted(Topic::PatronConsents),
+        "patron_consent" => Place::Read(Table::Consents),
         "discharges" => counted(Topic::Discharges),
         "edifact_messages" => counted(Topic::VendorMessages),
         "linktracker" => counted(Topic::LinkClicks),

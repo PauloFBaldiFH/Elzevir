@@ -138,9 +138,8 @@
       "nota": "The desk of any branch ends a message, which stays in the record: ending erases nothing, so Koha's reason for the limit does not apply. See docs/specs/circulation/patron-messages.md."
     },
     "AllowCheckoutNotes": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "A patron cannot write a note about a loan, such as a torn page. It comes with the complete account in the OPAC."
+      "destino": "escolha",
+      "nota": "`circulation.loans.patron_loan_notes` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/circulation/loan-notes.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AllowFineOverride": {
       "destino": "escolha",
@@ -662,9 +661,8 @@
       "nota": "Koha reads it only with separate branches. The rule \"holds allowed from\" already limits holds by branch and policy (holds.md, item 4.6)."
     },
     "CardnumberLength": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "A card number has up to 32 characters (patrons.md, item 4). A fixed length, which catches a scan cut short, comes with the library's own form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.cardnumber_shortest` and `circulation.enrolment.cardnumber_longest` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 53), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "CardnumberLog": {
       "destino": "fixo",
@@ -798,9 +796,8 @@
       "nota": "The card makes the public pages carry the data that search engines and reference managers read."
     },
     "CollapseFieldsPatronAddForm": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "There is one short form (patrons.md, item 4). Which fields come first and which stay folded comes with the library's own form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.patron_folded_fields` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patron-form.md), set under Administration > Policy choices; the switch turns the sections Koha collapsed and the columns its quick form left out into fields."
     },
     "ComponentSortField": {
       "destino": "planejada",
@@ -1134,19 +1131,16 @@
       "nota": "A new suggestion shows in the staff worklist and sends no e-mail to the library (suggestions.md). Whether to send one, and to which address, becomes a choice of the group \"Acquisitions and suggestions\"."
     },
     "EmailFieldPrecedence": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "A patron has one e-mail address (patrons.md, item 4), so there is nothing to choose between. A second address, such as the one from work or of the family, comes with the fields of the library's form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.notice_email` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 76): one choice in place of Koha's three preferences on the address of the notices. The switch reads the three together and saves the answer, less the alternate contact's address and the card number."
     },
     "EmailFieldPrimary": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "A patron has one e-mail address (patrons.md, item 4), so there is nothing to choose between. A second address, such as the one from work or of the family, comes with the fields of the library's form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.notice_email` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 76): one choice in place of Koha's three preferences on the address of the notices. The switch reads the three together and saves the answer, less the alternate contact's address and the card number."
     },
     "EmailFieldSelection": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "A patron has one e-mail address (patrons.md, item 4), so there is nothing to choose between. A second address, such as the one from work or of the family, comes with the fields of the library's form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.notice_email` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 76): one choice in place of Koha's three preferences on the address of the notices. The switch reads the three together and saves the answer, less the alternate contact's address and the card number."
     },
     "emailLibrarianWhenHoldIsPlaced": {
       "destino": "escolha",
@@ -1392,9 +1386,8 @@
       "nota": "The session starts at the branch of the account, and staff change it in the header (staff-profiles.md, items 50 to 55). Asking for it, or deciding by the address of the computer, comes with the reach of staff by branch."
     },
     "ForcePasswordResetWhenSetByStaff": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "A password that staff set works until the patron changes it. Asking for a new one at the first sign-in comes with the complete account."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.change_staff_password` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/opac/patron-account.md, items 84 to 90), set under Administration > Policy choices; the switch saves the value Koha had. One choice serves the library: `categories.force_password_reset_when_set_by_staff` is not carried."
     },
     "FRBRizeEditions": {
       "destino": "interface",
@@ -2069,9 +2062,8 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "NotifyBorrowerDeparture": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "The desk is told when the enrolment has expired, not before. How many days ahead comes with the enrolment cycle."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.notify_borrower_departure` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/expiry-notices.md, item 11), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "NotifyPasswordChange": {
       "destino": "escolha",
@@ -2227,9 +2219,8 @@
       "nota": "1 becomes true when OPACBaseURL is an address, which becomes address; without one the switch reports it. See docs/specs/opac/lists.md, items 21 and 37."
     },
     "OPACAllowUserToChangeBranch": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "A patron chooses the pickup branch when placing the hold and cannot change it later. The change comes with the complete account in the OPAC."
+      "destino": "escolha",
+      "nota": "`circulation.holds.patron_changes_pickup` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/opac/patron-account.md, item 25b), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "OPACAllowUserToChooseBranch": {
       "destino": "planejada",
@@ -2351,9 +2342,8 @@
       "nota": "The library marks what the public does not see by status, circulation policy, collection, place and branch (opac-visibility.md, items 8 to 21). The switch turns Koha's text into those rules and names the columns that no rule says."
     },
     "OpacHiddenItemsExceptions": {
-      "destino": "planejada",
-      "item": "W3-16",
-      "nota": "A record is hidden one by one (opac-visibility.md). The card brings the rules by status, collection and type, with what happens to a record left with no visible copy."
+      "destino": "regra",
+      "nota": "The same page marks the patron categories that see, signed in, what the rules hide (opac-visibility.md, items 26 to 29); the switch marks the ones Koha listed."
     },
     "OpacHiddenItemsHidesRecord": {
       "destino": "regra",
@@ -2842,9 +2832,8 @@
       "nota": "It tunes Zebra, Elasticsearch or Koha's page templates. Elzevir has its own search engine inside the program (search.md), where words, codes and quoted text are told apart without settings."
     },
     "PatronAgeRestriction": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "Self-registration has no age limit. It is often a rule of the institution for minors, so it comes with the library's own form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.patron_age_restriction` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 63), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "PatronAnonymizeDelay": {
       "destino": "config",
@@ -2866,9 +2855,8 @@
       "nota": "A photo is personal data with its own consent. It is decided together with the registration of minors (patron-cards.md, item 17)."
     },
     "PatronQuickAddFields": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "There is one short form (patrons.md, item 4). Which fields come first and which stay folded comes with the library's own form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.patron_folded_fields` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patron-form.md), set under Administration > Policy choices; the switch turns the sections Koha collapsed and the columns its quick form left out into fields."
     },
     "PatronRemovalDelay": {
       "destino": "fixo",
@@ -2893,9 +2881,8 @@
       "nota": "Only with a category Koha has in PatronSelfRegistrationDefaultCategory, as in Koha. See docs/specs/opac/patron-account.md, item 35."
     },
     "PatronSelfRegistrationAgeRestriction": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "The date of birth is asked and does not limit who registers. The age accepted comes with the registration form of the library."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.patron_self_registration_age_restriction` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 63), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "PatronSelfRegistrationAlert": {
       "destino": "planejada",
@@ -2958,9 +2945,8 @@
       "nota": "Ordering from a suggestion places no hold for the patron who suggested it (orders.md, section 5). The card closes the loop with that patron."
     },
     "PrefillGuaranteeField": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "The form of a dependent starts empty. Copying the address and phone of the guarantor comes with the library's own form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.dependent_prefill_fields` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/guarantors.md, item 17), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "PrefillItem": {
       "destino": "interface",
@@ -3015,14 +3001,13 @@
       "nota": "They are styles for slips printed by the browser. A receipt is a PDF whose template the library may replace (receipts.md, item 5)."
     },
     "PrivacyPolicyConsent": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "The page \"Privacy\" (patron-account.md, items 64 to 70) says what the library keeps and for how long, and asks for no consent to a policy of the library. The consent, with the address of the policy, comes with the complete account."
+      "destino": "escolha",
+      "nota": "`circulation.privacy.policy_consent` of data/elzevir/policy-choices.json, in the group \"Privacy\" (docs/specs/opac/privacy-policy-consent.md, item 2), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "PrivacyPolicyURL": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "The page \"Privacy\" (patron-account.md, items 64 to 70) says what the library keeps and for how long, and asks for no consent to a policy of the library. The consent, with the address of the policy, comes with the complete account."
+      "destino": "config",
+      "campo": "[privacy] policy_url",
+      "nota": "An http or https address; any other value stays for review. See docs/specs/opac/privacy-policy-consent.md, items 1 and 12."
     },
     "ProcessingFeeNote": {
       "destino": "regra",
@@ -3247,9 +3232,8 @@
       "nota": "`circulation.desk_blocks.restriction_blocks_renewing` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 29), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "RestrictPatronsWithFailedNotices": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "A failed notice stays in the queue as failed (notices.md, item 21). The notice center shows it to staff, and what to do with the patron is chosen there."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.restrict_failed_notices` of data/elzevir/policy-choices.json, in the group \"Desk blocks and exceptions\" (docs/specs/circulation/notices.md, items 17a to 17e), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "RetainCatalogSearchTerms": {
       "destino": "interface",
@@ -3460,9 +3444,8 @@
       "nota": "There is no list of the last patrons opened. Going back to where the work was comes with the navigation that follows it, and shows only what the account may read."
     },
     "ShowPatronFirstnameIfDifferentThanPreferredname": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "There is one given name and no preferred name yet. The preferred name, which includes the social name used in Brazil, comes with the fields of the library's form, and with it which name each screen shows."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.show_patron_first_name` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 71), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "ShowPatronImageInWebBasedSelfCheck": {
       "destino": "fora-v1",
@@ -3870,14 +3853,12 @@
       "nota": "Every renewal counts for one limit, that of the circulation rule (rules.md). A second limit, for renewals nobody saw the item for, only matters where patrons renew many times from home."
     },
     "UnsubscribeReflectionDelay": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "The card brings the request of a patron to be erased, which staff answer. The days to change their mind come with it."
+      "destino": "escolha",
+      "nota": "`circulation.privacy.unsubscribe_reflection_days` of data/elzevir/policy-choices.json, in the group \"Privacy\" (docs/specs/opac/privacy-policy-consent.md, items 14 to 18), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "UpdateExpiryDateOnCategoryChange": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "Moving a patron to another category keeps the expiry date, which staff change in the same form (patrons.md, item 16). Asking, or recalculating, comes with the enrolment cycle."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.update_expiry_date_on_category_change` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 58), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "UpdateItemLocationOnCheckin": {
       "destino": "planejada",
@@ -3905,9 +3886,8 @@
       "nota": "The list of holds to pull does not mark an item not found on the shelf (holds-to-pull.md). The card brings the search on the shelf and its two outcomes."
     },
     "UpdateMessagingPrefsOnCategoryChange": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "Moving a patron to another category keeps their notices. Asking, or taking those of the new category, comes with the enrolment cycle."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.update_messaging_prefs_on_category_change` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 58), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "UpdateNotForLoanStatusOnCheckin": {
       "destino": "regra",

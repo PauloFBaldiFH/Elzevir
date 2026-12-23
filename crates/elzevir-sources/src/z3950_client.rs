@@ -6,35 +6,18 @@ use std::io::{self, Read, Write};
 use std::time::{Duration, Instant};
 
 use elzevir_app::drafts::{DraftField, ReceivedRecord, SourceOutcome, is_unimarc};
+use elzevir_app::source_servers::{RecordCharset, RecordSyntax};
 use elzevir_app::unimarc::UnimarcCharset;
 use elzevir_marc::{Field, Limits, Record, RecordRef, marc8_to_utf8};
 
 use crate::Page;
 use crate::ber::{BerError, Frame, Progress};
-use crate::z3950::{self, Pdu, PresentRecord, RecordSyntax};
-
-/// The port of a server that names none.
-pub const DEFAULT_Z3950_PORT: u16 = 210;
+use crate::z3950::{self, Pdu, PresentRecord};
 
 /// Bytes asked from the connection at a time.
 const READ_CHUNK: usize = 64 * 1024;
 
-/// The character set the records of a server are read in (item 21).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum RecordCharset {
-    /// What the record says: in MARC21, UTF-8 when leader position 09 is `a` and MARC-8
-    /// otherwise; in UNIMARC, the character set of `100`.
-    #[default]
-    Auto,
-    /// Always UTF-8.
-    Utf8,
-    /// Always MARC-8. Only MARC21 uses it.
-    Marc8,
-    /// Always ISO 5426. Only UNIMARC uses it.
-    Iso5426,
-}
-
-/// One Z39.50 server of the institution, from `[[draft_sources]]` in `elzevir.toml`.
+/// One Z39.50 server of the institution, as a search asks it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Z3950Server {
     /// Name shown in the origin, `z3950:<name>`.

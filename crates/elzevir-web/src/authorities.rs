@@ -153,6 +153,7 @@ fn heading_block(
         ontology_label: "",
         term: "",
         inherited: None,
+        expected: false,
     };
     render(&RecordForm {
         t,
@@ -203,6 +204,7 @@ fn heading_block(
         }],
         history: None,
         authority: Some(note),
+        missing: None,
     })
 }
 

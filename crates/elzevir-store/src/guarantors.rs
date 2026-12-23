@@ -218,19 +218,19 @@ pub(crate) fn read(connection: &Connection, patron: PatronId) -> rusqlite::Resul
     };
     let guarantors = connection
         .prepare_cached(
-            "SELECT p.id, p.cardnumber, p.first_name, p.surname, g.name, g.relationship
+            "SELECT p.id, p.cardnumber, coalesce(p.preferred_name, p.first_name), p.surname, g.name, g.relationship
              FROM patron_guarantors g LEFT JOIN patrons p ON p.id = g.guarantor_id
              WHERE g.guarantee_id = ?1
-             ORDER BY g.guarantor_id IS NULL, p.surname, p.first_name, g.id",
+             ORDER BY g.guarantor_id IS NULL, p.surname, coalesce(p.preferred_name, p.first_name), g.id",
         )?
         .query_map([patron.0], line)?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let guarantees = connection
         .prepare_cached(
-            "SELECT p.id, p.cardnumber, p.first_name, p.surname, NULL, g.relationship
+            "SELECT p.id, p.cardnumber, coalesce(p.preferred_name, p.first_name), p.surname, NULL, g.relationship
              FROM patron_guarantors g JOIN patrons p ON p.id = g.guarantee_id
              WHERE g.guarantor_id = ?1
-             ORDER BY p.surname, p.first_name, p.id",
+             ORDER BY p.surname, coalesce(p.preferred_name, p.first_name), p.id",
         )?
         .query_map([patron.0], line)?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -241,8 +241,22 @@ pub(crate) fn read(connection: &Connection, patron: PatronId) -> rusqlite::Resul
         guarantors,
         guarantees,
         missing,
+        may_have_dependents: may_have_dependents(connection, patron)?,
         view: own_view(connection, patron)?.unwrap_or_default(),
     })
+}
+
+/// Whether a new patron may be registered with this one as guarantor (item 16): their
+/// category lets them, they have no guarantors, and some category has guarantors.
+fn may_have_dependents(connection: &Connection, patron: PatronId) -> rusqlite::Result<bool> {
+    let allowed =
+        facts(connection, patron)?.is_some_and(|facts| facts.may_guarantee && !facts.is_guarantee);
+    Ok(allowed
+        && connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM patron_categories WHERE guarantee <> 0)",
+            [],
+            |row| row.get(0),
+        )?)
 }
 
 /// What the patron lets their guarantors see; `None` for no such patron.
@@ -289,12 +303,12 @@ pub(crate) fn shared(
 ) -> rusqlite::Result<Vec<SharedGuarantee>> {
     connection
         .prepare_cached(
-            "SELECT p.id, p.first_name, p.surname, p.guarantor_sees_checkouts,
+            "SELECT p.id, coalesce(p.preferred_name, p.first_name), p.surname, p.guarantor_sees_checkouts,
                     p.guarantor_sees_fines
              FROM patron_guarantors g JOIN patrons p ON p.id = g.guarantee_id
              WHERE g.guarantor_id = ?1 AND p.anonymized_at IS NULL
                AND (p.guarantor_sees_checkouts <> 0 OR p.guarantor_sees_fines <> 0)
-             ORDER BY p.surname, p.first_name, p.id",
+             ORDER BY p.surname, coalesce(p.preferred_name, p.first_name), p.id",
         )?
         .query_map([guarantor.0], |row| {
             let first: Option<String> = row.get(1)?;

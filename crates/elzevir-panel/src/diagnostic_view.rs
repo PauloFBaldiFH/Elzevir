@@ -99,7 +99,8 @@ pub(crate) fn content(panel: &Panel, m: &Messages, ascii: bool) -> Content {
         }),
     ));
     let pending = panel.diagnostics.pending;
-    let mut support = vec![Line::from(m.get("health-support-help"))];
+    // Where the file went comes first: a small window may not show the whole card.
+    let mut support = Vec::new();
     match values.map(|v| &v.export) {
         Some(ExportState::Saved(path)) => {
             support.push(Line::from(
@@ -109,6 +110,7 @@ pub(crate) fn content(panel: &Panel, m: &Messages, ascii: bool) -> Content {
         Some(ExportState::Failed) => support.push(Line::from(m.get("panel-export-failed"))),
         _ => {}
     }
+    support.push(Line::from(m.get("health-support-help")));
     Content {
         heading,
         cards: vec![

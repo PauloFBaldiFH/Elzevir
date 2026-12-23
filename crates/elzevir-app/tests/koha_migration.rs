@@ -105,7 +105,9 @@ fn patrons_follow_the_table() {
     // Born after enrolling and expiring before it: both emptied.
     let elisa = &plan.patrons[2];
     assert_eq!((elisa.date_of_birth, elisa.expires), (None, None));
-    assert_eq!(elisa.email.as_deref(), Some("elisa@example.org"));
+    // Koha has it in `emailpro` (patrons.md, item 81).
+    assert_eq!(elisa.email, None);
+    assert_eq!(elisa.second_email.as_deref(), Some("elisa@example.org"));
     assert_eq!(
         plan.cleared.into_iter().collect::<Vec<_>>(),
         [
@@ -237,6 +239,11 @@ fn the_rules_restrictions_join_and_the_staffs_come_each_on_its_own() {
                 KohaRestrictionKind::Overdues,
                 None,
                 "2024-04-01T05:00:00-03:00[America/Sao_Paulo]"
+            ),
+            (
+                KohaRestrictionKind::FailedNotice,
+                None,
+                "2024-05-01T05:00:00-03:00[America/Sao_Paulo]"
             ),
             (
                 placed(None, Some("Bloqueio")),
@@ -623,4 +630,109 @@ fn ended_holds_come_with_how_they_ended() {
     assert_eq!(batches[0].reasons.len(), 3);
     plan.ended_holds.clear();
     assert_eq!(plan.history_batches().len(), 1);
+}
+
+/// Item 12b: a password that expired the day the staff made it has the mark; one that expires
+/// by the rule of its category, later, or never, has not.
+#[test]
+fn a_password_the_staff_set_is_the_one_that_expired_the_day_it_was_made() {
+    let dump = "
+CREATE TABLE `branches` (`branchcode` varchar(10), `branchname` longtext);
+INSERT INTO `branches` VALUES ('CTR','Biblioteca Central');
+CREATE TABLE `categories` (`categorycode` varchar(10), `description` longtext,
+  `enrolmentperiod` smallint(6), `password_expiry_days` smallint(6));
+INSERT INTO `categories` VALUES ('ADU','Adulto',12,NULL),('EST','Estudante',12,90);
+CREATE TABLE `borrowers` (`borrowernumber` int(11), `cardnumber` varchar(32),
+  `surname` longtext, `branchcode` varchar(10), `categorycode` varchar(10),
+  `dateenrolled` date, `dateexpiry` date, `password` varchar(60),
+  `password_expiration_date` date);
+INSERT INTO `borrowers` VALUES
+ (1,'B0001','Silva','CTR','ADU','2026-11-20','2027-11-20','$2a$08$x','2026-11-20'),
+ (2,'B0002','Souza','CTR','ADU','2026-11-20','2027-11-20','$2a$08$x',NULL),
+ (3,'B0003','Lima','CTR','ADU','2026-11-20','2027-11-20','$2a$08$x','2026-12-20'),
+ (4,'B0004','Reis','CTR','EST','2026-08-01','2027-08-01','$2a$08$x','2026-10-30');
+";
+    let marks: Vec<_> = read(dump.as_bytes())
+        .patrons
+        .iter()
+        .map(|patron| (patron.cardnumber.clone(), patron.password_set_by_staff))
+        .collect();
+    assert_eq!(
+        marks,
+        [
+            ("B0001".to_owned(), true),
+            ("B0002".to_owned(), false),
+            ("B0003".to_owned(), false),
+            ("B0004".to_owned(), false),
+        ]
+    );
+}
+
+/// docs/specs/circulation/patrons.md, item 81: each address goes to its own field, and a
+/// second one that is no address is emptied on its own.
+#[test]
+fn both_addresses_of_koha_come() {
+    let plan = read(
+        "CREATE TABLE branches (branchcode text, branchname text);
+         INSERT INTO branches VALUES ('CTR', 'Central');
+         CREATE TABLE categories (categorycode text, description text, enrolmentperiod int);
+         INSERT INTO categories VALUES ('ADU', 'Adulto', 12);
+         CREATE TABLE borrowers (borrowernumber int, cardnumber text, surname text,
+             email text, emailpro text, branchcode text, categorycode text);
+         INSERT INTO borrowers VALUES
+             (1, 'P1', 'Souza', 'a@home.example', 'a@work.example', 'CTR', 'ADU'),
+             (2, 'P2', 'Prado', NULL, 'b@work.example', 'CTR', 'ADU'),
+             (3, 'P3', 'Matos', 'c@home.example', 'work', 'CTR', 'ADU');"
+            .as_bytes(),
+    );
+    let kept: Vec<_> = plan
+        .patrons
+        .iter()
+        .map(|patron| (patron.email.as_deref(), patron.second_email.as_deref()))
+        .collect();
+    assert_eq!(
+        kept,
+        [
+            (Some("a@home.example"), Some("a@work.example")),
+            (None, Some("b@work.example")),
+            (Some("c@home.example"), None),
+        ]
+    );
+    assert_eq!(
+        plan.cleared.into_iter().collect::<Vec<_>>(),
+        [(PatronFieldName("emailpro"), 1)]
+    );
+}
+
+/// docs/specs/circulation/patrons.md, item 74: Koha's copy of the first name is none.
+#[test]
+fn the_preferred_name_comes_when_it_is_another_name() {
+    let plan = read(
+        "CREATE TABLE branches (branchcode text, branchname text);
+         INSERT INTO branches VALUES ('CTR', 'Central');
+         CREATE TABLE categories (categorycode text, description text, enrolmentperiod int);
+         INSERT INTO categories VALUES ('ADU', 'Adulto', 12);
+         CREATE TABLE borrowers (borrowernumber int, cardnumber text, surname text,
+             firstname text, preferred_name text, branchcode text, categorycode text);
+         INSERT INTO borrowers VALUES
+             (1, 'P1', 'Souza', 'José', 'Bia', 'CTR', 'ADU'),
+             (2, 'P2', 'Prado', 'Ana', 'Ana', 'CTR', 'ADU'),
+             (3, 'P3', NULL, 'Rui', 'Rui', 'CTR', 'ADU'),
+             (4, 'P4', 'Matos', NULL, NULL, 'CTR', 'ADU');"
+            .as_bytes(),
+    );
+    let names: Vec<_> = plan
+        .patrons
+        .iter()
+        .map(|patron| (patron.surname.as_str(), patron.preferred_name.as_deref()))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("Souza", Some("Bia")),
+            ("Prado", None),
+            ("Rui", None),
+            ("Matos", None),
+        ]
+    );
 }

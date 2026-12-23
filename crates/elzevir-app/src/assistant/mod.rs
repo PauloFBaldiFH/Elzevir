@@ -9,14 +9,17 @@
 use std::collections::BTreeSet;
 
 use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::patron::PatronId;
 use serde_json::{Map, Value};
 
 use crate::ai_control::{AiCause, AiFailure, Waiting};
 use crate::capture_usage::ReportedUsage;
+use crate::staff::Permission;
 
 pub mod audit;
 pub mod guide;
 pub mod host;
+mod patron;
 mod record;
 mod search;
 pub mod tools;
@@ -24,6 +27,7 @@ pub mod tools;
 #[cfg(test)]
 mod tests;
 
+pub use patron::{Numbers, PatronShown, PatronSide};
 pub use record::{Holding, RecordShown};
 pub use search::{RecordLine, SearchShown};
 
@@ -42,8 +46,17 @@ pub const STEP_TOKENS: u32 = 4_096;
 /// Tokens after which a turn makes no further step.
 const TURN_TOKENS: u64 = 100_000;
 
-/// The trusted instructions of every conversation.
-pub const INSTRUCTIONS: &str = include_str!("instructions.txt");
+/// The trusted instructions of a conversation, which say of patrons only what the library
+/// accepts (item 2.12).
+#[must_use]
+pub fn instructions(patrons: bool) -> String {
+    let about_patrons = if patrons {
+        include_str!("instructions_patrons.txt")
+    } else {
+        "- You know nothing about patrons, loans or holds. When you are asked about them, say in one sentence that you cannot answer, and find the screen where the person can."
+    };
+    include_str!("instructions.txt").replace("{patrons}", about_patrons.trim_end())
+}
 
 /// The model's request to run a tool. No Debug, since the arguments carry what was asked.
 pub struct Call {
@@ -133,11 +146,12 @@ pub trait ModelDialogue: Send {
 }
 
 /// What a conversation has named, as the model knows it: the records `r1`, `r2`, and the
-/// places `s1`, `s2`.
+/// places `s1`, `s2`, and the patrons `p1`, `p2`.
 #[derive(Clone, Debug, Default)]
 pub struct References {
     records: Vec<InstanceId>,
     places: Vec<Place>,
+    patrons: Vec<PatronId>,
 }
 
 /// The reference of `one` in `known`, where it goes if it is new.
@@ -181,16 +195,29 @@ impl References {
     pub fn place(&self, reference: &str) -> Option<&Place> {
         named(&self.places, 's', reference)
     }
+
+    /// The reference of a patron, new or not. It says nothing of who the person is.
+    pub fn of_patron(&mut self, patron: PatronId) -> String {
+        reference(&mut self.patrons, 'p', patron)
+    }
+
+    /// The patron of a reference this conversation gave.
+    #[must_use]
+    pub fn patron(&self, reference: &str) -> Option<PatronId> {
+        named(&self.patrons, 'p', reference).copied()
+    }
 }
 
 /// What a tool leaves for the screen. The model never receives it, and the screen never
 /// receives what the model did.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub enum Shown {
     /// A search and one page of what it found.
     Search(SearchShown),
     /// One record.
     Record(Box<RecordShown>),
+    /// One patron.
+    Patron(Box<PatronShown>),
 }
 
 /// A tool that ran, or that was refused.
@@ -206,9 +233,9 @@ pub struct Ran {
 /// Why the tools could not run at all.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ToolsFailure {
-    /// The account may not use the assistant or the tool any more.
-    NotPermitted,
-    /// The catalog or the index could not be read.
+    /// The account does not have this permission, or not any more.
+    NotPermitted(Permission),
+    /// The database or the index could not be read.
     Unavailable,
 }
 
@@ -400,7 +427,7 @@ pub fn cited(text: &str, references: &References) -> Cited {
         let Some((mark, after)) = from.get(1..).and_then(|inside| inside.split_once(']')) else {
             let unfinished = from
                 .bytes()
-                .all(|byte| b"[rs, ".contains(&byte) || byte.is_ascii_digit());
+                .all(|byte| b"[rsp, ".contains(&byte) || byte.is_ascii_digit());
             rest = if unfinished { "" } else { from };
             break;
         };
@@ -452,6 +479,8 @@ pub enum OnScreen<'a> {
     Record(&'a str),
     /// A screen, by its name in the registry only.
     Screen(&'a str),
+    /// The patron the person chose, by the reference only.
+    Patron(&'a str),
 }
 
 /// The question with what is open on the person's screen (section 4, item 15).
@@ -464,11 +493,14 @@ pub fn about(question: &str, open: OnScreen<'_>) -> String {
         OnScreen::Screen(name) => {
             format!("{question}\n\n(Elzevir: the person is on the screen \"{name}\".)")
         }
+        OnScreen::Patron(reference) => {
+            format!("{question}\n\n(Elzevir: the patron the person chose is {reference}.)")
+        }
     }
 }
 
 fn is_mark(text: &str) -> bool {
-    text.strip_prefix(['r', 's']).is_some_and(|digits| {
+    text.strip_prefix(['r', 's', 'p']).is_some_and(|digits| {
         (1..=6).contains(&digits.len()) && digits.bytes().all(|byte| byte.is_ascii_digit())
     })
 }
