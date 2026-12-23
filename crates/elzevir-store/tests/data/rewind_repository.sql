@@ -1,5 +1,9 @@
--- Undo migration 305 (the history of the server's tasks).
+-- Undo migration 306 (the history of the server's tasks).
 DROP TABLE task_runs;
+-- Undo migration 305 (the channel of a hold).
+DROP INDEX IF EXISTS ended_holds_by_instance;
+ALTER TABLE ended_holds DROP COLUMN channel;
+ALTER TABLE holds DROP COLUMN channel;
 -- Undo migration 304 (the choices about the money of a lost Item and about credits).
 ALTER TABLE circulation_settings DROP COLUMN auto_use_credits;
 ALTER TABLE circulation_settings DROP COLUMN paid_lost_refund_days;
