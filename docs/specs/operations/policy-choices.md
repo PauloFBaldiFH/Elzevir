@@ -518,7 +518,8 @@
     3, 5 and 19). `claim_returned_charge_fee`, from
     `ClaimReturnedChargeFee`, is one of `ask` (the default), `charge` and
     `no_charge`: whether the patron is charged for the loss when the claim
-    is made. `claim_returned_lost_value`, from `ClaimReturnedLostValue`, is
+    is made. Saving it asks for a reason, as every choice about money does.
+    `claim_returned_lost_value`, from `ClaimReturnedLostValue`, is
     the lost status a claimed Item gets; zero, the default, uses
     number 1, Lost. Neither has a preview: what patrons will claim is not known,
     and no open claim changes. Its migration adds the two columns.
@@ -530,6 +531,8 @@
     the days a settled claim is kept. Zero is the default of each: no term,
     a warning at the first claim, and claims kept always. The first and the
     last have a preview of the claims the next run gives up or erases.
+    Saving the term asks for a reason, because giving an Item up may charge
+    for it.
 
 28. **`require_payment_method`** (evolution roadmap item `W2-13`;
     [the patron's account](../circulation/account.md), item 54), in the group
