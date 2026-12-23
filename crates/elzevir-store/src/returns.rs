@@ -18,7 +18,7 @@ use elzevir_domain::hold::{HoldItem, HoldMatch};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::repeated_reading::repeats;
-use elzevir_domain::suspension::{LateReturn, suspension_until};
+use elzevir_domain::suspension::{LateReturn, late_suspension};
 use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -260,10 +260,9 @@ fn suspend_late(
         calendar: &calendar,
         suspended_until: current,
     };
-    match suspension_until(&late, &policy.suspension()) {
-        Some(until) => suspend(connection, loan.patron, until, &request.at.to_string()).map(Some),
-        None => Ok(None),
-    }
+    late_suspension(&late, &policy.suspension())
+        .map(|made| suspend(connection, loan.patron, made, &request.at))
+        .transpose()
 }
 
 /// Charges the fine of a late return and stops it growing, and returns the fine. A lost

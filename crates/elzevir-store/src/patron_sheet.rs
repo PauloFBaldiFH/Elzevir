@@ -19,6 +19,7 @@ use elzevir_domain::patron::{
     Enrolment, PatronCategoryId, PatronFieldId, PatronFieldOptionId, PatronId,
 };
 use elzevir_domain::patron_form::FormField;
+use elzevir_domain::suspension::RestrictionOrigin;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -545,6 +546,7 @@ fn restrict(
     until: Date,
     at: &jiff::Zoned,
 ) -> Result<usize, StoreError> {
+    let origin = crate::restrictions::stored_origin(&RestrictionOrigin::Spreadsheet)?;
     let held: Option<Option<String>> = connection
         .query_row(
             "SELECT expires FROM patron_restrictions WHERE patron_id = ?1 AND kind = 'SUSPENSION'",
@@ -554,17 +556,24 @@ fn restrict(
         .optional()?;
     Ok(match held {
         None => connection.execute(
-            "INSERT INTO patron_restrictions (patron_id, kind, expires, created_at)
-             VALUES (?1, 'SUSPENSION', ?2, ?3)",
-            params![id, until.to_string(), at.to_string()],
+            "INSERT INTO patron_restrictions (patron_id, kind, expires, created_at, origin)
+             VALUES (?1, 'SUSPENSION', ?2, ?3, ?4)",
+            params![id, until.to_string(), at.to_string(), origin],
         )?,
         // A restriction without an end, or with a later one, already covers it.
         Some(None) => 0,
         Some(Some(end)) if end.as_str() >= until.to_string().as_str() => 0,
         Some(Some(_)) => connection.execute(
-            "UPDATE patron_restrictions SET expires = ?2
+            "UPDATE patron_restrictions SET expires = ?2, origin = ?3,
+                    created_at = CASE WHEN expires > ?4 THEN created_at ELSE ?5 END
              WHERE patron_id = ?1 AND kind = 'SUSPENSION'",
-            params![id, until.to_string()],
+            params![
+                id,
+                until.to_string(),
+                origin,
+                at.date().to_string(),
+                at.to_string()
+            ],
         )?,
     })
 }

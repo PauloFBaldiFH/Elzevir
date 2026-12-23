@@ -34,6 +34,17 @@ Evolution roadmap item `W2-11`. The suspensions above come from a rule; these co
 23. **The ways in.** The Registration section of the record has "Restrict", beside the other rare actions. In the Situation, "Lift" at a restriction of the staff opens the page at that restriction. "Why?" of a stop by a restriction says its type, reason, author and day to everyone who operates the desk, with or without the permission to lift it.
 24. **The register of types** is `GET /equipe/circulacao/restricoes`, in Administration, for the back office of circulation: a new type, another name, and taking a type out.
 
+### The suspension explained
+
+Evolution roadmap item `W2-32`. A suspended patron, at the desk and in their own account, reads why, since when, until when and by which rule.
+
+25. **What is kept.** A restriction a rule makes keeps its origin with it, written in the same transaction by the command that makes it: for a late check-in, when the loan was due and when it came back, the days late, the grace, the values of the rules at that moment (`finedays`, `suspension_chargeperiod`, `maxsuspensiondays` when it limited the suspension), whether closed days were left out, the end of the suspension it was added to (item 5), and the scope of the `finedays` rule; for an overdue notice, its level and the scope of the overdue rule; for a notice that failed ([notices](notices.md), item 17a), that the library's choice made it. These are values, not a written text, so each language words them, and a rule changed later does not change what is said of a suspension already made. The title is not kept: the suspension must not become a reading history.
+26. **Which origin stays.** With item 7, the origin is the one of the suspension whose end stays: a new one that ends later brings its own, and one that ends before or on the same day leaves the origin there. The suspension counts from the day it was made while it holds; one made after the last ended counts from its own day. In a merge of two records the later end comes with its own origin and day.
+27. **An origin not known is said.** A suspension from the Koha switch says it came from Koha, which does not tell the rule; one from a patron spreadsheet says so; one made before this item says that its origin was not recorded. None is guessed.
+28. **At the desk.** The restriction says until when and the calculation: "Suspended until 5 January 2027: 3 days late, 2 days of suspension for each." "Why?" in the Situation, and the page of the restrictions, add since when, the due date and the return, the grace, the rule with its value and scope, what limited it, and where it was counted from. With a suspension and a restriction by overdue notice, each says its own.
+29. **In the patron's account.** The same facts in plain words, without the name of a rule or its scope: since when, the late return, the days late and how many days each one suspends. The patron of an overdue notice reads which notice it was. The API keeps its fields.
+30. **Privacy.** The origin is personal data: it goes into the export of the patron's data and leaves the restriction when the patron is anonymized (item 21).
+
 ## 2. Origin in Koha
 
 - `C4::Circulation::AddReturn`, `_debar_user_on_return`, `_calculate_new_debar_dt`, `_GetCircControlBranch` (`CircControl` = `ItemHomeLibrary`, `HomeOrHoldingBranch` = `holdingbranch`).
@@ -51,11 +62,14 @@ Evolution roadmap item `W2-11`. The suspensions above come from a rule; these co
 
 Items 14 to 21: `crates/elzevir-app/src/restrictions.rs` (texts and dates) and `crates/elzevir-store/tests/checkout_restrictions/mod.rs` (what a restriction stops and until when, two at once, lifting, the types, the merge, the anonymization).
 
+Items 25 to 30 are Elzevir's own: Koha keeps no origin of a suspension beyond its type. Tests: `crates/elzevir-domain/src/suspension.rs` (the calculation gives the same end as before, over the oracle's 128 lines too), `crates/elzevir-store/tests/checkout_restrictions/origins.rs` and `crates/elzevir-web/src/suspension_reason/tests.rs`.
+
 ## 4. Edge cases
 
 1. Overdue check-in with only closed days in between: no overdue days and no suspension.
 2. Suspension ending today: the patron can borrow.
-3. Two overdue check-ins on the same day: the longer suspension remains.
+3. Two overdue check-ins on the same day: the longer suspension remains, with its origin.
+4. A rule whose branch, category or policy was deleted since: its scope says so, and not "any".
 
 ## 5. Outside this part
 
