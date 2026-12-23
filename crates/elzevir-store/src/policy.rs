@@ -137,7 +137,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
 pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
     Ok(connection
         .query_row(
-            "SELECT protect_system_accounts, record_sign_ins, row_version
+            "SELECT protect_system_accounts, record_sign_ins, row_version,
+                    wrong_passwords_before_wait, session_minutes
                FROM staff_settings WHERE id = 1",
             [],
             |row| {
@@ -145,6 +146,8 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     protect_system_accounts: flag(row, 0)?,
                     record_sign_ins: flag(row, 1)?,
                     row_version: row.get(2)?,
+                    wrong_passwords_before_wait: row.get(3)?,
+                    session_minutes: row.get(4)?,
                 })
             },
         )
