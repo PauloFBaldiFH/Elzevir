@@ -97,10 +97,14 @@ pub(crate) fn facts(
             ],
         )),
         (LoanOutcome::NotOnLoan, None) => ok(t.get_with("checkin-not-on-loan", "barcode", barcode)),
-        (LoanOutcome::Ended { .. } | LoanOutcome::KeptLost, _) => {
-            ok(t.get_with("checkin-done", "barcode", barcode))
+        (LoanOutcome::Ended { .. }, _) => ok(t.get_with("checkin-done", "barcode", barcode)),
+        (LoanOutcome::KeptLost, _) => {
+            refused(t.get_with("checkin-not-returned", "barcode", barcode))
         }
     }];
+    if done.withdrawn {
+        notices.push(refused(t.get("checkin-withdrawn")));
+    }
     if done.local_use {
         notices.push(ok(t.get("checkin-local-use")));
     }

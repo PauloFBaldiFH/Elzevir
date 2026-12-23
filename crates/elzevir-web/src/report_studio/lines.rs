@@ -9,7 +9,7 @@ use elzevir_app::reports::definition::{
 };
 use elzevir_app::reports::file::FileCell;
 use elzevir_app::reports::model::{DayPart, Field, FixedList, Kind, Relation};
-use elzevir_app::reports::run::ReportPage;
+use elzevir_app::reports::run::{Heads, ReportPage};
 use elzevir_app::reports::studio::Cell;
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, Money, SubjectKind, WorkRelationKind};
 use elzevir_web_templates::{CsvOptions, I18n, ReportHeading, ReportRunLines};
@@ -61,6 +61,9 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
         }),
         FixedList::Weekday => (0..7)
             .map(|day| (day, t.get(&format!("calendar-weekday-{day}"))))
+            .collect(),
+        FixedList::MainClass => (0..10)
+            .map(|hundred| (hundred * 100, format!("{hundred}00\u{2013}{hundred}99")))
             .collect(),
         FixedList::MonthOfYear => (1..13)
             .map(|month| (month, t.get(&format!("calendar-month-{month}"))))
@@ -211,8 +214,8 @@ impl View {
     }
 }
 
-/// Every column of a report, in order.
-pub(super) fn headings(t: &I18n, report: &Checked) -> Vec<Heading> {
+/// Every column of a report, in order, with these values across.
+pub(super) fn headings(t: &I18n, report: &Checked, heads: Heads) -> Vec<Heading> {
     match &report.definition().show {
         Show::Rows(rows) => (rows.columns.iter())
             .map(|column| match column {
@@ -220,9 +223,41 @@ pub(super) fn headings(t: &I18n, report: &Checked) -> Vec<Heading> {
                 Shown::List(column) => list(t, column),
             })
             .collect(),
-        Show::Summary(summary) => (summary.groups.iter().map(|group| field(t, group)))
-            .chain(summary.measures.iter().map(|of| measure(t, of)))
-            .collect(),
+        Show::Summary(summary) => {
+            let measures = || summary.measures.iter().map(|of| measure(t, of));
+            let mut headings: Vec<_> = (summary.groups.iter().map(|group| field(t, group)))
+                .chain(measures())
+                .collect();
+            let Some(across) = &summary.across else {
+                return headings;
+            };
+            let across = holds(t, across);
+            for head in heads {
+                let value = head.map_or_else(
+                    || t.get("studio-run-no-value"),
+                    |cell| across.write(t, cell),
+                );
+                headings.extend(measures().map(|Heading { text, holds }| Heading {
+                    // One measure needs no name over each value.
+                    text: if summary.measures.len() == 1 {
+                        value.clone()
+                    } else {
+                        format!("{value} · {text}")
+                    },
+                    holds,
+                }));
+            }
+            headings
+        }
+    }
+}
+
+/// How many columns a person can sort by: those over the whole line.
+fn sortable(report: &Checked) -> usize {
+    match &report.definition().show {
+        _ if !report.sorts() => 0,
+        Show::Rows(rows) => rows.columns.len(),
+        Show::Summary(summary) => summary.groups.len() + summary.measures.len(),
     }
 }
 
@@ -234,7 +269,8 @@ pub(super) fn shown(
     answers: Vec<(String, String)>,
     file: Option<CsvOptions>,
 ) -> ReportRunLines {
-    let headings = headings(t, report);
+    let headings = headings(t, report, page.heads);
+    let sortable = sortable(report);
     let pages = page.total.div_ceil(view.size).max(1);
     let count = match page.total {
         0 => t.get("studio-run-none"),
@@ -264,7 +300,7 @@ pub(super) fn shown(
         headings: headings
             .into_iter()
             .enumerate()
-            .map(|(column, heading)| view.heading(column, heading.text, report.sorts()))
+            .map(|(column, heading)| view.heading(column, heading.text, column < sortable))
             .collect(),
         answers,
         sort: view.sort.map_or_else(String::new, |(column, descending)| {

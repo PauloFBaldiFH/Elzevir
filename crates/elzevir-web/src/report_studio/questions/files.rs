@@ -9,13 +9,13 @@ use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::reports::compiler::{Filled, Given};
 use elzevir_app::reports::definition::Checked;
-use elzevir_app::reports::file::{FileError, FileFormat, ReportFile};
-use elzevir_app::reports::run::RunError;
-use elzevir_app::reports::studio::Download;
+use elzevir_app::reports::file::{FileCell, FileError, FileFormat, ReportFile};
+use elzevir_app::reports::run::{Piece, RunError};
+use elzevir_app::reports::studio::{Cell, Download};
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::{CsvOptions, I18n, url_encode};
 
-use super::super::lines::{View, headings};
+use super::super::lines::{Heading, View, headings};
 use super::{Refused, Running, Typed, refusal, values};
 use crate::AppState;
 
@@ -123,14 +123,15 @@ impl From<io::Error> for Failed {
 }
 
 impl Running {
-    /// Reads the whole report into a temporary file and hands that over.
+    /// Reads the whole report into a temporary file and hands that over, with the names of the
+    /// personal fields in it.
     pub(in crate::report_studio) async fn download(
         &self,
         state: &AppState,
         answers: Vec<Vec<Given>>,
         view: View,
         format: Format,
-    ) -> Result<Response, Refused> {
+    ) -> Result<(Response, Vec<&'static str>), Refused> {
         let t = &state.inner.i18n;
         if !self.can_export {
             return Err((StatusCode::FORBIDDEN, not_allowed(t)));
@@ -154,7 +155,7 @@ impl Running {
                 .map(|written| (written, slot))
         })
         .await;
-        let ((file, bytes), slot) = match written {
+        let ((file, bytes, personal), slot) = match written {
             Ok(Ok(written)) => written,
             Ok(Err(failed)) => return Err(explain(t, &failed, format.ending)),
             Err(_) => {
@@ -163,7 +164,7 @@ impl Running {
         };
         let reader: Box<dyn Read + Send> = Box::new(file);
         let name = url_encode(&format!("{}.{}", file_name(&self.name), format.ending));
-        Ok((
+        let response = (
             [
                 (header::CONTENT_TYPE, format.media_type.to_owned()),
                 (
@@ -174,8 +175,8 @@ impl Running {
                 (header::CONTENT_LENGTH, bytes.to_string()),
             ],
             crate::repository::stream(reader.take(bytes), slot),
-        )
-            .into_response())
+        );
+        Ok((response.into_response(), personal))
     }
 }
 
@@ -192,31 +193,44 @@ struct Job {
     format: FileFormat,
 }
 
+type Written = (std::fs::File, u64, Vec<&'static str>);
+
 impl Job {
-    /// The file, ready to be read from its start, and its bytes.
-    fn write(self, wanted: impl Fn() -> bool) -> Result<(std::fs::File, u64), Failed> {
+    /// The file, ready to be read from its start, its bytes, and the personal fields in it.
+    fn write(self, wanted: impl Fn() -> bool) -> Result<Written, Failed> {
         let t = &self.state.inner.i18n;
-        let columns = headings(t, &self.report);
-        let names: Vec<_> = columns.iter().map(|column| column.text.clone()).collect();
-        let out = BufWriter::new(tempfile::tempfile()?);
-        let mut file = ReportFile::new(out, self.format, &self.title, &names)?;
+        let mut out = Some(BufWriter::new(tempfile::tempfile()?));
+        // Its columns are known once the report is read.
+        let mut file = None;
         let mut stopped = None;
         let mut lines = 0_usize;
-        let mut visit = |line: Vec<Option<_>>| {
-            if lines.is_multiple_of(LOOK) && !wanted() {
-                stopped = Some(Failed::Left);
-                return ControlFlow::Break(());
-            }
-            lines += 1;
-            let cells: Vec<_> = (columns.iter().zip(line))
-                .map(|(column, cell)| column.file_cell(t, cell))
-                .collect();
-            match file.line(&cells) {
-                Ok(()) => ControlFlow::Continue(()),
-                Err(error) => {
-                    stopped = Some(error.into());
-                    ControlFlow::Break(())
+        let mut write = |piece| -> Result<(), Failed> {
+            match piece {
+                Piece::Heads(heads) => {
+                    let columns = headings(t, &self.report, heads);
+                    let names: Vec<_> = columns.iter().map(|column| column.text.clone()).collect();
+                    if let Some(out) = out.take() {
+                        let new = ReportFile::new(out, self.format, &self.title, &names)?;
+                        file = Some((columns, new));
+                    }
                 }
+                Piece::Line(line) => {
+                    if lines.is_multiple_of(LOOK) && !wanted() {
+                        return Err(Failed::Left);
+                    }
+                    lines += 1;
+                    if let Some((columns, file)) = &mut file {
+                        file.line(&cells(t, columns, line))?;
+                    }
+                }
+            }
+            Ok(())
+        };
+        let mut visit = |piece| match write(piece) {
+            Ok(()) => ControlFlow::Continue(()),
+            Err(failed) => {
+                stopped = Some(failed);
+                ControlFlow::Break(())
             }
         };
         let (reader, operator) = &self.opened;
@@ -225,24 +239,31 @@ impl Job {
             answers: &self.answers,
             today: crate::patrons::today(&self.state),
         };
-        let totals = reader
+        let visited = reader
             .visit_report(*operator, filled, &mut visit)
             .map_err(Failed::Run)?;
         if let Some(stopped) = stopped {
             return Err(stopped);
         }
-        if let Some(totals) = totals {
-            let cells = (columns.iter().zip(totals))
-                .map(|(column, cell)| column.file_cell(t, cell))
-                .collect();
-            file.totals(&t.get("studio-run-totals"), cells)?;
+        let Some((columns, mut file)) = file else {
+            return Err(io::Error::other("the report was read without its columns").into());
+        };
+        if let Some(totals) = visited.totals {
+            file.totals(&t.get("studio-run-totals"), cells(t, &columns, totals))?;
         }
         let (out, _) = file.finish()?;
         let mut file = out.into_inner().map_err(io::IntoInnerError::into_error)?;
         let bytes = file.seek(SeekFrom::End(0))?;
         file.rewind()?;
-        Ok((file, bytes))
+        Ok((file, bytes, visited.personal))
     }
+}
+
+/// The cells of a line as the file holds them.
+fn cells(t: &I18n, columns: &[Heading], line: Vec<Option<Cell>>) -> Vec<FileCell> {
+    (columns.iter().zip(line))
+        .map(|(column, cell)| column.file_cell(t, cell))
+        .collect()
 }
 
 /// The title as a file name every system takes.

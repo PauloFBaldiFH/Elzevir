@@ -102,6 +102,7 @@ pub(crate) fn apply(
             choice,
             row_version,
         } => choose(connection, *choice, *row_version)?,
+        CatalogSettingsCommand::MigrateKohaChoice(choice) => choose_from_koha(connection, *choice)?,
         CatalogSettingsCommand::MigrateKoha { auto_barcode } => {
             connection
                 .execute(
@@ -113,6 +114,21 @@ pub(crate) fn apply(
         }
     }
     Ok(WriteOutput::CatalogSettings)
+}
+
+/// Saves a choice the switch read from Koha, whatever the version of the row.
+fn choose_from_koha(
+    connection: &rusqlite::Connection,
+    choice: CatalogChoice,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let row_version = connection
+        .query_row(
+            "SELECT row_version FROM catalog_settings WHERE id = 1",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(StoreError::from)?;
+    choose(connection, choice, row_version)
 }
 
 /// Saves one policy choice over the version read, or empties it. The match is exhaustive, so
@@ -130,6 +146,11 @@ fn choose(
         ),
         CatalogChoice::BinAutoPurge(on) => connection.execute(
             "UPDATE catalog_settings SET bin_auto_purge = ?1, row_version = row_version + 1
+             WHERE id = 1 AND row_version = ?2",
+            params![on, row_version],
+        ),
+        CatalogChoice::OpacOnOrder(on) => connection.execute(
+            "UPDATE catalog_settings SET opac_on_order = ?1, row_version = row_version + 1
              WHERE id = 1 AND row_version = ?2",
             params![on, row_version],
         ),
@@ -259,8 +280,8 @@ impl CatalogSettingsStore for ElzevirStore {
         self.readers()
             .read(|c| {
                 c.query_row(
-                    "SELECT auto_barcode, row_version, bin_days, bin_auto_purge FROM catalog_settings
-                     WHERE id = 1",
+                    "SELECT auto_barcode, row_version, bin_days, bin_auto_purge, opac_on_order
+                     FROM catalog_settings WHERE id = 1",
                     [],
                     |row| {
                         let auto_barcode = match row.get::<_, Option<String>>(0)? {
@@ -281,6 +302,7 @@ impl CatalogSettingsStore for ElzevirStore {
                                 .get::<_, Option<u32>>(2)?
                                 .and_then(BinPeriod::from_days),
                             bin_auto_purge: row.get(3)?,
+                            opac_on_order: row.get(4)?,
                         })
                     },
                 )
