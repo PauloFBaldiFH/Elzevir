@@ -39,6 +39,10 @@ pub(crate) struct NewFamilyBody {
 #[derive(Deserialize)]
 pub(crate) struct NewInstanceBody {
     changes: Vec<FormChange<InstanceChange>>,
+    /// The key of the draft the Instance comes from (docs/specs/catalog/copy-cataloging.md,
+    /// item 27b).
+    #[serde(default)]
+    draft: Option<String>,
     /// "Create anyway": the possible duplicates were seen (item 33).
     #[serde(default)]
     confirmed: bool,
@@ -79,24 +83,10 @@ pub(crate) async fn create_family(
     };
     let (mut record, hosts) = (part.record, part.hosts);
     if let Some(key) = draft {
-        // The record as received, never as the browser sent it (item 14).
-        let source = state
-            .drafts
-            .as_ref()
-            .and_then(|drafts| drafts.kept(&key))
-            .and_then(|draft| approved(&draft).ok());
-        let Some(source) = source else {
-            return invalid(
-                &state,
-                &[FieldError {
-                    field: "draft",
-                    message_key: "draft-expired",
-                }],
-            );
+        record.source = match from_draft(&state, &key, &mut record.instance) {
+            Ok(source) => source,
+            Err(refused) => return *refused,
         };
-        record.source = source.source;
-        record.instance.origin = source.instance.origin;
-        record.instance.original = source.instance.original;
     }
     if !confirmed
         && let Some(duplicates) =
@@ -110,6 +100,26 @@ pub(crate) async fn create_family(
         Edit::NewPart(Box::new(NewPart { record, hosts }))
     };
     apply(&state, &session, edit).await
+}
+
+/// Gives `instance` the origin of the draft kept under `key`, and the source record: as it
+/// was received, never as the browser sent it (item 14 of capture-station.md).
+pub(crate) fn from_draft(
+    state: &AppState,
+    key: &str,
+    instance: &mut NewInstance,
+) -> Result<Option<Vec<u8>>, Box<Response>> {
+    let draft = state.drafts.as_ref().and_then(|drafts| drafts.kept(key));
+    let Some(found) = draft.and_then(|draft| approved(&draft).ok()) else {
+        let expired = FieldError {
+            field: "draft",
+            message_key: "draft-expired",
+        };
+        return Err(Box::new(invalid(state, &[expired])));
+    };
+    instance.origin = found.instance.origin;
+    instance.original = found.instance.original;
+    Ok(found.source)
 }
 
 /// `POST /equipe/acervo/obra/{id}/instancias` (item 6).
@@ -128,7 +138,14 @@ pub(crate) async fn create_instance(
         Err(errors) => return invalid(&state, &errors),
     };
     match new_instance(changes) {
-        Ok(instance) => {
+        Ok(mut instance) => {
+            let source = match &body.draft {
+                Some(key) => match from_draft(&state, key, &mut instance) {
+                    Ok(source) => source,
+                    Err(refused) => return *refused,
+                },
+                None => None,
+            };
             if !body.confirmed
                 && let Some(duplicates) = crate::duplicates::refused(
                     &state,
@@ -141,6 +158,7 @@ pub(crate) async fn create_instance(
             let new = NewInstanceOfWork {
                 work: WorkId(id),
                 instance,
+                source,
             };
             apply(&state, &session, Edit::NewInstance(Box::new(new))).await
         }

@@ -127,14 +127,49 @@ fn station(state: &AppState, headers: &HeaderMap, isbn: Option<String>) -> Optio
     })
 }
 
+/// Query string of a form that a draft may fill.
+#[derive(Deserialize)]
+pub(crate) struct FromDraft {
+    /// The key of the draft.
+    pub(crate) rascunho: Option<String>,
+}
+
+/// What a form takes from a draft.
+pub(crate) struct Drafted {
+    /// The values the fields start with.
+    pub(crate) start: NewRecord,
+    /// Where they came from.
+    pub(crate) note: DraftNote,
+}
+
+/// The draft kept under `key`, or the answer that says it is gone.
+pub(crate) fn drafted(state: &AppState, key: &str) -> Result<Drafted, Box<Response>> {
+    let Some(draft) = state.drafts.as_ref().and_then(|drafts| drafts.kept(key)) else {
+        let gone = (StatusCode::NOT_FOUND, state.inner.i18n.get("draft-expired"));
+        return Err(Box::new(gone.into_response()));
+    };
+    let start =
+        approved(&draft).map_err(|_| Box::new(StatusCode::UNPROCESSABLE_ENTITY.into_response()))?;
+    let source = draft.origin.split_once(':');
+    Ok(Drafted {
+        start,
+        note: DraftNote {
+            key: key.to_owned(),
+            source: source
+                .map_or(draft.origin.as_str(), |(_, name)| name)
+                .to_owned(),
+            duplicates: Vec::new(),
+            work: None,
+        },
+    })
+}
+
 /// The form of a new family filled from the draft kept under `key`, with the ISBNs the
 /// catalog already has (docs/specs/catalog/capture-station.md, items 11 and 12).
 async fn drafted_family(state: &AppState, headers: &HeaderMap, key: &str) -> Response {
-    let Some(draft) = state.drafts.as_ref().and_then(|drafts| drafts.kept(key)) else {
-        return (StatusCode::NOT_FOUND, state.inner.i18n.get("draft-expired")).into_response();
-    };
-    let Ok(start) = approved(&draft) else {
-        return StatusCode::UNPROCESSABLE_ENTITY.into_response();
+    let Drafted { start, mut note } = match drafted(state, key) {
+        Ok(drafted) => drafted,
+        Err(refused) => return *refused,
     };
     let isbns: Vec<String> = start
         .instance
@@ -160,15 +195,8 @@ async fn drafted_family(state: &AppState, headers: &HeaderMap, key: &str) -> Res
     let t = &state.inner.i18n;
     let mut form = family_form(t, &start, false, None, None);
     form.station = station(state, headers, None);
-    form.draft = Some(DraftNote {
-        key: key.to_owned(),
-        source: draft
-            .origin
-            .split_once(':')
-            .map_or(draft.origin.as_str(), |(_, name)| name)
-            .to_owned(),
-        duplicates: duplicates.into_iter().flatten().collect(),
-    });
+    note.duplicates = duplicates.into_iter().flatten().collect();
+    form.draft = Some(note);
     render(&form)
 }
 
@@ -268,11 +296,13 @@ pub(crate) async fn new_instance(
 }
 
 /// `GET /equipe/acervo/obra/{id}/nova-instancia`: the form of a first Instance for a Work
-/// left without one (docs/specs/catalog/moving.md, item 27).
+/// left without one (docs/specs/catalog/moving.md, item 27), or for one that a draft
+/// belongs to (docs/specs/catalog/copy-cataloging.md, item 27b).
 pub(crate) async fn new_instance_of_work(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,
+    Query(params): Query<FromDraft>,
 ) -> Response {
     if let Some(refused) = refused(&state, &headers) {
         return refused;
@@ -283,8 +313,20 @@ pub(crate) async fn new_instance_of_work(
         Ok(Ok(None)) => return (StatusCode::NOT_FOUND, "no such work").into_response(),
         _ => return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response(),
     };
-    let mut start = blank();
-    start.instance.title = title;
+    let (start, draft) = match &params.rascunho {
+        Some(key) => match drafted(&state, key) {
+            Ok(Drafted { start, mut note }) => {
+                note.work = Some(title);
+                (start, Some(note))
+            }
+            Err(refused) => return *refused,
+        },
+        None => {
+            let mut start = blank();
+            start.instance.title = title;
+            (start, None)
+        }
+    };
     let t = &state.inner.i18n;
     render(&NewRecordForm {
         t,
@@ -298,7 +340,7 @@ pub(crate) async fn new_instance_of_work(
             sections: instance_sections(t, &start),
         }],
         station: None,
-        draft: None,
+        draft,
         authority_station: None,
         relation: None,
         starts: Vec::new(),

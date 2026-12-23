@@ -1664,6 +1664,9 @@ a.card-works { text-decoration: none; }
 .draft { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--card-border); }
 .draft-line { border-top: 1px solid var(--card-border); }
 .draft-line > .draft { border-top: 0; }
+.draft-library { list-style: none; margin: 0 0 8px 16px; padding: 0; display: grid; gap: 4px; font-size: 0.9rem; }
+.draft-library li { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; overflow-wrap: anywhere; }
+.draft-library button { flex: none; }
 .draft-others { margin: 0 0 8px 16px; font-size: 0.9rem; }
 .draft-others > summary { cursor: pointer; color: var(--text-muted); }
 .draft-source-name { font-weight: 700; }
