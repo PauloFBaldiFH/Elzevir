@@ -10,8 +10,8 @@ use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::item_status::{StatusKind, StatusName};
 use elzevir_app::loans::ReturnDate;
 use elzevir_app::trail::{
-    AuthorityEdited, Part, PartChange, PatronPart, ServerPart, TrailEntry, TrailReader, VendorPart,
-    What, describe,
+    AuthorityEdited, OpenedReport, Part, PartChange, PatronPart, ServerPart, TrailEntry,
+    TrailReader, VendorPart, What, describe,
 };
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::catalog::Money;
@@ -352,7 +352,7 @@ impl<'a> Words<'a> {
 }
 
 /// A report opened with personal data of patrons, by the labels of the fields.
-fn opened_patrons(t: &I18n, report: Option<i64>, fields: &[String], file: bool) -> String {
+fn opened_patrons(t: &I18n, report: OpenedReport, fields: &[String], file: bool) -> String {
     let patron = elzevir_app::reports::model::EntityId::Patron.entity();
     let fields: Vec<_> = (fields.iter())
         .map(|name| match patron.field(name) {
@@ -361,10 +361,13 @@ fn opened_patrons(t: &I18n, report: Option<i64>, fields: &[String], file: bool) 
             None => name.clone(),
         })
         .collect();
-    let report = report.map_or_else(
-        || t.get("trail-reports-run-received"),
-        |number| t.get_with("trail-reports-run-own", "number", &number.to_string()),
-    );
+    let report = match report {
+        OpenedReport::Own(number) => {
+            t.get_with("trail-reports-run-own", "number", &number.to_string())
+        }
+        OpenedReport::Received => t.get("trail-reports-run-received"),
+        OpenedReport::Unsaved => t.get("trail-reports-run-unsaved"),
+    };
     t.get_texts(
         if file {
             "trail-reports-run-patrons-file"
@@ -421,6 +424,7 @@ fn part_label(part: Part) -> &'static str {
             ServerPart::Format => "sources-format",
             ServerPart::Charset => "sources-charset",
             ServerPart::Indexes => "sources-indexes",
+            ServerPart::Attributes => "sources-attributes",
             ServerPart::TimeLimit => "sources-timeout-short",
             ServerPart::Country => "sources-country",
         },

@@ -3636,6 +3636,8 @@ main:has(.print-sheet-layout) { max-width: 84rem; }
 .servers-choice { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 0 0; padding: 10px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; min-width: 0; }
 .servers-choice legend { padding: 0 6px; font-weight: 700; font-size: 0.92rem; }
 .server-form .currency-check { margin-top: 14px; padding-bottom: 0; }
+.server-attributes { margin-top: 18px; }
+.server-attributes summary { font-weight: 700; cursor: pointer; }
 .server-form h3 { margin: 18px 0 0; font-size: 1rem; }
 .server-form:has([name="protocolo"][value="z3950"]:checked) .of-sru,
 .server-form:has([name="protocolo"][value="sru"]:checked) .of-z3950,
