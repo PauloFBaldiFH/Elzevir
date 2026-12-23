@@ -17,8 +17,8 @@ use std::time::{Duration, Instant};
 
 use elzevir_app::server_test::{ServerTest, TestEnd, TestFailure, TestStep};
 use elzevir_app::source_servers::{
-    RecordCharset, RecordSyntax, ServerAccess, ServerEntry, ServerRecords, ServerState, SruAccess,
-    SruVersion, Z3950Access,
+    QuerySettings, RecordCharset, RecordSyntax, ServerAccess, ServerEntry, ServerRecords,
+    ServerState, SruAccess, SruVersion, Z3950Access,
 };
 use elzevir_sources::{Dialer, HttpAnswer, Transport, TransportError, test_server};
 
@@ -132,6 +132,7 @@ fn z3950(records: ServerRecords) -> ServerEntry {
             databases: vec!["livros".to_owned()],
             syntax: RecordSyntax::Usmarc,
             charset: RecordCharset::Auto,
+            query: QuerySettings::default(),
         }),
     )
 }

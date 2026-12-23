@@ -3,19 +3,24 @@
 
 use std::sync::Arc;
 
-use axum::extract::{Query, State};
+use axum::extract::{Form, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::reports::ReportReader;
 use elzevir_app::reports::catalog::{
     Aggregation, BlockSource, BranchSource, ColumnAggregate, Field, InventorySource, Membership,
 };
 use elzevir_app::reports::definition::{self, Condition, Filter, Operand, Test};
-use elzevir_app::reports::studio::{Definition, Predicate};
-use elzevir_app::staff::{Permission, StaffAccount};
+use elzevir_app::reports::ready::Ready;
+use elzevir_app::reports::studio::{Definition, Draft, Predicate, PreviewError};
+use elzevir_app::staff::{Permission, StaffAccount, StaffId};
 use elzevir_web_templates::I18n;
 use serde::Deserialize;
 
+use super::questions::Saved;
 use super::{Input, access};
+use crate::security::tokens_match;
+use crate::session::ActiveSession;
 use crate::{AppState, render};
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -87,26 +92,34 @@ pub(super) async fn branches(state: &AppState) -> Result<Vec<(i64, String)>, Sta
 }
 
 pub(super) async fn list(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    let (session, account) = match access(&state, &headers).await {
-        Ok(pair) => pair,
-        Err(response) => return *response,
-    };
+    match access(&state, &headers).await {
+        Ok(pair) => page(&state, &pair, None).await,
+        Err(response) => *response,
+    }
+}
+
+/// The templates and the ready reports, with why one of these was not saved.
+async fn page(
+    state: &AppState,
+    (session, account): &(ActiveSession, StaffAccount),
+    refused: Option<&'static str>,
+) -> Response {
     if state.reports.is_none() {
         return StatusCode::NOT_FOUND.into_response();
     }
-    let branches = match branches(&state).await {
+    let branches = match branches(state).await {
         Ok(rows) => rows,
         Err(status) => return status.into_response(),
     };
     let mut operational = Vec::new();
-    if state.budgets.is_some() && super::fund_orders::allowed(&account) {
+    if state.budgets.is_some() && super::fund_orders::allowed(account) {
         operational.push(("pedidos-por-fundo", "studio-fund-orders"));
         operational.push(("modelo?template=fund_orders", "studio-fund-editor"));
     }
     if account.permissions.contains(&Permission::OperateDesk) {
         operational.push(("circulacao", "studio-circulation"));
-        if super::circulation_access(&state, &account).await.is_ok() {
-            if super::guided::allowed(&session, &account) {
+        if super::circulation_access(state, account).await.is_ok() {
+            if super::guided::allowed(session, account) {
                 operational.push(("assistente", "studio-guided"));
             }
             operational.push(("modelo?template=circulation", "studio-circulation-editor"));
@@ -117,11 +130,72 @@ pub(super) async fn list(State(state): State<AppState>, headers: HeaderMap) -> R
     }
     let page = elzevir_web_templates::ReportTemplates {
         t: &state.inner.i18n,
+        csrf: &session.csrf,
+        refused,
+        ready: Ready::ALL
+            .map(|ready| (ready.name(), ready.title()))
+            .to_vec(),
         branches,
         operational,
         can_sql: account.permissions.contains(&Permission::ReportSql),
     };
-    ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+    let status = refused.map_or(StatusCode::OK, |_| StatusCode::CONFLICT);
+    (status, [(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+}
+
+#[derive(Deserialize)]
+pub(super) struct Taken {
+    csrf: String,
+    report: String,
+}
+
+/// Saves a copy of a ready report in the operator's library and opens it where it runs.
+pub(super) async fn take(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(form): Form<Taken>,
+) -> Response {
+    let who = match access(&state, &headers).await {
+        Ok(pair) => pair,
+        Err(response) => return *response,
+    };
+    if !tokens_match(&who.0.csrf, &form.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let Some(ready) = Ready::by_name(&form.report) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let Some(reader) = state.reports.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let title = state.inner.i18n.get(ready.title());
+    match keep(reader, who.1.id, title, ready.definition().to_owned()).await {
+        Ok(address) => Redirect::to(&address).into_response(),
+        Err(StatusCode::CONFLICT) => page(&state, &who, Some("studio-ready-not-saved")).await,
+        Err(status) => status.into_response(),
+    }
+}
+
+/// Saves a definition of version 2 as a new report of the operator, and says where it runs.
+/// A conflict is a title the library has already, or a full library.
+async fn keep(
+    reader: Arc<dyn ReportReader>,
+    operator: StaffId,
+    name: String,
+    body: String,
+) -> Result<String, StatusCode> {
+    let draft = Draft {
+        id: 0,
+        name,
+        revision: 0,
+        mode: "blocks".into(),
+        body,
+    };
+    match tokio::task::spawn_blocking(move || reader.save_draft(operator, draft)).await {
+        Ok(Ok(id)) => Ok(Saved::Own(id).address()),
+        Ok(Err(PreviewError::Refused)) => Err(StatusCode::CONFLICT),
+        _ => Err(StatusCode::SERVICE_UNAVAILABLE),
+    }
 }
 
 pub(super) async fn open(

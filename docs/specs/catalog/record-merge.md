@@ -1,6 +1,6 @@
 # Merging duplicate records (v0)
 
-> Status: v0, evolution roadmap item `W3-04`, in five slices: Instances, the hold queue and the undoing; Works and Hubs; the comparison and the `M` key; the addresses of what was absorbed; possible duplicates and the undoing of an authority merge. This text covers the first three; the `M` key, dragging and undoing on the screen come next. Governed by [ADR 0026](../../adr/0026-undoing-catalog-changes-and-merging-records.md), decisions 1 to 3 and 7 to 12. Basis: the [interaction specification](../../UI_BIBFRAME_INTERACTION_SPEC.md), §7; [deleting and the bin](record-bin.md); [undoing the last change](undo.md); [moving](moving.md); [holds](../circulation/holds.md). Criterion: **no reference is left to the absorbed record, nothing it said is lost in silence, and the merge is undone whole or refused with what stands in the way.**
+> Status: v0, evolution roadmap item `W3-04`, in five slices: Instances, the hold queue and the undoing; Works and Hubs; the comparison and the `M` key; the addresses of what was absorbed; possible duplicates and the undoing of an authority merge. This text covers the first four. Governed by [ADR 0026](../../adr/0026-undoing-catalog-changes-and-merging-records.md), decisions 1 to 3 and 7 to 12. Basis: the [interaction specification](../../UI_BIBFRAME_INTERACTION_SPEC.md), §7; [deleting and the bin](record-bin.md); [undoing the last change](undo.md); [moving](moving.md); [holds](../circulation/holds.md). Criterion: **no reference is left to the absorbed record, nothing it said is lost in silence, and the merge is undone whole or refused with what stands in the way.**
 
 ## 1. The command
 
@@ -106,13 +106,31 @@
 31. **"Merge" waits for every answer**, and the focus starts on "Cancel", so the `Enter` that opened the dialog never merges. What is known to refuse the merge before any answer (items 9 and 10, or more than one record holds) shows in place of the choices, and nothing is offered.
 32. **A refusal draws the dialog again**, with the reason, the two as they are now, and the answers about the description already given. Another version of one of them is said as somebody's change. After the merge the dialog says what moved, what went to the bin for being left empty, and links to the block that stayed.
 
-## 9. Source in Koha
+33. **`M` and dragging** (interaction specification, §7.1) open the same dialog with the other block already chosen. `M` on a Hub, a Work or an Instance goes with the arrows through the others of its level on the screen, and `Enter` opens the comparison. On an Instance the Works come after the other Instances: choosing one moves the Instance ([moving.md](moving.md), item 23), and a line says at each step which of the two it is. With no other block on the screen, `M` opens the dialog where the other is looked for.
+34. A Hub, a Work or an Instance is dragged by its top bar. A drop on another of its level merges, and a drop of an Instance on a Work moves it; the line says which while the block is over it. A drop writes nothing: it only opens the decision. Without `merge_records` only what moves is offered.
+
+## 9. Undoing on the screen
+
+35. **Where it is offered.** The answer to a merge says where to undo it in the same header as any save ([undo.md](undo.md), item 24), so the catalog's notice offers "Undo" and `Ctrl+Z`. Afterwards every merge that still stands has "Undo…" in the History of the block that stayed, not only the last one: merges into one record are undone in any order that nothing stands in the way of.
+36. **One address.** `/equipe/acervo/desfazer/{entry}` undoes a save or a merge, by the entry of the log. A merge asks for `merge_records`, whoever did it, and a save for `cataloguing`: without the permission of what the entry is, the page is refused.
+37. **The page of a merge** says who merged and when, which block comes back to the catalog, how many of each thing return to it, and that the merge goes back whole or not at all, while what happened to the Items since stays. "Undo" has the focus.
+38. **The answer** says which block is back, how many Items, Instances or Works came with it, which blocks above it are back, and what no longer fits. When something stands in the way (item 17) nothing is written, the status is 409, and there is a line for each thing: which it is, what happened to it, and what to do first. At most twenty, and the number of the rest.
+
+## 10. The old addresses
+
+39. **One number leads to the other.** The OPAC's addresses of a record that was merged into another (`/record/{id}`, its export and its serial issues) answer **301** with the same address of the one that stayed, and `GET /api/v1/instances/{id}` does too, with `merged` in its body ([API](../opac/api.md), items 3 and 7). A record merged into one that was merged later leads straight to the last.
+40. **What the one that stayed became.** Hidden from the OPAC, by its own flag or by a rule, the answer is 404: its number is not told, except to a patron of a category that sees what the rules hide ([OPAC visibility](opac-visibility.md), item 26), who is led to it. Withdrawn, it is 410, as its own address ([record-bin.md](record-bin.md), item 57). The merge undone, each number has its page again. Nothing stores the answer (`Cache-Control: no-store`), because browsers keep a 301 for good.
+41. **Koha's addresses** of the two, `opac-detail.pl?biblionumber=…` ([advanced-search.md](advanced-search.md), item 52), lead to the one that stayed: the merge gives it the numbers the other had in Koha, so printed codes and bookmarks go on working.
+42. A hold, by the form or by the API, and a purchase suggestion that name the merged record are about the one that stayed, so a page open since before the merge still works.
+43. **Protocols.** OAI-PMH tells the merged record as `deleted`, and the one that stayed as changed ([OAI-PMH](../opac/oai-pmh.md), item 8). After the undoing both are changed. SRU and Z39.50 send only the one that stayed, also for a search by the barcode of an Item that was the other's.
+
+## 11. Source in Koha
 
 `Koha::Biblio::merge_with`, `Koha::Items::move_to_biblio`, `C4::Reserves::MergeHolds`, `cataloguing/merge.pl`. Koha has one level only, the record, so the merge of Works and Hubs has no source there. In its merge the person chooses the MARC of the result field by field, and nothing is undone. The order of the queue is a parity area (item 6). The rest is an improvement.
 
-## 10. Out of scope
+## 12. Out of scope
 
 - Merging records of different levels, and more than two at a time: a second merge into the same record does it.
-- The `M` key, dragging, undoing on the screen, the public addresses and the list of possible duplicates: the next slices of `W3-04`.
+- The list of possible duplicates and the undoing of an authority merge: the next slice of `W3-04`.
 
-Tests: `crates/elzevir-app/src/record_merge/mod.rs`, `crates/elzevir-store/tests/record_bin/merge*.rs` (`merge_whole.rs` declares what happens to every table that names an Instance, `merge_titles.rs` has the Works and the Hubs, and `merge_preview.rs` compares what the dialog counts with what the merge moves), `crates/elzevir-web/tests/staff_catalog/merging_blocks.rs`, `e2e/catalog-merge.mjs`.
+Tests: `crates/elzevir-app/src/record_merge/mod.rs`, `crates/elzevir-store/tests/record_bin/merge*.rs` (`merge_whole.rs` declares what happens to every table that names an Instance, `merge_titles.rs` has the Works and the Hubs, and `merge_preview.rs` compares what the dialog counts with what the merge moves), `crates/elzevir-web/tests/staff_catalog/merging_blocks.rs`, `crates/elzevir/tests/item_history/merge_pages.rs`, `crates/elzevir/tests/item_history/merged_addresses.rs`, `crates/elzevir/tests/oai.rs`, `crates/elzevir/tests/sru.rs`, `crates/elzevir/tests/z3950_server.rs`, `e2e/catalog-merge.mjs`.

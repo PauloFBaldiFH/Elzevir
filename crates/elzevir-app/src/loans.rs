@@ -66,6 +66,9 @@ pub struct CheckedOut {
     pub alerts: Vec<Alert>,
     /// What the checkout found and changed, to undo it (checkout.md, item 40).
     pub before: crate::undo_checkout::BeforeCheckout,
+    /// Who had the Item, when the checkout returned it first (Koha: `AddIssue` calls
+    /// `AddReturn`).
+    pub returned_from: Option<PatronId>,
 }
 
 /// Why a checkout did not happen.
@@ -207,6 +210,9 @@ pub struct CheckedIn {
     pub fine: Option<Money>,
     /// The hold the Item answers, if any (docs/specs/circulation/holds.md).
     pub hold: Option<CheckinHold>,
+    /// The Item is withdrawn and the library takes it back all the same (Koha:
+    /// `BlockReturnOfWithdrawnItems` off), which the desk is told.
+    pub withdrawn: bool,
     /// The hold that waited for the Item and was cancelled first, as its patron had asked
     /// (docs/specs/circulation/holds.md, item 44).
     pub cancelled_on_request: Option<crate::holds::CancelledOnRequest>,
@@ -282,6 +288,11 @@ pub struct RenewRequest {
     /// restriction may hold (docs/specs/opac/patron-account.md). `None` at the desk.
     #[serde(default)]
     pub by_patron: Option<PatronId>,
+    /// What was shown to whoever confirms it: the renewal gives exactly that or is refused
+    /// (docs/specs/circulation/renewal.md, item 25). `None` where the renewal is asked for
+    /// directly.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub as_shown: Option<crate::renewal_rehearsal::ShownRenewal>,
 }
 
 /// A renewal that happened.
@@ -323,6 +334,10 @@ pub enum RenewRefusal {
     /// The exception's reason was refused.
     #[error(transparent)]
     ExceptionReason(crate::desk_exceptions::DeskExceptionRefusal),
+    /// The loan, or what its renewal gives, is no longer what was shown to whoever
+    /// confirmed it (renewal.md, item 25).
+    #[error("the loan changed since it was shown")]
+    Changed,
 }
 
 impl RenewRefusal {
@@ -334,6 +349,7 @@ impl RenewRefusal {
             Self::NotOnLoan => "renew-error-not-on-loan",
             Self::Refused(RenewalRefusal::OnSite) => "renew-error-on-site",
             Self::Refused(RenewalRefusal::TooMany { .. }) => "renew-error-too-many",
+            Self::Refused(RenewalRefusal::Restricted { .. }) => "renew-error-suspended",
             Self::Refused(RenewalRefusal::Overdue { .. }) => "renew-error-overdue",
             Self::Refused(RenewalRefusal::TooSoon { .. }) => "renew-error-too-soon",
             Self::Refused(RenewalRefusal::TooMuchOwing { .. }) => "renew-error-too-much-owing",
@@ -341,6 +357,7 @@ impl RenewRefusal {
             Self::NoDueDate => "checkout-error-no-due-date",
             Self::Restricted => "renew-error-restricted",
             Self::ExceptionNotPermitted => "renew-error-exception-not-permitted",
+            Self::Changed => "renew-error-changed",
             Self::ExceptionReason(refusal) => refusal.message_key(),
         }
     }
@@ -655,6 +672,18 @@ pub trait LoanDesk: Send + Sync {
         &self,
         patron: PatronId,
     ) -> Result<crate::holds::HoldHistory, CirculationDeskError>;
+
+    /// How many loans the patron had, took, brought back and has `today`, by the fields the
+    /// library chose (docs/specs/circulation/loan-counts.md).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn loan_counts(
+        &self,
+        patron: PatronId,
+        today: Date,
+    ) -> Result<elzevir_domain::loan_counts::LoanCounts, CirculationDeskError>;
 
     /// The Items on the shelves that fill holds in the queue
     /// (docs/specs/circulation/holds-to-pull.md), in shelf order.

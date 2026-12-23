@@ -218,6 +218,14 @@ fn library(data: &Path) -> i64 {
             "adm",
             vec![Permission::OperateDesk, Permission::CirculationPolicy],
         ),
+        (
+            "exc",
+            vec![
+                Permission::OperateDesk,
+                Permission::EditPatrons,
+                Permission::DeskException,
+            ],
+        ),
     ] {
         submit(
             &store,
@@ -291,6 +299,32 @@ fn library(data: &Path) -> i64 {
     patron.0
 }
 
+/// Lets the patron have several loans, past the one that [`library`] allows, which would need
+/// a desk exception.
+fn several_loans(data: &Path, patron: i64) {
+    use elzevir_app::patrons::PatronDesk as _;
+    use elzevir_domain::patron::PatronId;
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let fields = store.patron(PatronId(patron)).unwrap().unwrap().fields;
+    submit(
+        &store,
+        WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
+            scope: RuleScopeKey {
+                branch: Some(fields.branch),
+                category: Some(fields.category),
+                policy: None,
+            },
+            values: vec![("maxissueqty".to_owned(), Some("9".to_owned()))],
+        })),
+    );
+    store.shutdown().unwrap();
+}
+
 /// The desk of the patron's record for `account`: posts one operation and answers the page.
 fn desk(address: SocketAddr, patron: i64, account: &str) -> impl Fn(&str, &str) -> String {
     let cookie = sign_in(address, account);
@@ -332,9 +366,9 @@ fn the_desk_refusal_names_the_value_the_rule_and_the_next_step() {
     assert!(
         over.contains(
             "The loan limit is reached: 1 of 1. Source: the circulation rule “Current \
-             checkouts allowed”, 1, set for Central · Estudante · any. Next: confirm to lend \
-             past the limit, or return a loan first. Only an account with the Circulation \
-             policy permission changes this rule."
+             checkouts allowed”, 1, set for Central · Estudante · any. Next: return a loan \
+             first, or ask someone with the Desk exceptions permission to open an exception. \
+             Only an account with the Circulation policy permission changes this rule."
         ),
         "{over}"
     );
@@ -353,7 +387,7 @@ fn the_desk_refusal_names_the_value_the_rule_and_the_next_step() {
     let as_admin = desk(address, patron, "adm")("lend", "0002");
     assert!(
         as_admin.contains(
-            "or return a loan first. The rule is changed under Administration › Circulation \
+            "to open an exception. The rule is changed under Administration › Circulation \
              rules."
         ),
         "{as_admin}"
@@ -642,8 +676,22 @@ fn the_desk_confirms_a_shorter_loan_or_keeps_the_period() {
         "{shortened}"
     );
 
-    // The category lends one at a time, so the second Item asks past the limit too.
-    let kept = at_desk("confirm%3A0002&keep_loan_period=1", "");
+    // The category lends one at a time, so the second Item passes the limit too, through
+    // an exception that keeps the loan period as well.
+    let at_desk = desk(address, patron, "exc");
+    let asked = at_desk("lend", "0002");
+    assert!(asked.contains("name=\"keep_loan_period\""), "{asked}");
+    assert!(asked.contains("value=\"except:0002\""), "{asked}");
+    // The next reading is not written into the reason: the barcode field keeps the focus.
+    assert!(
+        asked.contains("autocomplete=\"off\" autofocus data-scan"),
+        "{asked}"
+    );
+    assert!(!asked.contains("rows=\"2\" autofocus"), "{asked}");
+    let kept = at_desk(
+        "except%3A0002&keep_loan_period=1&exception_note=Reading+for+an+exam",
+        "",
+    );
     assert!(
         kept.contains(
             "Loan period kept, as asked: 3 other patrons wait for this title, which would \

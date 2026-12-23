@@ -157,7 +157,8 @@ fn read_record(
 ) -> Result<Option<Record>, ()> {
     let catalog = &*state.inner.opac.catalog;
     let sight = crate::opac_rules::sight_of(state, Some(patron.id));
-    let Some(page) = opac::record(catalog, id, sight).map_err(drop)? else {
+    // A form open since before a merge holds the record that stayed.
+    let Some(page) = opac::standing_record(catalog, id, sight).map_err(drop)? else {
         return Ok(None);
     };
     let codes = catalog.codes().map_err(drop)?;
@@ -503,7 +504,11 @@ async fn change_suspension(
     let Some(desk) = state.loans.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    if !state.inner.config.patrons_suspend_holds {
+    let policy = match crate::policy_in_force::read(state).await {
+        Ok(policy) => policy,
+        Err(status) => return status.into_response(),
+    };
+    if !policy.patrons_suspend_holds().value {
         return StatusCode::NOT_FOUND.into_response();
     }
     let Some(session) = current_patron(state, headers) else {

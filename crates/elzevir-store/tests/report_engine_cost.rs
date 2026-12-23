@@ -248,6 +248,11 @@ fn report_engine_cost() {
             .unwrap();
         let seeding = Instant::now();
         seed(&path, items);
+        // The reads are timed first without the index `RS4-01` brought.
+        Connection::open(&path)
+            .unwrap()
+            .execute_batch("DROP INDEX returned_loans_by_issue_day; DROP INDEX loans_by_issue_day;")
+            .unwrap();
         // Opening refreshes the planner's statistics, as after a bulk import (T-MED-03).
         let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
         println!(
@@ -289,31 +294,47 @@ fn emitted_report_cost() {
                 "INSERT INTO staff_accounts (id, login, password_hash) VALUES (7, 'author', 'x');
                  INSERT INTO staff_permissions (staff_id, permission) VALUES
                     (7, 'staff_interface'), (7, 'report_studio'), (7, 'report_export'),
-                    (7, 'cataloguing');",
+                    (7, 'cataloguing'), (7, 'operate_desk'),
+                    (7, 'see_patrons');
+                 INSERT INTO report_branch_grants (staff_id, branch_id) SELECT 7, id FROM branches;",
             )
             .unwrap();
         let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
-        for (name, body, answers) in emitted() {
+        for (name, body, answers) in emitted().into_iter().chain(emitted_loans()) {
             emitted_page(&store, items, name, &body, &answers);
         }
         emitted_file(&store, items);
         store.shutdown().unwrap();
+        // The reports of loans again, without the index by day of issue, which `RS4-01` brought.
+        Connection::open(&path)
+            .unwrap()
+            .execute_batch("DROP INDEX returned_loans_by_issue_day; DROP INDEX loans_by_issue_day;")
+            .unwrap();
+        let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+        for (name, body, answers) in emitted_loans() {
+            let name = format!("{name}, with no index by day of issue");
+            emitted_page(&store, items, &name, &body, &answers);
+        }
+        store.shutdown().unwrap();
     }
 }
 
-fn emitted() -> Vec<(&'static str, serde_json::Value, Vec<Given>)> {
+type Emitted = (&'static str, serde_json::Value, Vec<Given>);
+
+fn summary(entity: &str, group: &str, measure: &serde_json::Value) -> serde_json::Value {
+    serde_json::json!({
+        "version": 2, "entity": entity,
+        "show": {"summary": {"groups": [{"field": group}], "measures": [{"of": measure}]}}
+    })
+}
+
+fn emitted() -> Vec<Emitted> {
     let text = |text: &str| Given::Text(text.to_owned());
     let list = |entity: &str, filter: serde_json::Value| {
         serde_json::json!({
             "version": 2, "entity": entity, "filter": filter,
             "show": {"rows": {"columns": [{"field": "id"}, {"field": "title"}],
                               "order": [{"by": "title"}]}}
-        })
-    };
-    let summary = |entity: &str, group: &str, measure: serde_json::Value| {
-        serde_json::json!({
-            "version": 2, "entity": entity,
-            "show": {"summary": {"groups": [{"field": group}], "measures": [{"of": measure}]}}
         })
     };
     vec![
@@ -354,7 +375,7 @@ fn emitted() -> Vec<(&'static str, serde_json::Value, Vec<Given>)> {
             summary(
                 "item",
                 "home_branch.name",
-                serde_json::json!({"count": "id"}),
+                &serde_json::json!({"count": "id"}),
             ),
             vec![],
         ),
@@ -363,16 +384,66 @@ fn emitted() -> Vec<(&'static str, serde_json::Value, Vec<Given>)> {
             summary(
                 "work",
                 "has_items",
-                serde_json::json!({"sum": "item_count"}),
+                &serde_json::json!({"sum": "item_count"}),
             ),
             vec![],
         ),
         (
             "Instances by publisher",
-            summary("instance", "publisher", serde_json::json!({"count": "id"})),
+            summary("instance", "publisher", &serde_json::json!({"count": "id"})),
             vec![],
         ),
     ]
+}
+
+/// The reports of loans among those measured.
+fn emitted_loans() -> Vec<Emitted> {
+    vec![
+        (
+            "C-05, overdue loans with the patron",
+            corpus::c_05(),
+            vec![],
+        ),
+        (
+            "Loans of one month, with title and branch",
+            month_of_loans(&serde_json::json!({
+                "rows": {
+                    "columns": [{"field": "issued_at"}, {"field": "item.instance.work.title"},
+                                {"field": "branch.name"}],
+                    "order": [{"by": "issued_at"}]
+                }
+            })),
+            vec![],
+        ),
+        (
+            "Loans of one month, by day",
+            month_of_loans(&serde_json::json!({
+                "summary": {"groups": [{"field": "issued_on"}],
+                            "measures": [{"of": {"count": "id"}}]}
+            })),
+            vec![],
+        ),
+        (
+            "Every loan, by branch",
+            summary("loan", "branch.name", &serde_json::json!({"count": "id"})),
+            vec![],
+        ),
+        (
+            "Items by times lent",
+            summary("item", "loan_count", &serde_json::json!({"count": "id"})),
+            vec![],
+        ),
+    ]
+}
+
+fn month_of_loans(show: &serde_json::Value) -> serde_json::Value {
+    serde_json::json!({
+        "version": 2, "entity": "loan", "show": show,
+        "filter": {"all": [
+            {"where": {"field": "issued_on", "is": {"at_least": {"day": "2026-03-01"}}}},
+            {"where": {"field": "issued_on", "is": {"at_most": {"day": "2026-03-31"}}}}
+        ]}
+    })
 }
 
 fn emitted_page(
@@ -618,15 +689,15 @@ fn compiled(reader: &Connection, kind: &str, items: i64, read: &Read) {
     report(kind, items, read.name, rows, times);
 }
 
-/// The two reads of one month again, after an index by the local day of issue exists.
+/// The two reads of one month again, with the index by the local day of issue.
 fn with_issue_day_index(path: &Path, items: i64) {
     let building = Instant::now();
     Connection::open(path)
         .unwrap()
         .execute_batch(
-            "CREATE INDEX measure_returned_by_issue_day
+            "CREATE INDEX returned_loans_by_issue_day
                  ON returned_loans (substr(issued_at, 1, 10));
-             CREATE INDEX measure_loans_by_issue_day ON loans (substr(issued_at, 1, 10));
+             CREATE INDEX loans_by_issue_day ON loans (substr(issued_at, 1, 10));
              ANALYZE returned_loans;
              ANALYZE loans;",
         )
