@@ -1006,7 +1006,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "do_not_allow",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "CancelOrdersInClosedBaskets",
@@ -5612,7 +5612,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "UpdateMessagingPrefsOnCategoryChange",

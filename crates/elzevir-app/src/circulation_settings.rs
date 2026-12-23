@@ -9,6 +9,7 @@ use elzevir_data::policy_choice::{ChoiceDomain, ChoicePermission, ChoiceType, Se
 use elzevir_domain::guarantor::{SharedField, SharedFields};
 use elzevir_domain::high_holds::{IgnoredStatus, IgnoredStatuses};
 use elzevir_domain::hold_pickup::MovableStatus;
+use elzevir_domain::holds_to_pull::PullLoss;
 use elzevir_domain::patron_form::{FormField, FormFields};
 pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, Resolved, Source};
@@ -658,6 +659,10 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
             whole(policy.claim_returned_warning_threshold())
         }
         ChoiceKey::CleanUpReturnClaimsDays => whole(policy.clean_up_return_claims_days()),
+        ChoiceKey::CanMarkHoldsToPullAsLost => pull_loss(policy.can_mark_holds_to_pull_as_lost()),
+        ChoiceKey::UpdateItemWhenLostFromHoldList => {
+            whole(policy.update_item_when_lost_from_hold_list())
+        }
         ChoiceKey::UpdateItemLostStatusWhenPaid => {
             whole(policy.update_item_lost_status_when_paid())
         }
@@ -721,6 +726,14 @@ fn shared_fields(resolved: Resolved<SharedFields>) -> Resolved<ChoiceValue> {
         resolved.value.iter().map(SharedField::name),
         resolved.source,
     )
+}
+
+/// What the staff may say of an Item not on the shelf, as an option, with its source.
+const fn pull_loss(resolved: Resolved<PullLoss>) -> Resolved<ChoiceValue> {
+    Resolved {
+        value: ChoiceValue::Option(OptionName(resolved.value.koha_name())),
+        source: resolved.source,
+    }
 }
 
 /// Whether a claim charges the patron as a choice, with its source.

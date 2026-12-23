@@ -28,6 +28,7 @@ use crate::guarantor::SharedFields;
 use crate::high_holds::{HighHoldsControl, HighHoldsSettings, IgnoredStatuses};
 use crate::hold::HoldSettings;
 use crate::hold_pickup::MovableStatuses;
+use crate::holds_to_pull::PullLoss;
 use crate::notice::NoticeSettings;
 use crate::notice_email::NoticeEmail;
 use crate::patron::{AgeLimit, CardLength, EnrolmentRenewalBase};
@@ -270,6 +271,12 @@ pub struct CirculationRow {
     /// `circulation.lost_items.update_item_lost_status_when_writeoff` (Koha:
     /// `UpdateItemLostStatusWhenWriteoff`).
     pub update_item_lost_status_when_writeoff: Option<u32>,
+    /// `circulation.holds.can_mark_holds_to_pull_as_lost` (Koha:
+    /// `CanMarkHoldsToPullAsLost`).
+    pub can_mark_holds_to_pull_as_lost: Option<PullLoss>,
+    /// `circulation.holds.update_item_when_lost_from_hold_list` (Koha: `itemlost` in
+    /// `UpdateItemWhenLostFromHoldList`).
+    pub update_item_when_lost_from_hold_list: Option<u32>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -332,6 +339,8 @@ impl CirculationRow {
         clean_up_return_claims_days: None,
         update_item_lost_status_when_paid: None,
         update_item_lost_status_when_writeoff: None,
+        can_mark_holds_to_pull_as_lost: None,
+        update_item_when_lost_from_hold_list: None,
         row_version: 0,
     };
 
@@ -431,6 +440,7 @@ pub struct CirculationPolicy {
     unsubscribe_reflection_days: Resolved<u32>,
     return_claims: ReturnClaimChoices,
     settled_loss: SettledLossChoices,
+    pull_loss: PullLossChoices,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -681,6 +691,28 @@ impl SettledLossChoices {
     }
 }
 
+/// What the staff may say of an Item not found on the shelf, by the library's choices.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct PullLossChoices {
+    allowed: Resolved<PullLoss>,
+    status: Resolved<u32>,
+}
+
+impl PullLossChoices {
+    const fn resolve(row: &CirculationRow) -> Self {
+        Self {
+            allowed: saved_or_koha(
+                row.saved(row.can_mark_holds_to_pull_as_lost),
+                PullLoss::DoNotAllow,
+            ),
+            status: saved_or_koha(
+                row.saved(row.update_item_when_lost_from_hold_list),
+                koha_whole_number(ChoiceKey::UpdateItemWhenLostFromHoldList),
+            ),
+        }
+    }
+}
+
 /// The value a new Koha installation has for `decreaseLoanHighHoldsControl`, from the
 /// registry.
 const fn koha_high_holds_control() -> HighHoldsControl {
@@ -870,6 +902,7 @@ impl CirculationPolicy {
             event_notices: EventNoticeChoices::resolve(row),
             return_claims: ReturnClaimChoices::resolve(row),
             settled_loss: SettledLossChoices::resolve(row),
+            pull_loss: PullLossChoices::resolve(row),
             print_notices_max_lines: saved_or_koha(
                 row.saved(row.print_notices_max_lines),
                 koha_whole_number(ChoiceKey::PrintNoticesMaxLines),
@@ -1394,6 +1427,20 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn update_item_lost_status_when_writeoff(&self) -> Resolved<u32> {
         self.settled_loss.written_off
+    }
+
+    /// Whether the list of holds to pull marks an Item as lost (Koha:
+    /// `CanMarkHoldsToPullAsLost`, `do_not_allow`).
+    #[must_use]
+    pub const fn can_mark_holds_to_pull_as_lost(&self) -> Resolved<PullLoss> {
+        self.pull_loss.allowed
+    }
+
+    /// The lost status that list gives, 0 for the first one (Koha:
+    /// `UpdateItemWhenLostFromHoldList`, empty).
+    #[must_use]
+    pub const fn update_item_when_lost_from_hold_list(&self) -> Resolved<u32> {
+        self.pull_loss.status
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).

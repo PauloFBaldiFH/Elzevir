@@ -210,6 +210,27 @@ const RETURN_CLAIM_DAYS_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
+/// What the list of holds to pull does with an Item not found (migration 285;
+/// holds-to-pull.md, item 10).
+const PULL_LOSS_COLUMNS: [(&str, &str); 2] = [
+    (
+        "can_mark_holds_to_pull_as_lost",
+        "ALTER TABLE circulation_settings ADD COLUMN can_mark_holds_to_pull_as_lost TEXT
+             CHECK (can_mark_holds_to_pull_as_lost
+                    IN ('do_not_allow', 'allow', 'allow_and_notify'))",
+    ),
+    (
+        "update_item_when_lost_from_hold_list",
+        "ALTER TABLE circulation_settings ADD COLUMN update_item_when_lost_from_hold_list INTEGER
+             CHECK (update_item_when_lost_from_hold_list BETWEEN 0 AND 4294967295)",
+    ),
+];
+
+/// Migration 285: adds the columns of an Item not found that the row lacks.
+pub(crate) fn add_pull_loss_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PULL_LOSS_COLUMNS)
+}
+
 /// The lost status an Item gets when its loss is settled (migration 284; lost-items.md, item
 /// 20).
 const SETTLED_LOSS_COLUMNS: [(&str, &str); 2] = [
@@ -639,6 +660,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::ClaimReturnedTermDays => "claim_returned_term_days",
         ChoiceKey::ClaimReturnedWarningThreshold => "claim_returned_warning_threshold",
         ChoiceKey::CleanUpReturnClaimsDays => "clean_up_return_claims_days",
+        ChoiceKey::CanMarkHoldsToPullAsLost => "can_mark_holds_to_pull_as_lost",
+        ChoiceKey::UpdateItemWhenLostFromHoldList => "update_item_when_lost_from_hold_list",
         ChoiceKey::UpdateItemLostStatusWhenPaid => "update_item_lost_status_when_paid",
         ChoiceKey::UpdateItemLostStatusWhenWriteoff => "update_item_lost_status_when_writeoff",
         ChoiceKey::PolicyConsent => "policy_consent",

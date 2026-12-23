@@ -788,6 +788,7 @@ fn own_hold(patron: PatronId, hold: HoldId) -> Touched {
         .or(Untouched::Run)
 }
 
+#[expect(clippy::too_many_lines, reason = "one arm for each command")]
 fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touched {
     use AuditEntity as E;
     match command {
@@ -812,6 +813,15 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::ReduceCharge(request) => accounts::reduced(request, output),
         CirculationCommand::UseCredits(request) => accounts::credits_used(request, output),
         CirculationCommand::SetItemStatus(change) => one(E::Item, change.item.0),
+        CirculationCommand::NotOnShelf(asked) => {
+            let ended =
+                as_variant!(output, CirculationOutput::NotOnShelf).and_then(|done| done.ended);
+            Touches::default()
+                .id(E::Item, asked.item.0)
+                .maybe(E::Hold, ended.map(|(hold, _)| hold.0))
+                .maybe(E::Patron, ended.map(|(_, patron)| patron.0))
+                .or(Untouched::Run)
+        }
         CirculationCommand::ReturnClaim(command) => {
             let (patron, item) = command.about();
             Touches::default()

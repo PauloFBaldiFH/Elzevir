@@ -976,6 +976,29 @@ const HOLD_REMINDER_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::PeriodicRun],
 };
 
+/// `circulation.holds.can_mark_holds_to_pull_as_lost`.
+const CAN_MARK_HOLDS_TO_PULL_AS_LOST: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.can_mark_holds_to_pull_as_lost",
+    domain: ChoiceDomain::Circulation,
+    column: "can_mark_holds_to_pull_as_lost",
+    value: ChoiceType::Options {
+        values: &["do_not_allow", "allow", "allow_and_notify"],
+        koha_default: "do_not_allow",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CanMarkHoldsToPullAsLost"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds-and-loan-period",
+    question: "choice-pull-not-found",
+    search_words: "choice-pull-not-found-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.holds.patron_changes_pickup`.
 const PATRON_CHANGES_PICKUP: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.patron_changes_pickup",
@@ -997,6 +1020,26 @@ const PATRON_CHANGES_PICKUP: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Opac, Channel::Api],
+};
+
+/// `circulation.holds.update_item_when_lost_from_hold_list`.
+const UPDATE_ITEM_WHEN_LOST_FROM_HOLD_LIST: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.update_item_when_lost_from_hold_list",
+    domain: ChoiceDomain::Circulation,
+    column: "update_item_when_lost_from_hold_list",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UpdateItemWhenLostFromHoldList"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds-and-loan-period",
+    question: "choice-pull-not-found-status",
+    search_words: "choice-pull-not-found-status-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
 };
 
 /// `circulation.loans.patron_loan_notes`.
@@ -1387,8 +1430,12 @@ pub enum ChoiceKey {
     HoldPlacedPatronEmail,
     /// `circulation.hold_notices.hold_reminder_days`.
     HoldReminderDays,
+    /// `circulation.holds.can_mark_holds_to_pull_as_lost`.
+    CanMarkHoldsToPullAsLost,
     /// `circulation.holds.patron_changes_pickup`.
     PatronChangesPickup,
+    /// `circulation.holds.update_item_when_lost_from_hold_list`.
+    UpdateItemWhenLostFromHoldList,
     /// `circulation.loans.patron_loan_notes`.
     PatronLoanNotes,
     /// `circulation.lost_items.update_item_lost_status_when_paid`.
@@ -1421,7 +1468,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 55] = [
+    pub const ALL: [Self; 57] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -1462,7 +1509,9 @@ impl ChoiceKey {
         Self::HoldPlacedLibraryEmail,
         Self::HoldPlacedPatronEmail,
         Self::HoldReminderDays,
+        Self::CanMarkHoldsToPullAsLost,
         Self::PatronChangesPickup,
+        Self::UpdateItemWhenLostFromHoldList,
         Self::PatronLoanNotes,
         Self::UpdateItemLostStatusWhenPaid,
         Self::UpdateItemLostStatusWhenWriteoff,
@@ -1525,7 +1574,9 @@ impl ChoiceKey {
             Self::HoldPlacedLibraryEmail => &HOLD_PLACED_LIBRARY_EMAIL,
             Self::HoldPlacedPatronEmail => &HOLD_PLACED_PATRON_EMAIL,
             Self::HoldReminderDays => &HOLD_REMINDER_DAYS,
+            Self::CanMarkHoldsToPullAsLost => &CAN_MARK_HOLDS_TO_PULL_AS_LOST,
             Self::PatronChangesPickup => &PATRON_CHANGES_PICKUP,
+            Self::UpdateItemWhenLostFromHoldList => &UPDATE_ITEM_WHEN_LOST_FROM_HOLD_LIST,
             Self::PatronLoanNotes => &PATRON_LOAN_NOTES,
             Self::UpdateItemLostStatusWhenPaid => &UPDATE_ITEM_LOST_STATUS_WHEN_PAID,
             Self::UpdateItemLostStatusWhenWriteoff => &UPDATE_ITEM_LOST_STATUS_WHEN_WRITEOFF,

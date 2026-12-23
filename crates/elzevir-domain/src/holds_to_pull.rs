@@ -12,6 +12,39 @@ use crate::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
 use crate::hold::{HoldId, QueueState};
 use crate::patron::PatronId;
 
+/// Whether the staff may say, on the list, that an Item is not on the shelf
+/// (`CanMarkHoldsToPullAsLost`; holds-to-pull.md, item 10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PullLoss {
+    /// `do_not_allow`, Koha's default.
+    #[default]
+    DoNotAllow,
+    /// `allow`.
+    Allow,
+    /// `allow_and_notify`: and the patron whose hold ends is told.
+    AllowAndNotify,
+}
+
+impl PullLoss {
+    /// Koha's name of the value.
+    #[must_use]
+    pub const fn koha_name(self) -> &'static str {
+        match self {
+            Self::DoNotAllow => "do_not_allow",
+            Self::Allow => "allow",
+            Self::AllowAndNotify => "allow_and_notify",
+        }
+    }
+
+    /// The value of Koha's name; `None` for a value Koha does not read.
+    #[must_use]
+    pub fn from_koha(name: &str) -> Option<Self> {
+        [Self::DoNotAllow, Self::Allow, Self::AllowAndNotify]
+            .into_iter()
+            .find(|value| value.koha_name() == name)
+    }
+}
+
 /// A hold not yet filled, as the list reads it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PullHold {

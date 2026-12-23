@@ -13,6 +13,7 @@ use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::SharedFields;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
 use elzevir_domain::hold_pickup::MovableStatuses;
+use elzevir_domain::holds_to_pull::PullLoss;
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::patron::{AgeLimit, CardLength};
 use elzevir_domain::patron_form::{FormFields, PatronForm};
@@ -113,7 +114,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     unsubscribe_reflection_days, claim_returned_charge_fee,
                     claim_returned_lost_value, claim_returned_term_days,
                     claim_returned_warning_threshold, clean_up_return_claims_days,
-                    update_item_lost_status_when_paid, update_item_lost_status_when_writeoff
+                    update_item_lost_status_when_paid, update_item_lost_status_when_writeoff,
+                    can_mark_holds_to_pull_as_lost, update_item_when_lost_from_hold_list
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -190,6 +192,10 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     clean_up_return_claims_days: whole(row, 53)?,
                     update_item_lost_status_when_paid: whole(row, 54)?,
                     update_item_lost_status_when_writeoff: whole(row, 55)?,
+                    can_mark_holds_to_pull_as_lost: text(row, 56)?
+                        .as_deref()
+                        .and_then(PullLoss::from_koha),
+                    update_item_when_lost_from_hold_list: whole(row, 57)?,
                 })
             },
         )

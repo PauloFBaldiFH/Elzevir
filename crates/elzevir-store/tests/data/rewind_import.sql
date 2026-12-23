@@ -1,3 +1,4 @@
+-- Undo migration 285 (its columns go with `circulation_settings` below).
 -- Undo migration 284 (its columns go with `circulation_settings` below).
 -- Undo migration 283 (its columns go with `circulation_settings` below).
 -- Undo migration 282 (the claims; its choices go with `circulation_settings` below).

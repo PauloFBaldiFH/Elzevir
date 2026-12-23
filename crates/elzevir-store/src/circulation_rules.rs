@@ -81,6 +81,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::SetItemStatus(change) => {
             item_status::set_status(connection, change, &policy)
         }
+        CirculationCommand::NotOnShelf(asked) => {
+            crate::holds_to_pull::not_on_shelf(connection, asked, &policy)
+        }
         CirculationCommand::ReturnClaim(command) => return_claims::apply(tx, command),
         CirculationCommand::ChangeStatusName(name) => item_status::change_name(connection, name),
         CirculationCommand::Transfer(request) => transfers::transfer(connection, request, &policy),
