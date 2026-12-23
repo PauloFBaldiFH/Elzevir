@@ -92,9 +92,54 @@ impl Person {
         request(self.address, "POST", path, &headers, body)
     }
 
+    /// Sends a file to be read.
+    fn upload(&self, file: &str) -> String {
+        let headers = format!(
+            "{}Content-Type: multipart/form-data; boundary=frontier\r\n",
+            self.session
+        );
+        let body = format!(
+            "--frontier\r\nContent-Disposition: form-data; name=\"csrf\"\r\n\r\n{}\r\n\
+             --frontier\r\nContent-Disposition: form-data; name=\"arquivo\"; \
+             filename=\"list\"\r\n\r\n{file}\r\n--frontier--\r\n",
+            self.csrf
+        );
+        let path = format!("{LIST}/importar");
+        request(self.address, "POST", &path, &headers, &body)
+    }
+
+    /// Confirms the preview of `page` with the servers in `chosen`.
+    fn confirm(&self, page: &str, chosen: &[usize]) -> String {
+        let list = between(page, "name=\"lista\" value=\"", '"');
+        let mut body = vec![format!("lista={}", encoded(&unescaped(list)))];
+        body.extend(chosen.iter().map(|place| format!("servidor={place}")));
+        self.post(&format!("{LIST}/importar/confirmar"), &body.join("&"))
+    }
+
     fn add(&self, name: &str, more: &str) -> String {
         self.post(&format!("{LIST}/novo"), &fields(name, more))
     }
+}
+
+/// The text of an attribute.
+fn unescaped(attribute: &str) -> String {
+    [
+        ("&#34;", "\""),
+        ("&#39;", "'"),
+        ("&#60;", "<"),
+        ("&#62;", ">"),
+        ("&#38;", "&"),
+    ]
+    .iter()
+    .fold(attribute.to_owned(), |text, (escape, plain)| {
+        text.replace(escape, plain)
+    })
+}
+
+/// `text` as a form writes it.
+fn encoded(text: &str) -> String {
+    let bytes: Vec<String> = text.bytes().map(|byte| format!("%{byte:02X}")).collect();
+    bytes.concat()
 }
 
 /// A Z39.50 server as the form sends it, with `more` for the fields that differ.
@@ -330,16 +375,26 @@ fn only_who_keeps_the_list_opens_it_and_a_forged_form_changes_nothing() {
     let data = tempfile::tempdir().unwrap();
     let (_server, address) = library(data.path());
     let cataloguer = Person::of(address, "cata");
-    for path in [LIST.to_owned(), format!("{LIST}/novo"), format!("{LIST}/1")] {
+    for path in [
+        LIST.to_owned(),
+        format!("{LIST}/novo"),
+        format!("{LIST}/importar"),
+        format!("{LIST}/exportar"),
+        format!("{LIST}/1"),
+    ] {
         let page = cataloguer.get(&path);
         assert!(page.starts_with("HTTP/1.0 403"), "{path}: {page}");
     }
     assert!(cataloguer.add("Alfa", "").starts_with("HTTP/1.0 403"));
+    assert!(cataloguer.upload("[]").starts_with("HTTP/1.0 403"));
     let forged = Person {
         csrf: "forged".to_owned(),
         ..Person::of(address, "ana")
     };
     assert!(forged.add("Alfa", "").starts_with("HTTP/1.0 403"));
+    assert!(forged.upload("[]").starts_with("HTTP/1.0 403"));
+    let confirmed = forged.post(&format!("{LIST}/importar/confirmar"), "lista=[]&servidor=1");
+    assert!(confirmed.starts_with("HTTP/1.0 403"));
     assert!(forged.get(LIST).contains("No server yet."));
 }
 
@@ -498,4 +553,113 @@ fn each_operator_chooses_which_servers_the_search_asks() {
     // A choice is a preference of a person, not a change of the server.
     let history = ana.get(&format!("{LIST}/1/historico"));
     assert_eq!(history.matches("class=\"history-when\"").count(), 1);
+}
+
+#[test]
+fn a_list_exported_here_enters_another_library_and_none_is_in_use() {
+    let data = tempfile::tempdir().unwrap();
+    let (_server, address) = library(data.path());
+    let ana = Person::of(address, "ana");
+    ana.add("Alfa", "em_uso=1");
+    ana.add(
+        "Beta",
+        "em_uso=1&protocolo=sru&url=https%3A%2F%2Fsru.example.org%2Fa&indice_any=cql.any",
+    );
+    let other_data = tempfile::tempdir().unwrap();
+    let (_other_server, other_address) = library(other_data.path());
+    let rui = Person::of(other_address, "rui");
+    for (format, content_type) in [("json", "application/json"), ("csv", "text/csv")] {
+        let answer = ana.get(&format!("{LIST}/exportar?formato={format}"));
+        assert!(
+            header(&answer, "content-type")
+                .unwrap()
+                .starts_with(content_type),
+            "{answer}"
+        );
+        assert_eq!(
+            header(&answer, "content-disposition"),
+            Some(&*format!(
+                "attachment; filename=\"elzevir-servers.{format}\""
+            ))
+        );
+        let (_, file) = answer.split_once("\r\n\r\n").unwrap();
+        let preview = rui.upload(file);
+        assert!(preview.starts_with("HTTP/1.0 200"), "{preview}");
+        // Reading it enters nothing, so the second format still finds both new.
+        assert!(
+            preview.contains("2 servers in the file: 2 new"),
+            "{preview}"
+        );
+        if format == "csv" {
+            let none = rui.confirm(&preview, &[]);
+            assert!(none.starts_with("HTTP/1.0 422"), "{none}");
+            assert!(none.contains("no new server is ticked"), "{none}");
+            let entered = rui.confirm(&preview, &[2]);
+            assert!(entered.contains("1 server entered"), "{entered}");
+            assert_eq!(names(&entered), ["Beta"]);
+            assert!(entered.contains("A search asks 0 of them"), "{entered}");
+        }
+    }
+    let page = rui.get(&format!("{LIST}/1"));
+    assert!(page.contains("value=\"cql.any\""), "{page}");
+    let history = rui.get(&format!("{LIST}/1/historico"));
+    assert!(history.contains("Server imported from a file"), "{history}");
+}
+
+#[test]
+fn the_preview_explains_each_server_that_does_not_enter() {
+    let data = tempfile::tempdir().unwrap();
+    let (_server, address) = library(data.path());
+    let ana = Person::of(address, "ana");
+    ana.add("Alfa", "em_uso=1");
+    let page = ana.upload(concat!(
+        "name;kind;host;port;database;password\r\n",
+        "Same;z3950;z.example.org;210;livros;hush\r\n",
+        "Alfa;z3950;z.example.org;211;livros;\r\n",
+        "Twice;z3950;Z.example.org;211;livros;\r\n",
+        "Port;z3950;z.example.org;99999;livros;\r\n",
+        "<b>Kind</b>;ftp;z.example.org;210;livros;\r\n",
+    ));
+    for text in [
+        "5 servers in the file: 1 new, 2 left out as repeated and 2 with a problem.",
+        "their content was not read: password.",
+        "Already on the list, with the name “Alfa”.",
+        "The same as no. 2 of this file.",
+        "Alfa (2)",
+        "In the file its name is “Alfa”.",
+        "The port “99999” is not",
+        "The “kind” field says “ftp”. Write one of these: z3950, sru.",
+        "&#60;b&#62;Kind",
+    ] {
+        assert!(page.contains(text), "{text}: {page}");
+    }
+    assert!(!page.contains("hush"));
+
+    let koha = ana.upload(concat!(
+        "CREATE TABLE `z3950servers` (`id` int, `host` text, `db` text, `password` text, ",
+        "`servername` text, `syntax` text, `servertype` text, `recordtype` text);\n",
+        "INSERT INTO `z3950servers` VALUES ",
+        "(1,'k.example.org','a','hush','Koha','USMARC','zed','biblio'),",
+        "(2,'k.example.org','b',NULL,'Text','SUTRS','zed','biblio');\n",
+    ));
+    assert!(
+        koha.contains("In Koha it had a login or a password"),
+        "{koha}"
+    );
+    assert!(
+        koha.contains("Elzevir does not read the record format"),
+        "{koha}"
+    );
+    assert!(!koha.contains("hush"));
+
+    for (file, why) in [
+        ("Dear library,", "the file has no list of servers"),
+        ("[\n{]", "line 2 of the file is incomplete"),
+        (&*"x".repeat(1024 * 1024 + 1), "more than 1 MiB"),
+    ] {
+        let refused = ana.upload(file);
+        assert!(refused.starts_with("HTTP/1.0 422"), "{refused}");
+        assert!(refused.contains(why), "{why}: {refused}");
+    }
+    assert_eq!(names(&ana.get(LIST)), ["Alfa"]);
 }

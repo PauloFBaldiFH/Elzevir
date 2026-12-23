@@ -246,6 +246,12 @@ fn learn(value: &Value, names: &mut BTreeMap<String, String>) {
             if let (Some(subject), Some(heading)) = (text("subject"), text("heading")) {
                 names.insert(subject.to_owned(), heading.to_owned());
             }
+            // What the model asks for has a name and a heading too, and no kind.
+            if let (Some(name), Some(heading), Some(_)) =
+                (text("name"), text("heading"), text("names"))
+            {
+                names.insert(name.to_owned(), heading.to_owned());
+            }
             fields.values().for_each(|one| learn(one, names));
         }
         _ => {}

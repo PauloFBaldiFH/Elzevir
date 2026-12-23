@@ -5925,7 +5925,10 @@ studio-measure-mean = { $field }: média
 studio-measure-least = { $field }: menor
 studio-field-or = { $first } ou { $second }
 studio-measure-share = { $measure } (%)
+studio-run-no-value = Sem valor
+studio-run-too-wide = O relatório tem uma coluna para cada valor de um campo, e aqui cabem { $most }. Há mais do que isso. Filtre o relatório para ter menos valores ou agrupe as linhas por esse campo.
 studio-run-totals = Total do relatório
+studio-field-main-class = Classe principal (Dewey)
 studio-part-year = { $field }: ano
 studio-part-month = { $field }: mês
 studio-part-week = { $field }: semana de
@@ -7427,6 +7430,14 @@ call-all = Sempre
 call-later = A partir do segundo número
 call-never = Nunca
 call-separator = Separador entre partes
+call-starters = Começar de um perfil pronto
+call-starters-hint = Escolha o mais parecido com a sua biblioteca. Ele preenche os campos abaixo, e nada é salvo antes de você salvar. O número ao lado de cada um é um exemplo fictício.
+call-starter-school = Escola ou biblioteca pequena, com as três primeiras letras do autor
+call-starter-public = Biblioteca pública, com tabela de autor
+call-starter-academic = Biblioteca universitária, com tabela de autor e o ano
+call-starter-special = Biblioteca especializada, com a CDU, tabela de autor e o ano
+call-starter-congress = Classificação da Biblioteca do Congresso, com o Cutter dela
+call-starter-personal = Acervo pessoal, com as três primeiras letras do autor
 call-builder = Partes do número de chamada
 call-builder-hint = Marque as partes que quer usar e ponha-as na ordem da estante. O texto antes e depois de uma parte só aparece quando a parte tem valor, como “v. ” antes do volume.
 call-builder-unread = A composição escrita abaixo não pôde ser lida em partes. Corrija-a ali ou marque as partes de novo aqui.
@@ -7553,6 +7564,13 @@ items-found-total = { $count ->
 }
 items-found-none = Nenhum exemplar atende a esta busca. Tire um filtro ou mude as palavras.
 items-found-shelf-limit = A ordem da estante vale para até { $limit } exemplares, por isso estes vieram pelo código de barras. Escolha uma unidade, uma localização ou uma classe para usá-la.
+items-found-replacement-price = Preço de reposição
+items-found-actions = O que fazer com os exemplares marcados
+items-found-picked = {"{"}count{"}"} marcados
+items-found-picked-full = Um lote leva até 1.000 exemplares; desmarque alguns para marcar outros.
+items-found-pick = Marcar { $item }
+items-found-pick-page = Marcar os exemplares desta página
+items-found-whole = A lista inteira:
 items-keys-hint = As setas movem o foco, Enter edita e desce, F2 edita, Ctrl+D copia a célula acima e Esc cancela. Ler um código de barras na última linha adiciona uma linha. Ctrl+V cola um bloco de células copiado de uma planilha.
 items-error-price = Digite o preço como 12,50 ou 12.50.
 items-error-branch = Nenhuma unidade tem esse ID.
@@ -9280,12 +9298,71 @@ sources-choice-hint = Escolha quais servidores as suas buscas consultam. A escol
 sources-choice-reset = Voltar à escolha da biblioteca
 sources-choice-none = Nenhum servidor é consultado. Próximo passo: marque pelo menos um acima.
 sources-choice-failed = A escolha não foi guardada, porque o sistema não respondeu. Próximo passo: marque de novo.
+sources-import = Importar uma lista
+sources-export-json = Exportar a lista (JSON)
+sources-export-csv = Exportar para planilha (CSV)
+sources-import-title = Importar uma lista de servidores
+sources-import-file = O arquivo
+sources-import-other = Ler outro arquivo
+sources-import-hint = Serve a lista exportada de outro Elzevir, uma planilha salva como CSV, um arquivo JSON ou YAML, ou a tabela “z3950servers” do Koha em SQL. O arquivo é lido e mostrado antes, e nada entra sem a sua confirmação. Uma senha que esteja no arquivo não é guardada.
+sources-import-choose-file = Arquivo com a lista
+sources-import-read = Ler o arquivo
+sources-import-summary = { $total ->
+        [one] 1 servidor no arquivo
+       *[other] { $total } servidores no arquivo
+    }: { $new ->
+        [one] 1 novo
+       *[other] { $new } novos
+    }, { $listed ->
+        [one] 1 que não entra por ser repetido
+       *[other] { $listed } que não entram por serem repetidos
+    } e { $problems } com problema. Nada entrou ainda.
+sources-import-unread = O arquivo tem campos que o Elzevir não usa, e o conteúdo deles não foi lido: { $fields }.
+sources-import-new = Servidores novos
+sources-import-new-hint = Os marcados entram como listados: ficam guardados, e a busca não os consulta até alguém da equipe pedir.
+sources-import-enters = Entra
+sources-import-choose = Importar “{ $name }”
+sources-import-renamed = No arquivo ele se chama “{ $name }”. A lista já tem um servidor com esse nome.
+sources-import-confirm = Importar os marcados
+sources-import-none-chosen = Nada entrou, porque nenhum servidor novo está marcado. Próximo passo: marque pelo menos um.
+sources-import-done = { $count ->
+        [0] Nenhum servidor entrou, porque a lista já tinha todos.
+        [one] 1 servidor entrou, e a busca ainda não o consulta. Próximo passo: teste o servidor e aperte “Consultar” se quiser usá-lo.
+       *[other] { $count } servidores entraram, e a busca ainda não os consulta. Próximo passo: teste os que interessam e aperte “Consultar” em cada um.
+    }
+sources-import-problems = Servidores com problema
+sources-import-here = Servidores repetidos
+sources-import-number = Nº no arquivo
+sources-import-why = Por que não entra
+sources-import-listed = Já está na lista, com o nome “{ $name }”.
+sources-import-repeated = É igual ao nº { $number } deste arquivo.
+sources-import-no-kind = Falta o protocolo. Escreva z3950 ou sru no campo “kind”.
+sources-import-choice = O campo “{ $field }” diz “{ $value }”. Escreva um destes: { $takes }.
+sources-import-other-protocol = O campo “{ $field }” não existe em um servidor { $protocol }. Apague o valor dele ou corrija o protocolo.
+sources-import-too-big = Nada foi lido: o arquivo passa de { $limit } MiB. Próximo passo: divida a lista em arquivos menores.
+sources-import-too-many = Nada foi lido: o arquivo tem mais de { $limit } servidores. Próximo passo: divida a lista em arquivos menores.
+sources-import-not-text = Nada foi lido: o arquivo não é um texto em UTF-8. Próximo passo: em uma planilha, salve como “CSV UTF-8”.
+sources-import-broken = Nada foi lido: a linha { $line } do arquivo está incompleta ou fora do formato. Próximo passo: corrija a linha, ou exporte a lista de novo.
+sources-import-no-servers = Nada foi lido: o arquivo não tem uma lista de servidores. Próximo passo: exporte uma lista e use o arquivo como modelo. Em CSV, a primeira linha traz os nomes das colunas.
+sources-koha-password = No Koha ele tinha um login ou uma senha, que não foram guardados. Sem isso, o servidor pode recusar a busca.
+sources-koha-transformation = No Koha os registros dele passavam por uma transformação (XSLT), que não vem.
+sources-koha-attributes = No Koha as buscas dele tinham atributos próprios, que não vêm.
+sources-koha-libraries = No Koha só algumas bibliotecas o usavam. Aqui ele vale para todas.
+sources-koha-options = No Koha ele tinha uma opção de SRU que o Elzevir não tem.
+sources-koha-fields = No Koha ele tinha um índice de busca que o Elzevir não usa.
+sources-koha-charset = O conjunto de caracteres do Koha não vem. O Elzevir lê o que o registro disser.
+sources-koha-time-limit = O tempo limite era maior que o permitido e foi reduzido.
+sources-koha-name = O nome faltava ou era longo demais. Confira como ficou.
+sources-koha-no-address = O endereço está vazio ou não é o de um servidor. Corrija o endereço no arquivo.
+sources-koha-no-database = A base de dados tem um nome que a busca não aceita. Corrija o nome no arquivo.
+sources-koha-no-format = O Elzevir não lê o formato de registro que ele pede. Ele lê MARC 21, e UNIMARC só em registros bibliográficos.
 trail-source-server-about = Servidor { $name }
 trail-source-server-gone = Servidor número { $number }, apagado
 trail-source-server-back = Voltar ao servidor
 trail-sources-add-server = Servidor cadastrado
 trail-sources-enter-servers-of-file = Servidor lido do arquivo elzevir.toml
 trail-sources-migrate-koha-servers = Servidor trazido do Koha
+trail-sources-import-servers = Servidor importado de um arquivo
 trail-sources-edit-server = Servidor alterado:
 trail-sources-edit-server-whole = Servidor alterado (não há versão anterior no Histórico para comparar)
 trail-sources-set-server-state-in-use = Posto em uso
@@ -9395,6 +9472,44 @@ assistant-edit-changed = O registro ou o assunto mudou depois de mostrado, entã
 assistant-edit-refused = O acervo não aceitou esta mudança, e nada foi mudado. Abra o registro e mude pelo formulário, que mostra o que cada campo precisa.
 assistant-edit-busy = O sistema está ocupado, e nada foi mudado. Peça de novo daqui a pouco.
 assistant-edit-unsure = A mudança não terminou como esperado. Abra o registro para ver se ele mudou antes de tentar de novo.
+assistant-name-title = Correção de um nome:
+assistant-name-reach = { $works ->
+    [0] Nenhuma obra tem este nome agora, então nenhum registro muda.
+    [one] Muda 1 obra e { $instances ->
+        [one] 1 registro
+       *[other] { $instances } registros
+    }.
+   *[other] Muda { $works } obras e { $instances ->
+        [one] 1 registro
+       *[other] { $instances } registros
+    }.
+}
+assistant-name-old-form = A forma antiga fica como variante, e quem buscar por ela continua achando os registros.
+assistant-name-one-work = Se o nome está errado em uma obra só, não confirme: abra o nome no acervo e use “Corrigir só em uma obra…”.
+assistant-name-confirm = { $works ->
+    [0] Corrigir o nome
+    [one] Corrigir em 1 obra
+   *[other] Corrigir em { $works } obras
+}
+assistant-name-saved = O nome foi corrigido.
+assistant-name-changed = O nome, ou o número de obras que o têm, mudou depois de mostrado, então nada foi mudado. Peça de novo para ver como está agora.
+assistant-name-refused = O acervo não aceitou esta correção, e nada foi mudado. Abra o nome no acervo e corrija por lá.
+assistant-name-unsure = A correção não terminou como esperado. Abra o nome no acervo para ver se ele mudou antes de tentar de novo.
+assistant-deposit-title-start = Começar um depósito digital:
+assistant-deposit-title-publish = Publicar arquivos digitais:
+assistant-deposit-start = Ele começa como rascunho, que só a equipe vê. Depois você envia os arquivos na tela do depósito.
+assistant-deposit-publish = Qualquer pessoa vai poder achar no catálogo público. O endereço fica para sempre: se o depósito for retirado depois, um aviso fica no lugar dele.
+assistant-deposit-again = Este depósito já foi público e foi retirado.
+assistant-deposit-file-public = Qualquer pessoa vai poder abrir.
+assistant-deposit-file-staff = Só a equipe pode abrir.
+assistant-deposit-file-empty = Ainda não tem conteúdo, então não aparece.
+assistant-deposit-confirm-start = Começar o depósito
+assistant-deposit-confirm-publish = Publicar o depósito
+assistant-deposit-running = Está sendo feito agora. A tela do depósito mostra o resultado.
+assistant-deposit-started = O depósito foi começado como rascunho. Abra para enviar os arquivos.
+assistant-deposit-published = O depósito está público. Para voltar atrás, abra e retire o depósito.
+assistant-deposit-changed = O depósito ou o registro mudou depois de mostrado, então nada foi feito. Peça de novo para ver como está agora.
+assistant-deposit-unsure = Isto não terminou como esperado. Abra o depósito para ver como está antes de tentar de novo.
 assistant-key-own = Quem responde aqui é a sua própria chave. Só você a usa, e o gasto vai para a sua conta.
 assistant-key-library = Quem responde aqui é a chave da biblioteca. O gasto vai para a conta da biblioteca.
 assistant-key-use-own = Usar uma chave só minha
@@ -9579,7 +9694,7 @@ ai-center-key-removed = A chave da biblioteca foi apagada, e a IA dela está des
 ai-use-conversation = Conversa
 ai-use-photos = Leitura de fotografias
 ai-use-suggestions = Sugestões de catalogação
-ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas e os assuntos do acervo encontrados para a pergunta e, quando ela pergunta isso, quantas tarefas esperam no balcão. A pedido, prepara a mudança de um campo ou mais assuntos para uma ficha, que só o botão de quem pode catalogar faz. A conversa não fica guardada.
+ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas, os nomes e os assuntos do acervo encontrados para a pergunta e, quando ela pergunta isso, quantos arquivos digitais uma ficha tem e quantas tarefas esperam no balcão. A pedido, prepara a mudança de um campo, mais assuntos para uma ficha, a correção de um nome ou a publicação de arquivos digitais, que só o botão de quem pode catalogar faz. A conversa não fica guardada.
 ai-sends-photos = Envia as imagens das páginas que o catalogador escolher.
 ai-sends-suggestions = Envia o ISBN e os nomes dos campos que faltam, quando o catalogador pede durante a revisão de uma fotografia.
 ai-proof-no-model = Sem modelo, este uso fica desligado.
@@ -9844,7 +9959,13 @@ desk-record-found-alike = O acervo já tem o código de barras { $barcode }, em 
 desk-record-found-same-isbn = “{ $title }” já tem este ISBN. Este pode ser mais um exemplar dele, que quem cataloga acrescenta àquele registro.
 desk-record-taken = Nada foi criado: o código de barras { $barcode } já está em “{ $title }”.
 desk-record-created = Criado: “{ $title }”, código de barras { $barcode }. Já pode ser emprestado.
+desk-record-created-patron = “{ $title }” agora tem um registro mínimo, com o código de barras { $barcode }. O público não o vê, e ele espera o catalogador.
 desk-record-list = Ver os que esperam revisão
+desk-record-offer = O livro é da biblioteca e ninguém catalogou?
+desk-record-offer-hint = Escreva um registro mínimo e empreste agora. Ele nasce oculto do público e espera o catalogador.
+desk-record-offer-ask = Se o livro é da biblioteca e ninguém catalogou, alguém com a permissão “Criar registro mínimo no balcão” o registra, e então ele pode ser emprestado.
+desk-record-create-lend = Criar e emprestar
+desk-record-create-anyway-lend = Criar mesmo assim e emprestar
 desk-record-error-barcode-empty = Leia ou digite o código de barras da etiqueta.
 desk-record-error-barcode = Um código de barras tem no máximo 64 caracteres e nenhum espaço no meio.
 desk-record-error-policy = Escolha a política de circulação.

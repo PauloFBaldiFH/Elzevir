@@ -2253,6 +2253,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::source_servers::offered,
     },
     Screen {
+        route: "/equipe/admin/servidores/importar",
+        name_key: "sources-import-title",
+        hub: "administration",
+        kind: "operation",
+        from: None,
+        words: &["import", "importar", "servidores", "z39.50", "koha"],
+        allowed: crate::source_servers::offered,
+    },
+    Screen {
         route: "/equipe/admin/servidores/{id}",
         name_key: "sources-title",
         hub: "administration",
