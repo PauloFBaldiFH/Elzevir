@@ -295,6 +295,7 @@ mod suggestion_page;
 mod suggestion_worklist;
 mod suspension_reason;
 mod system_map;
+mod tasks;
 mod titles_to_catalog;
 mod trail_lines;
 mod transfer_limits;
@@ -500,6 +501,7 @@ pub struct AppState {
     switch_previews: Option<koha_switch::preview::Previews>,
     calendar: Option<Arc<dyn elzevir_app::calendar::CalendarBook>>,
     notices: Option<Arc<dyn elzevir_app::notices::NoticeQueue>>,
+    tasks: Option<tasks::Ports>,
     phone: Option<Arc<dyn elzevir_app::notices::PhoneTest>>,
     recovery: Option<Arc<patron_recovery::Recovery>>,
     registration: Option<Arc<patron_registration::Registration>>,
@@ -752,6 +754,7 @@ impl AppState {
             switch_previews: None,
             calendar: None,
             notices: None,
+            tasks: None,
             phone: None,
             recovery: None,
             registration: None,
@@ -924,6 +927,18 @@ impl AppState {
     #[must_use]
     pub fn with_notices(mut self, queue: Arc<dyn elzevir_app::notices::NoticeQueue>) -> Self {
         self.notices = Some(queue);
+        self
+    }
+
+    /// Connects what the server does by itself (docs/specs/operations/tasks.md). Without it
+    /// its pages answer 404.
+    #[must_use]
+    pub fn with_tasks(
+        mut self,
+        history: Arc<dyn elzevir_app::tasks::TaskHistory>,
+        runner: Arc<dyn elzevir_app::tasks::TaskRunner>,
+    ) -> Self {
+        self.tasks = Some(tasks::Ports { history, runner });
         self
     }
 
@@ -2724,6 +2739,7 @@ fn admin_routes() -> Router<AppState> {
         )
         .merge(ai_center::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
         .merge(own_key::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
+        .merge(tasks::routes())
         .merge(serial_routes())
         .merge(serials::cover::routes())
         .route("/equipe/admin", get(hub_pages::administration))

@@ -38,8 +38,8 @@ use elzevir_app::serial_issues::IssueCommand;
 use elzevir_app::source_servers::{ServerCommand, ServerId};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{ProfileCommand, ProfileName};
-use elzevir_app::tasks::{Task, TaskCommand};
 use elzevir_app::subscriptions::{SubscriptionCommand, SubscriptionDraft, SubscriptionId};
+use elzevir_app::tasks::{Task, TaskCommand};
 use elzevir_app::transfers::TransferId;
 use elzevir_app::vendors::{ContractId, VendorCommand, VendorId};
 use elzevir_domain::account::{ManualKind, PaymentKind, Reduction, RefundTo};
@@ -303,6 +303,15 @@ fn profile_command(author: StaffId) -> WriteCommand {
     }))
 }
 
+/// A task of every hour, asked for.
+fn task_command(at: &jiff::Zoned) -> WriteCommand {
+    WriteCommand::Tasks(TaskCommand::Ask {
+        task: Task::Fines,
+        day: at.date(),
+        at: at.timestamp(),
+    })
+}
+
 /// A command that needs `permission`, and nothing in the store to succeed or fail on.
 fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
     let at: jiff::Zoned = "2026-12-04T10:00:00-03:00[America/Sao_Paulo]"
@@ -318,11 +327,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         }),
         Permission::CatalogServers => servers_command(),
         Permission::System => WriteCommand::KohaSwitchReported(Box::default()),
-        Permission::Tasks => WriteCommand::Tasks(TaskCommand::Ask {
-            task: Task::Fines,
-            day: at.date(),
-            at: at.timestamp(),
-        }),
+        Permission::Tasks => task_command(&at),
         Permission::CirculationPolicy => rules(&["issuelength"]),
         Permission::MoneyPolicy => rules(&["fine"]),
         Permission::PrivacyPolicy => privacy_choice(),

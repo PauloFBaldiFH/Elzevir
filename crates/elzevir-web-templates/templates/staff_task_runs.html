@@ -1,0 +1,41 @@
+{# The runs of one task (docs/specs/operations/tasks.md, item 16). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ task.name }}{% endblock %}
+{% block content %}
+<div class="registries notice-center">
+<p><a href="/equipe/admin/tarefas">{{ t.get("task-runs-back") }}</a></p>
+<h1>{{ task.name }}</h1>
+<p class="form-hint">{{ task.about }}</p>
+<dl class="patron-fields">
+  <dt>{{ t.get("tasks-last") }}</dt><dd>{{ task.last }}{% if let Some(behind) = task.behind %} <strong class="notice-run-late">{{ behind }}</strong>{% endif %}</dd>
+  <dt>{{ t.get("tasks-next") }}</dt><dd>{{ task.next }}{% if let Some(cadence) = task.cadence %} · {{ cadence }}{% endif %}</dd>
+</dl>
+<nav class="worklist-tabs" aria-label="{{ t.get("task-runs-which") }}">
+{% for tab in tabs %}<a href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }} <span class="worklist-count">{{ tab.count }}</span></a>{% endfor %}
+</nav>
+{% if let Some(range) = range %}<p class="muted" role="status">{{ range }}</p>{% else %}<p class="form-hint">{{ t.get("task-runs-empty") }}</p>{% endif %}
+{% if !lines.is_empty() %}
+<table class="notice-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("task-runs-started") }}</th>
+    <th scope="col">{{ t.get("task-runs-ended") }}</th>
+    <th scope="col">{{ t.get("task-runs-outcome") }}</th>
+    <th scope="col">{{ t.get("task-runs-did") }}</th>
+    <th scope="col">{{ t.get("task-runs-asked-by") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for line in lines %}
+    <tr><td>{{ line.started }}</td><td>{{ line.ended }}</td><td>{% if line.attention %}<strong class="notice-run-late">{{ line.outcome }}</strong>{% else %}{{ line.outcome }}{% endif %}</td><td>{{ line.did }}</td><td>{{ line.asked_by }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% if previous_url.is_some() || next_url.is_some() %}
+<nav class="patron-pages" aria-label="{{ t.get("notice-center-pages") }}">
+  {% if let Some(url) = previous_url %}<a href="{{ url }}" rel="prev">{{ t.get("notice-center-previous") }}</a>{% endif %}
+  {% if let Some(url) = next_url %}<a href="{{ url }}" rel="next">{{ t.get("notice-center-next") }}</a>{% endif %}
+</nav>
+{% endif %}
+<p><a href="{{ history }}">{{ t.get("task-runs-history") }}</a></p>
+</div>
+{% endblock %}

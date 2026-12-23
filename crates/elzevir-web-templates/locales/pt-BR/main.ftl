@@ -2041,13 +2041,6 @@ notice-center-runs = { $late ->
     [one] Rodadas do dia: 1 ainda não rodou hoje.
    *[other] Rodadas do dia: { $late } ainda não rodaram hoje.
 }
-notice-center-run-overdue-notices = Avisos de atraso
-notice-center-run-due-notices = Avisos antes e no dia do vencimento
-notice-center-run-renewals = Renovações automáticas
-notice-center-run-expiry-notices = Avisos de inscrição perto do fim
-notice-center-run-hold-reminders = Lembretes de reserva que ainda espera
-notice-center-run-fines = Multas
-notice-center-run-holds = Reservas vencidas
 notice-center-run-never = Nunca rodou.
 notice-center-run-off = Desligada nesta biblioteca: a reserva não retirada espera até a equipe cancelar. Quem cuida do servidor liga com expire_waiting na seção [circulation.holds] do elzevir.toml.
 notice-center-run-off-choice = Desligada nesta biblioteca: o número de dias é zero. Quem administra a biblioteca liga em Administração, Escolhas de política.
@@ -2109,6 +2102,104 @@ notice-center-refused-not-waiting = Nenhuma reserva deste lembrete ainda espera 
 notice-center-pages = Páginas da lista
 notice-center-previous = Página anterior
 notice-center-next = Próxima página
+# What the server does by itself (docs/specs/operations/tasks.md).
+tasks-title = Tarefas automáticas
+tasks-intro = O que o servidor faz sozinho enquanto está ligado: quando fez pela última vez, com que resultado e quando faz de novo.
+tasks-total = { $count ->
+    [one] 1 tarefa.
+   *[other] { $count } tarefas.
+}
+tasks-behind = { $count ->
+    [one] 1 precisa de atenção.
+   *[other] { $count } precisam de atenção.
+}
+tasks-task = Tarefa
+tasks-last = Última vez
+tasks-next = Próxima vez
+tasks-run-now = Executar agora
+task-hourly = A cada hora
+task-daily = Uma vez por dia
+task-next-soon = Em poucos minutos
+task-never = Ainda não rodou desde que o histórico começou.
+task-last-day = Feita em { $date }.
+task-last = { $when }: { $outcome }.
+task-done = concluída
+task-failed = falhou
+task-interrupted = interrompida, porque o servidor parou no meio
+task-running = rodando
+task-handled = { $count ->
+    [0] Não havia nada a fazer.
+    [one] Tratou 1 registro.
+   *[other] Tratou { $count } registros.
+}
+task-left-out = { $count ->
+    [one] Teve de deixar 1 de fora.
+   *[other] Teve de deixar { $count } de fora.
+}
+task-asked-by = A pedido de { $login }.
+task-by-server = O servidor
+task-done-today = Já feita hoje
+task-behind-failed = A última tentativa falhou. O servidor tenta de novo a cada hora. Próximo passo: use “Executar agora”; se falhar outra vez, mostre isto a quem cuida do servidor.
+task-behind-since = Não é feita desde { $date }. Próximo passo: use “Executar agora”; se não der certo, mostre isto a quem cuida do servidor.
+task-off = Desligada nesta biblioteca.
+task-off-long-overdue = Desligada nesta biblioteca: o empréstimo muito atrasado continua aberto. Quem cuida do servidor liga com days na seção [circulation.long_overdue] do elzevir.toml.
+task-off-bin-purge = Desligada: nada da lixeira é apagado para sempre sozinho. Depois de ligada, ou de mudar o prazo, espera um dia para começar. A escolha fica em Administração, Prazo da lixeira.
+task-ran = { $task }: concluída agora. { $did }
+task-goes-on = { $task }: começou e continua rodando. Abra esta página de novo em alguns minutos para ver como terminou.
+task-ran-and-failed = { $task }: começou e falhou. O motivo está no registro do servidor. Próximo passo: espere alguns minutos e tente de novo; se falhar outra vez, mostre isto a quem cuida do servidor.
+task-refused-today = { $task }: já foi feita hoje, por isso não rodou de novo. Esta tarefa roda uma vez por dia, e isso evita que alguém receba o mesmo aviso duas vezes. Próxima vez: { $next }.
+task-refused-off = { $task }: nada rodou. { $why }
+task-refused-running = { $task }: já está rodando neste momento, por isso não começou outra vez. Próximo passo: abra esta página de novo em alguns minutos.
+task-refused-busy = { $task }: nada rodou, porque o servidor não conseguiu gravar o início. Próximo passo: espere um minuto e tente de novo.
+task-runs-back = Voltar às tarefas automáticas
+task-runs-which = Quais execuções
+task-runs-every = Todas
+task-runs-eventful = Só as que fizeram algo ou falharam
+task-runs-range = Execuções { $first } a { $last } de { $total }, as mais novas primeiro. O histórico guarda 90 dias.
+task-runs-empty = Nenhuma execução aqui por enquanto.
+task-runs-started = Começou
+task-runs-ended = Terminou
+task-runs-outcome = Resultado
+task-runs-did = O que fez
+task-runs-asked-by = Quem pediu
+task-runs-history = Histórico: quem mandou rodar esta tarefa
+trail-task-about = { $name }: quem mandou rodar
+trail-task-back = Voltar à tarefa
+trail-tasks-run-now = Mandou rodar a tarefa
+hub-pending-late-tasks = { $count ->
+    [one] 1 tarefa automática precisa de atenção
+   *[other] { $count } tarefas automáticas precisam de atenção
+}
+task-name-fines = Multas
+task-about-fines = Calcula as multas dos empréstimos atrasados, no valor de hoje.
+task-name-expired-holds = Reservas vencidas
+task-about-expired-holds = Cancela as reservas que esperaram além do último dia de retirada.
+task-name-suspended-holds = Reservas suspensas
+task-about-suspended-holds = Devolve à fila as reservas cuja suspensão terminou.
+task-name-auto-renewals = Renovações automáticas
+task-about-auto-renewals = Renova os empréstimos marcados para renovação automática.
+task-name-overdue-notices = Avisos de atraso
+task-about-overdue-notices = Prepara os avisos dos empréstimos em atraso.
+task-name-due-notices = Avisos antes e no dia do vencimento
+task-about-due-notices = Prepara os lembretes dos empréstimos perto de vencer.
+task-name-expiry-notices = Avisos de inscrição perto do fim
+task-about-expiry-notices = Avisa os leitores que a inscrição está perto do fim.
+task-name-hold-reminders = Lembretes de reserva que ainda espera
+task-about-hold-reminders = Lembra os leitores de uma reserva que espera a retirada.
+task-name-long-overdue = Atraso muito longo
+task-about-long-overdue = Marca como perdidos os exemplares com atraso muito longo.
+task-name-account-closing = Contas a encerrar
+task-about-account-closing = Encerra as contas de quem recusou a política de privacidade, depois do prazo para mudar de ideia.
+task-name-patrons-retention = Guarda de dados dos leitores
+task-about-patrons-retention = Retira os dados de leitores que passaram do prazo de guarda da biblioteca.
+task-name-serials-late = Fascículos atrasados
+task-about-serials-late = Marca como atrasados os fascículos que não chegaram.
+task-name-unused-images = Imagens sem uso
+task-about-unused-images = Retira as imagens que nenhuma notícia ou página do portal usa.
+task-name-bin-purge = Lixeira
+task-about-bin-purge = Apaga para sempre o que passou do prazo da lixeira.
+task-name-import-batches = Lotes de importação
+task-about-import-batches = Retira os lotes de importação que ninguém concluiu e que passaram do prazo.
 patron-notices-title = Avisos enviados
 patron-notices-all = Todos os avisos deste leitor, para ver e enviar de novo
 print-notices-title = Avisos impressos
@@ -8238,6 +8329,7 @@ staff-profile-last-administrator = Nenhuma conta ficaria com a permissão de per
 staff-permission-staff_interface = Interface da equipe
 staff-permission-assistant = Assistente: perguntar sobre o acervo com as suas palavras
 staff-permission-system = Sistema: relatório da troca do Koha, cópias anteriores e a Central de IA
+staff-permission-tasks = Tarefas automáticas: o que o servidor faz sozinho, e mandar rodar uma agora
 staff-permission-circulation_policy = Política de circulação: regras de empréstimo, renovação e reserva, calendário e limites de transferência
 staff-permission-money_policy = Dinheiro e bloqueios de leitores: multas, tarifas, suspensões, limites de débito e motivos de exceção
 staff-permission-privacy_policy = Política de privacidade: quanto tempo um atendimento em andamento fica em uma tela parada
@@ -8304,6 +8396,7 @@ staff-permission-basket_groups = Grupos de cestas: agrupar cestas fechadas, impr
 staff-permission-about-staff_interface = Entrar e ver o catálogo, os relatórios de toda a instituição e o mural interno. Toda conta que trabalha precisa dela.
 staff-permission-about-assistant = Abre a conversa ao lado das telas, depois que a biblioteca a liga na Central de IA. O que a pessoa escreve e o que se acha no acervo vão para o provedor de IA da biblioteca, e cada pergunta conta nos limites do dia. Não mostra nada que a conta já não pudesse ver, nem leitores.
 staff-permission-about-system = Abre o relatório da troca a partir do Koha e o relatório de memória. Não muda nenhuma regra e não mostra leitores.
+staff-permission-about-tasks = Mostra quando rodaram as multas, os avisos, as renovações e as outras tarefas do servidor, e permite mandar rodar uma agora. Uma tarefa já feita hoje não roda duas vezes.
 staff-permission-about-circulation_policy = Abre Regras de circulação, Escolhas de política, Calendário da biblioteca e Limites de transferência. Risco: uma mudança vale para todo empréstimo feito dali em diante.
 staff-permission-about-money_policy = Em Regras de circulação e Escolhas de política, muda o que é cobrado e o que impede um leitor; também a matriz de impedimentos e os motivos de exceção. Risco: um valor errado cobra ou bloqueia leitores.
 staff-permission-about-privacy_policy = Em Escolhas de política, muda as escolhas de privacidade, como o tempo que um atendimento em andamento no balcão dura sem atividade. Não mostra leitores.

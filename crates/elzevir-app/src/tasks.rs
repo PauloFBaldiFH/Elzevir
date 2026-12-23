@@ -129,7 +129,10 @@ impl Task {
     /// The task of a number.
     #[must_use]
     pub fn from_number(number: i64) -> Option<Self> {
-        Self::ALL.iter().copied().find(|task| task.number() == number)
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|task| task.number() == number)
     }
 
     /// How often it runs.
@@ -355,10 +358,18 @@ pub struct RunsAsk {
 pub struct RunsPage {
     /// The runs, the newest first.
     pub runs: Vec<TaskRun>,
-    /// How many the filter lets through.
-    pub total: usize,
-    /// How many the history keeps, whatever the filter.
+    /// How many the history keeps.
     pub kept: usize,
+    /// How many of them changed or left something, or did not go to their end.
+    pub eventful: usize,
+}
+
+impl RunsPage {
+    /// How many runs the filter lets through.
+    #[must_use]
+    pub const fn total(&self, eventful: bool) -> usize {
+        if eventful { self.eventful } else { self.kept }
+    }
 }
 
 /// The history could not be read.

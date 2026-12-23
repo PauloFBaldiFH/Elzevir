@@ -263,6 +263,19 @@ const SOURCE_SERVER: Kept = Kept {
     back: "trail-source-server-back",
 };
 
+/// A task of the server, whose name is the interface's and not the store's.
+const TASK: Kept = Kept {
+    entity: AuditEntity::Task,
+    access: crate::tasks::offered,
+    scope: "",
+    page: crate::tasks::page_of,
+    address: |id| format!("{}/historico", crate::tasks::page_of(id)),
+    about: "trail-task-about",
+    gone: "trail-task-about",
+    list: crate::tasks::PATH,
+    back: "trail-task-back",
+};
+
 /// The default values of a new record, one entity.
 const RECORD_DEFAULTS: Kept = Kept {
     entity: AuditEntity::Settings,
@@ -374,6 +387,7 @@ const RECENT: &[(&str, &Kept, Option<i64>)] = &[
     ("administration", &BRANCH, None),
     ("administration", &POLICY, None),
     ("administration", &SOURCE_SERVER, None),
+    ("administration", &TASK, None),
     (
         "administration",
         &RULES,
@@ -456,6 +470,7 @@ pub(crate) fn routes() -> Router<AppState> {
             "/equipe/admin/servidores/{id}/historico",
             get(source_server),
         )
+        .route("/equipe/admin/tarefas/{id}/historico", get(task))
         .route(
             "/equipe/periodicos/assinaturas/{id}/alteracoes",
             get(subscription),
@@ -529,6 +544,11 @@ page!(
     /// `GET /equipe/admin/servidores/{id}/historico`: a server's History.
     source_server,
     SOURCE_SERVER
+);
+page!(
+    /// `GET /equipe/admin/tarefas/{id}/historico`: who asked for a task to run.
+    task,
+    TASK
 );
 page!(
     /// `GET /equipe/periodicos/assinaturas/{id}/alteracoes`: a subscription's History. Its
@@ -740,7 +760,12 @@ async fn history(
             ..words.line(entry, what)
         })
         .collect();
-    let (about, back) = match read.name {
+    let name = match elzevir_app::tasks::Task::from_number(id) {
+        Some(task) if entity == AuditEntity::Task => Some(crate::tasks::name(t, task)),
+        None if entity == AuditEntity::Task => return StatusCode::NOT_FOUND.into_response(),
+        _ => read.name,
+    };
+    let (about, back) = match name {
         Some(name) => (
             t.get_texts(kept.about, &[("name", &name), ("number", &id.to_string())]),
             (kept.page)(id),

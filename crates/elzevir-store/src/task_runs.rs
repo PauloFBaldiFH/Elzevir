@@ -179,7 +179,11 @@ where
     T::Err: std::error::Error + Send + Sync + 'static,
 {
     row.get::<_, String>(index)?.parse().map_err(|error| {
-        rusqlite::Error::FromSqlConversionFailure(index, rusqlite::types::Type::Text, Box::new(error))
+        rusqlite::Error::FromSqlConversionFailure(
+            index,
+            rusqlite::types::Type::Text,
+            Box::new(error),
+        )
     })
 }
 
@@ -202,23 +206,21 @@ impl TaskHistory for ElzevirStore {
     }
 
     fn runs(&self, ask: &RunsAsk) -> Result<RunsPage, TaskReadError> {
-        const EVENTFUL: &str = "(?2 = 0 OR handled > 0 OR left_out > 0
+        const EVENTFUL: &str = "(handled > 0 OR left_out > 0
              OR outcome IN ('failed', 'interrupted'))";
         let count = |value: i64| usize::try_from(value).unwrap_or(0);
         let offset = ask.page.saturating_sub(1).saturating_mul(RUNS_PER_PAGE);
         self.readers()
             .read(|c| {
-                let (kept, total) = c
+                let (kept, eventful) = c
                     .prepare_cached(&format!(
                         "SELECT count(*), count(*) FILTER (WHERE {EVENTFUL})
                          FROM task_runs WHERE task = ?1"
                     ))?
-                    .query_row(params![ask.task.as_str(), ask.eventful], |row| {
-                        Ok((row.get(0)?, row.get(1)?))
-                    })?;
+                    .query_row([ask.task.as_str()], |row| Ok((row.get(0)?, row.get(1)?)))?;
                 let runs = c
                     .prepare_cached(&format!(
-                        "SELECT {RUN} WHERE r.task = ?1 AND {EVENTFUL}
+                        "SELECT {RUN} WHERE r.task = ?1 AND (?2 = 0 OR {EVENTFUL})
                          ORDER BY r.id DESC LIMIT ?3 OFFSET ?4"
                     ))?
                     .query_map(
@@ -233,8 +235,8 @@ impl TaskHistory for ElzevirStore {
                     .collect::<rusqlite::Result<_>>()?;
                 Ok(RunsPage {
                     runs,
-                    total: count(total),
                     kept: count(kept),
+                    eventful: count(eventful),
                 })
             })
             .map_err(|error: rusqlite::Error| TaskReadError(error.to_string()))
