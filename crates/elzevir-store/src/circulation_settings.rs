@@ -399,6 +399,54 @@ pub(crate) fn add_patron_choice_columns(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &PATRON_CHOICE_COLUMNS)
 }
 
+/// The greatest age at which someone is registered, at the desk and on the portal
+/// (patrons.md, item 63); empty means Koha's default, no limit.
+const AGE_COLUMNS: [(&str, &str); 2] = [
+    (
+        "patron_age_restriction",
+        "ALTER TABLE circulation_settings ADD COLUMN patron_age_restriction INTEGER
+             CHECK (patron_age_restriction BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "patron_self_registration_age_restriction",
+        "ALTER TABLE circulation_settings
+             ADD COLUMN patron_self_registration_age_restriction INTEGER
+             CHECK (patron_self_registration_age_restriction BETWEEN 0 AND 4294967295)",
+    ),
+];
+
+/// Migration 276: adds each column of the age limits that the row lacks.
+pub(crate) fn add_age_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &AGE_COLUMNS)
+}
+
+/// Whether a patron search also shows the first name of who uses a preferred name
+/// (patrons.md, item 71); empty means Koha's default, no.
+const FIRST_NAME_COLUMN: [(&str, &str); 1] = [(
+    "show_patron_first_name",
+    "ALTER TABLE circulation_settings ADD COLUMN show_patron_first_name INTEGER
+         CHECK (show_patron_first_name IN (0, 1))",
+)];
+
+/// Migration 277: adds that column when the row lacks it.
+pub(crate) fn add_first_name_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &FIRST_NAME_COLUMN)
+}
+
+/// Which of a patron's two e-mail addresses the notices go to (patrons.md, item 76); empty
+/// means the first, or the second when there is no first.
+const NOTICE_EMAIL_COLUMN: [(&str, &str); 1] = [(
+    "notice_email",
+    "ALTER TABLE circulation_settings ADD COLUMN notice_email TEXT
+         CHECK (notice_email IN
+                ('first_then_second', 'second_then_first', 'first', 'second', 'both'))",
+)];
+
+/// Migration 278: adds that column when the row lacks it.
+pub(crate) fn add_notice_email_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &NOTICE_EMAIL_COLUMN)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -474,6 +522,12 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::NotifyBorrowerDeparture => "notify_borrower_departure",
         ChoiceKey::CardnumberShortest => "cardnumber_shortest",
         ChoiceKey::CardnumberLongest => "cardnumber_longest",
+        ChoiceKey::PatronAgeRestriction => "patron_age_restriction",
+        ChoiceKey::PatronSelfRegistrationAgeRestriction => {
+            "patron_self_registration_age_restriction"
+        }
+        ChoiceKey::ShowPatronFirstName => "show_patron_first_name",
+        ChoiceKey::NoticeEmail => "notice_email",
         ChoiceKey::PatronRequiredFields => "patron_required_fields",
         ChoiceKey::PatronHiddenFields => "patron_hidden_fields",
         ChoiceKey::ServiceIdle => "service_idle",

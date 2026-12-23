@@ -37,11 +37,15 @@
   <small id="card-length">{{ text }}</small>{% endif %}
   <label>{{ t.get("patron-surname") }} <input type="text" name="surname" value="{{ values.surname }}" maxlength="256" required></label>
   {% if rules.first_name.shown() %}<label>{{ t.get("patron-first-name") }} <input type="text" name="first_name" value="{{ values.first_name }}" maxlength="256"{% if rules.first_name.required() %} required{% endif %}></label>{% endif %}
+  {% if rules.preferred_name.shown() %}<label>{{ t.get("patron-preferred-name") }} <input type="text" name="preferred_name" value="{{ values.preferred_name }}" maxlength="256" autocomplete="off" aria-describedby="preferred-name-hint"></label>
+  <p class="form-hint" id="preferred-name-hint">{{ t.get("patron-preferred-name-hint") }}</p>{% endif %}
   {% if rules.cpf.shown() %}<label>{{ t.get("patron-cpf") }} <input type="text" name="cpf" value="{{ values.cpf }}" maxlength="14" inputmode="numeric" autocomplete="off"{% if rules.cpf.required() %} required{% endif %}></label>{% endif %}
   {% if rules.external_id.shown() %}<label>{{ t.get("patron-external-id") }} <input type="text" name="external_id" value="{{ values.external_id }}" maxlength="64" autocomplete="off" aria-describedby="external-id-hint"{% if rules.external_id.required() %} required{% endif %}></label>
   <p class="form-hint" id="external-id-hint">{{ t.get("patron-external-id-hint") }}</p>{% endif %}
-  {% if rules.date_of_birth.shown() %}<label>{{ t.get("patron-date-of-birth") }} <input type="date" name="date_of_birth" value="{{ values.date_of_birth }}"{% if rules.date_of_birth.required() %} required{% endif %}></label>{% endif %}
+  {% if rules.date_of_birth.shown() %}<label>{{ t.get("patron-date-of-birth") }} <input type="date" name="date_of_birth" value="{{ values.date_of_birth }}"{% if rules.date_of_birth.required() %} required{% endif %}{% if age_limit.is_some() %} aria-describedby="age-limit"{% endif %}></label>{% if let Some(text) = age_limit %}
+  <small id="age-limit">{{ text }}</small>{% endif %}{% endif %}
   {% if rules.email.shown() %}<label>{{ t.get("patron-email") }} <input type="email" name="email" value="{{ values.email }}" maxlength="254"{% if rules.email.required() %} required{% endif %}></label>{% endif %}
+  {% if rules.second_email.shown() %}<label>{{ t.get("patron-second-email") }} <input type="email" name="second_email" value="{{ values.second_email }}" maxlength="254" autocomplete="off"{% if rules.second_email.required() %} required{% endif %}></label>{% endif %}
   {% if rules.phone.shown() %}<label>{{ t.get("patron-phone") }} <input type="tel" name="phone" value="{{ values.phone }}" maxlength="50"{% if rules.phone.required() %} required{% endif %}></label>{% endif %}
   {% if mobile %}<label>{{ t.get("patron-mobile-number") }} <input type="tel" name="mobile_number" value="{{ values.mobile_number }}" maxlength="30" autocomplete="off"></label>
   <p class="form-hint">{{ t.get("patron-mobile-number-hint") }}</p>{% endif %}

@@ -1198,6 +1198,17 @@ const MIGRATIONS: &[&str] = &[
     include_str!("quality_rules.sql"),
     // 275: the inventory sessions at the shelf (inventory.md, section 6).
     include_str!("shelf_inventory.sql"),
+    // 276: the age limits of a registration (patrons.md, item 63), two columns added by
+    // `circulation_settings::add_age_columns` when missing.
+    "SELECT 1;",
+    // 277: the name a patron uses in place of the first name (patrons.md, item 68), a column
+    // added by `patrons::add_preferred_name`, and whether a search shows both, one added by
+    // `circulation_settings::add_first_name_column`, each when missing.
+    "SELECT 1;",
+    // 278: a patron's second e-mail address (patrons.md, item 75), a column added by
+    // `patrons::add_second_email`, and which of the two the notices go to, one added by
+    // `circulation_settings::add_notice_email_column`, each when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1346,6 +1357,12 @@ const CATEGORY_MOVE_VERSION: i64 = 271;
 const PATRON_CHOICES_VERSION: i64 = 272;
 /// Migration that adds the choice of accepting questions about patrons.
 const AI_PATRONS_VERSION: i64 = 273;
+/// Migration that adds the age limits of a registration.
+const AGE_LIMIT_VERSION: i64 = 276;
+/// The migration that adds the preferred name of a patron.
+const PREFERRED_NAME_VERSION: i64 = 277;
+/// The migration that adds the second e-mail address of a patron.
+const SECOND_EMAIL_VERSION: i64 = 278;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1605,6 +1622,15 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_patron_choice_columns(connection)?;
         }
         AI_PATRONS_VERSION => crate::ai_center::add_choice(connection, "patrons")?,
+        AGE_LIMIT_VERSION => crate::circulation_settings::add_age_columns(connection)?,
+        PREFERRED_NAME_VERSION => {
+            crate::patrons::add_preferred_name(connection)?;
+            crate::circulation_settings::add_first_name_column(connection)?;
+        }
+        SECOND_EMAIL_VERSION => {
+            crate::patrons::add_second_email(connection)?;
+            crate::circulation_settings::add_notice_email_column(connection)?;
+        }
         _ => {}
     }
     Ok(())

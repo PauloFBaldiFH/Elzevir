@@ -83,6 +83,8 @@ impl Library {
 
     fn fields(&self, cardnumber: &str, surname: &str, first_name: &str) -> PatronFields {
         PatronFields {
+            preferred_name: None,
+            second_email: None,
             cardnumber: cardnumber.to_owned(),
             surname: surname.to_owned(),
             first_name: Some(first_name.to_owned()),
