@@ -744,14 +744,18 @@ fn waiting_holds(
 }
 
 /// A checkout or its undo: who borrowed, the Item, and the borrower's hold it filled or
-/// gave back (checkout.md, item 42).
+/// gave back (checkout.md, item 42); and who had the Item when the checkout returned it
+/// first.
 fn lent(patron: PatronId, barcode: &str, output: &CirculationOutput) -> Touched {
     let filled = as_variant!(output, CirculationOutput::CheckedOut)
         .and_then(|lent| lent.before.hold.as_ref().map(|hold| hold.id.0));
+    let returned_from = as_variant!(output, CirculationOutput::CheckedOut)
+        .and_then(|lent| lent.returned_from.map(|patron| patron.0));
     let back = as_variant!(output, CirculationOutput::CheckoutUndone)
         .and_then(|undone| undone.hold.map(|hold| hold.0));
     Touches::default()
         .id(AuditEntity::Patron, patron.0)
+        .ids(AuditEntity::Patron, returned_from)
         .barcode(barcode)
         .maybe(AuditEntity::Hold, filled.or(back))
         .or(Untouched::Run)
