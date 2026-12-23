@@ -1251,6 +1251,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("source_server_logins.sql"),
     // 292: how those servers have been answering (copy-cataloging.md, items 17 to 21).
     include_str!("source_server_health.sql"),
+    // 293: which of them may be on the library's own network (copy-cataloging.md, item 22).
+    include_str!("source_server_own_network.sql"),
 ];
 
 /// The migration that creates `match_keys`.

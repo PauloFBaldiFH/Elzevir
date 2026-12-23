@@ -131,9 +131,9 @@ fn the_configured_servers_answer_from_the_command_line() {
     std::fs::write(
         dir.path().join("elzevir.toml"),
         format!(
-            "[[draft_sources]]\nname = \"Local\"\nkind = \"sru\"\nurl = \"{url}\"\n\
+            "[[draft_sources]]\nname = \"Local\"\nkind = \"sru\"\nurl = \"{url}\"\nown_network = true\n\
              [draft_sources.fields]\nisbn = \"bath.isbn\"\n\
-             [[draft_sources]]\nname = \"Fechada\"\nkind = \"sru\"\nurl = \"{closed_url}\"\n\
+             [[draft_sources]]\nname = \"Fechada\"\nkind = \"sru\"\nurl = \"{closed_url}\"\nown_network = true\n\
              timeout_seconds = 2\n"
         ),
     )
@@ -198,6 +198,7 @@ fn the_list_in_the_database_is_asked_in_place_of_the_file_while_elzevir_runs() {
         country: None,
         state,
         login: ServerLogin::default(),
+        own_network: true,
     };
     let listed = vec![
         server("Of the list", ServerState::InUse),
@@ -224,8 +225,8 @@ fn z3950_and_sru_servers_answer_together_in_the_configured_order() {
         dir.path().join("elzevir.toml"),
         format!(
             "[[draft_sources]]\nname = \"Z\"\nkind = \"z3950\"\nhost = \"{}\"\nport = {}\n\
-             database = \"catalogo\"\ntimeout_seconds = 5\n\
-             [[draft_sources]]\nname = \"Local\"\nkind = \"sru\"\nurl = \"{url}\"\n\
+             database = \"catalogo\"\ntimeout_seconds = 5\nown_network = true\n\
+             [[draft_sources]]\nname = \"Local\"\nkind = \"sru\"\nurl = \"{url}\"\nown_network = true\n\
              [draft_sources.fields]\nisbn = \"bath.isbn\"\n",
             address.ip(),
             address.port()
@@ -263,7 +264,7 @@ fn the_authority_servers_answer_from_the_command_line() {
         format!(
             "[[draft_sources]]\nname = \"Livros\"\nkind = \"sru\"\nurl = \"{books}\"\n\
              [[draft_sources]]\nname = \"Nomes\"\nkind = \"sru\"\nurl = \"{names}\"\n\
-             records = \"authority\"\n\
+             records = \"authority\"\nown_network = true\n\
              [draft_sources.fields]\npersonal_name = \"local.personalName\"\n"
         ),
     )

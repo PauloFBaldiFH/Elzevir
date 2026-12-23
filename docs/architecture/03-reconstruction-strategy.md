@@ -1438,7 +1438,7 @@ Paulo approved the plan on 2026-12-22, with the seven choices recorded in [ADR 0
 | `CC6-01` | The same input gives the same file; no test uses the network; a server that finds everything or nothing is refused. |
 | `CC6-02` | A restart in the middle resumes where it stopped; nothing enters use without a mark. |
 
-**Migrations.** Four, numbered in the common queue: the servers (`CC2-01`), their logins (`CC2-04`), their health (`CC3-02`), and the origin of a Work (`CC4-03`).
+**Migrations.** Five, numbered in the common queue: the servers (`CC2-01`), their logins (`CC2-04`), their health and the exceptions of the library's own network (`CC3-02`), and the origin of a Work (`CC4-03`).
 
 **Points of contact.** `X-03` and `W4-17` keep what Elzevir's own servers still lack. `W3-10` uses this search: whichever of it and `CC3-01` comes second adapts to the first. The assistant and the capture station by photograph keep using the `DraftSource` port. `CC2-04` reuses the secret file of ADR 0028.
 

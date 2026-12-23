@@ -389,6 +389,7 @@ fn part_label(part: Part) -> &'static str {
             ServerPart::Country => "sources-country",
             ServerPart::Login => "sources-login",
             ServerPart::Password => "sources-password",
+            ServerPart::OwnNetwork => "sources-own-network-short",
         },
     }
 }

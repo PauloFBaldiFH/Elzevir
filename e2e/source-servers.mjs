@@ -191,6 +191,8 @@ async function walk(browser, base) {
   // Enter in the word of the test runs the test and saves nothing; the focus goes to what
   // it found, and what was typed stays. Nothing listens on port 1 of this computer.
   await press(page, page.getByRole("link", { name: "Alfa" }));
+  await page.locator('[name="rede"]').focus();
+  await page.keyboard.press("Space");
   for (const [field, text] of [["host", "127.0.0.1"], ["porta", "1"], ["senha", "not a real one"], ["palavra", "river"]]) {
     await page.locator(`[name="${field}"]`).focus();
     await page.keyboard.press("ControlOrMeta+A");
@@ -202,6 +204,7 @@ async function walk(browser, base) {
   assert.ok(at.seen, "no header over the result of the test");
   assert.equal(await page.inputValue('[name="host"]'), "127.0.0.1");
   assert.equal(await page.inputValue('[name="palavra"]'), "river");
+  assert.ok(await page.isChecked('[name="rede"]'), "the exception typed stays");
   // The password never comes back, and the page asks to type it again.
   assert.equal(await page.inputValue('[name="senha"]'), "");
   assert.ok(await page.getByText("Type it once more before saving.").isVisible());
@@ -216,6 +219,7 @@ async function walk(browser, base) {
   for (const id of [1, 2]) {
     await page.goto(`${base}${PAGE}/${id}`);
     await page.fill('[name="host"]', "127.0.0.1");
+    await page.check('[name="rede"]');
     await page.fill('[name="porta"]', "1");
     await press(page, page.locator('.server-form button[type="submit"]').first());
   }

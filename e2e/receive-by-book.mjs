@@ -47,7 +47,7 @@ function library(port) {
   });
   writeFileSync(
     join(dir, "elzevir.toml"),
-    `[[draft_sources]]\nname = "Local"\nkind = "sru"\nurl = "http://127.0.0.1:${port}/sru"\n[draft_sources.fields]\nisbn = "bath.isbn"\n`,
+    `[[draft_sources]]\nname = "Local"\nkind = "sru"\nurl = "http://127.0.0.1:${port}/sru"\nown_network = true\n[draft_sources.fields]\nisbn = "bath.isbn"\n`,
   );
   const year = new Date().getFullYear();
   const db = new DatabaseSync(join(dir, "elzevir.db"));

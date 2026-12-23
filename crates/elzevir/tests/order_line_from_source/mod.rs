@@ -43,9 +43,9 @@ fn with_sources(data: &Path) -> BasketId {
     std::fs::write(
         data.join("elzevir.toml"),
         format!(
-            "[[draft_sources]]\nname = \"Local\"\nkind = \"sru\"\nurl = \"{}\"\n\
+            "[[draft_sources]]\nname = \"Local\"\nkind = \"sru\"\nurl = \"{}\"\nown_network = true\n\
              [draft_sources.fields]\nisbn = \"bath.isbn\"\n\
-             [[draft_sources]]\nname = \"Fechada\"\nkind = \"sru\"\nurl = \"{closed_url}\"\n\
+             [[draft_sources]]\nname = \"Fechada\"\nkind = \"sru\"\nurl = \"{closed_url}\"\nown_network = true\n\
              timeout_seconds = 2\n",
             sru()
         ),
