@@ -75,7 +75,8 @@ name (up to 64 characters, 32 profiles per institution). The scheme is `primary`
 `ddc`, `udc`, `lcc`, or a local source code as recorded on the Work. Classification
 selection never assigns a subject or derives a missing class. Using `lcc` selects
 that classification only: the Cutter depends on the notation chosen (section 33), and an
-imported item portion is not appended. Check the result before accepting it.
+imported item portion counts only with that notation (section 35). Check the result
+before accepting it.
 
 The two table modes select a section of the file in section 1. For a table-free installation
 use the first three letters or no notation. A title entry omits its work mark.
