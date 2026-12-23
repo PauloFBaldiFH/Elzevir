@@ -63,7 +63,9 @@
 /equipe/circulacao/filas: holds
 /equipe/circulacao/limites: circulation_policy
 /equipe/circulacao/motivos: circulation_back_office
+/equipe/circulacao/notas: circulation_back_office
 /equipe/circulacao/renovacao: operate_desk
+/equipe/circulacao/restricoes: circulation_back_office
 /equipe/circulacao/separar: circulation_back_office
 /equipe/circulacao/situacoes: circulation_back_office
 /equipe/circulacao/transferencias: circulation_back_office

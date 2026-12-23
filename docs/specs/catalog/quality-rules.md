@@ -25,7 +25,7 @@
 7. **Kept in the database.** The table `quality_misses` holds one row for each record and each rule it misses. It is written by the transaction that writes the record, so it is right the moment the change commits, and no index takes part in it. Whatever command changed the record (the form, the item grid, a batch, a merge, a move, an import, a restore from the bin), the rules are read again for the records that command announces as changed.
 8. **A new rule reads the catalog in slices**, so that a large collection does not hold the desk. Saving reads the first 10,000 records in the same transaction, which is the whole of most libraries. The server reads the rest in the background, 10,000 at a time, and the circulation desk writes between one slice and the next. A rule still being read says so on the page, and its count is of what was read so far. A server stopped half way goes on from where it was. A record changed meanwhile is read at once, wherever the slice is.
 9. **A rule removed** takes its marks with it, in the same transaction. A rule kept through a save keeps its marks: only the new ones read the catalog.
-10. **A record in the bin** is not in the catalog and has no marks. Restoring it reads the rules in force then.
+10. **A record in the bin** is not in the catalog and has no marks. Restoring it reads the rules in force then. So it is with a [merge](record-merge.md): the record that goes leaves its marks, the one that stays is read again with what it received, and undoing the merge reads both.
 
 ## 3. Changing the rules
 

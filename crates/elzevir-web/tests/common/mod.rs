@@ -246,6 +246,7 @@ impl CatalogReader for Catalog {
         Ok(CodeLists {
             contacts: Vec::new(),
             barcode_prefixes: Vec::new(),
+            new_item_places: BTreeMap::from([(BranchId(1), SublocationId(1))]),
             branches: vec![
                 Named {
                     id: BranchId(1),
@@ -760,6 +761,9 @@ fn heading_taken(
                 name: heading,
             })
         }
+        Edit::Agent(update) if update.changes.iter().any(is_no_identifier) => {
+            Some(CatalogRefusal::NotAnIdentifier("12".to_owned()))
+        }
         Edit::Agent(update) if renamed_to_taken(&update.changes) => {
             Some(CatalogRefusal::AgentHeadingTaken {
                 heading,
@@ -784,6 +788,12 @@ fn heading_taken(
 fn is_term_taken(change: &elzevir_app::catalog::AgentChange) -> bool {
     matches!(change, elzevir_app::catalog::AgentChange::SearchTerms(terms)
         if terms.iter().any(|term| term == "taken"))
+}
+
+/// Whether a change gives the identifier `12`, which says no dataset.
+fn is_no_identifier(change: &elzevir_app::catalog::AgentChange) -> bool {
+    matches!(change, elzevir_app::catalog::AgentChange::Identifiers(values)
+        if values.iter().any(|value| value == "12"))
 }
 
 /// Whether an authority edit renames it to `Taken`, the heading of another one.
@@ -811,6 +821,7 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
             instances: 1,
             identifiers: Vec::new(),
             search_terms: Vec::new(),
+            own_identifiers: Vec::new(),
         };
         match id.0 {
             2 => {
@@ -835,6 +846,7 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
             works: 3,
             instances: 4,
             search_terms: vec!["Machadinho".to_owned()],
+            own_identifiers: vec!["http://viaf.org/viaf/49225309".to_owned()],
             identifiers: vec![
                 elzevir_app::catalog::AuthorityLink {
                     kind: elzevir_domain::catalog::AuthorityLinkKind::RealWorldObject,
@@ -862,6 +874,7 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
             instances: 2,
             identifiers: Vec::new(),
             search_terms: Vec::new(),
+            own_identifiers: Vec::new(),
         }))
     }
 
@@ -1309,6 +1322,19 @@ impl elzevir_app::items::ItemGridSource for ItemGrid {
         Ok(None)
     }
 
+    fn volumes(
+        &self,
+        _: InstanceId,
+    ) -> Result<
+        std::collections::HashMap<
+            elzevir_domain::catalog::ItemId,
+            elzevir_app::call_number::SavedVolume,
+        >,
+        CatalogReadError,
+    > {
+        Ok(std::collections::HashMap::new())
+    }
+
     fn grid_items(
         &self,
         instance: InstanceId,
@@ -1426,18 +1452,28 @@ impl elzevir_app::history::HistoryReader for History {
             })));
         Ok(vec![
             LoggedCommand {
+                seq: 7,
                 at: Some("2026-11-16T15:32:22Z".to_owned()),
                 actor: Some("ana".to_owned()),
                 command: serde_json::to_string(&edit).unwrap_or_default(),
                 deleted_items: Vec::new(),
             },
             LoggedCommand {
+                seq: 3,
                 at: None,
                 actor: None,
                 command: r#"{"Catalog":{"ImportRecord":{}}}"#.to_owned(),
                 deleted_items: Vec::new(),
             },
         ])
+    }
+
+    fn last_save(&self, _: &[elzevir_app::undo::Saved]) -> Result<Option<i64>, CatalogReadError> {
+        Ok(Some(7))
+    }
+
+    fn save(&self, _: i64) -> Result<Option<elzevir_app::undo::KeptSave>, CatalogReadError> {
+        Ok(None)
     }
 }
 

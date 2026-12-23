@@ -136,7 +136,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "AddressForFailedOverdueNotices",
         default: "",
-        field: None,
+        field: Some("[notices] overdue_report_to"),
         secret: false,
         destination: SysprefDestination::Config,
     },
@@ -222,7 +222,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "AllowFineOverride",
@@ -1020,7 +1020,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "CardnumberLog",
@@ -1713,7 +1713,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "1",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "EmailPatronRegistrations",
@@ -1727,7 +1727,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "EmailPurchaseSuggestions",
@@ -2882,7 +2882,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Rule,
     },
     KohaSyspref {
         name: "NewsAuthorDisplay",
@@ -2959,7 +2959,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "30",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "NotifyPasswordChange",
@@ -3099,7 +3099,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "OPACAllowUserToChooseBranch",
@@ -4233,7 +4233,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "phone,email,streetnumber,address,city,state,zipcode,country",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "PrefillItem",
@@ -4296,7 +4296,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "PrintSlipCSS",
@@ -4562,7 +4562,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "RentalFeesCheckoutConfirmation",
@@ -4653,7 +4653,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "RestrictedPageContent",
@@ -5087,7 +5087,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "1",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Fixed,
     },
     KohaSyspref {
         name: "SpecifyReturnDate",
@@ -5577,7 +5577,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "softyes",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "UpdateItemLocationOnCheckin",
@@ -5619,7 +5619,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "softyes",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "UpdateNotForLoanStatusOnCheckin",
@@ -6032,7 +6032,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "expandedSearchOption",
@@ -6116,7 +6116,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "itemBarcodeInputFilter",

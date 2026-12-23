@@ -73,3 +73,23 @@ fn a_record_leaves_its_marks_in_the_bin_and_returns_to_the_rules_in_force() {
     library.restore(at(EntityKind::Instance, instance));
     assert_eq!(missed_by(&library, instance), before);
 }
+
+#[test]
+fn a_merge_reads_the_rules_for_the_record_that_stays_and_its_undoing_for_both() {
+    let library = Library::new();
+    expect_everything(&library);
+    let staff = library.merger();
+    let (absorbed, kept) = (library.full.instance, library.full.other);
+    let before = [absorbed, kept].map(|instance| missed_by(&library, instance));
+
+    let merged = library.merge(staff, library.merging(kept, absorbed));
+    assert_eq!(missed_by(&library, absorbed), 0, "gone with the record");
+    let after = missed_by(&library, kept);
+    assert!(after < before[1], "it received what the other had");
+
+    library.unmerge(staff, merged.batch);
+    assert_eq!(
+        [absorbed, kept].map(|instance| missed_by(&library, instance)),
+        before
+    );
+}

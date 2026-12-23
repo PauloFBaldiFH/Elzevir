@@ -191,7 +191,7 @@ same text the privacy policy carries.
 | Reading photographs | The page images the cataloger chose | on `main` |
 | Cataloging suggestions | The chosen ISBN and the names of the missing fields | on `main` |
 | Conversation about the catalog and the system | The question, and catalog and help data the tools return | E4 |
-| Patron and Item situation | The question, opaque references, counts and dates | E5 |
+| Questions about a patron | The question, an opaque reference, counts and dates (item 2.12) | E5 |
 | Proposals | The same as the conversation; the values of a proposal stay on the server | E6 |
 | Reports | The question and the names of reports and of their fields | E8 |
 
@@ -324,6 +324,27 @@ without both knowing it.
     account deleted or deactivated is erased by the next change made here,
     or when the server starts.
 
+### 2.12 Questions about a patron
+
+1. The library decides whether the assistant may answer about patrons. The
+   choice comes turned off, apart from the functions of item 2.6: an
+   update never turns it on, and turning the conversation on does not
+   either.
+2. The AI Center shows it as a part of its own, "Questions about
+   patrons", with what goes to the provider (that a patron was chosen, how
+   many loans, delays, holds and open charges, and dates) and what never
+   goes (name, documents, contact, titles, amounts and reasons).
+3. It holds for every conversation of the library, also for those that a
+   key of the person's own answers. The screen says so.
+4. Choosing another address for the provider turns it off, like the
+   functions: the consent was to another company. Turning AI off keeps
+   it.
+5. A change ends the conversations, is audited as `ai.patrons`, and shows
+   in the History of the AI Center.
+6. While it is off, the tool of item 5.6 is not offered to the model, the
+   panel has no choice of a patron, and a request that names one is
+   refused.
+
 ## 3. The panel
 
 1. **A side panel, not a dialog.** The work screen stays visible and
@@ -346,6 +367,19 @@ without both knowing it.
      Only the name of the screen goes with the question: never its address,
      which on a patron's record has the patron's number, and never anything
      that the screen shows.
+   - **The patron.** While the library accepts questions about patrons
+     (item 2.12) and the person may operate the desk, the panel has a second tag, for
+     the patron. On a patron's record it is the patron of the record. Anywhere,
+     "Choose a patron" opens a search field of the panel, by card number,
+     ID number or name, as in the [search of patrons](../circulation/patrons.md).
+     A number that is exactly one patron's chooses that patron at once, so
+     a card can be read with the scanner. The field comes back empty.
+   - The patron chosen by the search takes the place of the one of the
+     record until it is taken off or another page opens. The browser keeps
+     nothing of it for the next page.
+   - The question carries the patron's internal number only as far as the
+     library's server. Above the question, the conversation says "the
+     patron you chose", and not the name.
 3. **The answer arrives as it is written**, with a Stop button. Stop ends
    the wait and keeps the text typed.
    - Until there is text, the panel says what it waits for: a place in the
@@ -448,6 +482,9 @@ without both knowing it.
    as `s1`, `s2`, and is marked and drawn like a record (items 7 and 10).
    Its card has the name, the area and the link. Only a place that the
    operator may open has a reference.
+17. **The chosen patron** reaches the model in a line like the one of item
+   15, as `p1`, and nothing else of the patron does. The mark `[p1]` never
+   shows in the text.
 
 ## 5. Tools
 
@@ -472,9 +509,9 @@ without both knowing it.
 | Read a record | One Work or Instance with its editions, Items, availability and location | E4 |
 | Find a screen | The staff screen registry, filtered by what the operator may open | E4 |
 | Explain a choice or a term | The choice registry, the glossary and the help topics | E4 |
-| Patron situation | Counts and dates of one patron chosen locally | E5 |
-| Item situation | Status, holds and due date of one Item | E5 |
-| Desk counters | The fixed counters of the desk, such as holds to pull | E5 |
+| Patron situation | Counts and dates of one patron chosen locally | E5, first part |
+| Item situation | Status, holds and due date of one Item | E5, second part |
+| Desk counters | The fixed counters of the desk, such as holds to pull | E5, second part |
 | Prepare a proposal | The current state of what would change (section 7) | E6 |
 | Find, open or prepare a report | The Report Studio's own contracts | E8 |
 
@@ -576,6 +613,46 @@ before the code.
    return. When they have nothing, the answer says that the help has
    nothing about it.
 
+### 5.6 Patron situation (`patron_situation`)
+
+1. Argument: `patron`, a reference of this conversation. A name, a number
+   or a document there is only an unknown reference, and nothing is read.
+2. It needs the permission to operate the desk (`operate_desk`), like the
+   patron's record, besides the use of the assistant. Without it the turn
+   ends with the refusal that names that permission.
+3. **The consultation is audited before the data is read**, as
+   `patrons.consult`, with the operator and the patron. It shows in the
+   patron's History, in the patron's own data export and among the
+   openings of the record that the patron sees in the account.
+4. It reads the same situation that the patron's record shows
+   ([patrons.md](../circulation/patrons.md), items 37 to 44), at the
+   branch where the operator is working.
+5. To the model, only numbers and dates:
+
+   | Field | What it is |
+   | --- | --- |
+   | `patron` | The reference |
+   | `today` | The day in the library |
+   | `enrolment_ends` | Last day of the enrolment |
+   | `loans`, `overdue` | How many loans, and how many past due |
+   | `earliest_due`, `next_due` | The first day anything was or is due, and the first one still to come |
+   | `loans_with_renewals_left`, `loans_waited_for` | Loans the limit of renewals still allows, and loans that a hold of someone else stops |
+   | `holds`, `holds_ready` | Holds, and those waiting for the patron |
+   | `open_charges` | How many charges are not paid in full, never an amount |
+   | `stops_checkout`, `asks_at_checkout`, `stops_renewal`, `stops_hold` | How many reasons stop or condition each operation, never which |
+
+6. To the screen, a card drawn by Elzevir: the patron's name with the link
+   to the record, card number, category, the last day of the enrolment, the
+   numbers of the table in words, what is owed, and each reason of the
+   situation with its source and its next step, in the words of the
+   patron's record.
+7. The conversation holds only the place of the card. The page asks for the
+   card by a route of its own (`/equipe/ia/assistente/leitor/{n}`), which
+   checks the permission again. The card shows what was read at the time it
+   states and is not a new consultation. It ends with the conversation.
+8. A patron who was deleted or anonymized meanwhile returns as gone.
+9. The titles on loan and the reading history are in neither part.
+
 ## 6. Privacy classes
 
 | Class | Examples | Returns to the model |
@@ -587,7 +664,9 @@ before the code.
 
 1. The patron is always chosen locally: from the patron record that is
    open, or from a search field of the panel itself, which the server
-   answers without the model. No tool takes a name or a document.
+   answers without the model. No tool takes a name or a document. What is
+   typed in that field goes in the body of the request, so it is in no
+   address.
 2. The patron card is served by a route of its own, under the permission
    the patron record already requires, and the consultation shows in the
    patron's History. The boundary between Catalog and Patrons stays as it
@@ -646,6 +725,7 @@ batches without a checked list; deletions.
 | Another key answers now | That the question was not sent, and who answers now |
 | Daily limit reached | The fact, the limit, who set it and when it resets |
 | No permission | Which permission is missing and who can grant it |
+| A question about a patron, without operating the desk | That the assistant answers about patrons only to who operates the desk, and who can grant it |
 | Operation refused by a rule | The fact, the value, the rule and the next step, as at the desk |
 | Request out of reach | That the assistant cannot do it, with what it can do |
 | Answer interrupted | What arrived stays on the screen, marked as incomplete |

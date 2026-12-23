@@ -15,6 +15,11 @@ const NOBODY: Access<'static> = Access {
     permissions: &BTreeSet::new(),
 };
 
+/// An account that may see every field of the catalog.
+fn cataloger() -> BTreeSet<Permission> {
+    BTreeSet::from([Permission::Cataloguing])
+}
+
 /// These answers on a Sunday in March.
 fn filled<'a>(report: &'a Checked, answers: &'a [Vec<Given>]) -> Filled<'a> {
     Filled {
@@ -205,7 +210,8 @@ proptest! {
             let drawn = any_report::draw(&choices, other);
             let report = open(&drawn.body.to_string())
                 .unwrap_or_else(|error| panic!("{error}: {}", drawn.body));
-            compile(filled(&report, &drawn.answers), NOBODY).unwrap()
+            let access = Access { permissions: &cataloger(), ..NOBODY };
+            compile(filled(&report, &drawn.answers), access).unwrap()
         });
         for (one, other) in [
             (one.lines(0, 1), other.lines(9, 9)),
@@ -228,7 +234,8 @@ proptest! {
         let drawn = any_report::draw(&choices, false);
         let report = open(&drawn.body.to_string()).unwrap();
         let rules = Rules { scope: scoped, ..DECLARED };
-        let query = compile_under(filled(&report, &drawn.answers), NOBODY, rules).unwrap();
+        let access = Access { permissions: &cataloger(), ..NOBODY };
+        let query = compile_under(filled(&report, &drawn.answers), access, rules).unwrap();
         for Statement { sql, values } in [&query.lines, &query.total] {
             let granted = "of_branch IN (SELECT value FROM json_each(";
             for (table, alias) in tables(sql) {

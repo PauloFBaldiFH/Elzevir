@@ -5,6 +5,7 @@
 //! thread. Commands that change credentials use a separate audit payload.
 
 use crate::reports::studio::LibraryChange;
+use crate::restrictions::StaffRestrictionCommand;
 use std::collections::BTreeSet;
 
 use elzevir_domain::account::PaymentKind;
@@ -23,6 +24,7 @@ use crate::circulation_settings::{CirculationSettingsCommand, CirculationSetting
 use crate::contents::{ContentCommand, ContentOutput, ContentRefusal};
 use crate::covers::{CoverCommand, CoverOutput, CoverRefusal};
 use crate::invoices::InvoiceCommand;
+use crate::loan_notes::LoanNoteCommand;
 use crate::opac_rules::{OpacRulesCommand, OpacRulesRefusal};
 use crate::patron_messages::MessageCommand;
 use crate::patrons::{CategoryChange, PatronCommand, PatronOutput, PatronRefusal};
@@ -30,6 +32,7 @@ use crate::purchase_suggestions::{SuggestionCommand, SuggestionOutput, Suggestio
 use crate::quality_rules::{QualityRulesCommand, QualityRulesRefusal};
 use crate::serial_issues::{IssueCommand, IssueOutput, IssueRefusal};
 use crate::serials::{SerialCommand, SerialOutput, SerialRefusal};
+use crate::source_servers::ServerCommand;
 use crate::staff::{Permission, StaffId};
 use crate::staff_profiles::{ProfileCommand, ProfileOutput, ProfileRefusal};
 use crate::subscriptions::{SubscriptionCommand, SubscriptionOutput, SubscriptionRefusal};
@@ -43,6 +46,8 @@ pub enum WriteCommand {
     /// A change of the AI Center, never with the access key (assistant.md, section 2).
     #[serde(skip_deserializing)]
     AiCenter(Box<crate::ai_center::AiCenterCommand>),
+    /// A change to the list of servers records are copied from (copy-cataloging.md, item 4).
+    SourceServers(ServerCommand),
     /// A change of what the author uses with an AI key of their own, never with the key
     /// (assistant.md, item 2.11).
     #[serde(skip_deserializing)]
@@ -330,6 +335,11 @@ enum AuditPayload<'a> {
     Erasure {
         patron: PatronId,
     },
+    /// Whose note and of which Item, never its text (loan-notes.md, item 12).
+    LoanNote {
+        patron: PatronId,
+        item: elzevir_domain::catalog::ItemId,
+    },
     /// The patron, the list and the kind of change, never the list's name or its records
     /// (lists.md, item 20).
     PatronList {
@@ -364,6 +374,8 @@ pub enum WriteOutput {
     CaptureSettings,
     /// The settings of the AI Center after a change.
     AiCenter(Box<crate::ai_center::AiSettings>),
+    /// What a change to the list of servers did.
+    SourceServers(crate::source_servers::ServerOutput),
     /// What a person uses with an AI key of their own, after a change.
     OwnAi(Box<crate::own_ai_key::OwnAi>),
     /// Sequence of the committed audit event of a use of AI.
@@ -511,6 +523,9 @@ pub enum WriteRefusal {
     /// A change of the AI Center breaks one of its rules.
     #[error(transparent)]
     AiCenter(#[from] crate::ai_center::AiRefusal),
+    /// A change to the list of servers was refused.
+    #[error(transparent)]
+    SourceServers(#[from] crate::source_servers::ServerRefusal),
     /// Another administrator saved a newer choice.
     #[error("capture settings changed")]
     CaptureSettingsConflict,
@@ -690,8 +705,10 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::ChangeCategory(change) => category_kind(change),
         PatronCommand::ChangeField(change) => field_kind(change),
         PatronCommand::Add(_) => "patrons.add",
+        PatronCommand::AddDependent(_) => "patrons.add_dependent",
         PatronCommand::Update(_) => "patrons.update",
         PatronCommand::View(_) => "patrons.view",
+        PatronCommand::Consult(_) => "patrons.consult",
         PatronCommand::EndService(_) => "patrons.end_service",
         PatronCommand::RevealCpf(_) => "patrons.reveal_cpf",
         PatronCommand::ViewWaitingHolds { .. } => "patrons.view_waiting_holds",
@@ -759,6 +776,8 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::RestoreDeletion(_) => "catalog.restore_deletion",
         CatalogCommand::PurgeDeletion(_) => "catalog.purge_deletion",
         CatalogCommand::UndoSave(_) => "catalog.undo_save",
+        CatalogCommand::MergeInstances(_) => "catalog.merge_instances",
+        CatalogCommand::UndoMerge(_) => "catalog.undo_merge",
         CatalogCommand::ChangeSavedList(_) => "catalog.change_saved_list",
         CatalogCommand::ChangeSavedSearch(_) => "catalog.change_saved_search",
         CatalogCommand::NameCodes(_) => "catalog.name_codes",
@@ -940,13 +959,6 @@ impl WriteCommand {
             Self::Patrons(PatronCommand::ImportSheet(import)) => AuditPayload::Registration {
                 rows: import.lines.len() + import.refused.len(),
             },
-            // Chats and numbers are personal data: only how many changes (item 27 of
-            // message-preferences.md).
-            Self::Circulation(CirculationCommand::ReadTelegram { changes, .. }) => {
-                AuditPayload::Registration {
-                    rows: changes.len(),
-                }
-            }
             Self::CaptureUsage(_, event) => AuditPayload::CaptureUsage(event),
             Self::AssistantTurn(_, event) => AuditPayload::AssistantTurn(event),
             Self::ConfirmCapture(c) => AuditPayload::Capture {
@@ -983,6 +995,7 @@ impl WriteCommand {
                 AuditPayload::LibraryImage(payload)
             }
             Self::PurchaseSuggestions(SuggestionCommand::Create(new)) => suggestion_audit(new),
+            Self::Circulation(command) if let Some(payload) = circulation_audit(command) => payload,
             Self::Repository(cmd) => AuditPayload::Repository(cmd.audit_payload()),
             Self::Staff(
                 StaffCommand::Create { login, .. }
@@ -1030,6 +1043,7 @@ impl WriteCommand {
             Self::ImportPatrons(_) => "patrons.import",
             Self::SelectCapture(_) => "ai.select_capture",
             Self::AiCenter(command) => command.change.kind(),
+            Self::SourceServers(command) => command.kind(),
             Self::OwnAi(command) => command.change.kind(),
             Self::CaptureUsage(_, event) => event.kind(),
             Self::AssistantTurn(_, event) => event.kind(),
@@ -1163,6 +1177,9 @@ impl WriteCommand {
             Self::Board(_) | Self::Appearance(_) => Permission::OpacAppearance,
             Self::CirculationSettings(command) => command.permission(),
             Self::AssistantTurn(_, _) => Permission::Assistant,
+            // Koha: `parameters.manage_search_targets`. Whoever catalogs marks the servers of
+            // their own searches, below (copy-cataloging.md, item 4).
+            Self::SourceServers(command) if !command.is_mark() => Permission::CatalogServers,
             Self::OwnAi(command) => command.change.permission(),
             // Koha: `parameters_remaining_permissions`. The installation's own work comes
             // with no staff member.
@@ -1178,7 +1195,8 @@ impl WriteCommand {
             // (covers.md, section 5). Koha: `catalogue` to build a label batch and
             // `tools.label_creator` to print it; here cataloguing for both, as spine labels
             // need today (labels.md, item 58).
-            Self::LabelBatches(_)
+            Self::SourceServers(_)
+            | Self::LabelBatches(_)
             | Self::MigrateKohaLabelBatches(_)
             | Self::Cover(_)
             | Self::CaptureUsage(_, _)
@@ -1231,7 +1249,11 @@ impl WriteCommand {
             // Only the patron reads a message meant for them (patron-messages.md, item 4).
             Self::PatronLists(_)
             | Self::MigrateKohaList(_)
-            | Self::Patrons(PatronCommand::Message(MessageCommand::Read { .. })) => false,
+            | Self::Patrons(PatronCommand::Message(MessageCommand::Read { .. }))
+            // Nor does the staff write a note of theirs (loan-notes.md, item 2).
+            | Self::Circulation(CirculationCommand::LoanNote(LoanNoteCommand::Write { .. })) => {
+                false
+            }
             // A card batch shows patrons' names, so it needs what opens their records
             // (patron-cards.md, item 37); Koha asks `tools.label_creator`.
             Self::Patrons(
@@ -1317,6 +1339,21 @@ impl WriteCommand {
             }
             _ => granted.contains(&self.permission()),
         }
+    }
+}
+
+/// What `audit_log` keeps of the circulation commands that carry personal data: only how many
+/// chats and numbers changed (message-preferences.md, item 27), and of a note about a loan,
+/// whose and of which Item (loan-notes.md, item 12).
+fn circulation_audit(command: &CirculationCommand) -> Option<AuditPayload<'_>> {
+    match command {
+        CirculationCommand::ReadTelegram { changes, .. } => Some(AuditPayload::Registration {
+            rows: changes.len(),
+        }),
+        CirculationCommand::LoanNote(command) => command
+            .audited()
+            .map(|(patron, item)| AuditPayload::LoanNote { patron, item }),
+        _ => None,
     }
 }
 
@@ -1409,18 +1446,26 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::ResendNotice { .. } => Permission::OperateDesk,
         // Koha: `circulate_remaining_permissions` too; the back office of item 41.
         CirculationCommand::SetHoldAside(_)
+        | CirculationCommand::LoanNote(_)
         | CirculationCommand::SetItemStatus(_)
         | CirculationCommand::ChangeStatusName(_)
         | CirculationCommand::Transfer(_)
         | CirculationCommand::CancelTransfer(_)
-        | CirculationCommand::ChangeCancellationReason(_) => Permission::CirculationBackOffice,
+        | CirculationCommand::ChangeCancellationReason(_)
+        | CirculationCommand::StaffRestriction(StaffRestrictionCommand::ChangeType(_)) => {
+            Permission::CirculationBackOffice
+        }
         // Koha: `circulate.manage_restrictions`.
-        CirculationCommand::LiftRestriction { .. } => Permission::ManageRestrictions,
+        CirculationCommand::LiftRestriction { .. }
+        | CirculationCommand::StaffRestriction(
+            StaffRestrictionCommand::Place(_) | StaffRestrictionCommand::Lift(_),
+        ) => Permission::ManageRestrictions,
         // Koha: `reserveforothers`.
         CirculationCommand::PlaceHold(_)
         | CirculationCommand::CancelHold(_)
         | CirculationCommand::RequestHoldCancellation(_)
         | CirculationCommand::SuspendHold(_)
+        | CirculationCommand::ChangeHoldPickup(_)
         | CirculationCommand::ActOnWaitingHolds(_)
         | CirculationCommand::CollectWaitingHold(_) => Permission::Holds,
         // Koha: `reserveforothers.modify_holds_priority`.
@@ -1460,6 +1505,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::QueueDueNotices { .. }
         | CirculationCommand::QueueExpiryNotices { .. }
         | CirculationCommand::QueueHoldReminders { .. }
+        | CirculationCommand::MarkOverdueReport { .. }
         | CirculationCommand::QueueAccountMessage { .. } => Permission::NoticesPolicy,
     }
 }
@@ -1473,6 +1519,7 @@ const fn patron_permission(command: &PatronCommand) -> Permission {
         // sends them again (notices.md, item 41). Whoever opens the record writes the messages
         // on it (patron-messages.md, item 2).
         PatronCommand::View(_)
+        | PatronCommand::Consult(_)
         | PatronCommand::EndService(_)
         | PatronCommand::RevealCpf(_)
         | PatronCommand::ViewNotices { .. }
@@ -1508,6 +1555,10 @@ const fn catalog_permission(command: &CatalogCommand) -> Permission {
         CatalogCommand::Restore(restore) => restore.permission(),
         CatalogCommand::RestoreDeletion(restore) => restore.permission(),
         CatalogCommand::PurgeDeletion(_) => Permission::PurgeBin,
+        // Koha: `editcatalogue.edit_catalogue` (record-merge.md, item 18).
+        CatalogCommand::MergeInstances(_) | CatalogCommand::UndoMerge(_) => {
+            Permission::MergeRecords
+        }
         _ => Permission::Cataloguing,
     }
 }

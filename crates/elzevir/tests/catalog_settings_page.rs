@@ -861,3 +861,5 @@ mod neighbors;
 mod preferred_title;
 #[path = "catalog_settings_page/translation.rs"]
 mod translation;
+#[path = "catalog_settings_page/volumes.rs"]
+mod volumes;
