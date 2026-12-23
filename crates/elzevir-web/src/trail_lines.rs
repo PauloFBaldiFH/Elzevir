@@ -406,18 +406,27 @@ fn done_text(
 }
 
 /// The words a line that went through a desk exception ends with (desk-exceptions.md,
-/// item 14): the reason as it was named then, and what the desk wrote.
+/// item 14): the reason as it was named then, what the desk wrote, and who authorized it
+/// there when that was another account (item 41).
 fn exception_text(t: &I18n, exception: DeskException) -> String {
+    let authorized = exception
+        .authorized_by
+        .as_ref()
+        .map(|by| t.get_with("trail-desk-exception-authorized", "login", &by.login));
     let reason = exception
         .reason
         .map_or_else(|| exception.note.clone(), |reason| reason.name);
-    if exception.note.is_empty() || reason == exception.note {
+    let why = if exception.note.is_empty() || reason == exception.note {
         t.get_with("trail-desk-exception", "reason", &reason)
     } else {
         t.get_texts(
             "trail-desk-exception-note",
             &[("reason", &reason), ("note", &exception.note)],
         )
+    };
+    match authorized {
+        Some(authorized) => format!("{why} {authorized}"),
+        None => why,
     }
 }
 

@@ -88,6 +88,7 @@ pub(super) fn written(note: &str) -> DeskException {
     DeskException {
         reason: None,
         note: note.to_owned(),
+        authorized_by: None,
     }
 }
 
@@ -98,6 +99,7 @@ pub(super) fn chosen(id: i64, name: &str) -> DeskException {
             name: name.to_owned(),
         }),
         note: String::new(),
+        authorized_by: None,
     }
 }
 

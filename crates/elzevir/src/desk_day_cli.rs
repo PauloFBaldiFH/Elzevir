@@ -240,6 +240,7 @@ fn checkout(
             exception: confirm.then(|| DeskException {
                 reason: None,
                 note: "confirmed on the day recorded from Koha".to_owned(),
+                authorized_by: None,
             }),
             keep_loan_period: false,
             later_in_list: false,

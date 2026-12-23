@@ -7,13 +7,14 @@ use std::sync::Arc;
 
 use axum::Form;
 use axum::extract::{Path, Query, RawForm, State};
+use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
 use elzevir_app::code_list::without;
-use elzevir_app::desk_exceptions::{DeskException, ExceptionReasonId, GivenReason};
+use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::item_status::{LostFound, NoRefund};
 use elzevir_app::loans::{
     CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, DuePreview, LoanDesk,
@@ -30,9 +31,9 @@ use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_web_templates::{
-    AsideForm, AutomaticRenewalBox, CodeList, DeskOption, HoldExceptionForm, I18n, MessagesPanel,
-    Notice, NoticeRow, PatronAlertRow, PatronRoutingRow, PatronSection, ReadingLine, ReturnWhen,
-    StaffCheckin, StaffPatron,
+    AsideForm, AutomaticRenewalBox, CodeList, DeskOption, ExceptionFields, HoldExceptionForm, I18n,
+    MessagesPanel, Notice, NoticeRow, PatronAlertRow, PatronRoutingRow, PatronSection, ReadingLine,
+    ReturnWhen, StaffCheckin, StaffPatron,
 };
 use jiff::Zoned;
 use serde::Deserialize;
@@ -40,6 +41,7 @@ use serde::Deserialize;
 use crate::after_post::{self, Kept};
 use crate::checkin_line::{ItemRead, facts, next_step, refused_next_step};
 use crate::chosen_due::ChosenDue;
+use crate::on_the_spot::PostedException;
 use crate::patron_account::account_rows;
 use crate::patron_card::{ZoomScreen, header, loan_lines, zoom};
 use crate::patrons::{failed, full_name, shown, today};
@@ -64,9 +66,9 @@ pub(crate) struct Outcome {
     /// The confirmation may keep the loan period although many patrons wait
     /// (high-holds.md, item 13).
     pub(crate) keep_offer: bool,
-    /// The reasons the exception form offers, when the checkout needs a desk exception and
-    /// the account may open one (desk-exceptions.md, item 10).
-    pub(crate) exception: Option<Vec<(i64, String)>>,
+    /// The fields of the exception form, when the operation needs a desk exception
+    /// (desk-exceptions.md, items 10 and 39).
+    pub(crate) exception: Option<ExceptionFields>,
     /// What the exception form does: lend (`except`) or renew (`renew-except`).
     pub(crate) exception_op: &'static str,
     /// Whether the focus goes to the exception's reason instead of the barcode field.
@@ -1070,6 +1072,14 @@ pub(crate) struct CirculationForm {
     /// The exception's free text.
     #[serde(default)]
     exception_note: String,
+    /// The operation the exception shown on the page is for, as its button names it.
+    #[serde(default)]
+    exception_for: String,
+    /// Who authorizes the exception, and their password.
+    #[serde(default)]
+    authorizer_login: String,
+    #[serde(default)]
+    authorizer_password: String,
     /// "Keep the loan period" at a confirmation (Koha: `override_high_holds_tmp`).
     #[serde(default)]
     keep_loan_period: Option<String>,
@@ -1090,35 +1100,34 @@ impl CirculationForm {
             .map_or(self.barcode.as_str(), |(_, code)| code)
     }
 
-    /// The exception as posted.
-    fn exception(&self) -> DeskException {
-        posted_exception(&self.exception_reason, &self.exception_note)
+    /// The form as meant: Enter in the field of the authorizer's password presses the first
+    /// button of the page, "Lend", with no code to lend.
+    fn meant(mut self) -> Self {
+        if self.op == "lend" && self.barcode.trim().is_empty() && !self.authorizer_login.is_empty()
+        {
+            self.op = std::mem::take(&mut self.exception_for);
+        }
+        self
     }
-}
 
-/// The exception of a form's two fields. A reason that does not read as `{id}|{name}` is
-/// one the register does not offer, so the server refuses it (desk-exceptions.md, item 12).
-pub(crate) fn posted_exception(reason: &str, note: &str) -> DeskException {
-    let reason = match reason.split_once('|') {
-        Some((id, name)) => Some(GivenReason {
-            id: ExceptionReasonId(id.trim().parse().unwrap_or(0)),
-            name: name.to_owned(),
-        }),
-        None if reason.trim().is_empty() => None,
-        None => Some(GivenReason {
-            id: ExceptionReasonId(0),
-            name: reason.to_owned(),
-        }),
-    };
-    DeskException {
-        reason,
-        note: note.trim().to_owned(),
+    /// The exception as posted, when the form opens one.
+    fn exception(&self) -> Option<PostedException> {
+        let opens = matches!(
+            self.op.split_once(':'),
+            Some(("except" | "renew-except", _))
+        );
+        opens.then(|| PostedException {
+            reason: self.exception_reason.clone(),
+            note: self.exception_note.clone(),
+            login: self.authorizer_login.clone(),
+            password: self.authorizer_password.clone(),
+        })
     }
 }
 
 /// The command the desk form asks for: lend, confirm, renew or return.
 fn desk_command(
-    form: &CirculationForm,
+    (form, exception): (&CirculationForm, Option<DeskException>),
     (patron, desk): (PatronId, BranchId),
     at: Zoned,
     (on_site, chosen_due): (bool, Option<jiff::civil::Date>),
@@ -1163,7 +1172,7 @@ fn desk_command(
             desk,
             on_site,
             confirmed: true,
-            exception: Some(form.exception()),
+            exception,
             keep_loan_period: form.keep_loan_period.is_some(),
             later_in_list: false,
             chosen_due,
@@ -1174,7 +1183,7 @@ fn desk_command(
         Some(("renew-except", barcode)) => CirculationCommand::Renew(RenewRequest {
             barcode: barcode.to_owned(),
             override_limit: false,
-            exception: Some(form.exception()),
+            exception,
             desk: Some(desk),
             at,
             by_patron: None,
@@ -1237,17 +1246,50 @@ const fn is_unknown_code(refusal: &CirculationRefusal) -> bool {
     )
 }
 
+/// The exception the form opens, or the page that says why nobody authorized it: the form
+/// again, with what was typed (desk-exceptions.md, item 40).
+async fn opened(
+    state: &AppState,
+    session: &ActiveSession,
+    parts: &Parts,
+    form: &CirculationForm,
+) -> Result<Option<DeskException>, Result<Outcome, Response>> {
+    let Some(posted) = form.exception() else {
+        return Ok(None);
+    };
+    let from = (crate::staff::origin(parts), Some(BranchId(form.desk)));
+    let message = match crate::on_the_spot::given(state, session, from, &posted).await {
+        Ok(exception) => return Ok(Some(exception)),
+        Err(message) => message,
+    };
+    let op = match form.op.split_once(':') {
+        Some(("renew-except", _)) => "renew-except",
+        _ => "except",
+    };
+    let reasons = offered_reasons(state).await.map_err(Err)?;
+    Err(Ok(Outcome {
+        notices: vec![refused(message)],
+        barcode: form.code().trim().to_owned(),
+        exception: Some(posted.fields(session, reasons)),
+        exception_op: op,
+        exception_focus: true,
+        ..Outcome::default()
+    }))
+}
+
 /// `POST /equipe/leitores/{id}/circulacao`: lends, confirms, renews or returns, and shows
 /// the record again with what happened. A button of a section names it in the address, so
 /// the answer stays there.
 pub(crate) async fn circulate(
     State(state): State<AppState>,
-    headers: HeaderMap,
+    parts: Parts,
     Path(id): Path<i64>,
     Query(params): Query<RecordParams>,
     Form(form): Form<CirculationForm>,
 ) -> Response {
-    let (session, patrons, loans) = match open(&state, &headers) {
+    let headers = &parts.headers;
+    let form = form.meant();
+    let (session, patrons, loans) = match open(&state, headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
@@ -1281,22 +1323,70 @@ pub(crate) async fn circulate(
         };
         let outcome = crate::code_list::lend(&state, &session, &loans, lending, form.codes).await;
         let desks = (patrons, loans);
-        return answer(&state, &session, &headers, desks, patron, outcome).await;
+        return answer(&state, &session, headers, desks, patron, outcome).await;
     }
-    let Some(command) = desk_command(&form, (patron, desk), at, (on_site, chosen.day)) else {
+    let exception = match opened(&state, &session, &parts, &form).await {
+        Ok(exception) => exception,
+        Err(refused) => {
+            let found = match refused {
+                Ok(found) => found,
+                Err(response) => return response,
+            };
+            let outcome = Outcome {
+                desk: Some(desk),
+                section: params.section(),
+                chosen_due: Some(chosen),
+                codes: CodeList::kept(form.codes.clone()),
+                on_site,
+                automatic_renewal: form.automatic_renewal.is_some(),
+                ..found
+            };
+            let desks = (patrons, loans);
+            return answer(&state, &session, headers, desks, patron, outcome).await;
+        }
+    };
+    let asked = (&form, exception);
+    let Some(command) = desk_command(asked, (patron, desk), at, (on_site, chosen.day)) else {
         return (StatusCode::BAD_REQUEST, "unknown action").into_response();
     };
     let actor = session.identity.id;
     let writer = Arc::clone(&loans);
     let done = tokio::task::spawn_blocking(move || writer.circulate(actor, command)).await;
-    let t = &state.inner.i18n;
-    let mut outcome = Outcome {
+    let outcome = Outcome {
         desk: Some(desk),
         section: params.section(),
         chosen_due: Some(chosen),
         codes: CodeList::kept(form.codes.clone()),
         ..Outcome::default()
     };
+    let desks = (patrons, loans);
+    let asked = (&form, patron, on_site);
+    match told(
+        &state,
+        &session,
+        (&desks.0, &desks.1),
+        asked,
+        (outcome, chosen),
+        done,
+    )
+    .await
+    {
+        Ok(outcome) => answer(&state, &session, headers, desks, patron, outcome).await,
+        Err(response) => response,
+    }
+}
+
+/// What the page says of a desk operation just asked for.
+async fn told(
+    state: &AppState,
+    session: &ActiveSession,
+    (patrons, loans): (&Arc<dyn PatronDesk>, &Arc<dyn LoanDesk>),
+    asked: (&CirculationForm, PatronId, bool),
+    (mut outcome, chosen): (Outcome, ChosenDue),
+    done: Result<Result<CirculationOutput, CirculationDeskError>, tokio::task::JoinError>,
+) -> Result<Outcome, Response> {
+    let t = &state.inner.i18n;
+    let form = asked.0;
     match done {
         Ok(Ok(CirculationOutput::CheckedOut(lent))) => {
             outcome.notices = checkout_notices(t, form.code().trim(), &lent);
@@ -1314,31 +1404,29 @@ pub(crate) async fn circulate(
         }
         Ok(Ok(CirculationOutput::CheckedIn(back))) => {
             let barcode = form.op.split_once(':').map_or("", |(_, barcode)| barcode);
-            let names = match desks(&state, None).await {
+            let names = match desks(state, None).await {
                 Ok(names) => names,
-                Err(response) => return response,
+                Err(response) => return Err(response),
             };
             outcome.notices = crate::checkin_line::card_notices(t, barcode, &back, &names);
-            let moved = crate::desk_statuses::moved_notice(&state, &back).await;
+            let moved = crate::desk_statuses::moved_notice(state, &back).await;
             outcome.notices.extend(moved);
         }
         Ok(Ok(_)) => {}
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
-            let asked = (&form, patron, on_site);
-            match refused_checkout(&state, &session, (&patrons, &loans), asked, &refusal).await {
-                Ok(found) => outcome = outcome.refused(found, (&form, chosen), &refusal),
-                Err(response) => return response,
+            match refused_checkout(state, session, (patrons, loans), asked, &refusal).await {
+                Ok(found) => outcome = outcome.refused(found, (form, chosen), &refusal),
+                Err(response) => return Err(response),
             }
         }
         Ok(Err(CirculationDeskError::Busy)) => {
             outcome.notices.push(refused(t.get("circulation-busy")));
         }
         Ok(Err(CirculationDeskError::Unavailable(_))) | Err(_) => {
-            return StatusCode::SERVICE_UNAVAILABLE.into_response();
+            return Err(StatusCode::SERVICE_UNAVAILABLE.into_response());
         }
     }
-    let desks = (patrons, loans);
-    answer(&state, &session, &headers, desks, patron, outcome).await
+    Ok(outcome)
 }
 
 /// A hold cancellation reason as the form offers it.
@@ -1460,13 +1548,12 @@ async fn refused_checkout(
     outcome.awaiting = (regular && lends_once_confirmed(refusal)).then(|| outcome.barcode.clone());
     match pending {
         Pending::Confirm => outcome.confirm = true,
-        Pending::Exception(op) if session.identity.can(Permission::DeskException) => {
+        Pending::Exception(op) => {
             outcome.exception_op = op;
             outcome.exception_focus = asks_for_the_reason(refusal);
-            outcome.exception = Some(offered_reasons(state).await?);
+            let typed = form.exception().unwrap_or_default();
+            outcome.exception = Some(typed.fields(session, offered_reasons(state).await?));
         }
-        // The lines say who can open it; no button the server would refuse.
-        Pending::Exception(_) => {}
     }
     Ok(outcome)
 }

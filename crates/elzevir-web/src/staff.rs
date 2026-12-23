@@ -10,12 +10,13 @@ use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::identity::{IdentityProvider, Proof};
-use elzevir_app::staff::{LoginRefused, Permission, SignInRefused, SignedIn};
+use elzevir_app::staff::{LoginRefused, Permission, SignInRefused, SignedIn, StaffIdentity};
 use elzevir_web_templates::{PendingChip, StaffHome, StaffLogin};
 use serde::Deserialize;
 
 use crate::security::{random_token, tokens_match};
 use crate::session::ActiveSession;
+use crate::staff_sign_in::Origin;
 use crate::{AppState, render};
 
 pub(crate) const SESSION_COOKIE: &str = "elzevir_session";
@@ -135,30 +136,88 @@ pub(crate) async fn log_in(
     if expected.is_empty() || !tokens_match(&expected, &form.csrf) {
         return (StatusCode::FORBIDDEN, "invalid form token").into_response();
     }
-    // No forwarding header is trusted: the origin is the connection's own address.
-    let origin = parts
+    let from = origin(&parts);
+    let refused = match check_password(&state, (&form.login, form.password), from).await {
+        Ok(identity) => {
+            // Brings what another process saved, such as the switch from Koha.
+            crate::access_limits::refresh(&state).await;
+            let staff = identity.id;
+            let signed_in = SignedIn {
+                staff,
+                origin: from,
+            };
+            record_accepted(&state, signed_in).await;
+            let branch = crate::active_branch::starting(&state, identity.id).await;
+            return start_session(&state, identity, branch);
+        }
+        Err(refused) => refused,
+    };
+    let (key, wait) = match refused {
+        PasswordRefused::Waiting(left) => return wait_page(&state, &form.login, left),
+        PasswordRefused::Wrong(wait) => ("staff-login-invalid", wait),
+        PasswordRefused::NotStaff => ("staff-login-not-staff", None),
+        PasswordRefused::Disabled => ("staff-login-disabled", None),
+        PasswordRefused::Unavailable => ("staff-login-unavailable", None),
+    };
+    let wait = wait.map(|wait| wait_text(&state, wait));
+    login_page(
+        &state,
+        &form.login,
+        Some((key, wait.as_deref())),
+        StatusCode::UNAUTHORIZED,
+    )
+}
+
+/// Where a request comes from. No forwarding header is trusted: the origin is the
+/// connection's own address.
+pub(crate) fn origin(parts: &Parts) -> Origin {
+    parts
         .extensions
         .get::<ConnectInfo<SocketAddr>>()
-        .map(|peer| peer.0.ip().to_canonical());
+        .map(|peer| peer.0.ip().to_canonical())
+}
+
+/// Why a login and its password were not accepted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PasswordRefused {
+    /// Not checked: earlier refusals still make this login or origin wait.
+    Waiting(Duration),
+    /// No such login, or another password; with the wait this refusal starts.
+    Wrong(Option<Duration>),
+    /// The account may not use the staff interface.
+    NotStaff,
+    /// The account is disabled.
+    Disabled,
+    /// The accounts could not be read.
+    Unavailable,
+}
+
+/// Checks a staff password typed at `origin`, for a sign-in or to authorize one operation.
+/// Refused passwords count for both, start the same waits and go to the audit log
+/// (docs/specs/operations/staff-profiles.md, items 21 to 26).
+pub(crate) async fn check_password(
+    state: &AppState,
+    (login, password): (&str, String),
+    origin: Origin,
+) -> Result<StaffIdentity, PasswordRefused> {
     let guard = &state.inner.staff_sign_ins;
-    let counted = match guard.attempt(&form.login, origin, Instant::now()) {
-        Ok(counted) => counted,
-        Err(left) => return wait_page(&state, &form.login, left),
-    };
+    let counted = guard
+        .attempt(login, origin, Instant::now())
+        .map_err(PasswordRefused::Waiting)?;
 
     // Argon2 and the directory lookup are blocking work.
     let identities = state.identities();
     let directory = std::sync::Arc::clone(&state.inner.staff);
-    let (login, password) = (form.login.clone(), form.password);
+    let name = login.to_owned();
     let checked = tokio::task::spawn_blocking(move || {
         let checked = identities.staff(Proof::Password {
-            name: &login,
+            name: &name,
             password: &password,
         });
         // The same lookup whether the login exists or not, so both take as long.
         let known = match checked {
             Err(LoginRefused::InvalidCredentials) => directory
-                .by_login(&login)
+                .by_login(&name)
                 .ok()
                 .flatten()
                 .map(|account| account.id),
@@ -168,21 +227,10 @@ pub(crate) async fn log_in(
     })
     .await;
 
-    let refusal = match checked {
+    let refused = match checked {
         Ok((Ok(identity), _)) => {
-            guard.signed_in(&form.login, origin, Instant::now());
-            // Brings what another process saved, such as the switch from Koha.
-            crate::access_limits::refresh(&state).await;
-            record_accepted(
-                &state,
-                SignedIn {
-                    staff: identity.id,
-                    origin,
-                },
-            )
-            .await;
-            let branch = crate::active_branch::starting(&state, identity.id).await;
-            return start_session(&state, identity, branch);
+            guard.signed_in(login, origin, Instant::now());
+            return Ok(identity);
         }
         Ok((Err(LoginRefused::InvalidCredentials), staff)) => {
             let refusal = SignInRefused {
@@ -192,27 +240,16 @@ pub(crate) async fn log_in(
                 wait_seconds: counted.wait.map_or(0, |wait| wait.as_secs()),
                 unchecked: counted.unchecked,
             };
-            record(&state, refusal).await;
-            let wait = counted.wait.map(|wait| wait_text(&state, wait));
-            return login_page(
-                &state,
-                &form.login,
-                Some(("staff-login-invalid", wait.as_deref())),
-                StatusCode::UNAUTHORIZED,
-            );
+            record(state, refusal).await;
+            return Err(PasswordRefused::Wrong(counted.wait));
         }
-        Ok((Err(LoginRefused::NotStaff), _)) => "staff-login-not-staff",
-        Ok((Err(LoginRefused::Disabled), _)) => "staff-login-disabled",
-        Ok((Err(LoginRefused::Unavailable(_)), _)) | Err(_) => "staff-login-unavailable",
+        Ok((Err(LoginRefused::NotStaff), _)) => PasswordRefused::NotStaff,
+        Ok((Err(LoginRefused::Disabled), _)) => PasswordRefused::Disabled,
+        Ok((Err(LoginRefused::Unavailable(_)), _)) | Err(_) => PasswordRefused::Unavailable,
     };
     // The password was right, or was never judged: this attempt does not count.
-    guard.not_refused(&form.login, origin, Instant::now());
-    login_page(
-        &state,
-        &form.login,
-        Some((refusal, None)),
-        StatusCode::UNAUTHORIZED,
-    )
+    guard.not_refused(login, origin, Instant::now());
+    Err(refused)
 }
 
 /// Writes a sign-in that worked to the audit log, when the library chose to record them.
@@ -237,7 +274,7 @@ async fn record(state: &AppState, refusal: SignInRefused) {
 
 /// "Wait 30 seconds before trying again", in whole seconds under a minute and whole
 /// minutes from there on, both rounded up so that the page never promises too early.
-fn wait_text(state: &AppState, wait: Duration) -> String {
+pub(crate) fn wait_text(state: &AppState, wait: Duration) -> String {
     let seconds = wait_seconds(wait);
     if seconds < 60 {
         state
