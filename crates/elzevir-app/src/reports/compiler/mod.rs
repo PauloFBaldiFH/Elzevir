@@ -61,6 +61,7 @@ pub struct Query {
     totals: bool,
     limit: Option<u32>,
     of_branches: bool,
+    personal: Vec<&'static str>,
     across: Option<Across>,
 }
 
@@ -103,6 +104,12 @@ impl Query {
     #[must_use]
     pub const fn of_branches(&self) -> bool {
         self.of_branches
+    }
+
+    /// The names of the personal fields it reads, to show them or in a test.
+    #[must_use]
+    pub fn personal(&self) -> &[&'static str] {
+        &self.personal
     }
 
     /// One line: how many lines there are in all and, when the report has totals, what each
@@ -187,7 +194,7 @@ pub enum CompileError {
     /// A field the account may not see.
     #[error("the field {field} needs the permission {}", permission.as_str())]
     Forbidden {
-        /// The field.
+        /// The Fluent message with the name of the field.
         field: &'static str,
         /// What the account lacks.
         permission: Permission,
@@ -251,10 +258,11 @@ fn compile_under(
         // Without groups, its one line is the total.
         Show::Summary(summary) => summary.totals && !summary.groups.is_empty(),
     };
-    let (lines, of_branches) = builder().lines(definition, heads)?;
+    let (lines, of_branches, personal) = builder().lines(definition, heads)?;
     Ok(Query {
         lines,
         of_branches,
+        personal,
         total: if totals {
             builder().totals(definition, limit, heads)?
         } else {

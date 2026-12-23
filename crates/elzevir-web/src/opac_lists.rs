@@ -10,7 +10,6 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use elzevir_app::citation::CitationFormat;
-use elzevir_app::covers::CoverLibrary;
 use elzevir_app::export::{ExportOptions, RecordSource};
 use elzevir_app::opac_lists::{ListPage, list_file, published_list, published_lists};
 use elzevir_app::record_lists::ListId;
@@ -20,7 +19,7 @@ use elzevir_web_templates::{OpacList, OpacListLink, OpacLists};
 use serde::Deserialize;
 
 use crate::library_lists::{sort_choices, titles};
-use crate::opac::result_line;
+use crate::opac::{BesideRows, result_line};
 use crate::{AppState, render};
 
 /// Where the OPAC's lists are.
@@ -93,39 +92,30 @@ pub(crate) async fn list(
     let page = params.pagina.unwrap_or(1).max(1);
     let index = Arc::clone(&state.inner.opac.index);
     let catalog = Arc::clone(&state.inner.opac.catalog);
-    let covers = state.covers.clone();
+    let worker_state = state.clone();
     let read = tokio::task::spawn_blocking(move || {
         let shown = published_list(&*lists, &*index, &*catalog, ListId(id), sort, page)?;
-        let covers = covers_of(covers.as_ref(), shown.as_ref());
-        Ok::<_, elzevir_app::opac_lists::OpacListError>((shown, covers))
+        let beside = beside(&worker_state, shown.as_ref());
+        Ok::<_, elzevir_app::opac_lists::OpacListError>((shown, beside))
     })
     .await;
-    let Ok(Ok((shown, covers))) = read else {
+    let Ok(Ok((shown, beside))) = read else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let Some(shown) = shown.filter(|shown| page == 1 || !shown.rows.is_empty()) else {
         return not_found();
     };
-    render(&list_page(&state, &shown, &covers))
+    render(&list_page(&state, &shown, &beside))
 }
 
-/// The main covers of the rows of `shown`; covers that cannot be read leave the
-/// placeholders (covers.md, item 9).
-pub(crate) fn covers_of(
-    covers: Option<&Arc<dyn CoverLibrary>>,
-    shown: Option<&ListPage>,
-) -> Covers {
+/// What is shown beside the rows of `shown`.
+pub(crate) fn beside(state: &AppState, shown: Option<&ListPage>) -> BesideRows {
     let instances: Vec<InstanceId> = shown
         .iter()
         .flat_map(|shown| shown.rows.iter().map(|row| row.hit.instance))
         .collect();
-    covers
-        .and_then(|covers| covers.main_covers(&instances).ok())
-        .unwrap_or_default()
+    BesideRows::of(state, &instances)
 }
-
-/// The main cover of each Instance shown.
-pub(crate) type Covers = std::collections::BTreeMap<InstanceId, elzevir_app::covers::ShownCover>;
 
 /// The previous and next pages of `shown` at `href`, keeping the sort shown.
 pub(crate) fn page_links(href: &str, shown: &ListPage) -> (Option<String>, Option<String>) {
@@ -137,7 +127,7 @@ pub(crate) fn page_links(href: &str, shown: &ListPage) -> (Option<String>, Optio
 }
 
 /// The page of `shown`, with its page links keeping the sort shown.
-fn list_page<'a>(state: &'a AppState, shown: &ListPage, covers: &Covers) -> OpacList<'a> {
+fn list_page<'a>(state: &'a AppState, shown: &ListPage, beside: &BesideRows) -> OpacList<'a> {
     let t = &state.inner.i18n;
     let href = page_of(shown.id);
     let (previous, next) = page_links(&href, shown);
@@ -149,7 +139,7 @@ fn list_page<'a>(state: &'a AppState, shown: &ListPage, covers: &Covers) -> Opac
         rows: shown
             .rows
             .iter()
-            .map(|row| result_line(row, covers))
+            .map(|row| result_line(row, beside))
             .collect(),
         previous,
         next,

@@ -7,9 +7,10 @@ use std::collections::BTreeMap;
 use elzevir_app::drafts::DraftField;
 use elzevir_app::server_test::MAX_WORD_CHARS;
 use elzevir_app::source_servers::{
-    DEFAULT_TIMEOUT_SECONDS, DEFAULT_Z3950_PORT, MAX_ADDRESS_CHARS, MAX_DATABASE_CHARS,
-    MAX_NAME_CHARS, MAX_TIMEOUT_SECONDS, RecordCharset, RecordSyntax, ServerAccess, ServerEntry,
-    ServerProblem, ServerRecords, ServerState, SourceServer, SruAccess, SruVersion, Z3950Access,
+    Cells, DEFAULT_TIMEOUT_SECONDS, DEFAULT_Z3950_PORT, LineProblem, MAX_ADDRESS_CHARS,
+    MAX_DATABASE_CHARS, MAX_NAME_CHARS, MAX_TIMEOUT_SECONDS, RecordCharset, RecordSyntax,
+    ServerAccess, ServerEntry, ServerProblem, ServerRecords, ServerState, SourceServer, SruAccess,
+    SruVersion, Z3950Access,
 };
 use elzevir_web_templates::{I18n, ServerChoice, ServerForm, ServerIndex};
 use serde::Deserialize;
@@ -156,6 +157,69 @@ impl Typed {
             }
         }
         typed
+    }
+
+    /// The fields of a server of a file, for the words of its problem.
+    pub(super) fn of_cells(cells: &Cells) -> Self {
+        let value = |key: &str| cells.get(key).cloned().unwrap_or_default();
+        Self {
+            nome: value("name"),
+            pais: value("country"),
+            limite: value("timeout_seconds"),
+            tipo: value("records"),
+            protocolo: value("kind"),
+            host: value("host"),
+            porta: value("port"),
+            bases: value("database"),
+            sintaxe: value("syntax"),
+            caracteres: value("encoding"),
+            url: value("url"),
+            versao: value("version"),
+            esquema: value("record_schema"),
+            ..Self::default()
+        }
+    }
+
+    /// Why a server of a file cannot enter (item 7b).
+    pub(super) fn imported(&self, t: &I18n, problem: &LineProblem) -> String {
+        // Each opens the cell, where the form writes them after a colon.
+        let own = |problem| sentence(&self.refusal(t, &problem).1);
+        match problem {
+            LineProblem::Timeout => own(Problem::Timeout),
+            LineProblem::Port => own(Problem::Port),
+            LineProblem::Entry(problem) => own(Problem::Entry(problem.clone())),
+            LineProblem::Choice("kind") if self.protocolo.is_empty() => {
+                t.get("sources-import-no-kind")
+            }
+            LineProblem::Choice(key) => {
+                let value = match *key {
+                    "kind" => &self.protocolo,
+                    "records" => &self.tipo,
+                    "version" => &self.versao,
+                    "syntax" => &self.sintaxe,
+                    _ => &self.caracteres,
+                };
+                let takes = match *key {
+                    "kind" => "z3950, sru",
+                    "records" => "bibliographic, authority",
+                    "version" => "1.2, 2.0",
+                    "syntax" => "usmarc, unimarc",
+                    _ => "auto, utf-8, marc-8, iso-5426",
+                };
+                t.get_texts(
+                    "sources-import-choice",
+                    &[("field", key), ("value", value.trim()), ("takes", takes)],
+                )
+            }
+            LineProblem::OtherProtocol(key) => t.get_texts(
+                "sources-import-other-protocol",
+                &[
+                    ("field", key),
+                    ("protocol", protocol_label(self.protocolo.trim())),
+                ],
+            ),
+            LineProblem::Koha(why) => t.get(super::transfer::left_out_key(*why)),
+        }
     }
 
     /// The version the edit started from; zero, which no server has, when it says none.
@@ -381,6 +445,15 @@ impl Typed {
             refused: self.refused.clone(),
         }
     }
+}
+
+/// `text` starting with a capital letter.
+fn sentence(text: &str) -> String {
+    let mut chars = text.chars();
+    chars
+        .next()
+        .map(|first| first.to_uppercase().chain(chars).collect())
+        .unwrap_or_default()
 }
 
 /// The value of a select; empty, as a script may send, is its first choice.

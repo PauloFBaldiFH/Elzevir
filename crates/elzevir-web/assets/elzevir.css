@@ -356,6 +356,9 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 .shelf-end { margin-top: 18px; }
 .shelf-links { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; }
 .items-found-form { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: end; margin: 12px 0; }
+.items-found-actions { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 8px 0; }
+.items-found-count { font-weight: 600; }
+.items-found-whole { margin-inline-start: auto; }
 .items-found-status { font-weight: 600; }
 .items-found-lines .amount { text-align: right; font-variant-numeric: tabular-nums; }
 .items-found-lines th a { color: inherit; }
@@ -3616,6 +3619,8 @@ main:has(.print-sheet-layout) { max-width: 84rem; }
 .vendor-methods .vendor-contact-flags { margin-top: 2px; }
 .vendor-methods[aria-invalid="true"], .vendor-form [aria-invalid="true"], .contract-form [aria-invalid="true"] { border-color: var(--elzevir-color-error); }
 .servers-warning { margin-top: 14px; }
+.servers-file { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 8px 0 0; }
+.servers-notes { margin: 4px 0 0; padding-left: 18px; font-size: 0.88rem; }
 .servers-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
 .servers-scroll { overflow-x: auto; }
 .servers .vendors-filter .currency-field { flex: 1 1 10rem; }

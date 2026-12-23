@@ -1247,6 +1247,9 @@ const MIGRATIONS: &[&str] = &[
     // (policy-choices.md, items 29 and 31), columns added by
     // `circulation_settings::add_loan_columns`, `circulation_settings::add_hold_columns`.
     "",
+    // 291: whether the OPAC says how many copies of a title are on the way (orders.md, item
+    // 24a), a column added by `on_the_way::add_choice` when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1418,6 +1421,8 @@ const RESTRICTION_ORIGIN_VERSION: i64 = 286;
 const LOAN_COUNTS_VERSION: i64 = 289;
 /// The migration that adds the loan, enrolment and hold choices that `elzevir.toml` could already set.
 const LIBRARY_CHOICES_VERSION: i64 = 290;
+/// The migration that adds the choice of showing the copies on the way.
+const ON_THE_WAY_VERSION: i64 = 291;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1699,6 +1704,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_loan_columns(connection)?;
             crate::circulation_settings::add_hold_columns(connection)?;
         }
+        ON_THE_WAY_VERSION => crate::on_the_way::add_choice(connection)?,
         _ => {}
     }
     Ok(())
