@@ -458,6 +458,15 @@ fn saved_items(output: &CatalogOutput) -> Vec<i64> {
     }
 }
 
+/// The Items that a merge, or its undoing, took to another record.
+fn items_moved(output: &CatalogOutput) -> Vec<i64> {
+    as_variant!(output, CatalogOutput::Merged)
+        .map(|merged| &merged.moved)
+        .or_else(|| as_variant!(output, CatalogOutput::Unmerged).map(|unmerged| &unmerged.moved))
+        .map(|moved| items(moved))
+        .unwrap_or_default()
+}
+
 /// An authority that has its earlier heading again (undo.md, item 22).
 fn renamed_back(records: Touches, output: &CatalogOutput) -> Touches {
     match as_variant!(output, CatalogOutput::Undone).and_then(|undone| undone.authority) {
@@ -503,6 +512,7 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::EditStatements(_)
         | CatalogCommand::MergeWorks(_)
         | CatalogCommand::MergeHubs(_)
+        | CatalogCommand::Batch(_)
         | CatalogCommand::HubToSeries(_) => records,
         // Each saved row is in its Item's History too (history.md, section 6).
         CatalogCommand::SaveItems(_) => records.ids(E::Item, saved_items(output)),
@@ -520,18 +530,9 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::UpdateSubject(update) => records.id(E::Subject, update.subject.0),
         CatalogCommand::UndoSave(_) => renamed_back(records, output),
         // Each Item that changed record is in its own History too (record-merge.md, item 19).
-        CatalogCommand::MergeInstances(_) => records.ids(
-            E::Item,
-            as_variant!(output, CatalogOutput::Merged)
-                .map(|merged| items(&merged.moved))
-                .unwrap_or_default(),
-        ),
-        CatalogCommand::UndoMerge(_) => records.ids(
-            E::Item,
-            as_variant!(output, CatalogOutput::Unmerged)
-                .map(|unmerged| items(&unmerged.moved))
-                .unwrap_or_default(),
-        ),
+        CatalogCommand::MergeInstances(_) | CatalogCommand::UndoMerge(_) => {
+            records.ids(E::Item, items_moved(output))
+        }
         CatalogCommand::TellApart(told) => {
             records.ids(E::Instance, told.named().into_iter().map(|id| id.0))
         }

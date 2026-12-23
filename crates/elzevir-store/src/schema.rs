@@ -1268,9 +1268,11 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 296: records with a number in common that are not one (record-merge.md, item 46).
     include_str!("records_apart.sql"),
-    // 297: the choices about the patron's account in the OPAC (policy-choices.md, item 36).
+    // 297: the batches that change one property in many records (record-batches.md).
+    include_str!("record_batches.sql"),
+    // 298: the choices about the patron's account in the OPAC (policy-choices.md, item 36).
     include_str!("opac_account_settings.sql"),
-    // 298: the choices about the money of a lost Item and about credits (lost-items.md, items 4
+    // 299: the choices about the money of a lost Item and about credits (lost-items.md, items 4
     // and 16; account.md, item 40), columns added by
     // `circulation_settings::add_lost_item_columns`,
     // `circulation_settings::add_auto_credits_column`.
@@ -1455,7 +1457,7 @@ const SUGGESTER_HOLD_VERSION: i64 = 293;
 /// The version that adds how a category's patrons renew their own enrolment.
 const SELF_RENEWAL_VERSION: i64 = 295;
 /// The migration that adds the choices about the money of a lost Item and about credits.
-const MONEY_CHOICES_VERSION: i64 = 298;
+const MONEY_CHOICES_VERSION: i64 = 299;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.

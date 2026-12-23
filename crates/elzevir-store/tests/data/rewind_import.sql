@@ -1,11 +1,14 @@
--- Undo migration 298 (the choices about the money of a lost Item and about credits).
+-- Undo migration 299 (the choices about the money of a lost Item and about credits).
 ALTER TABLE circulation_settings DROP COLUMN auto_use_credits;
 ALTER TABLE circulation_settings DROP COLUMN paid_lost_refund_days;
 ALTER TABLE circulation_settings DROP COLUMN lost_refund_days;
 ALTER TABLE circulation_settings DROP COLUMN forgive_lost_item_fine;
 ALTER TABLE circulation_settings DROP COLUMN charge_lost_items;
--- Undo migration 297 (the choices about the patron's account in the OPAC).
+-- Undo migration 298 (the choices about the patron's account in the OPAC).
 DROP TABLE opac_account_settings;
+-- Undo migration 297 (the batches of records).
+DROP TABLE record_batch_rows;
+DROP TABLE record_batches;
 -- Undo migration 296 (records told apart).
 DROP TABLE records_apart;
 -- Undo migration 295 (the renewal by the patron).
