@@ -76,6 +76,7 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
                 HoldChannel::Patron => "studio-hold-by-patron",
                 HoldChannel::RoutingList => "studio-hold-by-routing-list",
                 HoldChannel::Imported => "studio-hold-imported",
+                HoldChannel::Suggestion => "studio-hold-by-suggestion",
             })
         }),
         FixedList::Weekday => (0..7)

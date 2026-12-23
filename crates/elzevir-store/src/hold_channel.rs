@@ -16,7 +16,7 @@ pub(crate) fn migrate(connection: &Connection) -> rusqlite::Result<()> {
         )?;
         if !present {
             connection.execute_batch(&format!(
-                "ALTER TABLE {table} ADD COLUMN channel INTEGER CHECK (channel BETWEEN 1 AND 4)"
+                "ALTER TABLE {table} ADD COLUMN channel INTEGER CHECK (channel BETWEEN 1 AND 5)"
             ))?;
         }
     }
