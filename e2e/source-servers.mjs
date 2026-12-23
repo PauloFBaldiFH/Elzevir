@@ -145,6 +145,63 @@ async function walk(browser, base) {
   assert.match((await focus(page)).text, /^“Delta” deleted/);
   assert.equal(asked.length, 1, "nothing saved was asked about");
 
+  // Enter in the word of the test runs the test and saves nothing; the focus goes to what
+  // it found, and what was typed stays. Nothing listens on port 1 of this computer.
+  await press(page, page.getByRole("link", { name: "Alfa" }));
+  for (const [field, text] of [["host", "127.0.0.1"], ["porta", "1"], ["palavra", "river"]]) {
+    await page.locator(`[name="${field}"]`).focus();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type(text);
+  }
+  await Promise.all([page.waitForNavigation(), page.keyboard.press("Enter")]);
+  at = await focus(page);
+  assert.match(at.text, /^The test stopped at “Connect”/);
+  assert.ok(at.seen, "no header over the result of the test");
+  assert.equal(await page.inputValue('[name="host"]'), "127.0.0.1");
+  assert.equal(await page.inputValue('[name="palavra"]'), "river");
+  await page.goto(base + PAGE);
+  assert.equal(asked.length, 2, "what was tested and not saved is asked about");
+  assert.equal(await page.getByRole("button", { name: "Test: Alfa" }).count(), 1);
+  assert.match(await page.locator(".servers-table").textContent(), /z\.example\.org:210/);
+
+  // Whoever catalogs chooses, inside the search, which servers it asks. The box ticked after
+  // a search answers that same search, the others keep their answers, and the focus stays.
+  // Both servers are on port 1 of this computer, where nothing listens.
+  for (const id of [1, 2]) {
+    await page.goto(`${base}${PAGE}/${id}`);
+    await page.fill('[name="host"]', "127.0.0.1");
+    await page.fill('[name="porta"]', "1");
+    await press(page, page.locator('.server-form button[type="submit"]').first());
+  }
+  await press(page, page.getByRole("button", { name: "Stop asking: Beta" }));
+  await page.goto(`${base}/equipe/acervo`);
+  await page.locator('[data-action="new-family"]').first().focus();
+  await page.keyboard.press("Enter");
+  await page.locator('[data-action="draft-open"]').focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("9780000000002");
+  await page.keyboard.press("Enter");
+  const answers = () => page.locator(".draft-station .draft-source").allTextContents()
+    .then((texts) => texts.map((text) => text.trim().replace(/\s+/g, " ")));
+  await page.waitForFunction(() => document.querySelector(".draft-station .draft-answer")?.textContent.includes("No response"));
+  assert.match((await answers()).join(), /^Alfa [^,]*no response[^,]*$/i);
+  await page.evaluate(() => { document.querySelector(".draft-station .draft-answer").dataset.before = "yes"; });
+  await page.locator(".draft-choice summary").focus();
+  await page.keyboard.press("Enter");
+  await page.locator('.draft-choice [data-server="2"]').focus();
+  await page.keyboard.press("Space");
+  await page.waitForFunction(() => {
+    const all = [...document.querySelectorAll(".draft-station .draft-answer")];
+    return all.length === 2 && all[1].textContent.includes("No response");
+  });
+  assert.equal(await page.locator(".draft-station .draft-answer[data-before]").count(), 1, "the first answer stays");
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.server), "2");
+  assert.equal((await page.locator(".draft-choice summary").textContent()).trim(), "Servers asked: 2 of 2");
+  await page.locator('[data-action="draft-choice-reset"]').focus();
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.querySelectorAll(".draft-station .draft-source").length === 1);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/station.png` });
+
   // On a telephone the page does not scroll sideways.
   await page.setViewportSize({ width: 390, height: 800 });
   for (const path of [PAGE, `${PAGE}/1`]) {
@@ -166,7 +223,7 @@ async function walk(browser, base) {
 for (const name of browsers) {
   const dir = mkdtempSync(join(tmpdir(), "elzevir-servers-"));
   writeFileSync(join(dir, "elzevir.lock"), "");
-  execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "adm", "--admin"], {
+  execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "adm", "--admin", "--cataloguing"], {
     env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password },
   });
   const { server, base } = await serve(dir);

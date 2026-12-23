@@ -16,6 +16,7 @@ mod library;
 mod linking;
 mod merge;
 mod merge_holds;
+mod merge_preview;
 mod merge_refusals;
 mod merge_titles;
 mod merge_whole;

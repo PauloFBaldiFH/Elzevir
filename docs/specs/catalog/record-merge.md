@@ -1,6 +1,6 @@
 # Merging duplicate records (v0)
 
-> Status: v0, evolution roadmap item `W3-04`, in five slices: Instances, the hold queue and the undoing; Works and Hubs; the comparison and the `M` key; the addresses of what was absorbed; possible duplicates and the undoing of an authority merge. This text covers the first two slices. Governed by [ADR 0026](../../adr/0026-undoing-catalog-changes-and-merging-records.md), decisions 1 to 3 and 7 to 12. Basis: the [interaction specification](../../UI_BIBFRAME_INTERACTION_SPEC.md), §7; [deleting and the bin](record-bin.md); [undoing the last change](undo.md); [moving](moving.md); [holds](../circulation/holds.md). Criterion: **no reference is left to the absorbed record, nothing it said is lost in silence, and the merge is undone whole or refused with what stands in the way.**
+> Status: v0, evolution roadmap item `W3-04`, in five slices: Instances, the hold queue and the undoing; Works and Hubs; the comparison and the `M` key; the addresses of what was absorbed; possible duplicates and the undoing of an authority merge. This text covers the first three; the `M` key, dragging and undoing on the screen come next. Governed by [ADR 0026](../../adr/0026-undoing-catalog-changes-and-merging-records.md), decisions 1 to 3 and 7 to 12. Basis: the [interaction specification](../../UI_BIBFRAME_INTERACTION_SPEC.md), §7; [deleting and the bin](record-bin.md); [undoing the last change](undo.md); [moving](moving.md); [holds](../circulation/holds.md). Criterion: **no reference is left to the absorbed record, nothing it said is lost in silence, and the merge is undone whole or refused with what stands in the way.**
 
 ## 1. The command
 
@@ -92,13 +92,27 @@
 25. **The bin.** An Instance that was in the bin and comes back goes to the Work that stayed, a Work goes to the Hub that stayed, and a relation or a statement that named what was absorbed names what stayed. When the merge is undone later, they stay where they came back to.
 26. **Undoing** is `catalog.undo_merge`. The manifest holds the image of the kept block before and after, the number of each Instance or Work that moved, the relations of other Works and the statements of other entities before and after, and the places in saved lists. What stands in the way, besides item 17: the kept Work is in another Hub than the merge left it in; an Instance or a Work that moved is now in a third block or in the bin; the relations of another Work that the merge changed have changed since.
 
-## 8. Source in Koha
+## 8. The comparison
+
+27. **"Merge…"** is on each Hub, Work and Instance of the canvas, for whoever has `merge_records`. It opens a dialog about the block that **goes**. The person finds the one that **stays**, of the same level, by title, author, ISBN or barcode; a Hub is found by one of its Works. "Swap" keeps the two and turns the direction.
+28. **Side by side.** Once the two are chosen, the dialog shows, in this order:
+    - *Choose what stays*: each part in conflict (items 2, 20 and 23), with both values and none marked. "Use everything from the block that stays" answers them all in one act, and any answer can then be changed. Two Hubs with one title are told apart by their number;
+    - *The block that stays gains*: what the union adds to it, property by property, or that it gains nothing;
+    - *What moves*: how many Items, Instances or Works, holds, subscriptions, order lines, suggestions, places in lists, covers and deposits move, and how many other descriptions will name the one that stays;
+    - the question about the block left empty above (items 4 and 22), when there is one;
+    - every property of the two, side by side, folded until asked for.
+29. The two sides use the names of the form of each block, and the values are said as the catalog says them: a code by its name, another block by its title.
+30. **The queue** is said when a hold moves: the order it will have, each place by the record it comes from, up to 12 places and the number of the rest. Never who waits: the catalog's HTML has no patron data.
+31. **"Merge" waits for every answer**, and the focus starts on "Cancel", so the `Enter` that opened the dialog never merges. What is known to refuse the merge before any answer (items 9 and 10, or more than one record holds) shows in place of the choices, and nothing is offered.
+32. **A refusal draws the dialog again**, with the reason, the two as they are now, and the answers about the description already given. Another version of one of them is said as somebody's change. After the merge the dialog says what moved, what went to the bin for being left empty, and links to the block that stayed.
+
+## 9. Source in Koha
 
 `Koha::Biblio::merge_with`, `Koha::Items::move_to_biblio`, `C4::Reserves::MergeHolds`, `cataloguing/merge.pl`. Koha has one level only, the record, so the merge of Works and Hubs has no source there. In its merge the person chooses the MARC of the result field by field, and nothing is undone. The order of the queue is a parity area (item 6). The rest is an improvement.
 
-## 9. Out of scope
+## 10. Out of scope
 
 - Merging records of different levels, and more than two at a time: a second merge into the same record does it.
-- The screen, the public addresses and the list of possible duplicates: the next slices of `W3-04`.
+- The `M` key, dragging, undoing on the screen, the public addresses and the list of possible duplicates: the next slices of `W3-04`.
 
-Tests: `crates/elzevir-app/src/record_merge/mod.rs`, `crates/elzevir-store/tests/record_bin/merge*.rs` (`merge_whole.rs` declares what happens to every table that names an Instance, and `merge_titles.rs` has the Works and the Hubs).
+Tests: `crates/elzevir-app/src/record_merge/mod.rs`, `crates/elzevir-store/tests/record_bin/merge*.rs` (`merge_whole.rs` declares what happens to every table that names an Instance, `merge_titles.rs` has the Works and the Hubs, and `merge_preview.rs` compares what the dialog counts with what the merge moves), `crates/elzevir-web/tests/staff_catalog/merging_blocks.rs`, `e2e/catalog-merge.mjs`.

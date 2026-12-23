@@ -180,11 +180,17 @@ fn a_file_is_refused_on_the_page_with_what_to_do() {
     assert_eq!(noted, 0, "a file that was refused did not run");
 }
 
-/// The most memory the server ever held, in KiB. Only Linux says.
-fn peak(server: u32) -> Option<u64> {
+/// A line of what Linux says of the memory of the server, in KiB. No other system says it.
+fn memory(server: u32, line: &str) -> Option<u64> {
     let status = std::fs::read_to_string(format!("/proc/{server}/status")).ok()?;
-    let line = status.lines().find(|line| line.starts_with("VmHWM:"))?;
+    let line = status.lines().find_map(|found| found.strip_prefix(line))?;
     line.split_whitespace().nth(1)?.parse().ok()
+}
+
+/// Forgets the most memory the server held so far, and returns what it holds now.
+fn held(server: u32) -> Option<u64> {
+    std::fs::write(format!("/proc/{server}/clear_refs"), "5").ok()?;
+    memory(server, "VmRSS")
 }
 
 #[test]
@@ -201,27 +207,24 @@ fn a_file_of_300_000_lines_has_them_all_and_takes_no_more_memory() {
     let page = run(addr, &sender, &path, every);
     assert!(page.contains("300000 lines in the whole report."), "{page}");
 
-    // A quarter of the lines first: whatever a file takes, four times as many take no more,
-    // also sorted by a title, which no index gives.
-    let mut peaks = Vec::new();
-    for (answers, lines) in [("q.branch=72", LINES / 4), (every, LINES)] {
-        for format in ["csv", "tsv", "json", "ods", "xlsx"] {
-            let began = std::time::Instant::now();
-            let form = format!("{answers}&sort=2&format={format}");
-            let (headers, body) = download(addr, &sender, &path, &form);
-            assert!(headers.starts_with("HTTP/1.0 200"), "{format}: {headers}");
-            let (bytes, took) = (body.len(), began.elapsed());
-            println!("{lines} lines as {format}: {bytes} bytes in {took:?}");
-            assert_eq!(count(format, body), lines, "{format}");
+    // What writing each file adds to what the server holds, also sorted by a title, which no
+    // index gives. To start it once took more than any file does, and not always the same, so
+    // the most it ever held says nothing of them. A file takes 10 MiB or so, whatever its
+    // lines; these, all in memory, take over 80 MiB.
+    for format in ["csv", "tsv", "json", "ods", "xlsx"] {
+        let before = held(server.0.id());
+        let began = std::time::Instant::now();
+        let form = format!("{every}&sort=2&format={format}");
+        let (headers, body) = download(addr, &sender, &path, &form);
+        assert!(headers.starts_with("HTTP/1.0 200"), "{format}: {headers}");
+        let (bytes, took) = (body.len(), began.elapsed());
+        println!("{format}: {bytes} bytes in {took:?}");
+        if let Some((before, most)) = before.zip(memory(server.0.id(), "VmHWM")) {
+            let added = most.saturating_sub(before);
+            println!("{format}: {added} KiB over {before} KiB");
+            assert!(added < 32 * 1024, "{format}: {added} KiB over {before} KiB");
         }
-        peaks.extend(peak(server.0.id()));
-    }
-    if let [quarter, whole] = peaks[..] {
-        println!("peak memory: {quarter} KiB, then {whole} KiB");
-        assert!(
-            whole - quarter < 8 * 1024,
-            "{quarter} KiB, then {whole} KiB"
-        );
+        assert_eq!(count(format, body), LINES, "{format}");
     }
 }
 
