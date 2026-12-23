@@ -334,6 +334,7 @@ fn server(name: &str) -> crate::source_servers::ServerEntry {
         timeout_seconds: 10,
         country: None,
         state: s::ServerState::InUse,
+        login: s::ServerLogin::default(),
     }
 }
 

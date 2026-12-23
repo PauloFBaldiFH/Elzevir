@@ -7,9 +7,10 @@ use std::collections::BTreeMap;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::drafts::DraftField;
 use elzevir_app::source_servers::{
-    Brought, QuerySettings, RecordCharset, RecordSyntax, ServerAccess, ServerCommand, ServerEntry,
-    ServerError, ServerId, ServerOutput, ServerRecords, ServerRefusal, ServerState, SourceServer,
-    SourceServers, SruAccess, SruVersion, Step, Z3950Access,
+    Brought, PasswordState, QuerySettings, RecordCharset, RecordSyntax, ServerAccess,
+    ServerCommand, ServerEntry, ServerError, ServerId, ServerLogin, ServerOutput, ServerRecords,
+    ServerRefusal, ServerState, SourceServer, SourceServers, SruAccess, SruVersion, Step,
+    Z3950Access,
 };
 use elzevir_app::staff::{Permission, StaffId};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Row, named_params, params, types::Type};
@@ -185,7 +186,7 @@ fn edit(db: &Connection, id: ServerId, entry: &ServerEntry) -> Result<ServerOutp
     Ok(ServerOutput::Saved { id, row_version })
 }
 
-/// Runs `sql` with the columns of `entry`, and writes the indexes of its search fields.
+/// Runs `sql` with the columns of `entry`, and writes its search fields and its login.
 fn write(
     db: &Connection,
     sql: &str,
@@ -227,6 +228,22 @@ fn write(
         db.execute(
             "INSERT INTO source_server_fields (server_id, field, index_name) VALUES (?1, ?2, ?3)",
             params![id, field, index],
+        )?;
+    }
+    db.execute(
+        "DELETE FROM source_server_logins WHERE server_id = ?1",
+        [id],
+    )?;
+    if entry.login != ServerLogin::default() {
+        let (password, file) = match &entry.login.password {
+            PasswordState::None => ("none", None),
+            PasswordState::Needed => ("needed", None),
+            PasswordState::Kept(file) => ("kept", Some(file)),
+        };
+        db.execute(
+            "INSERT INTO source_server_logins (server_id, group_name, login, password, file)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![id, entry.login.group, entry.login.name, password, file],
         )?;
     }
     Ok((ServerId(id), row_version))
@@ -383,15 +400,56 @@ fn read(db: &Connection) -> rusqlite::Result<Vec<SourceServer>> {
             .or_default()
             .insert(row.get(1)?, row.get(2)?);
     }
+    let mut logins = logins(db)?;
     db.prepare_cached("SELECT * FROM source_servers ORDER BY position, id")?
         .query_map([], |row| {
             let id = row.get("id")?;
-            server(row, id, fields.remove(&id).unwrap_or_default())
+            let login = logins.remove(&id).unwrap_or_default();
+            server(row, id, fields.remove(&id).unwrap_or_default(), login)
         })?
         .collect()
 }
 
-fn server(row: &Row<'_>, id: i64, fields: StoredFields) -> rusqlite::Result<SourceServer> {
+/// The logins of the servers that have one. A database of the version before this one, which
+/// the command line may read, has no table of them.
+fn logins(db: &Connection) -> rusqlite::Result<BTreeMap<i64, ServerLogin>> {
+    if !has_table(db, "source_server_logins")? {
+        return Ok(BTreeMap::new());
+    }
+    db.prepare_cached(
+        "SELECT server_id, group_name, login, password, file FROM source_server_logins",
+    )?
+    .query_map([], |row| {
+        let state: String = row.get(3)?;
+        let password = match (&*state, row.get(4)?) {
+            ("kept", Some(file)) => PasswordState::Kept(file),
+            ("needed", _) => PasswordState::Needed,
+            _ => PasswordState::None,
+        };
+        let login = ServerLogin {
+            group: row.get(1)?,
+            name: row.get(2)?,
+            password,
+        };
+        Ok((row.get(0)?, login))
+    })?
+    .collect()
+}
+
+fn has_table(db: &Connection, name: &str) -> rusqlite::Result<bool> {
+    db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)",
+        [name],
+        |row| row.get(0),
+    )
+}
+
+fn server(
+    row: &Row<'_>,
+    id: i64,
+    fields: StoredFields,
+    login: ServerLogin,
+) -> rusqlite::Result<SourceServer> {
     let kind: String = row.get("kind")?;
     let access = if kind == "sru" {
         ServerAccess::Sru(SruAccess {
@@ -424,6 +482,7 @@ fn server(row: &Row<'_>, id: i64, fields: StoredFields) -> rusqlite::Result<Sour
             timeout_seconds: row.get("timeout_seconds")?,
             country: row.get("country")?,
             state: named(row, "state", ServerState::from_name)?,
+            login,
         },
     })
 }
@@ -474,13 +533,7 @@ pub fn source_servers_at(path: &std::path::Path) -> Result<Option<Vec<SourceServ
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )?;
     // A database of an earlier version has no list yet.
-    let listed: bool = db.query_row(
-        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table'
-                       AND name = 'source_server_entry')",
-        [],
-        |row| row.get(0),
-    )?;
-    if !listed {
+    if !has_table(&db, "source_server_entry")? {
         return Ok(None);
     }
     let servers = read(&db)?;
