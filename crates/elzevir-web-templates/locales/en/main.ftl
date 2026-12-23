@@ -1524,6 +1524,18 @@ call-all = Always
 call-later = From the second
 call-never = Never
 call-separator = Separator between parts
+call-trial = Try with a book of the library
+call-trial-hint = Scan the barcode of a book to see the number this profile would give it. Nothing is saved, and the book keeps its number.
+call-trial-barcode = Barcode of a book
+call-trial-see = See its number
+call-trial-empty = Scan or type the barcode of a book.
+call-trial-unknown = No book has the barcode “{ $barcode }”. Check it and try again.
+call-trial-number = With this profile: { $number }
+call-trial-today = On the book today: { $number }
+call-trial-none = The book has no call number today.
+call-trial-classes = The record has more than one classification number ({ $numbers }). This example uses { $used }. When you generate the number of a book, Elzevir asks which one to use.
+call-trial-no-data = Not shown, because the record or the book does not have it: { $parts }.
+call-trial-rule = Left out by the rules of this profile: { $parts }.
 call-starters = Start from a ready profile
 call-starters-hint = Choose the one closest to your library. It fills the fields below, and nothing is saved until you save. The number beside each one is a fictional example.
 call-starter-school = School or small library, with the first three letters of the author
@@ -9934,6 +9946,22 @@ opac-rules-error-too-many = Nothing was saved: { $given } rules are marked and t
 opac-rules-error-unregistered = Nothing was saved: a branch, shelving location, collection or circulation policy you marked was deleted meanwhile. It is no longer in the list; save again.
 opac-rules-error-category = Nothing was saved: a patron category you marked was deleted meanwhile. It is no longer in the list; save again.
 opac-rules-error-no-status = Nothing was saved: number 0 of “{ $status }” means an item with nothing wrong. Mark another number.
+opac-on-order-title = Items on the way
+choice-opac-on-order = Say in the OPAC how many items of a title were ordered and did not come yet?
+choice-opac-on-order-search = opac, on order, ordered, on the way, purchase, acquisition, coming, OPACAcquisitionDetails
+opac-on-order-no = No: the public sees a title only by the items the library has
+opac-on-order-yes = Yes: “On the way”, with how many, in the search and on the record. Never the vendor or the price
+opac-on-order-titles = { $count ->
+    [0] No title of the OPAC has items on the way now.
+    [one] 1 title of the OPAC has items on the way now.
+   *[other] { $count } titles of the OPAC have items on the way now.
+}
+opac-on-order-saved = Saved. It is already in force.
+opac-on-order-error-stale = Nothing was saved: someone changed the catalog settings meanwhile. The choice below is the one in force now; choose again and save.
+opac-on-the-way = { $count ->
+    [one] On the way: 1 item ordered
+   *[other] On the way: { $count } items ordered
+}
 
 ## What waits for the cataloger (docs/specs/catalog/quality-rules.md, section 5).
 to-catalog-title = Titles received to catalog

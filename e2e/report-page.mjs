@@ -198,12 +198,12 @@ async function run(name) {
     await late.close();
     await page.goto(`${base}/equipe/relatorios/estudio/montar`);
     await ready(page);
-    const made = await page.evaluate(async (definition) => {
+    const made = await page.evaluate(async ([definition, name]) => {
       const body = new URLSearchParams(new FormData(document.getElementById("report-editor")));
-      body.set("name", "Asks");
+      body.set("name", name);
       body.set("definition", JSON.stringify(definition));
       return (await fetch(location.href, { method: "POST", body })).url;
-    }, asking);
+    }, [asking, `Asks in ${name}`]);
     await page.goto(made);
     await ready(page);
     await page.getByRole("button", { name: "Run report" }).click();

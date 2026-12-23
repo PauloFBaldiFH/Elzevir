@@ -68,6 +68,7 @@ function library() {
   for (const [title, number] of [["Synthetic shelf before", "100 AAA"], ["Synthetic shelf after", "900 ZZZ"]]) {
     db.prepare("INSERT INTO items (instance_id, home_branch, holding_branch, policy_id, call_number) SELECT id, 1, 1, 1, ? FROM instances WHERE title = ?").run(number, title);
   }
+  db.prepare("UPDATE items SET barcode = 'T1' WHERE call_number = '100 AAA'").run();
   db.close();
   return dir;
 }
@@ -162,7 +163,7 @@ async function buildLayout(context, base, name) {
   assert.equal(await layout.inputValue(), "v. {volume};{class}", `${name}: the volume moved up`);
   // The first row cannot go up, so the focus goes to the button that still works.
   assert.equal(await page.evaluate(() => document.activeElement.getAttribute("aria-label")), "Move down: Volume");
-  await until(page, async () => (await form.locator("output").textContent()).includes("v. 3 005.1"), `${name}: the examples of the new order`);
+  await until(page, async () => (await form.locator(":scope > output").textContent()).includes("v. 3 005.1"), `${name}: the examples of the new order`);
 
   await form.getByRole("checkbox", { name: "Copy number" }).check();
   assert.equal(await page.evaluate(() => document.activeElement.closest("li")?.dataset.part), "copy", `${name}: the focus stays on the part marked`);
@@ -203,6 +204,28 @@ async function buildLayout(context, base, name) {
   assert.equal(await fresh.locator('input[name="layout"]').inputValue(), "{class};{notation};v. {volume};ex. {copy}", `${name}: the ready layout`);
   assert.equal(await fresh.locator('select[name="method"]').inputValue(), "letters");
   assert.ok(await fresh.getByRole("checkbox", { name: "Volume" }).isChecked(), `${name}: its parts are marked`);
+
+  // The profile in the form is tried with a book, by its barcode and Enter (section 38).
+  const trial = fresh.locator(".call-trial");
+  const barcode = trial.getByRole("textbox", { name: "Barcode of a book" });
+  const told = trial.locator("output");
+  await barcode.fill("T1");
+  await barcode.press("Enter");
+  await told.filter({ hasText: "On the book today: 100 AAA" }).waitFor();
+  const proposed = async () => /With this profile: (.*)/.exec(await told.textContent())[1];
+  const letters = await proposed();
+  assert.match(letters, / [A-Z]{3}$/, `${name}: the number of the book`);
+  assert.match(await told.textContent(), /does not have it: volume, copy number/);
+  assert.match(page.url(), /modelo=school/, `${name}: a reader's Enter does not save`);
+  assert.equal(await barcode.inputValue(), "", `${name}: the field is ready for the next book`);
+  assert.ok(await barcode.evaluate((field) => field === document.activeElement), `${name}: and keeps the focus`);
+  // A change of the profile shows the new number of the same book.
+  await fresh.getByRole("checkbox", { name: "Author notation" }).uncheck();
+  await page.waitForFunction((old) => !document.querySelector("#call-new .call-trial output").textContent.includes(old), `${letters}\n`);
+  assert.equal(await proposed(), letters.replace(/ [A-Z]{3}$/, ""), `${name}: the number without the notation`);
+  await barcode.fill("T9");
+  await barcode.press("Enter");
+  await told.filter({ hasText: "No book has the barcode “T9”" }).waitFor();
   await page.close();
 }
 
