@@ -75,6 +75,7 @@ fn a_checkout_is_in_the_patron_and_the_item_history() {
         due: now(),
         alerts: Vec::new(),
         before: before(Some(7)),
+        returned_from: None,
     }));
     assert_eq!(
         touched(&command, &output),
@@ -87,6 +88,35 @@ fn a_checkout_is_in_the_patron_and_the_item_history() {
             id(AuditEntity::Hold, 7),
         ])
     );
+}
+
+/// Whoever had the Item, when the checkout returned it first, has it in their History too.
+#[test]
+fn a_checkout_that_returns_the_item_first_is_in_the_history_of_who_had_it() {
+    let command = WriteCommand::Circulation(CirculationCommand::Checkout(CheckoutRequest {
+        patron: PatronId(5),
+        barcode: "0042".to_owned(),
+        desk: BranchId(1),
+        on_site: false,
+        confirmed: true,
+        exception: None,
+        keep_loan_period: false,
+        chosen_due: None,
+        at: now(),
+    }));
+    let output = WriteOutput::Circulation(CirculationOutput::CheckedOut(CheckedOut {
+        loan: LoanId(9),
+        due: now(),
+        alerts: Vec::new(),
+        before: before(None),
+        returned_from: Some(PatronId(7)),
+    }));
+    let Touched::Entities(touched) = touched(&command, &output) else {
+        panic!("a checkout touches entities");
+    };
+    for patron in [5, 7] {
+        assert!(touched.contains(&id(AuditEntity::Patron, patron)));
+    }
 }
 
 /// A checkout that found the Item at home and filled the patron's hold `hold`.

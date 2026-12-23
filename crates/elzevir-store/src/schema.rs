@@ -1250,7 +1250,13 @@ const MIGRATIONS: &[&str] = &[
     // 291: whether the OPAC says how many copies of a title are on the way (orders.md, item
     // 24a), a column added by `on_the_way::add_choice` when missing.
     "SELECT 1;",
-    // 292: the channel each hold was placed through (holds.md, item 7), two columns and an
+    // 292: the rows of the block matrix (desk-exceptions.md, items 21 to 31), columns added by
+    // `circulation_settings::add_checkout_block_columns`,
+    // `circulation_settings::add_checkin_block_columns`,
+    // `circulation_settings::add_patron_block_columns`,
+    // `circulation_settings::add_auto_return_column`.
+    "",
+    // 293: the channel each hold was placed through (holds.md, item 7), two columns and an
     // index that `hold_channel::migrate` adds when missing.
     "SELECT 1;",
 ];
@@ -1377,7 +1383,7 @@ const ACCOUNT_MESSAGES_VERSION: i64 = 248;
 /// The migration that adds the name of the form a payment came from (W2-07).
 const PAYMENT_SEND_VERSION: i64 = 249;
 /// The migration that keeps the channel of a hold (RS4-04).
-const HOLD_CHANNEL_VERSION: i64 = 292;
+const HOLD_CHANNEL_VERSION: i64 = 293;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1428,6 +1434,8 @@ const LOAN_COUNTS_VERSION: i64 = 289;
 const LIBRARY_CHOICES_VERSION: i64 = 290;
 /// The migration that adds the choice of showing the copies on the way.
 const ON_THE_WAY_VERSION: i64 = 291;
+/// The migration that adds the rows of the block matrix.
+const BLOCK_ROWS_VERSION: i64 = 292;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1711,6 +1719,12 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_hold_columns(connection)?;
         }
         ON_THE_WAY_VERSION => crate::on_the_way::add_choice(connection)?,
+        BLOCK_ROWS_VERSION => {
+            crate::circulation_settings::add_checkout_block_columns(connection)?;
+            crate::circulation_settings::add_checkin_block_columns(connection)?;
+            crate::circulation_settings::add_patron_block_columns(connection)?;
+            crate::circulation_settings::add_auto_return_column(connection)?;
+        }
         _ => {}
     }
     Ok(())
