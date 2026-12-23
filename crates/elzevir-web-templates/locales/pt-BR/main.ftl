@@ -9905,6 +9905,7 @@ ai-usage-photos = Lotes de fotografias
 ai-usage-failed = Falhas
 ai-usage-open = Sem resultado registrado
 ai-usage-input = Tokens de entrada
+ai-usage-cached = { $count } do cache do provedor
 ai-usage-output = Tokens de saída
 ai-usage-reported = Solicitações com contagem de tokens
 ai-usage-partial = Os totais incluem apenas os dados informados pelo provedor. O consumo das demais solicitações é desconhecido.
@@ -10088,7 +10089,7 @@ ai-use-person = Pessoa
 ai-use-function = Função
 ai-use-requests = Pedidos
 ai-use-unknown = desconhecido
-ai-use-cost = Tokens são a medida pela qual a empresa cobra. O preço está na tabela dela e na sua conta.
+ai-use-cost = Tokens são a medida pela qual a empresa cobra. O que ela lê do próprio cache, poucos minutos depois de ler pela primeira vez, custa menos. O preço está na tabela dela e na sua conta.
 ai-limits-heading = Limites do dia
 ai-limits-hint = A contagem recomeça à meia-noite. Deixe o campo vazio para não ter limite. Zero impede todos os pedidos novos.
 ai-limits-institution = Pedidos por dia na biblioteca toda
@@ -11775,6 +11776,7 @@ vendors-count = { $total ->
     [one] { $shown } de { $total } fornecedor
    *[other] { $shown } de { $total } fornecedores
 }
+vendors-range = Fornecedores { $first } a { $last } de { $total }, por nome
 vendors-name = Nome
 vendors-state = Situação
 vendors-contacts = Contatos
