@@ -173,8 +173,10 @@ async function check(name, browser, base) {
   assert.equal(await text(page.locator(".subscription-years")), `${year}45.50${year - 1}40.00`);
   if (process.env.ELZEVIR_EVIDENCE) await page.screenshot({ path: join(process.env.ELZEVIR_EVIDENCE, `${name}.png`), fullPage: true });
 
-  // On a phone nothing runs over the side.
+  // On a phone nothing runs over the side, once the relation map has put its cords away: it
+  // does so in the frame after the window changes.
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForFunction(() => document.querySelectorAll(".relation-map .cord-path").length === 0);
   const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(over <= 0, `${name}: the page fits a phone (${over} px over)`);
   if (process.env.ELZEVIR_EVIDENCE) await page.screenshot({ path: join(process.env.ELZEVIR_EVIDENCE, `${name}-phone.png`), fullPage: true });
