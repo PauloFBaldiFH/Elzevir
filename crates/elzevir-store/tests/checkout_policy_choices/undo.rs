@@ -159,10 +159,11 @@ fn wants_notices(library: &Library, patron: PatronId) {
 }
 
 /// What a hold may have besides its place, by column.
-const HOLD_DATA: [(&str, &str); 3] = [
+const HOLD_DATA: [(&str, &str); 4] = [
     ("starts_on", "2026-11-19"),
     ("wanted_until", "2026-12-30"),
     ("note", "Large print, please"),
+    ("passed_on", "2026-11-18"),
 ];
 
 fn hold_data(library: &Library, hold: HoldId) {
