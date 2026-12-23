@@ -90,6 +90,7 @@ pub fn convert(old: &studio::Definition) -> Result<Definition, Unconverted> {
         Some(aggregation) => Show::Summary(Summary {
             groups: groups(source, &old.group_by)?,
             measures: measures(source, &old.columns, aggregation)?,
+            order: Vec::new(),
         }),
     };
     let mut asks = false;

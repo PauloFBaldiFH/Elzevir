@@ -53,6 +53,7 @@ mod payment_sent_again;
 mod refusal_pages;
 mod report_favorites;
 mod report_questions;
+mod shelf_sessions;
 mod store_access;
 mod title_history;
 
