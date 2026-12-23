@@ -629,6 +629,7 @@ fn without_patron(entry: &TrailEntry) -> What {
         patron: None,
         // One that cannot be read is left out, as any other part of such a command.
         exception: field("exception")
+            .or_else(|| field("reason"))
             .and_then(|exception| serde_json::from_value(exception.clone()).ok()),
         // An on-site loan ends today whatever the field said.
         chosen_due: field("chosen_due")
@@ -656,6 +657,13 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             exception: request.exception.clone(),
             // An on-site loan ends today whatever the field said.
             chosen_due: request.chosen_due.filter(|_| !request.on_site),
+        },
+        CirculationCommand::UndoCheckout(request) => What::Done {
+            kind: entry.kind.clone(),
+            barcode: Some(request.barcode.clone()),
+            patron: Some(request.patron.0),
+            exception: Some(request.reason.clone()),
+            chosen_due: None,
         },
         CirculationCommand::Checkin(request) => match &request.returned {
             Some(date) if minute(date.moment()) != minute(&request.at) => What::Returned {

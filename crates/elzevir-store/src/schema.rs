@@ -1214,11 +1214,15 @@ const MIGRATIONS: &[&str] = &[
     // (privacy-policy-consent.md), with the columns `account_closing::add_columns` adds when
     // missing.
     include_str!("policy_answers.sql"),
-    // 280: whose password the staff set, and whether such a patron has to choose another one
+    // 280: the permission to post manual charges and credits (account.md, item 38).
+    include_str!("manual_charges.sql"),
+    // 281: the permissions to discount and to refund a charge (account.md, items 45 and 46).
+    include_str!("charge_reductions.sql"),
+    // 282: whose password the staff set, and whether such a patron has to choose another one
     // (patron-account.md, items 84 to 90): the two columns
     // `staff_set_passwords::add_columns` adds when missing.
     "",
-    // 281: the fields that split the loan counts of the patron record (loan-counts.md, item
+    // 283: the fields that split the loan counts of the patron record (loan-counts.md, item
     // 5), the column `circulation_settings::add_loan_counts_column` adds when missing.
     "",
 ];
@@ -1379,9 +1383,9 @@ const SECOND_EMAIL_VERSION: i64 = 278;
 /// after a refusal (W2-26).
 const POLICY_ANSWERS_VERSION: i64 = 279;
 /// The migration of the passwords the staff set (W2-26).
-const STAFF_PASSWORDS_VERSION: i64 = 280;
+const STAFF_PASSWORDS_VERSION: i64 = 282;
 /// The migration of the loan counts of the patron record (W2-26).
-const LOAN_COUNTS_VERSION: i64 = 281;
+const LOAN_COUNTS_VERSION: i64 = 283;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.

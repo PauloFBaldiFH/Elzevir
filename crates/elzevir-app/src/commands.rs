@@ -8,7 +8,7 @@ use crate::reports::studio::LibraryChange;
 use crate::restrictions::StaffRestrictionCommand;
 use std::collections::BTreeSet;
 
-use elzevir_domain::account::PaymentKind;
+use elzevir_domain::account::{PaymentKind, Reduction};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
 use serde::{Deserialize, Serialize};
@@ -1460,6 +1460,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         // Koha: `circulate_remaining_permissions` for the desk, which here also marks
         // printed notices and sends notices again (staff-profiles.md, item 41).
         CirculationCommand::Checkout(_)
+        | CirculationCommand::UndoCheckout(_)
         | CirculationCommand::Checkin(_)
         | CirculationCommand::Renew(_)
         | CirculationCommand::MarkNotice { .. }
@@ -1497,8 +1498,17 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
             ..
         })
         | CirculationCommand::VoidCredit(_) => Permission::WriteOff,
+        // Koha: `updatecharges.manual_invoice` and `manual_credit`.
+        CirculationCommand::PostManual(_) => Permission::ManualCharges,
+        // Koha: `updatecharges.discount`, and `refund` with its payout.
+        CirculationCommand::ReduceCharge(request) => match request.reduction {
+            Reduction::Discount => Permission::Discount,
+            Reduction::Refund(_) => Permission::Refund,
+        },
         // Koha: `updatecharges.remaining_permissions`.
-        CirculationCommand::Pay(_) => Permission::ReceivePayments,
+        CirculationCommand::Pay(_) | CirculationCommand::UseCredits(_) => {
+            Permission::ReceivePayments
+        }
         // Koha: `parameters.manage_circ_rules`.
         CirculationCommand::SetRules(change) => change
             .needs()
