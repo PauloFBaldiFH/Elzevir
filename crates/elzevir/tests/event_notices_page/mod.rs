@@ -144,8 +144,6 @@ fn renewal_and_hold(data: &Path, patron: PatronId) {
             until: None,
             note: None,
             exception: None,
-            note: None,
-            exception: None,
         }),
     ] {
         submit(&store, WriteCommand::Circulation(command));
