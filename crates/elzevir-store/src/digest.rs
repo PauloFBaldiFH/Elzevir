@@ -89,7 +89,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
         // Covers are pictures kept beside the records, which no import brings.
         // The serial frequencies and numbering patterns are the library's settings, and its
         // subscriptions and their issues are the library's own work, which no import brings.
-        // Purchase suggestions are readers' requests, and currencies and vendors are the
+        // Purchase suggestions are readers' requests, and currencies, vendors and donors are the
         // library's acquisitions settings.
         // Lists of Instances are the library's and its readers' own choices.
         // Sheets, printer adjustments, label designs and batches are the library's printing
@@ -128,7 +128,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'subscriptions', 'subscription_renewals', 'subscription_irregular', 'serial_issues', 'subscription_history',
                             'suggestions', 'suggestion_reasons', 'availability_changes', 'opac_item_rules', 'opac_settings', 'opac_exempt_categories', 'opac_copy_changes', 'opac_record_changes', 'suggestion_changes',
                             'authority_distinct', 'agent_search_terms', 'subject_search_terms', 'agent_own_identifiers', 'subject_own_identifiers', 'authority_withdrawn_identifiers', 'currencies', 'koha_currencies', 'vendors', 'vendor_contacts', 'subscription_vendors', 'vendor_purchasing', 'vendor_payment_methods', 'vendor_other_names', 'vendor_contact_acquisitions', 'payment_methods', 'vendor_contracts', 'baskets', 'basket_users', 'order_lines', 'order_line_suggestions', 'order_line_items', 'basket_order_mails', 'order_cancel_reasons', 'order_line_cancellations', 'basket_groups', 'basket_group_baskets', 'order_line_transfers', 'order_line_claims', 'invoices', 'invoice_adjustments', 'adjustment_reasons', 'order_line_receipts', 'order_line_subscriptions', 'vendor_changes', 'order_line_changes', 'invoice_changes',
-                            'quality_rules', 'quality_settings', 'quality_misses', 'instances_to_catalog', 'record_defaults', 'order_arrivals',
+                            'quality_rules', 'quality_settings', 'quality_misses', 'instances_to_catalog', 'record_defaults', 'order_arrivals', 'donors',
                             'record_lists', 'record_list_entries', 'record_list_sharees',
                             'record_list_invitations',
                             'print_sheets', 'printer_adjustments', 'label_designs',

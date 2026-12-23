@@ -1,12 +1,21 @@
--- Undo migration 303 (the desk exceptions and the sign-ins to the OPAC).
+-- Undo migration 305 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;
--- Undo migration 302 (each renewal of a loan).
+-- Undo migration 304 (each renewal of a loan).
 DROP TABLE loan_renewals;
--- Undo migration 301 (the channel of a hold).
+-- Undo migration 303 (the channel of a hold).
 DROP INDEX IF EXISTS ended_holds_by_instance;
 ALTER TABLE ended_holds DROP COLUMN channel;
 ALTER TABLE holds DROP COLUMN channel;
+-- Undo migration 302 (the ages of the patron categories).
+DROP INDEX patrons_by_category_and_birth;
+ALTER TABLE patron_categories DROP COLUMN next_category_id;
+ALTER TABLE patron_categories DROP COLUMN age_from;
+ALTER TABLE patron_categories DROP COLUMN age_to;
+-- Undo migration 301 (the donors and the permission `gifts`).
+DROP TABLE donors;
+DELETE FROM staff_permissions WHERE permission = 'gifts';
+DELETE FROM staff_profile_permissions WHERE permission = 'gifts';
 -- Undo migration 300 (what undoes a merge of authorities).
 DROP TABLE authority_merge_works;
 DROP TABLE authority_merge_undo;

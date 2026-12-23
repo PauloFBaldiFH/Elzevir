@@ -927,6 +927,7 @@ patron-movement-messages = mensagens no cadastro
 patron-movement-requests = pedidos do leitor: sugestão de compra, alteração de dados, apagar os dados ou alerta de fascículo novo
 patron-movement-cards = carteirinha substituída ou em lote de impressão
 patron-movement-lists = listas: do catálogo público ou de circulação de fascículos
+patron-movement-donor = o cadastro do leitor como doador da biblioteca
 patron-movement-guarantor = outros leitores que têm este como responsável
 patron-movement-desk = operações do balcão no registro de auditoria
 registries-saved = Alteração salva.
@@ -3719,6 +3720,10 @@ trail-part-vendor-active = Ativo
 trail-part-vendor-notes = Notas para a equipe
 trail-part-vendor-contacts = Contatos
 trail-part-vendor-purchasing = Endereço e dados de pedido e faturamento
+trail-gifts-add-donor = Doador cadastrado
+trail-gifts-edit-donor = Doador alterado
+trail-gifts-erase-donor = Dados do doador apagados
+trail-gifts-delete-donor = Doador apagado
 trail-acquisitions-add-vendor = Fornecedor cadastrado
 trail-acquisitions-edit-vendor = Fornecedor alterado:
 trail-acquisitions-edit-vendor-whole = Fornecedor alterado (sem registro anterior no Histórico para comparar)
@@ -3837,6 +3842,7 @@ trail-patrons-update-category = Categoria salva: { $name }
 trail-patrons-delete-category = Categoria apagada
 trail-patrons-set-category-guarantee = Regras de fiadores alteradas
 trail-patrons-set-category-expiry-notice = Mudou se todos são avisados de que a inscrição está perto do fim
+trail-patrons-set-category-ages = Idades da categoria alteradas
 trail-patrons-set-category-self-renewal = Renovação pelo leitor alterada
 trail-circ-set-due-notices = Avisos de vencimento alterados
 trail-catalog-settings-profile = Perfil de número de chamada alterado
@@ -4415,6 +4421,7 @@ opac-privacy-kept-guarantors = Seus fiadores
 opac-privacy-kept-guarantees = Leitores de quem você é fiador
 opac-privacy-kept-detail-request = Seu pedido de mudança de dados, aguardando
 opac-privacy-kept-erasure-request = Seu pedido de apagar os seus dados
+opac-privacy-kept-donor = Seu cadastro como doador da biblioteca
 opac-privacy-kept-password-recovery = Um link para escolher a senha, aguardando
 opac-privacy-kept-origins = Sistemas de onde veio o seu cadastro
 opac-privacy-kept-record-access = Vezes em que a equipe da biblioteca abriu o seu cadastro
@@ -8479,6 +8486,7 @@ staff-permission-invoices = Notas fiscais: criar, alterar e fechar
 staff-permission-reopen_invoices = Reabrir notas fiscais fechadas
 staff-permission-merge_invoices = Juntar notas fiscais
 staff-permission-delete_invoices = Apagar notas fiscais
+staff-permission-gifts = Doadores, doações e permutas
 staff-permission-receive = Pedidos atrasados, reclamações e recebimento
 staff-permission-delete_baskets = Apagar as cestas que gerencia, cancelando suas linhas
 staff-permission-basket_groups = Grupos de cestas: agrupar cestas fechadas, imprimir, reabrir e apagar os grupos
@@ -8544,6 +8552,7 @@ staff-permission-about-invoices = Abre Notas fiscais: cria, altera e fecha notas
 staff-permission-about-reopen_invoices = Na página da nota fiscal, reabre uma nota fechada. Anda junto com notas fiscais. Risco: muda contas já fechadas.
 staff-permission-about-merge_invoices = Abre Juntar notas fiscais e reúne notas do mesmo fornecedor em uma só. Risco: não pode ser desfeito.
 staff-permission-about-delete_invoices = Na página da nota fiscal, apaga a nota. Risco: ela não pode ser recuperada.
+staff-permission-about-gifts = Abre Doadores, cadastra e corrige quem dá material à biblioteca e apaga os dados deles. Risco: dados apagados não voltam.
 staff-permission-about-receive = Abre Pedidos atrasados, reclama ao fornecedor e recebe o que chegou.
 staff-permission-about-delete_baskets = Na página de uma cesta que esta pessoa gerencia, apaga a cesta e cancela suas linhas. Anda junto com cestas. Risco: não pode ser desfeito.
 staff-permission-about-basket_groups = Nos grupos de cestas do fornecedor, reúne cestas fechadas em um só envio. Anda junto com cestas.
@@ -8640,6 +8649,40 @@ guarantee-may-guarantee = Podem ser fiadores
 guarantee-limit-guarantees = Limite de dívida dos dependentes
 guarantee-limit-family = Limite de dívida da família
 patron-category-expiry-notice = Sempre avisar estes leitores de que a inscrição está perto do fim
+category-ages-title = Idades
+category-ages-intro = De que idade a que idade vai esta categoria. O cadastro de alguém de outra idade nela é recusado, e a ficha de quem passou da idade avisa. Ficar mais velho nunca impede um empréstimo nem uma edição.
+category-ages-field-from = A partir desta idade
+category-ages-field-to = Até esta idade
+category-ages-hint = Em anos completos, as duas incluídas. Vazio: sem limite desse lado. Quem não tem data de nascimento no cadastro não é conferido.
+category-ages-field-next = Quem passa da idade vai para
+category-ages-next-none = Nenhuma categoria é proposta
+category-ages-next-hint = A categoria que o leitor deve ter depois da maior idade.
+category-ages-from-only = { $from ->
+    [one] a partir de 1 ano
+   *[other] a partir de { $from } anos
+}
+category-ages-to-only = { $to ->
+    [0] menos de 1 ano
+    [one] até 1 ano
+   *[other] até { $to } anos
+}
+category-ages-both = { $to ->
+    [one] 1 ano
+   *[other] de { $from } a { $to } anos
+}
+category-ages-age = { $years ->
+    [0] Menos de 1 ano
+    [one] 1 ano
+   *[other] { $years } anos
+}
+category-ages-warning = { $age }: a categoria { $category } é para pessoas com esta idade: { $ages }.
+category-ages-warning-edit = Mudar a categoria
+category-ages-error-outside = A idade desta pessoa não é a da categoria; as idades estão ao lado do nome. Escolha outra categoria ou corrija a data de nascimento.
+opac-category-ages-error-outside = A idade que esta data de nascimento dá não é aceita aqui. Fale com a biblioteca.
+category-ages-error-age = As idades vão de 0 a 150, em anos completos.
+category-ages-error-order = A primeira idade é maior que a segunda. Corrija uma delas.
+category-ages-error-no-limit = Para dizer aonde os leitores vão depois, preencha a maior idade desta categoria.
+category-ages-error-next = Esta categoria não pode vir depois. Escolha outra.
 self-renewal-title = Renovação pelo leitor
 self-renewal-intro = Os leitores desta categoria podem renovar a própria inscrição pela conta deles, sem ir ao balcão. Uma restrição impede, e também uma dívida que impediria um empréstimo.
 self-renewal-offered = Os leitores desta categoria podem renovar a própria inscrição
