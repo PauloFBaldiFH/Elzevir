@@ -124,6 +124,7 @@
     { "route": "/equipe/leitores/{id}/conta/{line}/reembolso", "patron_data": true, "hub": "patrons", "kind": "operation", "access": "staff_bar::refunds", "name": "account-refund-title" },
     { "route": "/equipe/leitores/{id}/historico", "patron_data": true, "hub": "patrons", "kind": "record", "access": "staff_bar::circulates", "name": "trail-patron-title" },
     { "route": "/equipe/leitores/{id}/reservas/historico", "patron_data": true, "hub": "patrons", "kind": "record", "access": "staff_bar::circulates", "name": "hold-history-title" },
+    { "route": "/equipe/leitores/{id}/contagens", "patron_data": true, "hub": "patrons", "kind": "record", "access": "staff_bar::circulates", "name": "loan-counts-title" },
     { "route": "/equipe/leitores/alteracoes", "patron_data": true, "hub": "patrons", "kind": "worklist", "access": "patron_details::reviews_requests", "name": "patron-entries-title" },
     { "route": "/equipe/leitores/carteirinhas", "patron_data": true, "hub": "patrons", "kind": "print", "access": "patron_cards::prints_patron_cards", "name": "card-print-listed-title", "from": "/equipe/leitores" },
     { "route": "/equipe/leitores/lotes", "hub": "patrons", "kind": "worklist", "access": "staff_bar::manages_patrons", "name": "patron-batches-title", "words": ["batch", "many", "extend", "renew", "lote", "vários", "prorrogar"] },

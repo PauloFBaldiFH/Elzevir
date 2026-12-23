@@ -1,3 +1,4 @@
+-- Undo migration 289 (its column goes with `circulation_settings` below).
 -- Undo migration 288 (`patron_batch_rows`).
 DROP TABLE patron_batch_rows;
 -- Undo migration 287 (the loans by the day they were made).
