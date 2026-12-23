@@ -105,6 +105,7 @@ fn named<T>(
 
 /// The institution row, `circulation_settings`; empty when a fixture rebuilt a schema
 /// without it.
+#[expect(clippy::too_many_lines, reason = "one line for each column")]
 pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<CirculationRow> {
     Ok(connection
         .query_row(
