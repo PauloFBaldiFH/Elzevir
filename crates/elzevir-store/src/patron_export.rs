@@ -239,8 +239,9 @@ const LISTS: &[(&str, &str)] = &[
     (
         "record_access",
         "SELECT at, kind FROM audit_log
-         WHERE kind IN ('patrons.view', 'patrons.reveal_cpf', 'patrons.export')
+         WHERE kind IN ('patrons.view', 'patrons.consult', 'patrons.reveal_cpf', 'patrons.export')
            AND coalesce(json_extract(command, '$.Patrons.View'),
+                        json_extract(command, '$.Patrons.Consult'),
                         json_extract(command, '$.Patrons.RevealCpf'),
                         json_extract(command, '$.Patrons.Export')) = ?1
          ORDER BY seq",

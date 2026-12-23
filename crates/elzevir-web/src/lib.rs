@@ -129,7 +129,6 @@ mod import_sheets;
 mod importing;
 mod instance_move;
 mod inventory;
-mod inventory_snapshot;
 mod invoice_adjustments;
 mod invoice_lines;
 mod invoice_merge;
@@ -232,6 +231,7 @@ mod print_notices;
 mod print_preview;
 mod print_sheets;
 mod purchase_suggestions;
+mod quality_rules;
 mod quick_labels;
 mod record_fields;
 mod record_form;
@@ -560,6 +560,7 @@ pub struct AppState {
     /// The catalog settings (docs/specs/catalog/automatic-barcodes.md, item 16).
     catalog_settings: Option<Arc<dyn elzevir_app::catalog_settings::CatalogSettingsStore>>,
     opac_rules: Option<Arc<dyn elzevir_app::opac_rules::OpacRulesStore>>,
+    quality_rules: Option<Arc<dyn elzevir_app::quality_rules::QualityRulesStore>>,
     /// The circulation choices (docs/specs/operations/policy-choices.md, items 17 to 21).
     circulation_settings:
         Option<Arc<dyn elzevir_app::circulation_settings::CirculationSettingsStore>>,
@@ -767,6 +768,7 @@ impl AppState {
             appearance: None,
             catalog_settings: None,
             opac_rules: None,
+            quality_rules: None,
             circulation_settings: None,
             serials: None,
             subscriptions: None,
@@ -1268,6 +1270,17 @@ impl AppState {
         rules: Arc<dyn elzevir_app::opac_rules::OpacRulesStore>,
     ) -> Self {
         self.opac_rules = Some(rules);
+        self
+    }
+
+    /// Connects what the library expects of a record (docs/specs/catalog/quality-rules.md,
+    /// item 12). Without it, its page answers 404.
+    #[must_use]
+    pub fn with_quality_rules(
+        mut self,
+        rules: Arc<dyn elzevir_app::quality_rules::QualityRulesStore>,
+    ) -> Self {
+        self.quality_rules = Some(rules);
         self
     }
 
@@ -1900,6 +1913,10 @@ fn appearance_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/visibilidade",
             get(opac_rules::form).post(opac_rules::change),
+        )
+        .route(
+            "/equipe/admin/qualidade",
+            get(quality_rules::form).post(quality_rules::change),
         )
         .route(
             "/equipe/admin/aparencia",
