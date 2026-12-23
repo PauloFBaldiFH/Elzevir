@@ -534,14 +534,18 @@ impl Sms {
     }
 }
 
-/// The library's addresses in `[notices]`: for answers, for returned mail and for the report
-/// of overdue notices on paper.
-type Addresses = (Option<Mailbox>, Option<Address>, Option<Mailbox>);
+/// The library's addresses in `[notices]`: for answers, for returned mail, for the report of
+/// overdue notices on paper and for the one of holds passed on.
+type Addresses = (
+    Option<Mailbox>,
+    Option<Address>,
+    Option<Mailbox>,
+    Option<Mailbox>,
+);
 
 impl Notices {
-    /// The reply address, the return address and the one for the report of overdue notices on
-    /// paper, or which one is not an e-mail address. They stand
-    /// in `[notices]`, and not with the mail server, so that the switch from Koha can write
+    /// The [`Addresses`], or which one is not an e-mail address. They stand in `[notices]`,
+    /// and not with the mail server, so that the switch from Koha can write
     /// them before the library fills in its server.
     fn addresses(&self) -> Result<Addresses, String> {
         fn read<A: std::str::FromStr>(
