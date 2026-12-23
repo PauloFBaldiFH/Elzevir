@@ -47,7 +47,7 @@ keys-block-focus = Focus the block
 keys-block-go = Go to the family's Authorities, Hub, Work, Instance or Items
 keys-block-cords = See the relationships of the block, and go to the block at the other end
 keys-block-edit = Edit the block; on an Item, open the item grid on its row
-keys-block-move = Merge an authority, or move an Instance or an Item: choose where with the arrows, then Enter
+keys-block-move = Merge an authority, a Hub, a Work or an Instance, or move an Instance or an Item: choose where with the arrows, then Enter
 keys-block-new = New family
 keys-block-save = Save the block, or the grid's batch
 keys-grid-copy = In the item grid, copy the cell above
@@ -65,8 +65,11 @@ keys-record-due = Choose the due date of the next checkout
 keys-record-pay = Go to the payment in the Account section
 keys-record-slip = Open the checkout slip
 keys-choose-merge = Merge: choose the authority to keep with the arrows, then Enter. Esc cancels.
+keys-choose-merge-record = Merge: choose the block that stays with the arrows, then Enter. Esc cancels.
 keys-choose-move = Move: choose where with the arrows, then Enter. Esc cancels.
 keys-choose-none = No block on this screen can receive it. Open the family it goes to, then press M again.
+keys-drop-merge = Drop to merge the two. The next step compares them.
+keys-drop-move = Drop to move it here. The next step asks to confirm.
 bar-field = in { $field }
 bar-new = New
 bar-new-record = New record
@@ -7051,6 +7054,13 @@ patron-batch-state-done = { $changed } of { $asked } patrons changed
 patron-batch-state-stopped = Not finished: { $changed } of { $asked } patrons changed
 patron-batch-state-undone = Undone; { $changed } of { $asked } patrons had changed
 patron-batch-change-expires = End of the enrolment: { $day }
+patron-batch-change-category = Category: { $category }
+patron-batch-change-with-expires = , with the enrolment until { $day }
+patron-batch-change-with-notices = , with the notices of the category
+patron-batch-change-branch = Home branch: { $branch }
+patron-batch-change-field = { $field }: { $value }
+patron-batch-value-category = { $category }, enrolled until { $day }
+patron-batch-gone = number { $number } (deleted)
 patron-batch-title = Batch { $batch }
 patron-batch-new-title = Change many patrons
 patron-batch-new-hint = Choose the patrons and the change, and see what it would do. Nothing is written before you confirm.
@@ -7065,6 +7075,15 @@ patron-batch-to = to
 patron-batch-what = What to change
 patron-batch-expires = New end of the enrolment
 patron-batch-year = 12 months from today is { $day }.
+patron-batch-what-hint = A batch changes one thing. Mark it and fill in the box beside it; the other boxes do not count.
+patron-batch-choose = Choose
+patron-batch-new-category = New category
+patron-batch-new-branch = New branch
+patron-batch-new-value = New value of { $field }
+patron-batch-clear = Leave it empty
+patron-batch-field-only = Only for the category { $category }.
+patron-batch-move-hint = Nothing was changed yet. Choose what every patron of the batch takes from the new category, and see what will change.
+patron-batch-move-notices = Use the notices of the category in place of each patron's own
 patron-batch-see = See what will change
 patron-batch-preview = What will change
 patron-batch-changing = { $count ->
@@ -7076,6 +7095,18 @@ patron-batch-right = { $count ->
     [one] 1 patron already has this value
    *[other] { $count } patrons already have this value
 }
+patron-batch-left-category = { $count ->
+    [one] 1 patron is left as they are: the field { $field } is not for their category
+   *[other] { $count } patrons are left as they are: the field { $field } is not for their category
+}
+patron-batch-left-waiting = { $count ->
+    [one] 1 registration waiting for acceptance is left as it is; accept it in the list of registrations
+   *[other] { $count } registrations waiting for acceptance are left as they are; accept them in the list of registrations
+}
+patron-batch-left-guarantor = { $count ->
+    [one] 1 patron is left as they are: they have a guarantor, and the new category is not for who has one; change them on their record
+   *[other] { $count } patrons are left as they are: they have a guarantor, and the new category is not for who has one; change them on their records
+}
 patron-batch-unknown = { $count } card numbers were not found; the first ones are below
 patron-batch-not-found = Card numbers not found:
 patron-batch-shown = The first { $shown } of { $total }:
@@ -7085,15 +7116,15 @@ patron-batch-do = { $count ->
 }
 patron-batch-before = Before
 patron-batch-after = After
-patron-batch-since = (changed since: { $value })
+patron-batch-since = (now: { $value })
 patron-batch-moved = Nothing was changed. The preview said { $seen } patrons, and now { $now } would change: someone edited a patron meanwhile. See the new preview and confirm again.
 patron-batch-stopped = The change stopped before its end. What was done is in the list of batches, where it can be undone.
 patron-batch-done = Done.
 patron-batch-undone-now = The batch was undone.
 patron-batch-undone = Undone on { $about }
 patron-batch-changed-since = { $count ->
-    [one] 1 patron changed since; undoing leaves them as they are
-   *[other] { $count } patrons changed since; undoing leaves them as they are
+    [one] 1 patron stays as they are when the batch is undone: they changed since, or the value before no longer exists or fits
+   *[other] { $count } patrons stay as they are when the batch is undone: they changed since, or the value before no longer exists or fits
 }
 patron-batch-undo = Undo this batch…
 patron-batch-undo-hint = { $count ->
@@ -7110,7 +7141,10 @@ patron-batch-error-list = { $count } card numbers were typed, and a list takes a
 patron-batch-error-many = The filter finds { $count } patrons, and a batch takes at most { $limit }. Fill another field of the filter.
 patron-batch-error-date = A date could not be read. Choose it again.
 patron-batch-error-no-date = The new end of the enrolment is missing. Choose the date.
-patron-batch-error-form = The category or the branch could not be read. Choose it again.
+patron-batch-error-no-category = The new category is missing. Choose it, or mark another change.
+patron-batch-error-no-branch = The new branch is missing. Choose it, or mark another change.
+patron-batch-error-no-value = Give { $field } a value, or mark “Leave it empty” when it may be empty; one of the two, not both.
+patron-batch-error-form = What was chosen in a list could not be read. Choose it again.
 tool-patron-sheet = Import patrons from a Koha spreadsheet
 patron-sheet-title = Import patrons from a Koha spreadsheet
 patron-sheet-intro = A CSV whose first line names Koha's patron columns (cardnumber, surname, firstname, branchcode, categorycode, patron_attributes, guarantor_id…). Preview first: nothing is written until you send the file again with Import.
@@ -8809,6 +8843,28 @@ undo-left-policy = { $block } stays as it is: its earlier circulation policy, �
 undo-left-record = { $block } stays as it is: its earlier record, “{ $name }”, is not in the catalog.
 undo-left-heading-agent = Another agent is called “{ $heading }” now. If they are the same, merge the two.
 undo-left-heading-subject = Another subject is called “{ $heading }” now. If they are the same, merge the two.
+undo-merge-hint = The merge goes back whole or not at all. What happened to the Items since, such as a loan, stays. The History shows both.
+undo-merge-back = { $absorbed } comes back to the catalog, apart from { $kept }
+undo-merge-done = Merge undone. { $block } is back.
+undo-merge-with = Back with it: { $what }.
+undo-merge-restored = { $block } left the bin.
+undo-merge-refused = The merge was not undone. Settle what is below and try again.
+undo-merge-changed = { $block } changed after the merge in: { $parts }. Undo that change first, from the History.
+undo-merge-hub-edited = The title or the description of { $block } changed after the merge. Undo that change first, from the History.
+undo-merge-hub-changed = { $block } is in another Hub now. Take it back to the Hub the merge left it in.
+undo-merge-kept-gone = { $block } is not in the catalog. If it was deleted, restore it from the bin first.
+undo-merge-kept-absorbed = { $block } was merged into another since. Undo that other merge first.
+undo-merge-elsewhere = { $block } is in another record now. Move it back first.
+undo-merge-in-bin = { $block } is in the bin. Restore it first.
+undo-merge-named = { $block } points to the block that stayed and changed since. Undo that change first, from the History.
+undo-merge-subscription = Subscription { $id } is with another record now.
+undo-merge-order-line = Order line { $id } is with another record now.
+undo-merge-suggestion = Purchase suggestion { $id } is with another record now.
+undo-merge-deposit = The deposit in the digital repository is with another record now.
+undo-merge-hold = Hold { $id } waits for pickup, or is in transit, with an Item of the other record. Wait for the pickup or cancel the hold.
+undo-merge-part-notes = notes
+undo-merge-part-relations = relations to other Works
+undo-merge-part-description = classes and other properties
 keys-block-undo = Undo what was just saved
 
 ## The bin (docs/specs/catalog/record-bin.md, section 6)
