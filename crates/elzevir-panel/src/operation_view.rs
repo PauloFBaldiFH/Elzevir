@@ -449,6 +449,7 @@ fn form_buttons(
         crate::Operation::Server(crate::ServerAction::Restart)
         | crate::Operation::Restart { .. } => ("desk-restart", Variant::Primary),
         crate::Operation::Reboot => ("desk-restart", Variant::Danger),
+        crate::Operation::RemoveExpiredCopies => ("previous-remove", Variant::Danger),
         crate::Operation::Settings { .. }
         | crate::Operation::Network { .. }
         | crate::Operation::Policy { .. }
@@ -827,7 +828,9 @@ fn review_lines(
         }
         crate::BackupScope::Full => "restore-full-impact",
     })));
-    if review.scope == crate::BackupScope::Full {
+    if new_library && review.scope == crate::BackupScope::Full {
+        lines.push(Line::from(messages.get("inspect-restore-reconnect")));
+    } else if review.cloud && review.scope == crate::BackupScope::Full {
         lines.push(Line::from(messages.get(
             if review.format == crate::BackupFormat::Zstandard {
                 "restore-reauthorize-cloud"
