@@ -49,7 +49,32 @@ pub enum NoticeFailure {
     NotTaken,
 }
 
+impl NoticeFailure {
+    /// Whether the failure is about the patron's own address: it cannot be read, or the mail
+    /// server says that nobody receives there (`550`, `551` and `553`, RFC 5321, section
+    /// 4.2.3). Any other refusal may come from the library's side: its password, a message
+    /// taken for spam, or a phone channel, which gives the same answer for its own key and
+    /// for the number.
+    #[must_use]
+    pub const fn is_about_the_address(self) -> bool {
+        matches!(
+            self,
+            Self::BadAddress
+                | Self::Refused {
+                    code: Some(550 | 551 | 553)
+                }
+        )
+    }
+}
+
 impl NoticeOutcome {
+    /// Whether the notice failed because of the patron's own address
+    /// ([`NoticeFailure::is_about_the_address`]).
+    #[must_use]
+    pub const fn is_about_the_address(self) -> bool {
+        matches!(self, Self::NotDelivered(why) if why.is_about_the_address())
+    }
+
     /// The status stored with the notice.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
@@ -124,6 +149,18 @@ pub struct PlacedHoldAbout {
     pub card: String,
 }
 
+/// The patron's note about a loan, as the message to the branch says it
+/// (docs/specs/circulation/loan-notes.md, item 9).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoanNoteAbout {
+    /// The title of the Item's Instance.
+    pub title: String,
+    /// The Item's barcode.
+    pub barcode: String,
+    /// What the patron wrote.
+    pub note: String,
+}
+
 /// What a notice is about.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NoticeAbout {
@@ -166,6 +203,8 @@ pub enum NoticeAbout {
     Renewed,
     /// A hold was placed (renewal-and-hold-placed-notices.md, items 4 and 5).
     HoldPlaced(PlacedHoldAbout),
+    /// A patron wrote a note about a loan (loan-notes.md, item 9).
+    LoanNote(LoanNoteAbout),
 }
 
 /// A notice waiting to go out, by e-mail or on paper.

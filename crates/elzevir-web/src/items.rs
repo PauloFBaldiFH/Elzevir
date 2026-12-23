@@ -20,6 +20,7 @@ use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::catalog::{
     BranchId, CollectionId, InstanceId, ItemId, Money, PolicyId, SublocationId,
 };
+use elzevir_domain::lc_cutter::LcSource;
 use elzevir_web_templates::{
     GridCell, GridColumn, GridList, GridOption, GridRow, ItemGrid, SuggestedCallNumber,
 };
@@ -337,9 +338,21 @@ struct PreviewRow {
     /// Whether that volume is the one saved with the Item.
     #[serde(skip)]
     recorded: bool,
+    /// The chronology saved with the Item, set with the volume.
+    #[serde(skip)]
+    chronology: String,
 }
 
 impl PreviewRow {
+    fn parts(&self) -> elzevir_app::call_number::ItemParts<'_> {
+        elzevir_app::call_number::ItemParts {
+            copy: &self.copy,
+            inventory: &self.inventory,
+            volume: &self.volume,
+            chronology: &self.chronology,
+        }
+    }
+
     /// What the person reads about where the parts of this row's number come from.
     fn why(
         &self,
@@ -353,6 +366,9 @@ impl PreviewRow {
                 said.push(t.get("call-why-volume-left-out"));
             }
             _ => {}
+        }
+        if base.shows_chronology() && !self.chronology.is_empty() {
+            said.push(t.get("call-why-chronology"));
         }
         (!said.is_empty()).then(|| said.join(" "))
     }
@@ -440,6 +456,9 @@ fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reas
     if let Some(used) = &reasons.event {
         said.push(about_event(t, used));
     }
+    if let Some(source) = reasons.cutter {
+        said.push(about_cutter(t, source));
+    }
     match &reasons.translator {
         Some(TranslatorUsed::Marked { heading, letters }) => said.push(t.get_texts(
             "call-why-translator",
@@ -449,6 +468,15 @@ fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reas
         None => {}
     }
     said.join(" ")
+}
+
+/// What the person reads about a Cutter of the Library of Congress (CN-07).
+fn about_cutter(t: &elzevir_web_templates::I18n, source: LcSource) -> String {
+    t.get(match source {
+        LcSource::Table => "call-why-lc",
+        LcSource::Between => "call-why-lc-between",
+        LcSource::Numeral => "call-why-lc-numeral",
+    })
 }
 
 /// What the person reads about how a biography was filed (CN-09), if the entry does not
@@ -582,22 +610,26 @@ impl Preview {
     /// else the one its Item has (call-number.md, section 31).
     fn number_volumes(
         &mut self,
-        saved: &std::collections::HashMap<ItemId, String>,
+        saved: &std::collections::HashMap<ItemId, elzevir_app::call_number::SavedVolume>,
     ) -> Result<(), elzevir_app::call_number::Issue> {
         let typed = self.volume.trim();
+        for row in &mut self.rows {
+            let Some(saved) = row.item.and_then(|item| saved.get(&ItemId(item))) else {
+                continue;
+            };
+            saved.chronology.clone_into(&mut row.chronology);
+            if typed.is_empty() {
+                saved.volume.clone_into(&mut row.volume);
+                row.recorded = !row.volume.is_empty();
+            }
+        }
         if self.volume_each {
             let volumes = elzevir_app::call_number::count_volumes(typed, self.rows.len())
                 .ok_or(elzevir_app::call_number::Issue::Volume)?;
             for (row, volume) in self.rows.iter_mut().zip(volumes) {
                 row.volume = volume;
             }
-        } else if typed.is_empty() {
-            for row in &mut self.rows {
-                let volume = row.item.and_then(|item| saved.get(&ItemId(item)));
-                row.recorded = volume.is_some();
-                row.volume = volume.cloned().unwrap_or_default();
-            }
-        } else {
+        } else if !typed.is_empty() {
             for row in &mut self.rows {
                 typed.clone_into(&mut row.volume);
             }
@@ -648,7 +680,7 @@ impl Preview {
                     }
                 }
             };
-            let value = base.compose(&row.copy, &row.inventory, &row.volume)?;
+            let value = base.compose_item(&row.parts())?;
             let probe = row.shelf_probe(profile.shelf, &value);
             // Rows of a batch would be read against a shelf that lacks the others.
             if let ([_], Ok(area)) = (&*self.rows, &probe) {
@@ -693,7 +725,7 @@ impl Preview {
                     &self.choice
                 },
                 adjustment: &self.adjustment,
-                row: [&row.copy, &row.inventory, &row.volume],
+                row: row.parts(),
             };
             let hits = matches.iter().flatten().flatten();
             source["alternatives"] = json!(shelf.alternatives(&request, hits));
@@ -782,6 +814,7 @@ pub(crate) async fn preview(
             return Json(json!({"message":message})).into_response();
         }
         Ok(Ok(Err(Issue::Volume))) => "call-volume-count",
+        Ok(Ok(Err(Issue::WholeNumber(_)))) => "call-lc-whole",
         Ok(Ok(Err(Issue::Value))) => "call-no-value",
         Ok(Ok(Err(Issue::Layout))) => "call-profile-stale",
         Ok(Ok(Err(Issue::Unverified))) => "call-table-unverified",
@@ -934,6 +967,7 @@ mod tests {
     #[test]
     fn every_reason_of_a_preview_reads_in_both_languages() {
         use elzevir_app::call_number::{Article, EntrySource, Form, Reasons, TitleUsed};
+        use elzevir_domain::lc_cutter::LcSource;
         let portuguese = I18n::portuguese().unwrap();
         for t in [I18n::english().unwrap(), portuguese] {
             let said = |source, form, article| {
@@ -947,6 +981,7 @@ mod tests {
                     biography: None,
                     criticism: None,
                     event: None,
+                    cutter: None,
                 };
                 super::why(&t, &reasons)
             };
@@ -972,6 +1007,10 @@ mod tests {
             ] {
                 let text = said(EntrySource::Main, Some(form), None);
                 assert!(seen.insert(text), "{form:?}");
+            }
+            for source in [LcSource::Table, LcSource::Between, LcSource::Numeral] {
+                let text = super::about_cutter(&t, source);
+                assert!(seen.insert(text), "{source:?}");
             }
             for article in [Article::Skipped("Os".into()), Article::Unsure("Os".into())] {
                 let text = said(EntrySource::Main, None, Some(article));
@@ -999,6 +1038,7 @@ mod tests {
                         biography: None,
                         criticism: None,
                         event: None,
+                        cutter: None,
                     },
                 );
                 assert!(text.contains("“Título um”"), "{text}");
@@ -1119,6 +1159,7 @@ mod tests {
                     biography: None,
                     criticism: None,
                     event: None,
+                    cutter: None,
                 };
                 super::why(&t, &reasons)
             };

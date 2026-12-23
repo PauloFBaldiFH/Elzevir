@@ -1272,7 +1272,7 @@ Groups: **R1** the core, **R2** grouping and measures, **R3** the block editor, 
 | `RS1-05` | 1 | S | A report without questions is unaffected |
 | `RS1-06` | 2: the result page; the streamed export | S | Until `RS1-08` the sampled path still answers |
 | `RS1-07` | 1 | S | Each behavior is one function of the compiler |
-| `RS1-08` | 2: the switch with the population tests; the removal of the sampled path for blocks | S | Reverting the second pull request restores the sampled path |
+| `RS1-08` | 3: the fields and proofs of the acceptance reports; the switch of the editor; the removal of the sampled path for blocks | S | Reverting the second pull request restores the sampled path |
 | `RS2-01` to `RS2-05` | 1 each | S | Each adds blocks to the format; a definition that does not use them is unaffected |
 | `RS2-06` | 1 | S | The fixed reports stay until their rebuilt versions match |
 | `RS3-01` | 1 | E | The asset is loaded by no page until `RS3-02` |
