@@ -33,6 +33,7 @@ use elzevir_domain::patron::{Cpf, Enrolment, PatronCategoryId, PatronId};
 use jiff::civil::date;
 use store_access::{open, submit};
 
+mod charge_reduction_page;
 mod circulation_reports;
 #[path = "../../elzevir-web/tests/contract/mod.rs"]
 mod contract;
@@ -42,6 +43,7 @@ mod entries;
 mod hold_cancellation_requests;
 mod hold_pickup_change;
 mod item_history;
+mod manual_entry_page;
 mod opac_item_holds;
 mod operate_by_code;
 mod overdue_list;

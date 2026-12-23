@@ -69,9 +69,11 @@ pub(super) fn restore_instance(
         "SELECT 1 FROM deleted_works WHERE id = ?1 AND purged_at IS NULL",
         work.0,
     )?;
-    if in_bin {
-        work_of(connection, work, progress)?;
-    }
+    let work = if in_bin {
+        work_of(connection, work, progress)?
+    } else {
+        work
+    };
     let written = !exists(connection, "SELECT 1 FROM works WHERE id = ?1", work.0)?;
     let numbers = RecordNumbers {
         work,
