@@ -304,6 +304,7 @@ impl Library {
                 desk: None,
                 at,
                 by_patron: None,
+                as_shown: None,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::Renewed(done))) => Ok(done),
@@ -475,7 +476,7 @@ fn a_lent_item_asks_to_renew_and_is_not_lent_again() {
 }
 
 #[test]
-fn the_loan_limit_asks_for_confirmation() {
+fn the_loan_limit_asks_for_an_exception() {
     let dir = tempfile::tempdir().unwrap();
     let library = library(&dir);
     library.item("0001", ItemStatus::default());
@@ -493,7 +494,11 @@ fn the_loan_limit_asks_for_confirmation() {
     };
     assert_eq!(too_many.reason, TooManyReason::Checkouts);
     assert_eq!((too_many.count, too_many.max_allowed.as_str()), (1, "1"));
-    assert!(library.lend("0002", at, true).is_ok());
+    // A confirmation alone does not pass the limit (desk-exceptions.md, item 21).
+    assert_eq!(
+        library.lend("0002", at, true),
+        Err(CheckoutRefusal::NeedsException(confirm))
+    );
 }
 
 #[test]
@@ -596,6 +601,7 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
             suspended_until: None,
             fine: None,
             hold: None,
+            withdrawn: false,
             cancelled_on_request: None,
             found: LostFound::default(),
             local_use: false,
@@ -2214,6 +2220,7 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
                 desk: None,
                 at: format!("{at}[America/Sao_Paulo]").parse().unwrap(),
                 by_patron: None,
+                as_shown: None,
             },
         )
     };

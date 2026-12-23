@@ -113,6 +113,7 @@ pub const fn renewal_answer(check: Result<(), &RenewalRefusal>) -> &'static str 
         Ok(()) => "ok",
         Err(RenewalRefusal::OnSite) => "onsite_checkout",
         Err(RenewalRefusal::TooMany { .. }) => "too_many",
+        Err(RenewalRefusal::Restricted { .. }) => "restriction",
         Err(RenewalRefusal::Overdue { .. }) => "overdue",
         Err(RenewalRefusal::TooMuchOwing { .. }) => "too_much_owing",
         Err(RenewalRefusal::OnHold) => "on_reserve",

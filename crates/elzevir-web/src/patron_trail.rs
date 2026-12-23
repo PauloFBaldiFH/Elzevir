@@ -5,6 +5,7 @@
 //! (docs/specs/circulation/lgpd.md).
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -12,13 +13,14 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::patrons::{Patron, PatronCommand, PatronDeskError};
 use elzevir_app::trail::{
-    PATRON_RECORD_KINDS, TRAIL_PAGE_SIZE, TrailEntry, TrailPage, TrailReader, describe,
+    PATRON_RECORD_KINDS, TRAIL_PAGE_SIZE, TrailEntry, TrailPage, TrailReader, What, describe,
 };
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{I18n, StaffPatronTrail, StaffRefusal};
 use serde::Deserialize;
 
 use crate::circulation::open;
+use crate::patron_batch_change::{Names, PatronBatchHistory};
 use crate::patrons::{failed, full_name};
 use crate::trail_lines::{Words, desks};
 use crate::{AppState, render};
@@ -43,6 +45,7 @@ struct Read {
     patron: Patron,
     page: TrailPage,
     earlier: Vec<Option<TrailEntry>>,
+    batches: PatronBatchHistory,
     /// The branches where the operations were made.
     desks: BTreeMap<i64, String>,
 }
@@ -62,6 +65,8 @@ pub(crate) async fn history(
     let Some(trail) = state.trail.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
+    let batches = state.patron_batches.clone();
+    let catalog = Arc::clone(&state.inner.opac.catalog);
     let actor = session.identity.id;
     let id = PatronId(id);
     let page = query.page();
@@ -81,6 +86,14 @@ pub(crate) async fn history(
             desks: desks(trail.as_ref(), &read.entries).map_err(unavailable)?,
             page: read,
             earlier,
+            batches: batches.map_or_else(
+                || Ok(PatronBatchHistory::default()),
+                |batches| {
+                    PatronBatchHistory::read(batches.as_ref(), id, || {
+                        Names::read(&*patrons, &*catalog)
+                    })
+                },
+            )?,
         }))
     })
     .await;
@@ -145,21 +158,48 @@ pub(crate) fn unavailable(error: elzevir_app::catalog::CatalogReadError) -> Patr
     PatronDeskError::Unavailable(error.0)
 }
 
+/// What an entry says in the History of `patron`: a checkout of someone else that returned
+/// the Item this patron had says only the return, and names nobody
+/// (docs/specs/circulation/desk-exceptions.md, item 31). A checkout that names nobody any
+/// more is one of those too: a patron taken off their own checkout leaves its History.
+fn for_patron(patron: PatronId, what: What) -> What {
+    match what {
+        What::Done {
+            kind,
+            barcode,
+            patron: borrower,
+            ..
+        } if kind == "circ.checkout" && borrower != Some(patron.0) => What::Done {
+            kind: "circ.returned_at_checkout".to_owned(),
+            barcode,
+            patron: None,
+            exception: None,
+            chosen_due: None,
+        },
+        what => what,
+    }
+}
+
 fn page_of(t: &I18n, id: PatronId, page: usize, read: Read) -> Response {
     let Read {
         patron,
         page: trail,
         earlier,
+        batches,
         desks,
     } = read;
     let pages = trail.total.div_ceil(TRAIL_PAGE_SIZE).max(1);
     // The patron's own History: lines need not name them.
-    let words = Words::plain(t).naming_branches(desks);
+    let words = Words::plain(t)
+        .naming_branches(desks)
+        .with_batches(batches.lines(t));
     let lines = trail
         .entries
         .iter()
         .zip(&earlier)
-        .map(|(entry, earlier)| words.line(entry, describe(entry, earlier.as_ref())))
+        .map(|(entry, earlier)| {
+            words.line(entry, for_patron(id, describe(entry, earlier.as_ref())))
+        })
         .collect();
     render(&StaffPatronTrail {
         t,

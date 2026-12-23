@@ -62,7 +62,11 @@ pub(crate) async fn renew(
     Path(id): Path<i64>,
     Form(fields): Form<Vec<(String, String)>>,
 ) -> Response {
-    let base = state.inner.config.enrolment_renewal_base;
+    let policy = match crate::policy_in_force::read(&state).await {
+        Ok(policy) => policy,
+        Err(status) => return status.into_response(),
+    };
+    let base = policy.enrolment_renewal_base().value;
     let today = today(&state);
     run(
         state,

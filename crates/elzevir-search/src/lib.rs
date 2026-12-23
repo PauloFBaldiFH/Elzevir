@@ -812,6 +812,15 @@ impl SearchIndex for TantivyIndex {
         self.run(&*query, order, offset, limit)
     }
 
+    fn matching(
+        &self,
+        asked: &SearchQuery<'_>,
+        scope: SearchScope,
+    ) -> Result<Vec<InstanceId>, SearchError> {
+        let seen = self.seen(scope)?;
+        self.numbers(&*self.scoped(self.filtered(asked, scope), &seen))
+    }
+
     fn among(
         &self,
         instances: &[InstanceId],

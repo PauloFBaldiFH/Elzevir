@@ -35,11 +35,27 @@ pub struct DeskRecordForm {
     pub findings: Vec<DeskFinding>,
     /// What "Create anyway" confirms: the findings shown, by name.
     pub confirming: String,
+    /// The form the fields are sent with, when they are drawn inside another one.
+    pub owner: Option<&'static str>,
+    /// Whether the focus stays elsewhere on the page.
+    pub unfocused: bool,
+}
+
+/// The minimal record in the patron's record, when nothing has the code read (item 18).
+pub struct DeskRecordOffer {
+    /// The form, for who may create; none tells whom to ask.
+    pub form: Option<DeskRecordForm>,
+    /// Whether it was sent and came back, so it stays open with the focus in it.
+    pub open: bool,
+    /// Why it was refused, when no field is to blame.
+    pub refused: Option<String>,
+    /// The record the refusal names.
+    pub refused_href: Option<String>,
 }
 
 impl DeskRecordForm {
     /// Why `field` was refused.
-    fn error(&self, field: &str) -> Option<&str> {
+    pub(crate) fn error(&self, field: &str) -> Option<&str> {
         self.errors
             .iter()
             .find(|(refused, _)| *refused == field)
@@ -49,7 +65,10 @@ impl DeskRecordForm {
     /// The field where the focus starts: the first one refused, the title when the barcode
     /// was read already, and the barcode otherwise. Beside a finding too, never the button
     /// that confirms it (docs/specs/catalog/barcode-scan.md, item 14).
-    fn starts_at(&self, field: &str) -> bool {
+    pub(crate) fn starts_at(&self, field: &str) -> bool {
+        if self.unfocused {
+            return false;
+        }
         let order = ["barcode", "title", "author", "isbn", "policy"];
         let first = order.into_iter().find(|name| self.error(name).is_some());
         let first = first.unwrap_or(if self.barcode.is_empty() || !self.findings.is_empty() {

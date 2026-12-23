@@ -127,6 +127,12 @@ pub struct GuidedReport<'a> {
 pub struct ReportTemplates<'a> {
     /// Operator interface language.
     pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// Why a ready report was not saved.
+    pub refused: Option<&'static str>,
+    /// Ready reports: the name and the key of the title of each.
+    pub ready: Vec<(&'static str, &'static str)>,
     /// Institution branches in name order.
     pub branches: Vec<(i64, String)>,
     /// Available operational reports, with Studio paths and translation keys.

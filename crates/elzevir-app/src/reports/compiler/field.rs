@@ -4,11 +4,11 @@
 use elzevir_domain::catalog::{IdentifierKind, WorkRelationKind};
 
 use super::joins::{Builder, From, Reached, rows};
-use super::text::{TextOrder, YEAR};
+use super::text::{MAIN_CLASS, TextOrder, YEAR};
 use super::{Statement, described};
 use crate::reports::definition::Reach;
 use crate::reports::model::{
-    CodeList, DayPart, EntryOf, FixedList, Kind, Pick, Rows, Source, Stored,
+    CodeList, DayPart, EntryOf, Exposure, FixedList, Kind, Pick, Rows, Source, Stored,
 };
 
 /// A field as expressions. An expression is NULL when the row is not there.
@@ -170,8 +170,25 @@ impl Builder<'_> {
         self.expose(reach.field);
         let row = self.follow(from, &reach.steps);
         let kind = reach.field.kind;
+        let of = |column: &str| format!("{}.{column}", row.alias);
         let column = match reach.field.source {
-            Source::Column(column) => format!("{}.{column}", row.alias),
+            Source::Column(column) => of(column),
+            Source::Name(surname, preferred, first) => {
+                format!(
+                    "{} || coalesce(', ' || nullif(coalesce({}, {}), ''), '')",
+                    of(surname),
+                    of(preferred),
+                    of(first)
+                )
+            }
+            Source::Set(column) => {
+                let value = format!("({} IS NOT NULL)", of(column));
+                return if row.optional {
+                    FieldSql::guarded(value, format!("{} IS NOT NULL", row.key()))
+                } else {
+                    FieldSql::plain(value)
+                };
+            }
             Source::Rows(rows) => {
                 let value = self.rows(&row, rows, kind);
                 // Counting for a row that is not there would answer zero.
@@ -186,11 +203,31 @@ impl Builder<'_> {
                 let (year, _) = YEAR;
                 return FieldSql::plain(format!("{year}({}.{column})", row.alias));
             }
+            Source::MainClass(column) => {
+                let (class, _) = MAIN_CLASS;
+                return FieldSql::plain(format!("{class}({}.{column})", row.alias));
+            }
             Source::Clock(column) => return clock(&format!("{}.{column}", row.alias), kind),
             Source::Entry(entry) => return FieldSql::text(self.entry(&row, entry)),
             Source::Content => return FieldSql::plain(described::content(&row)),
             Source::Carrier => return FieldSql::plain(described::carrier(&row)),
             Source::Note(of) => return FieldSql::text(described::note(&row, of)),
+            Source::Overdue => {
+                let value = self.overdue(&row, kind);
+                return if row.optional {
+                    FieldSql::guarded(value, format!("{} IS NOT NULL", row.key()))
+                } else {
+                    FieldSql::plain(value)
+                };
+            }
+        };
+        // Whatever the anonymization left in the column, such as the number that took the place
+        // of the card, is not data of the person.
+        let column = match (reach.field.exposure, row.entity.erased) {
+            (Exposure::Personal(_), Some(erased)) => {
+                format!("CASE WHEN {} IS NULL THEN {column} END", of(erased))
+            }
+            _ => column,
         };
         match kind {
             Kind::Identifier | Kind::Number | Kind::Money | Kind::Moment => FieldSql::plain(column),
@@ -225,6 +262,19 @@ impl Builder<'_> {
                 None => FieldSql::plain(column),
             },
         }
+    }
+
+    /// Whether a loan is overdue on the day of the run, or by how many days it is or was.
+    fn overdue(&mut self, row: &Reached, kind: Kind) -> String {
+        let alias = &row.alias;
+        let today = self.day_of_run();
+        let due = format!("substr({alias}.due, 1, 10)");
+        if kind == Kind::YesNo {
+            // First whether it is out, so that the history is not read for what it cannot have.
+            return format!("({alias}.open <> 0 AND {due} < {today})");
+        }
+        let back = format!("coalesce(substr({alias}.returned_at, 1, 10), {today})");
+        format!("max(CAST(julianday({back}) - julianday({due}) AS INTEGER), 0)")
     }
 
     /// Whether no entry of the same list comes before this one.
@@ -428,7 +478,8 @@ fn terms(list: FixedList) -> Option<String> {
         | FixedList::ContentKind
         | FixedList::CarrierKind
         | FixedList::Weekday
-        | FixedList::MonthOfYear => return None,
+        | FixedList::MonthOfYear
+        | FixedList::MainClass => return None,
     };
     let codes = (0..=u8::MAX).filter(|&code| known(code));
     Some(
