@@ -1,0 +1,31 @@
+{# A patron renewing their own enrolment (docs/specs/circulation/self-renewal.md, items 7 to 9). #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-self-renewal-title") }}{% endblock %}
+{% block content %}
+<div class="opac-narrow">
+<section class="panel patron-login" aria-labelledby="own-renewal-title">
+  <p class="eyebrow"><a href="/conta">{{ t.get("opac-my-account") }}</a></p>
+  <h2 id="own-renewal-title">{{ t.get("opac-self-renewal-title") }}</h2>
+  {% match step %}
+  {% when OwnRenewalStep::Form with { dates, details, change, questions, unanswered } %}
+  <p>{{ dates }}</p>
+  {% if *unanswered %}<p class="login-error" role="alert">{{ t.get("opac-self-renewal-unanswered") }}</p>{% endif %}
+  <h3>{{ t.get("opac-self-renewal-check") }}</h3>
+  <dl class="account-facts">{% for (name, value) in details %}<dt>{{ name }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
+  {% if let Some(href) = change %}<p><a href="{{ href }}">{{ t.get("opac-self-renewal-change") }}</a></p>{% endif %}
+  <form class="patron-login-form" method="post" action="/conta/inscricao">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% for question in questions %}<fieldset>
+      <legend>{{ question }}</legend>
+      <label><input type="radio" name="resposta-{{ loop.index0 }}" value="sim" required> {{ t.get("choice-yes") }}</label>
+      <label><input type="radio" name="resposta-{{ loop.index0 }}" value="nao"> {{ t.get("choice-no") }}</label>
+    </fieldset>
+    {% endfor %}<button type="submit">{{ t.get("opac-self-renewal-do") }}</button>
+  </form>
+  {% when OwnRenewalStep::Stopped with (text) %}
+  <p role="alert">{{ text }}</p>
+  <p><a class="button-link" href="/conta">{{ t.get("opac-my-account") }}</a></p>
+  {% endmatch %}
+</section>
+</div>
+{% endblock %}

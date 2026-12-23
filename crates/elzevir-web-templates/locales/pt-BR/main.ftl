@@ -253,6 +253,10 @@ hub-pending-desk-records = { $count ->
         [one] 1 registro mínimo a revisar
        *[other] { $count } registros mínimos a revisar
     }
+hub-pending-duplicate-records = { $count ->
+    [one] 1 grupo de registros que podem ser um só
+   *[other] { $count } grupos de registros que podem ser um só
+}
 hub-pending-past-bin = { $count ->
     [one] Lixeira: 1 linha passou do prazo
    *[other] Lixeira: { $count } linhas passaram do prazo
@@ -3586,6 +3590,7 @@ trail-patrons-start-password-recovery = Recuperação de senha iniciada
 trail-patrons-recover-password = Senha escolhida pela recuperação
 trail-patrons-withdraw-password-recovery = Recuperação de senha retirada
 trail-patrons-renew-enrolment = Matrícula renovada
+trail-patrons-renew-own-enrolment = Inscrição renovada pelo leitor
 trail-patrons-replace-card = Carteirinha substituída
 trail-patrons-merge = Mesclado com outro cadastro
 trail-patrons-ask-details = Alteração de dados pedida
@@ -3666,6 +3671,9 @@ trail-catalog-purge-deletion = Apagado para sempre da lixeira
 trail-catalog-undo-save = Desfez uma alteração
 trail-catalog-merge-instances = Fundido com outro registro
 trail-catalog-undo-merge = Desfez uma fusão de registros
+trail-catalog-open-batch = Abriu um lote de registros
+trail-catalog-change-batch = Alterado em um lote
+trail-catalog-tell-records-apart = Marcado como registro diferente, ou de volta à lista
 trail-acquisitions-receive-order-line = Recebido de um pedido
 trail-hold-about = Reserva número { $number } de { $patron }
 trail-line-about = Lançamento número { $number } da conta de { $patron }
@@ -3820,6 +3828,7 @@ trail-patrons-update-category = Categoria salva: { $name }
 trail-patrons-delete-category = Categoria apagada
 trail-patrons-set-category-guarantee = Regras de fiadores alteradas
 trail-patrons-set-category-expiry-notice = Mudou se todos são avisados de que a inscrição está perto do fim
+trail-patrons-set-category-self-renewal = Renovação pelo leitor alterada
 trail-circ-set-due-notices = Avisos de vencimento alterados
 trail-catalog-settings-profile = Perfil de número de chamada alterado
 trail-catalog-settings-save = Configurações do catálogo salvas
@@ -4516,6 +4525,23 @@ opac-account-category = Categoria
 opac-account-expires = Inscrição válida até
 opac-enrolment-ending = Sua inscrição termina em { $date }. Fale com a biblioteca para renovar.
 opac-enrolment-ended = Sua inscrição terminou em { $date }. Fale com a biblioteca para renovar.
+opac-enrolment-ending-renewable = Sua inscrição termina em { $date }. Você pode renovar aqui.
+opac-enrolment-ended-renewable = Sua inscrição terminou em { $date }. Você ainda pode renovar aqui.
+opac-self-renewal-title = Renovar minha inscrição
+opac-self-renewal-dates = Sua inscrição vale até { $now }. Depois de renovada, valerá até { $renewed }.
+opac-self-renewal-check = Confira o que a biblioteca sabe sobre você
+opac-self-renewal-change = Algo mudou: pedir a correção
+opac-self-renewal-missing = não informado
+opac-self-renewal-unanswered = Responda a todas as perguntas com sim ou não.
+opac-self-renewal-do = Renovar
+opac-self-renewal-done = Sua inscrição foi renovada até { $date }.
+opac-self-renewal-answered-no = Esta renovação precisa ser feita na biblioteca. Traga um documento.
+opac-self-renewal-not-offered = Sua inscrição é renovada na biblioteca. Fale com a equipe.
+opac-self-renewal-restricted = Você não pode renovar a inscrição aqui enquanto sua conta tiver uma restrição. Fale com a biblioteca.
+opac-self-renewal-early = Sua inscrição pode ser renovada aqui a partir de { $date }.
+opac-self-renewal-late = Sua inscrição podia ser renovada aqui até { $date }. Fale com a biblioteca para renovar.
+opac-self-renewal-debt = Você não pode renovar a inscrição aqui: a dívida é de { $owed }, e o limite é { $limit }. Fale com a biblioteca.
+opac-self-renewal-no-later-day = Renovar agora não daria mais tempo à sua inscrição. Fale com a biblioteca.
 opac-hold-place = Reservar
 opac-save-record = Salvar registro
 opac-hold-hint = O primeiro exemplar que ficar livre é separado para você na biblioteca escolhida; avisamos quando estiver à sua espera.
@@ -7267,6 +7293,9 @@ history-deletion-restored = Tudo o que foi apagado junto voltou da lixeira
 history-undone = Desfez uma alteração
 history-merged = Fundidos: { $absorbed } em { $kept }
 history-merge-undone = Desfez uma fusão de registros
+history-in-batch = Alterado no lote { $batch }
+history-told-apart = Marcado como registro diferente
+history-listed-again = Voltou à lista de possíveis duplicados
 history-items-purged = Exemplares apagados para sempre da lixeira: { $items }
 history-item-moved = Exemplar movido para outro registro
 history-cataloging-finished = Catalogação dada como pronta
@@ -8403,6 +8432,26 @@ guarantee-may-guarantee = Podem ser fiadores
 guarantee-limit-guarantees = Limite de dívida dos dependentes
 guarantee-limit-family = Limite de dívida da família
 patron-category-expiry-notice = Sempre avisar estes leitores de que a inscrição está perto do fim
+self-renewal-title = Renovação pelo leitor
+self-renewal-intro = Os leitores desta categoria podem renovar a própria inscrição pela conta deles, sem ir ao balcão. Uma restrição impede, e também uma dívida que impediria um empréstimo.
+self-renewal-offered = Os leitores desta categoria podem renovar a própria inscrição
+self-renewal-before = A partir de quantos dias antes do último dia
+self-renewal-before-hint = { $count ->
+    [0] Vazio: só no último dia, porque a biblioteca não avisa antes.
+    [one] Vazio: a partir de 1 dia antes, quando a biblioteca começa a avisar.
+   *[other] Vazio: a partir de { $count } dias antes, quando a biblioteca começa a avisar.
+}
+self-renewal-after = Até quantos dias depois do último dia
+self-renewal-after-hint = Vazio: até o último dia, e não depois que a inscrição termina.
+self-renewal-debt-below = Mesmo acima do limite de dívida, enquanto dever menos de
+self-renewal-debt-hint = Vazio: valem os limites de dívida do empréstimo.
+self-renewal-questions = Perguntas que o leitor responde antes
+self-renewal-questions-hint = Uma por linha, no máximo 10, para responder com sim ou não: "Você ainda mora no mesmo endereço?" Quem responde não a alguma delas não renova.
+self-renewal-refusal = O que dizer a quem responde não
+self-renewal-refusal-hint = Vazio: "Esta renovação precisa ser feita na biblioteca. Traga um documento."
+self-renewal-error-days = Os dias vão de 0 a 32.767, em números inteiros.
+self-renewal-error-debt = Digite a dívida como um valor, por exemplo 12,50.
+self-renewal-error-text = São no máximo 10 perguntas, e cada texto tem no máximo 500 caracteres.
 guarantor-view-title = O que os fiadores veem
 guarantor-view-staff-hint = Os fiadores que são leitores veem isto na própria conta do OPAC.
 guarantor-view-checkouts = Empréstimos atuais
@@ -8988,6 +9037,44 @@ merge-record-done-emptied = Foi para a lixeira por ficar sem nada: { $block }.
 merge-record-open-kept = Abrir o bloco que ficou
 
 ## Autoridades provavelmente duplicadas (docs/specs/catalog/authority-merge.md, itens 17 e 18)
+record-duplicates-title = Possíveis duplicados
+record-duplicates-hint = Registros com o mesmo ISBN ou ISSN. Funda os que são o mesmo, ou marque os que não são: os volumes de uma coleção, por exemplo, podem trazer todos o ISBN da coleção.
+record-duplicates-apart-hint = Registros com o mesmo número que alguém marcou como diferentes. “Listar de novo” volta atrás.
+record-duplicates-view-groups = Para rever
+record-duplicates-view-apart = Marcados como diferentes
+record-duplicates-none = Não há dois registros com o mesmo ISBN ou ISSN.
+record-duplicates-apart-none = Nada foi marcado como diferente.
+record-duplicates-total = { $count ->
+    [one] { $count } grupo
+   *[other] { $count } grupos
+}
+record-duplicates-pairs = { $count ->
+    [one] { $count } par
+   *[other] { $count } pares
+}
+record-duplicates-same-isbn = Mesmo ISBN { $value }
+record-duplicates-same-issn = Mesmo ISSN { $value }
+record-duplicates-items = { $count ->
+    [0] nenhum exemplar
+    [one] 1 exemplar
+   *[other] { $count } exemplares
+}
+record-duplicates-more = { $count ->
+    [one] E mais 1 registro com o mesmo número.
+   *[other] E mais { $count } registros com o mesmo número.
+}
+record-duplicates-wrong-number = Tantos registros com um só número costuma ser sinal de que o número está errado. Corrija-o nos registros em vez de fundi-los.
+record-duplicates-merge = Fundir…
+record-duplicates-merge-label = Fundir “{ $title }” no primeiro registro do grupo
+record-duplicates-first = Mais exemplares
+record-duplicates-apart = Não é o mesmo
+record-duplicates-apart-label = Manter este registro separado dos outros do grupo
+record-duplicates-join = Listar de novo
+record-duplicates-told-apart = Marcado. Está em “Marcados como diferentes”, onde dá para voltar atrás.
+record-duplicates-listed-again = Desfeito. Os dois voltaram a ser possíveis duplicados.
+record-duplicates-gone = Nada foi marcado: { $record } não está mais no acervo. A lista abaixo está atualizada.
+record-duplicates-too-many = Nada foi marcado: no máximo { $limit } registros por vez.
+record-duplicates-pages = Páginas de possíveis duplicados
 tool-authority-duplicates = Autoridades duplicadas
 authority-duplicates-title = Autoridades provavelmente duplicadas
 authority-duplicates-hint = Autoridades da mesma classe cujos nomes coincidem sem contar maiúsculas, acentos e pontuação final, ou que têm o mesmo identificador. Funda-as na mais usada ou marque as que não são a mesma.
