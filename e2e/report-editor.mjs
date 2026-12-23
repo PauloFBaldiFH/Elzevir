@@ -162,12 +162,36 @@ async function thereAndBack(page, name) {
     { seen: [[{ measure: { distinct: "id" } }, group], [{ measure: { count: "id" } }, group], ["measure", "shown"]], offered: 2 },
     name,
   );
+  // Rows sorted by a column over a list follow the column, not its place.
+  const moved = await page.evaluate(async () => {
+    const { workspace } = window.editor;
+    const columns = [{ field: "id" }, { list: { of: "contributions" }, read: { joined: "agent.heading" } }];
+    window.editor.show({ version: 2, entity: "work", show: { rows: { columns, order: [{ by: { column: 2 } }] } } });
+    const settled = () => new Promise((next) => setTimeout(next, 50));
+    const seen = () => {
+      const { definition, gaps } = window.editor.read();
+      return definition?.show.rows.order[0].by ?? gaps.map(({ what }) => what);
+    };
+    await settled();
+    workspace.getBlocksByType("column")[0].dispose(true);
+    await settled();
+    const first = seen();
+    const [listed] = workspace.getBlocksByType("listed");
+    listed.setFieldValue("kind", "FIELD0");
+    listed.setFieldValue("is_primary", "FIELD0");
+    await settled();
+    const read = listed.getFieldValue("READ");
+    listed.dispose(true);
+    await settled();
+    return { first, read, gone: seen() };
+  });
+  assert.deepEqual(moved, { first: { column: 1 }, read: "count", gone: ["column", "field"] }, name);
   // Unsaid by the test above: what the blocks do not hold is refused, not lost, and the report
   // that was there stays.
   const rows = { columns: [{ field: "id" }] };
   const refused = {
     "a number over 2^53": { show: { rows }, filter: { where: { field: "id", is: { equal: { number: 2 ** 53 } } } } },
-    "a column over a list": { show: { rows: { columns: [{ list: { of: "instance.identifiers" }, read: { joined: "value" } }] } } },
+    "a part of later": { show: { rows: { ...rows, later: true } } },
   };
   for (const [what, part] of Object.entries(refused)) {
     const stays = await page.evaluate((definition) => {

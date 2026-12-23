@@ -40,6 +40,8 @@ const WORDS: &[(&str, &[&str])] = &[
     ("gap-measure", &[]),
     ("gap-field", &[]),
     ("gap-shown", &[]),
+    ("gap-listed", &[]),
+    ("gap-joined", &[]),
     ("gap-instead", &[]),
     ("gap-list", &[]),
     ("gap-test", &[]),
@@ -49,6 +51,8 @@ const WORDS: &[(&str, &[&str])] = &[
     ("gap-condition", &[]),
     ("gap-limit", &[]),
     ("column", &["field", "title"]),
+    ("listed", &["many", "read", "field", "title"]),
+    ("joined", &[]),
     ("sort", &["field", "direction"]),
     ("ascending", &[]),
     ("descending", &[]),
@@ -239,6 +243,7 @@ fn entity(
                 "label": t.get(field.label),
                 "kind": group(field.kind),
                 "optional": field.optional,
+                "joins": field.kind.joins(),
                 "list": Choice::of(id, field.kind).map(&mut place),
             })
         })

@@ -163,11 +163,17 @@ fn held(definition: &Value) -> bool {
     let each = |parts: &Value, held: &dyn Fn(&Value) -> bool| {
         parts.as_array().is_none_or(|parts| parts.iter().all(held))
     };
-    let column = |one: &Value| only(one, &["field", "title"]);
+    let column = |one: &Value| {
+        let list = one.get("list").is_some();
+        let names: &[&str] = if list {
+            &["list", "read", "title"]
+        } else {
+            &["field", "title"]
+        };
+        only(one, names)
+    };
     if let Some(rows) = definition["show"].get("rows") {
-        return only(rows, &["columns", "order"])
-            && each(&rows["columns"], &column)
-            && each(&rows["order"], &|level| level["by"].is_string());
+        return only(rows, &["columns", "order"]) && each(&rows["columns"], &column);
     }
     let summary = &definition["show"]["summary"];
     only(summary, &["groups", "measures", "order"])
