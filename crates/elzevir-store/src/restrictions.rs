@@ -1,11 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `patron_restrictions`: suspensions of a patron and restrictions for overdue notices
-//! (docs/specs/circulation/suspension.md, docs/specs/circulation/notices.md).
+//! `patron_restrictions`: suspensions of a patron, restrictions for overdue notices and for
+//! notices that failed, and the ones the staff place
+//! (docs/specs/circulation/suspension.md, docs/specs/circulation/notices.md; the staff's
+//! commands are in `manual_restrictions`).
 
+use elzevir_app::circulation_settings::Impact;
+use elzevir_app::restrictions::{
+    HeldRestriction, RestrictionCause, RestrictionId, StaffRestriction,
+};
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::{CirculationFile, CirculationPolicy};
 use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd, restricted_until};
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
+
+/// The stored kind of a restriction the staff placed; the others are the rules'
+/// ([`RestrictionKind`]).
+const MANUAL: &str = "MANUAL";
 
 /// A patron's suspension: how long it lasts, `None` until it is lifted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -80,41 +91,62 @@ pub(crate) fn suspend(
     Ok(until)
 }
 
-/// The patron's restrictions that still hold on `day`, with their kinds and ends.
+fn malformed(
+    column: usize,
+    error: impl Into<Box<dyn std::error::Error + Send + Sync>>,
+) -> rusqlite::Error {
+    rusqlite::Error::FromSqlConversionFailure(column, rusqlite::types::Type::Text, error.into())
+}
+
+/// When a stored restriction ends.
+fn end(expires: Option<String>) -> rusqlite::Result<SuspensionEnd> {
+    expires.map_or(Ok(SuspensionEnd::WhenLifted), |day| {
+        day.parse()
+            .map(SuspensionEnd::Day)
+            .map_err(|error| malformed(1, error))
+    })
+}
+
+/// The patron's restrictions that still hold on `day`: the ones of the rules by kind, then
+/// the staff's, oldest first, each with the account that placed it.
 pub(crate) fn restrictions(
     connection: &Connection,
     patron: PatronId,
     day: Date,
-) -> rusqlite::Result<Vec<(RestrictionKind, SuspensionEnd)>> {
+) -> rusqlite::Result<Vec<HeldRestriction>> {
     let mut statement = connection.prepare_cached(
-        "SELECT kind, expires FROM patron_restrictions
-         WHERE patron_id = ?1 AND (expires IS NULL OR expires > ?2)
-         ORDER BY kind",
+        "SELECT r.kind, r.expires, r.id, r.type_name, r.reason, r.patron_text,
+                (SELECT s.login FROM staff_accounts s WHERE s.id = r.staff_id),
+                substr(r.created_at, 1, 10)
+         FROM patron_restrictions r
+         WHERE r.patron_id = ?1 AND (r.expires IS NULL OR r.expires > ?2)
+         ORDER BY r.kind = 'MANUAL', r.kind, r.id",
     )?;
     statement
         .query_map(params![patron.0, day.to_string()], |row| {
             let kind: String = row.get(0)?;
-            let kind = RestrictionKind::from_name(&kind).ok_or_else(|| {
-                rusqlite::Error::FromSqlConversionFailure(
-                    0,
-                    rusqlite::types::Type::Text,
-                    "unknown restriction".into(),
+            let cause = if kind == MANUAL {
+                RestrictionCause::Staff(StaffRestriction {
+                    id: RestrictionId(row.get(2)?),
+                    type_name: row.get(3)?,
+                    reason: row.get(4)?,
+                    patron_text: row.get(5)?,
+                    placed_by: row.get(6)?,
+                    placed_on: row
+                        .get::<_, String>(7)?
+                        .parse()
+                        .map_err(|error: jiff::Error| malformed(7, error))?,
+                })
+            } else {
+                RestrictionCause::Rule(
+                    RestrictionKind::from_name(&kind)
+                        .ok_or_else(|| malformed(0, "unknown restriction"))?,
                 )
-            })?;
-            let expires: Option<String> = row.get(1)?;
-            let end = match expires {
-                Some(expires) => {
-                    SuspensionEnd::Day(expires.parse().map_err(|error: jiff::Error| {
-                        rusqlite::Error::FromSqlConversionFailure(
-                            1,
-                            rusqlite::types::Type::Text,
-                            error.into(),
-                        )
-                    })?)
-                }
-                None => SuspensionEnd::WhenLifted,
             };
-            Ok((kind, end))
+            Ok(HeldRestriction {
+                cause,
+                end: end(row.get(1)?)?,
+            })
         })?
         .collect()
 }
@@ -126,11 +158,14 @@ pub(crate) fn restricted(
     patron: PatronId,
     day: Date,
 ) -> rusqlite::Result<Option<SuspensionEnd>> {
-    Ok(restricted_until(
-        restrictions(connection, patron, day)?
-            .into_iter()
-            .map(|(_, end)| end),
-    ))
+    let mut statement = connection.prepare_cached(
+        "SELECT expires FROM patron_restrictions
+         WHERE patron_id = ?1 AND (expires IS NULL OR expires > ?2)",
+    )?;
+    let ends = statement
+        .query_map(params![patron.0, day.to_string()], |row| end(row.get(0)?))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(restricted_until(ends))
 }
 
 /// Restricts the patron for overdue notices until the staff lift it; a patron already
@@ -149,6 +184,48 @@ pub(crate) fn restrict_for_overdues(
         params![patron.0, created_at],
     )?;
     Ok(())
+}
+
+/// Restricts the patron whose notice just failed because of their own address, until the
+/// staff lift it, when the library chose so; a patron already restricted for it stays as is
+/// (docs/specs/circulation/notices.md, items 17a to 17c).
+///
+/// Koha: `Koha::Patron::Debarments::AddUniqueDebarment` with type
+/// `NOTICE_FAILURE_SUSPENSION`, from `misc/cronjobs/restrict_patrons_with_failed_notices.pl`
+/// and `Koha::Notice::Message::restrict_patron_when_notice_fails`.
+pub(crate) fn restrict_for_failed_notice(
+    connection: &Connection,
+    patron: PatronId,
+    created_at: &str,
+) -> rusqlite::Result<()> {
+    // `elzevir.toml` has no key for this choice, so the saved row decides alone.
+    let row = crate::policy::circulation_row(connection)?;
+    let policy = CirculationPolicy::resolve(&CirculationFile::default(), &row);
+    if !policy.restrict_failed_notices().value {
+        return Ok(());
+    }
+    connection.execute(
+        "INSERT OR IGNORE INTO patron_restrictions (patron_id, kind, expires, created_at)
+         VALUES (?1, ?2, NULL, ?3)",
+        params![patron.0, RestrictionKind::FailedNotice.as_str(), created_at],
+    )?;
+    Ok(())
+}
+
+/// The patrons whom the choice would restrict at their next notice: they asked for one by
+/// e-mail or on the phone, and their record has no address for it.
+pub(crate) fn impact(connection: &Connection) -> rusqlite::Result<Impact> {
+    let patrons: i64 = connection.query_row(
+        "SELECT count(DISTINCT p.id)
+           FROM due_notice_preferences w JOIN patrons p ON p.id = w.patron_id
+          WHERE (w.email = 1 AND trim(coalesce(p.email, '')) = '')
+             OR (w.sms = 1 AND trim(coalesce(p.mobile_number, '')) = '')",
+        [],
+        |row| row.get(0),
+    )?;
+    Ok(Impact::PatronsWithoutAddress {
+        patrons: u64::try_from(patrons).unwrap_or(0),
+    })
 }
 
 /// Lifts the patron's restriction of this kind; whether there was one.

@@ -1,0 +1,49 @@
+{# The restrictions of a patron (docs/specs/circulation/suspension.md, items 15, 18 and 22). #}
+{% extends "staff_base.html" %}
+{% block scope %}leitores{% endblock %}
+{% block title %}{{ t.get("restrictions-title") }}{% endblock %}
+{% block content %}
+<div class="patron-form patron-restrictions">
+<p class="back-link"><a href="/equipe/leitores/{{ id }}">{{ name }}</a></p>
+<h1>{{ t.get("restrictions-title") }}</h1>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if restrictions.is_empty() %}
+<p class="muted">{{ t.get("restrictions-none") }}</p>
+{% else %}
+<ul class="restriction-list">
+{% for restriction in restrictions %}
+  {% match restriction.lift %}
+  {% when RestrictionLift::Kind(_) %}
+  <li><p>{{ restriction.text }}</p><p class="form-hint"><a href="/equipe/leitores/{{ id }}">{{ t.get("restrictions-lift-on-record") }}</a></p></li>
+  {% when RestrictionLift::Placed(placed) %}
+  <li id="restriction-{{ placed }}"><p>{{ restriction.text }}{% if let Some(detail) = restriction.detail %} {{ detail }}{% endif %}</p>
+    <form method="post" action="/equipe/leitores/{{ id }}/restricoes/{{ placed }}/retirar" class="registry-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>{{ t.get("restrictions-lift-reason") }} <input type="text" name="reason" maxlength="500" required autocomplete="off"{% if let Some((refused, typed)) = lifting %}{% if refused == placed %} value="{{ typed }}"{% endif %}{% endif %}></label>
+      <button type="submit">{{ t.get("restriction-lift") }}</button>
+    </form></li>
+  {% endmatch %}
+{% endfor %}
+</ul>
+{% endif %}
+<section aria-labelledby="restrict-title">
+  <h2 id="restrict-title">{{ t.get("restrictions-place-title") }}</h2>
+  <p class="form-hint">{{ t.get("restrictions-hint") }}</p>
+  <form method="post" action="/equipe/leitores/{{ id }}/restricoes/nova" class="registry-contact" data-warn-unsaved{% if !typed.reason.is_empty() || !typed.until.is_empty() || !typed.patron_text.is_empty() %}="typed"{% endif %}>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if !types.is_empty() %}<p><label for="restriction-type">{{ t.get("restrictions-type") }}</label>
+    <select id="restriction-type" name="kind"><option value="">{{ t.get("restrictions-type-none") }}</option>{% for (type_id, type_name) in types %}<option value="{{ type_id }}"{% if typed.kind.as_ref() == Some(type_id) %} selected{% endif %}>{{ type_name }}</option>{% endfor %}</select></p>{% endif %}
+    <p><label for="restriction-reason">{{ t.get("restrictions-reason") }}</label>
+    <textarea id="restriction-reason" name="reason" rows="3" maxlength="500" required autofocus>{{ typed.reason }}</textarea></p>
+    <p><label for="restriction-until">{{ t.get("restrictions-until") }}</label>
+    <input type="date" id="restriction-until" name="until" min="{{ first_end }}" value="{{ typed.until }}" aria-describedby="restriction-until-hint"></p>
+    <p class="form-hint" id="restriction-until-hint">{{ t.get("restrictions-until-hint") }}</p>
+    <p><label for="restriction-text">{{ t.get("restrictions-patron-text") }}</label>
+    <textarea id="restriction-text" name="patron_text" rows="2" maxlength="500" aria-describedby="restriction-text-hint">{{ typed.patron_text }}</textarea></p>
+    <p class="form-hint" id="restriction-text-hint">{{ t.get("restrictions-patron-text-hint") }}</p>
+    <button type="submit">{{ t.get("restrictions-place") }}</button>
+  </form>
+  {% if keeps_types %}<p><a href="/equipe/circulacao/restricoes">{{ t.get("restriction-types-title") }}</a></p>{% endif %}
+</section>
+</div>
+{% endblock %}
