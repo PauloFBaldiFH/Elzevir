@@ -96,6 +96,7 @@ fn lend_as(
         keep_loan_period: false,
         chosen_due: None,
         at: format!("{LENT_AT}[America/Sao_Paulo]").parse().unwrap(),
+        automatic_renewal: false,
     }));
     let done = match actor {
         Some(actor) => library.store.submit_as(actor, command),
@@ -386,6 +387,7 @@ fn a_checkout_that_settled_a_loss_is_not_undone() {
             lost_status: 2,
             charge: true,
             mark_returned: true,
+            skip_lost_statuses: Vec::new(),
         },
     );
     assert_eq!(marked.charged, 1, "{marked:?}");
