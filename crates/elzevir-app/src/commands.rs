@@ -1538,6 +1538,8 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::MarkLongOverdue { .. }
         | CirculationCommand::ExpireHolds { .. }
         | CirculationCommand::AutoRenew { .. } => Permission::CirculationPolicy,
+        // Koha: `parameters.manage_auth_values`, where `PAYMENT_TYPE` is.
+        CirculationCommand::ChangePaymentMethod(_) => Permission::MoneyPolicy,
         // Koha: `tools.edit_notices` and `edit_notice_status_triggers`.
         CirculationCommand::SetOverdueNoticeRule(_)
         | CirculationCommand::SetNoticeText { .. }
