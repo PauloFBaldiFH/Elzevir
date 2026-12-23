@@ -44,6 +44,7 @@ fn update(fields: PatronFields) -> WriteCommand {
     WriteCommand::Patrons(PatronCommand::Update(Box::new(PatronUpdate {
         patron: PatronId(5),
         row_version: 1,
+        category_notices: false,
         fields,
     })))
 }

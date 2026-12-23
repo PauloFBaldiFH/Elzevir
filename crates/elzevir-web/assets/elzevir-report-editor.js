@@ -158,6 +158,27 @@
     return (test && compared(test)?.label) || question.asked;
   }
 
+  /** The summary a block is in, or would be in. */
+  function summaryOf(block) {
+    const root = block.getRootBlock();
+    const report = ROOTS.includes(root.type) ? root : reports(board(block))[0];
+    return report?.type === "summary" ? report : null;
+  }
+
+  /** What a level of sorting calls a column of a summary: "group publisher" or "count id". */
+  const columnName = (block) => `${block.type === "measure" ? block.getFieldValue("MEASURE") : "group"} ${pathOf(block)}`;
+
+  /** The columns of a summary, by name, each with the text it is known by. */
+  function columnsOf(summary) {
+    const label = (block) => {
+      const title = block.getFieldValue("TITLE").trim();
+      const field = reachOf(block)?.label ?? pathOf(block);
+      return title || (block.type === "measure" ? `${word(`measure-${block.getFieldValue("MEASURE")}`)}: ${field}` : field);
+    };
+    const blocks = [...stacked(summary, "GROUPS"), ...stacked(summary, "MEASURES")].filter(pathOf);
+    return new Map(blocks.reverse().map((block) => [columnName(block), label(block)]).reverse());
+  }
+
   // ---------------------------------------------------------------- What each choice offers
 
   /** The text of a test, which depends on what is compared: a day is "before", not "less". */
@@ -181,6 +202,17 @@
       label(block, value) {
         const entity = entityOf(block);
         return entity && fieldAt(entity, value)?.label;
+      },
+    },
+    /** Rows are sorted by any field, and the lines of a summary by what it shows. */
+    sorts: {
+      offers(block) {
+        const summary = summaryOf(block);
+        return summary ? Array.from(columnsOf(summary), ([name, label]) => [label, name]) : CHOICES.fields.offers(block);
+      },
+      label(block, value) {
+        const summary = summaryOf(block);
+        return summary ? columnsOf(summary).get(value) : CHOICES.fields.label(block, value);
       },
     },
     instead: {
@@ -559,6 +591,7 @@
         under("groups", "GROUPS", "column"),
         under("measures", "MEASURES", "measure"),
         under("where", "WHERE", "condition"),
+        under("order", "ORDER", "order"),
         [word("limit"), { type: "report_count", name: "LIMIT" }],
       ],
     },
@@ -571,7 +604,7 @@
     order: {
       colour: COLOURS.shown,
       stacks: "order",
-      lines: [[word("sort"), choice("FIELD0", "fields"), choice("DIRECTION", "directions", "ascending")]],
+      lines: [[word("sort"), choice("FIELD0", "sorts"), choice("DIRECTION", "directions", "ascending")]],
     },
     measure: {
       colour: COLOURS.shown,
@@ -837,9 +870,33 @@
       block.setFieldValue(offered[0], "TEST");
       Blockly.Events.setGroup(group);
     };
+    /** The name each column of a summary had last. */
+    const names = new Map();
+    /** The levels sorted by a column of a summary follow it when it becomes another. */
+    const keepOrder = (event) => {
+      const block = event.type === Blockly.Events.BLOCK_CHANGE && workspace.getBlockById(event.blockId);
+      const summary = block && ["column", "measure"].includes(block.type) && summaryOf(block);
+      if (!summary || columnsOf(summary).has(names.get(block.id))) return;
+      const group = Blockly.Events.getGroup();
+      Blockly.Events.setGroup(event.group);
+      for (const level of stacked(summary, "ORDER")) {
+        if (level.getFieldValue("FIELD0") === names.get(block.id)) level.setFieldValue(columnName(block), "FIELD0");
+      }
+      Blockly.Events.setGroup(group);
+    };
+    const remember = () => {
+      names.clear();
+      for (const type of ["column", "measure"]) {
+        for (const block of workspace.getBlocksByType(type)) names.set(block.id, columnName(block));
+      }
+    };
     workspace.addChangeListener((event) => {
       if (event.isUiEvent) return;
-      if (event.recordUndo) suit(event);
+      if (event.recordUndo) {
+        suit(event);
+        keepOrder(event);
+      }
+      remember();
       fitBoxes(workspace);
       if (!waiting) {
         waiting = true;
@@ -940,18 +997,27 @@
       WHERE: stackState(filter, entity),
     };
     const columns = (all = []) => chain(all.map(({ field, title }) => headed("column", field, title)));
+    const levels = (all = [], block) =>
+      chain(
+        all.map(({ by, descending }) => {
+          const { fields, ...others } = block(by);
+          return { type: "order", ...others, fields: { ...fields, DIRECTION: descending ? "descending" : "ascending" } };
+        }),
+      );
     if (show.rows) {
-      const order = (show.rows.order ?? []).map(({ by, descending }) => {
-        const block = namedField(by);
-        return { type: "order", ...block, fields: { ...block.fields, DIRECTION: descending ? "descending" : "ascending" } };
-      });
-      return { type: "rows", fields, inputs: inputs({ ...shared, COLUMNS: columns(show.rows.columns), ORDER: chain(order) }) };
+      const { columns: shown, order } = show.rows;
+      return { type: "rows", fields, inputs: inputs({ ...shared, COLUMNS: columns(shown), ORDER: levels(order, namedField) }) };
     }
+    const column = ({ group, measure }) => {
+      const [[kind, path]] = Object.entries(measure ?? { group });
+      return { fields: { FIELD0: `${kind} ${path}` } };
+    };
     const measures = show.summary.measures.map(({ of, title }) => {
       const [[measure, path]] = Object.entries(of);
       return headed("measure", path, title, { MEASURE: measure });
     });
-    return { type: "summary", fields, inputs: inputs({ ...shared, GROUPS: columns(show.summary.groups), MEASURES: chain(measures) }) };
+    const stacks = { GROUPS: columns(show.summary.groups), MEASURES: chain(measures), ORDER: levels(show.summary.order, column) };
+    return { type: "summary", fields, inputs: inputs({ ...shared, ...stacks }) };
   }
 
   // ---------------------------------------------------------------- From blocks to a definition
@@ -998,8 +1064,17 @@
       return this.titled(block, { of: { [block.getFieldValue("MEASURE")]: this.path(block) } });
     }
 
+    /** The group or the measure a summary is sorted by. */
+    shown(block, summary) {
+      const name = pathOf(block);
+      if (!columnsOf(summary).has(name)) return this.gap(block, "shown");
+      const [kind, path] = name.split(" ");
+      return kind === "group" ? { group: path } : { measure: { [kind]: path } };
+    }
+
     order(block) {
-      const by = this.path(block);
+      const summary = summaryOf(block);
+      const by = summary ? this.shown(block, summary) : this.path(block);
       return block.getFieldValue("DIRECTION") === "descending" ? { by, descending: true } : { by };
     }
 
@@ -1081,14 +1156,15 @@
       if (block.type === "rows") {
         const columns = this.all(block, "COLUMNS", this.column);
         if (columns.length === 0) this.gap(block, "column");
-        const order = this.all(block, "ORDER", this.order);
-        report.show = { rows: order.length > 0 ? { columns, order } : { columns } };
+        report.show = { rows: { columns } };
       } else {
         const measures = this.all(block, "MEASURES", this.measure);
         if (measures.length === 0) this.gap(block, "measure");
         const groups = this.all(block, "GROUPS", this.column);
         report.show = { summary: groups.length > 0 ? { groups, measures } : { measures } };
       }
+      const order = this.all(block, "ORDER", this.order);
+      if (order.length > 0) Object.values(report.show)[0].order = order;
       const filter = this.stack(block);
       if (filter) report.filter = filter;
       for (const question of this.questions.values()) if (question) this.gap(question, "unused");

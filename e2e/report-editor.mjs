@@ -127,6 +127,41 @@ async function thereAndBack(page, name) {
   for (const [at, sample] of samples.entries()) {
     assert.deepEqual(read[at], { definition: sample.definition, gaps: [] }, `${name}: ${sample.name}`);
   }
+  // A summary is sorted by what it shows. The order follows a measure that becomes another,
+  // as one step to undo, and is not finished once the measure is gone.
+  const followed = await page.evaluate(async () => {
+    const { workspace } = window.editor;
+    const measures = [{ of: { count: "id" } }];
+    const order = [{ by: { measure: { count: "id" } }, descending: true }, { by: { group: "publisher" } }];
+    window.editor.show({ version: 2, entity: "instance", show: { summary: { groups: [{ field: "publisher" }], measures, order } } });
+    const settled = () => new Promise((next) => setTimeout(next, 50));
+    const by = () => {
+      const { definition, gaps } = window.editor.read();
+      return definition ? definition.show.summary.order.map((level) => level.by) : gaps.map(({ what }) => what);
+    };
+    await settled();
+    workspace.clearUndo();
+    const [measure] = workspace.getBlocksByType("measure");
+    const seen = [];
+    measure.setFieldValue("distinct", "MEASURE");
+    await settled();
+    seen.push(by());
+    const level = workspace.getBlocksByType("order").find((block) => block.getFieldValue("FIELD0") === "distinct id");
+    const offered = level.getField("FIELD0").getOptions(false).length;
+    workspace.undo(false);
+    await settled();
+    seen.push(by());
+    measure.dispose(true);
+    await settled();
+    seen.push(by());
+    return { seen, offered };
+  });
+  const group = { group: "publisher" };
+  assert.deepEqual(
+    followed,
+    { seen: [[{ measure: { distinct: "id" } }, group], [{ measure: { count: "id" } }, group], ["measure", "shown"]], offered: 2 },
+    name,
+  );
   // Unsaid by the test above: a number the browser would round is refused, and the report
   // that was there stays.
   const refused = await page.evaluate(() => {

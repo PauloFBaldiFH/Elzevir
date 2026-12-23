@@ -101,8 +101,8 @@ pub struct Rows<F = Path> {
     pub order: Vec<Order<F>>,
 }
 
-/// The groups rows fall into, and what is measured in each. Lines follow the groups, smallest
-/// first, and rows with no value come before the others as a group of their own.
+/// The groups rows fall into, and what is measured in each. Rows with no value in a group are
+/// a group of their own, before the others.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, bound(deserialize = "F: Deserialize<'de>"))]
 pub struct Summary<F = Path> {
@@ -111,6 +111,30 @@ pub struct Summary<F = Path> {
     pub groups: Vec<Column<F>>,
     /// What is measured, in order.
     pub measures: Vec<Measure<F>>,
+    /// What lines are sorted by. Lines that tie, or all of them, follow the groups.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub order: Vec<Rank<F>>,
+}
+
+/// One level of sorting of a summary.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rank<F = Path> {
+    /// What lines are sorted by, one of those the summary shows.
+    pub by: Ranked<F>,
+    /// Largest or latest first.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub descending: bool,
+}
+
+/// What sorts the lines of a summary.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Ranked<F = Path> {
+    /// The value of a group.
+    Group(F),
+    /// A measure.
+    Measure(Measurement<F>),
 }
 
 /// One measure of a summary.
