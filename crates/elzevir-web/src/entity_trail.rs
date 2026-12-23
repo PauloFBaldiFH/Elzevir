@@ -15,6 +15,7 @@ use axum::routing::get;
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::CatalogReadError;
+use elzevir_app::source_servers::ServerId;
 use elzevir_app::trail::{
     TRAIL_PAGE_SIZE, TrailEntry, TrailPage, TrailReader, What, describe, record_kinds,
 };
@@ -249,6 +250,32 @@ const OPAC_RULES: Kept = Kept {
     back: "trail-opac-rules-back",
 };
 
+/// The servers records are copied from (docs/specs/catalog/copy-cataloging.md, item 4).
+const SOURCE_SERVER: Kept = Kept {
+    entity: AuditEntity::SourceServer,
+    access: crate::source_servers::offered,
+    scope: "",
+    page: |id| crate::source_servers::page_of(ServerId(id)),
+    address: |id| format!("{}/historico", crate::source_servers::page_of(ServerId(id))),
+    about: "trail-source-server-about",
+    gone: "trail-source-server-gone",
+    list: crate::source_servers::LIST,
+    back: "trail-source-server-back",
+};
+
+/// The default values of a new record, one entity.
+const RECORD_DEFAULTS: Kept = Kept {
+    entity: AuditEntity::Settings,
+    access: crate::record_defaults::offered,
+    scope: "",
+    page: |_| crate::record_defaults::PAGE.to_owned(),
+    address: |_| format!("{}/historico", crate::record_defaults::PAGE),
+    about: "defaults-title",
+    gone: "defaults-title",
+    list: crate::record_defaults::PAGE,
+    back: "trail-opac-rules-back",
+};
+
 /// What the library expects of a record, one entity.
 const QUALITY_RULES: Kept = Kept {
     entity: AuditEntity::Settings,
@@ -346,6 +373,7 @@ const RECENT: &[(&str, &Kept, Option<i64>)] = &[
     ("administration", &STAFF_PROFILE, None),
     ("administration", &BRANCH, None),
     ("administration", &POLICY, None),
+    ("administration", &SOURCE_SERVER, None),
     (
         "administration",
         &RULES,
@@ -365,6 +393,11 @@ const RECENT: &[(&str, &Kept, Option<i64>)] = &[
         "administration",
         &QUALITY_RULES,
         Some(elzevir_app::audit_entities::QUALITY_SETTINGS),
+    ),
+    (
+        "administration",
+        &RECORD_DEFAULTS,
+        Some(elzevir_app::audit_entities::RECORD_DEFAULTS),
     ),
     (
         "administration",
@@ -420,6 +453,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/acervo/assunto/{id}/historico", get(subject))
         .route("/equipe/aquisicao/fornecedores/{id}/historico", get(vendor))
         .route(
+            "/equipe/admin/servidores/{id}/historico",
+            get(source_server),
+        )
+        .route(
             "/equipe/periodicos/assinaturas/{id}/alteracoes",
             get(subscription),
         )
@@ -449,6 +486,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/admin/catalogo/historico", get(catalog_settings))
         .route("/equipe/admin/visibilidade/historico", get(opac_rules))
         .route("/equipe/admin/qualidade/historico", get(quality_rules))
+        .route(
+            "/equipe/admin/valores-padrao/historico",
+            get(record_defaults),
+        )
         .route("/equipe/admin/aparencia/historico", get(appearance))
         .route("/equipe/admin/escolhas/historico", get(circulation_choices))
         .route("/equipe/admin/ia/historico", get(ai_center))
@@ -483,6 +524,11 @@ page!(
     /// `GET /equipe/aquisicao/fornecedores/{id}/historico`: a vendor's History.
     vendor,
     VENDOR
+);
+page!(
+    /// `GET /equipe/admin/servidores/{id}/historico`: a server's History.
+    source_server,
+    SOURCE_SERVER
 );
 page!(
     /// `GET /equipe/periodicos/assinaturas/{id}/alteracoes`: a subscription's History. Its
@@ -584,6 +630,13 @@ one!(
     quality_rules,
     QUALITY_RULES,
     elzevir_app::audit_entities::QUALITY_SETTINGS
+);
+one!(
+    /// `GET /equipe/admin/valores-padrao/historico`: the History of the default values of
+    /// a new record.
+    record_defaults,
+    RECORD_DEFAULTS,
+    elzevir_app::audit_entities::RECORD_DEFAULTS
 );
 one!(
     /// `GET /equipe/admin/escolhas/historico`: the policy choices' History.

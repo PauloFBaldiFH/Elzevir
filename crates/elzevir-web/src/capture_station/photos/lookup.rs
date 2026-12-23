@@ -31,14 +31,17 @@ pub(super) async fn check(
     // A disconnected browser cannot cancel blocking source I/O or free its slot early.
     let result = tokio::task::spawn_blocking(move || {
         let _permit = permit;
-        let sources = state.drafts.as_ref().map(|drafts| drafts.port());
+        let sources = state
+            .drafts
+            .as_ref()
+            .map(|drafts| drafts.of(active.identity.id));
         let page = Arc::new(inner.sessions.lookup_reading(
             &session,
             &active.csrf,
             institution,
             id,
             position,
-            (catalog.as_ref(), sources),
+            (catalog.as_ref(), sources.as_deref()),
         )?);
         if !fits_session(page.candidates()) {
             return Err(super::CaptureApprovalError::Unavailable);

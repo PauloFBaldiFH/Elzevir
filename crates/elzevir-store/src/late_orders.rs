@@ -62,7 +62,7 @@ const WAITING: &str = "SELECT l.id, l.basket_id, b.name, b.vendor_id, v.name, i.
      WHERE b.closed_on IS NOT NULL AND l.status IN ('ordered', 'partial')
        AND l.received < l.quantity";
 
-fn conversion(at: usize, text: &str) -> rusqlite::Error {
+pub(crate) fn conversion(at: usize, text: &str) -> rusqlite::Error {
     rusqlite::Error::FromSqlConversionFailure(
         at,
         Type::Text,

@@ -131,6 +131,7 @@ pub(crate) fn open<P: Provider + Clone + 'static>(
     .with_patrons(Arc::clone(&store) as _)
     .with_loans(Arc::clone(&store) as _)
     .with_trail(Arc::clone(&store) as _)
+    .with_pending(Arc::clone(&store) as _)
     .with_calendar(Arc::clone(&store) as _)
     .with_circulation_settings(Arc::clone(&store) as _)
     .with_catalog_settings(Arc::clone(&store) as _);
