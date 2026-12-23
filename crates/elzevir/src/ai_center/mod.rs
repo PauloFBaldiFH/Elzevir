@@ -151,11 +151,14 @@ impl Parts {
         if let Some(model) = settings.serving(AiFunction::Conversation) {
             let host = Host::new(
                 (client.clone(), Arc::clone(&self.provider)),
-                Destination {
-                    provider: connection.provider.clone(),
-                    model: model.to_owned(),
-                    own_key: false,
-                },
+                (
+                    Destination {
+                        provider: connection.provider.clone(),
+                        model: model.to_owned(),
+                        own_key: false,
+                    },
+                    settings.patrons,
+                ),
                 Arc::clone(&self.store),
                 self.quota.clone(),
             )
@@ -227,7 +230,8 @@ impl Parts {
         if staged.is_none() && !self.has_key_for(&address)? {
             return Err(AiControlError::NoKey);
         }
-        let same = self.store.ai_settings()?.connection.as_ref() == Some(&connection);
+        let before = self.store.ai_settings()?;
+        let same = before.connection.as_ref() == Some(&connection);
         if same && staged.is_none() {
             return Ok(());
         }
@@ -248,6 +252,10 @@ impl Parts {
             }
             Ok(())
         })?;
+        if before.patrons && !same {
+            // Another company may have turned the questions about patrons off, for all.
+            self.apply_own()?;
+        }
         // What another key or another address answered says nothing about this one.
         now.address = address;
         now.listing = None;
@@ -292,7 +300,8 @@ impl Parts {
                 self.apply_own()?;
                 return Ok(settings);
             }
-            AiChange::TurnOff => {
+            // Also for the conversations that a key of a person's own answers.
+            AiChange::TurnOff | AiChange::Patrons(_) => {
                 let settings = self.saving(&mut now, || self.save(actor, revision, change))?;
                 self.apply_own()?;
                 return Ok(settings);

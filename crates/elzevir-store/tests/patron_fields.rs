@@ -387,6 +387,7 @@ fn save(
         PatronCommand::Update(Box::new(PatronUpdate {
             patron,
             row_version: stored.row_version,
+            category_notices: false,
             fields: PatronFields {
                 extra,
                 ..stored.fields
@@ -616,6 +617,7 @@ fn a_second_save_from_an_old_form_is_stale() {
         PatronCommand::Update(Box::new(PatronUpdate {
             patron,
             row_version: read.row_version,
+            category_notices: false,
             fields: PatronFields {
                 extra: vec![text(locker, "13")],
                 ..read.fields

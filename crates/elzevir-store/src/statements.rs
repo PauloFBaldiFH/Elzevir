@@ -318,7 +318,7 @@ pub(crate) fn read_description(
 }
 
 /// Raises the subject's version and refreshes what shows it, as the edits do.
-fn changed(tx: &WriteTx<'_>, subject: EntityRef) -> Result<i64, StoreError> {
+pub(crate) fn changed(tx: &WriteTx<'_>, subject: EntityRef) -> Result<i64, StoreError> {
     let connection = tx.connection();
     let id = subject.id;
     match subject.entity {
