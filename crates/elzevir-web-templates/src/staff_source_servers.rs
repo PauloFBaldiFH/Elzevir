@@ -309,3 +309,63 @@ pub struct SourceChoiceAnswer<'a> {
     /// What is kept now.
     pub sources: StationSources,
 }
+
+/// A server of a file that can enter the list.
+pub struct ImportedServer {
+    /// Its place in the list the confirmation carries.
+    pub place: usize,
+    /// The words of its box.
+    pub label: String,
+    /// The name it gets.
+    pub name: String,
+    /// What it answers with, in words.
+    pub records: String,
+    /// The protocol and the record format asked for.
+    pub format: String,
+    /// Its address, with the databases.
+    pub address: String,
+    /// Its country, or empty.
+    pub country: String,
+    /// What changes or gets lost.
+    pub notes: Vec<String>,
+}
+
+/// A server of a file that does not enter.
+pub struct KeptServer {
+    /// Its place in the file.
+    pub number: usize,
+    /// Its name in the file.
+    pub name: String,
+    /// Why.
+    pub why: String,
+}
+
+/// What a file would bring.
+pub struct ServerPreview {
+    /// How many of each.
+    pub summary: String,
+    /// The fields of the file that were not read.
+    pub unread: Option<String>,
+    /// The servers that can enter.
+    pub new: Vec<ImportedServer>,
+    /// The servers already in the list, or twice in the file.
+    pub here: Vec<KeptServer>,
+    /// The servers with a problem.
+    pub problems: Vec<KeptServer>,
+    /// The servers that can enter, as the confirmation sends them.
+    pub list: String,
+}
+
+/// `GET /equipe/admin/servidores/importar`.
+#[derive(Template)]
+#[template(path = "staff_source_import.html")]
+pub struct ServerImportPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// Why nothing was read or entered.
+    pub refused: Option<String>,
+    /// What the file sent would bring.
+    pub preview: Option<ServerPreview>,
+}
