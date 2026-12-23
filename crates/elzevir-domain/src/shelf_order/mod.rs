@@ -12,10 +12,12 @@ mod parts;
 mod udc;
 
 use parts::{Part, Run, Whole};
+use serde::{Deserialize, Serialize};
 use udc::UdcStep;
 
 /// The rule a call number is ordered by.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ShelfScheme {
     /// Dewey Decimal Classification.
     Dewey,
@@ -38,6 +40,17 @@ impl ShelfScheme {
             "udc" => Self::Udc,
             "lcc" | "nlm" => Self::LibraryOfCongress,
             _ => Self::Other,
+        }
+    }
+
+    /// The code [`Self::from_code`] reads back.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Dewey => "ddc",
+            Self::Udc => "udc",
+            Self::LibraryOfCongress => "lcc",
+            Self::Other => "other",
         }
     }
 }
