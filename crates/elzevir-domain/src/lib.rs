@@ -53,6 +53,7 @@ pub mod quality;
 pub mod record_list;
 pub mod renewal;
 pub mod repeated_reading;
+pub mod return_claim;
 pub mod serial;
 pub mod service_idle;
 pub mod shelf_order;

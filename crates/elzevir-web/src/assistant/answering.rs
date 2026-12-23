@@ -25,7 +25,7 @@ use tokio::task::spawn_blocking;
 use super::guide::Guide;
 use super::proposal::{Card, Content, lacks};
 use super::talk::{Begun, Talk, paragraphs};
-use super::{edit, patron, renewal};
+use super::{deposit, edit, name, patron, renewal};
 use crate::catalog::count_key;
 use crate::circulation::{desk_at, now};
 use crate::hub_pages::desk_counts;
@@ -158,6 +158,7 @@ impl RunTools for Tools {
                         sees_holds: waits_holds(&state, &session),
                     }),
                     editing: edit::side(&state.inner.staff_ports),
+                    deposits: deposit::side(&state, &session.identity),
                 }
                 .run(&mut references, calls)
             })
@@ -291,18 +292,7 @@ pub(super) async fn run(
             cards.push(talk.keep_card(card));
         }
     }
-    let mut proposals = Vec::new();
-    for one in renewal::prepared(&turn.shown) {
-        let card = renewal::draw(&state, &session, &one).await;
-        let made = one.read_at.timestamp();
-        proposals.push(talk.propose(Card::Renewal(card), Content::Renewal(Box::new(one)), made));
-    }
-    for one in edit::prepared(&turn.shown) {
-        let made = now(&state);
-        let card = edit::draw(&state.inner.i18n, &one, &made);
-        let content = Content::Edit(Box::new(one));
-        proposals.push(talk.propose(Card::Edit(card), content, made.timestamp()));
-    }
+    let proposals = propose(&state, &session, &talk, &turn.shown).await;
     let blank = AssistantTurn {
         patrons: cards,
         proposals,
@@ -324,6 +314,40 @@ pub(super) async fn run(
         broken.turn = None;
         talk.end(drawn, Some(model));
     }
+}
+
+/// Leaves in `talk` what the turn prepared for the person to confirm, and gives their
+/// numbers.
+async fn propose(
+    state: &AppState,
+    session: &ActiveSession,
+    talk: &Talk,
+    shown: &[Shown],
+) -> Vec<u64> {
+    let t = &state.inner.i18n;
+    let mut proposals = Vec::new();
+    for one in renewal::prepared(shown) {
+        let card = renewal::draw(state, session, &one).await;
+        let made = one.read_at.timestamp();
+        proposals.push(talk.propose(Card::Renewal(card), Content::Renewal(Box::new(one)), made));
+    }
+    let made = now(state);
+    let edits = edit::prepared(shown).into_iter().map(|one| {
+        let card = Card::Edit(edit::draw(t, &one, &made));
+        (card, Content::Edit(Box::new(one)))
+    });
+    let names = name::prepared(shown).into_iter().map(|one| {
+        let card = Card::Name(name::draw(t, &one, &made));
+        (card, Content::Name(Box::new(one)))
+    });
+    let deposits = deposit::prepared(shown).into_iter().map(|one| {
+        let card = Card::Deposit(deposit::draw(t, &one, &made));
+        (card, Content::Deposit(Box::new(one)))
+    });
+    for (card, content) in edits.chain(names).chain(deposits) {
+        proposals.push(talk.propose(card, content, made.timestamp()));
+    }
+    proposals
 }
 
 /// The turn as the panel shows it.
@@ -349,7 +373,11 @@ fn draw(
             lines.push(record.line.clone());
             lines
         }
-        Shown::Patron(_) | Shown::Renewal(_) | Shown::Edit(_) => Vec::new(),
+        Shown::Patron(_)
+        | Shown::Renewal(_)
+        | Shown::Edit(_)
+        | Shown::Name(_)
+        | Shown::Deposit(_) => Vec::new(),
     });
     let mut records = talk.remember(lines, &cited.records);
     // An answer about the system is not about what a search found on the way.
@@ -389,7 +417,11 @@ fn found(shown: &Shown) -> Option<Vec<RecordLine>> {
     match shown {
         Shown::Search(search) => (!search.records.is_empty()).then(|| search.records.clone()),
         Shown::Record(record) => Some(vec![record.line.clone()]),
-        Shown::Patron(_) | Shown::Renewal(_) | Shown::Edit(_) => None,
+        Shown::Patron(_)
+        | Shown::Renewal(_)
+        | Shown::Edit(_)
+        | Shown::Name(_)
+        | Shown::Deposit(_) => None,
     }
 }
 

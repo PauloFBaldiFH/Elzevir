@@ -45,6 +45,15 @@ pub enum Piece {
 /// What each column of a report comes to, with nothing for one that has no total.
 pub type Totals = Vec<Option<Cell>>;
 
+/// What a whole report gives besides its lines.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Visited {
+    /// What the columns come to, when the report has totals and every line was taken.
+    pub totals: Option<Totals>,
+    /// The names of the personal fields of a patron it read.
+    pub personal: Vec<&'static str>,
+}
+
 /// A page of a report and the number of lines of the whole, read at the same instant.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ReportPage {
@@ -60,6 +69,8 @@ pub struct ReportPage {
     /// The names of the branches it read, those granted to the account, when it reads only
     /// what belongs to them.
     pub branches: Option<Vec<String>>,
+    /// The names of the personal fields of a patron it read.
+    pub personal: Vec<&'static str>,
 }
 
 /// Why there is no page.

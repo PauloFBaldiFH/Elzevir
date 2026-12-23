@@ -1,3 +1,4 @@
+-- Undo migration 291 (its column goes with `catalog_settings` below).
 -- Undo migration 290 (the loan, enrolment and hold choices that elzevir.toml could already set).
 ALTER TABLE circulation_settings DROP COLUMN total_holds_limit;
 ALTER TABLE circulation_settings DROP COLUMN expire_waiting_holds;
