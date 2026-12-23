@@ -216,6 +216,14 @@ pub trait HistoryReader: Send + Sync {
     ///
     /// When storage fails.
     fn save(&self, seq: i64) -> Result<Option<crate::undo::KeptSave>, CatalogReadError>;
+
+    /// The entries of the log that merged `block` with another and that can still be undone
+    /// (docs/specs/catalog/record-merge.md, item 35).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn merges_of(&self, block: EntityRef) -> Result<Vec<i64>, CatalogReadError>;
 }
 
 /// Most source rows the "Import origin" panel shows for one Instance.

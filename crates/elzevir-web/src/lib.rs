@@ -249,6 +249,7 @@ mod record_fields;
 mod record_form;
 mod record_merging;
 mod record_order_lines;
+mod record_unmerging;
 mod record_use;
 mod refusal;
 mod registries;
