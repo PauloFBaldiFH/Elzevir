@@ -3,13 +3,16 @@
 //! (docs/specs/circulation/patron-batches.md; evolution roadmap item W2-23; ADR 0026,
 //! decision 10).
 
+use std::collections::BTreeMap;
+
 use elzevir_domain::catalog::BranchId;
-use elzevir_domain::patron::{PatronCategoryId, PatronId};
+use elzevir_domain::patron::{PatronCategoryId, PatronFieldId, PatronFieldOptionId, PatronId};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
-use crate::patrons::{PatronCommand, PatronDesk, PatronDeskError, PatronOutput};
+use crate::patron_fields::{ExtraProblem, ExtraValue, FieldKind, PatronFieldLine, checked_value};
+use crate::patrons::{PatronCommand, PatronDesk, PatronDeskError, PatronOutput, PatronRefusal};
 use crate::staff::StaffId;
 
 /// Most card numbers of a typed list (item 5).
@@ -32,12 +35,51 @@ pub const BATCH_PAGE: usize = 50;
 #[serde(transparent)]
 pub struct BatchId(pub i64);
 
-/// What a batch changes in each patron: one field (item 24).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// What a batch changes in each patron: one thing (item 21).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PatronChange {
     /// The end of the enrolment (item 12).
     Expires(Date),
+    /// The category, with what comes from it (item 22).
+    Category(NewCategory),
+    /// The patron's own library (item 23).
+    Branch(BranchId),
+    /// One additional field (item 24).
+    Field(NewValue),
+}
+
+/// A change of category, with what each patron takes from it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewCategory {
+    /// The category.
+    pub category: PatronCategoryId,
+    /// The end of the enrolment it gives from the day of the change, when it is taken.
+    pub expires: Option<Date>,
+    /// Whether the notices become a copy of the category's.
+    pub notices: bool,
+    /// The category registrations wait in: a batch accepts none of them.
+    pub waiting: Option<PatronCategoryId>,
+}
+
+/// The value given to one additional field, or none to leave it empty.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewValue {
+    /// The field.
+    pub field: PatronFieldId,
+    /// The value that takes the place of every other.
+    pub value: Option<ExtraValue>,
+}
+
+/// Why a patron is left as they are (items 22 and 24).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Obstacle {
+    /// The field is for another category.
+    OtherCategory,
+    /// The registration waits for acceptance.
+    Waiting,
+    /// The patron has a guarantor, and the new category never has them.
+    Guarantor,
 }
 
 /// What a batch does with one patron (item 9).
@@ -47,28 +89,115 @@ pub enum Decision {
     Changes(String, String),
     /// The patron already has the value.
     AlreadyRight,
+    /// The patron does not have the value and cannot take it.
+    LeftOut(Obstacle),
+}
+
+/// The value of a patron as a batch of a change of category keeps it: a part the change
+/// does not touch is `None`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CategoryValue {
+    /// The category.
+    pub category: PatronCategoryId,
+    /// The end of the enrolment.
+    pub expires: Option<Date>,
+    /// The notices, as the store writes them.
+    pub notices: Option<serde_json::Value>,
+}
+
+/// One value of an additional field as a batch keeps it: the number of an option, or the
+/// text of any other field.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum HeldValue {
+    /// The option of a list.
+    Option(PatronFieldOptionId),
+    /// A text, or a date as `YYYY-MM-DD`.
+    Text(String),
+}
+
+impl From<&ExtraValue> for HeldValue {
+    fn from(value: &ExtraValue) -> Self {
+        match value {
+            ExtraValue::Text(text) => Self::Text(text.clone()),
+            ExtraValue::Date(day) => Self::Text(day.to_string()),
+            ExtraValue::Option(option) => Self::Option(*option),
+        }
+    }
 }
 
 impl PatronChange {
-    /// What the change does with a patron whose field holds `current`. The preview and the
-    /// writer both ask here.
+    /// What the change does with a patron whose value is `current`, given what stands in
+    /// the way of it. The preview and the writer both ask here.
     #[must_use]
-    pub fn decide(&self, current: &str) -> Decision {
-        let Self::Expires(date) = self;
-        let wanted = date.to_string();
-        if current == wanted {
-            Decision::AlreadyRight
-        } else {
-            Decision::Changes(current.to_owned(), wanted)
+    pub fn decide(&self, current: &str, obstacle: Option<Obstacle>) -> Decision {
+        let Some(wanted) = self.wanted(current) else {
+            return Decision::AlreadyRight;
+        };
+        match obstacle {
+            Some(obstacle) => Decision::LeftOut(obstacle),
+            None => Decision::Changes(current.to_owned(), wanted),
         }
     }
 
-    /// Short, stable name of the field, in the register and in the form.
-    #[must_use]
-    pub const fn field(&self) -> &'static str {
+    /// The value after, or `None` when `current` is right already.
+    fn wanted(&self, current: &str) -> Option<String> {
+        let other = |wanted: String| (wanted != current).then_some(wanted);
         match self {
-            Self::Expires(_) => "expires",
+            Self::Expires(day) => other(day.to_string()),
+            Self::Branch(branch) => other(branch.0.to_string()),
+            Self::Category(new) => {
+                // The store wrote `current`; what cannot be read is left alone.
+                let mut value: CategoryValue = serde_json::from_str(current).ok()?;
+                if value.category == new.category {
+                    return None;
+                }
+                value.category = new.category;
+                value.expires = new.expires;
+                serde_json::to_string(&value).ok()
+            }
+            Self::Field(new) => {
+                let held: Vec<HeldValue> = new.value.iter().map(HeldValue::from).collect();
+                other(serde_json::to_string(&held).ok()?)
+            }
         }
+    }
+}
+
+/// The value as a batch may give it to many patrons (item 24).
+///
+/// # Errors
+/// [`PatronRefusal::BadExtra`] when the field takes no such value, cannot be empty, or
+/// takes a value of one patron only.
+pub fn checked_new_value(
+    field: &PatronFieldLine,
+    value: Option<ExtraValue>,
+) -> Result<NewValue, PatronRefusal> {
+    let bad = |problem| Err(PatronRefusal::BadExtra(field.id, problem));
+    if field.spec.unique {
+        return bad(ExtraProblem::Taken);
+    }
+    let value = match value.map(checked_value).transpose() {
+        Ok(value) => value.flatten(),
+        Err(problem) => return bad(problem),
+    };
+    let fits = match (&value, &field.spec.kind) {
+        (None, _) if field.spec.required => return bad(ExtraProblem::Missing),
+        (None, _)
+        | (Some(ExtraValue::Text(_)), FieldKind::Text)
+        | (Some(ExtraValue::Date(_)), FieldKind::Date) => true,
+        (Some(ExtraValue::Option(chosen)), FieldKind::List(options)) => {
+            options.iter().any(|option| option.id == Some(*chosen))
+        }
+        _ => false,
+    };
+    if fits {
+        Ok(NewValue {
+            field: field.id,
+            value,
+        })
+    } else {
+        bad(ExtraProblem::Invalid)
     }
 }
 
@@ -134,7 +263,7 @@ pub struct BatchSlice {
     pub batch: BatchId,
     /// The patrons it changed.
     pub changed: Vec<PatronId>,
-    /// How many it left as they were: already right, gone, or changed since.
+    /// How many it left as they were: already right, left out, gone, or changed since.
     pub left: usize,
     /// Whether the batch, or its undoing, has ended.
     pub finished: bool,
@@ -230,7 +359,8 @@ pub struct ChangedPatron {
     pub before: String,
     /// The value after, as stored.
     pub after: String,
-    /// The value the patron has, when it is neither: changed since the batch (item 19).
+    /// The value the patron has, when it changed since the batch or the one before cannot
+    /// come back (items 19 and 26).
     pub since: Option<String>,
 }
 
@@ -241,6 +371,8 @@ pub struct Preview {
     pub changing: Vec<PatronId>,
     /// How many already have the value.
     pub right: usize,
+    /// How many are left as they are, by reason.
+    pub left_out: BTreeMap<Obstacle, usize>,
     /// The card numbers of the list that are nobody's.
     pub not_found: Vec<String>,
     /// The first [`SAMPLE`] patrons that would change.
@@ -391,14 +523,101 @@ mod tests {
     #[test]
     fn a_patron_changes_once() {
         let change = PatronChange::Expires(date(2027, 12, 31));
-        let Decision::Changes(before, after) = change.decide("2026-12-31") else {
+        let Decision::Changes(before, after) = change.decide("2026-12-31", None) else {
             panic!("no change");
         };
         assert_eq!(
             (before.as_str(), after.as_str()),
             ("2026-12-31", "2027-12-31")
         );
-        assert_eq!(change.decide(&after), Decision::AlreadyRight);
+        assert_eq!(change.decide(&after, None), Decision::AlreadyRight);
+    }
+
+    /// Item 22: who is in the category is right already; the others take what was asked and
+    /// nothing else, unless something stands in the way.
+    #[test]
+    fn a_category_moves_with_what_it_gives() {
+        let change = PatronChange::Category(NewCategory {
+            category: PatronCategoryId(2),
+            expires: Some(date(2027, 12, 22)),
+            notices: false,
+            waiting: None,
+        });
+        let pupil = r#"{"category":1,"expires":"2026-12-31","notices":null}"#;
+        let teacher = r#"{"category":2,"expires":"2026-12-31","notices":null}"#;
+        assert_eq!(
+            change.decide(pupil, None),
+            Decision::Changes(
+                pupil.to_owned(),
+                r#"{"category":2,"expires":"2027-12-22","notices":null}"#.to_owned()
+            )
+        );
+        assert_eq!(change.decide(teacher, None), Decision::AlreadyRight);
+        assert_eq!(
+            change.decide(teacher, Some(Obstacle::Guarantor)),
+            Decision::AlreadyRight
+        );
+        assert_eq!(
+            change.decide(pupil, Some(Obstacle::Guarantor)),
+            Decision::LeftOut(Obstacle::Guarantor)
+        );
+    }
+
+    fn class(kind: FieldKind) -> PatronFieldLine {
+        PatronFieldLine {
+            id: PatronFieldId(7),
+            spec: crate::patron_fields::PatronFieldSpec {
+                name: "Class".to_owned(),
+                kind,
+                repeatable: false,
+                unique: false,
+                required: false,
+                category: None,
+                opac_shown: false,
+                searchable: false,
+                printed_on_cards: false,
+            },
+            patrons: 0,
+        }
+    }
+
+    /// Item 24: an option and a text that looks like its number are not the same value.
+    #[test]
+    fn a_field_takes_one_value_in_place_of_every_other() {
+        let list = class(FieldKind::List(vec![crate::patron_fields::FieldOption {
+            id: Some(PatronFieldOptionId(5)),
+            label: "7A".to_owned(),
+        }]));
+        let five = ExtraValue::Option(PatronFieldOptionId(5));
+        let change = PatronChange::Field(checked_new_value(&list, Some(five.clone())).unwrap());
+        assert_eq!(change.decide("[5]", None), Decision::AlreadyRight);
+        for current in ["[]", "[4,5]", r#"["5"]"#] {
+            assert_eq!(
+                change.decide(current, None),
+                Decision::Changes(current.to_owned(), "[5]".to_owned())
+            );
+        }
+        let empty = PatronChange::Field(checked_new_value(&list, None).unwrap());
+        assert_eq!(empty.decide("[]", None), Decision::AlreadyRight);
+
+        let refused = |field: &PatronFieldLine, value, problem| {
+            assert_eq!(
+                checked_new_value(field, value),
+                Err(PatronRefusal::BadExtra(PatronFieldId(7), problem))
+            );
+        };
+        let other = ExtraValue::Option(PatronFieldOptionId(6));
+        refused(&list, Some(other), ExtraProblem::Invalid);
+        refused(&class(FieldKind::Text), Some(five), ExtraProblem::Invalid);
+        let long = ExtraValue::Text("x".repeat(256));
+        refused(&class(FieldKind::Text), Some(long), ExtraProblem::Invalid);
+        let mut required = class(FieldKind::Text);
+        required.spec.required = true;
+        let blank = ExtraValue::Text(" ".to_owned());
+        refused(&required, Some(blank), ExtraProblem::Missing);
+        required.spec.unique = true;
+        let text = ExtraValue::Text("7A".to_owned());
+        refused(&required, Some(text), ExtraProblem::Taken);
     }
 
     #[test]
