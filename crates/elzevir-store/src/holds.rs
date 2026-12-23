@@ -24,8 +24,8 @@ use elzevir_domain::hold::{
 };
 use elzevir_domain::hold_days::{check_days, state_in_queue};
 use elzevir_domain::hold_end::DefaultHoldEnd;
-use elzevir_domain::hold_fee::hold_fee;
 use elzevir_domain::hold_end::{past_end, queue_end, waiting_end};
+use elzevir_domain::hold_fee::hold_fee;
 use elzevir_domain::hold_note::check_note;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::policy::CirculationPolicy;

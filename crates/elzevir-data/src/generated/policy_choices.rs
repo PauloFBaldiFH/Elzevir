@@ -1756,6 +1756,29 @@ const FILL_HOLDS_AT_CHECKIN: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.holds.hold_fee_mode`.
+const HOLD_FEE_MODE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.hold_fee_mode",
+    domain: ChoiceDomain::Circulation,
+    column: "hold_fee_mode",
+    value: ChoiceType::Options {
+        values: &["not_always", "any_time_is_placed", "any_time_is_collected"],
+        koha_default: "not_always",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["HoldFeeMode"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-hold-fee-mode",
+    search_words: "choice-hold-fee-mode-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
+};
+
 /// `circulation.holds.hold_for_suggester`.
 const HOLD_FOR_SUGGESTER: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.hold_for_suggester",
@@ -2126,6 +2149,29 @@ const TERMINAL_HOLDS_WAIT: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Sip2],
+};
+
+/// `circulation.holds.title_hold_fee`.
+const TITLE_HOLD_FEE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.title_hold_fee",
+    domain: ChoiceDomain::Circulation,
+    column: "title_hold_fee",
+    value: ChoiceType::Options {
+        values: &["highest", "lowest", "most_common"],
+        koha_default: "highest",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["TitleHoldFeeStrategy"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-title-hold-fee",
+    search_words: "choice-title-hold-fee-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
 };
 
 /// `circulation.holds.total_holds_limit`.
@@ -2873,6 +2919,8 @@ pub enum ChoiceKey {
     ExpireWaitingHolds,
     /// `circulation.holds.fill_holds_at_checkin`.
     FillHoldsAtCheckin,
+    /// `circulation.holds.hold_fee_mode`.
+    HoldFeeMode,
     /// `circulation.holds.hold_for_suggester`.
     HoldForSuggester,
     /// `circulation.holds.holds_on_damaged_items`.
@@ -2907,6 +2955,8 @@ pub enum ChoiceKey {
     SeveralTitles,
     /// `circulation.holds.terminal_holds_wait`.
     TerminalHoldsWait,
+    /// `circulation.holds.title_hold_fee`.
+    TitleHoldFee,
     /// `circulation.holds.total_holds_limit`.
     TotalHoldsLimit,
     /// `circulation.loans.automatic_renewal_base`.
@@ -2963,7 +3013,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 117] = [
+    pub const ALL: [Self; 119] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -3038,6 +3088,7 @@ impl ChoiceKey {
         Self::DefaultPickup,
         Self::ExpireWaitingHolds,
         Self::FillHoldsAtCheckin,
+        Self::HoldFeeMode,
         Self::HoldForSuggester,
         Self::HoldsOnDamagedItems,
         Self::HoldsOnOwnLoans,
@@ -3055,6 +3106,7 @@ impl ChoiceKey {
         Self::SeveralItems,
         Self::SeveralTitles,
         Self::TerminalHoldsWait,
+        Self::TitleHoldFee,
         Self::TotalHoldsLimit,
         Self::AutomaticRenewalBase,
         Self::AutomaticRenewalNotices,
@@ -3164,6 +3216,7 @@ impl ChoiceKey {
             Self::DefaultPickup => &DEFAULT_PICKUP,
             Self::ExpireWaitingHolds => &EXPIRE_WAITING_HOLDS,
             Self::FillHoldsAtCheckin => &FILL_HOLDS_AT_CHECKIN,
+            Self::HoldFeeMode => &HOLD_FEE_MODE,
             Self::HoldForSuggester => &HOLD_FOR_SUGGESTER,
             Self::HoldsOnDamagedItems => &HOLDS_ON_DAMAGED_ITEMS,
             Self::HoldsOnOwnLoans => &HOLDS_ON_OWN_LOANS,
@@ -3181,6 +3234,7 @@ impl ChoiceKey {
             Self::SeveralItems => &SEVERAL_ITEMS,
             Self::SeveralTitles => &SEVERAL_TITLES,
             Self::TerminalHoldsWait => &TERMINAL_HOLDS_WAIT,
+            Self::TitleHoldFee => &TITLE_HOLD_FEE,
             Self::TotalHoldsLimit => &TOTAL_HOLDS_LIMIT,
             Self::AutomaticRenewalBase => &AUTOMATIC_RENEWAL_BASE,
             Self::AutomaticRenewalNotices => &AUTOMATIC_RENEWAL_NOTICES,
