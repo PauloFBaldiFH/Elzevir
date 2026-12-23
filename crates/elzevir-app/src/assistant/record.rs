@@ -121,7 +121,7 @@ pub(super) fn run(tools: &Toolbox<'_>, references: &mut References, asked: &Aske
     Ok((content, Some(Shown::Record(Box::new(shown)))))
 }
 
-fn line(view: &InstanceView, items: &[ItemView]) -> RecordLine {
+pub(super) fn line(view: &InstanceView, items: &[ItemView]) -> RecordLine {
     RecordLine {
         instance: view.id,
         title: view.title.clone(),
@@ -140,7 +140,7 @@ fn lendable(items: &[ItemView]) -> usize {
 }
 
 /// The Items by place, call number and state, in the order they were found.
-fn grouped(items: &[ItemView], codes: &CodeLists) -> Vec<Holding> {
+pub(super) fn grouped(items: &[ItemView], codes: &CodeLists) -> Vec<Holding> {
     let mut groups: Vec<Holding> = Vec::new();
     for item in items {
         let one = Holding {

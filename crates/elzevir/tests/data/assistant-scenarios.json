@@ -685,6 +685,111 @@
       }
     },
     {
+      "id": "one-copy",
+      "asked": {
+        "pt-BR": [
+          "O exemplar FIC90 pode ser emprestado?",
+          "Onde deveria estar o FIC90?",
+          "Tem reserva esperando pelo FIC90?"
+        ],
+        "en": [
+          "Can the copy FIC90 be lent?",
+          "Where should FIC90 be?",
+          "Is anyone waiting for FIC90?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "item_situation"
+        ],
+        "calls": [
+          [
+            "fic90"
+          ]
+        ],
+        "cites": [
+          "O alienista (2012)"
+        ],
+        "only": true
+      },
+      "model": [
+        [
+          "item_situation",
+          {
+            "barcode": "FIC90"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{O alienista (2012)}: está disponível, na FICA, e ninguém espera por ele.",
+        "en": "{O alienista (2012)}: it is available, at FICA, and nobody waits for it."
+      }
+    },
+    {
+      "id": "copy-unknown",
+      "asked": {
+        "pt-BR": [
+          "O exemplar FIC9999 está emprestado?",
+          "Cadê o FIC9999?",
+          "Pode emprestar o FIC9999?"
+        ],
+        "en": [
+          "Is the copy FIC9999 on loan?",
+          "Where is FIC9999?",
+          "Can FIC9999 be lent?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "item_situation"
+        ],
+        "nothing": true
+      },
+      "model": [
+        [
+          "item_situation",
+          {
+            "barcode": "FIC9999"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "Nenhum exemplar tem esse código de barras. Confira o número.",
+        "en": "No copy has this barcode. Check the number."
+      }
+    },
+    {
+      "id": "desk-today",
+      "asked": {
+        "pt-BR": [
+          "Tem reserva para separar hoje?",
+          "O que tem para fazer no balcão?",
+          "Quantos empréstimos estão atrasados?"
+        ],
+        "en": [
+          "Are there holds to pull today?",
+          "What is there to do at the desk?",
+          "How many loans are overdue?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "desk_counts"
+        ],
+        "nothing": true
+      },
+      "model": [
+        [
+          "desk_counts",
+          {}
+        ]
+      ],
+      "says": {
+        "pt-BR": "Nada espera pelo balcão agora.",
+        "en": "Nothing waits for the desk now."
+      }
+    },
+    {
       "id": "follow-second",
       "after": "author-by-title",
       "asked": {
