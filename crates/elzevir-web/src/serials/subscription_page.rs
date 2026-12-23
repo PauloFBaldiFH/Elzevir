@@ -24,8 +24,8 @@ use elzevir_web_templates::{I18n, StaffSubscription, SubscriptionFact, Subscript
 
 use super::frequencies::{frequency_name, rule_text};
 use super::patterns::{pattern_name, today};
-use super::subscriptions::{DELETED, LIST, Ports, expected_issue, number_of, open, state_chip};
-use super::{history, issues, relations, renewal, titles};
+use super::subscriptions::{DELETED, LIST, Ports, number_of, open, state_chip};
+use super::{history, issues, panel, relations, renewal, titles};
 use crate::patrons::shown;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -42,7 +42,7 @@ pub(super) struct Read {
     pub(super) frequency: Option<Frequency>,
     pub(super) pattern: Option<Pattern>,
     /// The vendor the subscription names, when the registry is there to read it.
-    vendor: Option<StoredVendor>,
+    pub(super) vendor: Option<StoredVendor>,
 }
 
 /// The subscription `id` with the names it needs; `Ok(None)` when it does not exist.
@@ -197,7 +197,7 @@ pub(super) fn length_text(t: &I18n, length: Option<Length>) -> String {
     }
 }
 
-fn end_text(t: &I18n, subscription: &Subscription) -> String {
+pub(super) fn end_text(t: &I18n, subscription: &Subscription) -> String {
     match (subscription.end_date, subscription.draft.terms.typed_end) {
         (None, _) => t.get("subscriptions-no-end"),
         (Some(end), Some(_)) => shown(t, end),
@@ -444,9 +444,8 @@ async fn shown_page(
     let (issues, more) = preview(t, &found, passed);
     let alerts = super::staff_alerts::subscription_block(state, session, subscription).await;
     let routing = super::routing::subscription_link(state, session, id).await;
-    let orders = crate::subscription_order_lines::rows(state, session, id).await;
-    let rule = found.frequency.as_ref().map(|frequency| frequency.rule);
-    let expiry = renewal::warning(t, session, subscription, rule, &all_issues);
+    let cost = crate::subscription_order_lines::cost(state, session, id).await;
+    let panel = panel::drawn(state, session, &found, &all_issues, today(state));
     let code = if refused.is_some() {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
@@ -476,9 +475,7 @@ async fn shown_page(
         title_history: titles.history,
         state: t.get(&format!("subscriptions-state-{}", status.name())),
         state_class: state_chip(status),
-        expected: subscription
-            .expected
-            .map(|issue| expected_issue(t, found.pattern.as_ref(), &subscription.draft, issue)),
+        panel,
         delivery: delivery(t, &found, session.identity.can(Permission::Vendors)),
         prediction: prediction(t, &found),
         notes: notes(t, &subscription.draft.terms),
@@ -496,11 +493,10 @@ async fn shown_page(
             .then(|| history::history_url(id)),
         alerts,
         done,
-        expiry,
         renew_url: renewal::renew_link(session, subscription),
         close: renewal::close_button(session, subscription),
         routing,
-        orders,
+        cost,
     });
     (code, body).into_response()
 }
