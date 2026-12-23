@@ -5,13 +5,15 @@
 </div>{% else %}<ol class="assistant-turns"{% if self.waits() %} data-waiting{% endif %}>{% for turn in turns %}
   <li class="assistant-turn">
     {% if let Some(title) = turn.about %}<p class="assistant-about">{{ t.get("assistant-about") }} <bdi>{{ title }}</bdi></p>{% endif %}
+    {% if turn.patron %}<p class="assistant-about">{{ t.get("assistant-about-patron") }}</p>{% endif %}
     <p class="assistant-question"><span class="visually-hidden">{{ t.get("assistant-you") }}: </span>{{ turn.question }}</p>
     {% if let Some(live) = turn.live %}{% include "staff_assistant_live.html" %}{% else %}<div class="assistant-answer">
       {% if let Some(problem) = turn.problem %}<p class="assistant-problem">{{ problem }}</p>{% endif %}
       {% for paragraph in turn.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
       {% if turn.stopped %}<p class="assistant-note">{{ t.get("assistant-stopped") }}</p>{% endif %}
     </div>
-    {% if !turn.records.is_empty() %}<ul class="assistant-records">{% for record in turn.records %}
+    {% for card in &turn.patrons %}<div class="assistant-patron" data-patron-card="{{ card }}"><p class="assistant-waiting">{{ t.get("assistant-patron-loading") }}</p></div>
+    {% endfor %}{% if !turn.records.is_empty() %}<ul class="assistant-records">{% for record in turn.records %}
       <li><a href="{{ record.href }}"><bdi>{{ record.title }}</bdi></a>
         <small>{% if let Some(name) = record.contributor %}<bdi>{{ name }}</bdi> · {% endif %}{% if let Some(date) = record.date %}<bdi>{{ date }}</bdi> · {% endif %}{{ record.items }}</small>
         {% if let Some(read) = record.read %}{% if let Some(publisher) = read.publisher %}<small><bdi>{{ publisher }}</bdi></small>{% endif %}

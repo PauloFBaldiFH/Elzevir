@@ -1387,9 +1387,11 @@ shelf-count = Matching Instances
 alternatives-heading = Another book has this number. Choose another one, or keep it:
 alternatives-none = Another book has this number, and Elzevir found no other one to suggest. Check the edition, year and volume, or keep the number and edit it in the grid.
 alternatives-author = This author already has another number on this shelf. Choose it, or keep the generated one:
+alternatives-order = The generated number would leave this author out of alphabetical order among the books of this class. Choose the one that fits, or keep the generated one:
 alternative-keep = Keep the shared number
 alternative-keep-generated = Keep the generated number
 alternative-established = The number this author already has on the shelf
+alternative-ordered = Between the authors that come before and after this one
 alternative-whole-number = The whole number of the author table, which this profile shortens
 alternative-extra-digit = One more digit in the author number
 alternative-translator = The translator's initial after the language
@@ -1402,6 +1404,7 @@ neighbors-first = Nothing before: it would be the first one
 neighbors-last = Nothing after: it would be the last one
 neighbors-unknown = Elzevir cannot tell the place of this number: it does not follow the classification, or the classification has no known shelf order. Check the shelf.
 neighbors-failed = The shelf could not be read. Check it before saving.
+neighbors-unclear = The authors of this class nearest to this one are not in alphabetical order on the shelf, so Elzevir suggests no other number. Check the shelf and type the number that fits.
 neighbors-unread = { $count ->
     [one] 1 saved Item is not in this comparison, because its call number does not follow this classification.
    *[other] { $count } saved Items are not in this comparison, because their call numbers do not follow this classification.
@@ -4585,6 +4588,7 @@ trail-patrons-add-dependent = Enrolled with a guarantor
 trail-patrons-update = Record changed:
 trail-patrons-update-whole = Record changed (no earlier record in the History to compare with)
 trail-patrons-view = Record opened
+trail-patrons-consult = Asked about through the AI assistant
 trail-patrons-end-service = Service ended
 trail-patrons-view-notices = Seen in the notice center
 trail-patrons-reveal-cpf = ID number shown
@@ -4805,6 +4809,12 @@ trail-opac-rules-emptied-stay = A record left without items stays in the OPAC.
 trail-opac-rules-exempt = { $count ->
         [one] Patrons of one category see what they hide.
        *[other] Patrons of { $count } categories see what they hide.
+    }
+trail-quality-rules-about = What the library expects of a record
+trail-quality-rules-save = { $count ->
+        [0] Rules saved: nothing is expected of a record.
+        [one] Rules saved: every record is expected to have { $count } property.
+       *[other] Rules saved: every record is expected to have { $count } properties.
     }
 trail-choices-about = Policy choices
 trail-choices-back = Back to the policy choices
@@ -6638,6 +6648,70 @@ studio-measure-mean = { $field }: mean
 studio-measure-least = { $field }: least
 studio-field-or = { $first }, or { $second }
 studio-measure-greatest = { $field }: greatest
+studio-block-rows = List each { $entity }
+studio-block-summary = Summarize by group each { $entity }
+studio-block-ask = asking
+studio-block-columns = showing
+studio-block-order = sorted by
+studio-block-where = only where
+studio-block-groups = one line for each
+studio-block-measures = measuring
+studio-block-limit = first lines only: { $limit }
+studio-block-column = { $field } headed { $title }
+studio-block-sort = { $field } { $direction }
+studio-block-ascending = in ascending order
+studio-block-descending = in descending order
+studio-block-measure = { $measure }: { $field } headed { $title }
+studio-block-measure-count = how many
+studio-block-measure-distinct = how many different
+studio-block-measure-sum = sum
+studio-block-measure-average = mean
+studio-block-measure-least = least or earliest
+studio-block-measure-greatest = greatest or latest
+studio-block-question = ask for { $title }
+studio-block-test-equal = is
+studio-block-test-not-equal = is not
+studio-block-test-less = is less than
+studio-block-test-at-most = is at most
+studio-block-test-more = is more than
+studio-block-test-at-least = is at least
+studio-block-test-less-text = comes before
+studio-block-test-at-most-text = is or comes before
+studio-block-test-more-text = comes after
+studio-block-test-at-least-text = is or comes after
+studio-block-test-less-day = is before
+studio-block-test-at-most-day = is on or before
+studio-block-test-more-day = is after
+studio-block-test-at-least-day = is on or after
+studio-block-test-starts-with = starts with
+studio-block-test-contains = contains
+studio-block-test-one-of = is one of
+studio-block-test-one-of-answers = is one of the answers to
+studio-block-test-missing = has no value
+studio-block-test-present = has a value
+studio-block-test-yes = is yes
+studio-block-test-no = is no
+studio-block-entry = the value { $value }
+studio-block-all = all of these
+studio-block-any = any of these
+studio-block-not = not true that
+studio-block-some = has at least one of { $many } where
+studio-block-or = or, with no value,
+studio-block-or-add = With no value, read another field
+studio-block-or-remove = Read one field less
+studio-block-answer = the answer to { $question }
+studio-block-today = today, { $count } days { $direction }
+studio-block-month = first day of the month, { $count } months { $direction }
+studio-block-year = first day of the year, { $count } years { $direction }
+studio-block-earlier = before
+studio-block-later = after
+studio-block-choose = choose…
+studio-block-search = Type to find
+studio-block-found = Choices: { $count }
+studio-block-part-report = Report
+studio-block-part-shown = What it shows
+studio-block-part-conditions = Conditions
+studio-block-part-values = Values and questions
 studio-mine = My reports
 studio-save-refused = Save refused. Check the title, SQL or definition limits. If another revision was saved, reopen it before editing.
 studio-to-sql = Replace SQL draft with these blocks
@@ -8134,6 +8208,42 @@ assistant-you = You asked
 assistant-ask = Ask about the catalog or about Elzevir
 assistant-send = Send
 assistant-privacy = What you write, the name of the open screen and what is found in the catalog and in the help go to { $provider } ({ $model }). Do not write names or data of patrons. The conversation is not saved.
+assistant-privacy-patrons = What you write, the name of the open screen and what is found in the catalog and in the help go to { $provider } ({ $model }). Of the patron you choose, only numbers and dates go. Do not write names or data of patrons. The conversation is not saved.
+assistant-patron-choose = Choose a patron
+assistant-patron-chosen = Patron of the question:
+assistant-patron-search = Search for a patron
+assistant-patron-hint = Read the card, or type the card number, the ID number or the name. This search stays in the library.
+assistant-patron-find = Search
+assistant-patrons-none = No patron found.
+assistant-patrons-more = { $count ->
+    [one] There is 1 more. Type more of the name.
+   *[other] There are { $count } more. Type more of the name.
+}
+assistant-about-patron = About the patron you chose
+assistant-patron-loading = Opening the patron's card…
+assistant-patron-gone = This card is no longer here. Ask again.
+assistant-lost-patrons = The patrons could not be read. Try again in a moment.
+assistant-patrons-off = The library does not accept questions about patrons to the assistant. Whoever looks after the AI Center can change that.
+assistant-failed-patrons = The assistant answers about patrons only to people whose account may operate the circulation desk. Whoever manages the staff profiles can give this permission.
+assistant-patron-loans = { $loans ->
+    [0] No loans
+    [one] 1 loan
+   *[other] { $loans } loans
+}{ $overdue ->
+    [0] {""}
+   *[other] , { $overdue } overdue
+}
+assistant-patron-next-due = Next due date: { $date }
+assistant-patron-holds = { $holds ->
+    [one] 1 hold
+   *[other] { $holds } holds
+}{ $ready ->
+    [0] {""}
+   *[other] , { $ready } ready for pickup
+}
+assistant-patron-enrolment = Enrolment valid until { $date }
+assistant-patron-clear = Nothing stops a checkout, a renewal or a hold.
+assistant-patron-read-at = As it was at { $time }
 assistant-key-own = Your own key answers here. Only you use it, and the use goes to your account.
 assistant-key-library = The library's key answers here. The use goes to the library's account.
 assistant-key-use-own = Use a key of my own
@@ -8191,7 +8301,7 @@ assistant-limit-institution = The library reached its daily limit of AI requests
 assistant-limit-operator = You reached your daily limit of AI requests ({ $limit }), set for each person in the AI Center under Administration. You can ask again after midnight. The catalog search works as always.
 assistant-failed-ceiling = The answer took too long and was interrupted. If something was found, it is below. Try a simpler question.
 assistant-failed-permission = Your account does not have the permission to use the assistant. Whoever manages the staff profiles can give it.
-assistant-failed-catalog = The catalog could not be read. Try again in a moment.
+assistant-failed-reading = The data of the library could not be read. Try again in a moment.
 assistant-failed-network = The AI provider did not answer. Try again in a few minutes. The catalog search works as always.
 assistant-failed-credit = The library's account with the AI provider has no credit or reached its limit. Tell whoever looks after the AI Center.
 assistant-failed-settings = The AI provider refused the library's key or model. Tell whoever looks after the AI Center.
@@ -8275,6 +8385,12 @@ ai-center-own-count = { $count ->
 }
 ai-center-own-save = Save this choice
 ai-center-own-saved = Choice saved. It is already in force.
+ai-center-patrons-heading = Questions about patrons
+ai-center-patrons-what = Whoever operates the desk may choose a patron and ask, for example, whether there is anything overdue. It comes turned off.
+ai-center-patrons-offer = Accept questions about patrons
+ai-center-patrons-sends = Sends only numbers and dates: how many loans, overdue loans, holds and unpaid charges, and how many reasons stop a checkout. It holds for the library's key and for the keys of each person.
+ai-center-patrons-never = Never sends the name, documents, contact, titles, amounts or reasons. Elzevir shows those on the screen, straight from this server. Each question about a patron is recorded in the patron's history.
+ai-center-patrons-save = Save this choice
 ai-center-no-functions = The library's AI is off, because no function is on. The other choices are kept.
 ai-center-key-remove = Delete the key
 ai-center-key-remove-confirm = Delete the key from the server and turn AI off.
@@ -8292,7 +8408,7 @@ ai-center-functions-heading = 3. What AI does
 ai-center-functions-later = Available after a model is chosen.
 ai-center-functions-start = Save and turn AI on
 ai-center-functions-save = Save functions
-ai-center-never-sent = Elzevir never sends patron data to the provider.
+ai-center-never-sent = In these functions, Elzevir adds no patron data to what it sends.
 ai-center-needs-model = Choose a model in step 2.
 ai-center-needs-test = The model needs to pass the image test in step 2.
 ai-center-needs-tool-test = The model needs to ask Elzevir for data in the test of step 2.
@@ -8351,7 +8467,7 @@ ai-refused-need-photos = Cataloging suggestions are asked for while reviewing a 
 ai-first-heading = Before you start
 ai-first-what = AI answers staff questions about the catalog, reads photographs of a book and suggests how to fill in its record. It does not change anything: whoever catalogs checks everything before saving.
 ai-first-sends = To do that, the questions, the records found, the pages photographed, the ISBN and the names of the missing fields go to a company outside the library, over the internet.
-ai-first-never = No patron data goes with them. The access key stays on this server.
+ai-first-never = No patron data goes with them. Questions about patrons are a separate choice, which comes turned off. The access key stays on this server.
 ai-first-cost = The company charges for the use, in the account that you open there. Here you can set a daily limit of requests.
 ai-center-step-done = Done
 ai-center-limits-hint = To hold back the spending, set how many requests a day are allowed:
@@ -8372,6 +8488,7 @@ ai-diagnosis-photos = Reading photographs
 ai-diagnosis-suggestions = Cataloging suggestions
 ai-diagnosis-limit = Daily limit of the library
 ai-diagnosis-own-keys = Keys of each person
+ai-diagnosis-patrons = Questions about patrons
 ai-diagnosis-limit-person = Daily limit of each person
 ai-diagnosis-listing = Last answer to the list of models
 ai-use-title = AI use and limits
@@ -8445,6 +8562,10 @@ trail-ai-functions-conversation-photos-suggestions = Functions on: conversation,
 trail-ai-own-keys = { $state ->
     [on] Keys of each person accepted
    *[off] Keys of each person no longer accepted
+}
+trail-ai-patrons = { $state ->
+    [on] Questions about patrons accepted
+   *[off] Questions about patrons no longer accepted
 }
 trail-ai-own-key-saved = Saved a key of their own: { $name }
 trail-ai-own-model = Chose the model of their own key: { $name }
@@ -8536,6 +8657,36 @@ opac-rules-error-too-many = Nothing was saved: { $given } rules are marked and t
 opac-rules-error-unregistered = Nothing was saved: a branch, shelving location, collection or circulation policy you marked was deleted meanwhile. It is no longer in the list; save again.
 opac-rules-error-category = Nothing was saved: a patron category you marked was deleted meanwhile. It is no longer in the list; save again.
 opac-rules-error-no-status = Nothing was saved: number 0 of “{ $status }” means an item with nothing wrong. Mark another number.
+
+## What the library expects of a record (docs/specs/catalog/quality-rules.md).
+quality-rules-title = What the library expects of a record
+quality-rules-intro = Mark what every record should have. A record without one of the marked properties counts as incomplete. This hides no field, stops nobody from saving a record and changes nothing for the public.
+quality-rules-now-none = Nothing is expected of a record yet.
+quality-rules-now = { $count ->
+        [0] No record is incomplete now.
+        [one] { $count } record is incomplete now.
+       *[other] { $count } records are incomplete now.
+    }
+quality-rules-measuring = The catalog is still being read for a rule saved a moment ago, so the counts may still grow.
+quality-rules-preview = Preview, not saved: with the marks below, { $count ->
+        [0] no record of { $total } is incomplete.
+        [one] { $count } record of { $total } is incomplete.
+       *[other] { $count } records of { $total } are incomplete.
+    }
+quality-rules-of-work = Of the Work
+quality-rules-of-instance = Of the Instance
+quality-rules-of-item = Of every item
+quality-rules-marked = { $count ->
+        [one] ({ $count } marked)
+       *[other] ({ $count } marked)
+    }
+quality-rules-missing = { $count ->
+        [0] no record lacks it
+        [one] { $count } record lacks it
+       *[other] { $count } records lack it
+    }
+quality-rules-saved = Rules saved. They are in force now.
+quality-rules-error-stale = Nothing was saved: someone changed these rules meanwhile. What you marked is still here; the counts above are of the rules saved now. Save again to replace them.
 
 ## The library's appearance (docs/specs/interface/appearance.md).
 tool-appearance = Appearance
@@ -9037,6 +9188,37 @@ subscription-page-all-issues = { $count ->
     [one] See the { $count } issue
    *[other] See all { $count } issues
 }
+subscription-page-relations = What this subscription is related to
+relation-map-list = List of relationships
+relation-map-total = { $count ->
+    [one] { $count } relationship
+   *[other] { $count } relationships
+}
+relation-kind-subscription = Subscription
+relation-kind-issue = Issue
+relation-column-issues = Issues
+relation-column-items = Items
+relation-subscribes = subscribes to
+relation-subscribed-by = subscribed to by
+relation-issue-of = issue of
+relation-issue = issue
+relation-became-item = became the item
+relation-from-issue = made from the issue
+relation-broken-late = late
+relation-broken-claimed = claimed
+relation-broken-missing = did not come
+relation-broken-overdue = past its date
+relation-more-issues = { $count ->
+    [one] { $count } other issue
+   *[other] { $count } other issues
+}
+relation-more-items = { $count ->
+    [one] and { $count } more item
+   *[other] and { $count } more items
+}
+keys-relation-move = Go to the block beside, above or below, in the drawing of relationships
+keys-relation-list = See the relationships of the block as a list, and go to the block at the other end
+keys-relation-back = Close the list of relationships and go back to the block
 subscription-issues-title = Issues of { $title }
 subscription-issues-name = Issues of a subscription
 subscription-issues-back = Back to the subscription

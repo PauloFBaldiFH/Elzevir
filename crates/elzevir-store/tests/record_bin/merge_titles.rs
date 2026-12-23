@@ -38,7 +38,7 @@ impl Library {
 
     /// The merge of `absorbed` into `kept` as they are, keeping what the kept one says and
     /// deleting a Hub left empty.
-    fn merging_works(&self, kept: i64, absorbed: i64) -> WorkMerge {
+    pub(crate) fn merging_works(&self, kept: i64, absorbed: i64) -> WorkMerge {
         WorkMerge {
             kept: self.read_work(kept),
             absorbed: self.read_work(absorbed),
@@ -67,7 +67,7 @@ impl Library {
         }
     }
 
-    fn merge_titles(&self, staff: StaffId, command: CatalogCommand) -> Merged {
+    pub(crate) fn merge_titles(&self, staff: StaffId, command: CatalogCommand) -> Merged {
         match self.run_as(staff, command) {
             Ok(CatalogOutput::Merged(merged)) => merged,
             other => panic!("expected the merge, got {other:?}"),

@@ -56,7 +56,10 @@ pub trait AssistantHost: Send + Sync {
     /// Where the conversation goes.
     fn destination(&self) -> Destination;
 
-    /// An empty dialogue, with the instructions and every tool. Nothing is sent.
+    /// Whether the library accepts questions about patrons (item 2.12).
+    fn patrons(&self) -> bool;
+
+    /// An empty dialogue, with the instructions and the tools the library accepts. Nothing is sent.
     ///
     /// # Errors
     /// When the saved choices cannot make one.

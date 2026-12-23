@@ -232,6 +232,7 @@ mod print_notices;
 mod print_preview;
 mod print_sheets;
 mod purchase_suggestions;
+mod quality_rules;
 mod quick_labels;
 mod record_fields;
 mod record_form;
@@ -239,6 +240,7 @@ mod record_order_lines;
 mod record_use;
 mod refusal;
 mod registries;
+mod relation_map;
 mod renewal_desk;
 mod report_download;
 mod report_studio;
@@ -552,6 +554,7 @@ pub struct AppState {
     /// The catalog settings (docs/specs/catalog/automatic-barcodes.md, item 16).
     catalog_settings: Option<Arc<dyn elzevir_app::catalog_settings::CatalogSettingsStore>>,
     opac_rules: Option<Arc<dyn elzevir_app::opac_rules::OpacRulesStore>>,
+    quality_rules: Option<Arc<dyn elzevir_app::quality_rules::QualityRulesStore>>,
     /// The circulation choices (docs/specs/operations/policy-choices.md, items 17 to 21).
     circulation_settings:
         Option<Arc<dyn elzevir_app::circulation_settings::CirculationSettingsStore>>,
@@ -757,6 +760,7 @@ impl AppState {
             appearance: None,
             catalog_settings: None,
             opac_rules: None,
+            quality_rules: None,
             circulation_settings: None,
             serials: None,
             subscriptions: None,
@@ -1257,6 +1261,17 @@ impl AppState {
         rules: Arc<dyn elzevir_app::opac_rules::OpacRulesStore>,
     ) -> Self {
         self.opac_rules = Some(rules);
+        self
+    }
+
+    /// Connects what the library expects of a record (docs/specs/catalog/quality-rules.md,
+    /// item 12). Without it, its page answers 404.
+    #[must_use]
+    pub fn with_quality_rules(
+        mut self,
+        rules: Arc<dyn elzevir_app::quality_rules::QualityRulesStore>,
+    ) -> Self {
+        self.quality_rules = Some(rules);
         self
     }
 
@@ -1870,6 +1885,10 @@ fn appearance_routes() -> Router<AppState> {
             get(opac_rules::form).post(opac_rules::change),
         )
         .route(
+            "/equipe/admin/qualidade",
+            get(quality_rules::form).post(quality_rules::change),
+        )
+        .route(
             "/equipe/admin/aparencia",
             get(appearance::form).post(appearance::save),
         )
@@ -2428,6 +2447,10 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-cords.js", get(assets::cords_script))
         .route("/static/elzevir-pile.js", get(assets::pile_script))
         .route("/static/elzevir-covers.js", get(assets::covers_script))
+        .route(
+            "/static/elzevir-relations.js",
+            get(assets::relations_script),
+        )
         .route("/static/elzevir-form.js", get(assets::form_script))
         .route("/static/elzevir-advanced.js", get(assets::advanced_script))
         .route("/static/elzevir-pages.js", get(assets::pages_script))
@@ -2436,6 +2459,14 @@ fn static_routes() -> Router<AppState> {
         .route(
             "/static/elzevir-report-blocks.js",
             get(assets::report_blocks_script),
+        )
+        .route(
+            "/static/elzevir-report-editor.js",
+            get(assets::report_editor_script),
+        )
+        .route(
+            "/static/elzevir-report-editor.css",
+            get(assets::report_editor_style),
         )
         .route("/static/blockly/{file}", get(assets::blockly))
         .route("/static/elzevir-import.js", get(assets::import_script))

@@ -180,6 +180,15 @@ mod tests {
             Ok(Vec::new())
         }
 
+        fn class_entries(
+            &self,
+            _: InstanceId,
+            _: &crate::call_number::ShelfProbe,
+            _: &str,
+        ) -> Result<Vec<crate::call_number::ClassEntry>, CatalogReadError> {
+            Ok(Vec::new())
+        }
+
         fn hub_title(
             &self,
             _: elzevir_domain::catalog::HubId,
