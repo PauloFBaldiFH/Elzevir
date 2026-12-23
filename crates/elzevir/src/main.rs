@@ -969,6 +969,7 @@ fn with_patron_account(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_detail_requests(Arc::clone(store) as _)
         .with_patron_messages(Arc::clone(store) as _)
         .with_erasure_requests(Arc::clone(store) as _)
+        .with_loan_notes(Arc::clone(store) as _)
         .with_own_passwords(Arc::clone(store) as _)
         .with_account_messages(Arc::clone(store) as _)
 }

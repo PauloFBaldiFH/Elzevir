@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! CN-10 part 2 through the running server: the volume saved with each Item, a typed one in
-//! its place, and one volume for each row of a set. Nothing is written.
+//! CN-10 parts 2 and 3 through the running server: the volume and the date saved with each
+//! Item, a typed volume in its place, and one volume for each row of a set. Nothing is
+//! written.
 use super::preferred_title::marc;
 use super::*;
 use serde_json::{Value, json};
 
-/// The Instance of a set and its Items: numbered `2`, `v. 3 (indices)` and not numbered.
+/// The Instance of a set and its Items: numbered `2` and dated 1998, `v. 3 (indices)` and
+/// not numbered.
 /// The last Item is of another book and has a volume too.
 fn set(data: &Path) -> (i64, [i64; 4]) {
     library(data);
@@ -56,6 +58,11 @@ fn set(data: &Path) -> (i64, [i64; 4]) {
         item("Tratado", None, None),
         item("Outro", Some("9"), None),
     ];
+    db.execute(
+        "UPDATE item_issues SET chronology = '1998' WHERE item_id = ?1",
+        [items[0]],
+    )
+    .unwrap();
     (instance("Tratado"), items)
 }
 
@@ -69,6 +76,7 @@ fn each_row_takes_its_own_volume() {
     for (version, name, layout) in [
         ("1", "Set", "{class};v. {volume}"),
         ("2", "Plain", "{class}"),
+        ("3", "Dated", "{class};v. {volume};({chronology})"),
     ] {
         let fields = [
             ("csrf", token.as_str()),
@@ -108,6 +116,21 @@ fn each_row_takes_its_own_volume() {
     let said = why(&answer, 0).to_string();
     assert!(said.contains("the one saved with the item"), "{said}");
     assert_eq!(why(&answer, 2), Value::Null);
+
+    // The date saved with an Item, where the layout has a place for it, also after a typed
+    // volume; an Item without one leaves no brackets behind.
+    assert!(!said.contains("date of the issue"), "{said}");
+    let answer = preview("Dated", "", false);
+    let expected = json!(["340 v. 2 (1998)", "340 v. 3 (indices)", "340", "340", "340"]);
+    assert_eq!(answer["values"], expected, "{answer}");
+    let said = why(&answer, 0).to_string();
+    assert!(
+        said.contains("The date of the issue is the one saved"),
+        "{said}"
+    );
+    assert!(!why(&answer, 1).to_string().contains("date of the issue"));
+    let answer = preview("Dated", "4", false);
+    assert_eq!(answer["values"][0], json!("340 v. 4 (1998)"), "{answer}");
 
     // A typed one takes its place in every row, with or without the word before it.
     for typed in ["1-3", " v. 1-3 "] {

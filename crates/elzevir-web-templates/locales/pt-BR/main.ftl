@@ -1263,6 +1263,13 @@ choice-overdues-block-renewing-search = atraso, atrasado, renovação, renovar, 
 choice-overdues-block-renewing-allow = Nenhuma: empréstimos em atraso não impedem a renovação
 choice-overdues-block-renewing-block = Todas, enquanto algum empréstimo do leitor estiver em atraso
 choice-overdues-block-renewing-blockitem = Só a renovação do próprio empréstimo em atraso
+choice-restrict-failed-notices = Um leitor fica impedido de pegar emprestado quando um aviso falha porque o e-mail ou o celular dele falta ou está errado? O impedimento dura até a equipe retirar.
+choice-restrict-failed-notices-search = aviso, falhou, e-mail, celular, telefone, endereço, errado, falta, impedimento, suspensão, RestrictPatronsWithFailedNotices
+choice-preview-patrons-without-address = { $patrons ->
+    [0] Todo leitor que pediu avisos tem hoje um endereço no cadastro.
+    [one] 1 leitor pediu avisos e não tem endereço para algum deles: o próximo aviso o impede. Ninguém é impedido por avisos que falharam antes.
+   *[other] { $patrons } leitores pediram avisos e não têm endereço para algum deles: o próximo aviso os impede. Ninguém é impedido por avisos que falharam antes.
+}
 choice-group-closed-days = Dias fechados
 choice-fines-calendar = Os dias em que a biblioteca está fechada contam na multa por atraso?
 choice-fines-calendar-search = fechado, feriado, calendário, multa, atraso, dias, finesCalendar
@@ -1297,6 +1304,18 @@ choice-decrease-loan-high-holds-ignore-statuses-damaged = Danificado
 choice-decrease-loan-high-holds-ignore-statuses-itemlost = Perdido
 choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Retirado
 choice-decrease-loan-high-holds-ignore-statuses-notforloan = Não circula
+choice-patron-loan-notes = O leitor pode escrever, na conta do OPAC, uma nota sobre o livro que está com ele, como uma página rasgada?
+choice-patron-loan-notes-search = nota, observação, empréstimo, página rasgada, dano, OPAC, leitor, conta, AllowCheckoutNotes
+choice-patron-changes-pickup = Em que situações o leitor pode mudar, pelo OPAC, a unidade de retirada da própria reserva? Nenhuma: só o balcão muda.
+choice-patron-changes-pickup-search = reserva, retirada, unidade, biblioteca, mudar, trocar, OPAC, leitor, conta, OPACAllowUserToChangeBranch
+choice-patron-changes-pickup-pending = Na fila
+choice-patron-changes-pickup-intransit = A caminho da unidade de retirada
+choice-patron-changes-pickup-suspended = Suspensa
+choice-preview-holds-that-may-move = { $holds ->
+    [0] Não há reserva agora.
+    [one] Da única reserva que há agora, os leitores podem mudar { $now } agora e { $after } com este valor. Um exemplar que já espera o leitor nunca muda.
+   *[other] Das { $holds } reservas que há agora, os leitores podem mudar { $now } agora e { $after } com este valor. Um exemplar que já espera o leitor nunca muda.
+}
 choice-hold-reminder-days = Quantos dias antes do último dia para retirada o leitor recebe um lembrete da reserva que ainda espera? Zero não envia lembrete.
 choice-hold-reminder-days-search = reserva, reservas, lembrete, retirada, espera, último dia, aviso, dias, HOLD_REMINDER
 choice-group-event-notices = Avisos de renovação e de reserva nova
@@ -1543,6 +1562,7 @@ notices-text-membership-expiry = Aviso de inscrição perto do fim
 notices-text-checkout = Aviso de empréstimo
 notices-text-renewed = Aviso de renovação
 notices-text-checkin = Aviso de devolução
+notices-text-checkout-note = Nota sobre um empréstimo, para a biblioteca
 notices-text-suggestion-accepted = Sugestão de aquisição aceita
 notices-text-suggestion-rejected = Sugestão de aquisição recusada
 notices-text-suggestion-ordered = Sugestão de aquisição encomendada
@@ -1576,6 +1596,7 @@ notices-preview-length = { $count } caracteres
 notices-preview-cut = Cortado: o texto tem { $count } caracteres e este canal aceita { $most }.
 notices-sample-title-1 = As cartas do farol
 notices-sample-title-2 = Rios do interior
+notices-sample-note = A página 32 está rasgada.
 notices-sample-author = Clara Imaginária
 notices-sample-reason = Edição esgotada
 notices-sample-hold-reason = Exemplar extraviado
@@ -2929,6 +2950,7 @@ situation-next-cancel-hold = Próximo passo: cancelar uma reserva ou esperar que
 patron-suspended = Suspenso até { $date }.
 patron-suspended-lifted = Suspenso até a equipe retirar a suspensão.
 patron-restricted-overdues = Suspenso por atraso até a equipe retirar a suspensão.
+patron-restricted-failed-notice = Suspenso porque um aviso não chegou ao leitor, até a equipe retirar a suspensão. Próximo passo: corrija o e-mail ou o celular no cadastro e retire a suspensão.
 patron-restricted-staff = Restrito pela equipe até { $date }.
 patron-restricted-staff-lifted = Restrito pela equipe até ela retirar a restrição.
 patron-restricted-type = Tipo: { $type }.
@@ -3278,6 +3300,7 @@ trail-circ-void = Crédito anulado
 trail-circ-place-hold = Reserva feita de { $barcode }
 trail-circ-cancel-hold = Reserva cancelada
 trail-circ-suspend-hold = Reserva suspensa ou retomada
+trail-circ-change-hold-pickup = Reserva mudada pelo leitor: retirada agora em { $branch }
 trail-circ-move-hold = A reserva passou da { $from }ª para a { $to }ª posição da fila. Motivo: { $reason }
 trail-circ-move-hold-other = Outra reserva do título passou da { $from }ª para a { $to }ª posição e mudou a posição desta. Motivo: { $reason }
 trail-circ-lift-restriction = Restrição retirada
@@ -3967,6 +3990,8 @@ opac-privacy-kept-patron = Seu cadastro: nome, número do cartão, CPF, contato 
 opac-privacy-kept-additional-fields = Dados adicionais do seu cadastro
 opac-privacy-kept-former-cards = Números de cartão que você usou antes
 opac-privacy-kept-loans = Empréstimos em aberto
+opac-privacy-kept-loan-notes = Suas notas sobre empréstimos em aberto
+opac-privacy-kept-notice-loan-notes = Suas notas sobre empréstimos nas mensagens para a biblioteca
 opac-privacy-kept-returned-loans = Empréstimos devolvidos ligados a você
 opac-privacy-kept-holds = Reservas em aberto
 opac-privacy-kept-ended-holds = Reservas encerradas ligadas a você
@@ -4125,6 +4150,79 @@ opac-hold-asked = Você pediu o cancelamento desta reserva. Ela termina quando a
 opac-hold-cancel-asked = Pedido feito. A reserva termina quando a biblioteca tirar o exemplar da estante de reservas.
 opac-hold-back-in-queue = Esta reserva voltou para a fila; você já pode cancelá-la.
 opac-hold-set-aside = Este exemplar já está separado para você; para cancelar, fale com o balcão da biblioteca.
+opac-hold-pickup-change = Mudar a unidade de retirada
+opac-hold-pickup-now = Hoje a retirada é em { $branch }. O seu lugar na fila não muda.
+opac-hold-pickup-save = Salvar a unidade de retirada
+opac-hold-pickup-none = Pelas regras da biblioteca, nenhuma outra unidade pode entregar este exemplar. Para retirar em outro lugar, fale com o balcão da biblioteca.
+opac-hold-pickup-back = Voltar à sua conta
+opac-hold-pickup-changed = Unidade de retirada mudada.
+opac-hold-pickup-waiting = O exemplar já espera você na unidade de retirada, por isso a unidade não muda mais por aqui: retire-o lá ou fale com o balcão da biblioteca.
+opac-hold-pickup-off = A biblioteca não permite mudar a unidade de retirada desta reserva na situação de agora. Fale com o balcão da biblioteca.
+
+# Nota do leitor sobre um empréstimo (docs/specs/circulation/loan-notes.md)
+opac-loan-note = A sua nota
+opac-loan-note-write = Escrever uma nota
+opac-loan-note-change = Mudar a nota
+opac-loan-note-title = Nota sobre um empréstimo
+opac-loan-note-label = O que a biblioteca precisa saber sobre este exemplar?
+opac-loan-note-hint = Por exemplo, uma página rasgada ou um disco que falta. A equipe lê. Até { $most } caracteres; deixe em branco para tirar a nota.
+opac-loan-note-save = Salvar a nota
+opac-loan-note-saved = Nota salva. A equipe vai ler.
+opac-loan-note-removed = Nota tirada.
+loan-note-error-off = A biblioteca não recebe notas sobre empréstimos pela conta. Avise o balcão da biblioteca.
+loan-note-error-no-loan = Este exemplar não está emprestado a você, por isso não tem nota.
+loan-note-error-too-long = A nota é longa demais: escreva até 500 caracteres.
+tool-loan-notes = Notas dos leitores nos empréstimos
+loan-notes-title = Notas dos leitores nos empréstimos
+loan-notes-hint = O que os leitores escreveram na conta sobre um exemplar que está com eles. Uma nota que ninguém viu fica aqui depois da devolução; marcada como vista, ela sai junto com o empréstimo.
+loan-notes-off = A biblioteca não recebe notas sobre empréstimos agora. Quem administra liga isso em Escolhas de política, em “Reservas e prazo do empréstimo”.
+loan-notes-none-new = Nenhuma nota espera ser vista.
+loan-notes-none = Não há notas.
+loan-notes-total = { $count ->
+    [one] 1 nota
+   *[other] { $count } notas
+}
+loan-notes-which = Mostrar
+loan-notes-new = Ainda não vistas
+loan-notes-all = Todas
+loan-notes-branch = Unidade do empréstimo
+loan-notes-every-branch = Todas as unidades
+loan-notes-filter = Mostrar as notas
+loan-notes-select = Escolher a nota de { $title }
+loan-notes-item = Exemplar
+loan-notes-note = Nota
+loan-notes-patron = Leitor
+loan-notes-loan-branch = Unidade
+loan-notes-state = Situação
+loan-notes-returned = Exemplar devolvido
+loan-notes-seen = Vista
+loan-notes-not-seen = Não vista
+loan-notes-mark-seen = Marcar como vista
+loan-notes-mark-new = Marcar como não vista
+loan-notes-marked = { $count ->
+    [0] Nada mudou: as notas escolhidas já estavam assim, ou mudaram depois que a página abriu.
+    [one] 1 nota marcada.
+   *[other] { $count } notas marcadas.
+}
+loan-notes-error-none = Escolha pelo menos uma nota.
+loan-notes-error-too-many = Escolha no máximo 100 notas de uma vez.
+hub-pending-loan-notes = { $count ->
+    [one] 1 nota de leitor num empréstimo ainda não vista
+   *[other] { $count } notas de leitores nos empréstimos ainda não vistas
+}
+checkin-patron-note = Nota do leitor, de { $date }: { $note }
+trail-circ-write-loan-note = Nota sobre o empréstimo escrita pelo leitor
+trail-circ-remove-loan-note = Nota sobre o empréstimo tirada pelo leitor
+trail-circ-mark-loan-notes = { $state ->
+    [on] Nota do leitor sobre o empréstimo marcada como vista
+   *[off] Nota do leitor sobre o empréstimo marcada como não vista
+}
+notice-loan-note-subject = Nota num empréstimo: { $title }
+notice-loan-note-body = { $name } escreveu uma nota sobre “{ $title }” ({ $barcode }), emprestado por { $library }:
+
+    { $note }
+
+    As notas dos leitores nos empréstimos estão em Circulação.
 opac-hold-unavailable = Este registro não pode ser reservado pela internet.
 opac-hold-pickup = O exemplar não pode ser retirado nessa biblioteca; escolha outra.
 opac-hold-unknown = Esta reserva não foi encontrada na sua conta.
@@ -4207,6 +4305,7 @@ opac-owes = Você deve { $amount }.
 opac-suspended = Seus empréstimos estão suspensos até { $date }.
 opac-suspended-lifted = Seus empréstimos estão suspensos; fale com a biblioteca.
 opac-restricted-overdues = Seus empréstimos estão bloqueados por exemplares em atraso; devolva-os e fale com a biblioteca.
+opac-restricted-failed-notice = Seus empréstimos estão bloqueados porque uma mensagem da biblioteca não chegou até você; confira seu e-mail e seu celular e fale com a biblioteca.
 opac-messages-title = { $count ->
     [one] Uma mensagem da biblioteca
    *[other] { $count } mensagens da biblioteca
@@ -6513,7 +6612,7 @@ call-later = A partir do segundo número
 call-never = Nunca
 call-separator = Separador entre partes
 call-layout = Composição na ordem da estante
-call-layout-hint = Separe as partes com ponto e vírgula. Use um campo por parte. Se faltar o valor, o texto ao redor também será omitido. Os campos abaixo representam classificação, notação, edição, ano, volume, exemplar e tombo.
+call-layout-hint = Separe as partes com ponto e vírgula. Use um campo por parte. Se faltar o valor, o texto ao redor também será omitido. Os campos abaixo representam classificação, notação, edição, ano, volume, data do fascículo, exemplar e tombo.
 call-remove = Apagar perfil
 call-remove-confirm = Confirmar e apagar
 call-scope = Aplicar automaticamente em
@@ -6568,6 +6667,7 @@ call-why-event = É um evento, e por isso o ano { $year }, que está no nome del
 call-why-event-no-year = É um evento, mas o nome dele no registro não tem um só ano, e por isso nada foi acrescentado. Registre a data no nome do evento.
 call-why-volume = O volume é o que está gravado no exemplar. Digite outro em “Volume” para trocar nesta prévia.
 call-why-volume-left-out = O volume digitado ficou de fora, porque a composição deste perfil não tem lugar para ele.
+call-why-chronology = A data do fascículo é a que está gravada no exemplar.
 call-why-no-main = Entrada: o título, porque a obra não tem entrada principal.
 call-why-compiled = Entrada: o título, porque a entrada principal do registro só organizou a coletânea.
 call-why-profile-title = Entrada: o título, pela regra do perfil.
@@ -7183,7 +7283,7 @@ staff-permission-about-cataloguing = Criar, editar e importar registros, exempla
 staff-permission-about-public_lists = Abre Listas da biblioteca: criar, preencher, publicar e apagar. O portal mostra as publicadas a todos.
 staff-permission-about-operate_desk = Abre Devolução, Renovação, Avisos impressos e o cadastro do leitor no balcão, onde pode mostrar o CPF completo. Cada abertura de cadastro fica registrada. Reservas e pagamentos são permissões à parte.
 staff-permission-about-manage_restrictions = No cadastro do leitor, restringe com um motivo e retira uma restrição ou suspensão antes do fim. Anda junto com o balcão.
-staff-permission-about-circulation_back_office = Abre Reservas a separar, Transferências, Situação do exemplar e os motivos de cancelamento de reserva. Não empresta nada.
+staff-permission-about-circulation_back_office = Abre Reservas a separar, Transferências, Situação do exemplar, as notas dos leitores nos empréstimos e os motivos de cancelamento de reserva. Não empresta nada.
 staff-permission-about-desk_exception = No empréstimo e na renovação, segue adiante onde as regras recusariam. Cada exceção fica registrada com o motivo. Risco: passa por cima dos limites da biblioteca.
 staff-permission-about-choose_due_date = No empréstimo, escolhe uma data de devolução diferente da do prazo. Uma data depois do prazo pede também a exceção no balcão. Cada escolha fica registrada.
 staff-permission-about-see_patrons = Abre Leitores e Lotes de carteirinhas e mostra dados pessoais. Não muda nada.
