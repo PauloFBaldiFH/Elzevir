@@ -14,7 +14,7 @@
 <h2>{{ group.name }}</h2>
 {% if let Some(file) = group.file %}<form method="post" action="/equipe/admin/escolhas/do-arquivo" class="policy-choice-file">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <input type="hidden" name="row_version" value="{{ row_version }}">
+  <input type="hidden" name="row_version" value="{{ file.row_version }}">
   <input type="hidden" name="group" value="{{ file.group }}">
   <p class="form-hint" id="{{ file.group }}-file">{{ file.hint }}</p>
   <div class="form-actions"><button type="submit" aria-describedby="{{ file.group }}-file">{{ t.get("choices-take-file") }}</button></div>
@@ -22,7 +22,7 @@
 {% for choice in group.choices %}
 <form method="post" action="/equipe/admin/escolhas" class="policy-choice" id="{{ choice.anchor }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <input type="hidden" name="row_version" value="{{ row_version }}">
+  <input type="hidden" name="row_version" value="{{ choice.row_version }}">
   <input type="hidden" name="choice" value="{{ choice.key }}">
   <fieldset{% if choice.locked.is_some() %} disabled{% endif %} aria-describedby="{{ choice.anchor }}-source {{ choice.anchor }}-applies">
     <legend>{{ choice.question }}</legend>
