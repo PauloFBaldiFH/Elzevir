@@ -190,6 +190,8 @@ pub struct StaffPatron<'a> {
     pub due_awaiting: Option<String>,
     /// The "Return by" field, for who may choose the due date (checkout.md, item 33).
     pub chosen_due: Option<ChosenDueField>,
+    /// What was lent in the service in progress, the latest first (checkout.md, item 44).
+    pub lent_now: Vec<LentNowRow>,
     /// The barcode to keep in the box, when a checkout asks for confirmation.
     pub barcode: String,
     /// What the last circulation action did.
@@ -210,8 +212,11 @@ pub struct StaffPatron<'a> {
     /// the last checkout needs an exception and the account may open one
     /// (docs/specs/circulation/desk-exceptions.md, item 10).
     pub exception: Option<Vec<(i64, String)>>,
-    /// The operation the exception form posts: `except` lends, `renew-except` renews.
+    /// The operation the exception form posts: `except` lends, `renew-except` renews and
+    /// `undo` undoes a checkout.
     pub exception_op: &'static str,
+    /// The note already typed in that form, when it comes back for its reason.
+    pub exception_note: String,
     /// The on-site box and whether it is ticked; `None` when the library does not lend on
     /// site (docs/specs/circulation/checkout.md, item 19).
     pub on_site: Option<bool>,
@@ -251,6 +256,19 @@ pub struct DeskFoundItem {
     pub state: Option<String>,
     /// The button's whole name, for who does not see the line.
     pub lend: String,
+}
+
+/// A checkout of the service in progress.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LentNowRow {
+    /// The title of the Item's Instance.
+    pub title: String,
+    /// Its barcode.
+    pub barcode: String,
+    /// When it is due.
+    pub due: String,
+    /// Whether the checkout may still be undone.
+    pub undo: bool,
 }
 
 /// Loans shown as cards with a cord; the Loans section lists the rest (interface §24.3,
