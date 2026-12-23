@@ -1,18 +1,21 @@
--- Undo migration 300 (the choices about staff accounts).
+-- Undo migration 301 (the choices about staff accounts).
 DROP TABLE staff_settings;
--- Undo migration 299 (the second copy of a title, holds filled at check-in and what may be held).
+-- Undo migration 300 (the second copy of a title, holds filled at check-in and what may be held).
 ALTER TABLE circulation_settings DROP COLUMN holds_on_damaged_items;
 ALTER TABLE circulation_settings DROP COLUMN holds_on_own_loans;
 ALTER TABLE circulation_settings DROP COLUMN fill_holds_at_checkin;
 ALTER TABLE circulation_settings DROP COLUMN allow_several_copies;
--- Undo migration 298 (the choices about the money of a lost Item and about credits).
+-- Undo migration 299 (the choices about the money of a lost Item and about credits).
 ALTER TABLE circulation_settings DROP COLUMN auto_use_credits;
 ALTER TABLE circulation_settings DROP COLUMN paid_lost_refund_days;
 ALTER TABLE circulation_settings DROP COLUMN lost_refund_days;
 ALTER TABLE circulation_settings DROP COLUMN forgive_lost_item_fine;
 ALTER TABLE circulation_settings DROP COLUMN charge_lost_items;
--- Undo migration 297 (the choices about the patron's account in the OPAC).
+-- Undo migration 298 (the choices about the patron's account in the OPAC).
 DROP TABLE opac_account_settings;
+-- Undo migration 297 (the batches of records).
+DROP TABLE record_batch_rows;
+DROP TABLE record_batches;
 -- Undo migration 296 (records told apart).
 DROP TABLE records_apart;
 -- Undo migration 295 (the renewal by the patron).
