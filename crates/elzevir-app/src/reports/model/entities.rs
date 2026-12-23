@@ -6,8 +6,8 @@ use elzevir_domain::catalog::{IdentifierKind, Vocabulary};
 
 use super::super::projections::Owner;
 use super::{
-    Arm, CodeList, Entity, EntityId, EntryOf, Exposure, Field, FirstOf, FixedList, Kind, Link,
-    Many, NoteOf, Pick, Relation, Rows, Scope, Source, Stored,
+    AnswerOf, Arm, CodeList, Entity, EntityId, EntryOf, Exposure, Field, FirstOf, FixedList, Kind,
+    Link, Many, NoteOf, Pick, Relation, Rows, Scope, Source, Stored,
 };
 use crate::staff::Permission;
 
@@ -922,7 +922,52 @@ pub(super) static PATRON: Entity = Entity {
             target: EntityId::AccountLine,
             column: "patron_id",
         },
+        Many {
+            name: "additional_fields",
+            label: "patron-group-extra",
+            target: EntityId::PatronFieldValue,
+            column: "patron_id",
+        },
     ],
+};
+
+/// The fields a library adds are rows, so a report names one of them by a filter on `field`.
+pub(super) static PATRON_FIELD_VALUE: Entity = Entity {
+    name: "patron_field_value",
+    label: "studio-entity-patron-field-value",
+    owner: Owner::Patrons,
+    scope: Scope::PartOf("patron"),
+    needs: &[Permission::SeePatrons],
+    stored: Stored::Table("patron_field_values"),
+    key: &["id"],
+    // Its rows are deleted when the patron is anonymized.
+    erased: None,
+    fields: &[
+        Field::new("id", "studio-field-patron-field-value-id", Kind::Identifier),
+        Field::new(
+            "field",
+            "studio-field-patron-field",
+            named_rows("patron_fields"),
+        )
+        .column("field_id"),
+        Field::new("value", "studio-field-patron-field-value", Kind::Text)
+            .from(Source::Answer(AnswerOf {
+                typed: "text",
+                picked: "option_id",
+                table: "patron_field_options",
+                label: "label",
+            }))
+            .personal(),
+    ],
+    relations: &[Relation {
+        name: "patron",
+        label: "studio-entity-patron",
+        link: Link::Column("patron_id"),
+        target: EntityId::Patron,
+        optional: false,
+        whole: false,
+    }],
+    many: &[],
 };
 
 /// Active holds are in one table and ended ones in another, so a hold is a row of either.

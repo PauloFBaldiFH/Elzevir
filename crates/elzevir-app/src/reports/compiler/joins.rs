@@ -171,6 +171,7 @@ impl<'a> Builder<'a> {
         let columns = match (self.rules.scope)(entity) {
             Scope::Institution => return None,
             Scope::GrantedBranch(columns) => columns,
+            Scope::PartOf(whole) => return Some(self.part_of(entity, alias, whole)),
             Scope::NamedFund(column) => return Some(self.named_fund(alias, column)),
         };
         let branches = if let Some(known) = &self.branches {
@@ -200,6 +201,26 @@ impl<'a> Builder<'a> {
             self.funds.insert(list).clone()
         };
         format!("{alias}.{column} IN (SELECT value FROM json_each({funds}))")
+    }
+
+    /// What keeps rows to those that are part of a row the account may read.
+    fn part_of(&mut self, entity: &'static Entity, alias: &str, whole: &str) -> String {
+        // The test of the model finds every relation declared so.
+        let Some((relation, Link::Column(column))) =
+            (entity.relation(whole)).map(|relation| (relation, relation.link))
+        else {
+            return "0".to_owned();
+        };
+        let target = relation.target.entity();
+        let whole = self.alias();
+        let within = self
+            .scope(target, &whole)
+            .map_or_else(String::new, |scope| format!(" AND {scope}"));
+        format!(
+            "(EXISTS (SELECT 1 FROM {table} {whole} WHERE {whole}.{key} = {alias}.{column}{within}))",
+            table = rows(target, None),
+            key = target.identifier(),
+        )
     }
 
     /// Binds a value and returns its parameter.
@@ -248,7 +269,15 @@ impl<'a> Builder<'a> {
             (Stored::Table(_), Some((column, key))) => Some(format!("{alias}.{column} = {key}")),
             _ => None,
         };
-        let within = belongs.into_iter().chain(self.scope(entity, &alias));
+        let scope = match (of, (self.rules.scope)(entity)) {
+            // Whoever reads the row of the list reads what is part of it.
+            (Some(_), Scope::PartOf(_)) => {
+                self.open(entity);
+                None
+            }
+            _ => self.scope(entity, &alias),
+        };
+        let within = belongs.into_iter().chain(scope);
         From {
             within: within.reduce(|belongs, scope| format!("{belongs} AND {scope}")),
             tables: vec![format!("{} {alias}", rows(entity, of))],

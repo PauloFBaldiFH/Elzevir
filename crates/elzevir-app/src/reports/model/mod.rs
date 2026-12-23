@@ -48,6 +48,8 @@ pub enum EntityId {
     Loan,
     /// A person registered at the library, anonymized or not.
     Patron,
+    /// What one additional field the library defined says of one patron.
+    PatronFieldValue,
     /// One hold, active or ended.
     Hold,
     /// One debit or credit of a patron's account.
@@ -78,7 +80,7 @@ pub enum EntityId {
 
 impl EntityId {
     /// Every entity, in the order they are offered.
-    pub const ALL: [Self; 27] = [
+    pub const ALL: [Self; 28] = [
         Self::Item,
         Self::Instance,
         Self::Work,
@@ -93,6 +95,7 @@ impl EntityId {
         Self::Branch,
         Self::Loan,
         Self::Patron,
+        Self::PatronFieldValue,
         Self::Hold,
         Self::AccountLine,
         Self::Transfer,
@@ -126,6 +129,7 @@ impl EntityId {
             Self::Branch => &entities::BRANCH,
             Self::Loan => &entities::LOAN,
             Self::Patron => &entities::PATRON,
+            Self::PatronFieldValue => &entities::PATRON_FIELD_VALUE,
             Self::Hold => &entities::HOLD,
             Self::AccountLine => &entities::ACCOUNT_LINE,
             Self::Transfer => &entities::TRANSFER,
@@ -151,6 +155,10 @@ pub enum Scope {
     /// Only the rows of the branches granted to the operator for reports. A row is of each
     /// branch these columns name.
     GrantedBranch(&'static [&'static str]),
+    /// Each row says something of the one this relation leads to. In a list of that one,
+    /// whoever reads it reads them; on their own, they are those of the rows the operator may
+    /// read of its entity.
+    PartOf(&'static str),
     /// Only the funds the operator may use (docs/specs/acquisitions/budgets.md, item 12). This
     /// column names the fund.
     NamedFund(&'static str),
@@ -481,6 +489,8 @@ pub enum Source {
     /// the first name that stands for it when there is none; the last two can be missing:
     /// "Surname, Name", as every list of patrons writes it.
     Name(&'static str, &'static str, &'static str),
+    /// What was typed for this row, or the name of what was picked from a list.
+    Answer(AnswerOf),
     /// The rows of another entity that belong to this one: how many, for a number, or
     /// whether there is any, for a yes or no.
     Rows(Rows),
@@ -508,6 +518,19 @@ pub enum Source {
     /// What an order line charges its fund, or a fund was charged, as the library sums funds
     /// (docs/specs/acquisitions/budgets.md, items 17 to 19).
     Charged(Charge),
+}
+
+/// A value kept either as text or as the number of a named choice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AnswerOf {
+    /// The column with the text.
+    pub typed: &'static str,
+    /// The column with the number of the choice.
+    pub picked: &'static str,
+    /// The table of the choices.
+    pub table: &'static str,
+    /// Its column with their names.
+    pub label: &'static str,
 }
 
 /// Which part of a fund's money.
@@ -732,28 +755,14 @@ fn flaws(entity: &Entity) -> Vec<String> {
                 }
                 personal_of(surname) || personal_of(preferred) || personal_of(first)
             }
-            Source::Rows(rows) => {
-                let counts = matches!(field.kind, Kind::Number | Kind::YesNo);
-                if !counts || !reaches(entity, rows) {
-                    flaws.push(format!("{} counts nothing", field.name));
+            Source::Answer(answer) => {
+                if field.kind != Kind::Text {
+                    flaws.push(format!("{} is no text", field.name));
                 }
-                false
+                personal_of(answer.typed) || personal_column(answer.table, answer.label)
             }
-            Source::First => {
-                if field.kind != Kind::YesNo || entity.key.len() != 2 {
-                    flaws.push(format!("{} has no position to be first in", field.name));
-                }
-                false
-            }
-            Source::Entry(entry) => {
-                let list = (entity.many(entry.list)).map(|many| many.target.entity());
-                let found = list.is_some_and(|list| {
-                    let kept_as = (list.field(entry.value)).map(|field| field.kind);
-                    list.field(entry.kind).is_some() && kept_as == Some(field.kind)
-                });
-                if !found {
-                    flaws.push(format!("{} is in no list", field.name));
-                }
+            Source::Rows(_) | Source::First | Source::Entry(_) => {
+                flaws.extend(list_flaw(entity, field));
                 false
             }
             Source::Content | Source::Carrier => {
@@ -799,6 +808,31 @@ fn flaws(entity: &Entity) -> Vec<String> {
     flaws
 }
 
+/// What is wrong with a field worked out from the rows of a list.
+#[cfg(test)]
+fn list_flaw(entity: &Entity, field: &Field) -> Option<String> {
+    let (holds, wrong) = match field.source {
+        Source::Rows(rows) => (
+            matches!(field.kind, Kind::Number | Kind::YesNo) && reaches(entity, rows),
+            "counts nothing",
+        ),
+        Source::First => (
+            field.kind == Kind::YesNo && entity.key.len() == 2,
+            "has no position to be first in",
+        ),
+        Source::Entry(entry) => {
+            let list = (entity.many(entry.list)).map(|many| many.target.entity());
+            let found = list.is_some_and(|list| {
+                let kept_as = (list.field(entry.value)).map(|field| field.kind);
+                list.field(entry.kind).is_some() && kept_as == Some(field.kind)
+            });
+            (found, "is in no list")
+        }
+        _ => return None,
+    };
+    (!holds).then(|| format!("{} {wrong}", field.name))
+}
+
 /// What is wrong with who may see a field, which holds personal data or not.
 #[cfg(test)]
 fn exposure_flaw(field: &Field, personal: bool) -> Option<String> {
@@ -828,6 +862,8 @@ fn of_a_loan(entity: &Entity) -> bool {
 /// What is wrong with the names of a declaration, and with how its rows are kept.
 #[cfg(test)]
 fn names_flaws(entity: &Entity) -> Vec<String> {
+    use elzevir_data::personal_data::{Anonymized, PERSONAL_TABLES};
+
     let word =
         |name: &str| !name.is_empty() && name.bytes().all(|b| b.is_ascii_lowercase() || b == b'_');
     let mut flaws = Vec::new();
@@ -858,11 +894,28 @@ fn names_flaws(entity: &Entity) -> Vec<String> {
         }
     }
     let personal = |field: &Field| matches!(field.exposure, Exposure::Personal(_));
-    if entity.erased.is_none() && entity.fields.iter().any(personal) {
+    // Rows deleted with the anonymization leave nothing to be hidden.
+    let deleted = (PERSONAL_TABLES.iter()).any(|table| {
+        entity.stored == Stored::Table(table.table)
+            && matches!(table.anonymized, Anonymized::Deleted)
+    });
+    if entity.erased.is_none() && !deleted && entity.fields.iter().any(personal) {
         flaws.push(format!("{} never loses its personal data", entity.name));
     }
     if entity.scope != Scope::Institution && entity.needs.is_empty() {
         flaws.push(format!("{} asks for no permission", entity.name));
+    }
+    if let Scope::PartOf(whole) = entity.scope {
+        // Its rows are found by a column, and are of a table with a scope of its own.
+        let whole = entity.relation(whole);
+        let found = whole.is_some_and(|whole| {
+            matches!(whole.link, Link::Column(_))
+                && matches!(whole.target.entity().scope, Scope::GrantedBranch(_))
+                && matches!(whole.target.entity().stored, Stored::Table(_))
+        });
+        if !found {
+            flaws.push(format!("{} is part of nothing", entity.name));
+        }
     }
     flaws
 }
@@ -951,6 +1004,12 @@ mod tests {
                 })),
                 Field::new("content", "", Kind::Text).from(Source::Content),
                 Field::new("note", "", Kind::Number).from(Source::Note(NoteOf::Staff)),
+                Field::new("answer", "", Kind::Date).from(Source::Answer(AnswerOf {
+                    typed: "enrolled",
+                    picked: "category_id",
+                    table: "patron_categories",
+                    label: "name",
+                })),
                 Field::new("late", "", Kind::Number).from(Source::Overdue),
                 Field::new("spent", "", Kind::Price).from(Source::Charged(Charge::Spent)),
                 Field::new("hour", "", Kind::Text).clock("enrolled"),
@@ -976,6 +1035,7 @@ mod tests {
                 "isbn is in no list",
                 "content is not of an Instance",
                 "note is not a note of an Item",
+                "answer is no text",
                 "late is not of a loan",
                 "spent is charged to no fund",
                 "hour is nothing of a moment",
@@ -1001,6 +1061,11 @@ mod tests {
             fields: NAME,
             ..*EntityId::Loan.entity()
         };
+        let lost = Entity {
+            scope: Scope::PartOf("loan"),
+            ..*EntityId::PatronFieldValue.entity()
+        };
+        assert_eq!(flaws(&lost), ["patron_field_value is part of nothing"]);
         assert_eq!(
             flaws(&half),
             [

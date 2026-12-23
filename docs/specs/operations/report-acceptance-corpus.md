@@ -50,7 +50,7 @@
 8. Thirteen entries are personal (C-03, C-04, C-05, C-06, C-09, C-10, C-11, C-12, C-15, C-22, C-25, C-27, C-28). They are assigned to R4: Paulo approved reports with patron fields on 2026-12-21, behind the permission, the granted branch, and History ([ADR 0027](../../adr/0027-compiled-report-queries.md), "Decisions on the open questions").
 9. By phase: R1 delivers C-01, C-02, C-07, C-13, C-14, C-17, C-21, and C-23; R2 delivers C-16 and C-24; R4 delivers the sixteen entries with loans, holds, account lines, or patrons. C-18 is never built, and C-15 waits for item 7. That is 26 of 28 at the end of R4.
 10. **Accepted in R1** (`RS1-08`): the eight entries of phase R1, as definitions run whole by the tests `corpus_tests`. What each leaves for later:
-   - C-01 and C-17 have no loan columns until loans are rows of the report model (`RS4-01`, `RS4-06`). The same goes for the loan status of C-07.
+   - The loan columns of C-01, C-07, and C-17 came with `RS4-06` (item 12).
    - The day and hour of the last change (C-07) is not a field: an Item does not keep one. What changed, when, and by whom is in its History.
    - C-23 lists Instances, because the date belongs to the publication and not to the Work: a Work published twice between the two years is two lines.
 
@@ -58,6 +58,16 @@
    - C-16 counts the Works that name an Agent in any role, as the entry asks. The saved report reads only the main entry; a filter on the main contribution gives that.
    - C-24 counts Instances, because the publisher belongs to the publication.
    - The catalog counts match Koha's on the oracle copy, and the names that group differently are all accounted for ([evidence](../../evidence/reports-studio/rs2-06-koha-counts.md)).
+
+12. **Accepted in R4**: C-05 (`RS4-03`), C-06 (`RS4-04`), C-22 (`RS4-05`), and, with `RS4-06`, C-03, C-04, C-08, C-09, C-11, C-12, C-19, C-20, and C-25 to C-28, each as a definition run whole by the tests `corpus_loan_tests`, over fictional patrons. The tests also show that those with a patron are refused without the permission, that the others give the same to whoever works at the desk, and that each finds by an index whatever its loans lead to. How they differ from the saved ones:
+   - Each reads the loans of the account's [report branches](reports.md#report-branches), and the saved ones read those of every branch. An account with every branch granted gets the same.
+   - A returned loan has a patron only when that patron keeps a reading history ([patrons in a report](reports.md#patrons-in-a-report), item 4). C-09 and C-11 list it without one, and C-12 ranks only the patrons it knows.
+   - C-03 shows the additional field chosen from the library's own list, and every value when the field repeats.
+   - C-04 leaves out the anonymized records, which have no name to show.
+   - C-08, C-20, and C-26 count by Work, as the entry asks, so two publications of one Work are one line.
+   - C-28 asks which material when it runs. The material is the content of the Instance, from the official list, and not a type of Item the library made up.
+   - C-01 and C-07 say whether the Item is on loan. C-17 says it too, with how many times the Item was lent, which counts every branch, and how many times those loans were renewed, which adds up the loans the account reads.
+   - C-10 waits for the renewals as rows, in the next pull request of `RS4-06`.
 
 ## 3. What Koha's reporting module offers
 

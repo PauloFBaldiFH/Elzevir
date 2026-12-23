@@ -9,7 +9,7 @@ use super::text::{MAIN_CLASS, TextOrder, YEAR};
 use super::{Statement, described};
 use crate::reports::definition::Reach;
 use crate::reports::model::{
-    CodeList, DayPart, EntryOf, Exposure, FixedList, Kind, Pick, Rows, Source, Stored,
+    AnswerOf, CodeList, DayPart, EntryOf, Exposure, FixedList, Kind, Pick, Rows, Source, Stored,
 };
 
 /// A field as expressions. An expression is NULL when the row is not there.
@@ -183,14 +183,8 @@ impl Builder<'_> {
         let of = |column: &str| format!("{}.{column}", row.alias);
         let column = match reach.field.source {
             Source::Column(column) => of(column),
-            Source::Name(surname, preferred, first) => {
-                format!(
-                    "{} || coalesce(', ' || nullif(coalesce({}, {}), ''), '')",
-                    of(surname),
-                    of(preferred),
-                    of(first)
-                )
-            }
+            Source::Name(surname, preferred, first) => person([surname, preferred, first].map(of)),
+            Source::Answer(answer) => self.answer(&row, answer),
             Source::Set(column) => {
                 let value = format!("({} IS NOT NULL)", of(column));
                 return if row.optional {
@@ -285,6 +279,19 @@ impl Builder<'_> {
                 None => FieldSql::plain(column),
             },
         }
+    }
+
+    /// What was typed, or the name of what was picked.
+    fn answer(&mut self, row: &Reached, answer: AnswerOf) -> String {
+        let choice = self.alias();
+        format!(
+            "coalesce({row}.{}, (SELECT {choice}.{} FROM {} {choice} WHERE {choice}.id = {row}.{}))",
+            answer.typed,
+            answer.label,
+            answer.table,
+            answer.picked,
+            row = row.alias,
+        )
     }
 
     /// Whether a loan is overdue on the day of the run, or by how many days it is or was.
@@ -435,6 +442,11 @@ impl Builder<'_> {
         }
         counted(kind, &tables, &links)
     }
+}
+
+/// The name of a person, from the surname, the name they prefer, and the first name.
+fn person([surname, preferred, first]: [String; 3]) -> String {
+    format!("{surname} || coalesce(', ' || nullif(coalesce({preferred}, {first}), ''), '')")
 }
 
 /// How many rows of these tables are linked so, or whether there is any.

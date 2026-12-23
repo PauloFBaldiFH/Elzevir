@@ -321,6 +321,15 @@ fn fields_are_kept_as_said(db: &Connection, entity: &Entity, stored: &BTreeMap<S
             assert!(!at(source).required && !field.optional, "{name}");
             continue;
         }
+        if let Source::Answer(answer) = field.source {
+            assert_eq!(at(answer.typed).stored, "TEXT", "{name}");
+            assert_eq!(at(answer.picked).stored, "INTEGER", "{name}");
+            let choices = columns(db, answer.table);
+            assert_eq!(choices[answer.label].stored, "TEXT", "{name}");
+            assert_eq!(self::key(&choices), ["id"], "{name}");
+            assert!(field.optional, "{name}");
+            continue;
+        }
         if let Source::Name(surname, preferred, first) = field.source {
             assert_eq!(
                 [at(surname), at(preferred), at(first)].map(|column| column.stored.as_str()),
@@ -572,6 +581,7 @@ fn a_column_a_report_cannot_read_has_a_reason() {
                 Source::Column(source) | Source::Clock(source) | Source::Set(source) => {
                     source == column
                 }
+                Source::Answer(answer) => [answer.typed, answer.picked].contains(&column),
                 _ => false,
             };
             (entity.fields.iter()).any(|field| read(field.source))

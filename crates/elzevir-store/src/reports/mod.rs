@@ -9,6 +9,10 @@ mod compiler_tests;
 #[cfg(test)]
 mod corpus;
 #[cfg(test)]
+mod corpus_loan_tests;
+#[cfg(test)]
+mod corpus_loans;
+#[cfg(test)]
 mod corpus_tests;
 #[cfg(test)]
 mod cross_tests;
