@@ -1,9 +1,12 @@
--- Undo migration 301 (each renewal of a loan).
+-- Undo migration 302 (each renewal of a loan).
 DROP TABLE loan_renewals;
--- Undo migration 300 (the channel of a hold).
+-- Undo migration 301 (the channel of a hold).
 DROP INDEX IF EXISTS ended_holds_by_instance;
 ALTER TABLE ended_holds DROP COLUMN channel;
 ALTER TABLE holds DROP COLUMN channel;
+-- Undo migration 300 (what undoes a merge of authorities).
+DROP TABLE authority_merge_works;
+DROP TABLE authority_merge_undo;
 -- Undo migration 299 (the login of the servers records are copied from).
 DROP TABLE source_server_logins;
 -- Undo migration 298 (the claims; its choices go with `circulation_settings` below).
