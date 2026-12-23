@@ -1087,11 +1087,14 @@ fn web_app(
         state.with_phone(Arc::new(notice_phone::Phone(phone)))
     };
     let state = extras.turn_on(state, store)?;
+    let servers = Arc::clone(sources);
     let sources =
         |records| draft_search::LoggedSources::new(Arc::clone(sources), records, instance);
     let state = state
         .with_draft_sources(Arc::new(sources(ServerRecords::Bibliographic)?))
-        .with_authority_sources(Arc::new(sources(ServerRecords::Authority)?));
+        .with_authority_sources(Arc::new(sources(ServerRecords::Authority)?))
+        .with_source_servers(servers)
+        .with_server_tester(Arc::new(draft_search::Tester::new()?));
     let state = match oai {
         Some(repository) => state.with_oai(repository),
         None => state,

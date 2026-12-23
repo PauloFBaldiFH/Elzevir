@@ -1,0 +1,101 @@
+{# One server records are copied from (docs/specs/catalog/copy-cataloging.md, items 6e to 6h). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="currencies vendors servers">
+<p class="vendors-back"><a class="currency-link" href="{{ back }}">{{ t.get("sources-back") }}</a></p>
+<h1>{{ heading }}</h1>
+{% if let Some(text) = state %}<p>{{ text }}</p>{% endif %}
+{% if let Some(url) = history %}<p class="vendor-history"><a href="{{ url }}">{{ t.get("trail-item-link") }}</a></p>{% endif %}
+{% if let Some(text) = refused %}<p class="codes-alert codes-refused" role="alert" id="server-refused" tabindex="-1"{% if form.refused.is_none() %} autofocus{% endif %}>{{ text }}</p>{% endif %}
+{% if let Some(conflict) = conflict %}
+<section class="codes-alert codes-refused servers-conflict" role="alert" tabindex="-1" autofocus>
+  <p>{{ conflict.text }}</p>
+  {% if !conflict.changes.is_empty() %}<table>
+    <thead><tr><th scope="col">{{ t.get("sources-conflict-field") }}</th><th scope="col">{{ t.get("sources-conflict-kept") }}</th><th scope="col">{{ t.get("sources-conflict-typed") }}</th></tr></thead>
+    <tbody>{% for change in conflict.changes %}<tr><th scope="row">{{ change.part }}</th>{% if let Some((kept, typed)) = change.values %}<td>{{ kept }}</td><td>{{ typed }}</td>{% else %}<td colspan="2">{{ t.get("sources-conflict-differs") }}</td>{% endif %}</tr>{% endfor %}</tbody>
+  </table>{% endif %}
+  <p><a href="{{ conflict.theirs }}">{{ t.get("sources-conflict-theirs") }}</a></p>
+</section>
+{% endif %}
+{% if let Some(tested) = tested %}
+<section class="codes-alert{% if tested.failed %} codes-refused{% endif %} server-tested" role="{% if tested.failed %}alert{% else %}status{% endif %}" tabindex="-1" autofocus>
+  <p>{{ tested.text }}</p>
+  {% if !tested.steps.is_empty() %}<ol>{% for step in tested.steps %}<li>{{ step.name }}: {{ step.time }}{% if step.failed %} ({{ t.get("sources-test-stopped") }}){% endif %}</li>{% endfor %}</ol>{% endif %}
+  {% if tested.unsaved %}<p>{{ t.get("sources-test-unsaved") }}</p>{% endif %}
+</section>
+{% endif %}
+<form class="vendor-form server-form" method="post" action="{{ form.action }}" data-unsaved="{{ unsaved }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if let Some(row_version) = form.row_version %}<input type="hidden" name="row_version" value="{{ row_version }}">{% endif %}
+  <section class="currency-form" aria-labelledby="server-what-title">
+    <h2 id="server-what-title">{{ t.get("sources-what") }}</h2>
+    <div class="currency-fields">
+      <label class="currency-field vendor-name-field"><span>{{ t.get("sources-name") }}</span><input type="text" name="nome" value="{{ form.name }}" maxlength="80" required autocomplete="off" aria-describedby="server-name-hint"{% if form.wrong("nome") %} aria-invalid="true" autofocus{% endif %}></label>
+      <label class="currency-field"><span>{{ t.get("sources-country") }}</span><input type="text" name="pais" value="{{ form.country }}" maxlength="2" autocomplete="off" aria-describedby="server-country-hint"{% if form.wrong("pais") %} aria-invalid="true" autofocus{% endif %}></label>
+      <label class="currency-field"><span>{{ t.get("sources-timeout") }}</span><input type="text" name="limite" value="{{ form.timeout }}" maxlength="3" inputmode="numeric" autocomplete="off"{% if form.wrong("limite") %} aria-invalid="true" autofocus{% endif %}></label>
+    </div>
+    <p class="form-hint" id="server-name-hint">{{ t.get("sources-name-hint") }}</p>
+    <p class="form-hint" id="server-country-hint">{{ t.get("sources-country-hint") }}</p>
+    <fieldset class="servers-choice">
+      <legend>{{ t.get("sources-records") }}</legend>
+      {% for choice in form.records %}<label><input type="radio" name="tipo" value="{{ choice.value }}"{% if choice.chosen %} checked{% endif %}> {{ choice.label }}</label>{% endfor %}
+    </fieldset>
+    <fieldset class="servers-choice">
+      <legend>{{ t.get("sources-protocol") }}</legend>
+      {% for choice in form.protocols %}<label><input type="radio" name="protocolo" value="{{ choice.value }}"{% if choice.chosen %} checked{% endif %}> {{ choice.label }}</label>{% endfor %}
+    </fieldset>
+    {% if form.row_version.is_none() %}<label class="currency-check"><input type="checkbox" name="em_uso" value="1"{% if form.in_use %} checked{% endif %}><span>{{ t.get("sources-ask-now") }}</span></label>{% endif %}
+  </section>
+  <section class="currency-form of-z3950" aria-labelledby="server-z3950-title">
+    <h2 id="server-z3950-title">Z39.50</h2>
+    <div class="currency-fields">
+      <label class="currency-field vendor-name-field"><span>{{ t.get("sources-host") }}</span><input type="text" name="host" value="{{ form.host }}" maxlength="2000" inputmode="url" autocomplete="off" spellcheck="false" placeholder="z3950.example.org"{% if form.wrong("host") %} aria-invalid="true" autofocus{% endif %}></label>
+      <label class="currency-field"><span>{{ t.get("sources-port") }}</span><input type="text" name="porta" value="{{ form.port }}" maxlength="5" inputmode="numeric" autocomplete="off"{% if form.wrong("porta") %} aria-invalid="true" autofocus{% endif %}></label>
+      <label class="currency-field"><span>{{ t.get("sources-databases") }}</span><input type="text" name="bases" value="{{ form.databases }}" maxlength="2000" autocomplete="off" spellcheck="false" aria-describedby="server-databases-hint"{% if form.wrong("bases") %} aria-invalid="true" autofocus{% endif %}></label>
+      <label class="currency-field"><span>{{ t.get("sources-format") }}</span><select name="sintaxe"{% if form.wrong("sintaxe") %} aria-invalid="true" autofocus{% endif %}>{% for choice in form.syntaxes %}<option value="{{ choice.value }}"{% if choice.chosen %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>
+      <label class="currency-field"><span>{{ t.get("sources-charset") }}</span><select name="caracteres" aria-describedby="server-charset-hint"{% if form.wrong("caracteres") %} aria-invalid="true" autofocus{% endif %}>{% for choice in form.charsets %}<option value="{{ choice.value }}"{% if choice.chosen %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>
+    </div>
+    <p class="form-hint" id="server-databases-hint">{{ t.get("sources-databases-hint") }}</p>
+    <p class="form-hint" id="server-charset-hint">{{ t.get("sources-charset-hint") }}</p>
+  </section>
+  <section class="currency-form of-sru" aria-labelledby="server-sru-title">
+    <h2 id="server-sru-title">SRU</h2>
+    <div class="currency-fields">
+      <label class="currency-field vendor-name-field"><span>{{ t.get("sources-url") }}</span><input type="text" name="url" value="{{ form.url }}" maxlength="2000" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://sru.example.org/catalog"{% if form.wrong("url") %} aria-invalid="true" autofocus{% endif %}></label>
+      <label class="currency-field"><span>{{ t.get("sources-version") }}</span><select name="versao">{% for choice in form.versions %}<option value="{{ choice.value }}"{% if choice.chosen %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>
+      <label class="currency-field"><span>{{ t.get("sources-schema") }}</span><input type="text" name="esquema" value="{{ form.schema }}" maxlength="2000" autocomplete="off" spellcheck="false"{% if form.wrong("esquema") %} aria-invalid="true" autofocus{% endif %}></label>
+    </div>
+    <h3>{{ t.get("sources-indexes") }}</h3>
+    <p class="form-hint">{{ t.get("sources-indexes-hint") }}</p>
+    <div class="currency-fields">
+      {% for index in form.indexes %}<label class="currency-field for-{{ index.records }}"><span>{{ index.label }}</span><input type="text" name="{{ index.name }}" value="{{ index.value }}" maxlength="2000" autocomplete="off" spellcheck="false"{% if form.wrong(index.name.as_str()) %} aria-invalid="true" autofocus{% endif %}></label>{% endfor %}
+    </div>
+  </section>
+  {% if can_test %}<section class="currency-form" aria-labelledby="server-test-title">
+    <h2 id="server-test-title">{{ t.get("sources-test") }}</h2>
+    <div class="currency-fields">
+      <label class="currency-field"><span>{{ t.get("sources-test-word") }}</span><input type="text" name="palavra" value="{{ form.word }}" maxlength="100" autocomplete="off" data-enter="server-test" aria-describedby="server-test-hint"{% if form.wrong("palavra") %} aria-invalid="true" autofocus{% endif %}></label>
+    </div>
+    <p class="form-hint" id="server-test-hint">{{ t.get("sources-test-hint") }}</p>
+  </section>{% endif %}
+  <div class="currency-buttons">
+    <button type="submit">{{ t.get("registries-save") }}</button>
+    {% if can_test %}<button type="submit" class="tool-btn" id="server-test" name="testar" value="digitado">{{ t.get("sources-test-do") }}</button>{% endif %}
+    <a class="currency-link" href="{{ back }}">{{ t.get("vendor-cancel") }}</a>
+  </div>
+</form>
+{% if let Some(url) = remove %}
+<details class="content-remove vendor-remove">
+  <summary>{{ t.get("sources-remove") }}</summary>
+  <form method="post" action="{{ url }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if let Some(row_version) = form.row_version %}<input type="hidden" name="row_version" value="{{ row_version }}">{% endif %}
+    <p>{{ t.get("sources-remove-warning") }}</p>
+    <button type="submit" class="danger">{{ t.get("sources-remove-confirm") }}</button>
+  </form>
+</details>
+{% endif %}
+</div>
+{% endblock %}

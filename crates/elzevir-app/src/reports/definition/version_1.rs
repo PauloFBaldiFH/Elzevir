@@ -93,6 +93,7 @@ pub fn convert(old: &studio::Definition) -> Result<Definition, Unconverted> {
             groups: groups(source, &old.group_by)?,
             measures: measures(source, &old.columns, aggregation)?,
             order: Vec::new(),
+            keep: None,
         }),
     };
     let mut asks = false;

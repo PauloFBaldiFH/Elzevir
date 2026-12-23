@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The page of what the library expects of a record, through the running server
-//! (docs/specs/catalog/quality-rules.md, items 11 to 15).
+//! (docs/specs/catalog/quality-rules.md, items 11 to 28).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -15,6 +15,9 @@ use std::time::{Duration, Instant};
 
 use elzevir_app::catalog::{CatalogCommand, NewInstance, NewRecord, RecordItems};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::koha_left_behind::{LeftBehind, LeftLine};
+use elzevir_app::koha_switch_report::SwitchReport;
+use elzevir_app::koha_switch_report::preview::{DumpId, SwitchPreview, SwitchStart};
 use elzevir_app::quality_rules::QualityRulesStore;
 use elzevir_app::staff::{Permission, hash_password};
 use elzevir_domain::statement::Description;
@@ -389,4 +392,181 @@ fn who_catalogs_sees_what_a_record_misses_and_finds_the_records() {
     // The public search does not read the filter.
     let public = "/search?q=&incomplete=any";
     assert!(!desk.get(public).contains("incomplete=any"));
+}
+
+/// Items 23, 25, 26 and 28.
+#[test]
+fn the_catalog_hub_counts_what_waits_for_the_cataloger_and_the_list_lets_a_title_go() {
+    const LIST: &str = "/equipe/acervo/a-catalogar";
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    // As receiving leaves it, which the store's own tests prove.
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO instances_to_catalog (instance_id, origin, since)
+                 SELECT id, 'order', '2027-01-0' || id FROM instances;",
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let chief = Desk::new(address);
+    let (session, csrf) = sign_in(address, "catalogo", PASSWORD);
+    let desk = Desk {
+        address,
+        session,
+        csrf,
+    };
+    let post = |body: &str| {
+        let headers = format!(
+            "{}Content-Type: application/x-www-form-urlencoded\r\n",
+            desk.session
+        );
+        let body = format!("csrf={}&{body}", desk.csrf);
+        request(address, "POST", LIST, &headers, &body)
+    };
+
+    // With no rule both titles wait, and there is no line for incomplete records.
+    let hub = desk.get("/equipe/modulo/catalogo");
+    assert!(hub.contains("2 titles received to catalog"), "{hub}");
+    assert!(hub.contains(&format!("href=\"{LIST}\"")), "{hub}");
+    assert!(!hub.contains("incomplete record"), "{hub}");
+    let page = desk.get(LIST);
+    assert!(has_status(&page, 200), "{page}");
+    assert!(page.contains("2 titles wait for cataloging."), "{page}");
+    assert!(page.contains("#f-w1/instancia-1\" autofocus>O farol de vidro</a>"));
+    assert!(page.contains("2027-01-01") && !page.contains("Still missing"));
+
+    // The library expects a date: one title has it and leaves, the other says what it lacks.
+    let saved = chief.post(&format!(
+        "row_version=1&regra={}&acao=salvar",
+        DATE.replace(':', "%3A")
+    ));
+    assert!(has_status(&saved, 303), "{saved}");
+    let hub = desk.get("/equipe/modulo/catalogo");
+    assert!(hub.contains("1 title received to catalog"), "{hub}");
+    assert!(
+        hub.contains("href=\"/equipe/acervo?incomplete=any\"")
+            && hub.contains("1 incomplete record"),
+        "{hub}"
+    );
+    let found = listing(&desk, "incomplete=any", |page| {
+        page.contains("Cartas do cais")
+    });
+    assert!(!found.contains("O farol de vidro"));
+    let page = desk.get(LIST);
+    assert!(!page.contains("O farol de vidro"), "{page}");
+    assert!(page.contains("Still missing") && page.contains("Instance: Date of publication"));
+
+    // Done by hand, once; the second time nothing is written and the page says why.
+    let done = post("instancia=2&pagina=1&linha=0");
+    assert!(has_status(&done, 303), "{done}");
+    let page = desk.get(&format!("{LIST}?pagina=1&feito=2&linha=0"));
+    assert!(page.contains("Off the list: Cartas do cais."), "{page}");
+    assert!(page.contains("No title waits for cataloging."), "{page}");
+    let again = post("instancia=2&pagina=1&linha=0");
+    assert!(has_status(&again, 409), "{again}");
+    assert!(again.contains("no longer on the list"), "{again}");
+    let hub = desk.get("/equipe/modulo/catalogo");
+    assert!(!hub.contains("title received to catalog"), "{hub}");
+    let history = desk.get("/equipe/acervo/instancia/2/historico");
+    assert_eq!(
+        history.matches("Cataloging said to be done").count(),
+        1,
+        "{history}"
+    );
+
+    // Who does not catalog has neither the page nor the lines.
+    let refused = chief.get(LIST);
+    assert!(has_status(&refused, 403), "{refused}");
+    let hub = chief.get("/equipe/modulo/catalogo");
+    assert!(!hub.contains("incomplete record"), "{hub}");
+}
+
+/// The report before the switch, from a Koha whose frameworks require `required`.
+fn came_from_koha(data: &Path, required: &[&str]) {
+    let store = open(data);
+    let preview = SwitchPreview {
+        dump: DumpId::from_hex(&"ab".repeat(32)).unwrap(),
+        lists: SwitchReport {
+            preferences: Vec::new(),
+            rules: Vec::new(),
+            start: SwitchStart::default(),
+        },
+        overdue_left: Vec::new(),
+        left_behind: LeftBehind {
+            lines: vec![LeftLine::Framework {
+                code: String::new(),
+                name: String::new(),
+                required: required.iter().map(|field| (*field).to_owned()).collect(),
+            }],
+        },
+    };
+    submit(&store, WriteCommand::KohaSwitchPreviewed(Box::new(preview)));
+    store.shutdown().unwrap();
+}
+
+#[test]
+fn what_koha_required_is_suggested_and_turned_on_only_by_a_save() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    came_from_koha(
+        data.path(),
+        &["245$a", "260$c", "504$a", "650", "952$a", "952$o"],
+    );
+    let (_server, address) = start(data.path());
+    let desk = Desk::new(address);
+
+    let page = desk.get(PAGE);
+    assert!(page.contains("Nothing is expected of a record yet."));
+    let (_, suggested) = page.split_once("id=\"quality-rules-suggested\"").unwrap();
+    let (suggested, form) = suggested.split_once("</section>").unwrap();
+    assert!(suggested.contains("Of the Work: "), "{suggested}");
+    assert!(suggested.contains("Of the Instance: "), "{suggested}");
+    assert!(suggested.contains("Of every item: "), "{suggested}");
+    assert!(suggested.contains("required there: 504$a."), "{suggested}");
+    assert!(suggested.contains("?sugestao=koha\""), "{suggested}");
+    assert!(!form.contains("checked"));
+    assert!(page.contains("data-unsaved=\"false\""));
+
+    // Marked, counted and still not saved.
+    let page = desk.get(&format!("{PAGE}?sugestao=koha"));
+    let suggested = [DATE, "obra:subject", "exemplar:shelfMark"];
+    for value in suggested {
+        assert!(mark(&page, value).contains("checked"), "{value}");
+    }
+    let form = page.split_once("name=\"row_version\"").unwrap().1;
+    let marked: Vec<_> = form.lines().filter(|l| l.contains(" checked>")).collect();
+    assert_eq!(marked.len(), suggested.len(), "{marked:?}");
+    assert!(page.contains("data-unsaved=\"true\""));
+    assert!(page.contains("Preview, not saved"));
+    assert!(!page.contains("?sugestao=koha\""));
+    assert!(
+        desk.get(PAGE)
+            .contains("Nothing is expected of a record yet.")
+    );
+
+    // Once saved, there is nothing left to suggest.
+    let marks = suggested.map(|value| format!("regra={value}")).join("&");
+    let version = page
+        .split_once("name=\"row_version\" value=\"")
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .map(|(version, _)| version.to_owned())
+        .unwrap();
+    let saved = desk.post(&format!("row_version={version}&{marks}&acao=salvar"));
+    assert!(has_status(&saved, 303), "{saved}");
+    let page = desk.get(PAGE);
+    assert!(mark(&page, DATE).contains("checked"));
+    assert!(!page.contains("quality-rules-suggested"));
+}
+
+#[test]
+fn a_library_that_never_came_from_koha_sees_no_suggestion() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let desk = Desk::new(address);
+    let page = desk.get(&format!("{PAGE}?sugestao=koha"));
+    assert!(has_status(&page, 200), "{page}");
+    assert!(!page.contains("quality-rules-suggested"));
+    assert!(page.contains("data-unsaved=\"false\""));
 }

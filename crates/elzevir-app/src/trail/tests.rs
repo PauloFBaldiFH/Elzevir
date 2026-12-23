@@ -315,6 +315,63 @@ fn vendor(name: &str, active: bool) -> elzevir_domain::acquisitions::vendor::Ven
     }
 }
 
+fn server(name: &str) -> crate::source_servers::ServerEntry {
+    use crate::source_servers as s;
+    s::ServerEntry {
+        name: name.to_owned(),
+        records: s::ServerRecords::Bibliographic,
+        access: s::ServerAccess::Z3950(s::Z3950Access {
+            host: "z.example.org".to_owned(),
+            port: 210,
+            databases: vec!["livros".to_owned()],
+            syntax: s::RecordSyntax::Usmarc,
+            charset: s::RecordCharset::Auto,
+        }),
+        timeout_seconds: 10,
+        country: None,
+        state: s::ServerState::InUse,
+    }
+}
+
+#[test]
+fn a_change_of_a_server_says_what_it_was_and_became() {
+    use crate::source_servers::{ServerCommand, ServerId, ServerState};
+    let command = |command| WriteCommand::SourceServers(command);
+    let added = command(ServerCommand::Add(Box::new(server("Exemplo"))));
+    let mut changed = server("Exemplo");
+    changed.timeout_seconds = 25;
+    // The state has its own command, so an edit never says it changed.
+    changed.state = ServerState::Listed;
+    let edited = command(ServerCommand::Edit {
+        id: ServerId(7),
+        row_version: 2,
+        entry: Box::new(changed),
+    });
+    assert_eq!(
+        describe(&entry(3, &edited), Some(&entry(1, &added))),
+        What::Changed(vec![PartChange {
+            part: Part::Server(ServerPart::TimeLimit),
+            values: Some(("10".to_owned(), "25".to_owned())),
+        }])
+    );
+    assert_eq!(describe(&entry(3, &edited), None), What::ChangedWhole);
+    let hidden = command(ServerCommand::SetState {
+        id: ServerId(7),
+        row_version: 1,
+        state: ServerState::Hidden,
+    });
+    assert_eq!(
+        describe(&entry(2, &hidden), None),
+        What::Done {
+            kind: "sources.set_server_state.hidden".to_owned(),
+            barcode: None,
+            patron: None,
+            exception: None,
+            chosen_due: None,
+        }
+    );
+}
+
 fn vendor_edit(vendor: elzevir_domain::acquisitions::vendor::Vendor) -> WriteCommand {
     WriteCommand::Vendors(crate::vendors::VendorCommand::Edit {
         id: crate::vendors::VendorId(4),
