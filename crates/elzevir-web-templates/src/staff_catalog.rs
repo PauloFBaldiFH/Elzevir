@@ -18,7 +18,9 @@ pub struct StaffCatalog<'a> {
     pub can_catalogue: bool,
     /// Whether the viewer may delete a Hub, a Work or an Instance from its block
     /// (docs/specs/catalog/record-bin.md, item 29).
-    pub block_deleting: BlockDeleting,
+    pub block_deleting: BlockOffer,
+    /// Whether the blocks offer to be merged.
+    pub block_merging: BlockOffer,
     /// Whether the viewer may lend from a pill (interface §18.2).
     pub can_circulate: bool,
     /// Where a pill asks to lend to the patron being served, while the session has a service
@@ -64,17 +66,19 @@ pub struct StaffCatalog<'a> {
     pub suggestion: Option<Suggestion>,
 }
 
-/// Whether the blocks offer their deletion (docs/specs/catalog/record-bin.md, item 29).
+/// Whether the blocks offer something only some of the staff may do: their deletion
+/// (docs/specs/catalog/record-bin.md, item 29) or their merge
+/// (docs/specs/catalog/record-merge.md, item 27).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum BlockDeleting {
-    /// Each Hub, Work and Instance has its "Delete…".
+pub enum BlockOffer {
+    /// Each Hub, Work and Instance has the button.
     Offered,
-    /// Nothing about deleting shows.
+    /// Nothing about it shows.
     #[default]
     Hidden,
 }
 
-impl BlockDeleting {
+impl BlockOffer {
     /// Whether it is offered.
     #[must_use]
     pub const fn offered(self) -> bool {
