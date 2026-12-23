@@ -190,9 +190,9 @@ same text the privacy policy carries.
 | --- | --- | --- |
 | Reading photographs | The page images the cataloger chose | on `main` |
 | Cataloging suggestions | The chosen ISBN and the names of the missing fields | on `main` |
-| Conversation about the catalog and the system | The question, and catalog and help data the tools return, with the status of an Item and the counters of the desk (items 5.7 and 5.8), and the subjects of the library (item 5.10) | E4, E5, E6 |
+| Conversation about the catalog and the system | The question, and catalog and help data the tools return, with the status of an Item and the counters of the desk (items 5.7 and 5.8), and the subjects and contributors of the library (items 5.10 and 5.13) | E4, E5, E6 |
 | Questions about a patron | The question, an opaque reference, counts and dates (item 2.12) | E5 |
-| Proposals | The same as the conversation. Of a record, the fields that would change, before and after (item 5.11); of a patron, counts and dates (item 5.9) | E6 |
+| Proposals | The same as the conversation. Of a record, the fields that would change, before and after (item 5.11), and how many digital files it has (item 5.15); of an authority, its name and how many works show it (item 5.14); of a patron, counts and dates (item 5.9) | E6 |
 | Reports | The question and the names of reports and of their fields | E8 |
 
 ### 2.7 Limits and consumption
@@ -518,7 +518,9 @@ without both knowing it.
 | Find subjects | The subject headings the library has, by their words (section 5.10) | E6, second part |
 | Prepare an edit | What an edit of some fields of one record would change, as a proposal (sections 5.11 and 7) | E6, second part |
 | Prepare subjects | What more subjects of a Work would change, as a proposal (sections 5.12 and 7) | E6, second part |
-| Prepare the correction of an authority | The current name and its reach (section 7) | E6, third part |
+| Find names | The contributors the library has, by their words (section 5.13) | E6, third part |
+| Prepare the correction of a name | The current name of an authority and the reach of correcting it, as a proposal (sections 5.14 and 7) | E6, third part |
+| Prepare a publication | Whether the digital files of a record can go public, as a proposal (sections 5.15 and 7) | E6, third part |
 | Find, open or prepare a report | The Report Studio's own contracts | E8 |
 
 The stage that delivers a tool writes its arguments and its outcome here
@@ -808,6 +810,75 @@ permission and what "prepare" means are those of section 5.11.
    its thesaurus, the subjects the Work has now, and how many editions
    show them.
 
+### 5.13 Find names (`find_names`)
+
+Finds the contributors the library has: people, families, organizations
+and meetings. It exists so that a correction names a stored authority and
+not a text. The class is bibliographic, and any staff account may use it,
+as in the forms.
+
+1. The argument is `words`, with the limits and the search of "Find
+   subjects" (section 5.10).
+2. To the model, at most 10 names: a reference (`a1`), the name, what it
+   is, to how many Works it contributes, and the sources that tell it
+   from a homonym. The references are of the same series as the
+   subjects, so section 5.14 takes either.
+
+### 5.14 Prepare the correction of a name (`prepare_name_correction`)
+
+Prepares a new heading for one authority. The permission is
+`cataloguing`, as for the block of the authority, and "prepare" means
+what it means in section 5.11.
+
+1. The arguments are `name`, a reference that "Find names" or "Find
+   subjects" gave, and `heading`, the whole new heading as the person
+   wrote it. It passes the validation of the block
+   ([authorities.md](../catalog/authorities.md), item 3).
+2. A heading equal to the present one is refused. So is one that another
+   authority of the same class already has: joining two is a merge, which
+   is not prepared by conversation, and the model points to the
+   Authorities.
+3. The card shows the heading before and after, and the reach as the
+   block says it (authorities.md, items 42 to 44): how many Works and
+   records change, in which roles, what else shows the name, and a sample
+   of the Works. It says that the old form stays as a variant, so whoever
+   searches for it still finds the records, and that a name that is wrong
+   in one Work only is corrected in the block of the authority.
+4. The button says the reach: "Correct in 19 works".
+5. To the model: the heading now and after, how many Works and records it
+   changes, and that nothing was changed so far. No title of the sample.
+6. Confirm compares the heading and the reach with what the card showed,
+   and sends the ordinary command with that number of Works, which refuses
+   when they became more or fewer (authorities.md, item 47).
+
+### 5.15 Prepare a publication (`prepare_publication`)
+
+Looks at the deposit of one record in the
+[repository](../repository/deposit.md) and prepares its next step. The
+permission is `cataloguing`, as for the deposit.
+
+1. The argument is `record`. In a library that does not use the
+   repository the call is refused.
+2. **Without a deposit**, the proposal is to start one, as a draft that
+   only the staff see. The files are sent by the person, on the screen of
+   the deposit: the assistant neither receives nor chooses files.
+3. **A draft that can go public**, or a deposit that was withdrawn, gives
+   the proposal to publish. The card names each file with its role and
+   says which ones anybody will be able to open and which stay with the
+   staff, and that a published address stays for good: a deposit
+   withdrawn later leaves a notice in its place.
+4. **A draft that cannot go public yet** gives no proposal. The model
+   learns what is missing: a main file that the public may open, its
+   content, or a record that shows in the public catalog. A deposit
+   already published says so. In both cases the screen of the deposit
+   comes as a place (`s1`).
+5. To the model: the state of the deposit and how many files it has, how
+   many of them public. Never the name of a file, which may be the name of
+   a person.
+6. Confirm compares the state, the files with their versions, and the
+   visibility of the record with what the card showed. The command then
+   verifies the main file again before it publishes.
+
 ## 6. Privacy classes
 
 | Class | Examples | Returns to the model |
@@ -870,11 +941,13 @@ permission and what "prepare" means are those of section 5.11.
      changes, or the list of subjects and the heading of the authority. A
      change of another field in the meantime does not stop it. It then
      names the version it has just read, which the command compares again.
+   - The correction of a name compares the heading and its reach, and a
+     publication compares the whole deposit (sections 5.14 and 5.15).
    - A second proposal for the same fields of the same record takes the
      place of the first only in the same turn. In a later one the first
      still waits, and the state tells which of them may still be done.
    - The card asks for the permission of what it proposes: to operate the
-     desk for a renewal, `cataloguing` for an edit. Without the choice of
+     desk for a renewal, `cataloguing` for the others. Without the choice of
      item 2.12, only a proposal about a patron is out of reach.
 5. A refusal by a rule is the refusal of the existing command, stated
    with the fact, the value, the source and the next step
@@ -886,10 +959,11 @@ permission and what "prepare" means are those of section 5.11.
    record left open in the meantime is refused when it is saved, as after
    any other edit, and keeps what was typed.
 
-First operations: renew the loans of a patron; edit a field of the open
-record; add a subject, with the authority validated by role. Second
-group: correct the name of an authority, with the warning of its scope,
-and prepare a publication in the repository.
+The operations: renew the loans of a patron; edit fields of a record; add
+subjects, with the authority validated by role; correct the name of an
+authority, with the warning of its scope; start or publish the deposit of
+a record in the repository. A publication has no undo: the deposit is
+withdrawn on its screen, to which the card leads.
 
 Not prepared by conversation: a patron's personal data by value, such as
 a telephone (the assistant opens the form at the right field); loan
