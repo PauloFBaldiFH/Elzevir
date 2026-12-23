@@ -8,7 +8,7 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::call_number::{Request, ShelfArea, ShelfProbe, Tables, suggest};
+use elzevir_app::call_number::{LcOrder, Request, ShelfArea, ShelfProbe, Tables, suggest};
 use elzevir_app::catalog::{CodeLists, HubLink, Named, Place};
 use elzevir_app::editing::Edit;
 use elzevir_app::export::stored_record;
@@ -456,9 +456,7 @@ fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reas
     if let Some(used) = &reasons.event {
         said.push(about_event(t, used));
     }
-    if let Some(source) = reasons.cutter {
-        said.push(about_cutter(t, source));
-    }
+    said.extend(about_cutter(t, reasons));
     match &reasons.translator {
         Some(TranslatorUsed::Marked { heading, letters }) => said.push(t.get_texts(
             "call-why-translator",
@@ -470,13 +468,33 @@ fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reas
     said.join(" ")
 }
 
-/// What the person reads about a Cutter of the Library of Congress (CN-07).
-fn about_cutter(t: &elzevir_web_templates::I18n, source: LcSource) -> String {
-    t.get(match source {
-        LcSource::Table => "call-why-lc",
-        LcSource::Between => "call-why-lc-between",
-        LcSource::Numeral => "call-why-lc-numeral",
-    })
+/// What the person reads about a Cutter of the Library of Congress (CN-07): the table, and
+/// the book number that came with the record.
+fn about_cutter(
+    t: &elzevir_web_templates::I18n,
+    reasons: &elzevir_app::call_number::Reasons,
+) -> Vec<String> {
+    use elzevir_app::call_number::Recorded;
+    let recorded = reasons.recorded.as_ref().map(|recorded| {
+        let (key, book) = match recorded {
+            Recorded::Used(book) => ("call-why-lc-book", book),
+            Recorded::Other(book) => ("call-why-lc-book-other", book),
+            Recorded::Unread(book) => ("call-why-lc-book-unread", book),
+        };
+        t.get_with(key, "book", &shortened(book))
+    });
+    // The table says nothing about a Cutter that came with the record.
+    let table = reasons
+        .cutter
+        .filter(|_| !matches!(reasons.recorded, Some(Recorded::Used(_))))
+        .map(|source| {
+            t.get(match source {
+                LcSource::Table => "call-why-lc",
+                LcSource::Between => "call-why-lc-between",
+                LcSource::Numeral => "call-why-lc-numeral",
+            })
+        });
+    table.into_iter().chain(recorded).collect()
 }
 
 /// What the person reads about how a biography was filed (CN-09), if the entry does not
@@ -692,6 +710,7 @@ impl Preview {
                     scheme: profile.shelf_scheme(record),
                     area: area.clone(),
                     item: row.item.map(ItemId),
+                    class: base.lc_class().map(str::to_owned),
                 });
             }
             let check = probe.map(|probe| {
@@ -715,7 +734,6 @@ impl Preview {
         if let (Some(shelf), [source], [value], [row]) =
             (single, &mut *sources, &*values, &*self.rows)
         {
-            source["place"] = json!(shelf.place(value));
             let request = Request {
                 record,
                 tables,
@@ -728,7 +746,14 @@ impl Preview {
                 row: row.parts(),
             };
             let hits = matches.iter().flatten().flatten();
-            source["alternatives"] = json!(shelf.alternatives(&request, hits));
+            let order = shelf.order(&request);
+            let place = shelf.place(value);
+            source["place"] = json!(if order == LcOrder::Unclear {
+                place.unclear(t)
+            } else {
+                place
+            });
+            source["alternatives"] = json!(shelf.alternatives(&request, hits, order));
         }
         // Apply checks this against the state of the same profiles and sections.
         let names: std::collections::BTreeSet<&str> =
@@ -965,9 +990,45 @@ mod tests {
     }
 
     #[test]
+    fn what_is_said_of_a_cutter_reads_in_both_languages() {
+        use elzevir_app::call_number::{EntrySource, Reasons, Recorded};
+        use elzevir_domain::lc_cutter::LcSource;
+        let mut seen = std::collections::BTreeSet::new();
+        for t in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
+            let mut reasons = Reasons {
+                source: EntrySource::Main,
+                form: None,
+                article: None,
+                title: None,
+                language: None,
+                translator: None,
+                biography: None,
+                criticism: None,
+                event: None,
+                cutter: None,
+                recorded: None,
+            };
+            for source in [LcSource::Table, LcSource::Between, LcSource::Numeral] {
+                reasons.cutter = Some(source);
+                assert!(seen.insert(super::why(&t, &reasons)), "{source:?}");
+            }
+            let book = || ".C66 2020".to_owned();
+            for recorded in [
+                Recorded::Used(book()),
+                Recorded::Other(book()),
+                Recorded::Unread(book()),
+            ] {
+                reasons.recorded = Some(recorded);
+                let text = super::why(&t, &reasons);
+                assert!(text.contains(".C66 2020"), "{text}");
+                assert!(seen.insert(text));
+            }
+        }
+    }
+
+    #[test]
     fn every_reason_of_a_preview_reads_in_both_languages() {
         use elzevir_app::call_number::{Article, EntrySource, Form, Reasons, TitleUsed};
-        use elzevir_domain::lc_cutter::LcSource;
         let portuguese = I18n::portuguese().unwrap();
         for t in [I18n::english().unwrap(), portuguese] {
             let said = |source, form, article| {
@@ -982,6 +1043,7 @@ mod tests {
                     criticism: None,
                     event: None,
                     cutter: None,
+                    recorded: None,
                 };
                 super::why(&t, &reasons)
             };
@@ -1007,10 +1069,6 @@ mod tests {
             ] {
                 let text = said(EntrySource::Main, Some(form), None);
                 assert!(seen.insert(text), "{form:?}");
-            }
-            for source in [LcSource::Table, LcSource::Between, LcSource::Numeral] {
-                let text = super::about_cutter(&t, source);
-                assert!(seen.insert(text), "{source:?}");
             }
             for article in [Article::Skipped("Os".into()), Article::Unsure("Os".into())] {
                 let text = said(EntrySource::Main, None, Some(article));
@@ -1039,6 +1097,7 @@ mod tests {
                         criticism: None,
                         event: None,
                         cutter: None,
+                        recorded: None,
                     },
                 );
                 assert!(text.contains("“Título um”"), "{text}");
@@ -1160,6 +1219,7 @@ mod tests {
                     criticism: None,
                     event: None,
                     cutter: None,
+                    recorded: None,
                 };
                 super::why(&t, &reasons)
             };

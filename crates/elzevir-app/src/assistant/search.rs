@@ -480,6 +480,7 @@ fn find(tools: &Toolbox<'_>, checked: &Checked) -> Result<(usize, Vec<SearchHit>
                 filters: &checked.filters,
                 years: checked.years,
                 acquired: None,
+                within: None,
                 sort: checked.sort,
             },
             SearchScope::Staff,

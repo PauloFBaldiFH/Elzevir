@@ -1,0 +1,27 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ session.title }}{% endblock %}
+{% block head %}<script type="module" src="/static/elzevir-shelf.js"></script>{% endblock %}
+{% block content %}
+<div class="inventory shelf-live" data-session="{{ number }}" data-counts="{{ t.get("shelf-counts-live") }}" data-waiting="{{ t.get("shelf-waiting") }}" data-line-waiting="{{ t.get("shelf-line-waiting") }}" data-offline="{{ t.get("shelf-offline") }}" data-sign-in="{{ t.get("shelf-sign-in") }}" data-ended="{{ t.get("shelf-ended-waiting") }}" data-unsaved="{{ t.get("shelf-unsaved") }}">
+<h1>{{ session.title }}</h1>
+<p class="form-hint"><span>{{ session.plan }}</span> · <span>{{ session.stamp }}</span> · <a href="/equipe/acervo/inventario/estante">{{ t.get("shelf-other-sessions") }}</a></p>
+{% if let Some(text) = refused %}<p class="codes-alert codes-refused" role="alert">{{ text }}</p>{% endif %}
+{% if let Some(key) = key %}<form method="post" action="{{ session.url }}/leitura" class="checkout-box shelf-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="key" value="{{ key }}">
+  <label for="shelf-barcode">{{ t.get("checkout-barcode") }}</label>
+  <input type="text" id="shelf-barcode" name="barcode" maxlength="64" autocomplete="off" spellcheck="false" autofocus>
+  <button type="submit">{{ t.get("shelf-read") }}</button>
+</form>{% endif %}
+<p class="shelf-counts">{{ session.counts }}</p>
+<p class="shelf-links"><a href="{{ session.url }}/faltantes">{{ t.get("shelf-missing") }}</a> <a href="{{ session.url }}/atencao">{{ t.get("shelf-attention") }}</a>{% if key.is_some() %} <label class="shelf-sound" hidden><input type="checkbox"> {{ t.get("shelf-sound") }}</label>{% endif %}</p>
+<p class="codes-alert codes-refused shelf-waiting" role="status" hidden></p>
+<ol class="strip-lines shelf-lines" aria-live="polite" aria-label="{{ t.get("shelf-lines") }}">
+{% for line in lines %}{% include "shelf_line.html" %}
+{% endfor %}</ol>
+{% if key.is_some() %}<details class="shelf-end"><summary>{{ t.get("shelf-end") }}</summary>
+  <p class="form-hint">{{ t.get("shelf-end-hint") }}</p>
+  <form method="post" action="{{ session.url }}/encerrar"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">{{ t.get("shelf-end-confirm") }}</button></form>
+</details>{% endif %}
+</div>
+{% endblock %}

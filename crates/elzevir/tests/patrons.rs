@@ -33,6 +33,7 @@ use elzevir_domain::patron::{Cpf, Enrolment, PatronCategoryId, PatronId};
 use jiff::civil::date;
 use store_access::{open, submit};
 
+mod charge_reduction_page;
 mod circulation_reports;
 #[path = "../../elzevir-web/tests/contract/mod.rs"]
 mod contract;
@@ -42,6 +43,7 @@ mod entries;
 mod hold_cancellation_requests;
 mod hold_pickup_change;
 mod item_history;
+mod manual_entry_page;
 mod opac_item_holds;
 mod operate_by_code;
 mod overdue_list;
@@ -53,6 +55,7 @@ mod payment_sent_again;
 mod refusal_pages;
 mod report_favorites;
 mod report_questions;
+mod shelf_sessions;
 mod store_access;
 mod title_history;
 
@@ -162,6 +165,8 @@ fn library(data: &Path) -> i64 {
             cardnumber: "000123".to_owned(),
             surname: "Silva".to_owned(),
             first_name: Some("Ana".to_owned()),
+            preferred_name: None,
+            second_email: None,
             external_id: None,
             cpf: Some(Cpf::parse("529.982.247-25").unwrap()),
             date_of_birth: None,

@@ -56,6 +56,7 @@ pub struct Query {
     lines: Statement,
     total: Statement,
     limit: Option<u32>,
+    of_branches: bool,
 }
 
 impl Query {
@@ -74,6 +75,12 @@ impl Query {
         let last = page.values.len();
         page.sql = format!("{}\nLIMIT ?{} OFFSET ?{last}", page.sql, last - 1);
         page
+    }
+
+    /// Whether the branches granted to the account decided which rows were read.
+    #[must_use]
+    pub const fn of_branches(&self) -> bool {
+        self.of_branches
     }
 
     /// How many lines there are in all: one number.
@@ -156,6 +163,14 @@ pub enum CompileError {
         /// What the account lacks.
         permission: Permission,
     },
+    /// An entity whose rows the account may not read.
+    #[error("the rows of {entity} need the permission {}", permission.as_str())]
+    Closed {
+        /// The Fluent message with the name of the entity.
+        entity: &'static str,
+        /// What the account lacks.
+        permission: Permission,
+    },
 }
 
 /// The query of a report.
@@ -188,8 +203,10 @@ fn compile_under(
     let definition = filled.report.definition();
     let builder = || Builder::new(filled, access, rules);
     let limit = definition.limit.map(std::num::NonZeroU32::get);
+    let (lines, of_branches) = builder().lines(definition)?;
     Ok(Query {
-        lines: builder().lines(definition)?,
+        lines,
+        of_branches,
         total: builder().total(definition, limit)?,
         limit,
     })

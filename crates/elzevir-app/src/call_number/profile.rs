@@ -450,7 +450,8 @@ impl Profile {
         };
         let point = self.point(record, &class)?;
         let filed = if parts.iter().any(|p| p.key == "notation") && self.method != Method::None {
-            let mut filed = self.notation(record, section, adjustment)?;
+            let book = self.recorded_book(record, &class, adjustment);
+            let mut filed = self.notation(record, section, adjustment, book)?;
             let (letters, used) = self.language_mark(record, adjustment)?;
             let (initial, by) = self.translator_mark(record, adjustment, used.as_ref());
             filed.notation.push_str(&letters);
@@ -536,7 +537,7 @@ impl Profile {
                 }
             })
             .collect();
-        if count > 0 && (mark.is_empty() || key.starts_with(|c: char| c.is_ascii_digit())) {
+        if count > 0 && (mark.is_empty() || !key.starts_with(|c: char| c.is_ascii_lowercase())) {
             return Err(EntryIssue::NoMark(text.to_owned()));
         }
         Ok(mark)
@@ -547,6 +548,7 @@ impl Profile {
         record: &NewRecord,
         section: Option<&AuthorTable>,
         adjustment: &Adjustment,
+        book: Option<&str>,
     ) -> Result<Filed, Issue> {
         let (title, article, used) = if let Some(text) = &adjustment.typed_title {
             // Typed as it files, so its first word is never taken for an article.
@@ -595,9 +597,10 @@ impl Profile {
             criticism,
             event,
             cutter: None,
+            recorded: None,
         });
         if self.method == Method::Lc {
-            return super::lc::notation(entry, name, &mark, reasons);
+            return super::lc::notation(entry, name, &mark, reasons, book);
         }
         if self.method == Method::Letters {
             let letters: String = name_key(name)

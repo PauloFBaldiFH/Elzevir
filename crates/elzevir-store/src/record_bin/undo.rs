@@ -5,7 +5,7 @@
 use std::collections::{BTreeSet, HashSet};
 
 use elzevir_app::catalog::{
-    CatalogCommand, CatalogOutput, CatalogRefusal, InstanceChange, NewWorkRelation, WorkChange,
+    CatalogCommand, CatalogOutput, CatalogRefusal, InstanceChange, WorkChange,
 };
 use elzevir_app::commands::{WriteCommand, WriteRefusal};
 use elzevir_app::entity_image::{EntityImage, InstanceImage, ItemImage, WorkImage};
@@ -22,7 +22,7 @@ use super::fitting::{self, Unfits};
 use super::restore::{Checked, Places, name_contributors, name_subjects, places};
 use super::{entity, image, renaming, unread};
 use crate::cached::CachedStatements;
-use crate::catalog::{exists, record_changed, refused};
+use crate::catalog::{record_changed, refused};
 use crate::editing::{apply_instance_change, apply_work_change, bump, instances_of};
 use crate::statements::{current_version, kind_number, kind_of, store_description};
 use crate::{CommandFailed, StoreError, WriteTx, title_order};
@@ -423,9 +423,12 @@ fn undo_work(
             WorkPart::Summary => WorkChange::Summary(before.summary.clone()),
             WorkPart::Audience => WorkChange::Audience(before.audience.clone()),
             WorkPart::Languages => WorkChange::Languages(before.languages.clone()),
-            WorkPart::Relations => {
-                WorkChange::Relations(standing_relations(connection, before, unfits)?)
-            }
+            WorkPart::Relations => WorkChange::Relations(fitting::relations(
+                connection,
+                before.id,
+                &before.relations,
+                unfits,
+            )?),
             WorkPart::Contributions => {
                 connection
                     .execute_cached(
@@ -461,25 +464,18 @@ fn undo_work(
     Ok(())
 }
 
-/// The relations of `before` to Works that are still in the catalog.
-fn standing_relations(
+/// Writes `parts` of `image` to its Work, without touching its version; what no longer fits.
+/// `since` is the audit entry of the image: an authority number given to another later is
+/// not the one it names.
+pub(crate) fn write_work(
     connection: &Connection,
-    before: &WorkImage,
-    unfits: &mut Unfits,
-) -> Result<Vec<NewWorkRelation>, StoreError> {
-    let mut relations = Vec::with_capacity(before.relations.len());
-    for relation in &before.relations {
-        if exists(
-            connection,
-            "SELECT 1 FROM works WHERE id = ?1",
-            relation.work.0,
-        )? {
-            relations.push(*relation);
-        } else {
-            unfits.add(Unfit::RelatedWorkMissing(relation.work));
-        }
-    }
-    Ok(relations)
+    image: &WorkImage,
+    parts: &[WorkPart],
+    since: i64,
+) -> Checked<Vec<Unfit>> {
+    let mut unfits = Unfits::default();
+    undo_work(connection, image, parts, since, &mut unfits)?;
+    Ok(unfits.into_vec())
 }
 
 /// Writes `parts` of `image` to its Instance, without touching its version; what no longer
