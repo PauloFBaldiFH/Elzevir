@@ -7,6 +7,7 @@
 mod advanced_panel;
 mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
+mod report_editor;
 mod report_run;
 mod staff_invoices;
 mod staff_repository;
@@ -23,10 +24,11 @@ pub use staff_repository::{
 mod ai_settings;
 mod assistant;
 pub use assistant::{
-    AssistantHolding, AssistantLive, AssistantLog, AssistantNoKey, AssistantPanel,
-    AssistantPatronCard, AssistantPatronList, AssistantPatronRow, AssistantPiece, AssistantPlace,
-    AssistantRead, AssistantRecord, AssistantRenewal, AssistantRenewalCard, AssistantRenewalRow,
-    AssistantSearch, AssistantTurn,
+    AssistantEdit, AssistantEditCard, AssistantEditRow, AssistantEdits, AssistantHolding,
+    AssistantLive, AssistantLog, AssistantNoKey, AssistantPanel, AssistantPatronCard,
+    AssistantPatronList, AssistantPatronRow, AssistantPiece, AssistantPlace, AssistantRead,
+    AssistantRecord, AssistantRenewal, AssistantRenewalCard, AssistantRenewalRow, AssistantSearch,
+    AssistantSubject, AssistantTurn,
 };
 mod appearance;
 mod board;
@@ -218,6 +220,7 @@ pub use purchase_suggestions::{
 pub use relation_map::{
     Carries, RelationBlock, RelationColumn, RelationGroup, RelationLine, RelationMap, Tie,
 };
+pub use report_editor::ReportEditor;
 pub use report_run::{ReportAnswer, ReportHeading, ReportQuestion, ReportRun, ReportRunLines};
 pub use staff_account::{BranchBox, ReachView, StaffAccountPage};
 pub use staff_authority_duplicates::{

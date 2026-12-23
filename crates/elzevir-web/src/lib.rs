@@ -2626,6 +2626,10 @@ fn static_routes() -> Router<AppState> {
             get(assets::report_editor_script),
         )
         .route(
+            "/static/elzevir-report-page.js",
+            get(assets::report_page_script),
+        )
+        .route(
             "/static/elzevir-report-editor.css",
             get(assets::report_editor_style),
         )
