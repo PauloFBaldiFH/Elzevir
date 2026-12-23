@@ -93,6 +93,7 @@ mod staff_cover_receiving;
 mod staff_currencies;
 mod staff_desk_record;
 mod staff_detail_lines;
+mod staff_donors;
 mod staff_duplicates;
 mod staff_holds_to_pull;
 mod staff_host_parts;
@@ -315,6 +316,7 @@ pub use staff_desk_record::{
 pub use staff_detail_lines::{
     DetailCell, DetailLine, DetailLineFragment, DetailPicker, DetailValue,
 };
+pub use staff_donors::{DonorFields, DonorPatron, DonorRow, DonorState, StaffDonor, StaffDonors};
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_enrolments_ending::{EndingRow, StaffEnrolmentsEnding};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};

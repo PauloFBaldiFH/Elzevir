@@ -3746,6 +3746,9 @@ trail-part-vendor-active = Ativo
 trail-part-vendor-notes = Notas para a equipe
 trail-part-vendor-contacts = Contatos
 trail-part-vendor-purchasing = Endereço e dados de pedido e faturamento
+trail-donor-about = Doador { $name }
+trail-donor-gone = Doador número { $number }, apagado
+trail-donor-back = Voltar ao doador
 trail-gifts-add-donor = Doador cadastrado
 trail-gifts-edit-donor = Doador alterado
 trail-gifts-erase-donor = Dados do doador apagados
@@ -11699,6 +11702,7 @@ suggestion-edit-changed = Editada por último em { $day } por { $login }.
 ## Currencies (docs/specs/acquisitions/budgets.md)
 tool-currencies = Moedas
 tool-vendors = Fornecedores
+tool-donors = Doadores
 tool-baskets = Cestas e pedidos
 tool-invoices = Notas fiscais
 tool-late-orders = Pedidos atrasados
@@ -11789,6 +11793,68 @@ vendor-error-has-invoices = { $count ->
 }
 vendor-error-in-contact = Contato { $number }: { $reason }
 vendor-error-in-other-name = Outro nome { $number }: { $reason }
+donors-title = Doadores
+donors-add = Novo doador
+donors-hint = Quem doa livros e outros materiais à biblioteca, ou troca com ela. Doação não é compra, por isso o doador não é um fornecedor.
+donors-empty = Ainda não há doadores. Cadastre quem doa material à biblioteca, para poder agradecer e encontrar as doações depois. A doação de quem prefere não se identificar não precisa de doador.
+donors-filter = Buscar pelo nome ou número
+donors-filter-apply = Buscar
+donors-count = { $total ->
+    [0] Nenhum doador encontrado.
+    [one] 1 doador.
+   *[other] { $pages ->
+        [one] { $total } doadores.
+       *[other] { $total } doadores. Página { $page } de { $pages }.
+    }
+}
+donors-pages = Páginas de doadores
+donors-back = Todos os doadores
+donors-new = Novo doador
+donors-record = Doador
+donors-deleted = O doador número { $number } foi apagado.
+donor-name = Nome
+donor-kind = Pessoa ou instituição
+donor-kind-person = Pessoa
+donor-kind-institution = Instituição
+donor-email = E-mail
+donor-phone = Telefone
+donor-address = Endereço
+donor-notes = Notas para a equipe
+donor-notes-hint = Não escreva aqui o número de um documento de identidade. A biblioteca não precisa dele para guardar uma doação.
+donor-who = Quem é o doador
+donor-patron-part = Quando o doador é leitor da biblioteca
+donor-card = Número do cartão
+donor-card-hint = Com o número do cartão, o nome, o endereço e os contatos vêm do cadastro do leitor, então deixe esses campos em branco. Se não for leitor, deixe o número do cartão em branco.
+donor-is-patron = Este doador é leitor da biblioteca:
+donor-called-patron = Leitor da biblioteca (doador { $number })
+donor-called-erased = Doador { $number }, dados apagados
+donor-registered = Doador número { $number }, cadastrado em { $day }.
+donor-withheld-note = Este doador é leitor da biblioteca, e sua conta não pode ver dados de leitores. Você pode alterar as notas da biblioteca sobre o doador.
+donor-erased-note = O nome, o endereço, os contatos e as notas deste doador foram apagados. Só ficou o número.
+donor-saved = O doador foi salvo.
+donor-erased = Os dados do doador foram apagados.
+donor-other-open = Abrir esse doador
+donor-same-name-anyway = Cadastrar assim mesmo
+donor-erase = Apagar os dados deste doador
+donor-erase-warning = O nome, o endereço, os contatos e as notas serão apagados, e também a ligação com o cadastro de leitor, se houver. O cadastro do leitor não muda. O doador fica só com o número. Use quando a pessoa pedir, ou quando a biblioteca não precisar mais dos dados.
+donor-erase-understood = Entendo que isso não pode ser desfeito
+donor-erase-confirm = Apagar os dados
+donor-erase-unconfirmed = Nada foi apagado. Marque a caixa que diz que você entende que isso não pode ser desfeito e envie de novo.
+donor-delete = Apagar este doador
+donor-delete-warning = Para um doador cadastrado por engano. Ele sai da lista, e isso não pode ser desfeito.
+donor-delete-confirm = Apagar o doador
+donor-error-name = O doador precisa de um nome. Se ele for leitor da biblioteca, digite o número do cartão.
+donor-error-too-long = { $field }: no máximo { $limit } caracteres. Encurte e salve de novo.
+donor-error-email = O endereço de e-mail não é válido. Corrija ou deixe em branco.
+donor-error-institution-card = Uma instituição não tem cartão de leitor. Escolha "Pessoa" ou deixe o número do cartão em branco.
+donor-error-besides-card = Com o número do cartão, o nome, o endereço e os contatos vêm do cadastro do leitor. Apague esses campos ou apague o número do cartão.
+donor-error-no-cardholder = Nenhum leitor tem esse número de cartão. Confira o número, ou deixe em branco e digite o nome.
+donor-error-already = Esse leitor já é o doador número { $number }.
+donor-error-same-name = O doador número { $number } já tem esse nome. Se este for outro, escolha "Cadastrar assim mesmo".
+donor-error-stale = Outra pessoa alterou o doador enquanto esta página estava aberta. Abra o doador de novo e refaça a alteração.
+donor-error-erased = Os dados deste doador foram apagados, então ele não pode ser alterado.
+donor-error-unknown = Este doador foi apagado.
+
 vendors-title = Fornecedores
 vendors-add = Novo fornecedor
 vendors-hint = As agências, livrarias e editoras pelas quais a biblioteca assina ou compra. As reclamações de fascículos atrasados vão por e-mail para os contatos marcados para recebê-las.

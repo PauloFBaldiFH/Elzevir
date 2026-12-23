@@ -16,6 +16,7 @@ use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::authority_unmerge::{KeptAuthorityMerge, UndoAuthorityMerge};
 use elzevir_app::catalog::CatalogReadError;
+use elzevir_app::donors::DonorId;
 use elzevir_app::source_servers::ServerId;
 use elzevir_app::trail::{
     TRAIL_PAGE_SIZE, TrailEntry, TrailPage, TrailReader, What, describe, record_kinds,
@@ -90,6 +91,19 @@ const VENDOR: Kept = Kept {
     gone: "trail-vendor-gone",
     list: "/equipe/aquisicao/fornecedores",
     back: "trail-vendor-back",
+};
+
+/// A donor is called by the number, so the page names nobody (gifts.md, item 14).
+const DONOR: Kept = Kept {
+    entity: AuditEntity::Donor,
+    access: crate::donors::keeps_donors,
+    scope: "",
+    page: |id| crate::donors::page_of(DonorId(id)),
+    address: |id| format!("{}/historico", crate::donors::page_of(DonorId(id))),
+    about: "trail-donor-about",
+    gone: "trail-donor-gone",
+    list: crate::donors::LIST,
+    back: "trail-donor-back",
 };
 
 const SUBSCRIPTION: Kept = Kept {
@@ -364,6 +378,7 @@ const RECENT: &[(&str, &Kept, Option<i64>)] = &[
     ("authorities", &SUBJECT, None),
     ("serials", &SUBSCRIPTION, None),
     ("acquisitions", &VENDOR, None),
+    ("acquisitions", &DONOR, None),
     ("acquisitions", &BASKET, None),
     ("acquisitions", &ORDER_LINE, None),
     ("acquisitions", &INVOICE, None),
@@ -453,6 +468,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/acervo/autoridade/{id}/historico", get(agent))
         .route("/equipe/acervo/assunto/{id}/historico", get(subject))
         .route("/equipe/aquisicao/fornecedores/{id}/historico", get(vendor))
+        .route("/equipe/aquisicao/doadores/{id}/historico", get(donor))
         .route(
             "/equipe/admin/servidores/{id}/historico",
             get(source_server),
@@ -530,6 +546,11 @@ page!(
     /// `GET /equipe/admin/servidores/{id}/historico`: a server's History.
     source_server,
     SOURCE_SERVER
+);
+page!(
+    /// `GET /equipe/aquisicao/doadores/{id}/historico`: a donor's History.
+    donor,
+    DONOR
 );
 page!(
     /// `GET /equipe/periodicos/assinaturas/{id}/alteracoes`: a subscription's History. Its

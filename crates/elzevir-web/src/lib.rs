@@ -100,6 +100,7 @@ mod desk_records;
 mod desk_registration;
 mod desk_search;
 mod detail_lines;
+mod donors;
 mod draft_station;
 mod due_notices;
 mod duplicates;
@@ -506,6 +507,8 @@ pub struct AppState {
     budgets: Option<Arc<dyn elzevir_app::budgets::Budgets>>,
     /// The vendor registry (docs/specs/acquisitions/vendors.md).
     vendors: Option<Arc<dyn elzevir_app::vendors::Vendors>>,
+    /// The donors of the library (docs/specs/acquisitions/gifts.md).
+    donors: Option<Arc<dyn elzevir_app::donors::Donors>>,
     /// The baskets of orders (docs/specs/acquisitions/orders.md).
     baskets: Option<Arc<dyn elzevir_app::baskets::Baskets>>,
     /// The basket groups (docs/specs/acquisitions/orders.md, item 9).
@@ -755,6 +758,7 @@ impl AppState {
             currencies: None,
             budgets: None,
             vendors: None,
+            donors: None,
             baskets: None,
             basket_groups: None,
             order_lines: None,
@@ -1111,6 +1115,14 @@ impl AppState {
     #[must_use]
     pub fn with_vendors(mut self, vendors: Arc<dyn elzevir_app::vendors::Vendors>) -> Self {
         self.vendors = Some(vendors);
+        self
+    }
+
+    /// Connects the donors of the library (docs/specs/acquisitions/gifts.md). Without it their
+    /// pages answer 404.
+    #[must_use]
+    pub fn with_donors(mut self, donors: Arc<dyn elzevir_app::donors::Donors>) -> Self {
+        self.donors = Some(donors);
         self
     }
 
@@ -2372,6 +2384,7 @@ fn suggestion_routes() -> Router<AppState> {
             get(currencies::list).post(currencies::save),
         )
         .route("/equipe/aquisicao/moedas/apagar", post(currencies::delete))
+        .merge(donors::routes())
         .route("/equipe/aquisicao/fornecedores", get(vendors::list))
         .route(
             payment_methods::PAGE,
