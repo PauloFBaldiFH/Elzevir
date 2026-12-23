@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The page of the block editor (docs/specs/operations/reports.md, "Page of the block editor"):
 // a report is built with keys on the page itself, saved, run, opened again, and changed, and
-// what is not finished or is behind another revision is not saved and not lost.
+// what is not finished or is behind another revision is not saved and not lost. What is missing
+// is said on its block, and the blocks run beside themselves without being saved.
 //
 //   npm run report-page -- ../target/debug/elzevir chromium firefox
 import assert from "node:assert/strict";
@@ -9,6 +10,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve as resolvePath } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { chromium, firefox } from "playwright";
 import { find, press, put, reach } from "./block-keys.mjs";
 
@@ -22,6 +24,14 @@ writeFileSync(join(dir, "elzevir.lock"), "");
 execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin", "--report-studio"], {
   env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password },
 });
+const db = new DatabaseSync(join(dir, "elzevir.db"));
+db.exec(`INSERT INTO branches (id, name) VALUES (71, 'East');
+  INSERT INTO circulation_policies (id, name) VALUES (71, 'Shelf');
+  INSERT INTO works (id, title) VALUES (71, 'Tales');
+  INSERT INTO instances (id, work_id, title) VALUES (71, 71, 'Tales');
+  INSERT INTO items (id, instance_id, barcode, home_branch, holding_branch, policy_id)
+    VALUES (1, 71, 'E-1', 71, 71, 71), (2, 71, 'E-2', 71, 71, 71), (3, 71, 'E-3', 71, 71, 71);`);
+db.close();
 const server = spawn(binary, ["serve", "--data-dir", dir, "--listen", "127.0.0.1:0", "--insecure-cookies", "--lang", "en"]);
 const base = await new Promise((resolve, reject) => {
   let output = "";
@@ -37,7 +47,15 @@ const base = await new Promise((resolve, reject) => {
 
 /** The definition the last form carried, as the server gives it back. */
 const carried = (page) => page.evaluate(() => JSON.parse(document.querySelector("[name=definition]").value));
-const ready = (page) => page.locator("#report-editor button:enabled").waitFor();
+const ready = (page) => page.locator("#report-editor [data-does=undo]:enabled").waitFor();
+/** The warning of each block, and the lines of the list that lead to them. */
+const missing = (page) =>
+  page.evaluate(() => {
+    const [workspace] = window.Blockly.common.getAllWorkspaces().filter((one) => one.rendered && !one.isFlyout);
+    const warned = workspace.getAllBlocks(true).map((block) => block.getIcon("warning")?.getText()).filter(Boolean);
+    return { warned, listed: [...document.querySelectorAll("#report-gaps:not([hidden]) li")].map((line) => line.textContent) };
+  });
+const NONE = { warned: [], listed: [] };
 const inBoard = (page) => page.evaluate(() => document.getElementById("report-board").contains(document.activeElement));
 
 async function run(name) {
@@ -45,6 +63,9 @@ async function run(name) {
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "en-US" });
     const wrong = [];
+    await context.addInitScript(() => {
+      document.addEventListener("securitypolicyviolation", (event) => console.error(`the policy refused ${event.violatedDirective} ${event.sample}`));
+    });
     context.on("page", (page) => {
       page.setDefaultTimeout(10_000);
       page.on("pageerror", (error) => wrong.push(error.message));
@@ -66,21 +87,59 @@ async function run(name) {
     assert.equal(await page.evaluate(() => document.activeElement.id), "report-name", name);
     await page.keyboard.type(title);
 
-    // An empty board is not a report, and the page goes to where it is built.
+    // An empty board is not a report. The list says so and leads to where it is built.
     await press(page, "Enter");
-    assert.match(await page.locator("#report-said").textContent(), /^Not saved: a block has an empty place/);
+    assert.deepEqual(await missing(page), { warned: [], listed: ["The report has no block yet. Start with the one that lists or the one that sums up."] });
+    await press(page, "Enter");
     assert.ok(await inBoard(page), name);
 
-    // The first block of the first group lists the Items. Its column has no field yet.
+    // The first block of the first group lists the Items, and shows nothing of them yet.
     await press(page, "t", "Home", "ArrowRight", "Enter", "Enter");
     await page.getByRole("button", { name: "Save privately" }).click();
-    assert.match(await page.locator("#report-said").textContent(), /^Not saved: /);
-    assert.ok(await inBoard(page), name);
+    const column = "Add at least one column under “showing”.";
+    assert.deepEqual(await missing(page), { warned: [column], listed: [`${column} In “List each Item”.`] }, name);
     assert.ok(page.url().endsWith("/estudio/montar"), page.url());
+    await press(page, "Enter");
+    assert.ok(await inBoard(page), name);
 
     await reach(page, "ArrowDown", "stack COLUMNS");
     await put(page, "What it shows", "column");
+    // What was missing is there, and what the new block misses takes its place.
+    // The library waits a moment to change the warnings of blocks that were just moved.
+    await page.waitForTimeout(200);
+    assert.deepEqual((await missing(page)).warned, ["Choose a field."], name);
     await find(page, "FIELD0", "barcode", "Barcode");
+    await page.waitForFunction(() => document.getElementById("report-gaps").hidden);
+    assert.deepEqual(await missing(page), NONE, name);
+    assert.equal(await page.locator("#report-said").textContent(), "Every place is filled now.");
+
+    // It runs beside the blocks without being saved.
+    const shown = page.locator("#report-try [role=status]");
+    await page.getByRole("button", { name: "Run report" }).click();
+    await shown.waitFor();
+    assert.match(await shown.textContent(), /^3 lines/);
+    assert.ok(await shown.evaluate((line) => line === document.activeElement), name);
+    const cells = () => page.locator("#report-try td").allTextContents();
+    assert.deepEqual(await cells(), ["E-1", "E-2", "E-3"]);
+    const heading = page.locator("#report-try th button");
+    await heading.click();
+    await page.waitForFunction(() => document.querySelector("#report-try th[aria-sort=ascending]"));
+    await heading.click();
+    await page.waitForFunction(() => document.querySelector("#report-try th[aria-sort=descending]"));
+    assert.deepEqual(await cells(), ["E-3", "E-2", "E-1"]);
+    assert.ok(page.url().endsWith("/estudio/montar"), page.url());
+
+    // Leaving would lose the blocks, so it asks.
+    let asked = 0;
+    const stay = (dialog) => {
+      asked += 1;
+      return dialog.dismiss();
+    };
+    page.on("dialog", stay);
+    await page.locator(".report-studio nav a").first().click();
+    await page.waitForFunction(() => document.readyState === "complete");
+    assert.equal(asked, 1, name);
+    assert.ok(page.url().endsWith("/estudio/montar"), page.url());
     const barcodes = { version: 2, entity: "item", show: { rows: { columns: [{ field: "barcode" }] } } };
     await page.getByRole("button", { name: "Save privately" }).click();
     await page.waitForURL(/\/estudio\/\d+\/montar\?saved=true$/);
@@ -104,6 +163,15 @@ async function run(name) {
     await ready(late);
     await reach(page, "ArrowDown", "block column");
     await find(page, "FIELD0", "policy", "Circulation policy");
+    const unsaved = () => page.locator("#report-editor").getAttribute("data-unsaved");
+    await page.waitForFunction(() => document.getElementById("report-editor").dataset.unsaved === "true");
+    await page.getByRole("button", { name: "Undo" }).click();
+    await page.waitForFunction(() => document.getElementById("report-editor").dataset.unsaved === "false");
+    // There is nothing before the report as it was opened.
+    await page.getByRole("button", { name: "Undo" }).click();
+    await page.getByRole("button", { name: "Redo" }).click();
+    await page.waitForFunction(() => document.getElementById("report-editor").dataset.unsaved === "true");
+    assert.equal(await unsaved(), "true");
     await page.getByRole("button", { name: "Save privately" }).click();
     await page.waitForURL(`${own}?saved=true`);
     await ready(page);
@@ -118,6 +186,38 @@ async function run(name) {
     assert.ok(await refusal.evaluate((said) => said === document.activeElement), name);
     assert.deepEqual(await carried(late), barcodes, name);
     assert.equal(await late.inputValue("#report-name"), `${title}, late`);
+    assert.equal(await late.getByRole("link", { name: "See revision 2 in another tab" }).getAttribute("target"), "_blank");
+    await late.getByRole("button", { name: "Save mine over it" }).click();
+    await late.waitForURL(`${own}?saved=true`);
+    await ready(late);
+    assert.equal(await late.locator("#report-said").textContent(), "Saved as revision 3.");
+    assert.deepEqual(await carried(late), barcodes, name);
+
+    // A question is answered beside the blocks, and its answer stays for the next run.
+    const asking = { ...barcodes, questions: [{ name: "code", title: "Which one" }], filter: { where: { field: "barcode", is: { equal: { question: "code" } } } } };
+    await late.close();
+    await page.goto(`${base}/equipe/relatorios/estudio/montar`);
+    await ready(page);
+    const made = await page.evaluate(async (definition) => {
+      const body = new URLSearchParams(new FormData(document.getElementById("report-editor")));
+      body.set("name", "Asks");
+      body.set("definition", JSON.stringify(definition));
+      return (await fetch(location.href, { method: "POST", body })).url;
+    }, asking);
+    await page.goto(made);
+    await ready(page);
+    await page.getByRole("button", { name: "Run report" }).click();
+    const answer = page.locator("#report-try").getByLabel("Which one");
+    await answer.waitFor();
+    assert.ok(await answer.evaluate((field) => field === document.activeElement), name);
+    await page.keyboard.type("E-2");
+    await page.keyboard.press("Enter");
+    await shown.waitFor();
+    assert.deepEqual(await cells(), ["E-2"]);
+    await page.locator(".report-editor-head").getByRole("button", { name: "Run report" }).click();
+    await page.waitForFunction(() => !document.getElementById("report-try").hasAttribute("aria-busy"));
+    assert.deepEqual(await cells(), ["E-2"]);
+    assert.equal(await answer.inputValue(), "E-2");
     await context.close();
     return wrong;
   } finally {
