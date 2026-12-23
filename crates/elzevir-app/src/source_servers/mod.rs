@@ -11,6 +11,15 @@ use serde::{Deserialize, Serialize};
 use crate::drafts::DraftField;
 use crate::staff::StaffId;
 
+mod list_file;
+mod query;
+
+pub use list_file::{
+    Cells, LineProblem, ListFormat, ListLine, ListRead, ListUnreadable, MAX_LIST_BYTES,
+    MAX_LIST_SERVERS, Standing, compact, read_compact, read_list, standings, write_list,
+};
+pub use query::{MAX_ATTRIBUTES, QueryAttributes, QuerySettings, usual_attributes};
+
 /// Most characters of a server's name.
 pub const MAX_NAME_CHARS: usize = 80;
 /// Most characters of a Z39.50 database name.
@@ -60,6 +69,21 @@ pub enum ServerRecords {
 }
 
 named!(ServerRecords { Bibliographic => "bibliographic", Authority => "authority" });
+
+impl ServerRecords {
+    /// Refuses a search field that a server of these records is never asked. `any` serves
+    /// both kinds of server; every other field belongs to one.
+    fn searched_by(self, field: DraftField) -> Result<(), ServerProblem> {
+        if field == DraftField::Any || field.is_authority() == (self == Self::Authority) {
+            Ok(())
+        } else {
+            Err(ServerProblem::Field {
+                field,
+                records: self,
+            })
+        }
+    }
+}
 
 /// Whether a server is asked and shown (item 1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -144,6 +168,9 @@ pub struct Z3950Access {
     pub syntax: RecordSyntax,
     /// How the records' characters are read.
     pub charset: RecordCharset,
+    /// The attributes it is asked with. Absent in a History written before they existed.
+    #[serde(default)]
+    pub query: QuerySettings,
 }
 
 /// The protocol of a server, with what each one needs.
@@ -213,6 +240,17 @@ pub enum ServerProblem {
     /// The index of a search field is too long.
     #[error("fields.{} is longer than {MAX_ADDRESS_CHARS} characters", .0.name())]
     LongIndex(DraftField),
+    /// Attributes that are not a list of them.
+    #[error("{} must be up to {MAX_ATTRIBUTES} attributes such as 4=1, not {written}", attributes_key(*.field))]
+    Attributes {
+        /// The field they are of; `None` for those of every term.
+        field: Option<DraftField>,
+        /// What was written.
+        written: String,
+    },
+    /// A field with attributes of its own, none of them of type 1.
+    #[error("fields.{} must have an attribute of type 1, the index searched", .0.name())]
+    NoUse(DraftField),
     /// The Z39.50 host is not a name or address.
     #[error("host must be a name or address, without scheme or port: {0}")]
     Host(String),
@@ -233,6 +271,13 @@ pub enum ServerProblem {
         /// The character set that does not go with it.
         charset: RecordCharset,
     },
+}
+
+fn attributes_key(field: Option<DraftField>) -> String {
+    field.map_or_else(
+        || "attributes".to_owned(),
+        |field| format!("fields.{}", field.name()),
+    )
 }
 
 const fn article(records: ServerRecords) -> &'static str {
@@ -303,11 +348,7 @@ impl SruAccess {
         }
         let mut fields = BTreeMap::new();
         for (field, index) in self.fields {
-            // `any` serves both kinds of server; every other field belongs to one.
-            let authority = records == ServerRecords::Authority;
-            if field != DraftField::Any && field.is_authority() != authority {
-                return Err(ServerProblem::Field { field, records });
-            }
+            records.searched_by(field)?;
             let index = index.trim();
             if index.chars().count() > MAX_ADDRESS_CHARS {
                 return Err(ServerProblem::LongIndex(field));
@@ -366,6 +407,7 @@ impl Z3950Access {
         Ok(Self {
             host: host.to_owned(),
             databases,
+            query: self.query.checked(records)?,
             ..self
         })
     }
@@ -509,6 +551,8 @@ pub enum ServerCommand {
     EnterFromFile(Vec<ServerEntry>),
     /// The servers of the Koha the library comes from (item 9), after those listed.
     MigrateKoha(Vec<ServerEntry>),
+    /// The servers chosen from a file (item 7), after those listed. None enters in use.
+    Import(Vec<ServerEntry>),
 }
 
 impl ServerCommand {
@@ -530,6 +574,7 @@ impl ServerCommand {
             Self::Mark { .. } => "sources.mark_server",
             Self::EnterFromFile(_) => "sources.enter_servers_of_file",
             Self::MigrateKoha(_) => "sources.migrate_koha_servers",
+            Self::Import(_) => "sources.import_servers",
         }
     }
 }
@@ -672,6 +717,7 @@ mod tests {
             databases: vec![" livros ".to_owned()],
             syntax: RecordSyntax::Usmarc,
             charset: RecordCharset::Auto,
+            query: QuerySettings::default(),
         };
         change(&mut access);
         ServerEntry {

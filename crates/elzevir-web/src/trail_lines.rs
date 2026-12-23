@@ -54,7 +54,7 @@ pub(crate) struct Words<'a> {
     /// The hold whose History this is, if it is one's.
     hold: Option<i64>,
     /// What each batch changed in the patron of the page, by its number.
-    batches: BTreeMap<i64, PartChange>,
+    batches: BTreeMap<i64, Vec<PartChange>>,
 }
 
 /// A line about what the library chose for its catalog; empty for any other line.
@@ -93,7 +93,7 @@ impl<'a> Words<'a> {
     }
 
     /// The same words, with what each batch changed in the patron.
-    pub(crate) fn with_batches(self, batches: BTreeMap<i64, PartChange>) -> Self {
+    pub(crate) fn with_batches(self, batches: BTreeMap<i64, Vec<PartChange>>) -> Self {
         Self { batches, ..self }
     }
 
@@ -227,7 +227,7 @@ impl<'a> Words<'a> {
             | What::RecordDefaults { .. }) => (catalog_choice(t, &what), Vec::new()),
             What::Batch { number, undone, .. } => (
                 said(&[("batch", &number.to_string())]),
-                self.of_batch(number, undone).into_iter().collect(),
+                self.of_batch(number, undone),
             ),
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
             what @ (What::Reports { .. }
@@ -272,12 +272,20 @@ impl<'a> Words<'a> {
     }
 
     /// What a batch changed in the patron; its undoing goes the other way.
-    fn of_batch(&self, number: i64, undone: bool) -> Option<TrailChange> {
-        let mut done = self.batches.get(&number)?.clone();
-        if undone {
-            done.values = done.values.map(|(before, after)| (after, before));
-        }
-        Some(change(self.t, &done))
+    fn of_batch(&self, number: i64, undone: bool) -> Vec<TrailChange> {
+        let said = |done: &PartChange| {
+            let mut done = done.clone();
+            if undone {
+                done.values = done.values.map(|(before, after)| (after, before));
+            }
+            change(self.t, &done)
+        };
+        let parts = self.batches.get(&number).into_iter().flatten();
+        // The notices a batch copied from the category: undoing gives back the patron's own.
+        parts
+            .filter(|done| !undone || done.part != Part::Patron(PatronPart::CategoryNotices))
+            .map(said)
+            .collect()
     }
 
     /// A branch by its name, or by its number once it is gone.
@@ -413,6 +421,7 @@ fn part_label(part: Part) -> &'static str {
             ServerPart::Format => "sources-format",
             ServerPart::Charset => "sources-charset",
             ServerPart::Indexes => "sources-indexes",
+            ServerPart::Attributes => "sources-attributes",
             ServerPart::TimeLimit => "sources-timeout-short",
             ServerPart::Country => "sources-country",
         },

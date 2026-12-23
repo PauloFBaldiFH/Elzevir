@@ -5,6 +5,7 @@
 //! (docs/specs/circulation/lgpd.md).
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -12,13 +13,14 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::patrons::{Patron, PatronCommand, PatronDeskError};
 use elzevir_app::trail::{
-    PATRON_RECORD_KINDS, PartChange, TRAIL_PAGE_SIZE, TrailEntry, TrailPage, TrailReader, describe,
+    PATRON_RECORD_KINDS, TRAIL_PAGE_SIZE, TrailEntry, TrailPage, TrailReader, describe,
 };
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{I18n, StaffPatronTrail, StaffRefusal};
 use serde::Deserialize;
 
 use crate::circulation::open;
+use crate::patron_batch_change::{Names, PatronBatchHistory};
 use crate::patrons::{failed, full_name};
 use crate::trail_lines::{Words, desks};
 use crate::{AppState, render};
@@ -43,7 +45,7 @@ struct Read {
     patron: Patron,
     page: TrailPage,
     earlier: Vec<Option<TrailEntry>>,
-    batches: BTreeMap<i64, PartChange>,
+    batches: PatronBatchHistory,
     /// The branches where the operations were made.
     desks: BTreeMap<i64, String>,
 }
@@ -64,6 +66,7 @@ pub(crate) async fn history(
         return StatusCode::NOT_FOUND.into_response();
     };
     let batches = state.patron_batches.clone();
+    let catalog = Arc::clone(&state.inner.opac.catalog);
     let actor = session.identity.id;
     let id = PatronId(id);
     let page = query.page();
@@ -84,8 +87,12 @@ pub(crate) async fn history(
             page: read,
             earlier,
             batches: batches.map_or_else(
-                || Ok(BTreeMap::new()),
-                |batches| crate::patron_batches::history_changes(batches.as_ref(), id),
+                || Ok(PatronBatchHistory::default()),
+                |batches| {
+                    PatronBatchHistory::read(batches.as_ref(), id, || {
+                        Names::read(&*patrons, &*catalog)
+                    })
+                },
             )?,
         }))
     })
@@ -161,7 +168,9 @@ fn page_of(t: &I18n, id: PatronId, page: usize, read: Read) -> Response {
     } = read;
     let pages = trail.total.div_ceil(TRAIL_PAGE_SIZE).max(1);
     // The patron's own History: lines need not name them.
-    let words = Words::plain(t).naming_branches(desks).with_batches(batches);
+    let words = Words::plain(t)
+        .naming_branches(desks)
+        .with_batches(batches.lines(t));
     let lines = trail
         .entries
         .iter()
