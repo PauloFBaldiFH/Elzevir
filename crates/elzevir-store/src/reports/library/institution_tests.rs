@@ -122,7 +122,7 @@ impl Library {
         self.db
             .prepare(
                 "SELECT l.kind FROM audit_entities e JOIN audit_log l ON l.seq = e.audit_seq
-                 WHERE e.entity_kind = 25 AND e.entity_id = ?1 ORDER BY l.seq",
+                 WHERE e.entity_kind = 26 AND e.entity_id = ?1 ORDER BY l.seq",
             )
             .unwrap()
             .query_map([id], |row| row.get(0))
