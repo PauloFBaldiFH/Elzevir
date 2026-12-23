@@ -2061,7 +2061,7 @@ pub enum CatalogChoiceKey {
 
 impl CatalogChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 72] = [Self::BinAutoPurge, Self::BinDays, Self::OpacOnOrder];
+    pub const ALL: [Self; 3] = [Self::BinAutoPurge, Self::BinDays, Self::OpacOnOrder];
 
     /// What the registry declares about this choice.
     #[must_use]
