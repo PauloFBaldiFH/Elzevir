@@ -9,6 +9,7 @@ use std::io::BufRead;
 
 use elzevir_data::{KOHA_SYSPREFS, KohaSyspref, koha_syspref};
 use elzevir_domain::acquisitions::receipt::{ItemStatusChange, ReceiptItemStatuses};
+use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::serial::history::IssueCount;
 
 use crate::cover_lookup::OutsideSource;
@@ -1170,7 +1171,7 @@ fn policy_choices(
                 .koha_origin
                 .iter()
                 .find(|name| values.has(name))?;
-            Some((Choice(choice), koha_choice_value(choice, values.get(name))?))
+            Some((Choice(choice), choice_value(choice, name, values)?))
         })
         .collect()
 }
@@ -1191,10 +1192,12 @@ fn form_fields(
     let chosen = FormField::ALL.into_iter().filter(|field| {
         let columns: &[&str] = match field {
             FormField::FirstName => &["firstname"],
+            FormField::PreferredName => &["preferred_name"],
             // Koha has no column for them: they are additional fields there.
             FormField::Cpf | FormField::ExternalId => return false,
             FormField::DateOfBirth => &["dateofbirth"],
-            FormField::Email => &["email", "emailpro"],
+            FormField::Email => &["email"],
+            FormField::SecondEmail => &["emailpro"],
             FormField::Phone => &["phone", "mobile", "phonepro"],
             FormField::Address => crate::patron_sheet::ADDRESS,
             FormField::StaffNote => &["borrowernotes"],
@@ -1251,6 +1254,69 @@ pub fn koha_card_length(text: &str) -> (u32, u32) {
     (number(start), number(end))
 }
 
+/// The value Koha applies for `choice`, whose preference `name` the dump has: `None` when it
+/// is not brought.
+fn choice_value(
+    choice: elzevir_data::policy_choice::ChoiceKey,
+    name: &str,
+    values: &Values,
+) -> Option<crate::circulation_settings::ChoiceValue> {
+    use crate::circulation_settings::{ChoiceValue, OptionName};
+    if choice == elzevir_data::policy_choice::ChoiceKey::NoticeEmail {
+        // A preference the dump lacks has Koha's default.
+        let read = |name| {
+            if values.has(name) {
+                values.get(name)
+            } else {
+                koha_syspref(name).map_or("", |syspref| syspref.default)
+            }
+        };
+        return koha_notice_email(
+            read("EmailFieldPrimary"),
+            read("EmailFieldPrecedence"),
+            read("EmailFieldSelection"),
+        )
+        .map(|value| ChoiceValue::Option(OptionName(value.name())));
+    }
+    koha_choice_value(choice, values.get(name))
+}
+
+/// Koha's three preferences on the address of the notices as one choice (patrons.md, item
+/// 80): `None` when they leave neither address of the person, such as the card number alone.
+///
+/// Koha: `Koha::Patron::notice_email_address` and `first_valid_email_address`.
+#[must_use]
+pub fn koha_notice_email(primary: &str, precedence: &str, selection: &str) -> Option<NoticeEmail> {
+    // The columns that are addresses of the person here, in the order named.
+    let ours = |named: &str, by: char| {
+        let mut found: Vec<&'static str> = Vec::new();
+        for name in named.split(by).map(str::trim) {
+            let column = ["email", "emailpro"].into_iter().find(|own| *own == name);
+            found.extend(column.filter(|column| !found.contains(column)));
+        }
+        found
+    };
+    match primary {
+        "email" => Some(NoticeEmail::First),
+        "emailpro" => Some(NoticeEmail::Second),
+        "B_email" | "cardnumber" => None,
+        "MULTI" => match ours(selection, ',').as_slice() {
+            [_, _] => Some(NoticeEmail::Both),
+            ["email"] => Some(NoticeEmail::First),
+            ["emailpro"] => Some(NoticeEmail::Second),
+            _ => None,
+        },
+        // Koha warns of a value it does not know and takes the first valid address.
+        _ => match ours(precedence, '|').as_slice() {
+            ["email", "emailpro"] => Some(NoticeEmail::FirstThenSecond),
+            ["emailpro", "email"] => Some(NoticeEmail::SecondThenFirst),
+            ["email"] => Some(NoticeEmail::First),
+            ["emailpro"] => Some(NoticeEmail::Second),
+            _ => None,
+        },
+    }
+}
+
 /// The value Koha applies for `choice` when its preference holds `text`, or `None` when
 /// the type cannot take it, such as a negative amount: the report then says it was not
 /// brought (policy-choices.md, items 22 and 23).
@@ -1264,7 +1330,13 @@ fn koha_choice_value(
     use crate::circulation_settings::{ChoiceValue, MoneyLimit};
     use elzevir_data::policy_choice::{ChoiceKey, ChoiceType, koha_amount};
     match choice {
-        ChoiceKey::PatronRequiredFields => return form_fields(text, |fed| fed.iter().any(|c| c.1)),
+        ChoiceKey::PatronRequiredFields => {
+            // Koha fills an empty preferred name in, so requiring it asks nothing.
+            let named = text.split('|').map(str::trim);
+            let text = named.filter(|name| *name != "preferred_name");
+            let text = text.collect::<Vec<_>>().join("|");
+            return form_fields(&text, |fed| fed.iter().any(|c| c.1));
+        }
         ChoiceKey::PatronHiddenFields => return form_fields(text, |fed| fed.iter().all(|c| c.1)),
         ChoiceKey::DependentPrefillFields => return shared_fields(text),
         ChoiceKey::CardnumberShortest => {
@@ -1315,7 +1387,7 @@ fn legacy(values: &Values, report: &mut PrefsReport) -> String {
         let syspref = koha_syspref(name);
         // A policy choice goes to the institution row, never to a file.
         if let Some(choice) = choice_of(name) {
-            if koha_choice_value(choice, value).is_none() {
+            if choice_value(choice, name, values).is_none() {
                 report.lines.push(PreferenceLine {
                     name: name.to_owned(),
                     fate: PreferenceFate::FieldRefuses(choice.key().to_owned()),
@@ -1765,7 +1837,7 @@ mod tests {
         assert_eq!(
             read(
                 "BorrowerMandatoryField",
-                "surname|cardnumber|sex|mobile|dateofbirth|city"
+                "surname|cardnumber|sex|mobile|dateofbirth|city|preferred_name"
             ),
             (required, vec!["address", "date_of_birth", "phone"])
         );
@@ -1776,9 +1848,12 @@ mod tests {
         assert_eq!(
             read(
                 "BorrowerUnwantedField",
-                "email|emailpro|phonepro|borrowernotes|altcontactphone"
+                "email|emailpro|phonepro|borrowernotes|altcontactphone|preferred_name"
             ),
-            (hidden, vec!["email", "staff_note"])
+            (
+                hidden,
+                vec!["email", "preferred_name", "second_email", "staff_note"]
+            )
         );
         let copied = ChoiceKey::DependentPrefillFields;
         assert_eq!(
@@ -1800,6 +1875,70 @@ mod tests {
 
     /// high-holds.md, part b: a whole number reads empty as 0 and takes only digits; a set
     /// takes Koha's names in any order and refuses a name it does not list.
+    #[test]
+    fn the_three_preferences_of_the_notice_address_become_one_choice() {
+        use NoticeEmail::{Both, First, FirstThenSecond, Second, SecondThenFirst};
+        const ORDER: &str = "email|emailpro|B_email";
+        for (primary, precedence, selection, wanted) in [
+            ("", ORDER, "", Some(FirstThenSecond)),
+            ("", "emailpro | email | B_email", "", Some(SecondThenFirst)),
+            ("", "emailpro|B_email", "", Some(Second)),
+            ("", "B_email|email", "", Some(First)),
+            ("", "B_email", "", None),
+            ("phone", ORDER, "", Some(FirstThenSecond)),
+            ("email", "emailpro|email", "", Some(First)),
+            ("emailpro", ORDER, "email", Some(Second)),
+            ("B_email", ORDER, "", None),
+            ("cardnumber", ORDER, "", None),
+            ("MULTI", ORDER, "email,emailpro", Some(Both)),
+            ("MULTI", ORDER, "email,B_email", Some(First)),
+            ("MULTI", ORDER, "emailpro", Some(Second)),
+            ("MULTI", ORDER, "", None),
+        ] {
+            assert_eq!(
+                koha_notice_email(primary, precedence, selection),
+                wanted,
+                "{primary:?} {precedence:?} {selection:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_notice_address_is_read_from_the_three_preferences_together() {
+        let choice = |rows: &[(&str, &str)]| {
+            prefs_config(&preferences(rows))
+                .report
+                .policy_choices
+                .iter()
+                .find(|(choice, _)| choice.0.key() == "circulation.enrolment.notice_email")
+                .map(|(_, value)| *value)
+        };
+        let named = |name| {
+            Some(crate::circulation_settings::ChoiceValue::Option(
+                crate::circulation_settings::OptionName(name),
+            ))
+        };
+        assert_eq!(choice(&[]), None, "a dump without them brings nothing");
+        // What Koha installs is the default the registry gives the choice.
+        assert_eq!(
+            choice(&[("EmailFieldPrecedence", "email|emailpro|B_email")]),
+            named("first_then_second")
+        );
+        assert_eq!(
+            choice(&[
+                ("EmailFieldPrimary", "MULTI"),
+                ("EmailFieldSelection", "email,emailpro")
+            ]),
+            named("both")
+        );
+        // The order is not in the dump, so it is Koha's default.
+        assert_eq!(
+            choice(&[("EmailFieldPrimary", "")]),
+            named("first_then_second")
+        );
+        assert_eq!(choice(&[("EmailFieldPrimary", "cardnumber")]), None);
+    }
+
     #[test]
     fn the_high_holds_choices_read_kohas_numbers_and_sets() {
         use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue, OptionSet};
