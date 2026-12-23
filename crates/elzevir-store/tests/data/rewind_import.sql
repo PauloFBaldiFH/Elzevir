@@ -1,7 +1,12 @@
--- Undo migration 302 (the channel of a hold).
+-- Undo migration 303 (the channel of a hold).
 DROP INDEX IF EXISTS ended_holds_by_instance;
 ALTER TABLE ended_holds DROP COLUMN channel;
 ALTER TABLE holds DROP COLUMN channel;
+-- Undo migration 302 (the ages of the patron categories).
+DROP INDEX patrons_by_category_and_birth;
+ALTER TABLE patron_categories DROP COLUMN next_category_id;
+ALTER TABLE patron_categories DROP COLUMN age_from;
+ALTER TABLE patron_categories DROP COLUMN age_to;
 -- Undo migration 301 (the donors and the permission `gifts`).
 DROP TABLE donors;
 DELETE FROM staff_permissions WHERE permission = 'gifts';
