@@ -305,8 +305,11 @@ fn set_password(
     };
     // `condition` is one of two constants above, never input.
     Ok(connection.execute(
-        &format!("UPDATE patrons SET password_hash = ?1 WHERE id = ?2 AND {condition}"),
-        params![hash, id],
+        &format!(
+            "UPDATE patrons SET password_hash = ?1, password_set_by_staff = ?3
+              WHERE id = ?2 AND {condition}"
+        ),
+        params![hash, id, patron.password_set_by_staff],
     )?)
 }
 

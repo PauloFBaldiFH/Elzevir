@@ -3,15 +3,16 @@
 //! the set of rules, and the rules each record misses, kept by the transaction that writes
 //! the record.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::quality_rules::{
-    QualityPreview, QualityRules, QualityRulesCommand, QualityRulesError, QualityRulesRefusal,
-    QualityRulesStore, RuleInForce,
+    Incomplete, QualityPreview, QualityRules, QualityRulesCommand, QualityRulesError,
+    QualityRulesRefusal, QualityRulesStore, RuleInForce,
 };
 use elzevir_app::search::REINDEX_INSTANCE;
 use elzevir_app::staff::StaffId;
+use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::quality::QualityRule;
 use elzevir_domain::statement::EntityKind;
 use rusqlite::{Connection, params, params_from_iter};
@@ -359,6 +360,63 @@ fn preview(connection: &Connection, rules: &[QualityRule]) -> Result<QualityPrev
     )?)
 }
 
+/// The records that miss `rule`, or any rule in force (items 19 to 21).
+fn incomplete(
+    connection: &Connection,
+    rule: Option<&QualityRule>,
+) -> Result<Option<Incomplete>, StoreError> {
+    let mut asked = stored(connection)?;
+    if let Some(rule) = rule {
+        asked.retain(|kept| kept.rule == *rule);
+    }
+    if asked.is_empty() {
+        return Ok(None);
+    }
+    let one = rule.and_then(|_| asked.first()).map(|kept| kept.id);
+    let sql = if one.is_some() {
+        "SELECT instance_id FROM quality_misses WHERE rule_id = ?1 ORDER BY instance_id"
+    } else {
+        "SELECT DISTINCT instance_id FROM quality_misses WHERE ?1 IS NULL ORDER BY instance_id"
+    };
+    let instances = connection
+        .prepare_cached(sql)?
+        .query_map([one], |row| row.get(0).map(InstanceId))?
+        .collect::<Result<_, _>>()?;
+    Ok(Some(Incomplete {
+        instances,
+        measured: asked.iter().all(|kept| kept.measured_through.is_none()),
+    }))
+}
+
+/// The rules each of `instances` misses (item 16).
+fn missing_of(
+    connection: &Connection,
+    instances: &[InstanceId],
+) -> Result<BTreeMap<InstanceId, Vec<QualityRule>>, StoreError> {
+    let rules: BTreeMap<i64, QualityRule> = stored(connection)?
+        .into_iter()
+        .map(|kept| (kept.id, kept.rule))
+        .collect();
+    let mut missing = BTreeMap::new();
+    if rules.is_empty() {
+        return Ok(missing);
+    }
+    let mut read =
+        connection.prepare_cached("SELECT rule_id FROM quality_misses WHERE instance_id = ?1")?;
+    for instance in instances {
+        let mut missed = read
+            .query_map([instance.0], |row| row.get::<_, i64>(0))?
+            .map(|rule| Ok(rules.get(&rule?).cloned()))
+            .filter_map(Result::transpose)
+            .collect::<Result<Vec<_>, rusqlite::Error>>()?;
+        if !missed.is_empty() {
+            missed.sort();
+            missing.insert(*instance, missed);
+        }
+    }
+    Ok(missing)
+}
+
 impl ElzevirStore {
     /// Reads one more slice of the catalog for the rules that did not read it whole
     /// (item 8), and says whether any had a slice to read. Must not be called from async
@@ -392,6 +450,24 @@ impl QualityRulesStore for ElzevirStore {
     fn quality_rules(&self) -> Result<QualityRules, QualityRulesError> {
         self.readers()
             .read(read)
+            .map_err(|error| QualityRulesError::Unavailable(error.to_string()))
+    }
+
+    fn incomplete(
+        &self,
+        rule: Option<&QualityRule>,
+    ) -> Result<Option<Incomplete>, QualityRulesError> {
+        self.readers()
+            .read(|c| incomplete(c, rule))
+            .map_err(|error| QualityRulesError::Unavailable(error.to_string()))
+    }
+
+    fn missing_of(
+        &self,
+        instances: &[InstanceId],
+    ) -> Result<BTreeMap<InstanceId, Vec<QualityRule>>, QualityRulesError> {
+        self.readers()
+            .read(|c| missing_of(c, instances))
             .map_err(|error| QualityRulesError::Unavailable(error.to_string()))
     }
 

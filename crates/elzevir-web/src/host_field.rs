@@ -69,6 +69,7 @@ fn hosts_field(rows: Vec<Vec<FormCell>>) -> FormField {
         ontology_label: "",
         term: "",
         inherited: None,
+        expected: false,
     }
 }
 
