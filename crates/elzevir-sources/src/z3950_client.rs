@@ -7,7 +7,7 @@ use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
 use elzevir_app::drafts::{DraftField, ReceivedRecord, SourceOutcome, is_unimarc};
-use elzevir_app::source_servers::{RecordCharset, RecordSyntax};
+use elzevir_app::source_servers::{QuerySettings, RecordCharset, RecordSyntax};
 use elzevir_app::unimarc::UnimarcCharset;
 use elzevir_marc::{Field, Limits, Record, RecordRef, marc8_to_utf8};
 
@@ -33,6 +33,8 @@ pub struct Z3950Server {
     pub syntax: RecordSyntax,
     /// How the records' characters are read.
     pub charset: RecordCharset,
+    /// The attributes it is asked with.
+    pub query: QuerySettings,
     /// How long the whole conversation may take.
     pub timeout: Duration,
 }
@@ -134,7 +136,11 @@ pub(crate) fn search(
     server: &Z3950Server,
     fields: &[(DraftField, &str)],
 ) -> Result<u64, Stop> {
-    stream.write_all(&z3950::search_request_of(&server.databases, fields))?;
+    stream.write_all(&z3950::search_request_of(
+        &server.databases,
+        fields,
+        &server.query,
+    ))?;
     match read_pdu(stream)? {
         Pdu::SearchResponse {
             diagnostic: Some(diagnostic),

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The servers records are copied from, under Administration
 //! (docs/specs/catalog/copy-cataloging.md, section 1, items 6b to 6h): the page of each
-//! server and every change; the list is in [`list`] and the fields are in [`form`].
+//! server and every change; the list is in [`list`], the fields are in [`form`] and the
+//! list as a file is in [`transfer`].
 
 use std::sync::Arc;
 
-use axum::extract::{Path, Query, State};
+use axum::extract::{DefaultBodyLimit, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
@@ -30,6 +31,7 @@ mod choice;
 mod form;
 mod list;
 mod testing;
+mod transfer;
 
 pub(crate) use choice::station_sources;
 use form::Typed;
@@ -44,6 +46,16 @@ pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/equipe/admin/servidores", get(list))
         .route("/equipe/admin/servidores/novo", get(new).post(add))
+        .route("/equipe/admin/servidores/exportar", get(transfer::export))
+        .route(
+            "/equipe/admin/servidores/importar",
+            get(transfer::form)
+                .merge(post(transfer::preview).layer(DefaultBodyLimit::max(transfer::MAX_UPLOAD))),
+        )
+        .route(
+            "/equipe/admin/servidores/importar/confirmar",
+            post(transfer::confirm).layer(DefaultBodyLimit::max(transfer::MAX_CONFIRMATION)),
+        )
         .route("/equipe/admin/servidores/{id}", get(show).post(edit))
         .route("/equipe/admin/servidores/{id}/situacao", post(set_state))
         .route("/equipe/admin/servidores/{id}/mover", post(step))

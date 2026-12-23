@@ -20,14 +20,16 @@ pub(super) struct Document {
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Work {
-    #[serde(default, deserialize_with = "title")]
+    #[serde(default, deserialize_with = "text")]
     pub title: Option<String>,
     #[serde(default)]
     pub contribution: Vec<Agent>,
+    #[serde(default)]
+    pub language: Vec<String>,
 }
 
-// Missing means absent. An explicit null is an invalid title.
-fn title<'de, D: Deserializer<'de>>(input: D) -> Result<Option<String>, D::Error> {
+// Missing means absent. An explicit null is an invalid text.
+fn text<'de, D: Deserializer<'de>>(input: D) -> Result<Option<String>, D::Error> {
     String::deserialize(input).map(Some)
 }
 
@@ -36,6 +38,25 @@ fn title<'de, D: Deserializer<'de>>(input: D) -> Result<Option<String>, D::Error
 pub(super) struct Instance {
     #[serde(default)]
     pub identified_by: Vec<Identifier>,
+    #[serde(default, deserialize_with = "text")]
+    pub edition_statement: Option<String>,
+    #[serde(default, deserialize_with = "object")]
+    pub provision_activity: Publication,
+    #[serde(default, deserialize_with = "text")]
+    pub extent: Option<String>,
+    #[serde(default, deserialize_with = "text")]
+    pub series_statement: Option<String>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Publication {
+    #[serde(default, deserialize_with = "text")]
+    pub place: Option<String>,
+    #[serde(default, deserialize_with = "text")]
+    pub agent: Option<String>,
+    #[serde(default, deserialize_with = "text")]
+    pub date: Option<String>,
 }
 
 #[derive(Deserialize)]
