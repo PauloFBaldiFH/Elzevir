@@ -171,7 +171,7 @@ fn migrates_and_runs_again_without_doubling() {
             categories_linked: 1,
             patrons_added: 3,
             already_migrated: 0,
-            restrictions: 5,
+            restrictions: 6,
             restriction_types: 1,
             passwords: 1,
             cardnumber_taken: Vec::new(),

@@ -1,5 +1,22 @@
--- Undo migration 267 (why a rule restricted a patron).
+-- Undo migration 273 (why a rule restricted a patron).
 ALTER TABLE patron_restrictions DROP COLUMN origin;
+-- Undo migration 272. The kind of a failed notice in `patron_restrictions` rebuilds the table:
+-- run again, it gives the same one. Its columns go with `circulation_settings` below.
+DROP TABLE notice_loan_notes;
+DROP TABLE loan_notes;
+-- Undo migration 271 (its columns go with `circulation_settings` below).
+-- Undo migration 270 (its column goes with `circulation_settings` below).
+-- Undo migration 269 (its columns go with `circulation_settings` below).
+-- Undo migration 268 (batches and merges of records).
+DROP TABLE record_merges;
+DROP TABLE operation_batches;
+-- Undo migration 267 (the list of servers records are copied from).
+DROP TABLE source_server_entry;
+DROP TABLE source_server_marks;
+DROP TABLE source_server_fields;
+DROP TABLE source_servers;
+DELETE FROM staff_permissions WHERE permission = 'catalog_servers';
+DELETE FROM staff_profile_permissions WHERE permission = 'catalog_servers';
 -- Undo migration 266 (restrictions placed by the staff).
 DROP TABLE IF EXISTS restriction_types;
 DROP TABLE IF EXISTS patron_restrictions_new;

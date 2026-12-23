@@ -158,3 +158,19 @@ fn an_overdue_notice_says_its_level_and_a_deleted_branch_is_not_any() {
         "Since 2026-12-30. Overdue notice 2 was sent to you."
     );
 }
+
+#[test]
+fn a_failed_notice_names_the_choice_to_the_staff_alone() {
+    let made = RuleRestriction {
+        kind: RestrictionKind::FailedNotice,
+        since: date(2026, 12, 30),
+        origin: Some(RestrictionOrigin::FailedNotice),
+    };
+    let t = I18n::english().unwrap();
+    assert_eq!(
+        for_staff(&t, &made, &names()),
+        "Since 2026-12-30. The library chose to restrict a patron whose address is missing or \
+         wrong."
+    );
+    assert_eq!(for_patron(&t, &made), "Since 2026-12-30.");
+}

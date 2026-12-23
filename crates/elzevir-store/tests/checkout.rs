@@ -574,6 +574,7 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
     assert_eq!(
         back,
         CheckedIn {
+            note: None,
             patron: Some(library.patron),
             loan: LoanOutcome::Ended { overdue: false },
             returned: None,
@@ -2384,6 +2385,7 @@ fn circulation_keeps_the_category_at_return_after_patron_changes() {
     change(PatronCommand::Update(Box::new(PatronUpdate {
         patron: library.patron,
         row_version: stored.row_version,
+        category_notices: false,
         fields: PatronFields {
             category: new_category,
             reading_history: ReadingHistory::Kept,

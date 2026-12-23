@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The list of servers as the running program uses it
+//! (docs/specs/catalog/copy-cataloging.md, section 1): kept in memory, so a page never
+//! waits on the database for it, and read again after each change, so a search asks the
+//! new list without a restart.
+
+use std::collections::BTreeMap;
+use std::sync::{Arc, PoisonError, RwLock};
+
+use elzevir_app::source_servers::{
+    ServerCommand, ServerEntry, ServerError, ServerId, ServerOutput, ServerRecords, ServerState,
+    SourceServer, SourceServers,
+};
+use elzevir_app::staff::StaffId;
+use elzevir_sources::DraftServer;
+
+/// The library's list, over the store that keeps it. Every change of the running program
+/// goes through here; no other process changes the database meanwhile.
+pub(crate) struct Directory {
+    store: Arc<dyn SourceServers>,
+    servers: RwLock<Vec<SourceServer>>,
+}
+
+impl Directory {
+    /// The list of `store`, after the servers of `elzevir.toml` enter it, once.
+    pub(crate) fn open(
+        store: Arc<dyn SourceServers>,
+        of_file: Vec<ServerEntry>,
+    ) -> Result<Self, String> {
+        if !of_file.is_empty() {
+            let output = store
+                .change_server(None, ServerCommand::EnterFromFile(of_file))
+                .map_err(|error| format!("the servers of [[draft_sources]]: {error}"))?;
+            println!("{}", summary(&output));
+        }
+        let servers = store.servers().map_err(|error| error.to_string())?;
+        Ok(Self {
+            store,
+            servers: RwLock::new(servers),
+        })
+    }
+
+    /// The servers in use that answer with `records`, in the order they are asked.
+    pub(crate) fn asked(&self, records: ServerRecords) -> Vec<DraftServer> {
+        asked(
+            &self.servers.read().unwrap_or_else(PoisonError::into_inner),
+            records,
+        )
+    }
+}
+
+/// Of `servers`, those in use that answer with `records`, in order.
+pub(crate) fn asked(servers: &[SourceServer], records: ServerRecords) -> Vec<DraftServer> {
+    servers
+        .iter()
+        .map(|server| &server.entry)
+        .filter(|entry| entry.records == records && entry.state == ServerState::InUse)
+        .map(DraftServer::from)
+        .collect()
+}
+
+/// What the start says about the file's servers.
+fn summary(output: &ServerOutput) -> String {
+    match output {
+        ServerOutput::Entered(ids) if !ids.is_empty() => format!(
+            "elzevir: {} servers of [[draft_sources]] entered the library's list",
+            ids.len()
+        ),
+        _ => "elzevir: [[draft_sources]] is ignored: the library's list of servers is in the \
+              database"
+            .to_owned(),
+    }
+}
+
+impl SourceServers for Directory {
+    fn servers(&self) -> Result<Vec<SourceServer>, ServerError> {
+        Ok(self
+            .servers
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone())
+    }
+
+    fn marks(&self, staff: StaffId) -> Result<BTreeMap<ServerId, bool>, ServerError> {
+        self.store.marks(staff)
+    }
+
+    fn change_server(
+        &self,
+        staff: Option<StaffId>,
+        command: ServerCommand,
+    ) -> Result<ServerOutput, ServerError> {
+        let output = self.store.change_server(staff, command)?;
+        // Read under the lock, so that of two changes the later list stays.
+        let mut servers = self.servers.write().unwrap_or_else(PoisonError::into_inner);
+        *servers = self.store.servers()?;
+        Ok(output)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use elzevir_app::source_servers::{RecordCharset, RecordSyntax, ServerAccess, Z3950Access};
+    use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+
+    use super::*;
+
+    fn server(name: &str, records: ServerRecords, state: ServerState) -> ServerEntry {
+        ServerEntry {
+            name: name.to_owned(),
+            records,
+            access: ServerAccess::Z3950(Z3950Access {
+                host: "z.example.org".to_owned(),
+                port: 210,
+                databases: vec!["books".to_owned()],
+                syntax: RecordSyntax::Usmarc,
+                charset: RecordCharset::Auto,
+            }),
+            timeout_seconds: 10,
+            country: None,
+            state,
+        }
+    }
+
+    fn names(directory: &Directory, records: ServerRecords) -> Vec<String> {
+        directory
+            .asked(records)
+            .iter()
+            .map(|server| server.name().to_owned())
+            .collect()
+    }
+
+    #[test]
+    fn a_search_asks_the_list_as_it_is_now() {
+        use ServerRecords::{Authority, Bibliographic};
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("elzevir.db");
+        let store =
+            Arc::new(ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap());
+        let db = rusqlite::Connection::open(&path).unwrap();
+        db.execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES (1, 'keeper', 'x');
+             INSERT INTO staff_permissions VALUES (1, 'staff_interface'), (1, 'catalog_servers');",
+        )
+        .unwrap();
+        let file = vec![
+            server("Books", Bibliographic, ServerState::InUse),
+            server("Off", Bibliographic, ServerState::Listed),
+            server("Names", Authority, ServerState::InUse),
+        ];
+        let directory = Directory::open(Arc::clone(&store) as _, file.clone()).unwrap();
+        assert_eq!(names(&directory, Bibliographic), ["Books"]);
+        assert_eq!(names(&directory, Authority), ["Names"]);
+
+        let servers = directory.servers().unwrap();
+        for (index, state) in [(0, ServerState::Hidden), (1, ServerState::InUse)] {
+            directory
+                .change_server(
+                    Some(StaffId(1)),
+                    ServerCommand::SetState {
+                        id: servers[index].id,
+                        row_version: 1,
+                        state,
+                    },
+                )
+                .unwrap();
+        }
+        assert_eq!(names(&directory, Bibliographic), ["Off"]);
+        // A second start with the same file keeps what the library decided.
+        let again = Directory::open(store, file).unwrap();
+        assert_eq!(names(&again, Bibliographic), ["Off"]);
+    }
+
+    #[test]
+    fn the_start_says_what_became_of_the_file() {
+        let entered = summary(&ServerOutput::Entered(vec![ServerId(1), ServerId(2)]));
+        assert_eq!(
+            entered,
+            "elzevir: 2 servers of [[draft_sources]] entered the library's list"
+        );
+        assert!(summary(&ServerOutput::Entered(Vec::new())).contains("ignored"));
+    }
+}

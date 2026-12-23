@@ -54,6 +54,9 @@ pub struct CirculationWork {
     pub waiting_holds: u64,
     /// Notices queued to be printed.
     pub notices_to_print: u64,
+    /// Patrons' notes on loans that nobody has seen; at a branch, of the loans made there
+    /// (docs/specs/circulation/loan-notes.md, item 6).
+    pub loan_notes: u64,
 }
 
 /// The Circulation domain's reading port for the hub page. The page shows each count only

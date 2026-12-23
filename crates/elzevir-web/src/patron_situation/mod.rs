@@ -7,7 +7,9 @@ use elzevir_domain::checkout::{Alert, Confirm, Impossible};
 use elzevir_domain::hold::HoldRefusal;
 use elzevir_domain::situation::{CheckoutLine, SituationLine};
 use elzevir_domain::suspension::RestrictionKind;
-use elzevir_web_templates::{I18n, RestrictionLift, RestrictionRow, SituationAction, SituationRow};
+use elzevir_web_templates::{
+    EnrolmentEnding, I18n, RestrictionLift, RestrictionRow, SituationAction, SituationRow,
+};
 
 use elzevir_app::restrictions::{HeldRestriction, RestrictionCause, StaffRestriction};
 use elzevir_app::staff::Permission;
@@ -30,8 +32,8 @@ pub(crate) struct Allowed {
 }
 
 /// The patron's restrictions as shown: a suspension with its end and calculation, the
-/// restriction of the overdue notices, each with where it came from, or one the staff
-/// placed, with its type, reason, author and day.
+/// restriction of the overdue notices or of a notice that failed, each with where it came
+/// from, or one the staff placed, with its type, reason, author and day.
 pub(crate) fn restriction_rows(
     t: &I18n,
     restrictions: &[HeldRestriction],
@@ -47,6 +49,7 @@ pub(crate) fn restriction_rows(
                         suspension_reason::until_and_why(t, held.end, made)
                     }
                     RestrictionKind::Overdues => t.get("patron-restricted-overdues"),
+                    RestrictionKind::FailedNotice => t.get("patron-restricted-failed-notice"),
                 },
                 detail: Some(suspension_reason::for_staff(t, made, names)),
             },
@@ -290,6 +293,22 @@ pub(crate) async fn shown(
         &restriction_rows(t, restrictions, sources.names),
         (&sources, &allowed),
     )
+}
+
+/// The warning that the enrolment is about to end, with whether this operator renews it.
+/// It stops nothing, so it is no line of the situation (docs/specs/circulation/patrons.md,
+/// item 37).
+pub(crate) async fn enrolment_ending(
+    state: &AppState,
+    session: &ActiveSession,
+    patron: &elzevir_app::patrons::Patron,
+    today: jiff::civil::Date,
+) -> Option<EnrolmentEnding> {
+    let ending = crate::enrolment_ending::warning(state, patron.fields.expires?, today).await?;
+    Some(EnrolmentEnding {
+        text: ending.text(&state.inner.i18n, "patron-enrolment-ending"),
+        renew: session.identity.can(Permission::EditPatrons),
+    })
 }
 
 #[cfg(test)]

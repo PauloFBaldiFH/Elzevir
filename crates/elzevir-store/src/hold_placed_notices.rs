@@ -77,7 +77,7 @@ pub(crate) fn queue(
 }
 
 /// The address without blanks around it, unless nothing is left.
-fn given(address: Option<&str>) -> Option<&str> {
+pub(crate) fn given(address: Option<&str>) -> Option<&str> {
     address.map(str::trim).filter(|address| !address.is_empty())
 }
 

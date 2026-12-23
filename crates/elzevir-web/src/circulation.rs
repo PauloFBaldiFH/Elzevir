@@ -763,7 +763,6 @@ pub(crate) async fn page(
         };
     // The record is open: this patron is the service in progress (interface §24.4, item 5).
     crate::service::begin(state, session, headers, id).await;
-    let chosen_due = crate::chosen_due::field(state, session, headers, (id, outcome.chosen_due));
     // The patron's own branch stands in only without branches to read.
     let desks = match desks(state, at.or(Some(patron.fields.branch))).await {
         Ok(desks) => desks,
@@ -773,11 +772,10 @@ pub(crate) async fn page(
         Ok(messages) => messages,
         Err(response) => return response,
     };
-    let serial_alerts = crate::serials::staff_alerts::patron_rows(state, session, id).await;
+    let (serial_alerts, routing_lists) = crate::serials::patron_rows(state, session, id).await;
     let Ok(send) = crate::security::random_token() else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    let routing_lists = crate::serials::routing_patron::patron_rows(state, session, id).await;
     let sent_notices = crate::notice_center::patron_rows(state, id).await;
     let unsent = sent_notices.is_empty() && serial_alerts.is_empty() && routing_lists.is_empty();
     let may_hold = session.identity.can(Permission::Holds);
@@ -805,6 +803,8 @@ pub(crate) async fn page(
         id: id.0,
         csrf: &session.csrf,
         situation,
+        ending: crate::patron_situation::enrolment_ending(state, session, &patron, day).await,
+        card_length: crate::patron_form_rules::card_length(state).await,
         messages,
         sections,
         section,
@@ -814,7 +814,7 @@ pub(crate) async fn page(
         desks,
         due_preview,
         due_awaiting,
-        chosen_due,
+        chosen_due: crate::chosen_due::field(state, session, headers, (id, outcome.chosen_due)),
         lent_now: crate::undo_checkout::rows(state, session, headers, (id, &current)),
         barcode: outcome.barcode,
         codes: crate::code_list::shown(outcome.codes, &current),
@@ -1145,7 +1145,7 @@ pub(crate) async fn circulate(
                 Ok(names) => names,
                 Err(response) => return response,
             };
-            outcome.notices = crate::checkin_line::card_notices(t, barcode, &back, &names);
+            outcome.notices = crate::checkin_line::card_notices(&state, barcode, &back, &names);
         }
         Ok(Ok(_)) => {}
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
@@ -1619,7 +1619,7 @@ pub(crate) async fn checked_in(
                     desk: desk.0,
                     carried: returns.carried(),
                 });
-            line.notices = facts(t, code, &back, &names);
+            line.notices = facts(t, code, &back, &names, &state.inner.config.time_zone);
             let dated = returned_line(t, code, &back, returned.as_ref(), &at);
             if let (Some(first), Some(dated)) = (line.notices.first_mut(), dated) {
                 *first = dated;

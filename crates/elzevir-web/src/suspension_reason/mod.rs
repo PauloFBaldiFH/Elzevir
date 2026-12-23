@@ -75,6 +75,7 @@ pub(crate) fn for_staff(t: &I18n, made: &RuleRestriction, names: &Names) -> Stri
         Some(RestrictionOrigin::OverdueNotice(notice)) => {
             said.push(by_notice(t, &notice, names));
         }
+        Some(RestrictionOrigin::FailedNotice) => said.push(t.get("suspension-origin-failed")),
     }
     said.join(" ")
 }
@@ -98,6 +99,8 @@ pub(crate) fn for_patron(t: &I18n, made: &RuleRestriction) -> String {
             "level",
             &notice.level.number().to_string(),
         )),
+        // The line before says it whole: which message, and what to correct.
+        Some(RestrictionOrigin::FailedNotice) => {}
     }
     said.join(" ")
 }
