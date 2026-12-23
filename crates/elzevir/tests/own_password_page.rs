@@ -14,6 +14,9 @@ use std::net::SocketAddr;
 use std::path::Path;
 
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore,
+};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
@@ -363,4 +366,34 @@ fn the_api_waits_for_the_change_too() {
     assert!(loans.contains("password_change_required"), "{loans}");
     let own = request(address, "GET", "/api/v1/patron/account", &bearer, "");
     assert_eq!(status(&own), 200, "{own}");
+}
+
+/// What the library saves wins over its file, at the next request
+/// (docs/specs/operations/policy-choices.md, item 36).
+#[test]
+fn a_saved_choice_wins_over_the_file() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path(), "[opac]\npassword_change = false\n");
+    let store = ElzevirStore::open(
+        &data.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let choice = ChoiceKey::PasswordChange;
+    let row_version = store.rows().unwrap().version(choice);
+    submit(
+        &store,
+        WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
+            choice: Choice(choice),
+            value: ChoiceValue::Boolean(true),
+            row_version,
+            reason: None,
+        }),
+    );
+    store.shutdown().unwrap();
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, OLD).unwrap();
+    assert!(request(address, "GET", "/conta", &session, "").contains(PAGE));
+    assert_eq!(status(&request(address, "GET", PAGE, &session, "")), 200);
 }
