@@ -111,6 +111,10 @@ tools that Elzevir runs. Its contracts are in the
 - **Added.** The library decides whether the assistant takes questions
   about patrons at all, and that choice starts off (item 2.12 of the
   specification).
+- **Chosen in the second part.** The Item is found by its barcode, as the
+  search field does with a scan. The counters are the ones that the hubs
+  of Circulation and Patrons show, with their permissions, so there is no
+  second list of them to keep.
 - **Out.** A search for a patron by name made by the model, edits, and
   reading history.
 

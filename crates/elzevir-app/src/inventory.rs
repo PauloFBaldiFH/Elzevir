@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Inventory by reading barcodes off the shelf (docs/specs/catalog/inventory.md).
 
-use elzevir_domain::catalog::{BranchId, CollectionId, ItemId, SublocationId};
+use elzevir_domain::catalog::{BranchId, CollectionId, ItemId, PolicyId, SublocationId};
 use elzevir_domain::inventory::InventoryProblem;
+use elzevir_domain::shelf_order::ShelfScheme;
+use elzevir_domain::shelf_reading::ShelfRange;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use crate::item_status::StatusKind;
 use crate::loans::checked_barcode;
 
 /// Most barcodes one inventory reads (item 2).
@@ -39,8 +42,20 @@ pub struct InventoryArea {
     pub call_number_to: Option<String>,
 }
 
+impl InventoryArea {
+    /// The stretch of shelf of the range, in the order of `scheme`.
+    #[must_use]
+    pub fn range(&self, scheme: ShelfScheme) -> ShelfRange {
+        ShelfRange::of(
+            self.call_number_from.as_deref(),
+            self.call_number_to.as_deref(),
+            scheme,
+        )
+    }
+}
+
 /// Which Items of the area are expected on the shelf (item 4).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InventoryFilters {
     /// Only Items not seen since this day, or never (Koha: `datelastseen`).
     pub not_seen_since: Option<Date>,
@@ -48,6 +63,26 @@ pub struct InventoryFilters {
     pub skip_on_loan: bool,
     /// Leave out the Items waiting for a hold (Koha: `ignore_waiting_holds`).
     pub skip_waiting_holds: bool,
+    /// Only Items of one of these circulation policies; none is any (Koha: `itemtypes`).
+    #[serde(default)]
+    pub policies: Vec<PolicyId>,
+    /// Only Items with one of these numbers of each status named here, 0 being without it
+    /// (Koha: `statushash`).
+    #[serde(default)]
+    pub statuses: Vec<(StatusKind, i64)>,
+}
+
+impl InventoryFilters {
+    /// Whether an Item with `number` of the status `kind` passes.
+    #[must_use]
+    pub fn takes_status(&self, kind: StatusKind, number: i64) -> bool {
+        let mut wanted = self
+            .statuses
+            .iter()
+            .filter(|(of, _)| *of == kind)
+            .peekable();
+        wanted.peek().is_none() || wanted.any(|(_, one)| *one == number)
+    }
 }
 
 /// One reading of the shelf (item 5).
@@ -64,6 +99,8 @@ pub struct InventoryScan {
     pub area: InventoryArea,
     /// Which of its Items are expected.
     pub filters: InventoryFilters,
+    /// The order of its shelves (item 9).
+    pub scheme: ShelfScheme,
     /// Also list the expected Items that were not read (Koha: `compareinv2barcd`).
     pub compare: bool,
     /// Also check the shelf order of the Items read (Koha: `out_of_order`).
@@ -142,6 +179,18 @@ pub fn read_barcodes(text: &str) -> (Vec<String>, BarcodesRead) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_status_is_looked_at_only_when_some_number_of_it_is_marked() {
+        let filters = InventoryFilters {
+            statuses: vec![(StatusKind::Lost, 0), (StatusKind::Lost, 2)],
+            ..InventoryFilters::default()
+        };
+        let takes = |kind, number| filters.takes_status(kind, number);
+        assert!(takes(StatusKind::Lost, 0) && takes(StatusKind::Lost, 2));
+        assert!(!takes(StatusKind::Lost, 1));
+        assert!(takes(StatusKind::Damaged, 3));
+    }
 
     #[test]
     fn barcodes_are_split_checked_and_read_once() {

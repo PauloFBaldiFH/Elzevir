@@ -186,6 +186,46 @@ async function thereAndBack(page, name) {
     return { first, read, gone: seen() };
   });
   assert.deepEqual(moved, { first: { column: 1 }, read: "count", gone: ["column", "field"] }, name);
+  // A total follows its column too, and is offered only what adds up. What is there twice is said.
+  const totals = await page.evaluate(async () => {
+    const { workspace } = window.editor;
+    const settled = () => new Promise((next) => setTimeout(next, 50));
+    const seen = async (part) => {
+      await settled();
+      const { definition, gaps } = window.editor.read();
+      return definition ? part(definition.show) : gaps.map(({ what }) => what);
+    };
+    const added = () => seen(({ rows }) => rows.totals);
+    const columns = [{ field: "id" }, { field: "price" }];
+    window.editor.show({ version: 2, entity: "item", show: { rows: { columns, totals: [2] } } });
+    const found = [await added()];
+    const [id, price] = workspace.getBlocksByType("column");
+    const [total] = workspace.getBlocksByType("total");
+    const offered = total.getField("COLUMN").getOptions(false).length;
+    id.setFieldValue("price", "FIELD0");
+    found.push(await added());
+    id.dispose(true);
+    found.push(await added());
+    price.setFieldValue("id", "FIELD0");
+    found.push(await added());
+
+    const measures = [{ of: { count: "id" } }, { of: { count: "id" }, share: true }];
+    window.editor.show({ version: 2, entity: "item", show: { summary: { measures, totals: true } } });
+    const summary = ({ summary }) => [summary.measures.map(({ share }) => share ?? false), summary.totals ?? false];
+    found.push(await seen(summary));
+    const [report] = workspace.getTopBlocks();
+    const [, share] = workspace.getBlocksByType("measure");
+    report.setFieldValue("FALSE", "TOTALS");
+    found.push(await seen(summary));
+    share.setFieldValue("count", "MEASURE");
+    found.push(await seen(summary));
+    return { found, offered };
+  });
+  assert.deepEqual(
+    totals,
+    { found: [[2], ["again"], [1], ["total"], [[false, true], true], [[false, true], false], ["again"]], offered: 1 },
+    name,
+  );
   // The conditions of the lines a summary keeps are of measures, and those of its rows are of
   // fields; a group of conditions takes the sort it has. A measure follows the type of the field.
   const kept = await page.evaluate(async () => {
