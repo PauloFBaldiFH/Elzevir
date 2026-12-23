@@ -3392,6 +3392,13 @@ checkout-error-needs-confirmation = This checkout needs your confirmation.
 checkout-error-needs-exception = This checkout needs a desk exception with its reason; a confirmation alone does not let it through.
 checkout-error-exception-not-permitted = This account does not have the Desk exceptions permission, so the exception was not opened and nothing was lent.
 checkout-error-on-loan = This item is on loan. Return it first.
+undo-checkout-error-not-on-loan = This loan is no longer open: it was returned or already undone.
+undo-checkout-error-renewed = The loan was renewed after the checkout, so it cannot be undone. Return the item instead.
+undo-checkout-error-charged = The account already has a charge for this loan, so it cannot be undone. Return the item instead.
+undo-checkout-error-noticed = A notice about this loan already went to the patron, so it cannot be undone. Return the item instead.
+undo-checkout-error-item-changed = Something else was done with this item after the checkout, so it cannot be undone. Return the item instead.
+undo-checkout-error-loss-settled = This item was lost, and lending it settled the charges of the loss, so the checkout cannot be undone. Return the item instead.
+undo-checkout-error-not-permitted = Only the account that lent the item, or one with the desk exception permission, undoes the checkout.
 checkout-error-due-not-permitted = This account does not have the Choose the due date permission. Clear the date, or ask an account that has it.
 # The same Item read again for the same patron moments after the checkout.
 checkout-already-done = { $barcode } had already been lent to this patron at { $time }, due { $date }. Nothing was recorded again.
@@ -4686,6 +4693,9 @@ trail-circ-checkout = Lent { $barcode }
 trail-chosen-due = with the due date { $date } asked for at the desk
 trail-desk-exception = through a desk exception: { $reason }.
 trail-desk-exception-note = through a desk exception: { $reason } ({ $note }).
+trail-circ-undo-checkout = Checkout of { $barcode } undone
+trail-undo-reason = because: { $reason }.
+trail-undo-reason-note = because: { $reason } ({ $note }).
 trail-circ-checkin = Returned { $barcode }
 trail-return-date-box = with the return box's date, { $date }.
 trail-return-date-given = with the return date given at the desk, { $date }.
@@ -4713,6 +4723,7 @@ trail-item-hint = Everything recorded about this Item, newest first. A line name
 trail-item-gone = Item number { $item }, which no longer exists
 trail-item-status = { $status }: { $was } → { $became }
 trail-item-circ-checkout = Lent to { $patron }
+trail-item-circ-undo-checkout = Checkout to { $patron } undone
 trail-item-circ-checkin = Returned
 trail-item-circ-renew = Renewed
 trail-item-circ-place-hold = Hold placed by { $patron }
@@ -8848,6 +8859,14 @@ quality-rules-missing = { $count ->
     }
 quality-rules-saved = Rules saved. They are in force now.
 quality-rules-error-stale = Nothing was saved: someone changed these rules meanwhile. What you marked is still here; the counts above are of the rules saved now. Save again to replace them.
+quality-mark = { $count ->
+        [one] { $count } missing
+       *[other] { $count } missing
+    }
+quality-field = The library expects a value here
+quality-filter = To fill in
+quality-filter-any = Any expected property
+quality-filter-measuring = The catalog is still being read for a new rule: this list may still grow.
 
 ## The library's appearance (docs/specs/interface/appearance.md).
 tool-appearance = Appearance
