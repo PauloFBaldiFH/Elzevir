@@ -12,7 +12,7 @@ use super::super::{assert_status, sign_in, start};
 use super::{STUDIO, run, stacks};
 
 /// Sends the form of the editor with these blocks.
-fn blocks(addr: SocketAddr, who: &str, definition: &Value, form: &str) -> String {
+pub(super) fn blocks(addr: SocketAddr, who: &str, definition: &Value, form: &str) -> String {
     let mut encoded = String::new();
     for byte in definition.to_string().bytes() {
         write!(encoded, "%{byte:02X}").unwrap();
@@ -21,7 +21,7 @@ fn blocks(addr: SocketAddr, who: &str, definition: &Value, form: &str) -> String
     run(addr, who, STUDIO, &body)
 }
 
-fn items() -> Value {
+pub(super) fn items() -> Value {
     json!({"version": 1, "columns": ["item_id", "home_branch_id", "withdrawn"],
            "filter": {"equal": "home_branch_id"}})
 }
