@@ -222,8 +222,9 @@ R1 depends on R0. R2 and R3 depend on R1 and can run side by side. The
 first slice of R4 is card `W2-19`, which is therefore built on the new
 engine; it depends on R1 only, and the rest of R4 on R2. R5 and R6 depend
 on R4; R6 also on `W4-06`. R7 depends on R4 and on `W3-01`. The cards of
-R1 to R4 are in [doc 03](../architecture/03-reconstruction-strategy.md),
-"Report Studio: phases R1 to R4".
+R1 to R4 and of R5 to R8 are in
+[doc 03](../architecture/03-reconstruction-strategy.md), in the two
+"Report Studio" sections.
 
 ## Decisions on the open questions
 
