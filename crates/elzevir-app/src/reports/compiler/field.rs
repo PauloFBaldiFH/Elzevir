@@ -445,7 +445,8 @@ fn terms(list: FixedList) -> Option<String> {
         | FixedList::ContentKind
         | FixedList::CarrierKind
         | FixedList::HoldStanding
-        | FixedList::HoldChannel => return None,
+        | FixedList::HoldChannel
+        | FixedList::AccountLineKind => return None,
     };
     let codes = (0..=u8::MAX).filter(|&code| known(code));
     Some(

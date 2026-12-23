@@ -199,6 +199,24 @@ pub enum LineKind {
     Credit(CreditType),
 }
 
+impl LineKind {
+    /// Every kind, the debits first.
+    pub fn all() -> impl Iterator<Item = Self> {
+        let debits = DebitType::ALL.into_iter().map(Self::Debit);
+        debits.chain(CreditType::ALL.into_iter().map(Self::Credit))
+    }
+
+    /// The number a report has for it: the debits from 1 and the credits from 101, each in
+    /// the order of its list (docs/specs/operations/reports.md, "Accounts in a report").
+    #[must_use]
+    pub const fn number(self) -> u8 {
+        match self {
+            Self::Debit(debit) => debit as u8 + 1,
+            Self::Credit(credit) => credit as u8 + 101,
+        }
+    }
+}
+
 /// A line of a patron's account as the staff see it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AccountLine {

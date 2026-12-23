@@ -47,11 +47,13 @@ pub enum EntityId {
     Patron,
     /// One hold, active or ended.
     Hold,
+    /// One debit or credit of a patron's account.
+    AccountLine,
 }
 
 impl EntityId {
     /// Every entity, in the order they are offered.
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 16] = [
         Self::Item,
         Self::Instance,
         Self::Work,
@@ -67,6 +69,7 @@ impl EntityId {
         Self::Loan,
         Self::Patron,
         Self::Hold,
+        Self::AccountLine,
     ];
 
     /// The declaration of this entity.
@@ -88,6 +91,7 @@ impl EntityId {
             Self::Loan => &entities::LOAN,
             Self::Patron => &entities::PATRON,
             Self::Hold => &entities::HOLD,
+            Self::AccountLine => &entities::ACCOUNT_LINE,
         }
     }
 }
@@ -236,6 +240,8 @@ pub enum FixedList {
     HoldStanding,
     /// `crate::holds::HoldChannel`.
     HoldChannel,
+    /// `crate::accounts::LineKind`.
+    AccountLineKind,
 }
 
 /// The list that names the values of a coded field.

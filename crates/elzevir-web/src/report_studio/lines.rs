@@ -3,6 +3,7 @@
 //! questions", item 9). The query already names the coded values of the library; what is left
 //! is the names of the product, amounts, and days.
 
+use elzevir_app::accounts::LineKind;
 use elzevir_app::holds::{HoldChannel, HoldStanding};
 use elzevir_app::material::{CarrierKind, ContentKind};
 use elzevir_app::reports::definition::{
@@ -70,6 +71,12 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
                 HoldStanding::Cancelled => "hold-history-cancelled",
             })
         }),
+        FixedList::AccountLineKind => (LineKind::all())
+            .map(|kind| {
+                let name = t.get(&crate::patron_account::label_key(kind));
+                (kind.number().into(), name)
+            })
+            .collect(),
         FixedList::HoldChannel => all(HoldChannel::ALL, HoldChannel::code, |channel| {
             t.get(match channel {
                 HoldChannel::Staff => "studio-hold-by-staff",

@@ -225,3 +225,17 @@ pub(super) fn c_06() -> Value {
         ]}
     })
 }
+
+/// The 50 patrons who owe the most.
+pub(super) fn c_22() -> Value {
+    json!({
+        "version": 2, "entity": "account_line",
+        "show": {"summary": {
+            "groups": [{"field": "patron.name"}, {"field": "patron.card_number"}],
+            "measures": [{"of": {"sum": "owed"}}],
+            "order": [{"by": {"measure": {"sum": "owed"}}, "descending": true}]
+        }},
+        "filter": {"where": {"field": "owed", "is": {"more": {"amount": 0}}}},
+        "limit": 50
+    })
+}
