@@ -234,6 +234,39 @@ pub fn figures_after<'a>(call_number: &'a str, class: &str, letter: char) -> Opt
     tail.strip_suffix(digits).filter(|found| !found.is_empty())
 }
 
+/// A book number someone recorded apart from its class.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BookNumber<'a> {
+    /// The initial of its Cutter.
+    pub letter: char,
+    /// The figures of its Cutter, as recorded.
+    pub figures: &'a str,
+    /// The small letters after the figures: `x` in `.C66x 2020`.
+    pub mark: &'a str,
+}
+
+/// The Cutter of a recorded book number, such as `.C66 2020`. The date after it belongs to
+/// one edition, so it is left out. `None` when the text does not start with a Cutter, or has
+/// two of them, so that only a person can tell which one is the book's.
+#[must_use]
+pub fn book_number(text: &str) -> Option<BookNumber<'_>> {
+    let mut words = text
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|word| !word.is_empty());
+    let word = words.next().filter(|word| is_cutter(word))?;
+    let letter = word.chars().next()?;
+    let tail = word.strip_prefix(letter)?;
+    let mark = tail.trim_start_matches(|c: char| c.is_ascii_digit());
+    if words.any(is_cutter) || !mark.bytes().all(|c| c.is_ascii_lowercase()) {
+        return None;
+    }
+    Some(BookNumber {
+        letter,
+        figures: tail.strip_suffix(mark)?,
+        mark,
+    })
+}
+
 /// The longest figures compared. No printed table comes near it.
 const MAX_FIGURES: usize = 8;
 
@@ -401,6 +434,26 @@ mod tests {
                 expected,
                 "{call_number}"
             );
+        }
+    }
+
+    #[test]
+    fn a_recorded_book_number_is_read_without_its_date() {
+        for (text, expected) in [
+            (".C66 2020", Some(('C', "66", ""))),
+            ("C6 1999 vol. 2", Some(('C', "6", ""))),
+            (".C66x 2020eb", Some(('C', "66", "x"))),
+            // A date, two Cutters, or something else.
+            ("1999", None),
+            (".B43 C66 2020", None),
+            ("c66 2020", None),
+            ("C66D 2020", None),
+            ("Suppl.", None),
+            ("С66", None),
+            ("", None),
+        ] {
+            let read = book_number(text).map(|book| (book.letter, book.figures, book.mark));
+            assert_eq!(read, expected, "{text}");
         }
     }
 
