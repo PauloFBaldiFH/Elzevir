@@ -64,6 +64,17 @@ pub(crate) struct Item {
     facts: ItemFacts,
 }
 
+impl Item {
+    /// Whose rules lend the Item to a patron of `category`.
+    const fn rules_for(&self, category: PatronCategoryId) -> RuleScopeKey {
+        RuleScopeKey {
+            branch: Some(self.holding_branch),
+            category: Some(category),
+            policy: Some(self.policy),
+        }
+    }
+}
+
 pub(crate) fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Result<Option<Item>> {
     connection
         .query_row(
@@ -540,10 +551,17 @@ fn agreed_due(
     }
 }
 
-/// Asks to confirm a loan that costs something, where the library wants it.
+/// What the loan costs in the `period`, which the check asks to confirm where the library
+/// wants it.
 ///
 /// Koha: `C4::Circulation::CanBookBeIssued` (`RENTALCHARGE`).
-fn ask_rental_fee(check: &mut CheckoutCheck, fees: RentalFees, policy: &CirculationPolicy) {
+fn ask_rental_fee(
+    check: &mut CheckoutCheck,
+    lent: &LentBy<'_>,
+    period: Option<(&Zoned, &Zoned)>,
+    policy: &CirculationPolicy,
+) -> RentalFees {
+    let fees = period.map_or_else(RentalFees::default, |period| lent.fees(period, policy));
     let asks = policy.confirm_rental_fee();
     if let Some(amount) = fees.total().filter(|_| asks.value) {
         check.confirm.push(Confirm::RentalFee {
@@ -551,6 +569,7 @@ fn ask_rental_fee(check: &mut CheckoutCheck, fees: RentalFees, policy: &Circulat
             origin: asks.source,
         });
     }
+    fees
 }
 
 /// What the patron owes, the suspension that holds and how many loans are overdue, when the
@@ -686,11 +705,7 @@ pub(crate) fn checkout(
     if !check.impossible.is_empty() {
         return Err(refused(CheckoutRefusal::Impossible(check.impossible)));
     }
-    let scope = RuleScopeKey {
-        branch: Some(item.holding_branch),
-        category: Some(category),
-        policy: Some(item.policy),
-    };
+    let scope = item.rules_for(category);
     let calendar = read_calendar(connection, item.holding_branch.0).map_err(storage)?;
     let rule = loan_rule(&rules, &scope, USE_DAYS_MODE);
     // The loan as the rules give it, on-site or not: what a shorter loan is measured
@@ -724,11 +739,9 @@ pub(crate) fn checkout(
     };
     let other = (chosen.as_ref(), shortened.as_ref());
     // Without a due date the checkout is refused below.
-    let rental = due.as_ref().map_or_else(
-        |_| RentalFees::default(),
-        |due| lent.fees((&request.at, &agreed_due(due, other, request)), policy),
-    );
-    ask_rental_fee(&mut check, rental, policy);
+    let until = due.as_ref().ok().map(|due| agreed_due(due, other, request));
+    let period = until.as_ref().map(|until| (&request.at, until));
+    let rental = ask_rental_fee(&mut check, &lent, period, policy);
     let mut check = confirmed(connection, (request, actor), check)?;
     let returned_from = return_first(connection, request, item.facts.on_loan, policy)?;
     let due = due.map_err(|_| refused(CheckoutRefusal::NoDueDate))?;

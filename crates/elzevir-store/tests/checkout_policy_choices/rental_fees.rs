@@ -21,9 +21,9 @@ const AT: &str = "2026-11-11T10:00:00-03:00";
 fn recorded(part: &str) -> Vec<Vec<&'static str>> {
     RECORDING
         .lines()
-        .map(|line| line.split('\t').collect::<Vec<_>>())
-        .filter(|cells| cells[0] == part)
-        .map(|cells| cells[1..].to_vec())
+        .filter_map(|line| line.split_once('\t'))
+        .filter(|(name, _)| *name == part)
+        .map(|(_, cells)| cells.split('\t').collect())
         .collect()
 }
 
@@ -31,8 +31,9 @@ fn recorded(part: &str) -> Vec<Vec<&'static str>> {
 fn cents(amount: &str) -> i64 {
     let (whole, part) = amount.split_once('.').unwrap_or((amount, "0"));
     let part = format!("{part:0<2}");
-    assert!(part[2..].bytes().all(|digit| digit == b'0'), "{amount}");
-    whole.parse::<i64>().unwrap() * 100 + part[..2].parse::<i64>().unwrap()
+    let (part, rest) = part.split_at(2);
+    assert!(rest.bytes().all(|digit| digit == b'0'), "{amount}");
+    whole.parse::<i64>().unwrap() * 100 + part.parse::<i64>().unwrap()
 }
 
 fn rule(kind: RuleKind, value: &str) -> CirculationRule {
