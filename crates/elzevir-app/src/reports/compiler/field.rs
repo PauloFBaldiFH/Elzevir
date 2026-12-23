@@ -4,7 +4,7 @@
 use elzevir_domain::catalog::{IdentifierKind, WorkRelationKind};
 
 use super::joins::{Builder, From, Reached, rows};
-use super::text::{TextOrder, YEAR};
+use super::text::{MAIN_CLASS, TextOrder, YEAR};
 use super::{Statement, described};
 use crate::reports::definition::Reach;
 use crate::reports::model::{
@@ -202,6 +202,10 @@ impl Builder<'_> {
             Source::Year(column) => {
                 let (year, _) = YEAR;
                 return FieldSql::plain(format!("{year}({}.{column})", row.alias));
+            }
+            Source::MainClass(column) => {
+                let (class, _) = MAIN_CLASS;
+                return FieldSql::plain(format!("{class}({}.{column})", row.alias));
             }
             Source::Clock(column) => return clock(&format!("{}.{column}", row.alias), kind),
             Source::Entry(entry) => return FieldSql::text(self.entry(&row, entry)),
@@ -474,7 +478,8 @@ fn terms(list: FixedList) -> Option<String> {
         | FixedList::ContentKind
         | FixedList::CarrierKind
         | FixedList::Weekday
-        | FixedList::MonthOfYear => return None,
+        | FixedList::MonthOfYear
+        | FixedList::MainClass => return None,
     };
     let codes = (0..=u8::MAX).filter(|&code| known(code));
     Some(

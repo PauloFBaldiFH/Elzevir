@@ -481,10 +481,12 @@ pub(crate) const fn refusal_code(refusal: &RenewRefusal) -> &'static str {
         RenewRefusal::Refused(RenewalRefusal::TooSoon { .. }) => "too_soon",
         RenewRefusal::NoDueDate => "no_due_date",
         // The OPAC never sends an override or an exception (desk-exceptions.md, item 3),
-        // so the last two do not come; if they did, the patron is sent to the desk.
+        // so the next two do not come, nor does a renewal confirmed as it was shown; if
+        // they did, the patron is sent to the desk.
         RenewRefusal::Restricted
         | RenewRefusal::ExceptionNotPermitted
-        | RenewRefusal::ExceptionReason(_) => "restricted",
+        | RenewRefusal::ExceptionReason(_)
+        | RenewRefusal::Changed => "restricted",
     }
 }
 
@@ -534,6 +536,7 @@ pub(crate) async fn renew(
         desk: None,
         at: now(&state),
         by_patron: Some(patron),
+        as_shown: None,
     };
     let done = tokio::task::spawn_blocking(move || desk.renew_own(patron, request)).await;
     match done {
