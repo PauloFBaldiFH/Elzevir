@@ -685,7 +685,7 @@ const AUTO_RETURN_COLUMN: [(&str, &str); 1] = [(
          CHECK (auto_return_checked_out IN (0, 1))",
 )];
 
-/// The choices about the money of a lost Item (migration 301; policy-choices.md, item 37),
+/// The choices about the money of a lost Item (migration 304; policy-choices.md, item 37),
 /// each empty at first.
 const LOST_ITEM_COLUMNS: [(&str, &str); 4] = [
     (
@@ -710,12 +710,12 @@ const LOST_ITEM_COLUMNS: [(&str, &str); 4] = [
     ),
 ];
 
-/// Migration 301: adds the columns of the choices about the money of a lost Item.
+/// Migration 304: adds the columns of the choices about the money of a lost Item.
 pub(crate) fn add_lost_item_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &LOST_ITEM_COLUMNS)
 }
 
-/// Whether credits pay by themselves (migration 301; policy-choices.md, item 38), empty at
+/// Whether credits pay by themselves (migration 304; policy-choices.md, item 38), empty at
 /// first.
 const AUTO_CREDITS_COLUMN: [(&str, &str); 1] = [(
     "auto_use_credits",
@@ -723,12 +723,12 @@ const AUTO_CREDITS_COLUMN: [(&str, &str); 1] = [(
          CHECK (auto_use_credits IN (0, 1))",
 )];
 
-/// Migration 301: adds the column of the credits that pay by themselves.
+/// Migration 304: adds the column of the credits that pay by themselves.
 pub(crate) fn add_auto_credits_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &AUTO_CREDITS_COLUMN)
 }
 
-/// The row of a title already on loan to the patron (migration 302; policy-choices.md, item
+/// The row of a title already on loan to the patron (migration 305; policy-choices.md, item
 /// 39), empty at first.
 const SEVERAL_COPIES_COLUMN: [(&str, &str); 1] = [(
     "allow_several_copies",
@@ -736,12 +736,12 @@ const SEVERAL_COPIES_COLUMN: [(&str, &str); 1] = [(
          CHECK (allow_several_copies IN (0, 1))",
 )];
 
-/// Migration 302: adds the column of a title already on loan to the patron.
+/// Migration 305: adds the column of a title already on loan to the patron.
 pub(crate) fn add_several_copies_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &SEVERAL_COPIES_COLUMN)
 }
 
-/// Whether the check-in fills the hold by itself (migration 302; policy-choices.md, item
+/// Whether the check-in fills the hold by itself (migration 305; policy-choices.md, item
 /// 40), empty at first.
 const FILL_HOLDS_COLUMN: [(&str, &str); 1] = [(
     "fill_holds_at_checkin",
@@ -749,12 +749,12 @@ const FILL_HOLDS_COLUMN: [(&str, &str); 1] = [(
          CHECK (fill_holds_at_checkin IN (0, 1))",
 )];
 
-/// Migration 302: adds the column of holds filled at check-in.
+/// Migration 305: adds the column of holds filled at check-in.
 pub(crate) fn add_fill_holds_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &FILL_HOLDS_COLUMN)
 }
 
-/// What may be held (migration 302; policy-choices.md, item 41), empty at first.
+/// What may be held (migration 305; policy-choices.md, item 41), empty at first.
 const HOLD_SUBJECT_COLUMNS: [(&str, &str); 2] = [
     (
         "holds_on_damaged_items",
@@ -768,7 +768,7 @@ const HOLD_SUBJECT_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 302: adds the columns of what may be held.
+/// Migration 305: adds the columns of what may be held.
 pub(crate) fn add_hold_subject_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &HOLD_SUBJECT_COLUMNS)
 }
