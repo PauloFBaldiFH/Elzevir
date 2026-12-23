@@ -14,6 +14,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::authority_unlink::LinkedAuthority;
+use elzevir_app::authority_unmerge::{KeptAuthorityMerge, UndoAuthorityMerge};
 use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::source_servers::ServerId;
 use elzevir_app::trail::{
@@ -22,7 +23,7 @@ use elzevir_app::trail::{
 use elzevir_app::undo::Saved;
 use elzevir_app::vendors::VendorId;
 use elzevir_domain::catalog::{AgentId, SubjectId};
-use elzevir_web_templates::{StaffEntityTrail, TrailLine};
+use elzevir_web_templates::{I18n, StaffEntityTrail, TrailLine};
 
 use crate::patron_trail::TrailQuery;
 use crate::session::ActiveSession;
@@ -667,6 +668,8 @@ struct Read {
     branches: BTreeMap<i64, String>,
     /// The last renaming of an authority, which can be undone.
     undo: Option<i64>,
+    /// The merges into an authority that can be undone.
+    merges: Vec<KeptAuthorityMerge>,
 }
 
 async fn history(
@@ -720,6 +723,10 @@ async fn history(
             branches,
             // Of these entities, only an authority's name goes back (undo.md, item 17).
             undo: saved(entity, id).and_then(|saved| crate::undoing::last_of(&*history, saved)),
+            merges: match saved(entity, id) {
+                Some(Saved::Authority(kept)) => history.authority_merges(kept)?,
+                _ => Vec::new(),
+            },
             page: read,
         })
     })
@@ -737,6 +744,12 @@ async fn history(
         .zip(read.whats)
         .map(|(entry, what)| TrailLine {
             undo: (Some(entry.seq) == read.undo).then(|| crate::undoing::address(entry.seq)),
+            unmerge: read
+                .merges
+                .iter()
+                .filter(|merge| merge.merge == entry.seq)
+                .map(|merge| unmerging(t, merge))
+                .collect(),
             ..words.line(entry, what)
         })
         .collect();
@@ -762,6 +775,19 @@ async fn history(
         pages: u64::try_from(pages).unwrap_or(u64::MAX),
         address: (kept.address)(id),
     })
+}
+
+/// "Undo the merge of …", and where.
+fn unmerging(t: &I18n, merge: &KeptAuthorityMerge) -> (String, String) {
+    let (removed, heading) = &merge.removed;
+    let undo = UndoAuthorityMerge {
+        merge: merge.merge,
+        removed: *removed,
+    };
+    (
+        t.get_with("undo-authority-link", "heading", heading),
+        crate::authority_unmerging::address(undo),
+    )
 }
 
 /// What of `entity` a save can be undone in.

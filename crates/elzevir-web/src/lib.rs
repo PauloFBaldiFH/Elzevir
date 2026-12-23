@@ -29,6 +29,7 @@ mod authority_list;
 mod authority_merge;
 mod authority_station;
 mod authority_unlink;
+mod authority_unmerging;
 mod authority_unrecorded;
 mod authority_unused;
 mod authority_works;
