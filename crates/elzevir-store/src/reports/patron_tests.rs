@@ -4,7 +4,7 @@
 
 use elzevir_app::reports::compiler::{CompileError, Filled};
 use elzevir_app::reports::definition::open;
-use elzevir_app::reports::run::{Asked, DEADLINE, ReportPage, RunError};
+use elzevir_app::reports::run::{Asked, DEADLINE, Piece, ReportPage, RunError};
 use elzevir_app::staff::{Permission, StaffId};
 use jiff::civil::{Date, date};
 use rusqlite::Connection;
@@ -95,13 +95,17 @@ fn ask_on(
         StaffId(operator),
         filled,
         DEADLINE,
-        &mut |line| {
-            lines.push(line);
+        &mut |piece| {
+            if let Piece::Line(line) = piece {
+                lines.push(line);
+            }
             std::ops::ControlFlow::Continue(())
         },
     );
     match (&read, file) {
-        (Ok(page), Ok(personal)) => assert_eq!((&page.lines, &page.personal), (&lines, &personal)),
+        (Ok(page), Ok(file)) => {
+            assert_eq!((&page.lines, &page.personal), (&lines, &file.personal));
+        }
         (Err(read), Err(file)) => assert_eq!(*read, file),
         (read, file) => panic!("{read:?}, {file:?}"),
     }

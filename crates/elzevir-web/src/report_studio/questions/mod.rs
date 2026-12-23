@@ -439,7 +439,7 @@ fn label(t: &I18n, asked: Asked) -> String {
             t.get(relation.label)
         }
         (_, through) => {
-            let name = lines::heading(t, through, asked.field);
+            let name = lines::heading(t, through, asked.field, asked.part);
             match asked.measure {
                 Some(of) => lines::measuring(t, &of, &name),
                 None => name,
@@ -551,6 +551,13 @@ fn refusal(t: &I18n, error: &RunError) -> (StatusCode, String) {
                 t.get_numbers(key, &[("seconds", limit.as_secs())]),
             )
         }
+        RunError::TooWide { most } => (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            t.get_numbers(
+                "studio-run-too-wide",
+                &[("most", u64::try_from(*most).unwrap_or(u64::MAX))],
+            ),
+        ),
         RunError::Unavailable(_) => (StatusCode::SERVICE_UNAVAILABLE, t.get("studio-run-failed")),
     }
 }

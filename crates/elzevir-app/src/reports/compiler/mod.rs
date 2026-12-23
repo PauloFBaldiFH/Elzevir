@@ -23,13 +23,16 @@ use elzevir_domain::acquisitions::totals::FundValues;
 use elzevir_domain::catalog::{BranchId, Money};
 use jiff::civil::Date;
 
-use super::definition::{Answer, Asked, Checked};
+use super::definition::{Answer, Asked, Checked, Show};
 use super::model::{Entity, Exposure, Field, Scope};
 use crate::staff::Permission;
 pub use described::{RESOURCE, WordRule};
 pub use field::names;
 use joins::Builder;
-pub use text::{FUNCTIONS, Rule, YEAR};
+pub use text::{FUNCTIONS, MAIN_CLASS, NumberRule, Rule, YEAR};
+
+/// Columns the values of one field can make at most, all measures together.
+pub const MAX_ACROSS: usize = 100;
 
 /// The account that runs a report, as the report model sees it.
 #[derive(Debug, Clone, Copy)]
@@ -61,12 +64,31 @@ pub struct Filled<'a> {
 pub struct Query {
     lines: Statement,
     total: Statement,
+    totals: bool,
     limit: Option<u32>,
     of_branches: bool,
     personal: Vec<&'static str>,
+    across: Option<Across>,
+}
+
+/// The values a report has a column for, to be read before its lines are.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Across {
+    /// Each value and what is shown of it, in the order of the columns, and one more than
+    /// `most` when there are more.
+    pub heads: Statement,
+    /// How many there can be.
+    pub most: usize,
 }
 
 impl Query {
+    /// What to read, and give to [`compile_across`], when the values of a field are columns.
+    /// Without it, the lines have only the measures of the whole line.
+    #[must_use]
+    pub const fn across(&self) -> Option<&Across> {
+        self.across.as_ref()
+    }
+
     /// Up to `most` lines after the first `skip`, in the order of the report.
     #[must_use]
     pub fn lines(&self, skip: u64, most: u64) -> Statement {
@@ -96,10 +118,17 @@ impl Query {
         &self.personal
     }
 
-    /// How many lines there are in all: one number.
+    /// One line: how many lines there are in all and, when the report has totals, what each
+    /// column comes to, with nothing for a column that has none.
     #[must_use]
     pub const fn total(&self) -> &Statement {
         &self.total
+    }
+
+    /// Whether the report has a line of totals.
+    #[must_use]
+    pub const fn totals(&self) -> bool {
+        self.totals
     }
 }
 
@@ -191,7 +220,20 @@ pub enum CompileError {
 /// # Errors
 /// Returns why this account cannot read the report with these answers.
 pub fn compile(filled: Filled<'_>, access: Access<'_>) -> Result<Query, CompileError> {
-    compile_under(filled, access, DECLARED)
+    compile_under(filled, access, DECLARED, &[])
+}
+
+/// The query of a report with a column for each of these values, which [`Query::across`] reads.
+/// They come after the groups and the measures of the whole line, each with every measure.
+///
+/// # Errors
+/// As [`compile`].
+pub fn compile_across(
+    filled: Filled<'_>,
+    access: Access<'_>,
+    heads: &[Option<Bound>],
+) -> Result<Query, CompileError> {
+    compile_under(filled, access, DECLARED, heads)
 }
 
 /// Where the compiler learns what an account may read. Always the model, except in the tests
@@ -211,18 +253,36 @@ fn compile_under(
     filled: Filled<'_>,
     access: Access<'_>,
     rules: Rules,
+    heads: &[Option<Bound>],
 ) -> Result<Query, CompileError> {
     fit(filled.report, filled.answers)?;
     let definition = filled.report.definition();
     let builder = || Builder::new(filled, access, rules);
     let limit = definition.limit.map(std::num::NonZeroU32::get);
-    let (lines, of_branches, personal) = builder().lines(definition)?;
+    let totals = match &definition.show {
+        Show::Rows(rows) => !rows.totals.is_empty(),
+        // Without groups, its one line is the total.
+        Show::Summary(summary) => summary.totals && !summary.groups.is_empty(),
+    };
+    let (lines, of_branches, mut personal) = builder().lines(definition, heads)?;
+    let (across, named) = builder().across(definition)?;
+    // Its values are read whatever the lines have.
+    let unnamed: Vec<_> = (named.into_iter())
+        .filter(|name| !personal.contains(name))
+        .collect();
+    personal.extend(unnamed);
     Ok(Query {
         lines,
         of_branches,
         personal,
-        total: builder().total(definition, limit)?,
+        total: if totals {
+            builder().totals(definition, limit, heads)?
+        } else {
+            builder().total(definition, limit)?
+        },
+        totals,
         limit,
+        across,
     })
 }
 

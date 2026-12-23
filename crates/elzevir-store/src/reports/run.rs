@@ -6,11 +6,14 @@ use std::ops::ControlFlow;
 use std::time::{Duration, Instant};
 
 use elzevir_app::reports::compiler::{
-    Access, Bound, FUNCTIONS, Filled, Query, RESOURCE, Statement, YEAR, compile, names,
+    Access, Bound, FUNCTIONS, Filled, MAIN_CLASS, Query, RESOURCE, Statement, YEAR, compile,
+    compile_across, names,
 };
 use elzevir_app::reports::model::{CodeList, EntityId};
 use elzevir_app::reports::projections::STUDIO;
-use elzevir_app::reports::run::{Asked, MAX_PAGE, Narrow, ReportPage, RunError};
+use elzevir_app::reports::run::{
+    Asked, Heads, MAX_PAGE, Narrow, Piece, ReportPage, RunError, Totals, Visited,
+};
 use elzevir_app::reports::search_text;
 use elzevir_app::reports::studio::Cell;
 use elzevir_app::staff::{Permission, StaffId};
@@ -47,7 +50,7 @@ pub(super) fn page_with(
         STUDIO,
         asked.filled,
         limit,
-        |tx, query, branches| {
+        |tx, query, heads, branches| {
             let lines = query.lines(asked.skip, asked.most.min(MAX_PAGE));
             let mut page = Vec::new();
             read(tx, &lines, |line| {
@@ -55,12 +58,12 @@ pub(super) fn page_with(
                 ControlFlow::Continue(())
             })?;
             between();
-            let total = tx
-                .prepare(&query.total().sql)?
-                .query_row(params_from_iter(bound(query.total())), |row| row.get(0))?;
+            let (total, totals) = totals(tx, query)?;
             Ok(ReportPage {
+                heads,
                 lines: page,
-                total: super::count(total),
+                total,
+                totals,
                 branches: query.of_branches().then_some(branches),
                 personal: query.personal().to_vec(),
             })
@@ -68,19 +71,57 @@ pub(super) fn page_with(
     )
 }
 
-/// Gives every line to `visit` until it breaks, and the personal fields read.
+/// How many lines there are, and what their columns come to when the report has totals.
+fn totals(db: &Connection, query: &Query) -> rusqlite::Result<(u64, Option<Totals>)> {
+    let statement = query.total();
+    let mut prepared = db.prepare(&statement.sql)?;
+    let width = prepared.column_count();
+    prepared.query_row(params_from_iter(bound(statement)), |row| {
+        let totals = (query.totals())
+            .then(|| (1..width).map(|at| cell(row.get(at)?)).collect())
+            .transpose()?;
+        Ok((super::count(row.get(0)?), totals))
+    })
+}
+
+/// Gives every line to `visit` until it breaks, and returns the totals when it does not, with
+/// the personal fields read.
 pub(super) fn visit(
     db: &mut Connection,
     operator: StaffId,
     filled: Filled<'_>,
     limit: Duration,
-    visit: &mut dyn FnMut(Vec<Option<Cell>>) -> ControlFlow<()>,
-) -> Result<Vec<&'static str>, RunError> {
+    visit: &mut dyn FnMut(Piece) -> ControlFlow<()>,
+) -> Result<Visited, RunError> {
     let needed = [STUDIO, &[Permission::ReportExport]].concat();
-    reading(db, operator, &needed, filled, limit, |tx, query, _| {
-        read(tx, &query.lines(0, u64::MAX), visit)?;
-        Ok(query.personal().to_vec())
-    })
+    reading(
+        db,
+        operator,
+        &needed,
+        filled,
+        limit,
+        |tx, query, heads, _| {
+            let personal = query.personal().to_vec();
+            let mut whole = visit(Piece::Heads(heads)).is_continue();
+            if !whole {
+                return Ok(Visited {
+                    totals: None,
+                    personal,
+                });
+            }
+            read(tx, &query.lines(0, u64::MAX), |line| {
+                let next = visit(Piece::Line(line));
+                whole = next.is_continue();
+                next
+            })?;
+            let totals = if whole && query.totals() {
+                totals(tx, query)?.1
+            } else {
+                None
+            };
+            Ok(Visited { totals, personal })
+        },
+    )
 }
 
 /// Gives this connection the rules a compiled report applies to a text.
@@ -109,13 +150,15 @@ pub(super) fn lend(db: &Connection) -> rusqlite::Result<()> {
             },
         )?;
     }
-    let (name, rule) = YEAR;
-    db.create_scalar_function(name, 1, pure, move |given| {
-        Ok(match given.get_raw(0) {
-            ValueRef::Text(text) => rule(&String::from_utf8_lossy(text)),
-            _ => None,
-        })
-    })
+    for (name, rule) in [YEAR, MAIN_CLASS] {
+        db.create_scalar_function(name, 1, pure, move |given| {
+            Ok(match given.get_raw(0) {
+                ValueRef::Text(text) => rule(&String::from_utf8_lossy(text)),
+                _ => None,
+            })
+        })?;
+    }
+    Ok(())
 }
 
 /// Reads a report as this account may, all of it at one instant, until the deadline.
@@ -125,7 +168,7 @@ fn reading<T>(
     needed: &[Permission],
     filled: Filled<'_>,
     limit: Duration,
-    read: impl FnOnce(&Connection, &Query, Vec<String>) -> rusqlite::Result<T>,
+    read: impl FnOnce(&Connection, &Query, Heads, Vec<String>) -> rusqlite::Result<T>,
 ) -> Result<T, RunError> {
     let failed = |error: rusqlite::Error| {
         if error.sqlite_error_code() == Some(ErrorCode::OperationInterrupted) {
@@ -167,8 +210,39 @@ fn reading<T>(
         permissions: &permissions,
         funds: &funds,
     };
-    let query = compile(filled, access)?;
-    read(&tx, &query, names).map_err(failed)
+    let mut query = compile(filled, access)?;
+    let mut shown = Heads::new();
+    if let Some(across) = query.across() {
+        let (values, cells): (Vec<_>, Heads) = heads(&tx, &across.heads)
+            .map_err(failed)?
+            .into_iter()
+            .unzip();
+        if values.len() > across.most {
+            return Err(RunError::TooWide { most: across.most });
+        }
+        query = compile_across(filled, access, &values)?;
+        shown = cells;
+    }
+    read(&tx, &query, shown, names).map_err(failed)
+}
+
+/// Each value of the field across, as it is stored and as it is shown.
+pub(super) fn heads(
+    db: &Connection,
+    statement: &Statement,
+) -> rusqlite::Result<Vec<(Option<Bound>, Option<Cell>)>> {
+    db.prepare(&statement.sql)?
+        .query_map(params_from_iter(bound(statement)), |row| {
+            let value = match row.get(0)? {
+                Value::Null => None,
+                Value::Integer(number) => Some(Bound::Integer(number)),
+                Value::Text(text) => Some(Bound::Text(text)),
+                // No field of the report model holds one.
+                Value::Real(_) | Value::Blob(_) => return Err(rusqlite::Error::InvalidQuery),
+            };
+            Ok((value, cell(row.get(1)?)?))
+        })?
+        .collect()
 }
 
 /// The funds of any budget the account may use (docs/specs/acquisitions/budgets.md, item 12), by

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The saved reports of the acceptance corpus that phase R1 answers, run whole over a small
+//! The saved reports of the acceptance corpus that phases R1 and R2 answer, run whole over a small
 //! fictional library (docs/specs/operations/report-acceptance-corpus.md).
 
 use elzevir_app::description::concept;
 use elzevir_app::reports::compiler::{Filled, Given};
 use elzevir_app::reports::definition::open;
+use elzevir_app::reports::ready::Ready;
 use elzevir_app::reports::run::{Asked, DEADLINE};
 use elzevir_app::reports::studio::Cell;
 use elzevir_app::staff::StaffId;
@@ -70,9 +71,13 @@ fn library() -> (tempfile::TempDir, rusqlite::Connection) {
     (dir, db)
 }
 
-/// The report as a sheet, one text a line, with its total checked.
 fn sheet(body: &Value, answers: &[Given]) -> Vec<String> {
     let (dir, _db) = library();
+    sheet_of(&dir, body, answers)
+}
+
+/// The report as a sheet, one text a line, with its total checked.
+fn sheet_of(dir: &tempfile::TempDir, body: &Value, answers: &[Given]) -> Vec<String> {
     let report = open(&body.to_string()).unwrap();
     let answers: Vec<_> = answers.iter().map(|given| vec![given.clone()]).collect();
     let asked = Asked {
@@ -198,4 +203,46 @@ fn c_23_lists_what_was_published_between_two_years() {
         ]
     );
     assert!(between(1999, 2004).is_empty());
+}
+
+fn ready(ready: Ready) -> Value {
+    serde_json::from_str(ready.definition()).unwrap()
+}
+
+#[test]
+fn c_16_counts_the_works_of_each_author_once() {
+    let (dir, db) = library();
+    // The second is named twice in one Work, as author and as translator, and the third
+    // files under its letter without the accent.
+    db.execute_batch(
+        "INSERT INTO agents (id, kind, heading) VALUES
+            (3, 1, 'Ávila, Bia'), (4, 1, 'Sem obras');
+         INSERT INTO contributions (work_id, position, agent_id, is_primary) VALUES
+            (100, 2, 2, 0), (102, 0, 3, 1);",
+    )
+    .unwrap();
+    assert_eq!(
+        sheet_of(&dir, &ready(Ready::Authors), &[]),
+        ["Ávila, Bia | 1", "Lima, Ada | 1", "Souza, Rui | 2"]
+    );
+}
+
+#[test]
+fn c_24_ranks_the_50_publishers_with_the_most_titles() {
+    let (dir, db) = library();
+    // Publisher n has n Instances, besides the two of the library and one with none.
+    db.execute_batch(
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 60),
+              m(i) AS (SELECT i FROM n)
+         INSERT INTO instances (work_id, title, publisher)
+         SELECT 102, 'T', printf('House %02d', n.i) FROM n JOIN m ON m.i <= n.i;
+         INSERT INTO instances (work_id, title, publisher) VALUES (102, 'T', '');",
+    )
+    .unwrap();
+    let lines = sheet_of(&dir, &ready(Ready::Publishers), &[]);
+    let expected: Vec<_> = (11..=60)
+        .rev()
+        .map(|n| format!("House {n:02} | {n}"))
+        .collect();
+    assert_eq!(lines, expected);
 }

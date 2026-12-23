@@ -4,27 +4,140 @@
 use super::field::FieldSql;
 use super::joins::{Builder, From};
 use super::text::TextOrder;
-use super::{Bound, CompileError, Statement};
+use super::{Across, Bound, CompileError, MAX_ACROSS, Statement};
 use crate::reports::definition::{
-    By, Definition, ListColumn, Measurement, Rank, Ranked, Reach, ReachMany, Read, Rows, Show,
-    Shown, Summary,
+    By, Definition, ListColumn, Measure, Measurement, Rank, Ranked, Reach, ReachMany, Read, Rows,
+    Show, Shown, Summary,
 };
 
 type Report = Definition<Reach, ReachMany>;
 
-type Lines = (Statement, bool, Vec<&'static str>);
+/// The statement of the lines, whether the branches limit it, and the personal fields it reads.
+type Compiled = (Statement, bool, Vec<&'static str>);
+
+/// What reads the values across, and the personal fields it reads.
+type Heads = (Option<Across>, Vec<&'static str>);
+
+/// The rows of a report with their value of the field across.
+const ACROSS: &str = "across";
+
+/// What each percentage of a report with values across is of.
+const WHOLE: &str = "whole";
+
+/// The parts of the statement that reads the lines.
+struct Lines {
+    /// What comes before `SELECT`.
+    with: String,
+    columns: Vec<String>,
+    /// From `FROM` on, without the order.
+    rows: String,
+    order: Vec<String>,
+    /// The sum and the count each mean of a summary is made of, for its total.
+    parts: Vec<String>,
+}
+
+impl Lines {
+    fn sql(&self) -> String {
+        let Self {
+            with,
+            columns,
+            rows,
+            order,
+            ..
+        } = self;
+        let columns = columns.join(", ");
+        if order.is_empty() {
+            format!("{with}SELECT {columns}\n{rows}")
+        } else {
+            format!(
+                "{with}SELECT {columns}\n{rows}\nORDER BY {}",
+                order.join(", ")
+            )
+        }
+    }
+}
 
 impl Builder<'_> {
     /// Every line of the report, in its order, and whether the branches of the account limit
     /// what it reads, and the personal fields it uses.
-    pub(super) fn lines(mut self, report: &Report) -> Result<Lines, CompileError> {
+    pub(super) fn lines(
+        mut self,
+        report: &Report,
+        heads: &[Option<Bound>],
+    ) -> Result<Compiled, CompileError> {
         let mut from = self.from(report.entity);
-        let sql = match &report.show {
+        let lines = match &report.show {
             Show::Rows(rows) => self.of_rows(&mut from, rows, report),
-            Show::Summary(summary) => self.of_summary(&mut from, summary, report),
+            Show::Summary(summary) => self.of_summary(&mut from, summary, report, heads),
         };
         let (limited, personal) = (self.limited(), self.personal());
-        Ok((self.finish(sql)?, limited, personal))
+        Ok((self.finish(lines.sql())?, limited, personal))
+    }
+
+    /// The number of lines and what their columns come to. It reads the very lines of the
+    /// report, so a total is of what is shown, first lines and lines kept included.
+    pub(super) fn totals(
+        mut self,
+        report: &Report,
+        limit: Option<u32>,
+        heads: &[Option<Bound>],
+    ) -> Result<Statement, CompileError> {
+        let mut from = self.from(report.entity);
+        let (mut lines, totals) = match &report.show {
+            Show::Rows(rows) => {
+                let lines = self.of_rows(&mut from, rows, report);
+                let totals = (1..=lines.columns.len())
+                    .map(|place| {
+                        if rows.totals.contains(&place) {
+                            format!("sum(c{place})")
+                        } else {
+                            "NULL".to_owned()
+                        }
+                    })
+                    .collect::<Vec<_>>();
+                (lines, totals)
+            }
+            Show::Summary(summary) => {
+                let mut lines = self.of_summary(&mut from, summary, report, heads);
+                let mut totals = vec!["NULL".to_owned(); summary.groups.len()];
+                let mut parts = lines.columns.len();
+                for _ in 0..=heads.len() {
+                    for measure in &summary.measures {
+                        let place = totals.len() + 1;
+                        totals.push(match &measure.of {
+                            Measurement::Count(_) | Measurement::Sum(_) => format!("sum(c{place})"),
+                            Measurement::Least(_) => format!("min(c{place})"),
+                            Measurement::Greatest(_) => format!("max(c{place})"),
+                            // A value in two lines would count twice.
+                            Measurement::Distinct(_) => "NULL".to_owned(),
+                            // The mean of the whole is not that of the means: it takes what
+                            // they are made of.
+                            Measurement::Average(_) => {
+                                parts += 2;
+                                format!("1.0 * sum(c{}) / sum(c{parts})", parts - 1)
+                            }
+                        });
+                    }
+                }
+                lines.columns.append(&mut lines.parts);
+                (lines, totals)
+            }
+        };
+        let last = if let Some(limit) = limit {
+            format!("\nLIMIT {}", self.bind(Bound::Integer(limit.into())))
+        } else {
+            lines.order.clear();
+            String::new()
+        };
+        let columns: Vec<_> = (1..=lines.columns.len())
+            .map(|place| format!("c{place}"))
+            .collect();
+        self.finish(format!(
+            "WITH line({}) AS ({}{last})\nSELECT count(*), {} FROM line",
+            columns.join(", "),
+            lines.sql(),
+            totals.join(", ")
+        ))
     }
 
     /// The number of lines. It joins only what decides them.
@@ -63,7 +176,7 @@ impl Builder<'_> {
         from: &mut From,
         rows: &Rows<Reach, ReachMany>,
         report: &Report,
-    ) -> String {
+    ) -> Lines {
         let columns: Vec<_> = rows
             .columns
             .iter()
@@ -95,23 +208,68 @@ impl Builder<'_> {
             order.push(if by.descending { what + " DESC" } else { what });
         }
         order.extend(from.key());
-        let rows = self.passing(from, report);
-        format!(
-            "SELECT {}\n{rows}\nORDER BY {}",
-            columns.join(", "),
-            order.join(", ")
-        )
+        Lines {
+            with: String::new(),
+            columns,
+            rows: self.passing(from, report),
+            order,
+            parts: Vec::new(),
+        }
     }
 
-    fn of_summary(&mut self, from: &mut From, summary: &Summary<Reach>, report: &Report) -> String {
+    fn of_summary(
+        &mut self,
+        from: &mut From,
+        summary: &Summary<Reach>,
+        report: &Report,
+        heads: &[Option<Bound>],
+    ) -> Lines {
         let groups: Vec<_> = summary
             .groups
             .iter()
             .map(|group| self.field(from, &group.field))
             .collect();
         let mut shown: Vec<_> = groups.iter().map(FieldSql::shown).collect();
-        for measure in &summary.measures {
-            shown.push(self.measured(from, &measure.of));
+        let mut parts = Vec::new();
+        let mut wholes: Vec<_> = (summary.measures.iter())
+            .map(|measure| measure.share.then(|| self.whole(&measure.of, report)))
+            .collect();
+        // With many columns, what a percentage is of is still read once.
+        let mut set_down = Vec::new();
+        if !heads.is_empty() {
+            for whole in wholes.iter_mut().flatten() {
+                let place = set_down.len() + 1;
+                set_down.push(std::mem::replace(
+                    whole,
+                    format!("(SELECT w{place} FROM {WHOLE})"),
+                ));
+            }
+        }
+        // The whole line first, and then the rows of it with each value.
+        let every = heads.iter().map(|head| {
+            Some(match head {
+                Some(value) => format!("{ACROSS}.value = {}", self.bind(value.clone())),
+                None => format!("{ACROSS}.value IS NULL"),
+            })
+        });
+        let every: Vec<_> = std::iter::once(None).chain(every).collect();
+        let measures = || summary.measures.iter().zip(&wholes);
+        for (only, (Measure { of, .. }, whole)) in
+            (every.iter()).flat_map(|only| measures().map(move |measure| (only, measure)))
+        {
+            let value = self.measured_when(from, of, only.as_deref());
+            shown.push(match whole {
+                Some(whole) => format!("100.0 * {value} / {whole}"),
+                None => value,
+            });
+            if let Measurement::Average(reach) = of {
+                for part in [
+                    Measurement::Sum(reach.clone()),
+                    Measurement::Count(reach.clone()),
+                ] {
+                    parts.push(self.measured_when(from, &part, only.as_deref()));
+                }
+            }
         }
         let keys: Vec<_> = groups.iter().map(FieldSql::held).collect();
         let mut order = Vec::new();
@@ -148,17 +306,86 @@ impl Builder<'_> {
         }
         order.extend(ties);
         let kept = self.having(from, summary);
-        let rows = self.passing(from, report);
-        let order = if order.is_empty() {
-            String::new()
-        } else {
-            format!("\nORDER BY {}", order.join(", "))
+        let (with, rows) = match &summary.across {
+            Some(across) if !heads.is_empty() => self.with_across(from, across, report, &set_down),
+            _ => (String::new(), self.passing(from, report)),
         };
-        format!(
-            "SELECT {}\n{rows}{}{kept}{order}",
-            shown.join(", "),
-            grouped(&keys)
-        )
+        Lines {
+            with,
+            columns: shown,
+            rows: format!("{rows}{}{kept}", grouped(&keys)),
+            order,
+            parts,
+        }
+    }
+
+    /// The rows that pass, each with its value of the field across. They are set down first,
+    /// so what that field takes to work out is done once for a row and not for each column.
+    fn with_across(
+        &mut self,
+        from: &mut From,
+        across: &Reach,
+        report: &Report,
+        wholes: &[String],
+    ) -> (String, String) {
+        let mut rows = self.from(report.entity);
+        let value = self.field(&mut rows, across).held();
+        let columns: Vec<_> = std::iter::once(value).chain(rows.key()).collect();
+        let names: Vec<_> = (1..columns.len()).map(|key| format!("k{key}")).collect();
+        let mut set_down = vec![format!(
+            "{ACROSS}(value, {}) AS MATERIALIZED (SELECT {} {})",
+            names.join(", "),
+            columns.join(", "),
+            self.passing(&mut rows, report)
+        )];
+        if !wholes.is_empty() {
+            let names: Vec<_> = (1..=wholes.len()).map(|at| format!("w{at}")).collect();
+            set_down.push(format!(
+                "{WHOLE}({}) AS MATERIALIZED (SELECT {})",
+                names.join(", "),
+                wholes.join(", ")
+            ));
+        }
+        let with = format!("WITH {}\n", set_down.join(",\n"));
+        from.led_by(ACROSS);
+        let within = from
+            .within()
+            .map_or_else(String::new, |within| format!("\nWHERE {within}"));
+        (with, format!("FROM {}{within}", from.sql()))
+    }
+
+    /// The values of the field across, in its order, over the rows that pass, and the personal
+    /// fields it uses.
+    pub(super) fn across(mut self, report: &Report) -> Result<Heads, CompileError> {
+        let Show::Summary(Summary {
+            across: Some(across),
+            measures,
+            ..
+        }) = &report.show
+        else {
+            return Ok((None, Vec::new()));
+        };
+        let mut from = self.from(report.entity);
+        let field = self.field(&mut from, across);
+        let rows = self.passing(&mut from, report);
+        let most = MAX_ACROSS / measures.len().max(1);
+        let sql = format!(
+            "SELECT {held}, {}\n{rows}\nGROUP BY {held}\nORDER BY {}, {held}\nLIMIT {}",
+            field.shown(),
+            field.sorted(),
+            most + 1,
+            held = field.held(),
+        );
+        let personal = self.personal();
+        let heads = self.finish(sql)?;
+        Ok((Some(Across { heads, most }), personal))
+    }
+
+    /// A measure of every row that passes the filter, read apart, before any line is left out.
+    fn whole(&mut self, of: &Measurement<Reach>, report: &Report) -> String {
+        let mut from = self.from(report.entity);
+        let value = self.measured(&mut from, of);
+        format!("(SELECT {value} {})", self.passing(&mut from, report))
     }
 
     /// Which lines of the summary stay.
@@ -198,15 +425,35 @@ impl Builder<'_> {
     }
 
     pub(super) fn measured(&mut self, from: &mut From, of: &Measurement<Reach>) -> String {
+        self.measured_when(from, of, None)
+    }
+
+    /// The measure of the rows `only` is true for, or of all.
+    fn measured_when(
+        &mut self,
+        from: &mut From,
+        of: &Measurement<Reach>,
+        only: Option<&str>,
+    ) -> String {
+        let field = self.field(from, of.field());
+        let value = match of {
+            Measurement::Count(_) | Measurement::Distinct(_) => field.held(),
+            Measurement::Sum(_)
+            | Measurement::Average(_)
+            | Measurement::Least(_)
+            | Measurement::Greatest(_) => field.compared(),
+        };
+        let value = match only {
+            Some(only) => format!("CASE WHEN {only} THEN {value} END"),
+            None => value,
+        };
         match of {
-            Measurement::Count(reach) => format!("count({})", self.field(from, reach).held()),
-            Measurement::Distinct(reach) => {
-                format!("count(DISTINCT {})", self.field(from, reach).held())
-            }
-            Measurement::Sum(reach) => format!("sum({})", self.field(from, reach).compared()),
-            Measurement::Average(reach) => format!("avg({})", self.field(from, reach).compared()),
-            Measurement::Least(reach) => format!("min({})", self.field(from, reach).compared()),
-            Measurement::Greatest(reach) => format!("max({})", self.field(from, reach).compared()),
+            Measurement::Count(_) => format!("count({value})"),
+            Measurement::Distinct(_) => format!("count(DISTINCT {value})"),
+            Measurement::Sum(_) => format!("sum({value})"),
+            Measurement::Average(_) => format!("avg({value})"),
+            Measurement::Least(_) => format!("min({value})"),
+            Measurement::Greatest(_) => format!("max({value})"),
         }
     }
 

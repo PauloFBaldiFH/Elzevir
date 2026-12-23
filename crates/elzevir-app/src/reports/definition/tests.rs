@@ -2,7 +2,7 @@
 use serde_json::{Value, json};
 
 use super::*;
-use crate::reports::model::{BRANCHES, Kind};
+use crate::reports::model::{BRANCHES, FixedList, Kind};
 use crate::reports::studio;
 
 /// Corpus entries C-07 and C-14 in one report: withdrawn Items, or Items not seen since a
@@ -458,6 +458,35 @@ fn keeping(keep: &Value) -> Value {
 }
 
 #[test]
+fn a_summary_has_a_column_for_each_value_of_a_field_it_does_not_group_by() {
+    let summary = |across: &str| {
+        json!({
+            "version": 2, "entity": "item",
+            "show": {"summary": {
+                "groups": [{"field": "main_class"}], "across": across,
+                "measures": [{"of": {"count": "id"}}]
+            }}
+        })
+    };
+    let report = open(&summary("instance.content").to_string()).unwrap();
+    let Show::Summary(shown) = &report.definition().show else {
+        panic!("rows");
+    };
+    assert_eq!(shown.across.as_ref().unwrap().field.name, "content");
+    // Sorting is by what is over the whole line.
+    assert!(report.sorted(1, true).is_some());
+    assert!(report.sorted(2, true).is_none());
+    assert_eq!(
+        flaw(|body| *body = summary("main_class")),
+        Flaw::Repeated("main_class".into())
+    );
+    assert_eq!(
+        flaw(|body| *body = summary("content")),
+        Flaw::UnknownField("content".into())
+    );
+}
+
+#[test]
 fn a_summary_keeps_the_lines_whose_measures_pass() {
     let read = |keep: Value| Definition::read(&keeping(&keep).to_string());
     let test = |measure: &str, field: &str, is: Value| {
@@ -565,6 +594,59 @@ fn a_line_is_kept_by_a_test_its_measure_can_take() {
 }
 
 #[test]
+fn only_what_adds_up_has_a_percentage_or_a_total() {
+    let summary = |measures: Value| {
+        let body = json!({
+            "version": 2, "entity": "item",
+            "show": {"summary": {
+                "groups": [{"field": "lost"}], "measures": measures, "totals": true
+            }}
+        });
+        Definition::read(&body.to_string())
+    };
+    // A count and its percentage are two measures.
+    let both = json!([{"of": {"count": "id"}}, {"of": {"count": "id"}, "share": true}]);
+    assert!(summary(both).is_ok());
+    let flaw = |read: Result<Checked, ReadError>| match read {
+        Err(ReadError::Flawed(flaw)) => flaw,
+        other => panic!("{other:?}"),
+    };
+    let share = |of: Value| json!({"of": of, "share": true});
+    let twice = json!([
+        share(json!({"sum": "price"})),
+        share(json!({"sum": "price"}))
+    ]);
+    assert_eq!(flaw(summary(twice)), Flaw::Repeated("price".into()));
+    for measure in ["distinct", "average", "least", "greatest"] {
+        let refused = summary(json!([share(json!({measure: "price"}))]));
+        assert_eq!(flaw(refused), Flaw::NotMeasured("price".into()));
+    }
+
+    let rows = |totals: Value| {
+        let holds = |measure: Value| json!({"list": {"of": "items"}, "read": measure});
+        let body = json!({
+            "version": 2, "entity": "instance",
+            "show": {"rows": {
+                "columns": [
+                    {"field": "id"}, {"field": "title"},
+                    holds(json!({"measure": {"count": "id"}})),
+                    holds(json!({"measure": {"sum": "price"}})),
+                    holds(json!({"measure": {"distinct": "home_branch.id"}})),
+                    holds(json!({"joined": "barcode"}))
+                ],
+                "totals": totals
+            }}
+        });
+        Definition::read(&body.to_string())
+    };
+    assert!(rows(json!([4, 3])).is_ok());
+    for place in [0, 1, 2, 5, 6, 7] {
+        assert_eq!(flaw(rows(json!([place]))), Flaw::NoTotal(place));
+    }
+    assert_eq!(flaw(rows(json!([3, 3]))), Flaw::NoTotal(3));
+}
+
+#[test]
 fn a_column_over_a_list_reads_what_can_be_joined_or_measured() {
     let mut body = json!({
         "version": 2, "entity": "work", "questions": [{"name": "role"}],
@@ -661,6 +743,67 @@ fn a_column_over_a_list_reads_what_can_be_joined_or_measured() {
         ),
     ] {
         assert_eq!(refused(&at, value), flaw, "{at}");
+    }
+}
+
+#[test]
+fn a_day_has_parts_and_nothing_else_does() {
+    let read = |field: &str, is: Value| {
+        let body = json!({
+            "version": 2, "entity": "item", "questions": [{"name": "when"}],
+            "show": {"summary": {"groups": [{"field": field}], "measures": [{"of": {"count": "id"}}]}},
+            "filter": {"where": {"field": field, "is": is}}
+        });
+        Definition::read(&body.to_string())
+    };
+    let asked = |part: &str, answer: Answer, choice: Option<Choice>| {
+        let is = json!({"equal": {"question": "when"}});
+        let report = read(&format!("acquired_on.{part}"), is).unwrap();
+        let (_, asked) = report.questions().next().unwrap();
+        assert_eq!((asked.answer, asked.choice), (answer, choice), "{part}");
+        assert_eq!(asked.field.name, "acquired_on");
+        assert_eq!(asked.part.unwrap().name(), part);
+    };
+    asked("year", Answer::Number, None);
+    asked("month", Answer::Day, None);
+    asked("week", Answer::Day, None);
+    asked("day_of_month", Answer::Number, None);
+    let fixed = |list| Some(Choice::Fixed(list));
+    asked("weekday", Answer::Number, fixed(FixedList::Weekday));
+    asked(
+        "month_of_year",
+        Answer::Number,
+        fixed(FixedList::MonthOfYear),
+    );
+
+    let when = json!({"one_of_answers": "when"});
+    for (field, refused) in [
+        ("barcode.year", Flaw::UnknownField("barcode.year".into())),
+        (
+            "acquired_on.hour",
+            Flaw::UnknownField("acquired_on.hour".into()),
+        ),
+        ("year", Flaw::UnknownField("year".into())),
+        (
+            "acquired_on.year.year",
+            Flaw::UnknownField("acquired_on.year.year".into()),
+        ),
+        // The first day of a month would be taken for a day.
+        (
+            "acquired_on.month|last_seen",
+            Flaw::Unalike("acquired_on.month|last_seen".into()),
+        ),
+    ] {
+        match read(field, when.clone()) {
+            Err(ReadError::Flawed(flaw)) => assert_eq!(flaw, refused),
+            other => panic!("{field}: {other:?}"),
+        }
+    }
+    for field in [
+        "acquired_on.month|last_seen.month",
+        "acquired_on.year|instance.publication_year",
+    ] {
+        assert!(read(field, when.clone()).is_ok(), "{field}");
     }
 }
 

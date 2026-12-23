@@ -54,6 +54,11 @@
    - The day and hour of the last change (C-07) is not a field: an Item does not keep one. What changed, when, and by whom is in its History.
    - C-23 lists Instances, because the date belongs to the publication and not to the Work: a Work published twice between the two years is two lines.
 
+11. **Accepted in R2** (`RS2-06`): C-16 and C-24, as [ready reports](reports.md#ready-reports) run whole by the same tests, with the fixed report of the collection rebuilt beside them. How they differ from the saved ones:
+   - C-16 counts the Works that name an Agent in any role, as the entry asks. The saved report reads only the main entry; a filter on the main contribution gives that.
+   - C-24 counts Instances, because the publisher belongs to the publication.
+   - The catalog counts match Koha's on the oracle copy, and the names that group differently are all accounted for ([evidence](../../evidence/reports-studio/rs2-06-koha-counts.md)).
+
 ## 3. What Koha's reporting module offers
 
 Checked in the reference source, not in a running Koha. "Today" is the Studio on `main` at `be7fbe82`.
