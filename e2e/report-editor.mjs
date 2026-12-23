@@ -186,6 +186,43 @@ async function thereAndBack(page, name) {
     return { first, read, gone: seen() };
   });
   assert.deepEqual(moved, { first: { column: 1 }, read: "count", gone: ["column", "field"] }, name);
+  // The conditions of the lines a summary keeps are of measures, and those of its rows are of
+  // fields; a group of conditions takes the sort it has. A measure follows the type of the field.
+  const kept = await page.evaluate(async () => {
+    const { workspace } = window.editor;
+    const keep = { any: [{ where: { field: { sum: "price" }, is: { more: { amount: 500 } } } }] };
+    window.editor.show({ version: 2, entity: "item", show: { summary: { measures: [{ of: { sum: "price" } }], keep } } });
+    const settled = () => new Promise((next) => setTimeout(next, 50));
+    await settled();
+    const [report] = workspace.getTopBlocks();
+    const [group] = workspace.getBlocksByType("any");
+    const places = { rows: report.getInput("WHERE"), lines: report.getInput("KEEP"), group: group.getInput("WHERE") };
+    const fits = (block, place) => workspace.connectionChecker.canConnect(places[place].connection, block.previousConnection, false);
+    const allowed = {};
+    for (const type of ["test", "some", "kept", "all"]) {
+      const block = workspace.newBlock(type);
+      allowed[type] = Object.keys(places).filter((place) => fits(block, place));
+      block.dispose();
+    }
+    group.unplug();
+    allowed.group = ["rows", "lines"].filter((place) => fits(group, place));
+    places.lines.connection.connect(group.previousConnection);
+    for (const type of ["kept", "measure"]) workspace.getBlocksByType(type)[0].setFieldValue("last_seen", "FIELD0");
+    await settled();
+    const box = workspace.getBlocksByType("kept")[0].getInputTargetBlock("VALUE").type;
+    const measures = ["kept", "measure"].map((type) => workspace.getBlocksByType(type)[0].getFieldValue("MEASURE"));
+    return { allowed, measures, box };
+  });
+  const everywhere = ["rows", "lines", "group"];
+  assert.deepEqual(
+    kept,
+    {
+      allowed: { test: ["rows"], some: ["rows"], kept: ["lines", "group"], all: everywhere, group: ["lines"] },
+      measures: ["count", "count"],
+      box: "number",
+    },
+    name,
+  );
   // Unsaid by the test above: what the blocks do not hold is refused, not lost, and the report
   // that was there stays.
   const rows = { columns: [{ field: "id" }] };
