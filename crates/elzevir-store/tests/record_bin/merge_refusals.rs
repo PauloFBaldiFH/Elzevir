@@ -213,8 +213,8 @@ fn everything_that_stands_in_the_way_of_undoing_is_named_at_once() {
         refusal(library.try_unmerge(staff, merged.batch)),
         CatalogRefusal::Unmerge(UnmergeRefusal::Kept(vec![
             Standing::Changed(vec![InstancePart::Edition]),
-            Standing::ItemElsewhere(full.item),
-            Standing::ItemDeleted(full.plain),
+            Standing::Elsewhere(at(EntityKind::Item, full.item)),
+            Standing::InBin(at(EntityKind::Item, full.plain)),
             Standing::Subscription(1),
             Standing::OrderLine(9),
             Standing::Suggestion(5),

@@ -19,7 +19,9 @@ assert.ok(binary, "usage: node shelf-inventory.mjs <elzevir binary> [browser ...
 const browsers = names.length > 0 ? names : ["chromium", "firefox"];
 const password = "synthetic-staff-password";
 const SHELF = "/equipe/acervo/inventario/estante";
-const BOOKS = 200;
+const BOOKS = 202;
+// Two that are not on the shelf.
+const GONE = [170, 171];
 const LINE = ".shelf-lines .shelf-line";
 const barcode = (n) => `B${String(n).padStart(4, "0")}`;
 
@@ -37,7 +39,7 @@ function marcRecord(n) {
   return Buffer.from(`${String(total).padStart(5, "0")}nam a22${String(base).padStart(5, "0")} a 4500${directory}${body}\x1d`);
 }
 
-/** A library of two cataloguers whose shelf goes from `869.001` to `869.200`; the book 150
+/** A library of two cataloguers whose shelf goes from `869.001` to `869.202`; the book 150
  * stands where the 50 does, and the book 160 was lost. */
 function library() {
   const dir = mkdtempSync(join(tmpdir(), "elzevir-shelf-"));
@@ -124,7 +126,7 @@ function readings(dir) {
 async function wholeShelf(name, browser, base, dir) {
   const { context, page, scan, line, counts } = await person(browser, base, "ana");
   const address = await opened(page, base);
-  const order = Array.from({ length: BOOKS }, (_, at) => at + 1).filter((n) => n !== 150);
+  const order = Array.from({ length: BOOKS }, (_, at) => at + 1).filter((n) => n !== 150 && !GONE.includes(n));
   order.splice(50, 0, 150);
   const started = Date.now();
   for (const n of order.slice(0, 60)) await scan(barcode(n));
@@ -155,7 +157,21 @@ async function wholeShelf(name, browser, base, dir) {
   assert.ok(await page.evaluate(() => document.activeElement?.matches("#shelf-barcode") && document.activeElement.value === ""), `${name}: the field is ready`);
   const kept = readings(dir);
   assert.deepEqual(kept.rows.map((row) => row.barcode), order.map(barcode), `${name}: every reading once, in order`);
-  assert.equal(kept.seen, BOOKS, name);
+  assert.equal(kept.seen, 200, name);
+  // With the shelf read, the person leaves with the list of what is missing.
+  await page.locator(".shelf-links a").first().click();
+  await page.waitForURL(/faltantes$/);
+  await page.locator(".inventory-lines tbody tr").first().waitFor();
+  const missing = await page.locator(".inventory-lines tbody tr td:first-child").allTextContents();
+  assert.deepEqual(missing, GONE.map(barcode), name);
+  const file = await context.request.get(`${page.url()}?formato=csv`);
+  const rows = (await file.text()).trim().split("\r\n");
+  assert.deepEqual(rows.map((row) => row.split(",")[0]), ["Barcode", ...GONE.map(barcode)], name);
+  await page.goto(address);
+  await page.locator(".shelf-links a").nth(1).click();
+  await page.waitForURL(/atencao$/);
+  await page.locator(".inventory-lines tbody tr").first().waitFor();
+  assert.deepEqual(await page.locator(".inventory-lines tbody tr td:first-child").allTextContents(), [51, 160].map(barcode), name);
   await context.close();
   return { address, seconds };
 }
@@ -198,7 +214,7 @@ for (const name of browsers) {
   try {
     const { seconds } = await wholeShelf(name, browser, base, dir);
     await twoPeople(name, browser, base);
-    console.log(`${name}: ${BOOKS} books read in ${seconds} s with the reader alone; 60 waited for the network and none was lost`);
+    console.log(`${name}: 200 books read in ${seconds} s with the reader alone; 60 waited for the network and none was lost`);
   } finally {
     await browser.close();
     server.removeAllListeners("exit");

@@ -2,12 +2,14 @@
 //! The bin and what the library expects of a record (docs/specs/catalog/quality-rules.md,
 //! items 5 and 10), over the record that has every property filled.
 
+use elzevir_app::catalog::CatalogCommand;
 use elzevir_app::quality_rules::{QualityRules, QualityRulesError, QualityRulesStore};
-use elzevir_app::staff::Permission;
+use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::quality::{QualityRule, offered};
 use elzevir_domain::statement::EntityKind;
 
 use crate::library::{Library, at, plain_record};
+use crate::whole::strings;
 
 fn missed_by(library: &Library, instance: i64) -> i64 {
     library.number_of(&format!(
@@ -92,4 +94,47 @@ fn a_merge_reads_the_rules_for_the_record_that_stays_and_its_undoing_for_both() 
         [absorbed, kept].map(|instance| missed_by(&library, instance)),
         before
     );
+}
+
+/// What every record misses, as the marks say.
+fn marks(library: &Library) -> Vec<String> {
+    strings(
+        &library.connection(),
+        "SELECT instance_id || ' ' || rule_id FROM quality_misses ORDER BY instance_id, rule_id",
+    )
+}
+
+/// The marks, and the same after the whole catalog is read again.
+fn marks_and_counted_again(library: &Library, politica: StaffId) -> [Vec<String>; 2] {
+    let kept = marks(library);
+    library.write("DELETE FROM quality_misses; UPDATE quality_rules SET measured_through = 0;");
+    let rules = library.store.quality_rules().unwrap();
+    let every = rules.rules.into_iter().map(|rule| rule.rule).collect();
+    library
+        .store
+        .save_quality_rules(politica, every, rules.row_version)
+        .unwrap();
+    [kept, marks(library)]
+}
+
+#[test]
+fn a_merge_of_works_and_its_undoing_read_the_rules_for_every_record_they_touch() {
+    let library = Library::new();
+    // A Work named by the other is not merged into it.
+    library.write("DELETE FROM work_relations;");
+    library.describe(at(EntityKind::Work, library.full.work), Vec::new());
+    expect_everything(&library);
+    let staff = library.merger();
+    let politica = library.account("politica-2", &[Permission::CatalogPolicy]);
+    let before = marks(&library);
+    let command = library.merging_works(library.full.other_work, library.full.work);
+    let merged = library.merge_titles(staff, CatalogCommand::MergeWorks(command));
+    let [kept, counted] = marks_and_counted_again(&library, politica);
+    assert_eq!(kept, counted);
+    assert_ne!(kept, before, "the Work that stayed has what the other had");
+
+    library.unmerge(staff, merged.batch);
+    let [kept, counted] = marks_and_counted_again(&library, politica);
+    assert_eq!(kept, counted);
+    assert_eq!(kept, before);
 }
