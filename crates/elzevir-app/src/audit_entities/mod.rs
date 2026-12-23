@@ -23,6 +23,7 @@ use crate::patrons::{PatronCommand, PatronOutput};
 use crate::quality_rules::QualityRulesCommand;
 use crate::record_merge::items;
 use crate::restrictions::StaffRestrictionCommand;
+use crate::shelf_inventory::ShelfInventoryOutput;
 
 /// A kind of entity whose history the audit log is read for. The number is what
 /// `audit_entities.entity_kind` stores, and never changes once released.
@@ -386,6 +387,16 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         | WriteCommand::CardBatches(_)
         // Reading the catalog for a rule is nobody's decision.
         | WriteCommand::QualityRules(QualityRulesCommand::Measure) => Touched::Nothing(Untouched::NoHistory),
+        // The book read is in its Item's History; opening and ending a session touch none.
+        WriteCommand::ShelfInventory(_) => match as_variant!(output, WriteOutput::ShelfInventory) {
+            Some(ShelfInventoryOutput::Read(reading, _)) => reading
+                .found
+                .as_ref()
+                .map_or(Touched::Nothing(Untouched::Run), |found| one(E::Item, found.item.0)),
+            Some(ShelfInventoryOutput::Opened(_) | ShelfInventoryOutput::Closed(_)) | None => {
+                Touched::Nothing(Untouched::NoHistory)
+            }
+        },
         WriteCommand::PatronLists(_) => Touched::Nothing(Untouched::PatronPrivate),
         WriteCommand::Appearance(_) => one(E::Settings, APPEARANCE),
         WriteCommand::AuthorTable(_) | WriteCommand::CatalogSettings(_) => one(E::Settings, CATALOG_SETTINGS),
@@ -633,6 +644,16 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         PatronCommand::Details(command) => families::details(command),
         PatronCommand::Message(command) => one(E::Patron, command.patron().0),
         PatronCommand::Erasure(command) => one(E::Patron, command.patron().0),
+        PatronCommand::AnswerPolicy(answer) => one(E::Patron, answer.patron.0),
+        PatronCommand::CloseAccount(close) => Touches::default()
+            .id(E::Patron, close.patron.0)
+            .ids(
+                E::Hold,
+                as_variant!(output, PatronOutput::AccountClosed)
+                    .into_iter()
+                    .flat_map(|closed| closed.holds.iter().map(|hold| hold.0)),
+            )
+            .or(Untouched::Run),
     }
 }
 
@@ -682,6 +703,20 @@ fn waiting_holds(
     Touches::default()
         .ids(AuditEntity::Hold, change.holds.iter().map(|hold| hold.0))
         .ids(AuditEntity::Patron, patrons)
+        .or(Untouched::Run)
+}
+
+/// A checkout or its undo: who borrowed, the Item, and the borrower's hold it filled or
+/// gave back (checkout.md, item 42).
+fn lent(patron: PatronId, barcode: &str, output: &CirculationOutput) -> Touched {
+    let filled = as_variant!(output, CirculationOutput::CheckedOut)
+        .and_then(|lent| lent.before.hold.as_ref().map(|hold| hold.id.0));
+    let back = as_variant!(output, CirculationOutput::CheckoutUndone)
+        .and_then(|undone| undone.hold.map(|hold| hold.0));
+    Touches::default()
+        .id(AuditEntity::Patron, patron.0)
+        .barcode(barcode)
+        .maybe(AuditEntity::Hold, filled.or(back))
         .or(Untouched::Run)
 }
 
@@ -761,10 +796,8 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::SetRules(change) => rules(change),
         CirculationCommand::SetStartingRules { .. } => one(E::CirculationRules, RULES),
         CirculationCommand::ChangeCalendar(change) => one(E::Branch, change.branch.0),
-        CirculationCommand::Checkout(request) => Touches::default()
-            .id(E::Patron, request.patron.0)
-            .barcode(&request.barcode)
-            .or(Untouched::Run),
+        CirculationCommand::Checkout(request) => lent(request.patron, &request.barcode, output),
+        CirculationCommand::UndoCheckout(request) => lent(request.patron, &request.barcode, output),
         CirculationCommand::Checkin(request) => checked_in(request, output),
         CirculationCommand::Renew(request) => {
             let patron = as_variant!(output, CirculationOutput::Renewed)
