@@ -12,7 +12,16 @@ use super::{STUDIO, import, run, stacks};
 
 /// Whether the page is the one of the blocks, with a definition of version 2 in it.
 fn blocks(page: &str) -> bool {
-    page.contains("id=\"report-board\"") && page.contains("&#34;version&#34;:2")
+    page.contains("id=\"report-board\"") && held(page).get("version") == Some(&json!(2))
+}
+
+/// The definition the page of the blocks holds, whatever the order of its keys.
+fn held(page: &str) -> Value {
+    let (_, text) = page
+        .split_once("<textarea name=\"definition\" hidden>")
+        .unwrap();
+    let (text, _) = text.split_once("</textarea>").unwrap();
+    serde_json::from_str(&text.replace("&#34;", "\"").replace("&#38;", "&")).unwrap()
 }
 
 #[test]
@@ -58,7 +67,9 @@ fn a_saved_report_of_every_source_of_version_1_runs_and_opens_in_blocks() {
         // The number it asked for is a question of the page, which needs no script.
         let ran = run(addr, &sender, &format!("{STUDIO}/{id}/rodar"), "q.value=0");
         assert_status(&ran, 200);
-        assert!(ran.contains("in the whole report"), "{ran}");
+        let some = ran.contains("in the whole report");
+        // This small library has no line for some of the sources.
+        assert!(some || ran.contains("No line passes the filter"), "{ran}");
         let page = get(&format!("/{id}/montar"));
         assert_status(&page, 200);
         assert!(blocks(&page), "{page}");
@@ -112,11 +123,10 @@ fn a_template_and_a_file_start_as_blocks_that_are_not_saved() {
     assert!(opened >= 35, "{opened}");
     // The branch that was picked is in the condition, and nothing is asked.
     let branch = get("/modelo?template=owning_branch&branch=72");
-    let kept = json!({"where": {"field": "home_branch.id", "is": {"equal": {"number": 72}}}});
-    assert!(
-        branch.contains(&shown(&kept)) && !branch.contains("questions"),
-        "{branch}"
-    );
+    let kept = held(&branch);
+    let condition = json!({"where": {"field": "home_branch.id", "is": {"equal": {"number": 72}}}});
+    assert_eq!(kept["filter"], condition, "{kept}");
+    assert!(kept.get("questions").is_none(), "{kept}");
 
     let old = json!({"version": 1, "columns": ["item_id"], "filter": null});
     let new =
@@ -124,7 +134,7 @@ fn a_template_and_a_file_start_as_blocks_that_are_not_saved() {
     for definition in [&old, &new] {
         let page = import(addr, &sender, "From a file", definition);
         assert_status(&page, 200);
-        assert!(blocks(&page) && page.contains(&shown(&new)), "{page}");
+        assert!(blocks(&page) && held(&page) == new, "{page}");
         assert!(page.contains(r#"value="From a file""#));
     }
     let unknown = json!({"version": 2, "entity": "item", "show": {"rows": {"columns": [{"field": "rowid"}]}}});
